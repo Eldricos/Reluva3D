@@ -609,7 +609,11 @@ another as the map starts:
   holder's `0x5bf6f0`, `0x4775c6`), and pans on it from its view's
   middle.
 - **Then** its `Destination Action`, and `Time To Wait` seconds before
-  the next step. The step sets the view each frame of its pan
+  the next step. A manager a `CAddCameraScriptAction` adds keeps that
+  action's instigator and trigger (`0x57f220`), and its steps' actions
+  are run with them (`0x4777e9`, `0x4782e0`): Mission 02's brig movie,
+  set off by the officer who hacked the console, has that officer speak
+  its lines. The map's own have none. The step sets the view each frame of its pan
   (`0x47779c`) and leaves it while it waits (`0x4776d1`). With its steps
   done, the manager's kept on while the info dialog's still up
   (`0x4781bc`).
@@ -1037,8 +1041,10 @@ and `End Action`, and `Current State` the one it starts in (`Patrol`).
   the frame's drawn; the camera's scrolling and the zoom take a step
   each frame drawn (`0x4f73e2`, `0x5bfe20`, `0x4f6f00`), so as many a
   second as the machine draws.
-- **Sight** (the AI's `Targeting`, a `CBorgSetClosestTarget`, whose
-  fields are written into the AI itself in the maps): `Max Distance`
+- **Sight** (the AI's `Targeting`, a `CBorgSetClosestTarget`, holding
+  its fields in all 773 enemies' AIs in the maps; the cone's read from
+  the targeting object at the AI's `+0xa0`, the distance kept at
+  `+0xac`, `0x435360`): `Max Distance`
   (300 unless it says, `0x5dd316`; 375 in the Romulan's model, 430 in
   Mission 01), `Vision Cone` (125 degrees) and `Valid Targets`
   (`Player,Team Member`). Its target is the nearest of its Valid Targets
@@ -1053,7 +1059,18 @@ and `End Action`, and `Current State` the one it starts in (`Patrol`).
   Behavior`'s `Num Seconds`), `CPatrolPathAI` and `CFollowPathAI` (below),
   `CScanAreaAI`
   (turning from `Starting Angle` to `Ending Angle`, degrees, at `Turning
-  Speed`), `CGoForwardAI`, `CGoHomeAI`, `CRandomWaitAI` and others.
+  Speed`), `CGoForwardAI`, `CGoHomeAI`, `CRandomWaitAI`, the area
+  patrols (below) and others.
+- **An area** (`CPatrolAreaAI`, 198 in the maps, vtable `0x627e08`; and
+  `CPatrolAnAreaAI`, 64, about its `HomePos`): walking to a point a
+  random distance up to its `Radius` from where it stands, at a random
+  angle, its up and down times 0.712766 (`0x616fbc`, `0x531890`), at its
+  `Moving`'s `Play Ratio`; there, another, never done (`0x5317e0`). A
+  point it can't walk to is tried again, up to five times, then a second
+  later (`0x531977`). That's what the move's start says of it
+  (`0x4493a0`), here a way found by the waypoints *(inferred)*. Mission
+  02's Captain Jurai, given his AI in his cell, turns on it till he sees
+  the scientist.
 - **Alert:** `CTurnToTargetAlertAI` for `Alert Time` (2 s), its `Start
   Action` relaying to the mission's voices (`Attack Voice Relay`).
 - **Attack:** `CStarTrekStandGroundAttackAI`, shooting with
@@ -1242,7 +1259,10 @@ They tell one another, by actions:
 
 - **`CSendInvestigateHereMessageAction`** (1,029 in the maps): its
   `Target` is sent to look where the action's instigator is: the message
-  is made from it (`0x578060`) and sent to the target.
+  is made from it (`0x578060`) and sent to the target, which hands it to
+  its AIs as they are then and to its children (`0x4fdb80`, its vtable's
+  `+0xe0`): one without an AI yet doesn't keep it (Mission 02's `look
+  over here`, sent to Jurai before his CBorgAI is added).
 - **`CSendInvestigateTargetMessageAction`** (213): its `Target` is given
   the instigator as a target (`0x578b70`).
 - **`CDoOnAllWithinRadiusAction`** (719; a `CDoOnAllInsideAction`,
@@ -1261,6 +1281,20 @@ They tell one another, by actions:
   to them (`CAddEffectAction`, 330): a transporter's (`CStarTrekTransporterEffectBehavior`,
   `Warp Time` 1.75, `Delete When Finished`), beaming them out, with the
   race's `Warp Sound`.
+- **`CPainAction`** (`0x4cc4a0`, its execute `0x4cc4d0`): its `Sound`,
+  then its `Target` hurt by its `Hit Points` of its `Damage Type`, for
+  the instigator, by the character's own hurt (its vtable's `+0x174`).
+  Mission 02's Captain Jurai's Attack state starts with one, a second
+  late, of 12,000 on the brig's scientist (`Cur Damage` -9999, so no shot
+  kills him).
+- **Others' characters as targets:** an enemy's `Valid Targets` can name
+  a category no enemy has, as Jurai's names `Decoy`, the scientist's: a
+  character standing of it, seen as an officer is, is gone after and
+  shot as one *(inferred)*. Given a `CBorgAI` by a `CAddAIAction` (as
+  Jurai's, by `Shoot scientist`), a character is an enemy from then; one
+  given it while a camera script holds the actors isn't held by it
+  *(inferred: the pause message goes only to those there as it starts,
+  `0x478246`)*.
 
 ### Fighting
 

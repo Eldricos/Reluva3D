@@ -296,6 +296,7 @@ public:
         std::string state;      // "Patrol", "Alert", "Attack"...
         int target = -1;        // the officer it's after
         int foe = -1;           // or the enemy it's after: one whose category its Valid Targets name
+        int foePart = -1;       // or the other character it's after, by its part
         float stateTime = 0.0f; // seconds in its state
         float unseen = 0.0f;    // seconds its target's been out of its sight
         bool walking = false;
@@ -346,6 +347,7 @@ public:
         float held = 0.0f;       // seconds it's held to a task (a stasis field's, an EM pulse's), kHeldForever
         bool aiDone = false;     // told its AI's done (a CSendAIDoneMessage), for the series running it
         bool aiRemoved = false;  // its CBorgAI taken off by a CRemoveAIAction: it does nothing of itself
+        bool unheld = false;     // made one as a script holding the actors played: not held by it
         int decoy = -1;          // the decoy's part it's after, or -1
         float reaction = 0.0f;   // seconds before Got a Target takes a target again, hit by another
         float energy = 100.0f;   // its energy weapon's, out of 100
@@ -857,7 +859,13 @@ private:
     void playScripts(float seconds);
     // The enemies (map_enemies.cpp).
     void setupEnemies();
-    void updateEnemies(float seconds);
+    // Makes the character `part` an enemy, run by `ai` (its CBorgAI).
+    void addEnemy(size_t part, const TextObject *ai);
+    // An enemy's health and weapon, from its model and inventory.
+    void armEnemy(Enemy &e);
+    // Runs the enemies a step; while a script holds the actors, only those
+    // it didn't (`held`).
+    void updateEnemies(float seconds, bool held);
     // Runs `ai` a step for `e`; true once it's done.
     bool runAI(Enemy &e, const TextObject *ai, float seconds);
     void forget(Enemy &e, const TextObject *ai);
@@ -969,6 +977,11 @@ private:
     int closestSeen(const Enemy &e) const;
     // An enemy's Max Distance where its AI gives none (0x5dd316).
     static constexpr float kSightDefault = 300.0f;
+    // A patrolled area's up and down to its across (0x616fbc).
+    static constexpr float kPatrolYToX = 0.712766f;
+    // Where its Max Distance and Vision Cone are: its AI's Targeting, a
+    // CBorgSetClosestTarget held in it (+0xa0, 0x435360).
+    static const TextObject *sightOf(const Enemy &e);
     // Whether a point's in its sight: its Max Distance and Vision Cone, and
     // a clear line.
     bool seesPoint(const Enemy &e, float x, float y) const;
@@ -1433,6 +1446,12 @@ private:
     float deathShown(size_t part) const;
     // A decoy put down hurt by `weapon`, shot by `shooter`.
     void hurtDecoy(size_t part, const ItemDefinition &weapon, int shooter);
+    // A character that's neither an officer, an enemy nor put down,
+    // standing: one of the map's with Has Hit Points, its hurt short of
+    // its model's Hit Points.
+    bool characterStanding(size_t part) const;
+    // Hurts such a character by `damage`; at its Hit Points it falls.
+    void hurtCharacter(size_t part, float damage, int attacker);
     // A part's sequence played once through from its start, then `then`,
     // then `done` run (a door opening, then Open, then After Opened).
     void playSequence(size_t part, const std::string &sequence, const std::string &then, const TextObject *done,
@@ -1457,7 +1476,7 @@ private:
     bool moveDoor(size_t part, bool open, int instigator);
     std::map<std::string, std::unique_ptr<BinaryObject>> _modelObjects;
     std::map<std::string, std::unique_ptr<TextObject>> _deathBehaviors;
-    // Parts beamed away: deleted once their warp's done.
+    // Parts beamed in or away.
     struct Warp {
         size_t part;
         float left; // seconds
@@ -1468,9 +1487,10 @@ private:
         std::string effect;  // its Warp Effect's noise sequence
         bool fadeIn = false; // Fade In: held a quarter of the time, then fading
         bool warpIn = false; // Warp In: fading in rather than out
+        bool remove = false; // Delete When Finished: deleted once it's done
     };
     std::vector<Warp> _warping;
-    // How much of a part's still there as it's beamed away (0-1).
+    // How much of a part's shown as it's beamed in or away (0-1).
     float warpShown(size_t part) const;
     // The place an action's done at when it's no part's: where an item's
     // used, where a grenade goes off.

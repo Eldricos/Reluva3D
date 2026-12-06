@@ -241,6 +241,8 @@ void MapScreen::state(StateIo &s) {
         s.io(c.action);
         s.io(c.holdsActors);
         s.io(c.last);
+        s.io(c.instigator);
+        s.io(c.trigger);
     });
     s.io(_scriptBegun);
     s.io(_scriptWaiting);
@@ -257,6 +259,7 @@ void MapScreen::state(StateIo &s) {
         s.io(e.state);
         s.io(e.target);
         s.io(e.foe);
+        s.io(e.foePart);
         s.io(e.stateTime);
         s.io(e.unseen);
         s.io(e.walking);
@@ -292,6 +295,7 @@ void MapScreen::state(StateIo &s) {
             s.io(*f);
         s.io(e.stunKept);
         s.io(e.aiRemoved);
+        s.io(e.unheld);
         s.io(e.stunLaid);
         s.io(e.decoy);
         s.io(e.reaction);
@@ -465,6 +469,7 @@ void MapScreen::state(StateIo &s) {
         s.io(w.effect);
         s.io(w.fadeIn);
         s.io(w.warpIn);
+        s.io(w.remove);
     });
     s.list(_noises, [&](Noise &n) {
         for (float *f : {&n.x, &n.y, &n.radius, &n.age, &n.left})

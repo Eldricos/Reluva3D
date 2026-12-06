@@ -58,6 +58,7 @@ void MapScreen::startMeld(size_t officer, size_t enemy) {
     e.route.clear();
     e.target = -1;
     e.foe = -1;
+    e.foePart = -1;
     e.state = "Controlled";
     e.stateTime = 0.0f;
 }
@@ -83,6 +84,7 @@ void MapScreen::breakMeld() {
     _map.parts[e.part].category = _meldCategory;
     e.route.clear();
     e.foe = -1;
+    e.foePart = -1;
     e.target = -1;
     if (e.alive() && e.stunned > 0.0f)
         setState(e, "Stun");
@@ -125,6 +127,7 @@ void MapScreen::orderMelded(float x, float y) {
     }
     e.route.clear();
     e.foe = -1;
+    e.foePart = -1;
     e.route = route(e, x, y);
 }
 
@@ -170,6 +173,7 @@ void MapScreen::updateMeld(float seconds) {
     const Enemy &f = _enemies[size_t(e.foe)];
     if (!f.alive() || !shown(f.part) || !e.weapon) {
         e.foe = -1;
+        e.foePart = -1;
         return;
     }
     turnTo(e, angleOf(f.x - e.x, f.y - e.y), kTurnSpeed, seconds);
@@ -177,6 +181,7 @@ void MapScreen::updateMeld(float seconds) {
         return;
     if (!clearSight(e.x, e.y, f.x, f.y)) {
         e.foe = -1;
+        e.foePart = -1;
         return;
     }
     spendShot(*e.weapon, e.energy);

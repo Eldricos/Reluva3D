@@ -303,7 +303,12 @@ Item Range (300), he takes it over. It can't be used while it's on, nor
 on one already taken, of the team, or of the category `Immune to Psyche
 Displacement` (10 of the maps' enemies; `0x5d4ff0`); then its `Fail
 Sound` plays (`0x5d5304`). It needs a use's worth of charge, its `Energy
-Use` (3; `0x5d5145`). Taken over (`0x5d50e0`), the enemy gets a
+Use` (3; `0x5d5145`). A part with a process of its `Process Type`, `Item
+use`, has that instead, as the cursor shows (`0x43d1be`): Mission 02's
+Jurai, his `Immune to Psyche Displacement` cleared as the scientist
+dies, gets a process needing the rack, Slovaak walked within 160 of
+him, and the meld's the Vent Movie, not a taking over *(inferred: one
+the officer can't be given, the rack's own use)*. Taken over (`0x5d50e0`), the enemy gets a
 `CPsycheControlAI`, a `CPlayerAI` as the officers have (`0x5d5204`),
 which puts its own `CBorgAI` aside (`0x43bc50`), any sight cone watching
 it turned off (`0x5b6c40`), and the team's category for the while
@@ -589,6 +594,13 @@ frames are `Num Rotations` (4) directions' worth, the figure's
 direction's chosen when its own sequence has as many, else the first,
 played over the warp, raised by its `Overlay YOffset` (`0x584100`,
 `0x563940`).
+
+Starting, the warp makes its part `Visible` (`0x583984`, the part's
+vtable `+0xcc` with `0x820000`): Mission 02's Captain Jurai, hidden in
+his cell, is beamed in so. One that's `Delete When Finished` is gone
+once it's done; one faded out and not deleted is left unseen
+*(inferred: as hidden, its shown amount at 0 not kept apart from
+Visible)*.
 
 The warp's behaviour (`CStarTrekWarpEffectBehavior`, `0x583a00`; its
 `Fade In` at `+0x8`, `Warp In` at `+0x9`, read at `0x58358c` and

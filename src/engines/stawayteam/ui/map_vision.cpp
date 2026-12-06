@@ -105,8 +105,9 @@ void MapScreen::drawVision(Surface &view, int left, int top) const {
         return;
     constexpr float kSegmentsPerTurn = 40.0f;
     constexpr float kYToX = 0.712766f;
-    const float reach = e.ai ? float(e.ai->number("Max Distance").value_or(kSightDefault)) : kSightDefault;
-    const float cone = (e.ai ? float(e.ai->number("Vision Cone").value_or(125.0)) : 125.0f) * kPi / 180.0f;
+    const TextObject *sight = sightOf(e);
+    const float reach = sight ? float(sight->number("Max Distance").value_or(kSightDefault)) : kSightDefault;
+    const float cone = (sight ? float(sight->number("Vision Cone").value_or(125.0)) : 125.0f) * kPi / 180.0f;
     if (reach <= 0.0f || cone <= 0.0f)
         return;
     const int segments = int(cone * kSegmentsPerTurn / (2.0f * kPi)) + 1;

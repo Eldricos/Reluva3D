@@ -1760,8 +1760,8 @@ void testFoes() {
                "\t\t\t\t\tAlert=CBorgStateAlert\n\t\t\t\t\t{\n\t\t\t\t\t\tAlert Time=0.5\n\t\t\t\t\t}\n"
                "\t\t\t\t\tInactive=CBorgStateInactive\n\t\t\t\t\t{\n\t\t\t\t\t\tPlaySequenceBehavior=\n"
                "\t\t\t\t\t\t{\n\t\t\t\t\t\t\tSequence=shutdown\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n"
-               "\t\t\t\t\tVision Cone=360\n\t\t\t\t\tTargeting=CBorgSetClosestTarget\n\t\t\t\t\t{\n"
-               "\t\t\t\t\t\tValid Targets=" +
+               "\t\t\t\t\tTargeting=CBorgSetClosestTarget\n\t\t\t\t\t{\n"
+               "\t\t\t\t\t\tVision Cone=360\n\t\t\t\t\t\tValid Targets=" +
                targets + "\n\t\t\t\t\t}\n\t\t\t\t\tCurrent State=Patrol\n\t\t\t\t}\n\t\t\t}\n" +
                (weapon.empty() ? std::string()
                                : "\t\t\tInventory=CInventory\n\t\t\t{\n\t\t\t\tInventory List=Array\n\t\t\t\t{\n"
@@ -2729,6 +2729,98 @@ void testMeld() {
     CHECK(screen.melded() == 0);
     run(now + 40000);
     CHECK(screen.melded() == -1 && s.items[0].energy < 1.0f);
+}
+
+void testRogueCaptain() {
+    // Mission 02's brig: the captain, hidden, beamed in; given a CBorgAI
+    // while a script holds the actors, he patrols his area, sees the
+    // scientist (a Decoy) and his Attack's Start Action kills him; the
+    // scientist's death takes the captain's AI away and gives him the meld,
+    // a process the Psychic Rack is used for, not a taking over.
+    const std::string zax =
+        "CLayerSaveData\n{\nWidth=3000\nHeight=2000\nView Position=500.000000,500.000000\n"
+        "Tree List=CSortList2D\n{\n"
+        "Level Part=CEntityWalking\n{\nName=Captain\nVisible=0\nActive=1\nHas Hit Points=1\nCategory=Enemy\n"
+        "Model=Characters/Guard\nFacing Angle=3.14159\nPosition X=600\nPosition Y=500\n}\n"
+        "Level Part=CEntityWalking\n{\nName=Scientist\nVisible=1\nActive=1\nHas Hit Points=1\nCategory=Decoy\n"
+        "Cur Damage=-9999\nDestroyed Action=CMultipleActionsAction\n{\nAction=Array\n{\nItem Count=2\n"
+        "Action=CRemoveAIAction\n{\nTarget Name=Captain\nAI=CBorgAI\n}\n"
+        "Action=CAddAIAction\n{\nTarget Name=Captain\nAI=CProcessListAI\n{\nProcess=Array\n{\nItem Count=1\n"
+        "Process=CProcess\n{\nProcess Type=Item use\nRequired Selected Item=Psychic Rack\n"
+        "Required Item In Inventory=Psychic Rack\nProcess Activity=Array\n{\nItem Count=1\n"
+        "Process Activity=CGotoRadiusAI\n{\nDestination=$trigger\nRadius=400\nY to X Ratio=1\n"
+        "Done action=CActivateAction\n{\nTarget Name=Melded\n}\n}\n}\n}\n}\n}\n}\n}\n}\n"
+        "Model=Characters/Guard\nPosition X=640\nPosition Y=500\n}\n"
+        "Level Part=CEntityBase\n{\nName=Melded\nActive=0\n}\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=300\nPosition Y=500\n}\n}\n}\n";
+    const auto bytesOf = [](const std::string &text) { return std::vector<uint8_t>(text.begin(), text.end()); };
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = bytesOf(zax);
+    ModelLook look; // a picture, for the click to find him by
+    look.colour = 0xf800;
+    look.size = 40;
+    data.files["Cache/Models/Characters/Guard.mdl16"] = modelFile("Guard", 1, 1, 100.0f, {}, 0.0f, false, 0.0f, look);
+    data.files["Inventory/Item Definitions/Psychic Rack.txt"] =
+        bytesOf("CStarTrekInventoryItemDefinition\n{\nDisplay In Inventory=1\nItem Range=600\nEnergy Use=3\n"
+                "Default Inventory Item=CStarTrekPsycheDisplacementInventoryItem\n{\nCurrent Energy=100\n}\n"
+                "Process=CProcess\n{\nProcess Type=Item use\n}\n}\n");
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(
+        !readTextObject("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=0,0\nScreen Size=200,200\n}\n}\n", rules));
+    GameOptions options;
+    options.pauseWhenHit = false;
+    TeamMember slovaak;
+    slovaak.firstName = "Slovaak";
+    slovaak.inventory = {{"Psychic Rack", -1}};
+    MapScreen screen(data, rules, map, options, 0, {slovaak});
+    uint64_t now = 0;
+    const auto run = [&](uint64_t until) {
+        while (now < until)
+            screen.update(now += 50);
+    };
+    const auto index = [&](const char *name) {
+        for (size_t i = 0; i < screen.map().parts.size(); ++i)
+            if (screen.map().parts[i].name == name)
+                return i;
+        return size_t(0);
+    };
+    const size_t captain = index("Captain");
+    const size_t scientist = index("Scientist");
+    // Beamed in: shown as the warp starts (0x583984).
+    TextObject warp;
+    CHECK(!readTextObject("CAddEffectAction\n{\nWho To Warp=Captain\nWarp Behavior=CStarTrekTransporterEffectBehavior\n"
+                          "{\nWarp In=1\nFade In=1\nWarp Time=1\n}\n}\n",
+                          warp));
+    screen.runAction(&warp);
+    CHECK(screen.partState(captain).visible);
+    // His AI, a while after (the scientist out of sight, behind him at
+    // first: only the patrol turns him).
+    TextObject ai;
+    CHECK(!readTextObject(
+        "CAddAIAction\n{\nTarget Name=Captain\nAI=CBorgAI\n{\nCurrent State=Patrol\n"
+        "Targeting=CBorgSetClosestTarget\n{\nValid Targets=Decoy\nVision Cone=90\nMax Distance=300\n}\n"
+        "Patrol=CBorgStatePatrol\n{\nPatrol AI=CPatrolAreaAI\n{\nRadius=60\n}\n}\n"
+        "Alert=CBorgStateAlert\n{\nAlert Time=0.5\n}\n"
+        "Attack=CBorgStateAttack\n{\nStart Action=CPainAction\n{\nHit Points=12000\nDamage Type=Unavoidable\n"
+        "Target=Scientist\n}\n}\n}\n}\n",
+        ai));
+    screen.runAction(&ai);
+    CHECK(screen.enemies().size() == 1 && screen.enemies()[0].part == captain);
+    run(30000);
+    CHECK(screen.map().parts[scientist].sequence == "Dead" || screen.map().parts[scientist].sequence == "Death");
+    CHECK(screen.enemies()[0].aiRemoved);
+    // The rack used on him: his process, Slovaak in its radius, done.
+    Surface surface;
+    surface.create(200, 200, PixelFormat::kRGBA32);
+    screen.moveCamera(screen.enemies()[0].x, screen.enemies()[0].y);
+    screen.draw(surface, now);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::chooseItem(0, 0));
+    CHECK(screen.apply(Command::useItem(screen.enemies()[0].x, screen.enemies()[0].y)));
+    run(now + 2000);
+    CHECK(screen.melded() == -1 && screen.partState(index("Melded")).active);
 }
 
 void testTeamBar() {
@@ -5376,6 +5468,7 @@ static const reluva::test::Suite
                {"overload", [](const std::filesystem::path &) { testOverload(); }},
                {"throw range", [](const std::filesystem::path &) { testThrowRange(); }},
                {"meld", [](const std::filesystem::path &) { testMeld(); }},
+               {"rogue captain", [](const std::filesystem::path &) { testRogueCaptain(); }},
                {"maps", [](const std::filesystem::path &) { testMaps(); }},
                {"interface", [](const std::filesystem::path &) { testInterface(); }},
                {"warp", [](const std::filesystem::path &) { testWarp(); }},

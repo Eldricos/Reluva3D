@@ -69,73 +69,78 @@ float wrap(float a) {
 } // namespace
 
 void MapScreen::setupEnemies() {
-    for (size_t i = 0; i < _map.parts.size(); ++i) {
-        const MapPart &p = _map.parts[i];
-        if (p.model.empty())
-            continue;
-        for (const TextObject *ai : p.activities)
-            if (ai->className == "CBorgAI") {
-                // Its categories, its model's Default Entity's where the
-                // map leaves them out, Enemy without either (inferred).
-                if (p.category.empty()) {
-                    const BinaryObject *model = modelObject(p.model);
-                    const TextObject *entity = model ? model->object.object("Default Entity") : nullptr;
-                    _map.parts[i].category = entity ? readText(entity, "Category") : std::string();
-                    if (_map.parts[i].category.empty())
-                        _map.parts[i].category = "Enemy";
+    for (size_t i = 0; i < _map.parts.size(); ++i)
+        if (!_map.parts[i].model.empty())
+            for (const TextObject *ai : _map.parts[i].activities)
+                if (ai->className == "CBorgAI") {
+                    addEnemy(i, ai);
+                    break;
                 }
-                if (p.deathType.empty() || p.deathType == "!None") {
-                    const BinaryObject *model = modelObject(p.model);
-                    const TextObject *entity = model ? model->object.object("Default Entity") : nullptr;
-                    if (entity)
-                        _map.parts[i].deathType = readText(entity, "Default Death Type");
-                }
-                Enemy e;
-                e.part = i;
-                e.settled = _map.parts[i].settled;
-                e.ai = ai;
-                e.x = p.x;
-                e.y = p.y;
-                e.angle = p.angle;
-                e.state = stateKey(readText(ai, "Current State"));
-                // Home is where it began: a map's Start Position is 0, 0,
-                // set as the map begins (0x4347b1), to the middle of its
-                // shape, not where it stands.
-                const std::string start = readText(ai, "Start Position");
-                const auto [mx, my] = shapeMiddle(p.model);
-                if (std::sscanf(start.c_str(), "%f,%f", &e.homeX, &e.homeY) != 2 ||
-                    (e.homeX == 0.0f && e.homeY == 0.0f)) {
-                    e.homeX = p.x;
-                    e.homeY = p.y;
-                } else {
-                    e.homeX -= mx;
-                    e.homeY -= my;
-                }
-                e.homeAngle = number(p.object, "Start FacingAngle", p.angle);
-                // A map's patrol starts its count as it begins (inferred); a
-                // saved game's goes on with what was left, its How long have
-                // Patrolled counting down (0x429813).
-                const TextObject *patrol = ai->object("Patrol");
-                e.patrolLeft = number(patrol, _map.viewCorner ? "How long have Patrolled" : "Time to Patrol", -1.0f);
-                const TextObject *recharge = ai->object("Recharge");
-                // Its Current Recharge Time is what's left of its Time To
-                // Recharge (0x427e5a).
-                if (_map.viewCorner && number(recharge, "Time To Recharge", -1.0f) >= 0.0f)
-                    e.recharge = std::max(0.0f, number(recharge, "Time To Recharge") -
-                                                    number(recharge, "Current Recharge Time"));
-                // Killed before a save: lying dead, long past its fall.
-                if (e.state == stateKey("Dead"))
-                    e.dead = kLongDead;
-                const TextObject *targeting = ai->object("Targeting");
-                e.validTargets = targeting ? readText(targeting, "Valid Targets") : std::string("Player,Team Member");
-                for (const TextObject *other : p.activities)
-                    if (other->className == "CShieldAI")
-                        e.shield = other;
-                _enemyOfPart[i] = _enemies.size();
-                _enemies.push_back(std::move(e));
-                break;
-            }
+}
+
+void MapScreen::addEnemy(size_t i, const TextObject *ai) {
+    const MapPart &p = _map.parts[i];
+    // Its categories, its model's Default Entity's where the
+    // map leaves them out, Enemy without either (inferred).
+    if (p.category.empty()) {
+        const BinaryObject *model = modelObject(p.model);
+        const TextObject *entity = model ? model->object.object("Default Entity") : nullptr;
+        _map.parts[i].category = entity ? readText(entity, "Category") : std::string();
+        if (_map.parts[i].category.empty())
+            _map.parts[i].category = "Enemy";
     }
+    if (p.deathType.empty() || p.deathType == "!None") {
+        const BinaryObject *model = modelObject(p.model);
+        const TextObject *entity = model ? model->object.object("Default Entity") : nullptr;
+        if (entity)
+            _map.parts[i].deathType = readText(entity, "Default Death Type");
+    }
+    Enemy e;
+    e.part = i;
+    e.settled = _map.parts[i].settled;
+    e.ai = ai;
+    e.x = p.x;
+    e.y = p.y;
+    e.angle = p.angle;
+    e.state = stateKey(readText(ai, "Current State"));
+    // Home is where it began: a map's Start Position is 0, 0,
+    // set as the map begins (0x4347b1), to the middle of its
+    // shape, not where it stands.
+    const std::string start = readText(ai, "Start Position");
+    const auto [mx, my] = shapeMiddle(p.model);
+    if (std::sscanf(start.c_str(), "%f,%f", &e.homeX, &e.homeY) != 2 || (e.homeX == 0.0f && e.homeY == 0.0f)) {
+        e.homeX = p.x;
+        e.homeY = p.y;
+    } else {
+        e.homeX -= mx;
+        e.homeY -= my;
+    }
+    e.homeAngle = number(p.object, "Start FacingAngle", p.angle);
+    // A map's patrol starts its count as it begins (inferred); a
+    // saved game's goes on with what was left, its How long have
+    // Patrolled counting down (0x429813).
+    const TextObject *patrol = ai->object("Patrol");
+    e.patrolLeft = number(patrol, _map.viewCorner ? "How long have Patrolled" : "Time to Patrol", -1.0f);
+    const TextObject *recharge = ai->object("Recharge");
+    // Its Current Recharge Time is what's left of its Time To
+    // Recharge (0x427e5a).
+    if (_map.viewCorner && number(recharge, "Time To Recharge", -1.0f) >= 0.0f)
+        e.recharge = std::max(0.0f, number(recharge, "Time To Recharge") - number(recharge, "Current Recharge Time"));
+    // Killed before a save: lying dead, long past its fall.
+    if (e.state == stateKey("Dead"))
+        e.dead = kLongDead;
+    const TextObject *targeting = ai->object("Targeting");
+    e.validTargets = targeting ? readText(targeting, "Valid Targets") : std::string("Player,Team Member");
+    for (const TextObject *other : p.activities)
+        if (other->className == "CShieldAI")
+            e.shield = other;
+    _enemyOfPart[i] = _enemies.size();
+    _enemies.push_back(std::move(e));
+}
+
+const TextObject *MapScreen::sightOf(const Enemy &e) {
+    const TextObject *targeting = e.ai ? e.ai->object("Targeting") : nullptr;
+    return targeting ? targeting : e.ai;
 }
 
 bool MapScreen::seesPoint(const Enemy &e, float x, float y) const {
@@ -146,10 +151,10 @@ bool MapScreen::seesPoint(const Enemy &e, float x, float y) const {
     // test of its own).
     const float dx = x - e.x;
     const float dy = y - e.y;
-    const float reach = number(e.ai, "Max Distance", kSightDefault);
+    const float reach = number(sightOf(e), "Max Distance", kSightDefault);
     if (dx * dx + dy * dy >= reach * reach)
         return false;
-    const float half = number(e.ai, "Vision Cone", 125.0f) / 2.0f * kPi / 180.0f;
+    const float half = number(sightOf(e), "Vision Cone", 125.0f) / 2.0f * kPi / 180.0f;
     if (half > 0.0f && half < kPi && std::abs(wrap(angleOf(dx, dy) - e.angle)) > half)
         return false;
     return clearSight(e.x, e.y, x, y);
@@ -168,7 +173,7 @@ bool MapScreen::sees(const Enemy &e, const Officer &o) const {
 bool MapScreen::inView(const Enemy &e, const Officer &o) const {
     if (o.opacity <= kSeenOpacity)
         return false;
-    const float half = number(e.ai, "Vision Cone", 125.0f) / 2.0f * kPi / 180.0f;
+    const float half = number(sightOf(e), "Vision Cone", 125.0f) / 2.0f * kPi / 180.0f;
     if (half > 0.0f && half < kPi && std::abs(wrap(angleOf(o.x - e.x, o.y - e.y) - e.angle)) > half)
         return false;
     return clearSight(e.x, e.y, o.x, o.y);
@@ -454,6 +459,57 @@ bool MapScreen::runAI(Enemy &e, const TextObject *ai, float seconds) {
     if (kind == "CActionAI") {
         runAction(ai->object("Action"), -1, int(e.part));
         return true;
+    }
+    if (kind == "CPatrolAreaAI" || kind == "CPatrolAnAreaAI") {
+        // To a point a random distance within its Radius from where it
+        // stands, at a random angle, its up and down by 0.7128 (0x531890);
+        // there, another; it's never done (0x5317e0). A point it can't
+        // walk to is tried again, five times, then a second later
+        // (0x531977). CPatrolAnAreaAI's are about its HomePos (inferred:
+        // one it can't walk to is one the move's start, 0x4493a0, finds no
+        // way to).
+        const auto pick = [&] {
+            float cx = e.x;
+            float cy = e.y;
+            if (kind == "CPatrolAnAreaAI" && std::sscanf(readText(ai, "HomePos").c_str(), "%f,%f", &cx, &cy) != 2) {
+                cx = e.homeX;
+                cy = e.homeY;
+            }
+            const auto unit = [this] {
+                _random = _random * 1103515245u + 12345u;
+                return float((_random >> 16) & 0x7fff) / 32768.0f;
+            };
+            for (int tries = 0; tries < 5; ++tries) {
+                const float distance = unit() * number(ai, "Radius");
+                const float angle = unit() * 2.0f * kPi;
+                const float x = cx + std::cos(angle) * distance;
+                const float y = cy + std::sin(angle) * distance * kPatrolYToX;
+                if (auto way = route(e, x, y, false); !way.empty()) {
+                    p.points = std::move(way);
+                    p.time = 0.0f;
+                    return;
+                }
+            }
+            p.points.clear();
+            p.time = 1.0f;
+        };
+        if (!p.begun) {
+            p.begun = true;
+            pick();
+        }
+        if (p.points.empty()) {
+            p.time -= seconds;
+            if (p.time <= 0.0f)
+                pick();
+            return false;
+        }
+        if (walkTo(e, p.points[0].first, p.points[0].second, number(ai->object("Moving"), "Play Ratio", 1.0f),
+                   seconds)) {
+            p.points.erase(p.points.begin());
+            if (p.points.empty())
+                pick();
+        }
+        return false;
     }
     // The rest (going home, waiting at random...) aren't there yet: done
     // at once.
@@ -743,6 +799,7 @@ bool MapScreen::runEnemyAction(const TextObject *action, int instigator, int tri
                 e->beforeInactive = e->state;
                 e->target = -1;
                 e->foe = -1;
+                e->foePart = -1;
                 e->route.clear();
                 e->walking = false;
                 setState(*e, "Inactive");
@@ -760,6 +817,7 @@ bool MapScreen::runEnemyAction(const TextObject *action, int instigator, int tri
         for (Enemy *e : enemiesNamed("Target")) {
             e->target = -1;
             e->foe = -1;
+            e->foePart = -1;
             e->route.clear();
             if (state == "Investigate")
                 investigate(*e, e->x, e->y);
@@ -905,13 +963,17 @@ bool MapScreen::runEnemyAction(const TextObject *action, int instigator, int tri
     return true;
 }
 
-void MapScreen::updateEnemies(float seconds) {
+void MapScreen::updateEnemies(float seconds, bool held) {
     // The dead bodies on the map now, of category Dead Bodies.
     std::vector<size_t> bodies;
     for (size_t part = 0; part < _map.parts.size(); ++part)
         if (!_map.parts[part].category.empty() && inCategory(_map.parts[part].category, "Dead Bodies"))
             bodies.push_back(part);
     for (Enemy &e : _enemies) {
+        if (!held)
+            e.unheld = false;
+        if (held && !e.unheld)
+            continue;
         e.walking = false;
         e.running = false;
         // One taken over has no mind of its own (updateMeld).
@@ -920,7 +982,7 @@ void MapScreen::updateEnemies(float seconds) {
         const PartState &state = _partStates[e.part];
         if (!state.active || state.deleted || e.down() || e.aiRemoved)
             continue;
-        // Beaming away, it does nothing.
+        // Beaming in or away, it does nothing.
         if (std::any_of(_warping.begin(), _warping.end(), [&](const Warp &w) { return w.part == e.part; }))
             continue;
         // Held to a task (a stasis field's, an EM pulse's wait), it does
@@ -1145,7 +1207,7 @@ void MapScreen::updateEnemies(float seconds) {
             // Further than its Max Distance it pursues them, at its Pursue's
             // pace, till they're within it again, then attacks (0x42b069,
             // 0x42ba78); one holding a retreat's place stays (inferred).
-            const float sight = number(e.ai, "Max Distance", kSightDefault);
+            const float sight = number(sightOf(e), "Max Distance", kSightDefault);
             const float distance = std::hypot(o.x - e.x, o.y - e.y);
             if (e.state == "Attack" && distance > sight && !e.retreated) {
                 setState(e, "Pursue");
@@ -1267,17 +1329,20 @@ bool MapScreen::fightFoe(size_t self, float seconds) {
     // As one after an officer, by the same rules: the nearest other enemy
     // whose category its Valid Targets name seen from patrol (Mission 01's
     // freed Klingons, Electronic Equipment themselves, after the
-    // Romulans), alerted for its Alert Time, then shot at in its weapon's
-    // range, gone after out of it, and given up out of sight a while; one
-    // shot back whose Valid Targets name the shooter (inferred: the
-    // program's target finder looks among all of a Valid Targets', 0x4fe710).
+    // Romulans), or other character (Mission 02's brig scientist, a
+    // Decoy, by Jurai), alerted for its Alert Time, then shot at in its
+    // weapon's range, gone after out of it, and given up out of sight a
+    // while; one shot back whose Valid Targets name the shooter (inferred:
+    // the program's target finder looks among all of a Valid Targets',
+    // 0x4fe710).
     Enemy &e = _enemies[self];
-    if (e.foe < 0) {
+    if (e.foe < 0 && e.foePart < 0) {
         const bool calm =
             e.state == "Patrol" || e.state == "Investigate" || e.state == "Recharge" || e.state == "DoSomething";
         if (!calm || !_teamShown)
             return false;
         int best = -1;
+        int bestPart = -1;
         float bestDistance = 0.0f;
         for (size_t j = 0; j < _enemies.size(); ++j) {
             const Enemy &f = _enemies[j];
@@ -1289,32 +1354,57 @@ bool MapScreen::fightFoe(size_t self, float seconds) {
                 bestDistance = distance;
             }
         }
-        if (best < 0)
+        for (size_t part = 0; part < _map.parts.size(); ++part) {
+            const MapPart &f = _map.parts[part];
+            if (!characterStanding(part) || !inCategory(f.category, e.validTargets))
+                continue;
+            const float distance = std::hypot(f.x - e.x, f.y - e.y);
+            if (seesPoint(e, f.x, f.y) && ((best < 0 && bestPart < 0) || distance < bestDistance)) {
+                best = -1;
+                bestPart = int(part);
+                bestDistance = distance;
+            }
+        }
+        if (best < 0 && bestPart < 0)
             return false;
         e.foe = best;
+        e.foePart = bestPart;
         e.unseen = 0.0f;
         e.route.clear();
         setState(e, "Alert");
         return true;
     }
-    Enemy &f = _enemies[size_t(e.foe)];
-    const bool seen = f.alive() && shown(f.part) && seesPoint(e, f.x, f.y);
+    float fx = 0.0f;
+    float fy = 0.0f;
+    bool alive = false;
+    if (e.foe >= 0) {
+        const Enemy &f = _enemies[size_t(e.foe)];
+        fx = f.x;
+        fy = f.y;
+        alive = f.alive() && shown(f.part);
+    } else {
+        fx = _map.parts[size_t(e.foePart)].x;
+        fy = _map.parts[size_t(e.foePart)].y;
+        alive = characterStanding(size_t(e.foePart));
+    }
+    const bool seen = alive && seesPoint(e, fx, fy);
     e.unseen = seen ? 0.0f : e.unseen + seconds;
-    if (!f.alive() || !shown(f.part) || e.unseen > kForgetAfter) {
+    if (!alive || e.unseen > kForgetAfter) {
         e.foe = -1;
+        e.foePart = -1;
         setState(e, "Patrol");
         return true;
     }
-    const float toward = angleOf(f.x - e.x, f.y - e.y);
+    const float toward = angleOf(fx - e.x, fy - e.y);
     turnTo(e, toward, kTurnSpeed, seconds);
     const TextObject *alert = e.ai->object("Alert");
     if (e.state == "Alert" && e.stateTime >= number(alert, "Alert Time", 2.0f))
         setState(e, "Attack");
     if (e.state != "Attack" || !e.weapon || !seen)
         return true;
-    const float distance = std::hypot(f.x - e.x, f.y - e.y);
+    const float distance = std::hypot(fx - e.x, fy - e.y);
     if (distance > e.weapon->range) {
-        walkTo(e, f.x, f.y, 1.0f, seconds, runs(e, "Pursue"));
+        walkTo(e, fx, fy, 1.0f, seconds, runs(e, "Pursue"));
         return true;
     }
     e.walking = false;
@@ -1325,12 +1415,19 @@ bool MapScreen::fightFoe(size_t self, float seconds) {
     e.reload = e.weapon->reuseDelay;
     shootAhead(e);
     e.shooting = 1e-6f;
-    const size_t victim = size_t(e.foe);
     const int shooter = kEnemyInstigator - int(self);
+    if (e.foePart >= 0) {
+        if (e.weapon->dischargeAction == "CStrikeTargetAction")
+            hurtCharacter(size_t(e.foePart), e.stuns ? 0.0f : e.weapon->weaponDamage, shooter);
+        else
+            fireBolt(*e.weapon, e.x, e.y, fx, fy, shooter, shooter, e.stuns);
+        return true;
+    }
+    const size_t victim = size_t(e.foe);
     if (e.weapon->dischargeAction == "CStrikeTargetAction")
         hurtEnemy(victim, *e.weapon, shooter, e.stuns);
     else
-        fireBolt(*e.weapon, e.x, e.y, f.x, f.y, shooter, shooter, e.stuns);
+        fireBolt(*e.weapon, e.x, e.y, fx, fy, shooter, shooter, e.stuns);
     Enemy &v = _enemies[victim];
     if (int(victim) != _melded && v.alive() && v.foe < 0 && v.target < 0 &&
         inCategory(_map.parts[e.part].category, v.validTargets)) {

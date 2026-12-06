@@ -121,15 +121,8 @@ void MapScreen::setupCombat() {
     // Damage, the hurt they've taken (+0x88: a hurt adds to it up to the
     // Hit Points, 0x495220). An enemy's weapon is in the inventory the map
     // gives it, or else its model's.
-    for (Enemy &e : _enemies) {
-        const MapPart &p = _map.parts[e.part];
-        const ModelInfo &info = modelInfo(p.model);
-        e.maxHealth = info.hitPoints > 0 ? float(info.hitPoints) : kDefaultHealth;
-        e.health = std::max(0.0f, e.maxHealth - p.damage);
-        e.weapon = weaponOf(p.inventory.empty() ? info.inventory : p.inventory);
-        // The map can set its weapon to stun (the Borg's guns).
-        e.stuns = p.stuns || (e.weapon && e.weapon->stuns);
-    }
+    for (Enemy &e : _enemies)
+        armEnemy(e);
     for (Officer &o : _officers) {
         const ModelInfo &info = modelInfo(_team[o.member].bodyModel);
         o.maxHealth = info.hitPoints > 0 ? float(info.hitPoints) : kDefaultHealth;
@@ -660,7 +653,55 @@ int MapScreen::firstOnStretch(float x0, float y0, float x1, float y1, int shoote
             if (d.fading < 0.0f && d.health > 0.0f && shown(d.part) && inCategory(p.category, "Decoy"))
                 consider(p.x, p.y, kPartTarget - int(d.part));
         }
+    // Another character standing: Mission 02's brig scientist.
+    for (size_t part = 0; part < _map.parts.size(); ++part)
+        if (kPartTarget - int(part) != shooter && characterStanding(part))
+            consider(_map.parts[part].x, _map.parts[part].y, kPartTarget - int(part));
     return best;
+}
+
+bool MapScreen::characterStanding(size_t part) const {
+    const MapPart &p = _map.parts[part];
+    if (p.model.empty() || !p.object || !shown(part) || _enemyOfPart.contains(part) || p.sequence == "Dead" ||
+        p.object->number("Has Hit Points").value_or(0.0) == 0.0 || p.category.empty())
+        return false;
+    for (const Deployed &d : _deployed)
+        if (d.part == part)
+            return false;
+    for (const Officer &o : _officers)
+        if (o.standIn == int(part))
+            return false;
+    const ModelInfo &info = modelInfo(p.model);
+    return p.damage < (info.hitPoints > 0 ? float(info.hitPoints) : kDefaultHealth);
+}
+
+void MapScreen::hurtCharacter(size_t part, float damage, int attacker) {
+    // Its hurt added to, up to its Hit Points (0x495220); there it dies as
+    // an enemy does: its Destroyed Action, its death type's behaviours,
+    // its Death played once, then Dead (inferred: its own AIs then stop).
+    if (!characterStanding(part) || damage <= 0.0f)
+        return;
+    MapPart &p = _map.parts[part];
+    const ModelInfo &info = modelInfo(p.model);
+    const float most = info.hitPoints > 0 ? float(info.hitPoints) : kDefaultHealth;
+    p.damage = std::min(most, p.damage + damage);
+    if (p.damage < most)
+        return;
+    _partStates[part].collideable = false;
+    playSequence(part, "Death", "Dead", nullptr, -1);
+    runAction(p.destroyedAction, attacker, int(part));
+    runDeathBehaviors(part, attacker);
+    partFell(part);
+}
+
+void MapScreen::armEnemy(Enemy &e) {
+    const MapPart &p = _map.parts[e.part];
+    const ModelInfo &info = modelInfo(p.model);
+    e.maxHealth = info.hitPoints > 0 ? float(info.hitPoints) : kDefaultHealth;
+    e.health = std::max(0.0f, e.maxHealth - p.damage);
+    e.weapon = weaponOf(p.inventory.empty() ? info.inventory : p.inventory);
+    // The map can set its weapon to stun (the Borg's guns).
+    e.stuns = p.stuns || (e.weapon && e.weapon->stuns);
 }
 
 void MapScreen::hitWith(int who, const ItemDefinition &weapon, int shooter, bool stun) {
@@ -668,6 +709,9 @@ void MapScreen::hitWith(int who, const ItemDefinition &weapon, int shooter, bool
         hurtOfficer(size_t(who), weapon, stun);
     else if (who <= kEnemyInstigator && size_t(kEnemyInstigator - who) < _enemies.size())
         hurtEnemy(size_t(kEnemyInstigator - who), weapon, shooter, stun);
+    else if (who <= kPartTarget && size_t(kPartTarget - who) < _map.parts.size() &&
+             characterStanding(size_t(kPartTarget - who)))
+        hurtCharacter(size_t(kPartTarget - who), stun ? 0.0f : weapon.weaponDamage * enhancement(shooter), shooter);
     else if (who <= kPartTarget && size_t(kPartTarget - who) < _map.parts.size())
         hurtDecoy(size_t(kPartTarget - who), weapon, shooter);
 }
@@ -803,16 +847,19 @@ void MapScreen::updateBolts(float seconds) {
         const bool beamOut =
             std::any_of(_beams.begin(), _beams.end(), [&](const Beam &beam) { return beam.id == bolt.beam; });
         bool done = bolt.head >= bolt.range && !beamOut;
+        // Where an officer, an enemy or another character met stands.
+        float hx = x1;
+        float hy = y1;
+        if (hit >= 0) {
+            hx = _officers[size_t(hit)].x;
+            hy = _officers[size_t(hit)].y;
+        } else if (hit <= kPartTarget) {
+            placeOf(size_t(kPartTarget - hit), hx, hy);
+        } else if (hit != kNobody) {
+            hx = _enemies[size_t(kEnemyInstigator - hit)].x;
+            hy = _enemies[size_t(kEnemyInstigator - hit)].y;
+        }
         if (hit != kNobody) {
-            float hx = 0.0f;
-            float hy = 0.0f;
-            if (hit >= 0) {
-                hx = _officers[size_t(hit)].x;
-                hy = _officers[size_t(hit)].y;
-            } else {
-                hx = _enemies[size_t(kEnemyInstigator - hit)].x;
-                hy = _enemies[size_t(kEnemyInstigator - hit)].y;
-            }
             // A beam's Ending Flash shows on its head (0x535e6e); else one
             // where it meets them.
             bool onBeam = false;
@@ -832,13 +879,9 @@ void MapScreen::updateBolts(float seconds) {
         }
         if (done) {
             // Its beam's head stops there (0x535e5c).
-            const float ex = hit >= 0 ? _officers[size_t(hit)].x
-                                      : (hit != kNobody ? _enemies[size_t(kEnemyInstigator - hit)].x : x1);
-            const float ey = hit >= 0 ? _officers[size_t(hit)].y
-                                      : (hit != kNobody ? _enemies[size_t(kEnemyInstigator - hit)].y : y1);
             for (Beam &beam : _beams)
                 if (beam.id == bolt.beam)
-                    beam.reach = std::max(0.0f, (ex - beam.sx) * beam.ux + (ey - beam.lift - beam.sy) * beam.uy);
+                    beam.reach = std::max(0.0f, (hx - beam.sx) * beam.ux + (hy - beam.lift - beam.sy) * beam.uy);
             _bolts.erase(_bolts.begin() + ptrdiff_t(i));
         } else
             ++i;

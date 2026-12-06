@@ -607,6 +607,14 @@ void MapScreen::collided(size_t part, int instigator, bool particle) {
 void MapScreen::giveAI(size_t part, const TextObject *ai) {
     _map.parts[part].activities.push_back(ai);
     addTrigger(part, ai);
+    // A character given an enemy's AI is one from then: Mission 02's
+    // Jurai, set on the brig's scientist (inferred: as the program has
+    // every character's AIs run alike).
+    if (ai->className == "CBorgAI" && !_map.parts[part].model.empty() && !_enemyOfPart.contains(part)) {
+        addEnemy(part, ai);
+        armEnemy(_enemies.back());
+        _enemies.back().unheld = !_scripts.empty() && _scripts.front().holdsActors;
+    }
     // A temporary task playing a sequence once plays it, held at its end
     // (a hostage laid out, "dead"; inferred).
     if (ai->className != "CTemporaryTaskAI")
@@ -775,6 +783,31 @@ void MapScreen::runAction(const TextObject *action, int instigator, int trigger)
                     h.count = std::max(0, h.count - int(action->integer("Count").value_or(1)));
                     break;
                 }
+    } else if (kind == "CPainAction") {
+        // Its Sound, and its Target hurt by its Hit Points of its Damage
+        // Type, for the instigator, by the character's own hurt (0x4cc4d0,
+        // its vtable's +0x174): an officer as by a weapon (inferred).
+        if (_mixer)
+            if (auto sound = gameSound(_data, readText(action, "Sound")))
+                _mixer->play(sound, audio::SoundType::kEffects);
+        ItemDefinition pain;
+        pain.weaponDamage = number(action, "Hit Points");
+        pain.damageType = readText(action, "Damage Type");
+        const std::string names = readText(action, "Target");
+        const int who = whoNamed(names, instigator, trigger);
+        if (who >= 0 && size_t(who) < _officers.size()) {
+            hurtOfficer(size_t(who), pain, false);
+        } else if (lower(trim(names)) == "$instigator") {
+            if (who <= kEnemyInstigator && size_t(kEnemyInstigator - who) < _enemies.size())
+                hurtEnemy(size_t(kEnemyInstigator - who), pain, instigator, false);
+        } else {
+            for (size_t part : targets("Target")) {
+                if (const auto e = _enemyOfPart.find(part); e != _enemyOfPart.end())
+                    hurtEnemy(e->second, pain, instigator, false);
+                else
+                    hurtCharacter(part, pain.weaponDamage, instigator);
+            }
+        }
     } else if (kind == "CRemoveAIAction") {
         // Its AI, a class's name, taken from its Target Name: a trigger
         // stops (inferred: all of that class).
@@ -867,7 +900,13 @@ void MapScreen::runAction(const TextObject *action, int instigator, int trigger)
                 _mixer->play(sound, audio::SoundType::kEffects);
     } else if (kind == "CAddCameraScriptAction") {
         if (const TextObject *manager = action->object("Script")) {
-            const auto more = readCameraScripts(*manager);
+            // Its steps' actions are run as its own was: Mission 02's brig
+            // scene has the officer who hacked the console speak.
+            auto more = readCameraScripts(*manager);
+            for (CameraScript &step : more) {
+                step.instigator = instigator;
+                step.trigger = trigger;
+            }
             _scripts.insert(_scripts.end(), more.begin(), more.end());
         }
     }

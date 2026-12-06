@@ -1310,7 +1310,7 @@ void MapScreen::playScripts(float seconds) {
             _scriptWaiting = true;
             _waitLeft = s.timeToWait;
             const TextObject *action = s.action;
-            runAction(action); // may add scripts: `s` isn't used after
+            runAction(action, s.instigator, s.trigger); // may add scripts: `s` isn't used after
         }
         return;
     }
@@ -1330,6 +1330,13 @@ void MapScreen::playScriptsFirst(std::vector<CameraScript> steps) {
     if (steps.empty())
         return;
     steps.front().map.clear();
+    // An officer is the same one on every map; a part or an enemy is the
+    // other map's, and isn't here.
+    for (CameraScript &step : steps) {
+        step.trigger = -1;
+        if (step.instigator < 0)
+            step.instigator = kNobody;
+    }
     _scripts.insert(_scripts.begin(), steps.begin(), steps.end());
     _scriptBegun = false;
 }
@@ -1370,7 +1377,7 @@ bool MapScreen::skipScript() {
         const auto [px, py] = partMiddle(where.front());
         moveCamera(px, py);
     }
-    runAction(step.action);
+    runAction(step.action, step.instigator, step.trigger);
     return true;
 }
 
@@ -1414,17 +1421,17 @@ void MapScreen::update(uint64_t now) {
     // A script whose manager has Pause Actors tells every character on the
     // maps to stop as it starts (a CPauseActorMessage, 0x478246, 0x5ca760)
     // and to go on as it ends (0x4780f5): they neither walk nor act nor
-    // shoot meanwhile. One with Pause Game stops the game (0x47822b),
-    // here as that (inferred: what the game's stopping leaves going isn't
-    // traced).
+    // shoot meanwhile; one made an enemy since wasn't told (Mission 02's
+    // Jurai shoots in the brig's movie). One with Pause Game stops the
+    // game (0x47822b), here as that (inferred: what the game's stopping
+    // leaves going isn't traced).
     const bool held = !_scripts.empty() && _scripts.front().holdsActors;
     for (Officer &o : _officers)
         if (o.held <= 0.0f && !held)
             walk(o, seconds);
     // The triggers see where everyone has got to.
     updateNoises(seconds);
-    if (!held)
-        updateEnemies(seconds);
+    updateEnemies(seconds, held);
     updateMeld(seconds);
     updateEmitters(seconds);
     if (!held)
@@ -2128,7 +2135,7 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
         look.x = int(std::lround(e ? e->x : p.x)) - left;
         look.y = int(std::lround(standY)) - top;
         look.lift = p.renderingHeight;
-        // Beamed away, it fades as it goes (inferred).
+        // Beamed in or away, it fades (inferred).
         look.shown = int(std::lround(255.0f * warpShown(i) * deathShown(i)));
         const float sortY = standY + float(modelInfo(p.model).sortingY);
         const Animation::Picture *picture = body.frame(look.frame, look.direction);
@@ -2243,7 +2250,7 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
                                   piece.clipLeft == INT_MIN ? INT_MIN : piece.clipLeft + left,
                                   piece.clipRight == INT_MAX ? INT_MAX : piece.clipRight + left});
         };
-        // Beamed away, its pictures under the warp's noise (0x563f80).
+        // Beamed in or away, its pictures under the warp's noise (0x563f80).
         std::string effect;
         float amount = 0.0f;
         for (const Warp &w : _warping)
@@ -2295,7 +2302,7 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
         if (b.hit)
             flash(b.hitFlash, b.x1, b.y1);
     }
-    // The parts beamed away, their Warp Overlay Effect over them: its frames
+    // The parts beamed in or away, their Warp Overlay Effect over them: its frames
     // a direction's worth after another, for Num Rotations directions; the
     // direction the figure faces, when its own has as many, else the first;
     // its frames played over the warp's time, raised by its Overlay YOffset

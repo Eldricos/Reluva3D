@@ -129,6 +129,13 @@ bool MapScreen::useItem(float x, float y) {
     const ItemDefinition *def = itemOf(o);
     if (!def || o.down() || o.items[size_t(o.item)].count == 0)
         return false;
+    // A part's own process of the item's Process Type comes before the
+    // item's own use, as its cursor does (0x43d1be): Mission 02's meld with
+    // Jurai, an Item use needing the Psychic Rack, not a taking over
+    // (inferred: one the officer can't take, the item's own use).
+    if (const int part = partAt(x, y);
+        part >= 0 && !def->processType.empty() && processOfType(size_t(part), def->processType) && startProcess(x, y))
+        return true;
     // The Psychic Rack on an enemy: one it can't take over, its Fail Sound
     // (0x5d5304); else taken over, walked into range first.
     if (def->psyche) {

@@ -413,16 +413,17 @@ bool MapScreen::runGadgetAction(const TextObject *action, int instigator, int tr
             e.aiDone = true;
         }
     } else if (kind == "CAddEffectAction") {
-        // Its Warp Sound; one that's Delete When Finished beams away over
-        // its Warp Time, fading, and is gone: a part, or an enemy (the
-        // alarms' $Instigator, 330 in the maps), held still meanwhile
-        // (inferred: its warp effect's dissolving isn't drawn, nor officers
-        // beamed; its overlay is).
+        // Its Warp Sound, and its warp on a part, or an enemy (the alarms'
+        // $Instigator, 330 in the maps), held still meanwhile: the warp
+        // makes it Visible as it starts (0x583984), so Mission 02's Jurai,
+        // hidden, beams in; one that's Delete When Finished is gone after
+        // (inferred: its warp effect's dissolving isn't drawn, nor
+        // officers beamed; its overlay is).
         if (_mixer)
             if (auto sound = gameSound(_data, readText(action, "Warp Sound")))
                 _mixer->play(sound, audio::SoundType::kEffects);
         const TextObject *behavior = action->object("Warp Behavior");
-        if (flag(behavior, "Delete When Finished")) {
+        if (behavior) {
             const float time = std::max(0.01f, number(behavior, "Warp Time", 1.75f));
             const std::string name = readText(action, "Who To Warp");
             std::vector<size_t> parts;
@@ -434,11 +435,12 @@ bool MapScreen::runGadgetAction(const TextObject *action, int instigator, int tr
             for (size_t part : parts)
                 if (std::none_of(_warping.begin(), _warping.end(), [&](const Warp &w) { return w.part == part; })) {
                     const TextObject *overlay = behavior->object("Warp Overlay Effect");
-                    _warping.push_back({part, time, time, readText(overlay, "Overlay Effect"),
-                                        int(number(overlay, "Overlay YOffset")),
-                                        std::max(1, int(number(behavior, "Num Rotations", 4.0f))),
-                                        readText(behavior->object("Warp Effect"), "Warp Effect"),
-                                        flag(behavior, "Fade In"), flag(behavior, "Warp In")});
+                    _partStates[part].visible = true;
+                    _warping.push_back(
+                        {part, time, time, readText(overlay, "Overlay Effect"), int(number(overlay, "Overlay YOffset")),
+                         std::max(1, int(number(behavior, "Num Rotations", 4.0f))),
+                         readText(behavior->object("Warp Effect"), "Warp Effect"), flag(behavior, "Fade In"),
+                         flag(behavior, "Warp In"), flag(behavior, "Delete When Finished")});
                 }
         }
     } else if (kind == "COpenDoorAction" || kind == "CCloseDoorAction") {
@@ -756,8 +758,12 @@ void MapScreen::updateDeployed(float seconds) {
     }
     for (Warp &w : _warping) {
         w.left -= seconds;
-        if (w.left <= 0.0f)
+        // One faded out, not deleted, is left unseen (0x583ad0) (inferred:
+        // as hidden, its shown amount at 0 not kept apart from Visible).
+        if (w.left <= 0.0f && w.remove)
             _partStates[w.part].deleted = true;
+        else if (w.left <= 0.0f && w.fadeIn && !w.warpIn)
+            _partStates[w.part].visible = false;
     }
     std::erase_if(_warping, [](const Warp &w) { return w.left <= 0.0f; });
     for (Officer &o : _officers)
