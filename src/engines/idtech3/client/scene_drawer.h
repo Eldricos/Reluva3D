@@ -123,6 +123,10 @@ public:
     // player's renderer has it (jk2sp.exe 0x474784); multiplayer's casts
     // from every model, as Quake III's (jk2mp.exe 0x477ecc).
     bool volumesNeedPlane = true;
+    // The volumes' sort, their stencil shadow shader's: Jedi Outcast's
+    // (jk2sp.exe 0x4802a9), or Quake III's 14 (stvoyHM.exe 0x468892,
+    // stvoy.exe 0x459604).
+    float volumeSort = 19;
     // This frame's light amplification goggles' fog (null: none), for the
     // views the program rendered with them on (View::laGoggles).
     void setGogglesFog(const ShaderCache::Fog *fog) {
@@ -285,7 +289,8 @@ private:
         bool fogged = false;
         gfx::Vec3 fogLow{};
         gfx::Vec3 fogHigh{};
-        float sort = 0; // its material's
+        bool polygon = false; // a polygon's bounds, picked by fogForBox's `touching`
+        float sort = 0;       // its material's
     };
     std::vector<Effect> _effects;
     std::vector<WorldEffectBatch> _worldEffects;
@@ -305,7 +310,7 @@ private:
     float _fovX = 90;      // and its field of view across (degrees)
     std::optional<ShaderCache::Fog> _gogglesFog;
     bool _goggles = false;                       // this view's
-    const WorldRenderer *_effectWorld = nullptr; // whose fogs models and effects are in (Raven's levels)
+    const WorldRenderer *_effectWorld = nullptr; // whose fogs models and effects are in
     gfx::Vec3 _forward{1, 0, 0};
     float _focal = 1;                  // the view's 1 / tan(half its height's angle)
     int _otherEntities = 0;            // entities not drawn (kinds not done yet)

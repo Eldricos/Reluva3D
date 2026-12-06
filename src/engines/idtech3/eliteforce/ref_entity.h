@@ -58,7 +58,8 @@ constexpr RefEntityLayout kRefEntityLayout = [] {
 // refuses 8 and up): a sprite facing the camera (2), Quake III's beam,
 // rail core, rail rings and lightning (3 to 6), a mirror's or portal's
 // camera (7). Its client game adds sprites, portals and, for beam
-// entities, beams (docs/engines/idtech3/games/stvef/systems/sp-interface.md).
+// entities, beams (docs/engines/idtech3/games/stvef/systems/sp-interface.md):
+// Quake III's tube, its colour by its skin number (0x463e78).
 constexpr RefEntityLayout kSpRefEntityLayout = [] {
     RefEntityLayout l;
     l.size = 152;
@@ -66,6 +67,7 @@ constexpr RefEntityLayout kSpRefEntityLayout = [] {
     l.rotation = 148;
     l.typeSprite = 2;
     l.typePortal = 7;
+    l.beamSkinColour = true;
     return l;
 }();
 

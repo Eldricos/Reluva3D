@@ -314,18 +314,17 @@ renderer (`stvoy.exe`) takes Quake III's kinds only:
   surfaces 2 to 6, and skips a portal (7); 1 is refused;
 - the back end (`0x4653c0`) draws 2 as a sprite (rotation read first,
   then radius, as Quake III's), 3 as Quake III's beam (`0x463d40`: a
-  plain triangle strip from the origin to the old origin, drawn with a
-  fixed colour, debug-like), 4 and 5 as the rail core and rings, 6 as
-  lightning.
+  tube of six sides, radius 4, from the origin to the old origin, added
+  to what's behind it (`GL_ONE GL_ONE`): red, but green for skin number
+  1 and (0.5, 0.5, 1) for 2, 0x463e78), 4 and 5 as the rail core and rings, 6 as lightning.
 
 What the client game adds (its 43 calls to `R_AddRefEntityToScene`):
 models; sprites (type 2, radius at 144, e.g. 10 or 14; at `0x2001ed8c`,
 `0x200280e2`, `0x2002cdd6`, `0x20034a74`); a portal's or mirror's camera
 (type 7, `0x2001f450`, as Quake III's `CG_Portal`); a beam (type 3,
 `0x2001d810`) for beam entities only. No rail or lightning was found.
-Reluva draws sprites and portals with this layout
-(`eliteforce/ref_entity.h`, `kSpRefEntityLayout`); the beam isn't drawn
-(the info line counts it among the entities not drawn).
+Reluva draws sprites, portals and the beam with this layout
+(`eliteforce/ref_entity.h`, `kSpRefEntityLayout`).
 
 ### The menus (`efuix86.dll`)
 

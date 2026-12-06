@@ -23,6 +23,16 @@ update the doc it comes from and remove it here.
   that curve again a ten-millionth of the way before the end. Whether
   the original prints it too isn't known.
 
+### Fog and shadows
+
+- **Models and effects in fog** pick their fog, and shaders their fog
+  pass, as the programs' code says
+  ([bsp.md](../../formats/bsp.md), Fog volumes), but no fogged model
+  has been compared with the original's screens.
+- **Shadow modes 2 and 3** (`cg_shadows`) are drawn as the programs'
+  code says ([shader.md](../../formats/shader.md)), but not compared with
+  the original's screens.
+
 ### The console
 
 - **Holomatch 1.1's version line** isn't known (no 1.1 `stvoyHM.exe` was

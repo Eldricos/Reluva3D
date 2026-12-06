@@ -119,7 +119,8 @@ same are stored once (kejim_post: 496,800 cells, 32,993 points). A point:
   volume does. The eye's fog (0x473230) is the first whose box holds the
   eye, if the level's contents there are fog *(confirmed)*. Reluva fogs
   models and effects so on Raven's maps; on Quake III's (Elite Force)
-  they're drawn unfogged, its own rule not yet read.
+  as its renderers do, the first fog overlapping
+  ([bsp.md](bsp.md), Fog volumes).
 
 ## In Reluva
 

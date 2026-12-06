@@ -123,7 +123,6 @@ void SpPlayPage::activate() {
     }
     _overlay.create(_frameW, _frameH, PixelFormat::kRGBA32);
     _shaders = std::make_unique<ShaderCache>(*_renderer, _ctx.files, _ctx.shaders);
-    _shaders->setRavenFogPasses(jedi());
     _world = std::make_unique<WorldRenderer>(*_renderer, *_shaders);
     _models = std::make_unique<ModelCache>(*_renderer, *_shaders, _ctx.files);
     applyVideoSettings(video, *_shaders, _world.get(), _models.get());
@@ -1696,8 +1695,15 @@ void SpPlayPage::update(uint64_t nowMs) {
     const float time = float(_clientTime) / 1000.0f;
     const auto drawStart = std::chrono::steady_clock::now();
     setGoggles();
-    if (_scene)
-        _scene->shadows = jedi() ? _cvars.integer("cg_shadows") : 0;
+    if (_scene) {
+        _scene->shadows = _cvars.integer("cg_shadows");
+        // stvoy.exe's are Quake III's: every model casts a volume
+        // (0x465e88 on).
+        if (!jedi()) {
+            _scene->volumesNeedPlane = false;
+            _scene->volumeSort = 14;
+        }
+    }
     if (_scene && _cvars.find("r_lodbias")) {
         _scene->boltDepth = 2 - _cvars.integer("r_lodbias");
         _scene->lodBias = _cvars.integer("r_lodbias");

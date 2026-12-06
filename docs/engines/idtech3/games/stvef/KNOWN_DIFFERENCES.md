@@ -202,33 +202,18 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ### Rendering
 
-- **Not drawn yet:**
-  - the engine's shadow modes 2 and 3 (`cg_shadows`, which Elite Force's
-    renderer reads as Quake III's `r_shadows`): stencil and projected
-    shadows, and the `projectionShadow` deform. Elite Force's menus don't
-    offer them; mode 1, the blob under each player, is drawn;
-  - single player's type 3 beam entity;
-  - `deformVertexes text*` and `GL_SRC_ALPHA_SATURATE` blending;
-  - autosprites on models (no model uses them).
-- **Fog on models and effects:** Elite Force's renderer's choice of a
-  model's or effect's fog, and of which shaders get a fog pass, isn't
-  read, so models and effects are drawn unfogged and every fogged
-  surface of the level gets a pass. Jedi Outcast's are done
-  ([rbsp.md](../../formats/rbsp.md),
-  [shader.md](../../formats/shader.md)).
-- **Drawn approximately:** `rgbGen lightingDiffuse` uses vertex colours, and
-  `alphaGen portal` and `entity` are opaque. See
+- **Not drawn:** `deformVertexes text*`, `GL_SRC_ALPHA_SATURATE`
+  blending and autosprites on models, which none of Elite Force's
+  shaders use on what they're drawn on (`reluva-tool idtech3
+  shader-check`).
+- **`rgbGen lightingDiffuse` on the level's surfaces** uses their vertex
+  colours; on models, as the original, their light. See
   [shader.md](../../formats/shader.md).
 - **1.0's single-player console** and its notify lines are drawn in
   Reluva's own small font over a plain dark band. 1.0's `stvoy.exe` is
   wrapped by its copy protection, so its version line can't be read;
   every other release's console is drawn as the original's
   ([console.md](systems/console.md)).
-
-### Holomatch and network play
-
-- **User info** is sent on connecting. The original also sends it whenever a
-  player setting changes.
 
 ## Additions outside the game
 

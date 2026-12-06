@@ -54,8 +54,8 @@ that name (`.tga`, else `.jpg`) multiplied by its lightmap.
 | stage | `animMap <fps> <image>...` | frames played at `fps` |
 | stage | `clampAnimMap`, `oneshotAnimMap` (Raven's, Jedi Outcast on) | as `animMap`, its images clamped; or played once from the shader's time, then held on the last |
 | stage | `blendFunc add\|filter\|blend` or `<src> <dst>` | `GL_ONE GL_ONE`, `GL_DST_COLOR GL_ZERO`, `GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA`, or explicit factors |
-| stage | `rgbGen identity\|identityLighting\|vertex\|exactVertex\|oneMinusVertex\|wave ...\|const ( r g b )\|entity\|oneMinusEntity` | the colour (lightingDiffuse uses the vertex colours for now) |
-| stage | `alphaGen vertex\|oneMinusVertex\|wave ...\|const <a>\|lightingSpecular` | the alpha (`portal`, `entity`: opaque for now). `lightingSpecular`, per vertex: the light reflected off the normal, dotted with the direction to the eye, to the 4th power, times 255 (cut to a whole number, at most 255; 0 when facing away); the light a model's own light direction, and for the level's surfaces from the point (-960, 1980, 96). So a stage added with `GL_SRC_ALPHA GL_ONE` is a highlight, not a coat over the whole model (jk2sp.exe 0x47ba00, jk2mp.exe 0x48b9a3) *(from the code)*; Galak's mech then bronze as in a recording of the original, not washed out grey *(confirmed)*. Quake III's, by the GPL source, always takes the point *(published)*; Elite Force's isn't traced, and is drawn as Jedi Outcast's |
+| stage | `rgbGen identity\|identityLighting\|vertex\|exactVertex\|oneMinusVertex\|wave ...\|const ( r g b )\|entity\|oneMinusEntity` | the colour (`lightingDiffuse`: a model's light, [md3.md](md3.md); on the level's surfaces, their vertex colours) |
+| stage | `alphaGen vertex\|oneMinusVertex\|wave ...\|const <a>\|lightingSpecular` | the alpha (`entity`: the entity's colour's alpha; `portal`: see Portals and mirrors below). `lightingSpecular`, per vertex: the light reflected off the normal, dotted with the direction to the eye, to the 4th power, times 255 (cut to a whole number, at most 255; 0 when facing away); the light a model's own light direction, and for the level's surfaces from the point (-960, 1980, 96). So a stage added with `GL_SRC_ALPHA GL_ONE` is a highlight, not a coat over the whole model (jk2sp.exe 0x47ba00, jk2mp.exe 0x48b9a3) *(from the code)*; Galak's mech then bronze as in a recording of the original, not washed out grey *(confirmed)*. Quake III's, by the GPL source, always takes the point *(published)*; Elite Force's isn't traced, and is drawn as Jedi Outcast's |
 | stage | `tcGen base\|lightmap\|environment\|vector ( ) ( )` | where texture coordinates come from |
 | stage | `tcMod scroll\|scale\|rotate\|stretch\|transform\|turb\|entityTranslate` | texture coordinate animation, in order |
 | stage | `alphaFunc GT0\|LT128\|GE128\|GE192`, `depthFunc`, `depthWrite`, `detail` | see above; `GE192` is Raven's (Jedi Outcast's grass sprites use it): alpha at least 0.75 (both programs parse it; jk2sp.exe 0x47da90 and 0x45c3ed) *(confirmed)* |
@@ -114,7 +114,8 @@ Read from the GPL Quake III Arena renderer (`tr_shader.c`,
   jk2mp.exe 0x48fe03): one sorting as opaque or before, drawn where the
   surface is (depth equal); else one with `surfaceparm fog`, drawn over
   it; any other (glass, glows, most effects) none *(confirmed)*. Elite
-  Force's choice isn't read; Reluva gives its shaders every pass.
+  Force's engines choose the same way, when a shader is made
+  (`stvoyHM.exe` 0x468361, `stvoy.exe` 0x4591c0) *(from the code)*.
 - **Pictures** (menus, the HUD): the two calls differ only for a name
   without a script. Registered with `R_RegisterShader`, its image keeps
   its mipmaps and texture detail and repeats; with
@@ -134,8 +135,10 @@ Read from the GPL Quake III Arena renderer (`tr_shader.c`,
 - **Portals and mirrors:** as the original's renderer. The view from a
   mirror's reflection, or a portal's camera, is drawn first inside the
   surface's shape (marked in the stencil) and clipped at its plane; then
-  the surface and the main view. See
-  [idtech3.md](../README.md) (Renderer).
+  the surface and the main view. A stage's `alphaGen portal <range>`
+  makes it see-through near and solid from that far off, and the view
+  through it is drawn only within that range *(published, the GPL
+  Quake III source)*. See [idtech3.md](../README.md) (Renderer).
 
 ## In Reluva
 
@@ -188,6 +191,19 @@ in the stencil's low six bits (up to 63, where the original's goes to
 before the volumes, and in a mirror's view darkens only inside its
 mark *(seen running in reluva-viewer: yavin_final's mirror shows the
 player shadowed; not compared with the original)*.
+
+Elite Force's renderers have Quake III's shadows, both modes drawn
+likewise. They read `cg_shadows` themselves (`stvoyHM.exe` 0x45402a,
+`stvoy.exe` 0x44495f; default 1), with no reset to 1. An MD3 or MDR
+model with no fog adds each surface whose shader sorts 3 again: in mode
+2, unless it's the player's own "personal" model or flagged 0x48 (no
+shadow, depth hack), with no shadow plane needed; in mode 3, when it's
+flagged 0x100 (`stvoyHM.exe` 0x478619 on, the MDR's 0x477b10 on;
+`stvoy.exe` 0x465e88 on). The volumes are built as above (0x479380:
+under 500 points, 32 edges a point, 512 units), their marker shader
+sorting 14 (0x468892; `stvoy.exe` 0x459604), and darkened by 0.6
+(0x4796d0). The deform is Quake III's, as Jedi Outcast's (0x4797e0)
+*(from the code)*; not compared with the original.
 
 `reluva-tool idtech3 shader-check <game folder>` lists
 what a game's scripts use that isn't handled, including directives the

@@ -1486,6 +1486,21 @@ static void testLevelFog() {
     CHECK(gc.r == 191 && gc.g == 107 && gc.b == 17);
     world.setGoggles(nullptr);
     CHECK(world.fogFor({50, 50, 50}, 10) == in && world.clearColor().r == 153);
+
+    // Quake III's levels (Elite Force's): the first fog the sphere's box
+    // overlaps, wherever the eye is; a polygon's bounds only touching one
+    // are in it.
+    Bsp q3 = bsp;
+    q3.raven = false;
+    q3.fogs = {{"water", 0, -1}, {"level", 0, -1}};
+    WorldRenderer q3World(r, shaders);
+    CHECK(!q3World.load(q3, library));
+    q3World.setView(0, {500, 500, 500}, {}, gfx::identity());
+    const ShaderCache::Fog *first = q3World.fogFor({95, 50, 50}, 10);
+    CHECK(first && first->color[0] == 0.1f);
+    CHECK(q3World.fogFor({110, 50, 50}, 10) == nullptr);
+    CHECK(q3World.fogForBox({100, 40, 40}, {120, 60, 60}, true) == first);
+    CHECK(q3World.fogFor({300, 50, 50}, 10) == nullptr);
 }
 
 static void testLightStyles() {

@@ -16,9 +16,8 @@ namespace reluva::idtech3 {
 
 namespace {
 constexpr float kPi = 3.14159265358979f;
-// Shadow mode 2: the volumes' sort (the stencil shadow shader's, 0x4802a9)
-// and how dark what they count is drawn (0x4807b4).
-constexpr float kVolumeSort = 19;
+// Shadow mode 2: how dark what the volumes count is drawn (0x4807b4;
+// stvoyHM.exe 0x479734).
 constexpr float kShadowed = 0.6f;
 } // namespace
 
@@ -335,7 +334,7 @@ void SceneDrawer::drawView(const Scene &scene, const View &view, int screenW, in
 }
 
 void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPortal) {
-    _effectWorld = world && (world->raven() || world->goggles()) ? world : nullptr;
+    _effectWorld = world;
     // The level's solid surfaces and models, with the dynamic lights over
     // them, and the effects that sort with them (marks); then everything
     // else as the original sorts it: by the shaders' sorts, whether the
@@ -403,7 +402,7 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
     if (world)
         sorts = world->sorts();
     if (volumes)
-        sorts.push_back(kVolumeSort);
+        sorts.push_back(volumeSort);
     for (const Placed &p : _placed)
         if (shown(p))
             _models.addSorts(p.model, p.skin, p.shader, sorts);
@@ -422,7 +421,7 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
         }
         drawModels(sort, sort);
         drawEffects(time, sort, sort);
-        if (volumes && sort == kVolumeSort)
+        if (volumes && sort == volumeSort)
             drawShadowVolumes(castsHere, throughPortal);
     }
     if (volumes)
@@ -1278,7 +1277,7 @@ void SceneDrawer::drawEffects(float time, float sortMin, float sortMax) {
         _r.setDepthRange(fx.depthHack ? refent::kDepthHackRange : 1);
         _shaders.draw(fx.material, call, 0, time - fx.shaderTime, false, &fx.color);
         if (const ShaderCache::Fog *fog =
-                _effectWorld && fx.fogged ? _effectWorld->fogForBox(fx.fogLow, fx.fogHigh) : nullptr)
+                _effectWorld && fx.fogged ? _effectWorld->fogForBox(fx.fogLow, fx.fogHigh, fx.polygon) : nullptr)
             _shaders.drawFog(fx.material, call, *fog, time - fx.shaderTime);
     }
     _r.setDepthRange(1);
@@ -1323,8 +1322,10 @@ void SceneDrawer::placeEntities(const Scene &scene, const View &view, const Ligh
             for (uint32_t idx : {0u, k, k + 1})
                 _effectIndices.push_back(base + idx);
         Effect fx{poly.shader, first, uint32_t(_effectIndices.size()) - first, {1, 1, 1, 1}, 0};
-        // Its fog by its points' bounds (jk2sp.exe 0x477a85).
+        // Its fog by its points' bounds (jk2sp.exe 0x477a85, stvoyHM.exe
+        // 0x46b9e1).
         fx.fogged = true;
+        fx.polygon = true;
         for (size_t j = 0; j < 3; ++j)
             fx.fogLow[j] = fx.fogHigh[j] = _effectVertices[base].pos[j];
         for (size_t k = 1; k < n; ++k)

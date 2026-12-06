@@ -100,7 +100,6 @@ bool PlayPage::setUpGraphics() {
     }
     _overlay.create(_frameW, _frameH, PixelFormat::kRGBA32);
     _shaders = std::make_unique<ShaderCache>(*_renderer, _ctx.files, _ctx.shaders);
-    _shaders->setRavenFogPasses(_ctx.game.code == GameCode::kJediOutcast);
     _weatherDrawing.reset();
     _consoleShadersLoaded = false;
     _world = std::make_unique<WorldRenderer>(*_renderer, *_shaders);
@@ -1610,6 +1609,12 @@ void PlayPage::update(uint64_t nowMs) {
                 _cvars.set("cg_shadows", "1");
             _scene->shadows = _cvars.integer("cg_shadows");
             _scene->volumesNeedPlane = false;
+        } else {
+            // Elite Force's renderer reads it too, as Quake III's reads
+            // r_shadows (stvoyHM.exe 0x45402a, 0x478619 on).
+            _scene->shadows = _cvars.integer("cg_shadows");
+            _scene->volumesNeedPlane = false;
+            _scene->volumeSort = 14;
         }
         for (const auto &v : scene.views) {
             _scene->drawPictures(pictures, drawn, v.picturesBefore, 640, 480, time);
@@ -1628,6 +1633,10 @@ void PlayPage::update(uint64_t nowMs) {
         _scene->drawPictures(pictures, drawn, pictures.size(), 640, 480, time);
     }
     _timing.draw = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - drawStart).count();
+
+    // A setting changed at the console or by the client game is sent too:
+    // the original's client checks every frame.
+    sendUserinfo();
 
     // The in-game menu over it all, until it closes itself.
     if (_menuOpen) {

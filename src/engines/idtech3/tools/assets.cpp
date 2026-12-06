@@ -376,7 +376,9 @@ int cmdShaderCheck(int argc, char **argv) {
                 add(std::string("drawn on the level only, not on models: deformVertexes ") +
                         kDeformNames[size_t(df.type)],
                     d);
-            else if (df.type != T::kWave && df.type != T::kBulge && df.type != T::kMove && df.type != T::kNormal)
+            // projectionShadow: shadow mode 3's, drawn as the model's shadow.
+            else if (df.type != T::kWave && df.type != T::kBulge && df.type != T::kMove && df.type != T::kNormal &&
+                     df.type != T::kProjectionShadow)
                 add(std::string("not drawn: deformVertexes ") + kDeformNames[size_t(df.type)], d);
         }
         if (d.deforms.size() > 2)

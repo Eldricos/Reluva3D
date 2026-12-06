@@ -690,7 +690,10 @@ void ShaderCache::drawFog(int material, const gfx::DrawCall &base, const std::ar
     const Material &m = _materials[size_t(material)];
     if (m.stages.empty() || distance <= 0)
         return;
-    if (_ravenFogPasses && m.sort > kSortOpaque && !m.fogSurface)
+    // The shaders a fog covers (jk2sp.exe 0x47f9ea, jk2mp.exe 0x48fe03,
+    // stvoyHM.exe 0x468361, stvoy.exe 0x4591c0): those sorting as opaque
+    // or before, depth equal; else those with surfaceparm fog; else none.
+    if (m.sort > kSortOpaque && !m.fogSurface)
         return;
     gfx::DrawCall call = base;
     call.texture = _whiteTexture;

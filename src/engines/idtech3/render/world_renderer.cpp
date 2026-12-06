@@ -752,10 +752,23 @@ const ShaderCache::Fog *WorldRenderer::fogFor(const std::array<float, 3> &center
     return fogForBox(low, high);
 }
 
-const ShaderCache::Fog *WorldRenderer::fogForBox(const std::array<float, 3> &low,
-                                                 const std::array<float, 3> &high) const {
+const ShaderCache::Fog *WorldRenderer::fogForBox(const std::array<float, 3> &low, const std::array<float, 3> &high,
+                                                 bool touching) const {
     if (_goggles)
         return &*_goggles; // everything in the goggles' fog (0x4749bf)
+    if (!_raven) {
+        // Quake III's, and Elite Force's renderers (stvoyHM.exe 0x4781d0,
+        // 0x456631, 0x46b9e1; stvoy.exe the same): the first fog whose box
+        // overlaps it.
+        for (const Fog &f : _fogs) {
+            bool in = true;
+            for (size_t k = 0; k < 3 && in; ++k)
+                in = touching ? low[k] <= f.maxs[k] && high[k] >= f.mins[k] : low[k] < f.maxs[k] && high[k] > f.mins[k];
+            if (in)
+                return &f;
+        }
+        return nullptr;
+    }
     // As the original's renderer for models, sprites and polygons
     // (jk2sp.exe 0x4749a0, 0x467bc0, 0x472990, 0x477a85): the fogs in
     // turn; one holding the whole box is taken; one holding a corner of

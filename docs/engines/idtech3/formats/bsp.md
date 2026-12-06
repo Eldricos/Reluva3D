@@ -123,6 +123,30 @@ original does, and Jedi Outcast's surface sprites on a curve stand on
 the rows and columns the original would draw
 ([shader.md](shader.md), In Reluva).
 
+### Fog volumes
+
+A fog's box is its brush's first six sides, the axial ones (Quake III's
+`R_LoadFogs`; Raven's maps do the same, [rbsp.md](rbsp.md)). A level
+surface's fog is its own fog field. As Elite Force's renderers pick it
+(`stvoyHM.exe` 1.2, `stvoy.exe` 1.2; the routines are Quake III's), for
+everything else the fogs are tried in the file's order, and the first
+whose box overlaps it is taken; none if none does, or if the view has no
+level (`RDF_NOWORLDMODEL`):
+
+- **a model**, by the sphere of its frame: the frame's centre moved by
+  the entity's origin, not turned, and the frame's radius (MD3
+  0x4781d0, MDR 0x47799e; `stvoy.exe` 0x465d1e). Overlapping is strict:
+  a sphere's box only touching a fog's is out of it;
+- **every other entity** (sprites, beams, lines, rails, lightning,
+  cylinders, electricity...; all of types 1-14 but the portal surface,
+  8), by the sphere at its origin with its radius field (0x456631;
+  `stvoy.exe` 0x446c50), the same way;
+- **a polygon** the client game adds, by its points' bounds, where
+  touching counts (0x46b9e1; `stvoy.exe` 0x45c441).
+
+Which shaders a fog covers is the same in both engines' and Jedi
+Outcast's ([shader.md](shader.md), Fog).
+
 ## In Reluva
 
 ### Collision
@@ -311,3 +335,6 @@ end.
 
 Sources: the GPL Quake III Arena source (`code/qcommon/qfiles.h`, the map
 compiler and renderer) and the community's "Unofficial Quake 3 Map Specs".
+The fog choices were read in `stvoyHM.exe` 1.2's and `stvoy.exe` 1.2's
+code *(from the code)*, and a unit test (`idtech3.unit.formats`, "level
+fog") checks Reluva's; they haven't been compared with the running game.
