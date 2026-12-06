@@ -44,6 +44,8 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
 struct RegisteredModObservation {
     LocalModRecord record;
     LocalModFolderState folderState = LocalModFolderState::kUnknown;
+    uint64_t folderVolume = 0;
+    uint64_t folderObject = 0;
     bool metadataUsable = false;
     ModInfo observed;
     std::string packageId;
