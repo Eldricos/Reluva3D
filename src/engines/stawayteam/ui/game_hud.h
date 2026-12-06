@@ -190,6 +190,7 @@ private:
     std::vector<image::Image> _heads;
     std::vector<image::Image> _greyHeads; // as shown while not chosen
     std::vector<float> _headColour;       // how much of its colour each head has, 0 to 1
+    bool _choiceMade = false;             // the heads stay in colour till someone's first chosen
     std::map<std::string, ItemDefinition> _items;
     std::map<std::string, image::Image> _pictures; // of Interface/Screens
     std::map<std::string, image::Image> _icons;    // the items', by name

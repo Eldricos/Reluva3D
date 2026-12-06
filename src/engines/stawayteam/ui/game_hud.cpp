@@ -481,16 +481,19 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     // Those taken off the team are taken off the bar, the rest moving up
     // (0x5bea57, 0x5b7060).
     int slot = 0;
+    _choiceMade = _choiceMade || selected >= 0 || std::find(_chosen.begin(), _chosen.end(), true) != _chosen.end();
     for (size_t i = 0; i < _team.size(); ++i) {
         if (i < _onTeam.size() && !_onTeam[i])
             continue;
         const int x = tx + iconX;
         const int y = ty + iconY + slot++ * spacing;
         blit16(screen, picture("Team Bar/Member Background"), x - iconX, y - iconY);
-        const bool chosen = int(i) == selected || (i < _chosen.size() && _chosen[i]);
         // A head's colour goes to full as its officer's chosen and to none
         // as they're not, at 4 a second, from full as the mission begins
-        // (0x481820, 0x4db610, 0x480780).
+        // (0x481820, 0x4db610, 0x480780). Every head's set each time anyone's
+        // chosen, and not before (0x5c6170), so they're all in colour till
+        // then: Missions 01 and 03's footage.
+        const bool chosen = !_choiceMade || int(i) == selected || (i < _chosen.size() && _chosen[i]);
         float &colour = _headColour[i];
         colour = chosen ? std::min(1.0f, colour + dt * 4.0f) : std::max(0.0f, colour - dt * 4.0f);
         if (colour >= 1.0f || colour <= 0.0f) {

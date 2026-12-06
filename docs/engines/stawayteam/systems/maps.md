@@ -248,8 +248,10 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   one taken away with Shift (`0x5bfba0`, `0x5e1de7`, `0x5b61b0`,
   `0x5c1e90`, `0x481820`). Chosen by a number key, `1` to `6`, the
   same (`0x5c88d3`, [the number keys](#the-number-keys)); chosen with the
-  others of a group, or the first as the mission begins, they say
-  nothing (`0x5b7ac2`, `0x5c75f5`). Each line's picked by the program's
+  others of a group, or the first by a `CReplaceTeamAction`, they say
+  nothing (`0x5b7ac2`, `0x5c75f5`). No one's chosen as a map begins: the
+  item panel's empty, and every head in colour, till the player chooses
+  (Missions 01 and 03's footage, 00:00 to 00:52 and 00:24). Each line's picked by the program's
   own generator (`0x54c120`, at `0x7706a0`) from what's in the folder
   (`0x56e640`). A recording shows the
   red blinking about 0.26 s on and off, the quarter second and a frame,
@@ -259,7 +261,9 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   Each head is drawn with its team member's own settings (`+0x28`,
   `0x5e2869`), which hold how much of its colour it has, from 1 as the
   mission begins (`0x480780`): it goes toward 1 as the officer's chosen
-  and 0 as they're not (`0x481820`), 4 a second (`0x4db610`). Drawn, each
+  and 0 as they're not (`0x481820`), 4 a second (`0x4db610`). Each time
+  anyone's chosen, every head's set so (`0x5c6170`), and not before, so
+  till then they stay in colour. Drawn, each
   pixel's channels are taken toward its grey, halfway between its
   brightest and darkest channels, by that amount, then darkened by half
   of 1 less it, both in 255ths (`0x4db690`, `0x4db030`): so a head not

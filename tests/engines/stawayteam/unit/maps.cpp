@@ -206,8 +206,11 @@ void testTeam() {
     officer.firstName = "Ann";
     std::vector<TeamMember> team = {officer};
     MapScreen screen(data, rules, map, options, 0, team);
-    // At the first spawn point, facing it its way, chosen.
-    CHECK(screen.officers().size() == 1 && screen.selected() == 0);
+    // At the first spawn point, facing it its way; no one chosen till the
+    // player chooses.
+    CHECK(screen.officers().size() == 1 && screen.selected() == -1);
+    screen.apply(Command::choose(0));
+    CHECK(screen.selected() == 0);
     CHECK(screen.officers()[0].x == 20.0f && screen.officers()[0].y == 40.0f);
     CHECK(screen.officers()[0].direction == 3);
     // Without waypoints, straight there; without a walk of their model's,
@@ -341,6 +344,7 @@ void testTriggers() {
     TeamMember officer;
     officer.firstName = "Ann";
     MapScreen screen(data, rules, map, options, 0, {officer});
+    screen.apply(Command::choose(0));
     Surface surface;
     surface.create(640, 480, PixelFormat::kRGBA32);
     uint64_t now = 0;
@@ -438,6 +442,7 @@ void testEnemies() {
     TeamMember officer;
     officer.firstName = "Ann";
     MapScreen screen(data, rules, map, options, 0, {officer});
+    screen.apply(Command::choose(0));
     CHECK(screen.enemies().size() == 1 && screen.enemies()[0].state == "Patrol");
     // At the route's first corner, where it stands; then along it at the
     // retail walk's pace: a second, 36 pixels.
@@ -537,6 +542,7 @@ void testEndGameHolds() {
     CHECK(screen.officers()[0].x == x && screen.missionTime() == time);
 
     MapScreen other(data, rules, map, options, 0, {officer});
+    other.apply(Command::choose(0));
     other.apply(Command::order(300.0f, 100.0f));
     other.update(500);
     other.setHeld(true);
@@ -1183,6 +1189,7 @@ void testWrittenOriginal(const std::filesystem::path &tmp) {
     GameMap map;
     CHECK(!loadMap(data, "Levels/Test.zax", map));
     MapScreen screen(data, rules, map, options, 0, {ann});
+    screen.apply(Command::choose(0));
 
     ObjectIds ids;
     ids.avoid(*screen.map().object);
@@ -1576,6 +1583,7 @@ void testInfoAndFailLines() {
     ann.lastName = "Lee";
     audio::Mixer mixer(22050);
     MapScreen screen(data, rules, map, options, 0, {ann}, {}, &mixer);
+    screen.apply(Command::choose(0));
     std::vector<int16_t> out(size_t(22050) * 2 * 2);
     const auto speaking = [&](int samples) {
         mixer.mix(out.data(), samples);
@@ -1639,6 +1647,7 @@ void testNumberKeys() {
     TeamMember bo = ann;
     bo.firstName = "Bo";
     MapScreen screen(data, rules, map, options, 0, {ann, bo});
+    screen.apply(Command::choose(0));
     const auto &o = screen.officers();
     screen.moveCamera(500.0f, 500.0f);
     const float start = screen.cameraX();
@@ -2235,6 +2244,7 @@ void testNoise() {
     ann.firstName = "Ann";
     ann.attributes = {{"Stealth", 30}};
     MapScreen screen(data, rules, map, options, 0, {ann});
+    screen.apply(Command::choose(0));
     // A footstep's 100, by her Stealth 30 (0.85) and how she moves.
     const Animation::Noise step{2, 100.0f, 1.0f, "Stealth", {}};
     CHECK(std::abs(screen.footstepNoise(screen.officers()[0], step) - 255.0f) < 0.01f);
@@ -2962,11 +2972,17 @@ void testTeamBarHeads() {
     GameHud hud(data, rules, {ann}, "", 1000, 1000);
     Surface s;
     s.create(640, 480, PixelFormat::kRGBA32);
+    // In colour while no one's been chosen yet (0x5c6170).
     hud.setChosen({false});
     hud.setHealth({1.0f});
-    hud.draw(s, 1000, -1, 500.0f, 500.0f, 400, 400);
+    hud.draw(s, 900, -1, 500.0f, 500.0f, 400, 400);
     const uint8_t *head = s.row(30) + 40 * 4;
+    hud.draw(s, 960, -1, 500.0f, 500.0f, 400, 400);
     CHECK(head[0] > 240 && head[1] < 10);
+    hud.setChosen({true});
+    hud.draw(s, 1000, -1, 500.0f, 500.0f, 400, 400);
+    CHECK(head[0] > 240 && head[1] < 10);
+    hud.setChosen({false});
     hud.draw(s, 1125, -1, 500.0f, 500.0f, 400, 400);
     CHECK(head[0] > 130 && head[0] < 155 && head[1] > 35 && head[1] < 60);
     hud.draw(s, 1300, -1, 500.0f, 500.0f, 400, 400);
@@ -3399,6 +3415,7 @@ void testInterface() {
     TeamMember ann;
     ann.firstName = "Ann";
     MapScreen screen(data, rules, map, options, 0, {ann});
+    screen.apply(Command::choose(0));
     const MapScreen::Officer &a = screen.officers()[0];
     // Time stopped: an order's given, but she doesn't move till it goes on.
     screen.setPaused(true);
@@ -5381,9 +5398,9 @@ void testChoosing() {
     TeamMember b;
     b.firstName = "Bob";
     MapScreen screen(data, rules, map, options, 0, {a, b});
-    // The first chosen to start with; both at the one spawn point there is
+    // No one chosen to start with; both at the one spawn point there is
     // being only for the first, the second where the view starts.
-    CHECK(screen.selected() == 0 && screen.officers()[0].chosen && !screen.officers()[1].chosen);
+    CHECK(screen.selected() == -1 && !screen.officers()[0].chosen && !screen.officers()[1].chosen);
     screen.apply(Command::chooseAll());
     CHECK(screen.officers()[0].chosen && screen.officers()[1].chosen);
     // Shift-click takes one away; a box about the other chooses them alone.

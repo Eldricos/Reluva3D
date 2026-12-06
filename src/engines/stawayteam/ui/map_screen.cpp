@@ -306,8 +306,8 @@ MapScreen::MapScreen(const Archive &data, const TextObject &rules, GameMap map, 
         o.present = !arriving;
         _officers.push_back(o);
     }
-    if (!_officers.empty() && !arriving)
-        choose(0);
+    // No one's chosen as a map begins: the item panel's empty till the
+    // player chooses (Missions 01 and 03's footage).
     _hud = std::make_unique<GameHud>(data, rules, _team, _map.minimap, _map.width, _map.height);
     setupTriggers();
     setupEnemies();
@@ -611,7 +611,7 @@ void MapScreen::chooseSaying(int officer, bool add, int player) {
     // The player who chose them, and only them, hears one of their Select
     // lines, whether or not one's playing, as they're chosen by a click
     // on them or their slot (0x5bfba0, 0x5e1de7; 0x5b61b0, 0x481820);
-    // chosen by a group or as the mission starts they say nothing.
+    // chosen by a group they say nothing.
     if (officer >= 0 && size_t(officer) < _officers.size() && _officers[size_t(officer)].chosen &&
         player == _localPlayer)
         (void)sayOwnLine(size_t(officer), "Select", false);
