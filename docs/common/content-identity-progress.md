@@ -2521,6 +2521,20 @@ sandbox. R1 folder diagnostic API is extended, not a change to the
 persistent registry schema. CI remains pending. Native classification,
 manifest encoding/required features and protected roots remain open.
 
+### R2.4 registered protected source inventory
+
+944f837 and 3814cf2 add collectRegisteredProtectedRoots, appending
+every registered path independently of availability, metadata, package
+identity, game association or enablement. Existing caller roots remain;
+exact duplicate paths are not appended. Invalid registered root or
+record budget failure leaves output unchanged. 64dd62a tests inclusion
+of missing copies, retention of caller base root and idempotence.
+
+This supplies the inventory input to existing R1 writable path checks;
+call-site integration, ancestor/alias validation and operation-time
+containment remain separate. Manifest encoding, feature vocabulary and
+native classification remain pending. Combined CI not verified.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
