@@ -5,7 +5,7 @@ name: RMS formatting
 
 on:
   workflow_dispatch:
-  # Acceptance-stage formatting refresh: address CI 47593954415.
+  # Acceptance-stage formatting refresh: address CI 47600489561.
   # Bootstrap the workflow on the development branch without requiring
   # the workflow to be present on the repository's default branch.
   push:
