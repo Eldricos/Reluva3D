@@ -101,7 +101,7 @@ public:
     /** Save the registry by atomic replacement. */
     Error save();
     /** Detailed save outcome; snapshot changes only on committed publication. */
-    ConfigSaveResult saveDetailed(ConfigSaveFault fault = {});
+    ConfigSaveResult saveDetailed(const ConfigSaveFault &fault = {});
     /** Inspect an unusable registry generation for explicit quarantine. */
     /** Reconcile only domain-valid registry generations. */
     static ConfigReconcileResult reconcile(const std::filesystem::path &path);
@@ -116,7 +116,7 @@ public:
     Error confirmRecovery(LocalModRecovery &inspection, bool preservePrimary, std::filesystem::path &preservedPath);
     /** Detailed recovery outcome; registry snapshot changes only on committed restore. */
     ConfigRecoveryResult confirmRecoveryDetailed(LocalModRecovery &inspection, bool preservePrimary,
-                                                 ConfigSaveFault fault = {});
+                                                 const ConfigSaveFault &fault = {});
     /** All records, including currently missing installations. */
     const std::vector<LocalModRecord> &records() const { return _records; }
     /** Inspect each registered folder without changing the registry. */
