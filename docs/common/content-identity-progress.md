@@ -2417,6 +2417,26 @@ registry-backed per-record observations without changing legacy ID
 semantics. Required-feature vocabulary and metadata encoding policy
 remain open. No runtime authorization or R3 changes.
 
+### R2.1 aggregate discovery and manifest regression checkpoint
+
+CI 47611482641 failed compilation because the root entry counter was
+missing in 6744a53; code style passed. 23281a4 corrects this and shares
+one 65536-entry budget across root and recursive enumeration. 36908e5
+adds duplicate key, NUL, reserved ID and duplicate dependency refusal
+fixtures with exact catalog preservation.
+
+9ee9f5e and 9ff167d retain the original discovery API and add explicit
+smaller ModDiscoveryLimits; zero or expanded limits are rejected.
+5690b3d exercises exact aggregate entry accounting with two folders
+and two files, one-below-budget refusal and invalid limits, preserving
+output on failure. The default maximum depth remains 32. These are
+discovery work limits, not runtime resource budgets.
+
+Combined CI remains pending. Identifier length, manifest encoding and
+required-feature policy remain open. Next review registry-backed
+observations and distinguish local IDs from package evidence without
+silently changing legacy catalog semantics.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
