@@ -121,6 +121,7 @@ void testObjects() {
     CHECK(me.speed == 10.0f && me.maxSpeed == 31.0f);
     CHECK(std::fabs(sfc::Battle::range(me, delegate) - 30.0f) < 0.01f);
     CHECK(battle.object(1027).address == 0);
+    CHECK(enemy.called("#1026") && !enemy.called("#1025") && !enemy.called("#1026x") && !enemy.called("#"));
 }
 
 // What the pilot pressed in its first frames.

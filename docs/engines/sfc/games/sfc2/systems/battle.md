@@ -283,7 +283,9 @@ I-POLs.
   keypad's * (the helm's follow): pressed before anything is targeted,
   the follow steers at whatever the game has chosen, a planet in the
   way as like as not. T reaches only what's near: Organia at range 88,
-  not freighters 130 away.
+  not freighters 130 away. A name given as `#` and a number is the
+  object of that number, for ships that share a name (Smuggler's
+  Blues' three "Large Merchant Ship"s); the pilot's names take it too.
 - `-pilot <frame>` lets the pilot fly from that frame on, logging what
   it sees ("pilot: ship 1024 health 0.98 phasers 3/4 shields 9 9 9 9 6
   9, target 1025 health 0.80 at range 8 bearing 30, 2 hostile", the

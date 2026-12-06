@@ -4,6 +4,7 @@
 #include "engines/sfc/host/battle.h"
 
 #include <bit>
+#include <charconv>
 #include <cmath>
 
 namespace reluva::sfc {
@@ -49,6 +50,15 @@ float Battle::readFloat(uint32_t address) const {
 int Battle::playerId() const {
     const int id = static_cast<int>(_cpu.read32(kPlayerId));
     return id >= 0 && id < kMaxObjects ? id : -1;
+}
+
+bool Battle::Object::called(const std::string &n) const {
+    if (n.size() > 1 && n[0] == '#') {
+        int number = -1;
+        const auto [end, error] = std::from_chars(n.data() + 1, n.data() + n.size(), number);
+        return error == std::errc() && end == n.data() + n.size() && number == id;
+    }
+    return name == n;
 }
 
 bool Battle::running() const {

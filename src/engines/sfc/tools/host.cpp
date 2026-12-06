@@ -544,7 +544,7 @@ int cmdHost(int argc, char **argv) {
             // come round in it): pressed until the target is the one named.
             const sfc::Battle battle(cpu);
             const sfc::Battle::Object me = battle.object(battle.playerId());
-            if (me.address && battle.object(me.target).name == targetName) {
+            if (me.address && battle.object(me.target).called(targetName)) {
                 std::printf("frame %llu: targeting %s\n", static_cast<unsigned long long>(frames), targetName.c_str());
                 uint32_t vk = 0;
                 uint32_t scan = 0;

@@ -216,7 +216,7 @@ Action click(int x, int y) {
 
 const Battle::Object *named(const std::vector<Battle::Object> &ships, const std::string &name) {
     for (const Battle::Object &s : ships)
-        if (s.name == name)
+        if (s.called(name))
             return &s;
     return nullptr;
 }

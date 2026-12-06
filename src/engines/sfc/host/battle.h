@@ -70,6 +70,11 @@ public:
         bool friendly() const { return relation == 1 || relation == 2; }
         /** Whether the game counts it an enemy (seen: raiders, the ISC). */
         bool hostile() const { return relation == 6; }
+        /**
+         * Whether it goes by this name, or by "#" and its number: for
+         * ships that share a name, as a mission's merchants do.
+         */
+        bool called(const std::string &n) const;
     };
 
     /** The battle of the program running on this CPU. */
