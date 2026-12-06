@@ -1732,3 +1732,9 @@ roles (0, 1 and 2 respectively) for both players. Histories reset on
 connection identity or axis-count changes; nonfinite and oversized samples
 are excluded. Regression tests cover identity changes, suppressed samples,
 range accumulation, resets and frame interval boundaries.
+
+Pause accounting is shared with regression tests for duplicate boundaries,
+completed intervals, backwards samples and resets. Reports have versioned
+begin/end markers for extraction from the application log. These are not
+separate exported files. The backend calls the handshake before suspending
+its clock/audio and after resuming them, so small advances are expected.

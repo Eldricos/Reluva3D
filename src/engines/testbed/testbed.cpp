@@ -42,7 +42,7 @@ public:
         // Audio failing is not fatal for the testbed; it just stays silent.
         const Error audioError = _sys.startAudio([this, rate](int16_t *out, int frames) {
             _audioFrames.fetch_add(uint64_t(frames), std::memory_order_relaxed);
-            const bool on = _toneOn.load();
+            const bool on = _toneOn.load() && rate > 0;
             for (int i = 0; i < frames; ++i) {
                 int16_t s = 0;
                 if (on) {
@@ -60,24 +60,14 @@ public:
         _audioRate = audioError ? 0 : rate;
         resetDiagnostics();
         _sys.setPauseHandshake([this](bool paused) {
-            if (paused && !_paused) {
-                _paused = true;
-                _pauseWall = Clock::now();
-                _pauseGame = _sys.getMillis();
-                _pauseAudio = _audioFrames.load(std::memory_order_relaxed);
-                ++_pauseCount;
-            } else if (!paused && _paused) {
-                _paused = false;
-                _pauseWallMs += std::chrono::duration<double, std::milli>(Clock::now() - _pauseWall).count();
-                _pauseGameMs += _sys.getMillis() - _pauseGame;
-                _pauseAudioFrames += _audioFrames.load(std::memory_order_relaxed) - _pauseAudio;
-            }
+            const double wall = std::chrono::duration<double, std::milli>(Clock::now() - _wallStart).count();
+            _pause.observe(paused, wall, _sys.getMillis(), _audioFrames.load(std::memory_order_relaxed));
             return true;
         });
         bool running = true;
         while (running) {
             Event ev;
-            while (_sys.pollEvent(ev)) {
+            while (running && _sys.pollEvent(ev)) {
                 observeEvent(ev);
                 switch (ev.type) {
                 case EventType::kQuit:
@@ -118,6 +108,8 @@ public:
         _sys.setPauseHandshake({});
         _sys.stopAudio();
         reportDiagnostics();
+        _sys.setJoystickEventPlayers(1);
+        _sys.setMouseCursor(nullptr);
         return Error::success();
     }
 
@@ -136,9 +128,7 @@ private:
         _keyDown = _keyUp = _mouseDown = _mouseUp = 0;
         _lastGameFrame = _gameStart;
         _largestClockGap = 0;
-        _pauseCount = 0;
-        _pauseWallMs = 0;
-        _pauseGameMs = _pauseAudioFrames = 0;
+        _pause = {};
         _controllers = {};
         _nextSample = _wallStart;
     }
@@ -242,6 +232,7 @@ private:
         const double game = double(_sys.getMillis() - _gameStart) / 1000;
         const auto audio = _audioFrames.load(std::memory_order_relaxed) - _audioStart;
         const double fps = _intervalSum > 0 ? 1000 * double(_intervals) / _intervalSum : 0;
+        std::fprintf(stderr, "Testbed: report_begin version=1\n");
         std::fprintf(stderr,
                      "Testbed: wall=%.3fs game=%.3fs frames=%llu fps=%.2f interval_ms min=%.3f max=%.3f "
                      "audio_frames=%llu audio_rate=%d\\n",
@@ -256,9 +247,9 @@ private:
         std::fprintf(stderr, "Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\\n", _keyDown, _keyUp,
                      _mouseDown, _mouseUp);
         std::fprintf(stderr,
-                     "Testbed: pause_requests=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\\n",
-                     _pauseCount, _pauseWallMs, static_cast<unsigned long long>(_pauseGameMs),
-                     static_cast<unsigned long long>(_pauseAudioFrames), int(_paused));
+                     "Testbed: pause_requests=%u completed=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\\n",
+                     _pause.requests, _pause.completed, _pause.wallMs, static_cast<unsigned long long>(_pause.gameMs),
+                     static_cast<unsigned long long>(_pause.audioFrames), int(_pause.pending));
         for (int player = 0; player < 2; ++player) {
             for (int role = 0; role < 3; ++role) {
                 const auto &history = _controllers[player][role];
@@ -286,6 +277,7 @@ private:
             reportAuxiliary(player, "pedals", pad.pedals);
             reportAuxiliary(player, "shifter", pad.shifter);
         }
+        std::fprintf(stderr, "Testbed: report_end\n");
     }
 
     static void reportAuxiliary(int player, const char *role, const AuxiliaryInputState &aux) {
@@ -382,11 +374,8 @@ private:
     uint64_t _lastGameFrame = 0;
     double _largestClockGap = 0;
     std::array<std::array<testbed::ControllerHistory, 3>, 2> _controllers{};
-    Clock::time_point _nextSample, _pauseWall;
-    uint64_t _pauseGame = 0, _pauseAudio = 0, _pauseGameMs = 0, _pauseAudioFrames = 0;
-    double _pauseWallMs = 0;
-    unsigned _pauseCount = 0;
-    bool _paused = false;
+    Clock::time_point _nextSample;
+    testbed::PauseHistory _pause;
     std::set<uint32_t> _heldKeys;
     std::set<MouseButton> _heldMouse;
     double _phase = 0; // audio thread only

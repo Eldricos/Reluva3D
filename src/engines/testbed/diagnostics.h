@@ -52,6 +52,37 @@ struct ControllerHistory {
     }
 };
 
+/** Pause handshake accounting, with idempotent transitions. */
+struct PauseHistory {
+    bool pending = false;
+    unsigned requests = 0;
+    unsigned completed = 0;
+    double wallMs = 0;
+    uint64_t gameMs = 0;
+    uint64_t audioFrames = 0;
+    double startWall = 0;
+    uint64_t startGame = 0;
+    uint64_t startAudio = 0;
+
+    /** Observe a handshake boundary using independent clock samples. */
+    void observe(bool paused, double wall, uint64_t game, uint64_t audio) {
+        if (paused == pending)
+            return;
+        pending = paused;
+        if (paused) {
+            ++requests;
+            startWall = wall;
+            startGame = game;
+            startAudio = audio;
+        } else {
+            ++completed;
+            wallMs += std::max(0.0, wall - startWall);
+            gameMs += game >= startGame ? game - startGame : 0;
+            audioFrames += audio >= startAudio ? audio - startAudio : 0;
+        }
+    }
+};
+
 /** Fixed diagnostic frame interval categories, not acceptance thresholds. */
 inline int intervalBucket(double ms) {
     if (!std::isfinite(ms) || ms < 0)
