@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/save_replace.h"
+#include "engines/testbed/diagnostics.h"
 #include "gui/library_maintenance.h"
 #include "gui/library_layout.h"
 #include "gui/game_metadata.h"
@@ -22,6 +23,73 @@
 namespace {
 using namespace reluva;
 namespace fs = std::filesystem;
+
+void testDiagnosticExport(const fs::path &tmp) {
+    const std::string report = "Testbed: report_begin version=1\nTestbed: frames=1\nTestbed: report_end\n";
+    CHECK(!testbed::exportReport({}, report));
+    CHECK(!testbed::exportReport(tmp, "incomplete"));
+    CHECK(!fs::exists(tmp / "testbed-diagnostics.txt"));
+    CHECK(testbed::exportReport(tmp, report));
+    const auto file = tmp / "testbed-diagnostics.txt";
+    {
+        std::ifstream in(file, std::ios::binary);
+        const std::string actual{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        CHECK(actual == report);
+    }
+    CHECK(!testbed::exportReport(tmp, "Testbed: report_begin version=1\n"));
+    CHECK(fs::file_size(file) == report.size());
+    const std::string replacement = "Testbed: report_begin version=1\nTestbed: frames=20\nTestbed: report_end\n";
+    CHECK(testbed::exportReport(tmp, replacement));
+    CHECK(fs::file_size(file) == replacement.size());
+}
+
+void testDiagnosticHistory(const fs::path &) {
+    testbed::ControllerHistory history;
+    const std::array<float, 2> first{-.5f, .25f};
+    const std::array<float, 2> second{.5f, .75f};
+    history.observe(true, false, 1, first);
+    CHECK(history.changes == 1 && history.samples == 0);
+    history.observe(true, true, 1, first);
+    history.observe(true, true, 1, second);
+    CHECK(history.samples == 2 && history.readyChanges == 1);
+    CHECK(history.minimum[0] == -.5f && history.maximum[0] == .5f);
+    CHECK(history.minimum[1] == .25f && history.maximum[1] == .75f);
+    const std::array<float, 2> invalid{0, std::numeric_limits<float>::quiet_NaN()};
+    history.observe(true, true, 1, invalid);
+    CHECK(history.samples == 2);
+    history.observe(false, true, 1, first);
+    CHECK(!history.ready && history.samples == 0 && history.instance == 0);
+    history.observe(true, true, 2, second);
+    CHECK(history.changes == 3 && history.samples == 1);
+    CHECK(history.minimum[0] == .5f);
+    const std::array<float, 33> oversized{};
+    history.observe(true, true, 2, oversized);
+    CHECK(history.samples == 1);
+    history = {};
+    CHECK(history.changes == 0 && history.samples == 0);
+    testbed::PauseHistory pause;
+    pause.observe(false, 0, 0, 0);
+    pause.observe(true, 10, 100, 200);
+    pause.observe(true, 20, 110, 210);
+    CHECK(pause.pending && pause.requests == 1 && pause.completed == 0);
+    pause.observe(false, 1010, 102, 204);
+    pause.observe(false, 2010, 200, 300);
+    CHECK(!pause.pending && pause.completed == 1);
+    CHECK(pause.wallMs == 1000 && pause.gameMs == 2 && pause.audioFrames == 4);
+    pause.observe(true, 3000, 300, 400);
+    pause.observe(false, 2999, 299, 399);
+    CHECK(pause.completed == 2 && pause.wallMs == 1000);
+    CHECK(pause.gameMs == 2 && pause.audioFrames == 4);
+    pause = {};
+    CHECK(!pause.pending && pause.requests == 0 && pause.wallMs == 0);
+    CHECK(testbed::intervalBucket(0) == 0);
+    CHECK(testbed::intervalBucket(7.999) == 0);
+    CHECK(testbed::intervalBucket(8) == 1);
+    CHECK(testbed::intervalBucket(25) == 2);
+    CHECK(testbed::intervalBucket(100) == 3);
+    CHECK(testbed::intervalBucket(-1) == -1);
+    CHECK(testbed::intervalBucket(std::numeric_limits<double>::infinity()) == -1);
+}
 
 void testLibraryLayout(const fs::path &) {
     const float black[] = {0, 0, 0};
@@ -752,6 +820,8 @@ static const reluva::test::Suite
                {"frame pacing sweep", testPacingSweep},
                {"compiled game metadata", testMetadata},
                {"responsive library geometry", testLibraryLayout},
+               {"Testbed diagnostic histories", testDiagnosticHistory},
+               {"Testbed diagnostic export", testDiagnosticExport},
                {"responsive layout sweep", testLayoutSweep},
                {"portable install paths", testPortablePaths},
                {"cooperative pause gate", testPauseGate},

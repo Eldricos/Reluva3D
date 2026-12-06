@@ -1695,3 +1695,67 @@ Additional nonfinite conditions and transmission controls are rejected.
 Existing loopback network tests cover session joins, host departure,
 sealed sessions and meeting-server routing. This extends C04 replay
 coverage, not live multiplayer or engine pause certification.
+
+### Testbed diagnostic reports
+
+Use F2 to reset the measurement window, then F1 to print a snapshot to
+stderr (also captured in the normal application log). Exiting prints a
+final report. The report compares steady wall time and engine time, counts
+completed screen updates, reports average FPS and minimum/maximum update
+intervals, and counts audio callback frames. Audio rate zero indicates
+startup failure. Frame intervals include pauses and are not GPU scanout
+measurements. Focus transitions, key repeats, held input counts and
+controller removal events are counted; held input tracking clears on
+focus transitions. Both player controller samples include connection
+identity, readiness, normalized axes, clutch and auxiliary presence.
+No forces are applied by the diagnostic. Reset before each test case.
+macOS acceptance is deferred at the user's request until a runner returns.
+
+Reports also include interval counts below 8 ms, from 8 to below 25 ms,
+from 25 to below 100 ms, and at least 100 ms. The largest difference
+between wall and engine intervals is a pause investigation aid, not an
+exact pause duration. Key and mouse down/up totals are separate from
+held-state tracking. Connected auxiliary devices report their connection
+identity, readiness, raw buttons and bounded physical axis samples.
+
+Testbed also samples both primary controllers at most ten times per
+second, logging observed connection and readiness changes. Axis ranges
+cover finite ready samples for the current connection, with index six
+representing clutch. Short transitions between samples may be missed.
+The pause handshake records requests and completed handshake intervals
+in wall milliseconds, engine milliseconds and audio callback frames.
+These boundaries include backend suspension and resumption overhead;
+quit while paused may leave an incomplete interval, marked pending.
+
+The same bounded history calculation now covers primary, pedal and shifter
+roles (0, 1 and 2 respectively) for both players. Histories reset on
+connection identity or axis-count changes; nonfinite and oversized samples
+are excluded. Regression tests cover identity changes, suppressed samples,
+range accumulation, resets and frame interval boundaries.
+
+Pause accounting is shared with regression tests for duplicate boundaries,
+completed intervals, backwards samples and resets. Reports have versioned
+begin/end markers for extraction from the application log. These are not
+separate exported files. The backend calls the handshake before suspending
+its clock/audio and after resuming them, so small advances are expected.
+
+F3 writes the same versioned text report to `testbed-diagnostics.txt` in
+Testbed's assigned save directory, using staged replacement. An existing
+report is replaced; no file is written if the save directory is unknown.
+The log records export success or failure. Report lines use real newline
+separators. Testbed restores its callback, audio, cursor and controller
+settings on destruction as well as normal exit.
+
+Diagnostic reporting consumes the normalized event sample rather than
+polling controllers again, avoiding diagnostic-induced rearming or filter
+updates. Export regression tests verify complete report publication,
+replacement, exact bytes and rejection of missing directories or incomplete
+reports (an assigned directory may be created by staged replacement).
+
+Certification note: normalized controller snapshots describe input available
+to gameplay, not physical USB presence. Focus suspension can appear as a
+connection transition. For C01, reset with F2, measure a baseline, pause
+for a known wall duration, resume and export with F3. Repeat at each cap
+and VSync setting; retain the report with the exact revision and settings.
+For C06/C07, record the assigned devices, neutral rearming and deliberate
+axis sweeps, and compare the exported ranges with observed gameplay.

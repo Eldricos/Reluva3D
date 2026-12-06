@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/save_replace.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+namespace reluva::testbed {
+
+/** Bounded history of ready, finite axis samples for one connection. */
+struct ControllerHistory {
+    bool connected = false;
+    bool ready = false;
+    uint64_t instance = 0;
+    unsigned changes = 0;
+    unsigned readyChanges = 0;
+    unsigned samples = 0;
+    std::array<float, 32> minimum{};
+    std::array<float, 32> maximum{};
+    size_t axisCount = 0;
+
+    /** Update identity and readiness; discard ranges when the connection changes. */
+    void observe(bool present, bool armed, uint64_t identity, std::span<const float> axes) {
+        identity = present ? identity : 0;
+        armed = present && armed;
+        if (present != connected || identity != instance) {
+            ++changes;
+            samples = 0;
+            axisCount = 0;
+        }
+        if (armed != ready)
+            ++readyChanges;
+        connected = present;
+        ready = armed;
+        instance = identity;
+        if (!ready || axes.size() > minimum.size() ||
+            !std::all_of(axes.begin(), axes.end(), [](float value) { return std::isfinite(value); }))
+            return;
+        if (axisCount != axes.size()) {
+            samples = 0;
+            axisCount = axes.size();
+        }
+        for (size_t i = 0; i < axisCount; ++i) {
+            minimum[i] = samples == 0 ? axes[i] : std::min(minimum[i], axes[i]);
+            maximum[i] = samples == 0 ? axes[i] : std::max(maximum[i], axes[i]);
+        }
+        ++samples;
+    }
+};
+
+/** Pause handshake accounting, with idempotent transitions. */
+struct PauseHistory {
+    bool pending = false;
+    unsigned requests = 0;
+    unsigned completed = 0;
+    double wallMs = 0;
+    uint64_t gameMs = 0;
+    uint64_t audioFrames = 0;
+    double startWall = 0;
+    uint64_t startGame = 0;
+    uint64_t startAudio = 0;
+
+    /** Observe a handshake boundary using independent clock samples. */
+    void observe(bool paused, double wall, uint64_t game, uint64_t audio) {
+        if (paused == pending)
+            return;
+        pending = paused;
+        if (paused) {
+            ++requests;
+            startWall = wall;
+            startGame = game;
+            startAudio = audio;
+        } else {
+            ++completed;
+            wallMs += std::max(0.0, wall - startWall);
+            gameMs += game >= startGame ? game - startGame : 0;
+            audioFrames += audio >= startAudio ? audio - startAudio : 0;
+        }
+    }
+};
+
+/** Fixed diagnostic frame interval categories, not acceptance thresholds. */
+inline int intervalBucket(double ms) {
+    if (!std::isfinite(ms) || ms < 0)
+        return -1;
+    return ms < 8 ? 0 : ms < 25 ? 1 : ms < 100 ? 2 : 3;
+}
+
+/** Publish only a complete version-one report in the assigned directory. */
+inline bool exportReport(const std::filesystem::path &folder, std::string_view report) {
+    if (folder.empty() || !report.starts_with("Testbed: report_begin version=1\n") ||
+        !report.ends_with("Testbed: report_end\n"))
+        return false;
+    return replaceSaveFile(folder / "testbed-diagnostics.txt",
+                           std::span(reinterpret_cast<const uint8_t *>(report.data()), report.size()));
+}
+
+} // namespace reluva::testbed

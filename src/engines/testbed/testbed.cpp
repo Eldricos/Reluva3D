@@ -7,11 +7,19 @@
 // switches between the system's pointer and a cursor of the game's own
 // (System::setMouseCursor).
 
+#include "common/save_replace.h"
+#include "engines/testbed/diagnostics.h"
 #include "graphics/cursor.h"
 #include "engines/engine.h"
 
+#include <algorithm>
+#include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <iterator>
+#include <set>
 
 namespace reluva {
 
@@ -23,18 +31,23 @@ constexpr double kPi = 3.14159265358979323846;
 
 class TestbedEngine : public Engine {
 public:
-    explicit TestbedEngine(System &system) : _sys(system) {}
+    TestbedEngine(System &system, const std::filesystem::path &savePath) : _sys(system), _savePath(savePath) {}
+
+    ~TestbedEngine() override { cleanup(); }
 
     Error run() override {
         if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
             return err;
-        _sys.setWindowTitle("Reluva - Testbed (Esc: back, Space: tone, C: cursor)");
+        _sys.setWindowTitle("Reluva - Testbed (Esc: back, Space: tone, C: cursor, F1: report, F2: reset, F3: export)");
         _screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
 
         const int rate = _sys.audioRate();
+        _cleanupNeeded = true;
+        _sys.setJoystickEventPlayers(2);
         // Audio failing is not fatal for the testbed; it just stays silent.
-        _sys.startAudio([this, rate](int16_t *out, int frames) {
-            const bool on = _toneOn.load();
+        const Error audioError = _sys.startAudio([this, rate](int16_t *out, int frames) {
+            _audioFrames.fetch_add(uint64_t(frames), std::memory_order_relaxed);
+            const bool on = _toneOn.load() && rate > 0;
             for (int i = 0; i < frames; ++i) {
                 int16_t s = 0;
                 if (on) {
@@ -49,10 +62,18 @@ public:
         });
 
         const uint64_t start = _sys.getMillis();
+        _audioRate = audioError ? 0 : rate;
+        resetDiagnostics();
+        _sys.setPauseHandshake([this](bool paused) {
+            const double wall = std::chrono::duration<double, std::milli>(Clock::now() - _wallStart).count();
+            _pause.observe(paused, wall, _sys.getMillis(), _audioFrames.load(std::memory_order_relaxed));
+            return true;
+        });
         bool running = true;
         while (running) {
             Event ev;
-            while (_sys.pollEvent(ev)) {
+            while (running && _sys.pollEvent(ev)) {
+                observeEvent(ev);
                 switch (ev.type) {
                 case EventType::kQuit:
                 case EventType::kReturnToLauncher:
@@ -65,6 +86,12 @@ public:
                         _toneOn = !_toneOn;
                     else if (ev.key == 'c' && !ev.repeat)
                         toggleCursor();
+                    else if (ev.key == key::kF1 && !ev.repeat)
+                        reportDiagnostics();
+                    else if (ev.key == (key::kF1 + 1) && !ev.repeat)
+                        resetDiagnostics();
+                    else if (ev.key == key::kF1 + 2 && !ev.repeat)
+                        reportDiagnostics(true);
                     break;
                 case EventType::kMouseMove:
                     _mouseX = ev.mouseX;
@@ -80,14 +107,229 @@ public:
             const uint64_t t = _sys.getMillis() - start;
             drawFrame(t);
             _sys.updateScreen(_screen);
+            recordFrame();
+            sampleControllers();
             _sys.delayMillis(1); // vsync paces the loop; this just yields
         }
 
+        _sys.setPauseHandshake({});
         _sys.stopAudio();
+        _audioStopped = true;
+        reportDiagnostics();
+        cleanup();
         return Error::success();
     }
 
 private:
+    using Clock = std::chrono::steady_clock;
+
+    void cleanup() {
+        if (!_cleanupNeeded)
+            return;
+        _sys.setPauseHandshake({});
+        if (!_audioStopped)
+            _sys.stopAudio();
+        _sys.setJoystickEventPlayers(1);
+        _sys.setMouseCursor(nullptr);
+        _cleanupNeeded = false;
+    }
+
+    void resetDiagnostics() {
+        _wallStart = Clock::now();
+        _lastFrame = _wallStart;
+        _gameStart = _sys.getMillis();
+        _audioStart = _audioFrames.load(std::memory_order_relaxed);
+        _frames = _intervals = _focusLost = _focusGained = _removed = _repeats = 0;
+        _intervalSum = _longest = 0;
+        _shortest = 0;
+        _fast = _normal = _slow = _stall = 0;
+        _keyDown = _keyUp = _mouseDown = _mouseUp = 0;
+        _lastGameFrame = _gameStart;
+        _largestClockGap = 0;
+        _pause = {};
+        _controllers = {};
+        _nextSample = _wallStart;
+    }
+
+    void recordFrame() {
+        const auto now = Clock::now();
+        const auto gameNow = _sys.getMillis();
+        if (_frames != 0) {
+            const double ms = std::chrono::duration<double, std::milli>(now - _lastFrame).count();
+            _shortest = _intervals == 0 ? ms : std::min(_shortest, ms);
+            _longest = std::max(_longest, ms);
+            _intervalSum += ms;
+            switch (testbed::intervalBucket(ms)) {
+            case 0: ++_fast; break;
+            case 1: ++_normal; break;
+            case 2: ++_slow; break;
+            case 3: ++_stall; break;
+            default: break;
+            }
+            const double gameMs = double(gameNow >= _lastGameFrame ? gameNow - _lastGameFrame : 0);
+            _largestClockGap = std::max(_largestClockGap, ms - gameMs);
+            ++_intervals;
+        }
+        _lastFrame = now;
+        _lastGameFrame = gameNow;
+        ++_frames;
+    }
+
+    void sampleControllers() {
+        const auto now = Clock::now();
+        if (now < _nextSample)
+            return;
+        _nextSample = now + std::chrono::milliseconds(100);
+        for (int player = 0; player < 2; ++player) {
+            GamepadState pad;
+            const bool connected = _sys.joystickEventSample(player, pad);
+            const std::array<float, 7> axes{pad.axes[0], pad.axes[1], pad.axes[2], pad.axes[3],
+                                            pad.axes[4], pad.axes[5], pad.clutch};
+            observeController(player, 0, connected, pad.inputReady, pad.deviceInstance, axes);
+            const AuxiliaryInputState *auxiliary[] = {&pad.pedals, &pad.shifter};
+            for (int role = 0; role < 2; ++role) {
+                const auto &aux = *auxiliary[role];
+                observeController(player, role + 1, connected && aux.connected, aux.inputReady,
+                                  aux.deviceInstance, std::span<const float>(std::data(aux.axes), size_t(std::clamp(aux.axisCount, 0, 32))));
+            }
+        }
+    }
+
+    void observeController(int player, int role, bool connected, bool ready, uint64_t instance,
+                           std::span<const float> axes) {
+        auto &history = _controllers[player][role];
+        const auto changes = history.changes;
+        const auto readiness = history.readyChanges;
+        history.observe(connected, ready, instance, axes);
+        if (changes != history.changes || readiness != history.readyChanges)
+            std::fprintf(stderr, "Testbed: player=%d role=%d connected=%d instance=%llu ready=%d\n", player + 1,
+                         role, int(history.connected), static_cast<unsigned long long>(history.instance),
+                         int(history.ready));
+    }
+
+    void observeEvent(const Event &ev) {
+        switch (ev.type) {
+        case EventType::kKeyDown:
+            ++_keyDown;
+            if (ev.repeat)
+                ++_repeats;
+            _heldKeys.insert(ev.key);
+            break;
+        case EventType::kKeyUp:
+            ++_keyUp;
+            _heldKeys.erase(ev.key);
+            break;
+        case EventType::kMouseDown:
+            ++_mouseDown;
+            _heldMouse.insert(ev.button);
+            break;
+        case EventType::kMouseUp:
+            ++_mouseUp;
+            _heldMouse.erase(ev.button);
+            break;
+        case EventType::kFocusLost:
+            ++_focusLost;
+            _heldKeys.clear();
+            _heldMouse.clear();
+            break;
+        case EventType::kFocusGained:
+            ++_focusGained;
+            _heldKeys.clear();
+            _heldMouse.clear();
+            break;
+        case EventType::kJoyRemoved:
+            ++_removed;
+            break;
+        default:
+            break;
+        }
+    }
+
+    void reportDiagnostics(bool exportFile = false) {
+        std::string report;
+        bool complete = true;
+        auto append = [&report, &complete](const char *format, auto... args) {
+            char line[1024];
+            const int length = std::snprintf(line, sizeof(line), format, args...);
+            if (length >= 0 && size_t(length) < sizeof(line))
+                report.append(line, size_t(length));
+            else
+                complete = false;
+        };
+        const double wall = std::chrono::duration<double>(Clock::now() - _wallStart).count();
+        const double game = double(_sys.getMillis() - _gameStart) / 1000;
+        const auto audio = _audioFrames.load(std::memory_order_relaxed) - _audioStart;
+        const double fps = _intervalSum > 0 ? 1000 * double(_intervals) / _intervalSum : 0;
+        append("Testbed: report_begin version=1\n");
+        append(
+                     "Testbed: wall=%.3fs game=%.3fs frames=%llu fps=%.2f interval_ms min=%.3f max=%.3f "
+                     "audio_frames=%llu audio_rate=%d\n",
+                     wall, game, static_cast<unsigned long long>(_frames), fps, _shortest, _longest,
+                     static_cast<unsigned long long>(audio), _audioRate);
+        append("Testbed: focus_lost=%u focus_gained=%u repeats=%u held_keys=%zu held_mouse=%zu removed=%u\n",
+                     _focusLost, _focusGained, _repeats, _heldKeys.size(), _heldMouse.size(), _removed);
+        append(
+                     "Testbed: intervals_lt8=%u intervals_8_25=%u intervals_25_100=%u intervals_ge100=%u "
+                     "largest_wall_game_gap_ms=%.3f\n",
+                     _fast, _normal, _slow, _stall, _largestClockGap);
+        append("Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\n", _keyDown, _keyUp,
+                     _mouseDown, _mouseUp);
+        append(
+                     "Testbed: pause_requests=%u completed=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\n",
+                     _pause.requests, _pause.completed, _pause.wallMs, static_cast<unsigned long long>(_pause.gameMs),
+                     static_cast<unsigned long long>(_pause.audioFrames), int(_pause.pending));
+        for (int player = 0; player < 2; ++player) {
+            for (int role = 0; role < 3; ++role) {
+                const auto &history = _controllers[player][role];
+                append(
+                             "Testbed: player=%d role=%d connection_changes=%u readiness_changes=%u ready_samples=%u\n",
+                             player + 1, role, history.changes, history.readyChanges, history.samples);
+                if (history.samples != 0) {
+                    for (size_t i = 0; i < history.axisCount; ++i)
+                        append("Testbed: player=%d role=%d axis=%zu min=%.3f max=%.3f\n", player + 1,
+                                     role, i, history.minimum[i], history.maximum[i]);
+                }
+            }
+            GamepadState pad;
+            if (!_sys.joystickEventSample(player, pad)) {
+                append("Testbed: player=%d disconnected\n", player + 1);
+                continue;
+            }
+            append(
+                         "Testbed: player=%d instance=%llu ready=%d wheel=%d force=%d buttons=%08x "
+                         "axes=%.3f,%.3f,%.3f,%.3f,%.3f,%.3f clutch=%.3f pedals=%d shifter=%d\n",
+                         player + 1, static_cast<unsigned long long>(pad.deviceInstance), int(pad.inputReady),
+                         int(pad.wheel), int(pad.forceFeedback), unsigned(pad.buttons), pad.axes[0], pad.axes[1],
+                         pad.axes[2], pad.axes[3], pad.axes[4], pad.axes[5], pad.clutch, int(pad.pedals.connected),
+                         int(pad.shifter.connected));
+            reportAuxiliary(append, player, "pedals", pad.pedals);
+            reportAuxiliary(append, player, "shifter", pad.shifter);
+        }
+        if (!complete) {
+            std::fprintf(stderr, "Testbed: diagnostic report formatting failed\n");
+            return;
+        }
+        append("Testbed: report_end\n");
+        std::fwrite(report.data(), 1, report.size(), stderr);
+        if (exportFile) {
+            if (!testbed::exportReport(_savePath, report))
+                std::fprintf(stderr, "Testbed: diagnostic export failed\n");
+            else
+                std::fprintf(stderr, "Testbed: diagnostic export saved as testbed-diagnostics.txt\n");
+        }
+    }
+
+    static void reportAuxiliary(auto &append, int player, const char *role, const AuxiliaryInputState &aux) {
+        if (!aux.connected)
+            return;
+        append("Testbed: player=%d role=%s instance=%llu ready=%d buttons=%08x axes=", player + 1,
+                     role, static_cast<unsigned long long>(aux.deviceInstance), int(aux.inputReady),
+                     unsigned(aux.buttons));
+        for (int i = 0; i < std::clamp(aux.axisCount, 0, 32); ++i)
+            append("%s%.3f", i == 0 ? "" : ",", aux.axes[i]);
+        append("\n");
+    }
+
     // Switches between the system's pointer and the testbed's own: an arrow
     // in two colours, drawn here, with its hotspot at its tip.
     void toggleCursor() {
@@ -154,12 +396,30 @@ private:
     }
 
     System &_sys;
+    std::filesystem::path _savePath;
+    bool _cleanupNeeded = false;
+    bool _audioStopped = false;
     Surface _screen;
     Surface _plasma;
     int _mouseX = kWidth / 2;
     int _mouseY = kHeight / 2;
     bool _customCursor = false;
     std::atomic<bool> _toneOn{false};
+    Clock::time_point _wallStart, _lastFrame;
+    uint64_t _gameStart = 0, _audioStart = 0, _frames = 0, _intervals = 0;
+    std::atomic<uint64_t> _audioFrames{0};
+    int _audioRate = 0;
+    double _intervalSum = 0, _shortest = 0, _longest = 0;
+    unsigned _focusLost = 0, _focusGained = 0, _removed = 0, _repeats = 0;
+    unsigned _fast = 0, _normal = 0, _slow = 0, _stall = 0;
+    unsigned _keyDown = 0, _keyUp = 0, _mouseDown = 0, _mouseUp = 0;
+    uint64_t _lastGameFrame = 0;
+    double _largestClockGap = 0;
+    std::array<std::array<testbed::ControllerHistory, 3>, 2> _controllers{};
+    Clock::time_point _nextSample;
+    testbed::PauseHistory _pause;
+    std::set<uint32_t> _heldKeys;
+    std::set<MouseButton> _heldMouse;
     double _phase = 0; // audio thread only
 };
 
@@ -174,13 +434,15 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &) const override {
         GameplayCapabilities caps;
         caps.manualPause = true;
+        caps.joystickEventMode = JoystickEventMode::kNormalized;
+        caps.joystickEventPlayers = 2;
         caps.minimumSafeFps = 15;
         caps.maximumSafeFps = 360; // diagnostic, wall-clock animation only
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System &system, const GameTarget &) const override {
-        return std::make_unique<TestbedEngine>(system);
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<TestbedEngine>(system, target.savePath);
     }
 };
 
