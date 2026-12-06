@@ -22,7 +22,9 @@ for Mission` (100), its `Win Action`, and `Objectives`, an array of
 objectives (18 missions have one). Each objective (`CMissionObjective`)
 has:
 
-- **`Objective Name`**, by which the triggers name it.
+- **`Objective Name`**, by which the triggers name it, in any case
+  (`0x50c960`): Mission 02's maps show, complete and fail its "Stun"
+  as "stun", and the original's footage shows it completed.
 - **`Mission Status`**: `Incomplete`, `Complete`, `Failed` or
   `Disabled`, counted 0 Disabled, 1 Incomplete, 2 Completed, 3 Failed
   where the list draws them (`0x47fa73`). All 74 in the missions start

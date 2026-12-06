@@ -4,6 +4,7 @@
 // A mission's objectives, as the triggers change them, and its end
 // (docs/engines/stawayteam/systems/objectives.md).
 
+#include "common/text.h"
 #include "engines/stawayteam/formats/rds_script.h"
 #include "engines/stawayteam/ui/layout.h"
 #include "engines/stawayteam/ui/map_screen.h"
@@ -648,9 +649,10 @@ void MapScreen::endMission(bool completed, const std::string &script, const std:
 bool MapScreen::runMissionAction(const TextObject *action, int instigator) {
     const std::string &kind = action->className;
     const auto named = [&](const std::function<void(size_t)> &each) {
+        // In any case: Mission 02's maps name its "Stun" "stun" (0x50c960).
         const std::string name = readText(action, "Objective Name");
         for (size_t i = 0; i < _progress->objectives.size(); ++i)
-            if (_progress->objectives[i].name == name)
+            if (text::equalsIgnoreCase(_progress->objectives[i].name, name))
                 each(i);
     };
     if (kind == "CAddMissionObjectiveAction") {

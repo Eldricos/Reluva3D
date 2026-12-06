@@ -2337,6 +2337,13 @@ void testObjectives() {
     CHECK(objectives.size() == 2 && objectives[0].required && objectives[0].needed == 2);
     CHECK(!objectives[1].visible && !objectives[1].required);
     CHECK(screen.objectiveText(objectives[0]) == "Rescue the two scientists. (0 of 2)");
+    // Named in any case, as Mission 02's maps name its "Stun" (0x50c960).
+    TextObject show;
+    CHECK(!readTextObject("CSetMissionObjectiveDisplayStatusAction\n{\n\tObjective Name=band\n"
+                          "\tDisplay Status=Visible\n}\n",
+                          show));
+    screen.runAction(&show);
+    CHECK(objectives[1].visible);
     // Each count adds one; at two it's complete, and with the only
     // required one complete, the Win Action ends the mission.
     TextObject count;
