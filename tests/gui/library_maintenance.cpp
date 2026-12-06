@@ -43,6 +43,27 @@ void testDiagnosticExport(const fs::path &tmp) {
     CHECK(fs::file_size(file) == replacement.size());
 }
 
+void testHeldHistory(const fs::path &) {
+    testbed::HeldHistory<int> history;
+    history.down(1);
+    history.down(1);
+    history.down(2);
+    CHECK(history.held.size() == 2 && history.downs == 3 && history.duplicateDowns == 1);
+    history.up(3);
+    CHECK(history.unmatchedUps == 1 && history.held.size() == 2);
+    history.resetCounts();
+    CHECK(history.held.size() == 2 && history.downs == 0 && history.unmatchedUps == 0);
+    history.up(1);
+    history.clear();
+    history.clear();
+    CHECK(history.held.empty() && history.cleared == 1 && history.ups == 1);
+    history.up(2);
+    CHECK(history.unmatchedUps == 1);
+    history.down(2);
+    history.up(2);
+    CHECK(history.held.empty() && history.duplicateDowns == 0);
+}
+
 void testFrameHistory(const fs::path &) {
     testbed::FrameHistory history;
     CHECK(history.fps() == 0);
@@ -86,6 +107,14 @@ void testDiagnosticHistory(const fs::path &) {
     const std::array<float, 33> oversized{};
     history.observe(true, true, 2, oversized);
     CHECK(history.samples == 1 && history.rejected == 2 && history.suppressed == 2);
+    const std::array<float, 1> changedAxes{-.75f};
+    history.observe(true, true, 2, changedAxes);
+    CHECK(history.axisCount == 1 && history.samples == 1 && history.minimum[0] == -.75f);
+    history.observe(true, false, 2, changedAxes);
+    CHECK(!history.ready && history.samples == 1);
+    history.observe(true, true, 3, first);
+    CHECK(history.instance == 3 && history.samples == 1 && history.axisCount == 2);
+    CHECK(history.minimum[0] == -.5f && history.maximum[0] == -.5f);
     history = {};
     CHECK(history.changes == 0 && history.samples == 0);
     testbed::PauseHistory pause;
@@ -866,6 +895,7 @@ static const reluva::test::Suite
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
                {"Testbed frame interval history", testFrameHistory},
+               {"Testbed held input history", testHeldHistory},
                {"Testbed diagnostic export", testDiagnosticExport},
                {"responsive layout sweep", testLayoutSweep},
                {"portable install paths", testPortablePaths},

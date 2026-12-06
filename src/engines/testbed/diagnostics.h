@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <set>
 #include <span>
 #include <string_view>
 
@@ -110,6 +111,32 @@ inline int intervalBucket(double ms) {
         return -1;
     return ms < 8 ? 0 : ms < 25 ? 1 : ms < 100 ? 2 : 3;
 }
+
+/** Held-input observations; reset counters without forgetting held controls. */
+template <typename Key> struct HeldHistory {
+    std::set<Key> held;
+    unsigned downs = 0;
+    unsigned ups = 0;
+    unsigned duplicateDowns = 0;
+    unsigned unmatchedUps = 0;
+    unsigned cleared = 0;
+
+    void down(Key key) {
+        ++downs;
+        if (!held.insert(key).second)
+            ++duplicateDowns;
+    }
+    void up(Key key) {
+        ++ups;
+        if (!held.erase(key))
+            ++unmatchedUps;
+    }
+    void clear() {
+        cleared += unsigned(held.size());
+        held.clear();
+    }
+    void resetCounts() { downs = ups = duplicateDowns = unmatchedUps = cleared = 0; }
+};
 
 /** Frame interval statistics independent of the presentation backend. */
 struct FrameHistory {

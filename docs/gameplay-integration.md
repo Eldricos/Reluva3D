@@ -1774,3 +1774,12 @@ Reports count rejected intervals separately; FPS uses accepted intervals only.
 Storage regression coverage now exhausts all 100 staging reservations and
 checks that the original bytes and reservations survive, and verifies an empty
 replacement. These are automated supplements to C01 and C08, not live results.
+
+Testbed held-input histories now report duplicate downs, unmatched ups and
+controls cleared at focus boundaries. Reset preserves currently held controls
+but clears measurement counters. Repeated keys and synthetic releases can
+legitimately contribute to these observations; they are not automatic failures.
+Audio reports include completed positive-length callbacks, tone frames and
+current tone state. Audio counters are independent atomic observations, not a
+transactional snapshot or proof of audible output. Controller regression tests
+also exercise axis-count changes, readiness loss and direct identity replacement.
