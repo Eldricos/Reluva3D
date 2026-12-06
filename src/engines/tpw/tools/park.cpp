@@ -961,9 +961,26 @@ int cmdWindowShot(int argc, char **argv) {
             park.sendForTraining(m.id);
         park.advance(1000);
         screen.trainingWindow().open();
-    } else if (which == "finance")
-        screen.staffFinance().open();
-    else if (which == "demand") {
+    } else if (which == "finance") {
+        // As the recording's at ch012 1:40: five kinds' wages typed.
+        using Finance = reluva::tpw::StaffFinanceWindow;
+        Finance &finance = screen.staffFinance();
+        finance.open();
+        const std::array<const char *, 5> wages{"120", "40", "40", "120", "1"};
+        for (size_t k = 0; k < wages.size(); ++k) {
+            const reluva::tpw::ScreenRect at = Finance::placeOf(Finance::Control::kField, k);
+            reluva::Event click;
+            click.type = reluva::EventType::kMouseDown;
+            click.mouseX = at.x + 2;
+            click.mouseY = at.y + 2;
+            click.button = reluva::MouseButton::kLeft;
+            finance.handle(click, park);
+            reluva::Event typed;
+            typed.type = reluva::EventType::kTextInput;
+            std::snprintf(typed.text, sizeof typed.text, "%s", wages[k]);
+            finance.handle(typed, park);
+        }
+    } else if (which == "demand") {
         // Run on till someone demands a raise, a game year at most.
         for (int t = 0; t < 1500 && !park.wageDemand(); ++t)
             park.advance(1000);

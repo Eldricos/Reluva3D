@@ -82,8 +82,12 @@ public:
     /** A button: minus, plus, the door, fire, train, OK, cancel, close, the arrows, a window's menu. */
     enum class Button { kMinus, kPlus, kDoor, kFire, kTrain, kOk, kCancel, kClose, kLeft, kRight, kMenu };
     void button(Surface &screen, Button b, const ScreenRect &r, size_t state) const;
-    /** A column's header button with its label; greyed, as the game shows one that does nothing now. */
-    void header(Surface &screen, const ScreenRect &r, const std::string &label, bool greyed = false) const;
+    /**
+     * A column's header button with its label; greyed, as the game shows one
+     * that does nothing now; chosen, as a tab or choice in use.
+     */
+    void header(Surface &screen, const ScreenRect &r, const std::string &label, bool greyed = false,
+                bool chosen = false) const;
     /** A tab of the staff's kinds. */
     void staffTab(Surface &screen, Park::StaffKind kind, const ScreenRect &r, size_t state) const;
     /**
@@ -120,6 +124,7 @@ public:
     int menuTextWidth(const std::string &s) const;
     /** A line in the small titles' font (TITLESMALL). */
     void smallTitle(Surface &screen, int x, int y, const std::string &s, Color c) const;
+    int smallTitleWidth(const std::string &s) const;
     /** A rectangle filled with a colour. */
     static void fill(Surface &screen, const ScreenRect &r, Color c);
     /** Money as the windows show it: "$ 500", "-$ 500". */
@@ -129,6 +134,7 @@ public:
     /** The windows' list rows' height, and a chosen row's colour. */
     static constexpr int kRowHeight = 13;
     static constexpr Color kChosenRow{106, 125, 150};
+    static constexpr Color kChosenLabel{24, 48, 104};
     /** A field's chosen text's ground, and its caret, as the Personnel File's. */
     static constexpr Color kFieldSelection{91, 144, 174};
     /** The president's letter on a mission done, OBJECTIVE_COMPLETE.str's, by the mission. */
@@ -641,25 +647,35 @@ private:
     bool _add = false;
 };
 
-/** The staff's finance controls: a kind's wages set, changed by so much, or by a percentage. */
+/**
+ * "Financial Controls For Staff" (UITEXT 260), as the second recording's:
+ * how to adjust, then a box for each kind's wage, ticked to be changed,
+ * its amount typed or stepped; the tick changes the ticked kinds.
+ */
 class StaffFinanceWindow {
 public:
-    enum class Control { kNone, kTab, kLeft, kRight, kMinus, kPlus, kOk, kClose };
+    /** kHow takes the adjustment's place, 0 to 2; kTick, kField, kMinus and kPlus a kind. */
+    enum class Control { kNone, kHow, kTick, kField, kMinus, kPlus, kOk, kCancel, kClose };
     void open() {
         _open = true;
-        _amount = 0;
+        _how = Park::Adjustment::kSetTo;
+        _ticked.fill(false);
+        _amounts.fill(std::nullopt);
+        _field = -1;
     }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
+    /** kChose once the tick has changed the wages; kClosed on the cross or Escape. */
     WindowResult handle(const Event &ev, Park &park);
-    void draw(Surface &screen, const WindowKit &kit, const Park &park) const;
+    void draw(Surface &screen, const WindowKit &kit) const;
     static ScreenRect placeOf(Control control, size_t index = 0);
 
 private:
     bool _open = false;
-    Park::StaffKind _kind = Park::StaffKind::kEngineer;
-    Park::Adjustment _how = Park::Adjustment::kChangeBy;
-    int _amount = 0;
+    Park::Adjustment _how = Park::Adjustment::kSetTo;
+    std::array<bool, Park::kStaffKinds> _ticked{};
+    std::array<std::optional<int>, Park::kStaffKinds> _amounts{}; // none until one's typed or stepped
+    int _field = -1;                                              // the kind typed for, -1 for none
     Control _over = Control::kNone;
     size_t _overIndex = 0;
 };

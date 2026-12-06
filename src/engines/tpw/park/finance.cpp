@@ -301,9 +301,11 @@ void Park::financeDay() {
         financeMonth();
 }
 
-// A month's close: the loans' repayments; the months in the red counted, six closing the park; advice to
-// repay when the money's there; the year's report each January.
+// A month's close: the park's figures kept for its statistics; the loans'
+// repayments; the months in the red counted, six closing the park; advice
+// to repay when the money's there; the year's report each January.
 void Park::financeMonth() {
+    _history.push_back({visitors(), _totalVisitors, points()});
     for (Loan &l : _loans) {
         const int paid = l.monthsLeft <= 1 ? l.balance : std::min(l.repayment, l.balance);
         book(Ledger::kLoans, paid);

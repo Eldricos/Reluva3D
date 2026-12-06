@@ -1734,7 +1734,7 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
         _gateWindow.draw(screen, _kit, park);
         _staffList.draw(screen, _kit, park, _hire);
         _trainingWindow.draw(screen, _kit, park, _hire);
-        _staffFinance.draw(screen, _kit, park);
+        _staffFinance.draw(screen, _kit);
         _staffWindow.draw(screen, _kit, park, _hire);
         _abilityWindow.draw(screen, _kit);
         _employeeWindow.draw(screen, _kit, park, _hire);
@@ -2578,6 +2578,10 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                         screen.saveChosen(park);
                     if (!screen.saveLoad().isOpen())
                         sys.setTextInput(false);
+                } else if (screen.staffFinance().isOpen() &&
+                           (ev.type == EventType::kKeyDown || ev.type == EventType::kTextInput)) {
+                    screen.staffFinance().handle(ev, park);
+                    sys.setTextInput(screen.staffFinance().isOpen());
                 } else if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
                     screen.visitorStats().close();
                     screen.visitorWindow().close();
@@ -2879,6 +2883,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     }
                 } else if (screen.staffFinance().isOpen()) {
                     screen.staffFinance().handle(ev, park);
+                    sys.setTextInput(screen.staffFinance().isOpen());
                 } else if (screen.promoteWindow().isOpen()) {
                     if (screen.promoteWindow().handle(ev) == WindowResult::kChose) {
                         if (screen.kioskWindow().isOpen())

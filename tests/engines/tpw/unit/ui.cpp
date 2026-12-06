@@ -851,6 +851,60 @@ void testStaffWindow(const std::filesystem::path &tmp) {
     click(StaffWindow::Control::kMinus);
     CHECK(click(StaffWindow::Control::kOk) == tpw::WindowResult::kClosed &&
           park.staffMember(second)->wage == park.staffMember(first)->wage - 1);
+
+    // Financial Controls For Staff: opening on Set To Amount with nothing
+    // ticked, the tick changes nothing; the janitors' amount typed ticks
+    // them, and the tick sets them all to it.
+    using Finance = tpw::StaffFinanceWindow;
+    Finance finance;
+    auto press = [&](Finance::Control c, size_t index = 0) {
+        Event ev;
+        ev.type = EventType::kMouseDown;
+        ev.button = MouseButton::kLeft;
+        std::tie(ev.mouseX, ev.mouseY) = middle(Finance::placeOf(c, index));
+        return finance.handle(ev, park);
+    };
+    const size_t janitors = size_t(tpw::Park::StaffKind::kJanitor);
+    finance.open();
+    const int before = park.staffMember(first)->wage;
+    CHECK(press(Finance::Control::kOk) == tpw::WindowResult::kChose && park.staffMember(first)->wage == before);
+    finance.open();
+    press(Finance::Control::kField, janitors);
+    Event typed;
+    typed.type = EventType::kTextInput;
+    std::snprintf(typed.text, sizeof typed.text, "57");
+    finance.handle(typed, park);
+    CHECK(press(Finance::Control::kOk) == tpw::WindowResult::kChose && !finance.isOpen());
+    CHECK(park.staffMember(first)->wage == 57 && park.staffMember(second)->wage == 57);
+
+    // By a percentage, stepped: +10 % on 57 is 63; the box unticked again
+    // changes nothing, and the cross leaves them be.
+    finance.open();
+    press(Finance::Control::kHow, 0);
+    for (int i = 0; i < 10; ++i)
+        press(Finance::Control::kPlus, janitors);
+    press(Finance::Control::kOk);
+    CHECK(park.staffMember(first)->wage == 63);
+    finance.open();
+    press(Finance::Control::kPlus, janitors);
+    press(Finance::Control::kTick, janitors);
+    press(Finance::Control::kOk);
+    CHECK(park.staffMember(first)->wage == 63);
+    finance.open();
+    press(Finance::Control::kPlus, janitors);
+    CHECK(press(Finance::Control::kCancel) == tpw::WindowResult::kClosed && park.staffMember(first)->wage == 63);
+
+    // Park Statistics' graph: the year's start, then each month's end; a
+    // span's start a block of its years since the park opened.
+    for (int t = 0; t < 70 * 1000 && park.history().size() < 2; ++t)
+        park.advance(1000);
+    CHECK(park.history().size() == 2);
+    int months = 0;
+    const std::vector<int> year = tpw::ParkStatsWindow::points(park, 0, 0, months);
+    CHECK(months == 12 && year.size() == 3 && year[0] == 0 && year[2] == park.history()[1].visitors);
+    const std::vector<int> arrivals = tpw::ParkStatsWindow::points(park, 2, 1, months);
+    CHECK(months == 144 && arrivals.size() == 3 &&
+          arrivals[2] == park.history()[1].totalVisitors - park.history()[0].totalVisitors);
 }
 
 // The Hire Staff window's clicks: an empty pool hires nobody; scientists

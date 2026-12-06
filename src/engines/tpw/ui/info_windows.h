@@ -126,18 +126,37 @@ private:
     Control _over = Control::kNone;
 };
 
-/** Park Statistics (422 to 426): the visitors in the park and to date, how fast they come, the park's rating. */
+/**
+ * Park Statistics (UITEXT 422), as the second recording's: the visitors in
+ * the park and to date over a graph of the year, three years or twelve,
+ * of the visitors in, their arrivals or the park's rating, a point a month.
+ */
 class ParkStatsWindow {
 public:
-    void open() { _open = true; }
+    /** kSpan and kShow take their place, 0 to 2. */
+    enum class Control { kNone, kSpan, kShow, kClose };
+    void open() {
+        _open = true;
+        _span = 0;
+        _shown = 0;
+    }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
     WindowResult handle(const Event &ev);
     void draw(Surface &screen, const WindowKit &kit, const Park &park) const;
-    static ScreenRect okRect();
+    static ScreenRect placeOf(Control control, size_t index = 0);
+    /**
+     * What the graph shows: the value at the span's start, then at each
+     * month's end since, the last the latest; and how many months it spans.
+     */
+    static std::vector<int> points(const Park &park, size_t span, size_t shown, int &months);
 
 private:
     bool _open = false;
+    size_t _span = 0;  // 1 year, 3 or 12
+    size_t _shown = 0; // the visitors in, the arrival rate, the rating
+    Control _over = Control::kNone;
+    size_t _overIndex = 0;
 };
 
 /**

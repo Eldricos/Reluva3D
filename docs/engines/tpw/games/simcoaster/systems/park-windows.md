@@ -65,16 +65,45 @@ cuts to it.
 | Visitors: Visitor Statistics (840) | below |
 | Visitors: List All Visitors (838) | a tab a generation (`tab_vall`, `tab_vchild`, `tab_vadult`, `tab_vsenior`); each visitor's number, cash, days in the park, rides ridden, thought and happiness (366 to 371); a row and the tick open their window |
 | Visitors: Locate Visitors (839) | the camera to each visitor in the park in turn |
-| Park: Park Statistics (846) | the visitors in the park, the arrival rate, the park's rating and the visitors to date (423 to 426): the rate as the visitors the park draws now, the rating as its points *(guessed)* |
+| Park: Park Statistics (846) | below |
 | Park: Park Awards (850) | "Park Awards - {20}", the world's name, and the eight awards (453 to 460), each held with its measure, else "None" ([park-awards.md](park-awards.md)) |
 | Maps: Park Map (852) | below |
 | Maps: Overview Map (853) | below |
 | Maps: Visitor Opinion (854) | the Park Map, opened on the visitors' happiness and the rides' ratings *(guessed)* |
 | The envelope | the Message Center (861), below |
 
-The Attractions' and Visitors' lists, Park Statistics and Awards are
-laid out by guess in the staff list's style. Challenges (849) opens the
+The Attractions' and Visitors' lists are laid out by guess in the staff
+list's style. Challenges (849) opens the
 objectives' window on its Challenges tab ([challenges.md](challenges.md)).
+
+### Park Statistics
+
+At 640 × 480, as the second recording shows it (`ch007` 5:50, `ch013`
+52:46) *(confirmed)*: the window (99, 70), 494 × 295, "Park Statistics"
+(422), with help and close buttons and no tick. A black frame at (253,
+110) holds "Visitors Currently In Park" and "Total Visitors To Date"
+(423, 426), their numbers from x 390. Below, a panel at (119, 162): the
+tabs "1 Year", "3 Years", "12 Years" (872 to 874) from (313, 172), 84
+apart; the graph's choices "Visitors Currently In Park", "Arrival
+Rate", "Park Rating" (423 to 425) from (125, 229), 26 apart, each with a
+`graphlight` lamp at its right, yellow for the one shown and grey for
+the others; and the graph in a black frame at (303, 200). Its grid is
+green, 12 columns numbered 1 to 12 under the axis, 10 rows from 213 to
+309. The chosen tab and choice are lighter, their labels dark.
+
+The graph has a point a month *(confirmed)*: the first, at the axis, is
+the year's start (0 for a new park), then one at each month's end, each
+marked with a small square, joined in yellow. The highest point touches
+the top of the grid, and the last point's value is written just left of
+it *(confirmed)* (`ch013` 52:46: nine months, the visitors rising from
+none to a peak in months 6 and 7, "41" by the ninth). The window opens on
+1 Year and the visitors in the park *(confirmed)*. What 3 and 12 Years
+show isn't seen: Reluva spreads their 36 or 144 months over the same 12
+columns, from the start of the block of years since the park opened
+that holds today *(guessed)*. The arrival rate is the visitors who came
+in that month, and the rating the park's points *(guessed)*. The park
+keeps its figures at each month's end for this (`Park::history`), in
+its saves.
 
 ### Visitor Statistics
 
@@ -255,7 +284,8 @@ the visitors' windows, and take up path.
 - **How it was checked:** `window-shot` set beside the recording's frames
   at 7:22 (Visitor Statistics), 9:30 (a visitor), 20:10 (the Message
   Center) and 4:20 (the game's menu), and the second recording's
-  `ch013` 55:00 (the tip of the day): their pieces within a few pixels.
+  `ch013` 55:00 (the tip of the day), and `window-shot parkstats 1200`
+  beside `ch013` 52:46: their pieces within a few pixels.
   The map's fit to the park's cells was judged by eye.
 
 ## Open questions
@@ -263,7 +293,8 @@ the visitors' windows, and take up path.
 - The other windows' looks; the visitors' and the thoughts' pictures in
   them; who signs which message.
 - When a message shows over the park, rather than only arriving.
-- How the arrival rate and the park's rating are reckoned.
+- How the arrival rate and the park's rating are reckoned; what Park
+  Statistics' 3 and 12 Years show.
 - What the bulldozer refunds for path, and what it may take up.
 - The camcorder's view, beyond being near the ground.
 - The ride's view's field of view, and how the swoop into the seat

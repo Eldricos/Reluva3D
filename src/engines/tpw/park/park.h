@@ -1139,6 +1139,14 @@ public:
     int parkValue() const;
     /** How many visitors have come in; of a generation (0 children, 1 adults, 2 seniors). */
     int totalVisitors() const { return _totalVisitors; }
+    /** The park at a month's end, as Park Statistics graphs it. */
+    struct MonthEnd {
+        int visitors = 0;      // in the park
+        int totalVisitors = 0; // come in to date
+        int points = 0;
+    };
+    /** Each month's end since the park opened, January 2000's first. */
+    const std::vector<MonthEnd> &history() const { return _history; }
     int totalVisitors(int generation) const {
         return generation >= 0 && generation < 3 ? _generationVisitors[size_t(generation)] : 0;
     }
@@ -1433,6 +1441,7 @@ private:
     std::array<int, 5> _lastReport{};
     bool _reported = false; // there's a last year to compare with
     int _totalVisitors = 0;
+    std::vector<MonthEnd> _history;
     std::array<int, 3> _generationVisitors{};
     int _yearVisitors = 0;
     std::vector<Loan> _offers;

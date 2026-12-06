@@ -261,10 +261,20 @@ interface's pieces, their strings `UITEXT`'s *(guessed)*:
   ([missions.md](missions.md#obstacles)) and those sent for training,
   the first kind with anyone shown first *(guessed)*.
 - **Locate Staff** (830): the camera moves to each in turn.
-- **Staff Finance Controls** (831, "Financial Controls For Staff", 260):
-  a tab a kind, its wage (265 to 270), the adjustment type (261: set to
-  an amount, change by so much, by a percentage, 262 to 264) and the
-  amount; the tick applies it to the kind.
+- **Staff Finance Controls** (831, "Financial Controls For Staff", 260),
+  as the second recording's (`ch012` 1:27 to 1:42; measured at 640 ×
+  480) *(confirmed)*: "Adjustment Type" (261) over three buttons, "%
+  Change", "§ Change" and "Set To Amount" (264 to 262), the one in use
+  lit; below, a box for each kind's wage in two rows of three
+  (Engineers', Janitors', Gardeners' / Guards', Entertainers',
+  Scientists', 265 to 270), each with − and + and a tick box to its
+  left; the tick and the cross. It opens on Set To Amount, nothing
+  ticked, every box blank. In the recording each kind's box is ticked,
+  then its amount typed a digit at a time ("§ 1", "§ 12", "§ 120"),
+  five kinds in turn: Reluva ticks a box as its amount is typed or
+  stepped, and a click on the tick box ticks or unticks it *(inferred)*.
+  The tick changes each ticked kind's wages by its amount and closes
+  the window *(guessed)*; the recording's next frame has the window gone.
 - **A wage demand** (251, 254), as the second recording's (`ch009`
   0:42) *(confirmed)*: a frame for their portrait, black in the recording
   (Reluva turns their sprite in it, *guessed*), their name below; what
@@ -316,7 +326,9 @@ pay, and have a janitor sweep up a kiosk's litter; break a ride for an
 engineer to mend, dry a plant for a gardener to water, train in a
 chosen ability, set patrols and wages, answer a wage demand, and strike;
 and see a scientist's experience grow by the month. `tpw.unit.ui` clicks
-a member's window's wage, arrows and menu button.
+a member's window's wage, arrows and menu button, and sets the
+janitors' wages in the finance controls, to an amount and by a
+percentage.
 
 ## Sources and checks
 
@@ -328,7 +340,9 @@ a member's window's wage, arrows and menu button.
   pieces within a few pixels, the wages the same two sums; `park-shot`
   with two janitors over 25 minutes: 3 litter left against 21 without;
   `window-shot staff` beside the second recording's frame, scaled to 640
-  by 480; `window-shot held` against the held guard, by eye.
+  by 480; `window-shot held` against the held guard, by eye;
+  `window-shot finance` beside `ch012` 1:40, its five amounts typed as
+  there: its pieces within a few pixels.
 
 ## Open questions
 
@@ -341,3 +355,6 @@ a member's window's wage, arrows and menu button.
 - How guards chase and what a caught troublemaker does.
 - What a right click or Esc does to a hire still held; whether the
   park's clock runs meanwhile.
+- What the finance controls' boxes show under % Change and § Change, and
+  whether the tick closes the window or a ticked box with no amount
+  does anything.

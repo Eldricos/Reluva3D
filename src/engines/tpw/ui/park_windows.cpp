@@ -412,17 +412,23 @@ constexpr ScreenRect kDropPanel{460, 241, 107, 152};
 constexpr ScreenRect kDropHeader{471, 248, 84, 30};
 constexpr ScreenRect kDropList{467, 285, 93, 101};
 
-constexpr ScreenRect kFinanceWindow{120, 90, 400, 280};
-constexpr int kFinanceTabX = 150;
-constexpr int kFinanceTabY = 120;
-constexpr ScreenRect kFinanceLeft{160, 230, 20, 20};
-constexpr ScreenRect kFinanceRight{290, 230, 20, 20};
-constexpr ScreenRect kFinanceMinus{360, 230, 18, 18};
-constexpr ScreenRect kFinancePlus{450, 230, 18, 18};
-constexpr ScreenRect kFinanceOk{456, 324, 28, 28};
-constexpr ScreenRect kFinanceWageFrame{140, 178, 360, 30};
-constexpr ScreenRect kFinanceAdjustFrame{140, 206, 360, 56};
-constexpr ScreenRect kFinanceClose{490, 94, 26, 26};
+// Financial Controls For Staff, as the second recording's at ch012 1:31:
+// the adjustment's three buttons in a panel above two rows of three wage
+// boxes, each with its tick box to the left.
+constexpr ScreenRect kFinanceWindow{89, 72, 515, 290};
+constexpr ScreenRect kFinanceHelp{530, 75, 26, 26};
+constexpr ScreenRect kFinanceClose{560, 75, 26, 26};
+constexpr ScreenRect kFinanceHowPanel{225, 114, 258, 53};
+constexpr int kFinanceHowTextY = 117;
+constexpr ScreenRect kFinanceHow{231, 137, 78, 23}; // % change; $ change and set to after it
+constexpr int kFinanceHowStep = 84;
+constexpr ScreenRect kFinanceBox{134, 174, 128, 56}; // the engineers'; the others by row and column
+constexpr int kFinanceColumnStep = 162;
+constexpr int kFinanceRowStep = 64;
+constexpr ScreenRect kFinanceOk{521, 303, 28, 28};
+constexpr ScreenRect kFinanceCancel{557, 303, 28, 28};
+constexpr Color kFinanceHowText{190, 214, 236};
+constexpr size_t kLongestAmount = 6; // digits
 
 // Buy upgrade, as the second recording's at ch009 1:08.
 constexpr ScreenRect kUpgradeWindow{170, 85, 353, 251};
@@ -579,7 +585,7 @@ Error WindowKit::load(const SearchSet &files) {
           "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort",
           "atmapgizmo",    "comp_rotatel",  "comp_rotater", "b_hscroller", "checkbox2",  "b_select",    "slideboxh2",
           "varibox",       "clim_sun",      "clim_rain",    "clim_storm",  "clim_snow",  "chev",        "award",
-          "awardglow",     "gtick",         "mugshot"})
+          "awardglow",     "gtick",         "mugshot",      "graphlight"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);
@@ -619,6 +625,10 @@ void WindowKit::menuText(Surface &screen, int x, int y, const std::string &s, Co
 
 void WindowKit::smallTitle(Surface &screen, int x, int y, const std::string &s, Color c) const {
     drawGameText(screen, _smallTitleFont, _characters, x, y, s, c);
+}
+
+int WindowKit::smallTitleWidth(const std::string &s) const {
+    return gameTextWidth(_smallTitleFont, _characters, s);
 }
 
 int WindowKit::menuTextWidth(const std::string &s) const {
@@ -871,8 +881,17 @@ std::optional<uint32_t> WindowKit::tipAt(int x, int y) const {
 }
 
 // Its label centred, a line at a time where it breaks ("Users\nLast Month").
-void WindowKit::header(Surface &screen, const ScreenRect &r, const std::string &label, bool greyed) const {
+void WindowKit::header(Surface &screen, const ScreenRect &r, const std::string &label, bool greyed, bool chosen) const {
     drawUiMesh(screen, _header, 0, r);
+    // Chosen, a third brighter and its label dark, as the second
+    // recording's chosen tabs and buttons (ch012 1:31, ch013 52:46).
+    if (chosen)
+        for (int y = std::max(0, r.y); y < std::min(screen.h, r.y + r.h); ++y)
+            for (int x = std::max(0, r.x); x < std::min(screen.w, r.x + r.w); ++x) {
+                uint8_t *p = screen.row(y) + x * 4;
+                for (int c = 0; c < 3; ++c)
+                    p[c] = uint8_t(std::min(255, p[c] * 4 / 3));
+            }
     // The button's blue as greys of its brightness, as the recording's:
     // the model has no greyed mesh.
     if (greyed)
@@ -893,7 +912,7 @@ void WindowKit::header(Surface &screen, const ScreenRect &r, const std::string &
     constexpr int kLine = 10;
     int y = r.y + r.h / 2 - 4 - (int(lines.size()) - 1) * kLine / 2;
     for (const std::string &line : lines) {
-        text(screen, r.x + (r.w - textWidth(line)) / 2, y, line);
+        text(screen, r.x + (r.w - textWidth(line)) / 2, y, line, chosen ? kChosenLabel : Color{255, 255, 255});
         y += kLine;
     }
 }
@@ -1916,109 +1935,160 @@ void TrainingWindow::draw(Surface &screen, const WindowKit &kit, const Park &par
 
 // The staff's finance controls.
 
+namespace {
+
+// The buttons run % change, $ change, set to; the adjustments the other way.
+Park::Adjustment adjustmentAt(size_t place) {
+    return Park::Adjustment(2 - int(place));
+}
+
+std::string amountText(Park::Adjustment how, int amount) {
+    return how == Park::Adjustment::kPercent ? std::to_string(amount) + " %" : money(amount);
+}
+
+} // namespace
+
 ScreenRect StaffFinanceWindow::placeOf(Control control, size_t index) {
+    const ScreenRect box{kFinanceBox.x + int(index % 3) * kFinanceColumnStep,
+                         kFinanceBox.y + int(index / 3) * kFinanceRowStep, kFinanceBox.w, kFinanceBox.h};
     switch (control) {
-    case Control::kTab:
-        return {kFinanceTabX + int(index) * kTabWidth, kFinanceTabY, kTabWidth, kTabHeight};
-    case Control::kLeft:
-        return kFinanceLeft;
-    case Control::kRight:
-        return kFinanceRight;
+    case Control::kHow:
+        return {kFinanceHow.x + int(index) * kFinanceHowStep, kFinanceHow.y, kFinanceHow.w, kFinanceHow.h};
+    case Control::kTick:
+        return {box.x - 24, box.y + 17, 22, 22};
+    case Control::kField:
+        return {box.x + 26, box.y + 9, 76, 18};
     case Control::kMinus:
-        return kFinanceMinus;
+        return {box.x + 3, box.y + 8, 20, 20};
     case Control::kPlus:
-        return kFinancePlus;
+        return {box.x + 104, box.y + 8, 20, 20};
     case Control::kOk:
         return kFinanceOk;
+    case Control::kCancel:
+        return kFinanceCancel;
     case Control::kClose:
         return kFinanceClose;
-    default:
-        return {};
+    case Control::kNone:
+        break;
     }
+    return {};
 }
 
 WindowResult StaffFinanceWindow::handle(const Event &ev, Park &park) {
-    if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
+    if (!_open)
+        return WindowResult::kNone;
+    if (ev.type == EventType::kTextInput) {
+        if (_field < 0)
+            return WindowResult::kNone;
+        std::optional<int> &amount = _amounts[size_t(_field)];
+        for (char c : std::string_view(ev.text))
+            if (c >= '0' && c <= '9' && std::to_string(amount.value_or(0)).size() < kLongestAmount)
+                amount = amount.value_or(0) * 10 + (amount.value_or(0) < 0 ? -(c - '0') : c - '0');
+        return WindowResult::kNone;
+    }
+    if (ev.type == EventType::kKeyDown && ev.key == key::kBackspace) {
+        if (_field >= 0 && _amounts[size_t(_field)]) {
+            std::optional<int> &amount = _amounts[size_t(_field)];
+            amount = *amount / 10 == 0 ? std::nullopt : std::optional<int>(*amount / 10);
+        }
+        return WindowResult::kNone;
+    }
+    if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
+        _open = false;
+        return WindowResult::kClosed;
+    }
+    if (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown)
         return WindowResult::kNone;
     _over = Control::kNone;
-    for (size_t i = 0; i < Park::kStaffKinds; ++i)
-        if (placeOf(Control::kTab, i).contains(ev.mouseX, ev.mouseY)) {
-            _over = Control::kTab;
+    for (size_t i = 0; i < 3; ++i)
+        if (placeOf(Control::kHow, i).contains(ev.mouseX, ev.mouseY)) {
+            _over = Control::kHow;
             _overIndex = i;
         }
-    for (Control c : {Control::kLeft, Control::kRight, Control::kMinus, Control::kPlus, Control::kOk, Control::kClose})
+    for (size_t k = 0; k < Park::kStaffKinds; ++k)
+        for (Control c : {Control::kTick, Control::kField, Control::kMinus, Control::kPlus})
+            if (placeOf(c, k).contains(ev.mouseX, ev.mouseY)) {
+                _over = c;
+                _overIndex = k;
+            }
+    for (Control c : {Control::kOk, Control::kCancel, Control::kClose})
         if (placeOf(c).contains(ev.mouseX, ev.mouseY))
             _over = c;
     if (!isClick(ev))
         return WindowResult::kNone;
-    constexpr int kHows = 3;
     switch (_over) {
-    case Control::kTab:
-        _kind = Park::StaffKind(_overIndex);
+    case Control::kHow:
+        _how = adjustmentAt(_overIndex);
         return WindowResult::kNone;
-    case Control::kLeft:
-    case Control::kRight:
-        _how = Park::Adjustment((int(_how) + (_over == Control::kRight ? 1 : kHows - 1)) % kHows);
+    case Control::kTick:
+        _ticked[_overIndex] = !_ticked[_overIndex];
+        _field = _ticked[_overIndex] ? int(_overIndex) : -1;
+        return WindowResult::kNone;
+    case Control::kField:
+        // Typing for a kind ticks it, as the recording's boxes come ticked
+        // as their amounts are typed.
+        _ticked[_overIndex] = true;
+        _field = int(_overIndex);
         return WindowResult::kNone;
     case Control::kMinus:
-    case Control::kPlus:
-        _amount += _over == Control::kPlus ? 1 : -1;
+    case Control::kPlus: {
+        std::optional<int> &amount = _amounts[_overIndex];
+        amount = amount.value_or(0) + (_over == Control::kPlus ? 1 : -1);
+        if (_how == Park::Adjustment::kSetTo)
+            amount = std::max(0, *amount);
+        _ticked[_overIndex] = true;
+        _field = int(_overIndex);
         return WindowResult::kNone;
+    }
     case Control::kOk:
-        // Applied to the kind shown; the window stays for others.
-        park.adjustWages(_kind, _how, _amount);
-        _amount = 0;
+        for (size_t k = 0; k < Park::kStaffKinds; ++k)
+            if (_ticked[k] && _amounts[k])
+                park.adjustWages(Park::StaffKind(k), _how, *_amounts[k]);
+        _open = false;
         return WindowResult::kChose;
+    case Control::kCancel:
     case Control::kClose:
         _open = false;
         return WindowResult::kClosed;
-    default:
-        return WindowResult::kNone;
+    case Control::kNone:
+        break;
     }
+    return WindowResult::kNone;
 }
 
-void StaffFinanceWindow::draw(Surface &screen, const WindowKit &kit, const Park &park) const {
+void StaffFinanceWindow::draw(Surface &screen, const WindowKit &kit) const {
     if (!_open)
         return;
+    const auto state = [&](Control c, size_t i = 0) {
+        return _over == c && _overIndex == i ? WindowKit::kLit : WindowKit::kPlain;
+    };
     kit.window(screen, kFinanceWindow, kit.ui(kFinanceTitle));
-    kit.button(screen, WindowKit::Button::kClose, kFinanceClose,
-               _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
-    for (size_t i = 0; i < Park::kStaffKinds; ++i) {
-        const bool lit = _over == Control::kTab && _overIndex == i;
-        kit.staffTab(screen, Park::StaffKind(i), placeOf(Control::kTab, i),
-                     size_t(_kind) == i ? 5
-                     : lit              ? WindowKit::kLit
-                                        : WindowKit::kPlain);
+    kit.piece(screen, "b_help", 0, kFinanceHelp);
+    kit.button(screen, WindowKit::Button::kClose, kFinanceClose, state(Control::kClose));
+    kit.panel(screen, kFinanceHowPanel);
+    const std::string adjustment = kit.ui(kAdjustmentText);
+    kit.smallTitle(screen, kFinanceHowPanel.x + (kFinanceHowPanel.w - kit.smallTitleWidth(adjustment)) / 2,
+                   kFinanceHowTextY, adjustment, kFinanceHowText);
+    for (size_t i = 0; i < 3; ++i) {
+        const ScreenRect r = placeOf(Control::kHow, i);
+        kit.header(screen, r, kit.ui(kSetToText + uint32_t(adjustmentAt(i))), false, adjustmentAt(i) == _how);
     }
-    // The kind's wages, as they stand: their average.
-    int total = 0;
-    int count = 0;
-    for (const Park::StaffMember &m : park.staff())
-        if (m.kind == _kind) {
-            total += m.wage;
-            ++count;
+    for (size_t k = 0; k < Park::kStaffKinds; ++k) {
+        const ScreenRect field = placeOf(Control::kField, k);
+        const ScreenRect box{field.x - 26, field.y - 9, kFinanceBox.w, kFinanceBox.h};
+        kit.piece(screen, "checkbox2", _ticked[k] ? kTicked : kTickEmpty, placeOf(Control::kTick, k));
+        kit.piece(screen, "varibox", 0, box);
+        kit.button(screen, WindowKit::Button::kMinus, placeOf(Control::kMinus, k), state(Control::kMinus, k));
+        kit.button(screen, WindowKit::Button::kPlus, placeOf(Control::kPlus, k), state(Control::kPlus, k));
+        if (_amounts[k]) {
+            const std::string value = amountText(_how, *_amounts[k]);
+            kit.text(screen, box.x + (box.w - kit.textWidth(value)) / 2, box.y + kPriceValueY, value);
         }
-    const int x = kFinanceWindow.x + 30;
-    kit.frame(screen, kFinanceWageFrame);
-    kit.frame(screen, kFinanceAdjustFrame);
-    kit.text(screen, x, kFinanceTabY + kTabHeight + 20, kit.ui(kWageLabels[size_t(_kind)]));
-    kit.text(screen, x + 200, kFinanceTabY + kTabHeight + 20, count ? money(total / count) : "-");
-    kit.text(screen, x, kFinanceLeft.y - 18, kit.ui(kAdjustmentText));
-    kit.button(screen, WindowKit::Button::kLeft, kFinanceLeft,
-               _over == Control::kLeft ? WindowKit::kLit : WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kRight, kFinanceRight,
-               _over == Control::kRight ? WindowKit::kLit : WindowKit::kPlain);
-    const std::string how = kit.ui(kSetToText + uint32_t(_how));
-    kit.text(screen, (kFinanceLeft.x + kFinanceLeft.w + kFinanceRight.x - kit.textWidth(how)) / 2, kFinanceLeft.y + 5,
-             how);
-    kit.button(screen, WindowKit::Button::kMinus, kFinanceMinus,
-               _over == Control::kMinus ? WindowKit::kLit : WindowKit::kPlain);
-    kit.button(screen, WindowKit::Button::kPlus, kFinancePlus,
-               _over == Control::kPlus ? WindowKit::kLit : WindowKit::kPlain);
-    const std::string amount = _how == Park::Adjustment::kPercent ? std::to_string(_amount) + " %" : money(_amount);
-    kit.text(screen, (kFinanceMinus.x + kFinanceMinus.w + kFinancePlus.x - kit.textWidth(amount)) / 2,
-             kFinanceMinus.y + 4, amount);
-    kit.button(screen, WindowKit::Button::kOk, kFinanceOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
+        const std::string label = kit.ui(kWageLabels[k]);
+        kit.text(screen, box.x + (box.w - kit.textWidth(label)) / 2, box.y + kPriceLabelY, label);
+    }
+    kit.button(screen, WindowKit::Button::kOk, kFinanceOk, state(Control::kOk));
+    kit.button(screen, WindowKit::Button::kCancel, kFinanceCancel, state(Control::kCancel));
 }
 
 // A wage demand.

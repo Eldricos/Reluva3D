@@ -45,6 +45,7 @@ constexpr uint32_t kListAllVisitorsText = 838;
 constexpr std::array<uint32_t, 6> kVisitorColumns{366, 367, 368, 369, 370, 371};
 constexpr uint32_t kListAllAttractionsText = 835;
 constexpr uint32_t kParkStatisticsText = 422;
+constexpr uint32_t kCurrentlyInParkText = 423; // then the arrival rate and the rating, the graph's choices
 constexpr uint32_t kArrivalRateText = 424;
 constexpr uint32_t kParkRatingText = 425;
 constexpr uint32_t kTotalVisitorsText = 426;
@@ -115,6 +116,40 @@ constexpr int kListHeaderY = 138;
 constexpr ScreenRect kListOk{528, 376, 28, 28};
 
 // Park Statistics and Awards.
+// Park Statistics, as the second recording's at ch013 52:46 (and ch007
+// 5:50): the counts' frame above a panel with the spans' tabs, the
+// graph's choices with their lamps, and the graph.
+constexpr ScreenRect kParkStatsWindow{99, 70, 494, 295};
+constexpr ScreenRect kParkStatsHelp{520, 72, 26, 26};
+constexpr ScreenRect kParkStatsClose{549, 72, 26, 26};
+constexpr ScreenRect kParkStatsCounts{253, 110, 188, 45};
+constexpr int kParkStatsCountX = 261;
+constexpr int kParkStatsValueX = 390;
+constexpr int kParkStatsCountY = 118;
+constexpr int kParkStatsCountStep = 17;
+constexpr ScreenRect kParkStatsPanel{119, 162, 459, 175};
+constexpr ScreenRect kParkStatsSpan{313, 172, 77, 21}; // 1 year; 3 and 12 after it
+constexpr int kParkStatsSpanStep = 84;
+constexpr uint32_t kOneYearText = 872;                  // then 3 years, 12
+constexpr ScreenRect kParkStatsShow{125, 229, 136, 22}; // the visitors in; the rest below
+constexpr int kParkStatsShowStep = 26;
+constexpr ScreenRect kParkStatsLamp{261, 226, 32, 26}; // graphlight's: its lead runs from the button
+constexpr size_t kLampOff = 0;
+constexpr size_t kLampOn = 1; // yellow
+constexpr ScreenRect kParkStatsGraph{303, 200, 265, 128};
+// The grid: 12 columns from its left axis, 10 rows up from its bottom.
+constexpr int kGridLeft = 313;
+constexpr int kGridRight = 548;
+constexpr int kGridTop = 213;
+constexpr int kGridBottom = 309;
+constexpr int kGridColumns = 12;
+constexpr int kGridRows = 10;
+constexpr Color kGridLine{30, 56, 32};
+constexpr Color kGridAxis{40, 110, 45};
+constexpr Color kGridNumber{64, 170, 64};
+constexpr Color kGraphLine{224, 224, 64};
+constexpr std::array<int, 3> kSpanYears{1, 3, 12};
+
 constexpr ScreenRect kSmallWindow{170, 120, 300, 220};
 constexpr ScreenRect kSmallFrame{185, 158, 270, 130};
 constexpr ScreenRect kSmallOk{432, 300, 28, 28};
@@ -698,34 +733,149 @@ void AttractionListWindow::draw(Surface &screen, const WindowKit &kit, const Par
 
 // Park Statistics.
 
-ScreenRect ParkStatsWindow::okRect() {
-    return kSmallOk;
+ScreenRect ParkStatsWindow::placeOf(Control control, size_t index) {
+    switch (control) {
+    case Control::kSpan:
+        return {kParkStatsSpan.x + int(index) * kParkStatsSpanStep, kParkStatsSpan.y, kParkStatsSpan.w,
+                kParkStatsSpan.h};
+    case Control::kShow:
+        return {kParkStatsShow.x, kParkStatsShow.y + int(index) * kParkStatsShowStep, kParkStatsShow.w,
+                kParkStatsShow.h};
+    case Control::kClose:
+        return kParkStatsClose;
+    case Control::kNone:
+        break;
+    }
+    return {};
+}
+
+// The span runs from the start of its block of years since the park opened
+// (guessed), the arrivals a month's newcomers, and the rating its points
+// (both guessed).
+std::vector<int> ParkStatsWindow::points(const Park &park, size_t span, size_t shown, int &months) {
+    months = kSpanYears[std::min(span, kSpanYears.size() - 1)] * 12;
+    const std::vector<Park::MonthEnd> &history = park.history();
+    const size_t first = history.size() / size_t(months) * size_t(months);
+    const auto value = [&](size_t end) {
+        // A month's end by its place, 0 the park's opening.
+        const Park::MonthEnd m = end == 0 ? Park::MonthEnd{} : history[end - 1];
+        switch (shown) {
+        case 0:
+            return m.visitors;
+        case 1:
+            return end == 0 ? 0 : m.totalVisitors - (end == 1 ? 0 : history[end - 2].totalVisitors);
+        default:
+            return m.points;
+        }
+    };
+    std::vector<int> out;
+    for (size_t end = first; end <= history.size(); ++end)
+        out.push_back(value(end));
+    return out;
 }
 
 WindowResult ParkStatsWindow::handle(const Event &ev) {
-    if (!_open || !WindowKit::isClick(ev) || !kSmallOk.contains(ev.mouseX, ev.mouseY))
+    if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
         return WindowResult::kNone;
-    _open = false;
-    return WindowResult::kClosed;
+    _over = Control::kNone;
+    for (Control c : {Control::kSpan, Control::kShow})
+        for (size_t i = 0; i < 3; ++i)
+            if (placeOf(c, i).contains(ev.mouseX, ev.mouseY)) {
+                _over = c;
+                _overIndex = i;
+            }
+    if (placeOf(Control::kClose).contains(ev.mouseX, ev.mouseY))
+        _over = Control::kClose;
+    if (!WindowKit::isClick(ev))
+        return WindowResult::kNone;
+    switch (_over) {
+    case Control::kSpan:
+        _span = _overIndex;
+        break;
+    case Control::kShow:
+        _shown = _overIndex;
+        break;
+    case Control::kClose:
+        _open = false;
+        return WindowResult::kClosed;
+    case Control::kNone:
+        break;
+    }
+    return WindowResult::kNone;
 }
 
-// The arrival rate as the visitors the park draws now, and its rating as
-// its points (both guessed).
+namespace {
+
+// A line a pixel wide, from one point to the other.
+void plot(Surface &screen, int x0, int y0, int x1, int y1, Color c) {
+    const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
+    for (int i = 0; i <= steps; ++i) {
+        const int x = steps ? x0 + (x1 - x0) * i / steps : x0;
+        const int y = steps ? y0 + (y1 - y0) * i / steps : y0;
+        WindowKit::fill(screen, {x, y, 1, 1}, c);
+    }
+}
+
+} // namespace
+
 void ParkStatsWindow::draw(Surface &screen, const WindowKit &kit, const Park &park) const {
     if (!_open)
         return;
-    kit.window(screen, kSmallWindow, kit.ui(kParkStatisticsText));
-    kit.frame(screen, kSmallFrame);
-    int y = kSmallFrame.y + 10;
+    kit.window(screen, kParkStatsWindow, kit.ui(kParkStatisticsText));
+    kit.piece(screen, "b_help", 0, kParkStatsHelp);
+    kit.button(screen, Button::kClose, kParkStatsClose, _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
+    kit.frame(screen, kParkStatsCounts);
+    int y = kParkStatsCountY;
     for (auto [label, value] :
-         {std::pair{kInParkText, park.visitors()}, std::pair{kArrivalRateText, park.visitorsWanted()},
-          std::pair{kParkRatingText, park.points()}, std::pair{kTotalVisitorsText, park.totalVisitors()}}) {
-        const std::string number = std::to_string(value);
-        kit.text(screen, kSmallFrame.x + 8, y, kit.ui(label));
-        kit.text(screen, kSmallFrame.x + kSmallFrame.w - 10 - kit.textWidth(number), y, number);
-        y += 18;
+         {std::pair{kCurrentlyInParkText, park.visitors()}, std::pair{kTotalVisitorsText, park.totalVisitors()}}) {
+        kit.text(screen, kParkStatsCountX, y, kit.ui(label));
+        kit.text(screen, kParkStatsValueX, y, std::to_string(value));
+        y += kParkStatsCountStep;
     }
-    kit.button(screen, Button::kOk, kSmallOk, WindowKit::kPlain);
+    kit.panel(screen, kParkStatsPanel);
+    for (size_t i = 0; i < 3; ++i) {
+        const ScreenRect span = placeOf(Control::kSpan, i);
+        kit.header(screen, span, kit.ui(kOneYearText + uint32_t(i)), false, i == _span);
+        const ScreenRect show = placeOf(Control::kShow, i);
+        kit.header(screen, show, kit.ui(kCurrentlyInParkText + uint32_t(i)), false, i == _shown);
+        kit.piece(
+            screen, "graphlight", i == _shown ? kLampOn : kLampOff,
+            {kParkStatsLamp.x, kParkStatsLamp.y + int(i) * kParkStatsShowStep, kParkStatsLamp.w, kParkStatsLamp.h});
+    }
+    kit.frame(screen, kParkStatsGraph);
+    const auto columnX = [](int column) { return kGridLeft + (kGridRight - kGridLeft) * column / kGridColumns; };
+    for (int r = 0; r < kGridRows; ++r)
+        WindowKit::fill(screen,
+                        {kGridLeft, kGridTop + (kGridBottom - kGridTop) * r / kGridRows, kGridRight - kGridLeft + 1, 1},
+                        kGridLine);
+    for (int c = 1; c <= kGridColumns; ++c) {
+        WindowKit::fill(screen, {columnX(c), kGridTop, 1, kGridBottom - kGridTop}, kGridLine);
+        const std::string number = std::to_string(c);
+        kit.text(screen, columnX(c) - kit.textWidth(number) / 2, kGridBottom + 2, number, kGridNumber);
+    }
+    WindowKit::fill(screen, {kGridLeft, kGridTop, 1, kGridBottom - kGridTop + 1}, kGridAxis);
+    WindowKit::fill(screen, {kGridLeft, kGridBottom, kGridRight - kGridLeft + 1, 1}, kGridAxis);
+
+    // The highest point at the top, the line through a point a month, each
+    // marked but the first, and the last's value by it.
+    int months = 0;
+    const std::vector<int> values = points(park, _span, _shown, months);
+    const int top = std::max(1, *std::max_element(values.begin(), values.end()));
+    const auto at = [&](size_t i) {
+        return std::pair{kGridLeft + (kGridRight - kGridLeft) * int(i) / months,
+                         kGridBottom - (kGridBottom - kGridTop) * std::max(0, values[i]) / top};
+    };
+    for (size_t i = 1; i < values.size(); ++i) {
+        const auto [x0, y0] = at(i - 1);
+        const auto [x1, y1] = at(i);
+        plot(screen, x0, y0, x1, y1, kGraphLine);
+        WindowKit::fill(screen, {x1 - 1, y1 - 1, 3, 3}, kGraphLine);
+    }
+    if (values.size() > 1) {
+        const auto [x, y] = at(values.size() - 1);
+        const std::string last = std::to_string(values.back());
+        kit.text(screen, x - kit.textWidth(last) - 2, y - 9, last, kGraphLine);
+    }
 }
 
 // Park Awards.
