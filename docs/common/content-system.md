@@ -2102,8 +2102,8 @@ inventory contracts rather than creating parallel identity systems.
 R2.4 implementation evidence is consolidated in the [development ledger](content-identity-progress.md).
 Registry-aware preparation includes all registered copies, including
 missing and unrelated-game copies, alongside caller-supplied protected
-roots. Windows and Linux regression evidence exists; current formatted
-head verification and R2.5 owner acceptance remain pending. Runtime
+roots. Windows and Linux regression evidence and formatted head
+verification are available; R2.5 owner acceptance remains pending. Runtime
 containment and engine consumer adoption are not established here.
 
 At the R2 starting baseline, the provisional discoverMods API scanned immediate folders,
@@ -2125,6 +2125,33 @@ containment in R5, fingerprints and capability authorization in R6,
 compliance in R7 and final Phase 1 acceptance in R8. Phase 2 remains
 gated. Work in coherent large batches, record actual checks and avoid
 repeated status-only rounds.
+
+#### R2.5 owner acceptance review
+
+Verified source baseline: 8671d12, CI 47711410318. All 21 executed
+jobs passed, including Windows and Linux build/tests, code style,
+documentation, engine list, template and all 15 standalone engines.
+macOS and Commits were skipped under the existing R1 dispositions.
+This review does not authorize R3 until the owner accepts the residual
+boundaries below.
+
+| Decision | Recommended disposition |
+| --- | --- |
+| R2-A | Accept registered inventory as descriptive, with stable local copy IDs, explicit game associations, duplicate package retention and per-entry diagnostics. R3 must resolve ambiguous packages explicitly. |
+| R2-B | Accept schema 1 defaults and bounded UTF-8 parser. Unknown ordinary fields are ignored without rewriting sources; nonempty required_features fails closed until supported vocabulary is defined. |
+| R2-C | Accept native classifier hints as descriptive only; no executable permission, official identity or activation follows. Engine adapters and composite requirements remain later work. |
+| R2-D | Accept portable names and UTF-8 spelling with current normalized case collision checks. Full Unicode normalization and filesystem alias equivalence are not established; require engine-specific matching and refusal of ambiguous names before runtime adoption. |
+| R2-E | Accept root reluva.mod.ini reservation and loose archive exclusion. Nested ordinary metadata is retained; complete management namespace and all-engine exclusion remain R4/R6 gates. |
+| R2-F | Accept all-record protected inventory and registry-aware preparation. Caller supplies base, official and external roots and coordinates mutation; operation-time containment remains R5. |
+| R2-G | Accept bounded observation and explicit refresh, not immutable fingerprints or atomic cross-file authorization. Legacy strict catalog API remains distinct; no automatic migration or selection. |
+| R2-H | Carry forward macOS and commit-history deferrals; accept the verified shared implementation baseline and close R2 only after explicit owner approval. |
+
+No engine launch or launcher adoption is claimed. R3 must consume
+fresh usable observations, retain explicit local-copy choices, reject
+unresolved or changed selections and preserve the prior valid plan
+on failure. R4/R6 must enforce resource metadata exclusion; R5 must
+enforce operation-level containment. These are dependencies, not
+completed R2 runtime guarantees.
 
 ### Phase 2: integrated manager
 

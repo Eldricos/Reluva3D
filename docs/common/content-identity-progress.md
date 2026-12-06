@@ -2799,6 +2799,21 @@ Rename it to kManifest and correct the synthetic manifest fixture's
 escaped newline. No production behavior change is intended. Current
 head verification and owner acceptance remain pending.
 
+### R2.5 verified baseline and owner gate
+
+CI 47711410318 on 8671d12 passed all 21 executed jobs, with zero
+failures and two skips (macOS and Commits). This verifies the metadata
+namespace and Unicode resource batch including the naming correction.
+The earlier checkpoint's count of 22 executed jobs was incorrect.
+
+The plan now contains eight explicit R2-A through R2-H acceptance
+dispositions covering original B2-B6/G6 requirements, protected roots,
+legacy compatibility, platform evidence and deferred runtime authority.
+R2.1-R2.4 implementation and R2.5 technical verification are complete
+within the documented shared scope. R2.5 owner acceptance is open.
+The current publication is documentation-only; no R3 code is introduced.
+Do not treat acceptance recommendations as owner decisions.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
