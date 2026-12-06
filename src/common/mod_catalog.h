@@ -60,6 +60,12 @@ struct RegisteredModObservation {
 Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<RegisteredModObservation> &out,
                             const ModDiscoveryLimits &limits = {});
 
+/** Stage descriptive refresh against a freshly rechecked observation.
+ * Does not save the registry or authorize content. Native hints are retained.
+ */
+Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredModObservation &expected,
+                                   bool confirmPackageChange);
+
 /** Validates a low-to-high priority list of enabled community IDs for a game. */
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game);
