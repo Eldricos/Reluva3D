@@ -24,11 +24,38 @@ Down the HUD's left (`UIHELPTEXT` 116 to 120):
 - **Delete mode**, the bulldozer: a click takes up an attraction, sold
   for its scrap value as its menu's Delete does, or a cell of path, for
   nothing back *(guessed)*; not an obstacle.
-- **Camcorder**: a click looks from the ground there, at a visitor's eye
+- **Camcorder**: a click on a ride rides it ([below](#riding)); on
+  anything else it looks from the ground there, at a visitor's eye
   height, as the recording's camera does at 11:50 *(inferred)*; the
   view turns and moves as ever, and Home brings the usual one back.
 - **Send email postcard** went through EA's servers, now gone
   ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)); it does nothing.
+
+### Riding
+
+The second recording rides a coaster (ch006 3:27 to 4:08): the
+camcorder chosen, a click on the train, the camera swoops down into the
+car and the view is from its seat, the car's dashboard across the foot
+of the screen, the world going by *(confirmed)*. Of the HUD only the
+pointer and the postcard are left, on a short bar at the foot of the
+tool bar's place, the pointer where the camcorder was; no money, gauge,
+compass or bottom buttons *(confirmed)*. Esc gets off: a third of a
+second of static, black with about a fifth of its dots white and new
+each frame, then the park as it was, here with the game's menu, which
+Esc opens *(confirmed)*.
+
+Every ride's model has a camera of its own, a node of the camera use
+([md2.md](../formats/md2.md#the-nodes-uses)) on its car or
+seat: `camera` on the robot's left seat, `camera 01` on the
+simulator's, `cam` on a go-kart's body. Reluva's view is from there,
+the node's z ahead and its y up, so the simulator's seat looks at its
+screen *(inferred)*, moving as the ride's script moves the node. The
+camcorder on a ride, or its menu's Ride, rides it; the pointer's button
+or Esc gets off, through the static. Rides whose camera is on a car of
+its own model (the go-karts', the bumper cars', the boats') aren't
+ridden yet, nor coasters; their Ride brings the camera close in over
+them *(guessed)*. The swoop down into the seat isn't drawn: the view
+cuts to it.
 
 ### The menus
 
@@ -239,5 +266,7 @@ the visitors' windows, and take up path.
 - How the arrival rate and the park's rating are reckoned.
 - What the bulldozer refunds for path, and what it may take up.
 - The camcorder's view, beyond being near the ground.
+- The ride's view's field of view, and how the swoop into the seat
+  runs; whether the postcard can be used while riding.
 - What Visitor Opinion shows; what a click on a world does on the
   Overview Map.

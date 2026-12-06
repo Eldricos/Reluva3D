@@ -42,6 +42,8 @@ constexpr ScreenRect kDateBox{554, 89, 80, 32};
 constexpr ScreenRect kDateField{566, 97, 60, 16};
 constexpr ScreenRect kToolBar{7, 249, 48, 218};
 constexpr ScreenRect kGizmoBar{163, 436, 360, 13};
+// The bar cut to the last two buttons' height, its ends as rounded.
+constexpr ScreenRect kRidingBar{7, 376, 48, 91};
 constexpr ScreenRect kHelp{570, 414, 36, 36};
 
 constexpr int kToolX = 12;
@@ -200,6 +202,10 @@ ScreenRect ParkHud::toolRect(Tool tool) {
     return {kToolX, kToolY[size_t(tool)], kToolSize, kToolSize};
 }
 
+ScreenRect ParkHud::ridingPointerRect() {
+    return toolRect(Tool::kCamera);
+}
+
 ScreenRect ParkHud::gizmoRect(Gizmo gizmo) {
     return {kGizmoX[size_t(gizmo)], kGizmoY, kGizmoSize, kGizmoSize};
 }
@@ -321,6 +327,12 @@ size_t ParkHud::stateOf(const Spot &spot, bool chosen, bool disabled) const {
 // the recording's smiles from about 60).
 void ParkHud::draw(Surface &screen, const View &view) const {
     _mood = view.mood;
+    if (view.riding) {
+        drawUiMesh(screen, _toolBar, 0, kRidingBar);
+        drawUiMesh(screen, _tools[size_t(Tool::kPointer)], kPlain, ridingPointerRect());
+        drawUiMesh(screen, _tools[size_t(Tool::kPostcard)], kPlain, toolRect(Tool::kPostcard));
+        return;
+    }
     drawUiMesh(screen, _gauge, 0, kGauge);
     const int filled = view.mood < 0 ? 0 : kTube.h * std::clamp(view.mood, 0, 100) / 100;
     const int surface = kTube.y + kTube.h - filled;

@@ -257,7 +257,7 @@ them:
 | 0x400 | 275 | On a helper, `Destroy`: where a building's destruction is set off; on 87 meshes (the staff's hats, hands) not worked out |
 | 0x800 | 450 | Where a rider stands or walks on: `sprite pos01`, `entrance01`, `exit01` |
 | 0x80 | 417 | A seat: `Head01`, `SpriteHead01` |
-| 0x1000 | 132 | A camera: `camera`, `first_person` |
+| 0x1000 | 132 | A camera: `camera`, `first_person`; a ride's on its car or seat, looking along its z, its y up *(inferred)* |
 | 0x400000 | 134 | A track piece's join: `enter track`, `exit track`, `mid track`, told apart by 0x1000000 and 0x2000000 |
 | 0x100000 | 36 | A stack's height: `stackheightnode` |
 | 0x10000000 | 65 | A vehicle's mesh: `car`, `logcar`; 0x20000000 (19) its detailed one, `cockpit`, `carhi` |

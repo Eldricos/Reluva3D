@@ -61,6 +61,16 @@ public:
     /** A ride's view (its menu's Ride): close in over it, turned as `from`. */
     Camera rideCamera(const Park &park, size_t object, const Camera &from) const;
 
+    /**
+     * The view from a ride: its eye at its model's camera (the node of
+     * that use, on its car or seat), as its script has it posed now; none
+     * for an object whose own model has none.
+     */
+    std::optional<soft3d::OrbitCamera> rideEye(const Park &park, size_t object, int w, int h) const;
+    /** Draws the park from a ride, through rideEye's `eye`, the HUD cut to its pointer and postcard. */
+    void drawRide(Surface &screen, soft3d::Rasterizer &rasterizer, const Park &park,
+                  const soft3d::OrbitCamera &eye) const;
+
     /** Draws the park through `camera` over the whole of an RGBA32 surface. */
     void draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Park &park, const Camera &camera) const;
     /**

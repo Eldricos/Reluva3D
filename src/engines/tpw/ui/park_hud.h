@@ -58,7 +58,14 @@ public:
         bool canZoomIn = true;
         bool canZoomOut = true;
         int unread = 0; // messages, counted by the envelope
+        /**
+         * On a ride: only the pointer, where the camcorder was, and the
+         * postcard below it, on a short bar (second recording, ch006 3:28).
+         */
+        bool riding = false;
     };
+    /** Where the pointer's button is while riding. */
+    static ScreenRect ridingPointerRect();
     /** The Message Center (UITEXT 861), picked by the envelope's button, which has no menu. */
     static constexpr uint32_t kMessageCenterItem = 861;
 

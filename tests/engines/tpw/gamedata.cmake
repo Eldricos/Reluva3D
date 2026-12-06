@@ -61,7 +61,8 @@
 #            lines, with a checksum of them drawn (tpw sign-shot); the
 #            fly-in at its frame 330, its camera and a checksum of the
 #            frame (tpw flyin-shot); a park saved and loaded back, the
-#            same then and a minute on (tpw save-check)
+#            same then and a minute on (tpw save-check); the robot ridden,
+#            its eye and a checksum of the view (tpw park-shot -ride)
 #   viewer   the data viewer, headless: every page, a few keys on each,
 #            then Esc; a checksum of every screen shown, and its titles
 #            (tpw viewer-run)
@@ -137,6 +138,8 @@ elseif(STEP STREQUAL "park")
     record_run(flyin "frame" tpw flyin-shot "${game_dir}" levels/science "${OUTPUT}/park/flyin.png" 330)
     record_run(saving "saved:" tpw save-check "${game_dir}" levels/science 60)
     record_file(flyin.png "${OUTPUT}/park/flyin.png")
+    record_run(ride "riding object" tpw park-shot "${game_dir}" levels/science "${OUTPUT}/park/ride.png" 3 -ride 4)
+    record_file(ride.png "${OUTPUT}/park/ride.png")
 elseif(STEP STREQUAL "viewer")
     record_run(viewer "left by:" tpw viewer-run "${game_dir}")
 else()

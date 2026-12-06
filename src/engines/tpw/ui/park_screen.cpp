@@ -334,6 +334,12 @@ const std::array<std::pair<Park::QueueModel, const char *>, 7> kQueueModels{{
     {Park::QueueModel::kJoinBendEast, "quebin2.MD2"},
     {Park::QueueModel::kDeadEnd, "quedead.MD2"},
 }};
+// The eye on a ride sits close to its seat's own parts.
+constexpr float kRideNear = 0.5f;
+// Getting off a ride: a third of a second of static, a fifth of its dots
+// lit (ch006 4:07.7 to 4:08.0).
+constexpr uint64_t kStaticMillis = 333;
+constexpr uint32_t kStaticLit = 51; // of 256
 // A hoarding's panel stands a cell tall on its edge (second recording,
 // ch008 0:20-0:30, the log mill's).
 constexpr float kPanelHeight = Park::kCellUnits;
@@ -498,6 +504,20 @@ void drawPlaced(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &eye, 
     const std::vector<std::vector<gfx::Vec3>> positions = meshPositions(model, animation, frame);
     const std::vector<TexCoords> texCoords = meshTexCoords(model, animation, frame);
     drawMeshes(rasterizer, eye, model, true, light, &transforms, &positions, &texCoords);
+}
+
+// Each frame's dots new, from `seed`.
+void drawStatic(Surface &screen, uint32_t seed) {
+    uint32_t r = seed * 2654435761U + 1;
+    for (int y = 0; y < screen.h; ++y) {
+        uint8_t *row = screen.row(y);
+        for (int x = 0; x < screen.w; ++x) {
+            r = r * 1664525U + 1013904223U;
+            const uint8_t v = (r >> 24) < kStaticLit ? 255 : 0;
+            row[x * 4] = row[x * 4 + 1] = row[x * 4 + 2] = v;
+            row[x * 4 + 3] = 255;
+        }
+    }
 }
 
 // A message over the park, broken to fit its frame.
@@ -1269,6 +1289,55 @@ ParkScreen::Camera ParkScreen::rideCamera(const Park &park, size_t object, const
         middle[2] += at[2] / float(cells.size());
     }
     return {middle, from.yaw, from.pitch, kNearest};
+}
+
+std::optional<soft3d::OrbitCamera> ParkScreen::rideEye(const Park &park, size_t object, int w, int h) const {
+    if (object >= park.objects().size())
+        return std::nullopt;
+    const Park::PlacedObject &o = park.objects()[object];
+    const LoadedModel *model = objectModel(o.id);
+    if (!model)
+        return std::nullopt;
+    const std::vector<Model::Node> &nodes = model->model.nodes();
+    const auto camera =
+        std::find_if(nodes.begin(), nodes.end(), [](const Model::Node &n) { return (n.use & Model::kCamera) != 0; });
+    if (camera == nodes.end())
+        return std::nullopt;
+    ModelView pose;
+    if (object < _runs.size() && _runs[object])
+        _runs[object]->pose(*model, pose);
+    const std::vector<gfx::Mat4> posed = nodeTransforms(*model, pose.animation, pose.frame);
+    const gfx::Mat4 at = gfx::multiply(placeOf(o.at, o.angle), posed[size_t(camera - nodes.begin())]);
+    soft3d::OrbitCamera eye({0, 0, 0}, 0, 0, 1, w, h);
+    eye.eye = toViewerWorld(gfx::transformPoint(at, {0, 0, 0}));
+    const auto axis = [&](int c) {
+        return soft3d::normalize(toViewerWorld({at[size_t(c) * 4], at[size_t(c) * 4 + 1], at[size_t(c) * 4 + 2]}));
+    };
+    // The node's z looks ahead and its y up: so the simulator's seat
+    // faces its screen, and the robot's riders over its arm (inferred).
+    eye.forward = axis(2);
+    eye.up = axis(1);
+    eye.right = soft3d::normalize(soft3d::cross(eye.forward, eye.up));
+    eye.up = soft3d::cross(eye.right, eye.forward);
+    eye.nearZ = kRideNear;
+    return eye;
+}
+
+void ParkScreen::drawRide(Surface &screen, soft3d::Rasterizer &rasterizer, const Park &park,
+                          const soft3d::OrbitCamera &eye) const {
+    fillRect(screen, {0, 0, screen.w, screen.h}, Color{0, 0, 0});
+    Camera facing;
+    facing.yaw = std::atan2(eye.forward.y, eye.forward.x);
+    drawWorld(screen, rasterizer, _world, viewOf(facing), eye);
+    drawPaths(rasterizer, eye, park);
+    drawObjects(rasterizer, eye, park);
+    drawVisitors(screen, rasterizer, eye, park, facing);
+    drawWeather(screen, park);
+    if (_furnitureRead) {
+        ParkHud::View hudView;
+        hudView.riding = true;
+        _furniture.draw(screen, hudView);
+    }
 }
 
 std::string ParkScreen::dateText(uint32_t day) const {
@@ -2291,6 +2360,16 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
     // the mouse; or the queue it's laying ("Edit line"), on from its end.
     std::optional<Park::Cell> pathStart;
     int queueLaying = -1;
+    // The object ridden, its view drawn from its camera, or -1; and, left,
+    // the static shown till then.
+    int riding = -1;
+    uint64_t staticUntil = 0;
+    auto ride = [&](size_t object) {
+        if (!screen.rideEye(park, object, surface.w, surface.h))
+            return false;
+        riding = int(object);
+        return true;
+    };
     // A track ride whose track is being laid, and one just built, whose
     // track comes once its line's laid.
     int trackLaying = -1;
@@ -2451,6 +2530,17 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
             if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown) {
                 mouseX = ev.mouseX;
                 mouseY = ev.mouseY;
+            }
+            // On a ride, Esc or the pointer's button gets off, through a
+            // moment of static (ch006 4:07); the rest waits till then.
+            if (riding >= 0 && !screen.windowOpen()) {
+                const bool pointer = ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft &&
+                                     ParkHud::ridingPointerRect().contains(ev.mouseX, ev.mouseY);
+                if (pointer || (ev.type == EventType::kKeyDown && ev.key == key::kEscape)) {
+                    riding = -1;
+                    staticUntil = sys.getMillis() + kStaticMillis;
+                }
+                continue;
             }
             // The smaller windows and the right-click menu take the mouse, and
             // Esc, while open: the uppermost first.
@@ -2662,9 +2752,10 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                                     screen.employeeWindow().open(park.obstacleCandidates(),
                                                                  staffKinds(park, park.obstacleCandidates()));
                                 }
-                            } else if (item == kRideItem)
-                                camera = screen.rideCamera(park, object, camera);
-                            else if (item == kFinanceSummaryItem || item == kKioskFinanceItem)
+                            } else if (item == kRideItem) {
+                                if (!ride(object))
+                                    camera = screen.rideCamera(park, object, camera);
+                            } else if (item == kFinanceSummaryItem || item == kKioskFinanceItem)
                                 screen.financeSummary().open(object, screen.nameOf(park, object));
                             else if (item == kOpinionItem || item == kKioskOpinionItem)
                                 screen.opinionSummary().open(object, screen.nameOf(park, object));
@@ -2972,8 +3063,12 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
             const ParkHud::Tool tool = screen.hud().tool();
             if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft && onGround && queueLaying < 0 &&
                 (tool == ParkHud::Tool::kBulldozer || tool == ParkHud::Tool::kCamera)) {
+                // On a ride, it rides it, as the second recording's coaster
+                // (ch006 3:27).
                 if (tool == ParkHud::Tool::kCamera) {
-                    camera = screen.groundCamera(under, camera);
+                    const int object = screen.objectAt(park, under);
+                    if (object < 0 || !ride(size_t(object)))
+                        camera = screen.groundCamera(under, camera);
                     continue;
                 }
                 const int object = screen.objectAt(park, under);
@@ -3380,7 +3475,15 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
             camera.distance *= std::pow(kZoomPerSecond, seconds);
         camera.distance = std::clamp(camera.distance, kNearest, kFarthest);
 
-        screen.draw(surface, rasterizer, park, camera);
+        const auto eye = riding >= 0 ? screen.rideEye(park, size_t(riding), surface.w, surface.h) : std::nullopt;
+        if (riding >= 0 && !eye)
+            riding = -1;
+        if (now < staticUntil)
+            drawStatic(surface, uint32_t(now));
+        else if (eye)
+            screen.drawRide(surface, rasterizer, park, *eye);
+        else
+            screen.draw(surface, rasterizer, park, camera);
         sys.updateScreen(surface);
         sys.delayMillis(kFrameMillis);
     }

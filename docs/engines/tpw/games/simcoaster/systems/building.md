@@ -200,8 +200,10 @@ and low on the screen it stands above the point, its foot there
 
 - **Buy upgrade**, or cancel it while it's being made (127)
   ([research.md](research.md#upgrades)).
-- **Ride** moves the camera close in over it; how the game's view from
-  a ride is placed isn't worked out.
+- **Ride** looks from the ride's own camera, on its seat, as the
+  camcorder does ([park-windows.md](park-windows.md#riding)); a ride
+  without one in its own model has the camera close in over it
+  *(guessed)*.
 - **View financial summary**: "Financial Statistics - {4}" (45), the
   users, takings, running cost, cost of goods and profit last month,
   and the profit to date (170 to 178), in a window laid out by guess.

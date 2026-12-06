@@ -48,12 +48,13 @@ None yet.
   ([park-awards.md](systems/park-awards.md)); challenges by guessed rules, their
   triggers partly ([challenges.md](systems/challenges.md)); special rides
   activated in a window laid out by guess, abilities discovered and
-    learnt by guessed rules, their hoardings laid by guessed rules
+    learnt by guessed rules, their hoardings' panels sized by guess
   ([special-rides.md](systems/special-rides.md)); an obstacle cleared by the staff chosen in
   3 days, a guess ([missions.md](systems/missions.md)); each world's park
   kept in a file of Reluva's own, its clock stopped while the player's
   away ([players.md](systems/players.md#a-park-kept-per-world)); the Assign staff, financial summary and naming windows laid out
-  by guess, and a ride's view only the camera brought close
+  by guess, and a ride's view cut to without the swoop, and only from
+  rides whose camera is in their own model
   ([research.md](systems/research.md), [building.md](systems/building.md#its-window-and-menu)); the
   weather's rolls and look guessed ([visitors.md](systems/visitors.md),
   [weather.md](systems/weather.md)); their

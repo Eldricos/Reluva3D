@@ -81,7 +81,7 @@ int cmdParkShot(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool tpw park-shot <game folder> <world folder> <out.png> [seconds] [yaw "
-            "pitch distance [x y]] [-place <id>] [-footprint <id>] [-weather <fine|heatwave|rain|storm|snow>] [-hire <kind> <n>] [-mission <n>]\n");
+            "pitch distance [x y]] [-place <id>] [-footprint <id>] [-weather <fine|heatwave|rain|storm|snow>] [-hire <kind> <n>] [-mission <n>] [-ride <object>]\n");
         return 2;
     }
     reluva::SearchSet files;
@@ -176,7 +176,23 @@ int cmdParkShot(int argc, char **argv) {
     reluva::Surface surface;
     surface.create(640, 480, reluva::PixelFormat::kRGBA32);
     reluva::soft3d::Rasterizer rasterizer;
-    screen.draw(surface, rasterizer, park, camera);
+    // -ride <object>: the view from that object, as its Ride shows it.
+    int riding = -1;
+    for (int i = 5; i + 1 < argc; ++i)
+        if (std::string(argv[i]) == "-ride")
+            riding = std::atoi(argv[i + 1]);
+    const auto eye = riding >= 0 ? screen.rideEye(park, size_t(riding), surface.w, surface.h) : std::nullopt;
+    if (riding >= 0 && !eye) {
+        std::fprintf(stderr, "object %d has no camera\n", riding);
+        return 1;
+    }
+    if (eye) {
+        screen.drawRide(surface, rasterizer, park, *eye);
+        std::printf("riding object %d (%d): eye %.1f, %.1f, %.1f, looking %.2f, %.2f, %.2f\n", riding,
+                    park.objects()[size_t(riding)].id, eye->eye.x, eye->eye.y, eye->eye.z, eye->forward.x,
+                    eye->forward.y, eye->forward.z);
+    } else
+        screen.draw(surface, rasterizer, park, camera);
     writePng(surface, argv[4]);
     const auto &fixed = park.fixedItems();
     std::printf("%s: mission %d (statistic %d to %d), cash %d, admission %d, %s; entrance %d,%d and %d,%d; %zu ticket "
@@ -1243,7 +1259,7 @@ const Commands kCommands(
          "-objects) and its world",
          cmdTpwsCheck},
         {"park-shot",
-         "<game folder> <world folder> <out.png> [seconds] [yaw pitch distance [x y]] [-place <id>] [-footprint <id>] [-weather <w>] [-hire <kind> <n>] [-mission <n>]",
+         "<game folder> <world folder> <out.png> [seconds] [yaw pitch distance [x y]] [-place <id>] [-footprint <id>] [-weather <w>] [-hire <kind> <n>] [-mission <n>] [-ride <object>]",
          "set up a new park in a world, as a -mission leaves it, -place an attraction by its entrance's path, "
          "set the -weather, -hire staff, run it on "
          "and draw it, "
