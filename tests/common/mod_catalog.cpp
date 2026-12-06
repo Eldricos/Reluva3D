@@ -117,10 +117,60 @@ void testDiscoveryBudget(const std::filesystem::path &tmp) {
     CHECK(mods == previous);
 }
 
+void testRegisteredDiscovery(const std::filesystem::path &tmp) {
+    const auto first = tmp / "First";
+    const auto second = tmp / "Second";
+    const auto missing = tmp / "Missing";
+    std::filesystem::create_directories(first);
+    std::filesystem::create_directories(second);
+    std::filesystem::create_directories(missing);
+    std::ofstream(first / "reluva.mod.ini") << "[mod]\nschema=1\nid=shared\nname=First copy\n";
+    std::ofstream(second / "reluva.mod.ini") << "[mod]\nschema=1\nid=shared\nname=Second copy\n";
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string firstId;
+    std::string secondId;
+    std::string missingId;
+    CHECK(!registry.registerFolder("game", first, "shared", firstId));
+    CHECK(!registry.registerFolder("game", second, "shared", secondId));
+    CHECK(!registry.registerFolder("game", missing, "", missingId));
+    CHECK(firstId != secondId);
+    std::filesystem::remove(missing);
+    const auto before = registry.records();
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    CHECK(rows.size() == 3);
+    if (rows.size() != 3)
+        return;
+    for (const auto &row : rows) {
+        if (row.record.id == missingId) {
+            CHECK(row.folderState == LocalModFolderState::kMissing);
+            CHECK(!row.metadataUsable);
+        } else {
+            CHECK(row.metadataUsable);
+            CHECK(row.packageId == "shared");
+            CHECK(row.observed.id == row.record.id);
+        }
+    }
+    CHECK(registry.records() == before);
+    std::ofstream(second / "reluva.mod.ini") << "[mod]\nschema=2\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    for (const auto &row : rows) {
+        if (row.record.id == secondId) {
+            CHECK(!row.metadataUsable);
+            CHECK(!row.diagnostic.empty());
+        }
+        if (row.record.id == firstId)
+            CHECK(row.metadataUsable);
+    }
+    CHECK(registry.records() == before);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
                                                                        {"discovery and dependencies", testCatalog},
                                                                        {"bounded discovery depth", testDiscoveryDepth},
                                                                        {"aggregate discovery budget", testDiscoveryBudget},
+                                                                       {"registered discovery", testRegisteredDiscovery},
                                                                    });
