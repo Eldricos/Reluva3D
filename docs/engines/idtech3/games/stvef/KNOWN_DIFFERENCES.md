@@ -112,8 +112,6 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 - **Cinematics** play under their plain names. The original also looks for
   `_lo` versions on slow machines, and has a check for the German release.
-- **The `STRP` save chunk**, an engine table of the client's, is written
-  empty and skipped when read.
 - **The game's code runs in an x86 interpreter,** not natively:
   - the processor reports itself as a Pentium, and Windows as XP;
   - a null pointer is caught;

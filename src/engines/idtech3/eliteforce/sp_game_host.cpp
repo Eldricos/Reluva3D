@@ -276,8 +276,9 @@ Error SpGameHost::startLevel(const std::string &mapName, std::shared_ptr<const B
                                               std::chrono::steady_clock::now().time_since_epoch())
                                               .count() -
                                           _startMs);
-    // Init(mapname, checksum, entity text, level time, random seed, global
-    // time, a saved game just loaded: no).
+    // Init(mapname, checksum, entity text, level time, the engine's frame
+    // time (`randomSeed`; stvoy.exe 0x4288bf), global time, a saved game
+    // just loaded: no).
     // The Expansion Pack's (as Jedi Outcast's): the spawn target after the
     // map's name, and whether this is a level change last.
     const std::vector<uint32_t> args =
@@ -1955,7 +1956,8 @@ Error writeSaveLevel(SaveWriter &w, SpGameHost &game, bool autosave) {
     if (!autosave) {
         w.addInt(chunkId("TIME"), game.levelTime());
         w.addInt(chunkId("TIMR"), 0);
-        w.add(chunkId("STRP"), nullptr, 0);
+        // How many open doors join each two areas, n x n (stvoy.exe 0x40c040).
+        w.add(chunkId("STRP"), game.areaPortalState());
         std::vector<std::pair<int32_t, const std::string *>> strings;
         for (const auto &[index, text] : game.configstrings())
             if (index != 1 && !text.empty())
@@ -2019,13 +2021,17 @@ Error readSaveLevel(SaveReader &r, SpGameHost &game, bool autosave) {
         int32_t time = 0;
         int32_t residual = 0;
         int32_t count = 0;
-        std::vector<uint8_t> ignored;
+        std::vector<uint8_t> portals;
         if (Error e = r.nextInt(chunkId("TIME"), time))
             return e;
         if (Error e = r.nextInt(chunkId("TIMR"), residual))
             return e;
-        if (Error e = r.next(chunkId("STRP"), ignored))
+        // Taken whole, then the areas' connections worked out again
+        // (0x40c070); an empty one leaves them as the level started.
+        if (Error e = r.next(chunkId("STRP"), portals))
             return e;
+        if (!portals.empty() && !game.setAreaPortalState(portals))
+            return Error::fail("The saved game's area portals don't fit the level");
         if (Error e = r.nextInt(chunkId("CSCN"), count))
             return e;
         std::map<int32_t, std::string> strings;

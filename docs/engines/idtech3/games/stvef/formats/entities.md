@@ -62,7 +62,8 @@ Differences seen in how Elite Force's maps use them:
   spawnflags 1 and 4 in 26 single-player maps, and the single-player
   DLL names the class: there it's a real entity, not only the compiler's
   (**seen**). `autobound 1` with explicit `mins`/`maxs`: the bounds the
-  editor worked out from the model (**seen**).
+  editor worked out from the model (**seen**); the single-player game
+  drops `autobound` itself (In Reluva, below).
 - **`func_door`**: `soundset` (586 of 672) picks the door's sounds by
   name (`voyagerdoors`, `DNlargedoors`, `klingondoor`, `classictrekdoors`,
   `forgedoor`...), where Quake III's `sounds` is a number (still on 128,
@@ -71,7 +72,9 @@ Differences seen in how Elite Force's maps use them:
   (**Q3**), here often with words (`hazard8`, `zygote`). `dmg -1` (211):
   **?** (no damage when blocked, probably).
 - **`target_speaker`**: `soundset` (253) instead of a `noise` file on
-  some; `soundgroup` (3) **?**.
+  some; `soundgroup` (3): the single-player game stores it in the same
+  word as `paintarget` and `backwardstarget`, which its scripts can read
+  (In Reluva, below); its use beyond that **?**.
 - **`trigger_multiple`**: `soundset` (560): entering it switches the
   ambient sound set, as Jedi Outcast's `trigger_multiple`/ambient sets
   (**JK2**); see the ambient sound calls in
@@ -112,7 +115,9 @@ files that the game runs; **JK2** for the naming throughout):
   refer to: `targetname`, `angles`, `fov` (672; camera shots), `groupname`
   (editor), `ownername` (3), `target` (119), `script_targetname` (17).
 - **Cameras**: `misc_camera_focus`, `misc_camera_track` (1 each),
-  `cameragroup` (8, on `info_notnull` and NPCs; **?**).
+  `cameragroup` (8, on `info_notnull` and NPCs): kept on the entity for
+  the scripts, which can read and set it, and read by nothing else in
+  the single-player game (In Reluva, below).
 
 #### Characters (NPCs, single player)
 
@@ -149,7 +154,8 @@ How NPCs find their way: `waypoint` (3,200), `waypoint_squadpath`
 walks, **seen**), `waypoint_navgoal`, `waypoint_navgoal_1`, `_2`, `_4`,
 `_8` (the number a size, **JK2**-like), `waypoint_small`, `point_combat`
 (433: places to fight from, **JK2**), linked by `target` to `target4`.
-`hiddenwaypoint` (157) **?**; `ownername` (57) **?**.
+`hiddenwaypoint` (157): no game code has the word, neither DLL nor any
+QVM, so nothing reads it; `ownername` (57) **?**.
 
 #### Effects
 
@@ -244,6 +250,23 @@ these keys work without Reluva knowing them. Reluva's engine reads only:
   things (the World page);
 - nothing else. None of Quake III's compile-time remapping keys
   (`_remap`, `_celshader`, `_lightmapscale`) occur.
+
+Single player's keys are in a table in `efgamex86.dll` (1.2's, at
+0x200cd798: 100 entries of name, the entity's byte, type and flags),
+which its spawning (0x20078080) goes through, as Quake III's does
+*(from the code)*:
+
+- Six keys have a type past the routine's last (26 of 0–25) and are
+  dropped (0x200780c1): `autobound`, `groupname`, `light`,
+  `noBasicSounds`, `noCombatSounds` and `noExtraSounds`. The three
+  sound keys are read again by name in the NPCs' spawning, each setting
+  a flag on the entity (0x2009a002 on).
+- Some keys fill the same word, so whichever comes last wins:
+  `gravity` and `leadDist` (a float at 0x1a8), `target2` and
+  `NPC_target2` (0x1d4), `soundGroup`, `paintarget` and
+  `backwardstarget` (0x3ac).
+- `cameraGroup` (0x344) is read only by the scripts' get (0x200a813c)
+  and changed by their set (0x200a5df8).
 
 The single-player DLL names every non-item class the single-player maps
 use (its strings). Item and weapon classes aren't among its strings:

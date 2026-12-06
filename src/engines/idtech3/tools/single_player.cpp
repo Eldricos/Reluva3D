@@ -1260,17 +1260,20 @@ int cmdSpRun(int argc, char **argv) {
         namespace jk2 = reluva::idtech3::jk2;
         efs::SaveWriter w;
         reluva::Error e;
+        // The whole saved game, as the engine writes it.
         if (game.jedi()) {
-            // The whole saved game, as the engine writes it.
             jk2::SaveHeader header;
             header.comment = "---> " + map;
             header.map = map;
             jk2::writeSaveHeader(w, cvars, header);
             e = jk2::writeSaveLevel(w, game, false);
         } else {
-            game.setSaveStream(&w, nullptr);
-            e = game.writeLevel(false);
-            game.setSaveStream(nullptr, nullptr);
+            efs::SaveHeader header;
+            header.comment = map;
+            header.map = map;
+            header.shot.assign(256 * 256 * 4, 0);
+            efs::writeSaveHeader(w, cvars, header);
+            e = efs::writeSaveLevel(w, game, false);
         }
         if (e)
             return failed("WriteLevel", e), 1;
@@ -1325,14 +1328,15 @@ int cmdSpRun(int argc, char **argv) {
         loaded.print = game.print;
         efs::SaveReader r(w.bytes());
         jk2::SaveHeader header;
-        if (game.jedi() && (e = jk2::readSaveHeader(r, cvars, header)))
+        efs::SaveHeader efHeader;
+        if (game.jedi() ? (e = jk2::readSaveHeader(r, cvars, header)) : (e = efs::readSaveHeader(r, cvars, efHeader)))
             return failed("Reading the saved game's header", e), 1;
         if ((e = loaded.load(dll, jedi)))
             return failed("Loading the DLL again", e), 1;
         loaded.setSaveStream(nullptr, &r);
         if ((e = loaded.startLevel(map, bsp, ef::SpGameHost::mapChecksum(data), 0, 1)))
             return failed("Starting the level to load", e), 1;
-        e = game.jedi() ? jk2::readSaveLevel(r, loaded, false) : loaded.readLevel(false);
+        e = game.jedi() ? jk2::readSaveLevel(r, loaded, false) : efs::readSaveLevel(r, loaded, false);
         if (e)
             return failed("ReadLevel", e), 1;
         loaded.setSaveStream(nullptr, nullptr);

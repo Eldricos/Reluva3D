@@ -47,14 +47,9 @@ update the doc it comes from and remove it here.
   their places and arguments. Elite Force's own names aren't known.
 - **Partly understood calls:**
   - the client game's third force-feedback call (36);
-  - the menus' export 5 `(0, &out)` and exports 8 and 9 `(server, info)`,
-    whose arguments aren't named;
-  - renderer entry 28, an A3D sound cache call that nothing calls;
-  - Init's 5th argument, "a time taken at start-up".
+  - renderer entry 28, an A3D sound cache call that nothing calls.
 - **The player state** (544 bytes): only a few fields are known (origin,
   view height, stats, ammo, Borg adaptation).
-- **The `STRP` save chunk**'s meaning: "an engine table of the client's,
-  n×n ints".
 - **The Expansion's optional save read** (its import 19): no caller was
   found in its game code. Reluva serves it as the engine does anyway.
 
@@ -204,20 +199,16 @@ unknown").
 - **Not known:**
   - `light`'s `radius` and spawn flag 32;
   - `func_door`'s `dmg -1` (probably no damage when blocked);
-  - `target_speaker`'s `soundgroup`;
   - `worldspawn`'s `infostring` (`II_<MAP>`, probably the objectives or
     loading text) and its editor leftovers;
   - `target_scriptrunner`'s spawn flags;
-  - `cameragroup`;
   - `npc_stasis`'s `ownername`, `closetarget` and `target2`;
   - NPC spawn flags;
-  - `hiddenwaypoint`;
   - `fx_crew_beam_in`'s `type`;
   - breakables' `fullname`;
   - single player's spawn flags in general.
 - **From the name only:**
   - `light`'s `scale` and `color`;
-  - `misc_model`'s `autobound`;
   - `worldspawn`'s `gravity`;
   - `target_change_parm`;
   - `noscavsounds`;
@@ -256,3 +247,12 @@ unknown").
   1.2 with the Expansion Pack load with the layout read from ioquake3,
   each as a bot joins ([aas.md](../../formats/aas.md)). The characters,
   weights, chat and routing are still taken from Quake III (above).
+- **The `STRP` save chunk** (December 2026): the area portals' open
+  counts, n × n ints, read in `stvoy.exe` 1.2 by the routines that use
+  the table, where it had been "an engine table of the client's"
+  ([sp-interface.md](systems/sp-interface.md)).
+- **Some map keys** (December 2026): single player's table of keys in
+  `efgamex86.dll` shows `autobound` dropped, `soundgroup` sharing a word
+  with `paintarget`, `cameragroup` kept for the scripts, and
+  `hiddenwaypoint` read by no game code
+  ([entities.md](formats/entities.md), In Reluva).

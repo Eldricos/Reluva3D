@@ -190,8 +190,11 @@ The engine starts a level's clock at 1000 ms: `Init` is handed 1000, then three 
 - `sv_mapChecksum`'s integer;
 - the map's entity string, copied from the BSP;
 - the server's time;
-- a time taken at start-up;
-- the current time;
+- the engine's frame time: the clock as the frame began (0x670b84, set
+  at 0x414678 each frame), which the engine has just also set as
+  `sv_serverid` (0x428d12); Jedi Outcast's GPL source passes its
+  `com_frameTime` at the same place;
+- the current time (0x413fa0, read at the call, 0x4288ba);
 - whether a saved game was just loaded.
 
 That's JK2's `Init` without `spawntarget` and `qbLoadTransition`.
@@ -343,11 +346,11 @@ The UI works differently from the game:
 | 2 | `KeyEvent(key)` |
 | 3 | `MouseEvent(dx, dy)` |
 | 4 | `Refresh(time)` |
-| 5 | `(0, &out)`. Asked before the screen is drawn; nonzero in `out` means the menus cover the whole screen. |
+| 5 | `(char **name, int *fullScreen)`. Asked before the screen is drawn. With a menu up and the menus holding the keys, it copies `unknown` into the buffer `*name` points at (when `name` isn't 0) and sets `*fullScreen` from the menu's own word 0x128; otherwise it sets both to 0 (`efuix86.dll` 0x400056f0). The engine passes 0 for `name`; nonzero in `fullScreen` means the menus cover the whole screen. |
 | 6 | `SetActiveMenu(name)`. The names are strings: `"main"`, `"ingame"`, `"turbolift"`. |
 | 7 | `ConsoleCommand()` → handled |
-| 8 | `(server, info)`: the loading screen. It shows the screen capture (function 44) if there is one, else the menus' own picture, then the connect text. The engine fills the capture with a saved game's `SHOT` while loading one, and clears it on `map` |
-| 9 | `(server, info)`: the connect text alone |
+| 8 | `(server, info)`: the loading screen (0x40008380); both arguments are passed on to export 9. It shows the screen capture (function 44) if there is one, else the menus' own picture, then the connect text. The engine fills the capture with a saved game's `SHOT` while loading one, and clears it on `map` |
+| 9 | `(server, info)`: the connect text alone (0x40007ff0). The menus never read `server` (the engine's buffer at 0x4c1008); from `info` (0x4c5388) they draw its `motd` key |
 | 10 | `UpdateConnectionString(text)`: `"(n)"` with each connection attempt |
 | 11 | `UpdateConnectionMessageString(text)`: a server's `print` message |
 
@@ -633,8 +636,16 @@ as `current.sav` and then renamed.
      1024), 4 × `AMMO` (`playerammo0`–`3`) and 32 × `APTD` (`borgadapt0`–`31`).
    - Otherwise it is followed by:
      - `TIME` (the level time) and `TIMR` (residual time);
-     - `STRP`: an engine table of the client's, n × n ints. Reluva writes
-       it empty and skips it when reading;
+     - `STRP`: the area portals, n × n ints for n areas (the highest
+       area a leaf of the map is in, plus 1): how many times the portal
+       between each two areas is open, counted both ways (doors open
+       them, `AdjustAreaPortalState`). Written whole (stvoy.exe
+       0x40c040), read whole, then the areas' connections worked out
+       again (0x40c070, 0x410840) *(from the code)*. It's the error
+       strings of the routines around it ("CM_AdjustAreaPortalState:
+       negative reference count", 0x410890) that name it. Reluva saves
+       and loads it the same; an empty one leaves the portals as the
+       level started them;
      - the configstrings: `CSCN` (the count), then for each non-empty one
        except 1, `CSIN` (its index) and `CSDA` (its text with the NUL).
 6. The game's `WriteLevel(autosave)`.
