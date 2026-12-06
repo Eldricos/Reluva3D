@@ -59,6 +59,45 @@ Error parseIds(std::string_view text, std::vector<std::string> &out) {
     }
 }
 
+// Reject overlong encodings, surrogate code points and truncated sequences.
+bool validManifestUtf8(std::string_view text) {
+    size_t i = 0;
+    while (i < text.size()) {
+        const auto lead = static_cast<unsigned char>(text[i++]);
+        if (lead < 0x80)
+            continue;
+        unsigned count = 0;
+        uint32_t code = 0;
+        uint32_t minimum = 0;
+        if (lead >= 0xc2 && lead <= 0xdf) {
+            count = 1;
+            code = lead & 0x1f;
+            minimum = 0x80;
+        } else if (lead >= 0xe0 && lead <= 0xef) {
+            count = 2;
+            code = lead & 0x0f;
+            minimum = 0x800;
+        } else if (lead >= 0xf0 && lead <= 0xf4) {
+            count = 3;
+            code = lead & 0x07;
+            minimum = 0x10000;
+        } else {
+            return false;
+        }
+        if (text.size() - i < count)
+            return false;
+        while (count--) {
+            const auto byte = static_cast<unsigned char>(text[i++]);
+            if ((byte & 0xc0) != 0x80)
+                return false;
+            code = (code << 6) | (byte & 0x3f);
+        }
+        if (code < minimum || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
+            return false;
+    }
+    return true;
+}
+
 Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(path, ec);
@@ -70,6 +109,8 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     std::string contents(bytes.begin(), bytes.end());
     if (contents.starts_with("\xef\xbb\xbf"))
         contents.erase(0, 3);
+    if (!validManifestUtf8(contents))
+        return Error::fail("Invalid UTF-8 manifest");
     std::istringstream in(contents);
     std::map<std::pair<std::string, std::string>, std::string> fields;
     std::string section;
@@ -135,9 +176,9 @@ Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhaust
             exhausted = true;
             return Error::fail("Mod discovery entry limit exceeded");
         }
+        --remaining;
         if (it.depth() >= maxDepth)
             return Error::fail("Mod discovery depth limit exceeded");
-        --remaining;
         const auto status = it->symlink_status(ec);
         if (ec)
             break;
