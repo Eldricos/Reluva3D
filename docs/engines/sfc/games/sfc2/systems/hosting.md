@@ -821,6 +821,41 @@ lines (each script carries every empire's) give the orders:
   to our infiltration teams sacrifice", 300 prestige at 22:21, 15,826
   after *(confirmed)*. The planet's photons armed once the base was
   found (the target panel's "0-64") but weren't fired at 4.4.
+- **Smuggler's Blues** (`Uni_X1M1ASmuggler`): offered on the second or
+  third move after The Grim Resolve, played from the auto-save that
+  mission's win left, loaded. Its goals, from its text: search the
+  three freighters ("Large Merchant Ship", all three) on their way to
+  Space Station K-8 at (900, 100), and seize any smuggler. Its script
+  *(from the code)*:
+  - With the deep scanners on (I, "Scanning...", line 0x30), a freighter
+    targeted under 20 away is named for what it carries (0x10002660):
+    the team 3 ship "Artifacts Smuggler" (0x20), team 4's "Drug
+    Smuggler" (0x21), team 2's nothing (0x22); farther, "We'll need to
+    be within range 25" (0x23), though the check is 20.
+  - The drug smuggler hurt by the player brings the Orions in (0x100055e0
+    to 0x10005c90, 0x2d); hurting the artifacts smuggler doesn't.
+  - A smuggler captured (0x25, 0x26) or destroyed (0x29, 0x28) sets a
+    flag each way (+0x104c0 to +0x104c3), and the debriefing reads the
+    captured one first (0x10002c80): a smuggler captured and then lost
+    still counts as captured.
+- What was seen there *(seen, not traced)*: the freighters start at
+  (-126, 100), (-235, -565) and (-141, 956); the scans named 1027 the
+  artifacts smuggler and 1028 the drug smuggler, 1026 being the
+  innocent one, with the ship's name changing to say so. The pilot
+  boarding them in turn (`-board`, with `-unshield 6`) took the drug
+  smuggler by frame 44,536, but the Orion Enforcer Lord it called in
+  destroyed the prize within about 1,500 frames, with the battleship
+  held. Without a shot, no marines got across in 24,000 frames. The
+  artifacts smuggler boarded first was destroyed by the volleys
+  meant to bring its shield down, and the drug smuggler then taken
+  (frame 47,137); the battle ended at 47,280: "Astounding Victory",
+  "I would be happier if you had captured the artifacts smuggler ...
+  Outstanding! You seized a huge shipment of the Venus Drug", 300
+  prestige at 9:05, 16,126 after *(confirmed)*. Once, from a snapshot
+  just after the drug smuggler's capture, a fresh pilot sending
+  marines to the artifacts smuggler ended in an access violation in
+  the game at frame 44,920, which the run before had passed; why isn't
+  known.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
