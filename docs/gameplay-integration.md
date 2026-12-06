@@ -1695,3 +1695,18 @@ Additional nonfinite conditions and transmission controls are rejected.
 Existing loopback network tests cover session joins, host departure,
 sealed sessions and meeting-server routing. This extends C04 replay
 coverage, not live multiplayer or engine pause certification.
+
+### Testbed diagnostic reports
+
+Use F2 to reset the measurement window, then F1 to print a snapshot to
+stderr (also captured in the normal application log). Exiting prints a
+final report. The report compares steady wall time and engine time, counts
+completed screen updates, reports average FPS and minimum/maximum update
+intervals, and counts audio callback frames. Audio rate zero indicates
+startup failure. Frame intervals include pauses and are not GPU scanout
+measurements. Focus transitions, key repeats, held input counts and
+controller removal events are counted; held input tracking clears on
+focus transitions. Both player controller samples include connection
+identity, readiness, normalized axes, clutch and auxiliary presence.
+No forces are applied by the diagnostic. Reset before each test case.
+macOS acceptance is deferred at the user's request until a runner returns.
