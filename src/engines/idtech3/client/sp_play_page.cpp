@@ -1716,6 +1716,9 @@ void SpPlayPage::update(uint64_t nowMs) {
         const Scene &scene = _game->scene();
         const auto &pictures = _game->pictures();
         const bool dynamicLights = !_cvars.find("r_dynamiclight") || _cvars.integer("r_dynamiclight") != 0;
+        // Kept between runs (jk2sp.exe 0x46e7ef, stvoy.exe 0x4443da).
+        _cvars.create("r_lodCurveError", "250", CvarStore::kArchive);
+        _world->setCurveDetail(_cvars.value("r_lodCurveError"), false);
         if (_game->jedi()) {
             _world->setLightStyles(_game->lightStyles());
             _world->setSurfaceSpriteWeather(weatherSprites(_weather, _cvars));

@@ -80,8 +80,9 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Lightmaps** are always brightened twice over. The original doubles or
   quadruples them depending on its gamma mode; doubling matches its look in
   a window. See [shader.md](../../formats/shader.md).
-- **Curved surfaces** are always drawn at full detail. The original lowers
-  their detail with distance (`r_lodCurveError`). See
+- **Curved surfaces of doors and lifts** are always drawn at full
+  detail; the level's own lose detail with distance as the original's
+  (`r_lodCurveError`). See
   [bsp.md](../../formats/bsp.md).
 - **Collision with curved surfaces** is built and traced as stvoy.exe's,
   but its planes are worked out in floats where the original rounds them

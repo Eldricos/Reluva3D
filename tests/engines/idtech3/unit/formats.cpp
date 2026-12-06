@@ -1295,6 +1295,7 @@ public:
     std::vector<gfx::Vertex> vertices;
     int verticesSet = 0;
     std::vector<gfx::DrawCall> drawn;
+    std::vector<uint32_t> viewIndices; // the last index list a view was given
     Error createTexture(int w, int h, const uint8_t *rgba, const gfx::TextureParams &, gfx::TextureId &out) override {
         out = gfx::TextureId(++_next);
         textures[out].assign(rgba, rgba + size_t(w) * size_t(h) * 4);
@@ -1306,11 +1307,15 @@ public:
         out = gfx::MeshId(++_next);
         return Error::success();
     }
-    Error createIndexedMesh(gfx::MeshId, const std::vector<uint32_t> &, gfx::MeshId &out) override {
+    Error createIndexedMesh(gfx::MeshId, const std::vector<uint32_t> &i, gfx::MeshId &out) override {
+        viewIndices = i;
         out = gfx::MeshId(++_next);
         return Error::success();
     }
-    Error setMeshIndices(gfx::MeshId, const std::vector<uint32_t> &) override { return Error::success(); }
+    Error setMeshIndices(gfx::MeshId, const std::vector<uint32_t> &i) override {
+        viewIndices = i;
+        return Error::success();
+    }
     Error setMeshVertices(gfx::MeshId, const std::vector<gfx::Vertex> &v) override {
         vertices = v;
         ++verticesSet;
@@ -1404,6 +1409,76 @@ static void testMissingVideo() {
     CHECK(shaders.get(a).skip && shaders.get(a).stages.empty());
     const int b = shaders.material("second", Lighting::kVertex);
     CHECK(!shaders.get(b).skip && shaders.get(b).stages.size() == 1);
+}
+
+// A curve drawn as the original draws it at a distance: close, every row
+// and column; far, fewer, wound as close up.
+static void testCurveDetail() {
+    Bsp bsp;
+    bsp.shaders.push_back({"textures/curve", 0, 0});
+    BspModel world;
+    world.numSurfaces = 1;
+    bsp.models.push_back(world);
+    BspSurface s;
+    s.type = SurfaceType::kPatch;
+    s.fog = -1;
+    s.lightmap = {-1, -1, -1, -1};
+    s.numVertices = 9;
+    s.patchWidth = 3;
+    s.patchHeight = 3;
+    s.lightmapVecs[0] = {0, -64, -64}; // the group's bounds
+    s.lightmapVecs[1] = {32, 64, 64};
+    bsp.surfaces.push_back(s);
+    // Facing -x, bowed towards +x across its width.
+    for (float z : {-64.0f, 0.0f, 64.0f})
+        for (float y : {-64.0f, 0.0f, 64.0f}) {
+            BspVertex v;
+            v.pos = {y == 0 ? 64.0f : 0.0f, y, z};
+            v.normal = {-1, 0, 0};
+            bsp.vertices.push_back(v);
+        }
+    BspLeaf leaf;
+    leaf.numLeafSurfaces = 1;
+    bsp.leafs.push_back(leaf);
+    bsp.leafSurfaces = {0};
+    bsp.visClusters = 1;
+    bsp.visClusterBytes = 1;
+    bsp.visData = {1};
+    ShaderLibrary library;
+    SearchSet files;
+    StyleRenderer r;
+    ShaderCache shaders(r, files, library);
+    WorldRenderer renderer(r, shaders);
+    CHECK(!renderer.load(bsp, library));
+    // Looking along +x from x = `eye`: the last row gives the distance
+    // in front, the first two the sides (90 degrees across).
+    auto view = [&](float eye) {
+        gfx::Mat4 m{};
+        m[3] = 1;
+        m[15] = -eye;
+        m[4] = 1;
+        m[9] = 1;
+        renderer.setView(0, {eye, 0, 0}, {}, m);
+        return r.viewIndices;
+    };
+    auto facing = [&](const std::vector<uint32_t> &list) {
+        const float *a = r.vertices[list[0]].pos;
+        const float *b = r.vertices[list[1]].pos;
+        const float *c = r.vertices[list[2]].pos;
+        return ((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])) > 0;
+    };
+    const std::vector<uint32_t> near = view(-100);
+    const std::vector<uint32_t> far = view(-100000);
+    // Cut 9 x 2 (its height straight): close, 8 squares; far, the middle
+    // column alone kept between the edges (its error 0, never left out).
+    CHECK(near.size() == 8 * 6 && far.size() == 2 * 6 && facing(near) == facing(far));
+    CHECK(std::all_of(far.begin(), far.end(), [&](uint32_t i) { return i < r.vertices.size(); }));
+    // Every row and column at any distance for a huge setting; only the
+    // edges for one under 0.
+    renderer.setCurveDetail(1e30f, false);
+    CHECK(view(-100000).size() == near.size());
+    renderer.setCurveDetail(-1, false);
+    CHECK(view(-100).size() == 6);
 }
 
 static void testLevelFog() {
@@ -1813,12 +1888,15 @@ static void testPatchGrids() {
     const GridDetail turned = gridDetail(tall, 0.3f);
     CHECK(turned.flipped && turned.rows.size() == 2 && (turned.cols == std::vector<int>{0, 1, 3}));
     // The level of detail: r_lodCurveError over the group's distance in
-    // front of the eye past its radius, at least 1; none for under 0.
+    // front of the eye past its radius, at least 1; under 0, none in
+    // jk2mp.exe, the least detail in the others.
     bulge.groupOrigin = {0, 0, 0};
     bulge.groupRadius = 10;
-    CHECK(std::fabs(curveLodError(bulge, {-1010, 500, 0}, {1, 0, 0}, 250) - 0.25f) < 1e-6f);
-    CHECK(curveLodError(bulge, {-5, 0, 0}, {1, 0, 0}, 250) == 250 &&
-          curveLodError(bulge, {0, 0, 0}, {1, 0, 0}, -1) == 0);
+    CHECK(std::fabs(curveLodError(bulge, {-1010, 500, 0}, {1, 0, 0}, 250, false) - 0.25f) < 1e-6f);
+    CHECK(curveLodError(bulge, {-5, 0, 0}, {1, 0, 0}, 250, false) == 250 &&
+          curveLodError(bulge, {0, 0, 0}, {1, 0, 0}, -1, true) == 0 &&
+          curveLodError(bulge, {0, 0, 0}, {1, 0, 0}, -1, false) == -1);
+    CHECK((gridDetail(bulge, -1).cols == std::vector<int>{0, 8}) && gridDetail(bulge, -1).rows.size() == 2);
     // Finer for a smaller error.
     CHECK(subdividePatch(control, 3, 3, 0.5f).width > 9);
 
@@ -1970,6 +2048,7 @@ static const reluva::test::Suite
                {"light grid", [](const std::filesystem::path &) { testLightGrid(); }},
                {"light styles", [](const std::filesystem::path &) { testLightStyles(); }},
                {"level fog", [](const std::filesystem::path &) { testLevelFog(); }},
+               {"curve detail", [](const std::filesystem::path &) { testCurveDetail(); }},
                {"shadow projection", [](const std::filesystem::path &) { testShadowProjection(); }},
                {"shadow volume sides", [](const std::filesystem::path &) { testShadowVolumeSides(); }},
                {"shader remap", [](const std::filesystem::path &) { testShaderRemap(); }},

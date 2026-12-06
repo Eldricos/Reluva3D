@@ -53,6 +53,12 @@ public:
     // for each frame's time its first view's horizontal field of view
     // (SurfaceSpriteSet::frame).
     void setSurfaceSpriteWeather(const SurfaceSpriteWeather &weather) { _spriteWeather = weather; }
+    // How much detail far curves keep (r_lodCurveError, 250 by default);
+    // `negativeIsZero` as jk2mp.exe takes a setting under 0 (curveLodError).
+    void setCurveDetail(float lodCurveError, bool negativeIsZero) {
+        _lodCurveError = lodCurveError;
+        _lodCurveNegativeIsZero = negativeIsZero;
+    }
     void surfaceSpriteFrame(int32_t timeMs, float fovX) { _surfaceSprites.frame(timeMs, fovX, _spriteWeather); }
     // The engine's flrand its surface sprites' gusts draw from.
     void setSpriteRandom(std::function<float(float, float)> flrand) { _surfaceSprites.flrand = std::move(flrand); }
@@ -223,6 +229,22 @@ private:
     int leafAt(const std::array<float, 3> &p) const;
     std::vector<SurfaceRange> _surfaceRanges;
     std::vector<uint32_t> _allIndices;
+    // The level's curves (its own, not its brush entities'), by surface:
+    // the grid (without its points), where its points start in the level's
+    // vertices, and whether its triangles are wound the other way from the
+    // original's order (so as to face the way the map's normals do).
+    struct Curve {
+        PatchGrid grid;
+        uint32_t base = 0;
+        bool turned = false;
+    };
+    std::vector<int> _curveOf; // each surface's in _curves, or -1
+    std::vector<Curve> _curves;
+    float _lodCurveError = 250;
+    bool _lodCurveNegativeIsZero = false;
+    // A curve's triangles at the detail a view draws it with.
+    void appendCurve(const Curve &curve, const std::array<float, 3> &eye, const std::array<float, 3> &forward,
+                     std::vector<uint32_t> &out) const;
     std::vector<BspPlane> _visPlanes;
     std::vector<BspNode> _visNodes;
     std::vector<BspLeaf> _visLeafs;
@@ -252,6 +274,8 @@ private:
         std::vector<std::pair<uint32_t, uint32_t>> batchRanges; // first, count
         std::array<float, 3> eye{};
         bool eyeSet = false;
+        std::array<float, 3> forward{}; // the way the view looks, from its matrix
+        float lodCurveError = -1e30f;   // the setting its list was made with
     };
     std::array<ViewSlot, 2> _slots;
     int _activeSlot = 0;

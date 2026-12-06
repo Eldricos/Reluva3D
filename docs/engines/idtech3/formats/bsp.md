@@ -115,13 +115,40 @@ As the original's renderer, and Reluva's (`patch.cpp`, `subdividePatch`):
    on the edge. Without this, the two edges wouldn't meet: a hairline
    crack.
 
-The original also drops columns and rows by distance as it draws (the
-farther the patch, the more; `r_lodCurveError`), keeping the groups'
-shared points alike. Reluva always draws every point, which is the
-original at close range; it keeps each column's and row's error as the
-original does, and Jedi Outcast's surface sprites on a curve stand on
-the rows and columns the original would draw
-([shader.md](shader.md), In Reluva).
+### Curves' detail by distance
+
+As it draws, the original leaves out rows and columns of a patch, the
+more the farther it is *(from the code)*:
+
+- Each column and row keeps an error from the cutting, 1 over how far
+  the curve strayed from straight where it was cut, or 0 for those it
+  never leaves out ([shader.md](shader.md), In Reluva, gives the rule).
+- A view keeps the first and last row and column, and those whose error
+  is no more than `r_lodCurveError` (250 by default, kept between runs)
+  over how far the group's centre (the patch's bounds in the map) lies
+  in front of the eye along the way it looks, less the group's radius,
+  at least 1 (`stvoyHM.exe` 0x4767f0, with the distance inline from
+  0x47681a; `stvoy.exe` 0x464fd2; `jk2sp.exe` 1.03's 0x482de0;
+  `jk2mp.exe`'s 0x4942e0). Every patch of a group is at the same
+  distance, and stitching gives the columns added to meet a neighbour
+  the neighbour's errors, so the group's patches still meet.
+- A grid taller than wide is turned on its side first, each row
+  reversed; the squares left are each drawn as two triangles, top left,
+  below it, right of it; then right of it, below it, diagonally
+  (`RB_SurfaceGrid`).
+- A setting under 0 gives the least detail (the edges alone) in
+  `jk2sp.exe` and both Elite Force programs, which divide it all the
+  same; `jk2mp.exe` alone takes it as 0.
+- A brush entity's curve has its centre moved with the entity before
+  the distance is measured.
+
+Reluva does the same for the level's own curves, each time a view's
+list of surfaces is made (`WorldRenderer::appendCurve`), winding the
+triangles the way the map's normals face as it does at full detail.
+The curves of brush entities (doors, lifts) are always drawn whole, and
+dynamic lights and the stencil shape of a mirror or portal use the
+whole curve; Jedi Outcast's surface sprites on a curve stand on the
+rows and columns kept ([shader.md](shader.md), In Reluva).
 
 ### Fog volumes
 

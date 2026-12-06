@@ -52,11 +52,13 @@ struct GridDetail {
     std::vector<int> cols;
 };
 GridDetail gridDetail(const PatchGrid &grid, float lodError);
-// The level of detail a view draws a curve with (LodErrorForVolume,
-// 0x4942e0): `setting` (r_lodCurveError) over how far the curve's group is
-// in front of the eye past its radius, at least 1; 0 for a setting under 0.
+// The level of detail a view draws a curve with (LodErrorForVolume):
+// `setting` (r_lodCurveError) over how far the curve's group is in front of
+// the eye past its radius, at least 1. Under 0, jk2mp.exe gives 0
+// (`negativeIsZero`, 0x4942e0); jk2sp.exe (1.03's 0x482de0) and Elite Force's
+// (stvoyHM.exe 0x4767f0) divide it all the same.
 float curveLodError(const PatchGrid &grid, const std::array<float, 3> &eye, const std::array<float, 3> &forward,
-                    float setting);
+                    float setting, bool negativeIsZero);
 
 // Closes the cracks between patches of a group: where a patch's edge has
 // a point another's matching edge lacks (both ends of that edge's piece

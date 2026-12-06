@@ -1588,6 +1588,9 @@ void PlayPage::update(uint64_t nowMs) {
         // Raven's light styles as the client game set them this frame.
         _world->setLightStyles(_cgame->lightStyles());
         _world->setSurfaceSpriteWeather(surfaceSpriteWeather());
+        // Kept between runs (jk2mp.exe 0x47f062, stvoyHM.exe 0x453aaa).
+        _cvars.create("r_lodCurveError", "250", CvarStore::kArchive);
+        _world->setCurveDetail(_cvars.value("r_lodCurveError"), _ctx.game.code == GameCode::kJediOutcast);
         _grid.setStyles(_cgame->lightStyles());
         for (const eliteforce::CgameHost::ShaderRemap &r : _cgame->takeShaderRemaps()) {
             _shaders->remap(r.from, r.to, r.timeOffset);

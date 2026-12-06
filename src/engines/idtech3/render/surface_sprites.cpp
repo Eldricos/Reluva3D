@@ -252,9 +252,6 @@ SurfaceSpriteWeather surfaceSpriteSettings(CvarStore &cvars) {
     w.windPointX = setting("r_windPointX", "0");
     w.windPointY = setting("r_windPointY", "0");
     w.surfaceWeather = setting("r_surfaceWeather", "0");
-    // Kept between runs, as both programs register it (0x46e7ef, 0x47f062).
-    cvars.create("r_lodCurveError", "250", CvarStore::kArchive);
-    w.lodCurveError = cvars.value("r_lodCurveError");
     return w;
 }
 

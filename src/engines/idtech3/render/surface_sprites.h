@@ -30,9 +30,6 @@ struct SurfaceSpriteWeather {
     float windPointX = 0;
     float windPointY = 0;
     float surfaceWeather = 0; // how much weather sprites show (0: none)
-    // r_lodCurveError: how much detail far curves keep, so where their
-    // sprites stand (0x4942e0); under 0, the least.
-    float lodCurveError = 250;
 };
 
 // Jedi Outcast's renderer settings for them (r_windSpeed, r_windAngle...,

@@ -468,8 +468,8 @@ GridDetail gridDetail(const PatchGrid &grid, float lodError) {
 }
 
 float curveLodError(const PatchGrid &grid, const std::array<float, 3> &eye, const std::array<float, 3> &forward,
-                    float setting) {
-    if (setting < 0)
+                    float setting, bool negativeIsZero) {
+    if (setting < 0 && negativeIsZero)
         return 0;
     float d = 0;
     for (size_t k = 0; k < 3; ++k)

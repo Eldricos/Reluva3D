@@ -106,6 +106,8 @@ void WorldRenderer::clear() {
     _mesh = _skyMesh = 0;
     _surfaceRanges.clear();
     _allIndices.clear();
+    _curveOf.clear();
+    _curves.clear();
     for (gfx::TextureId t : _lightmaps)
         _r.destroyTexture(t);
     _lightmaps.clear();
@@ -411,6 +413,32 @@ Error WorldRenderer::load(const Bsp &bsp, const ShaderLibrary &library) {
                 patchIndices.clear();
                 const PatchGrid &grid = grids[size_t(si)];
                 triangulateGrid(grid, patchVerts, patchIndices);
+                if (mi == 0 && !sky && grid.width >= 2 && grid.height >= 2) {
+                    Curve curve{grid, base, false};
+                    // Turned as triangulateGrid turns the whole grid: by
+                    // its first triangle that isn't flat against the
+                    // normal.
+                    const std::vector<uint32_t> order = originalGridTriangles(grid, 0);
+                    for (size_t t = 0; t + 2 < order.size(); t += 3) {
+                        const BspVertex &a = grid.points[order[t]];
+                        const BspVertex &b = grid.points[order[t + 1]];
+                        const BspVertex &d = grid.points[order[t + 2]];
+                        const float e1[3] = {b.pos[0] - a.pos[0], b.pos[1] - a.pos[1], b.pos[2] - a.pos[2]};
+                        const float e2[3] = {d.pos[0] - a.pos[0], d.pos[1] - a.pos[1], d.pos[2] - a.pos[2]};
+                        const float side = (e1[1] * e2[2] - e1[2] * e2[1]) * a.normal[0] +
+                                           (e1[2] * e2[0] - e1[0] * e2[2]) * a.normal[1] +
+                                           (e1[0] * e2[1] - e1[1] * e2[0]) * a.normal[2];
+                        if (std::fabs(side) > 1e-6f) {
+                            curve.turned = side > 0;
+                            break;
+                        }
+                    }
+                    curve.grid.points.clear();
+                    if (_curveOf.size() != bsp.surfaces.size())
+                        _curveOf.assign(bsp.surfaces.size(), -1);
+                    _curveOf[size_t(si)] = int(_curves.size());
+                    _curves.push_back(std::move(curve));
+                }
                 for (const BspVertex &pv : patchVerts) {
                     noteStyledVertex(pv, s, uint32_t(vertices.size()));
                     vertices.push_back(toGfx(pv, s, _raven, _overbright));
@@ -860,9 +888,17 @@ void WorldRenderer::setView(int slot, const std::array<float, 3> &eye, const std
         v.culling = false; // everything, from the level's own list
         return;
     }
-    if (!changed && v.culling && viewProj == v.viewProj)
+    if (!changed && v.culling && viewProj == v.viewProj && v.lodCurveError == _lodCurveError)
         return;
     v.viewProj = viewProj;
+    v.lodCurveError = _lodCurveError;
+    // The way it looks: its matrix's last row, which gives each point's
+    // distance in front of the eye.
+    {
+        const std::array<float, 3> w{viewProj[3], viewProj[7], viewProj[11]};
+        const float len = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+        v.forward = len > 0 ? std::array<float, 3>{w[0] / len, w[1] / len, w[2] / len} : std::array<float, 3>{};
+    }
     // The view's four sides (left, right, bottom, top) from its matrix's
     // rows: a point is inside where each plane's a x + b y + c z + d >= 0.
     // A box is out when its corner furthest along a plane's normal is.
@@ -915,8 +951,11 @@ void WorldRenderer::setView(int slot, const std::array<float, 3> &eye, const std
                 const SurfaceRange &r = _surfaceRanges[size_t(sf)];
                 v.frameMark[size_t(sf)] = v.frameStamp;
                 v.frameFirst[size_t(sf)] = uint32_t(v.frameIndices.size());
-                v.frameIndices.insert(v.frameIndices.end(), _allIndices.begin() + r.firstIndex,
-                                      _allIndices.begin() + r.firstIndex + r.count);
+                if (size_t(sf) < _curveOf.size() && _curveOf[size_t(sf)] >= 0)
+                    appendCurve(_curves[size_t(_curveOf[size_t(sf)])], eye, v.forward, v.frameIndices);
+                else
+                    v.frameIndices.insert(v.frameIndices.end(), _allIndices.begin() + r.firstIndex,
+                                          _allIndices.begin() + r.firstIndex + r.count);
                 ++v.frameSurfaces;
             }
         }
@@ -927,6 +966,20 @@ void WorldRenderer::setView(int slot, const std::array<float, 3> &eye, const std
     Error err =
         v.mesh ? _r.setMeshIndices(v.mesh, v.frameIndices) : _r.createIndexedMesh(_mesh, v.frameIndices, v.mesh);
     v.culling = !err;
+}
+
+void WorldRenderer::appendCurve(const Curve &curve, const std::array<float, 3> &eye,
+                                const std::array<float, 3> &forward, std::vector<uint32_t> &out) const {
+    // The rows and columns the original keeps at this distance, the same
+    // for every patch of a group, so they still meet (RB_SurfaceGrid:
+    // stvoyHM.exe 0x4767f0; the distance as jk2sp.exe 1.03's 0x482de0).
+    const float lodError = curveLodError(curve.grid, eye, forward, _lodCurveError, _lodCurveNegativeIsZero);
+    const std::vector<uint32_t> triangles = originalGridTriangles(curve.grid, curve.base, lodError);
+    for (size_t t = 0; t + 2 < triangles.size(); t += 3)
+        if (curve.turned)
+            out.insert(out.end(), {triangles[t], triangles[t + 2], triangles[t + 1]});
+        else
+            out.insert(out.end(), {triangles[t], triangles[t + 1], triangles[t + 2]});
 }
 
 std::vector<WorldRenderer::Portal> WorldRenderer::visiblePortals(const std::array<float, 3> &eye) const {
@@ -1163,7 +1216,7 @@ void WorldRenderer::drawSurfaceSprites(float time, float sortMin, float sortMax)
     for (SpriteCurve &curve : _spriteCurves) {
         if (!visible(curve.surface))
             continue;
-        const float lodError = curveLodError(curve.grid, slot.eye, _camera[2], _spriteWeather.lodCurveError);
+        const float lodError = curveLodError(curve.grid, slot.eye, _camera[2], _lodCurveError, _lodCurveNegativeIsZero);
         const GridDetail kept = gridDetail(curve.grid, lodError);
         const std::pair<int, int> key{int(kept.cols.size()), int(kept.rows.size())};
         auto it = curve.variants.find(key);
