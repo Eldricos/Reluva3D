@@ -884,12 +884,11 @@ void AttractionListWindow::draw(Surface &screen, const WindowKit &kit, const Par
     if (_chosen >= 0 && size_t(_chosen) < park.objects().size()) {
         const Park::PlacedObject &o = park.objects()[size_t(_chosen)];
         const Attractions::Attraction *a = park.attractions().find(o.id);
-        const Attractions::Attraction::Level *level = park.levelOf(size_t(_chosen));
         const auto right = [&](int y, const std::string &s, Color colour) {
             kit.text(screen, kInfoValueRight - kit.textWidth(s), y, s, colour);
         };
         kit.text(screen, kInfoLabelX, kInfoLineY[0], kit.ui(kRunningCostLabel));
-        right(kInfoLineY[0], WindowKit::money(level ? level->runningCost : 0), kLossText);
+        right(kInfoLineY[0], WindowKit::money(park.runningCost(size_t(_chosen))), kLossText);
         kit.text(screen, kInfoLabelX, kInfoLineY[1], kit.ui(kProfitToDateLabel));
         right(kInfoLineY[1], WindowKit::money(o.profit), o.profit < 0 ? kLossText : Color{255, 255, 255});
         if (a && a->kind == Attractions::Kind::kRide)

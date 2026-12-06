@@ -39,6 +39,25 @@ in summary: its takings, less its expenditure, and the balance (399 to
 402). Money is shown "-$ 500" when it's below nothing, as "Cash  -$ {39}"
 (967) has it.
 
+### The month's charges
+
+The running costs and wages come off the money at once, as the date
+turns to a month's first *(confirmed)*: in the second recording's kept
+park, § 14,228 on 30 November 2002 and § 7,232 on 1 December, § 16,331
+on 31 December and § 9,688 on 1 January 2003 (`ch013` 56:58 to 57:00,
+59:18 to 59:20), while the takings come in a few hundred a day; in its
+new park, § 19,659 on 29 February 2000 and § 18,690 on 1 March (35:55,
+35:57). On 1 February 2000, with nothing open and no staff, nothing
+came off (23:49, 23:50). What each charge holds isn't seen: the park's
+staff and its attractions' costs aren't shown together.
+
+An attraction's "Monthly running cost" is its `Upgrades[0].RunningCost`
+whatever its level *(inferred)*: the Steamer and Ocean Motion, both
+"Upgraded to level 3", show § 50 and § 60, their first levels' costs and
+not their third's, § 20 and § 30 (`ch013` 0:30, 0:37, the rides
+known by their pictures). Reluva charges that, assuming what's charged
+is what's shown *(guessed)*.
+
 ### Loans
 
 `LoanInfo[0]` to `[7]` are on offer: an amount, `APRInPercent`,
@@ -184,13 +203,18 @@ reports, the first's note and the second's changes.
   `window-shot loans` and `owing` beside `ch011` 6:20 and `ch013` 3:04,
   their pieces within a few pixels; the other windows looked over in
   `window-shot`'s pictures; the annual report
-  against the second recording's (`ch012` 21:32).
+  against the second recording's (`ch012` 21:32); the month's charges
+  in the HUD's money and date through `ch013`, read a second or two
+  apart about each month's turn.
 
 ## Open questions
 
 - The other windows' looks; which period Financial Statistics shows;
   what the park's value counts.
 - How loans are repaid and charged; whether any can be refused.
+- What a month's charge holds: the wages, the running costs, anything
+  else; whether an attraction closed or building still costs its
+  running cost.
 - How exactly the annual report moves the share price and picks its
   news, and what its satisfaction is.
 - When the director warns of a low balance; how a month in the red is

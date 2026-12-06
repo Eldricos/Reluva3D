@@ -220,9 +220,9 @@ public:
     /** How visitors come, by the general settings' `Arrival` (guessed: see park.md). */
     struct Arrivals {
         int minPeople = 1;
-        uint32_t everyMs = 25000; // TimeBetweenArrivals, seconds
-        int fixedRate = 0;        // points a park has however bare
-        int newParkBonus = 0;     // and while new
+        uint32_t everyMs = 4166; // TimeBetweenArrivals, the game's hours (guessed)
+        int fixedRate = 0;       // points a park has however bare
+        int newParkBonus = 0;    // and while new
         int pointsPerVisitor = 1;
     };
     const Arrivals &arrivals() const { return _arrivals; }
@@ -463,6 +463,8 @@ public:
     int scrapValue(size_t object) const;
     /** A level's settings of an object: its current one's by default. */
     const Attractions::Attraction::Level *levelOf(size_t object, int level = -1) const;
+    /** What an object costs to run a month: Upgrades[0].RunningCost, whatever its level. */
+    int runningCost(size_t object) const;
     /** ABILITIES.str's Ride Upgrading, which engineers learn in training (guessed). */
     static constexpr int kRideUpgrading = 1;
     /** Why research is held up: UITEXT's numbers. */

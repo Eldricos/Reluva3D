@@ -78,16 +78,16 @@ void testNewPark(const std::filesystem::path &tmp) {
     const Park::Mission &m = park.mission();
     CHECK(m.number == 0 && m.statistic == 8 && m.target == 40 && m.obstacle == 1700);
     CHECK(m.boundary.size() == 2 && (m.boundary[1] == Park::Cell{2, -6}));
-    // One visitor wanted, (15 + 20) / 25; they come at 25 s, walk the way
-    // in past the booth, paying, and through the entrance.
+    // One visitor wanted, (15 + 20) / 25; they come at 25 of the game's
+    // hours, walk the way in past the booth, paying, and through the entrance.
     CHECK(park.visitorsWanted() == 1 && park.wayIn().size() == 6);
-    park.advance(24900);
+    park.advance(4100);
     CHECK(park.visitorsAbout().empty());
-    park.advance(200);
+    park.advance(100);
     CHECK(park.visitorsAbout().size() == 1 && !park.visitorsAbout()[0].paid);
     park.setPaused(true);
     park.advance(60000);
-    CHECK(park.cash() == 50000 && park.day() == 6);
+    CHECK(park.cash() == 50000 && park.day() == 1);
     park.setPaused(false);
     park.advance(120000); // at half the pace
     CHECK(park.cash() == 50025 && park.visitors() == 1 && park.visitorsAbout().size() == 1);
@@ -828,7 +828,8 @@ void testResearch(const std::filesystem::path &tmp) {
     writeText(world / "rides" / "robot" / "robot.sam",
               "Info.Id 1101\r\nUpgrades[0].CostOfUpgrade 1000\r\nUpgrades[0].InitCapacity 8\r\n"
               "Upgrades[0].ScrapValueYear1 50\r\nUpgrades[1].CostOfUpgrade 300\r\nUpgrades[1].CostOfResearch 10\r\n"
-              "Upgrades[1].DurationOfUpgrade 1\r\nUpgrades[1].InitCapacity 12\r\nInfo.Shape\r\n---\r\n2N\r\n---\r\n");
+              "Upgrades[1].DurationOfUpgrade 1\r\nUpgrades[1].InitCapacity 12\r\nUpgrades[0].RunningCost 6\r\n"
+              "Upgrades[1].RunningCost 4\r\nInfo.Shape\r\n---\r\n2N\r\n---\r\n");
     writeText(world / "rides" / "rocket" / "rocket.sam",
               "Info.Id 1102\r\nResearch.Group 1\r\nUpgrades[0].CostOfUpgrade 2000\r\n"
               "Upgrades[0].CostOfResearch 20\r\nRStaff[0].SType 3\r\nInfo.Shape\r\n---\r\n2N\r\n---\r\n");
@@ -912,6 +913,8 @@ void testResearch(const std::filesystem::path &tmp) {
         begun = begun || park.engineerJob(0).state == Park::JobState::kInProgress;
     }
     CHECK(begun && park.objects()[0].level == 1 && park.levelOf(0)->capacity == 12);
+    // Its running cost still its first level's.
+    CHECK(park.runningCost(0) == 6);
     CHECK(park.engineerJob(0).job == Park::EngineerJob::kNone && !park.objects()[0].upgrader);
     CHECK(park.upgrade(0) == Park::Upgrading::kFullyUpgraded);
 

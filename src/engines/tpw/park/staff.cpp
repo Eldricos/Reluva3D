@@ -1021,7 +1021,7 @@ bool Park::wantsToStrike(StaffKind kind) const {
 // below LowestWageHappiness, a demand for the difference. After
 // MinMonthsForStrike months, a kind that would strikes, at the world's
 // strike area. The attractions' month closes, their running costs
-// (Upgrades[0].RunningCost) paid.
+// (Upgrades[0].RunningCost, at any level) paid.
 void Park::staffMonth() {
     book(Ledger::kWages, wages());
     for (StaffMember &m : _staff) {
@@ -1078,9 +1078,9 @@ void Park::staffMonth() {
         }
     for (size_t i = 0; i < _objects.size(); ++i) {
         PlacedObject &o = _objects[i];
-        if (const Attractions::Attraction::Level *level = levelOf(i)) {
-            book(Ledger::kRunning, level->runningCost);
-            o.costs += level->runningCost;
+        if (levelOf(i)) {
+            book(Ledger::kRunning, runningCost(i));
+            o.costs += runningCost(i);
         }
         o.profit += o.takings - o.costs - o.goods;
         o.lastUsers = std::exchange(o.users, 0);

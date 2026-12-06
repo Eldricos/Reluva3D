@@ -60,7 +60,11 @@ Error Park::load(const SearchSet &files, const std::string &folder, int mission)
     _cash = int(general.number("BankAccountInfo.InitialCash"));
     _admissionFee = int(general.number("BankAccountInfo.InitialAdmissionFee"));
     _arrivals.minPeople = int(general.number("Arrival.MinPeople", 1));
-    _arrivals.everyMs = uint32_t(std::max(1.0, general.number("Arrival.TimeBetweenArrivals", 25)) * 1000);
+    // Seconds would be too slow: the recordings' parks took in one every
+    // 6.5 seconds or faster (park.md). Hours, a day's 24th, are a guess.
+    constexpr double kHoursInDay = 24;
+    _arrivals.everyMs =
+        uint32_t(std::max(1.0, general.number("Arrival.TimeBetweenArrivals", 25)) * kDayMillis / kHoursInDay);
     _arrivals.fixedRate = int(general.number("Arrival.FixedRate"));
     _arrivals.newParkBonus = int(general.number("Arrival.NewParkBonus"));
     _arrivals.pointsPerVisitor = std::max(1, int(general.number("Arrival.PointsPerVisitor", 1)));

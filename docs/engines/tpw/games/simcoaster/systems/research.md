@@ -84,7 +84,9 @@ taken off it.
 ### Upgrades
 
 An attraction's levels are its `Upgrades[0]` to `[2]`, each with its own
-`InitCapacity`, `InitDuration`, `WearRate` and `RunningCost`. The menu's
+`InitCapacity`, `InitDuration`, `WearRate` and `RunningCost`, though
+the running cost an upgraded attraction shows is its first level's
+([finance.md](finance.md#the-months-charges)). The menu's
 "Buy upgrade" (529) buys the next level's `CostOfUpgrade`, once:
 
 - its research is done, if it has any;

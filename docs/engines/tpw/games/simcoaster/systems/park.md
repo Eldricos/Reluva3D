@@ -96,12 +96,21 @@ points pay for, at `PointsPerVisitor` a visitor and never fewer than
 attractions' `Info.AttractionValue` (rides 25 by their kind's settings,
 the robot 15, features 10), scaled by the weather
 ([weather.md](weather.md)); while it has fewer, one comes every
-`TimeBetweenArrivals` seconds. Land of Invention's new park, with the
-prebuilt park's attractions, has 330 points and draws 13. The
+`TimeBetweenArrivals` of the game's hours, a day's 24th: 25, 4.7
+seconds at full speed. Land of Invention's new park, with the
+prebuilt park's attractions, has 330 points and draws 13.
+
+The setting can't be in seconds: the parks of both recordings take
+visitors in faster than one every 25 *(confirmed)*. The first
 recording's first visitor paid by 2:32, under a minute in; it had 6 at
-5:40 and 10 at 7:20, as one every 25 seconds would give, but 34 at
-9:56, faster than that: how a park's points grow with its building, or
-how many come at once, isn't known.
+5:40 and 10 at 7:20, but 34 at 9:56, 24 in 156 seconds, one every 6.5
+or sooner. The second recording's new park (`ch013`) had taken in
+120 by early October, its Park Statistics say (52:46), where one every
+25 seconds over its nine months, about 1,250 seconds at full speed and
+no more at the slower speeds of its first two, would make 50. Hours fit both; so
+would other units, or visitors coming several at a time off the bus,
+so the unit is *(guessed)*. How a park's points grow with its building
+isn't known.
 
 The recording's visitors in the park, from the Visitor Statistics
 window: 6 at 5:40, 10 at 7:20, 34 at 9:56, 64 at 21:40, 67 at 22:25,

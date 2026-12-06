@@ -447,8 +447,9 @@ Opportunity" (249); several of a kind, "some of your rides" (143 to
 151) *(guessed)*.
 
 What it brings in, a month's users and takings; what it costs, its
-level's `RunningCost` paid each month, its upgrades, and its cost of
-goods paid for each sale *(guessed)*; its profit
+`Upgrades[0].RunningCost` paid each month at whatever level
+([finance.md](finance.md#the-months-charges)), its upgrades, and its
+cost of goods paid for each sale *(guessed)*; its profit
 to date; and its scrap value, its price by
 `Upgrades[0].ScrapValueYear1` to `4` percent as it ages a year, are
 kept. On the day it's placed its scrap value is the whole price: the

@@ -41,6 +41,15 @@ const Attractions::Attraction::Level *Park::levelOf(size_t object, int level) co
     return a && l < int(a->levels.size()) ? &a->levels[size_t(l)] : nullptr;
 }
 
+// Upgraded rides show their first level's cost, not their own lower one:
+// the Steamer and Ocean Motion at level 3, § 50 and § 60 (ch013 0:30, 0:37).
+int Park::runningCost(size_t object) const {
+    if (object >= _objects.size())
+        return 0;
+    const Attractions::Attraction *a = _attractions.find(_objects[object].id);
+    return a ? a->runningCost : 0;
+}
+
 Park::Upgrading Park::upgrade(size_t object) {
     if (object >= _objects.size())
         return Upgrading::kFullyUpgraded;

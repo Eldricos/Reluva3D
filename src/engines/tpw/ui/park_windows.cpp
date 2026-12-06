@@ -1300,8 +1300,7 @@ void AttractionWindow::drawRide(Surface &screen, const WindowKit &kit, const Par
     }
     if (ride)
         rating(kRemainingLifeText, std::max(0.0f, park.remainingLife(_object)));
-    const Attractions::Attraction::Level *level = park.levelOf(_object);
-    line(kRunningCostText, money(level ? level->runningCost : 0));
+    line(kRunningCostText, money(park.runningCost(_object)));
     line(kScrapText, money(park.scrapValue(_object)));
     for (size_t n = 0; n < Park::kRideSettings; ++n) {
         const std::optional<Park::SettingRange> r = park.rideSetting(_object, Park::RideSetting(n));
@@ -1370,8 +1369,7 @@ void AttractionWindow::drawShop(Surface &screen, const WindowKit &kit, const Par
                                                       : o.lastUsers);
     line(kShopCustomersText, kit.ui(kOneOfTwoText, {{1, std::to_string(o.lastUsers)}, {2, came}}));
     rating(kShopSatisfactionText, std::max(0.0f, park.satisfaction(_object)));
-    const Attractions::Attraction::Level *level = park.levelOf(_object);
-    line(kShopRunningText, money(level ? level->runningCost : 0));
+    line(kShopRunningText, money(park.runningCost(_object)));
     line(kShopScrapText, money(park.scrapValue(_object)));
     line(kCostOfGoodsText, money(park.costOfGoods(_object)));
     rating(kValueForMoneyText, park.valueForMoney(_object));

@@ -48,7 +48,8 @@ None yet.
   ([tgq.md](formats/tgq.md#the-logo-tgq)).
 
 - **How visitors arrive**: as many as the park's points pay for, one
-  every `TimeBetweenArrivals` seconds, walking from the bus stop through
+  every `TimeBetweenArrivals` of the game's hours (seconds are too slow
+  for the recordings), walking from the bus stop through
   a booth ([park.md](systems/park.md#visitors)). Counts of visitors
   set beside a park's building, over a recording, would settle it.
 
