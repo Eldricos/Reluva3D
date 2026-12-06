@@ -9,7 +9,7 @@ not merely a status report.
 
 ## What Reluva supports
 
-Phase 1, R2 is active following owner acceptance of R1. The R1 table
+Phase 1, R2 owner acceptance is complete; closure publication CI is pending. The R1 table
 below is historical implementation evidence; its residual limitations
 remain governed by the accepted R1 dispositions. Phase 2 remains gated.
 
@@ -2813,6 +2813,17 @@ R2.1-R2.4 implementation and R2.5 technical verification are complete
 within the documented shared scope. R2.5 owner acceptance is open.
 The current publication is documentation-only; no R3 code is introduced.
 Do not treat acceptance recommendations as owner decisions.
+
+### R2 owner acceptance — 2026-12-06
+
+The owner explicitly accepted recommendations R2-A, R2-B, R2-C,
+R2-D, R2-E, R2-F, R2-G and R2-H without additional conditions.
+The accepted implementation baseline is 8671d12, verified by CI
+47711410318 (21 passed, zero failed, two skipped). The documentation
+review checkpoint fc96329 has CI 47714270543 queued at recording.
+This publication records the owner decisions without runtime changes.
+Formal R2 closure and R3 execution are gated on publication CI.
+All accepted residual boundaries remain binding; Phase 2 stays gated.
 
 ## Sources and checks
 

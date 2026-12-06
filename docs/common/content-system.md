@@ -2086,7 +2086,7 @@ Windows process exception cause is not established.
 
 #### R2 preparation and execution plan
 
-R2 is active following owner authorization to begin structured work.
+R2 implementation and owner review are complete; closure publication CI is pending.
 The accepted R1 source baseline remains 1980c8f. Use the existing
 mod_catalog, LocalModRegistry, bounded content reader and protected
 inventory contracts rather than creating parallel identity systems.
@@ -2103,7 +2103,7 @@ R2.4 implementation evidence is consolidated in the [development ledger](content
 Registry-aware preparation includes all registered copies, including
 missing and unrelated-game copies, alongside caller-supplied protected
 roots. Windows and Linux regression evidence and formatted head
-verification are available; R2.5 owner acceptance remains pending. Runtime
+verification are available; R2.5 owner acceptance has been granted. Runtime
 containment and engine consumer adoption are not established here.
 
 At the R2 starting baseline, the provisional discoverMods API scanned immediate folders,
@@ -2132,10 +2132,10 @@ Verified source baseline: 8671d12, CI 47711410318. All 21 executed
 jobs passed, including Windows and Linux build/tests, code style,
 documentation, engine list, template and all 15 standalone engines.
 macOS and Commits were skipped under the existing R1 dispositions.
-This review does not authorize R3 until the owner accepts the residual
-boundaries below.
+The owner accepted all eight recommendations on 2026-12-06.
+R3 execution remains gated on closure publication CI.
 
-| Decision | Recommended disposition |
+| Decision | Accepted disposition |
 | --- | --- |
 | R2-A | Accept registered inventory as descriptive, with stable local copy IDs, explicit game associations, duplicate package retention and per-entry diagnostics. R3 must resolve ambiguous packages explicitly. |
 | R2-B | Accept schema 1 defaults and bounded UTF-8 parser. Unknown ordinary fields are ignored without rewriting sources; nonempty required_features fails closed until supported vocabulary is defined. |
@@ -2152,6 +2152,23 @@ unresolved or changed selections and preserve the prior valid plan
 on failure. R4/R6 must enforce resource metadata exclusion; R5 must
 enforce operation-level containment. These are dependencies, not
 completed R2 runtime guarantees.
+
+#### R2 closure and R3 handoff
+
+Owner decision on 2026-12-06: accept recommendations R2-A through
+R2-H without additional conditions. All eight dispositions above are
+accepted, including their residual limitations. The verified runtime
+baseline is 8671d12 (CI 47711410318); the acceptance preparation
+checkpoint fc96329 had CI 47714270543 queued at closure recording.
+R2 owner acceptance is complete. Formal closure and R3 execution
+remain subject to successful CI on this documentation publication.
+Phase 2 remains gated.
+
+R3 preparation must inventory existing launch-plan and dependency
+contracts, distinguish package and local-copy identities, and review
+trusted release, compatibility, ordering and authorization decisions
+before changing public behavior. Carry forward all R2-A through R2-H
+conditions; do not expand native execution authority or resource access.
 
 ### Phase 2: integrated manager
 
