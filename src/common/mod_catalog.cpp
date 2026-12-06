@@ -19,10 +19,6 @@ namespace reluva {
 
 namespace {
 
-// Bound discovery work independently of resource read budgets.
-constexpr size_t kMaxDiscoveryEntries = 65536;
-constexpr int kMaxDiscoveryDepth = 32;
-
 std::string trim(std::string_view value) {
     const auto first = value.find_first_not_of(" \t\r");
     if (first == std::string_view::npos)
@@ -128,14 +124,14 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     return parseIds(fields[{"compatibility", "game_versions"}], mod.releases);
 }
 
-Error inspectFolder(ModInfo &mod, size_t &remaining) {
+Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth) {
     std::error_code ec;
     std::filesystem::path manifest;
     std::set<std::string> names;
     std::filesystem::recursive_directory_iterator it(mod.folder, ec);
     const std::filesystem::recursive_directory_iterator end;
     for (; !ec && it != end; it.increment(ec)) {
-        if (remaining == 0 || it.depth() >= kMaxDiscoveryDepth)
+        if (remaining == 0 || it.depth() >= maxDepth)
             return Error::fail("Mod discovery entry or depth limit exceeded");
         --remaining;
         const auto status = it->symlink_status(ec);
@@ -168,6 +164,13 @@ Error inspectFolder(ModInfo &mod, size_t &remaining) {
 } // namespace
 
 Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out) {
+    return discoverMods(root, out, {});
+}
+
+Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out, const ModDiscoveryLimits &limits) {
+    const ModDiscoveryLimits maximum;
+    if (limits.entries == 0 || limits.entries > maximum.entries || limits.depth <= 0 || limits.depth > maximum.depth)
+        return Error::fail("Invalid mod discovery limits");
     std::error_code ec;
     const auto status = std::filesystem::symlink_status(root, ec);
     if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status))) {
@@ -182,7 +185,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
     std::vector<ModInfo> mods;
     std::set<std::string> ids;
     std::set<std::string> folders;
-    size_t remaining = kMaxDiscoveryEntries;
+    size_t remaining = limits.entries;
     std::filesystem::directory_iterator it(absolute, ec);
     const std::filesystem::directory_iterator end;
     for (; !ec && it != end; it.increment(ec)) {
@@ -206,7 +209,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
         if (!folders.insert(fs::toLower(mod.name)).second)
             return Error::fail("Case collision in mod folders: " + mod.name);
         mod.id = folderId(mod.name);
-        if (Error e = inspectFolder(mod, remaining))
+        if (Error e = inspectFolder(mod, remaining, limits.depth))
             return Error::fail(mod.folder.string() + ": " + e.message);
         if (!validContentId(mod.id))
             return Error::fail("Invalid discovered mod ID: " + mod.id);
