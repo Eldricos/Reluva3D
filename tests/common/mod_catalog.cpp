@@ -41,6 +41,12 @@ void testCatalog(const std::filesystem::path &tmp) {
     invalid[0].kind = ContentKind::kOfficialPatch;
     CHECK(validateMods(invalid, {}, "test", "game"));
     invalid = mods;
+    invalid[0].engine = "../bad";
+    CHECK(validateMods(invalid, {}, "test", "game"));
+    invalid = mods;
+    invalid[0].game = "bad/game";
+    CHECK(validateMods(invalid, {}, "test", "game"));
+    invalid = mods;
     invalid[0].conflicts = {"bad/id"};
     CHECK(validateMods(invalid, {}, "test", "game"));
     invalid[0].conflicts = {"patch", "patch"};
@@ -249,6 +255,18 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
             CHECK(row.metadataUsable);
     }
     CHECK(registry.records() == associatedRecords);
+    CHECK(!registeredModsForGame(rows, "game", gameRows));
+    CHECK(gameRows == rows);
+    const auto unusableSnapshot = rows;
+    CHECK(inspectRegisteredMods(registry, rows, {0, 1}));
+    CHECK(rows == unusableSnapshot);
+    CHECK(inspectRegisteredMods(registry, rows, {65537, 1}));
+    CHECK(rows == unusableSnapshot);
+    CHECK(inspectRegisteredMods(registry, rows, {5, 0}));
+    CHECK(rows == unusableSnapshot);
+    CHECK(inspectRegisteredMods(registry, rows, {5, 33}));
+    CHECK(rows == unusableSnapshot);
+    CHECK(registry.records() == associatedRecords);
 }
 
 void testRegisteredRefresh(const std::filesystem::path &tmp) {
@@ -342,6 +360,10 @@ void testRegisteredStorage(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::is_directory(paths.cache));
 #endif
     CHECK(!std::filesystem::exists(folder));
+    const auto savedPaths = paths;
+    CHECK(prepareRegisteredContentPaths(separate, id, id, "save", "cache", registry, {separate}, paths));
+    CHECK(paths.saves == savedPaths.saves && paths.settings == savedPaths.settings && paths.cache == savedPaths.cache);
+    CHECK(!std::filesystem::exists(folder));
 }
 
 void testNativeClassification(const std::filesystem::path &tmp) {
@@ -385,6 +407,16 @@ void testNativeClassification(const std::filesystem::path &tmp) {
     CHECK(!inspectRegisteredMods(registry, rows, {}, invalid));
     CHECK(!rows.front().metadataUsable);
     CHECK(registry.records().front().metadata.nativeName == "Native layout");
+    for (const auto &badHint : {std::string("bad\0hint", 8), std::string("\xc0\xaf")}) {
+        const NativeModClassifier bad = [&](const LocalModRecord &, std::string &hint) {
+            hint = badHint;
+            return Error::success();
+        };
+        CHECK(!inspectRegisteredMods(registry, rows, {}, bad));
+        CHECK(!rows.front().metadataUsable);
+        CHECK(rows.front().nativeName.empty());
+        CHECK(refreshRegisteredModMetadata(registry, rows.front(), true, bad));
+    }
     const auto previous = rows;
     const NativeModClassifier changed = [&](const LocalModRecord &, std::string &hint) {
         hint = "Changed";

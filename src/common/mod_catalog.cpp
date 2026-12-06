@@ -421,6 +421,8 @@ Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::s
         if (mod.kind != ContentKind::kCommunityOverlay && mod.kind != ContentKind::kNativeMod &&
             mod.kind != ContentKind::kCompatibilityPatch && mod.kind != ContentKind::kEnhancement)
             return Error::fail("Invalid community content kind: " + mod.id);
+        if ((!mod.engine.empty() && !validContentId(mod.engine)) || (!mod.game.empty() && !validContentId(mod.game)))
+            return Error::fail("Invalid community catalog compatibility identity: " + mod.id);
         if (!validContentIds(mod.required) || !validContentIds(mod.conflicts) || !validContentIds(mod.releases))
             return Error::fail("Invalid community catalog references: " + mod.id);
     }

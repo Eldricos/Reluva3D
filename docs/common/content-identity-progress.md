@@ -2689,6 +2689,21 @@ run (47688900712) failed four Windows registered-storage assertions and five
 files in formatting; its Linux and engine jobs passed. This candidate requires
 Windows CI and full-branch formatting before the regression can be marked fixed.
 
+### R2.5 catalog validation and regression consolidation
+
+Apply canonical compatibility ID validation to caller-constructed catalogs,
+not only parsed manifests. Add regression checks for malformed catalog IDs,
+invalid registered scan budgets, retention of unusable rows in per-game
+inventory, invalid native hints (NUL and malformed UTF-8), and caller-supplied
+protected-root refusal with unchanged prepared paths. No authorization or
+persistent schema changes are introduced.
+
+Run 47693462549 on 3047e03 confirms registered storage preparation itself
+succeeded on Windows; only three ordinary-path directory assertions failed.
+The extended-path assertion correction in 8ae6422 is therefore directly
+relevant. Run 47695175471 is still in progress at this checkpoint. Formatting
+remains outstanding; no local compiler or formatter verification is claimed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
