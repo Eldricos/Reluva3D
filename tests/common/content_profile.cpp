@@ -2391,10 +2391,10 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     CHECK(observation.size() == 1);
     CHECK(observation[0].bytes.size() == 8);
     CHECK(validContentSaveRelativePath("nested/save.dat"));
-    CHECK(contentStorageDetail::prefix("nested", "nested/save.dat"));
-    CHECK(!contentStorageDetail::prefix("nested", "nested-other/save.dat"));
+    CHECK(content_storage_detail::prefix("nested", "nested/save.dat"));
+    CHECK(!content_storage_detail::prefix("nested", "nested-other/save.dat"));
 #if defined(_WIN32) || defined(__APPLE__)
-    CHECK(contentStorageDetail::prefix("Nested", "nested/save.dat"));
+    CHECK(content_storage_detail::prefix("Nested", "nested/save.dat"));
     CHECK(validateContentWriteBoundary(root / "Missing" / "save",
                                        {{root / "missing", ProtectedContentKind::kRegisteredMod}}));
 #endif
@@ -2406,14 +2406,14 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     for (unsigned i = 0; i < 33; ++i)
         deep /= "nested";
     CHECK(!validContentSaveRelativePath(deep));
-    contentStorageDetail::SavePathIndex index;
+    content_storage_detail::SavePathIndex index;
     CHECK(!index.add("Folder/one.dat"));
     CHECK(!index.add("Folder/two.dat"));
     CHECK(index.add("folder/three.dat"));
     CHECK(index.add("Folder/ONE.dat"));
     CHECK(index.add("Folder"));
     CHECK(index.add("Folder/one.dat/child"));
-    contentStorageDetail::SavePathIndex reverseIndex;
+    content_storage_detail::SavePathIndex reverseIndex;
     CHECK(!reverseIndex.add("parent"));
     CHECK(reverseIndex.add("parent/child"));
 #if !defined(_WIN32)
@@ -2469,16 +2469,16 @@ void testStorageRetention(const std::filesystem::path &tmp) {
 #if defined(_WIN32)
     PrivateContentSecurity security;
     CHECK(security.initialize());
-    CHECK(contentStorageDetail::privateSaveEntryMatches(root / "published", true, security));
-    CHECK(contentStorageDetail::privateSaveEntryMatches(root / "published" / "converted.dat", false, security));
+    CHECK(content_storage_detail::privateSaveEntryMatches(root / "published", true, security));
+    CHECK(content_storage_detail::privateSaveEntryMatches(root / "published" / "converted.dat", false, security));
     auto nestedOutput = prepared;
     nestedOutput[0].relative = "nested/deeper/converted.dat";
     const auto privateNested =
         publishContentSaveMigration(paths.saves, root / "private-nested", {}, observation, nestedOutput, 64);
     CHECK(privateNested.state == ContentSavePublicationState::kPublished);
-    CHECK(contentStorageDetail::privateSaveEntryMatches(root / "private-nested" / "nested", true, security));
-    CHECK(contentStorageDetail::privateSaveEntryMatches(root / "private-nested" / "nested" / "deeper", true, security));
-    CHECK(contentStorageDetail::privateSaveEntryMatches(root / "private-nested" / "nested" / "deeper" / "converted.dat",
+    CHECK(content_storage_detail::privateSaveEntryMatches(root / "private-nested" / "nested", true, security));
+    CHECK(content_storage_detail::privateSaveEntryMatches(root / "private-nested" / "nested" / "deeper", true, security));
+    CHECK(content_storage_detail::privateSaveEntryMatches(root / "private-nested" / "nested" / "deeper" / "converted.dat",
                                                         false, security));
 #else
     const auto privateMask = std::filesystem::perms::group_all | std::filesystem::perms::others_all;
