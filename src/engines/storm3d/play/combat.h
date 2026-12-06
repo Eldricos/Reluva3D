@@ -9,6 +9,7 @@
 #include <array>
 #include <map>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -115,6 +116,11 @@ public:
         float threshold = 0;  // and damageThreshold, which a hit on the shields must pass to cost crew
         float glow = 0.8f;    // and shieldDuration: seconds its hit on the shields glows (0x4e3dca)
         double ready = 0;     // seconds until it can fire again
+        // An artillery shell's (its ordnance's classLabel "artillery"): the
+        // objectName it leaves where it lands, which does all its damage
+        // (xartil), and that one's blastRadius, 100 unless given (0x4d26c0).
+        std::string blast;
+        float blastRadius = 0;
     };
     /** How a unit moves, for a shot's chance: stopped, slower than impulse speed, or faster. */
     enum class Pace { kStopped, kSlow, kWarp };
@@ -207,6 +213,11 @@ public:
         bool miss = false; // it flies past, by its weapon's hit chance
         int shooter = -1;  // the unit that fired it, if any (a reflector sends it back)
         float glow = 0.8f; // seconds its hit on the shields glows
+        // An artillery shell's: where it flies, its target's middle as it
+        // was fired; and what it leaves there (Weapon::blast).
+        std::optional<gfx::Vec3> point{};
+        std::string blast{};
+        float blastRadius = 0;
     };
 
     /**

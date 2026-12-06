@@ -76,6 +76,12 @@ std::vector<Combat::Weapon> Combat::weaponsOf(const Odf &unit, const Odf::Loader
         w.hullCrew = float(ordnance.number("hullCrewModifier"));
         w.threshold = float(ordnance.number("damageThreshold"));
         w.glow = float(ordnance.number("shieldDuration", 0.8));
+        if (text::toLower(ordnance.string("classLabel")) == "artillery") {
+            w.blast = ordnance.string("objectName");
+            if (w.blast.empty())
+                w.blast = "xartil";
+            w.blastRadius = float(ordnance.number("blastRadius", 100));
+        }
         weapons.push_back(w);
     }
     return weapons;

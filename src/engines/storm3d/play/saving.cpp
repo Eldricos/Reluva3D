@@ -22,7 +22,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 6;
+constexpr uint32_t kVersion = 7;
+// The oldest still read: 6, before an artillery shell's point and blast.
+constexpr uint32_t kOldest = 6;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -30,6 +32,7 @@ public:
     Archive(std::vector<uint8_t> &data, bool reading) : _data(data), _reading(reading) {}
     bool reading() const { return _reading; }
     bool failed() const { return _failed; }
+    uint32_t version = kVersion; // the layout's, as read
     void bytes(void *p, size_t n) {
         if (!_reading) {
             const auto *b = static_cast<const uint8_t *>(p);
@@ -172,6 +175,8 @@ struct Saver {
     static void io(Archive &a, Combat::Shot &s) {
         io(a, s.target), io(a, s.at), io(a, s.speed), io(a, s.damage), io(a, s.sprite), io(a, s.from);
         io(a, s.slot), io(a, s.crew), io(a, s.miss), io(a, s.shooter), io(a, s.glow);
+        if (a.version >= 7)
+            io(a, s.point), io(a, s.blast), io(a, s.blastRadius);
     }
     static void io(Archive &a, MissionView::Order &o) {
         io(a, o.item), io(a, o.time), io(a, o.elapsed), io(a, o.dilithium), io(a, o.crew), io(a, o.officers),
@@ -301,8 +306,9 @@ Error MissionView::load(gfx::Renderer3D *renderer, const std::vector<uint8_t> &d
     uint32_t version = 0;
     Saver::io(a, magic);
     Saver::io(a, version);
-    if (a.failed() || magic != kMagic || version != kVersion)
+    if (a.failed() || magic != kMagic || version < kOldest || version > kVersion)
         return Error::fail("not a saved game of Reluva's, or one of another version");
+    a.version = version;
     std::string map;
     int slot = 1;
     std::vector<Saver::Made> made;
@@ -325,7 +331,14 @@ Error MissionView::load(gfx::Renderer3D *renderer, const std::vector<uint8_t> &d
         if (!unit || *unit != i)
             return Error::fail("the saved game's " + made[i].odf + " can't be made again");
     }
+    // A weapon's blast is its definition's, read again, not the save's.
+    const std::vector<std::vector<Combat::Weapon>> fresh = _weapons;
     Saver::state(a, *this);
+    for (size_t i = 0; i < fresh.size() && i < _weapons.size(); ++i)
+        for (size_t k = 0; k < fresh[i].size() && k < _weapons[i].size(); ++k) {
+            _weapons[i][k].blast = fresh[i][k].blast;
+            _weapons[i][k].blastRadius = fresh[i][k].blastRadius;
+        }
     std::vector<uint8_t> values;
     float clock = 0;
     Saver::io(a, values);

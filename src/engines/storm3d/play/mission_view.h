@@ -890,6 +890,10 @@ private:
     gfx::Mat4 pickingViewProj() const;                 // the camera's, as clicks are picked by
     // by: the slot of the player whose shot it was; selfDestruct: its radius, if it destroyed itself
     void destroy(size_t unit, int by, float selfDestruct = 0);
+    /** A shockwave's definition into `e`: how it spreads, out to its radiusFactor times `size`, and what it does. */
+    void shockInto(Explosion &e, const Odf &shock, float size);
+    /** An artillery shell come to its point: its blast left there. */
+    void land(const Combat::Shot &shell);
     void shake(double now, double seconds);      // the shockwaves' damage
     float harm(size_t unit, float damage) const; // the damage a unit takes, by the campaign's difficulty
     // events.odf's announcements, and when each was last said.

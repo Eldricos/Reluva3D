@@ -1940,24 +1940,35 @@ void MissionView::fight(double seconds) {
                               {w.shieldCrew, w.hullCrew, w.threshold},
                               miss,
                               int(i),
-                              w.glow});
+                              w.glow,
+                              w.blast.empty() ? std::nullopt : std::optional(to),
+                              w.blast,
+                              w.blastRadius});
             w.ready = w.delay;
         }
     }
-    // The shots fly to their targets' middles, and hit there.
+    // The shots fly to their targets' middles, and hit there; an artillery
+    // shell flies to its point, whatever became of its target, and leaves
+    // its blast there (0x4d29d0).
     std::vector<std::pair<size_t, int>> killed; // and by whom
     for (size_t s = 0; s < _shots.size();) {
         Combat::Shot &shot = _shots[s];
-        if (shot.target >= count || _dead[shot.target]) {
+        if (!shot.point && (shot.target >= count || _dead[shot.target])) {
             _shots.erase(_shots.begin() + std::ptrdiff_t(s));
             continue;
         }
-        const gfx::Vec3 to = units[shot.target].middle();
+        const gfx::Vec3 to = shot.point ? *shot.point : units[shot.target].middle();
         const float dx = to[0] - shot.at[0];
         const float dy = to[1] - shot.at[1];
         const float dz = to[2] - shot.at[2];
         const float left = std::hypot(dx, dy, dz);
         const float step = float(shot.speed * seconds);
+        if (shot.point && (left <= step || shot.speed <= 0)) {
+            if (!shot.miss)
+                land(shot);
+            _shots.erase(_shots.begin() + std::ptrdiff_t(s));
+            continue;
+        }
         if (left <= step || shot.speed <= 0) {
             Combat::Vitals &v = _vitals[shot.target];
             const bool shielded = v.shields > 0;
@@ -2219,29 +2230,7 @@ void MissionView::destroy(size_t unit, int by, float selfDestruct) {
             if (!fireball.string("shockwave").empty() && size > float(fireball.number("shockwaveMinimum")) &&
                 !shock.load(fireball.string("shockwave") + ".odf", loader)) {
                 e.shockDelay = fireball.number("shockwaveDelay");
-                e.shockRate = float(shock.number("rate"));
-                e.shockRadius = float(shock.number("radiusFactor")) * size;
-                e.shockFade = float(shock.number("fadeFactor"));
-                e.shockRays = int(shock.number("rays", 16));
-                e.shockTexture = shock.string("texture");
-                // Only one with a damageBase over 0.1 hurts (0x5155e5):
-                // xselfd's 380, not xshock.
-                if (shock.number("damageBase") > 0.1) {
-                    e.damage = float(shock.number("damageBase"));
-                    e.variance = float(shock.number("damageVariance"));
-                    e.crew = {float(shock.number("shieldCrewModifier")), float(shock.number("hullCrewModifier")),
-                              float(shock.number("damageThreshold"))};
-                }
-                // "1.0 0.3 0.0": its three numbers in turn.
-                const std::string colour = shock.string("color");
-                const char *at = colour.c_str();
-                for (size_t k = 0; k < 3 && *at; ++k) {
-                    char *end = nullptr;
-                    e.shockColour[k] = std::strtof(at, &end);
-                    if (end == at)
-                        break;
-                    at = end;
-                }
+                shockInto(e, shock, size);
             }
             _explosions.push_back(e);
         }
@@ -2253,6 +2242,47 @@ void MissionView::destroy(size_t unit, int by, float selfDestruct) {
     // as its construction ship went.
     releaseOfficers(unit);
     forget(unit);
+}
+
+void MissionView::shockInto(Explosion &e, const Odf &shock, float size) {
+    e.shockRate = float(shock.number("rate"));
+    e.shockRadius = float(shock.number("radiusFactor")) * size;
+    e.shockFade = float(shock.number("fadeFactor"));
+    e.shockRays = int(shock.number("rays", 16));
+    e.shockTexture = shock.string("texture");
+    // Only one with a damageBase over 0.1 hurts (0x5155e5): xselfd's 380,
+    // not xshock.
+    if (shock.number("damageBase") > 0.1) {
+        e.damage = float(shock.number("damageBase"));
+        e.variance = float(shock.number("damageVariance"));
+        e.crew = {float(shock.number("shieldCrewModifier")), float(shock.number("hullCrewModifier")),
+                  float(shock.number("damageThreshold"))};
+    }
+    // "1.0 0.3 0.0": its three numbers in turn.
+    const std::string colour = shock.string("color");
+    const char *at = colour.c_str();
+    for (size_t k = 0; k < 3 && *at; ++k) {
+        char *end = nullptr;
+        e.shockColour[k] = std::strtof(at, &end);
+        if (end == at)
+            break;
+        at = end;
+    }
+}
+
+void MissionView::land(const Combat::Shot &shell) {
+    // Its blast, a shockwave of its own (xartil's 160 a second at the
+    // centre), at once and blastRadius wide, its shooter's (0x4d2aea).
+    Odf shock;
+    if (!shell.point || shock.load(shell.blast + ".odf", odfLoader()))
+        return;
+    Explosion e;
+    e.at = *shell.point;
+    e.began = double(_last) / 1000;
+    e.by = shell.slot;
+    e.unit = shell.shooter >= 0 ? size_t(shell.shooter) : std::numeric_limits<size_t>::max();
+    shockInto(e, shock, shell.blastRadius);
+    _explosions.push_back(e);
 }
 
 void MissionView::releaseOfficers(size_t unit) {
@@ -3213,7 +3243,7 @@ void MissionView::drawEffects(double now) {
         return now - e.began >= std::max(kExplosion, shock);
     });
     for (const Explosion &e : _explosions) {
-        if (now - e.began < kExplosion)
+        if (now - e.began < kExplosion && !e.model.empty())
             _scene.drawEffect(e.model, e.at, now - e.began);
         const float radius = e.shockAt(now);
         if (radius <= 0)

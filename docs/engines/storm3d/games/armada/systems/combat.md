@@ -566,6 +566,18 @@ From the same run's frames and draws:
   over the front's radius, every second, as a hit on its shields first
   (0x5155e5). Its front at 120 a second, out to 300 in 2.5 seconds: in
   all about 950 at its middle, 285 at 100, 60 at 200 *(inferred)*.
+- **Artillery** *(from the code)*: an ordnance of `classLabel`
+  `artillery` (the Steamrunner's and Raptor's `cbltphot`) does no
+  damage itself. It is made with its `objectName` (`xartil` if unsaid)
+  and its `blastRadius` (100 if unsaid, 150 in `cbltphot`) (0x4d26c0).
+  It flies straight to the point it was fired at, whatever becomes of
+  its target, and there leaves that explosion, the shooter's and its
+  player's, `blastRadius` wide (0x4d29d0, 0x4d2aea). `xartil` is a
+  shockwave like `xselfd` above, 160 give or take 10 at its front's
+  middle; so a shell hurts whatever is near where it lands, any
+  player's, and a ship that moves off in time is missed *(inferred)*.
+  In Reluva one Steamrunner 600 from a Borg freighter took its shields
+  and crew in about 40 seconds.
 - **Cloak detection** *(from the code)*: a unit with a detector of
   `detectClass` 3 (the races' `gdetectf`, `gdetectk`, `gdetectr` and
   `gdetectb`, on their scouts and sensor arrays) whose pod its player has

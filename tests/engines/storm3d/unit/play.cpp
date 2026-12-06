@@ -555,6 +555,10 @@ void testCombat() {
         {"fbpulseo.odf", "[O]\ndamageBase = 22\ndamageVariance = 2\nshotSpeed = 300\nSprite = \"pphaser\"\n"},
         {"gtracbm.odf", "[W]\nordName = \"tracbm\"\nspecial = 1\n"},
         {"fconst.odf", "[S]\nmaxHealth = 700\nshieldRate = 3.5\n"},
+        {"fcruise2.odf", "[S]\nweapon1 = \"artlphot\"\n"},
+        {"artlphot.odf", "[W]\nordName = \"cbltphot\"\nshotDelay = 10.0f\nrange = 1000.0f\n"},
+        {"cbltphot.odf", "[O]\nclassLabel = \"artillery\"\nshotSpeed = 120.0\nobjectName = \"xartil\"\n"
+                         "blastRadius = 150.0f\n"},
     };
     const reluva::storm3d::Odf::Loader loader = [&files](std::string_view name, std::string &text) {
         auto it = files.find(std::string(name));
@@ -577,6 +581,14 @@ void testCombat() {
     CHECK(std::abs(Combat::hitChanceOf(weapons[0], Pace::kStopped, Pace::kSlow) - 0.8f) < 1e-6f);
     CHECK(Combat::hitChanceOf(weapons[0], Pace::kStopped, Pace::kStopped) >= 1);
     CHECK(std::abs(Combat::hitChanceOf(weapons[0], Pace::kWarp, Pace::kWarp) - 0.45f) < 1e-6f);
+    // An artillery shell does nothing itself: its objectName, left where
+    // it lands, does it all, blastRadius wide.
+    CHECK(weapons[0].blast.empty());
+    reluva::storm3d::Odf steamrunner;
+    CHECK(!steamrunner.load("fcruise2.odf", loader));
+    const auto artillery = Combat::weaponsOf(steamrunner, loader);
+    CHECK(artillery.size() == 1 && artillery[0].range == 1000 && artillery[0].damage == 0);
+    CHECK(artillery[0].blast == "xartil" && artillery[0].blastRadius == 150);
 
     Combat::Vitals v = Combat::vitalsOf(ship);
     CHECK(v.shields == 700 && v.shieldRate == 3.5f);
