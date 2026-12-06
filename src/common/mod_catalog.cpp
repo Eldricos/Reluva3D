@@ -114,6 +114,7 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     std::istringstream in(contents);
     std::map<std::pair<std::string, std::string>, std::string> fields;
     std::string section;
+    std::set<std::string> sections;
     std::string line;
     while (std::getline(in, line)) {
         if (line.find('\0') != std::string::npos)
@@ -123,8 +124,8 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
             continue;
         if (line.front() == '[' && line.back() == ']') {
             section = fs::toLower(trim(std::string_view(line).substr(1, line.size() - 2)));
-            if (section.empty())
-                return Error::fail("Empty manifest section");
+            if (section.empty() || !sections.insert(section).second)
+                return Error::fail("Empty or duplicate manifest section");
             continue;
         }
         const auto eq = line.find('=');
@@ -137,6 +138,9 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     }
     if (!in.eof() || in.bad())
         return Error::fail("Cannot read manifest");
+    for (const auto &[field, value] : fields)
+        if (field.second == "required_features" && !value.empty())
+            return Error::fail("Unsupported required manifest features");
     if (fields[{"mod", "schema"}] != "1")
         return Error::fail("Unsupported manifest schema");
     if (fields.count({"mod", "id"})) {

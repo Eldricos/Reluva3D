@@ -2566,6 +2566,20 @@ adoption and consolidated CI. Strict UTF-8 is a compatibility-sensitive
 manifest policy; legacy non-UTF-8 files are refused. No local build
 verification has been performed.
 
+### R2.3 required manifest features and section uniqueness
+
+Manifest parsing now follows the existing R1 reserved required_features
+policy: any nonempty declaration in any section refuses, pending a
+supported capability vocabulary. Duplicate case-normalized sections
+also refuse, as required by accepted B3. Ordinary unknown optional
+metadata and empty feature declarations remain accepted. Regression
+fixtures cover both refusal and acceptance with unchanged output on
+failure. Native classification and CI remain pending.
+
+Future rounds should batch source, tests and ledger changes into one
+fast-forward commit where possible, per owner direction, to reduce CI
+triggers.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

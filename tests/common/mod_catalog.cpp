@@ -66,6 +66,18 @@ void testCatalog(const std::filesystem::path &tmp) {
     CHECK(!discoverMods(root, mods));
     CHECK(mods.back().engine == "test");
     const auto previous = mods;
+    for (const auto *invalidManifest : {
+             "[mod]\nschema=1\nrequired_features=future\n",
+             "[mod]\nschema=1\n[extension]\nrequired_features=future\n",
+             "[mod]\nschema=1\n[MOD]\nname=duplicate\n"}) {
+        std::ofstream(root / "Patch" / "Reluva.Mod.INI") << invalidManifest;
+        CHECK(discoverMods(root, mods));
+        CHECK(mods == previous);
+    }
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI")
+        << "[mod]\nschema=1\nrequired_features=\n[extension]\noptional=unknown\n";
+    CHECK(!discoverMods(root, mods));
+    mods = previous;
     for (const auto *invalidUtf8 : {"\xc0\xaf", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xe2\x82", "\x80"}) {
         std::ofstream(root / "Patch" / "Reluva.Mod.INI", std::ios::binary)
             << "[mod]\nschema=1\nname=" << invalidUtf8 << "\n";
