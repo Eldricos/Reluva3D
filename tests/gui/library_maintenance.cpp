@@ -24,6 +24,25 @@ namespace {
 using namespace reluva;
 namespace fs = std::filesystem;
 
+void testDiagnosticExport(const fs::path &tmp) {
+    const std::string report = "Testbed: report_begin version=1\nTestbed: frames=1\nTestbed: report_end\n";
+    CHECK(!testbed::exportReport({}, report));
+    CHECK(!testbed::exportReport(tmp, "incomplete"));
+    CHECK(!fs::exists(tmp / "testbed-diagnostics.txt"));
+    CHECK(testbed::exportReport(tmp, report));
+    const auto file = tmp / "testbed-diagnostics.txt";
+    {
+        std::ifstream in(file, std::ios::binary);
+        const std::string actual{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        CHECK(actual == report);
+    }
+    CHECK(!testbed::exportReport(tmp, "Testbed: report_begin version=1\n"));
+    CHECK(fs::file_size(file) == report.size());
+    const std::string replacement = "Testbed: report_begin version=1\nTestbed: frames=20\nTestbed: report_end\n";
+    CHECK(testbed::exportReport(tmp, replacement));
+    CHECK(fs::file_size(file) == replacement.size());
+}
+
 void testDiagnosticHistory(const fs::path &) {
     testbed::ControllerHistory history;
     const std::array<float, 2> first{-.5f, .25f};
@@ -802,6 +821,7 @@ static const reluva::test::Suite
                {"compiled game metadata", testMetadata},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
+               {"Testbed diagnostic export", testDiagnosticExport},
                {"responsive layout sweep", testLayoutSweep},
                {"portable install paths", testPortablePaths},
                {"cooperative pause gate", testPauseGate},

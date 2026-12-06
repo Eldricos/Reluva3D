@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <set>
 
 namespace reluva {
@@ -113,6 +114,7 @@ public:
 
         _sys.setPauseHandshake({});
         _sys.stopAudio();
+        _audioStopped = true;
         reportDiagnostics();
         cleanup();
         return Error::success();
@@ -125,7 +127,8 @@ private:
         if (!_cleanupNeeded)
             return;
         _sys.setPauseHandshake({});
-        _sys.stopAudio();
+        if (!_audioStopped)
+            _sys.stopAudio();
         _sys.setJoystickEventPlayers(1);
         _sys.setMouseCursor(nullptr);
         _cleanupNeeded = false;
@@ -163,7 +166,7 @@ private:
             case 3: ++_stall; break;
             default: break;
             }
-            const double gameMs = double(gameNow - _lastGameFrame);
+            const double gameMs = double(gameNow >= _lastGameFrame ? gameNow - _lastGameFrame : 0);
             _largestClockGap = std::max(_largestClockGap, ms - gameMs);
             ++_intervals;
         }
@@ -179,7 +182,7 @@ private:
         _nextSample = now + std::chrono::milliseconds(100);
         for (int player = 0; player < 2; ++player) {
             GamepadState pad;
-            const bool connected = _sys.readGamepad(player, pad);
+            const bool connected = _sys.joystickEventSample(player, pad);
             const std::array<float, 7> axes{pad.axes[0], pad.axes[1], pad.axes[2], pad.axes[3],
                                             pad.axes[4], pad.axes[5], pad.clutch};
             observeController(player, 0, connected, pad.inputReady, pad.deviceInstance, axes);
@@ -187,7 +190,7 @@ private:
             for (int role = 0; role < 2; ++role) {
                 const auto &aux = *auxiliary[role];
                 observeController(player, role + 1, connected && aux.connected, aux.inputReady,
-                                  aux.deviceInstance, std::span(aux.axes, size_t(std::clamp(aux.axisCount, 0, 32))));
+                                  aux.deviceInstance, std::span<const float>(std::data(aux.axes), size_t(std::clamp(aux.axisCount, 0, 32))));
             }
         }
     }
@@ -244,11 +247,14 @@ private:
 
     void reportDiagnostics(bool exportFile = false) {
         std::string report;
-        auto append = [&report](const char *format, auto... args) {
+        bool complete = true;
+        auto append = [&report, &complete](const char *format, auto... args) {
             char line[1024];
             const int length = std::snprintf(line, sizeof(line), format, args...);
             if (length >= 0 && size_t(length) < sizeof(line))
                 report.append(line, size_t(length));
+            else
+                complete = false;
         };
         const double wall = std::chrono::duration<double>(Clock::now() - _wallStart).count();
         const double game = double(_sys.getMillis() - _gameStart) / 1000;
@@ -285,7 +291,7 @@ private:
                 }
             }
             GamepadState pad;
-            if (!_sys.readGamepad(player, pad)) {
+            if (!_sys.joystickEventSample(player, pad)) {
                 append("Testbed: player=%d disconnected\n", player + 1);
                 continue;
             }
@@ -297,13 +303,16 @@ private:
                          pad.axes[2], pad.axes[3], pad.axes[4], pad.axes[5], pad.clutch, int(pad.pedals.connected),
                          int(pad.shifter.connected));
             reportAuxiliary(append, player, "pedals", pad.pedals);
-            reportAuxiliary(player, "shifter", pad.shifter);
+            reportAuxiliary(append, player, "shifter", pad.shifter);
+        }
+        if (!complete) {
+            std::fprintf(stderr, "Testbed: diagnostic report formatting failed\n");
+            return;
         }
         append("Testbed: report_end\n");
         std::fwrite(report.data(), 1, report.size(), stderr);
         if (exportFile) {
-            const auto bytes = std::span(reinterpret_cast<const uint8_t *>(report.data()), report.size());
-            if (_savePath.empty() || !replaceSaveFile(_savePath / "testbed-diagnostics.txt", bytes))
+            if (!testbed::exportReport(_savePath, report))
                 std::fprintf(stderr, "Testbed: diagnostic export failed\n");
             else
                 std::fprintf(stderr, "Testbed: diagnostic export saved as testbed-diagnostics.txt\n");
@@ -389,6 +398,7 @@ private:
     System &_sys;
     std::filesystem::path _savePath;
     bool _cleanupNeeded = false;
+    bool _audioStopped = false;
     Surface _screen;
     Surface _plasma;
     int _mouseX = kWidth / 2;
@@ -424,6 +434,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &) const override {
         GameplayCapabilities caps;
         caps.manualPause = true;
+        caps.joystickEventMode = JoystickEventMode::kNormalized;
+        caps.joystickEventPlayers = 2;
         caps.minimumSafeFps = 15;
         caps.maximumSafeFps = 360; // diagnostic, wall-clock animation only
         return caps;

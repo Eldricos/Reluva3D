@@ -3,11 +3,14 @@
 
 #pragma once
 
+#include "common/save_replace.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 namespace reluva::testbed {
 
@@ -88,6 +91,15 @@ inline int intervalBucket(double ms) {
     if (!std::isfinite(ms) || ms < 0)
         return -1;
     return ms < 8 ? 0 : ms < 25 ? 1 : ms < 100 ? 2 : 3;
+}
+
+/** Publish only a complete version-one report in the assigned directory. */
+inline bool exportReport(const std::filesystem::path &folder, std::string_view report) {
+    if (folder.empty() || !report.starts_with("Testbed: report_begin version=1\n") ||
+        !report.ends_with("Testbed: report_end\n"))
+        return false;
+    return replaceSaveFile(folder / "testbed-diagnostics.txt",
+                           std::span(reinterpret_cast<const uint8_t *>(report.data()), report.size()));
 }
 
 } // namespace reluva::testbed

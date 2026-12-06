@@ -1745,3 +1745,9 @@ report is replaced; no file is written if the save directory is unknown.
 The log records export success or failure. Report lines use real newline
 separators. Testbed restores its callback, audio, cursor and controller
 settings on destruction as well as normal exit.
+
+Diagnostic reporting consumes the normalized event sample rather than
+polling controllers again, avoiding diagnostic-induced rearming or filter
+updates. Export regression tests verify complete report publication,
+replacement, exact bytes and rejection of missing directories or incomplete
+reports (an assigned directory may be created by staged replacement).
