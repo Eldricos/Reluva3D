@@ -2361,6 +2361,25 @@ infrastructure deferral. Record actual run evidence and any
 infrastructure limitation before resolving F5. No native pass
 or deferral is claimed yet. F8 remains pending.
 
+### R1 F5 platform disposition
+
+On 2026-12-05 the owner explicitly deferred native macOS
+verification until the test infrastructure works, limiting
+current platform acceptance to Linux and Windows. Manual
+CI 47586389687 on 3a7685a was cancelled; its macOS job was
+cancelled, while Linux and Windows passed. No native macOS
+support verification is claimed. Retain the optional workflow
+and outstanding native verification obligation.
+
+Normal push CI 47586230388 on the same commit passed.
+The manual run separately failed Code style with static-analysis
+findings, which are not waived by the platform disposition.
+Investigate the difference in check scope and resolve or
+explicitly disposition those findings before final closure.
+
+F5 owner disposition is resolved by explicit deferral.
+F8 closure remains pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
