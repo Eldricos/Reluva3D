@@ -110,7 +110,7 @@ Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDr
 
 /** Detailed publication result for callers handling uncertain saves. */
 ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft,
-                                                 ConfigSaveFault fault = {});
+                                                 const ConfigSaveFault &fault = {});
 
 /** Resolve a saved draft against the current catalog and publish a fresh inactive profile.
  * Reserves a persistent profile ID before publication; retries reuse it.
@@ -122,8 +122,8 @@ ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &ro
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
                                     std::string_view engine, std::string_view game,
                                     const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                                    ConfigSaveFault reservationFault = {}, ConfigSaveFault profileFault = {},
-                                    ConfigSaveFault completionFault = {});
+                                    const ConfigSaveFault &reservationFault = {}, const ConfigSaveFault &profileFault = {},
+                                    const ConfigSaveFault &completionFault = {});
 
 /** Finalize using current target authority, including embedded migration
  * reservations and selection. Caller coordinates all relevant writers.
@@ -132,8 +132,8 @@ Error materializeTargetContentImportDraft(const Config &config, const std::strin
                                           const std::filesystem::path &root, const ContentImportDraft &draft,
                                           std::string_view engine, std::string_view game,
                                           const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                                          ConfigSaveFault reservationFault = {}, ConfigSaveFault profileFault = {},
-                                          ConfigSaveFault completionFault = {});
+                                          const ConfigSaveFault &reservationFault = {}, const ConfigSaveFault &profileFault = {},
+                                          const ConfigSaveFault &completionFault = {});
 
 /** Explicitly replace the choices of an inspected existing profile.
  * Revalidate draft and profile revisions; preserve the existing profile name
@@ -153,22 +153,22 @@ ConfigSaveResult updateTargetProfileFromImportDraft(const Config &config, const 
                                                     std::string_view engine, std::string_view game,
                                                     const std::vector<PortableModCandidate> &catalog,
                                                     const StoredContentProfile &expected, StoredContentProfile &out,
-                                                    ConfigSaveFault fault = {});
+                                                    const ConfigSaveFault &fault = {});
 
 /** Retain an unfinished draft without changing choices or deleting output.
  * Reopen explicitly before further editing or finalization.
  * All transitions require the exact saved draft and coordinated writers.
  */
 ConfigSaveResult retainContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
-                                          ContentImportDraft &out, ConfigSaveFault fault = {});
+                                          ContentImportDraft &out, const ConfigSaveFault &fault = {});
 /** Reopen a retained or abandoned draft; does not publish a profile. */
 ConfigSaveResult reopenContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
-                                          ContentImportDraft &out, ConfigSaveFault fault = {});
+                                          ContentImportDraft &out, const ConfigSaveFault &fault = {});
 /** Abandon only an unfinished draft without reserved profile artifacts.
  * Retains the draft, all references and any reserved identity.
  */
 ConfigSaveResult abandonEmptyContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
-                                                ContentImportDraft &out, ConfigSaveFault fault = {});
+                                                ContentImportDraft &out, const ConfigSaveFault &fault = {});
 
 /** Reconcile an interrupted draft save without activating or materializing it. */
 ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
@@ -246,7 +246,7 @@ Error inspectManagedModReferences(const std::filesystem::path &main, const std::
  */
 ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registryPath,
                                             const std::filesystem::path &main, const std::filesystem::path &root,
-                                            const LocalModRecord &expected, ConfigSaveFault fault = {});
+                                            const LocalModRecord &expected, const ConfigSaveFault &fault = {});
 
 /** Read a versioned portable INI. Failure leaves out unchanged. */
 Error readPortableContentProfile(const std::filesystem::path &path, PortableContentProfile &out);
