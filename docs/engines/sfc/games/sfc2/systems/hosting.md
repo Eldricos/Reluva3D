@@ -932,6 +932,46 @@ lines (each script carries every empire's) give the orders:
   lost, 17,876 after, and the player promoted to Captain with 250
   bonus prestige *(confirmed)*. The record after DONE names
   `Uni_6Immunity` next.
+- **Diplomatic Immunity** (`Uni_6Immunity`): offered after any one
+  move from J'Accuse's win. Its goal, from its text: beam a rescue team
+  to the sabotaged Starbase 22 and bring it back with the survivors,
+  then destroy the starbase before the ISC take it and leave the
+  system. The player starts at (-1,100, -1,000), the starbase
+  (relation 4, reaching 57) is at (-400, 300) among asteroids, with
+  three disabled allied ships about. Four ISC cruisers (CC-1, CC-2, CC-3 and
+  CC-6) arrive about 13,000 frames in, near (70, -65) *(seen, not traced)*.
+  The script's communications menu for the starbase holds DROP SHIELDS
+  and SEND DESTRUCT CODE, and the dust can make either fail ("Failed...
+  We should try again"); a transport of the rescue team after its work
+  is done gets "We've already completed our mission here"; the
+  engineers rig the autodestruct only once beamed back *(from the
+  code)*.
+- How it was won *(confirmed)*: the pilot approached the starbase
+  (`-approach "Starbase 22"`) to range 30, the helm followed it
+  (`-follow`), circling 0 to 7 from it at 27.5. Its transporters (N)
+  offer Spare Parts (27, 427), the rescue team (51, 427, its hint
+  "Marine(s)", the rescue team in this mission) and Engineers (75, 427); with its shields up nothing
+  went, at any speed or alert. From the communications panel ((183,
+  114), opened while the starbase was targeted) DROP SHIELDS (85, 190),
+  then the rescue team and ENERGIZE (62, 380) every 80 frames: "The
+  rescue team is away", "The rescue team has finished its operation";
+  shields dropped again (three to five presses), the team's BEAM IN icon
+  (148, 427) and ENERGIZE: "Primary objective complete. We now need to
+  destroy the base and leave the system". The selection clears after
+  each beam, so the icon was clicked again before each ENERGIZE. The
+  engineers went over and came back the same way ("Engineering team
+  away", "The team is back aboard", "The engineering team has rigged
+  the base's autodestruct to a pulse signal"). The follow let go (the
+  keypad's *), SEND DESTRUCT CODE (85, 212) every 200 frames: one
+  "Failed", then "Starbase destroyed. Secondary objective
+  accomplished", the ship clear of it and its hull no worse. The pilot then flew
+  west past the map's side (`-via -2500 -400`; a place inside 30 of the
+  side counted as passed before the side was crossed): "Astounding
+  Victory! Congratulations on a job well done", 300 prestige and 300
+  bonus at 14:54, none lost, 18,476 after. Left fighting instead, the
+  pilot turned on the four cruisers and the hull went from 0.58 to
+  0.25 in 1,300 frames. The record after DONE names `Uni_X5M1AMoon`
+  next.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
