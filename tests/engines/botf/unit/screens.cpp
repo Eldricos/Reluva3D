@@ -1380,6 +1380,17 @@ void testSystemScreen() {
     clickAt(171 + 92, 432);
     redraw();
     CHECK(shade(171 + 263, 336) == 255);
+    // The Build List: the first row's picture, its corner's colour left
+    // out; a click on a row past the list's end changes nothing.
+    CHECK(clickAt(40, 140) && screen.tab() == SystemScreen::Tab::kBuildList);
+    CHECK(clickAt(171 + 100, 63 + 10 * 16 + 4));
+    redraw();
+    constexpr int kPictureX = 171 + 16;
+    CHECK(shade(kPictureX, 269) == 0 && shade(kPictureX + 1, 269) == 255 && shade(kPictureX + 169, 410) == 255);
+    // Shipbuilding, as Sol has a shipyard: the colony ship's picture.
+    CHECK(clickAt(40, 170) && screen.tab() == SystemScreen::Tab::kShipbuilding);
+    redraw();
+    CHECK(shade(kPictureX, 269) == 0 && shade(kPictureX + 1, 269) == 200);
 }
 
 } // namespace

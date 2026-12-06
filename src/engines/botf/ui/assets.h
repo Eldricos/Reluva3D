@@ -39,6 +39,12 @@ public:
      * game draws buttons that can't be used (kept, like the picture).
      */
     const image::Image *dimmed(const std::string &name, int percent);
+    /**
+     * The picture with its top left pixel's colour transparent wherever it
+     * is, as the system screen draws its 170-pixel pictures of buildings
+     * and ships (kept, like the picture).
+     */
+    const image::Image *cornerKeyed(const std::string &name);
     const Font *font(const std::string &name);
     const MenuFile *menu(const std::string &name);
     ///@}
@@ -49,6 +55,7 @@ private:
     const Archive &_archive;
     std::map<std::string, image::Image> _pictures;
     std::map<std::pair<std::string, int>, image::Image> _dimmed;
+    std::map<std::string, image::Image> _cornerKeyed;
     std::map<std::string, Font> _fonts;
     std::map<std::string, MenuFile> _menus;
     std::map<std::string, std::string> _failed;

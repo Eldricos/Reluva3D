@@ -47,6 +47,17 @@ Error Buildings::load(const std::vector<uint8_t> &data) {
         k.outputType = r[114];
         k.energyCost = readLE16(r + 124);
         k.category = r[117];
+        const int upgradeOf = readLE16(r + 82);
+        k.upgradeOf = upgradeOf == 0x7FFF ? -1 : upgradeOf;
+        k.level = r[102];
+        k.raceBarred = r[103];
+        k.residents = readLE64(r + 104);
+        k.status = r[112];
+        k.planet = r[113];
+        k.buildLimit = r[115];
+        k.group = r[116];
+        k.buildCost = readLE16(r + 120);
+        k.populationCost = readLE16(r + 128);
         for (size_t i = 0; i < k.output.size(); ++i)
             k.output[i] = int16_t(readLE16(r + 134 + i * 2));
     }

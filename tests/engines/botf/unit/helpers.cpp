@@ -300,6 +300,10 @@ std::vector<std::pair<std::string, Bytes>> galaxyFiles(int16_t systems, bool wit
     set32(system, 0x2C8, 34);
     set32(system, 0x2BC, 76);
     set32(system, 0x2DC, 100);
+    // Its main lines' buildings: Type 1 farms (Xerxes'), and none in the rest.
+    put16At(system, 0x2F8, 144);
+    for (size_t line = 1; line < 5; ++line)
+        put16At(system, 0x2F8 + 2 * line, 0x7FFF);
     Bytes planet(76, 0);
     const std::string pname = "Romulus II\n";
     const std::string pani = "atol.ani";
@@ -546,6 +550,10 @@ std::map<std::string, Bytes> galaxyAssets() {
 // sizes' "on" white and "off" grey; and the buildings and planets' bonuses
 // it shows (Sol's).
 std::map<std::string, Bytes> systemAssets() {
+    auto put16At = [](Bytes &b, size_t at, uint16_t v) {
+        b[at] = uint8_t(v);
+        b[at + 1] = uint8_t(v >> 8);
+    };
     auto layout = [](uint32_t w, uint32_t h, const std::vector<std::pair<uint32_t, uint32_t>> &counts) {
         Bytes l;
         put32(l, 2);
@@ -572,9 +580,10 @@ std::map<std::string, Bytes> systemAssets() {
             put32(l, v);
         putFont(l, 1, 0, 0, font);
     };
-    Bytes solars = layout(800, 600, {{2, 6}, {13, 6}, {14, 14}});
+    Bytes solars = layout(800, 600, {{2, 7}, {13, 6}, {14, 14}});
     button(solars, 2002, 29, 78, 127, 24, "hs_prod0.tga");
     button(solars, 2005, 29, 107, 127, 24, "hs_enrg0.tga");
+    button(solars, 2004, 29, 136, 127, 24, "hs_bld0.tga");
     button(solars, 2003, 29, 194, 127, 24, "hs_strc0.tga");
     button(solars, 2007, 29, 165, 127, 24, "hs_shpb0.tga");
     button(solars, 2009, 619, 187, 53, 17, "hs_buy0.tga");
@@ -659,7 +668,29 @@ std::map<std::string, Bytes> systemAssets() {
         textBox(current, slots[i][2], i < 3 ? 70 : 263, 143 + i % 3 * 122, 166, 17, "human15.fnt");
     }
     textBox(current, 2242, 71, 35, 170, 22, "human15.fnt");
+    // The Build List's and Shipbuilding's: the list's arrows and bar, the
+    // list, the picture's box and frame, the details and the title.
+    Bytes builds = layout(443, 454, {{2, 2}, {8, 1}, {12, 1}, {13, 2}, {14, 2}});
+    button(builds, 2039, 405, 67, 7, 7, "hs_up.tga");
+    button(builds, 2040, 405, 231, 7, 7, "hs_dn.tga");
+    putWidget(builds, 8, 2215, 397, 79, 24, 148, "hs_slid1.tga");
+    put32(builds, 0);
+    for (const char *pic : {"hs_tmb11.tga", "hs_tmb10.tga"})
+        putName(builds, pic);
+    put32(builds, 0);
+    put32(builds, 0);
+    putWidget(builds, 12, 2201, 66, 63, 325, 176, "none");
+    put32(builds, 0);
+    putFont(builds, 1, 0, 0, "human15.fnt");
+    putFont(builds, 1, 0, 0, "human15.fnt");
+    for (int i = 0; i < 11; ++i)
+        put32(builds, 0);
+    place(builds, 2202, 16, 269, 170, 142);
+    place(builds, 2212, 4, 267, 194, 146);
+    textBox(builds, 2208, 212, 267, 205, 153, "human15.fnt");
+    textBox(builds, 2216, 71, 35, 165, 22, "human15.fnt");
     std::map<std::string, Bytes> files;
+    files["hsolbld.wdf"] = builds;
     files["hsolars.wdf"] = solars;
     files["hlabor.wdf"] = labor;
     files["hsenergy.wdf"] = energy;
@@ -676,7 +707,12 @@ std::map<std::string, Bytes> systemAssets() {
         }
     // Sol's buildings, at their numbers: farms (145), replicators (135),
     // reactors (163), databanks (154), universities (172), and the shipyard
-    // (54) and refinery (6) that use energy.
+    // (54) and refinery (6) that use energy; the Type 1 buildings the Type 2
+    // ones upgrade; and Martial Law, the Basic Shipyard, Wind Turbines and
+    // trade goods, which the Federation may build too. Each with its group
+    // (34 for the others), its level, the building it upgrades, its build
+    // limit and costs, the races barred from it (all but the Federation,
+    // 29, or none), and the planet it needs (8 none, 11 dilithium).
     struct Kind {
         uint16_t number;
         const char *name;
@@ -685,14 +721,32 @@ std::map<std::string, Bytes> systemAssets() {
         uint8_t category;
         uint16_t energy;
         int16_t output;
+        uint8_t group;
+        uint8_t level;
+        uint16_t upgradeOf;
+        uint8_t limit;
+        uint16_t cost;
+        uint8_t barred;
+        uint8_t planet;
     };
-    const Kind kinds[] = {{145, "Type 2 Automated Farm", "Type 2 Automated Farms", 0, 2, 0, 30},
-                          {135, "Type 2 Mass Replicator", "Type 2 Mass Replicators", 13, 1, 0, 15},
-                          {163, "Type 2 Plasma Reactor", "Type 2 Plasma Reactors", 2, 3, 0, 26},
-                          {154, "Type 2 Databank", "Type 2 Databanks", 10, 4, 0, 16},
-                          {172, "Type 2 University", "Type 2 Universities", 7, 0, 0, 17},
-                          {54, "Starfleet Shipyard", "Starfleet Shipyards", 18, 4, 25, 0},
-                          {6, "Dilithium Refinery", "Dilithium Refineries", 31, 4, 30, 1}};
+    constexpr uint16_t kNone = 0x7FFF;
+    const Kind kinds[] = {
+        {145, "Type 2 Automated Farm", "Type 2 Automated Farms", 0, 2, 0, 30, 1, 2, 144, 0, 165, 29, 8},
+        {135, "Type 2 Mass Replicator", "Type 2 Mass Replicators", 13, 1, 0, 15, 7, 2, 134, 0, 270, 29, 8},
+        {163, "Type 2 Plasma Reactor", "Type 2 Plasma Reactors", 2, 3, 0, 26, 13, 2, 162, 0, 165, 29, 8},
+        {154, "Type 2 Databank", "Type 2 Databanks", 10, 4, 0, 16, 19, 2, 153, 0, 165, 29, 8},
+        {172, "Type 2 University", "Type 2 Universities", 7, 0, 0, 17, 25, 2, 171, 0, 270, 29, 8},
+        {144, "Type 1 Automated Farm", "Type 1 Automated Farms", 0, 2, 0, 25, 1, 1, 143, 0, 60, 29, 8},
+        {134, "Type 1 Mass Replicator", "Type 1 Mass Replicators", 13, 1, 0, 10, 7, 1, kNone, 0, 110, 29, 8},
+        {162, "Type 1 Plasma Reactor", "Type 1 Plasma Reactors", 2, 3, 0, 20, 13, 1, kNone, 0, 60, 29, 8},
+        {153, "Type 1 Databank", "Type 1 Databanks", 10, 4, 0, 10, 19, 1, kNone, 0, 60, 29, 8},
+        {171, "Type 1 University", "Type 1 Universities", 7, 0, 0, 10, 25, 1, kNone, 0, 110, 29, 8},
+        {54, "Starfleet Shipyard", "Starfleet Shipyards", 18, 4, 25, 0, 34, 0, kNone, 1, 500, 29, 8},
+        {6, "Dilithium Refinery", "Dilithium Refineries", 31, 4, 30, 1, 34, 1, kNone, 1, 500, 0, 11},
+        {39, "Martial Law", "Martial Law", 36, 1, 0, 7, 34, 0, kNone, 1, 0, 29, 8},
+        {15, "Basic Shipyard", "Basic Shipyards", 18, 4, 25, 0, 34, 0, kNone, 1, 500, 0, 8},
+        {19, "Wind Turbines", "Wind Turbines", 38, 3, 0, 10, 34, 2, kNone, 1, 200, 0, 1},
+        {18, "Trade Goods", "Trade Goods", 4, 1, 0, 0, 34, 0, kNone, 1, 0, 0, 8}};
     constexpr uint32_t kCount = 173;
     constexpr uint32_t kRecordsAt = 740;
     Bytes edifice(kRecordsAt + kCount * 176 + kCount * 4, 0);
@@ -702,27 +756,91 @@ std::map<std::string, Bytes> systemAssets() {
         const size_t at = kRecordsAt + n * 176;
         set32(edifice, kRecordsAt + kCount * 176 + n * 4, uint32_t(at));
         edifice[at + 80] = uint8_t(n);
+        put16At(edifice, at + 82, kNone);
         edifice[at + 114] = 34; // no output the screen shows
         for (const Kind &k : kinds) {
             if (k.number != n)
                 continue;
             std::copy(k.name, k.name + std::strlen(k.name), edifice.begin() + long(at));
             std::copy(k.plural, k.plural + std::strlen(k.plural), edifice.begin() + long(at) + 40);
+            put16At(edifice, at + 82, k.upgradeOf);
             edifice[at + 88] = 'g';
+            edifice[at + 102] = k.level;
+            edifice[at + 103] = k.barred;
+            // Any race may live there: the 35 races' bits.
+            for (size_t b = 0; b < 4; ++b)
+                edifice[at + 104 + b] = 0xFF;
+            edifice[at + 108] = 0x07;
+            edifice[at + 112] = 9;
+            edifice[at + 113] = k.planet;
             edifice[at + 114] = k.outputType;
+            edifice[at + 115] = k.limit;
+            edifice[at + 116] = k.group;
             edifice[at + 117] = k.category;
+            put16At(edifice, at + 120, k.cost);
             edifice[at + 124] = uint8_t(k.energy);
+            edifice[at + 128] = 10;
             for (size_t r = 0; r < 6; ++r)
                 edifice[at + 134 + r * 2] = uint8_t(k.output);
         }
     }
     files["edifice.bst"] = edifice;
-    // Every building's pictures, plain white: g_30.tga and g_60.tga.
-    for (const auto &[file, w, h] : {std::tuple{"g_30.tga", 30, 30}, {"g_60.tga", 60, 50}}) {
+    // Ship classes: the Federation's colony ship, destroyer and its
+    // successor that needs level 3, an outpost, and a Cardassian cruiser.
+    struct Ship {
+        const char *name;
+        const char *className;
+        uint16_t role;
+        uint16_t race;
+        uint16_t cost;
+        uint16_t upgradeOf;
+        uint8_t level;
+    };
+    const Ship ships[] = {{"Colony Ship", "Edward", 5, 1, 1210, 0xFFFF, 1},
+                          {"Destroyer", "Miranda", 1, 1, 1410, 0xFFFF, 2},
+                          {"Destroyer II", "Miranda", 1, 1, 2660, 1, 3},
+                          {"Outpost", "Outpost", 6, 1, 1480, 0xFFFF, 1},
+                          {"Cruiser", "Galor", 2, 0, 2000, 0xFFFF, 1}};
+    Bytes shipList(std::size(ships) * 288, 0);
+    Bytes shipTech(std::size(ships) * 16, 0);
+    for (size_t i = 0; i < std::size(ships); ++i) {
+        const Ship &sh = ships[i];
+        uint8_t *r = &shipList[i * 288];
+        std::copy(sh.name, sh.name + std::strlen(sh.name), r);
+        std::copy(sh.className, sh.className + std::strlen(sh.className), r + 40);
+        r[88] = 'h';
+        r[104] = uint8_t(sh.role);
+        r[148] = 70; // shields
+        r[168] = 55; // hit points
+        // Range and speed 1.0, doubles: their top two bytes.
+        for (const size_t at : {size_t(260), size_t(268)}) {
+            r[at + 6] = 0xF0;
+            r[at + 7] = 0x3F;
+        }
+        r[280] = uint8_t(sh.race);
+        put16At(shipList, i * 288 + 284, sh.cost);
+        r[286] = 23;
+        put16At(shipTech, i * 16 + 4, uint16_t(i));
+        put16At(shipTech, i * 16 + 6, sh.upgradeOf);
+        for (size_t f = 0; f < 6; ++f)
+            shipTech[i * 16 + 8 + f] = sh.level;
+    }
+    files["shiplist.sst"] = shipList;
+    files["shiptech.sst"] = shipTech;
+    // Every building's pictures, plain white: g_30.tga, g_60.tga and
+    // g170.tga, whose top left pixel is dark grey; and the ships' large
+    // one, grey with a black corner.
+    for (const auto &[file, w, h] :
+         {std::tuple{"g_30.tga", 30, 30}, {"g_60.tga", 60, 50}, {"g170.tga", 170, 142}, {"i_h170.tga", 170, 142}}) {
+        const bool ship = file[0] == 'i';
         image::Image picture;
         picture.w = w;
         picture.h = h;
-        picture.rgba.assign(size_t(w * h * 4), 255);
+        picture.rgba.assign(size_t(w * h * 4), ship ? 200 : 255);
+        for (size_t i = 3; i < picture.rgba.size(); i += 4)
+            picture.rgba[i] = 255;
+        if (h == 142)
+            std::fill(picture.rgba.begin(), picture.rgba.begin() + 3, ship ? 0 : 8);
         files[file] = image::encodeTga(picture);
     }
     // Sol's planets' rows, as the game's file has them: large terran worlds
@@ -775,6 +893,14 @@ SavedGame solGame() {
     g.galaxy.systems.push_back(sol);
     g.empires[1].creditsPerTurn = 86;
     g.summary.empire = 1;
+    // The Federation's: level 2 in every field, and the Type 2 buildings,
+    // its shipyards, the refinery, Martial Law, Wind Turbines and trade
+    // goods to build.
+    SavedTechnology &t = g.technology[1];
+    t.levels.fill(2);
+    t.buildable.resize(384);
+    for (const int b : {145, 135, 163, 154, 172, 54, 15, 6, 39, 19, 18})
+        t.buildable[size_t(b)] = true;
     return g;
 }
 

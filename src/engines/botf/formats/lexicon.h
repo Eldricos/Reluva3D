@@ -153,6 +153,31 @@ constexpr int kCurrentStructures = 209;
 constexpr int kDefense = 218;
 constexpr int kEnergyManagement = 283;
 constexpr int kSpecial = 1170;
+// Its Build List and Shipbuilding tabs'.
+constexpr int kBuildList = 110;
+constexpr int kHitPointsShields = 435;
+constexpr int kIndustryBuildCost = 529;
+constexpr int kMaintenanceCost = 615;
+constexpr int kNoBeamWeapons = 87;
+constexpr int kNoTorpedoes = 953;
+constexpr int kPopulationMaintenanceCost = 921;
+constexpr int kShipClass = 1122; // "%s1 Class %2": "Edward Class Colony Ship"
+constexpr int kShipList = 1125;
+constexpr int kShips = 1139;
+constexpr int kStructures = 1185;
+constexpr int kTotalIncrease = 1362;
+constexpr int kUnitIncrease = 1391;
+constexpr int kUpgradeTo = 1400;    // "Upgrade to %s"
+constexpr int kUpgradeCount = 1402; // "Upgrade %d1 %2 to %3"
+// What each role of ship is for, from the colony ship's on Sol's
+// screenshot; the others by their wording (guessed).
+constexpr int kForAssault = 42;
+constexpr int kForColonizing = 165;
+constexpr int kForCommand = 172;
+constexpr int kForRaiding = 971;
+constexpr int kForExploring = 1102;
+constexpr int kForInvading = 1367;
+constexpr int kForEscorting = 1436;
 // The morale levels, from worst to best; the lexicon has them in
 // alphabetical order.
 constexpr int kRebellious = 768;

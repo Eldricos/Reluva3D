@@ -19,9 +19,11 @@ reluva_add_engine(botf
         formats/menu_file.cpp
         formats/save_game.cpp
         formats/save_writer.cpp
+        formats/ship_classes.cpp
         formats/snd_archive.cpp
         formats/text_table.cpp
         formats/window_layout.cpp
+        game/build_list.cpp
         game/game_state.cpp
         game/production.cpp
         ui/assets.cpp

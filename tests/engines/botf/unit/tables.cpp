@@ -8,7 +8,9 @@
 #include "engines/botf/formats/data_table.h"
 #include "engines/botf/formats/lexicon.h"
 #include "engines/botf/formats/planet_populations.h"
+#include "engines/botf/formats/ship_classes.h"
 #include "engines/botf/formats/text_table.h"
+#include "engines/botf/game/build_list.h"
 #include "engines/botf/game/production.h"
 
 #include "tests/engines/botf/unit/helpers.h"
@@ -222,6 +224,72 @@ void testBuildings() {
     CHECK(PlanetBonuses::energyBonus(7) && PlanetBonuses::energyBonus(2) && !PlanetBonuses::energyBonus(6));
 }
 
+void testBuildList() {
+    const auto files = systemAssets();
+    Buildings buildings;
+    ShipClasses ships;
+    CHECK(!buildings.load(files.at("edifice.bst")) && !ships.load(files.at("shiplist.sst"), files.at("shiptech.sst")));
+    const ShipClass *colony = ships.find(0);
+    CHECK(colony && colony->name == "Colony Ship" && colony->className == "Edward" && colony->model == "h" &&
+          colony->role == ShipRole::kColonyShip && colony->race == 1 && colony->buildCost == 1210 &&
+          colony->maintenance == 23 && colony->hitPoints == 55 && colony->shields == 70 && colony->range == 1 &&
+          colony->speed == 1 && colony->upgradeOf == -1 && colony->levels[0] == 1);
+    CHECK(ships.find(2) && ships.find(2)->upgradeOf == 1 && !ships.find(5));
+    ShipClasses cut;
+    CHECK(bool(cut.load(Bytes(287, 0), {})));
+    const BuildingKind *farm = buildings.find(145);
+    CHECK(farm && farm->upgradeOf == 144 && farm->level == 2 && farm->group == 1 && farm->buildCost == 165 &&
+          farm->populationCost == 10 && farm->raceBarred == 29 && farm->status == kAnySystem &&
+          farm->planet == kNoPlanet && buildings.find(134)->upgradeOf == -1);
+    // Sol: more of its Type 2 buildings, in the lines' order, then Martial
+    // Law; not the shipyard or refinery it has, the Basic Shipyard its own
+    // replaces, Wind Turbines without a barren planet, or trade goods.
+    SavedGame g = solGame();
+    g.galaxy.systems[0].mainBuildings = {145, 163, 135, 154, 172};
+    auto names = [&](const std::vector<BuildChoice> &list) {
+        std::vector<std::string> out;
+        for (const BuildChoice &c : list)
+            out.push_back((c.upgrading ? "up " : "") + (c.ship ? c.ship->name : c.building->name));
+        return out;
+    };
+    std::vector<BuildChoice> list = buildableStructures(g, 0, buildings);
+    CHECK(names(list) ==
+          (std::vector<std::string>{"Type 2 Automated Farm", "Type 2 Mass Replicator", "Type 2 Plasma Reactor",
+                                    "Type 2 Databank", "Type 2 University", "Martial Law"}));
+    CHECK(list[1].cost == 270 && list[5].cost == 0);
+    CHECK(buildTurns(165, 234) == 1 && buildTurns(270, 234) == 2 && buildTurns(0, 234) == 5 &&
+          buildTurns(210, 5) == 42 && buildTurns(10, 0) == 10);
+    // A colony with two Type 1 farms and a barren planet: their upgrade,
+    // for both, first; each line's Type 1 building; then the shipyard and
+    // Wind Turbines by name.
+    SavedSystem &s = g.galaxy.systems[0];
+    s.mainBuildings = {144, -1, -1, -1, -1};
+    s.buildings = {{144, 2, 0}};
+    SavedPlanet barren;
+    barren.type = 1;
+    s.planets.push_back(barren);
+    list = buildableStructures(g, 0, buildings);
+    CHECK(names(list) ==
+          (std::vector<std::string>{"up Type 2 Automated Farm", "Type 1 Automated Farm", "Type 1 Mass Replicator",
+                                    "Type 1 Plasma Reactor", "Type 1 Databank", "Type 1 University", "Martial Law",
+                                    "Starfleet Shipyard", "Wind Turbines"}));
+    CHECK(list[0].count == 2 && list[0].upgrading == buildings.find(144) && list[0].cost == 210);
+    // The refinery needs dilithium in the system.
+    s.dilithium = 5;
+    CHECK(names(buildableStructures(g, 0, buildings)).size() == 10);
+    // No shipyard, no ships.
+    CHECK(buildableShips(g, 0, buildings, ships).empty());
+    // Sol's: the Federation's known classes but the outpost, by name; the
+    // destroyer stays until its successor is known.
+    g = solGame();
+    CHECK(names(buildableShips(g, 0, buildings, ships)) == (std::vector<std::string>{"Colony Ship", "Destroyer"}));
+    g.technology[1].levels.fill(3);
+    CHECK(names(buildableShips(g, 0, buildings, ships)) == (std::vector<std::string>{"Colony Ship", "Destroyer II"}));
+    // A system no empire holds builds nothing.
+    g.galaxy.systems[0].controllingRace = -1;
+    CHECK(buildableStructures(g, 0, buildings).empty() && buildableShips(g, 0, buildings, ships).empty());
+}
+
 void testProduction() {
     const auto files = systemAssets();
     Buildings buildings;
@@ -271,4 +339,5 @@ static const reluva::test::Suite
                {"planet populations", [](const std::filesystem::path &) { testPlanetPopulations(); }},
                {"buildings", [](const std::filesystem::path &) { testBuildings(); }},
                {"production", [](const std::filesystem::path &) { testProduction(); }},
+               {"build list", [](const std::filesystem::path &) { testBuildList(); }},
            });

@@ -190,6 +190,7 @@ fixed part's fields read:
 | 0x2C8 | `i32` | its research: Sol's 34 |
 | 0x2BC | `i32` | credits rising with its people, Sol's 76 at 335, Xerxes' 3 at 14 and 5 at 21; less than the system screen shows ([systems/system-screen.md](../systems/system-screen.md#production)) |
 | 0x2DC | `i32` | its morale: 100, "content", in every system of every save seen *(inferred)* |
+| 0x2F8 | `i16[5]` | the building it builds in each main line, by `edifice.bst` number: food, energy, industry, intelligence, research; 32767 for a line it has none in. Sol's 145, 163, 135, 154, 172 (its Type 2 farms, reactors, replicators, databanks and universities); Xerxes' 144 (its Type 1 farms) and four 32767. The Build List lists these, and a line's first building where there's none ([systems/system-screen.md](../systems/system-screen.md#the-build-list-tab)) |
 
 A planet, 76 bytes: its name (`char[40]`, ending in a line break:
 "Acamar I\n"), its picture (`char[14]` at 0x28: "vsal.ani"), its number
@@ -285,9 +286,21 @@ Cardassians first. Its 6 bytes in are the empire's shares of research,
 propulsion and weapons, as the research screen orders them: the
 Federation's 17, 17, 17, 17, 16, 16 at the start, and 20, 17, 15, 15, 16,
 17 once the user changed them, as the screenshots before and after show.
-The rest of the file, each race's research, is the editor's
-(`TechInfo.java`) and not read yet. Its window starts full of zeros
-([above](#layout)).
+After the five come 8 bytes for each minor race in the game, then an
+entry for each race in the game, the rest of the file shared out evenly
+(108 bytes in every save seen): its race (`i16`), then from 4 bytes in a
+level for each of seven fields (`i16`, 8 bytes apart: biotech,
+computers, construction, energy, propulsion, weapons, sociology), and
+from 60 bytes in a bit for each building it may build, by `edifice.bst`
+number *(published)*. Every empire has level 2 in each field at the start
+and on Xerxes' eleventh turn; the Federation's bits are its Type 2 main
+buildings, its shipyards, the Dilithium Refinery, Subspace Scanner, Wind
+Turbines, Martial Law, trade goods and the minor races' buildings, which
+is what the Build List draws from
+([systems/system-screen.md](../systems/system-screen.md#the-build-list-tab)).
+The sizes and fields are the editor's (`TechInfo.java`); the levels and
+bits were checked against both saves and the Build Lists. Its window
+starts full of zeros ([above](#layout)).
 
 ### Task forces
 

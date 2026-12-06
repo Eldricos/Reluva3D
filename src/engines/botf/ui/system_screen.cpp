@@ -6,7 +6,10 @@
 #include "engines/botf/formats/lexicon.h"
 
 #include <algorithm>
+#include <cstring>
+#include <initializer_list>
 #include <iterator>
+#include <utility>
 #include <vector>
 
 namespace reluva::botf {
@@ -81,6 +84,26 @@ struct StructureSlot {
 constexpr StructureSlot kStructureSlots[] = {{2104, 2103, 2105}, {2113, 2112, 2114}, {2123, 2122, 2124},
                                              {2108, 2107, 2109}, {2118, 2117, 2119}, {2128, 2127, 2129}};
 constexpr int kStructureColumn = 3;
+// The Build List and Shipbuilding tabs' panel (?solbld.wdf): a list of
+// what the system can build, with its turns, a row a line; and the chosen
+// one's picture and details below.
+constexpr int32_t kBuildTitle = 2216;
+constexpr int32_t kBuildList = 2201;
+constexpr int32_t kBuildPictureBox = 2202;
+constexpr int32_t kBuildDetails = 2208;
+constexpr int32_t kListUp = 2039;
+constexpr int32_t kListDown = 2040;
+constexpr int32_t kListBar = 2215;
+constexpr int32_t kPictureFrame = 2212; // drawn over the picture, its edges hiding the picture's
+// The list's rows, 16 pixels apart from its top, the first its headings;
+// their text 5 pixels in, the turns 270 (Sol's and Xerxes' screenshots).
+constexpr int kListRow = 16;
+constexpr int kListTextX = 5;
+constexpr int kListTurnsX = 270;
+// The details' lines, 17 pixels apart from the box's top.
+constexpr int kDetailLine = 17;
+// The list's colours: the chosen row in the title's, the others purple.
+constexpr Color kRowColor{99, 77, 181};
 // The output types whose buildings the planets' bonuses add to (Sol's
 // farms' +345, 300 and Earth's 15%; its reactors' +260).
 constexpr int kFoodOutput = 0;
@@ -136,6 +159,18 @@ constexpr OutputWord kMoraleWords[] = {
     {lex::kApathetic, "Apathetic"},   {lex::kContent, "Content"}, {lex::kPleased, "Pleased"},
     {lex::kLoyal, "Loyal"},           {lex::kFanatic, "Fanatic"}};
 constexpr int kMoraleFrom[] = {0, 25, 51, 76, 100, 126, 151, 176};
+// What each role of ship is for, in ShipRole's order; none for those the
+// shipyard doesn't build.
+constexpr OutputWord kRoleWords[] = {{lex::kForExploring, "For exploration and reconnaissance"},
+                                     {lex::kForRaiding, "For raiding strikes or border patrols"},
+                                     {lex::kForEscorting, "For attack, defense, and escort duty"},
+                                     {lex::kForAssault, "For planetary assault"},
+                                     {lex::kForCommand, "For command and control"},
+                                     {lex::kForColonizing, "For colonization and terraforming"},
+                                     {0, nullptr},
+                                     {0, nullptr},
+                                     {0, nullptr},
+                                     {lex::kForInvading, "For invasion, outpost and starbase construction"}};
 
 std::string role(const Widget &w, const char *which) {
     for (const auto &[r, file] : w.pictures)
@@ -146,6 +181,14 @@ std::string role(const Widget &w, const char *which) {
 
 std::string signedNumber(int n) {
     return (n >= 0 ? "+" : "") + std::to_string(n);
+}
+
+// The lexicon's text with its placeholders ("%s", "%d1", "%2") filled in.
+std::string withArguments(std::string text, std::initializer_list<std::pair<const char *, std::string>> arguments) {
+    for (const auto &[mark, value] : arguments)
+        if (const size_t at = text.find(mark); at != std::string::npos)
+            text.replace(at, std::strlen(mark), value);
+    return text;
 }
 
 } // namespace
@@ -184,6 +227,9 @@ Error SystemScreen::load(int empire) {
                 return Error::fail(l + "senergy.wdf has no widget " + std::to_string(id + i));
     _hidden.insert(kEnergySlider);
     _hidden.insert(std::begin(kEnergyUnused), std::end(kEnergyUnused));
+    if (Error err = addPanel((l + "solbld.wdf").c_str(), kTabPlace,
+                             {kBuildTitle, kBuildList, kBuildPictureBox, kBuildDetails, kListUp, kListDown}, _builds))
+        return err;
     if (Error err = addPanel((l + "solcur.wdf").c_str(), kTabPlace,
                              {kStructuresTitle, kStructuresBack, kStructuresNext}, _structures))
         return err;
@@ -199,6 +245,13 @@ Error SystemScreen::load(int empire) {
         _bonuses = {};
     if (_assets.archive().read("edifbnft.bst", data) || _buildings.loadBenefits(data))
         _buildings.loadBenefits({});
+    std::vector<uint8_t> tech;
+    if (_assets.archive().read("shiplist.sst", data))
+        data.clear();
+    if (_assets.archive().read("shiptech.sst", tech))
+        tech.clear();
+    if (_ships.load(data, tech))
+        _ships = {};
     return Error::success();
 }
 
@@ -239,9 +292,30 @@ void SystemScreen::open(const GameState &state, int system) {
 void SystemScreen::showTab(Tab tab) {
     _tab = tab;
     _firstStructure = 0;
+    _chosen = 0;
+    _firstChoice = 0;
+    _choices.clear();
+    if (_state && tab == Tab::kBuildList)
+        _choices = buildableStructures(_state->data(), _system, _buildings);
+    else if (_state && tab == Tab::kShipbuilding)
+        _choices = buildableShips(_state->data(), _system, _buildings, _ships);
     showPanel(_production, tab == Tab::kProduction);
     showPanel(_energy, tab == Tab::kEnergy);
+    showPanel(_builds, tab == Tab::kBuildList || tab == Tab::kShipbuilding);
     showPanel(_structures, tab == Tab::kStructures);
+    // The list's scroll bar and arrows only when it doesn't fit: neither
+    // shows on any screenshot, Xerxes' ten rows filling it.
+    for (const int32_t id : {kListUp, kListDown, kListBar}) {
+        if (int(_choices.size()) > listRows())
+            _hidden.erase(id);
+        else
+            _hidden.insert(id);
+    }
+}
+
+int SystemScreen::listRows() const {
+    const Placed *list = find(kBuildList);
+    return list ? list->widget->h / kListRow - 1 : 0;
 }
 
 bool SystemScreen::handle(const Event &e) {
@@ -250,11 +324,26 @@ bool SystemScreen::handle(const Event &e) {
         setPulsing(0);
     if (e.type != EventType::kMouseDown || e.button != MouseButton::kLeft)
         return false;
+    // A row of the list chooses what it shows.
+    if (const Placed *list = find(kBuildList); list && panelShown(_builds) && list->contains(e.mouseX, e.mouseY)) {
+        const int row = (e.mouseY - list->y) / kListRow - 1 + _firstChoice;
+        if (row >= _firstChoice && row < int(_choices.size()))
+            _chosen = row;
+        return true;
+    }
     switch (const int32_t button = buttonAt(e.mouseX, e.mouseY)) {
     case int32_t(Tab::kProduction):
     case int32_t(Tab::kEnergy):
+    case int32_t(Tab::kBuildList):
+    case int32_t(Tab::kShipbuilding):
     case int32_t(Tab::kStructures):
         showTab(Tab(button));
+        return true;
+    case kListUp:
+        _firstChoice = std::max(0, _firstChoice - 1);
+        return true;
+    case kListDown:
+        _firstChoice = std::max(0, std::min(_firstChoice + 1, int(_choices.size()) - listRows()));
         return true;
     case kStructuresBack:
         _firstStructure = std::max(0, _firstStructure - kStructureColumn);
@@ -288,10 +377,12 @@ void SystemScreen::draw(Surface &screen) const {
     case Tab::kEnergy:
         drawEnergy(screen, p);
         break;
+    case Tab::kBuildList:
+    case Tab::kShipbuilding:
+        drawBuildList(screen, p);
+        break;
     case Tab::kStructures:
         drawStructures(screen, p);
-        break;
-    default:
         break;
     }
 }
@@ -543,6 +634,148 @@ void SystemScreen::drawStructures(Surface &screen, const SystemProduction &p) co
             what = signedNumber(made) + what;
         drawText(screen, at.output, upperAscii(what), c.blue);
     }
+}
+
+void SystemScreen::drawBuildList(Surface &screen, const SystemProduction &p) const {
+    const Placed *list = find(kBuildList);
+    if (!list || list->widget->fonts.empty())
+        return;
+    const bool ships = _tab == Tab::kShipbuilding;
+    drawHeading(screen, kBuildTitle,
+                upperAscii(ships ? word(lex::kShipList, "SHIP LIST") : word(lex::kBuildList, "BUILD LIST")));
+    // A row of the list: its text and, if it has them, its turns.
+    Widget row = *list->widget;
+    row.h = kListRow;
+    row.textX = 0;
+    row.textY = 0;
+    row.textW = row.w;
+    row.textH = kListRow;
+    auto drawRow = [&](int i, const std::string &text, const std::string &turns, Color color, Color turnsColor) {
+        const int y = list->y + i * kListRow;
+        drawTextAt(screen, row, list->x + kListTextX, y, text, color);
+        drawTextAt(screen, row, list->x + kListTurnsX, y, turns, turnsColor);
+    };
+    // The headings, "TURNS" in the rows' colour.
+    drawRow(0, upperAscii(ships ? word(lex::kShips, "Ships") : word(lex::kStructures, "STRUCTURES")),
+            upperAscii(word(lex::kTurns, "TURNS")), kTitleColor, kRowColor);
+    for (int i = 0; i < listRows() && _firstChoice + i < int(_choices.size()); ++i) {
+        const BuildChoice &c = _choices[size_t(_firstChoice + i)];
+        const Color color = _firstChoice + i == _chosen ? kTitleColor : kRowColor;
+        std::string name;
+        if (c.ship) {
+            name = c.ship->name;
+        } else if (c.upgrading) {
+            name = withArguments(word(lex::kUpgradeTo, "Upgrade to %s"), {{"%s", c.building->name}});
+        } else {
+            name = c.building->name;
+        }
+        drawRow(i + 1, name, std::to_string(buildTurns(c.cost, p.industry)), color, color);
+    }
+    if (_chosen < int(_choices.size()))
+        drawChoice(screen, _choices[size_t(_chosen)]);
+}
+
+int SystemScreen::drawDetail(Surface &screen, int line, const std::string &label, const std::string &figure,
+                             Color color) const {
+    const Placed *box = find(kBuildDetails);
+    if (!box || box->widget->fonts.empty())
+        return line;
+    const Font *font = _assets.font(box->widget->fonts[0].file);
+    if (!font)
+        return line;
+    Widget row = *box->widget;
+    row.h = kDetailLine;
+    row.textX = 0;
+    row.textY = 0;
+    row.textW = row.w;
+    row.textH = kDetailLine;
+    // A label too long for a line wraps onto the next (Xerxes' upgrade).
+    for (const std::string &part : font->wrap(label, row.w)) {
+        drawTextAt(screen, row, box->x, box->y + line++ * kDetailLine, part, color);
+    }
+    if (!figure.empty())
+        drawTextAt(screen, row, box->x + row.w - kFigureMargin - font->measure(figure),
+                   box->y + (line - 1) * kDetailLine, figure, kColors[_empire].figure);
+    return line;
+}
+
+void SystemScreen::drawChoice(Surface &screen, const BuildChoice &c) const {
+    const Colors &colors = kColors[_empire];
+    const std::string buildCost = word(lex::kIndustryBuildCost, "Industry Build Cost");
+    // Its picture's background, the colour in its corner, shows the panel's
+    // stars (the farm's dark grey, the colony ship's black).
+    const std::string picture = c.ship       ? "i_" + c.ship->model + "170.tga"
+                                : c.building ? c.building->picture + "170.tga"
+                                             : "";
+    const Placed *box = find(kBuildPictureBox);
+    if (const image::Image *img = box && !picture.empty() ? _assets.cornerKeyed(picture) : nullptr)
+        blitClipped(screen, *img, box->x, box->y, box->x, box->y, box->widget->w, box->widget->h);
+    if (const Placed *frame = find(kPictureFrame))
+        drawPicture(screen, kPictureFrame, role(*frame->widget, "background"));
+    if (c.ship) {
+        drawShip(screen, *c.ship);
+        return;
+    }
+    if (!c.building)
+        return;
+    const std::string peopleCost = word(lex::kPopulationMaintenanceCost, "Population Maintenance Cost");
+    const int race = std::clamp(_state->galaxy().systems[size_t(_system)].controllingRace, 0, 5);
+    const std::string benefit = _buildings.benefit(c.building->outputType);
+    int line = 0;
+    if (c.upgrading) {
+        // An upgrade's details are in the title's colour (Xerxes' farms).
+        const BuildingKind &from = *c.upgrading;
+        const BuildingKind &to = *c.building;
+        line = drawDetail(screen, line,
+                          withArguments(word(lex::kUpgradeCount, "Upgrade %d1 %2 to %3"),
+                                        {{"%d1", std::to_string(c.count)},
+                                         {"%2", c.count == 1 ? from.name : from.plural},
+                                         {"%3", c.count == 1 ? to.name : to.plural}}),
+                          {}, kTitleColor);
+        // The figures stand a space further from the wording, which starts
+        // with its own: "+10  Food".
+        const int before = from.output[size_t(race)];
+        const int after = to.output[size_t(race)];
+        line = drawDetail(screen, line, word(lex::kTotalIncrease, "Total Increase"),
+                          signedNumber(c.count * (after - before)) + " " + benefit, kTitleColor);
+        line = drawDetail(screen, line, word(lex::kUnitIncrease, "Unit Increase"),
+                          std::to_string(before) + " to " + std::to_string(after) + " " + benefit, kTitleColor);
+        line = drawDetail(screen, line, peopleCost, std::to_string(c.count * to.populationCost), kTitleColor);
+        drawDetail(screen, line, buildCost, std::to_string(c.cost), kTitleColor);
+        return;
+    }
+    line = drawDetail(screen, line, c.building->name, {}, colors.label);
+    line = drawDetail(screen, line, signedNumber(c.building->output[size_t(race)]) + benefit, {}, colors.label);
+    line = drawDetail(screen, line, buildCost, std::to_string(c.cost), colors.label);
+    drawDetail(screen, line, peopleCost, std::to_string(c.building->populationCost), colors.label);
+}
+
+void SystemScreen::drawShip(Surface &screen, const ShipClass &ship) const {
+    const Color color = kColors[_empire].label;
+    int line = drawDetail(
+        screen, 0, withArguments(word(lex::kShipClass, "%s1 Class %2"), {{"%s1", ship.className}, {"%2", ship.name}}),
+        {}, color);
+    const size_t role = size_t(ship.role);
+    if (role < std::size(kRoleWords) && kRoleWords[role].english)
+        line = drawDetail(screen, line, word(kRoleWords[role].entry, kRoleWords[role].english), {}, color);
+    line = drawDetail(screen, line, word(lex::kIndustryBuildCost, "Industry Build Cost"),
+                      std::to_string(ship.buildCost), color);
+    line = drawDetail(screen, line, word(lex::kHitPointsShields, "Hit Points / Shields"),
+                      std::to_string(ship.hitPoints) + " / " + std::to_string(ship.shields), color);
+    // A colony ship's "No beam weapons" and "No torpedoes" are all that's
+    // been seen; the figures of a ship that has them are Reluva's own.
+    line = ship.beams ? drawDetail(screen, line, "Beam Weapons",
+                                   std::to_string(ship.beams) + " x " + std::to_string(ship.beamDamage), color)
+                      : drawDetail(screen, line, word(lex::kNoBeamWeapons, "No beam weapons"), {}, color);
+    line = ship.torpedoes
+               ? drawDetail(screen, line, "Torpedoes",
+                            std::to_string(ship.torpedoes) + " x " + std::to_string(ship.torpedoDamage), color)
+               : drawDetail(screen, line, word(lex::kNoTorpedoes, "No torpedoes"), {}, color);
+    const OutputWord ranges[] = {{lex::kShort, "Short"}, {lex::kMedium, "Medium"}, {lex::kLong, "Long"}};
+    const OutputWord &range = ranges[size_t(std::clamp(ship.range, 0, 2))];
+    line = drawDetail(screen, line, word(lex::kGalRange, "Gal. Range") + "/" + word(lex::kGalSpeed, "Gal. Speed"),
+                      word(range.entry, range.english) + "/" + std::to_string(ship.speed), color);
+    drawDetail(screen, line, word(lex::kMaintenanceCost, "Maintenance Cost"), std::to_string(ship.maintenance), color);
 }
 
 } // namespace reluva::botf

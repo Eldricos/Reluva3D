@@ -4,6 +4,7 @@
 #include "engines/botf/ui/assets.h"
 
 #include <algorithm>
+#include <array>
 #include <vector>
 
 namespace reluva::botf {
@@ -54,6 +55,22 @@ const image::Image *Assets::dimmed(const std::string &name, int percent) {
         for (size_t c = 0; c < 3; ++c)
             out.rgba[i + c] = uint8_t(out.rgba[i + c] * percent / 100);
     return &_dimmed.emplace(key, std::move(out)).first->second;
+}
+
+const image::Image *Assets::cornerKeyed(const std::string &name) {
+    if (auto it = _cornerKeyed.find(name); it != _cornerKeyed.end())
+        return &it->second;
+    const image::Image *img = picture(name);
+    if (!img)
+        return nullptr;
+    image::Image out = *img;
+    if (out.rgba.size() >= 4) {
+        const std::array<uint8_t, 3> key = {out.rgba[0], out.rgba[1], out.rgba[2]};
+        for (size_t i = 0; i + 3 < out.rgba.size(); i += 4)
+            if (out.rgba[i] == key[0] && out.rgba[i + 1] == key[1] && out.rgba[i + 2] == key[2])
+                out.rgba[i + 3] = 0;
+    }
+    return &_cornerKeyed.emplace(name, std::move(out)).first->second;
 }
 
 const Font *Assets::font(const std::string &name) {

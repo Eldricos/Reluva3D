@@ -97,7 +97,13 @@ struct SavedSystem {
     int research = 0;
     int taxes = 0; // credits: Sol's 76 at 335 people, Xerxes' 3 at 14 (not all the screen's credits)
     ///@}
-    int morale = 0;                        // its people's: 100, "content", in every save seen
+    int morale = 0; // its people's: 100, "content", in every save seen
+    /**
+     * The building it builds in each main line, by edifice.bst's number:
+     * food, energy, industry, intelligence and research; -1 where it has
+     * none yet (Xerxes' Type 1 farms and nothing else).
+     */
+    std::array<int, 5> mainBuildings{-1, -1, -1, -1, -1};
     std::vector<SavedBuildings> buildings; // strcInfo's, by readSavedBuildings()
     /** Where it's drawn on the galaxy's small map, in its pixels: 5 a sector. */
     ///@{
@@ -363,6 +369,20 @@ struct SavedTreaty {
  */
 Error readSavedTreaties(const std::filesystem::path &path, std::vector<SavedTreaty> &treaties);
 
+/** A major empire's research: its level in each field, and what it may build. */
+struct SavedTechnology {
+    /** By field: biotech, computers, construction, energy, propulsion, weapons, sociology. */
+    std::array<int, 7> levels{};
+    std::vector<bool> buildable; // by edifice.bst's number
+};
+
+/**
+ * Reads each major empire's technology, Cardassians to Romulans, from the
+ * saved game at `path` (techinfo's races' entries); none if it has no
+ * techinfo.
+ */
+Error readSavedTechnology(const std::filesystem::path &path, std::array<SavedTechnology, 5> &technology);
+
 /** Everything read from a saved game. */
 struct SavedGame {
     SaveSummary summary;
@@ -378,6 +398,7 @@ struct SavedGame {
     std::vector<SavedResult> results;
     std::vector<SavedTreaty> treaties;
     std::vector<SavedRace> races;
+    std::array<SavedTechnology, 5> technology;
 };
 
 /**

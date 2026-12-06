@@ -133,6 +133,7 @@ void testSavedGalaxy(const std::filesystem::path &tmp) {
     // The last turn's figures: Sol's a turn after the start.
     CHECK(s.food == 357 && s.industry == 234 && s.energy == 265 && s.energyUsed == 55 && s.intelligence == 32 &&
           s.research == 34 && s.taxes == 76 && s.morale == 100);
+    CHECK(s.mainBuildings == (std::array<int, 5>{144, -1, -1, -1, -1}));
     CHECK(s.workers == (std::array<int, 5>{10, 20, 30, 40, 50}) && s.buildOrder == 1 && s.building == 154);
     CHECK(s.ship == 30 && s.buying);
     // The planet's name without the line break the game ends it with.
@@ -227,6 +228,30 @@ void testSavedTaskForces(const std::filesystem::path &tmp) {
     tech.resize(100);
     writeFile(tmp / "tech.sav", makeLzssArchive("game0.sav", {{"techinfo", tech}}));
     CHECK(bool(readSavedResearch(tmp / "tech.sav", r)));
+
+    // Technology: six races, the sixth a minor one (8 bytes after the
+    // shares), then an entry of 108 bytes each: its race, its fields'
+    // levels 8 bytes apart from 4 in, the buildings it may build from 60.
+    Bytes info(2 + 70 + 100 + 8 + 6 * 108, 0);
+    info[0] = 6;
+    const size_t first = 2 + 70 + 100 + 8;
+    for (size_t e = 0; e < 6; ++e)
+        info[first + e * 108] = uint8_t(e == 5 ? 9 : 4 - e); // the empires backwards, then a minor race
+    const size_t federation = first + 3 * 108;
+    for (size_t f = 0; f < 7; ++f)
+        info[federation + 4 + f * 8] = uint8_t(f + 1);
+    info[federation + 60 + 145 / 8] = uint8_t(1 << (145 % 8));
+    writeFile(tmp / "tech.sav", makeLzssArchive("game0.sav", {{"techinfo", info}}));
+    std::array<SavedTechnology, 5> tech5;
+    CHECK(!readSavedTechnology(tmp / "tech.sav", tech5));
+    CHECK(tech5[1].levels == (std::array<int, 7>{1, 2, 3, 4, 5, 6, 7}) && tech5[0].levels == (std::array<int, 7>{}));
+    CHECK(tech5[1].buildable.size() == 384 && tech5[1].buildable[145] && !tech5[1].buildable[144] &&
+          !tech5[0].buildable[145]);
+    info.pop_back();
+    writeFile(tmp / "tech.sav", makeLzssArchive("game0.sav", {{"techinfo", info}}));
+    CHECK(bool(readSavedTechnology(tmp / "tech.sav", tech5)));
+    // None without techinfo.
+    CHECK(!readSavedTechnology(tmp / "emps.sav", tech5) && tech5[1].buildable.empty());
 }
 
 void testSavedResults(const std::filesystem::path &tmp) {

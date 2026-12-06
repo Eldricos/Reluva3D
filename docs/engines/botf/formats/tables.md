@@ -212,7 +212,11 @@ number: entry *n* is the file offset of the record whose number is *n*,
 for all 318.
 
 Build cost, maintenance and output were matched against the game's
-screens (see [Buildings on screen](#buildings-on-screen)). The rest are
+screens (see [Buildings on screen](#buildings-on-screen)). The system
+screen's Build List, worked out from the upgrade, level, races barred,
+residents, system status, planet, build limit, group, build cost and
+population maintenance, agrees with both screenshots of it
+([systems/system-screen.md](../systems/system-screen.md#the-build-list-tab)). The rest are
 from UE's reader, checked against the data: the numbers are 0-317 with
 none missing, 206 of the 208 upgrades point at the previous level of the
 same line (Type 4 Automated Farm, 147, upgrades 146; the other two are
@@ -238,7 +242,10 @@ order.
 | 8 | `u8[6]` | technology levels | needed in six research fields (Strike Cruiser 2 3 4 3 2 4; colony ships 1 1 1 1 1 1) |
 
 The meanings of the upgrade and the technology levels are UE's
-*(published)*.
+*(published)*. They agree with Sol's ship list, at level 2 in every field:
+its colony ship, Miranda destroyer, science vessel and troop transport,
+the classes needing no more than 2, outposts aside
+([systems/system-screen.md](../systems/system-screen.md#the-shipbuilding-tab)).
 
 ### `shiprace.sst`: each race's ships
 

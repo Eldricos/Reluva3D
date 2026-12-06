@@ -105,6 +105,10 @@ Error readSystems(const std::vector<uint8_t> &d, SavedGalaxy &g) {
         s.research = s32(d, at + 0x2C8);
         s.taxes = s32(d, at + 0x2BC);
         s.morale = s32(d, at + 0x2DC);
+        // 32767 for a line it has no building in.
+        for (size_t i = 0; i < s.mainBuildings.size(); ++i)
+            if (const int b = s16(d, at + 0x2F8 + 2 * i); b != 0x7FFF)
+                s.mainBuildings[i] = b;
         s.mapX = s32(d, at + 0x78);
         s.mapY = s32(d, at + 0x7C);
         const int tradeRoutes = d[at + 0x308] + d[at + 0x309];
@@ -418,6 +422,47 @@ Error readSavedResearch(const std::filesystem::path &path, SavedResearch &resear
     return Error::success();
 }
 
+Error readSavedTechnology(const std::filesystem::path &path, std::array<SavedTechnology, 5> &technology) {
+    technology = {};
+    AltResArchive save;
+    if (Error err = save.open(path))
+        return err;
+    if (!save.has("techinfo"))
+        return Error::success();
+    std::vector<uint8_t> info;
+    if (Error err = readFile(save, "techinfo", info))
+        return Error::fail(path.string() + ": " + err.message);
+    // The races in the game and an index of every race; the five empires'
+    // research shares, 20 bytes each; 8 bytes for each minor race; then
+    // an entry for each race, the rest shared out evenly: its race, its
+    // fields' levels 4 bytes in, 8 bytes apart, and a bit for each
+    // building it may build from 60 bytes in.
+    constexpr size_t kSharesSize = 20;
+    constexpr size_t kMinorSize = 8;
+    constexpr size_t kLevelsAt = 4;
+    constexpr size_t kLevelSize = 8;
+    constexpr size_t kBuildableAt = 60;
+    const int races = info.size() >= 2 ? s16(info, 0) : 0;
+    const size_t first = 2 + 2 * kRaceCount + technology.size() * kSharesSize +
+                         size_t(std::max(0, races - int(technology.size()))) * kMinorSize;
+    if (races <= 0 || info.size() < first || (info.size() - first) % size_t(races) ||
+        (info.size() - first) / size_t(races) < kBuildableAt)
+        return Error::fail(path.string() + ": techinfo's entries don't fit");
+    const size_t entry = (info.size() - first) / size_t(races);
+    for (size_t at = first; at < info.size(); at += entry) {
+        const int race = s16(info, at);
+        if (race < 0 || size_t(race) >= technology.size())
+            continue;
+        SavedTechnology &t = technology[size_t(race)];
+        for (size_t f = 0; f < t.levels.size(); ++f)
+            t.levels[f] = s16(info, at + kLevelsAt + f * kLevelSize);
+        t.buildable.resize((entry - kBuildableAt) * 8);
+        for (size_t b = 0; b < t.buildable.size(); ++b)
+            t.buildable[b] = (info[at + kBuildableAt + b / 8] >> (b % 8)) & 1;
+    }
+    return Error::success();
+}
+
 Error readSavedOrders(const std::filesystem::path &path, std::vector<SavedOrder> &orders) {
     orders.clear();
     std::vector<uint8_t> d;
@@ -605,6 +650,8 @@ Error readSavedGame(const std::filesystem::path &path, SavedGame &game) {
     if (Error err = readSavedRaces(path, game.races))
         return err;
     if (Error err = readSavedBuildings(path, game.galaxy.systems))
+        return err;
+    if (Error err = readSavedTechnology(path, game.technology))
         return err;
     return readSavedResults(path, game.results);
 }

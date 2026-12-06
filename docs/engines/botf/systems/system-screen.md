@@ -12,9 +12,8 @@ player holds it, else the home system. Each empire has its own layout,
 `?solars.wdf` by its letter (`hsolars.wdf` for the Federation), and the
 selected system's strip, the galaxy screen's, runs along its foot
 ([galaxy-screen.md](galaxy-screen.md#the-strip)). Reluva draws the frame,
-the system's figures, its build queue's first item and the Production,
-Energy and Structures tabs; Build List, Shipbuilding and the buttons are
-to come.
+the system's figures, its build queue's first item and its five tabs;
+the buttons that change what's built are to come.
 
 ## How it works
 
@@ -30,7 +29,7 @@ to come.
 | 2054 | 240, 7 | Systems, which opens 2041's `system.mnu` (not shown) |
 | 2036 | 385, 5, 300x30 | the title: "SOL SYSTEM", in `human28.fnt` |
 | 2037 | 29, 40 | the turn: "TURN 1", in `human28.fnt` |
-| 2038 | 171, 0, 443x454 | the tab's panel: Production's `hlabor.wdf`, Energy's `hsenergy.wdf`, Structures' `hsolcur.wdf`; a click on a tab shows its panel |
+| 2038 | 171, 0, 443x454 | the tab's panel: Production's `hlabor.wdf`, Energy's `hsenergy.wdf`, Build List's and Shipbuilding's `hsolbld.wdf`, Structures' `hsolcur.wdf`; a click on a tab shows its panel |
 | 2043 | 15, 230 | "SYSTEM INFO", in `human20.fnt` |
 | 2020, 2046, 2021 ... 2017 | 28, 275 to 425 | the system's figures, a line each ([below](#the-systems-figures)); 2035, above them, is empty on both screenshots |
 | 2045 | 633, 36 | "BUILD QUEUE" |
@@ -132,6 +131,82 @@ screenshots.
   energy show 26 cells 6 pixels apart, the first 21 lit for the 210 left
   after its buildings' 55. Xerxes makes none and shows none.
 
+### The Build List tab
+
+`hsolbld.wdf` (background `hs_bbkg.tga`): "BUILD LIST" (2216), a list of
+what the system can build (2201, 66, 63, 325x176) and the chosen item's
+picture (2202, 16, 269, 170x142, under the frame 2212) and details (2208,
+212, 267, 205x153). Shipbuilding shows the same panel, "SHIP LIST", with
+the ships.
+
+- **The list:** a row every 16 pixels from its top, the text 5 pixels in
+  and the turns 270: first the headings, "STRUCTURES" in the title's
+  colour and "TURNS" in the rows' purple (99, 77, 181); then a row for
+  each choice, the chosen one in the title's colour. Ten rows fit; its
+  scroll bar and arrows (2215, 2039, 2040) aren't shown while they're
+  enough (Xerxes' ten), and Reluva shows them when they aren't, a guess.
+- **What's listed:** from the empire's buildings it may build, in the
+  save's research entry ([formats/sav.md](../formats/sav.md#research)),
+  and the system's main lines (systInfo 0x2F8), in this order:
+  1. An upgrade for each main line whose next building, the one whose
+     "upgrade of" (`edifice.bst` offset 82) is the system's, the empire
+     may build: "Upgrade to Type 2 Automated Farm" for Xerxes' 2 Type 1
+     farms, costing the difference for each, 2 x (165 - 60) = 210.
+  2. Each main line's building, in the Production tab's order: the
+     system's own (Sol's Type 2s, Xerxes' Type 1 farm), or, where it has
+     none, the level 1 building the empire's line upgrades from (Xerxes'
+     Type 1 replicator, reactor, databank and university, though the
+     Federation may build the Type 2s) *(inferred)*.
+  3. The other buildings the empire may build, by name, leaving out trade
+     goods (output type 4, the queue's own item) and those the system
+     can't have: one it has of those limited to one a system (Sol's
+     shipyard, refinery and scanner), one the empire has anywhere of
+     those limited to one an empire, those whose residents (offset 104)
+     don't include the system's people (the minor races' buildings), Wind
+     Turbines without a barren planet (offset 113, a planet type), the
+     Dilithium Refinery without dilithium (113 is 11) *(inferred)*, and
+     the Basic Shipyard, which every race may build, as the empire may
+     build its own that does the same (the Starfleet Shipyard)
+     *(inferred)*. A building needing a home system (offset 112 0) is
+     listed only there; the other system statuses, minor races'
+     memberships, aren't worked out.
+- **The turns:** the cost over the system's industry, rounded up: Sol's
+  165 and 270 over 234 take 1 and 2, Xerxes' 210 over 5 take 42, its
+  Starfleet Shipyard's 500 take 100. Martial Law, which costs nothing,
+  takes 5 on both *(inferred)*.
+- **The details:** the building's `170.tga` picture (`gsf4170.tga`, 170x142),
+  whose top left pixel's colour is left out wherever it is, showing the
+  panel behind (the farm's dark grey, the colony ship's black), then
+  lines 17 pixels apart from the box's top, figures ending 6 pixels short
+  of its right edge in the figures' colour. A building's are in the
+  labels' colour: its name, "+30 Food" (one's output and wording),
+  "Industry Build Cost 165", "Population Maintenance Cost 10". An
+  upgrade's are in the title's colour: "Upgrade 2 Type 1 Automated Farms
+  to Type 2 Automated Farms", wrapped, "Total Increase +10  Food", "Unit
+  Increase 25 to 30  Food" (a space more before the wording), the new
+  buildings' "Population Maintenance Cost 20", and "Industry Build Cost
+  210".
+
+A click on a row chooses it.
+
+### The Shipbuilding tab
+
+The ship classes of the system's empire whose technology levels
+(`shiptech.sst`) it has, but outposts, starbases and monsters, which
+aren't built in a shipyard, and a class whose successor it also knows
+*(inferred)*; by name, with their turns as the buildings': Sol's Colony
+Ship 6 (1,210 over 234), Destroyer 7, Science Vessel 3 and Troop
+Transport 5. A system without a building that builds ships has none,
+and the tab's button is dimmed. The details, in the labels' colour:
+"Edward Class Colony Ship" (`lexicon.dic`'s "%s1 Class %2"), what the
+role is for ("For colonization and terraforming"), "Industry Build Cost
+1210", "Hit Points / Shields 55 / 70", "No beam weapons", "No torpedoes",
+"Gal. Range/Gal. Speed Medium/1" and "Maintenance Cost 23"; the picture
+is `i_hc170.tga`, the model's name between `i_` and `170`. What the other
+roles are for is matched to the lexicon's wordings by their sense, and
+how a ship with weapons shows them hasn't been seen: Reluva shows "Beam
+Weapons" and "Torpedoes" with how many and their damage.
+
 ### The Structures tab
 
 `hsolcur.wdf` (background `hs_cbkg.tga`): "CURRENT STRUCTURES" (2242), six
@@ -186,28 +261,31 @@ holds 0 for them ([formats/sav.md](../formats/sav.md#the-galaxy)):
 ## In Reluva
 
 `SystemScreen` (`src/engines/botf/ui/system_screen.cpp`) loads the
-player's empire's layout and its Production, Energy and Structures
-panels, `edifice.bst` and `edifbnft.bst` (`Buildings`,
-`formats/buildings.cpp`) and `planboni.bin` (`PlanetBonuses`,
-`formats/planet_populations.cpp`), and draws the frame, the title and
-turn, the system's figures, the build queue's first item and the tab
-shown, which a click on its button chooses; `systemProduction()`
-(`game/production.cpp`) works out the figures. The engine opens it from the game menu's system
+player's empire's layout and its tabs' panels, `edifice.bst` and
+`edifbnft.bst` (`Buildings`, `formats/buildings.cpp`), `planboni.bin`
+(`PlanetBonuses`, `formats/planet_populations.cpp`), and `shiplist.sst`
+and `shiptech.sst` (`ShipClasses`, `formats/ship_classes.cpp`), and draws
+the frame, the title and turn, the system's figures, the build queue's
+first item and the tab shown, which a click on its button chooses;
+`systemProduction()` (`game/production.cpp`) works out the figures, and
+`buildableStructures()` and `buildableShips()` (`game/build_list.cpp`)
+the lists, from the save's technology (`readSavedTechnology()`). The engine opens it from the game menu's system
 button (`GameState::systemToShow()`), draws the galaxy screen's strip
 under it with that system selected, and goes back to the galaxy screen by
 the menu's galaxy button; the main menu's Continue goes back to whichever
-of the two was shown. Build List, Shipbuilding, the arrows, Buy, Build,
-Systems and the Energy tab's buildings do nothing yet, and the credits after the first turn are the save's
+of the two was shown. A click on a list's row chooses it, but nothing is
+added to the queue yet; the Production tab's arrows, Buy, Build, Systems
+and the Energy tab's buildings do nothing yet, and the credits after the first turn are the save's
 figure, not the screen's ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 The unit tests cover the tables, the production rules on Sol's first
 turn and after a turn (`botf.unit.tables`: "buildings", "production"),
-and the sliders' cells, the energy's slider, and the Structures tab's
-columns and scrolling (`botf.unit.screens`: "system"); the engine test
-opens the screen and goes back.
+the lists' rules (`botf.unit.tables`: "build list"), the sliders' cells,
+the energy's slider, the Structures tab's columns and scrolling, and the
+lists' pictures (`botf.unit.screens`: "system"); the engine test opens
+the screen and goes back.
 
-Drawn so from both saves, the Production, Energy and Structures screens
-above the strip match the screenshots but for the pointer and Xerxes'
-credits.
+Drawn so from both saves, every tab's screenshot above the strip is
+matched but for the pointer and Xerxes' credits.
 
 ## Sources and checks
 
@@ -217,11 +295,14 @@ credits.
   December 2026: Sol at the first turn of a new game (Federation), with its
   save, and Xerxes at the eleventh turn of the second game, with its save.
 - **How it was checked:** drawn by Reluva from those saves and compared
-  pixel by pixel with the Production, Energy and Structures screenshots.
+  pixel by pixel with every tab's screenshot.
 
 ## Open questions
 
-- The other tabs: Build List (`hsolbld.wdf`) and Shipbuilding.
+- How the lists scroll past ten rows, how an armed ship's weapons read,
+  and what the other ship roles are for.
+- Which buildings the Basic Shipyard's rule covers beyond it, and the
+  system statuses besides the home system.
 - Which buildings the Energy tab puts under Special, and how it shows
   more than one of a kind.
 - Where the 4% on food, industry and energy comes from, and whether

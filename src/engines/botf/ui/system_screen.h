@@ -7,11 +7,14 @@
 #include "common/types.h"
 #include "engines/botf/formats/buildings.h"
 #include "engines/botf/formats/planet_populations.h"
+#include "engines/botf/formats/ship_classes.h"
+#include "engines/botf/game/build_list.h"
 #include "engines/botf/game/game_state.h"
 #include "engines/botf/game/production.h"
 #include "engines/botf/ui/layout_screen.h"
 
 #include <string>
+#include <vector>
 
 // The system screen (?solars.wdf, the empire's letter first): one of the
 // player's systems, what its people make and what it builds, with a tab
@@ -53,8 +56,8 @@ public:
     /**
      * Acts on an event: the pointer lights the button under it, and a
      * click on a tab shows it; the Structures tab's back and next scroll
-     * its buildings. Build List and Shipbuilding aren't drawn yet, and
-     * leave the tab shown.
+     * its buildings, and a click on a row of the Build List's or
+     * Shipbuilding's list shows its details, their arrows scrolling it.
      * @return Whether the screen changed.
      */
     bool handle(const Event &e);
@@ -71,6 +74,15 @@ private:
     void drawProduction(Surface &screen, const SystemProduction &p) const;
     void drawEnergy(Surface &screen, const SystemProduction &p) const;
     void drawStructures(Surface &screen, const SystemProduction &p) const;
+    void drawBuildList(Surface &screen, const SystemProduction &p) const;
+    // The list's chosen row's picture and details.
+    void drawChoice(Surface &screen, const BuildChoice &c) const;
+    void drawShip(Surface &screen, const ShipClass &ship) const;
+    // A line of the details from the `line`th, wrapped if long, with a figure
+    // at the right of its last; returns the next line.
+    int drawDetail(Surface &screen, int line, const std::string &label, const std::string &figure, Color color) const;
+    // How many of the list's rows fit under its headings.
+    int listRows() const;
     // A building's name in the Structures tab's box for it.
     void drawName(Surface &screen, int32_t textBox, const std::string &text) const;
     // How many kinds of building the system has, for the Structures tab.
@@ -89,10 +101,15 @@ private:
     Tab _tab = Tab::kProduction;
     int _production = -1; // the tabs' panels
     int _energy = -1;
+    int _builds = -1; // Build List's and Shipbuilding's
     int _structures = -1;
-    int _firstStructure = 0; // the first building the Structures tab shows
+    std::vector<BuildChoice> _choices; // the Build List's or Shipbuilding's
+    int _chosen = 0;                   // the one whose details are shown
+    int _firstChoice = 0;              // the first row shown
+    int _firstStructure = 0;           // the first building the Structures tab shows
     Buildings _buildings;
     PlanetBonuses _bonuses;
+    ShipClasses _ships;
 };
 
 } // namespace reluva::botf
