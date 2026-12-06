@@ -4,6 +4,7 @@
 #include "common/mod_catalog.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <fstream>
 
 using namespace reluva;
@@ -136,6 +137,14 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
     CHECK(!registry.registerFolder("game", missing, "", missingId));
     CHECK(firstId != secondId);
     std::filesystem::remove(missing);
+    std::vector<std::filesystem::path> protectedRoots{tmp / "Base"};
+    CHECK(!collectRegisteredProtectedRoots(registry, protectedRoots));
+    CHECK(protectedRoots.size() == 4);
+    const auto protectedBefore = protectedRoots;
+    CHECK(!collectRegisteredProtectedRoots(registry, protectedRoots));
+    CHECK(protectedRoots == protectedBefore);
+    for (const auto &record : registry.records())
+        CHECK(std::find(protectedRoots.begin(), protectedRoots.end(), record.folder) != protectedRoots.end());
     const auto before = registry.records();
     std::vector<RegisteredModObservation> rows;
     CHECK(!inspectRegisteredMods(registry, rows));
