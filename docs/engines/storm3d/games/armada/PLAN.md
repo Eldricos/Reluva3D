@@ -215,7 +215,15 @@ these phases start from, is in [formats/install.md](formats/install.md).
    hull to hull, sent every warship from station to station: by 3230
    seconds the Romulans had lost a mining station and a freighter, and
    the Klingons everything but Martok and one Bird of Prey, their base
-   taken while the fleet was away. The base wants a guard left by it.
+   taken while the fleet was away; the rally point had been at the
+   edge of the Cerulean band (weapons and shields out) that crosses
+   the map at z 3500, and the Romulans picked off the ships that
+   drifted into it. The band's one gap, x 4930 to 5440, opens onto
+   the turret line at z 2460. Rallied north of the gap, the same
+   fleet took the south-eastern starbase and its yard in ten minutes,
+   with 3 of its 31 left, and the Klingon base and yard were taken
+   behind it again. The base wants a guard left by it, and the
+   attack heavier ships than Birds of Prey.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
