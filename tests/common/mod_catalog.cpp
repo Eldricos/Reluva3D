@@ -3,6 +3,7 @@
 
 #include "common/mod_catalog.h"
 #include "common/content_mount.h"
+#include "common/content_path_checks.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -331,9 +332,15 @@ void testRegisteredStorage(const std::filesystem::path &tmp) {
     if (prepared)
         std::fprintf(stderr, "Registered storage preparation: %s\n", prepared.message.c_str());
     CHECK(!prepared);
+#if defined(_WIN32)
+    CHECK(std::filesystem::is_directory(std::filesystem::path(contentWindowsPath(paths.saves))));
+    CHECK(std::filesystem::is_directory(std::filesystem::path(contentWindowsPath(paths.settings))));
+    CHECK(std::filesystem::is_directory(std::filesystem::path(contentWindowsPath(paths.cache))));
+#else
     CHECK(std::filesystem::is_directory(paths.saves));
     CHECK(std::filesystem::is_directory(paths.settings));
     CHECK(std::filesystem::is_directory(paths.cache));
+#endif
     CHECK(!std::filesystem::exists(folder));
 }
 

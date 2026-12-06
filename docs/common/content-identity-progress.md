@@ -2675,6 +2675,20 @@ snapshot correction remain queued. No new storage diagnosis is
 available; do not claim the correction passed. Full-branch formatting
 and verification remain required.
 
+### R2.5 Windows extended-length boundary observations
+
+Registered storage preflight now uses extended-length native spelling for Windows
+ancestor inspection and physical equivalence checks, including missing source
+paths. Shared writable preparation applies the same spelling when inspecting
+and creating destination components. The registered-storage regression checks
+created directories through native spelling on Windows instead of the CRT's
+ordinary path representation. This is a targeted correction for Windows paths
+that grow beyond legacy limits; it does not establish race-proof confinement,
+Unicode alias equivalence or an engine write authority. A previous completed
+run (47688900712) failed four Windows registered-storage assertions and five
+files in formatting; its Linux and engine jobs passed. This candidate requires
+Windows CI and full-branch formatting before the regression can be marked fixed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
