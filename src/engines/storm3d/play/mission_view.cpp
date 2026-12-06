@@ -1534,14 +1534,28 @@ void MissionView::engage() {
         }
         return bool(it->second[j]);
     };
+    // Its longest weapon's range less 25, hull to hull: the distance
+    // between middles less both radii (0x42e591, 0x42e7e8).
+    auto reachOf = [&](size_t i) {
+        float range = 0;
+        for (const Combat::Weapon &w : _weapons[i])
+            range = std::max(range, w.range);
+        return range - 25;
+    };
+    auto apart = [&](size_t i, size_t j) {
+        const gfx::Vec3 a = units[i].middle();
+        const gfx::Vec3 b = units[j].middle();
+        return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) - units[i].radius() - units[j].radius();
+    };
     for (size_t i = 0; i < units.size() && i < _targets.size(); ++i) {
-        // One it took up itself, no longer an enemy or no longer seen, is
-        // let go and another looked for, as the alert checks its own each
-        // time (0x42e070).
+        // One it took up itself, no longer an enemy, no longer seen or
+        // out of reach, is let go and another looked for, as the alert
+        // checks its own each time (0x42e5ce, 0x42e633).
         if (_targets[i] >= 0) {
+            const auto t = size_t(_targets[i]);
             auto picked = _picked.find(i);
             if (_dead[i] || picked == _picked.end() || picked->second != _targets[i] ||
-                (hostileTo(i, size_t(_targets[i])) && sees(units[i].slot, size_t(_targets[i]))))
+                (hostileTo(i, t) && sees(units[i].slot, t) && apart(i, t) <= reachOf(i)))
                 continue;
             _targets[i] = -1;
             _picked.erase(picked);
@@ -1552,12 +1566,8 @@ void MissionView::engage() {
             continue;
         const bool computer = std::any_of(_computers.begin(), _computers.end(),
                                           [&](const Computer &c) { return c.slot == units[i].slot; });
-        float reach = 0;
-        for (const Combat::Weapon &w : _weapons[i])
-            reach = std::max(reach, w.range);
-        const gfx::Vec3 from = units[i].middle();
         int best = -1;
-        float bestDistance = reach;
+        float bestDistance = reachOf(i);
         for (size_t j = 0; j < units.size(); ++j) {
             // A cloaked unit not seen by a detector isn't taken.
             // Nor a wormhole: it isn't fought *(inferred: the program's
@@ -1568,8 +1578,7 @@ void MissionView::engage() {
                 _classes[j] == "wormhole_obj" || (alert == kYellowAlert && _targets[j] != int(i)) ||
                 (!computer && disabled(j)))
                 continue;
-            const gfx::Vec3 to = units[j].middle();
-            const float d = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+            const float d = apart(i, j);
             if (d <= bestDistance && sees(units[i].slot, j)) {
                 best = int(j);
                 bestDistance = d;
