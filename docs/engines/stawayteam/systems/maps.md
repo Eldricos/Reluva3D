@@ -1423,6 +1423,49 @@ phaser (`Phaser Type 2`) so gets four hits in, the fourth taking the
 level to 1.19; the phaser rifle's, the disruptors' types each have
 their own four; the sniper rifle, grenades and mines are Unavoidable.
 
+### Security cameras
+
+A `CSecurityCameraAI` (`0x55a100`, begun at `0x559fe0`) watches with a
+scan of its own inside it (a `CScanAreaAI` at its `0x18`). Mission 03's
+Romulus has two, a `Romulus Camera` on each `Camera Base`; Starfleet's
+maps have others.
+
+- **Its fields:** `Max Distance` (300), `Vision Arc` (radians, pi/2),
+  `Valid Targets`, `Time Before Alert` (3 seconds), the actions `Saw
+  Someone`, `Alert Action` and `All Clear`, and the scan's own
+  `Turning Speed`, `Time Between`, `Start Out Waiting`, `CCW`, `End Turn
+  Action` and `Exec Each Turn`, copied to its scan as it begins.
+- **Beginning:** its scan's Starting and Ending are its model's
+  sequence's `Rotational Offset` and `Rotational Range` (`0x551440`), as
+  degrees from its facing, its facing first put between them
+  (`0x505d70`). The Romulus Camera's: offset 0, range 2 pi.
+- **A scan** (`CScanAreaAI`, begun `0x556480`, run `0x556550`) begins
+  only once, unless its `Reset Each Begin`: it turns from its facing to
+  Ending (Starting if CCW) at its Turning Speed in degrees a second,
+  eased by half a cosine; waits Time Between; turns back; and so on,
+  each end swapping. Its End Turn Action is run as a wait ends, after
+  the turn back unless Exec Each Turn; the maps send their series done
+  with it (`CSendAIDoneMessage`), so the scan never ends by itself.
+- **Seeing:** it keeps whom it sees while they stay within half its arc
+  either side of its facing and in reach (`0x55a3a0`, `0x55a3e0`), else
+  takes the nearest it sees (`0x559d70`): within Max Distance, the
+  distance up and down counted 1.403 times, in the arc, and nothing in
+  the way by sight's line test above. Those it can see are characters
+  and dead bodies its Valid Targets name (`0x5b6d3c`): the team's
+  officers, an enemy only as Enemy. The line starts within its own
+  base's outline, and goes out through it unstopped.
+- **Its states** (`0x94`): Scanning, its scan running; seeing someone,
+  its Saw Someone action, and Targeting with Time Before Alert left;
+  that counting down, and at 0 its Alert Action and Alerting; losing
+  them, while Targeting or Alerting, its All Clear and Scanning again,
+  its scan begun again. Its actions run with the camera as instigator
+  and whom it sees as trigger (`0x410500`).
+- **On Romulus** the Saw Someone action fails the `Camera` objective
+  ("Avoid Romulan security towers"); the recording's debriefing shows
+  it done, the team having kept out of sight.
+- **Its cone** is shown as an enemy's: the vision button and a click on
+  the camera, the cone turning with it.
+
 ### Noise
 
 The team's footsteps and shots make noises, which the game keeps in a
@@ -1877,12 +1920,14 @@ patrol, their patrol's AIs as above, a path as the program walks one
 but that its walk's tried again each frame rather than after half a
 second, its end's action run with the enemy as instigator and trigger
 whatever its `AI Instigator` and `AI Trigger` say, and a `CFollowPathAI` without an `End of path action` (none in
-the maps) telling its series it's done *(inferred)*, a scan's turning in
-degrees a second, the rest done at once *(inferred)*; seeing an officer (the nearest in Max Distance and half
+the maps) telling its series it's done *(inferred)*, a scan as the program
+turns one (above, [Security cameras](#security-cameras)); seeing an officer (the nearest in Max Distance and half
 the Vision Cone either side of their facing, as the program finds it,
 and nothing standing full height between: the line test sight asks
 with mode 2 (`0x435024`) takes what's Active, Collideable and Full Height
-by its `Bounds Poly`, seen or not (`0x4ef771`), the line from the
+by its `Bounds Poly`, seen or not (`0x4ef771`), a side stopping the
+line only as it goes in, the side facing it (`0x53d091` in `0x53d050`),
+so a line from inside an outline isn't stopped by it, the line from the
 shooter's weapon, its Forward and Lateral Position turned to the target
 and flattened (`0x434fcc`); Reluva starts it where they stand), alerted: the Alert's Start Action, turning to them, and after
 Alert Time its Next State, through GotATarget's Acquired a Target for

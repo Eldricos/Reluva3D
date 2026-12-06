@@ -5502,6 +5502,103 @@ void testFractal() {
     CHECK(groundFractal(g, 0, 0) == left);
 }
 
+void testCameras() {
+    // A camera that doesn't turn, facing left, switched on with an officer
+    // in its arc and reach: its Saw Someone Action at once, its Alert
+    // Action after Time Before Alert, and its All Clear Action once she's
+    // out of its reach, its up and down counted 1.403 times (0x55a100).
+    // Another turns all round and back, easing in and out, and runs its
+    // End Turn Action only after the turn back (0x556550).
+    const auto action = [](const char *key, const char *target) {
+        return std::string("\t\t\t\t\t") + key + "=CActivateAction\n\t\t\t\t\t{\n\t\t\t\t\t\tTarget Name=" + target +
+               "\n\t\t\t\t\t}\n";
+    };
+    const auto camera = [&](const char *name, const char *active, const char *x, const char *y, const char *speed,
+                            const char *targets, const std::string &actions) {
+        return std::string("\t\tLevel Part=CEntityAnimated\n\t\t{\n\t\t\tName=") + name +
+               "\n\t\t\tVisible=1\n\t\t\tActive=" + active +
+               "\n\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n\t\t\t\tActivity=CSecurityCameraAI\n"
+               "\t\t\t\t{\n\t\t\t\t\tMax Distance=200\n\t\t\t\t\tVision Arc=1\n\t\t\t\t\tValid Targets=" +
+               targets + "\n\t\t\t\t\tTurning Speed=" + speed +
+               "\n\t\t\t\t\tTime Between Turning=1\n\t\t\t\t\tTime Before Alert=2\n" + actions +
+               "\t\t\t\t\tCur State=Scanning\n\t\t\t\t\tScanning AI=CScanAreaAI\n\t\t\t\t\t{\n"
+               "\t\t\t\t\t\tReset Each Begin=1\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n"
+               "\t\t\tPosition X=" +
+               x + "\n\t\t\tPosition Y=" + y + "\n\t\t\tFacing Angle=0\n\t\t}\n";
+    };
+    const auto marker = [](const char *name) {
+        return std::string("\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=") + name +
+               "\n\t\t\tVisible=0\n\t\t\tActive=0\n\t\t}\n";
+    };
+    const std::string zax = "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tView Position=400.000000,400.000000\n"
+                            "\tTree List=CSortList2D\n\t{\n" +
+                            camera("Watch", "0", "500", "500", "0", "Dead Bodies,Player",
+                                   action("Saw Someone Action", "Seen") + action("Alert Action", "Alarm") +
+                                       action("All Clear Action", "Clear")) +
+                            marker("Seen") + marker("Alarm") + marker("Clear") +
+                            camera("Sweep", "1", "100", "950", "30", "", action("End Turn Action", "Turned")) +
+                            marker("Turned") +
+                            "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Base\n\t\t\tVisible=1\n\t\t\tActive=1\n"
+                            "\t\t\tModel=Things/Base\n\t\t\tPosition X=500\n\t\t\tPosition Y=500\n\t\t}\n\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Cache/Models/Things/Base.mdl16"] =
+        modelFile("Base", 1, 1, 0.0f, {{-20, -20}, {20, -20}, {20, 20}, {-20, 20}, {-20, -20}});
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember officer;
+    officer.firstName = "Ann";
+    MapScreen screen(data, rules, map, options, 0, {officer});
+    screen.apply(Command::choose(0));
+    CHECK(screen.cameras().size() == 2);
+    const auto angle = [&](size_t part) { return screen.map().parts[part].angle; };
+    // The sweep: 360 degrees at 30 a second, 12 seconds, half way round
+    // at half time.
+    screen.update(0);
+    screen.update(6000);
+    CHECK(std::abs(angle(4) - 3.14159f) < 0.01f);
+    screen.update(3000 + 6000);
+    CHECK(std::abs(angle(4) - 3.14159f * 1.5f) > 0.05f); // eased: not yet three quarters
+    screen.apply(Command::order(400.0f, 500.0f));
+    for (uint64_t t = 9100; t <= 40000; t += 100)
+        screen.update(t);
+    CHECK(screen.officers()[0].x == 400.0f && screen.officers()[0].y == 500.0f);
+    // Round, a second's wait, back, and a second's wait: 26 seconds.
+    CHECK(screen.partState(5).active);
+    CHECK(screen.cameras()[1].state == 0 && screen.cameras()[1].officer == -1);
+    // The Watch stands within the Base's outline: a side stops sight only
+    // going in (0x53d091), so it sees out, but not she in.
+    CHECK(screen.clearSight(500.0f, 500.0f, 400.0f, 500.0f));
+    CHECK(!screen.clearSight(400.0f, 500.0f, 500.0f, 500.0f));
+    CHECK(!screen.clearSight(400.0f, 500.0f, 600.0f, 500.0f));
+    CHECK(!screen.clearSight(600.0f, 500.0f, 400.0f, 500.0f));
+    // On, it sees her at once.
+    CHECK(!screen.partState(1).active);
+    CHECK(!readTextObject("CActivateAction\n{\n\tTarget Name=Watch\n}\n", rules));
+    screen.runAction(&rules);
+    screen.update(40100);
+    CHECK(screen.cameras()[0].state == 1 && screen.cameras()[0].officer == 0);
+    CHECK(screen.partState(1).active && !screen.partState(2).active);
+    screen.update(42000);
+    CHECK(screen.cameras()[0].state == 1 && !screen.partState(2).active);
+    screen.update(42200);
+    CHECK(screen.cameras()[0].state == 2 && screen.partState(2).active);
+    // 150 below it is 210 away as it measures: out of its reach.
+    screen.apply(Command::order(500.0f, 650.0f));
+    for (uint64_t t = 42300; t <= 60000; t += 100)
+        screen.update(t);
+    CHECK(screen.cameras()[0].state == 0 && screen.partState(3).active);
+    // Its sight's shown, chosen with the vision button as an enemy's is.
+    screen.apply(Command::plain(Command::Kind::kPressVision));
+    screen.apply(Command::moveClick(500.0f, 500.0f, false, false));
+    CHECK(screen.visionState() == 2 && screen.visionCamera() == 0 && screen.visionEnemy() < -1);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -5514,6 +5611,7 @@ static const reluva::test::Suite
                {"scripts", [](const std::filesystem::path &) { testScripts(); }},
                {"triggers", [](const std::filesystem::path &) { testTriggers(); }},
                {"enemies", [](const std::filesystem::path &) { testEnemies(); }},
+               {"cameras", [](const std::filesystem::path &) { testCameras(); }},
                {"saved map", [](const std::filesystem::path &) { testSavedMap(); }},
                {"end game holds", [](const std::filesystem::path &) { testEndGameHolds(); }},
                {"officer hurt", [](const std::filesystem::path &) { testOfficerHurt(); }},

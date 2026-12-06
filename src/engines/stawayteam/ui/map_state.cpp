@@ -249,6 +249,13 @@ void MapScreen::state(StateIo &s) {
     for (float *f : {&_panStartX, &_panStartY, &_panDirX, &_panDirY, &_panDistance, &_panTime, &_waitLeft})
         s.io(*f);
 
+    const auto scan = [&](Scan &c) {
+        for (float *f :
+             {&c.start, &c.end, &c.speed, &c.between, &c.from, &c.to, &c.complete, &c.left, &c.wait, &c.facing})
+            s.io(*f);
+        for (bool *b : {&c.startWaiting, &c.counterclockwise, &c.eachTurn, &c.resetEachBegin, &c.waiting, &c.back})
+            s.io(*b);
+    };
     s.list(_enemies, [&](Enemy &e) {
         s.io(e.part);
         s.io(e.ai);
@@ -313,10 +320,24 @@ void MapScreen::state(StateIo &s) {
             s.io(p.to);
             s.io(p.begun);
         });
+        s.map(e.scans, [&](const TextObject *&ai, Scan &c) {
+            s.io(ai);
+            scan(c);
+        });
         s.map(e.transitions, [&](const TextObject *&t, std::pair<bool, int> &done) {
             s.io(t);
             s.io(done);
         });
+    });
+    s.list(_cameras, [&](Camera &c) {
+        s.io(c.part);
+        s.io(c.ai);
+        s.io(c.state);
+        s.io(c.alertLeft);
+        s.io(c.officer);
+        s.io(c.body);
+        scan(c.scan);
+        s.io(c.begun);
     });
     s.list(_triggers, [&](Trigger &t) {
         s.io(t.part);

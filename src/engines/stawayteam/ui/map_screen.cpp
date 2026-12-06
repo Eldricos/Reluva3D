@@ -312,6 +312,7 @@ MapScreen::MapScreen(const Archive &data, const TextObject &rules, GameMap map, 
     setupTriggers();
     setupEnemies();
     setupCombat();
+    setupCameras();
     setupItems();
     _itemTypes = loadItemTypes(data);
     if (!arriving)
@@ -1434,8 +1435,10 @@ void MapScreen::update(uint64_t now) {
     updateEnemies(seconds, held);
     updateMeld(seconds);
     updateEmitters(seconds);
-    if (!held)
+    if (!held) {
         updateCombat(seconds);
+        updateCameras(seconds);
+    }
     updateItems(seconds);
     updateCharges(seconds);
     updateDeployed(seconds);
@@ -1868,6 +1871,11 @@ bool MapScreen::applyHere(const Command &c) {
             chooseSaying(officer, c.a != 0, c.player);
         else if (const int seen = enemyAt(c.x, c.y); _vision == 1 && seen >= 0) {
             _visionEnemy = seen;
+            _vision = 2;
+        } else if (const int camera = cameraAt(c.x, c.y); _vision == 1 && camera >= 0) {
+            // A camera's sight too: the program's watches any character's
+            // (CSkeletonBaseAI's, 0x5b6d3c).
+            _visionEnemy = kWatchedCamera - camera;
             _vision = 2;
         } else if (_meldChosen)
             orderMelded(c.x, c.y);

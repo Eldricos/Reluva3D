@@ -126,6 +126,8 @@ Error Animation::loadFrom(const Archive &data, const std::string &path, const st
     }
     const long count = seq->object.integer("Num Rotations").value_or(1);
     rotations = count > 0 && frames.size() % size_t(count) == 0 ? int(count) : 1;
+    rotationOffset = float(seq->object.number("Rotational Offset").value_or(0.0));
+    rotationRange = float(seq->object.number("Rotational Range").value_or(rotationRange));
     return Error::success();
 }
 

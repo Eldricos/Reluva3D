@@ -188,6 +188,10 @@ void MapScreen::placeInGrid() {
         if (it == _gridPlaces.end() || it->second.cells != cells)
             _gridPlaces[who] = {cells, ++_gridCount};
     };
+    for (const Camera &c : _cameras) {
+        const MapPart &p = _map.parts[c.part];
+        place(kPartTarget - int(c.part), gridCells(p.model, p.x, p.y, p.renderingHeight));
+    }
     for (size_t i = 0; i < _enemies.size(); ++i) {
         const Enemy &e = _enemies[i];
         const MapPart &p = _map.parts[e.part];

@@ -98,7 +98,10 @@ have one in these files:
   standing `Idle`'s are all 0). The game moves whoever plays the
   sequence by it ([maps.md](../systems/maps.md#in-reluva)): the
   distance between two times, interpolated between frames
-  (`0x5512e0`).
+  (`0x5512e0`). Its properties `Rotational Offset` (0) and `Rotational
+  Range` (2 pi), radians, are the turn its directions span; a security
+  camera turns across them (`0x551440`,
+  [maps.md](../systems/maps.md#security-cameras)).
 - **`CModel`** (`0x50f6e0`): a count, a string, then that many entries:
   a byte, 1 if there's a sequence; if there is, its name, a 0 byte and a
   `CRotationSequence`.

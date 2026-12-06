@@ -14,6 +14,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <string_view>
 
@@ -268,6 +269,76 @@ void MapScreen::restartAI(Enemy &e, const TextObject *ai) {
     forget(e, ai);
 }
 
+MapScreen::Scan MapScreen::readScan(const TextObject *ai) {
+    Scan s;
+    s.start = number(ai, "Starting Angle");
+    s.end = number(ai, "Ending Angle");
+    s.speed = number(ai, "Turning Speed");
+    s.between = number(ai, "Time Between Turning");
+    s.startWaiting = number(ai, "Start Out Waiting") != 0.0f;
+    s.counterclockwise = number(ai, "Start Counterclockwise") != 0.0f;
+    s.eachTurn = number(ai, "Execute Each Turn") != 0.0f;
+    s.resetEachBegin = number(ai, "Reset Each Begin") != 0.0f;
+    s.from = number(ai, "Current Start Angle");
+    s.to = number(ai, "Current End Angle");
+    s.complete = number(ai, "Complete Turn Time");
+    s.left = number(ai, "Current Turn Time");
+    s.wait = number(ai, "Current Time To Wait");
+    s.waiting = number(ai, "Waiting") != 0.0f;
+    s.back = number(ai, "Turning Flag") != 0.0f;
+    s.facing = number(ai, "Starting Facing Angle", Scan::kUnfaced);
+    return s;
+}
+
+void MapScreen::beginScan(Scan &scan, float angle) {
+    // Begun before, it goes on where it was, unless it Resets Each Begin.
+    if (scan.facing != Scan::kUnfaced && !scan.resetEachBegin)
+        return;
+    // From where it faces to its Ending Angle, or its Starting Angle if
+    // it starts counterclockwise, after its wait if it Starts Out Waiting.
+    scan.from = 0.0f;
+    scan.to = scan.counterclockwise ? scan.start : scan.end;
+    scan.wait = scan.between;
+    scan.waiting = scan.startWaiting;
+    scan.complete = scan.speed != 0.0f ? std::abs((scan.to - scan.from) / scan.speed) : 0.0f;
+    scan.left = scan.complete;
+    scan.facing = angle;
+}
+
+bool MapScreen::runScan(Scan &scan, float &angle, float seconds) {
+    if (scan.waiting) {
+        scan.wait = scan.wait < seconds ? 0.0f : scan.wait - seconds;
+        scan.waiting = scan.wait != 0.0f;
+        // Its End Turn Action once it's turned there and back, or after
+        // each turn with Execute Each Turn.
+        return !scan.waiting && (!scan.back || scan.eachTurn);
+    }
+    scan.left = scan.left < seconds ? 0.0f : scan.left - seconds;
+    if (scan.speed != 0.0f && scan.complete != 0.0f) {
+        // Slow away and slow in, along half a cosine.
+        const float done = (scan.complete - scan.left) / scan.complete;
+        const float eased = (1.0f - std::cos(done * kPi)) / 2.0f;
+        angle = scan.facing + (scan.from + eased * (scan.to - scan.from)) * kPi / 180.0f;
+    }
+    if (scan.left != 0.0f)
+        return false;
+    // There: a wait, and back between its two angles.
+    scan.waiting = true;
+    scan.wait = scan.between;
+    if (scan.to == scan.end) {
+        scan.from = scan.end;
+        scan.to = scan.start;
+    } else {
+        scan.from = scan.start;
+        scan.to = scan.end;
+    }
+    scan.back = !scan.back;
+    scan.complete =
+        scan.speed != 0.0f ? std::abs((scan.end - scan.start) / scan.speed) : std::numeric_limits<float>::infinity();
+    scan.left = scan.complete;
+    return false;
+}
+
 void MapScreen::forget(Enemy &e, const TextObject *ai) {
     if (!ai)
         return;
@@ -313,23 +384,17 @@ bool MapScreen::runAI(Enemy &e, const TextObject *ai, float seconds) {
         return p.time >= number(ai->object("Idle Behavior"), "Num Seconds", 1.0f);
     }
     if (kind == "CScanAreaAI") {
-        // From Starting Angle to Ending Angle, in degrees about the way it
-        // faced as it began, at Turning Speed degrees a second (inferred).
+        // Begun as its series or state comes to it, it goes on as it was
+        // unless it Resets Each Begin (0x556480); its End Turn Action has the
+        // enemy as instigator and trigger (0x55668c).
+        Scan &scan = e.scans.try_emplace(ai, readScan(ai)).first->second;
         if (!p.begun) {
             p.begun = true;
-            const float start = number(ai, "Starting Facing Angle", -999.0f);
-            const float base = start <= -999.0f ? e.angle : start;
-            p.from = base + number(ai, "Starting Angle") * kPi / 180.0f;
-            p.to = base + number(ai, "Ending Angle") * kPi / 180.0f;
-            p.index = 0;
+            beginScan(scan, e.angle);
         }
-        const float speed = number(ai, "Turning Speed", 10.0f);
-        if (p.index == 0) {
-            if (turnTo(e, p.from, speed, seconds))
-                e.progress[ai].index = 1;
-            return false;
-        }
-        return turnTo(e, p.to, speed, seconds);
+        if (runScan(scan, e.angle, seconds))
+            runAction(ai->object("End Turn Action"), kEnemyInstigator - int(&e - _enemies.data()), int(e.part));
+        return false;
     }
     if (kind == "CFollowPathAI" || kind == "CPatrolPathAI") {
         // The same AI, CFollowPathAI's defaults Go To End and an AI Done

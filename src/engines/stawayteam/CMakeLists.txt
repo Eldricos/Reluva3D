@@ -15,6 +15,7 @@ reluva_add_engine(stawayteam
         ui/game_hud.cpp
         ui/main_menu.cpp
         ui/map_combat.cpp
+        ui/map_cameras.cpp
         ui/map_enemies.cpp
         ui/map_gadgets.cpp
         ui/map_interface.cpp

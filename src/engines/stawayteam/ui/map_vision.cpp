@@ -54,35 +54,41 @@ void MapScreen::cycleVision(bool back) {
     const float halfW = float(shownW()) / 2.0f;
     const float halfH = float(shownH()) / 2.0f;
     const std::array<int, 4> area = areaCells(_cameraX - halfW, _cameraY - halfH, _cameraX + halfW, _cameraY + halfH);
-    std::vector<int> found;
+    // Each as whom it watches, and its place in the grid.
+    std::vector<std::pair<int, int>> found;
+    const auto inArea = [&](int who) {
+        const auto it = _gridPlaces.find(who);
+        if (it == _gridPlaces.end())
+            return false;
+        const std::array<int, 4> &c = it->second.cells;
+        return c[0] <= area[2] && c[2] >= area[0] && c[1] <= area[3] && c[3] >= area[1];
+    };
     for (size_t i = 0; i < _enemies.size(); ++i) {
         const Enemy &e = _enemies[i];
         const MapPart &p = _map.parts[e.part];
         if (e.aiRemoved || !shown(e.part) || !inCategory(p.category.empty() ? "Enemy" : p.category, "Enemy"))
             continue;
-        const auto it = _gridPlaces.find(kEnemyInstigator - int(i));
-        if (it == _gridPlaces.end())
-            continue;
-        const std::array<int, 4> &c = it->second.cells;
-        if (c[0] > area[2] || c[2] < area[0] || c[1] > area[3] || c[3] < area[1])
-            continue;
-        found.push_back(int(i));
+        if (inArea(kEnemyInstigator - int(i)))
+            found.emplace_back(int(i), kEnemyInstigator - int(i));
     }
-    std::stable_sort(found.begin(), found.end(), [&](int a, int b) {
-        return foundAt(kEnemyInstigator - a, area) < foundAt(kEnemyInstigator - b, area);
-    });
+    // The security cameras too, of whatever category.
+    for (size_t i = 0; i < _cameras.size(); ++i)
+        if (shown(_cameras[i].part) && inArea(kPartTarget - int(_cameras[i].part)))
+            found.emplace_back(kWatchedCamera - int(i), kPartTarget - int(_cameras[i].part));
+    std::stable_sort(found.begin(), found.end(),
+                     [&](const auto &a, const auto &b) { return foundAt(a.second, area) < foundAt(b.second, area); });
     if (found.empty()) {
         _visionEnemy = -1;
         _vision = 0;
         return;
     }
-    const auto at = std::find(found.begin(), found.end(), _visionEnemy);
+    const auto at = std::find_if(found.begin(), found.end(), [&](const auto &f) { return f.first == _visionEnemy; });
     if (at == found.end())
-        _visionEnemy = found.front();
+        _visionEnemy = found.front().first;
     else if (back)
-        _visionEnemy = at == found.begin() ? found.back() : *(at - 1);
+        _visionEnemy = at == found.begin() ? found.back().first : (at - 1)->first;
     else
-        _visionEnemy = at + 1 == found.end() ? found.front() : *(at + 1);
+        _visionEnemy = at + 1 == found.end() ? found.front().first : (at + 1)->first;
     _vision = 2;
 }
 
@@ -98,16 +104,37 @@ void MapScreen::drawVision(Surface &view, int left, int top) const {
     // first edge it meets of the outlines of what's Visible, Active and
     // Collideable and Half or Full Height (the cone's search, 0x49d5a9;
     // their edges swept into its segments, 0x49cef0).
-    if (_vision != 2 || _visionEnemy < 0)
+    // A camera's from its own Max Distance and Vision Arc, in radians as it
+    // is (0x55a470), in any state.
+    if (_vision != 2 || _visionEnemy == -1)
         return;
-    const Enemy &e = _enemies[size_t(_visionEnemy)];
-    if (!e.alive() || !shown(e.part) || e.state == "Inactive" || e.state == "Stun")
-        return;
+    struct Watcher {
+        float x;
+        float y;
+        float angle;
+        size_t part;
+    } e{};
+    float reach = 0.0f;
+    float cone = 0.0f;
+    if (const int camera = visionCamera(); camera >= 0) {
+        if (size_t(camera) >= _cameras.size() || !shown(_cameras[size_t(camera)].part))
+            return;
+        const Camera &c = _cameras[size_t(camera)];
+        const MapPart &p = _map.parts[c.part];
+        e = {p.x, p.y, p.angle, c.part};
+        reach = cameraReach(c);
+        cone = cameraArc(c);
+    } else {
+        const Enemy &enemy = _enemies[size_t(_visionEnemy)];
+        if (!enemy.alive() || !shown(enemy.part) || enemy.state == "Inactive" || enemy.state == "Stun")
+            return;
+        e = {enemy.x, enemy.y, enemy.angle, enemy.part};
+        const TextObject *sight = sightOf(enemy);
+        reach = sight ? float(sight->number("Max Distance").value_or(kSightDefault)) : kSightDefault;
+        cone = (sight ? float(sight->number("Vision Cone").value_or(125.0)) : 125.0f) * kPi / 180.0f;
+    }
     constexpr float kSegmentsPerTurn = 40.0f;
     constexpr float kYToX = 0.712766f;
-    const TextObject *sight = sightOf(e);
-    const float reach = sight ? float(sight->number("Max Distance").value_or(kSightDefault)) : kSightDefault;
-    const float cone = (sight ? float(sight->number("Vision Cone").value_or(125.0)) : 125.0f) * kPi / 180.0f;
     if (reach <= 0.0f || cone <= 0.0f)
         return;
     const int segments = int(cone * kSegmentsPerTurn / (2.0f * kPi)) + 1;
@@ -136,7 +163,8 @@ void MapScreen::drawVision(Surface &view, int left, int top) const {
         };
         for (const Wall &w : _walls) {
             const PartState &state = _partStates[w.part];
-            if ((!w.full && !w.half) || !state.visible || !state.active || state.deleted || !state.collideable)
+            if ((!w.full && !w.half) || w.part == e.part || !state.visible || !state.active || state.deleted ||
+                !state.collideable)
                 continue;
             cut(w.points, 0.0f, 0.0f);
         }
@@ -148,7 +176,7 @@ void MapScreen::drawVision(Surface &view, int left, int top) const {
             const Enemy &other = _enemies[i];
             const MapPart &p = _map.parts[other.part];
             const PartState &state = _partStates[other.part];
-            if (int(i) == _visionEnemy || !shown(other.part) || !state.collideable || (!p.fullHeight && !p.halfHeight))
+            if (other.part == e.part || !shown(other.part) || !state.collideable || (!p.fullHeight && !p.halfHeight))
                 continue;
             const std::vector<std::pair<float, float>> &outline = modelInfo(p.model).footprint;
             if (outline.size() >= 3)

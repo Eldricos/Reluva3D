@@ -41,6 +41,11 @@ struct Animation {
     int sortingY = 0;
     std::vector<Cut> cuts;
     int rotations = 1; // directions, the first facing 0 and the rest turning round evenly
+    // The way its first direction faces and how far round its directions
+    // go, radians (Rotational Offset and Range): a security camera turns
+    // only so far (0x551440).
+    float rotationOffset = 0.0f;
+    float rotationRange = 6.28318531f;
     // The model's sequence drawn after it, its shadow or another piece of
     // the same thing (the Turbo Lift's four); empty for none (0x50f810).
     std::string next;

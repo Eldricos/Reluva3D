@@ -170,24 +170,31 @@ bool MapScreen::muzzleClear(size_t officer, float tx, float ty) const {
     return true;
 }
 
-bool MapScreen::clearSight(float x0, float y0, float x1, float y1) const {
+bool MapScreen::clearSight(float x0, float y0, float x1, float y1, size_t self) const {
     const float lx = std::min(x0, x1);
     const float hx = std::max(x0, x1);
     const float ly = std::min(y0, y1);
     const float hy = std::max(y0, y1);
     for (const Wall &w : _walls) {
-        if (!w.full || w.x1 < lx || w.x0 > hx || w.y1 < ly || w.y0 > hy)
+        if (!w.full || w.part == self || w.x1 < lx || w.x0 > hx || w.y1 < ly || w.y0 > hy)
             continue;
         // What's Active, Collideable and Full Height, seen or not: sight's
         // line test asks for those, not Visible (0x435024, 0x4ef771).
         const PartState &state = _partStates[w.part];
         if (!state.active || state.deleted || !state.collideable)
             continue;
+        // A side stops it only as it goes in, the side facing it (0x53d091):
+        // a line from inside an outline goes out through it, as a camera's
+        // from within its base.
         const size_t n = w.points.size();
+        float area = 0.0f;
+        for (size_t k = 0; k < n; ++k)
+            area += side(0.0f, 0.0f, w.points[k].first, w.points[k].second, w.points[(k + 1) % n].first,
+                         w.points[(k + 1) % n].second);
         for (size_t k = 0; k < n; ++k) {
             const auto [ax, ay] = w.points[k];
             const auto [bx, by] = w.points[(k + 1) % n];
-            if (crosses(x0, y0, x1, y1, ax, ay, bx, by))
+            if (side(ax, ay, bx, by, x0, y0) * area < 0.0f && crosses(x0, y0, x1, y1, ax, ay, bx, by))
                 return false;
         }
     }

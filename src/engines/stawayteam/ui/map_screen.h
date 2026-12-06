@@ -285,6 +285,33 @@ public:
     };
     const PartState &partState(size_t part) const { return _partStates[part]; }
 
+    /**
+     * A `CScanAreaAI`'s turning, kept as the program keeps it (0x556480,
+     * 0x556550): to and fro between its two angles, in degrees from the
+     * way it faced as it began.
+     */
+    struct Scan {
+        // What it's set to do: its fields, or a security camera's.
+        float start = 0.0f;   // Starting Angle
+        float end = 0.0f;     // Ending Angle
+        float speed = 0.0f;   // Turning Speed, degrees a second
+        float between = 0.0f; // Time Between Turning, seconds
+        bool startWaiting = false;
+        bool counterclockwise = false; // Start Counterclockwise: to its Starting Angle first
+        bool eachTurn = false;         // Execute Each Turn
+        bool resetEachBegin = false;
+        // Where it's got to.
+        float from = 0.0f;                         // Current Start Angle
+        float to = 0.0f;                           // Current End Angle
+        float complete = 0.0f;                     // Complete Turn Time: seconds for this turn
+        float left = 0.0f;                         // Current Turn Time: seconds of it left
+        float wait = 0.0f;                         // Current Time To Wait
+        bool waiting = false;                      // between turns
+        bool back = false;                         // Turning Flag: on the turn back
+        float facing = kUnfaced;                   // Starting Facing Angle, radians
+        static constexpr float kUnfaced = -999.0f; // never begun
+    };
+
     /** One of the map's characters with an enemy's AI (`CBorgAI`). */
     struct Enemy {
         size_t part = 0; // its part in the map
@@ -370,10 +397,25 @@ public:
             bool begun = false;
         };
         std::map<const TextObject *, Progress> progress;
+        // Its scans' turning, kept when the AI's begun again.
+        std::map<const TextObject *, Scan> scans;
         // Each transition that's run: once, and for whom.
         std::map<const TextObject *, std::pair<bool, int>> transitions;
     };
     const std::vector<Enemy> &enemies() const { return _enemies; }
+
+    /** A security camera: a part with a `CSecurityCameraAI`. */
+    struct Camera {
+        size_t part = 0;
+        const TextObject *ai = nullptr;
+        int state = 0;          // Cur State: 0 Scanning, 1 Targeting, 2 Alerting
+        float alertLeft = 0.0f; // Cur Alert Time: seconds till it's Alerted
+        int officer = -1;       // whom it sees: an officer
+        int body = -1;          // or a dead body's part
+        Scan scan;              // its Scanning AI's
+        bool begun = false;     // its Scanning AI begun as the map began
+    };
+    const std::vector<Camera> &cameras() const { return _cameras; }
     /**
      * Runs `action` (one of the map's), as a trigger would: `instigator`
      * the officer who set it off (or -1), `trigger` the part whose action
@@ -517,11 +559,14 @@ public:
     float enhancement(int officer) const;
     /** The enemy standing at (x, y) on the map, alive, or -1. */
     int enemyAt(float x, float y) const;
-    /** Whether nothing that stands full height is between two points on the map. */
     // Whether officer `officer`'s shot at (tx, ty) isn't stopped between their
     // feet and the muzzle by another character (map_combat.cpp).
     bool muzzleClear(size_t officer, float tx, float ty) const;
-    bool clearSight(float x0, float y0, float x1, float y1) const;
+    /**
+     * Whether nothing that stands full height is between two points on the
+     * map, but part `self`, the one looking.
+     */
+    bool clearSight(float x0, float y0, float x1, float y1, size_t self = SIZE_MAX) const;
     /**
      * Whether part `part`'s outline (its model's Bounds Poly) at (x, y)
      * meets a part that collides: a wall, a closed door; not a character.
@@ -678,8 +723,10 @@ public:
     void officerHit(size_t officer);
     /** The vision button's state: 0 off, 1 choosing an enemy, 2 showing its sight. */
     int visionState() const { return _vision; }
-    /** The enemy whose sight is shown; -1 for none. */
+    /** The enemy whose sight is shown; -1 for none, or a camera's. */
     int visionEnemy() const { return _visionEnemy; }
+    /** The camera whose sight is shown; -1 for none. */
+    int visionCamera() const { return _visionEnemy <= kWatchedCamera ? kWatchedCamera - _visionEnemy : -1; }
     /** The first player who has officer `officer` chosen; -1 for none (0x5b8d30). */
     int chooserOf(size_t officer) const;
     /** Officer `officer`, arrived from another map, chosen again by `player`, who had them so. */
@@ -880,6 +927,27 @@ private:
     // An AI begun again, as a state's entered: a series at the AI it was
     // on, the rest from the start (map_enemies.cpp).
     void restartAI(Enemy &e, const TextObject *ai);
+    // A scan's settings and where it's got to, from a CScanAreaAI's
+    // fields.
+    static Scan readScan(const TextObject *ai);
+    // A scan begun (0x556480), facing `angle`, and run a step (0x556550),
+    // turning `angle`; true when its End Turn Action's due.
+    static void beginScan(Scan &scan, float angle);
+    static bool runScan(Scan &scan, float &angle, float seconds);
+    // The security cameras (map_cameras.cpp).
+    void setupCameras();
+    void updateCameras(float seconds);
+    // Its Scanning AI begun, between its model's turning's ends (0x559fe0).
+    void beginCamera(Camera &c);
+    // Whether camera `c` sees the point (0x55a3a0, 0x55a3e0).
+    bool cameraSees(const Camera &c, float x, float y) const;
+    // Whom it sees, the nearest, as its officer or body (0x559d70).
+    void cameraLooks(Camera &c) const;
+    // Its Max Distance and Vision Arc, radians (0x55a470).
+    static float cameraReach(const Camera &c);
+    static float cameraArc(const Camera &c);
+    // The camera standing at (x, y) on the map, or -1.
+    int cameraAt(float x, float y) const;
     // Walks `e` towards (x, y) at its walk's pace times `ratio`, or its
     // run's with `running`; true there.
     bool walkTo(Enemy &e, float x, float y, float ratio, float seconds, bool running = false);
@@ -1530,7 +1598,9 @@ private:
     bool _paused = false;
     bool _held = false; // by a window outside the map
     int _vision = 0;
-    int _visionEnemy = -1;
+    int _visionEnemy = -1; // an enemy; a camera is kWatchedCamera less its place
+    static constexpr int kWatchedCamera = -2;
+    std::vector<Camera> _cameras;
     std::unique_ptr<EscapeWindow> _escape;
     Animation _pauseIndicator;
     Font _pauseFont;
