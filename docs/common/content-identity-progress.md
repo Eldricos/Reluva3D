@@ -2550,6 +2550,22 @@ preparation; review against R1 missing-root-aware storage checks before
 acceptance. Existing callers must adopt registry-aware entry points.
 Manifest policy remains pending; combined CI not verified.
 
+### R2.3/R2.4 encoding and missing source correction
+
+a4430bb replaces the older canonical-existing-only management boundary
+comparison with R1 validateContentWriteBoundary. Disjoint missing
+sources are permitted; unsafe ancestors and overlapping paths refuse.
+34a629f validates UTF-8 manifest bytes after optional BOM removal,
+rejecting overlong, truncated, surrogate and out-of-range sequences.
+Depth-refused entries now consume the shared entry budget.
+045dfc7 adds malformed encoding and disjoint missing-source preparation
+regressions, including no recreation of the registered source.
+
+Remaining: required feature vocabulary, native classification, consumer
+adoption and consolidated CI. Strict UTF-8 is a compatibility-sensitive
+manifest policy; legacy non-UTF-8 files are refused. No local build
+verification has been performed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
