@@ -153,6 +153,15 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
         }
     }
     CHECK(registry.records() == before);
+    CHECK(rows[0].record.id < rows[1].record.id);
+    CHECK(rows[1].record.id < rows[2].record.id);
+    const auto previous = rows;
+    CHECK(!inspectRegisteredMods(registry, rows, {5, 1}));
+    CHECK(rows == previous);
+    CHECK(inspectRegisteredMods(registry, rows, {4, 1}));
+    CHECK(rows == previous);
+    CHECK(inspectRegisteredMods(registry, rows, {2, 1}));
+    CHECK(rows == previous);
     std::ofstream(second / "reluva.mod.ini") << "[mod]\nschema=2\n";
     CHECK(!inspectRegisteredMods(registry, rows));
     for (const auto &row : rows) {
