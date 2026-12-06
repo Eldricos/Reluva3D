@@ -91,8 +91,15 @@ in their columns' middles, the sums to the right; the outstanding
 loans in red. The first row is chosen when the window opens
 *(inferred)*. There's no button to take a loan: the tick asks "TAKE
 LOAN / Are you sure you want to take out a loan of §18000" in the
-game's dialog box, and its tick takes it, adds the money and closes the
-window (`ch011` 6:20 to 6:24) *(confirmed)*. On the Outstanding tab the
+game's dialog box, and its tick takes it and adds the money, the window
+left open on the loans still offered (`ch011` 6:20 to 6:24, `ch016`
+15:23 to 15:25) *(confirmed)*. Fewer are offered once one's owed: after
+§ 18,000 (§ 22,128 to pay) only the § 25,000 and § 10,000 of five were
+left, the § 50,000 and § 30,000 gone; after § 50,000, none. Both fit a
+limit of § 50,000 on what's to be paid back, the new loan's amount
+counted *(guessed)*; but the Polar Zone offers one of § 65,000
+(`ch014` 32:56), so the limit isn't one for every park. Reluva offers
+each loan not taken. On the Outstanding tab the
 tick asks "REPAY LOAN" (416, 417), or says it can't be (418, 419),
 likewise *(guessed)*.
 
@@ -101,10 +108,13 @@ likewise *(guessed)*.
 The company has issued `ShareInfo.CompanySharesIssued` (30,000)
 shares, the player owns `InitialSharesOwned` (1,000), at
 `InitialSharePrice` (§ 100): a 3 percent stockholding, as the Personnel
-File shows in the recording *(confirmed)*. The Share Portfolio shows the
-price, the shares owned, their value and the stake (466 to 470), its
-title "Portfolio details for {0}, {12}", the player's name and rank
-*(guessed)*. Reluva keeps the price in the player's file, so a park's
+File shows in the recording *(confirmed)*. The Share Portfolio is titled "SimCoaster"; it opens "Portfolio
+details for Mr Gem, Senior Manager" ({0}, {12}), then in a frame the
+shares owned, the price, their value and the golden tickets held, "This
+represents a 18% stockholding in the company", and over a graph of the
+price the tabs 1, 3 and 12 Years, as Park Statistics's (`ch016` 67:36
+to 67:49) *(confirmed)*; that player owned 5,500 shares at § 188, not
+the 1,000 they began with. Reluva keeps the price in the player's file, so a park's
 changes to it last.
 
 Each 1 January the annual report (`TAG_SYSTEM` 262) comes from Mr Banks,
@@ -129,18 +139,21 @@ depend on the year:
   with a word on the year by revenue's and profit's changes (281 to
   289).
 
+The news isn't by profit's percent change: the third recording's +447%
+(§ 4,116 to § 22,517) is only "a reasonably good year" (266), up 1%,
+while +87% and +115% are "what an incredible year" (264), up 3%
+(`ch016` 67:28, `ch012` 21:32, `ch014` 39:04) *(confirmed)*. The price
+moves by the profit's change in money as a share of what the company's
+worth (its bank balance, less what it owes, and its park's value, not
+taken below § 10,000), cut to a whole percent, and 3% at most: § 18,401
+against some § 1.1 million is 1%, § 45,277 against some § 673,000 is
+6% but moved 3% *(inferred)*. The news follows how far it moved: 3%
+the best, 2% the second, 1% the third, none "not a very exciting
+year", and down likewise *(inferred)*; Reluva does so.
 `AnnRptSimilarPercentage` (3: "Maximum percentage considered by the
 financial director as similar") and `AnnRptBigChangePercentage` (45:
-"Minimum percentage considered ... as a major change") divide them. The
-news goes by profit's change: the recording's +87% is the best, "what
-an incredible year" *(confirmed)*; Reluva takes past the similar
-percentage as the third either way, past halfway to the big change the
-second *(guessed)*. Its price moved 3% (`{10}`), which fits the profit's
-change in money as a share of what the company's worth (its bank
-balance, less what it owes, and its park's value, not taken below
-§ 10,000), cut to a whole percent *(inferred)*; Reluva moves it so, up
-to the big change either way and at least 1% the news's way, and not
-within the similar percentage *(guessed)*. The last word: revenue within
+"Minimum percentage considered ... as a major change") divide the last
+word's changes. The last word: revenue within
 the similar percentage, by profit's (281 to 285, both the same, profit
 up, well up, down, well down); revenue up and profit down (286), revenue
 down and profit up (287), both up (288, the recording's), both down

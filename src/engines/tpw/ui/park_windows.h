@@ -976,7 +976,7 @@ public:
     }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
-    /** kChose once a loan's been taken or repaid, the window closed; kClosed on the cross or Escape. */
+    /** kChose once a loan's been taken or repaid, the window left open; kClosed on the cross or Escape. */
     WindowResult handle(const Event &ev, Park &park);
     void draw(Surface &screen, const WindowKit &kit, const Park &park) const;
     static ScreenRect placeOf(Control control, size_t row = 0);

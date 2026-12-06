@@ -40,8 +40,14 @@ The awards are judged once a month, not as the park changes
 July 2001, though its go-kart track was whole by about 9 June (`ch012`
 4:58, 6:56), and Cleanest Park on 4 October (14:01); its water track,
 whole by 1 October (13:42), hadn't won Longest Water Ride on 5 October
-(14:34), but how long it was isn't counted. Both wins came on a month's
-4th day, so Reluva judges the awards then: each held till the next
+(14:34), but how long it was isn't counted. The third recording's park
+won Best Security (its white ribbon), its rosette shown on 5 December
+2000, a day after the advisor popped up on the 4th and once a Hire
+window was shut, and Highest Coaster (red) on 4 January 2002, the
+advisor up the day before (`ch014` 3:17 to 3:24, 39:12 to 39:19):
+wins 13 months apart, so not every third month's *(inferred)*. Every
+win came on a month's 4th day or just after, so Reluva judges the
+awards then: each held till the next
 month's judging, as the park then measures up to its mark or not; one
 lost then is lost *(guessed)*. The window and the last mission count
 those held. The park held Best Security too, won before the recording
@@ -136,8 +142,9 @@ the 4th.
 
 - How each award is measured: which cells count as the park's, and
   whether the measure is a record held against other parks.
-- Whether the awards are judged on every month's 4th, or every third
-  month's (both wins seen fit either); whether an award can be lost.
+- Whether the awards are judged on the 4th and the rosette shown late,
+  or on the 5th sometimes; whether the advisor's popping up the day
+  before is the award's; whether an award can be lost.
 - What `MinCellsOwned` and `MinCellsCovered` limit.
 - How the coasters' height and speed, the go-kart tracks' speed and the
   water rides' length are measured.

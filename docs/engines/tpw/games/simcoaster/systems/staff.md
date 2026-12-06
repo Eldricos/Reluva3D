@@ -28,7 +28,9 @@ kind's `Max` (6). Each has:
 - an agency (`StaffAgencies`, their names `UITEXT` 110 to 113: Cut Price
   Recruitment, Staff U Like, Reasonable Recruitment, Star Staff), of
   those the park's promotion level allows: the first two, as the
-  recording's window offers *(inferred)*;
+  second recording's window offers *(inferred)*; all four in the
+  third's, later in the campaign, Star Staff among them (`ch014` 3:00
+  to 3:22, `ch015` 29:27) *(confirmed)*;
 - experience, the kind's average (`AvgExperienceOfHandymen`, 20,000),
   give or take `AvgWageDifference` (15,000, "start exp. range can be
   from 5000 - 35000", its comment says), not below `MinExperience`,
@@ -209,9 +211,11 @@ interface's pieces, their strings `UITEXT`'s *(guessed)*:
   takes the janitors' for every kind but the last *(inferred)*. Opened
   from the window's menu button, it's without "Edit name" (609)
   *(confirmed)*, as an attraction's is without its name; from a right
-  click, with it, in the strings' order *(inferred)*. Reluva's has them
-  all, the kind's own line for hiring another, and greys Clear patrol
-  area without one *(guessed)*. What they do in Reluva *(guessed)*:
+  click, with it, in the strings' order *(inferred)*. Without a patrol
+  area there's no Clear patrol area at all, not greyed: the third
+  recording's entertainer without one, its engineer with (`ch014` 3:25,
+  2:52) *(confirmed)*. Reluva's has them so, the kind's own line for
+  hiring another. What they do in Reluva *(guessed)*:
   - **View activity details** opens their window, which shows what
     they're about.
   - **Set** or **Edit patrol area** (603, 604), by whether they have
@@ -300,10 +304,14 @@ interface's pieces, their strings `UITEXT`'s *(guessed)*:
   21 June 2000, `ch009` 0:41) and § 20 on § 40 (Drew Cattanach, 1177
   days employed, about 6 May 2003, `ch013` 68:40). Both came
   mid-month, with the staff's motivation and happiness bars high, and
-  both make § 60. Neither is a quarter of the wage, nor the
-  difference Reluva asks, nor on the first of a month, so the rule for
-  when and how much is still not known; Reluva keeps the one above
-  *(guessed)*.
+  both make § 60. The third recording's: § 60 on § 30 (a janitor, 2
+  January 2001) and § 75 on § 15 (an entertainer, 8 February 2001),
+  both making § 90 (`ch015` 29:27 to 29:31); § 90 on § 120 (`ch016`
+  48:06). None is a quarter of the wage, nor the difference Reluva
+  asks, nor all on the first of a month, so the rule for when and how
+  much is still not known; Reluva keeps the one above *(guessed)*. Paid
+  in full, the answer is "Excellent - I'll get back to work right
+  away!" (255) under "Wage Negotiation Results" *(confirmed)*.
 
 ## In Reluva
 

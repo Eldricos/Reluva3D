@@ -26,8 +26,11 @@ constexpr int kRedLastWarning = 5;
 constexpr int kRedMonthsToBankruptcy = 6;
 // The annual report's share price moves by the year's profit against
 // last year's, as a share of what the company's worth, not taken below
-// this (guessed).
+// this (guessed), and by 3 percent at most: profit up § 45,277 against
+// some § 673,000 moved it 3, as did one against § 1.5 million, and
+// § 18,401 against § 1.1 million 1 (ch012 21:32, ch014 39:04, ch016 67:28).
 constexpr int kLeastWorth = 10000;
+constexpr int kMostMoved = 3;
 
 // TAG_SYSTEM's messages.
 constexpr uint32_t kRepayAdvice = 33;
@@ -43,9 +46,9 @@ constexpr uint32_t kCashProblemTitle = 227;
 constexpr uint32_t kUrgentCashTitle = 228;
 constexpr uint32_t kAnnualReportTitle = 262;
 constexpr uint32_t kAnnualReportText = 263;
-// The share price's news, from the best year to the worst: up by a big
-// change, by more than halfway to one, by more than a similar year's, not
-// at all, then down likewise.
+// The share price's news, from the best year to the worst: by how far
+// the price moved, 3, 2 or 1 percent up, not at all, 1, 2 or 3 down; a
+// 1 percent rise is "a reasonably good year" (ch016 67:28).
 constexpr uint32_t kSharesUpMost = 264;
 constexpr uint32_t kSharesUpMuch = 265;
 constexpr uint32_t kSharesUp = 266;
@@ -337,8 +340,8 @@ void Park::financeMonth() {
 // managers in the second recording (ch012 21:32): revenue, profit, park
 // value, visitors and their satisfaction (their happiness, guessed), each
 // with its change, cut to a whole percent (53.7 shows 53) and satisfaction's
-// in points; the share price's news by profit's change; and a last word on
-// the year. The first year's has no changes, and says so.
+// in points; the share price's news by how far the price moved; and a
+// last word on the year. The first year's has no changes, and says so.
 void Park::annualReport() {
     float happiness = 0;
     int counted = 0;
@@ -382,29 +385,16 @@ void Park::annualReport() {
         report.text = kAnnualReportText;
         report.lines.push_back({kFirstYearNote, {}, 0});
     } else {
-        // The news by profit's change; the price by that change against
-        // what the park's worth, at least a percent the news's way: the
-        // recording's profit up 87% put it up 3%.
         const int s = _similarPercent;
         const int big = _bigChangePercent;
-        const int halfway = (s + big) / 2;
         const int p = change[1];
         const int r = change[0];
-        report.text = p >= big       ? kSharesUpMost
-                      : p >= halfway ? kSharesUpMuch
-                      : p > s        ? kSharesUp
-                      : p >= -s      ? kSharesSame
-                      : p > -halfway ? kSharesDown
-                      : p > -big     ? kSharesDownMuch
-                                     : kSharesDownMost;
-        int moved = 0;
-        if (report.text != kSharesSame) {
-            const int worth = std::max(kLeastWorth, _cash - owed() + now[2]);
-            moved = std::clamp(int(100.0 * (profit - _lastReport[1]) / worth), -big, big);
-            if (moved == 0)
-                moved = p > 0 ? 1 : -1;
-            _shares.price = std::max(1, int(std::lround(double(_shares.price) * (100 + moved) / 100)));
-        }
+        const int worth = std::max(kLeastWorth, _cash - owed() + now[2]);
+        const int moved = std::clamp(int(100.0 * (profit - _lastReport[1]) / worth), -kMostMoved, kMostMoved);
+        static constexpr std::array<uint32_t, 2 * kMostMoved + 1> kNews{
+            kSharesDownMost, kSharesDownMuch, kSharesDown, kSharesSame, kSharesUp, kSharesUpMuch, kSharesUpMost};
+        report.text = kNews[size_t(moved + kMostMoved)];
+        _shares.price = std::max(1, int(std::lround(double(_shares.price) * (100 + moved) / 100)));
         report.values[10] = std::to_string(std::abs(moved));
         // Revenue about the same, by profit's change; otherwise by both,
         // profit about the same going with revenue (guessed).

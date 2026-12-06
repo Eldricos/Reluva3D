@@ -24,7 +24,12 @@ otherwise fine. The seasons are winter from December, spring from
 March, summer from June and autumn from September, and a season's
 weather holds through it: the second recording's Land of Invention
 rains without a break from 1 March to about 1 June 2003 (`ch013`), its
-spring's 30% chance taken *(inferred)*. Reluva rolls the weather as the
+spring's 30% chance taken *(inferred)*. The third recording's Arabian
+Nights storms from 1 September to the end of November 2001 and again in
+autumn 2003, and has heatwaves from 1 June in 2002, 2004 and 2006 but
+not in 2005 (`ch016` 1:12 to 8:13, 30:51 to 38:00, 64:00): each season
+rolled again, on its first month's first, and held through it
+*(confirmed)*. Reluva rolls the weather as the
 park opens and on the first of each season's first month.
 
 ### What it does
@@ -51,17 +56,19 @@ The weather shows in the HUD, an icon left of the compass, at (487, 6),
 heatwave's sun, rain's cloud, snow and a storm's (`heatwave`, `rain`,
 `snow`, `storm`). The second recording's rain shows the cloud with its
 drops from March to the end of May 2003, and nothing once it's fine in
-June (`ch013` 64:20 to 70:40) *(confirmed)*; the others' icons, by
-their meshes' names, *(inferred)*.
+June (`ch013` 64:20 to 70:40) *(confirmed)*; the third's storm shows
+a grey cloud with a yellow bolt, its heatwave a large yellow sun, from
+their seasons' firsts to their ends (`ch016` 1:12, 30:51) *(confirmed)*;
+snow's, by its mesh's name, *(inferred)*: none is seen.
 
 Nothing falls over that rain *(confirmed)*: not a streak in six minutes
 of it, over the park seen from above, at the "High" graphics quality,
-nor is the park darkened (`ch013` 64:20 to 70:10). Whether it falls
-seen nearer the ground, or in a storm, isn't seen. Reluva draws none in
-rain; over a storm, slanting streaks (`WeatherEffects.MaxRaindrops`,
-600) and a lightning bolt of `lightning.tga` now and then, lighting the
-sky; over snow, flakes drifting down, each one of the four of
-`snow.tga` *(guessed)*.
+nor is the park darkened (`ch013` 64:20 to 70:10); nor over the third
+recording's storm, six minutes of it from above: no streak, no bolt,
+no flash (`ch016` 1:12 to 8:12) *(confirmed)*. Its rides run on
+through it. Whether rain falls seen nearer the ground isn't seen.
+Reluva draws none in rain or a storm; over snow, flakes drifting down,
+each one of the four of `snow.tga` *(guessed)*.
 
 ## In Reluva
 
@@ -87,7 +94,7 @@ fine summer.
   fast it changes (`Weather.SpeedOfChange`); `WeatherEffects`' qualities,
   lightning countdown and thunder.
 - Whether the game draws rain, snow and lightning at all, and if so
-  when: nearer the ground, in a storm, at other graphics qualities; and
-  with what of the pictures (`Raindrop.tga` has no alpha).
-- Heatwaves' look; balloons given up for umbrellas
+  when: nearer the ground, at other graphics qualities; and with what
+  of the pictures (`Raindrop.tga` has no alpha). Snow's icon and look.
+- Heatwaves' look over the park; balloons given up for umbrellas
   (`DiscardBalloonPctModifier`); shelter (`UsageInfo.ISIndoors`).

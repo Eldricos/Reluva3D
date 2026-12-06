@@ -3652,7 +3652,8 @@ WindowResult LoansWindow::handle(const Event &ev, Park &park) {
     if (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown)
         return WindowResult::kNone;
     // Asking, only the dialog's buttons count; yes takes or repays the
-    // loan and closes the window, as the recording's did on taking one.
+    // loan, the window left open on what's left, as the recordings' were on
+    // taking one (ch011 6:24, ch016 15:24).
     if (_asking != Asking::kNothing) {
         _overDialog = WindowKit::dialogControl(ev.mouseX, ev.mouseY);
         if (!isClick(ev) || _overDialog == WindowKit::DialogControl::kNone)
@@ -3667,7 +3668,7 @@ WindowResult LoansWindow::handle(const Event &ev, Park &park) {
         } else {
             park.repayLoan(_row);
         }
-        _open = false;
+        _row = 0;
         return WindowResult::kChose;
     }
     const size_t rows = _outstanding ? park.loans().size() : park.availableLoans().size();

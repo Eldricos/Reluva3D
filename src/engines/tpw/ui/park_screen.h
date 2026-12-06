@@ -507,8 +507,7 @@ private:
     std::optional<LoadedSprite> _particleSprite;
     std::optional<LoadedSprite> _costume; // the world's, whole and its head
     std::optional<LoadedSprite> _costumeHead;
-    image::Image _snow;      // four flakes, a quarter each
-    image::Image _lightning; // a bolt, top to bottom
+    image::Image _snow; // four flakes, a quarter each
 };
 
 /** Shows the mission's briefing over a background it's given a way to draw: on its Challenges tab, if asked. */

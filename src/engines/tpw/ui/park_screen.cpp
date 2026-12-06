@@ -55,15 +55,17 @@ constexpr uint32_t kFrameMillis = 40;
 constexpr int kCashX = 65;
 constexpr int kCashY = 5;
 constexpr Color kHudText{255, 255, 255};
-// The money pale yellow under § 4,000 and orange under § 3,000: the second
-// recording's § 4,056 white, § 3,993 pale, § 3,130 pale, § 2,953 orange
-// (ch012 16:30 to 19:30, ch011 4:16, 4:47).
+// The money pale yellow under § 4,000, orange under § 3,000 and red below
+// nothing: the second recording's § 4,056 white, § 3,993 pale, § 3,130
+// pale, § 2,953 orange (ch012 16:30 to 19:30, ch011 4:16, 4:47); the
+// third's "-§ 241" red, § 49 orange (ch015 35:30).
 // "Challenge Won!" (TAG_SYSTEM).
 constexpr uint32_t kChallengeWonTitle = 46;
 constexpr int kLowCash = 4000;
 constexpr int kVeryLowCash = 3000;
 constexpr Color kLowCashText{255, 255, 155};
 constexpr Color kVeryLowCashText{255, 198, 0};
+constexpr Color kNoCashText{255, 20, 0};
 // The money's shadow, down and right of it.
 constexpr Color kHudShadow{0, 0, 0};
 constexpr int kShadow = 2;
@@ -275,22 +277,13 @@ constexpr float kUmbrellaBelow = 4.25f;
 // its 8 headings, the first facing the viewer.
 constexpr int kHeadTilts = 7;
 constexpr int kHeadHeadings = 8;
-// Weather on the screen: so many raindrops, so long, falling so fast and
-// slanting so (WeatherEffects.MaxRaindrops in a storm); snowflakes; a
-// lightning flash so often, so long (all guessed but the most). Rain alone
-// shows none: the second recording's spring of rain falls nowhere on the
-// screen, only its icon in the HUD (ch013 64:20 to 70:10).
-constexpr int kStormDrops = 600;
-constexpr int kDropLength = 18;
-constexpr float kDropPixelsPerSecond = 700;
-constexpr float kDropSlant = 0.15f;
+// Snow on the screen, so many flakes falling so fast (guessed). Rain and
+// storms show nothing, only their icons in the HUD: the second
+// recording's spring of rain and its autumn of storm fall nowhere on the
+// screen (ch013 64:20 to 70:10, ch016 1:12 to 8:12).
 constexpr int kSnowflakes = 220;
 constexpr float kSnowPixelsPerSecond = 60;
 constexpr int kFlakeSize = 10;
-constexpr uint64_t kLightningEveryMillis = 7000;
-constexpr uint64_t kLightningMillis = 250;
-constexpr Color kRainColour{170, 190, 230};
-constexpr int kRainAlpha = 170;
 
 // The HUD's icon of the weather, `heatwave`'s meshes: a heatwave, rain,
 // snow, a storm.
@@ -629,10 +622,8 @@ Error ParkScreen::load(const SearchSet &files, const Park &park) {
                 *sprite = std::move(loaded);
         }
     }
-    for (auto [picture, name] :
-         {std::pair{&_snow, "generic/weather/snow.tga"}, std::pair{&_lightning, "generic/weather/lightning.tga"}})
-        if (loadPicture(files, name, *picture))
-            *picture = {};
+    if (loadPicture(files, "generic/weather/snow.tga", _snow))
+        _snow = {};
     // Where each person holds their umbrella (PersonSpriteUmbrellaModifiers[n].Y).
     SamFile general;
     std::vector<uint8_t> settings;
@@ -1571,9 +1562,8 @@ void ParkScreen::drawVisitors(Surface &screen, const soft3d::Rasterizer &rasteri
         }
 }
 
-// The weather over the park, on the screen: a storm's rain falling in
-// streaks, with lightning now and then; snow drifting down. Each
-// drop and flake by its number, so the same at the same time.
+// Snow drifting down over the park; each flake by its number, so the same
+// at the same time.
 void ParkScreen::drawWeather(Surface &screen, const Park &park) const {
     const Park::Weather weather = park.weather();
     const float seconds = float(park.millis() % 1000000) / 1000;
@@ -1592,34 +1582,6 @@ void ParkScreen::drawWeather(Surface &screen, const Park &park) const {
         p[1] = uint8_t((c.g * alpha + p[1] * (255 - alpha)) / 255);
         p[2] = uint8_t((c.b * alpha + p[2] * (255 - alpha)) / 255);
     };
-    if (weather == Park::Weather::kStorm) {
-        const int drops = kStormDrops;
-        const int fall = screen.h + kDropLength;
-        for (int i = 0; i < drops; ++i) {
-            const uint32_t h = hash(uint32_t(i));
-            const float speed = kDropPixelsPerSecond * (0.8f + float(h % 40) / 100);
-            const int y = int(float(h >> 8) + seconds * speed) % fall - kDropLength;
-            const int x = int(h % uint32_t(screen.w + screen.h)) - int(float(y) * kDropSlant);
-            for (int k = 0; k < kDropLength; ++k)
-                blend(x - int(float(k) * kDropSlant), y + k, kRainColour, kRainAlpha * k / kDropLength);
-        }
-    }
-    if (weather == Park::Weather::kStorm && _lightning.w > 0) {
-        const uint64_t at = park.millis() % kLightningEveryMillis;
-        if (at < kLightningMillis) {
-            // The bolt down the screen, at a place of its own each time, the sky lit.
-            const int x = int(hash(uint32_t(park.millis() / kLightningEveryMillis)) % uint32_t(screen.w));
-            for (int y = 0; y < screen.h; ++y)
-                for (int dx = 0; dx < _lightning.w / 2; ++dx) {
-                    const uint8_t *t = _lightning.pixel(_lightning.w / 4 + dx,
-                                                        std::min(_lightning.h - 1, y * _lightning.h / screen.h));
-                    blend(x + dx - _lightning.w / 4, y, Color{t[0], t[1], t[2]}, t[3] * t[0] / 255);
-                }
-            for (int y = 0; y < screen.h; ++y)
-                for (int x2 = 0; x2 < screen.w; ++x2)
-                    blend(x2, y, Color{255, 255, 255}, 60);
-        }
-    }
     if (weather == Park::Weather::kSnow && _snow.w > 0) {
         const int half = _snow.w / 2;
         for (int i = 0; i < kSnowflakes; ++i) {
@@ -1713,9 +1675,10 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
     // The money font's "$" is the game's currency sign, drawn like a "§".
     const std::string cash = (park.cash() < 0 ? "-$ " : "$ ") + std::to_string(std::abs(park.cash()));
     drawGameText(screen, _cashFont, _characters, kCashX + kShadow, kCashY + kShadow, cash, kHudShadow);
-    const Color cashColour = park.cash() < kVeryLowCash ? kVeryLowCashText
-                             : park.cash() < kLowCash   ? kLowCashText
-                                                        : kHudText;
+    const Color cashColour = park.cash() < 0              ? kNoCashText
+                             : park.cash() < kVeryLowCash ? kVeryLowCashText
+                             : park.cash() < kLowCash     ? kLowCashText
+                                                          : kHudText;
     drawGameText(screen, _cashFont, _characters, kCashX, kCashY, cash, cashColour);
     if (_placementPrice >= 0) {
         // The price of what's being placed, under the money, its right
@@ -2424,8 +2387,8 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
     std::optional<Park::Cell> menuLitter;
     // A member of staff's menu, in the strings' order, as the second
     // recording's from their window's menu button (ch010 2:10), which is
-    // without Edit name, as an attraction's is; Clear patrol area greyed
-    // without one (guessed).
+    // without Edit name, as an attraction's is; without Clear patrol area
+    // when there's none to clear (ch014 2:52, 3:25).
     auto openStaffMenu = [&](int staff, int x, int y, bool fromWindow) {
         const Park::StaffMember *m = park.staffMember(staff);
         if (!m)
@@ -2433,15 +2396,14 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         menuStaff = staff;
         menuObject = -1;
         menuLitter.reset();
-        std::vector<uint32_t> items{kActivityItem,    m->patrolling ? kEditPatrolItem : kSetPatrolItem,
-                                    kClearPatrolItem, kTrainItem,
-                                    kMoveItem,        kFireItem};
+        std::vector<uint32_t> items{kActivityItem, m->patrolling ? kEditPatrolItem : kSetPatrolItem};
+        if (m->patrolling)
+            items.push_back(kClearPatrolItem);
+        items.insert(items.end(), {kTrainItem, kMoveItem, kFireItem});
         if (!fromWindow)
             items.push_back(kStaffNameItem);
         items.insert(items.end(), {kFollowItem, kHireAnotherItems[size_t(m->kind)]});
         screen.popup().open(screen.hireWindow().nameOf(*m), items, x, y);
-        if (!m->patrolling)
-            screen.popup().setGreyed(2);
     };
     // What "Buy upgrade" offers, by its rows: the next level (0), the
     // photo kiosk (the kiosk's id) or a track add-on (its id), for the

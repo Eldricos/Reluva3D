@@ -165,7 +165,9 @@ The money turns pale yellow, about (255, 255, 155), under § 4,000, and
 orange, about (255, 198, 0), under § 3,000 *(confirmed)*: the second
 recording's § 4,056 to 4,156 white and § 3,901 to 3,993 pale yellow;
 § 3,101 to 3,553 pale yellow and § 2,913 to 2,996 orange (`ch011` 4:16,
-4:47, `ch012` 16:30 to 19:30). Whether the boundaries are those amounts
+4:47, `ch012` 16:30 to 19:30). Below nothing it's red, about (255, 20,
+0), a minus before the sign: "-§ 241", "-§ 2770"; § 49 above is orange
+(`ch015` 35:30, `ch016` 15:16) *(confirmed)*. Whether the boundaries are those amounts
 or follow something else, such as the starting money, isn't known; the
 colours are the frames' brightest, the video's blur aside.
 
