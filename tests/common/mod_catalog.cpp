@@ -334,6 +334,40 @@ void testNativeClassification(const std::filesystem::path &tmp) {
     CHECK(!inspectRegisteredMods(registry, rows, {}, classify));
     CHECK(rows.front().observed.kind == ContentKind::kCommunityOverlay);
     CHECK(rows.front().nativeName.empty());
+    std::filesystem::remove(folder / "reluva.mod.ini");
+    const NativeModClassifier failure = [](const LocalModRecord &, std::string &) {
+        return Error::fail("Recognition failed");
+    };
+    CHECK(!inspectRegisteredMods(registry, rows, {}, failure));
+    CHECK(!rows.front().metadataUsable);
+    CHECK(rows.front().diagnostic == "Recognition failed");
+    const NativeModClassifier invalid = [](const LocalModRecord &, std::string &hint) {
+        hint = std::string(65537, 'x');
+        return Error::success();
+    };
+    CHECK(!inspectRegisteredMods(registry, rows, {}, invalid));
+    CHECK(!rows.front().metadataUsable);
+    CHECK(registry.records().front().metadata.nativeName == "Native layout");
+}
+
+void testUnicodeFolderMetadata(const std::filesystem::path &tmp) {
+    const auto folder = tmp / std::filesystem::path(u8"mod-\u00e9-\u6c34");
+    std::filesystem::create_directories(folder);
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "", id));
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    if (rows.size() != 1) {
+        CHECK(rows.size() == 1);
+        return;
+    }
+    const std::string expected = "mod-\xc3\xa9-\xe6\xb0\xb4";
+    CHECK(rows.front().observed.name == expected);
+    CHECK(!refreshRegisteredModMetadata(registry, rows.front(), false));
+    CHECK(registry.records().front().metadata.folderName == expected);
+    CHECK(registry.records().front().metadata.displayName == expected);
 }
 
 } // namespace
@@ -346,4 +380,5 @@ static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
                                                                        {"registered metadata refresh", testRegisteredRefresh},
                                                                        {"registered storage protection", testRegisteredStorage},
                                                                        {"native classification", testNativeClassification},
+                                                                       {"Unicode folder metadata", testUnicodeFolderMetadata},
                                                                    });

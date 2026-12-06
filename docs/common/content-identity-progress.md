@@ -2595,6 +2595,16 @@ The hook is not an engine implementation; adapters must supply bounded
 read-only recognition and caller coordination. CI remains queued.
 Source, tests and ledger are published in one fast-forward commit.
 
+### R2 consolidated review: Unicode metadata and bounded inventory
+
+Use filesystem u8string for folder-derived descriptive metadata rather
+than locale-dependent narrow conversion, including explicit refresh.
+Protected-root collection uses a set for exact duplicate detection
+instead of quadratic repeated vector searches. Extend native classifier
+regression to error and oversized hint refusal, and add Unicode folder
+metadata refresh coverage. These are targeted corrections, not proof
+of full Unicode filesystem alias equivalence. CI remains unverified.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

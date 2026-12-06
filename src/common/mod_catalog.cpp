@@ -26,6 +26,11 @@ std::string trim(std::string_view value) {
     return std::string(value.substr(first, value.find_last_not_of(" \t\r") - first + 1));
 }
 
+std::string utf8FolderName(const std::filesystem::path &folder) {
+    const auto name = folder.filename().u8string();
+    return std::string(name.begin(), name.end());
+}
+
 std::string folderId(std::string_view name) {
     // Encode bytes rather than collapsing different folder names to one ID.
     const std::string lower = fs::toLower(name);
@@ -252,7 +257,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
             continue;
         ModInfo mod;
         mod.folder = it->path();
-        mod.name = mod.folder.filename().string();
+        mod.name = utf8FolderName(mod.folder);
         if (mod.name.starts_with("."))
             continue;
         if (!validContentName(mod.name) || mod.name.find('\\') != std::string::npos)
@@ -303,7 +308,7 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
         if (row.folderState == LocalModFolderState::kAvailable) {
             ModInfo observed;
             observed.folder = record.folder;
-            observed.name = record.folder.filename().string();
+            observed.name = utf8FolderName(record.folder);
             bool exhausted = false;
             if (Error e = inspectFolder(observed, remaining, limits.depth, exhausted, row.manifestPresent)) {
                 if (exhausted)
@@ -356,7 +361,7 @@ Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredM
     auto metadata = expected.record.metadata;
     metadata.displayName = expected.observed.name;
     metadata.version = expected.observed.version;
-    metadata.folderName = expected.record.folder.filename().string();
+    metadata.folderName = utf8FolderName(expected.record.folder);
     if (!expected.nativeName.empty())
         metadata.nativeName = expected.nativeName;
     return registry.reconcileMetadata(expected.record, expected.packageId, metadata, confirmPackageChange);
@@ -367,10 +372,11 @@ Error collectRegisteredProtectedRoots(const LocalModRegistry &registry,
     if (registry.records().size() > ModDiscoveryLimits{}.entries)
         return Error::fail("Registered protected inventory limit exceeded");
     auto next = out;
+    std::set<std::filesystem::path> seen(next.begin(), next.end());
     for (const auto &record : registry.records()) {
         if (!record.folder.is_absolute() || record.folder == record.folder.root_path())
             return Error::fail("Invalid registered protected root");
-        if (std::find(next.begin(), next.end(), record.folder) == next.end())
+        if (seen.insert(record.folder).second)
             next.push_back(record.folder);
     }
     out = std::move(next);
