@@ -376,6 +376,13 @@ void testNativeClassification(const std::filesystem::path &tmp) {
     CHECK(!inspectRegisteredMods(registry, rows, {}, invalid));
     CHECK(!rows.front().metadataUsable);
     CHECK(registry.records().front().metadata.nativeName == "Native layout");
+    const auto previous = rows;
+    const NativeModClassifier changed = [&](const LocalModRecord &, std::string &hint) {
+        hint = "Changed";
+        return registry.associateGame(id, "other");
+    };
+    CHECK(inspectRegisteredMods(registry, rows, {}, changed));
+    CHECK(rows == previous);
 }
 
 void testUnicodeFolderMetadata(const std::filesystem::path &tmp) {

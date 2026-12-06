@@ -2648,6 +2648,18 @@ Restore exact registry and observation equality after explicit game
 association in the discovery fixture. Further CI and full-branch
 formatting remain necessary; no acceptance claim.
 
+### R2.5 callback snapshot consistency
+
+Run 47687928073 at 07e15fa reproduced the four Windows storage
+assertion failures and style failure; no additional native fixture
+failure was reported. Run 47692582322 for the long-path correction
+was queued. Registered discovery now scans a stable copy of registry
+records and refuses publication if the live records differ at the
+end, including reentrant classifier changes. A synthetic classifier
+association mutation exercises unchanged output on refusal. This is
+not thread synchronization; callers must still coordinate registry
+access and classifiers must be read-only in production.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

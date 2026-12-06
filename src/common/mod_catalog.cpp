@@ -290,13 +290,14 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
         return Error::fail("Invalid mod discovery limits");
     if (registry.records().size() > limits.entries)
         return Error::fail("Registered mod discovery entry limit exceeded");
+    const auto records = registry.records();
     const auto diagnostics = registry.folderDiagnostics();
-    if (diagnostics.size() != registry.records().size())
+    if (diagnostics.size() != records.size())
         return Error::fail("Incomplete registered folder diagnostics");
-    size_t remaining = limits.entries - registry.records().size();
+    size_t remaining = limits.entries - records.size();
     std::vector<RegisteredModObservation> next;
-    for (size_t i = 0; i < registry.records().size(); ++i) {
-        const auto &record = registry.records()[i];
+    for (size_t i = 0; i < records.size(); ++i) {
+        const auto &record = records[i];
         const auto &diagnostic = diagnostics[i];
         if (record.id != diagnostic.id)
             return Error::fail("Mismatched registered folder diagnostic");
@@ -344,7 +345,7 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
         }
         next.push_back(std::move(row));
     }
-    if (registry.folderDiagnostics() != diagnostics)
+    if (registry.records() != records || registry.folderDiagnostics() != diagnostics)
         return Error::fail("Registered folder identity changed during discovery");
     std::sort(next.begin(), next.end(), [](const RegisteredModObservation &a, const RegisteredModObservation &b) {
         return a.record.id < b.record.id;
