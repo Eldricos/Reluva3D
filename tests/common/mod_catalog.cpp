@@ -66,6 +66,12 @@ void testCatalog(const std::filesystem::path &tmp) {
     CHECK(!discoverMods(root, mods));
     CHECK(mods.back().engine == "test");
     const auto previous = mods;
+    for (const auto *invalidUtf8 : {"\xc0\xaf", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xe2\x82", "\x80"}) {
+        std::ofstream(root / "Patch" / "Reluva.Mod.INI", std::ios::binary)
+            << "[mod]\nschema=1\nname=" << invalidUtf8 << "\n";
+        CHECK(discoverMods(root, mods));
+        CHECK(mods == previous);
+    }
     std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\nID=patch\nid=other\n";
     CHECK(discoverMods(root, mods));
     CHECK(mods == previous);
@@ -278,6 +284,15 @@ void testRegisteredStorage(const std::filesystem::path &tmp) {
     CHECK(prepareRegisteredContentPaths(data, id, id, "save", "cache", registry, {base}, paths));
     CHECK(paths.saves == previous && paths.settings == previous && paths.cache == previous);
     CHECK(!std::filesystem::exists(data / "content"));
+    const auto separate = tmp / "Separate";
+    std::filesystem::create_directory(separate);
+    CHECK(!prepareRegisteredProfileDirectory(separate, id, registry, {base}, profile));
+    CHECK(std::filesystem::is_directory(profile));
+    CHECK(!prepareRegisteredContentPaths(separate, id, id, "save", "cache", registry, {base}, paths));
+    CHECK(std::filesystem::is_directory(paths.saves));
+    CHECK(std::filesystem::is_directory(paths.settings));
+    CHECK(std::filesystem::is_directory(paths.cache));
+    CHECK(!std::filesystem::exists(folder));
 }
 
 } // namespace
