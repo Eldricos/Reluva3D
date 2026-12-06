@@ -2457,6 +2457,20 @@ identity checks, metadata provenance and refresh remain to review.
 Combined CI is pending; earlier R2.1 runs were cancelled as the branch
 advanced. No claim of verified R2 completion.
 
+### R2.2 aggregate publication consistency
+
+5558f0e distinguishes global entry exhaustion (whole operation fails,
+output unchanged) from per-folder depth or metadata failure (diagnostic
+row retained). Successful registered observations are sorted by local ID.
+d403b63 documents the contract and adds value equality. 1b9ff1c checks
+exact five-entry budget (three registered rows and two manifest files),
+four-entry refusal, insufficient row budget and unchanged observations,
+plus stable ordering. Combined CI remains pending.
+
+Remaining: directory identity rechecks, explicit metadata provenance,
+package mismatch/refresh policy, manifest encoding and required features,
+protected inventory integration. Discovery does not authorize launch.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
