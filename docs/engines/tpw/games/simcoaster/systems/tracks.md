@@ -17,9 +17,11 @@ You'll need to do so before the ride can be opened!" (`TAG_SYSTEM` 256,
 257); and the tips "When building go-kart and water ride tracks, you can
 drag over some existing track to make a crossroads, or drag over paths
 and lines to build bridges" and "you can press the Backspace key to
-undo sections which you have already placed" (`TOTD` 1, 4). The
-recording builds none, so how it all looks and works is guessed from
-these and the files.
+undo sections which you have already placed" (`TOTD` 1, 4). The first
+recording builds none; the second lays a go-kart track (`ch012` 3:58 to
+4:58) and a water track (12:42 to 13:48), which settle where the track
+meets its station and what it costs. The rest is guessed from the
+strings and the files.
 
 ## How it works
 
@@ -31,12 +33,16 @@ A ride's own settings (`rides/gokarts/Gokarts.sam`):
 |---|---|
 | `Bumper.WhichTrackType` | "0=no track, 1=car track, 2=water track"; the coasters and log flumes have 3 *(confirmed)* |
 | `Bumper.BumperType` | the cars: −4 "go karts", −5 "RIDETYPE_LOSTWORLD_WATERTRACK" |
-| `Bumper.NorthXAdjust`, `NorthYAdjust`, and East, South, West | "some constants to line up the Track sections with the rest of the co-ordinate system": (−2, 1), (1, 4), (4, 1), (1, −2) for all six |
+| `Bumper.NorthXAdjust`, `NorthYAdjust`, and East, South, West | "some constants to line up the Track sections with the rest of the co-ordinate system": (−2, 1), (1, 4), (4, 1), (1, −2) for all six: from the station's first cell, a block beside each of its four sides' middles |
 | `SupplementalMeshes[n].FileName` | the cars' models: the go-karts' `gk_blue.md2`, `gk_green.md2`, `gk_red.md2`, `gk_yell.md2`, the water rides' `wr_ring.md2` |
 | `Research.Type` | 5, "Has Track" |
 
 The general settings' `Costs.KartTrackCell` (40) and `WaterTrackCell`
-(50) are the track's cost; `ParkAward.GokartSpeed` (5, "just the longest
+(50) are the track's cost, each a block two cells square, not a cell:
+the price under the money, as a run is dragged, goes § 40, 120, 160,
+200, 320 for the karts' runs of 1, 3, 4, 5 and 8 blocks, and § 50,
+100, 200 for the water's 1, 2 and 4 (`ch012` 4:01 to 4:50, 13:12 to
+13:36) *(confirmed)*; `ParkAward.GokartSpeed` (5, "just the longest
 straight section of track at the moment") and `WaterLength` (50) its
 awards ([park-awards.md](park-awards.md)).
 
@@ -63,19 +69,32 @@ is four cells square (`gokarts.MD2`'s `base4x4`).
 
 ### Laying it
 
-Reluva's rules, all guessed: a track is a run of blocks two cells
-square, the first beside the station where `Bumper.NorthXAdjust` and
-`NorthYAdjust` put it from the station's first cell, turned as the
-station is. That's the middle of its west side unturned, so it runs
-along that side, north and south. From there the player clicks: each
-click lays a straight run of blocks to the one clicked, each block's
-four cells bare land, at `KartTrackCell` or `WaterTrackCell` a block. A
-run never turns back on itself, nor turns where the track crosses
-itself. It may cross the track straight across a straight, making a
-crossing, but not stop on one. The track is whole when a run comes back
-into the first block going the way the track left it; then the ride can
-run. Backspace, or "Delete a section of track", takes up the last block,
-for nothing back.
+The station comes with a stub of track on each of two opposite sides,
+a block each, its track running through it *(confirmed)*: the go-karts'
+station placed with a stub either side of it, the track laid out of
+the right one as seen, round, and into the left one, which made it whole
+(`ch012` 4:33 to 4:54); the water ride's the same (12:42). The player
+drags a run from the track's end to where it's let go, lit blue as it
+goes and red where it can't be laid, and the price under the money
+(4:58) *(confirmed)*. A run turns where it's drawn round a corner, a
+quarter circle (4:36); the track may cross itself (4:19, 13:42)
+*(confirmed)*.
+
+Reluva's rules, the rest guessed: the stubs are where
+`Bumper.NorthXAdjust` and `NorthYAdjust`, and `SouthXAdjust` and
+`SouthYAdjust`, put them from the station's first cell, turned as the
+station is: the middles of its west and east sides unturned, its queue
+on its south. Both come free with the station. The track starts from
+the west one, and its first run goes straight on out, away from the
+station. From there the player clicks: each click lays a straight run
+of blocks to the one clicked, each block's four cells bare land, at
+`KartTrackCell` or `WaterTrackCell` a block. A run never turns back on
+itself, nor turns where the track crosses itself. It may cross the
+track straight across a straight, making a crossing, but not stop on
+one. The track is whole when a run comes into the other stub going
+towards the station; then the ride can run. Backspace, or "Delete a
+section of track", takes up the last block, for nothing back; never a
+stub.
 
 "Drag over paths and lines to build bridges. You can also drag paths
 and lines under existing track, and bridges will be built" (`TOTD` 1):
@@ -99,8 +118,8 @@ The station's script waits on `BUMP 5`, the track valid, before it lets
 anyone on (`Gokarts.RSE`, [script-instructions.md](script-instructions.md)).
 While it's not whole, the ride stands waiting. Its riders' cars go round
 the track, one a rider, spaced along it, through the middles of the
-sides its blocks meet at, at 30 units a second for the karts and 12 for
-the boats, each facing the way it goes (a kart's front is its model's
+sides its blocks meet at, and through the station from the last stub
+to the first, at 30 units a second for the karts and 12 for the boats, each facing the way it goes (a kart's front is its model's
 −z).
 
 ### Add-ons
@@ -126,10 +145,10 @@ them.
 
 ## In Reluva
 
-`Park::layTrack`, `undoTrack`, `trackStart`, `trackComplete`,
+`Park::layTrack`, `undoTrack`, `trackStart`, `trackEnd`, `trackComplete`,
 `trackPieces` and `trackCircuit` (`src/engines/tpw/park/tracks.cpp`);
 a track's cells are `Ground::kTrack`, and go with the ride when it's
-taken down. The track a block at a time, `TrackModel`: the first block
+taken down. The track a block at a time, `TrackModel`: the stubs
 `M` (go-karts) or `S` (water), straights `S`, bends `B`, crossings `X`,
 an unfinished track's end `Q`, and bridges `H`, `H_U`, `H_A`, `H_D`. `ParkScreen` draws the pieces and
 the cars, and tells each ride's script whether its track's whole.
@@ -137,11 +156,11 @@ The prebuilt park's waterwheel has no track in the game's save
 ([tpws.md](../formats/tpws.md#the-records)): once it's activated, its
 track's laid as any ride's, and its letter comes a day after. `reluva-tool tpw track-shot <game folder>
 <world folder> <out.png> [seconds] [-water]` places a world's go-kart
-ride, or water ride, lays a loop of eight blocks beside it, and draws
-it; with `-bridge`, a longer loop over a band of path, bridged; with
-`-addon`, a longer loop with the ride's first add-on, its research taken
-as done. The unit tests (`tpw.unit.park`) lay a go-kart track that crosses
-itself, refuse the wrong runs, take a block up, and take the ride down;
+ride, or water ride, lays a loop of track round it from stub to stub,
+and draws it; with `-bridge`, over a band of path, bridged; with
+`-addon`, with the ride's first add-on, its research taken as done. The unit tests (`tpw.unit.park`) lay a go-kart track that crosses
+itself, refuse the wrong runs, take a block up, undo and close it again
+at its stub, and take the ride down;
 offer its jump for research, and once it's done place it; and bridge a
 path, and lay path under the track.
 
@@ -153,15 +172,17 @@ path, and lay path under the track.
   `TOTD`; the go-karts' script.
 - **How it was checked:** `track-shot` in Land of Invention and Polar
   Zone, the pieces meeting edge to edge round the loop, the cars on the
-  floor and in the water.
+  floor and in the water; the second recording's track laying (`ch012`
+  3:58 to 4:58, 12:42 to 13:48), frame by frame, its prices under the
+  money and its look beside `track-shot`'s: the walls dark with green
+  panels, the bends round, the water's edges orange.
 
 ## Open questions
 
-- Everything about the game's own way of laying it: the grid, where the
-  track meets the station, whether it starts and ends there, what each
-  of `NorthXAdjust` and the others is for, and the piece models' uses
-  (`M`, `B2`, `X2`, `Q`).
-- What a block costs: a cell, or the piece.
+- The game's grid for the track; which stub it can start from, and
+  whether either will do; which sides of a turned station get the
+  stubs; the piece models' uses (`M`, `B2`, `X2`, `Q`).
+- Whether the stubs cost anything.
 - Whether the game's bridges need the track straight, and how its ramps
   go on a bridge of one block.
 - The cars: how many, how fast, their riders, and what `BUMP`'s other

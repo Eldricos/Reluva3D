@@ -140,6 +140,8 @@ Error Attractions::load(const SearchSet &files, const std::string &folder) {
             a.trackType = int(own.number("Bumper.WhichTrackType", 0));
             a.trackJoinX = int(own.number("Bumper.NorthXAdjust", 0));
             a.trackJoinY = int(own.number("Bumper.NorthYAdjust", 0));
+            a.trackEndX = int(own.number("Bumper.SouthXAdjust", 0));
+            a.trackEndY = int(own.number("Bumper.SouthYAdjust", 0));
             for (int n = 0; n < kMostVehicles; ++n)
                 if (const std::string file = own.text("SupplementalMeshes[" + std::to_string(n) + "].FileName", "");
                     !file.empty())

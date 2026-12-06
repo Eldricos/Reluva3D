@@ -46,11 +46,22 @@ park opens and on the first of each season's first month.
 
 ### How it looks
 
-Over the screen, rain falls in slanting streaks, more in a storm (its
-most `WeatherEffects.MaxRaindrops`, 600); a storm's lightning, the bolt
-of `lightning.tga`, flashes now and then, lighting the sky; snow drifts
-down, each flake one of the four of `snow.tga`. How many, how fast and
-how often are guessed.
+The weather shows in the HUD, an icon left of the compass, at (487, 6),
+64 square at 640 × 480: `ui/heatwave.MD2`, whose four meshes are a
+heatwave's sun, rain's cloud, snow and a storm's (`heatwave`, `rain`,
+`snow`, `storm`). The second recording's rain shows the cloud with its
+drops from March to the end of May 2003, and nothing once it's fine in
+June (`ch013` 64:20 to 70:40) *(confirmed)*; the others' icons, by
+their meshes' names, *(inferred)*.
+
+Nothing falls over that rain *(confirmed)*: not a streak in six minutes
+of it, over the park seen from above, at the "High" graphics quality,
+nor is the park darkened (`ch013` 64:20 to 70:10). Whether it falls
+seen nearer the ground, or in a storm, isn't seen. Reluva draws none in
+rain; over a storm, slanting streaks (`WeatherEffects.MaxRaindrops`,
+600) and a lightning bolt of `lightning.tga` now and then, lighting the
+sky; over snow, flakes drifting down, each one of the four of
+`snow.tga` *(guessed)*.
 
 ## In Reluva
 
@@ -67,14 +78,16 @@ fine summer.
 - **Where the facts come from:** the worlds' and general settings, and
   their comments; the weather's pictures.
 - **How it was checked:** `park-shot` in each weather; the seasons
-  against the second recording's spring of rain.
+  against the second recording's spring of rain; `park-shot -weather
+  rain`'s icon beside `ch013` 65:00, within a pixel or two.
 
 ## Open questions
 
 - Whether a season's weather is ever rolled again within it, and how
   fast it changes (`Weather.SpeedOfChange`); `WeatherEffects`' qualities,
   lightning countdown and thunder.
-- How the game draws rain, snow and lightning: in the world or on the
-  screen, with what of the pictures (`Raindrop.tga` has no alpha).
+- Whether the game draws rain, snow and lightning at all, and if so
+  when: nearer the ground, in a storm, at other graphics qualities; and
+  with what of the pictures (`Raindrop.tga` has no alpha).
 - Heatwaves' look; balloons given up for umbrellas
   (`DiscardBalloonPctModifier`); shelter (`UsageInfo.ISIndoors`).

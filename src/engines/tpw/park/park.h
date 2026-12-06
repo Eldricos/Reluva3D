@@ -900,9 +900,15 @@ public:
     /**
      * A track ride's first block, beside it: its settings'
      * Bumper.NorthXAdjust and NorthYAdjust from its first cell, turned as
-     * it is. The track leaves it and comes back to it along its side.
+     * it is. The track leaves it straight out from the ride.
      */
     Cell trackStart(size_t object) const;
+    /**
+     * A track ride's last block, on its side opposite the first:
+     * Bumper.SouthXAdjust and SouthYAdjust. Laid with the ride; the track
+     * comes back into it straight towards the ride.
+     */
+    Cell trackEnd(size_t object) const;
     /** Whether a track ride's track is a whole circuit, and the ride can run (its script's BUMP 5). */
     bool trackComplete(size_t object) const;
     /** What laying track came to. */
@@ -916,10 +922,10 @@ public:
     /**
      * Lays track from a track ride's track's end (its first block, to
      * begin with) in a straight line to the block holding `to`, a block at
-     * a time, each Costs.KartTrackCell or WaterTrackCell (guessed): so far
-     * as each block's cells are bare land, or the track itself crossed
-     * straight across. Coming back into its first block along its side
-     * closes it. See docs/engines/tpw/games/simcoaster/systems/tracks.md.
+     * a time, each Costs.KartTrackCell or WaterTrackCell: so far as each
+     * block's cells are bare land, or the track itself crossed straight
+     * across. Coming into its last block towards the ride closes it. See
+     * docs/engines/tpw/games/simcoaster/systems/tracks.md.
      */
     TrackLaying layTrack(size_t object, const Cell &to);
     /** Takes up a track's last block, as Backspace does (TOTD 4); nothing paid back (guessed). */
@@ -1408,7 +1414,10 @@ private:
     bool bridgeable(const Cell &cell) const;
     /** What a cell's ground goes back to as what's on it's taken up: the track over it, or bare land. */
     Ground bare(const Cell &cell) const;
-    bool trackAlongY(size_t object) const;
+    /** A track ride's block beside it, `x` and `y` from its first cell, turned as it is. */
+    Cell trackBlock(size_t object, int x, int y) const;
+    /** Lays a track ride's two ends, its first block and its last, for nothing, if they're not yet. */
+    void layTrackEnds(size_t object);
     void trackDay();
     /** The longest straight of any whole go-kart track, in blocks; a whole water track's length, in cells. */
     int longestKartStraight() const;

@@ -177,6 +177,7 @@ int Park::place(int id, int price, const std::vector<std::string> &shape, bool h
     // A special ride stands closed till it's activated.
     if (const Attractions::Attraction *a = _attractions.find(id); a && a->special)
         _objects.back().active = _objects.back().open = false;
+    layTrackEnds(_objects.size() - 1);
     if (!hasQueue || !f.hasEntrance) {
         linkQueue(_objects.size() - 1, f);
         return -1;

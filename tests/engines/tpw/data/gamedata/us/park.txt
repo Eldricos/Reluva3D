@@ -2,7 +2,7 @@ park: 0ee1bd0d46b9709d | park: 1130 screens shown, left at 45200 ms, 7.Jan.00, c
 signs: b9711d1bcc81162e | 26 signs lettered
 signs.png: 232fb4239b2367ad
 flyin: 27329cff96fb04dd | frame 330 of 500: eye 477.8, 31.3, 11.3, looking -0.00, 1.00, -0.07
-saving: f2f4f12f6b5dec13 | saved: levels/science, day 15, 39280 bytes of park, 12 of screen, the same as saved, the same 60 s on, 13 visitors, 14 objects, cash 50385, md5 781548112165ddcf6acbed5ef99ce73c
+saving: 505cd4b1f07d9581 | saved: levels/science, day 15, 39280 bytes of park, 12 of screen, the same as saved, the same 60 s on, 13 visitors, 14 objects, cash 50385, md5 7cfd23e7922107ec6e7a491437a13d40
 flyin.png: cc392eb5d22e273b
 ride: 1ef111e726cf6ac0 | riding object 4 (1101): eye 456.4, 272.7, 15.2, looking 0.00, 1.00, -0.02
 ride.png: f9b47e2278bfeab1

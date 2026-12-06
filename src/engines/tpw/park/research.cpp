@@ -108,6 +108,8 @@ void Park::remove(size_t object, bool sell) {
         for (const Cell &c : footprint(a->shape, gone.at, gone.angle).cells)
             if (ground(c) == Ground::kTaken)
                 _ground[size_t(c.y) * size_t(_mapWidth) + size_t(c.x)] = Ground::kOpen;
+    if (hasTrack(object) && !gone.trackClosed)
+        freeTrackBlock(trackEnd(object));
     _objects[object].track.clear();
     for (const Cell &block : gone.track)
         freeTrackBlock(block);

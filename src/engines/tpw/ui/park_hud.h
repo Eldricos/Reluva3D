@@ -63,6 +63,11 @@ public:
          * postcard below it, on a short bar (second recording, ch006 3:28).
          */
         bool riding = false;
+        /**
+         * The weather's icon left of the compass, `heatwave`'s mesh: 0
+         * a heatwave, 1 rain, 2 snow, 3 a storm; −1, fine, none.
+         */
+        int weather = -1;
     };
     /** Where the pointer's button is while riding. */
     static ScreenRect ridingPointerRect();
@@ -152,6 +157,7 @@ private:
     LoadedModel _compassDial;
     std::array<LoadedModel, kCompassButtons> _compass;
     LoadedModel _dateBox;
+    LoadedModel _weather;
     LoadedModel _toolBar;
     std::array<LoadedModel, kTools> _tools;
     LoadedModel _gizmoBar;

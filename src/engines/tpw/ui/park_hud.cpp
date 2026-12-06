@@ -40,6 +40,9 @@ constexpr ScreenRect kCompass{553, 7, 80, 80};
 constexpr ScreenRect kDial{569, 23, 48, 48};
 constexpr ScreenRect kDateBox{554, 89, 80, 32};
 constexpr ScreenRect kDateField{566, 97, 60, 16};
+// The rain's cloud over the park through the second recording's spring of
+// rain (ch013 64:20 to 70:10), gone in June.
+constexpr ScreenRect kWeatherIcon{487, 6, 64, 64};
 constexpr ScreenRect kToolBar{7, 249, 48, 218};
 constexpr ScreenRect kGizmoBar{163, 436, 360, 13};
 // The bar cut to the last two buttons' height, its ends as rounded.
@@ -123,7 +126,7 @@ constexpr std::array<const char *, ParkHud::kCompassButtons> kCompassModels{
 Error ParkHud::load(const SearchSet &files) {
     if (Error err = _tip.load(files))
         return err;
-    std::array<std::pair<LoadedModel *, const char *>, 10> singles{{
+    std::array<std::pair<LoadedModel *, const char *>, 11> singles{{
         {&_menuPanel, "ui/!f_plain.MD2"},
         {&_menuTail, "ui/gizmojoin.MD2"},
         {&_gauge, "ui/happyguage.MD2"},
@@ -131,6 +134,7 @@ Error ParkHud::load(const SearchSet &files) {
         {&_compassPlate, "ui/comp.MD2"},
         {&_compassDial, "ui/compgizn.MD2"},
         {&_dateBox, "ui/datebox.MD2"},
+        {&_weather, "ui/heatwave.MD2"},
         {&_toolBar, "ui/toolbox.MD2"},
         {&_gizmoBar, "ui/gizmo.MD2"},
         {&_help, "ui/b_help.MD2"},
@@ -365,6 +369,8 @@ void ParkHud::draw(Surface &screen, const View &view) const {
     }
     drawUiMesh(screen, _compassDial, 0, kDial);
     drawUiMesh(screen, _dateBox, 0, kDateBox);
+    if (view.weather >= 0)
+        drawUiMesh(screen, _weather, size_t(view.weather), kWeatherIcon);
 
     drawUiMesh(screen, _toolBar, 0, kToolBar);
     for (size_t i = 0; i < kTools; ++i)

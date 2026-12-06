@@ -34,7 +34,7 @@ bytes), then its bytes; texts are UTF-8.
 
 ### The park's state
 
-Its version (4 bytes, 14), then each field the park keeps in turn, as
+Its version (4 bytes, 15), then each field the park keeps in turn, as
 `Park::ioState` lists them: the missions' progress, golden tickets and
 rank; the money, the accounts, the visitors' counts and the figures kept
 at each month's end (visitors in, visitors to date, points), the loans

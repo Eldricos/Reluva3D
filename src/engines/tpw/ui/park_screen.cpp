@@ -276,8 +276,10 @@ constexpr float kUmbrellaBelow = 4.25f;
 constexpr int kHeadTilts = 7;
 constexpr int kHeadHeadings = 8;
 // Weather on the screen: so many raindrops, so long, falling so fast and
-// slanting so (WeatherEffects.MaxRaindrops in a storm, half in rain);
-// snowflakes; a lightning flash so often, so long (all guessed but the most).
+// slanting so (WeatherEffects.MaxRaindrops in a storm); snowflakes; a
+// lightning flash so often, so long (all guessed but the most). Rain alone
+// shows none: the second recording's spring of rain falls nowhere on the
+// screen, only its icon in the HUD (ch013 64:20 to 70:10).
 constexpr int kStormDrops = 600;
 constexpr int kDropLength = 18;
 constexpr float kDropPixelsPerSecond = 700;
@@ -289,6 +291,24 @@ constexpr uint64_t kLightningEveryMillis = 7000;
 constexpr uint64_t kLightningMillis = 250;
 constexpr Color kRainColour{170, 190, 230};
 constexpr int kRainAlpha = 170;
+
+// The HUD's icon of the weather, `heatwave`'s meshes: a heatwave, rain,
+// snow, a storm.
+int weatherIcon(Park::Weather weather) {
+    switch (weather) {
+    case Park::Weather::kHeatwave:
+        return 0;
+    case Park::Weather::kRain:
+        return 1;
+    case Park::Weather::kSnow:
+        return 2;
+    case Park::Weather::kStorm:
+        return 3;
+    case Park::Weather::kFine:
+        break;
+    }
+    return -1;
+}
 constexpr size_t kWalkAnimation = 1;
 constexpr size_t kStandAnimation = 0;
 // A janitor sweeping up: the handyman's fifth animation, a frame this often.
@@ -1551,8 +1571,8 @@ void ParkScreen::drawVisitors(Surface &screen, const soft3d::Rasterizer &rasteri
         }
 }
 
-// The weather over the park, on the screen: rain falling in streaks, a
-// storm's more, with lightning now and then; snow drifting down. Each
+// The weather over the park, on the screen: a storm's rain falling in
+// streaks, with lightning now and then; snow drifting down. Each
 // drop and flake by its number, so the same at the same time.
 void ParkScreen::drawWeather(Surface &screen, const Park &park) const {
     const Park::Weather weather = park.weather();
@@ -1572,8 +1592,8 @@ void ParkScreen::drawWeather(Surface &screen, const Park &park) const {
         p[1] = uint8_t((c.g * alpha + p[1] * (255 - alpha)) / 255);
         p[2] = uint8_t((c.b * alpha + p[2] * (255 - alpha)) / 255);
     };
-    if (weather == Park::Weather::kRain || weather == Park::Weather::kStorm) {
-        const int drops = weather == Park::Weather::kStorm ? kStormDrops : kStormDrops / 2;
+    if (weather == Park::Weather::kStorm) {
+        const int drops = kStormDrops;
         const int fall = screen.h + kDropLength;
         for (int i = 0; i < drops; ++i) {
             const uint32_t h = hash(uint32_t(i));
@@ -1681,6 +1701,7 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
     if (_furnitureRead) {
         ParkHud::View hudView;
         hudView.mood = park.mood();
+        hudView.weather = weatherIcon(park.weather());
         hudView.canZoomIn = camera.distance > kNearest;
         hudView.canZoomOut = camera.distance < kFarthest;
         hudView.unread = int(std::count_if(_inbox.begin(), _inbox.end(),

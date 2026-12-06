@@ -1595,10 +1595,11 @@ void testLand(const std::filesystem::path &tmp) {
     CHECK(later.owns({7, 0}) && later.owns({0, 0}));
 }
 
-// A go-kart track laid from beside its station: the first run only along
-// its side; north, east, then west straight across its own track, south
-// and east, and back north into its first block, which closes it. Its
-// pieces, its way round, its cost and its longest straight.
+// A go-kart track laid from the stub on its station's west side: the
+// first run only straight out west; north, east, south, then west
+// straight across its own track, south, east, and north, and west into
+// the stub on the station's east side, which closes it. Its pieces, its
+// way round, its cost and its longest straight.
 void testTracks(const std::filesystem::path &tmp) {
     const std::filesystem::path data = tmp / "game" / "Data";
     writeText(data / "levels" / "Standard.sam",
@@ -1609,6 +1610,7 @@ void testTracks(const std::filesystem::path &tmp) {
     writeText(world / "rides" / "gokarts" / "gokarts.sam",
               "Info.Id 1150\r\nInfo.Shape\r\n---\r\n****\r\n****\r\n****\r\n*2N*\r\n---\r\n"
               "Bumper.WhichTrackType 1\r\nBumper.NorthXAdjust -2\r\nBumper.NorthYAdjust 1\r\n"
+              "Bumper.SouthXAdjust 4\r\nBumper.SouthYAdjust 1\r\n"
               "UsageInfo.ExcitementLevel 50\r\n"
               "SupplementalMeshes[0].FileName \"gk_blue.md2\"\r\n");
     writeText(world / "upgrades" / "dr_jump" / "dr_jump.sam",
@@ -1629,25 +1631,36 @@ void testTracks(const std::filesystem::path &tmp) {
     CHECK(park.place(1150, 0, karts->shape, true, {8, 8}, 0) >= 0);
     CHECK(park.hasTrack(0) && !park.trackComplete(0));
     const Park::Cell start = park.trackStart(0);
-    CHECK(start.x == 6 && start.y == 9);
+    const Park::Cell last = park.trackEnd(0);
+    CHECK(start.x == 6 && start.y == 9 && last.x == 12 && last.y == 9);
+    // Both ends laid with the station, for nothing.
+    CHECK(park.objects()[0].track.size() == 1 && park.ground({13, 10}) == Park::Ground::kTrack);
     const int cash = park.cash();
-    CHECK(park.layTrack(0, {2, 9}) == Park::TrackLaying::kNotInLine);
-    CHECK(park.layTrack(0, {6, 3}) == Park::TrackLaying::kLaid && park.objects()[0].track.size() == 4);
-    CHECK(park.ground({6, 9}) == Park::Ground::kTrack && park.ground({7, 4}) == Park::Ground::kTrack);
-    CHECK(park.layTrack(0, {6, 9}) == Park::TrackLaying::kNotInLine);
-    CHECK(park.layTrack(0, {11, 4}) == Park::TrackLaying::kLaid);
-    CHECK(park.layTrack(0, {10, 5}) == Park::TrackLaying::kLaid);
-    // Across its own straight at (6, 5), but not to stop on it.
-    CHECK(park.layTrack(0, {6, 5}) == Park::TrackLaying::kBlocked && park.objects()[0].track.size() == 8);
-    CHECK(park.undoTrack(0) && park.objects()[0].track.size() == 7 && park.ground({8, 5}) == Park::Ground::kOpen);
-    CHECK(park.layTrack(0, {4, 5}) == Park::TrackLaying::kLaid && park.objects()[0].track.size() == 10);
-    CHECK(park.layTrack(0, {4, 11}) == Park::TrackLaying::kLaid);
-    CHECK(park.layTrack(0, {6, 11}) == Park::TrackLaying::kLaid);
-    CHECK(park.layTrack(0, {6, 9}) == Park::TrackLaying::kClosed && park.trackComplete(0));
+    CHECK(park.layTrack(0, {6, 3}) == Park::TrackLaying::kNotInLine);
+    CHECK(park.layTrack(0, {4, 9}) == Park::TrackLaying::kLaid && park.objects()[0].track.size() == 2);
+    CHECK(park.layTrack(0, {4, 1}) == Park::TrackLaying::kLaid && park.objects()[0].track.size() == 6);
+    CHECK(park.ground({4, 9}) == Park::Ground::kTrack && park.ground({5, 2}) == Park::Ground::kTrack);
+    CHECK(park.layTrack(0, {4, 9}) == Park::TrackLaying::kNotInLine);
+    CHECK(park.layTrack(0, {8, 1}) == Park::TrackLaying::kLaid);
+    CHECK(park.layTrack(0, {8, 5}) == Park::TrackLaying::kLaid);
+    // Across its own straight at (4, 5), but not to stop on it.
+    CHECK(park.layTrack(0, {4, 5}) == Park::TrackLaying::kBlocked && park.objects()[0].track.size() == 11);
+    CHECK(park.undoTrack(0) && park.objects()[0].track.size() == 10 && park.ground({6, 5}) == Park::Ground::kOpen);
+    CHECK(park.layTrack(0, {2, 5}) == Park::TrackLaying::kLaid && park.objects()[0].track.size() == 13);
+    CHECK(park.layTrack(0, {2, 13}) == Park::TrackLaying::kLaid);
+    CHECK(park.layTrack(0, {14, 13}) == Park::TrackLaying::kLaid);
+    // Into the east stub only going west, towards the station.
+    CHECK(park.layTrack(0, {12, 13}) == Park::TrackLaying::kNotInLine);
+    CHECK(park.layTrack(0, {14, 9}) == Park::TrackLaying::kLaid);
+    CHECK(park.layTrack(0, {12, 9}) == Park::TrackLaying::kClosed && park.trackComplete(0));
     const std::vector<Park::Cell> &track = park.objects()[0].track;
-    CHECK(track.size() == 14);
-    // 13 blocks laid, the crossing not paid for again; the one taken up not paid back.
-    CHECK(park.cash() == cash - 14 * 40);
+    CHECK(track.size() == 26);
+    // 24 blocks laid, the crossing not paid for again; the one taken up not
+    // paid back; the ends nothing.
+    CHECK(park.cash() == cash - 24 * 40);
+    // Undone, it's open again at the stub, which stays.
+    CHECK(park.undoTrack(0) && !park.trackComplete(0) && park.ground({12, 9}) == Park::Ground::kTrack);
+    CHECK(park.layTrack(0, {12, 9}) == Park::TrackLaying::kClosed && track.size() == 26);
 
     int starts = 0;
     int crossings = 0;
@@ -1656,14 +1669,16 @@ void testTracks(const std::filesystem::path &tmp) {
         starts += p.model == Park::TrackModel::kStart;
         crossings += p.model == Park::TrackModel::kCrossing;
         bends += p.model == Park::TrackModel::kBend;
-        if (p.at.x == 6 && p.at.y == 3)
-            CHECK(p.model == Park::TrackModel::kBend && p.angle == 0);
+        if (p.at.x == 4 && p.at.y == 1)
+            CHECK(p.model == Park::TrackModel::kBend);
+        if (p.model == Park::TrackModel::kStart)
+            CHECK(p.angle == 90);
     }
-    CHECK(starts == 1 && crossings == 1 && bends == 6);
-    CHECK(park.trackCircuit(0).size() == 14);
-    CHECK(park.awards()[size_t(Park::Award::kFastestGokart)].value == 4);
+    CHECK(starts == 2 && crossings == 1 && bends == 8);
+    CHECK(park.trackCircuit(0).size() == 26);
+    CHECK(park.awards()[size_t(Park::Award::kFastestGokart)].value == 6);
 
-    // A jump over the west side's straight, once it's researched, a ride
+    // A jump over the south side's straight, once it's researched, a ride
     // upgrade; not across the crossing.
     const std::vector<Park::Project> projects = park.projectChoices();
     CHECK(park.addOnsFor(0).empty() && projects.size() == 1 && projects[0].kind == Park::ProjectKind::kUpgrade &&
@@ -1673,15 +1688,21 @@ void testTracks(const std::filesystem::path &tmp) {
     CHECK(!park.attractions().find(1505)->available);
     const int before = park.cash();
     const int exciting = park.excitementOf(0);
-    CHECK(!park.buyAddOn(0, 1505, {6, 7}) && park.buyAddOn(0, 1505, {4, 7}) && park.cash() == before - 800);
-    CHECK(!park.buyAddOn(0, 1505, {4, 9}));
+    CHECK(!park.buyAddOn(0, 1505, {4, 3}) && park.buyAddOn(0, 1505, {6, 13}) && park.cash() == before - 800);
+    CHECK(!park.buyAddOn(0, 1505, {8, 13}));
     const std::vector<Park::AddOnPiece> addOns = park.addOnPieces(0);
-    CHECK(addOns.size() == 1 && addOns[0].middle.x == 5 && addOns[0].middle.y == 9 && addOns[0].angle == 0);
-    CHECK(park.trackPieces(0).size() == 11);
+    CHECK(addOns.size() == 1 && addOns[0].middle.x == 8 && addOns[0].middle.y == 14);
+    CHECK(park.trackPieces(0).size() == 23);
     CHECK(exciting == 50 && park.excitementOf(0) == 60);
 
-    // Another without its track has a letter saying so the next day, once.
-    CHECK(park.place(1150, 0, karts->shape, true, {12, 12}, 0) >= 0);
+    // Taken down, its track goes with it.
+    park.remove(0, false);
+    CHECK(park.ground({4, 5}) == Park::Ground::kOpen && park.ground({12, 9}) == Park::Ground::kOpen);
+    CHECK(park.ground({6, 9}) == Park::Ground::kOpen);
+
+    // Another without its track has a letter saying so the next day, once;
+    // taken down, its stubs go with it.
+    CHECK(park.place(1150, 0, karts->shape, true, {8, 8}, 0) >= 0);
     park.takeMessages();
     int letters = 0;
     for (int d = 0; d < 3; ++d) {
@@ -1690,32 +1711,33 @@ void testTracks(const std::filesystem::path &tmp) {
             letters += m.title == 256 && m.text == 257;
     }
     CHECK(letters == 1);
-
-    // Taken down, its track goes with it.
     park.remove(0, false);
-    CHECK(park.ground({6, 9}) == Park::Ground::kOpen && park.ground({6, 5}) == Park::Ground::kOpen);
+    CHECK(park.ground({12, 9}) == Park::Ground::kOpen && park.ground({6, 9}) == Park::Ground::kOpen);
 
-    // Bridges: track over a path, which stays, not stopping on it; path
-    // laid under a straight; a ramp up and one down; taken up, the path
-    // leaves the track.
+    // Bridges: track over a band of path, which stays, not stopping on it;
+    // a ramp up and one down; path laid under a straight; taken up, the
+    // path leaves the track.
     Park bridges;
     CHECK(!bridges.load(files, "levels/science", 0));
     bridges.setParkOpen(true);
     CHECK(bridges.place(1150, 0, karts->shape, true, {8, 8}, 0) >= 0);
-    CHECK(bridges.buildPath(Park::pathRun({0, 5}, {5, 5})) == 6);
-    bridges.buildPath(Park::pathRun({6, 5}, {7, 5}));
-    CHECK(bridges.layTrack(0, {6, 5}) == Park::TrackLaying::kBlocked && bridges.objects()[0].track.size() == 2);
-    CHECK(bridges.layTrack(0, {6, 3}) == Park::TrackLaying::kLaid && bridges.objects()[0].track.size() == 4);
-    CHECK(bridges.isPath({6, 5}) && bridges.ground({6, 6}) == Park::Ground::kTrack);
-    CHECK(bridges.buildPath(Park::pathRun({4, 7}, {7, 7})) == 4 && bridges.isPath({7, 7}));
+    for (int x = 2; x < 6; ++x)
+        CHECK(bridges.buildPath(Park::pathRun({x, 6}, {x, 13})) == 8);
+    CHECK(bridges.layTrack(0, {2, 9}) == Park::TrackLaying::kBlocked && bridges.objects()[0].track.size() == 2);
+    CHECK(bridges.layTrack(0, {0, 9}) == Park::TrackLaying::kLaid && bridges.objects()[0].track.size() == 4);
+    CHECK(bridges.isPath({4, 9}) && bridges.isPath({3, 10}));
     std::vector<Park::TrackModel> models;
     for (const Park::TrackPiece &p : bridges.trackPieces(0))
         models.push_back(p.model);
-    CHECK((models == std::vector<Park::TrackModel>{Park::TrackModel::kStart, Park::TrackModel::kRampUp,
-                                                   Park::TrackModel::kRampDown, Park::TrackModel::kEnd}));
-    CHECK(bridges.removePath({6, 7}) && bridges.ground({6, 7}) == Park::Ground::kTrack);
-    // Not under the track's first block, nor its end.
-    CHECK(bridges.buildPath({{6, 10}, {6, 3}}) == 0);
+    CHECK((models == std::vector<Park::TrackModel>{Park::TrackModel::kStart, Park::TrackModel::kStart,
+                                                   Park::TrackModel::kRampUp, Park::TrackModel::kRampDown,
+                                                   Park::TrackModel::kEnd}));
+    CHECK(bridges.layTrack(0, {0, 1}) == Park::TrackLaying::kLaid);
+    CHECK(bridges.buildPath(Park::pathRun({0, 5}, {1, 5})) == 2 && bridges.isPath({1, 5}));
+    CHECK(bridges.removePath({0, 5}) && bridges.ground({0, 5}) == Park::Ground::kTrack);
+    // Not under the track's ends.
+    CHECK(bridges.buildPath(Park::pathRun({6, 9}, {7, 9})) == 0);
+    CHECK(bridges.buildPath(Park::pathRun({12, 9}, {13, 9})) == 0);
 }
 
 // A ride's sliders: its speed, capacity and duration from its level, set

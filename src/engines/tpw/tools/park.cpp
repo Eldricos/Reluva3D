@@ -631,7 +631,6 @@ int cmdTrackShot(int argc, char **argv) {
         bridge = bridge || std::string(argv[i]) == "-bridge";
         addOn = addOn || std::string(argv[i]) == "-addon";
     }
-    const bool longer = bridge || addOn;
     const reluva::tpw::Attractions::Attraction *ride = nullptr;
     for (const reluva::tpw::Attractions::Attraction &a : park.attractions().all())
         if (a.trackType == (water ? 2 : 1))
@@ -641,19 +640,19 @@ int cmdTrackShot(int argc, char **argv) {
         return 1;
     }
     using Cell = reluva::tpw::Park::Cell;
-    // From beside the ride: north a block, west two, south two, east two,
-    // and north back in. With -bridge, west three and south three, over a
-    // band of path four cells wide laid first across its west side.
-    const std::vector<Cell> legs = longer ? std::vector<Cell>{{0, -2}, {-6, -2}, {-6, 4}, {0, 4}, {0, 0}}
-                                          : std::vector<Cell>{{0, -2}, {-4, -2}, {-4, 2}, {0, 2}, {0, 0}};
-    const int west = longer ? 10 : 6;
-    const int south = longer ? 7 : 4;
+    // Out of the stub west of the ride a block, north two, east past the
+    // ride, south two and west into the stub east of it. With -bridge,
+    // over a band of path four cells wide laid first across its north side.
+    const std::vector<Cell> legs{{-2, 0}, {-2, -4}, {8, -4}, {8, 0}, {6, 0}};
+    const int west = 5;
+    const int north = bridge ? 4 : 3;
+    const int south = 3;
     bool placed = false;
-    for (int y = 4; y < park.groundHeight() - south - 2 && !placed; ++y)
-        for (int x = west; x < park.groundWidth() - 4 && !placed; ++x) {
+    for (int y = north; y < park.groundHeight() - south - 2 && !placed; ++y)
+        for (int x = west; x < park.groundWidth() - 9 && !placed; ++x) {
             bool open = true;
-            for (int dy = -3; dy <= south && open; ++dy)
-                for (int dx = -west; dx <= 3 && open; ++dx)
+            for (int dy = -north; dy <= south && open; ++dy)
+                for (int dx = -west; dx <= 8 && open; ++dx)
                     open = park.ground({x + dx, y + dy}) == reluva::tpw::Park::Ground::kOpen;
             if (!open ||
                 park.place(ride->id, 0, ride->shape, ride->hasQueue, {x, y}, 0) == reluva::tpw::Park::kNotPlaced)
@@ -667,18 +666,18 @@ int cmdTrackShot(int argc, char **argv) {
     const size_t object = park.objects().size() - 1;
     const Cell start = park.trackStart(object);
     if (bridge)
-        for (int dy = 0; dy < 4; ++dy)
-            park.buildPath(reluva::tpw::Park::pathRun({start.x - 9, start.y + dy}, {start.x - 4, start.y + dy}));
+        for (int dx = 2; dx <= 5; ++dx)
+            park.buildPath(reluva::tpw::Park::pathRun({start.x + dx, start.y - 5}, {start.x + dx, start.y - 2}));
     for (const Cell &leg : legs)
         park.layTrack(object, {start.x + leg.x, start.y + leg.y});
-    // With -addon, the ride's first track add-on over its west side, its
+    // With -addon, the ride's first track add-on over its north side, its
     // research taken as done.
     if (addOn)
         for (const reluva::tpw::Attractions::Attraction &a : park.attractions().all())
             if (a.addOnFor == park.objects()[object].id)
                 park.markResearched(a.id);
     if (addOn && !park.addOnsFor(object).empty())
-        park.buyAddOn(object, park.addOnsFor(object)[0]->id, {start.x - 6, start.y});
+        park.buyAddOn(object, park.addOnsFor(object)[0]->id, {start.x + 2, start.y - 4});
     const uint32_t runMs = argc > 5 && argv[5][0] != '-' ? uint32_t(std::strtof(argv[5], nullptr) * 1000) : 1000;
     screen.advance(park);
     for (uint32_t t = 0; t < runMs; t += 50) {
@@ -686,7 +685,7 @@ int cmdTrackShot(int argc, char **argv) {
         screen.advance(park);
     }
     reluva::tpw::ParkScreen::Camera camera = screen.startCamera(park);
-    camera.target = reluva::tpw::Park::cellCentre(longer ? Cell{start.x - 5, start.y + 2} : Cell{start.x - 1, start.y});
+    camera.target = reluva::tpw::Park::cellCentre(Cell{start.x + 3, start.y - 1});
     camera.distance = bridge ? 110 : 160;
     camera.pitch = bridge ? 0.35f : 0.75f;
     if (bridge)

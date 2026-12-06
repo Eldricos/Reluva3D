@@ -88,15 +88,14 @@ bool Park::hasTrack(size_t object) const {
 
 // The block's cells turned about the ride's first cell as its shape's
 // are (footprint()), its first cell the least of them.
-Park::Cell Park::trackStart(size_t object) const {
+Park::Cell Park::trackBlock(size_t object, int joinX, int joinY) const {
     const PlacedObject &o = _objects[object];
-    const Attractions::Attraction *a = _attractions.find(o.id);
     const int quarters = ((o.angle / 90) % 4 + 4) % 4;
     int least[2] = {INT_MAX, INT_MAX};
     for (int dy = 0; dy < kTrackBlock; ++dy)
         for (int dx = 0; dx < kTrackBlock; ++dx) {
-            int x = (a ? a->trackJoinX : 0) + dx;
-            int y = (a ? a->trackJoinY : 0) + dy;
+            int x = joinX + dx;
+            int y = joinY + dy;
             for (int t = 0; t < quarters; ++t) {
                 const int was = x;
                 x = -y;
@@ -108,18 +107,30 @@ Park::Cell Park::trackStart(size_t object) const {
     return {o.at.x + least[0], o.at.y + least[1]};
 }
 
-// Whether the first block lies east or west of the ride, so the track
-// leaves it north or south.
-bool Park::trackAlongY(size_t object) const {
-    const PlacedObject &o = _objects[object];
-    const Attractions::Attraction *a = _attractions.find(o.id);
-    if (!a)
-        return true;
-    const Cell start = trackStart(object);
-    for (const Cell &c : footprint(a->shape, o.at, o.angle).cells)
-        if (c.y >= start.y && c.y < start.y + kTrackBlock && (c.x == start.x - 1 || c.x == start.x + kTrackBlock))
-            return true;
-    return false;
+Park::Cell Park::trackStart(size_t object) const {
+    const Attractions::Attraction *a = _attractions.find(_objects[object].id);
+    return trackBlock(object, a ? a->trackJoinX : 0, a ? a->trackJoinY : 0);
+}
+
+Park::Cell Park::trackEnd(size_t object) const {
+    const Attractions::Attraction *a = _attractions.find(_objects[object].id);
+    return trackBlock(object, a ? a->trackEndX : 0, a ? a->trackEndY : 0);
+}
+
+// Both come with the ride, a stub of track each side of it (ch012 4:33).
+// The prebuilt park's waterwheel has neither in the game's save, so they
+// come when its track's first laid.
+void Park::layTrackEnds(size_t object) {
+    if (!hasTrack(object) || !_objects[object].track.empty())
+        return;
+    PlacedObject &o = _objects[object];
+    if (!layTrackBlock(o, trackStart(object), 0))
+        return;
+    const Cell end = trackEnd(object);
+    for (int dy = 0; dy < kTrackBlock; ++dy)
+        for (int dx = 0; dx < kTrackBlock; ++dx)
+            if (ground({end.x + dx, end.y + dy}) == Ground::kOpen)
+                _ground[size_t(end.y + dy) * size_t(_mapWidth) + size_t(end.x + dx)] = Ground::kTrack;
 }
 
 bool Park::trackComplete(size_t object) const {
@@ -159,8 +170,13 @@ Park::TrackLaying Park::layTrack(size_t object, const Cell &to) {
     const Attractions::Attraction *a = _attractions.find(o.id);
     const int cost = a->trackType == kKartTrack ? _kartTrackCost : _waterTrackCost;
     const Cell start = trackStart(object);
-    if (o.track.empty() && !layTrackBlock(o, start, cost))
-        return _cash < cost ? TrackLaying::kNoMoney : TrackLaying::kBlocked;
+    layTrackEnds(object);
+    if (o.track.empty())
+        return TrackLaying::kBlocked;
+    const Cell last = trackEnd(object);
+    // Out of the first block away from the ride, and into the last
+    // towards it: the same way, the ride between them.
+    const int away = wayBetween(last, start);
     const Cell end = o.track.back();
     const Cell target{start.x + floorDiv(to.x - start.x, kTrackBlock) * kTrackBlock,
                       start.y + floorDiv(to.y - start.y, kTrackBlock) * kTrackBlock};
@@ -169,7 +185,7 @@ Park::TrackLaying Park::layTrack(size_t object, const Cell &to) {
     if ((dx != 0) == (dy != 0))
         return TrackLaying::kNotInLine;
     if (o.track.size() == 1) {
-        if (trackAlongY(object) ? dx != 0 : dy != 0)
+        if (wayOf(dx, dy) != away)
             return TrackLaying::kNotInLine;
     } else {
         const Cell &before = o.track[o.track.size() - 2];
@@ -182,13 +198,12 @@ Park::TrackLaying Park::layTrack(size_t object, const Cell &to) {
     Cell at = end;
     while (!same(at, target)) {
         const Cell next{at.x + dx * kTrackBlock, at.y + dy * kTrackBlock};
-        if (same(next, start)) {
-            // Back into the first block the way the track left it.
-            if (o.track.size() >= 3 && wayBetween(start, o.track[1]) == wayOf(dx, dy)) {
-                o.trackClosed = true;
-                return TrackLaying::kClosed;
-            }
-            return TrackLaying::kBlocked;
+        if (same(next, last)) {
+            if (wayOf(dx, dy) != away)
+                return TrackLaying::kBlocked;
+            o.track.push_back(last);
+            o.trackClosed = true;
+            return TrackLaying::kClosed;
         }
         const size_t seen = timesIn(o.track, next);
         if (seen == 1 && !same(next, target)) {
@@ -215,10 +230,16 @@ Park::TrackLaying Park::layTrack(size_t object, const Cell &to) {
     return TrackLaying::kLaid;
 }
 
+// Never the ends, which go with the ride.
 bool Park::undoTrack(size_t object) {
-    if (!hasTrack(object) || _objects[object].track.empty())
+    if (!hasTrack(object) || _objects[object].track.size() <= 1)
         return false;
     PlacedObject &o = _objects[object];
+    if (o.trackClosed) {
+        o.track.pop_back();
+        o.trackClosed = false;
+        return true;
+    }
     const Cell last = o.track.back();
     o.track.pop_back();
     // An add-on over it goes with it.
@@ -255,7 +276,7 @@ std::optional<std::pair<size_t, size_t>> Park::trackOver(const Cell &cell) const
 }
 
 // A straight block, once in its track, with blocks on both sides of it
-// going the same way.
+// going the same way; not the ends.
 bool Park::bridgeable(const Cell &cell) const {
     const auto over = trackOver(cell);
     if (!over)
@@ -263,7 +284,7 @@ bool Park::bridgeable(const Cell &cell) const {
     const PlacedObject &o = _objects[over->first];
     const std::vector<Cell> &track = o.track;
     const size_t k = over->second;
-    if (k == 0 || timesIn(track, track[k]) > 1 || (k + 1 >= track.size() && !o.trackClosed))
+    if (k == 0 || k + 1 >= track.size() || timesIn(track, track[k]) > 1)
         return false;
     return wayBetween(track[k - 1], track[k]) == wayBetween(track[k], track[(k + 1) % track.size()]);
 }
@@ -346,7 +367,10 @@ std::vector<Park::TrackPiece> Park::trackPieces(size_t object) const {
     const PlacedObject &o = _objects[object];
     const std::vector<Cell> &track = o.track;
     const size_t n = track.size();
-    const int along = trackAlongY(object) ? 0 : 90;
+    const Cell last = trackEnd(object);
+    const int along = (wayBetween(last, trackStart(object)) & (kNorth | kSouth)) ? 0 : 90;
+    if (!o.trackClosed && !track.empty())
+        out.push_back({last, TrackModel::kStart, along});
     for (size_t i = 0; i < n; ++i) {
         const Cell &b = track[i];
         if (std::any_of(o.addOns.begin(), o.addOns.end(),
@@ -358,7 +382,7 @@ std::vector<Park::TrackPiece> Park::trackPieces(size_t object) const {
                 out.push_back({b, TrackModel::kCrossing, 0});
             continue;
         }
-        if (i == 0) {
+        if (i == 0 || (o.trackClosed && i + 1 == n)) {
             out.push_back({b, TrackModel::kStart, along});
             continue;
         }
