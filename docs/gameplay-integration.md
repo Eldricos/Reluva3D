@@ -1664,3 +1664,10 @@ checking reset and submission boundaries. Save replacement tests exercise
 existing and dangling symbolic links when the platform permits creating
 links. These checks supplement C01 and C08; they do not certify live display
 pacing or native filesystem behavior on untested platforms.
+
+Input certification supplement: existing SDL virtual-device tests cover
+assignment conflicts, disconnects, event modes, focus loss and rumble
+recovery. Additional deterministic checks repeat neutral rearming with
+held axes, buttons, clutch and nonfinite samples, and verify nonfinite
+force components are zeroed for both wheel and pad profiles. These tests
+supplement C05 through C07 without replacing physical-device acceptance.

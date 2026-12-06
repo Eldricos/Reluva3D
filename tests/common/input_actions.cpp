@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <limits>
 
 namespace {
 using namespace reluva;
@@ -1117,6 +1118,46 @@ void testArmingReadiness() {
     CHECK(!settings::auxiliaryNeutralForArming(aux, nullptr));
 }
 
+void testRepeatedRearming() {
+    for (unsigned cycle = 0; cycle < 64; ++cycle) {
+        bool armed = false;
+        GamepadState state;
+        state.axes[cycle % 6] = cycle % 2 == 0 ? 1.0f : -1.0f;
+        state.physicalButtons = 1;
+        settings::armReconnectedController(state, armed);
+        CHECK(!armed && state.physicalButtons == 0);
+        for (float axis : state.axes)
+            CHECK(axis == 0);
+        state.axes[0] = std::numeric_limits<float>::quiet_NaN();
+        settings::armReconnectedController(state, armed);
+        CHECK(!armed && state.axes[0] == 0);
+        state.clutch = 1;
+        settings::armReconnectedController(state, armed);
+        CHECK(!armed && state.clutch == 0);
+        settings::armReconnectedController(state, armed);
+        CHECK(armed);
+        state.buttons = 1;
+        state.axes[0] = .8f;
+        settings::armReconnectedController(state, armed);
+        CHECK(state.buttons == 1 && near(state.axes[0], .8f));
+    }
+}
+
+void testNonfiniteForce() {
+    settings::ControllerProfile profile;
+    for (float invalid : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(),
+                          -std::numeric_limits<float>::infinity()}) {
+        GamepadForce force;
+        force.constant = force.spring = force.damper = force.vibration = invalid;
+        force.springCentre = force.springSaturation = invalid;
+        for (bool wheel : {false, true}) {
+            const auto safe = settings::calibrateForce(force, profile, wheel);
+            CHECK(safe.constant == 0 && safe.spring == 0 && safe.damper == 0 && safe.vibration == 0);
+            CHECK(safe.springCentre == 0 && safe.springSaturation == 0);
+        }
+    }
+}
+
 void testReconnectArming() {
     bool armed = false;
     GamepadState state;
@@ -1378,6 +1419,8 @@ static const reluva::test::Suite kSuite(
         {"combined event arbitration", [](const std::filesystem::path &) { testCombinedEventArbitration(); }},
         {"exclusive actions", [](const std::filesystem::path &) { testExclusiveActions(); }},
         {"runtime event alias join", [](const std::filesystem::path &) { testRuntimeEventAliasJoin(); }},
+        {"repeated rearming", [](const std::filesystem::path &) { testRepeatedRearming(); }},
+        {"nonfinite force", [](const std::filesystem::path &) { testNonfiniteForce(); }},
         {"reconnect arming", [](const std::filesystem::path &) { testReconnectArming(); }},
         {"arming readiness", [](const std::filesystem::path &) { testArmingReadiness(); }},
         {"virtual joystick scopes", [](const std::filesystem::path &) { testVirtualJoystickScopes(); }},
