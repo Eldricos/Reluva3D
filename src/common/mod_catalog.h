@@ -48,10 +48,12 @@ struct RegisteredModObservation {
     ModInfo observed;
     std::string packageId;
     std::string diagnostic;
+    bool operator==(const RegisteredModObservation &) const = default;
 };
 
 /** Inspect registered copies without changing registry, associations or selection.
  * Package IDs may repeat. Unusable rows retain their registered identity.
+ * Rows are sorted by local ID. Aggregate budget failure leaves out unchanged.
  */
 Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<RegisteredModObservation> &out,
                             const ModDiscoveryLimits &limits = {});
