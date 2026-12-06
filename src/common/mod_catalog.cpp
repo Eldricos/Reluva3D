@@ -252,6 +252,8 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
         RegisteredModObservation row;
         row.record = record;
         row.folderState = diagnostic.state;
+        row.folderVolume = diagnostic.volume;
+        row.folderObject = diagnostic.object;
         row.diagnostic = diagnostic.message;
         if (row.folderState == LocalModFolderState::kAvailable) {
             ModInfo observed;
@@ -272,6 +274,8 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
         }
         next.push_back(std::move(row));
     }
+    if (registry.folderDiagnostics() != diagnostics)
+        return Error::fail("Registered folder identity changed during discovery");
     std::sort(next.begin(), next.end(), [](const RegisteredModObservation &a, const RegisteredModObservation &b) {
         return a.record.id < b.record.id;
     });
