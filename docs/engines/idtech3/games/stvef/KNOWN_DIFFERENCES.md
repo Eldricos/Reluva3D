@@ -83,10 +83,10 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Curved surfaces** are always drawn at full detail. The original lowers
   their detail with distance (`r_lodCurveError`). See
   [bsp.md](../../formats/bsp.md).
-- **Collision with curved surfaces** is Reluva's own method: the curves are
-  cut into small triangles that collide like thin brushes. It's close to the
-  original but not identical. See [bsp.md](../../formats/bsp.md)
-  ("Collision").
+- **Collision with curved surfaces** is built and traced as stvoy.exe's,
+  but its planes are worked out in floats where the original rounds them
+  through its own routines, so a plane can differ from its in the last
+  bit. See [bsp.md](../../formats/bsp.md) ("Curved surfaces").
 - **Animated models in Elite Force's MDR format** are posed at load and
   blended on the GPU. The original blends the bones. It differs only in
   how a blend between two very different frames bends. See
