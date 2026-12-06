@@ -446,7 +446,7 @@ std::vector<LocalModFolderDiagnostic> LocalModRegistry::folderDiagnostics() cons
             message = "Cannot establish registered folder identity";
             break;
         }
-        result.push_back({record.id, state, std::move(message)});
+        result.push_back({record.id, state, std::move(message), key.first, key.second});
     }
     return result;
 }
