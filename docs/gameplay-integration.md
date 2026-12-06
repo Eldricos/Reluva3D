@@ -1767,3 +1767,10 @@ engine clocks are counted and elapsed values clamp to zero instead of wrapping.
 Pause intervals with backwards counters or nonfinite wall samples are flagged;
 valid individual counter deltas remain available for investigation. Regression
 tests cover these cases. No live certification status changes.
+
+Frame interval aggregation is now shared with deterministic tests for bucket
+boundaries, zero intervals, invalid samples, reset and sustained 50 FPS.
+Reports count rejected intervals separately; FPS uses accepted intervals only.
+Storage regression coverage now exhausts all 100 staging reservations and
+checks that the original bytes and reservations survive, and verifies an empty
+replacement. These are automated supplements to C01 and C08, not live results.

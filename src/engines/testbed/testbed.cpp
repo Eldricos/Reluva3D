@@ -139,10 +139,8 @@ private:
         _lastFrame = _wallStart;
         _gameStart = _sys.getMillis();
         _audioStart = _audioFrames.load(std::memory_order_relaxed);
-        _frames = _intervals = _focusLost = _focusGained = _removed = _repeats = 0;
-        _intervalSum = _longest = 0;
-        _shortest = 0;
-        _fast = _normal = _slow = _stall = 0;
+        _frames = _focusLost = _focusGained = _removed = _repeats = 0;
+        _frameHistory = {};
         _keyDown = _keyUp = _mouseDown = _mouseUp = 0;
         _lastGameFrame = _gameStart;
         _largestClockGap = 0;
@@ -157,30 +155,11 @@ private:
         const auto gameNow = _sys.getMillis();
         if (_frames != 0) {
             const double ms = std::chrono::duration<double, std::milli>(now - _lastFrame).count();
-            _shortest = _intervals == 0 ? ms : std::min(_shortest, ms);
-            _longest = std::max(_longest, ms);
-            _intervalSum += ms;
-            switch (testbed::intervalBucket(ms)) {
-            case 0:
-                ++_fast;
-                break;
-            case 1:
-                ++_normal;
-                break;
-            case 2:
-                ++_slow;
-                break;
-            case 3:
-                ++_stall;
-                break;
-            default:
-                break;
-            }
+            _frameHistory.observe(ms);
             if (gameNow < _lastGameFrame)
                 ++_clockRegressions;
             const double gameMs = double(testbed::elapsedCounter(gameNow, _lastGameFrame));
             _largestClockGap = std::max(_largestClockGap, ms - gameMs);
-            ++_intervals;
         }
         _lastFrame = now;
         _lastGameFrame = gameNow;
@@ -271,17 +250,21 @@ private:
         const double wall = std::chrono::duration<double>(Clock::now() - _wallStart).count();
         const double game = double(testbed::elapsedCounter(_sys.getMillis(), _gameStart)) / 1000;
         const auto audio = testbed::elapsedCounter(_audioFrames.load(std::memory_order_relaxed), _audioStart);
-        const double fps = _intervalSum > 0 ? 1000 * double(_intervals) / _intervalSum : 0;
+        const double fps = _frameHistory.fps();
         append("Testbed: report_begin version=1\n");
         append("Testbed: wall=%.3fs game=%.3fs frames=%llu fps=%.2f interval_ms min=%.3f max=%.3f "
                "audio_frames=%llu audio_rate=%d\n",
-               wall, game, static_cast<unsigned long long>(_frames), fps, _shortest, _longest,
+               wall, game, static_cast<unsigned long long>(_frames), fps, _frameHistory.minimum, _frameHistory.maximum,
                static_cast<unsigned long long>(audio), _audioRate);
         append("Testbed: focus_lost=%u focus_gained=%u repeats=%u held_keys=%zu held_mouse=%zu removed=%u\n",
                _focusLost, _focusGained, _repeats, _heldKeys.size(), _heldMouse.size(), _removed);
-        append("Testbed: intervals_lt8=%u intervals_8_25=%u intervals_25_100=%u intervals_ge100=%u "
-               "largest_wall_game_gap_ms=%.3f\n",
-               _fast, _normal, _slow, _stall, _largestClockGap);
+        append("Testbed: intervals_lt8=%llu intervals_8_25=%llu intervals_25_100=%llu intervals_ge100=%llu "
+               "largest_wall_game_gap_ms=%.3f rejected_intervals=%llu\n",
+               static_cast<unsigned long long>(_frameHistory.buckets[0]),
+               static_cast<unsigned long long>(_frameHistory.buckets[1]),
+               static_cast<unsigned long long>(_frameHistory.buckets[2]),
+               static_cast<unsigned long long>(_frameHistory.buckets[3]), _largestClockGap,
+               static_cast<unsigned long long>(_frameHistory.rejected));
         append("Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\n", _keyDown, _keyUp, _mouseDown, _mouseUp);
         append(
             "Testbed: pause_requests=%u completed=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\n",
@@ -414,12 +397,11 @@ private:
     bool _customCursor = false;
     std::atomic<bool> _toneOn{false};
     Clock::time_point _wallStart, _lastFrame;
-    uint64_t _gameStart = 0, _audioStart = 0, _frames = 0, _intervals = 0;
+    uint64_t _gameStart = 0, _audioStart = 0, _frames = 0;
     std::atomic<uint64_t> _audioFrames{0};
     int _audioRate = 0;
-    double _intervalSum = 0, _shortest = 0, _longest = 0;
+    testbed::FrameHistory _frameHistory;
     unsigned _focusLost = 0, _focusGained = 0, _removed = 0, _repeats = 0;
-    unsigned _fast = 0, _normal = 0, _slow = 0, _stall = 0;
     unsigned _keyDown = 0, _keyUp = 0, _mouseDown = 0, _mouseUp = 0;
     uint64_t _lastGameFrame = 0;
     double _largestClockGap = 0;

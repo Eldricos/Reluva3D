@@ -43,6 +43,27 @@ void testDiagnosticExport(const fs::path &tmp) {
     CHECK(fs::file_size(file) == replacement.size());
 }
 
+void testFrameHistory(const fs::path &) {
+    testbed::FrameHistory history;
+    CHECK(history.fps() == 0);
+    for (double ms : {0.0, 5.0, 8.0, 25.0, 100.0})
+        history.observe(ms);
+    CHECK(history.count == 5 && history.sum == 138);
+    CHECK(history.minimum == 0 && history.maximum == 100);
+    CHECK(history.buckets[0] == 2 && history.buckets[1] == 1);
+    CHECK(history.buckets[2] == 1 && history.buckets[3] == 1);
+    CHECK(std::abs(history.fps() - 5000.0 / 138) < 0.001);
+    history.observe(-1);
+    history.observe(std::numeric_limits<double>::infinity());
+    history.observe(std::numeric_limits<double>::quiet_NaN());
+    CHECK(history.rejected == 3 && history.count == 5 && history.sum == 138);
+    history = {};
+    for (int i = 0; i < 1000; ++i)
+        history.observe(20);
+    CHECK(history.count == 1000 && history.fps() == 50);
+    CHECK(history.minimum == 20 && history.maximum == 20);
+}
+
 void testDiagnosticHistory(const fs::path &) {
     testbed::ControllerHistory history;
     const std::array<float, 2> first{-.5f, .25f};
@@ -370,6 +391,22 @@ void testCopy(const fs::path &tmp) {
     CHECK(!replaceSaveFile(tmp / "blocked.sav", original));
     CHECK(fs::is_directory(tmp / "blocked.sav"));
     CHECK(!fs::exists(tmp / "blocked.sav.part-0"));
+    const auto exhausted = tmp / "exhausted.sav";
+    CHECK(replaceSaveFile(exhausted, original));
+    for (unsigned i = 0; i < 100; ++i)
+        fs::create_directory(tmp / ("exhausted.sav.part-" + std::to_string(i)));
+    CHECK(!replaceSaveFile(exhausted, replacement));
+    {
+        std::ifstream in(exhausted, std::ios::binary);
+        const std::vector<uint8_t> actual{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        CHECK(actual == original);
+    }
+    for (unsigned i = 0; i < 100; ++i)
+        CHECK(fs::is_directory(tmp / ("exhausted.sav.part-" + std::to_string(i))));
+    const auto empty = tmp / "empty.sav";
+    CHECK(replaceSaveFile(empty, original));
+    CHECK(replaceSaveFile(empty, {}));
+    CHECK(fs::file_size(empty) == 0);
     const auto source = tmp / "source";
     const auto destination = tmp / "destination";
     fs::create_directories(source / "nested");
@@ -828,6 +865,7 @@ static const reluva::test::Suite
                {"compiled game metadata", testMetadata},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
+               {"Testbed frame interval history", testFrameHistory},
                {"Testbed diagnostic export", testDiagnosticExport},
                {"responsive layout sweep", testLayoutSweep},
                {"portable install paths", testPortablePaths},

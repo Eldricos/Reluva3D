@@ -111,6 +111,33 @@ inline int intervalBucket(double ms) {
     return ms < 8 ? 0 : ms < 25 ? 1 : ms < 100 ? 2 : 3;
 }
 
+/** Frame interval statistics independent of the presentation backend. */
+struct FrameHistory {
+    uint64_t count = 0;
+    uint64_t rejected = 0;
+    std::array<uint64_t, 4> buckets{};
+    double sum = 0;
+    double minimum = 0;
+    double maximum = 0;
+
+    /** Ignore invalid intervals rather than contaminating the aggregate. */
+    void observe(double ms) {
+        const int bucket = intervalBucket(ms);
+        if (bucket < 0 || !std::isfinite(sum + ms)) {
+            ++rejected;
+            return;
+        }
+        minimum = count == 0 ? ms : std::min(minimum, ms);
+        maximum = std::max(maximum, ms);
+        sum += ms;
+        ++count;
+        ++buckets[size_t(bucket)];
+    }
+
+    /** Average presentation rate over accepted intervals. */
+    double fps() const { return sum > 0 ? 1000.0 * double(count) / sum : 0; }
+};
+
 /** Publish only a complete version-one report in the assigned directory. */
 inline bool exportReport(const std::filesystem::path &folder, std::string_view report) {
     if (folder.empty() || !report.starts_with("Testbed: report_begin version=1\n") ||
