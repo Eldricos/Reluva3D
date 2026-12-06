@@ -2487,6 +2487,24 @@ Remaining: physical directory identity consistency, explicit refresh
 integration, encoding/required features, native classification and
 protected roots. Combined CI not verified.
 
+### R2.3 explicit metadata refresh
+
+471befd and 751235b add refreshRegisteredModMetadata. It rejects
+unusable observations, re-inspects the registry within default bounds,
+requires exact expected observation equality and stages descriptive
+name/version/folder metadata through R1 reconcileMetadata. Native
+hints are preserved; package changes require explicit confirmation.
+No implicit save, association change, selection or authorization.
+22c9993 tests stale manifest refusal, confirmation refusal, accepted
+refresh, stable ID/game, stale record refusal and save/reload equality.
+
+The recheck compares parsed observations, not raw manifest bytes or
+physical directory identity; concurrent replacement with equivalent
+metadata is not excluded. Full registry reinspection is conservative
+and may fail because of unrelated aggregate budget exhaustion.
+CI remains pending. Next: physical identity consistency, native
+classification, manifest feature/encoding policy and protected roots.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
