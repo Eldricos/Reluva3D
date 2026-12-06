@@ -104,7 +104,7 @@ public:
 
             if (!running)
                 break;
-            const uint64_t t = _sys.getMillis() - start;
+            const uint64_t t = testbed::elapsedCounter(_sys.getMillis(), start);
             drawFrame(t);
             _sys.updateScreen(_screen);
             recordFrame();
@@ -146,6 +146,7 @@ private:
         _keyDown = _keyUp = _mouseDown = _mouseUp = 0;
         _lastGameFrame = _gameStart;
         _largestClockGap = 0;
+        _clockRegressions = 0;
         _pause = {};
         _controllers = {};
         _nextSample = _wallStart;
@@ -175,7 +176,9 @@ private:
             default:
                 break;
             }
-            const double gameMs = double(gameNow >= _lastGameFrame ? gameNow - _lastGameFrame : 0);
+            if (gameNow < _lastGameFrame)
+                ++_clockRegressions;
+            const double gameMs = double(testbed::elapsedCounter(gameNow, _lastGameFrame));
             _largestClockGap = std::max(_largestClockGap, ms - gameMs);
             ++_intervals;
         }
@@ -266,8 +269,8 @@ private:
                 complete = false;
         };
         const double wall = std::chrono::duration<double>(Clock::now() - _wallStart).count();
-        const double game = double(_sys.getMillis() - _gameStart) / 1000;
-        const auto audio = _audioFrames.load(std::memory_order_relaxed) - _audioStart;
+        const double game = double(testbed::elapsedCounter(_sys.getMillis(), _gameStart)) / 1000;
+        const auto audio = testbed::elapsedCounter(_audioFrames.load(std::memory_order_relaxed), _audioStart);
         const double fps = _intervalSum > 0 ? 1000 * double(_intervals) / _intervalSum : 0;
         append("Testbed: report_begin version=1\n");
         append("Testbed: wall=%.3fs game=%.3fs frames=%llu fps=%.2f interval_ms min=%.3f max=%.3f "
@@ -284,11 +287,14 @@ private:
             "Testbed: pause_requests=%u completed=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\n",
             _pause.requests, _pause.completed, _pause.wallMs, static_cast<unsigned long long>(_pause.gameMs),
             static_cast<unsigned long long>(_pause.audioFrames), int(_pause.pending));
+        append("Testbed: clock_regressions=%u pause_invalid_intervals=%u\n", _clockRegressions, _pause.invalidIntervals);
         for (int player = 0; player < 2; ++player) {
             for (int role = 0; role < 3; ++role) {
                 const auto &history = _controllers[player][role];
-                append("Testbed: player=%d role=%d connection_changes=%u readiness_changes=%u ready_samples=%u\n",
-                       player + 1, role, history.changes, history.readyChanges, history.samples);
+                append("Testbed: player=%d role=%d connection_changes=%u readiness_changes=%u ready_samples=%u "
+                       "suppressed=%u rejected=%u\n",
+                       player + 1, role, history.changes, history.readyChanges, history.samples, history.suppressed,
+                       history.rejected);
                 if (history.samples != 0) {
                     for (size_t i = 0; i < history.axisCount; ++i)
                         append("Testbed: player=%d role=%d axis=%zu min=%.3f max=%.3f\n", player + 1, role, i,
@@ -417,6 +423,7 @@ private:
     unsigned _keyDown = 0, _keyUp = 0, _mouseDown = 0, _mouseUp = 0;
     uint64_t _lastGameFrame = 0;
     double _largestClockGap = 0;
+    unsigned _clockRegressions = 0;
     std::array<std::array<testbed::ControllerHistory, 3>, 2> _controllers{};
     Clock::time_point _nextSample;
     testbed::PauseHistory _pause;

@@ -1759,3 +1759,11 @@ for a known wall duration, resume and export with F3. Repeat at each cap
 and VSync setting; retain the report with the exact revision and settings.
 For C06/C07, record the assigned devices, neutral rearming and deliberate
 axis sweeps, and compare the exported ranges with observed gameplay.
+
+Diagnostic reports now distinguish suppressed controller samples (not ready)
+from rejected samples (nonfinite or oversized). These counters span the
+measurement window, while axis ranges remain connection-specific. Backwards
+engine clocks are counted and elapsed values clamp to zero instead of wrapping.
+Pause intervals with backwards counters or nonfinite wall samples are flagged;
+valid individual counter deltas remain available for investigation. Regression
+tests cover these cases. No live certification status changes.

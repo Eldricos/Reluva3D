@@ -56,7 +56,7 @@ void testDiagnosticHistory(const fs::path &) {
     CHECK(history.minimum[1] == .25f && history.maximum[1] == .75f);
     const std::array<float, 2> invalid{0, std::numeric_limits<float>::quiet_NaN()};
     history.observe(true, true, 1, invalid);
-    CHECK(history.samples == 2);
+    CHECK(history.samples == 2 && history.rejected == 1 && history.suppressed == 1);
     history.observe(false, true, 1, first);
     CHECK(!history.ready && history.samples == 0 && history.instance == 0);
     history.observe(true, true, 2, second);
@@ -64,7 +64,7 @@ void testDiagnosticHistory(const fs::path &) {
     CHECK(history.minimum[0] == .5f);
     const std::array<float, 33> oversized{};
     history.observe(true, true, 2, oversized);
-    CHECK(history.samples == 1);
+    CHECK(history.samples == 1 && history.rejected == 2 && history.suppressed == 2);
     history = {};
     CHECK(history.changes == 0 && history.samples == 0);
     testbed::PauseHistory pause;
@@ -80,6 +80,13 @@ void testDiagnosticHistory(const fs::path &) {
     pause.observe(false, 2999, 299, 399);
     CHECK(pause.completed == 2 && pause.wallMs == 1000);
     CHECK(pause.gameMs == 2 && pause.audioFrames == 4);
+    CHECK(pause.invalidIntervals == 1);
+    pause.observe(true, std::numeric_limits<double>::infinity(), 400, 500);
+    pause.observe(false, 5000, 400, 500);
+    CHECK(pause.invalidIntervals == 2 && pause.wallMs == 1000);
+    CHECK(testbed::elapsedCounter(0, 1) == 0);
+    CHECK(testbed::elapsedCounter(10, 10) == 0);
+    CHECK(testbed::elapsedCounter(20, 10) == 10);
     pause = {};
     CHECK(!pause.pending && pause.requests == 0 && pause.wallMs == 0);
     CHECK(testbed::intervalBucket(0) == 0);

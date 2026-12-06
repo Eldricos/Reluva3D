@@ -22,6 +22,8 @@ struct ControllerHistory {
     unsigned changes = 0;
     unsigned readyChanges = 0;
     unsigned samples = 0;
+    unsigned suppressed = 0;
+    unsigned rejected = 0;
     std::array<float, 32> minimum{};
     std::array<float, 32> maximum{};
     size_t axisCount = 0;
@@ -40,9 +42,15 @@ struct ControllerHistory {
         connected = present;
         ready = armed;
         instance = identity;
-        if (!ready || axes.size() > minimum.size() ||
-            !std::all_of(axes.begin(), axes.end(), [](float value) { return std::isfinite(value); }))
+        if (!ready) {
+            ++suppressed;
             return;
+        }
+        if (axes.size() > minimum.size() ||
+            !std::all_of(axes.begin(), axes.end(), [](float value) { return std::isfinite(value); })) {
+            ++rejected;
+            return;
+        }
         if (axisCount != axes.size()) {
             samples = 0;
             axisCount = axes.size();
@@ -60,6 +68,7 @@ struct PauseHistory {
     bool pending = false;
     unsigned requests = 0;
     unsigned completed = 0;
+    unsigned invalidIntervals = 0;
     double wallMs = 0;
     uint64_t gameMs = 0;
     uint64_t audioFrames = 0;
@@ -79,12 +88,21 @@ struct PauseHistory {
             startAudio = audio;
         } else {
             ++completed;
-            wallMs += std::max(0.0, wall - startWall);
+            if (!std::isfinite(wall) || !std::isfinite(startWall) || wall < startWall || game < startGame ||
+                audio < startAudio)
+                ++invalidIntervals;
+            if (std::isfinite(wall) && std::isfinite(startWall) && wall >= startWall)
+                wallMs += wall - startWall;
             gameMs += game >= startGame ? game - startGame : 0;
             audioFrames += audio >= startAudio ? audio - startAudio : 0;
         }
     }
 };
+
+/** Elapsed counter value, clamped when a backend clock moves backwards. */
+inline uint64_t elapsedCounter(uint64_t now, uint64_t start) {
+    return now >= start ? now - start : 0;
+}
 
 /** Fixed diagnostic frame interval categories, not acceptance thresholds. */
 inline int intervalBucket(double ms) {
