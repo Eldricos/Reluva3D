@@ -2553,6 +2553,25 @@ void MissionView::launch(size_t builder, const std::string &item) {
         announce("ShipConstructionComplete", builder);
     if (unit && _physics[*unit])
         _ships[*unit].goal = to;
+    // A freighter goes to work as the map's do, for its side's nearest
+    // mining station, which is where the original's takes its cargo when
+    // it wasn't sent to one (0x4d9b20) *(inferred)*.
+    if (unit && *unit < _classes.size() && _classes[*unit] == "freighter")
+        if (auto station = nearestMiningOf(*unit))
+            _freighters.push_back({*unit, *station});
+}
+
+std::optional<size_t> MissionView::nearestMiningOf(size_t unit) const {
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    std::optional<size_t> station;
+    float nearest = std::numeric_limits<float>::max();
+    for (size_t j = 0; j < units.size() && j < _classes.size(); ++j)
+        if (_classes[j] == "mining" && units[j].slot == units[unit].slot && (j >= _dead.size() || !_dead[j])) {
+            const float d = std::hypot(units[j].at[0] - units[unit].at[0], units[j].at[2] - units[unit].at[2]);
+            if (d < nearest)
+                nearest = d, station = j;
+        }
+    return station;
 }
 
 std::vector<std::string> MissionView::ownedOdfs() const {
@@ -2710,21 +2729,10 @@ Error MissionView::start(gfx::Renderer3D *renderer, const std::string &map, int 
     // rose from its first minutes with no order given (its freighter took
     // what it carried to its side's nearest station, 0x4d9b20). One
     // without crew waits till it has some.
-    const std::vector<MapScene::Unit> &placed = _scene.units();
-    for (size_t i = 0; i < placed.size() && i < _classes.size(); ++i) {
-        if (_classes[i] != "freighter")
-            continue;
-        std::optional<size_t> station;
-        float nearest = std::numeric_limits<float>::max();
-        for (size_t j = 0; j < placed.size() && j < _classes.size(); ++j)
-            if (_classes[j] == "mining" && placed[j].slot == placed[i].slot) {
-                const float d = std::hypot(placed[j].at[0] - placed[i].at[0], placed[j].at[2] - placed[i].at[2]);
-                if (d < nearest)
-                    nearest = d, station = j;
-            }
-        if (station)
-            _freighters.push_back({i, *station});
-    }
+    for (size_t i = 0; i < _scene.units().size() && i < _classes.size(); ++i)
+        if (_classes[i] == "freighter")
+            if (auto station = nearestMiningOf(i))
+                _freighters.push_back({i, *station});
     // A campaign's every other player, 2 to 8, is the computer's, not
     // thinking till a script turns it on, with no personality but every
     // priority 0 and no build list; its counters the map's (0x430360,

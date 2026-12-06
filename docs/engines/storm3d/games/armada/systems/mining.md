@@ -60,7 +60,11 @@ seconds within 100 of it count as docked, against the two a way in
 takes *(inferred)*. A freighter that came with the map works from the
 start for its player's nearest mining station: the original's
 Sto'Vo'Kor player's dilithium rose in its first minutes with no order
-given *(confirmed)*. One sent anew works for the player's mining
+given *(confirmed)*. One built at a starbase goes to work the same
+way, for its side's nearest mining station, the one the original's
+takes its cargo to when it wasn't sent to one *(inferred)*: Reluva had
+left it idle by its starbase, Finale 6's Klingon one among them, till
+ordered. One sent anew works for the player's mining
 station it's right-clicked onto; without a crew it waits (Dark Omens'
 freighters are wrecks till crewed) *(inferred: the original's
 freighter takes its cargo to the station it was sent to, 0x4d9b20)*. Not made: the moon's being

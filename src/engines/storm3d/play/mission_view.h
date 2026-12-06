@@ -876,11 +876,12 @@ private:
     gfx::MeshId _ringMesh = 0;
     gfx::TextureId _ringTexture = 0;
     MapScene::Camera camera() const;
-    void pressControl(int slot);                          // a control panel's button pressed
-    void build(double seconds);                           // the builders' queues on by `seconds`
-    void launch(size_t builder, const std::string &item); // a unit built
-    void place(int x, int y);                             // the station being placed, at a point of the screen
-    void raise(const Site &site);                         // a station built
+    void pressControl(int slot);                              // a control panel's button pressed
+    void build(double seconds);                               // the builders' queues on by `seconds`
+    void launch(size_t builder, const std::string &item);     // a unit built
+    void place(int x, int y);                                 // the station being placed, at a point of the screen
+    void raise(const Site &site);                             // a station built
+    std::optional<size_t> nearestMiningOf(size_t unit) const; // its side's, a freighter's to work for
     void addFighter(const std::string &odf);
     void fight(double seconds);
     // unitAt's, but not a destroyed one; a target, not a wormhole either
