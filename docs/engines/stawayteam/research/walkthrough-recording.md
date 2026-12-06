@@ -132,6 +132,13 @@ measurement could be off, and why.
   0.13–0.2 s, then the sparkle, the figure gone by about 1.07 s.
   *seen*; *uncertain*: the sparkle's faint start is hard to place, so
   the lengths may be short of the warp's 1.75 s.
+- A screenplay's lines (Mission 08): Yraxys's "Ah, the Klingon home
+  world..." about 2.75 s after the sparkle of beaming in (126.5 to
+  129.25): the map starts its 3 s delay with the beaming in;
+  time paused through it, only the one whose required actors were on
+  the team playing. Worf's two lines from about 1.9 s after the serum's
+  used (1049 to 1050.9), paused, and Worf on the bar, fifth, as they
+  end (1073). *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

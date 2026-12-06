@@ -110,8 +110,14 @@ Error loadRoster(const Archive &data, std::vector<TeamMember> &out) {
             m.race = text(frame, "Race");
             m.gender = text(frame, "Gender");
             m.headIcon = text(frame, "Head Icon");
-            m.bodyModel = text(frame, "Body Model");
-            m.headModel = text(frame, "Head Model");
+            // "!Unknown Model" is the program's name for none, its model
+            // fields' default (0x41d79c, 0x490b07): Worf's head.
+            const auto model = [&frame](const char *key) {
+                std::string name = text(frame, key);
+                return name == "!Unknown Model" ? std::string() : name;
+            };
+            m.bodyModel = model("Body Model");
+            m.headModel = model("Head Model");
         }
         out.push_back(std::move(m));
     }

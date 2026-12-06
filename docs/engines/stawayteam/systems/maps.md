@@ -530,7 +530,11 @@ the main menu?" (`0x5bb190`).
   drawn over the body frame for frame (the body's entity's `Overlay
   Model`), a `<sequence> Shadow` under them. Direction 0 faces left, and
   they turn anticlockwise on the screen: 3 faces the viewer, 6 right, 9
-  away, as the frames show.
+  away, as the frames show. `!Unknown Model` names no model, as it's
+  the program's default for its model fields (`0x41d79c`, `0x490b07`):
+  Ambassador Worf's portrait has it for his head, his body model being
+  the whole of him, and Mission 08's recording shows just him; the
+  archive's `!Unknown Model.mdl16` is the editor's red-and-blue cube.
 - **Walking:** a moving sequence's frames say how far it goes
   ([formats/binary-object.md](../formats/binary-object.md)): the
   Generic Male Body's walk 26 pixels across, or 19 down, a 10-frame cycle

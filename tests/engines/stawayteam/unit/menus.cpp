@@ -547,7 +547,8 @@ void testTeamSelection() {
     data.files["Character/Starting Roster/Ann Bee.txt"] = bytesOf(officer("Ann", "Bee", "Command", "Tricorder"));
     data.files["Character/Starting Roster/Cy Dee.txt"] = bytesOf(officer("Cy", "Dee", "Command", ""));
     data.files["Character/Character Portraits/Ann.TXT"] =
-        bytesOf("CStarTrekFrame\n{\n\tRace=Human\n\tGender=Female\n\tHead Icon=Ann Head\n}\n");
+        bytesOf("CStarTrekFrame\n{\n\tRace=Human\n\tGender=Female\n\tHead Icon=Ann Head\n"
+                "\tHead Model=!Unknown Model\n\tBody Model=Characters/Ann\n}\n");
     data.files["Character/Field/Command.txt"] = bytesOf("CFieldDefinition\n{\n}\n");
     data.files["Character/Field/Engineering.txt"] = bytesOf("CFieldDefinition\n{\n}\n");
     data.files["Levels/Mission 02/Mission 02.MDS"] =
@@ -570,6 +571,8 @@ void testTeamSelection() {
     CHECK(roster[0].id == "Ann Bee" && roster[0].name() == "Ann Bee" && roster[0].race == "Human");
     CHECK(roster[0].headIcon == "Ann Head" && roster[0].hasItem("Tricorder") && !roster[2].hasItem("Tricorder"));
     CHECK(roster[0].attributes.size() == 1 && roster[0].attributes[0].value == 40);
+    // "!Unknown Model" is no model: Worf's head isn't the editor's cube.
+    CHECK(roster[0].headModel.empty() && roster[0].bodyModel == "Characters/Ann");
     CHECK(roster[2].name() == "Slovaak");
     CHECK((loadFields(data) == std::vector<std::string>{"Command", "Engineering"}));
     Mission mission;
