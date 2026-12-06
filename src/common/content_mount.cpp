@@ -261,4 +261,26 @@ Error prepareContentPathsForSave(const std::filesystem::path &dataRoot, std::str
     return preparePaths(dataRoot, target, profile, saveNamespace, cacheKey, protectedRoots, out);
 }
 
+Error prepareRegisteredProfileDirectory(const std::filesystem::path &root, std::string_view targetId,
+                                        const LocalModRegistry &registry,
+                                        const std::vector<std::filesystem::path> &protectedRoots,
+                                        std::filesystem::path &out) {
+    auto roots = protectedRoots;
+    if (Error e = collectRegisteredProtectedRoots(registry, roots))
+        return e;
+    return prepareProfileDirectory(root, targetId, roots, out);
+}
+
+Error prepareRegisteredContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
+                                    std::string_view profile, std::string_view saveNamespace,
+                                    std::string_view cacheKey, const LocalModRegistry &registry,
+                                    const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out) {
+    auto roots = protectedRoots;
+    if (Error e = collectRegisteredProtectedRoots(registry, roots))
+        return e;
+    if (saveNamespace.empty())
+        return prepareContentPaths(dataRoot, target, profile, cacheKey, roots, out);
+    return prepareContentPathsForSave(dataRoot, target, profile, saveNamespace, cacheKey, roots, out);
+}
+
 } // namespace reluva
