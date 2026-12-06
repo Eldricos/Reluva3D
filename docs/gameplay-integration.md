@@ -1688,3 +1688,10 @@ remain subject to engine and live-service acceptance. C12 remains blocked
 by runner availability: the existing macOS CI job is explicitly disabled
 because repository jobs were cancelled before a runner started. No CI
 configuration change or macOS certification is implied by this review.
+
+Replay certification supplement: the AGE fixture checks every incomplete
+prefix of a valid replay, retaining the previously decoded replay on failure.
+Additional nonfinite conditions and transmission controls are rejected.
+Existing loopback network tests cover session joins, host departure,
+sealed sessions and meeting-server routing. This extends C04 replay
+coverage, not live multiplayer or engine pause certification.
