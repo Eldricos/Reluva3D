@@ -68,6 +68,12 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
 Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredModObservation &expected,
                                    bool confirmPackageChange);
 
+/** Append every registered source, including missing or unusable copies.
+ * Existing caller-supplied game and official roots are retained.
+ */
+Error collectRegisteredProtectedRoots(const LocalModRegistry &registry,
+                                      std::vector<std::filesystem::path> &out);
+
 /** Validates a low-to-high priority list of enabled community IDs for a game. */
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game);
