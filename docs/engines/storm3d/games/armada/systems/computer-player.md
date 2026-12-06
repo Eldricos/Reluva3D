@@ -54,6 +54,13 @@ stations go (the program's `AI_Base_Building`: `m_base_x`, `m_base_z`,
   the next 20 tries; if none fits it tries round the next base, and
   the next, back to its own.
 
+The station goes to an idle construction ship whose own `buildItem`s
+list it *(inferred)*. Finale 6's Borg Assemblers (`f6bconst`, whose
+one item is `bsuperbl`, the transwarp gate) are still idle at their
+starting points in the original's save at 51 s, with the Borg's
+freighters mining. `finale4_borga.aip`'s list starts with `bbase` and
+never asks for the gate, so none of its entries is theirs to build.
+
 Against what was seen: the moon at (5927, 960), the mining station's
 first fit is ring 4's first corner, (−260, −260) from it, (5667, 700):
 seen at about (5673, 709). The Pulse Cannon's is ring 2's, (5797, 830):

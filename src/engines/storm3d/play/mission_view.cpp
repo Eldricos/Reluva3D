@@ -1691,11 +1691,17 @@ void MissionView::think(double seconds) {
             }
             continue;
         }
-        // A station: by an idle construction ship of its, where there's room.
+        // A station: by an idle construction ship of its that can build it,
+        // where there's room. Finale 6's Borg Assemblers build only the
+        // transwarp gate, so they stay where they are for the player to take,
+        // as in the original's save at 51 s.
         for (size_t i = 0; i < units.size(); ++i) {
             if (units[i].slot != c.slot || _dead[i] || _classes[i] != "constructionrig" || _ships[i].goal)
                 continue;
             if (std::any_of(_sites.begin(), _sites.end(), [i](const Site &s) { return s.builder == i; }))
+                continue;
+            const std::vector<std::string> items = buildItemsOf(units[i].odf);
+            if (std::find(items.begin(), items.end(), e.type) == items.end())
                 continue;
             const Footprint station = footprintOf(e.type, {}, 0).value_or(Footprint{});
             if (auto at = siteFor(c, e, station))
