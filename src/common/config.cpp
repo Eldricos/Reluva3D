@@ -939,7 +939,8 @@ struct PreparedAtomicFile {
     PreparedAtomicFile &operator=(const PreparedAtomicFile &) = delete;
 
     bool ownsPath() const {
-        std::string identity, directory;
+        std::string identity;
+        std::string directory;
         return !objectIdentity.empty() && !managementDirectoryIdentity(temporary, directory) &&
                directory == directoryIdentity && stagingPathIdentity(temporary, identity) && identity == objectIdentity;
     }
@@ -962,12 +963,13 @@ struct PreparedAtomicFile {
 #endif
     }
 
-    void removeReceipt() noexcept {
+    void removeReceipt() const noexcept {
         try {
             if (receiptIdentity.empty())
                 return;
             const auto receipt = stageReceiptPath(temporary);
-            std::string object, directory;
+            std::string object;
+            std::string directory;
             if (!managementDirectoryIdentity(receipt, directory) && directory == directoryIdentity &&
                 stagingPathIdentity(receipt, object) && object == receiptIdentity &&
                 !verifyStagedBytes(receipt, receiptBytes) && privateStageReceiptMatches(receipt)) {
@@ -1870,7 +1872,9 @@ ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDo
         if (Error e =
                 checkTransactionState(_path, _iniLimit, _encoding, binding, {}, intent.oldPrimary, intent.oldBackup))
             return {ConfigSaveState::kRecoveryRequired, std::move(e)};
-        PreparedAtomicFile preparedIntent, preparedPrimary, preparedBackup;
+        PreparedAtomicFile preparedIntent;
+        PreparedAtomicFile preparedPrimary;
+        PreparedAtomicFile preparedBackup;
         if (Error e = prepareAtomicBytes(transactionPath(_path), *journal, true, fault, transactionByteLimit(_iniLimit),
                                          preparedIntent))
             return failed(std::move(e));
@@ -1989,7 +1993,8 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
         return blocked(std::move(e));
     if (!decodeIntent(*journal, limit, binding, intent))
         return blocked(Error::fail("Invalid configuration transaction; preserve for manual inspection"));
-    std::string primaryGeneration, backupGeneration;
+    std::string primaryGeneration;
+    std::string backupGeneration;
     for (const auto *generation : {&intent.oldPrimary, &intent.oldBackup, &intent.proposed}) {
         if (!*generation)
             continue;
@@ -2010,7 +2015,8 @@ ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesy
             if (Error e = validator(parsed))
                 return blocked(Error::fail("Invalid transaction domain; preserve for inspection: " + e.message));
     }
-    Generation actualPrimary, actualBackup;
+    Generation actualPrimary;
+    Generation actualBackup;
     if (Error e = readGeneration(absolute, limit, actualPrimary))
         return blocked(std::move(e));
     if (Error e = readGeneration(backupPath(absolute), limit, actualBackup))
@@ -2052,7 +2058,8 @@ Error Config::inspectStages(const std::filesystem::path &primary, std::vector<Co
     if (Error e = managementDirectoryIdentity(absolute, directory))
         return e;
     std::vector<ConfigStageObservation> next;
-    std::filesystem::directory_iterator it(absolute.parent_path(), ec), end;
+    std::filesystem::directory_iterator it(absolute.parent_path(), ec);
+    std::filesystem::directory_iterator end;
     // Bound directory work as well as the result count.
     size_t scanned = 0;
     for (; !ec && it != end; it.increment(ec)) {
@@ -2073,7 +2080,8 @@ Error Config::inspectStages(const std::filesystem::path &primary, std::vector<Co
             continue;
         }
         ConfigStageObservation item{it->path(), ConfigStageState::kUnverified};
-        std::string object, observation;
+        std::string object;
+        std::string observation;
         uint64_t size = 0;
         const auto receipt = stageReceiptPath(item.path);
         const auto status = std::filesystem::symlink_status(receipt, ec);
@@ -2119,7 +2127,8 @@ Error Config::inspectRecoveryDirectories(const std::filesystem::path &primary,
     std::vector<ConfigRecoveryDirectoryObservation> next;
     size_t scanned = 0;
     size_t entries = 0;
-    std::filesystem::directory_iterator it(absolute.parent_path(), ec), end;
+    std::filesystem::directory_iterator it(absolute.parent_path(), ec);
+    std::filesystem::directory_iterator end;
     for (; !ec && it != end; it.increment(ec)) {
         if (++scanned > 65536)
             return Error::fail("Recovery inventory exceeds scan limit");
@@ -2214,7 +2223,8 @@ Error Config::inspectStageRecovery(const std::filesystem::path &primary, const s
         return e;
     if (!exists || next._bytes.size() != size)
         return Error::fail("Staging candidate changed during inspection");
-    std::string observed, directory;
+    std::string observed;
+    std::string directory;
     uint64_t observedSize = 0;
     if (Error e = quarantineIdentity(candidate, observedSize, observed))
         return e;
