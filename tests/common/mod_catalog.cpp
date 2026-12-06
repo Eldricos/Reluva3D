@@ -212,8 +212,20 @@ void testRegisteredRefresh(const std::filesystem::path &tmp) {
     }
     const auto stale = rows.front();
     const auto before = registry.records();
-    std::ofstream(manifest) << "[mod]\nschema=1\nid=changed\nname=Updated\nversion=2\n";
+    CHECK(stale.folderObject != 0);
+    // Keep the original directory alive so its identity cannot be recycled.
+    std::filesystem::rename(folder, tmp / "OriginalCopy");
+    std::filesystem::create_directory(folder);
+    std::ofstream(manifest) << "[mod]\nschema=1\nid=original\nname=Original\nversion=1\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    CHECK(rows.front().observed == stale.observed);
+    CHECK(rows.front().folderObject != stale.folderObject ||
+          rows.front().folderVolume != stale.folderVolume);
     CHECK(refreshRegisteredModMetadata(registry, stale, true));
+    CHECK(registry.records() == before);
+    const auto replaced = rows.front();
+    std::ofstream(manifest) << "[mod]\nschema=1\nid=changed\nname=Updated\nversion=2\n";
+    CHECK(refreshRegisteredModMetadata(registry, replaced, true));
     CHECK(registry.records() == before);
     CHECK(!inspectRegisteredMods(registry, rows));
     CHECK(refreshRegisteredModMetadata(registry, rows.front(), false));
