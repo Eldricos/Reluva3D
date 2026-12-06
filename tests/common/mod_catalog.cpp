@@ -307,6 +307,35 @@ void testRegisteredStorage(const std::filesystem::path &tmp) {
     CHECK(!std::filesystem::exists(folder));
 }
 
+void testNativeClassification(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "Native";
+    std::filesystem::create_directories(folder);
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "", id));
+    const NativeModClassifier classify = [](const LocalModRecord &, std::string &hint) {
+        hint = "Native layout";
+        return Error::success();
+    };
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows, {}, classify));
+    if (rows.size() != 1) {
+        CHECK(rows.size() == 1);
+        return;
+    }
+    CHECK(rows.front().metadataUsable);
+    CHECK(rows.front().observed.kind == ContentKind::kNativeMod);
+    CHECK(rows.front().nativeName == "Native layout");
+    CHECK(refreshRegisteredModMetadata(registry, rows.front(), false));
+    CHECK(!refreshRegisteredModMetadata(registry, rows.front(), false, classify));
+    CHECK(registry.records().front().metadata.nativeName == "Native layout");
+    std::ofstream(folder / "reluva.mod.ini") << "[mod]\nschema=1\ntype=assets\n";
+    CHECK(!inspectRegisteredMods(registry, rows, {}, classify));
+    CHECK(rows.front().observed.kind == ContentKind::kCommunityOverlay);
+    CHECK(rows.front().nativeName.empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
@@ -316,4 +345,5 @@ static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
                                                                        {"registered discovery", testRegisteredDiscovery},
                                                                        {"registered metadata refresh", testRegisteredRefresh},
                                                                        {"registered storage protection", testRegisteredStorage},
+                                                                       {"native classification", testNativeClassification},
                                                                    });

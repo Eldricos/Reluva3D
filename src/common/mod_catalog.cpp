@@ -278,7 +278,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
 }
 
 Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<RegisteredModObservation> &out,
-                            const ModDiscoveryLimits &limits) {
+                            const ModDiscoveryLimits &limits, const NativeModClassifier &classify) {
     const ModDiscoveryLimits maximum;
     if (limits.entries == 0 || limits.entries > maximum.entries || limits.depth <= 0 || limits.depth > maximum.depth)
         return Error::fail("Invalid mod discovery limits");
@@ -315,6 +315,19 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
                 observed.id = record.id;
                 row.observed = std::move(observed);
                 row.metadataUsable = true;
+                if (!row.manifestPresent && classify) {
+                    std::string hint;
+                    if (Error e = classify(record, hint)) {
+                        row.metadataUsable = false;
+                        row.diagnostic = e.message;
+                    } else if (hint.size() > 65536 || hint.find('\0') != std::string::npos || !validManifestUtf8(hint)) {
+                        row.metadataUsable = false;
+                        row.diagnostic = "Invalid native classification hint";
+                    } else if (!hint.empty()) {
+                        row.nativeName = std::move(hint);
+                        row.observed.kind = ContentKind::kNativeMod;
+                    }
+                }
             }
         }
         next.push_back(std::move(row));
@@ -329,11 +342,11 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
 }
 
 Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredModObservation &expected,
-                                   bool confirmPackageChange) {
+                                   bool confirmPackageChange, const NativeModClassifier &classify) {
     if (!expected.metadataUsable || expected.folderState != LocalModFolderState::kAvailable)
         return Error::fail("Registered mod metadata is unavailable");
     std::vector<RegisteredModObservation> current;
-    if (Error e = inspectRegisteredMods(registry, current))
+    if (Error e = inspectRegisteredMods(registry, current, {}, classify))
         return e;
     const auto it = std::find_if(current.begin(), current.end(), [&](const RegisteredModObservation &row) {
         return row.record.id == expected.record.id;
@@ -344,6 +357,8 @@ Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredM
     metadata.displayName = expected.observed.name;
     metadata.version = expected.observed.version;
     metadata.folderName = expected.record.folder.filename().string();
+    if (!expected.nativeName.empty())
+        metadata.nativeName = expected.nativeName;
     return registry.reconcileMetadata(expected.record, expected.packageId, metadata, confirmPackageChange);
 }
 

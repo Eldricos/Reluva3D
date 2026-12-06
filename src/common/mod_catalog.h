@@ -7,6 +7,7 @@
 #include "common/content_identity.h"
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,11 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
 /** Explicit smaller budgets for callers and deterministic boundary tests. */
 Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out, const ModDiscoveryLimits &limits);
 
+/** Engine-supplied descriptive evidence for a manifestless installation.
+ * Empty nativeName means no recognition. Recognition grants no permissions.
+ */
+using NativeModClassifier = std::function<Error(const LocalModRecord &, std::string &nativeName)>;
+
 /** Fresh observation of one registered installation, not a launch catalog. */
 struct RegisteredModObservation {
     LocalModRecord record;
@@ -51,6 +57,7 @@ struct RegisteredModObservation {
     std::string packageId;
     bool manifestPresent = false;
     bool packageMismatch = false;
+    std::string nativeName;
     std::string diagnostic;
     bool operator==(const RegisteredModObservation &) const = default;
 };
@@ -60,13 +67,13 @@ struct RegisteredModObservation {
  * Rows are sorted by local ID. Aggregate budget failure leaves out unchanged.
  */
 Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<RegisteredModObservation> &out,
-                            const ModDiscoveryLimits &limits = {});
+                            const ModDiscoveryLimits &limits = {}, const NativeModClassifier &classify = {});
 
 /** Stage descriptive refresh against a freshly rechecked observation.
  * Does not save the registry or authorize content. Native hints are retained.
  */
 Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredModObservation &expected,
-                                   bool confirmPackageChange);
+                                   bool confirmPackageChange, const NativeModClassifier &classify = {});
 
 /** Append every registered source, including missing or unusable copies.
  * Existing caller-supplied game and official roots are retained.

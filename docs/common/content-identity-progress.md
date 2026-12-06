@@ -2580,6 +2580,21 @@ Future rounds should batch source, tests and ledger changes into one
 fast-forward commit where possible, per owner direction, to reduce CI
 triggers.
 
+### R2.3 engine-assisted native classification
+
+Registered discovery accepts an optional NativeModClassifier callback
+for manifestless copies only. A nonempty valid UTF-8 native name marks
+the observation native; callback errors or invalid hints make the row
+unusable. Explicit manifests retain precedence. Refresh reuses the
+same classifier and stages recognized native hints through R1 metadata
+reconciliation. No executable permission, selection or official
+identity is granted. Synthetic regression covers recognition, stale
+refresh without classifier, persistence of hints and manifest priority.
+
+The hook is not an engine implementation; adapters must supply bounded
+read-only recognition and caller coordination. CI remains queued.
+Source, tests and ledger are published in one fast-forward commit.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
