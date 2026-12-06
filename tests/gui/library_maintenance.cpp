@@ -148,10 +148,8 @@ void testFramePacer(const fs::path &) {
         CHECK(supportedFps(requested, 0, 0) == 0);
         CHECK(supportedFps(requested, 60, 30) == 0);
         CHECK(supportedFps(requested, 15, 361) == 0);
-        CHECK(supportedFps(requested, 30, 60) ==
-              (requested < 30 || requested > 360 ? 0 : std::min(requested, 60)));
-        CHECK(supportedFps(requested, 60, 120) ==
-              (requested < 60 || requested > 360 ? 0 : std::min(requested, 120)));
+        CHECK(supportedFps(requested, 30, 60) == (requested < 30 || requested > 360 ? 0 : std::min(requested, 60)));
+        CHECK(supportedFps(requested, 60, 120) == (requested < 60 || requested > 360 ? 0 : std::min(requested, 120)));
     }
 }
 
