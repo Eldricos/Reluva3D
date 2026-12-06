@@ -124,7 +124,7 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     return parseIds(fields[{"compatibility", "game_versions"}], mod.releases);
 }
 
-Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhausted) {
+Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhausted, bool &manifestPresent) {
     std::error_code ec;
     std::filesystem::path manifest;
     std::set<std::string> names;
@@ -160,8 +160,10 @@ Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhaust
     }
     if (ec)
         return Error::fail("Cannot inspect mod: " + ec.message());
-    if (!manifest.empty())
+    if (!manifest.empty()) {
+        manifestPresent = true;
         return readManifest(manifest, mod);
+    }
     return Error::success();
 }
 
@@ -214,7 +216,8 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
             return Error::fail("Case collision in mod folders: " + mod.name);
         mod.id = folderId(mod.name);
         bool exhausted = false;
-        if (Error e = inspectFolder(mod, remaining, limits.depth, exhausted))
+        bool manifestPresent = false;
+        if (Error e = inspectFolder(mod, remaining, limits.depth, exhausted, manifestPresent))
             return Error::fail(mod.folder.string() + ": " + e.message);
         if (!validContentId(mod.id))
             return Error::fail("Invalid discovered mod ID: " + mod.id);
@@ -255,12 +258,13 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
             observed.folder = record.folder;
             observed.name = record.folder.filename().string();
             bool exhausted = false;
-            if (Error e = inspectFolder(observed, remaining, limits.depth, exhausted)) {
+            if (Error e = inspectFolder(observed, remaining, limits.depth, exhausted, row.manifestPresent)) {
                 if (exhausted)
                     return e;
                 row.diagnostic = e.message;
             } else {
                 row.packageId = observed.id;
+                row.packageMismatch = row.packageId != record.packageId;
                 observed.id = record.id;
                 row.observed = std::move(observed);
                 row.metadataUsable = true;
