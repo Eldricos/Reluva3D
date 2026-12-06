@@ -2099,11 +2099,18 @@ inventory contracts rather than creating parallel identity systems.
 | R2.4 | Protected source inventory integration | Complete registered roots, including unavailable records |
 | R2.5 | Consolidated review and verification | Decision traceability, full-branch CI, owner acceptance |
 
-The provisional discoverMods API currently scans immediate folders,
-uses manifest or folder-derived IDs, rejects duplicate IDs and fails
-the entire scan on malformed folders. Its recursive enumeration lacks
-explicit entry/depth budgets. The manifest reader is bounded to 64 KiB
-and rejects duplicate keys and unsupported schema, but does not yet
+R2.4 implementation evidence is consolidated in the [development ledger](content-identity-progress.md).
+Registry-aware preparation includes all registered copies, including
+missing and unrelated-game copies, alongside caller-supplied protected
+roots. Windows and Linux regression evidence exists; current formatted
+head verification and R2.5 owner acceptance remain pending. Runtime
+containment and engine consumer adoption are not established here.
+
+At the R2 starting baseline, the provisional discoverMods API scanned immediate folders,
+used manifest or folder-derived IDs, rejected duplicate IDs and failed
+the entire scan on malformed folders. Its recursive enumeration lacked
+explicit entry/depth budgets. The manifest reader was bounded to 64 KiB
+and rejected duplicate keys and unsupported schema, but did not yet
 interpret required features. LocalModRegistry already supports stable
 copy IDs, explicit game associations and expected-record metadata
 reconciliation. R2 must distinguish package IDs from local IDs and

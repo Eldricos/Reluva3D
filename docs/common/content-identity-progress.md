@@ -9,9 +9,9 @@ not merely a status report.
 
 ## What Reluva supports
 
-Phase 1, R1 is open. R1.1 persistence implementation is substantial,
-but its exit criteria are not yet satisfied. No R2 or Phase 2 work
-is authorized by this checkpoint.
+Phase 1, R2 is active following owner acceptance of R1. The R1 table
+below is historical implementation evidence; its residual limitations
+remain governed by the accepted R1 dispositions. Phase 2 remains gated.
 
 | Batch | Implementation | Verification and dependencies |
 |---|---|---|
@@ -2720,6 +2720,40 @@ The workflow may publish a separate formatting-only commit; its token
 push does not trigger normal CI. Acceptance requires verification of
 that resulting head, not merely the successful functional baseline.
 No new runtime authority or R3 implementation is included.
+
+### R2.4 protected source integration exit review
+
+The shared registered inventory and preparation interfaces satisfy the
+R2.4 implementation boundary. Evidence is recorded separately from
+runtime enforcement:
+
+| Case | Evidence | Disposition |
+| --- | --- | --- |
+| Available, inactive and unrelated-game copies | collectRegisteredProtectedRoots iterates all records without filtering | Implemented |
+| Missing copies | testRegisteredDiscovery and testRegisteredStorage | Passed on Windows and Linux at 8bb189e |
+| Existing caller roots and repeated collection | testRegisteredDiscovery | Passed |
+| Overlapping available or missing registered source | testRegisteredStorage | Refused; output unchanged |
+| Disjoint missing registered source | testRegisteredStorage | Preparation succeeds without recreating source |
+| Additional caller-supplied protected root | testRegisteredStorage | Refused; output unchanged |
+| Typed storage inventory | appendRegisteredProtectedRoots includes every record | Existing R1 contract retained |
+
+The registry-aware profile and writable preparation entry points are
+available to consumers. Legacy entry points still require a complete
+caller-supplied inventory. Base, official and external library roots
+remain caller responsibilities; discovery does not authorize writes.
+Operation-time containment is R5 work. No engine or launcher adoption
+is claimed, and callers must coordinate registry and filesystem changes.
+
+### R2.5 formatted baseline verification
+
+Normal CI 47702003903 on 34721ae passed Windows, Linux, all 15 standalone
+engines, docs, engine list and template; style failed on the pre-format
+head. RMS formatting run 47702003929 succeeded and published 5e86769.
+The formatting workflow includes full-repository and layout-only checks.
+No normal push CI exists for that automated commit. This documentation
+checkpoint triggers normal CI on the formatted sources without changing
+runtime behavior. R2.4 implementation is ready for consolidated review;
+R2 closure remains subject to current-head CI and owner acceptance.
 
 ## Sources and checks
 
