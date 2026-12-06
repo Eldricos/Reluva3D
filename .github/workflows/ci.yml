@@ -45,6 +45,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      verify_macos:
+        description: Run native macOS verification when a runner is available
+        type: boolean
+        default: false
 
 jobs:
   linux:
@@ -81,9 +86,9 @@ jobs:
 
   macos:
     name: macOS (Metal)
-    # Off for now: no macOS runner is given to this repository's jobs
-    # (they're cancelled before one starts). Remove this line to run it.
-    if: false
+    # Automatic runs remain disabled until macOS runners are available.
+    # An explicit dispatch can attempt native verification without a source edit.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_macos }}
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v7
@@ -118,6 +123,13 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Tests
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Profile failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-test-diagnostics
+          path: build/Testing/Temporary/
+          if-no-files-found: ignore
 
   engines:
     name: Engine list
@@ -281,6 +293,9 @@ jobs:
         shell: bash
         run: python3 tools/format.py --check | tee format.txt
       - name: clang-tidy (changed files)
+        # Formatting failures must not suppress the independent analysis
+        # or the compile database needed by the member declaration check.
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}

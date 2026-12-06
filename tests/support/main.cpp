@@ -9,6 +9,7 @@
 //   reluva-tests --list               the suites and their cases
 //   reluva-tests --covered-by <name>... fails if a suite isn't under one of the
 //                                     names (ctest's list, so none is missed)
+//   ... --case=<name>                run only the exact named case
 //   ... --update                      options for the tests themselves
 
 #include "tests/support/test.h"
@@ -16,12 +17,18 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <exception>
 #include <set>
 
 namespace reluva::test {
 
 std::vector<SuiteInfo> &suites() {
     static std::vector<SuiteInfo> all;
+    return all;
+}
+
+std::vector<Worker> &workers() {
+    static std::vector<Worker> all;
     return all;
 }
 
@@ -57,14 +64,27 @@ bool option(const std::string &name) {
 
 int main(int argc, char **argv) {
     using namespace reluva::test;
+    // Workers operate only in the caller-provided synthetic working
+    // directory and must not run the suite's temporary-folder cleanup.
+    if (argc == 4 && std::strcmp(argv[1], "--test-worker") == 0) {
+        for (const auto &worker : workers())
+            if (worker.first == argv[2])
+                return worker.second(argv[3]);
+        return 2;
+    }
     std::vector<std::string> filters;
+    std::string caseFilter;
+    bool filterCase = false;
     bool list = false;
     bool coveredBy = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--list")
             list = true;
-        else if (a == "--covered-by")
+        else if (a.starts_with("--case=")) {
+            filterCase = true;
+            caseFilter = a.substr(7);
+        } else if (a == "--covered-by")
             coveredBy = true;
         else if (a.rfind("--", 0) == 0)
             options().insert(a.substr(2));
@@ -97,27 +117,57 @@ int main(int argc, char **argv) {
 
     const std::filesystem::path root = std::filesystem::temp_directory_path() / "reluva_tests";
     int ran = 0;
+    size_t casesRan = 0;
     for (const SuiteInfo &s : all) {
         if (!filters.empty() &&
             std::none_of(filters.begin(), filters.end(), [&](const std::string &f) { return under(s.name, f); }))
             continue;
         const auto start = std::chrono::steady_clock::now();
         const int before = failures();
+        size_t suiteCases = 0;
         for (const Case &c : s.cases) {
+            if (filterCase && c.first != caseFilter)
+                continue;
+            ++suiteCases;
+            ++casesRan;
+            // Flush before fixture setup so abrupt process exits identify the active case.
+            std::fprintf(stderr, "  running %s: %s\n", s.name.c_str(), c.first.c_str());
+            std::fflush(stderr);
             std::filesystem::path tmp = root / s.name / c.first;
             std::error_code ec;
-            std::filesystem::remove_all(tmp, ec);
-            std::filesystem::create_directories(tmp, ec);
             const int caseBefore = failures();
-            c.second(tmp);
+            std::filesystem::remove_all(tmp, ec);
+            if (ec) {
+                fail("Cannot clear test fixture: " + ec.message());
+                continue;
+            }
+            std::filesystem::create_directories(tmp, ec);
+            if (ec) {
+                fail("Cannot create test fixture: " + ec.message());
+                continue;
+            }
+            try {
+                c.second(tmp);
+            } catch (const std::exception &e) {
+                fail(std::string("Unhandled test exception: ") + e.what());
+            } catch (...) {
+                fail("Unhandled nonstandard test exception");
+            }
             if (failures() != caseBefore)
                 std::fprintf(stderr, "  in %s: %s\n", s.name.c_str(), c.first.c_str());
             std::filesystem::remove_all(tmp, ec);
+            if (ec)
+                std::fprintf(stderr, "  cleanup warning in %s: %s: %s\n", s.name.c_str(), c.first.c_str(),
+                             ec.message().c_str());
         }
         const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
         std::printf("%s %s (%zu cases, %lld ms)\n", failures() == before ? "ok    " : "FAILED", s.name.c_str(),
-                    s.cases.size(), static_cast<long long>(ms.count()));
+                    suiteCases, static_cast<long long>(ms.count()));
         ++ran;
+    }
+    if (filterCase && !casesRan) {
+        std::fprintf(stderr, "No case matches; reluva-tests --list lists them\n");
+        return 1;
     }
     if (!ran) {
         std::fprintf(stderr, "No suite matches; reluva-tests --list lists them\n");

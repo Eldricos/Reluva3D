@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/content_stack.h"
+#include "tests/support/test.h"
+
+#include <map>
+
+using namespace reluva;
+
+namespace {
+
+class MemoryArchive : public Archive {
+public:
+    explicit MemoryArchive(std::map<std::string, std::string> files) : _files(std::move(files)) {}
+
+    std::vector<std::string> list() const override {
+        std::vector<std::string> names;
+        for (const auto &[name, value] : _files)
+            names.push_back(name);
+        return names;
+    }
+
+    bool has(std::string_view name) const override { return _files.count(normalizeArchiveName(name)) != 0; }
+
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        auto it = _files.find(normalizeArchiveName(name));
+        if (it == _files.end())
+            return Error::fail("Missing test resource");
+        out.assign(it->second.begin(), it->second.end());
+        return Error::success();
+    }
+
+    void remove(std::string_view name) { _files.erase(std::string(name)); }
+    void insert(const std::string &name) { _files[name] = "new"; }
+
+    std::string describe() const override { return "Synthetic content"; }
+
+private:
+    std::map<std::string, std::string> _files;
+};
+
+ContentLayer layer(std::string id, std::map<std::string, std::string> files,
+                   std::unordered_set<std::string> deletions = {}) {
+    return {std::move(id), ContentKind::kCommunityOverlay, std::make_unique<MemoryArchive>(std::move(files)),
+            std::move(deletions)};
+}
+
+void testLayers() {
+    ContentStack stack;
+    CHECK(!stack.add(layer("base", {{"data/a", "a"}, {"data/b", "b"}})));
+    const auto baseSource = stack.source("data/a");
+    CHECK(!stack.add(layer("patch", {{"data/a", "p"}}, {"DATA/B"})));
+    CHECK(baseSource == "base");
+    CHECK(stack.source("DATA\\A") == "patch");
+    CHECK(stack.source("data/b").empty());
+    CHECK(stack.list() == std::vector<std::string>{"data/a"});
+    std::vector<uint8_t> bytes;
+    CHECK(!stack.read("data/a", bytes) && bytes == std::vector<uint8_t>{'p'});
+    CHECK(stack.read("data/b", bytes));
+    CHECK(!stack.add(layer("mod", {{"data/b", "m"}})));
+    CHECK(stack.source("data/b") == "mod");
+    CHECK(stack.list().size() == 2);
+    CHECK(stack.add(layer("mod", {})));
+    CHECK(stack.add(layer("bad", {}, {"../data/a"})));
+    CHECK(stack.add(layer("bad", {}, {"DATA/A", "data/a"})));
+    CHECK(stack.add(layer("bad", {{"data/a", "x"}}, {"DATA/A"})));
+    CHECK(stack.source("../data/a").empty());
+    CHECK(stack.source("/data/a").empty());
+    CHECK(stack.source("data//a").empty());
+    CHECK(stack.source("data/a/").empty());
+    CHECK(stack.add(layer("device", {{"con.txt", "x"}})));
+    CHECK(stack.add(layer("trailing", {{"asset. ", "x"}})));
+    CHECK(stack.add(layer("wildcard", {{"asset?", "x"}})));
+    CHECK(stack.add(layer("inconsistent", {{"UPPER", "x"}})));
+}
+
+void testSnapshot() {
+    ContentStack stack;
+    CHECK(!stack.add(layer("base", {{"asset", "base"}})));
+    auto archive = std::make_unique<MemoryArchive>(std::map<std::string, std::string>{{"asset", "mod"}});
+    auto *mutableArchive = archive.get();
+    CHECK(!stack.add({"mod", ContentKind::kCommunityOverlay, std::move(archive), {}}));
+    mutableArchive->remove("asset");
+    mutableArchive->insert("new");
+    CHECK(stack.source("asset") == "mod");
+    CHECK(stack.source("new").empty());
+    CHECK(stack.list() == std::vector<std::string>{"asset"});
+    std::vector<uint8_t> bytes{'x'};
+    CHECK(stack.read("asset", bytes));
+    CHECK(bytes == std::vector<uint8_t>{'x'});
+    std::string fingerprint = "unchanged";
+    CHECK(stack.fingerprint("test", fingerprint));
+    CHECK(fingerprint == "unchanged");
+    CHECK(stack.conflicts().size() == 1);
+}
+
+void testNamespace() {
+    ContentStack stack;
+    CHECK(!stack.add(layer("base", {{"data", "file"}, {"maps/one", "map"}})));
+    CHECK(stack.add(layer("bad", {{"data/asset", "asset"}})));
+    CHECK(stack.source("data") == "base");
+    CHECK(stack.source("data/asset").empty());
+    CHECK(stack.add(layer("bad", {{"maps", "file"}})));
+    CHECK(stack.add(layer("bad", {{"other", "file"}, {"other/child", "child"}})));
+    CHECK(!stack.add(layer("replace", {{"data/asset", "asset"}, {"maps", "file"}}, {"data", "maps/one"})));
+    CHECK(stack.source("data").empty());
+    CHECK(stack.source("data/asset") == "replace");
+    CHECK(stack.source("maps") == "replace");
+    CHECK(stack.source("maps/one").empty());
+    CHECK(stack.list().size() == 2);
+    CHECK(stack.add(layer("restore", {{"data", "file"}})));
+}
+
+} // namespace
+
+static const reluva::test::Suite
+    kSuite("common.unit.content_stack",
+           {
+               {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
+               {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
+               {"file and directory collisions", [](const std::filesystem::path &) { testNamespace(); }},
+           });

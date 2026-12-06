@@ -1,0 +1,1554 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/content_profile.h"
+#include "common/content_transfer.h"
+
+#include "common/config.h"
+
+#include "common/content_names.h"
+#include "common/content_identity.h"
+#include "common/content_path_checks.h"
+#include "common/fs.h"
+
+#include <algorithm>
+#include <charconv>
+#include <map>
+#include <set>
+
+namespace reluva {
+
+namespace {
+
+Error checkMigrationSelection(const Config &config, const std::string &target, std::string_view profileId);
+
+Error validateIds(const std::vector<std::string> &ids) {
+    if (ids.size() > 10000)
+        return Error::fail("Content reference count exceeds limit");
+    std::set<std::string> seen;
+    for (const auto &id : ids)
+        if (!validContentId(id) || !seen.insert(id).second)
+            return Error::fail("Invalid or repeated content ID: " + id);
+    return Error::success();
+}
+
+Error parseList(std::string_view text, std::vector<std::string> &out) {
+    if (text.empty())
+        return Error::success();
+    while (true) {
+        if (out.size() >= 10000)
+            return Error::fail("Content reference count exceeds limit");
+        const auto comma = text.find(',');
+        out.emplace_back(text.substr(0, comma));
+        if (comma == std::string_view::npos)
+            break;
+        text.remove_prefix(comma + 1);
+    }
+    return validateIds(out);
+}
+
+std::string joinList(const std::vector<std::string> &ids) {
+    std::string text;
+    for (const auto &id : ids) {
+        if (!text.empty())
+            text += ',';
+        text += id;
+    }
+    return text;
+}
+
+Error validateProfile(const ContentProfile &profile) {
+    if (Error e = validateIds(profile.enabledMods))
+        return e;
+    if (Error e = validateIds(profile.officialContent))
+        return e;
+    if (!profile.nativeMod.empty()) {
+        bool found = false;
+        for (const auto &id : profile.enabledMods)
+            if (id == profile.nativeMod)
+                found = true;
+        if (!found)
+            return Error::fail("Native selection is not enabled: " + profile.nativeMod);
+    }
+    return Error::success();
+}
+
+bool validTarget(const Config &config, const std::string &target, const std::string &profileId) {
+    return !target.empty() && target != Config::kGlobalSection && !Config::isEngineSection(target) &&
+           config.hasSection(target) && validContentId(profileId);
+}
+
+std::string prefix(const std::string &profileId) {
+    return "content." + profileId + ".";
+}
+
+bool officialKind(ContentKind kind) {
+    return kind == ContentKind::kOfficialPatch || kind == ContentKind::kOfficialExpansion ||
+           kind == ContentKind::kOfficialBonus;
+}
+
+Error resolveOfficial(const ContentProfile &profile, const std::vector<OfficialContent> &catalog, std::string &release,
+                      std::vector<OfficialContent> &layers) {
+    std::map<std::string, const OfficialContent *> byId;
+    for (const auto &item : catalog) {
+        if (!validContentId(item.id) || !officialKind(item.kind) || !byId.emplace(item.id, &item).second)
+            return Error::fail("Invalid or duplicate official content: " + item.id);
+        if (!validContentIds(item.required) || !validContentIds(item.conflicts))
+            return Error::fail("Invalid official catalog references: " + item.id);
+        std::set<std::string> deletions;
+        for (const auto &name : item.deletions)
+            if (!validContentName(name) || !deletions.insert(normalizeArchiveName(name)).second)
+                return Error::fail("Invalid official deletion: " + item.id + ": " + name);
+    }
+    const std::set<std::string> selected(profile.officialContent.begin(), profile.officialContent.end());
+    std::set<std::string> applied;
+    for (const auto &id : profile.officialContent) {
+        const auto it = byId.find(id);
+        if (it == byId.end())
+            return Error::fail("Missing official content: " + id);
+        const auto &item = *it->second;
+        for (const auto &required : item.required)
+            if (!applied.count(required))
+                return Error::fail(id + " requires earlier official content " + required);
+        for (const auto &conflict : item.conflicts)
+            if (selected.count(conflict))
+                return Error::fail(id + " conflicts with " + conflict);
+        if (!item.sourceRelease.empty() && item.sourceRelease != release)
+            return Error::fail("Wrong source release for " + id);
+        if (!item.resultRelease.empty())
+            release = item.resultRelease;
+        layers.push_back(item);
+        applied.insert(id);
+    }
+    return Error::success();
+}
+
+} // namespace
+
+Error loadContentProfile(const Config &config, const std::string &target, const std::string &profileId,
+                         ContentProfile &out) {
+    if (!validTarget(config, target, profileId))
+        return Error::fail("Invalid content target or profile ID");
+    const auto key = prefix(profileId);
+    ContentProfile profile;
+    const auto schema = config.get(target, key + "schema");
+    if (schema != "1") {
+        if (config.has(target, key + "schema") || config.has(target, key + "mods") ||
+            config.has(target, key + "official") || config.has(target, key + "native"))
+            return Error::fail("Missing or unsupported content profile schema");
+        out = {};
+        return Error::success();
+    }
+    if (!config.has(target, key + "mods") || !config.has(target, key + "official") ||
+        !config.has(target, key + "native"))
+        return Error::fail("Incomplete content profile");
+    if (Error e = parseList(config.get(target, key + "mods"), profile.enabledMods))
+        return e;
+    if (Error e = parseList(config.get(target, key + "official"), profile.officialContent))
+        return e;
+    profile.nativeMod = config.get(target, key + "native");
+    if (Error e = validateProfile(profile))
+        return e;
+    out = std::move(profile);
+    return Error::success();
+}
+
+Error storeContentProfile(Config &config, const std::string &target, const std::string &profileId,
+                          const ContentProfile &profile) {
+    if (!validTarget(config, target, profileId))
+        return Error::fail("Invalid content target or profile ID");
+    if (Error e = validateProfile(profile))
+        return e;
+    const auto key = prefix(profileId);
+    config.set(target, key + "schema", "1");
+    config.set(target, key + "mods", joinList(profile.enabledMods));
+    config.set(target, key + "official", joinList(profile.officialContent));
+    config.set(target, key + "native", profile.nativeMod);
+    return Error::success();
+}
+
+Error saveContentProfile(Config &config, const std::string &target, const std::string &profileId,
+                         const ContentProfile &profile) {
+    Config next = config;
+    if (Error e = storeContentProfile(next, target, profileId, profile))
+        return e;
+    if (Error e = next.saveAtomic())
+        return e;
+    config = std::move(next);
+    return Error::success();
+}
+
+Error contentProfilePath(const std::filesystem::path &root, std::string_view targetId, std::string_view profileId,
+                         std::filesystem::path &out) {
+    if (!root.is_absolute() || !validLocalContentId(targetId) || !validLocalContentId(profileId))
+        return Error::fail("Invalid profile root or identity");
+    for (const auto &part : root.relative_path())
+        if (part == "." || part == "..")
+            return Error::fail("Invalid profile root component");
+    // Prefix components so reserved device names cannot become filenames.
+    out = root / ("target-" + std::string(targetId)) / ("profile-" + std::string(profileId) + ".ini");
+    return Error::success();
+}
+
+namespace {
+
+Error decodeStoredProfile(const Config &file, std::string_view targetId, std::string_view profileId,
+                          StoredContentProfile &out) {
+    if (Error e = file.checkRequiredFeatures())
+        return e;
+    if (file.get("profile", "schema") != "1" || file.get("profile", "target") != targetId ||
+        file.get("profile", "id") != profileId || file.get("profile", "name").empty() || !file.has("content", "mods") ||
+        !file.has("content", "official") || !file.has("content", "native"))
+        return Error::fail("Missing, damaged or mismatched content profile");
+    StoredContentProfile next;
+    next.targetId = targetId;
+    next.profileId = profileId;
+    next.name = file.get("profile", "name");
+    next.revision = file.get("profile", "revision");
+    if (!validLocalContentId(next.revision))
+        return Error::fail("Invalid profile revision");
+    if (Error e = parseList(file.get("content", "mods"), next.choices.enabledMods))
+        return e;
+    if (Error e = parseList(file.get("content", "official"), next.choices.officialContent))
+        return e;
+    next.choices.nativeMod = file.get("content", "native");
+    if (Error e = validateProfile(next.choices))
+        return e;
+    for (const auto &id : next.choices.enabledMods)
+        if (!validLocalContentId(id))
+            return Error::fail("Stored profile requires local mod identities");
+    out = std::move(next);
+    return Error::success();
+}
+
+} // namespace
+
+Error readStoredContentProfile(const std::filesystem::path &root, std::string_view targetId, std::string_view profileId,
+                               StoredContentProfile &out) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, targetId, profileId, path))
+        return e;
+    Config file;
+    if (Error e = file.loadStrict(path, false, kProfileIniLimit, IniValueEncoding::kManaged))
+        return e;
+    return decodeStoredProfile(file, targetId, profileId, out);
+}
+
+Error writeStoredContentProfile(const std::filesystem::path &root, StoredContentProfile &profile) {
+    return writeStoredContentProfileDetailed(root, profile).error;
+}
+
+ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &root, StoredContentProfile &profile,
+                                                   const ConfigSaveFault &fault) {
+    const auto failed = [](Error error) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)}; };
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, profile.targetId, profile.profileId, path))
+        return failed(std::move(e));
+    if (profile.name.empty())
+        return failed(Error::fail("Profile display name is required"));
+    if (Error e = validateProfile(profile.choices))
+        return failed(std::move(e));
+    for (const auto &id : profile.choices.enabledMods)
+        if (!validLocalContentId(id))
+            return failed(Error::fail("Stored profile requires local mod identities"));
+    Config file;
+    if (Error e = file.loadStrict(path, true, kProfileIniLimit, IniValueEncoding::kManaged)) {
+        if (Error pending = Config::checkNoPendingTransaction(path))
+            return {ConfigSaveState::kRecoveryRequired, std::move(pending)};
+        return failed(std::move(e));
+    }
+    if (file.loadedFile()) {
+        StoredContentProfile previous;
+        if (Error e = decodeStoredProfile(file, profile.targetId, profile.profileId, previous))
+            return failed(std::move(e));
+        if (profile.revision.empty() || previous.revision != profile.revision)
+            return failed(Error::fail("Profile changed since load; reload before saving"));
+    } else if (!profile.revision.empty()) {
+        return failed(Error::fail("Previously loaded profile is missing"));
+    }
+    file.set("profile", "schema", "1");
+    file.set("profile", "target", profile.targetId);
+    file.set("profile", "id", profile.profileId);
+    file.set("profile", "name", profile.name);
+    file.set("content", "mods", joinList(profile.choices.enabledMods));
+    file.set("content", "official", joinList(profile.choices.officialContent));
+    file.set("content", "native", profile.choices.nativeMod);
+    auto result = file.saveRecoverableDetailed(
+        fault,
+        [&](const Config &generation) {
+            StoredContentProfile ignored;
+            return decodeStoredProfile(generation, profile.targetId, profile.profileId, ignored);
+        },
+        "profile");
+    if (result.state == ConfigSaveState::kCommitted)
+        profile.revision = file.generation();
+    return result;
+}
+
+ConfigReconcileResult reconcileStoredProfile(const std::filesystem::path &root, std::string_view targetId,
+                                             std::string_view profileId) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, targetId, profileId, path))
+        return {ConfigReconcileState::kBlocked, std::move(e)};
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, targetId, lifecycle))
+        return {ConfigReconcileState::kBlocked, std::move(e)};
+    return Config::reconcileSaveTransactionDetailed(path, kProfileIniLimit, IniValueEncoding::kManaged,
+                                                    [&](const Config &file) {
+                                                        StoredContentProfile ignored;
+                                                        return decodeStoredProfile(file, targetId, profileId, ignored);
+                                                    });
+}
+
+Error inspectStoredProfileQuarantine(const std::filesystem::path &root, std::string_view targetId,
+                                     std::string_view profileId, ConfigRecoveryFile which, ConfigQuarantine &out) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, targetId, profileId, path))
+        return e;
+    return Config::inspectDomainQuarantine(
+        path, which, out, kProfileIniLimit, IniValueEncoding::kManaged,
+        [target = std::string(targetId), id = std::string(profileId)](const Config &file) {
+            StoredContentProfile ignored;
+            return decodeStoredProfile(file, target, id, ignored);
+        });
+}
+
+Error readStoredContentProfileBackup(const std::filesystem::path &root, std::string_view targetId,
+                                     std::string_view profileId, StoredContentProfile &out) {
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, targetId, profileId, path))
+        return e;
+    Config file;
+    if (Error e = file.loadBackup(path, kProfileIniLimit, IniValueEncoding::kManaged))
+        return e;
+    return decodeStoredProfile(file, targetId, profileId, out);
+}
+
+Error inspectContentProfileRecovery(const std::filesystem::path &root, std::string_view targetId,
+                                    std::string_view profileId, ContentProfileRecovery &out) {
+    ContentProfileRecovery next;
+    if (Error e = contentProfilePath(root, targetId, profileId, next._path))
+        return e;
+    if (Error e = next._snapshot.loadBackup(next._path, kProfileIniLimit, IniValueEncoding::kManaged))
+        return e;
+    if (Error e = decodeStoredProfile(next._snapshot, targetId, profileId, next._profile))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredContentProfile &out) {
+    std::filesystem::path preserved;
+    return confirmContentProfileRecovery(inspection, out, false, preserved);
+}
+
+Error confirmContentProfileRecovery(ContentProfileRecovery &inspection, StoredContentProfile &out, bool preservePrimary,
+                                    std::filesystem::path &preservedPath) {
+    auto result = confirmContentProfileRecoveryDetailed(inspection, out, preservePrimary);
+    preservedPath = std::move(result.preservedPath);
+    return result.error;
+}
+
+ConfigRecoveryResult confirmContentProfileRecoveryDetailed(ContentProfileRecovery &inspection,
+                                                           StoredContentProfile &out, bool preservePrimary,
+                                                           const ConfigSaveFault &fault) {
+    if (inspection._path.empty())
+        return {ConfigSaveState::kFailed, Error::fail("Profile recovery requires a current inspection"), {}};
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(inspection._path.parent_path().parent_path(), inspection._profile.targetId,
+                                           lifecycle))
+        return {ConfigSaveState::kFailed, std::move(e), {}};
+    auto result = inspection._snapshot.restoreBackupDetailed(
+        inspection._path, "profile", {}, preservePrimary, fault, [&](const Config &file) {
+            StoredContentProfile ignored;
+            return decodeStoredProfile(file, inspection._profile.targetId, inspection._profile.profileId, ignored);
+        });
+    if (result.error)
+        return result;
+    auto next = inspection._profile;
+    next.revision = inspection._snapshot.generation();
+    inspection = {};
+    out = std::move(next);
+    return result;
+}
+
+Error recoverStoredContentProfile(const std::filesystem::path &root, std::string_view targetId,
+                                  std::string_view profileId, StoredContentProfile &out) {
+    ContentProfileRecovery inspection;
+    if (Error e = inspectContentProfileRecovery(root, targetId, profileId, inspection))
+        return e;
+    return confirmContentProfileRecovery(inspection, out);
+}
+
+Error readSelectedContentProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
+                                 StoredContentProfile &out) {
+    if (target.empty() || target == Config::kGlobalSection || Config::isEngineSection(target) ||
+        !config.hasSection(target))
+        return Error::fail("Invalid content target");
+    const auto selected = config.get(target, "content.active_profile");
+    if (selected.empty()) {
+        // Embedded profiles are not silently treated as vanilla during migration.
+        if (!config.has(target, "content.active_profile")) {
+            for (const auto &[key, value] : config.values(target))
+                if (key.starts_with("content.") && (key.ends_with(".schema") || key.ends_with(".mods") ||
+                                                    key.ends_with(".official") || key.ends_with(".native")))
+                    return Error::fail("Embedded content profile requires migration");
+        }
+        out = {};
+        return Error::success();
+    }
+    const auto targetId = config.get(target, "content.target_id");
+    for (const auto &other : config.targets())
+        if (other != target && config.has(other, "content.target_id") &&
+            config.get(other, "content.target_id") == targetId)
+            return Error::fail("Duplicate content target identity");
+    if (Error e = checkMigrationSelection(config, target, selected))
+        return e;
+    if (Error e = checkDraftProfileUse(root, targetId, selected))
+        return e;
+    return readStoredContentProfile(root, targetId, selected, out);
+}
+
+ContentSelection inspectContentSelection(const Config &config, const std::string &target,
+                                         const std::filesystem::path &root, bool temporaryVanilla) {
+    ContentSelection result;
+    if (Error e = readSelectedContentProfile(config, target, root, result.profile)) {
+        result.diagnostic = e.message;
+        return result;
+    }
+    if (!result.profile.profileId.empty())
+        result.state = ContentSelectionState::kSelected;
+    else if (config.has(target, "content.active_profile"))
+        result.state = ContentSelectionState::kExplicitVanilla;
+    else
+        result.state = ContentSelectionState::kFirstRun;
+    if (temporaryVanilla) {
+        result.profile.choices.enabledMods.clear();
+        result.profile.choices.nativeMod.clear();
+        result.state = ContentSelectionState::kTemporaryVanilla;
+    }
+    return result;
+}
+
+namespace {
+
+Error checkMigrationSelection(const Config &config, const std::string &target, std::string_view profileId) {
+    if (config.has(target, "content.retired." + std::string(profileId)))
+        return Error::fail("Profile is retired; explicit reopening required");
+    // Validate all operation keys and framed evidence before trusting a
+    // completion marker. Duplicate ownership is never a launch authority.
+    Config targetEvidence;
+    for (const auto &[key, value] : config.values(target))
+        targetEvidence.set(target, key, value);
+    bool ignored = false;
+    if (Error e = inspectEmbeddedModReferences(targetEvidence, profileId, ignored))
+        return e;
+    for (const auto &[key, value] : config.values(target)) {
+        if (!key.starts_with("content.migration.") || !key.ends_with(".id") || value != profileId)
+            continue;
+        const auto state = config.get(target, key.substr(0, key.size() - 2) + "state");
+        if (state != "complete")
+            return Error::fail("Profile belongs to an incomplete migration");
+    }
+    return Error::success();
+}
+
+} // namespace
+
+ContentMigrationObservation inspectContentMigration(const Config &config, const std::string &target,
+                                                    std::string_view legacyId, const std::filesystem::path &root) {
+    ContentMigrationObservation result;
+    result.legacyId = legacyId;
+    const auto blocked = [&](std::string message) {
+        result.state = ContentMigrationState::kBlocked;
+        result.diagnostic = std::move(message);
+        return result;
+    };
+    if (!validTarget(config, target, std::string(legacyId)))
+        return blocked("Invalid migration target or legacy ID");
+    const auto operation = "content.migration." + std::string(legacyId) + ".";
+    if (!config.has(target, operation + "state") && !config.has(target, operation + "id") &&
+        !config.has(target, operation + "evidence"))
+        return result;
+    result.targetId = config.get(target, "content.target_id");
+    result.profileId = config.get(target, operation + "id");
+    result.evidence = config.get(target, operation + "evidence");
+    const auto state = config.get(target, operation + "state");
+    if (!validLocalContentId(result.targetId) || !validLocalContentId(result.profileId) || result.evidence.empty() ||
+        (state != "reserved" && state != "complete" && state != "retained" && state != "abandoned"))
+        return blocked("Invalid migration reservation");
+    for (const auto &other : config.targets())
+        if (other != target && config.get(other, "content.target_id") == result.targetId)
+            return blocked("Duplicate target identity");
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, result.targetId, result.profileId, path))
+        return blocked(e.message);
+    if (Error e = Config::checkNoPendingTransaction(path))
+        return blocked(e.message);
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return blocked("Cannot inspect migration profile");
+    if (!ec && std::filesystem::exists(status)) {
+        StoredContentProfile profile;
+        if (Error e = readStoredContentProfile(root, result.targetId, result.profileId, profile))
+            return blocked(e.message);
+        result.revision = profile.revision;
+    }
+    if (state == "complete") {
+        if (result.revision.empty())
+            return blocked("Completed migration profile is missing");
+        result.state = ContentMigrationState::kComplete;
+    } else if (state == "abandoned") {
+        if (!result.revision.empty())
+            return blocked("Abandoned migration unexpectedly has a profile");
+        result.state = ContentMigrationState::kAbandoned;
+    } else if (state == "retained") {
+        result.state = ContentMigrationState::kRetained;
+    } else {
+        result.state =
+            result.revision.empty() ? ContentMigrationState::kReserved : ContentMigrationState::kProfileReady;
+    }
+    return result;
+}
+
+Error retainContentMigration(Config &config, const std::string &target, const std::filesystem::path &root,
+                             const ContentMigrationObservation &expected) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return e;
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (expected.state != ContentMigrationState::kReserved && expected.state != ContentMigrationState::kProfileReady)
+        return Error::fail("Only incomplete migrations can be retained");
+    if (inspectContentMigration(config, target, expected.legacyId, root) != expected)
+        return Error::fail("Migration changed since inspection");
+    if (config.get(target, "content.active_profile") == expected.profileId)
+        return Error::fail("Cannot retain a selected migration");
+    Config next = config;
+    next.set(target, "content.migration." + expected.legacyId + ".state", "retained");
+    if (Error e = next.saveRecoverable())
+        return e;
+    config = std::move(next);
+    return Error::success();
+}
+
+Error reopenContentMigration(Config &config, const std::string &target, const std::filesystem::path &root,
+                             const ContentMigrationObservation &expected) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return e;
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (expected.state != ContentMigrationState::kRetained && expected.state != ContentMigrationState::kAbandoned)
+        return Error::fail("Only retained or abandoned migrations can be reopened");
+    if (inspectContentMigration(config, target, expected.legacyId, root) != expected)
+        return Error::fail("Migration changed since inspection");
+    if (config.has(target, "content.active_profile"))
+        return Error::fail("Cannot reopen migration with an explicit selection");
+    Config next = config;
+    next.set(target, "content.migration." + expected.legacyId + ".state", "reserved");
+    if (Error e = next.saveRecoverable())
+        return e;
+    config = std::move(next);
+    return Error::success();
+}
+
+Error abandonEmptyContentMigration(Config &config, const std::string &target, const std::filesystem::path &root,
+                                   const ContentMigrationObservation &expected) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return e;
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if ((expected.state != ContentMigrationState::kReserved && expected.state != ContentMigrationState::kRetained) ||
+        !expected.revision.empty())
+        return Error::fail("Only empty migration reservations can be abandoned");
+    if (inspectContentMigration(config, target, expected.legacyId, root) != expected)
+        return Error::fail("Migration changed since inspection");
+    if (config.get(target, "content.active_profile") == expected.profileId)
+        return Error::fail("Cannot abandon a selected migration");
+    // Do not discard a previous generation or other recovery evidence.
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, expected.targetId, expected.profileId, path))
+        return e;
+    for (const auto *suffix : {"", ".previous", ".transaction", ".lock"}) {
+        auto entry = path;
+        entry += suffix;
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(entry, ec);
+        if (ec == std::errc::no_such_file_or_directory)
+            continue;
+        if (ec || std::filesystem::exists(status))
+            return Error::fail("Migration has recovery evidence; retain instead");
+    }
+    Config next = config;
+    next.set(target, "content.migration." + expected.legacyId + ".state", "abandoned");
+    if (Error e = next.saveRecoverable())
+        return e;
+    config = std::move(next);
+    return Error::success();
+}
+
+Error activateStoredContentProfile(Config &config, const std::string &target, const std::filesystem::path &root,
+                                   std::string_view profileId, std::string_view expectedRevision) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    Config next = config;
+    std::string targetId;
+    if (Error e = ensureContentTargetIdentity(next, target, targetId))
+        return e;
+    ConfigOperationLock lifecycle;
+    std::filesystem::path sample;
+    if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
+        return e;
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(sample.parent_path(), ec);
+    const bool absent = ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status));
+    if (ec && !absent)
+        return Error::fail("Cannot inspect target lifecycle directory");
+    const bool coordinated = !absent || !profileId.empty();
+    if (coordinated) {
+        if (Error e = acquireContentTargetLock(root, targetId, lifecycle))
+            return e;
+        if (Error e = config.checkRecoverableSnapshot())
+            return e;
+    } else if (!config.get(target, "content.active_profile").empty()) {
+        return Error::fail("Selected profile directory missing; explicit recovery required");
+    }
+    if (!profileId.empty()) {
+        if (Error e = checkMigrationSelection(config, target, profileId))
+            return e;
+        if (Error e = checkDraftProfileUse(root, targetId, profileId))
+            return e;
+        StoredContentProfile selected;
+        if (Error e = readStoredContentProfile(root, targetId, profileId, selected))
+            return e;
+        if (expectedRevision.empty() || selected.revision != expectedRevision)
+            return Error::fail("Selected profile changed since inspection");
+    } else if (!expectedRevision.empty()) {
+        return Error::fail("Vanilla selection has no profile revision");
+    }
+    if (coordinated)
+        if (Error e = lifecycle.check())
+            return e;
+    next.set(target, "content.active_profile", std::string(profileId));
+    if (Error e = next.saveRecoverable())
+        return e;
+    config = std::move(next);
+    return Error::success();
+}
+
+Error listStoredContentProfiles(const std::filesystem::path &root, std::string_view targetId,
+                                std::vector<StoredContentProfile> &out) {
+    std::filesystem::path sample;
+    if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
+        return e;
+    std::error_code ec;
+    std::filesystem::directory_iterator it(sample.parent_path(), ec);
+    std::filesystem::directory_iterator end;
+    if (ec)
+        return Error::fail("Cannot enumerate target profile directory");
+    std::vector<StoredContentProfile> profiles;
+    for (; it != end; it.increment(ec)) {
+        if (ec)
+            return Error::fail("Cannot enumerate target profile directory");
+        const auto raw = it->path().filename().u8string();
+        const std::string name(raw.begin(), raw.end());
+        if (!name.starts_with("profile-") || !name.ends_with(".ini"))
+            continue;
+        const auto id = name.substr(8, name.size() - 12);
+        StoredContentProfile profile;
+        if (Error e = readStoredContentProfile(root, targetId, id, profile))
+            return e;
+        profiles.push_back(std::move(profile));
+    }
+    if (ec)
+        return Error::fail("Cannot enumerate target profile directory");
+    std::sort(profiles.begin(), profiles.end(), [](const auto &a, const auto &b) { return a.profileId < b.profileId; });
+    out = std::move(profiles);
+    return Error::success();
+}
+
+Error inspectContentProfileInventory(const Config &config, const std::string &target, const std::filesystem::path &root,
+                                     std::vector<ContentProfileInventoryEntry> &out) {
+    const auto targetId = config.get(target, "content.target_id");
+    if (!validTarget(config, target, "inventory") || !validLocalContentId(targetId))
+        return Error::fail("Invalid profile inventory target");
+    for (const auto &other : config.targets())
+        if (other != target && config.get(other, "content.target_id") == targetId)
+            return Error::fail("Duplicate profile inventory target identity");
+    constexpr std::string_view kPrefix = "content.migration.";
+    std::set<std::string> legacyIds;
+    for (const auto &[key, value] : config.values(target)) {
+        if (!key.starts_with(kPrefix))
+            continue;
+        const auto suffix = key.find_last_of('.');
+        if (suffix == std::string::npos || suffix <= kPrefix.size() ||
+            (key.substr(suffix) != ".id" && key.substr(suffix) != ".state" && key.substr(suffix) != ".evidence"))
+            return Error::fail("Invalid migration inventory key");
+        const auto legacyId = key.substr(kPrefix.size(), suffix - kPrefix.size());
+        if (!validContentId(legacyId))
+            return Error::fail("Invalid migration inventory identity");
+        legacyIds.insert(legacyId);
+    }
+    std::map<std::string, ContentMigrationObservation> operations;
+    for (const auto &legacyId : legacyIds) {
+        auto operation = inspectContentMigration(config, target, legacyId, root);
+        if (!validLocalContentId(operation.profileId) ||
+            !operations.emplace(operation.profileId, std::move(operation)).second)
+            return Error::fail("Ambiguous migration inventory identity");
+    }
+    std::filesystem::path sample;
+    if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
+        return e;
+    const auto directory = sample.parent_path();
+    std::error_code ec;
+    auto ancestor = directory.root_path();
+    for (const auto &part : directory.relative_path()) {
+        if (part == "." || part == "..")
+            return Error::fail("Unsafe profile inventory path");
+        ancestor /= part;
+        const auto status = std::filesystem::symlink_status(ancestor, ec);
+        if (ec == std::errc::no_such_file_or_directory) {
+            if (ancestor != directory)
+                return Error::fail("Missing profile inventory ancestor");
+            ec.clear();
+            break;
+        }
+        if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(ancestor, status))
+            return Error::fail("Unsafe profile inventory directory");
+    }
+    std::set<std::string> ids;
+    std::set<std::string> recovery;
+    for (const auto &[id, operation] : operations)
+        ids.insert(id);
+    const auto selected = config.get(target, "content.active_profile");
+    if (!selected.empty()) {
+        if (!validLocalContentId(selected))
+            return Error::fail("Invalid selected profile identity");
+        ids.insert(selected);
+    }
+    std::map<std::string, std::string> retired;
+    constexpr std::string_view kRetirementPrefix = "content.retired.";
+    for (const auto &[key, value] : config.values(target)) {
+        if (!key.starts_with(kRetirementPrefix))
+            continue;
+        const auto id = key.substr(kRetirementPrefix.size());
+        if (!validLocalContentId(id) || !validLocalContentId(value))
+            return Error::fail("Invalid retired profile identity or revision");
+        retired.emplace(id, value);
+        ids.insert(id);
+    }
+    const bool exists = std::filesystem::exists(directory, ec);
+    if (ec)
+        return Error::fail("Cannot inspect profile inventory directory");
+    if (exists) {
+        std::filesystem::directory_iterator it(directory, ec);
+        std::filesystem::directory_iterator end;
+        size_t scanned = 0;
+        for (; !ec && it != end; it.increment(ec)) {
+            if (++scanned > 65536)
+                return Error::fail("Profile inventory entry limit exceeded");
+            const auto raw = it->path().filename().u8string();
+            const std::string name(raw.begin(), raw.end());
+            if (!name.starts_with("profile-"))
+                continue;
+            const auto id = name.substr(8, 32);
+            if (!validLocalContentId(id))
+                return Error::fail("Invalid profile inventory filename");
+            const auto base = "profile-" + id + ".ini";
+            if (name == base + ".lock")
+                continue;
+            if (name == base)
+                ids.insert(id);
+            else if (name == base + ".previous" || name == base + ".transaction" ||
+                     name.starts_with(base + ".quarantine-")) {
+                ids.insert(id);
+                recovery.insert(id);
+            } else {
+                return Error::fail("Unexpected profile inventory filename");
+            }
+        }
+        if (ec)
+            return Error::fail("Cannot enumerate profile inventory directory");
+    }
+    if (ids.size() > 10000)
+        return Error::fail("Profile inventory identity limit exceeded");
+    std::vector<ContentProfileInventoryEntry> next;
+    for (const auto &id : ids) {
+        ContentProfileInventoryEntry entry;
+        entry.profile.targetId = targetId;
+        entry.profile.profileId = id;
+        std::filesystem::path path;
+        if (Error e = contentProfilePath(root, targetId, id, path))
+            return e;
+        const auto status = std::filesystem::symlink_status(path, ec);
+        const bool absent = ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status));
+        if (!absent) {
+            StoredContentProfile profile;
+            if (Error e = readStoredContentProfile(root, targetId, id, profile))
+                entry.diagnostic = e.message;
+            else {
+                entry.profile = std::move(profile);
+                entry.primaryUsable = true;
+            }
+        }
+        ec.clear();
+        const auto operation = operations.find(id);
+        if (operation != operations.end())
+            entry.legacyId = operation->second.legacyId;
+        if (!entry.primaryUsable) {
+            if (absent && !recovery.contains(id) && id != selected && operation != operations.end()) {
+                const auto state = operation->second.state;
+                if (state == ContentMigrationState::kReserved)
+                    entry.state = ContentProfileLifecycle::kReserved;
+                else if (state == ContentMigrationState::kAbandoned)
+                    entry.state = ContentProfileLifecycle::kAbandoned;
+                else if (state == ContentMigrationState::kRetained)
+                    entry.state = ContentProfileLifecycle::kRetainedMigration;
+            }
+            if (entry.state == ContentProfileLifecycle::kBlocked && entry.diagnostic.empty())
+                entry.diagnostic = "Profile primary missing or recovery evidence requires inspection";
+        } else {
+            entry.state = id == selected ? ContentProfileLifecycle::kSelected : ContentProfileLifecycle::kInactive;
+            if (operation != operations.end()) {
+                const auto &observed = operation->second;
+                if (observed.state == ContentMigrationState::kComplete && observed.revision == entry.profile.revision) {
+                    // Completed operations are ordinary saved profiles.
+                } else if (id == selected || observed.revision != entry.profile.revision) {
+                    entry.state = ContentProfileLifecycle::kBlocked;
+                    entry.diagnostic = "Selected or changed incomplete migration";
+                } else if (observed.state == ContentMigrationState::kProfileReady) {
+                    entry.state = ContentProfileLifecycle::kIncompleteMigration;
+                } else if (observed.state == ContentMigrationState::kRetained) {
+                    entry.state = ContentProfileLifecycle::kRetainedMigration;
+                } else {
+                    entry.state = ContentProfileLifecycle::kBlocked;
+                    entry.diagnostic = observed.diagnostic;
+                }
+            }
+        }
+        if (const auto marker = retired.find(id); marker != retired.end()) {
+            if (entry.primaryUsable && entry.state == ContentProfileLifecycle::kInactive &&
+                entry.profile.revision == marker->second) {
+                entry.state = ContentProfileLifecycle::kRetired;
+            } else {
+                entry.state = ContentProfileLifecycle::kBlocked;
+                entry.diagnostic = "Retired profile evidence differs or is selected";
+            }
+        }
+        next.push_back(std::move(entry));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
+Error inspectEmbeddedModReferences(const Config &config, std::string_view localId, bool &referenced) {
+    if (!validLocalContentId(localId))
+        return Error::fail("Invalid embedded reference identity");
+    if (Error e = config.checkRequiredFeatures())
+        return e;
+    bool found = false;
+    for (const auto &target : config.targets()) {
+        std::set<std::string> profiles;
+        std::set<std::string> operations;
+        for (const auto &[key, value] : config.values(target)) {
+            if (!key.starts_with("content."))
+                continue;
+            const auto split = key.rfind('.');
+            if (split < 7)
+                continue;
+            const auto field = key.substr(split + 1);
+            if (split == 7) {
+                if (field == "schema" || field == "mods" || field == "official" || field == "native")
+                    return Error::fail("Embedded profile identity missing");
+                continue;
+            }
+            constexpr std::string_view kMigrationPrefix = "content.migration.";
+            if (key.starts_with(kMigrationPrefix)) {
+                if (split <= kMigrationPrefix.size() || (field != "id" && field != "state" && field != "evidence"))
+                    return Error::fail("Invalid embedded migration key");
+                operations.insert(key.substr(kMigrationPrefix.size(), split - kMigrationPrefix.size()));
+            } else if (field == "schema" || field == "mods" || field == "official" || field == "native") {
+                profiles.insert(key.substr(8, split - 8));
+            }
+        }
+        if (profiles.size() > 10000 || operations.size() > 10000)
+            return Error::fail("Embedded reference inventory exceeds limit");
+        for (const auto &id : profiles) {
+            ContentProfile profile;
+            if (Error e = loadContentProfile(config, target, id, profile))
+                return e;
+            if (std::find(profile.enabledMods.begin(), profile.enabledMods.end(), localId) != profile.enabledMods.end())
+                found = true;
+        }
+        std::set<std::string> reservations;
+        for (const auto &id : operations) {
+            const auto key = "content.migration." + id + ".";
+            const auto reserved = config.get(target, key + "id");
+            const auto state = config.get(target, key + "state");
+            const auto evidence = config.get(target, key + "evidence");
+            if (!validContentId(id) || !validLocalContentId(reserved) || !reservations.insert(reserved).second ||
+                (state != "reserved" && state != "complete" && state != "retained" && state != "abandoned"))
+                return Error::fail("Invalid embedded migration reservation");
+            std::string_view remaining(evidence);
+            std::vector<std::string_view> fields;
+            while (!remaining.empty()) {
+                const auto colon = remaining.find(':');
+                if (colon == std::string_view::npos || colon == 0 || colon > 20 || fields.size() >= 20004)
+                    return Error::fail("Invalid migration reference framing");
+                size_t length = 0;
+                const auto parsed = std::from_chars(remaining.data(), remaining.data() + colon, length);
+                if (parsed.ec != std::errc{} || parsed.ptr != remaining.data() + colon ||
+                    length > remaining.size() - colon - 1)
+                    return Error::fail("Invalid migration reference length");
+                remaining.remove_prefix(colon + 1);
+                fields.push_back(remaining.substr(0, length));
+                remaining.remove_prefix(length);
+            }
+            if (fields.size() < 4 || (fields.size() - 4) % 2 != 0 || fields[0].empty())
+                return Error::fail("Incomplete migration reference evidence");
+            ContentProfile mapped;
+            if (Error e = parseList(fields[1], mapped.enabledMods))
+                return e;
+            if (Error e = parseList(fields[2], mapped.officialContent))
+                return e;
+            mapped.nativeMod = fields[3];
+            if (Error e = validateProfile(mapped))
+                return e;
+            for (const auto &mod : mapped.enabledMods) {
+                if (!validLocalContentId(mod))
+                    return Error::fail("Invalid mapped local identity");
+                if (mod == localId)
+                    found = true;
+            }
+            std::set<std::string_view> legacy;
+            for (size_t i = 4; i < fields.size(); i += 2) {
+                if (!validContentId(fields[i]) || !validLocalContentId(fields[i + 1]) ||
+                    !legacy.insert(fields[i]).second)
+                    return Error::fail("Invalid explicit migration mapping");
+                if (fields[i + 1] == localId)
+                    found = true;
+            }
+        }
+    }
+    referenced = found;
+    return Error::success();
+}
+
+Error inspectStoredModReferences(const std::filesystem::path &root, std::string_view localId,
+                                 std::vector<StoredModReference> &out) {
+    if (!validLocalContentId(localId) || !root.is_absolute())
+        return Error::fail("Invalid profile reference inventory request");
+    for (const auto &part : root.relative_path())
+        if (part == "." || part == "..")
+            return Error::fail("Invalid profile inventory root");
+    std::vector<StoredModReference> references;
+    std::error_code ec;
+    auto ancestor = root.root_path();
+    for (const auto &part : root.relative_path()) {
+        ancestor /= part;
+        const auto status = std::filesystem::symlink_status(ancestor, ec);
+        if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(ancestor, status))
+            return Error::fail("Unsafe profile inventory root ancestor");
+    }
+    std::filesystem::directory_iterator targets(root, ec);
+    std::filesystem::directory_iterator end;
+    if (ec)
+        return Error::fail("Cannot enumerate profile inventory");
+    size_t scanned = 0;
+    for (; targets != end; targets.increment(ec)) {
+        if (++scanned > 65536)
+            return Error::fail("Reference inventory scan limit exceeded");
+        if (ec)
+            return Error::fail("Cannot enumerate profile inventory");
+        const auto raw = targets->path().filename().u8string();
+        const std::string name(raw.begin(), raw.end());
+        if (!name.starts_with("target-"))
+            continue;
+        const auto targetId = name.substr(7);
+        const auto status = targets->symlink_status(ec);
+        if (ec || !validLocalContentId(targetId) || !std::filesystem::is_directory(status) ||
+            !plainContentEntry(targets->path(), status))
+            return Error::fail("Unsafe target directory in profile inventory");
+        std::set<std::string> ids;
+        std::filesystem::directory_iterator files(targets->path(), ec);
+        if (ec)
+            return Error::fail("Cannot enumerate target reference inventory");
+        for (; files != end; files.increment(ec)) {
+            if (++scanned > 65536)
+                return Error::fail("Reference inventory scan limit exceeded");
+            if (ec)
+                return Error::fail("Cannot enumerate target reference inventory");
+            const auto rawFile = files->path().filename().u8string();
+            const std::string filename(rawFile.begin(), rawFile.end());
+            if (filename.starts_with(".reluva-config-"))
+                return Error::fail("Unresolved staging evidence blocks reference inventory");
+            if (!filename.starts_with("profile-"))
+                continue;
+            if (filename.ends_with(".ini.transaction") || filename.find(".quarantine-") != std::string::npos)
+                return Error::fail("Profile recovery evidence blocks reference inventory");
+            if (filename.ends_with(".ini.lock"))
+                continue;
+            if (!filename.ends_with(".ini") && !filename.ends_with(".ini.previous"))
+                return Error::fail("Unknown managed reference artifact");
+            const auto id = filename.substr(8, 32);
+            if (!validLocalContentId(id) ||
+                (filename != "profile-" + id + ".ini" && filename != "profile-" + id + ".ini.previous"))
+                return Error::fail("Invalid profile filename in reference inventory");
+            ids.insert(id);
+        }
+        if (ec)
+            return Error::fail("Cannot enumerate target reference inventory");
+        for (const auto &id : ids) {
+            std::filesystem::path path;
+            if (Error e = contentProfilePath(root, targetId, id, path))
+                return e;
+            if (Error e = Config::checkNoPendingTransaction(path))
+                return e;
+            for (const bool previous : {false, true}) {
+                auto generation = path;
+                if (previous)
+                    generation += ".previous";
+                const auto entry = std::filesystem::symlink_status(generation, ec);
+                if (ec == std::errc::no_such_file_or_directory) {
+                    ec.clear();
+                    continue;
+                }
+                if (ec)
+                    return Error::fail("Cannot inspect profile reference generation");
+                if (!std::filesystem::exists(entry))
+                    continue;
+                StoredContentProfile profile;
+                if (previous) {
+                    if (Error e = readStoredContentProfileBackup(root, targetId, id, profile))
+                        return e;
+                } else if (Error e = readStoredContentProfile(root, targetId, id, profile)) {
+                    return e;
+                }
+                if (std::find(profile.choices.enabledMods.begin(), profile.choices.enabledMods.end(), localId) !=
+                    profile.choices.enabledMods.end())
+                    references.push_back({targetId, id, previous});
+            }
+        }
+    }
+    if (ec)
+        return Error::fail("Cannot enumerate profile inventory");
+    out = std::move(references);
+    return Error::success();
+}
+
+Error acquireContentTargetLock(const std::filesystem::path &root, std::string_view targetId,
+                               ConfigOperationLock &lock) {
+    std::filesystem::path sample;
+    if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
+        return e;
+    const auto directory = sample.parent_path();
+    auto ancestor = directory.root_path();
+    for (const auto &part : directory.relative_path()) {
+        ancestor /= part;
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(ancestor, ec);
+        if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(ancestor, status))
+            return Error::fail("Unsafe target lifecycle lock directory");
+    }
+    return lock.acquire(directory / "content-lifecycle");
+}
+
+Error collectOccupiedProfileIds(const std::filesystem::path &root, std::string_view targetId, const Config *config,
+                                std::set<std::string> &out) {
+    std::set<std::string> next;
+    if (Error e = collectDraftProfileReservations(root, targetId, next))
+        return e;
+    std::filesystem::path sample;
+    if (Error e = contentProfilePath(root, targetId, std::string(32, '0'), sample))
+        return e;
+    std::error_code ec;
+    std::filesystem::directory_iterator it(sample.parent_path(), ec);
+    std::filesystem::directory_iterator end;
+    size_t scanned = 0;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (++scanned > 65536)
+            return Error::fail("Profile identity scan limit exceeded");
+        const auto raw = it->path().filename().u8string();
+        const std::string name(raw.begin(), raw.end());
+        if (!name.starts_with("profile-"))
+            continue;
+        const auto id = name.substr(8, 32);
+        if (!validLocalContentId(id))
+            return Error::fail("Invalid occupied profile identity");
+        next.insert(id);
+    }
+    if (ec)
+        return Error::fail("Cannot inspect occupied profile identities");
+    if (config) {
+        bool found = false;
+        for (const auto &target : config->targets()) {
+            if (config->get(target, "content.target_id") != targetId)
+                continue;
+            if (found)
+                return Error::fail("Duplicate target identity in reservation inventory");
+            found = true;
+            for (const auto &[key, value] : config->values(target)) {
+                if (key.starts_with("content.retired.")) {
+                    const auto id = key.substr(std::string_view("content.retired.").size());
+                    if (!validLocalContentId(id) || !validLocalContentId(value))
+                        return Error::fail("Invalid retirement reservation");
+                    next.insert(id);
+                    continue;
+                }
+                if (key != "content.active_profile" && !(key.starts_with("content.migration.") && key.ends_with(".id")))
+                    continue;
+                if (value.empty() && key == "content.active_profile")
+                    continue;
+                if (!validLocalContentId(value))
+                    return Error::fail("Invalid saved profile reservation identity");
+                next.insert(value);
+            }
+        }
+        if (!found)
+            return Error::fail("Target identity not found in reservation inventory");
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
+namespace {
+
+Error createProfileWithReservations(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
+                                    const ContentProfile &choices, const Config *config,
+                                    const ConfigOperationLock &lifecycle, StoredContentProfile &out) {
+    StoredContentProfile next;
+    next.targetId = targetId;
+    next.name = name;
+    next.choices = choices;
+    std::set<std::string> ids;
+    if (Error e = collectOccupiedProfileIds(root, targetId, config, ids))
+        return e;
+    if (Error e = allocateContentIdentity(next.profileId, [&](std::string_view candidate, bool &occupied) {
+            occupied = ids.contains(std::string(candidate));
+            return Error::success();
+        }))
+        return e;
+    if (config)
+        if (Error e = config->checkRecoverableSnapshot())
+            return e;
+    if (Error e = lifecycle.check())
+        return e;
+    if (Error e = writeStoredContentProfile(root, next))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+} // namespace
+
+Error createStoredContentProfile(const std::filesystem::path &root, std::string_view targetId, std::string_view name,
+                                 const ContentProfile &choices, StoredContentProfile &out) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, targetId, lifecycle))
+        return e;
+    return createProfileWithReservations(root, targetId, name, choices, nullptr, lifecycle, out);
+}
+
+Error createTargetContentProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
+                                 std::string_view name, const ContentProfile &choices, StoredContentProfile &out) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (!validTarget(config, target, "profile"))
+        return Error::fail("Invalid profile creation target");
+    const auto targetId = config.get(target, "content.target_id");
+    if (!validLocalContentId(targetId))
+        return Error::fail("Stable target identity required");
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, targetId, lifecycle))
+        return e;
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    std::vector<ContentProfileInventoryEntry> inventory;
+    if (Error e = inspectContentProfileInventory(config, target, root, inventory))
+        return e;
+    return createProfileWithReservations(root, targetId, name, choices, &config, lifecycle, out);
+}
+
+Error duplicateStoredContentProfile(const std::filesystem::path &root, const StoredContentProfile &source,
+                                    std::string_view name, StoredContentProfile &out) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, source.targetId, lifecycle))
+        return e;
+    if (Error e = checkDraftProfileUse(root, source.targetId, source.profileId))
+        return e;
+    StoredContentProfile current;
+    if (Error e = readStoredContentProfile(root, source.targetId, source.profileId, current))
+        return e;
+    if (current.revision != source.revision)
+        return Error::fail("Source profile changed since load");
+    if (Error e = lifecycle.check())
+        return e;
+    return createProfileWithReservations(root, current.targetId, name, current.choices, nullptr, lifecycle, out);
+}
+
+namespace {
+
+Error inspectMutableTargetProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
+                                  const StoredContentProfile &expected, StoredContentProfile &out) {
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (expected.revision.empty() || config.get(target, "content.target_id") != expected.targetId)
+        return Error::fail("Current target-owned profile revision required");
+    if (Error e = checkDraftProfileUse(root, expected.targetId, expected.profileId))
+        return e;
+    std::vector<ContentProfileInventoryEntry> inventory;
+    if (Error e = inspectContentProfileInventory(config, target, root, inventory))
+        return e;
+    for (const auto &entry : inventory) {
+        if (entry.profile.profileId != expected.profileId)
+            continue;
+        if (!entry.primaryUsable ||
+            (entry.state != ContentProfileLifecycle::kInactive && entry.state != ContentProfileLifecycle::kSelected))
+            return Error::fail("Profile lifecycle requires explicit recovery");
+        if (entry.profile.revision != expected.revision)
+            return Error::fail("Profile changed since inspection");
+        if (Error e = config.checkRecoverableSnapshot())
+            return e;
+        out = entry.profile;
+        return Error::success();
+    }
+    return Error::fail("Profile not found in target inventory");
+}
+
+} // namespace
+
+ConfigSaveResult renameTargetContentProfile(const Config &config, const std::string &target,
+                                            const std::filesystem::path &root, const StoredContentProfile &expected,
+                                            std::string_view name, StoredContentProfile &out,
+                                            const ConfigSaveFault &fault) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return {ConfigSaveState::kFailed, std::move(e)};
+    StoredContentProfile next;
+    if (Error e = inspectMutableTargetProfile(config, target, root, expected, next))
+        return {ConfigSaveState::kFailed, std::move(e)};
+    next.name = name;
+    if (Error e = lifecycle.check())
+        return {ConfigSaveState::kFailed, std::move(e)};
+    auto result = writeStoredContentProfileDetailed(root, next, fault);
+    if (result.state == ConfigSaveState::kCommitted)
+        out = std::move(next);
+    return result;
+}
+
+namespace {
+
+ConfigSaveResult changeProfileRetirement(Config &config, const std::string &target, const std::filesystem::path &root,
+                                         const StoredContentProfile &expected, bool retire,
+                                         const ConfigSaveFault &fault) {
+    const auto failed = [](Error error) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)}; };
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return failed(std::move(e));
+    if (Error e = config.checkRecoverableSnapshot())
+        return failed(std::move(e));
+    if (expected.revision.empty() || config.get(target, "content.target_id") != expected.targetId)
+        return failed(Error::fail("Current target-owned profile required"));
+    if (Error e = checkDraftProfileUse(root, expected.targetId, expected.profileId))
+        return failed(std::move(e));
+    std::vector<ContentProfileInventoryEntry> inventory;
+    if (Error e = inspectContentProfileInventory(config, target, root, inventory))
+        return failed(std::move(e));
+    const auto entry = std::find_if(inventory.begin(), inventory.end(),
+                                    [&](const auto &item) { return item.profile.profileId == expected.profileId; });
+    if (entry == inventory.end() || !entry->primaryUsable || entry->profile.revision != expected.revision ||
+        entry->state != (retire ? ContentProfileLifecycle::kInactive : ContentProfileLifecycle::kRetired))
+        return failed(Error::fail("Profile lifecycle or revision changed"));
+    Config next = config;
+    const auto key = "content.retired." + expected.profileId;
+    if (retire)
+        next.set(target, key, expected.revision);
+    else
+        next.unset(target, key);
+    if (Error e = lifecycle.check())
+        return failed(std::move(e));
+    auto result = next.saveRecoverableDetailed(fault);
+    if (result.state == ConfigSaveState::kCommitted)
+        config = std::move(next);
+    return result;
+}
+
+} // namespace
+
+ConfigSaveResult retireTargetContentProfile(Config &config, const std::string &target,
+                                            const std::filesystem::path &root, const StoredContentProfile &expected,
+                                            const ConfigSaveFault &fault) {
+    return changeProfileRetirement(config, target, root, expected, true, fault);
+}
+
+ConfigSaveResult reopenRetiredContentProfile(Config &config, const std::string &target,
+                                             const std::filesystem::path &root, const StoredContentProfile &expected,
+                                             const ConfigSaveFault &fault) {
+    return changeProfileRetirement(config, target, root, expected, false, fault);
+}
+
+Error duplicateTargetContentProfile(const Config &config, const std::string &target, const std::filesystem::path &root,
+                                    const StoredContentProfile &expected, std::string_view name,
+                                    StoredContentProfile &out) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return e;
+    StoredContentProfile current;
+    if (Error e = inspectMutableTargetProfile(config, target, root, expected, current))
+        return e;
+    return createProfileWithReservations(root, current.targetId, name, current.choices, &config, lifecycle, out);
+}
+
+Error migrateContentProfile(Config &config, const std::string &target, const std::string &legacyId,
+                            const std::filesystem::path &root, const std::string &displayName,
+                            const std::map<std::string, std::string> &localIds, StoredContentProfile &out,
+                            const ConfigSaveFault &activationFault) {
+    if (!validTarget(config, target, legacyId) || config.get(target, prefix(legacyId) + "schema") != "1")
+        return Error::fail("Existing embedded profile required");
+    if (displayName.empty())
+        return Error::fail("Profile display name required");
+    ContentProfile choices;
+    if (Error e = loadContentProfile(config, target, legacyId, choices))
+        return e;
+    // Legacy folder/package IDs are not installed-copy identities.
+    for (auto &id : choices.enabledMods) {
+        const auto it = localIds.find(id);
+        if (it == localIds.end() || !validLocalContentId(it->second))
+            return Error::fail("Explicit local mod mapping required: " + id);
+        id = it->second;
+    }
+    if (!choices.nativeMod.empty()) {
+        const auto it = localIds.find(choices.nativeMod);
+        if (it == localIds.end())
+            return Error::fail("Explicit native mod mapping required");
+        choices.nativeMod = it->second;
+    }
+    if (Error e = validateProfile(choices))
+        return e;
+    if (!config.has(target, "content.target_id"))
+        return Error::fail("Allocate target identity and prepare profile directory before migration");
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    Config next = config;
+    StoredContentProfile profile;
+    if (Error e = ensureContentTargetIdentity(next, target, profile.targetId))
+        return e;
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, profile.targetId, lifecycle))
+        return e;
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    const auto operation = "content.migration." + legacyId + ".";
+    // Length framing binds the exact ordered choices and explicit mapping.
+    std::string evidence;
+    const auto append = [&](std::string_view value) {
+        evidence += std::to_string(value.size()) + ":";
+        evidence += value;
+    };
+    append(displayName);
+    append(joinList(choices.enabledMods));
+    append(joinList(choices.officialContent));
+    append(choices.nativeMod);
+    for (const auto &[legacy, local] : localIds) {
+        if (!validContentId(legacy) || !validLocalContentId(local))
+            return Error::fail("Invalid explicit migration mapping");
+        append(legacy);
+        append(local);
+    }
+    const auto state = config.get(target, operation + "state");
+    const auto reserved = config.get(target, operation + "id");
+    if (state.empty() && !config.has(target, operation + "state") && !config.has(target, operation + "id") &&
+        !config.has(target, operation + "evidence")) {
+        if (config.has(target, "content.active_profile"))
+            return Error::fail("Migration cannot replace an existing explicit selection");
+        std::set<std::string> ids;
+        if (Error e = collectOccupiedProfileIds(root, profile.targetId, &config, ids))
+            return e;
+        if (Error e = allocateContentIdentity(profile.profileId, [&](std::string_view candidate, bool &exists) {
+                exists = ids.contains(std::string(candidate));
+                return Error::success();
+            }))
+            return e;
+        if (Error e = lifecycle.check())
+            return e;
+        next.set(target, operation + "id", profile.profileId);
+        next.set(target, operation + "state", "reserved");
+        next.set(target, operation + "evidence", evidence);
+        if (Error e = next.saveRecoverable())
+            return e;
+        config = next;
+    } else {
+        if ((state != "reserved" && state != "complete") || !validLocalContentId(reserved) ||
+            config.get(target, operation + "evidence") != evidence)
+            return Error::fail("Migration reservation differs; explicit reconciliation required");
+        profile.profileId = reserved;
+        if (state == "reserved" && config.has(target, "content.active_profile"))
+            return Error::fail("Selection changed during migration");
+    }
+    std::set<std::string> draftReservations;
+    if (Error e = collectDraftProfileReservations(root, profile.targetId, draftReservations))
+        return e;
+    if (draftReservations.contains(profile.profileId))
+        return Error::fail("Migration profile identity belongs to an import draft");
+    if (config.has(target, "content.retired." + profile.profileId))
+        return Error::fail("Migration profile is retired; explicit reopening required");
+    for (const auto &[key, value] : config.values(target))
+        if (key.starts_with("content.migration.") && key.ends_with(".id") && key != operation + "id" &&
+            value == profile.profileId)
+            return Error::fail("Ambiguous embedded migration reservation");
+    if (Error e = config.checkRecoverableSnapshot())
+        return e;
+    if (Error e = lifecycle.check())
+        return e;
+    profile.name = displayName;
+    profile.choices = choices;
+    std::filesystem::path path;
+    if (Error e = contentProfilePath(root, profile.targetId, profile.profileId, path))
+        return e;
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return Error::fail("Cannot inspect reserved profile");
+    if (!ec && std::filesystem::exists(status)) {
+        StoredContentProfile existing;
+        if (Error e = readStoredContentProfile(root, profile.targetId, profile.profileId, existing))
+            return e;
+        if (state != "complete" &&
+            (existing.name != profile.name || existing.choices.enabledMods != choices.enabledMods ||
+             existing.choices.officialContent != choices.officialContent ||
+             existing.choices.nativeMod != choices.nativeMod))
+            return Error::fail("Reserved profile differs from migration evidence");
+        profile = std::move(existing);
+    } else {
+        if (state == "complete")
+            return Error::fail("Completed migration profile is missing");
+        if (Error e = lifecycle.check())
+            return e;
+        if (Error e = writeStoredContentProfile(root, profile))
+            return e;
+    }
+    if (state == "complete") {
+        // Idempotent completion must never reactivate an intentionally deselected profile.
+        out = std::move(profile);
+        return Error::success();
+    }
+    StoredContentProfile verified;
+    if (Error e = readStoredContentProfile(root, profile.targetId, profile.profileId, verified))
+        return e;
+    if (verified.revision != profile.revision)
+        return Error::fail("Migration profile changed before activation");
+    if (Error e = lifecycle.check())
+        return e;
+    next = config;
+    next.set(target, "content.active_profile", profile.profileId);
+    next.set(target, operation + "state", "complete");
+    const auto publication = next.saveRecoverableDetailed(activationFault);
+    if (publication.state != ConfigSaveState::kCommitted)
+        return Error::fail(publication.error.message + "; reserved migrated profile: " + profile.profileId);
+    config = std::move(next);
+    out = std::move(profile);
+    return Error::success();
+}
+
+Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
+                     const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
+                     std::string_view game, ContentLaunchPlan &out) {
+    if (Error e = validateProfile(profile))
+        return e;
+    if (baseRelease.empty())
+        return Error::fail("Missing base release");
+    ContentLaunchPlan plan;
+    plan._baseRelease = baseRelease;
+    plan._engine = engine;
+    plan._game = game;
+    plan._effectiveRelease = baseRelease;
+    if (Error e = resolveOfficial(profile, officialCatalog, plan._effectiveRelease, plan._officialContent))
+        return e;
+
+    std::map<std::string, const ModInfo *> byId;
+    for (const auto &mod : modCatalog) {
+        if (!validContentId(mod.id) || !byId.emplace(mod.id, &mod).second)
+            return Error::fail("Invalid or duplicate mod ID: " + mod.id);
+    }
+    bool nativeSelected = profile.nativeMod.empty();
+    std::vector<std::string> mounted;
+    for (const auto &id : profile.enabledMods) {
+        const auto it = byId.find(id);
+        if (it == byId.end())
+            return Error::fail("Missing mod: " + id);
+        const auto &mod = *it->second;
+        if (mod.kind != ContentKind::kNativeMod && mod.kind != ContentKind::kCommunityOverlay &&
+            mod.kind != ContentKind::kCompatibilityPatch && mod.kind != ContentKind::kEnhancement)
+            return Error::fail("Invalid community content kind: " + id);
+        if ((!mod.engine.empty() && mod.engine != engine) || (!mod.game.empty() && mod.game != game))
+            return Error::fail("Incompatible mod: " + id);
+        if (!mod.releases.empty() && std::find(mod.releases.begin(), mod.releases.end(),
+                                               fs::toLower(plan._effectiveRelease)) == mod.releases.end())
+            return Error::fail("Mod incompatible with effective release: " + id);
+        plan._enabledMods.push_back(mod);
+        if (mod.kind == ContentKind::kNativeMod) {
+            plan._availableNativeMods.push_back(mod);
+            if (id != profile.nativeMod)
+                continue;
+            nativeSelected = true;
+        }
+        mounted.push_back(id);
+        plan._mountedMods.push_back(mod);
+    }
+    if (!nativeSelected)
+        return Error::fail("Selection is not an enabled native mod");
+    // Dependencies and conflicts apply to mounted content, not alternative
+    // native campaigns that are merely available for selection.
+    if (Error e = validateMods(modCatalog, mounted, engine, game))
+        return e;
+    plan._nativeMod = profile.nativeMod;
+    out = std::move(plan);
+    return Error::success();
+}
+
+bool ContentLaunchPlan::allowsNative(std::string_view id) const {
+    if (!valid())
+        return false;
+    if (id.empty())
+        return true;
+    return std::any_of(_availableNativeMods.begin(), _availableNativeMods.end(),
+                       [id](const ModInfo &mod) { return mod.id == id; });
+}
+
+Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProfile &profile,
+                             const std::vector<OfficialContent> &officialCatalog,
+                             const std::vector<ModInfo> &modCatalog, std::string_view baseRelease,
+                             std::string_view engine, std::string_view game, std::string_view requested,
+                             ContentLaunchPlan &out) {
+    if (!current.allowsNative(requested))
+        return Error::fail("Native selection is not authorized by the running plan");
+    ContentProfile next = profile;
+    next.nativeMod = requested;
+    ContentLaunchPlan plan;
+    if (Error e = resolveContent(next, officialCatalog, modCatalog, baseRelease, engine, game, plan))
+        return e;
+    if (current.baseRelease() != plan.baseRelease() || current.engine() != plan.engine() ||
+        current.game() != plan.game() || current.effectiveRelease() != plan.effectiveRelease() ||
+        current.officialContent() != plan.officialContent() || current.enabledMods() != plan.enabledMods())
+        return Error::fail("Content configuration changed; a full launch is required");
+    out = std::move(plan);
+    return Error::success();
+}
+
+Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out) {
+    if (!current.allowsNative(requested))
+        return Error::fail("Native selection is not authorized by the running plan");
+    ContentProfile profile;
+    for (const auto &mod : current.enabledMods())
+        profile.enabledMods.push_back(mod.id);
+    for (const auto &item : current.officialContent())
+        profile.officialContent.push_back(item.id);
+    profile.nativeMod = requested;
+    return resolveContent(profile, current.officialContent(), current.enabledMods(), current.baseRelease(),
+                          current.engine(), current.game(), out);
+}
+
+} // namespace reluva

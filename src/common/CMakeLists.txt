@@ -8,6 +8,14 @@
 add_library(reluva_common STATIC
     archive.cpp
     config.cpp
+    content_stack.cpp
+    content_profile.cpp
+    content_identity.cpp
+    content_transfer.cpp
+    content_mount.cpp
+    content_read.cpp
+    mod_catalog.cpp
+    mod_directory_archive.cpp
     cue.cpp
     iso9660.cpp
     dcl.cpp
@@ -34,6 +42,9 @@ add_library(reluva_common STATIC
     zip.cpp)
 target_include_directories(reluva_common PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(reluva_common PRIVATE reluva_warnings)
+if(WIN32)
+    target_link_libraries(reluva_common PRIVATE advapi32)
+endif()
 # stb_image (third_party/, see its README) as a system include, so our
 # warnings don't apply to it: stb_image.cpp builds it, zip.cpp uses its
 # inflate.

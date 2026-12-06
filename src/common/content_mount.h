@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/content_profile.h"
+
+namespace reluva {
+
+/**
+ * Builds a stack for loose-file games. The caller supplies the base archive;
+ * only selected layers are opened. A failed mount leaves out unchanged,
+ * but consumes the caller's base archive. The caller must supply a base
+ * archive for this plan's installation and release.
+ * Engine-specific archive handling must use a separate adapter.
+ */
+Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> base, ContentStack &out);
+
+/**
+ * Prepare a target's dedicated profile directory under an existing
+ * management root, disjoint from every supplied protected source.
+ * The caller must supply all protected roots and guard later writes.
+ */
+Error prepareProfileDirectory(const std::filesystem::path &root, std::string_view targetId,
+                              const std::vector<std::filesystem::path> &protectedRoots, std::filesystem::path &out);
+
+/** Separate writable locations, under a caller-owned application data root. */
+struct ContentPaths {
+    std::filesystem::path saves;
+    std::filesystem::path settings;
+    std::filesystem::path cache;
+};
+
+/**
+ * Computes paths without creating directories. Target and profile IDs are
+ * encoded as single path components; cacheKey identifies the resolved data.
+ * The caller must verify the data root and enforce safe writes.
+ */
+Error contentPaths(const std::filesystem::path &dataRoot, std::string_view target, std::string_view profile,
+                   std::string_view cacheKey, ContentPaths &out);
+
+/**
+ * Compute paths with an engine-defined save compatibility namespace.
+ * Settings and cache retain their existing profile/configuration scope.
+ * The namespace must be stable across compatible content changes.
+ */
+Error contentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target, std::string_view profile,
+                          std::string_view saveNamespace, std::string_view cacheKey, ContentPaths &out);
+
+/**
+ * Prepare namespaced paths with the same protected-root checks as the
+ * legacy path helper. Existing saves are not automatically moved.
+ */
+Error prepareContentPathsForSave(const std::filesystem::path &dataRoot, std::string_view target,
+                                 std::string_view profile, std::string_view saveNamespace, std::string_view cacheKey,
+                                 const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out);
+
+/**
+ * Prepares profile directories beneath an existing, dedicated data root.
+ * Refuses overlap with protected game/mod roots and existing symlink
+ * components. Failure may leave empty directories, but out is unchanged.
+ * Caller must include every protected root and guard writes
+ * against concurrent filesystem mutation.
+ */
+Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_view target, std::string_view profile,
+                          std::string_view cacheKey, const std::vector<std::filesystem::path> &protectedRoots,
+                          ContentPaths &out);
+
+} // namespace reluva

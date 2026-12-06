@@ -16,7 +16,8 @@
 // CHECK(condition) counts a failure (and says where) without stopping the
 // case. `reluva-tests [name...]` runs the suites whose names are given,
 // or are under one (a whole area: `reluva-tests idtech3`); --list lists
-// them; options after the names (--update) are for the tests to read.
+// them; --case=<name> selects an exact case within the selected suites.
+// Other options after the names (--update) are for the tests to read.
 // Each engine's CMakeLists.txt names its suites for ctest
 // (reluva_add_engine_tests, cmake/ReluvaEngines.cmake).
 
@@ -33,7 +34,8 @@ namespace reluva::test {
 
 /**
  * A test case: its name, and the function that runs it. The function is
- * given an empty folder of its own, deleted again after it returns.
+ * given an empty folder of its own. Setup failures and ordinary case
+ * exceptions count as failures; post-case cleanup errors are warnings.
  */
 using Case = std::pair<std::string, std::function<void(const std::filesystem::path &tmp)>>;
 
@@ -50,6 +52,17 @@ std::vector<SuiteInfo> &suites();
 struct Suite {
     /** Registers the suite with its cases, which run in this order. */
     Suite(std::string name, std::vector<Case> cases) { suites().push_back({std::move(name), std::move(cases)}); }
+};
+
+/** A synthetic subprocess entry point, dispatched before suite cleanup. */
+using Worker = std::pair<std::string, std::function<int(const std::string &)>>;
+std::vector<Worker> &workers();
+
+/** Register a named test-only subprocess entry point. */
+struct WorkerRegistration {
+    WorkerRegistration(std::string name, std::function<int(const std::string &)> run) {
+        workers().emplace_back(std::move(name), std::move(run));
+    }
 };
 
 /** Failures counted so far by CHECK and fail(), over every suite run. */

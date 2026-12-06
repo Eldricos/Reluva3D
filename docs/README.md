@@ -18,6 +18,11 @@ requirements, building, running and contributing. The rest is here.
 
 Laid out as `src/common/` is, a page per component:
 
+- **[content-system.md](common/content-system.md):** integrated mod and
+  official content development plan.
+- **[content-identity-progress.md](common/content-identity-progress.md):**
+  development execution protocol and R1 implementation/verification ledger.
+
 - **[x86/](common/x86/README.md):** the x86 emulator that runs 32-bit
   Windows game code: [the processor](common/x86/cpu.md),
   [native code for it](common/x86/jit.md), the stand-ins for

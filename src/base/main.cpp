@@ -4,6 +4,7 @@
 #include "backends/graphics/sdl3/sdl_compute.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/config.h"
+#include "common/content_storage.h"
 #include "common/detection.h"
 #include "common/fs.h"
 #include "common/log.h"
@@ -21,17 +22,13 @@
 
 using namespace reluva;
 
-static std::filesystem::path dataDir() {
-    std::filesystem::path dir = ".";
-    if (char *pref = SDL_GetPrefPath("reluva", "reluva")) {
-        dir = pref;
-        SDL_free(pref);
-    }
-    return dir;
-}
-
-static std::filesystem::path configPath() {
-    return dataDir() / "reluva.ini";
+static Error applicationStorageRoots(ContentStorageRoots &out) {
+    char *pref = SDL_GetPrefPath("reluva", "reluva");
+    if (!pref)
+        return Error::fail("Cannot obtain Reluva preference directory");
+    const auto path = std::filesystem::u8path(pref);
+    SDL_free(pref);
+    return contentStorageRootsFromPreference(path, out);
 }
 
 // `reluva --hash <file>...` prints detection signatures for building tables.
@@ -74,9 +71,14 @@ int main(int argc, char **argv) {
     if (argc >= 2 && std::strcmp(argv[1], "--detect") == 0)
         return printDetected(argc, argv);
 
+    ContentStorageRoots storage;
+    if (Error err = applicationStorageRoots(storage)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
     // A copy of every message in a file, for when there's no console to see
     // them in (or it closed with the program); SDL's log goes there too.
-    StderrLog log(dataDir() / "reluva.log");
+    StderrLog log(storage.state / "reluva.log");
     SDL_SetLogOutputFunction(
         [](void *, int, SDL_LogPriority, const char *message) { std::fprintf(stderr, "%s\n", message); }, nullptr);
 
@@ -88,7 +90,7 @@ int main(int argc, char **argv) {
     }
 
     Config config;
-    config.load(configPath());
+    config.load(storage.config / "reluva.ini");
 
     // `reluva <target>` starts a configured game directly and exits when it
     // ends; otherwise the launcher runs. (The testbed is reluva-viewer's.)
@@ -110,7 +112,7 @@ int main(int argc, char **argv) {
     }
 
     Launcher launcher(system, config);
-    launcher.setLibraryDir(dataDir() / "library");
+    launcher.setLibraryDir(storage.data / "library");
     while (auto target = direct ? direct : launcher.run()) {
         const MetaEngine *meta = findEngine(target->engineId);
         if (!meta) {
@@ -119,7 +121,7 @@ int main(int argc, char **argv) {
         }
 
         // Each game's own files (settings, saves) go in a folder named after its target.
-        target->savePath = dataDir() / "games" / target->target;
+        target->savePath = storage.data / "games" / target->target;
         // How the picture is shown: the player's display settings for it
         // (Reluva's own where none are set); the launcher puts its own back.
         system.setDisplayOptions(settings::display(target->settings));
