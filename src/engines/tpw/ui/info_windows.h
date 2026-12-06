@@ -376,48 +376,47 @@ private:
 };
 
 /**
- * Save Game and Load Game (UITEXT 777, 778): the player's saves by name
- * and date (779, 780), "New Save" (782) first when saving; a new save
- * named by typing, an old one replaced once the player says yes ("FILE
-  * ALREADY EXISTS", 781); one chosen deleted once the player says yes
- * ("Delete Savegame", 4, 5). Laid out by guess: the recording opens neither.
- * See docs/engines/tpw/games/simcoaster/systems/saving.md.
+ * Save Game and Load Game (UITEXT 777, 778), as the second recording's
+ * Save Game (`ch006` 3:21, `ch007` 1:56): the player's saves by name and
+ * when they were written (779, 780); a field at the foot for the name, a
+ * save clicked putting its own there; a name already used asked about
+ * ("FILE ALREADY EXISTS", 781) in the dialog over it; one chosen deleted
+ * once the player says yes ("Delete Savegame", 4, 5). Load Game, which no
+ * recording opens, is laid out the same. See
+ * docs/engines/tpw/games/simcoaster/systems/saving.md.
  */
 class SaveLoadWindow {
 public:
     enum class Mode { kSave, kLoad };
-    /** A save as listed: its name, and its date's text. */
+    /** A save as listed: its name, and when it was written. */
     struct Row {
         std::string name;
         std::string date;
     };
-    enum class Control { kNone, kRow, kOk, kCancel, kDelete };
+    enum class Control { kNone, kRow, kOk, kCancel, kClose, kDelete, kYes, kNo };
     void open(Mode mode, std::vector<Row> rows) {
         _open = true;
         _mode = mode;
         _rows = std::move(rows);
         _chosen = -1;
-        _naming = false;
-        _confirming = false;
-        _deleting = false;
-        _picked = false;
+        _asking = Asking::kNone;
+        _placeholder = mode == Mode::kSave;
         _typed.clear();
     }
     /** The saves again, after one's deleted: none chosen. */
     void setRows(std::vector<Row> rows) {
         _rows = std::move(rows);
         _chosen = -1;
-        _picked = false;
     }
     /** Takes the save the player has said to delete: its row, or −1 for none. */
     int takeDelete() { return std::exchange(_toDelete, -1); }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
     Mode mode() const { return _mode; }
-    /** Whether a new save's name is being typed. */
-    bool naming() const { return _naming; }
+    /** Whether a name can be typed now: saving, and nothing asked. */
+    bool naming() const { return _open && _mode == Mode::kSave && _asking == Asking::kNone; }
     /**
-     * Takes clicks and typing: kChose once a save's to be written (to
+     * Takes clicks and typing: kChose once a save's to be written (over
      * chosen(), or a new one, chosen() −1, named typed()) or loaded
      * (chosen()); kClosed on the cross.
      */
@@ -426,20 +425,22 @@ public:
     int chosen() const { return _chosen; }
     const std::string &typed() const { return _typed; }
     void draw(Surface &screen, const WindowKit &kit) const;
-    /** Where a control is: a list row by its place, New Save first when saving. */
+    /** Where a control is: a list row by its place. */
     static ScreenRect placeOf(Control control, size_t index = 0);
 
 private:
+    enum class Asking { kNone, kReplace, kDelete };
+    WindowResult answer(bool yes);
     bool _open = false;
     Mode _mode = Mode::kSave;
     std::vector<Row> _rows;
-    int _chosen = -1; // in _rows; −1 New Save, or none chosen when loading
-    bool _picked = false;
-    bool _naming = false;
-    bool _confirming = false;
-    bool _deleting = false; // asking whether to delete the save chosen
+    int _chosen = -1; // in _rows
+    Asking _asking = Asking::kNone;
+    bool _placeholder = false; // "New Save" in the field till something's typed
     int _toDelete = -1;
     std::string _typed;
+    Control _over = Control::kNone;
+    WindowKit::DialogControl _overDialog = WindowKit::DialogControl::kNone;
 };
 
 /**

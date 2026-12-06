@@ -38,6 +38,12 @@ struct SaveSlot {
 /** The folder of saved games, in the game's save folder. */
 std::filesystem::path savesFolder(const std::filesystem::path &saveFolder);
 
+/**
+ * When a save was written, as the Save Game window lists it: "6.11.2025
+ * 16:34", the day, month and year, then the local time.
+ */
+std::string writtenAt(const std::filesystem::path &file);
+
 /** Writes a save, over any there. */
 Error writeSave(const std::filesystem::path &file, const SavedGame &save);
 

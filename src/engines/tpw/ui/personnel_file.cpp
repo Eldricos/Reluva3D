@@ -541,7 +541,7 @@ bool choosePlayer(System &sys, const SearchSet &files, const std::filesystem::pa
             slots = savesOf(p);
             std::vector<SaveLoadWindow::Row> out;
             for (const SaveSlot &s : slots)
-                out.push_back({s.name, kit.date(s.day)});
+                out.push_back({s.name, writtenAt(s.file)});
             return out;
         };
         SaveLoadWindow window;

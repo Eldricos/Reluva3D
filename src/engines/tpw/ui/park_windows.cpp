@@ -510,8 +510,9 @@ uint32_t priceLabel(const Attractions::Attraction &a) {
 } // namespace
 
 Error WindowKit::load(const SearchSet &files) {
-    for (auto [model, name] : {std::pair{&_window, "ui/!window_s.MD2"}, std::pair{&_frame, "ui/!frame.MD2"},
-                               std::pair{&_header, "ui/!cbut.MD2"}, std::pair{&_panel, "ui/!f_plain.MD2"}})
+    for (auto [model, name] : {std::pair{&_window, "ui/!window_s.MD2"}, std::pair{&_dialog, "ui/!window.MD2"},
+                               std::pair{&_frame, "ui/!frame.MD2"}, std::pair{&_header, "ui/!cbut.MD2"},
+                               std::pair{&_panel, "ui/!f_plain.MD2"}})
         if (Error err = model->load(files, name))
             return err;
     for (size_t i = 0; i < kButtonModels.size(); ++i)
@@ -567,6 +568,8 @@ Error WindowKit::load(const SearchSet &files) {
     if (Error err = readGameFont(files, folder, "MENUBIG", _menuFont))
         return err;
     if (Error err = readGameFont(files, folder, "TITLESMALL", _smallTitleFont))
+        return err;
+    if (Error err = readGameFont(files, folder, "GAME9AA", _dialogFont))
         return err;
     // The other windows' tabs and buttons.
     for (const char *name :
@@ -662,6 +665,72 @@ void WindowKit::window(Surface &screen, const ScreenRect &r, const std::string &
     drawUiMesh(screen, _window, 0, r);
     drawGameText(screen, _titleFont, _characters, r.x + kTitleX - kAttractionWindow.x,
                  r.y + kTitleY - kAttractionWindow.y, title, kWhite);
+}
+
+namespace {
+
+// The dialog as the Personnel File's, measured on the first recording; the
+// second's "FILE ALREADY EXISTS" stands in the same place.
+constexpr ScreenRect kDialogWindow{156, 72, 316, 186};
+constexpr int kDialogTitleX = 187;
+constexpr int kDialogTitleY = 80;
+constexpr int kDialogLineY = 149;
+constexpr int kDialogLineStep = 13;
+constexpr ScreenRect kDialogYes{394, 214, 28, 28};
+constexpr ScreenRect kDialogNo{430, 214, 28, 28};
+constexpr ScreenRect kDialogClose{430, 74, 25, 25};
+constexpr int kDialogDimPercent = 48;
+constexpr Color kDialogTextColour{40, 72, 104};
+
+} // namespace
+
+void WindowKit::dialog(Surface &screen, const std::string &text, DialogControl over) const {
+    for (int y = 0; y < screen.h; ++y) {
+        uint8_t *p = screen.row(y);
+        for (int x = 0; x < screen.w * 4; ++x)
+            if (x % 4 != 3)
+                p[x] = uint8_t(p[x] * kDialogDimPercent / 100);
+    }
+    drawUiMesh(screen, _dialog, 0, kDialogWindow);
+    std::vector<std::string> lines;
+    for (size_t at = 0;;) {
+        const size_t end = text.find('\n', at);
+        lines.push_back(text.substr(at, end == std::string::npos ? std::string::npos : end - at));
+        if (end == std::string::npos)
+            break;
+        at = end + 1;
+    }
+    drawGameText(screen, _titleFont, _characters, kDialogTitleX, kDialogTitleY, lines.front(), kWhite);
+    int y = kDialogLineY;
+    for (size_t i = 2; i < lines.size(); ++i, y += kDialogLineStep)
+        drawGameText(screen, _dialogFont, _characters,
+                     kDialogWindow.x + (kDialogWindow.w - gameTextWidth(_dialogFont, _characters, lines[i])) / 2, y,
+                     lines[i], kDialogTextColour);
+    const auto state = [&](DialogControl c) { return over == c ? kLit : kPlain; };
+    button(screen, Button::kClose, kDialogClose, state(DialogControl::kClose));
+    button(screen, Button::kOk, kDialogYes, state(DialogControl::kYes));
+    button(screen, Button::kCancel, kDialogNo, state(DialogControl::kNo));
+}
+
+ScreenRect WindowKit::dialogPlace(DialogControl control) {
+    switch (control) {
+    case DialogControl::kYes:
+        return kDialogYes;
+    case DialogControl::kNo:
+        return kDialogNo;
+    case DialogControl::kClose:
+        return kDialogClose;
+    case DialogControl::kNone:
+        break;
+    }
+    return {};
+}
+
+WindowKit::DialogControl WindowKit::dialogControl(int x, int y) {
+    return kDialogYes.contains(x, y)     ? DialogControl::kYes
+           : kDialogNo.contains(x, y)    ? DialogControl::kNo
+           : kDialogClose.contains(x, y) ? DialogControl::kClose
+                                         : DialogControl::kNone;
 }
 
 void WindowKit::frame(Surface &screen, const ScreenRect &r) const {
@@ -2283,9 +2352,13 @@ constexpr ScreenRect kSummaryWindow{150, 110, 340, 230};
 constexpr ScreenRect kSummaryFrame{165, 150, 310, 120};
 constexpr ScreenRect kSummaryOk{440, 292, 28, 28};
 
-constexpr ScreenRect kRenameWindow{170, 170, 300, 130};
-constexpr ScreenRect kRenameField{185, 215, 270, 26};
-constexpr ScreenRect kRenameOk{426, 256, 28, 28};
+constexpr uint32_t kRenameItemText = 716; // then a member of staff's, the park's
+// As the second recording's Rename Item, measured at 640 x 480.
+constexpr ScreenRect kRenameWindow{184, 117, 325, 187};
+constexpr std::array<ScreenRect, 2> kRenameFields{{{237, 170, 230, 26}, {237, 213, 230, 26}}};
+constexpr ScreenRect kRenameCancel{462, 255, 30, 30};
+constexpr ScreenRect kRenameClose{463, 121, 24, 24};
+constexpr ScreenRect kRenameOk{428, 255, 30, 30};
 // The longest name kept.
 constexpr size_t kLongestName = 30;
 
@@ -3202,31 +3275,100 @@ void PromoteWindow::draw(Surface &screen, const WindowKit &kit) const {
 
 // Naming an attraction.
 
-ScreenRect RenameWindow::okRect() {
-    return kRenameOk;
+std::array<std::string, 2> RenameWindow::lines(const std::string &name) {
+    size_t end = name.size();
+    const size_t last = name.rfind(' ');
+    if (last != std::string::npos && last + 1 < name.size() &&
+        name.find_first_not_of("0123456789", last + 1) == std::string::npos)
+        end = last;
+    const size_t at = name.rfind(' ', end == 0 ? 0 : end - 1);
+    if (at == std::string::npos || at >= end)
+        return {name, ""};
+    return {name.substr(0, at), name.substr(at + 1)};
+}
+
+std::string RenameWindow::typed() const {
+    return _lines[1].empty() ? _lines[0] : _lines[0].empty() ? _lines[1] : _lines[0] + " " + _lines[1];
+}
+
+ScreenRect RenameWindow::placeOf(Control control) {
+    switch (control) {
+    case Control::kFirst:
+        return kRenameFields[0];
+    case Control::kSecond:
+        return kRenameFields[1];
+    case Control::kOk:
+        return kRenameOk;
+    case Control::kCancel:
+        return kRenameCancel;
+    case Control::kClose:
+        return kRenameClose;
+    case Control::kNone:
+        break;
+    }
+    return {};
 }
 
 WindowResult RenameWindow::handle(const Event &ev) {
     if (!_open)
         return WindowResult::kNone;
+    std::string &line = _lines[_field];
     if (ev.type == EventType::kTextInput) {
+        if (std::exchange(_chosenText, false))
+            line.clear();
         for (char c : std::string_view(ev.text))
-            if (_typed.size() < kLongestName && static_cast<unsigned char>(c) >= ' ')
-                _typed.push_back(c);
+            if (line.size() < kLongestName && static_cast<unsigned char>(c) >= ' ')
+                line.push_back(c);
         return WindowResult::kNone;
     }
     if (ev.type == EventType::kKeyDown && ev.key == key::kBackspace) {
+        if (std::exchange(_chosenText, false)) {
+            line.clear();
+            return WindowResult::kNone;
+        }
         // A whole character off, its UTF-8 continuation bytes and all.
-        while (!_typed.empty() && (static_cast<unsigned char>(_typed.back()) & 0xC0) == 0x80)
-            _typed.pop_back();
-        if (!_typed.empty())
-            _typed.pop_back();
+        while (!line.empty() && (static_cast<unsigned char>(line.back()) & 0xC0) == 0x80)
+            line.pop_back();
+        if (!line.empty())
+            line.pop_back();
         return WindowResult::kNone;
     }
-    if ((ev.type == EventType::kKeyDown && ev.key == key::kReturn) ||
-        (isClick(ev) && kRenameOk.contains(ev.mouseX, ev.mouseY))) {
+    if (ev.type == EventType::kKeyDown && ev.key == key::kTab) {
+        _field = 1 - _field;
+        _chosenText = false;
+        return WindowResult::kNone;
+    }
+    if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
+        _open = false;
+        return WindowResult::kClosed;
+    }
+    if (ev.type == EventType::kKeyDown && ev.key == key::kReturn) {
         _open = false;
         return WindowResult::kChose;
+    }
+    if (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown)
+        return WindowResult::kNone;
+    _over = Control::kNone;
+    for (Control c : {Control::kFirst, Control::kSecond, Control::kOk, Control::kCancel, Control::kClose})
+        if (placeOf(c).contains(ev.mouseX, ev.mouseY))
+            _over = c;
+    if (!isClick(ev))
+        return WindowResult::kNone;
+    switch (_over) {
+    case Control::kFirst:
+    case Control::kSecond:
+        _field = _over == Control::kFirst ? 0 : 1;
+        _chosenText = false;
+        return WindowResult::kNone;
+    case Control::kOk:
+        _open = false;
+        return WindowResult::kChose;
+    case Control::kCancel:
+    case Control::kClose:
+        _open = false;
+        return WindowResult::kClosed;
+    case Control::kNone:
+        break;
     }
     return WindowResult::kNone;
 }
@@ -3234,10 +3376,22 @@ WindowResult RenameWindow::handle(const Event &ev) {
 void RenameWindow::draw(Surface &screen, const WindowKit &kit) const {
     if (!_open)
         return;
-    kit.window(screen, kRenameWindow, kit.ui(kEditNameText));
-    kit.frame(screen, kRenameField);
-    kit.text(screen, kRenameField.x + 6, kRenameField.y + 9, _typed + "_");
-    kit.button(screen, WindowKit::Button::kOk, kRenameOk, WindowKit::kPlain);
+    const auto lit = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
+    kit.window(screen, kRenameWindow, kit.ui(kRenameItemText + (_park ? 2 : _staff ? 1 : 0)));
+    kit.button(screen, WindowKit::Button::kClose, kRenameClose, lit(Control::kClose));
+    for (size_t i = 0; i < kRenameFields.size(); ++i) {
+        const ScreenRect &f = kRenameFields[i];
+        kit.frame(screen, f);
+        const int y = f.y + (f.h - WindowKit::kLineHeight) / 2 + 1;
+        const int width = kit.textWidth(_lines[i]);
+        if (i == _field && _chosenText && width > 0)
+            fill(screen, {f.x + 7, y - 1, width + 2, WindowKit::kLineHeight}, WindowKit::kFieldSelection);
+        kit.text(screen, f.x + 8, y, _lines[i]);
+        if (i == _field && !_chosenText)
+            fill(screen, {f.x + 9 + width, y - 1, 2, WindowKit::kLineHeight}, WindowKit::kFieldSelection);
+    }
+    kit.button(screen, WindowKit::Button::kOk, kRenameOk, lit(Control::kOk));
+    kit.button(screen, WindowKit::Button::kCancel, kRenameCancel, lit(Control::kCancel));
 }
 
 // The money's windows, laid out by guess in the others' style: the

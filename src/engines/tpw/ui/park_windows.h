@@ -42,6 +42,20 @@ public:
 
     /** A window's frame and its title. */
     void window(Surface &screen, const ScreenRect &r, const std::string &title) const;
+    /**
+     * A question over the window under it, as the Personnel File's and the
+     * second recording's "FILE ALREADY EXISTS" (`ch007` 1:57): the screen
+     * dimmed, the dialog's window, its title in white and its lines, blank
+     * ones too, centred in dark blue; its tick, cross and close.
+     * @param text the title, a blank line, then the question's lines
+     * @param over the control the mouse is over, lit
+     */
+    enum class DialogControl { kNone, kYes, kNo, kClose };
+    void dialog(Surface &screen, const std::string &text, DialogControl over) const;
+    /** Which of the dialog's controls is at a point. */
+    static DialogControl dialogControl(int x, int y);
+    /** Where one of the dialog's controls is. */
+    static ScreenRect dialogPlace(DialogControl control);
     /** A sunken frame, black within. */
     void frame(Surface &screen, const ScreenRect &r) const;
     /** The menus' see-through panel. */
@@ -115,6 +129,8 @@ public:
     /** The windows' list rows' height, and a chosen row's colour. */
     static constexpr int kRowHeight = 13;
     static constexpr Color kChosenRow{106, 125, 150};
+    /** A field's chosen text's ground, and its caret, as the Personnel File's. */
+    static constexpr Color kFieldSelection{91, 144, 174};
     /** The president's letter on a mission done, OBJECTIVE_COMPLETE.str's, by the mission. */
     std::string objectiveLetter(int mission) const { return _objectiveLetters.text(uint32_t(mission)); }
     /** A park's message as it reads: its title; its text and lines, and the challenge it's about. */
@@ -138,6 +154,7 @@ public:
 private:
     mutable std::vector<std::pair<ScreenRect, uint32_t>> _tips; // where tipAt() looks
     LoadedModel _window;
+    LoadedModel _dialog;
     LoadedModel _frame;
     LoadedModel _header;
     std::array<LoadedModel, 11> _buttons;
@@ -164,6 +181,7 @@ private:
     StringTable _totd;
     Font _menuFont;
     Font _smallTitleFont;
+    Font _dialogFont;
     std::map<std::string, LoadedModel> _pieces;
     LoadedModel _panel;
 };
@@ -843,31 +861,32 @@ private:
 };
 
 /**
- * Naming an attraction or a member of staff (Edit name): what's typed,
- * Backspace, the tick or Return to keep it.
+ * Naming an attraction, a member of staff or the park, as the second
+ * recording's Rename Item (`ch007` 2:19, `ch013` 32:01): the name as its
+ * sign's two lines, a field each; the first's text chosen, so typing
+ * replaces it; a field clicked, or Tab, to type in the other; the tick or
+ * Return to keep it, the cross or the close to leave it as it was.
  */
 class RenameWindow {
 public:
-    void open(size_t object, std::string name) {
-        _open = true;
+    enum class Control { kNone, kFirst, kSecond, kOk, kCancel, kClose };
+    void open(size_t object, const std::string &name) {
+        start(name);
         _object = object;
         _staff = 0;
         _park = false;
-        _typed = std::move(name);
     }
     /** Opens it on a member of staff's name, by their number. */
-    void openStaff(int staff, std::string name) {
-        _open = true;
+    void openStaff(int staff, const std::string &name) {
+        start(name);
         _staff = staff;
         _park = false;
-        _typed = std::move(name);
     }
     /** Opens it on the park's name. */
-    void openPark(std::string name) {
-        _open = true;
+    void openPark(const std::string &name) {
+        start(name);
         _staff = 0;
         _park = true;
-        _typed = std::move(name);
     }
     /** Whether it names the park. */
     bool park() const { return _park; }
@@ -876,18 +895,35 @@ public:
     size_t object() const { return _object; }
     /** The member of staff it names; 0 if it names an object. */
     int staff() const { return _staff; }
-    const std::string &typed() const { return _typed; }
-    /** Takes typing and clicks: kChose once the name's kept. */
+    /** The name as typed: its two lines, a space between. */
+    std::string typed() const;
+    /** Takes typing and clicks: kChose once the name's kept, kClosed when it's left. */
     WindowResult handle(const Event &ev);
     void draw(Surface &screen, const WindowKit &kit) const;
-    static ScreenRect okRect();
+    static ScreenRect placeOf(Control control);
+    /**
+     * A name as a sign's two lines: split at its last space, a number at
+     * its end kept with the word before ("InvenTiVe" / "World 2", "LAND
+     * OF" / "Invention", as the recording's).
+     */
+    static std::array<std::string, 2> lines(const std::string &name);
 
 private:
+    void start(const std::string &name) {
+        _open = true;
+        _lines = lines(name);
+        _field = 0;
+        _chosenText = true;
+        _over = Control::kNone;
+    }
     bool _open = false;
     size_t _object = 0;
     int _staff = 0;
     bool _park = false;
-    std::string _typed;
+    std::array<std::string, 2> _lines;
+    size_t _field = 0;        // the field typed in
+    bool _chosenText = false; // the field's text chosen, to be replaced
+    Control _over = Control::kNone;
 };
 
 /**

@@ -1067,7 +1067,7 @@ int cmdWindowShot(int argc, char **argv) {
         // As a player with two saves would see it, the first chosen.
         screen.saveLoad().open(which == "save" ? reluva::tpw::SaveLoadWindow::Mode::kSave
                                                : reluva::tpw::SaveLoadWindow::Mode::kLoad,
-                               {{"Expanding", screen.dateText(40)}, {"Before the lake", screen.dateText(12)}});
+                               {{"Expanding", "6.11.2025 16:34"}, {"Before the lake", "5.11.2025 21:02"}});
         const reluva::tpw::ScreenRect row =
             reluva::tpw::SaveLoadWindow::placeOf(reluva::tpw::SaveLoadWindow::Control::kRow, 1);
         screen.saveLoad().handle(clickOn(row));

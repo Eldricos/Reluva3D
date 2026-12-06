@@ -1633,92 +1633,138 @@ constexpr uint32_t kFileExistsText = 781;
 constexpr uint32_t kNewSaveText = 782;
 constexpr uint32_t kDeleteSaveTitle = 4;
 constexpr uint32_t kDeleteSaveText = 5;
-constexpr ScreenRect kSaveWindow{120, 70, 400, 330};
-constexpr std::array<ScreenRect, 2> kSaveHeaders{{{135, 106, 250, 22}, {387, 106, 118, 22}}};
-constexpr ScreenRect kSaveList{135, 130, 370, 180};
-constexpr int kSaveRow = 16;
-constexpr ScreenRect kSaveField{135, 318, 300, 30};
-constexpr ScreenRect kSaveOk{448, 360, 28, 28};
-constexpr ScreenRect kSaveCancel{482, 362, 26, 26};
-constexpr ScreenRect kSaveDelete{135, 360, 28, 28};
+// As the second recording's Save Game, measured at 640 x 480.
+constexpr ScreenRect kSaveWindow{114, 50, 460, 327};
+constexpr ScreenRect kSaveClose{530, 51, 25, 25};
+constexpr ScreenRect kSavePanel{138, 90, 420, 228};
+constexpr std::array<ScreenRect, 2> kSaveHeaders{{{152, 103, 204, 33}, {362, 103, 151, 33}}};
+constexpr ScreenRect kSaveList{150, 142, 365, 165};
+constexpr ScreenRect kSaveField{235, 326, 225, 28};
+constexpr ScreenRect kSaveOk{490, 325, 30, 30};
+constexpr ScreenRect kSaveCancel{525, 325, 30, 30};
+constexpr ScreenRect kSaveDelete{141, 325, 30, 30};
 constexpr size_t kLongestSaveName = 30;
-constexpr size_t kSaveRowsShown = size_t(kSaveList.h / kSaveRow);
+constexpr size_t kSaveRowsShown = size_t((kSaveList.h - 6) / WindowKit::kRowHeight);
 
 } // namespace
 
 ScreenRect SaveLoadWindow::placeOf(Control control, size_t index) {
     switch (control) {
     case Control::kRow:
-        return {kSaveList.x + 4, kSaveList.y + 4 + int(index) * kSaveRow, kSaveList.w - 8, kSaveRow};
+        return {kSaveList.x + 3, kSaveList.y + 3 + int(index) * WindowKit::kRowHeight, kSaveList.w - 6,
+                WindowKit::kRowHeight};
     case Control::kOk:
         return kSaveOk;
     case Control::kCancel:
         return kSaveCancel;
+    case Control::kClose:
+        return kSaveClose;
     case Control::kDelete:
         return kSaveDelete;
+    case Control::kYes:
+        return WindowKit::dialogPlace(WindowKit::DialogControl::kYes);
+    case Control::kNo:
+        return WindowKit::dialogPlace(WindowKit::DialogControl::kNo);
     case Control::kNone:
         break;
     }
     return {};
 }
 
+WindowResult SaveLoadWindow::answer(bool yes) {
+    const Asking asked = std::exchange(_asking, Asking::kNone);
+    if (!yes)
+        return WindowResult::kNone;
+    if (asked == Asking::kDelete) {
+        _toDelete = _chosen;
+        return WindowResult::kNone;
+    }
+    _open = false;
+    return WindowResult::kChose;
+}
+
 WindowResult SaveLoadWindow::handle(const Event &ev) {
     if (!_open)
         return WindowResult::kNone;
-    if (_naming && ev.type == EventType::kTextInput) {
+    if (_asking != Asking::kNone) {
+        if (ev.type == EventType::kKeyDown && (ev.key == key::kReturn || ev.key == key::kEscape))
+            return answer(ev.key == key::kReturn);
+        if (ev.type == EventType::kMouseMove)
+            _overDialog = WindowKit::dialogControl(ev.mouseX, ev.mouseY);
+        if (!WindowKit::isClick(ev))
+            return WindowResult::kNone;
+        const WindowKit::DialogControl c = WindowKit::dialogControl(ev.mouseX, ev.mouseY);
+        return c == WindowKit::DialogControl::kNone ? WindowResult::kNone : answer(c == WindowKit::DialogControl::kYes);
+    }
+    if (naming() && ev.type == EventType::kTextInput) {
+        if (std::exchange(_placeholder, false))
+            _typed.clear();
         for (char c : std::string_view(ev.text))
             if (_typed.size() < kLongestSaveName && static_cast<unsigned char>(c) >= ' ')
                 _typed.push_back(c);
+        _chosen = -1;
         return WindowResult::kNone;
     }
-    if (_naming && ev.type == EventType::kKeyDown && ev.key == key::kBackspace) {
+    if (naming() && ev.type == EventType::kKeyDown && ev.key == key::kBackspace) {
+        if (std::exchange(_placeholder, false))
+            _typed.clear();
         while (!_typed.empty() && (static_cast<unsigned char>(_typed.back()) & 0xC0) == 0x80)
             _typed.pop_back();
         if (!_typed.empty())
             _typed.pop_back();
+        _chosen = -1;
         return WindowResult::kNone;
     }
-    const bool ok = (ev.type == EventType::kKeyDown && ev.key == key::kReturn) ||
-                    (WindowKit::isClick(ev) && kSaveOk.contains(ev.mouseX, ev.mouseY));
-    if (WindowKit::isClick(ev) && kSaveCancel.contains(ev.mouseX, ev.mouseY)) {
-        // Out of naming or asking, else out of the window.
-        if (_naming || _confirming || _deleting) {
-            _naming = _confirming = _deleting = false;
-            return WindowResult::kNone;
-        }
+    if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
         _open = false;
         return WindowResult::kClosed;
     }
-    // A save chosen, the bin asks whether to delete it; the tick does.
-    if (WindowKit::isClick(ev) && kSaveDelete.contains(ev.mouseX, ev.mouseY) && !_naming && !_confirming) {
-        _deleting = _picked && _chosen >= 0;
+    if (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown && ev.type != EventType::kKeyDown)
         return WindowResult::kNone;
-    }
-    if (ok && _deleting) {
-        _deleting = false;
-        _toDelete = _chosen;
-        return WindowResult::kNone;
-    }
+    _over = Control::kNone;
+    for (Control c : {Control::kOk, Control::kCancel, Control::kClose, Control::kDelete})
+        if (placeOf(c).contains(ev.mouseX, ev.mouseY))
+            _over = c;
+    const bool ok =
+        (ev.type == EventType::kKeyDown && ev.key == key::kReturn) || (WindowKit::isClick(ev) && _over == Control::kOk);
     if (ok) {
-        const bool chose = _mode == Mode::kLoad ? _picked && _chosen >= 0 : _naming ? !_typed.empty() : _confirming;
-        if (chose) {
+        if (_mode == Mode::kLoad) {
+            if (_chosen < 0)
+                return WindowResult::kNone;
             _open = false;
             return WindowResult::kChose;
         }
-        // Saving: New Save goes on to its name, an old one to "replace it?".
-        if (_mode == Mode::kSave && _picked) {
-            _naming = _chosen < 0;
-            _confirming = _chosen >= 0;
+        const std::string name = _placeholder ? std::string() : _typed;
+        if (name.empty())
+            return WindowResult::kNone;
+        // A name already used is asked about, as the recording's is.
+        _chosen = -1;
+        for (size_t i = 0; i < _rows.size(); ++i)
+            if (_rows[i].name == name)
+                _chosen = int(i);
+        if (_chosen >= 0) {
+            _asking = Asking::kReplace;
+            return WindowResult::kNone;
         }
+        _open = false;
+        return WindowResult::kChose;
+    }
+    if (!WindowKit::isClick(ev))
+        return WindowResult::kNone;
+    if (_over == Control::kCancel || _over == Control::kClose) {
+        _open = false;
+        return WindowResult::kClosed;
+    }
+    if (_over == Control::kDelete) {
+        if (_chosen >= 0)
+            _asking = Asking::kDelete;
         return WindowResult::kNone;
     }
-    if (!WindowKit::isClick(ev) || _naming || _confirming || _deleting)
-        return WindowResult::kNone;
-    const size_t first = _mode == Mode::kSave ? 1 : 0;
-    for (size_t i = 0; i < std::min(_rows.size() + first, kSaveRowsShown); ++i)
+    for (size_t i = 0; i < std::min(_rows.size(), kSaveRowsShown); ++i)
         if (placeOf(Control::kRow, i).contains(ev.mouseX, ev.mouseY)) {
-            _chosen = int(i) - int(first);
-            _picked = true;
+            _chosen = int(i);
+            _typed = _rows[i].name;
+            _placeholder = false;
         }
     return WindowResult::kNone;
 }
@@ -1726,36 +1772,44 @@ WindowResult SaveLoadWindow::handle(const Event &ev) {
 void SaveLoadWindow::draw(Surface &screen, const WindowKit &kit) const {
     if (!_open)
         return;
+    const auto lit = [&](Control c) {
+        return _over == c && _asking == Asking::kNone ? WindowKit::kLit : WindowKit::kPlain;
+    };
     kit.window(screen, kSaveWindow, kit.ui(_mode == Mode::kSave ? kSaveGameText : kLoadGameText));
+    kit.button(screen, Button::kClose, kSaveClose, lit(Control::kClose));
+    kit.panel(screen, kSavePanel);
     kit.header(screen, kSaveHeaders[0], kit.ui(kSaveNameText));
     kit.header(screen, kSaveHeaders[1], kit.ui(kSaveDateText));
     kit.frame(screen, kSaveList);
-    const size_t first = _mode == Mode::kSave ? 1 : 0;
-    for (size_t i = 0; i < std::min(_rows.size() + first, kSaveRowsShown); ++i) {
+    for (size_t i = 0; i < std::min(_rows.size(), kSaveRowsShown); ++i) {
         const ScreenRect r = placeOf(Control::kRow, i);
-        if (_picked && int(i) - int(first) == _chosen)
+        if (int(i) == _chosen)
             WindowKit::fill(screen, r, WindowKit::kChosenRow);
-        if (i < first) {
-            kit.text(screen, r.x + 4, r.y + 2, kit.ui(kNewSaveText));
-            continue;
-        }
-        const Row &row = _rows[i - first];
-        kit.text(screen, r.x + 4, r.y + 2, row.name);
-        kit.text(screen, kSaveHeaders[1].x + 2, r.y + 2, row.date);
+        kit.text(screen, r.x + 2, r.y + 1, _rows[i].name);
+        kit.text(screen, r.x + r.w - 2 - kit.textWidth(_rows[i].date), r.y + 1, _rows[i].date);
     }
-    if (_naming) {
-        kit.frame(screen, kSaveField);
-        kit.text(screen, kSaveField.x + 6, kSaveField.y + 9, _typed + "_");
-    } else if (_confirming && _chosen >= 0) {
-        kit.paragraph(screen, kSaveField.x, kSaveField.y - 4, kSaveField.w,
-                      kit.ui(kFileExistsText, {{31, _rows[size_t(_chosen)].name}}));
-    } else if (_deleting) {
-        kit.paragraph(screen, kSaveField.x, kSaveField.y - 4, kSaveField.w,
-                      kit.ui(kDeleteSaveTitle) + ": " + kit.ui(kDeleteSaveText));
+    // The field: "New Save" chosen till something's typed, else the name
+    // and, saving, the caret.
+    kit.frame(screen, kSaveField);
+    const int textY = kSaveField.y + (kSaveField.h - WindowKit::kLineHeight) / 2 + 1;
+    if (_placeholder) {
+        const std::string s = kit.ui(kNewSaveText);
+        WindowKit::fill(screen, {kSaveField.x + 7, textY - 1, kit.textWidth(s) + 2, WindowKit::kLineHeight},
+                        WindowKit::kFieldSelection);
+        kit.text(screen, kSaveField.x + 8, textY, s);
+    } else {
+        kit.text(screen, kSaveField.x + 8, textY, _typed);
+        if (naming())
+            WindowKit::fill(screen, {kSaveField.x + 9 + kit.textWidth(_typed), textY - 1, 2, WindowKit::kLineHeight},
+                            WindowKit::kFieldSelection);
     }
-    kit.piece(screen, "b_delete", WindowKit::kPlain, kSaveDelete);
-    kit.button(screen, Button::kOk, kSaveOk, WindowKit::kPlain);
-    kit.button(screen, Button::kCancel, kSaveCancel, WindowKit::kPlain);
+    kit.piece(screen, "b_delete", lit(Control::kDelete), kSaveDelete);
+    kit.button(screen, Button::kOk, kSaveOk, lit(Control::kOk));
+    kit.button(screen, Button::kCancel, kSaveCancel, lit(Control::kCancel));
+    if (_asking == Asking::kReplace && _chosen >= 0)
+        kit.dialog(screen, kit.ui(kFileExistsText, {{31, _rows[size_t(_chosen)].name}}), _overDialog);
+    else if (_asking == Asking::kDelete)
+        kit.dialog(screen, kit.ui(kDeleteSaveTitle) + "\n\n" + kit.ui(kDeleteSaveText), _overDialog);
 }
 
 // Options.

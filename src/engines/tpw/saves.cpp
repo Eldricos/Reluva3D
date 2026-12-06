@@ -4,6 +4,9 @@
 #include "engines/tpw/saves.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <ctime>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -121,6 +124,26 @@ std::vector<SaveSlot> listSaves(const std::filesystem::path &folder, const std::
     std::sort(slots.begin(), slots.end(),
               [](const SaveSlot &a, const SaveSlot &b) { return a.day != b.day ? a.day > b.day : a.file < b.file; });
     return slots;
+}
+
+std::string writtenAt(const std::filesystem::path &file) {
+    std::error_code ec;
+    const std::filesystem::file_time_type when = std::filesystem::last_write_time(file, ec);
+    if (ec)
+        return {};
+    const std::time_t t =
+        std::chrono::system_clock::to_time_t(std::chrono::time_point_cast<std::chrono::system_clock::duration>(
+            std::filesystem::file_time_type::clock::to_sys(when)));
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &t);
+#else
+    localtime_r(&t, &local);
+#endif
+    char out[32];
+    std::snprintf(out, sizeof(out), "%d.%d.%d %d:%02d", local.tm_mday, local.tm_mon + 1, local.tm_year + 1900,
+                  local.tm_hour, local.tm_min);
+    return out;
 }
 
 Error deleteSave(const std::filesystem::path &file) {

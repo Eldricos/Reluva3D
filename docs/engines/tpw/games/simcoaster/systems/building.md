@@ -207,9 +207,16 @@ and low on the screen it stands above the point, its foot there
 - **View financial summary**: "Financial Statistics - {4}" (45), the
   users, takings, running cost, cost of goods and profit last month,
   and the profit to date (170 to 178), in a window laid out by guess.
-- **Edit name**: typed into a window of its own, Return or the tick to
-  keep it, Backspace to take a character off; its windows and menu then
-  show it. Its window is laid out by guess.
+- **Edit name**: "Rename Item" (`UITEXT` 716), the name split over two
+  fields at its last word, a number at its end kept with that word
+  ("LAND OF" / "Invention"), as the park's gate sign splits it
+  *(confirmed)* (`ch004` 2:23). The first field's text comes chosen, and
+  typing replaces it; Tab or a click moves to the other field
+  *(inferred)*. Return or the tick keeps the two, joined by a space;
+  Escape, the cross or the close button leave it as it was. A member of
+  staff's is "Rename Staff Member" (717), the park's "Edit Park Name"
+  (718). Its window: `!window_s` at (184, 117), 325 × 187, the fields
+  at (237, 170) and (237, 213), 230 × 26 *(confirmed)*.
 - **Buy another** starts placing another at its price, turned as it is.
 - **Delete** sells it for its scrap value: its cells bare, its queue
   gone, those in it or on it back to the path.
@@ -546,6 +553,6 @@ and click the windows.
   what the sliders do to a ride's excitement and wear, and how they look;
   how photo kiosks are bought and who buys a photo; how the opinion
   survey's opinions and reasons come, and its period; the game's view from a ride; the
-  financial summary's and naming windows' looks.
+  financial summary's look.
 - The signs: how close Reluva's lettering is to the game's
   ([sgn.md](../formats/sgn.md#open-questions)).

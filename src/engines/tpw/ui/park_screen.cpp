@@ -736,16 +736,14 @@ void ParkScreen::letterGates(const Park &park) {
     }
 }
 
-// A park's name goes over the gates' two lines at its first space, as an
-// attraction's does.
+// A park's name goes over the gates' two lines as Rename Item splits it.
 void ParkScreen::letterSign(int id, const std::string &path, LoadedModel &model) const {
     const Attractions::Attraction *a = _attractions.find(id);
     if (!_files || !a || !_buyRead)
         return;
     std::array<std::string, 2> lines = _buy.names().lines(*a);
     if (!_gatesName.empty() && isGates(path)) {
-        const size_t space = _gatesName.find(' ');
-        lines = {_gatesName.substr(0, space), space == std::string::npos ? "" : _gatesName.substr(space + 1)};
+        lines = RenameWindow::lines(_gatesName);
     }
     _signs.letter(*_files, path, lines, model);
 }
@@ -909,8 +907,8 @@ void ParkScreen::advance(Park &park) {
     _prizes.advance(ms, _advisor);
     // An award held today that wasn't yesterday flies its rosette; those
     // held as the park's put up are only noted.
-    if (park.day() != _awardsDay) {
-        _awardsDay = park.day();
+    if (int(park.day()) != _awardsDay) {
+        _awardsDay = int(park.day());
         const std::array<Park::AwardStanding, Park::kAwardCount> standing = park.awards();
         for (size_t i = 0; i < standing.size(); ++i) {
             if (standing[i].held && !_awardsHeld[i] && _awardsJudged) {
@@ -2082,14 +2080,13 @@ namespace {
 
 // A player's saves for the window's rows, and their files.
 std::vector<SaveLoadWindow::Row> saveRows(const std::filesystem::path &folder, const std::string &player,
-                                          std::vector<std::filesystem::path> &files,
-                                          const std::function<std::string(uint32_t)> &date) {
+                                          std::vector<std::filesystem::path> &files) {
     files.clear();
     std::vector<SaveLoadWindow::Row> rows;
     if (!folder.empty())
         for (const SaveSlot &slot : listSaves(folder, player)) {
             files.push_back(slot.file);
-            rows.push_back({slot.name, date(slot.day)});
+            rows.push_back({slot.name, writtenAt(slot.file)});
         }
     return rows;
 }
@@ -2097,7 +2094,7 @@ std::vector<SaveLoadWindow::Row> saveRows(const std::filesystem::path &folder, c
 } // namespace
 
 void ParkScreen::openSaveLoad(SaveLoadWindow::Mode mode) {
-    _saveLoad.open(mode, saveRows(_savesFolder, _saver, _slotFiles, [&](uint32_t day) { return dateText(day); }));
+    _saveLoad.open(mode, saveRows(_savesFolder, _saver, _slotFiles));
 }
 
 void ParkScreen::setOptions(const GameOptions &options, std::filesystem::path saveFolder, audio::Mixer *mixer) {
@@ -2151,7 +2148,7 @@ void ParkScreen::deleteChosen() {
     if (row < 0 || size_t(row) >= _slotFiles.size())
         return;
     (void)deleteSave(_slotFiles[size_t(row)]);
-    _saveLoad.setRows(saveRows(_savesFolder, _saver, _slotFiles, [&](uint32_t day) { return dateText(day); }));
+    _saveLoad.setRows(saveRows(_savesFolder, _saver, _slotFiles));
 }
 
 Error ParkScreen::saveChosen(const Park &park) {
@@ -2684,8 +2681,9 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                             park.renameStaff(screen.renameWindow().staff(), screen.renameWindow().typed());
                         else
                             park.rename(screen.renameWindow().object(), screen.renameWindow().typed());
-                        sys.setTextInput(false);
                     }
+                    if (!screen.renameWindow().isOpen())
+                        sys.setTextInput(false);
                 } else if (screen.wageDemand().isOpen()) {
                     screen.wageDemand().handle(ev, park);
                 } else if (screen.buyUpgrade().isOpen()) {

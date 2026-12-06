@@ -965,20 +965,35 @@ void testParkWindows() {
     lab.handle(at(EventType::kMouseDown, Lab::placeOf(Lab::Control::kOk)), park);
     CHECK(!lab.isOpen());
 
-    // Naming: a character off, two typed, Return keeps it.
-    tpw::RenameWindow rename;
+    // Naming: the name split over two fields at its last word, a trailing
+    // number kept with that word; typing replaces the chosen first field,
+    // Tab moves on, and Return keeps both.
+    using Rename = tpw::RenameWindow;
+    const std::array<std::string, 2> world = Rename::lines("InvenTiVe World 2");
+    CHECK(world[0] == "InvenTiVe" && world[1] == "World 2");
+    const std::array<std::string, 2> land = Rename::lines("LAND OF Invention");
+    CHECK(land[0] == "LAND OF" && land[1] == "Invention");
+    CHECK(Rename::lines("Zoom")[1].empty());
+    Rename rename;
     rename.open(3, "Dizzy Droid");
-    Event press;
-    press.type = EventType::kKeyDown;
-    press.key = key::kBackspace;
-    rename.handle(press);
     Event typed;
     typed.type = EventType::kTextInput;
+    std::snprintf(typed.text, sizeof typed.text, "Busy");
+    rename.handle(typed);
+    Event press;
+    press.type = EventType::kKeyDown;
+    press.key = key::kTab;
+    rename.handle(press);
+    press.key = key::kBackspace;
+    rename.handle(press);
     std::snprintf(typed.text, sizeof typed.text, "d!");
     rename.handle(typed);
     press.key = key::kReturn;
     CHECK(rename.handle(press) == tpw::WindowResult::kChose && !rename.isOpen());
-    CHECK(rename.object() == 3 && rename.typed() == "Dizzy Droid!");
+    CHECK(rename.object() == 3 && rename.typed() == "Busy Droid!");
+    rename.open(3, "Dizzy Droid");
+    press.key = key::kEscape;
+    CHECK(rename.handle(press) == tpw::WindowResult::kClosed && !rename.isOpen());
 
     // Attraction Finance Controls: on to the entry price, set to an amount,
     // + twice and the tick sets it.
@@ -1100,41 +1115,42 @@ void testParkWindows() {
     CHECK(tpw::Advisor::briefingLine(17) == 1017 && tpw::Advisor::briefingLine(18) == 0);
     CHECK(tpw::Advisor::missionDoneLine(1) == 1110 && tpw::Advisor::missionDoneLine(2) == 0);
 
-    // Saving: New Save, then its name typed; an old save once it's said
-    // to replace it. Loading: a save chosen, then the tick.
+    // Saving: a name typed, or a save's own taken by clicking it; a name
+    // already used asked about first. Loading: a save chosen, then the tick.
     using SaveLoad = tpw::SaveLoadWindow;
     const auto click = [&](SaveLoad &w, SaveLoad::Control c, size_t i = 0) {
         return w.handle(at(EventType::kMouseDown, SaveLoad::placeOf(c, i)));
     };
     SaveLoad saving;
-    saving.open(SaveLoad::Mode::kSave, {{"Old", "1.Jan.00"}});
-    click(saving, SaveLoad::Control::kRow, 0);
-    CHECK(click(saving, SaveLoad::Control::kOk) == tpw::WindowResult::kNone && saving.naming());
-    CHECK(click(saving, SaveLoad::Control::kOk) == tpw::WindowResult::kNone && saving.isOpen());
+    saving.open(SaveLoad::Mode::kSave, {{"Old", "6.11.2025 16:34"}});
+    CHECK(saving.naming() && click(saving, SaveLoad::Control::kOk) == tpw::WindowResult::kNone);
     Event name{};
     name.type = EventType::kTextInput;
     std::strcpy(name.text, "Mine");
     saving.handle(name);
     CHECK(click(saving, SaveLoad::Control::kOk) == tpw::WindowResult::kChose && saving.chosen() == -1 &&
           saving.typed() == "Mine");
-    saving.open(SaveLoad::Mode::kSave, {{"Old", "1.Jan.00"}});
-    click(saving, SaveLoad::Control::kRow, 1);
-    CHECK(click(saving, SaveLoad::Control::kOk) == tpw::WindowResult::kNone && !saving.naming());
-    CHECK(click(saving, SaveLoad::Control::kOk) == tpw::WindowResult::kChose && saving.chosen() == 0);
+    saving.open(SaveLoad::Mode::kSave, {{"Old", "6.11.2025 16:34"}});
+    click(saving, SaveLoad::Control::kRow, 0);
+    CHECK(saving.typed() == "Old" && click(saving, SaveLoad::Control::kOk) == tpw::WindowResult::kNone &&
+          !saving.naming());
+    CHECK(click(saving, SaveLoad::Control::kNo) == tpw::WindowResult::kNone && saving.naming());
+    click(saving, SaveLoad::Control::kOk);
+    CHECK(click(saving, SaveLoad::Control::kYes) == tpw::WindowResult::kChose && saving.chosen() == 0);
     SaveLoad loading;
-    loading.open(SaveLoad::Mode::kLoad, {{"Old", "1.Jan.00"}});
+    loading.open(SaveLoad::Mode::kLoad, {{"Old", "6.11.2025 16:34"}});
     CHECK(click(loading, SaveLoad::Control::kOk) == tpw::WindowResult::kNone);
     click(loading, SaveLoad::Control::kRow, 0);
     CHECK(click(loading, SaveLoad::Control::kOk) == tpw::WindowResult::kChose && loading.chosen() == 0);
     loading.open(SaveLoad::Mode::kLoad, {});
     CHECK(click(loading, SaveLoad::Control::kCancel) == tpw::WindowResult::kClosed);
-    // Deleting: a save chosen, the bin, then the tick says yes.
-    loading.open(SaveLoad::Mode::kLoad, {{"Old", "1.Jan.00"}, {"Older", "1.Jan.00"}});
+    // Deleting: a save chosen, the bomb, then the dialog's tick says yes.
+    loading.open(SaveLoad::Mode::kLoad, {{"Old", "6.11.2025 16:34"}, {"Older", "5.11.2025 9:00"}});
     click(loading, SaveLoad::Control::kDelete);
     CHECK(loading.takeDelete() == -1);
     click(loading, SaveLoad::Control::kRow, 1);
     click(loading, SaveLoad::Control::kDelete);
-    CHECK(loading.takeDelete() == -1 && click(loading, SaveLoad::Control::kOk) == tpw::WindowResult::kNone);
+    CHECK(loading.takeDelete() == -1 && click(loading, SaveLoad::Control::kYes) == tpw::WindowResult::kNone);
     CHECK(loading.takeDelete() == 1 && loading.isOpen());
 
     // Choosing an ability: one already theirs is said so; another they'd

@@ -12,18 +12,22 @@ EXISTS ... A saved game called '{31}' already exists. Do you want to
 replace it?" (781), and "Delete Savegame", "Are you sure you want to
 delete this savegame?" (4, 5; "Delete selected savegame", `UIHELPTEXT`
 357). "Select A New Player" warns "Your game WILL be saved" (775). The
-recording opens none of them.
+first recording opens none of them; the second saves twice (`ch006`
+3:21, `ch007` 1:56).
 
 ## How it works
 
-- **Saving:** the Save Game window lists the player's saves, newest
-  first, under "New Save". New Save, then the tick, asks for a name,
-  typed; an old save, then the tick, asks whether to replace it, and the
-  tick again does. The game's written, and goes on; the park's clock
-    stands while the window's up.
-- **Deleting:** a save chosen, the bin (`b_delete`) asks "Delete
-  Savegame: Are you sure you want to delete this savegame?", and the
-  tick deletes it, in either window.
+- **Saving:** the Save Game window lists the player's saves by name
+  and date, the date their file was written, "d.m.yyyy h:mm" at the
+  right of the row *(confirmed)*. Below the list, a field holds "New
+  Save", chosen, so that typing replaces it; a row clicked puts its name
+  there *(confirmed)*. The tick saves under the field's name. If a save
+  already has it, "FILE ALREADY EXISTS" asks first, in the game's
+  dialog box over the dimmed park, and its tick replaces it *(confirmed)*.
+  The park's clock stands while the window's up.
+- **Deleting:** a save chosen, the bomb at the bottom left asks "Delete
+  Savegame: Are you sure you want to delete this savegame?" in the same
+  dialog box, and its tick deletes it, in either window *(guessed)*.
 - **Loading:** the Load Game window lists them likewise; one chosen, the
   tick leaves the park for the save's, in its own world, with what the
   player had then: their rank, golden tickets, shares and challenges, as
@@ -49,8 +53,13 @@ a player's listed by their name.
 
 ## In Reluva
 
-`SaveLoadWindow` (`src/engines/tpw/ui/info_windows.cpp`), laid out by
-guess in the other windows' style; `ParkScreen::openSaveLoad`,
+`SaveLoadWindow` (`src/engines/tpw/ui/info_windows.cpp`), laid out as
+the second recording's (`ch006` 3:23, measured at 640 × 480): the
+window at (114, 50), 460 × 327; the list's panel (138, 90), 420 × 228,
+its headers and rows; the field (235, 326), 225 × 28; the tick, cross
+and bomb along the bottom *(confirmed)*. The dialog box (`WindowKit::dialog`)
+is the `!window` mesh at (156, 72), 316 × 186, as `ch007` 1:57 shows
+it, the screen behind it dimmed *(confirmed)*; `ParkScreen::openSaveLoad`,
 `saveChosen`; `playWorld` in `src/engines/tpw/tpw.cpp` loads a save in
 a park's place. `reluva-tool tpw window-shot <game folder> <world
 folder> <out.png> save` (or `load`) draws the window with two saves.
@@ -60,11 +69,13 @@ load one.
 ## Sources and checks
 
 - **Where the facts come from:** `UITEXT.str`, `UIHELPTEXT.str`.
-- **How it was checked:** `window-shot save` and `load` read over;
+- **How it was checked:** `window-shot save` and `load` set beside the
+  second recording's frames;
   `save-check` ([reluva-saves.md](../formats/reluva-saves.md#sources-and-checks)).
 
 ## Open questions
 
-- How the game's windows look, and where its delete button is.
+- Where the Load Game window differs from Save Game; whether the bomb
+  is the game's delete button (the recording never deletes).
 - What "Select A New Player" names its save, and where it comes back to.
 - What the game's own saves hold besides the grid ([tpws.md](../formats/tpws.md)).
