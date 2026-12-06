@@ -359,9 +359,30 @@ these phases start from, is in [formats/install.md](formats/install.md).
    station, yard and builders were gone, and some sixteen Borg ships
    stood idle just beyond the starbase's reach, as the code has idle
    units fight only what is within their weapons' reach.
-   Still to play: the rest of the third stage
-   (both generators, then the Omega Containment Facility, the gate
-   kept), and the run in the original, where the hosted game's
+   A third try was won, to the closing shots and the credits, at about
+   4770 seconds. Its key was the Steamrunner, whose artillery outreaches
+   everything Borg (1000 against 300 and 400) and whose shells had done
+   nothing in Reluva: they now land as the original's blast (fixed).
+   The idle Borg stations and Cubes don't answer shelling from beyond
+   their reach, so nine Steamrunners, kept off at 600 to 1000, took the
+   outposts, then Cubes one at a time. Kept by the gate with the heroes,
+   they killed the hunters' Cubes before they closed, with all three
+   heroes ordered onto the Cube. The Avenger has to be kept safe too:
+   Worf's loss ends the mission, and a Sphere killed it once. The gate's
+   own conduit (`gmastran`, its 5000 special energy, 400 seconds to
+   fill) carried the fleet to each generator's edge. Its far end has to
+   go on a point seen, so a scout went first for the second. Decommissioning
+   the Romulan yard, the construction ships and the old cruisers paid for
+   more. With both generators gone, the regeneration stops and Omega
+   (no weapons) is won by bringing its shields down. It stands inside a
+   ring of Cerulean Nebula, which takes weapons and shields, with
+   crew-draining radiation outside that: the Steamrunners crossed it
+   into the clear middle, 650 from Omega and beyond the four
+   starbases' 400. A shell needs no sight of its target in Reluva: the
+   computer's alert takes the nearest in reach, unseen or not (only a
+   hiding nebula or a cloak keeps one out), so whether the original's
+   units fire on what the fog hides is still to check.
+   Still to do: the run in the original, where the hosted game's
    objectives box didn't answer its OK click.
    A Line in the Sand (finale1.bzn, the finale's second) was won: the
    base held three Borg waves untouched; the Enterprise comes only once
