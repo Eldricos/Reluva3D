@@ -541,8 +541,8 @@ std::map<std::string, Bytes> galaxyAssets() {
     return files;
 }
 
-// The Federation's system screen: hsolars.wdf and its Production tab's
-// panel, as the game's files place them; the sliders' pictures, the cells'
+// The Federation's system screen: hsolars.wdf and its Production, Energy
+// and Structures tabs' panels, as the game's files place them; the sliders' pictures, the cells'
 // sizes' "on" white and "off" grey; and the buildings and planets' bonuses
 // it shows (Sol's).
 std::map<std::string, Bytes> systemAssets() {
@@ -572,8 +572,10 @@ std::map<std::string, Bytes> systemAssets() {
             put32(l, v);
         putFont(l, 1, 0, 0, font);
     };
-    Bytes solars = layout(800, 600, {{2, 4}, {13, 6}, {14, 14}});
+    Bytes solars = layout(800, 600, {{2, 6}, {13, 6}, {14, 14}});
     button(solars, 2002, 29, 78, 127, 24, "hs_prod0.tga");
+    button(solars, 2005, 29, 107, 127, 24, "hs_enrg0.tga");
+    button(solars, 2003, 29, 194, 127, 24, "hs_strc0.tga");
     button(solars, 2007, 29, 165, 127, 24, "hs_shpb0.tga");
     button(solars, 2009, 619, 187, 53, 17, "hs_buy0.tga");
     button(solars, 2054, 240, 7, 139, 23, "hs_sys0.tga");
@@ -621,9 +623,47 @@ std::map<std::string, Bytes> systemAssets() {
         textBox(labor, 2301 + i * 10, 58, 58 + i * 69, 360, 17, "human15.fnt");
     textBox(labor, 2351, 70, 408, 125, 17, "human15.fnt");
     textBox(labor, 2350, 71, 35, 165, 22, "human15.fnt");
+    // The Energy tab's panel: its headings, a row of seven pictures with
+    // their figures for Special and for Defense, and the energy's slider.
+    Bytes energy = layout(443, 454, {{7, 1}, {13, 14}, {14, 18}});
+    putWidget(energy, 7, 2405, 206, 390, 182, 16, "hs_sld30.tga");
+    energy.push_back(0);
+    energy.push_back(0);
+    for (const uint32_t v : {91U, 91U, 182U, 0U})
+        put32(energy, v);
+    for (const char *pic : {"hs_sld30.tga", "hs_sld31.tga", "none", "none"})
+        putName(energy, pic);
+    for (const uint32_t v : {16U, 0U, 0U})
+        put32(energy, v);
+    for (uint32_t i = 0; i < 7; ++i) {
+        place(energy, 2410 + i, 80 + i * 50, 90, 30, 30);
+        place(energy, 2430 + i, 80 + i * 50, 185, 30, 30);
+    }
+    for (const auto &[id, y] : {std::pair{2400U, 35U}, {2401U, 65U}, {2402U, 160U}, {2406U, 390U}})
+        textBox(energy, id, id == 2400 ? 71 : 80, y, 170, 17, "human15.fnt");
+    for (uint32_t i = 0; i < 7; ++i) {
+        textBox(energy, 2420 + i, 80 + i * 50, 128, 30, 17, "human15.fnt");
+        textBox(energy, 2440 + i, 80 + i * 50, 235, 30, 17, "human15.fnt");
+    }
+    // The Structures tab's: back and next, then six buildings' pictures
+    // and boxes, in two columns of three.
+    Bytes current = layout(443, 454, {{2, 2}, {13, 6}, {14, 13}});
+    button(current, 2198, 90, 430, 23, 23, "h_tabbk.tga");
+    button(current, 2199, 368, 430, 23, 23, "h_tabnx.tga");
+    const uint32_t slots[][3] = {{2104, 2103, 2105}, {2113, 2112, 2114}, {2123, 2122, 2124},
+                                 {2108, 2107, 2109}, {2118, 2117, 2119}, {2128, 2127, 2129}};
+    for (uint32_t i = 0; i < 6; ++i)
+        place(current, slots[i][1], i < 3 ? 70 : 263, 92 + i % 3 * 122, 60, 50);
+    for (uint32_t i = 0; i < 6; ++i) {
+        textBox(current, slots[i][0], i < 3 ? 65 : 258, 58 + i % 3 * 121, 170, 34, "human15.fnt");
+        textBox(current, slots[i][2], i < 3 ? 70 : 263, 143 + i % 3 * 122, 166, 17, "human15.fnt");
+    }
+    textBox(current, 2242, 71, 35, 170, 22, "human15.fnt");
     std::map<std::string, Bytes> files;
     files["hsolars.wdf"] = solars;
     files["hlabor.wdf"] = labor;
+    files["hsenergy.wdf"] = energy;
+    files["hsolcur.wdf"] = current;
     for (int set = 1; set <= 5; ++set)
         for (const uint8_t shade : {uint8_t(128), uint8_t(255)}) {
             image::Image cells;
@@ -642,16 +682,17 @@ std::map<std::string, Bytes> systemAssets() {
         const char *name;
         const char *plural;
         uint8_t outputType;
+        uint8_t category;
         uint16_t energy;
         int16_t output;
     };
-    const Kind kinds[] = {{145, "Type 2 Automated Farm", "Type 2 Automated Farms", 0, 0, 30},
-                          {135, "Type 2 Mass Replicator", "Type 2 Mass Replicators", 13, 0, 15},
-                          {163, "Type 2 Plasma Reactor", "Type 2 Plasma Reactors", 2, 0, 26},
-                          {154, "Type 2 Databank", "Type 2 Databanks", 10, 0, 16},
-                          {172, "Type 2 University", "Type 2 Universities", 7, 0, 17},
-                          {54, "Starfleet Shipyard", "Starfleet Shipyards", 18, 25, 0},
-                          {6, "Dilithium Refinery", "Dilithium Refineries", 31, 30, 1}};
+    const Kind kinds[] = {{145, "Type 2 Automated Farm", "Type 2 Automated Farms", 0, 2, 0, 30},
+                          {135, "Type 2 Mass Replicator", "Type 2 Mass Replicators", 13, 1, 0, 15},
+                          {163, "Type 2 Plasma Reactor", "Type 2 Plasma Reactors", 2, 3, 0, 26},
+                          {154, "Type 2 Databank", "Type 2 Databanks", 10, 4, 0, 16},
+                          {172, "Type 2 University", "Type 2 Universities", 7, 0, 0, 17},
+                          {54, "Starfleet Shipyard", "Starfleet Shipyards", 18, 4, 25, 0},
+                          {6, "Dilithium Refinery", "Dilithium Refineries", 31, 4, 30, 1}};
     constexpr uint32_t kCount = 173;
     constexpr uint32_t kRecordsAt = 740;
     Bytes edifice(kRecordsAt + kCount * 176 + kCount * 4, 0);
@@ -669,12 +710,21 @@ std::map<std::string, Bytes> systemAssets() {
             std::copy(k.plural, k.plural + std::strlen(k.plural), edifice.begin() + long(at) + 40);
             edifice[at + 88] = 'g';
             edifice[at + 114] = k.outputType;
+            edifice[at + 117] = k.category;
             edifice[at + 124] = uint8_t(k.energy);
             for (size_t r = 0; r < 6; ++r)
                 edifice[at + 134 + r * 2] = uint8_t(k.output);
         }
     }
     files["edifice.bst"] = edifice;
+    // Every building's pictures, plain white: g_30.tga and g_60.tga.
+    for (const auto &[file, w, h] : {std::tuple{"g_30.tga", 30, 30}, {"g_60.tga", 60, 50}}) {
+        image::Image picture;
+        picture.w = w;
+        picture.h = h;
+        picture.rgba.assign(size_t(w * h * 4), 255);
+        files[file] = image::encodeTga(picture);
+    }
     // Sol's planets' rows, as the game's file has them: large terran worlds
     // add to food, the volcanic and desert ones to energy.
     Bytes planboni;

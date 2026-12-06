@@ -148,6 +148,11 @@ constexpr int kProductionSummary = 928;
 constexpr int kResearch = 996;
 constexpr int kSystemInfo = 1215;
 constexpr int kTradeGoods = 1364;
+// Its Energy and Structures tabs'.
+constexpr int kCurrentStructures = 209;
+constexpr int kDefense = 218;
+constexpr int kEnergyManagement = 283;
+constexpr int kSpecial = 1170;
 // The morale levels, from worst to best; the lexicon has them in
 // alphabetical order.
 constexpr int kRebellious = 768;

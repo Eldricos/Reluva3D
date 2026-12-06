@@ -206,6 +206,16 @@ void testBuildings() {
     Bytes cut = files.at("edifice.bst");
     cut.resize(cut.size() - 4);
     CHECK(b.load(cut));
+    // edifbnft.bst: where the offsets start, the strings, the offsets.
+    Bytes benefits;
+    put32(benefits, 17);
+    for (const char c : std::string(" Food\0% food\0", 13))
+        benefits.push_back(uint8_t(c));
+    put32(benefits, 4);
+    put32(benefits, 10);
+    CHECK(!b.loadBenefits(benefits) && b.benefit(0) == " Food" && b.benefit(1) == "% food" && b.benefit(2).empty());
+    set32(benefits, 21, 17);
+    CHECK(b.loadBenefits(benefits) && b.benefit(0).empty());
     PlanetBonuses p;
     CHECK(!p.load(files.at("planboni.bin")));
     CHECK(p.bonus(7, 1, 2, 2) == 15 && p.bonus(6, 2, 2, 2) == 3 && p.bonus(3, 2, 0, 0) == 0);

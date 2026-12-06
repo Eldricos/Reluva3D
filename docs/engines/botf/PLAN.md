@@ -43,8 +43,8 @@ with recordings of the original filling what the data can't show.
    and Save Game's lists, the Hall of Fame, Multiplayer Setup). The galaxy
    screen's frame, map, empire's panel and selected sector's strip are
    drawn from a save ([systems/galaxy-screen.md](systems/galaxy-screen.md));
-   it zooms. The system screen's frame, figures and Production tab are
-   drawn too, with the first turn's production worked out
+   it zooms. The system screen's frame, figures and Production, Energy
+   and Structures tabs are drawn too, with the first turn's production worked out
    ([systems/system-screen.md](systems/system-screen.md)); next its other
    tabs, the galaxy screen's other buttons and later turns' maps, then
    the empire and diplomacy screens, from their layouts and recordings of

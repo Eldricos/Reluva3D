@@ -46,6 +46,7 @@ Error Buildings::load(const std::vector<uint8_t> &data) {
         k.picture = field(r + 88, 8);
         k.outputType = r[114];
         k.energyCost = readLE16(r + 124);
+        k.category = r[117];
         for (size_t i = 0; i < k.output.size(); ++i)
             k.output[i] = int16_t(readLE16(r + 134 + i * 2));
     }
@@ -56,6 +57,31 @@ const BuildingKind *Buildings::find(int number) const {
     if (number < 0 || size_t(number) >= _kinds.size())
         return nullptr;
     return &_kinds[size_t(number)];
+}
+
+Error Buildings::loadBenefits(const std::vector<uint8_t> &data) {
+    _benefits.clear();
+    if (data.size() < 4)
+        return Error::fail("edifbnft.bst is too short");
+    // Where the strings' offsets start, after the strings, to the end.
+    const size_t table = readLE32(&data[0]);
+    if (table > data.size())
+        return Error::fail("edifbnft.bst's offsets don't fit");
+    std::vector<std::string> benefits;
+    for (size_t at = table; data.size() - at >= 4; at += 4) {
+        const size_t text = readLE32(&data[at]);
+        if (text >= table)
+            return Error::fail("edifbnft.bst's wording " + std::to_string(benefits.size()) + " doesn't fit");
+        benefits.push_back(field(&data[text], table - text));
+    }
+    _benefits = std::move(benefits);
+    return Error::success();
+}
+
+std::string Buildings::benefit(int outputType) const {
+    if (outputType < 0 || size_t(outputType) >= _benefits.size())
+        return {};
+    return _benefits[size_t(outputType)];
 }
 
 } // namespace reluva::botf

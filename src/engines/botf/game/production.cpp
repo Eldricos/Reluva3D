@@ -22,11 +22,11 @@ constexpr int kBasePercent = 4;
 constexpr int kPercentPerStep = 5;
 constexpr int kLeastIndustry = 5;
 
+} // namespace
+
 int withBonus(int base, int percent) {
     return (base * (100 + percent) + 99) / 100;
 }
-
-} // namespace
 
 SystemProduction systemProduction(const SavedGame &game, int system, const Buildings &buildings,
                                   const PlanetBonuses &bonuses) {
@@ -58,6 +58,11 @@ SystemProduction systemProduction(const SavedGame &game, int system, const Build
     for (const SavedBuildings &b : s.buildings)
         if (const BuildingKind *kind = buildings.find(b.building))
             p.energyUsed += b.powered * kind->energyCost;
+    for (const SavedPlanet &planet : s.planets) {
+        const int steps =
+            bonuses.bonus(planet.type, planet.size, bonusLevel(planet.foodBonus), bonusLevel(planet.energyBonus));
+        (PlanetBonuses::energyBonus(planet.type) ? p.energyBonus : p.foodBonus) += steps * kPercentPerStep;
+    }
     // A save from after a turn has the turn's own figures.
     const bool worked = game.summary.turn > 0;
     if (worked) {
@@ -73,20 +78,13 @@ SystemProduction systemProduction(const SavedGame &game, int system, const Build
         p.credits = s.taxes;
         return p;
     }
-    int foodSteps = 0;
-    int energySteps = 0;
-    for (const SavedPlanet &planet : s.planets) {
-        const int steps =
-            bonuses.bonus(planet.type, planet.size, bonusLevel(planet.foodBonus), bonusLevel(planet.energyBonus));
-        (PlanetBonuses::energyBonus(planet.type) ? energySteps : foodSteps) += steps;
-    }
     int &food = p.lines[size_t(WorkLine::kFood)].output;
     int &industry = p.lines[size_t(WorkLine::kIndustry)].output;
     int &energy = p.lines[size_t(WorkLine::kEnergy)].output;
-    food = withBonus(food, kBasePercent + kPercentPerStep * foodSteps);
+    food = withBonus(food, kBasePercent + p.foodBonus);
     industry = withBonus(industry, kBasePercent);
     p.industry = std::max(kLeastIndustry, industry);
-    energy = withBonus(energy, kBasePercent + kPercentPerStep * energySteps);
+    energy = withBonus(energy, kBasePercent + p.energyBonus);
     // On the first turn an empire holds one system, whose credits are all
     // the empire's.
     if (s.controllingRace >= 0 && s.controllingRace < int(game.empires.size()))

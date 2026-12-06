@@ -34,12 +34,20 @@ struct SystemProduction {
     int foodEaten = 0;                        // one for each of its people
     int energyUsed = 0;                       // by its buildings switched on
     int credits = 0;
+    /** The planets' bonuses to the food and energy buildings' output, in percent. */
+    ///@{
+    int foodBonus = 0;
+    int energyBonus = 0;
+    ///@}
     /** Its workers, a tenth of its people, and how many of them man no building. */
     ///@{
     int workers = 0;
     int idle = 0;
     ///@}
 };
+
+/** `base` given `percent` more, rounded up, as the game's figures are. */
+int withBonus(int base, int percent);
 
 /**
  * What the system `system` (its number in systInfo) of a saved game makes:

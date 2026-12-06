@@ -48,9 +48,13 @@ public:
     int system() const { return _system; }
     /** The tab shown. */
     Tab tab() const { return _tab; }
+    /** Shows a tab, from its first buildings. */
+    void showTab(Tab tab);
     /**
-     * Acts on an event: the pointer lights the button under it. The tabs
-     * other than Production aren't drawn yet, and leave it shown.
+     * Acts on an event: the pointer lights the button under it, and a
+     * click on a tab shows it; the Structures tab's back and next scroll
+     * its buildings. Build List and Shipbuilding aren't drawn yet, and
+     * leave the tab shown.
      * @return Whether the screen changed.
      */
     bool handle(const Event &e);
@@ -65,6 +69,12 @@ private:
     void drawInfo(Surface &screen, const SystemProduction &p) const;
     void drawQueue(Surface &screen) const;
     void drawProduction(Surface &screen, const SystemProduction &p) const;
+    void drawEnergy(Surface &screen, const SystemProduction &p) const;
+    void drawStructures(Surface &screen, const SystemProduction &p) const;
+    // A building's name in the Structures tab's box for it.
+    void drawName(Surface &screen, int32_t textBox, const std::string &text) const;
+    // How many kinds of building the system has, for the Structures tab.
+    int structureCount() const;
     // The size of cells (0 the largest, to 4) that `count` of fit in a slider.
     int cellSize(int count) const;
     // A slider's first `count` cells of a size, the first `on` of them lit.
@@ -77,7 +87,10 @@ private:
     int _empire = 1;
     char _letter = 'h';
     Tab _tab = Tab::kProduction;
-    int _production = -1; // the Production tab's panel
+    int _production = -1; // the tabs' panels
+    int _energy = -1;
+    int _structures = -1;
+    int _firstStructure = 0; // the first building the Structures tab shows
     Buildings _buildings;
     PlanetBonuses _bonuses;
 };

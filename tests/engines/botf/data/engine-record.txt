@@ -40,8 +40,8 @@ multiplayer.name typed: e8bd9f706260aad6
 menu.after multiplayer: 3650ee45940809d6
 galaxy.loaded: 5f33fdc9d41dcbbd
 galaxy.game menu: 92f6fefbeb248a2d
-system.shown: f0c22c2b5b774ccd
-system.game menu: 3ae9337f0f62d6ad
+system.shown: 76e86feb1430d69d
+system.game menu: 8b98e562b915c2bd
 galaxy.from the system: 5f33fdc9d41dcbbd
 galaxy.game menu again: 92f6fefbeb248a2d
 galaxy.main menu pointed at: 4e9c3ec31d565035

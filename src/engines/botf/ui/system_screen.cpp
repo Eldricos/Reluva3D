@@ -47,6 +47,44 @@ constexpr int32_t kRowSlider = 2306;
 constexpr int32_t kRowStep = 10;
 constexpr int32_t kPoolText = 2351;
 constexpr int32_t kPoolSlider = 2352;
+// The Energy tab's panel (?senergy.wdf): two rows of buildings that use
+// energy, Special and Defense, each building's picture with its energy
+// below; then the system's energy as a slider. A picture with a slider
+// beside it (2464, 2404 and its arrows) and a third heading (2403) are
+// empty on both screenshots.
+constexpr int32_t kEnergyTitle = 2400;
+constexpr int32_t kSpecialText = 2401;
+constexpr int32_t kDefenseText = 2402;
+constexpr int32_t kEnergyText = 2406;
+constexpr int32_t kEnergySlider = 2405;
+constexpr int32_t kSpecialPictures = 2410;
+constexpr int32_t kSpecialFigures = 2420;
+constexpr int32_t kDefensePictures = 2430;
+constexpr int32_t kDefenseFigures = 2440;
+constexpr int kEnergyRowLength = 7;
+constexpr int32_t kEnergyUnused[] = {2403, 2464, 2404, 2460, 2461};
+// A cell of the energy slider for each 10 energy: Sol's 265 show 26, the
+// 210 left after its buildings' 55 lit.
+constexpr int kEnergyPerCell = 10;
+constexpr int kDefenseCategory = 4;
+// The Structures tab's panel (?solcur.wdf): six of the system's buildings,
+// in two columns of three, each with its name, its picture and what it
+// makes; back and next scroll a column.
+constexpr int32_t kStructuresTitle = 2242;
+constexpr int32_t kStructuresBack = 2198;
+constexpr int32_t kStructuresNext = 2199;
+struct StructureSlot {
+    int32_t name;
+    int32_t picture;
+    int32_t output;
+};
+constexpr StructureSlot kStructureSlots[] = {{2104, 2103, 2105}, {2113, 2112, 2114}, {2123, 2122, 2124},
+                                             {2108, 2107, 2109}, {2118, 2117, 2119}, {2128, 2127, 2129}};
+constexpr int kStructureColumn = 3;
+// The output types whose buildings the planets' bonuses add to (Sol's
+// farms' +345, 300 and Earth's 15%; its reactors' +260).
+constexpr int kFoodOutput = 0;
+constexpr int kEnergyOutput = 2;
 
 /** The screen's text colours, by the empire's palette (galaxy_parts.h's, measured again here). */
 struct Colors {
@@ -61,6 +99,9 @@ constexpr Colors kColors[] = {{{255, 138, 66}, {90, 215, 140}, {74, 203, 189}},
                               {{33, 199, 90}, {222, 203, 255}, {156, 117, 255}}};
 // The title and a row without buildings, on the Federation's screenshots.
 constexpr Color kTitleColor{255, 150, 16};
+// A building's energy on the Energy tab when it's switched off.
+constexpr Color kSwitchedOff{255, 0, 0};
+constexpr int kSwitchedOffBrightness = 50;
 constexpr char kLetters[] = {'c', 'h', 'f', 'k', 'r'};
 
 // The figures end 6 pixels short of their boxes' right edges, and a row's
@@ -134,19 +175,37 @@ Error SystemScreen::load(int empire) {
     for (int i = 0; i < kWorkLines; ++i)
         _hidden.insert(kRowSlider + i * kRowStep);
     _hidden.insert(kPoolSlider);
-    showPanel(_production, true);
+    if (Error err = addPanel((l + "senergy.wdf").c_str(), kTabPlace,
+                             {kEnergyTitle, kSpecialText, kDefenseText, kEnergyText, kEnergySlider}, _energy))
+        return err;
+    for (int i = 0; i < kEnergyRowLength; ++i)
+        for (int32_t id : {kSpecialPictures, kSpecialFigures, kDefensePictures, kDefenseFigures})
+            if (!find(id + i))
+                return Error::fail(l + "senergy.wdf has no widget " + std::to_string(id + i));
+    _hidden.insert(kEnergySlider);
+    _hidden.insert(std::begin(kEnergyUnused), std::end(kEnergyUnused));
+    if (Error err = addPanel((l + "solcur.wdf").c_str(), kTabPlace,
+                             {kStructuresTitle, kStructuresBack, kStructuresNext}, _structures))
+        return err;
+    for (const StructureSlot &slot : kStructureSlots)
+        for (int32_t id : {slot.name, slot.picture, slot.output})
+            if (!find(id))
+                return Error::fail(l + "solcur.wdf has no widget " + std::to_string(id));
+    showTab(Tab::kProduction);
     std::vector<uint8_t> data;
     if (_assets.archive().read("edifice.bst", data) || _buildings.load(data))
         _buildings = {};
     if (_assets.archive().read("planboni.bin", data) || _bonuses.load(data))
         _bonuses = {};
+    if (_assets.archive().read("edifbnft.bst", data) || _buildings.loadBenefits(data))
+        _buildings.loadBenefits({});
     return Error::success();
 }
 
 void SystemScreen::open(const GameState &state, int system) {
     _state = &state;
     _system = system;
-    _tab = Tab::kProduction;
+    showTab(Tab::kProduction);
     // A row without buildings has no arrows (Xerxes' screenshot).
     const SystemProduction p = systemProduction(state.data(), system, _buildings, _bonuses);
     for (int i = 0; i < kWorkLines; ++i)
@@ -177,11 +236,38 @@ void SystemScreen::open(const GameState &state, int system) {
         _disabled.insert(int32_t(Tab::kShipbuilding));
 }
 
+void SystemScreen::showTab(Tab tab) {
+    _tab = tab;
+    _firstStructure = 0;
+    showPanel(_production, tab == Tab::kProduction);
+    showPanel(_energy, tab == Tab::kEnergy);
+    showPanel(_structures, tab == Tab::kStructures);
+}
+
 bool SystemScreen::handle(const Event &e) {
     trackPointer(e);
     if (e.type == EventType::kMouseMove || e.type == EventType::kMouseDown)
         setPulsing(0);
-    return e.type == EventType::kMouseDown;
+    if (e.type != EventType::kMouseDown || e.button != MouseButton::kLeft)
+        return false;
+    switch (const int32_t button = buttonAt(e.mouseX, e.mouseY)) {
+    case int32_t(Tab::kProduction):
+    case int32_t(Tab::kEnergy):
+    case int32_t(Tab::kStructures):
+        showTab(Tab(button));
+        return true;
+    case kStructuresBack:
+        _firstStructure = std::max(0, _firstStructure - kStructureColumn);
+        return true;
+    case kStructuresNext:
+        // As far as the last column (Sol's eight buildings: the second
+        // screenshot shows the fourth to the eighth).
+        if (_firstStructure + int(std::size(kStructureSlots)) < structureCount())
+            _firstStructure += kStructureColumn;
+        return true;
+    default:
+        return true;
+    }
 }
 
 void SystemScreen::draw(Surface &screen) const {
@@ -195,7 +281,19 @@ void SystemScreen::draw(Surface &screen) const {
     const SystemProduction p = systemProduction(_state->data(), _system, _buildings, _bonuses);
     drawInfo(screen, p);
     drawQueue(screen);
-    drawProduction(screen, p);
+    switch (_tab) {
+    case Tab::kProduction:
+        drawProduction(screen, p);
+        break;
+    case Tab::kEnergy:
+        drawEnergy(screen, p);
+        break;
+    case Tab::kStructures:
+        drawStructures(screen, p);
+        break;
+    default:
+        break;
+    }
 }
 
 void SystemScreen::drawRight(Surface &screen, int32_t textBox, const std::string &text, Color color, int margin) const {
@@ -352,6 +450,99 @@ void SystemScreen::drawProduction(Surface &screen, const SystemProduction &p) co
     drawText(screen, kPoolText, upperAscii(word(lex::kLaborPool, "LABOR POOL")), c.blue);
     // The workers, those manning no building lit.
     drawCells(screen, kPoolSlider, cellSize(p.workers), p.workers, p.idle);
+}
+
+void SystemScreen::drawEnergy(Surface &screen, const SystemProduction &p) const {
+    const SavedSystem &s = _state->galaxy().systems[size_t(_system)];
+    const Colors &c = kColors[_empire];
+    drawHeading(screen, kEnergyTitle, upperAscii(word(lex::kEnergyManagement, "ENERGY MANAGEMENT")));
+    drawText(screen, kSpecialText, word(lex::kSpecial, "Special"), c.blue);
+    drawText(screen, kDefenseText, word(lex::kDefense, "Defense"), c.blue);
+    drawText(screen, kEnergyText, word(lex::kEnergy, "Energy"), c.label);
+    // Each building that uses energy, in the save's order, with the energy
+    // it uses: in the figures' colour if switched on; if not, its picture
+    // at half brightness and its energy red (Sol's scanner). Which buildings go under Special isn't known: here, those
+    // not in the defense category.
+    int shown[2] = {};
+    for (const SavedBuildings &b : s.buildings) {
+        const BuildingKind *kind = _buildings.find(b.building);
+        if (!kind || kind->energyCost <= 0)
+            continue;
+        const bool defense = kind->category == kDefenseCategory;
+        int &n = shown[defense ? 1 : 0];
+        for (int i = 0; i < b.count && n < kEnergyRowLength; ++i, ++n) {
+            const int32_t picture = (defense ? kDefensePictures : kSpecialPictures) + n;
+            if (i < b.powered) {
+                drawPicture(screen, picture, kind->picture + "_30.tga");
+            } else if (const Placed *at = find(picture)) {
+                if (const image::Image *img = _assets.dimmed(kind->picture + "_30.tga", kSwitchedOffBrightness))
+                    blitClipped(screen, *img, at->x, at->y, at->x, at->y, at->widget->w, at->widget->h);
+            }
+            drawText(screen, (defense ? kDefenseFigures : kSpecialFigures) + n, std::to_string(kind->energyCost),
+                     i < b.powered ? c.figure : kSwitchedOff);
+        }
+    }
+    // The energy made, in cells, those left after what's used lit.
+    const int made = p.lines[size_t(WorkLine::kEnergy)].output;
+    const int cells = made / kEnergyPerCell;
+    drawCells(screen, kEnergySlider, cellSize(cells), cells, std::max(0, made - p.energyUsed) / kEnergyPerCell);
+}
+
+void SystemScreen::drawName(Surface &screen, int32_t textBox, const std::string &text) const {
+    // The box holds two lines; a name on one is on the lower, by the
+    // picture (each of Sol's).
+    const Placed *box = find(textBox);
+    if (!box || box->widget->fonts.empty())
+        return;
+    const Font *font = _assets.font(box->widget->fonts[0].file);
+    if (font && font->measure(text) > box->widget->w) {
+        drawText(screen, textBox, text, kColors[_empire].blue, 0);
+        return;
+    }
+    Widget lower = *box->widget;
+    lower.h /= 2;
+    lower.textH /= 2;
+    drawTextAt(screen, lower, box->x, box->y + lower.h, text, kColors[_empire].blue);
+}
+
+int SystemScreen::structureCount() const {
+    if (!_state || _system < 0)
+        return 0;
+    int n = 0;
+    for (const SavedBuildings &b : _state->galaxy().systems[size_t(_system)].buildings)
+        n += b.count > 0 && _buildings.find(b.building);
+    return n;
+}
+
+void SystemScreen::drawStructures(Surface &screen, const SystemProduction &p) const {
+    const SavedSystem &s = _state->galaxy().systems[size_t(_system)];
+    const Colors &c = kColors[_empire];
+    drawHeading(screen, kStructuresTitle, upperAscii(word(lex::kCurrentStructures, "CURRENT STRUCTURES")));
+    const int race = std::clamp(s.controllingRace, 0, 5);
+    int n = 0;
+    for (const SavedBuildings &b : s.buildings) {
+        const BuildingKind *kind = _buildings.find(b.building);
+        if (!kind || b.count <= 0)
+            continue;
+        const int slot = n++ - _firstStructure;
+        if (slot < 0 || slot >= int(std::size(kStructureSlots)))
+            continue;
+        const StructureSlot &at = kStructureSlots[slot];
+        drawName(screen, at.name, upperAscii(b.count == 1 ? kind->name : std::to_string(b.count) + " " + kind->plural));
+        drawPicture(screen, at.picture, kind->picture + "_60.tga");
+        // All of them, manned or not, with the planets' bonuses but not
+        // the 4% the Production tab adds: Sol's 10 farms +345, its 15
+        // replicators +225. A wording without a figure keeps its space: " BUILDS SHIPS".
+        int made = b.count * kind->output[size_t(race)];
+        if (kind->outputType == kFoodOutput)
+            made = withBonus(made, p.foodBonus);
+        else if (kind->outputType == kEnergyOutput)
+            made = withBonus(made, p.energyBonus);
+        std::string what = _buildings.benefit(kind->outputType);
+        if (made != 0)
+            what = signedNumber(made) + what;
+        drawText(screen, at.output, upperAscii(what), c.blue);
+    }
 }
 
 } // namespace reluva::botf

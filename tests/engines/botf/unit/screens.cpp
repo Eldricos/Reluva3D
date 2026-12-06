@@ -1344,6 +1344,42 @@ void testSystemScreen() {
     // The labor pool: Sol's 31 workers, each 4 pixels, all at work (grey).
     const int pool = 94 + 5 * 69;
     CHECK(shade(kBarX, pool) == 128 && shade(kBarX + 123, pool) == 128 && shade(kBarX + 124, pool) == 0);
+    auto clickAt = [&](int x, int y) {
+        Event e;
+        e.type = EventType::kMouseDown;
+        e.button = MouseButton::kLeft;
+        e.mouseX = x;
+        e.mouseY = y;
+        return screen.handle(e);
+    };
+    auto redraw = [&] {
+        surface.pixels.assign(surface.pixels.size(), 0);
+        screen.draw(surface);
+    };
+    // The Energy tab: Sol's 265 energy as 26 cells 6 pixels apart, the 21
+    // left after its buildings' 55 lit; its refinery and shipyard, both on
+    // and both defense, at full brightness.
+    CHECK(clickAt(40, 110) && screen.tab() == SystemScreen::Tab::kEnergy);
+    redraw();
+    constexpr int kEnergyX = 171 + 206;
+    CHECK(shade(kEnergyX, 390) == 255 && shade(kEnergyX + 125, 390) == 255 && shade(kEnergyX + 126, 390) == 128 &&
+          shade(kEnergyX + 155, 390) == 128 && shade(kEnergyX + 156, 390) == 0);
+    CHECK(shade(171 + 80, 185) == 255 && shade(171 + 130, 185) == 255 && shade(171 + 180, 185) == 0);
+    CHECK(shade(171 + 80, 90) == 0);
+    // The Structures tab: six of Sol's seven buildings, a column of three
+    // at a time; next shows the fourth to the seventh, back the first again.
+    CHECK(clickAt(40, 200) && screen.tab() == SystemScreen::Tab::kStructures);
+    redraw();
+    CHECK(shade(171 + 263, 336) == 255);
+    clickAt(171 + 370, 432);
+    redraw();
+    CHECK(shade(171 + 263, 92) == 255 && shade(171 + 263, 214) == 0);
+    clickAt(171 + 370, 432);
+    redraw();
+    CHECK(shade(171 + 263, 92) == 255 && shade(171 + 263, 214) == 0);
+    clickAt(171 + 92, 432);
+    redraw();
+    CHECK(shade(171 + 263, 336) == 255);
 }
 
 } // namespace

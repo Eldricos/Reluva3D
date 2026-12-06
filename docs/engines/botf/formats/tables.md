@@ -340,6 +340,9 @@ is the number of its wording here. The system screen's rows are the
 buildings whose wording is 0 " Food", 13 " Industry", 2 " Energy", 10
 " Intel" or 7 " Research"; 18 " Builds Ships" is a shipyard's
 ([systems/system-screen.md](../systems/system-screen.md#the-production-tab)).
+The Structures tab shows each building's output with its wording, " Scan
+range" as "+2 SCAN RANGE"
+([systems/system-screen.md](../systems/system-screen.md#the-structures-tab)).
 
 ### `racetech.tec`: starting technology and buildings
 

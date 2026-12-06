@@ -12,8 +12,9 @@ player holds it, else the home system. Each empire has its own layout,
 `?solars.wdf` by its letter (`hsolars.wdf` for the Federation), and the
 selected system's strip, the galaxy screen's, runs along its foot
 ([galaxy-screen.md](galaxy-screen.md#the-strip)). Reluva draws the frame,
-the system's figures, its build queue's first item and the Production
-tab; the other tabs and the buttons are to come.
+the system's figures, its build queue's first item and the Production,
+Energy and Structures tabs; Build List, Shipbuilding and the buttons are
+to come.
 
 ## How it works
 
@@ -29,7 +30,7 @@ tab; the other tabs and the buttons are to come.
 | 2054 | 240, 7 | Systems, which opens 2041's `system.mnu` (not shown) |
 | 2036 | 385, 5, 300x30 | the title: "SOL SYSTEM", in `human28.fnt` |
 | 2037 | 29, 40 | the turn: "TURN 1", in `human28.fnt` |
-| 2038 | 171, 0, 443x454 | the tab's panel (Production's `hlabor.wdf`) |
+| 2038 | 171, 0, 443x454 | the tab's panel: Production's `hlabor.wdf`, Energy's `hsenergy.wdf`, Structures' `hsolcur.wdf`; a click on a tab shows its panel |
 | 2043 | 15, 230 | "SYSTEM INFO", in `human20.fnt` |
 | 2020, 2046, 2021 ... 2017 | 28, 275 to 425 | the system's figures, a line each ([below](#the-systems-figures)); 2035, above them, is empty on both screenshots |
 | 2045 | 633, 36 | "BUILD QUEUE" |
@@ -106,6 +107,58 @@ and the "off" picture on to its last cell's end, cut there: Sol's 31st
 worker shows two of its three columns, cut at 31 times 4. Drawn so,
 every slider on both screenshots matches to within 4 levels of a colour.
 
+### The Energy tab
+
+`hsenergy.wdf` (background `hs_enbkg.tga`): "ENERGY MANAGEMENT" (2400, in
+the headings' font), then two rows of seven buildings, Special (2401,
+pictures 2410 to 2416, every 50 pixels from 80, 90, and their figures
+2420 to 2426 below) and Defense (2402, 2430 to 2436 and 2440 to 2446, from
+80, 185), and at the foot "Energy" (2406, in the labels' colour) and its
+slider (2405, 206, 390). A picture with a slider beside it and its arrows
+(2464, 2404, 2460, 2461) and a third heading (2403) are empty on both
+screenshots.
+
+- **The rows:** each building that uses energy (`edifice.bst` offset 124),
+  in the save's order: its picture's `_30.tga` and below it the energy it
+  uses, in the figures' colour if it's switched on and red (255, 0, 0)
+  with its picture at half brightness if not: Sol's Dilithium Refinery 30
+  and Starfleet Shipyard 25 on, its Subspace Scanner 50 off. All three
+  are under Defense, as all three are in the defense category (offset
+  117); which buildings go under Special isn't known, and Reluva puts the
+  other categories' there *(guessed)*.
+- **The slider:** a cell for each 10 energy the system makes, lit for
+  those its buildings don't use, in the cell sizes and pictures of the
+  Production tab's sliders ([above](#the-production-tab)): Sol's 265
+  energy show 26 cells 6 pixels apart, the first 21 lit for the 210 left
+  after its buildings' 55. Xerxes makes none and shows none.
+
+### The Structures tab
+
+`hsolcur.wdf` (background `hs_cbkg.tga`): "CURRENT STRUCTURES" (2242), six
+of the system's buildings in two columns of three, and back and next
+(2198, 2199, at 90, 430 and 368, 430). Each building has its name (2104,
+170x34), its picture's `_60.tga` (2103, 70, 92) and what it makes (2105,
+70, 143), all in the turn's blue and in capitals; the right column's are
+193 pixels right of the left's, and the rows 122 pixels apart. A box
+beside the picture (2142) and one under the output (2106) are empty on
+every screenshot.
+
+- **Which and in what order:** the system's buildings in the save's
+  order, down the left column and then the right: Sol's replicators,
+  refinery and scanner, then its farms, databanks and reactors. Next
+  moves on a column, as far as the last: the second screenshot shows the
+  fourth to the eighth, farms, databanks and reactors, then universities
+  and the shipyard. Xerxes' one building, its farms, is the top left.
+- **The name:** "15 TYPE 2 MASS REPLICATORS", the count and plural, or
+  the name alone for one ("SUBSPACE SCANNER"), on the box's lower line.
+- **What it makes:** all of them, manned or not, with the planets'
+  bonuses for food and energy (the Production tab's, without its 4%),
+  and the output's wording from `edifbnft.bst`: Sol's 10 farms "+345
+  FOOD", 300 with Earth's 15%; its 4 reactors "+260 ENERGY", 104 with
+  150%; its 15 replicators "+225 INDUSTRY", its 10 universities "+170
+  RESEARCH", "+1 DILITHIUM", "+2 SCAN RANGE". The shipyard's output is 0,
+  and it shows the wording alone, its space kept: " BUILDS SHIPS".
+
 ### Production
 
 What the rows and figures show, as the save holds them after a turn
@@ -133,25 +186,28 @@ holds 0 for them ([formats/sav.md](../formats/sav.md#the-galaxy)):
 ## In Reluva
 
 `SystemScreen` (`src/engines/botf/ui/system_screen.cpp`) loads the
-player's empire's layout and Production panel, `edifice.bst`
-(`Buildings`, `formats/buildings.cpp`) and `planboni.bin`
-(`PlanetBonuses`, `formats/planet_populations.cpp`), and draws the frame,
-the title and turn, the system's figures, the build queue's first item
-and the Production tab; `systemProduction()` (`game/production.cpp`)
-works out the figures. The engine opens it from the game menu's system
+player's empire's layout and its Production, Energy and Structures
+panels, `edifice.bst` and `edifbnft.bst` (`Buildings`,
+`formats/buildings.cpp`) and `planboni.bin` (`PlanetBonuses`,
+`formats/planet_populations.cpp`), and draws the frame, the title and
+turn, the system's figures, the build queue's first item and the tab
+shown, which a click on its button chooses; `systemProduction()`
+(`game/production.cpp`) works out the figures. The engine opens it from the game menu's system
 button (`GameState::systemToShow()`), draws the galaxy screen's strip
 under it with that system selected, and goes back to the galaxy screen by
 the menu's galaxy button; the main menu's Continue goes back to whichever
-of the two was shown. The other tabs, the arrows, Buy, Build and Systems
-do nothing yet, and the credits after the first turn are the save's
+of the two was shown. Build List, Shipbuilding, the arrows, Buy, Build,
+Systems and the Energy tab's buildings do nothing yet, and the credits after the first turn are the save's
 figure, not the screen's ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
 The unit tests cover the tables, the production rules on Sol's first
 turn and after a turn (`botf.unit.tables`: "buildings", "production"),
-and the sliders' cells (`botf.unit.screens`: "system"); the engine test
+and the sliders' cells, the energy's slider, and the Structures tab's
+columns and scrolling (`botf.unit.screens`: "system"); the engine test
 opens the screen and goes back.
 
-Drawn so from both saves, the screens above the strip match the
-screenshots but for the pointer and Xerxes' credits.
+Drawn so from both saves, the Production, Energy and Structures screens
+above the strip match the screenshots but for the pointer and Xerxes'
+credits.
 
 ## Sources and checks
 
@@ -161,12 +217,13 @@ screenshots but for the pointer and Xerxes' credits.
   December 2026: Sol at the first turn of a new game (Federation), with its
   save, and Xerxes at the eleventh turn of the second game, with its save.
 - **How it was checked:** drawn by Reluva from those saves and compared
-  pixel by pixel with the Production screenshots.
+  pixel by pixel with the Production, Energy and Structures screenshots.
 
 ## Open questions
 
-- The other tabs: Energy (`hsenergy.wdf`), Build List (`hsolbld.wdf`),
-  Shipbuilding, Structures (`hsolcur.wdf`).
+- The other tabs: Build List (`hsolbld.wdf`) and Shipbuilding.
+- Which buildings the Energy tab puts under Special, and how it shows
+  more than one of a kind.
 - Where the 4% on food, industry and energy comes from, and whether
   intelligence gets anything; whether a planet's bonus needs it to be
   lived on or terraformed.

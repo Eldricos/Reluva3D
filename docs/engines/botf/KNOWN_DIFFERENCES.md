@@ -29,8 +29,10 @@ None yet.
 - **The game menu** leads only to the galaxy and system screens and the
   main menu: its research, diplomacy and intelligence buttons close it, as
   those screens aren't there yet.
-- **The system screen** shows its Production tab only: the other tabs,
-  the rows' arrows, Buy, Build and Systems do nothing yet. Its credits
+- **The system screen** shows its Production, Energy and Structures
+  tabs: Build List and Shipbuilding, the rows' arrows, the Energy tab's
+  buildings, Buy, Build and Systems do nothing yet, and the Energy tab
+  puts the buildings outside the defense category under Special, a guess. Its credits
   after the first turn are the save's figure, which is less than the
   game's (Xerxes' 3 for its 7), and the build queue shows only its first
   item, a ship without its picture; the build mode is always "MANUAL"
