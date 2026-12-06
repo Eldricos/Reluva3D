@@ -116,11 +116,25 @@ void Win32Process::addDesktopStandIns() {
         setLastError(kErrorFileNotFound);
         return 0u;
     });
-    // One committed, read-write region around the address (MEM_COMMIT,
-    // PAGE_READWRITE, MEM_PRIVATE), into a MEMORY_BASIC_INFORMATION.
-    const auto query = [](Cpu &c, uint32_t address, uint32_t info, uint32_t size) {
+    // The region around the address into a MEMORY_BASIC_INFORMATION: in a
+    // VirtualAlloc block, its pages from there that are all committed or all
+    // decommitted (MEM_RESERVE); elsewhere one committed, read-write page.
+    // Pages only ever reserved read as committed, as every page can be used.
+    const auto query = [this](Cpu &c, uint32_t address, uint32_t info, uint32_t size) {
         const uint32_t page = address & ~0xfffu;
-        const uint32_t fields[7] = {page, page, 4, 0x1000, 0x1000, 4, 0x20000};
+        uint32_t fields[7] = {page, page, 4, 0x1000, 0x1000, 4, 0x20000};
+        if (auto block = virtualBlock(page); block != _virtualBlocks.end()) {
+            const bool decommitted = _decommitted.count(page) != 0;
+            uint32_t end = page + 0x1000;
+            while (end < block->first + block->second && (_decommitted.count(end) != 0) == decommitted)
+                end += 0x1000;
+            fields[1] = block->first;
+            fields[3] = end - page;
+            if (decommitted) {
+                fields[4] = 0x2000; // MEM_RESERVE
+                fields[5] = 0;
+            }
+        }
         for (uint32_t i = 0; i < 7 && 4 * i + 4 <= size; ++i)
             c.write32(info + 4 * i, fields[i]);
         return std::min(size, 28u);

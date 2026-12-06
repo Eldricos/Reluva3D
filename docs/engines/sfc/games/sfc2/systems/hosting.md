@@ -348,6 +348,17 @@ destroyed one of our freighters"). The mission and the Dynaverse
 together need more than 256 MB: given that, the game stopped with its
 SmartHeap's "Out of memory" as the mission loaded, so it's given 512.
 
+Its SmartHeap takes blocks of 592 KB from `VirtualAlloc`
+(`MEM_COMMIT | MEM_RESERVE | MEM_TOP_DOWN`, 0x6bf7a6). To give one back
+it decommits it (0x6bf926), then asks `VirtualQuery` whether its pages
+are reserved, and releases it only if they are (0x6bf990)
+*(from the code)*. While the stand-in answered that every page was
+committed, no block was ever released: 601 were decommitted, and none
+released, in 95,000 frames from a saved campaign; and a run through a
+Monster mission, Patrol and Poison stopped with "Out of memory" on the
+map after Poison *(confirmed)*. Decommitted pages are now reported as
+reserved.
+
 Esc in a mission pauses it with a menu: FORFEIT MISSION, EXIT TO
 WINDOWS, CANCEL. Forfeited, the mission closes its session and shows
 the Mission Debriefing (the mission, "Forfeit", the prestige gained, 0,

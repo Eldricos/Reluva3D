@@ -742,6 +742,9 @@ private:
     const Module *loadFromDisk(const std::string &name);
     mutable std::vector<std::string> _standInDlls; // lower-case names, by handle
     std::map<uint32_t, uint32_t> _virtualBlocks;   // VirtualAlloc's: start -> size
+    std::set<uint32_t> _decommitted;               // pages of those blocks, decommitted and not committed again
+    // The VirtualAlloc block holding `address`; _virtualBlocks.end() if none.
+    std::map<uint32_t, uint32_t>::const_iterator virtualBlock(uint32_t address) const;
     void stdcall(const char *dll, const char *name, int args, std::function<uint32_t(Cpu &)> fn);
     // The executable's base: the first module loaded that isn't a DLL.
     uint32_t exeBase() const;

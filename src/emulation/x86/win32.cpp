@@ -366,6 +366,14 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
     return m;
 }
 
+std::map<uint32_t, uint32_t>::const_iterator Win32Process::virtualBlock(uint32_t address) const {
+    auto it = _virtualBlocks.upper_bound(address);
+    if (it == _virtualBlocks.begin())
+        return _virtualBlocks.end();
+    --it;
+    return address < it->first + it->second ? it : _virtualBlocks.end();
+}
+
 uint32_t Win32Process::moduleHandle(const std::string &name) const {
     if (const Module *m = module(name))
         return m->base;
@@ -670,7 +678,7 @@ void Win32Process::addStandIns() {
     // VirtualAlloc(address, size, type, protection): anywhere, or at an
     // address asked for if nothing's there (else ERROR_INVALID_ADDRESS, and
     // the program tries elsewhere). Committing pages of a block reserved
-    // before gives them back as they are.
+    // before gives them back as they are, but zeroed if they were decommitted.
     stdcall(k, "VirtualAlloc", 4, [this](Cpu &c) {
         const uint32_t size = (c.arg(1) + 0xfff) & ~0xfffu;
         if (!c.arg(0)) {
@@ -682,11 +690,13 @@ void Win32Process::addStandIns() {
             return a;
         }
         const uint32_t address = c.arg(0) & ~0xfffu;
-        auto it = _virtualBlocks.upper_bound(address);
-        if (it != _virtualBlocks.begin()) {
-            --it;
-            if (address >= it->first && address + size <= it->first + it->second)
-                return address;
+        auto it = virtualBlock(address);
+        if (it != _virtualBlocks.end() && address + size <= it->first + it->second) {
+            if (c.arg(2) & 0x1000) // MEM_COMMIT
+                for (uint32_t page = address; page < address + size; page += 0x1000)
+                    if (_decommitted.erase(page))
+                        std::memset(c.memory().data() + page, 0, 0x1000);
+            return address;
         }
         const uint32_t base = address & ~0xffffu;
         const uint32_t whole = (address + size - base + 0xfff) & ~0xfffu;
@@ -697,10 +707,23 @@ void Win32Process::addStandIns() {
         _virtualBlocks[base] = whole;
         return base; // a reservation starts on the 64 KB boundary below
     });
+    // VirtualFree(address, size, type): a size of 0 decommits the whole
+    // block. A program's heap may decommit a block and release it only once
+    // VirtualQuery says its pages are reserved (SFC2's, 0x6bf990).
     stdcall(k, "VirtualFree", 3, [this](Cpu &c) {
+        const uint32_t address = c.arg(0);
+        auto it = virtualBlock(address);
         if (c.arg(2) & 0x8000) { // MEM_RELEASE
-            _arena->free(c.arg(0));
-            _virtualBlocks.erase(c.arg(0));
+            if (it != _virtualBlocks.end() && it->first == address) {
+                _decommitted.erase(_decommitted.lower_bound(address), _decommitted.lower_bound(address + it->second));
+                _virtualBlocks.erase(it);
+            }
+            _arena->free(address);
+        } else if ((c.arg(2) & 0x4000) && it != _virtualBlocks.end()) { // MEM_DECOMMIT
+            const uint32_t end =
+                c.arg(1) ? std::min(address + c.arg(1), it->first + it->second) : it->first + it->second;
+            for (uint32_t page = address & ~0xfffu; page < end; page += 0x1000)
+                _decommitted.insert(page);
         }
         return 1u;
     });

@@ -22,7 +22,11 @@ C++ library have pages of their own ([directx.md](directx.md),
   memory (`stackAtTop`, LEGO Alpha Team's), so an EXE without relocations
   can have 0x400000. The KERNEL32
   functions a Visual C++ 6 C runtime calls are stood in for:
-  - the heap and pages;
+  - the heap and pages: `VirtualFree`'s `MEM_DECOMMIT` is kept, and pages
+    committed again are zeroed, as a heap may check a block's pages are
+    reserved before it releases it (Starfleet Command II's SmartHeap
+    does; when every page read as committed, it never released one and
+    ran out of memory);
   - the version: Windows XP, so the runtime uses the system's heap;
   - the command line (`GetCommandLineW` as well), environment and
     start-up details;
@@ -140,8 +144,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   fixed blocks (a handle is its address), interlocked operations,
   `lstrlenA`, the locale (English (United States), code page 1252:
   `GetLocaleInfoA`/`W` give the code pages the C runtime asks for),
-  `CompareStringA`/`W` (with `NORM_IGNORECASE`), `VirtualQuery` (one
-  committed read-write region), the window's menus as empty handles,
+  `CompareStringA`/`W` (with `NORM_IGNORECASE`), `VirtualQuery` (in a
+  `VirtualAlloc` block, its run of committed or decommitted pages, the
+  decommitted as `MEM_RESERVE`; elsewhere one committed read-write page), the window's menus as empty handles,
   rectangles, the focus and the active window as one, and GDI's text and
   blits as calls that draw nothing. Where a game would get a feature
   Reluva hasn't, it gets Windows' answer when it isn't there: no other

@@ -1521,6 +1521,39 @@ static void testDesktop(const std::filesystem::path &tmp) {
     CHECK(!cpu.call(fn("comdlg32.dll", "GetOpenFileNameA"), {buffer}, r) && r == 0);
     CHECK(!cpu.call(fn("comdlg32.dll", "CommDlgExtendedError"), {}, r) && r == 0);
     CHECK(!cpu.call(fn("USER32.dll", "OpenClipboard"), {0}, r) && r == 0);
+
+    // Pages decommitted read as reserved, so a heap that checks before it
+    // releases a pages does release it, and committed again they're zeroed.
+    uint32_t pages = 0;
+    CHECK(!cpu.call(fn("KERNEL32.dll", "VirtualAlloc"), {0, 0x4000, 0x103000, 4}, pages) && pages);
+    const uint32_t info = process.memory().alloc(28);
+    const auto query = [&](uint32_t at, uint32_t &state, uint32_t &region, uint32_t &base) {
+        CHECK(!cpu.call(fn("KERNEL32.dll", "VirtualQuery"), {at, info, 28}, r) && r == 28);
+        base = cpu.read32(info + 4);
+        region = cpu.read32(info + 12);
+        state = cpu.read32(info + 16);
+    };
+    uint32_t state = 0;
+    uint32_t region = 0;
+    uint32_t base = 0;
+    query(pages + 0x1004, state, region, base);
+    CHECK(state == 0x1000 && region == 0x3000 && base == pages);
+    cpu.write32(pages + 0x1000, 0x12345678);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "VirtualFree"), {pages + 0x1000, 0x2000, 0x4000}, r) && r == 1);
+    query(pages, state, region, base);
+    CHECK(state == 0x1000 && region == 0x1000);
+    query(pages + 0x1000, state, region, base);
+    CHECK(state == 0x2000 && region == 0x2000 && base == pages);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "VirtualAlloc"), {pages + 0x1000, 0x1000, 0x1000, 4}, r) && r == pages + 0x1000);
+    CHECK(cpu.read32(pages + 0x1000) == 0);
+    query(pages + 0x2000, state, region, base);
+    CHECK(state == 0x2000 && region == 0x1000);
+    const uint32_t freeBefore = process.memory().freeBytes();
+    CHECK(!cpu.call(fn("KERNEL32.dll", "VirtualFree"), {pages, 0, 0x4000}, r) && r == 1);
+    query(pages, state, region, base);
+    CHECK(state == 0x2000 && region == 0x4000);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "VirtualFree"), {pages, 0, 0x8000}, r) && r == 1);
+    CHECK(process.memory().freeBytes() > freeBefore);
 }
 
 // The stand-ins added for imports nothing else called: strings, memory,
