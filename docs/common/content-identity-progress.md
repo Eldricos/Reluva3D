@@ -2437,6 +2437,26 @@ required-feature policy remain open. Next review registry-backed
 observations and distinguish local IDs from package evidence without
 silently changing legacy catalog semantics.
 
+### R2.2 registered discovery initial implementation
+
+088ac50 defines RegisteredModObservation, retaining the original
+LocalModRecord, folder state, metadata usability, observed ModInfo,
+package ID and diagnostic. ab249e4 implements inspectRegisteredMods
+using registry folder diagnostics and shared bounded folder inspection.
+The observed ModInfo ID is the stable local ID; package evidence is
+separate and may repeat. Manifest-less copies have no observed package
+ID. The provisional discoverMods API is unchanged.
+
+bf8f4cc adds duplicate package copy, missing folder, malformed manifest,
+independent valid row and unchanged registry regression coverage.
+This is observation only, not an authorized launch catalog. Package
+dependency references are not translated to local IDs (R3). Budget
+exhaustion currently appears as per-row inspection failure; explicit
+global exhaustion semantics, deterministic ordering, fresh directory
+identity checks, metadata provenance and refresh remain to review.
+Combined CI is pending; earlier R2.1 runs were cancelled as the branch
+advanced. No claim of verified R2 completion.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
