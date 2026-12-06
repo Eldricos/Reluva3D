@@ -899,7 +899,8 @@ void testHostedWorld() {
 void testScriptOnAnotherMap() {
     // A camera script's step naming another map: the script goes on there
     // from that step, the view panning to its part on it (0x477575,
-    // 0x4775c6); the steps after it with no map stay on it.
+    // 0x4775c6); the steps after it with no map stay on it. Parts are
+    // found by name whatever its case (0x5dfea0).
     const auto zax = [](const std::string &part, int x) {
         return "CLayerSaveData\n{\n\tWidth=2000\n\tHeight=2000\n\tView Position=500.000000,500.000000\n"
                "\tTree List=CSortList2D\n\t{\n\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=" +
@@ -929,7 +930,7 @@ void testScriptOnAnotherMap() {
     TextObject add;
     CHECK(!readTextObject("CAddCameraScriptAction\n{\n\tScript=CCameraScriptManager\n\t{\n"
                           "\tCamera Script Array=Array\n\t{\n\t\tArray Count=3\n" +
-                              step("", "Door") + step("Bay", "Vent Cam") + step("", "Vent Cam") + "\t}\n\t}\n}\n",
+                              step("", "door") + step("Bay", "Vent Cam") + step("", "Vent Cam") + "\t}\n\t}\n}\n",
                           add));
     deck.runAction(&add);
     std::string map;

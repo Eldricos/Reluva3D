@@ -1285,17 +1285,19 @@ void MapScreen::playScripts(float seconds) {
         _panDirX = 0.0f;
         _panDirY = 0.0f;
         _panDistance = 0.0f;
-        for (const MapPart &p : _map.parts)
-            if (p.name == s.where) {
-                _panDirX = p.x - _cameraX;
-                _panDirY = p.y - _cameraY;
-                _panDistance = std::hypot(_panDirX, _panDirY);
-                if (_panDistance > 0.0f) {
-                    _panDirX /= _panDistance;
-                    _panDirY /= _panDistance;
-                }
-                break;
+        // By name as triggers find theirs, case aside: Mission 02's opening
+        // pans to "home", its part named "Home" (0x410dd0, 0x5dfea0).
+        const std::vector<size_t> where = partsNamed(s.where);
+        if (!where.empty()) {
+            const MapPart &p = _map.parts[where.front()];
+            _panDirX = p.x - _cameraX;
+            _panDirY = p.y - _cameraY;
+            _panDistance = std::hypot(_panDirX, _panDirY);
+            if (_panDistance > 0.0f) {
+                _panDirX /= _panDistance;
+                _panDirY /= _panDistance;
             }
+        }
     }
     if (!_scriptWaiting) {
         // Eased in and out over Time To Pan; there at once without Pan To
@@ -1363,11 +1365,9 @@ bool MapScreen::skipScript() {
         _scriptMove = {step};
         return true;
     }
-    for (const MapPart &p : _map.parts)
-        if (p.name == step.where) {
-            moveCamera(p.x, p.y);
-            break;
-        }
+    const std::vector<size_t> where = partsNamed(step.where);
+    if (!where.empty())
+        moveCamera(_map.parts[where.front()].x, _map.parts[where.front()].y);
     runAction(step.action);
     return true;
 }

@@ -590,10 +590,12 @@ the main menu?" (`0x5bb190`).
 another as the map starts:
 
 - **Panning** (`0x477560`, `0x4776a0`): from the view's middle to the
-  part named `Where To Pan`, over `Time To Pan` seconds, eased in and
-  out, (1 - cos(pi t)) / 2 of the way at t of the time; without `Pan To
-  Position` there at once, though the step still takes its `Time To
-  Pan`.
+  part named `Where To Pan` (found as triggers find theirs, by
+  `0x410dd0`: letter case and runs of spaces aside, `0x5dfea0`, so
+  Mission 02's opening finds its `Home` as "home"), over `Time To Pan`
+  seconds, eased in and out, (1 - cos(pi t)) / 2 of the way at t of the
+  time; without `Pan To Position` there at once, though the step still
+  takes its `Time To Pan`.
 - **Its map** (`0x477575`): one named in `Map Name -- Blank for
   current` (16 steps, in Missions 02, 06, 10 and 15: Mission 02's vent
   movie goes from the Security Deck to the Leyte Gulf Bay and back) is
