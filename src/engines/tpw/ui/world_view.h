@@ -39,10 +39,10 @@ struct LoadedWorld {
     Sky sky;
     bool hasSky = false;
     /**
-     * The park's ground painted from the land's textures and masks, two
+     * The park's ground painted from the land's textures and masks, eight
      * pixels a cell, clear where the park has no ground. How the game
-     * paints it isn't worked out: this is a guess
-     * (docs/engines/tpw/games/simcoaster/formats/lnd.md).
+     * mixes them isn't worked out: this is a guess set beside the
+     * recordings (docs/engines/tpw/games/simcoaster/formats/lnd.md).
      */
     image::Image ground;
     /** Its model's meshes that are the park's fence as a new park has it ("basic hoard01" and on). */
@@ -74,6 +74,13 @@ struct WorldView {
     bool skyShown = true; // with `sky`, the sky's picture drawn; else black behind, its light kept
     bool fence = true;    // the world's own fence, its model's `basic hoard` meshes, drawn
 };
+
+/**
+ * The park's ground painted from the land's second size of textures and
+ * masks, eight pixels a cell, clear where it has no ground; empty when
+ * its pictures are missing or too small (lnd.md, "Behaviour").
+ */
+image::Image paintGround(const Land &land);
 
 /** The camera drawWorld draws through, for a screen of w × h. */
 soft3d::OrbitCamera worldCamera(const LoadedWorld &world, const WorldView &view, int w, int h);

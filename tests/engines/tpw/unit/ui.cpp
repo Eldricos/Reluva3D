@@ -29,6 +29,7 @@
 #include "engines/tpw/ui/personnel_file.h"
 #include "engines/tpw/ui/prize_show.h"
 #include "engines/tpw/ui/sky.h"
+#include "engines/tpw/ui/world_view.h"
 #include "engines/tpw/ui/ui_model.h"
 #include "image/image.h"
 
@@ -301,6 +302,45 @@ void testCullBack() {
     const std::array<soft3d::Vec, 3> other{one[0], one[2], one[1]};
     CHECK(lit(one, false) && lit(other, false));
     CHECK(lit(one, true) != lit(other, true));
+}
+
+// A ground of 4 x 4 cells, each layer's textures one colour (base red,
+// middle green, top blue), painted: a layer shows where its cell's byte
+// and its cover are high enough, none where the park has no ground.
+void testPaintGround() {
+    auto paint = [](const std::array<uint8_t, 4> &cell, uint8_t cover) {
+        tpw::testing::Bytes b = {3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+        auto picture = [&b](uint32_t w, uint32_t h, const tpw::testing::Bytes &pixel) {
+            const size_t at = b.size();
+            tpw::testing::put32(b, at, w);
+            tpw::testing::put32(b, at + 4, h);
+            tpw::testing::put32(b, at + 8, uint32_t(pixel.size()));
+            for (uint32_t i = 0; i < w * h; ++i)
+                b.insert(b.end(), pixel.begin(), pixel.end());
+        };
+        picture(4, 4, {cell[0], cell[1], cell[2], cell[3]});
+        const tpw::testing::Bytes colours[3] = {{0, 255, 0, 0}, {0, 0, 255, 0}, {0, 0, 0, 255}};
+        for (uint8_t level = 0; level < 3; ++level) {
+            const uint32_t size = 64u >> level;
+            tpw::testing::put32(b, b.size(), size);
+            b.push_back(level);
+            for (int t = 0; t < 6; ++t)
+                picture(size * 2, size * 2, colours[t / 2]);
+            for (int m = 0; m < 7; ++m)
+                picture(size * 2, size * 2, {uint8_t(m < 3 ? 0 : cover)});
+        }
+        tpw::Land land;
+        CHECK(!land.parse(b));
+        return tpw::paintGround(land);
+    };
+    const image::Image base = paint({255, 0, 0, 0}, 255);
+    CHECK(base.w == 32 && base.h == 32 && base.pixel(16, 16)[0] == 255 && base.pixel(16, 16)[1] == 0);
+    CHECK(paint({255, 0, 255, 0}, 255).pixel(16, 16)[1] == 255);
+    CHECK(paint({255, 0, 255, 255}, 255).pixel(16, 16)[2] == 255);
+    // Half a layer's weight shows it where its cover is full, not where none.
+    CHECK(paint({255, 0, 128, 0}, 255).pixel(16, 16)[1] == 255);
+    CHECK(paint({255, 0, 127, 0}, 0).pixel(16, 16)[0] == 255);
+    CHECK(paint({0, 0, 0, 0}, 255).pixel(16, 16)[3] == 0);
 }
 
 // The front end's overlay: the advisor shown while he speaks, the button
@@ -1231,6 +1271,7 @@ static const reluva::test::Suite
                               {"players", [](const std::filesystem::path &tmp) { testPlayers(tmp); }},
                               {"particles", [](const std::filesystem::path &) { testParticles(); }},
                               {"cull-back", [](const std::filesystem::path &) { testCullBack(); }},
+                              {"paint-ground", [](const std::filesystem::path &) { testPaintGround(); }},
                               {"front-end-overlay", [](const std::filesystem::path &) { testFrontEndOverlay(); }},
                               {"front-end-audio", [](const std::filesystem::path &tmp) { testFrontEndAudio(tmp); }},
                               {"briefing", [](const std::filesystem::path &) { testBriefingControls(); }},

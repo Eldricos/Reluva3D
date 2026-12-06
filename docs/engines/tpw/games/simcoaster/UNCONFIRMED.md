@@ -367,10 +367,12 @@ None yet.
 
 - **How the park's ground is painted** from its textures and masks:
   each layer's two textures mixed by its blend mask, the middle and top
-  layers laid over the base by a cell's bytes 2 and 3
-  ([lnd.md](formats/lnd.md#behaviour)). The ground looks like the
-  recordings', but a close recording of one patch of ground would
-  settle the recipe.
+  layers laid over the base by a cell's bytes 2 and 3 and their
+  textures' covers, by a rule fitted by eye
+  ([lnd.md](formats/lnd.md#behaviour)). Which mask is which, and the
+  textures' scale, are measured; how weight and cover combine, and what
+  the settings bytes do, are not. A recording of one patch of ground
+  as it's built on would settle it.
 
 - **How long the opening's splash stays**: 0.6 seconds, the recording's,
   unless a key or a click skips it; the game may keep it while its front

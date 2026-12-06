@@ -43,15 +43,16 @@ format or system worked out.
    [sound-maps.md](formats/sound-maps.md)), movies
    ([tgq.md](formats/tgq.md)) and files; the opening as a recording shows
    it ([opening.md](systems/opening.md)).
-6. **Models and the park** (done; the ground's real painting and how
-   the game draws its sky left open): the models (`.MD2`, Bullfrog's
+6. **Models and the park** (done; the exact rules of the ground's
+   painting and of the sky left open): the models (`.MD2`, Bullfrog's
    own: read and drawn in the
    viewer, [md2.md](formats/md2.md); their animations' moves of whole
    parts, vertices and texture coordinates played, [md2-animation.md](formats/md2-animation.md)) and their
    height maps (`.hmp`: read,
    [hmp.md](formats/hmp.md)); the worlds' terrain (the surroundings, the
    park's ground and attribute maps: read and drawn,
-   [lnd.md](formats/lnd.md), the ground's painting guessed); the placed
+   [lnd.md](formats/lnd.md), the ground painted by a rule fitted to the
+   recordings); the placed
    objects (`scape.omp`, the world's ambient sounds and particles: read
    and drawn as markers, [omp.md](formats/omp.md)); and the skies (drawn by
    a guess set beside the recordings, [sky.md](systems/sky.md)): an empty park drawn in 3D in the

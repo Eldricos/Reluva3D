@@ -1,6 +1,6 @@
-park: 8a870054b8b18867 | park: 1130 screens shown, left at 45200 ms, 7.Jan.00, cash 48705, 0 visitors, 83 path cells, 15 objects, 6 queues of 14 cells, 0 kiosks, 2 briefings, tool 2, md5 429a30d379e918bcbbfd487c55d29676
+park: 5440ebf5d0a5479f | park: 1130 screens shown, left at 45200 ms, 7.Jan.00, cash 48705, 0 visitors, 83 path cells, 15 objects, 6 queues of 14 cells, 0 kiosks, 2 briefings, tool 2, md5 0ef081ea6f266c414dd2a5310c048a02
 signs: b9711d1bcc81162e | 26 signs lettered
 signs.png: 232fb4239b2367ad
 flyin: 27329cff96fb04dd | frame 330 of 500: eye 477.8, 31.3, 11.3, looking -0.00, 1.00, -0.07
 saving: ec539dc749d4bb93 | saved: levels/science, day 15, 37247 bytes of park, 12 of screen, the same as saved, the same 60 s on, 4 visitors, 14 objects, cash 50110, md5 5828c812b240a42d4579d4565cd01007
-flyin.png: 02bb9d50132cef78
+flyin.png: b95586992af70037
