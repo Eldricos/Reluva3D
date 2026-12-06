@@ -65,8 +65,25 @@ void testCatalog(const std::filesystem::path &tmp) {
     CHECK(mods.back().engine == "test");
 }
 
+void testDiscoveryDepth(const std::filesystem::path &tmp) {
+    const auto root = tmp / "mods";
+    auto nested = root / "Example";
+    std::filesystem::create_directories(nested);
+    for (int i = 0; i < 32; ++i)
+        nested /= "d";
+    std::filesystem::create_directories(nested);
+    std::vector<ModInfo> mods;
+    CHECK(!discoverMods(root, mods));
+    CHECK(mods.size() == 1);
+    const auto previous = mods;
+    std::filesystem::create_directory(nested / "d");
+    CHECK(discoverMods(root, mods));
+    CHECK(mods == previous);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
                                                                        {"discovery and dependencies", testCatalog},
+                                                                       {"bounded discovery depth", testDiscoveryDepth},
                                                                    });
