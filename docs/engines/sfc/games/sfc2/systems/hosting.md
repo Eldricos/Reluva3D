@@ -862,7 +862,7 @@ lines (each script carries every empire's) give the orders:
   takes the old list's first mission instead. Its goals, from its text:
   escort the Prison Transport, with the drug smuggler aboard, from
   (-1220, 100) to the Penal Colony at (1300, 100), four Escort Ships
-  alongside; Orions are expected *(from the script's strings)*. The
+  alongside; Orions are expected *(from the code)*. The
   pilot escorting it (`-escort "Prison Transport"`) kept within about
   4 at its 16, fought off one Orion ship (1032) between frames 78,335
   and 79,739 while a second, Cataclysm, stayed off, and the battle
