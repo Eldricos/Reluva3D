@@ -1557,10 +1557,14 @@ high scales and invalid DPI is ignored. Physical navigation tests remain.
 
 ## Stage 4 completion baseline and acceptance checklist
 
-The Windows and Linux builds, all 13 standalone engine jobs, documentation
-and code style passed CI run 2676 on the launcher/library-details branch.
-macOS and commit-policy jobs were skipped. This is an automated baseline,
-not a claim of retail game or hardware certification.
+The final Stage 4 code review baseline is commit
+`e58e96341e30c81e75ddcc67755296dbc967ddd6` on launcher/library-details.
+[CI run 47586498440](https://github.com/Eldricos/Reluva3D/actions/runs/47586498440)
+completed with 19 successful jobs, no failures and two skipped jobs (macOS
+and commit policy). Windows, Linux, all 13 standalone engine jobs,
+documentation, code style, engine list and template checks passed.
+Stage 4 code-level review is complete; retail and hardware certification
+remains open.
 
 | Engine | Local resume | Manual pause | Explicit shared FPS range |
 |---|---|---|---|
@@ -1615,3 +1619,79 @@ backups containing saves; restore rejects a missing or unexpected saves
 directory. Version-one backups remain readable for compatibility, without
 this completion check. Uninstall recovery cleanup removes only its known
 record and empty container after installation cleanup or rollback.
+
+## Practical certification execution register
+
+Use the verified baseline above for initial runs. Do not use irreplaceable
+installations or saves for destructive tests. Record the exact revision,
+OS, game edition, device model, settings, expected and observed result,
+and relevant logs. Use Pass, Fail, Blocked, Not applicable or Not run;
+only a recorded observation may change Not run to Pass or Fail.
+
+| ID | Test group | Initial status |
+|---|---|---|
+| C01 | Testbed pause, clocks, audio and frame pacing | Not run |
+| C02 | Six supported engines: native save and resume | Not run |
+| C03 | Local pause and FPS endpoints by engine | Not run |
+| C04 | Network and replay exclusions | Not run |
+| C05 | Keyboard, mouse, focus and held-input release | Not run |
+| C06 | Controller assignment, reconnect and identical devices | Not run |
+| C07 | Wheel calibration, pedals, shifter and force feedback | Not run |
+| C08 | Disposable installation and backup recovery | Not run |
+| C09 | Library views, keyboard navigation and DPI | Not run |
+| C10 | Desktop shortcuts and portable migration | Not run |
+| C11 | Live update service and Discord IPC | Not run |
+| C12 | macOS build and native runtime | Not run |
+
+### First execution batch
+
+Start with Testbed on Windows and Linux: native pacing, 15, 60 and 360 FPS
+requests with VSync off and on; pause and resume repeatedly; hold input
+across focus changes; quit while paused. Record achieved presentation rate
+separately from simulation time and audio continuity. Hardware and display
+limits may prevent reaching a requested cap without constituting a defect.
+Then exercise all three library views with keyboard and controller, a narrow
+window and high DPI, and use disposable copies for storage tests. Run retail
+resume and timing checks only after these shared checks are recorded.
+
+Keep the baseline unchanged for comparisons. Group reproducible fixes by
+subsystem and rerun affected tests before publishing a correction batch.
+No live retail, physical-device or native desktop results are recorded yet.
+
+Automated certification supplement: the shared pacing test sweeps every
+integer cap from 15 through 360 with alternating short and overdue frames,
+checking reset and submission boundaries. Save replacement tests exercise
+existing and dangling symbolic links when the platform permits creating
+links. These checks supplement C01 and C08; they do not certify live display
+pacing or native filesystem behavior on untested platforms.
+
+Input certification supplement: existing SDL virtual-device tests cover
+assignment conflicts, disconnects, event modes, focus loss and rumble
+recovery. Additional deterministic checks repeat neutral rearming with
+held axes, buttons, clutch and nonfinite samples, and verify nonfinite
+force components are zeroed for both wheel and pad profiles. These tests
+supplement C05 through C07 without replacing physical-device acceptance.
+
+Launcher certification supplement: deterministic geometry sweeps exercise
+five scales and viewport dimensions from 64 through 4096 logical pixels.
+Portable path recording tests cover internal and external installations,
+clearing stale relative paths and directory aliases escaping the root when
+symlinks are permitted. Resume cache tests cover target, engine, game and
+installation identity changes as well as save paths and settings. These
+checks supplement C02, C09 and C10 without changing executable behavior.
+
+Further automated certification: FPS capability range checks sweep invalid,
+unsupported and clamped requests for shared 30–60 and 60–120 ranges.
+Discord framing tests exercise all supported opcodes at payload boundaries,
+and release parsing rejects additional non-string tag values. C03 and C11
+remain subject to engine and live-service acceptance. C12 remains blocked
+by runner availability: the existing macOS CI job is explicitly disabled
+because repository jobs were cancelled before a runner started. No CI
+configuration change or macOS certification is implied by this review.
+
+Replay certification supplement: the AGE fixture checks every incomplete
+prefix of a valid replay, retaining the previously decoded replay on failure.
+Additional nonfinite conditions and transmission controls are rejected.
+Existing loopback network tests cover session joins, host departure,
+sealed sessions and meeting-server routing. This extends C04 replay
+coverage, not live multiplayer or engine pause certification.

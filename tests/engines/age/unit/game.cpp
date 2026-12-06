@@ -451,6 +451,29 @@ void testReplays(const std::filesystem::path &tmp) {
     cut.resize(cut.size() / 2);
     CHECK(decodeReplay(cut, back) && decodeReplay({1, 2, 3}, back));
 
+    // Every incomplete prefix must fail without replacing the active replay.
+    const auto complete = encodeReplay(r);
+    CHECK(!decodeReplay(complete, back));
+    for (size_t size = 0; size < complete.size(); ++size) {
+        const std::vector<uint8_t> prefix(complete.begin(), complete.begin() + size);
+        CHECK(decodeReplay(prefix, back));
+        CHECK(back.name == r.name && back.frames.size() == r.frames.size() && back.marks.size() == r.marks.size());
+    }
+    for (float value : {nan, infinity, -infinity}) {
+        Replay malformed = r;
+        malformed.traffic = value;
+        CHECK(decodeReplay(encodeReplay(malformed), back));
+        malformed = r;
+        malformed.peds = value;
+        CHECK(decodeReplay(encodeReplay(malformed), back));
+        malformed = r;
+        malformed.frames.back().clutch = value;
+        CHECK(decodeReplay(encodeReplay(malformed), back));
+        malformed = r;
+        malformed.frames.back().clutchThreshold = value;
+        CHECK(decodeReplay(encodeReplay(malformed), back));
+    }
+
     // Saved under its name, listed, renamed, deleted.
     std::filesystem::remove_all(tmp);
     CHECK(replayFileName(r.name) == "Mini_ a race _ of mine.rpl" && replayFileName("") == "replay.rpl");

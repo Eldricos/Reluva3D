@@ -74,6 +74,46 @@ void testMetadata(const fs::path &) {
     CHECK(!metadata::valid(metadata::parse("[game]\ntitle=a\n")));
 }
 
+void testLayoutSweep(const fs::path &) {
+    for (float scale : {.5f, 1.0f, 1.5f, 2.0f, 3.0f}) {
+        int previous = 1;
+        for (int width = 64; width <= 4096; width += 16) {
+            const int columns = layout::gridColumns(float(width), scale);
+            CHECK(columns >= previous && columns <= 32);
+            previous = columns;
+            const float height = float(width);
+            const float stacked = layout::stackedLibraryHeight(height, scale);
+            CHECK(stacked > 0 && stacked <= height * .55f);
+            const float dialog = layout::dialogExtent(720 * scale, height);
+            CHECK(dialog >= 1 && dialog <= height - 16);
+        }
+    }
+}
+
+void testPortablePaths(const fs::path &tmp) {
+    const auto root = tmp / "portable";
+    const auto inside = root / "games" / "game";
+    const auto outside = tmp / "external";
+    fs::create_directories(inside);
+    fs::create_directories(outside);
+    Config config;
+    desktop::setInstallPath(config, "game", inside, root);
+    CHECK(config.get("game", "portable_path") == "games/game");
+    CHECK(fs::path(config.get("game", "path")) == fs::absolute(inside));
+    desktop::setInstallPath(config, "game", outside, root);
+    CHECK(!config.has("game", "portable_path"));
+    desktop::setInstallPath(config, "game", inside, root);
+    CHECK(config.has("game", "portable_path"));
+    desktop::setInstallPath(config, "game", inside, {});
+    CHECK(!config.has("game", "portable_path"));
+    std::error_code ec;
+    fs::create_directory_symlink(outside, root / "alias", ec);
+    if (!ec) {
+        desktop::setInstallPath(config, "game", root / "alias", root);
+        CHECK(!config.has("game", "portable_path"));
+    }
+}
+
 void testFramePacer(const fs::path &) {
     FramePacer pacer;
     CHECK(pacer.wait(0, 60) == 0);
@@ -104,6 +144,34 @@ void testFramePacer(const fs::path &) {
     CHECK(supportedFps(120, 30, 60) == 60);
     CHECK(supportedFps(60, 30, 0) == 0);
     CHECK(supportedFps(361, 15, 360) == 0);
+    for (int requested = -1; requested <= 361; ++requested) {
+        CHECK(supportedFps(requested, 0, 0) == 0);
+        CHECK(supportedFps(requested, 60, 30) == 0);
+        CHECK(supportedFps(requested, 15, 361) == 0);
+        CHECK(supportedFps(requested, 30, 60) ==
+              (requested < 30 || requested > 360 ? 0 : std::min(requested, 60)));
+        CHECK(supportedFps(requested, 60, 120) ==
+              (requested < 60 || requested > 360 ? 0 : std::min(requested, 120)));
+    }
+}
+
+void testPacingSweep(const fs::path &) {
+    for (int fps = 15; fps <= 360; ++fps) {
+        FramePacer pacer;
+        uint64_t now = 1000000000ULL;
+        const uint64_t interval = (1000000000ULL + uint64_t(fps) - 1) / uint64_t(fps);
+        pacer.submitted(now);
+        for (unsigned frame = 0; frame < 120; ++frame) {
+            const uint64_t work = frame % 3 == 0 ? interval * 2 : interval / 2;
+            const auto delay = pacer.wait(now + work, fps);
+            CHECK(delay == (work < interval ? interval - work : 0));
+            now += work + delay;
+            pacer.submitted(now);
+            CHECK(pacer.wait(now, fps) == interval);
+        }
+        pacer.reset();
+        CHECK(pacer.wait(now, fps) == 0);
+    }
 }
 
 void testPauseGate(const fs::path &) {
@@ -180,6 +248,18 @@ void testResumeCache(const fs::path &tmp) {
     CHECK(!maintenance::sameSaveContext(a, b));
     b = a;
     b.savePath = tmp / "other";
+    CHECK(!maintenance::sameSaveContext(a, b));
+    b = a;
+    b.target = "other";
+    CHECK(!maintenance::sameSaveContext(a, b));
+    b = a;
+    b.engineId = "other";
+    CHECK(!maintenance::sameSaveContext(a, b));
+    b = a;
+    b.gameId = "other";
+    CHECK(!maintenance::sameSaveContext(a, b));
+    b = a;
+    b.path = tmp / "other";
     CHECK(!maintenance::sameSaveContext(a, b));
     const auto saves = maintenance::normalizeSaves({{"older", "Older", 1},
                                                     {"b", "B", 2},
@@ -293,7 +373,8 @@ void testReleaseResponses() {
     CHECK(available);
     for (const auto *body :
          {R"({"assets":[{"tag_name":"9.9"}]})", R"({"tag_name":"1.2","tag_name":"1.3"})", R"({"tag_name":3})",
-          R"({"tag_name":"1.2",})", R"({"tag_name":"1.2"} trailing)", R"({"tag_name":"1.2","bad":[true,]})"}) {
+          R"({"tag_name":"1.2",})", R"({"tag_name":"1.2"} trailing)", R"({"tag_name":"1.2","bad":[true,]})",
+          R"({"tag_name":null})", R"({"tag_name":[]})", R"({"tag_name":{}})"}) {
         available = true;
         CHECK(desktop::compareReleaseResponse("1.0", body, available) ==
               "Invalid release response; see the releases page.");
@@ -453,6 +534,14 @@ void testPresence() {
     CHECK(!discord::decodeHeader(std::string("\1\0\0\0\1\0\1\0", 8), opcode, length));
     CHECK(opcode == 1 && length == 3);
     CHECK(discord::encodeFrame(5, "").empty());
+    for (uint32_t op = 0; op <= 4; ++op) {
+        for (size_t size : {size_t(0), size_t(1), size_t(255), size_t(256), size_t(65536)}) {
+            const auto encoded = discord::encodeFrame(op, std::string(size, 'x'));
+            CHECK(encoded.size() == size + 8);
+            CHECK(discord::decodeHeader(encoded.substr(0, 8), opcode, length));
+            CHECK(opcode == op && length == size);
+        }
+    }
     CHECK(discord::eventField(R"({"cmd":"DISPATCH","data":{"evt":"ERROR"},"evt":"READY"})") == "READY");
     CHECK(discord::eventField(R"({"evt":"ERROR","data":{}})") == "ERROR");
     CHECK(discord::eventField(R"({"data":{"evt":"READY"}})").empty());
@@ -573,6 +662,16 @@ void testLinks(const fs::path &tmp) {
     CHECK(maintenance::copyVerifiedInstall(source, tmp / "destination", cancel));
     CHECK(!fs::exists(tmp / "destination"));
     CHECK(fs::file_size(tmp / "outside") == 4);
+    const std::vector<uint8_t> bytes{1, 2, 3};
+    CHECK(!replaceSaveFile(source / "link", bytes));
+    CHECK(fs::is_symlink(fs::symlink_status(source / "link")));
+    CHECK(fs::file_size(tmp / "outside") == 4);
+    fs::create_symlink(tmp / "absent", source / "dangling", ec);
+    if (!ec) {
+        CHECK(!replaceSaveFile(source / "dangling", bytes));
+        CHECK(fs::is_symlink(fs::symlink_status(source / "dangling")));
+        CHECK(!fs::exists(tmp / "absent"));
+    }
 }
 
 void testRestoreWriteFailure(const fs::path &tmp) {
@@ -652,8 +751,11 @@ static const reluva::test::Suite
                {"verified copy", testCopy},
                {"pause clock intervals", testPauseClock},
                {"frame pacing and supported ranges", testFramePacer},
+               {"frame pacing sweep", testPacingSweep},
                {"compiled game metadata", testMetadata},
                {"responsive library geometry", testLibraryLayout},
+               {"responsive layout sweep", testLayoutSweep},
+               {"portable install paths", testPortablePaths},
                {"cooperative pause gate", testPauseGate},
                {"resume cache inputs and ordering", testResumeCache},
                {"profile copy", testProfileCopy},
