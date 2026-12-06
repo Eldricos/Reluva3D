@@ -2789,6 +2789,16 @@ is refused. Values are trimmed, not a lossless editing format.
 New source and regression changes require CI; owner acceptance remains
 pending. No new namespace beyond the recognized root manifest is imposed.
 
+### R2.5 metadata batch CI correction
+
+Run 47709099431 on d574380 passed Windows, Linux, all standalone
+engines, docs, template and engine list. Formatting reported zero
+of 1393 files requiring changes. The only failing check was clang-tidy
+readability-identifier-naming for the local constexpr manifest name.
+Rename it to kManifest and correct the synthetic manifest fixture's
+escaped newline. No production behavior change is intended. Current
+head verification and owner acceptance remain pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

@@ -54,12 +54,12 @@ inline bool validContentName(std::string_view name) {
 
 /** Recognized RMS root manifest; nested files with this name are ordinary resources. */
 inline bool isContentManifestName(std::string_view name) {
-    constexpr std::string_view manifest = "reluva.mod.ini";
-    if (name.size() != manifest.size())
+    constexpr std::string_view kManifest = "reluva.mod.ini";
+    if (name.size() != kManifest.size())
         return false;
     for (size_t i = 0; i < name.size(); ++i) {
         const char c = name[i];
-        if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) != manifest[i])
+        if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) != kManifest[i])
             return false;
     }
     return true;

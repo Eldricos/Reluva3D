@@ -85,7 +85,7 @@ void testDirectory(const std::filesystem::path &tmp) {
 void testMetadataNamespace(const std::filesystem::path &tmp) {
     const auto root = tmp / "mod";
     std::filesystem::create_directories(root / "Data");
-    std::ofstream(root / "Reluva.Mod.INI") << "[mod]\\nschema=1\n";
+    std::ofstream(root / "Reluva.Mod.INI") << "[mod]\nschema=1\n";
     std::ofstream(root / "Data" / "reluva.mod.ini") << "ordinary";
     std::ofstream(root / std::filesystem::path(u8"asset-\u00e9")) << "unicode";
     ModDirectoryArchive archive;
