@@ -1778,3 +1778,14 @@ state before suspending; NetImmerse releases pointer input before its
 cooperative suspension request. C01/C05: verify guest progress, held input
 release, audio and recovery after both accepted and refused suspension.
 These source observations do not certify guest execution or retail assets.
+
+Clue refreshes both pause and FPS restrictions after event handling and
+network updates, not just screen changes. C04: browse for games, host,
+join, cancel browsing, disconnect and return to local play. Verify that
+an active network session cannot be suspended or capped, including when
+browsing starts without a subsequent screen transition. Verify local
+pause and pacing return after the session is destroyed.
+
+Generations and Harbinger translate both focus transitions through their
+platform adapters. C05 must still verify that held controls are released
+in the actual game, rather than treating event translation as proof.

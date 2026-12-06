@@ -866,6 +866,13 @@ Error FrontEnd::loadGame(int slot) {
 }
 
 void FrontEnd::handleEvent(const Event &ev) {
+    struct PausePolicy {
+        FrontEnd &front;
+        ~PausePolicy() {
+            front._sys.setFocusPauseAllowed(!front._net);
+            front._sys.setFrameLimitAllowed(!front._net);
+        }
+    } policy{*this};
     if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
         _heldEvents.clear();
         if (_play)
@@ -1126,6 +1133,7 @@ void FrontEnd::drawCursor() {
 void FrontEnd::update(uint64_t nowMs) {
     _now = nowMs;
     netUpdate(); // the network's, whatever is on the screen
+    _sys.setFocusPauseAllowed(!_net);
     _sys.setFrameLimitAllowed(!_net);
     if (_movie) {
         const double t = double(nowMs - _movieStart) / 1000.0;
