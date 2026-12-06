@@ -302,6 +302,21 @@ Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredM
     return registry.reconcileMetadata(expected.record, expected.packageId, metadata, confirmPackageChange);
 }
 
+Error collectRegisteredProtectedRoots(const LocalModRegistry &registry,
+                                      std::vector<std::filesystem::path> &out) {
+    if (registry.records().size() > ModDiscoveryLimits{}.entries)
+        return Error::fail("Registered protected inventory limit exceeded");
+    auto next = out;
+    for (const auto &record : registry.records()) {
+        if (!record.folder.is_absolute() || record.folder == record.folder.root_path())
+            return Error::fail("Invalid registered protected root");
+        if (std::find(next.begin(), next.end(), record.folder) == next.end())
+            next.push_back(record.folder);
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game) {
     std::map<std::string, const ModInfo *> byId;
