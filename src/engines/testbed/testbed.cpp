@@ -7,6 +7,7 @@
 // switches between the system's pointer and a cursor of the game's own
 // (System::setMouseCursor).
 
+#include "engines/testbed/diagnostics.h"
 #include "graphics/cursor.h"
 #include "engines/engine.h"
 
@@ -150,14 +151,13 @@ private:
             _shortest = _intervals == 0 ? ms : std::min(_shortest, ms);
             _longest = std::max(_longest, ms);
             _intervalSum += ms;
-            if (ms < 8)
-                ++_fast;
-            else if (ms < 25)
-                ++_normal;
-            else if (ms < 100)
-                ++_slow;
-            else
-                ++_stall;
+            switch (testbed::intervalBucket(ms)) {
+            case 0: ++_fast; break;
+            case 1: ++_normal; break;
+            case 2: ++_slow; break;
+            case 3: ++_stall; break;
+            default: break;
+            }
             const double gameMs = double(gameNow - _lastGameFrame);
             _largestClockGap = std::max(_largestClockGap, ms - gameMs);
             ++_intervals;
@@ -167,17 +167,6 @@ private:
         ++_frames;
     }
 
-    struct ControllerHistory {
-        bool connected = false;
-        bool ready = false;
-        uint64_t instance = 0;
-        unsigned changes = 0;
-        unsigned readyChanges = 0;
-        unsigned samples = 0;
-        std::array<float, 7> minimum{};
-        std::array<float, 7> maximum{};
-    };
-
     void sampleControllers() {
         const auto now = Clock::now();
         if (now < _nextSample)
@@ -186,34 +175,28 @@ private:
         for (int player = 0; player < 2; ++player) {
             GamepadState pad;
             const bool connected = _sys.readGamepad(player, pad);
-            auto &history = _controllers[player];
-            const uint64_t instance = connected ? pad.deviceInstance : 0;
-            const bool ready = connected && pad.inputReady;
-            if (connected != history.connected || instance != history.instance) {
-                ++history.changes;
-                history.samples = 0;
-                std::fprintf(stderr, "Testbed: player=%d connection=%d instance=%llu\\n", player + 1,
-                             int(connected), static_cast<unsigned long long>(instance));
+            const std::array<float, 7> axes{pad.axes[0], pad.axes[1], pad.axes[2], pad.axes[3],
+                                            pad.axes[4], pad.axes[5], pad.clutch};
+            observeController(player, 0, connected, pad.inputReady, pad.deviceInstance, axes);
+            const AuxiliaryInputState *auxiliary[] = {&pad.pedals, &pad.shifter};
+            for (int role = 0; role < 2; ++role) {
+                const auto &aux = *auxiliary[role];
+                observeController(player, role + 1, connected && aux.connected, aux.inputReady,
+                                  aux.deviceInstance, std::span(aux.axes, size_t(std::clamp(aux.axisCount, 0, 32))));
             }
-            if (ready != history.ready) {
-                ++history.readyChanges;
-                std::fprintf(stderr, "Testbed: player=%d ready=%d\\n", player + 1, int(ready));
-            }
-            history.connected = connected;
-            history.instance = instance;
-            history.ready = ready;
-            if (!ready)
-                continue;
-            std::array<float, 7> axes{pad.axes[0], pad.axes[1], pad.axes[2], pad.axes[3],
-                                      pad.axes[4], pad.axes[5], pad.clutch};
-            if (!std::all_of(axes.begin(), axes.end(), [](float value) { return std::isfinite(value); }))
-                continue;
-            for (size_t i = 0; i < axes.size(); ++i) {
-                history.minimum[i] = history.samples == 0 ? axes[i] : std::min(history.minimum[i], axes[i]);
-                history.maximum[i] = history.samples == 0 ? axes[i] : std::max(history.maximum[i], axes[i]);
-            }
-            ++history.samples;
         }
+    }
+
+    void observeController(int player, int role, bool connected, bool ready, uint64_t instance,
+                           std::span<const float> axes) {
+        auto &history = _controllers[player][role];
+        const auto changes = history.changes;
+        const auto readiness = history.readyChanges;
+        history.observe(connected, ready, instance, axes);
+        if (changes != history.changes || readiness != history.readyChanges)
+            std::fprintf(stderr, "Testbed: player=%d role=%d connected=%d instance=%llu ready=%d\\n", player + 1,
+                         role, int(history.connected), static_cast<unsigned long long>(history.instance),
+                         int(history.ready));
     }
 
     void observeEvent(const Event &ev) {
@@ -277,13 +260,16 @@ private:
                      _pauseCount, _pauseWallMs, static_cast<unsigned long long>(_pauseGameMs),
                      static_cast<unsigned long long>(_pauseAudioFrames), int(_paused));
         for (int player = 0; player < 2; ++player) {
-            const auto &history = _controllers[player];
-            std::fprintf(stderr, "Testbed: player=%d connection_changes=%u readiness_changes=%u ready_samples=%u\\n",
-                         player + 1, history.changes, history.readyChanges, history.samples);
-            if (history.samples != 0) {
-                for (size_t i = 0; i < history.minimum.size(); ++i)
-                    std::fprintf(stderr, "Testbed: player=%d axis=%zu min=%.3f max=%.3f\\n", player + 1, i,
-                                 history.minimum[i], history.maximum[i]);
+            for (int role = 0; role < 3; ++role) {
+                const auto &history = _controllers[player][role];
+                std::fprintf(stderr,
+                             "Testbed: player=%d role=%d connection_changes=%u readiness_changes=%u ready_samples=%u\\n",
+                             player + 1, role, history.changes, history.readyChanges, history.samples);
+                if (history.samples != 0) {
+                    for (size_t i = 0; i < history.axisCount; ++i)
+                        std::fprintf(stderr, "Testbed: player=%d role=%d axis=%zu min=%.3f max=%.3f\\n", player + 1,
+                                     role, i, history.minimum[i], history.maximum[i]);
+                }
             }
             GamepadState pad;
             if (!_sys.readGamepad(player, pad)) {
@@ -395,7 +381,7 @@ private:
     unsigned _keyDown = 0, _keyUp = 0, _mouseDown = 0, _mouseUp = 0;
     uint64_t _lastGameFrame = 0;
     double _largestClockGap = 0;
-    std::array<ControllerHistory, 2> _controllers{};
+    std::array<std::array<testbed::ControllerHistory, 3>, 2> _controllers{};
     Clock::time_point _nextSample, _pauseWall;
     uint64_t _pauseGame = 0, _pauseAudio = 0, _pauseGameMs = 0, _pauseAudioFrames = 0;
     double _pauseWallMs = 0;

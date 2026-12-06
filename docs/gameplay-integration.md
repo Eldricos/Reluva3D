@@ -1726,3 +1726,9 @@ The pause handshake records requests and completed handshake intervals
 in wall milliseconds, engine milliseconds and audio callback frames.
 These boundaries include backend suspension and resumption overhead;
 quit while paused may leave an incomplete interval, marked pending.
+
+The same bounded history calculation now covers primary, pedal and shifter
+roles (0, 1 and 2 respectively) for both players. Histories reset on
+connection identity or axis-count changes; nonfinite and oversized samples
+are excluded. Regression tests cover identity changes, suppressed samples,
+range accumulation, resets and frame interval boundaries.

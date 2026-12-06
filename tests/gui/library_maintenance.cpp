@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/save_replace.h"
+#include "engines/testbed/diagnostics.h"
 #include "gui/library_maintenance.h"
 #include "gui/library_layout.h"
 #include "gui/game_metadata.h"
@@ -22,6 +23,39 @@
 namespace {
 using namespace reluva;
 namespace fs = std::filesystem;
+
+void testDiagnosticHistory(const fs::path &) {
+    testbed::ControllerHistory history;
+    const std::array<float, 2> first{-.5f, .25f};
+    const std::array<float, 2> second{.5f, .75f};
+    history.observe(true, false, 1, first);
+    CHECK(history.changes == 1 && history.samples == 0);
+    history.observe(true, true, 1, first);
+    history.observe(true, true, 1, second);
+    CHECK(history.samples == 2 && history.readyChanges == 1);
+    CHECK(history.minimum[0] == -.5f && history.maximum[0] == .5f);
+    CHECK(history.minimum[1] == .25f && history.maximum[1] == .75f);
+    const std::array<float, 2> invalid{0, std::numeric_limits<float>::quiet_NaN()};
+    history.observe(true, true, 1, invalid);
+    CHECK(history.samples == 2);
+    history.observe(false, true, 1, first);
+    CHECK(!history.ready && history.samples == 0 && history.instance == 0);
+    history.observe(true, true, 2, second);
+    CHECK(history.changes == 3 && history.samples == 1);
+    CHECK(history.minimum[0] == .5f);
+    const std::array<float, 33> oversized{};
+    history.observe(true, true, 2, oversized);
+    CHECK(history.samples == 1);
+    history = {};
+    CHECK(history.changes == 0 && history.samples == 0);
+    CHECK(testbed::intervalBucket(0) == 0);
+    CHECK(testbed::intervalBucket(7.999) == 0);
+    CHECK(testbed::intervalBucket(8) == 1);
+    CHECK(testbed::intervalBucket(25) == 2);
+    CHECK(testbed::intervalBucket(100) == 3);
+    CHECK(testbed::intervalBucket(-1) == -1);
+    CHECK(testbed::intervalBucket(std::numeric_limits<double>::infinity()) == -1);
+}
 
 void testLibraryLayout(const fs::path &) {
     const float black[] = {0, 0, 0};
@@ -752,6 +786,7 @@ static const reluva::test::Suite
                {"frame pacing sweep", testPacingSweep},
                {"compiled game metadata", testMetadata},
                {"responsive library geometry", testLibraryLayout},
+               {"Testbed diagnostic histories", testDiagnosticHistory},
                {"responsive layout sweep", testLayoutSweep},
                {"portable install paths", testPortablePaths},
                {"cooperative pause gate", testPauseGate},
