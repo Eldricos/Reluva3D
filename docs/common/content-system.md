@@ -2055,45 +2055,52 @@ inspection remains an explicit limitation, not a claim of preservation.
 
 #### R1 acceptance gate
 
-The preceding implementation checkpoints are historical observations.
-The development ledger (content-identity-progress.md) records the
-current correction, reconciliation and verification evidence.
+R1 is closed by explicit owner decision F8 on 2026-12-05.
+Earlier implementation checkpoints are historical; the development
+ledger (content-identity-progress.md) records the reconciliation,
+corrections, owner dispositions and verification evidence.
 
-- All 48 owner design decisions: recorded and accepted as design.
-- Agreed correction batches: candidate implemented and targeted
-  consistency reviews recorded.
-- Later-package responsibilities: assigned in the ledger.
-- Post-correction audit: all 48 decisions reconciled against selected
-  source, fixture and process evidence, not exhaustive assertion coverage.
-- Functional and mechanical verification: satisfied for 2febdba,
-  CI 47577356466. Linux and Windows each reported zero failures
-  out of 262 CTest entries; Code style and Docs passed.
-- Platform verification: Linux and Windows passed; macOS skipped.
-  Privileged Windows SACL preservation remains unverified.
-- Commit-history compliance: Commits skipped; retained for R7.
-- Residual limitations and skips reviewed by owner: pending.
-- Explicit owner approval to close R1: pending.
+- All 48 design decisions recorded and accepted.
+- Agreed corrections implemented and targeted reviews recorded.
+- All 48 decisions reconciled against selected evidence, not exhaustive
+  assertion coverage.
+- Full-branch mechanical and functional verification passed on
+  1980c8f6211998223403097773b88e94ca4d12b4 in
+  [CI 47606523728](https://github.com/Eldricos/Reluva3D/actions/runs/47606523728).
+  All 21 required jobs passed; Linux and Windows each reported zero
+  failures out of 262 CTest entries.
+- macOS explicitly deferred by owner; privileged Windows SACL
+  preservation remains unverified.
+- Commit-history compliance retained for R7.
+- All seven residual owner dispositions accepted; F8 closure approved.
 
-The verified candidate is 2febdba8c33cf9020ebc1d6e5f7d32756c5148c2.
-[CI 47577356466](https://github.com/Eldricos/Reluva3D/actions/runs/47577356466)
-passed 21 jobs and skipped macOS and Commits. Guarded formatting
-workflow 47577062335 published the inspected layout-only correction
-7d5d4e8. No known functional or mechanical correction remains.
-Post-case fixture cleanup remains best effort with warnings; the
-prior Windows process exception cause is not established.
+Accepted boundaries remain: bounded interruption durability, not
+universal power-loss durability; verified security metadata scope;
+trusted directories and cooperating writers with caller coordination;
+complete supplied protected inventory, with discovery and operation
+containment assigned to R2/R5; shared lifecycle eligibility and evidence,
+with engine authority and runtime enforcement assigned to later work;
+selected decision traceability rather than exhaustive coverage.
+Post-case cleanup remains best effort with warnings; the earlier
+Windows process exception cause is not established.
 
-Final acceptance requires recorded owner dispositions on native
-macOS, verified security metadata scope, bounded durability,
-trusted directories and cooperating writers, protected inventory
-completeness, shared lifecycle authority and selected traceability
-evidence. A disposition cannot turn a skipped check into a pass.
-Universal power-loss durability is not established. Later-package
-and engine obligations remain assigned; no runtime support claim
-follows from shared contract verification.
+#### R2 preparation
 
-R1 remains open pending these dispositions and explicit closure.
-R2 and Phase 2 remain gated. Subsequent source changes require
-their own verification.
+R2 may now be prepared against the accepted R1 baseline. Review existing
+discovery and metadata interfaces before proposing implementation
+decisions. Cover registered source inventory, bounded manifest parsing,
+metadata refresh and classification, game scope, native hints, required
+feature diagnostics and protected source inventory completeness.
+Preserve stable local identities, explicit association and fail-closed
+behavior; do not infer authorization from discovery. Establish synthetic
+fixtures for malformed, missing, inaccessible and ambiguous sources.
+
+Keep effective release, dependency resolution and eligibility in R3,
+authorized resource access in R4, operation containment in R5,
+fingerprints and capability authorization in R6, compliance in R7
+and final Phase 1 acceptance in R8. Phase 2 remains gated.
+R2 preparation is authorized; implementation decisions are to be
+reviewed before changing runtime behavior.
 
 ### Phase 2: integrated manager
 
