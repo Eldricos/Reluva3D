@@ -167,6 +167,21 @@ strip of one (`0x4913c0`):
   Sorting Y Offset` left of it for the others (`0x5512c0`); that times 8,
   plus the layer drawn, the first 0 (`0x4915d2`). A wall cut so lets
   someone stand in front of one end and behind the other.
+- **The layers:** a part's sequence is drawn, then the sequence it
+  names next, and so on, each a layer further on (`0x491776`). The
+  next is the unnamed number after a sequence's `Always Visible`: the
+  index of another among the model's sequences, -1 for none; one that's
+  `Editor Only` is passed over to the one it names (`0x50f810`).
+  Almost every sequence names its own shadow (`Idle` → `Idle Shadow` →
+  -1), so that's how the walls', doors' and characters' shadows are
+  drawn. 640 of the models' 7,392 sequences go elsewhere, in 306
+  models: the Turbo Lifts' `Idle 1` to `Idle 4` (four pieces of the
+  round lift, each sorted by its own offsets, each with its shadow),
+  the Warp Core's `Idle glow` and `Idle glow 2`, consoles' heads and
+  pads, chairs' carpets. The six that reach an `Editor Only` sequence
+  reach editors' handles. Reluva follows them so; a layer of an
+  animated sequence keeps frame for frame with it, one of a still
+  sequence goes by its own clock *(inferred)*.
 - **Ties:** the list's sorted by `qsort` (`0x4a8170`), its comparison
   the key and then, for equal keys, where the picture's drawn across,
   its x (`+0x1c`, set at `0x4915b5`), the left first (`0x4a80e0`);
@@ -1554,9 +1569,10 @@ made; the unit tests drive the map by commands.
   free-range ones aren't drawn. The textured, black and shadow ones not
   on the ground are drawn the same way, each in its place among the
   models.
-- **Models:** each part's model's sequence, its first direction's frames
-  in time, lifted, cut into strips and drawn back to front as above; a
-  part's shadow, body and head together, in its strips; the officers by
+- **Models:** each part's model's sequence and its layers, its first
+  direction's frames in time, lifted, cut into strips and drawn back to
+  front as above, those on the ground under the rest; a part's head
+  over its body, in its strips; the officers by
   where they stand and their body's `Sorting Y`, uncut. Ties drawn as
   they come *(inferred)*.
 - **The camera:** starting at `View Position`, kept on the map as the
@@ -1685,8 +1701,9 @@ Esc back, Enter pressing the button with the focus
 ([menus.md](menus.md#the-programs-keys)); SAVE GAME and LOAD GAME the
 save screens ([menus.md](menus.md#saved-games)).
 
-The map's other characters face their `Facing Angle`, their shadow under
-them and their head over them, as the officers are *(inferred)*.
+The map's other characters face their `Facing Angle`, their shadow (their
+sequence's layer, above) on the ground and their head over them, as the
+officers are *(inferred)*.
 
 The camera's scripts play as the map starts, the view panned by them and
 not by the player meanwhile *(inferred)*. While a step of a manager with

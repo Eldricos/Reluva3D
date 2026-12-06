@@ -11,9 +11,40 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 namespace reluva::stawayteam {
+
+namespace {
+
+// The unnamed number after Always Visible: the index among the model's
+// sequences of the one drawn after this, -1 for none; one that's Editor
+// Only is passed over to the one after it (0x50f810, the six such in the
+// game's models all editors' handles).
+std::string nextInChain(const BinaryObject &model, const TextObject &sequence) {
+    const auto indexAfter = [](const TextObject &o) {
+        bool seen = false;
+        for (const TextField &f : o.fields) {
+            if (f.key == "Always Visible" || f.key == "Load/Always Visible")
+                seen = true;
+            else if (seen && f.key.empty())
+                return std::atol(f.value.c_str());
+        }
+        return -1L;
+    };
+    long at = indexAfter(sequence);
+    // Each step goes further on, so a chain can't come round on itself.
+    for (size_t steps = 0; at >= 0 && size_t(at) < model.sequences.size() && steps < model.sequences.size(); ++steps) {
+        const NamedSequence &s = model.sequences[size_t(at)];
+        if (!s.sequence || s.sequence->object.integer("Editor Only").value_or(0) == 0)
+            return s.name;
+        at = indexAfter(s.sequence->object);
+    }
+    return "";
+}
+
+} // namespace
 
 Error Animation::load(const Archive &data, const std::string &name, const std::string &sequence) {
     if (sequence.empty())
@@ -49,6 +80,7 @@ Error Animation::loadFrom(const Archive &data, const std::string &path, const st
     }
     if (!seq->sequence)
         return Error::fail(path + ": not a sequence");
+    next = nextInChain(object, seq->object);
     fps = float(seq->object.number("Frames Per Second").value_or(15.0));
     onGround = seq->object.integer("Render On Ground").value_or(0) != 0;
     shadow = seq->object.integer("Is Shadow").value_or(0) != 0;

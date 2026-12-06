@@ -41,6 +41,9 @@ struct Animation {
     int sortingY = 0;
     std::vector<Cut> cuts;
     int rotations = 1; // directions, the first facing 0 and the rest turning round evenly
+    // The model's sequence drawn after it, its shadow or another piece of
+    // the same thing (the Turbo Lift's four); empty for none (0x50f810).
+    std::string next;
     // A rotation sequence's frames' movement: a direction's first frame its
     // whole cycle's, each other how far into it that frame is (0x5511d0).
     std::vector<std::array<int32_t, 2>> moves;

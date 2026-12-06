@@ -2078,11 +2078,13 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
         int y = 0;
         int lift = 0; // its Rendering Height
         int shown = 255;
+        int chained = 0; // which of its sequence's chain this is, the sequence itself 0
     };
     struct Piece {
         float key;
-        int part;       // or -1 for an officer, -2 for a particle, -3 for a standing polygon
-        size_t officer; // the officer's, or the standing polygon's part
+        bool ground = false; // a sequence on the ground's, drawn under all the rest (0x49172a)
+        int part;            // or -1 for an officer, -2 for a particle, -3 for a standing polygon
+        size_t officer;      // the officer's, or the standing polygon's part
         int clipLeft;
         int clipRight;
         Look look;
@@ -2138,22 +2140,44 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
         // Beamed in or away, it fades (inferred).
         look.shown = int(std::lround(255.0f * warpShown(i) * deathShown(i)));
         const float sortY = standY + float(modelInfo(p.model).sortingY);
-        const Animation::Picture *picture = body.frame(look.frame, look.direction);
-        if (!picture || body.cuts.empty()) {
-            order.push_back({(sortY + float(body.sortingY)) * 8.0f, int(i), 0, INT_MIN, INT_MAX, look});
-            continue;
-        }
-        // Its strips: from the frame's left to the first cut, between the
-        // cuts, and from the last to its right (0x5518d0).
-        const int frameLeft = -picture->originX;
-        const int frameRight = picture->image.w - picture->originX;
-        for (size_t k = 0; k <= body.cuts.size(); ++k) {
-            const int from = k > 0 ? std::max(frameLeft, body.cuts[k - 1].x) : frameLeft;
-            const int to = k < body.cuts.size() ? std::min(frameRight, body.cuts[k].x) : frameRight;
-            if (from >= to)
+        // The sequence, then those its chain goes on to (its shadow, or the
+        // Turbo Lift's other three pieces and theirs), each the next one
+        // further on in its key, so drawn after those before it where
+        // they'd tie (0x491776, 0x4915d2). An animated sequence's chain
+        // keeps frame for frame with it; a still one's goes by its own
+        // clock (inferred). One coming back round is drawn once round (none
+        // of the game's do).
+        std::string name = look.sequence;
+        std::vector<std::string> seen;
+        for (int chained = 0; !name.empty() && std::find(seen.begin(), seen.end(), name) == seen.end(); ++chained) {
+            seen.push_back(name);
+            const Animation &a = chained == 0 ? body : animation(p.model, name);
+            Look piece = look;
+            piece.body = &a;
+            piece.sequence = name;
+            piece.chained = chained;
+            if (chained > 0 && body.perDirection() <= 1)
+                piece.frame = int(double(now) * double(a.fps) / 1000.0) % 100000;
+            name = a.next;
+            const Animation::Picture *picture = a.frame(piece.frame, piece.direction);
+            if (!picture || a.cuts.empty()) {
+                order.push_back({(sortY + float(a.sortingY)) * 8.0f + float(chained), a.onGround, int(i), 0, INT_MIN,
+                                 INT_MAX, piece});
                 continue;
-            const int offset = k > 0 ? body.cuts[k - 1].sortingY : body.sortingY;
-            order.push_back({(sortY + float(offset)) * 8.0f, int(i), 0, look.x + from, look.x + to, look});
+            }
+            // Its strips: from the frame's left to the first cut, between
+            // the cuts, and from the last to its right (0x5518d0).
+            const int frameLeft = -picture->originX;
+            const int frameRight = picture->image.w - picture->originX;
+            for (size_t k = 0; k <= a.cuts.size(); ++k) {
+                const int from = k > 0 ? std::max(frameLeft, a.cuts[k - 1].x) : frameLeft;
+                const int to = k < a.cuts.size() ? std::min(frameRight, a.cuts[k].x) : frameRight;
+                if (from >= to)
+                    continue;
+                const int offset = k > 0 ? a.cuts[k - 1].sortingY : a.sortingY;
+                order.push_back({(sortY + float(offset)) * 8.0f + float(chained), a.onGround, int(i), 0, piece.x + from,
+                                 piece.x + to, piece});
+            }
         }
     }
     // A standing polygon by its bounds' foot and its YSort, across by its
@@ -2177,17 +2201,17 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
             continue;
         Look at;
         at.x = int(std::lround(x0)) - left;
-        order.push_back({float((std::lround(y1) + p.ySort) * 8), -3, i, INT_MIN, INT_MAX, at});
+        order.push_back({float((std::lround(y1) + p.ySort) * 8), false, -3, i, INT_MIN, INT_MAX, at});
     }
     for (size_t i = 0; i < _officers.size(); ++i) {
         const float sortY = _officers[i].y + float(modelInfo(_team[_officers[i].member].bodyModel).sortingY);
-        order.push_back({sortY * 8.0f, -1, i, INT_MIN, INT_MAX, Look{}});
+        order.push_back({sortY * 8.0f, false, -1, i, INT_MIN, INT_MAX, Look{}});
     }
     for (const ParticleDrawn &d : particlesDrawn()) {
         Look at;
         at.x = d.x - left;
         at.y = d.y - top;
-        order.push_back({d.key, -2, 0, INT_MIN, INT_MAX, at, d.picture});
+        order.push_back({d.key, false, -2, 0, INT_MIN, INT_MAX, at, d.picture});
     }
     // Equal keys by where they're drawn across, the left first (0x4a80e0,
     // the x at 0x4915b5); equal both, as they come (inferred: the program's
@@ -2196,6 +2220,8 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
         return p.part == -1 ? int(std::lround(_officers[p.officer].x)) - left : p.look.x;
     };
     std::stable_sort(order.begin(), order.end(), [&](const Piece &a, const Piece &b) {
+        if (a.ground != b.ground)
+            return a.ground;
         return a.key != b.key ? a.key < b.key : across(a) < across(b);
     });
     _drawn.clear();
@@ -2220,10 +2246,9 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
         }
         const MapPart &p = _map.parts[size_t(piece.part)];
         const Look &look = piece.look;
-        // Its shadow under it and its head over it, frame for frame
-        // (inferred: as the officers'); each lifted by its Rendering
-        // Height, but for a sequence on the ground, and a shadow's cast
-        // down and left (0x491444).
+        // Its head over it, frame for frame (inferred: as the officers');
+        // each lifted by its Rendering Height, but for a sequence on the
+        // ground, and a shadow's cast down and left (0x491444).
         const auto place = [&](const Animation &a, int &x, int &y) {
             x = look.x;
             y = look.y;
@@ -2236,11 +2261,11 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
         };
         int x = 0;
         int y = 0;
-        if (look.body->rotations > 1) {
-            const Animation &shadow = animation(p.model, look.sequence + " Shadow");
-            place(shadow, x, y);
-            blitBy(view, shadow.frame(look.frame, look.direction), x, y, 1.0f, look.shown, piece.clipLeft,
+        if (look.body->shadow) {
+            place(*look.body, x, y);
+            blitBy(view, look.body->frame(look.frame, look.direction), x, y, 1.0f, look.shown, piece.clipLeft,
                    piece.clipRight);
+            continue;
         }
         // Kept to pick by: each picture drawn, a strip within its clip.
         const auto drawn = [&](const Animation::Picture *picture, int at, int up) {
@@ -2264,7 +2289,7 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
         }
         place(*look.body, x, y);
         drawn(underWarp(look.body->frame(look.frame, look.direction), effect, amount), x, y);
-        if (!p.overlay.empty()) {
+        if (!p.overlay.empty() && look.chained == 0) {
             const Animation &head = animation(p.overlay, look.sequence);
             place(head, x, y);
             drawn(underWarp(head.frame(look.frame, look.direction), effect, amount), x, y);

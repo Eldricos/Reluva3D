@@ -659,6 +659,50 @@ void testDrawingOrder() {
     CHECK(screen.partAt(130.0f, 100.0f) == -1);
 }
 
+void testChainedSequences() {
+    // A lift whose green sequence goes on to an editor's white handle and
+    // then a blue piece sorted 100 further down (0x50f810): a red crate
+    // standing at 150, lifted 50, covers the green but not the blue; the
+    // handle, drawn last if at all, isn't.
+    const std::string zax = "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tView Position=100.000000,100.000000\n"
+                            "\tTree List=CSortList2D\n\t{\n"
+                            "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tVisible=1\n\t\t\tModel=Things/Lift\n"
+                            "\t\t\tPosition X=100\n\t\t\tPosition Y=100\n\t\t\tCur Sequence=Idle 1\n\t\t}\n"
+                            "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tVisible=1\n\t\t\tModel=Things/Crate\n"
+                            "\t\t\tPosition X=100\n\t\t\tPosition Y=150\n\t\t\tRendering Height=50\n\t\t}\n"
+                            "\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    ModelLook lift;
+    lift.sequence = "Idle 1";
+    lift.colour = 0x07e0;
+    lift.size = 20;
+    lift.pieces = {{"Handle", 200, 0xffff, true}, {"Idle 2", 100, 0x001f, false}};
+    data.files["Cache/Models/Things/Lift.mdl16"] = modelFile("Lift", 1, 1, 0.0f, {}, 0.0f, false, 0.0f, lift);
+    ModelLook crate;
+    crate.colour = 0xf800;
+    crate.size = 40;
+    data.files["Cache/Models/Things/Crate.mdl16"] = modelFile("Crate", 1, 1, 0.0f, {}, 0.0f, false, 0.0f, crate);
+    Animation first;
+    CHECK(!first.load(data, "Things/Lift", "Idle 1") && first.next == "Idle 2");
+    Animation last;
+    CHECK(!last.load(data, "Things/Lift", "Idle 2") && last.next.empty());
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    MapScreen screen(data, rules, map, options, 0);
+    Surface surface;
+    surface.create(200, 200, PixelFormat::kRGBA32);
+    screen.draw(surface, 0);
+    const auto pixel = [&](int x, int y) { return surface.row(y) + x * 4; };
+    CHECK(pixel(100, 100)[2] > 200 && pixel(100, 100)[0] < 50 && pixel(100, 100)[1] < 50);
+    CHECK(pixel(85, 100)[0] > 200 && pixel(85, 100)[1] < 50);
+}
+
 void testStandingPolygons() {
     // A black polygon not on the ground, its foot at 90: over a crate
     // standing at 80, under one standing at 130 lifted 50 (0x54e9a3);
@@ -5453,6 +5497,7 @@ static const reluva::test::Suite
                {"pause when hit", [](const std::filesystem::path &) { testPauseWhenHit(); }},
                {"projectiles", [](const std::filesystem::path &) { testProjectiles(); }},
                {"drawing order", [](const std::filesystem::path &) { testDrawingOrder(); }},
+               {"chained sequences", [](const std::filesystem::path &) { testChainedSequences(); }},
                {"standing polygons", [](const std::filesystem::path &) { testStandingPolygons(); }},
                {"choosing", [](const std::filesystem::path &) { testChoosing(); }},
                {"occupant", [](const std::filesystem::path &) { testOccupant(); }},

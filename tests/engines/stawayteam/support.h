@@ -159,7 +159,16 @@ struct ModelLook {
     float minBounce = 0.0f;
     float bounceFriction = 0.0f;
     float minBounceFriction = 0.0f;
-    std::string sequence = "Idle"; // its one sequence's name
+    std::string sequence = "Idle"; // its first sequence's name
+    // The sequences after it, each drawn after the one before (that one's
+    // index of the next), the last none's (-1).
+    struct Piece {
+        std::string name;
+        int sortingY = 0; // its Sorting Y Offset
+        uint16_t colour = 0;
+        bool editorOnly = false;
+    };
+    std::vector<Piece> pieces;
 };
 
 /** How the game's grenades bounce (their models', "Player Shots/Concussion Grenade"). */
@@ -173,10 +182,10 @@ inline ModelLook grenadeLook() {
 }
 
 /**
- * A .mdl16: a CModel (version 1603) of its thirty properties, with one
- * rotation sequence, "Idle", of `rotations` directions of `frames` frames
- * each (CRotationSequence, version 30575: CSequence's properties, then its
- * own fourteen); its Hit Points `hitPoints`, its Bounds Poly `footprint`,
+ * A .mdl16: a CModel (version 1603) of its thirty properties, with its
+ * look's rotation sequences, each of `rotations` directions of `frames`
+ * frames (CRotationSequence, version 30575: CSequence's properties, then
+ * its own fourteen); its Hit Points `hitPoints`, its Bounds Poly `footprint`,
  * a thrown thing's Explosion Radial Damage `explosionRadius` (needing a
  * clear line, with `needsSight`) and Max Velocity `maxVelocity`.
  */
@@ -198,21 +207,27 @@ inline std::vector<uint8_t> modelFile(const std::string &name, int rotations, in
     for (const auto &[x, y] : footprint)
         w.f32(x).f32(y);
     w.str("").str("");
-    w.i32(1).str("").u8(1).str(look.sequence).u8(0);
+    w.i32(int32_t(1 + look.pieces.size())).str("");
     const int count = rotations * frames;
-    w.object(30575.0f);
-    sequenceProperties(w, count, 10.0f);
-    w.i32(rotations).i32(0).i32(0).u8(0).u8(0).u8(0).u8(0).u8(0).i32(0).f32(0.0f).f32(6.2831855f);
-    w.i32(look.sequenceSortingY).i32(int32_t(look.cuts.size()));
-    for (const auto &[x, sortingY] : look.cuts)
-        w.object(95.0f).i32(x).i32(sortingY);
-    w.i32(0);
-    std::vector<std::vector<uint8_t>> each;
-    for (int i = 0; i < count; ++i)
-        each.push_back(solidFrame(look.size + i, look.size, uint16_t(look.colour + i)));
-    sequenceFrames(w, each);
-    for (int i = 0; i < count; ++i)
-        w.i32(0).i32(0);
+    for (size_t k = 0; k <= look.pieces.size(); ++k) {
+        const ModelLook::Piece *piece = k > 0 ? &look.pieces[k - 1] : nullptr;
+        w.u8(1).str(piece ? piece->name : look.sequence).u8(0);
+        w.object(30575.0f);
+        sequenceProperties(w, count, 10.0f);
+        w.i32(rotations).i32(0).i32(0).u8(0).u8(0).u8(0).u8(piece && piece->editorOnly ? 1 : 0).u8(0);
+        w.i32(k < look.pieces.size() ? int32_t(k + 1) : -1).f32(0.0f).f32(6.2831855f);
+        w.i32(piece ? piece->sortingY : look.sequenceSortingY);
+        w.i32(piece ? 0 : int32_t(look.cuts.size()));
+        for (const auto &[x, sortingY] : piece ? std::vector<std::pair<int, int>>{} : look.cuts)
+            w.object(95.0f).i32(x).i32(sortingY);
+        w.i32(0);
+        std::vector<std::vector<uint8_t>> each;
+        for (int i = 0; i < count; ++i)
+            each.push_back(solidFrame(look.size + i, look.size, uint16_t((piece ? piece->colour : look.colour) + i)));
+        sequenceFrames(w, each);
+        for (int i = 0; i < count; ++i)
+            w.i32(0).i32(0);
+    }
     return w.out;
 }
 
