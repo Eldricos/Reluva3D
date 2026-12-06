@@ -1516,18 +1516,32 @@ void MissionView::runExplorers(Computer &c) {
 }
 
 void MissionView::engage() {
-    // An armed unit with nothing to attack takes the nearest enemy in its
-    // weapons' reach *(guessed: the original's units fight back)*. Not
+    // An armed unit with nothing to attack takes the nearest enemy its
+    // player sees in its weapons' reach (0x42e660, 0x42e070). Not
     // passing over a crowded one: that's the next-target search's
     // (0x433360), not the alert's (0x42e660).
     const std::vector<MapScene::Unit> &units = _scene.units();
+    // What each player sees, worked out once a pass for those that look:
+    // a unit is taken only when its mask of the players seeing it has the
+    // looker's (0x42e09a, its +0xb0).
+    std::map<int, std::vector<bool>> sights;
+    auto sees = [&](int slot, size_t j) {
+        auto [it, fresh] = sights.try_emplace(slot);
+        if (fresh) {
+            it->second.resize(units.size());
+            for (size_t k = 0; k < units.size(); ++k)
+                it->second[k] = seenBy(k, slot);
+        }
+        return bool(it->second[j]);
+    };
     for (size_t i = 0; i < units.size() && i < _targets.size(); ++i) {
-        // One it took up itself, no longer an enemy, is let go and another
-        // looked for, as the alert checks its own each time (0x42e070).
+        // One it took up itself, no longer an enemy or no longer seen, is
+        // let go and another looked for, as the alert checks its own each
+        // time (0x42e070).
         if (_targets[i] >= 0) {
             auto picked = _picked.find(i);
             if (_dead[i] || picked == _picked.end() || picked->second != _targets[i] ||
-                hostileTo(i, size_t(_targets[i])))
+                (hostileTo(i, size_t(_targets[i])) && sees(units[i].slot, size_t(_targets[i]))))
                 continue;
             _targets[i] = -1;
             _picked.erase(picked);
@@ -1556,7 +1570,7 @@ void MissionView::engage() {
                 continue;
             const gfx::Vec3 to = units[j].middle();
             const float d = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
-            if (d <= bestDistance) {
+            if (d <= bestDistance && sees(units[i].slot, j)) {
                 best = int(j);
                 bestDistance = d;
             }

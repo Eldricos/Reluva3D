@@ -378,10 +378,10 @@ these phases start from, is in [formats/install.md](formats/install.md).
    ring of Cerulean Nebula, which takes weapons and shields, with
    crew-draining radiation outside that: the Steamrunners crossed it
    into the clear middle, 650 from Omega and beyond the four
-   starbases' 400. A shell needs no sight of its target in Reluva: the
-   computer's alert takes the nearest in reach, unseen or not (only a
-   hiding nebula or a cloak keeps one out), so whether the original's
-   units fire on what the fog hides is still to check.
+   starbases' 400. The alert takes only a target its player sees
+   (0x42e09a): here one Steamrunner 550 from Omega, with a scan of 500,
+   brings it into sight through the fog's cells of 50, and the run
+   played the same with that rule in.
    Still to do: the run in the original, where the hosted game's
    objectives box didn't answer its OK click.
    A Line in the Sand (finale1.bzn, the finale's second) was won: the

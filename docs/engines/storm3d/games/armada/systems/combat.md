@@ -610,8 +610,11 @@ From the same run's frames and draws:
   as `AlertStatus` (0x424ea0): red, every unit's to start (none of the
   definitions sets `defaultGreenAlert`), takes the nearest enemy in its
   weapons' reach of itself; yellow only one firing at it; green none
-  (0x42e540). The target it took up is checked each time (0x42e070),
-  and one no longer an enemy (0x46a2d0) let go and another looked for:
+  (0x42e540). Only one its player sees counts: the unit's mask of the
+  players seeing it must have the looker's (0x42e09a, its +0xb0), so a
+  shell is never thrown at what the fog hides. The target it took up
+  is checked each time (0x42e070), and one no longer an enemy
+  (0x46a2d0) or no longer seen let go and another looked for:
   without this, Locutus kept the Enterprise the Twilight Hour's escape
   had made a friend, and chased it through the rift into the
   Federation's base. An order to attack works at every level. Yellow or green
