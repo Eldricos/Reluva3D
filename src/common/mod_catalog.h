@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_stack.h"
+#include "common/content_identity.h"
 
 #include <filesystem>
 #include <string>
@@ -38,6 +39,22 @@ struct ModDiscoveryLimits {
 Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out);
 /** Explicit smaller budgets for callers and deterministic boundary tests. */
 Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out, const ModDiscoveryLimits &limits);
+
+/** Fresh observation of one registered installation, not a launch catalog. */
+struct RegisteredModObservation {
+    LocalModRecord record;
+    LocalModFolderState folderState = LocalModFolderState::kUnknown;
+    bool metadataUsable = false;
+    ModInfo observed;
+    std::string packageId;
+    std::string diagnostic;
+};
+
+/** Inspect registered copies without changing registry, associations or selection.
+ * Package IDs may repeat. Unusable rows retain their registered identity.
+ */
+Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<RegisteredModObservation> &out,
+                            const ModDiscoveryLimits &limits = {});
 
 /** Validates a low-to-high priority list of enabled community IDs for a game. */
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
