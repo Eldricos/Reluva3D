@@ -128,16 +128,16 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     return parseIds(fields[{"compatibility", "game_versions"}], mod.releases);
 }
 
-Error inspectFolder(ModInfo &mod) {
+Error inspectFolder(ModInfo &mod, size_t &remaining) {
     std::error_code ec;
     std::filesystem::path manifest;
     std::set<std::string> names;
-    size_t entries = 0;
     std::filesystem::recursive_directory_iterator it(mod.folder, ec);
     const std::filesystem::recursive_directory_iterator end;
     for (; !ec && it != end; it.increment(ec)) {
-        if (++entries > kMaxDiscoveryEntries || it.depth() >= kMaxDiscoveryDepth)
+        if (remaining == 0 || it.depth() >= kMaxDiscoveryDepth)
             return Error::fail("Mod discovery entry or depth limit exceeded");
+        --remaining;
         const auto status = it->symlink_status(ec);
         if (ec)
             break;
@@ -182,11 +182,13 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
     std::vector<ModInfo> mods;
     std::set<std::string> ids;
     std::set<std::string> folders;
+    size_t remaining = kMaxDiscoveryEntries;
     std::filesystem::directory_iterator it(absolute, ec);
     const std::filesystem::directory_iterator end;
     for (; !ec && it != end; it.increment(ec)) {
-        if (++entries > kMaxDiscoveryEntries)
-            return Error::fail("Mod root discovery entry limit exceeded");
+        if (remaining == 0)
+            return Error::fail("Mod discovery entry limit exceeded");
+        --remaining;
         const auto entry = it->symlink_status(ec);
         if (ec)
             break;
@@ -204,7 +206,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
         if (!folders.insert(fs::toLower(mod.name)).second)
             return Error::fail("Case collision in mod folders: " + mod.name);
         mod.id = folderId(mod.name);
-        if (Error e = inspectFolder(mod))
+        if (Error e = inspectFolder(mod, remaining))
             return Error::fail(mod.folder.string() + ": " + e.message);
         if (!validContentId(mod.id))
             return Error::fail("Invalid discovered mod ID: " + mod.id);
