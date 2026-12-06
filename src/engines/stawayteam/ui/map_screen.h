@@ -942,6 +942,9 @@ private:
     /** The middle of model `model`'s Bounds Poly's box, from where it stands: the
      * point the program takes for a part's place (0x4fd4d0). */
     std::pair<float, float> shapeMiddle(const std::string &model) const;
+    /** Where part `part` is as the program takes a part's place (0x4fd4d0):
+     * where it stands and its shape's middle, a polygon's its corners' box. */
+    std::pair<float, float> partMiddle(size_t part) const;
     /** Takes a patrolling Borg home to recharge once its Time to Patrol is out.
      * @return true while it's on its way, its patrol not run. */
     bool goHome(Enemy &e, float seconds);

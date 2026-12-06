@@ -592,10 +592,14 @@ another as the map starts:
 - **Panning** (`0x477560`, `0x4776a0`): from the view's middle to the
   part named `Where To Pan` (found as triggers find theirs, by
   `0x410dd0`: letter case and runs of spaces aside, `0x5dfea0`, so
-  Mission 02's opening finds its `Home` as "home"), over `Time To Pan`
-  seconds, eased in and out, (1 - cos(pi t)) / 2 of the way at t of the
-  time; without `Pan To Position` there at once, though the step still
-  takes its `Time To Pan`.
+  Mission 02's opening finds its `Home` as "home"); to its place as the
+  program takes a part's (`0x4fd4d0`): where it stands, and its shape's
+  box's middle, which for a polygon, its corners on the map and no
+  `Position`, is its corners' box's middle (Mission 02's turbolift
+  tutorial pans to its own trigger polygon by the lift) *(inferred)*;
+  over `Time To Pan` seconds, eased in and out, (1 - cos(pi t)) / 2 of
+  the way at t of the time; without `Pan To Position` there at once,
+  though the step still takes its `Time To Pan`.
 - **Its map** (`0x477575`): one named in `Map Name -- Blank for
   current` (16 steps, in Missions 02, 06, 10 and 15: Mission 02's vent
   movie goes from the Security Deck to the Leyte Gulf Bay and back) is

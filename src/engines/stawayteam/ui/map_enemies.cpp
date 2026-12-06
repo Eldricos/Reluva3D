@@ -542,6 +542,27 @@ bool MapScreen::followRoute(Enemy &e, float seconds, bool running) {
     return true;
 }
 
+std::pair<float, float> MapScreen::partMiddle(size_t part) const {
+    // A polygon has no Position in the maps, its corners where they are on
+    // the map: Mission 02's turbolift tutorial pans to one's middle.
+    const MapPart &p = _map.parts[part];
+    if (p.polygon.empty()) {
+        const auto [mx, my] = shapeMiddle(p.model);
+        return {p.x + mx, p.y + my};
+    }
+    float x0 = p.polygon.front().first;
+    float x1 = x0;
+    float y0 = p.polygon.front().second;
+    float y1 = y0;
+    for (const auto &[x, y] : p.polygon) {
+        x0 = std::min(x0, x);
+        x1 = std::max(x1, x);
+        y0 = std::min(y0, y);
+        y1 = std::max(y1, y);
+    }
+    return {p.x + (x0 + x1) / 2.0f, p.y + (y0 + y1) / 2.0f};
+}
+
 void MapScreen::placeOf(size_t part, float &x, float &y) const {
     const auto enemy = _enemyOfPart.find(part);
     x = enemy != _enemyOfPart.end() ? _enemies[enemy->second].x : _map.parts[part].x;

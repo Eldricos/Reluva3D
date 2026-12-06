@@ -4063,14 +4063,16 @@ void testStandingInTheWay() {
 
 void testScriptsHoldActors() {
     // A script whose manager has Pause Actors, waiting 3 seconds: Ann,
-    // sent off meanwhile, stays where she is till it's over, then goes.
+    // sent off meanwhile, stays where she is till it's over, then goes. The
+    // view goes to the middle of the polygon it names (0x4fd4d0).
     const std::string zax =
         "CLayerSaveData\n{\nWidth=1000\nHeight=1000\nView Position=300.000000,300.000000\n"
         "Custom Map Properties=CStarTrekLayerSaveData\n{\nCamera Script Manager=CCameraScriptManager\n{\n"
         "Pause Game=0\nPause Actors=1\nCamera Script Array=Array\n{\nArray Count=1\n"
         "Array Item=CCameraScript\n{\nWhere To Pan=Spot\nTime To Pan=0\nTime To Wait=3\nPan To Position=0\n}\n}\n}\n}\n"
         "Tree List=CSortList2D\n{\n"
-        "Level Part=CEntityBase\n{\nName=Spot\nVisible=0\nPosition X=300\nPosition Y=300\n}\n"
+        "Level Part=CFreeRangePoly\n{\nName=Spot\nVisible=0\n"
+        "Polygon=550, 250, 650, 250, 650, 350, 550, 350, 550, 250\n}\n"
         "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=300\nPosition Y=300\n}\n}\n}\n";
     MemoryArchive data;
     data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
@@ -4088,6 +4090,7 @@ void testScriptsHoldActors() {
     const MapScreen::Officer &a = screen.officers()[0];
     uint64_t now = 0;
     screen.update(now += 50);
+    CHECK(screen.cameraX() == 600.0f && screen.cameraY() == 300.0f);
     screen.apply(Command::choose(0));
     screen.apply(Command::order(400.0f, 300.0f));
     while (now < 2500)

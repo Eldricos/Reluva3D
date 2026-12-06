@@ -1289,9 +1289,9 @@ void MapScreen::playScripts(float seconds) {
         // pans to "home", its part named "Home" (0x410dd0, 0x5dfea0).
         const std::vector<size_t> where = partsNamed(s.where);
         if (!where.empty()) {
-            const MapPart &p = _map.parts[where.front()];
-            _panDirX = p.x - _cameraX;
-            _panDirY = p.y - _cameraY;
+            const auto [px, py] = partMiddle(where.front());
+            _panDirX = px - _cameraX;
+            _panDirY = py - _cameraY;
             _panDistance = std::hypot(_panDirX, _panDirY);
             if (_panDistance > 0.0f) {
                 _panDirX /= _panDistance;
@@ -1366,8 +1366,10 @@ bool MapScreen::skipScript() {
         return true;
     }
     const std::vector<size_t> where = partsNamed(step.where);
-    if (!where.empty())
-        moveCamera(_map.parts[where.front()].x, _map.parts[where.front()].y);
+    if (!where.empty()) {
+        const auto [px, py] = partMiddle(where.front());
+        moveCamera(px, py);
+    }
     runAction(step.action);
     return true;
 }
