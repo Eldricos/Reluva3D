@@ -47,6 +47,8 @@ struct RegisteredModObservation {
     bool metadataUsable = false;
     ModInfo observed;
     std::string packageId;
+    bool manifestPresent = false;
+    bool packageMismatch = false;
     std::string diagnostic;
     bool operator==(const RegisteredModObservation &) const = default;
 };
