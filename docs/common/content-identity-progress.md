@@ -2471,6 +2471,22 @@ Remaining: directory identity rechecks, explicit metadata provenance,
 package mismatch/refresh policy, manifest encoding and required features,
 protected inventory integration. Discovery does not authorize launch.
 
+### R2.2/R2.3 observed package provenance
+
+ce00111 and c830913 add manifestPresent and packageMismatch to
+registered observations. Successful inspection compares the observed
+optional package ID with the persisted optional ID, including removal
+of a previously declared package. A mismatch is evidence requiring
+reconciliation, not automatic mutation or launch authorization.
+manifestPresent indicates a manifest reached the parser, not proof
+of absence when folder inspection failed. packageMismatch is meaningful
+only when metadataUsable is true. 4aafb45 extends the registered fixture
+with changed and removed manifests and unchanged registry checks.
+
+Remaining: physical directory identity consistency, explicit refresh
+integration, encoding/required features, native classification and
+protected roots. Combined CI not verified.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
