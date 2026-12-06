@@ -70,7 +70,9 @@ void testCatalog(const std::filesystem::path &tmp) {
     for (const auto *invalidManifest : {
              "[mod]\nschema=1\nrequired_features=future\n",
              "[mod]\nschema=1\n[extension]\nrequired_features=future\n",
-             "[mod]\nschema=1\n[MOD]\nname=duplicate\n"}) {
+             "[mod]\nschema=1\n[MOD]\nname=duplicate\n",
+             "[mod]\nschema=1\n[compatibility]\nengine=../bad\n",
+             "[mod]\nschema=1\n[compatibility]\ngame=bad/game\n"}) {
         std::ofstream(root / "Patch" / "Reluva.Mod.INI") << invalidManifest;
         CHECK(discoverMods(root, mods));
         CHECK(mods == previous);

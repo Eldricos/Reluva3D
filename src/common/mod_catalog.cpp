@@ -26,8 +26,8 @@ std::string trim(std::string_view value) {
     return std::string(value.substr(first, value.find_last_not_of(" \t\r") - first + 1));
 }
 
-std::string utf8FolderName(const std::filesystem::path &folder) {
-    const auto name = folder.filename().u8string();
+std::string utf8Path(const std::filesystem::path &path) {
+    const auto name = path.u8string();
     return std::string(name.begin(), name.end());
 }
 
@@ -160,6 +160,8 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     mod.description = fields[{"mod", "description"}];
     mod.engine = fields[{"compatibility", "engine"}];
     mod.game = fields[{"compatibility", "game"}];
+    if ((!mod.engine.empty() && !validContentId(mod.engine)) || (!mod.game.empty() && !validContentId(mod.game)))
+        return Error::fail("Invalid manifest compatibility identity");
     const auto type = fields[{"mod", "type"}];
     if (type == "native")
         mod.kind = ContentKind::kNativeMod;
@@ -193,9 +195,9 @@ Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhaust
             break;
         if (!plainContentEntry(it->path(), status) ||
             (!std::filesystem::is_directory(status) && !std::filesystem::is_regular_file(status)))
-            return Error::fail("Unsupported entry: " + it->path().string());
+            return Error::fail("Unsupported entry: " + utf8Path(it->path()));
         if (std::filesystem::is_regular_file(status) && !plainContentFile(it->path(), status))
-            return Error::fail("Unsafe linked mod file: " + it->path().string());
+            return Error::fail("Unsafe linked mod file: " + utf8Path(it->path()));
         const auto relativeBytes = it->path().lexically_relative(mod.folder).generic_u8string();
         const std::string relative(relativeBytes.begin(), relativeBytes.end());
         if (!validManifestUtf8(relative) || !validContentName(relative) || relative.find('\\') != std::string::npos)
@@ -235,10 +237,10 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
         return Error::success();
     }
     if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(root, status))
-        return Error::fail("Invalid mod root: " + root.string());
+        return Error::fail("Invalid mod root: " + utf8Path(root));
     const auto absolute = std::filesystem::canonical(root, ec);
     if (ec)
-        return Error::fail("Cannot resolve mod root: " + root.string());
+        return Error::fail("Cannot resolve mod root: " + utf8Path(root));
     std::vector<ModInfo> mods;
     std::set<std::string> ids;
     std::set<std::string> folders;
@@ -253,12 +255,12 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
         if (ec)
             break;
         if (!plainContentEntry(it->path(), entry))
-            return Error::fail("Symlink in mod root: " + it->path().string());
+            return Error::fail("Symlink in mod root: " + utf8Path(it->path()));
         if (!std::filesystem::is_directory(entry))
             continue;
         ModInfo mod;
         mod.folder = it->path();
-        mod.name = utf8FolderName(mod.folder);
+        mod.name = utf8Path(mod.folder.filename());
         if (mod.name.starts_with("."))
             continue;
         if (!validManifestUtf8(mod.name) || !validContentName(mod.name) || mod.name.find('\\') != std::string::npos)
@@ -269,7 +271,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
         bool exhausted = false;
         bool manifestPresent = false;
         if (Error e = inspectFolder(mod, remaining, limits.depth, exhausted, manifestPresent))
-            return Error::fail(mod.folder.string() + ": " + e.message);
+            return Error::fail(utf8Path(mod.folder) + ": " + e.message);
         if (!validContentId(mod.id))
             return Error::fail("Invalid discovered mod ID: " + mod.id);
         if (!ids.insert(mod.id).second)
@@ -310,7 +312,7 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
         if (row.folderState == LocalModFolderState::kAvailable) {
             ModInfo observed;
             observed.folder = record.folder;
-            observed.name = utf8FolderName(record.folder);
+            observed.name = utf8Path(record.folder.filename());
             if (!validManifestUtf8(observed.name) || !validContentName(observed.name) ||
                 observed.name.find('\\') != std::string::npos) {
                 row.diagnostic = "Unsafe registered mod folder name";
@@ -388,7 +390,7 @@ Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredM
     auto metadata = expected.record.metadata;
     metadata.displayName = expected.observed.name;
     metadata.version = expected.observed.version;
-    metadata.folderName = utf8FolderName(expected.record.folder);
+    metadata.folderName = utf8Path(expected.record.folder.filename());
     if (!expected.nativeName.empty())
         metadata.nativeName = expected.nativeName;
     return registry.reconcileMetadata(expected.record, expected.packageId, metadata, confirmPackageChange);

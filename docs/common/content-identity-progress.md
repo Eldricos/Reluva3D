@@ -2660,6 +2660,21 @@ association mutation exercises unchanged output on refusal. This is
 not thread synchronization; callers must still coordinate registry
 access and classifiers must be read-only in production.
 
+### R2.5 manifest compatibility and diagnostic spelling
+
+Validate nonempty manifest engine and game compatibility identities
+against the existing canonical ID contract, rather than accepting
+malformed identities that can never match a canonical target.
+Empty values remain unrestricted. Add malformed compatibility fixtures.
+Use explicit UTF-8 path spelling in discovery error messages as well
+as folder metadata, avoiding locale-dependent narrow conversion.
+
+Run 47688157577 at 76b8f21 again reported only the four Windows
+storage assertions and style failure. The long-path correction and
+snapshot correction remain queued. No new storage diagnosis is
+available; do not claim the correction passed. Full-branch formatting
+and verification remain required.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
