@@ -463,6 +463,18 @@ int32_t SpGameHost::playerHealth() const {
     return ps ? int32_t(_cpu->read32(ps + (_jedi ? 0xc4 : kPsHealth))) : 0;
 }
 
+int32_t SpGameHost::playerWeapon() const {
+    // Where both games' saves read it (0x4350f0 in jk2sp.exe).
+    const uint32_t ps = playerState();
+    return ps ? int32_t(_cpu->read32(ps + 0x94)) : 0;
+}
+
+uint32_t SpGameHost::playerWeapons() const {
+    // Where the saves read it: 0xcc in Jedi Outcast (0x4350f0), 0xc4 in Elite Force.
+    const uint32_t ps = playerState();
+    return ps ? _cpu->read32(ps + (_jedi ? 0xcc : 0xc4)) : 0;
+}
+
 void SpGameHost::savePlayer() {
     // As the original's engine before a level change and an autosave: the
     // player's state into cvars the game reads back when the next level

@@ -195,11 +195,17 @@
 @until 77500 1 4
 @nearest gen_room_death -target_counter
 @until 78000 1 4
+# the last of them: in the 1.03 and 1.04 patches two are still
+# standing by now
+@repeat 40
+@nearest gen_room_death -target_counter
+@until +500 1 4
+@end
 # the generator's trigger: its cinematic, about 40 s
 /setviewpos 1620 580 330 270
-@until 79000 32 0
-@until 139000 0 0
+@until +1000 32 0
+@until +60000 0 0
 # the tram
 /setviewpos -582 3968 650 0
-@until 140000 32 0
-@until 170000 0 0
+@until +1000 32 0
+@until +30000 0 0

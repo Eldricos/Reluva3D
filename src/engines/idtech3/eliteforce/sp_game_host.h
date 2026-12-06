@@ -189,6 +189,10 @@ public:
     // The player's state (0 if there's none yet) and health.
     uint32_t playerState() const;
     int32_t playerHealth() const;
+    // The weapon in the player's hand (0 if there's no player yet).
+    int32_t playerWeapon() const;
+    // The weapons the player has, a bit for each (0 if there's no player yet).
+    uint32_t playerWeapons() const;
     static constexpr uint32_t kPsHealth = 0xbc; // stats[STAT_HEALTH]
     void setLevelTime(int32_t ms) { _levelTime = ms; }
     // The area portals' open counts, as Jedi Outcast's saves keep them

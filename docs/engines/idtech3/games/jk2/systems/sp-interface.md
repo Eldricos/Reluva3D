@@ -329,7 +329,10 @@ neither the active force power nor lightning ran.
   off only facing its angle with use held (spawn flags 2 and 4), as the
   tram's is with use; the tour holds use (button 5) facing each
   trigger's angle, and `sp-run -replay tests/engines/idtech3/data/routes/artus_mine.txt`
-  plays that way out to `maptransition artus_detention`. An entity's
+  plays that way out to `maptransition artus_detention`. Since curves
+  are solid as the original's, two of the squad outlast the first 45 s
+  of shooting in the 1.03 and 1.04 patches, so the route keeps on for
+  20 s more. An entity's
   health is the game's field at 0x218 (the most it can have at 0x21c),
   which the tour reads to leave corpses alone. `artus_detention -tour
   16000` plays to `maptransition artus_topside` with nothing more.
@@ -404,11 +407,16 @@ neither the active force power nor lightning ran.
   fights them. `sp-run ns_starpad -tour 5000 -spare lando -spare
   cinematic20_kyle -spare cinematic20_lando -replay
   tests/engines/idtech3/data/routes/ns_starpad.txt -set helpUsObi 1
-  -next` plays it to `maptransition bespin_undercity`. How the hangar
-  fight goes hangs on small things: with curved surfaces as solid as
-  the original's, a tour from 6000 leaves Lando shot dead at 126 s by
-  a Weequay it can't hit (from 7000 or 8000, also lost), while from
-  5000 or 9000 he lives.
+  -next` plays it to `maptransition bespin_undercity`. The tour once
+  held attack through every weapon it asked for, and the game changes
+  weapon only while the one in hand isn't firing, which a swinging
+  saber never stops: from 6000 it kept the saber, swinging at a Weequay
+  96 units off and out of its reach, until the Weequay shot Lando dead
+  at 126 s. The tour now lets attack go until the weapon it asked for
+  is in hand, as a player would; from 5000, 6000 or 9000 it then plays
+  through in 1.02a (from 5000 or 9000 in the 1.03 and 1.04 patches),
+  while from 7000 or 8000 it leaves squads alive in corners it never
+  reaches, and the route doesn't hunt them.
 - **bespin_undercity:** opening the droid's door wakes an R5, whose
   death fails the mission (it's spared). It drives into the exit lift,
   presses the panel, backs up and switches on the lift's trigger; the

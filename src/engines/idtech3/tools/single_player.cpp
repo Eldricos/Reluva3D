@@ -976,6 +976,20 @@ int cmdSpRun(int argc, char **argv) {
         auto nextLine = [&](std::string &out) {
             if (nextGenerated < generated.size()) {
                 out = generated[nextGenerated++];
+                // Attack and alt attack let go while the weapon asked for
+                // isn't in hand, as a player would to change weapon: the game
+                // changes it only once the weapon isn't firing, which a saber
+                // held swinging never is.
+                constexpr int kAttacks = 1 | 128;
+                int time = 0;
+                int buttons = 0;
+                int weapon = 0;
+                if (std::sscanf(out.c_str(), "%d %d %d", &time, &buttons, &weapon) == 3 && (buttons & kAttacks) != 0 &&
+                    weapon > 0 && weapon < 32 && (game.playerWeapons() >> weapon & 1) != 0 && game.playerWeapon() > 0 &&
+                    game.playerWeapon() != weapon) {
+                    const size_t rest = out.find(' ', out.find(' ') + 1);
+                    out = std::to_string(time) + ' ' + std::to_string(buttons & ~kAttacks) + out.substr(rest);
+                }
                 return true;
             }
             generated.clear();
