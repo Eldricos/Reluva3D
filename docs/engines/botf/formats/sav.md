@@ -444,7 +444,7 @@ turn), 92 bytes each:
 | 0x2E | `i16` | its class, by `shiplist.sst`'s number: 6, 28, 51, 71 and 91, the five empires' outposts; 97, the Romulans' starbase |
 | 0x30, 0x34 | `i32` | its sector's row and column |
 | 0x38 | `f64` | its class's build cost: 1,480 for the Federation's |
-| 0x40 | `f64` | not known: 400 a turn after it's built, 400 more each turn to 1,600 (2,000 for two outposts); 6,137.5 for the starbase |
+| 0x40 | `f64` | how much of it is built: 400 more each turn its construction ship works, under construction until it reaches the cost; 1,600 (or 2,000) for those finished, 6,137.5 for the starbase |
 | 0x48 | `i32` | not known: 1, and 2 for the starbase |
 | 0x4C | `i32` | its class's hit points: 127 for the Federation's |
 
@@ -453,12 +453,18 @@ the user's second game *(inferred)*. Worked out from the user's saves
 before and after the Federation built an outpost (December 2026): the
 turn the order is given only the task force's mission changes (5 to 7,
 "build outpost"); four turns later its construction ship is gone, the
-outpost is in `starBaseInfo` and counted in `galInfo`, and its sector
+outpost is in `starBaseInfo`, built (1,600 of 1,480, four turns' 400),
+and counted in `galInfo`, and its sector
 gives its own number, is held by the Federation (0x10's second word 1,
 0x0E's bit) and has scan strength 20 *(inferred)*. Its class, cost and
 hit points are each empire's outpost's in `shiplist.sst` *(inferred)*;
 the cost is the build cost when it was built, for the second game's are
 20 less than `shiplist.sst`'s (the Federation's 1,460) *(seen, not traced)*.
+An outpost is in `starBaseInfo` while it's being built too: the
+Ferengi's has 400 of 1,700 at the twenty-first turn and 1,200 at the
+twenty-third. One Reluva added with 400 shows in the game as an outpost
+just begun (the user, December 2026), so 0x40 is how much is built
+*(inferred)*.
 The galaxy screen draws the player's outposts and counts them in its
 ranges ([systems/galaxy-screen.md](../systems/galaxy-screen.md#the-map)).
 
@@ -661,7 +667,16 @@ treaty states and territory access, an outpost's sector's claims and
 scanning (the game's own holder words at 0x10 aren't read), and the
 construction ship it took. Written so from the saves before, the game's
 treaty and the two empires' words come out as the game wrote them, and
-its outpost too but for 0x40, which had grown to 1,600 by then. A
+its outpost too but for 0x40, which had grown to 1,600 by then.
+
+The game loads saves so written (the user, December 2026), and shows an
+outpost added. A treaty doesn't work so yet: one added (with the two
+empires' words) isn't shown in the game, and one taken out still is.
+The treaty file and `empsInfo` aren't all the game keeps of one: the
+turn it's signed, `result.lst` has the answer to the proposal, the
+Romulans' "Let it be done!", with the proposal's own record (number -1)
+in it *(inferred)*; where the game takes its treaties from on loading
+isn't known yet. A
 system's planets, or a system becoming the player's (whose record has a
 production queue more) isn't written yet, for want of the rest of their
 records.

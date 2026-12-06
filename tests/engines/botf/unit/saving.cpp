@@ -244,7 +244,7 @@ void testOutpostsAndTreaties(const std::filesystem::path &tmp) {
     GameState state;
     CHECK(!GameState::load(tmp / "game0.sav", state));
     SavedGame &g = state.data();
-    // A Romulan outpost in the third sector, and a non-aggression treaty
+    // A Romulan outpost, built, in the last sector, and a non-aggression treaty
     // with the Federation, as the game's are when made.
     SavedOutpost outpost;
     outpost.name = "Outpost";
@@ -252,6 +252,7 @@ void testOutpostsAndTreaties(const std::filesystem::path &tmp) {
     outpost.sector = 5;
     outpost.shipClass = 91;
     outpost.buildCost = 1430;
+    outpost.constructed = 1430;
     outpost.hitPoints = 105;
     g.galaxy.outposts.push_back(outpost);
     SavedTreaty treaty;
@@ -269,7 +270,7 @@ void testOutpostsAndTreaties(const std::filesystem::path &tmp) {
     CHECK(!readSavedGame(tmp / "game1.sav", b));
     CHECK(b.galaxy.outposts.size() == 1 && b.galaxy.outposts[0].shipClass == 91 &&
           b.galaxy.outposts[0].hitPoints == 105);
-    CHECK(b.galaxy.outposts[0].buildCost == 1430 && b.galaxy.outposts[0].unknown40 == 400);
+    CHECK(b.galaxy.outposts[0].buildCost == 1430 && b.galaxy.outposts[0].constructed == 1430);
     CHECK(b.galaxy.sectors[5].starbase == 5 && b.galaxy.sectors[4].starbase == -1);
     CHECK(b.treaties.size() == 1 && b.treaties[0].name == "Federation" && b.treaties[0].duration == 25);
     CHECK(b.nextTreatyNumber == 1 && b.treaties[0].number == 0 && b.treaties[0].endTurn == 47);

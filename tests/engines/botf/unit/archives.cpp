@@ -318,7 +318,7 @@ void testSavedOutposts(const std::filesystem::path &tmp) {
     CHECK(!readSavedOutposts(path, o) && o.size() == 2);
     CHECK(o[0].name == "Outpost" && o[0].owner == 1 && o[0].sector == 20 && o[1].owner == 4 && o[1].sector == 83);
     CHECK(o[0].role == 6 && o[0].shipClass == 28 && o[1].shipClass == 91 && o[0].buildCost == 1480);
-    CHECK(o[0].unknown40 == 1600 && o[0].unknown48 == 1 && o[0].hitPoints == 127);
+    CHECK(o[0].constructed == 1600 && o[0].unknown48 == 1 && o[0].hitPoints == 127);
     // None without the file.
     writeFile(path, makeSave("none", "x", 1));
     CHECK(!readSavedOutposts(path, o) && o.empty());

@@ -132,16 +132,13 @@ struct SavedOutpost {
     int role = 6;         // its class's role, as shiplist.sst's: 6 an outpost, 7 a starbase
     int shipClass = 0;    // its class's shiplist.sst number: 28, the Federation's outpost
     double buildCost = 0; // its class's build cost, as it was when built
-    int hitPoints = 0;    // its class's
     /**
-     * Not known: 400 when built and 400 more each turn after, to 1,600 (or
-     * 2,000); 6,137.5 for the one starbase seen, whose second word is 2
-     * where every outpost's is 1.
+     * How much of it is built: 400 more each turn its construction ship
+     * works; under construction until it reaches buildCost.
      */
-    ///@{
-    double unknown40 = 400;
-    int unknown48 = 1;
-    ///@}
+    double constructed = 0;
+    int hitPoints = 0; // its class's
+    int unknown48 = 1; // a word not known: 1, and 2 for the one starbase seen
 };
 
 /** One square of the galaxy's grid. */

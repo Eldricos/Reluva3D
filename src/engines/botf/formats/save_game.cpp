@@ -587,7 +587,7 @@ Error readSavedOutposts(const std::filesystem::path &path, std::vector<SavedOutp
         o.role = s16(d, at + 0x2C);
         o.shipClass = s16(d, at + 0x2E);
         o.buildCost = readDouble(d, at + 0x38);
-        o.unknown40 = readDouble(d, at + 0x40);
+        o.constructed = readDouble(d, at + 0x40);
         o.unknown48 = s32(d, at + 0x48);
         o.hitPoints = s32(d, at + 0x4C);
         outposts.push_back(std::move(o));

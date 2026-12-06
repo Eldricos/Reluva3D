@@ -245,7 +245,7 @@ Error writeOutposts(const SavedGalaxy &g, SaveFiles &save) {
         put32(out, at + 0x30, o.sector / g.width);
         put32(out, at + 0x34, o.sector % g.width);
         putDouble(out, at + 0x38, o.buildCost);
-        putDouble(out, at + 0x40, o.unknown40);
+        putDouble(out, at + 0x40, o.constructed);
         put32(out, at + 0x48, o.unknown48);
         put32(out, at + 0x4C, o.hitPoints);
     }
