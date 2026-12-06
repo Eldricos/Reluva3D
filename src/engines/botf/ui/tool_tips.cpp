@@ -55,7 +55,19 @@ void ToolTips::load(Assets &assets) {
         _tips = TextTable();
 }
 
-void ToolTips::draw(Surface &screen, int32_t id, int pointerX, int pointerY) const {
+void ToolTips::point(int32_t id, uint64_t now) {
+    if (id != _pointed) {
+        _pointed = id;
+        _since = now;
+    }
+}
+
+void ToolTips::draw(Surface &screen, int x, int y, uint64_t now) const {
+    if (_pointed && now >= _since + kDelayMillis)
+        drawTip(screen, _pointed, x, y);
+}
+
+void ToolTips::drawTip(Surface &screen, int32_t id, int pointerX, int pointerY) const {
     const TextTable::Entry *tip = _tips.find(uint32_t(id));
     const Font *font = _assets ? _assets->font(kTipFont) : nullptr;
     if (!tip || !font)

@@ -474,6 +474,7 @@ public:
             menu.setTime(_sys.getMillis());
             empires.setTime(_sys.getMillis());
             galaxy.setTime(_sys.getMillis());
+            gameMenu.setTime(_sys.getMillis());
             if ((showing == Showing::kMenu && menu.pulsing()) || (showing == Showing::kEmpires && empires.pulsing()))
                 redraw = true;
             // The galaxy's selected system turns: drawn again at its star's

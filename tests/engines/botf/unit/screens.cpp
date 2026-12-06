@@ -21,6 +21,7 @@
 #include "engines/botf/ui/multiplayer_screen.h"
 #include "engines/botf/ui/options_screen.h"
 #include "engines/botf/ui/setup_screen.h"
+#include "engines/botf/ui/tool_tips.h"
 #include "engines/botf/ui/timers.h"
 #include "image/image.h"
 
@@ -812,12 +813,18 @@ void testGameMenu() {
     CHECK(menu.isOpen() && menu.corner() == std::make_pair(350, 250));
     menu.open(10, 590);
     CHECK(menu.corner() == std::make_pair(0, 500));
-    // The button under the pointer lit (white), the others not (blue); its
-    // tip below and right of the pointer, black in a purple border, the
-    // bottom right corner left as it was.
+    // The button under the pointer lit (white), the others not (blue) at
+    // once; its tip once it's been pointed at 0.7 seconds: below and right
+    // of the pointer, black in a purple border, the bottom right corner
+    // left as it was.
+    menu.setTime(1000);
     CHECK(menu.handle(event(EventType::kMouseMove, 50, 515)) == GameMenu::Choice::kNone);
+    menu.setTime(1000 + ToolTips::kDelayMillis - 1);
     menu.draw(screen);
     CHECK(at(50, 505)[0] == 255 && at(50, 505)[2] == 255 && at(10, 540)[0] == 0 && at(10, 540)[2] == 255);
+    CHECK(at(110, 532)[2] != 181);
+    menu.setTime(1000 + ToolTips::kDelayMillis);
+    menu.draw(screen);
     CHECK(at(54, 532)[0] == 99 && at(54, 532)[1] == 77 && at(54, 532)[2] == 181);
     CHECK(at(56, 534)[0] == 0 && at(56, 534)[3] == 255 && at(110, 532)[2] == 181);
     int right = 54;
@@ -1176,10 +1183,19 @@ void testGalaxyScreen() {
     over.type = EventType::kMouseMove;
     over.mouseX = 660;
     over.mouseY = 440;
+    screen.setTime(5000);
     screen.handle(over);
     s.create(800, 600, PixelFormat::kRGBA32);
     screen.draw(s);
     auto tipBorder = [&] { return colour(800 - 1, 457, 99, 77, 181); };
+    CHECK(!tipBorder());
+    // Moving within the button doesn't start the wait again.
+    over.mouseX = 661;
+    screen.setTime(5300);
+    screen.handle(over);
+    screen.setTime(5000 + ToolTips::kDelayMillis);
+    s.create(800, 600, PixelFormat::kRGBA32);
+    screen.draw(s);
     CHECK(tipBorder());
     screen.hideToolTip();
     s.create(800, 600, PixelFormat::kRGBA32);

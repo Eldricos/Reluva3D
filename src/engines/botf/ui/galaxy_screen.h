@@ -85,7 +85,10 @@ public:
     /** Whether the controls' tool tips are shown (the options' Tool Tips). */
     void setToolTips(bool shown) { _toolTips = shown; }
     /** Hides the tip until the pointer moves again (a menu opened over the screen). */
-    void hideToolTip() { _tipPointer = {-1, -1}; }
+    void hideToolTip() {
+        _tipPointer = {-1, -1};
+        _tips.point(0, 0);
+    }
     /**
      * The widget whose tip the point (x, y) shows, or 0: a button shown,
      * or a box of the system strip shown, with a tip in teachtip.tdb.

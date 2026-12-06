@@ -406,8 +406,10 @@ modes (1027, 1003, 1005, 1004, 1002), the empire's panel's title bar
 arrows (1038, 1039), which aren't shown. The stellar object's strip's
 description box has 1103's id too, and so the population's tip; Reluva
 shows none there *(guessed)*. A tip that would run off the screen is moved
-back onto it *(guessed)*, as the Map button's would off its right edge. That the galaxy screen's controls show
-tips as the game menu's do, and how soon, isn't seen yet.
+back onto it *(guessed)*, as the Map button's would off its right edge.
+A recording of the game (the user's, December 2026) shows Turn's and
+Overlay's tips as the game menu's are, by the pointer, 20 frames (0.67
+seconds) after it comes onto them.
 
 ## In Reluva
 

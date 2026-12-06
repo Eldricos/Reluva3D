@@ -325,8 +325,18 @@ cross:
   17 apart, broken where the tip has its line breaks; the box 6 pixels
   wider than its longest line (a trailing space counted) and 17 high a
   line. Drawn by Reluva, the box and text match the screenshot pixel for
-  pixel *(seen, not traced)*, on one tip, the Federation's. When it
-  appears, and the other empires' colours, aren't known.
+  pixel *(seen, not traced)*, on one tip, the Federation's. The other
+  empires' colours aren't known.
+- **When the tip shows:** 20 to 23 frames after the pointer first comes
+  onto the button, in a recording at 30 frames a second (the user's, of
+  each of the menu's buttons and the galaxy screen's, December 2026): 0.67
+  to 0.77 seconds, whether the pointer then rests or creeps on a pixel or
+  two. Reluva waits 0.7 seconds *(inferred)*. Once, moving the pointer
+  some 11 pixels within a button hid its tip, which 2-pixel moves didn't;
+  Reluva keeps it while the pointer is on the button.
+- **Clicks:** a right click while it's open opens it again there, with no
+  frame between; a left click away from it closes it, and does nothing to
+  what's under it (the map's selection stays): the user's recording.
 
 ### Multiplayer Setup
 
@@ -565,7 +575,6 @@ recording:
 - What `Last.sav` is for.
 - What `es_?icn0`, `es_?0` and `es_?1` are for.
 - How the game picks its text colours.
-- The game menu: how long before a tip appears, the other empires' tip
-  colours, whether a click outside it closes it (Reluva closes it), and
-  whether it opens on the right button's press or release (Reluva: the
-  press).
+- The game menu: the other empires' tip colours; what hides a tip while
+  the pointer stays on its button; and whether the menu opens on the
+  right button's press or release (Reluva: the press).

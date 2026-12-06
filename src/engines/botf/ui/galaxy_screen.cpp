@@ -161,8 +161,10 @@ bool GalaxyScreen::handle(const Event &e) {
     // button and the zoom's in a recording; the others taken alike), but
     // for the lit ones.
     trackPointer(e);
-    if (e.type == EventType::kMouseMove || e.type == EventType::kMouseDown)
+    if (e.type == EventType::kMouseMove || e.type == EventType::kMouseDown) {
         _tipPointer = {e.mouseX, e.mouseY};
+        _tips.point(toolTipAt(e.mouseX, e.mouseY), _now);
+    }
     const int32_t pointedButton = buttonAt(e.mouseX, e.mouseY);
     const bool lit = pointedButton == kMilitary || pointedButton == (_zoom == 1 ? kSmallMap : kLargeMap);
     if (e.type == EventType::kMouseMove || e.type == EventType::kMouseDown)
@@ -252,8 +254,7 @@ void GalaxyScreen::draw(Surface &screen) const {
     drawText(screen, kTurnText, upperAscii(word(lex::kTurn, "Turn")) + " " + std::to_string(game().summary.turn + 1),
              kTurnColor);
     if (_toolTips && _tipPointer.first >= 0)
-        if (const int32_t id = toolTipAt(_tipPointer.first, _tipPointer.second))
-            _tips.draw(screen, id, _tipPointer.first, _tipPointer.second);
+        _tips.draw(screen, _tipPointer.first, _tipPointer.second, _now);
 }
 
 int32_t GalaxyScreen::toolTipAt(int x, int y) const {

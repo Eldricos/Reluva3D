@@ -49,6 +49,7 @@ void GameMenu::open(int x, int y) {
     _pointerX = x;
     _pointerY = y;
     _pointed = buttonAt(x, y);
+    _tips.point(_pointed, _now);
     _open = true;
 }
 
@@ -74,6 +75,7 @@ GameMenu::Choice GameMenu::handle(const Event &event) {
     _pointerX = event.mouseX;
     _pointerY = event.mouseY;
     _pointed = buttonAt(event.mouseX, event.mouseY);
+    _tips.point(_pointed, _now);
     if (event.type != EventType::kMouseDown)
         return Choice::kNone;
     if (event.button == MouseButton::kRight) {
@@ -97,8 +99,8 @@ void GameMenu::draw(Surface &screen) const {
         if (const image::Image *img = file.empty() ? nullptr : _assets.picture(file))
             blitClipped(screen, *img, _x + w.x, _y + w.y, _x + w.x, _y + w.y, w.w, w.h);
     }
-    if (_toolTips && _pointed)
-        _tips.draw(screen, _pointed, _pointerX, _pointerY);
+    if (_toolTips)
+        _tips.draw(screen, _pointerX, _pointerY, _now);
 }
 
 } // namespace reluva::botf

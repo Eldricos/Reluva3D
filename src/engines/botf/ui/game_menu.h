@@ -42,6 +42,8 @@ public:
     Error load(int empire);
     /** Whether the buttons' tool tips are shown (the options' Tool Tips). */
     void setToolTips(bool shown) { _toolTips = shown; }
+    /** The time, in milliseconds, for the tips' delay; the engine's, each frame. */
+    void setTime(uint64_t millis) { _now = millis; }
 
     /** Opens it centred on the point (x, y), kept on the 800x600 screen. */
     void open(int x, int y);
@@ -77,6 +79,7 @@ private:
     int _pointerX = 0;
     int _pointerY = 0;
     int32_t _pointed = 0; // the button under the pointer, or 0
+    uint64_t _now = 0;
 };
 
 } // namespace reluva::botf
