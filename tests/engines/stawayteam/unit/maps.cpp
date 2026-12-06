@@ -1935,6 +1935,62 @@ void testHostage() {
     CHECK(screen.partState(size_t(2)).deleted);
 }
 
+void testReplaceTeam() {
+    // The map's First Load Action makes the team anew: only Bo on it, the
+    // others parts where they stand (Mission 06's Bridge, Marcus Refelian
+    // alone). Asked for once, as the map first goes on.
+    const std::string zax =
+        "CLayerSaveData\n{\nWidth=1000\nHeight=1000\nView Position=500.000000,500.000000\n"
+        "First Load Action=CReplaceTeamAction\n{\nTeam List=Array\n{\nItem Count=1\nTeam Member=Bo\n}\n"
+        "New Spawn Point Name=Bo Spawn Point\nDelete Old Team=0\n}\nTree List=CSortList2D\n{\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=100\nPosition Y=100\n}\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 2\nPosition X=300\nPosition Y=300\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    TeamMember bo;
+    bo.firstName = "Bo";
+    MapScreen screen(data, rules, map, options, 0, {ann, bo});
+    screen.update(50);
+    std::vector<TeamReplacement> asked = screen.takeReplacements();
+    CHECK(asked.size() == 1 && (asked[0].names == std::vector<std::string>{"Bo"}));
+    CHECK(asked[0].spawnPoint == "Bo Spawn Point" && !asked[0].deleteOld);
+    screen.update(100);
+    CHECK(screen.takeReplacements().empty());
+    // What the mission does with it: all off, from the last, then Bo back
+    // where he stood; Ann a part in her place, off the bar.
+    CHECK(screen.officerNamed("bo") == 1 && screen.officerNamed("Cy") < 0);
+    screen.takeOffTeam(1, false);
+    screen.takeOffTeam(0, false);
+    CHECK((screen.progress()->offTeam == std::vector<int>{1, 0}));
+    CHECK(screen.bringBack(1));
+    const auto &officers = screen.officers();
+    CHECK(officers[1].present && officers[1].x == 300.0f && !officers[0].present && officers[0].standIn >= 0);
+    CHECK((screen.progress()->offTeam == std::vector<int>{0}));
+    // Added by name later, Ann's back where her part is (Mission 06's Ivan
+    // Verov); one on the team already, nothing.
+    TextObject add;
+    CHECK(!readTextObject("CAddToTeamAction\n{\nWho To Add=Ann\n}\n", add));
+    screen.runAction(&add);
+    CHECK(officers[0].present && officers[0].standIn < 0 && officers[0].x == 100.0f);
+    CHECK(screen.progress()->offTeam.empty());
+    screen.runAction(&add);
+    CHECK(officers[0].present);
+    // Read back from a save, the map's already had it.
+    MapScreen loaded(data, rules, map, options, 0, {ann, bo});
+    loaded.skipFirstLoad();
+    loaded.update(50);
+    CHECK(loaded.takeReplacements().empty());
+}
+
 void testSlotAction() {
     // Ann with a hypospray chosen, Bo 200 off; the team bar down the left,
     // the view to its right. Over Bo's slot, the hypospray's cursor as over
@@ -5647,6 +5703,7 @@ static const reluva::test::Suite
                {"meld", [](const std::filesystem::path &) { testMeld(); }},
                {"rogue captain", [](const std::filesystem::path &) { testRogueCaptain(); }},
                {"maps", [](const std::filesystem::path &) { testMaps(); }},
+               {"replaceteam", [](const std::filesystem::path &) { testReplaceTeam(); }},
                {"interface", [](const std::filesystem::path &) { testInterface(); }},
                {"warp", [](const std::filesystem::path &) { testWarp(); }},
                {"stop animation", [](const std::filesystem::path &) { testStopAnimation(); }},

@@ -593,6 +593,26 @@ the main menu?" (`0x5bb190`).
   (`Character/Starting Roster`): Data, Worf, Brexen Ijoula, Asunder... It keeps its
   own model and items: the map's Data carries a Phaser Damage Increase,
   where the roster's has a Phaser.
+- **Making the team anew:** `CReplaceTeamAction` (`0x57a620`; Mission
+  06's Bridge) passes its `Team List`, `Delete Old Team` and `New Spawn
+  Point Name` to `0x5c74f0`. That takes every player's character off
+  the team, from the last to the first (`0x5bea30`), and deletes it with
+  `Delete Old Team` (`0x4fe200`). Then it makes the team from the names
+  (`0x5be640`). A character of that name already on the map is used as it
+  stands (`0x4f8360`). Otherwise one is made from the roster (`0x5c23c0`)
+  and put at the spawn point. The first is chosen, saying nothing
+  (`0x5c75f5`). In Mission 06 it leaves Marcus Refelian alone on the bar.
+  T'Andorla, Sheila Thatcher and Matrina Sedik are on Deck 02 by then,
+  and Ivan Verov stays a character walking to Marcus. At the camera
+  script's end (38 s; the footage's 0:43), `CAddToTeamAction` puts Ivan
+  back on the team.
+- **First Load Action:** a map's `First Load Action` (`CLayerSaveData`,
+  `0x63f578`) runs once, the first time it goes on. Mission 06's Bridge,
+  07's Borg Cube, 12 and 13 have a `CMultipleActionsAction` there; 02,
+  03, 04, 08, 15 and 17 have a `CSetNextMissionAction`. Where the program
+  runs it wasn't found. It runs after the team's spawn points have run
+  theirs *(inferred)*: on the Bridge, three of the team are sent to the
+  transporter deck before the team's made anew.
 - **Rescues:** a prisoner is a character with an enemy's AI whose `Valid
   Targets` are none (Mission 01's scientists). The map's actions rescue
   them: in Mission 01, Computer Systems on a panel lowers the force field
@@ -2019,7 +2039,14 @@ a hypospray; used on one (the hypospray, on no officer, goes to a part's
 process), the officer walks over, uses one up (`CUseInventoryItemAction`)
 and adds them back (`CAddToTeamAction` on `$trigger`): the same officer,
 where the part was, the part gone *(inferred: the program keeps the one
-character)*. `CPlayAnimationAction` plays its `Animation` once, then
+character)*. An officer off the team is off every map's team bar. A
+team made anew is made across the mission's maps: everyone is taken off
+on every map, and those named are brought back. Each comes back where
+their part stands on the map that asked, else at its spawn point, and
+their part on another map goes *(inferred)*. One not in the mission yet
+joins from the roster. `CAddToTeamAction` naming an officer off the team
+brings them back where their part is. A map read back from a save
+doesn't run its First Load Action again. `CPlayAnimationAction` plays its `Animation` once, then
 its `End Sequence Name`. A polygon with processes is picked with the
 pointer in it, when no picture's there or the one there has none,
 and an item's range is measured to where it's pointed at; a process run

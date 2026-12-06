@@ -94,6 +94,7 @@ void stateOf(StateIo &s, MissionProgress &progress) {
     s.io(progress.time);
     s.io(progress.discover);
     s.io(progress.discovered);
+    s.io(progress.offTeam);
 }
 
 void stateOf(StateIo &s, TeamMember &m) {
@@ -367,6 +368,7 @@ void MapScreen::state(StateIo &s) {
         s.io(d.trigger);
     });
     s.io(_teamShown);
+    s.io(_firstLoaded);
     s.io(_warpLeft);
     s.io(_warpTime);
     s.io(_warpEffect);

@@ -1389,6 +1389,15 @@ void MapScreen::update(uint64_t now) {
     // The water moves by the game's own clock, whatever's held or paused
     // (0x5f545e, moved on each frame step at 0x4d54b9).
     _waterTime += seconds;
+    // Its First Load Action as it first goes on, after its team's spawn
+    // points have run theirs: Mission 06's Bridge spawns the team, sends
+    // three to the transporter deck, then leaves Marcus Refelian alone on
+    // the team (inferred: where the program runs it wasn't found).
+    if (!_firstLoaded) {
+        _firstLoaded = true;
+        if (_map.object)
+            runAction(_map.object->object("First Load Action"));
+    }
     // Every window over the map holds the game still, its time too: each
     // is counted on the program's holds as it's made and let go as it
     // closes (0x5b9de1, 0x5b9f0e; 0x5b597f).
@@ -2393,8 +2402,9 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
         health.push_back(o.maxHealth > 0.0f ? o.health / o.maxHealth : 1.0f);
     _hud->setHealth(health);
     std::vector<bool> onTeam;
-    for (const Officer &o : _officers)
-        onTeam.push_back(o.standIn < 0);
+    for (size_t i = 0; i < _officers.size(); ++i)
+        onTeam.push_back(std::find(_progress->offTeam.begin(), _progress->offTeam.end(), int(i)) ==
+                         _progress->offTeam.end());
     _hud->setOnTeam(onTeam);
     // The officer the pointer's over in the view, their head lit on the bar.
     const bool inView =

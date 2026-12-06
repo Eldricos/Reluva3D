@@ -54,6 +54,7 @@ struct MissionProgress {
     float time = 0.0f;                   // seconds played
     std::vector<std::string> discover;   // items found, for the next briefing (CDiscoverInventoryNextBriefingAction)
     std::vector<std::string> discovered; // the items found before it, for CIsDiscoveredAction
+    std::vector<int> offTeam;            // the officers off the team, on whichever map: off every map's team bar
 };
 
 /** A mission's progress saved, or read back (Reluva's saves): all but its objectives' file. */
@@ -77,6 +78,16 @@ struct Relocation {
     bool everyMap = false;
     bool chosenOnly = false;
     std::string group;
+};
+
+/**
+ * The team made anew (`CReplaceTeamAction`, 0x5c74f0): every officer, on
+ * every map, taken off it, then those named put back and the first chosen.
+ */
+struct TeamReplacement {
+    std::vector<std::string> names; // the roster's ("Marcus Refelian")
+    std::string spawnPoint;         // where one not on the map that sent it is put
+    bool deleteOld = false;         // whether those taken off leave no one in their place
 };
 
 /**
@@ -634,6 +645,23 @@ public:
     void setActive(bool active) { _active = active; }
     /** The officers its actions have sent to other maps since asked last. */
     std::vector<Relocation> takeRelocations() { return std::exchange(_relocations, {}); }
+    /** The team replacements its actions have asked for since asked last. */
+    std::vector<TeamReplacement> takeReplacements() { return std::exchange(_replacements, {}); }
+    /**
+     * Officer `officer` leaves the team where they stand: a part of the map
+     * in their place, with the AIs given them, unless `gone`.
+     */
+    void takeOffTeam(size_t officer, bool gone);
+    /**
+     * Officer `officer`, off the team, back on it where the part left in
+     * their place stands.
+     * @return false if there's no such part on this map.
+     */
+    bool bringBack(size_t officer);
+    /** The officer the roster names `name` (or whose id it is), or -1. */
+    int officerNamed(const std::string &name) const;
+    /** Its First Load Action counted as run: a map read back from a save. */
+    void skipFirstLoad() { _firstLoaded = true; }
     /** An action to run on another of the mission's maps (`COtherMapAction`), by the instigator here. */
     struct OtherMapAction {
         std::string map;                    // as the action names it ("Mission 02/02 Leyte Gulf Bay.zax")
@@ -1588,6 +1616,8 @@ private:
     int _difficulty = 2;
     bool _active = true;
     std::vector<Relocation> _relocations;
+    std::vector<TeamReplacement> _replacements;
+    bool _firstLoaded = false; // its First Load Action run
     std::vector<OtherMapAction> _otherMapActions;
     bool _detonation = false;
     int _switchTo = -1;

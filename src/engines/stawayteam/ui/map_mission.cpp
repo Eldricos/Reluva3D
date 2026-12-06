@@ -495,6 +495,60 @@ size_t MapScreen::addMember(const TeamMember &member, bool present, float x, flo
     return _officers.size() - 1;
 }
 
+void MapScreen::takeOffTeam(size_t officer, bool gone) {
+    Officer &o = _officers[officer];
+    std::vector<int> &off = _progress->offTeam;
+    if (std::find(off.begin(), off.end(), int(officer)) == off.end())
+        off.push_back(int(officer));
+    if (gone) {
+        depart(officer);
+        return;
+    }
+    const TeamMember &m = _team[o.member];
+    MapPart p;
+    p.name = m.name();
+    p.model = m.bodyModel;
+    p.overlay = m.headModel;
+    p.x = o.x;
+    p.y = o.y;
+    p.angle = float(o.direction) * 2.0f * 3.14159265f / 12.0f; // of the 12 directions
+    p.sequence = "Idle";
+    p.collideable = false;
+    const size_t part = _map.parts.size();
+    _map.parts.push_back(p);
+    _partStates.push_back({true, true, false, false});
+    _byName[lower(p.name)].push_back(part);
+    _standing.push_back(part);
+    depart(officer);
+    o.standIn = int(part);
+    for (const TextObject *ai : o.addedAIs)
+        giveAI(part, ai);
+    o.addedAIs.clear();
+}
+
+bool MapScreen::bringBack(size_t officer) {
+    Officer &o = _officers[officer];
+    if (o.standIn < 0 || size_t(o.standIn) >= _map.parts.size() || _partStates[size_t(o.standIn)].deleted)
+        return false;
+    const auto part = size_t(o.standIn);
+    placeOf(part, o.x, o.y);
+    o.present = true;
+    o.standIn = -1;
+    _partStates[part].deleted = true;
+    std::vector<int> &off = _progress->offTeam;
+    off.erase(std::remove(off.begin(), off.end(), int(officer)), off.end());
+    return true;
+}
+
+int MapScreen::officerNamed(const std::string &name) const {
+    for (size_t i = 0; i < _officers.size(); ++i) {
+        const TeamMember &m = _team[_officers[i].member];
+        if (text::equalsIgnoreCase(m.name(), name) || text::equalsIgnoreCase(m.id, name))
+            return int(i);
+    }
+    return -1;
+}
+
 bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trigger) {
     const std::string &kind = action->className;
     if (kind == "CAddToTeamAction") {
@@ -508,9 +562,13 @@ bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trig
         const std::string name = readText(action, "Who To Add");
         std::vector<size_t> parts;
         const int who = whoNamed(name, instigator, trigger);
-        if (who >= 0)
+        // One of the team's named, back if they're off it (Mission 06's
+        // Ivan Verov, after the team's made anew).
+        if (who >= 0 && (size_t(who) >= _officers.size() || _officers[size_t(who)].standIn < 0))
             return true;
-        if (who <= kEnemyInstigator && size_t(kEnemyInstigator - who) < _enemies.size())
+        if (who >= 0)
+            parts.push_back(size_t(_officers[size_t(who)].standIn));
+        else if (who <= kEnemyInstigator && size_t(kEnemyInstigator - who) < _enemies.size())
             parts.push_back(_enemies[size_t(kEnemyInstigator - who)].part);
         else
             parts = partsNamed(name, trigger);
@@ -522,14 +580,10 @@ bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trig
                 continue;
             // One of the team's, back where their stand-in is.
             bool back = false;
-            for (Officer &o : _officers)
-                if (o.standIn == int(part)) {
-                    placeOf(part, o.x, o.y);
-                    o.present = true;
-                    o.standIn = -1;
-                    _partStates[part].deleted = true;
+            for (size_t i = 0; i < _officers.size(); ++i)
+                if (_officers[i].standIn == int(part) && bringBack(i)) {
                     back = true;
-                    joinedTeam(size_t(&o - _officers.data()));
+                    joinedTeam(i);
                 }
             if (back || p.className != "CEntityStarTrekTeamMember")
                 continue;
@@ -577,29 +631,18 @@ bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trig
         // out by a task and given a process to revive them by, which adds
         // them back (inferred: the program keeps the same character).
         const int who = whoNamed(readText(action, "Who To Remove"), instigator, trigger);
-        if (who >= 0 && size_t(who) < _officers.size() && _officers[size_t(who)].present) {
-            Officer &o = _officers[size_t(who)];
-            const TeamMember &m = _team[o.member];
-            MapPart p;
-            p.name = m.name();
-            p.model = m.bodyModel;
-            p.overlay = m.headModel;
-            p.x = o.x;
-            p.y = o.y;
-            p.angle = float(o.direction) * 2.0f * 3.14159265f / 12.0f; // of the 12 directions
-            p.sequence = "Idle";
-            p.collideable = false;
-            const size_t part = _map.parts.size();
-            _map.parts.push_back(p);
-            _partStates.push_back({true, true, false, false});
-            _byName[lower(p.name)].push_back(part);
-            _standing.push_back(part);
-            depart(size_t(who));
-            o.standIn = int(part);
-            for (const TextObject *ai : o.addedAIs)
-                giveAI(part, ai);
-            o.addedAIs.clear();
-        }
+        if (who >= 0 && size_t(who) < _officers.size() && _officers[size_t(who)].present)
+            takeOffTeam(size_t(who), false);
+    } else if (kind == "CReplaceTeamAction") {
+        // The team made anew, on every map, once the actions running now
+        // have moved whom they move (0x57a620, 0x5c74f0).
+        TeamReplacement r;
+        if (const TextObject *list = action->object("Team List"))
+            for (const TextField *f : list->items())
+                r.names.push_back(f->value);
+        r.spawnPoint = readText(action, "New Spawn Point Name");
+        r.deleteOld = action->integer("Delete Old Team").value_or(0) != 0;
+        _replacements.push_back(std::move(r));
     } else if (kind == "CPauseActorAction" || kind == "CUnpauseActorAction") {
         // An actor held still, and let go (a scientist till they're
         // reached; inferred).

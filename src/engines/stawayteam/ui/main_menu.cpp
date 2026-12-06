@@ -6,6 +6,7 @@
 
 #include "audio/decode.h"
 #include "common/log.h"
+#include "common/text.h"
 #include "engines/stawayteam/game/original_save.h"
 #include "engines/stawayteam/ui/layout.h"
 #include "engines/stawayteam/ui/movies.h"
@@ -579,6 +580,7 @@ void MainMenu::loadOriginal(const SaveGame &save) {
         MapScreen *map = name && !name->empty() ? openMap(*name, true, game.maps[i]) : nullptr;
         if (!map)
             continue;
+        map->skipFirstLoad();
         map->restoreTeam();
         map->restoreUnderway(clock, chosen);
         if (int(i) == game.shownMap || !shown)
@@ -1082,6 +1084,58 @@ void MainMenu::moveOfficers() {
             showMap(to);
             to->moveCamera(lastX, lastY);
         }
+    }
+    // The team made anew: every officer on every map off it, each a part
+    // where they stood unless Delete Old Team, from the last to the first
+    // (0x5c757d); then those named back on it, each where they stand on
+    // this map, else at New Spawn Point Name, a new one as a new officer
+    // there (0x5be640); the first chosen, saying nothing (0x5c75f5).
+    std::vector<std::pair<MapScreen *, TeamReplacement>> replacements;
+    for (auto &[name, map] : _maps)
+        for (TeamReplacement &r : map->takeReplacements())
+            replacements.emplace_back(map.get(), std::move(r));
+    if (_net && !_net->isHost())
+        replacements.clear();
+    for (auto &[sender, r] : replacements) {
+        for (auto &[name, map] : _maps)
+            for (size_t i = map->officers().size(); i-- > 0;)
+                if (map->officers()[i].present)
+                    map->takeOffTeam(i, r.deleteOld);
+        int first = -1;
+        for (const std::string &who : r.names) {
+            int officer = sender->officerNamed(who);
+            if (officer < 0 || !sender->bringBack(size_t(officer))) {
+                float x = 0.0f;
+                float y = 0.0f;
+                size_t at = SIZE_MAX;
+                if (officer < 0) {
+                    std::vector<TeamMember> roster;
+                    (void)loadRoster(_data, roster);
+                    resolveInventories(roster, loadItems(_data), _campaign.discovered);
+                    for (const TeamMember &m : roster)
+                        if (officer < 0 && (text::equalsIgnoreCase(m.name(), who) || text::equalsIgnoreCase(m.id, who)))
+                            officer = int(sender->addMember(m, false, 0.0f, 0.0f));
+                    if (officer < 0)
+                        continue;
+                } else {
+                    // Their part on another map goes (inferred).
+                    for (auto &[name, map] : _maps)
+                        if (map.get() != sender && map->bringBack(size_t(officer)))
+                            map->takeOffTeam(size_t(officer), true);
+                }
+                const MapScreen::Officer state = sender->officers()[size_t(officer)];
+                if (sender->arrivalPlace(size_t(officer), r.spawnPoint, x, y, &at)) {
+                    sender->arrive(size_t(officer), state, x, y);
+                    sender->arrivedAt(size_t(officer), at);
+                }
+                std::vector<int> &off = sender->progress()->offTeam;
+                off.erase(std::remove(off.begin(), off.end(), officer), off.end());
+            }
+            if (first < 0)
+                first = officer;
+        }
+        if (first >= 0)
+            sender->keepChosen(size_t(first), sender->localPlayer());
     }
     // A camera script's step naming another map: the script goes on there,
     // shown (0x4775c6); one that won't open, where it was. A copy that
