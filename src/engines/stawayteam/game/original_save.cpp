@@ -197,6 +197,12 @@ Campaign originalCampaign(const OriginalGame &game, const SaveGame &save, const 
     for (size_t i = 0; i < found.size() && i < items.size(); ++i)
         if (found[i])
             c.discovered.push_back(items[i]);
+    // Rules.txt's banters played, by their places.
+    const std::vector<long> banters = numbers(data.object("Banter Used"));
+    c.banterUsed.clear();
+    for (size_t i = 0; i < banters.size(); ++i)
+        if (banters[i])
+            c.banterUsed.push_back(int(i));
     return c;
 }
 

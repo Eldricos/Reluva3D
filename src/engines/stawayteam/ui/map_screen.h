@@ -56,6 +56,7 @@ struct MissionProgress {
     std::vector<std::string> discovered; // the items found before it, for CIsDiscoveredAction
     std::vector<int> offTeam;            // the officers off the team, on whichever map: off every map's team bar
     std::vector<int> joined;             // those put on the team since it began, in order: at the bar's end
+    std::vector<int> banterUsed;         // Rules.txt's banters played, by their places: each plays once a game
 };
 
 /** A mission's progress saved, or read back (Reluva's saves): all but its objectives' file. */
@@ -626,6 +627,10 @@ public:
     const std::vector<Objective> &objectives() const { return _progress->objectives; }
     /** The items found in missions before, for the maps to ask about. */
     void setDiscovered(std::vector<std::string> items) { _progress->discovered = std::move(items); }
+    /** The banters of Rules.txt the game's played, by their places (`Banter Used`). */
+    void setBanterUsed(std::vector<int> used) { _progress->banterUsed = std::move(used); }
+    /** Whether a screenplay's playing: its lines said one by one (`CAddBanterAction`). */
+    bool screenPlaying() const { return _screenPlay.play != nullptr; }
     /** An objective's words, as the lists show them: its line, with its count. */
     std::string objectiveText(const Objective &o) const;
     /** The mission the triggers have said comes next ("Mission 02/Mission 02"); empty if none. */
@@ -830,8 +835,8 @@ public:
     image::Image viewPicture();
 
 private:
-    // Skip In-game Movie: the camera script playing on to its end; false
-    // if none is.
+    // Skip In-game Movie: the screenplay playing done with, else the camera
+    // script playing on to its end; false if neither is.
     bool skipScript();
     // The player's input as a command, to the sink or applied.
     void issue(const Command &command);
@@ -945,6 +950,20 @@ private:
     int shownH() const { return int(std::lround(float(_viewH) / _zoom)); }
     // The camera's scripts and their actions (0x4776a0).
     void playScripts(float seconds);
+    // Screenplays (map_mission.cpp): whether the roster's `id` is on the
+    // team; whether `play`'s Required Actors are.
+    bool actorOnTeam(const std::string &id) const;
+    bool playable(const TextObject &play) const;
+    // The first of Rules.txt's banters not played and playable, marked
+    // played; nullptr if none (0x446ff0).
+    const TextObject *nextBanter();
+    void playScreenPlay(float seconds);
+    // Time stopped: by the pause button, or a screenplay's hold.
+    bool timeStopped() const { return _paused || _screenPlay.holds; }
+    // Its next line said; false once it has none left.
+    bool nextScreenPlayLine();
+    // It's done: its Finished Action run and the game let go (0x446a60).
+    void endScreenPlay();
     // The enemies (map_enemies.cpp).
     void setupEnemies();
     // Makes the character `part` an enemy, run by `ai` (its CBorgAI).
@@ -996,7 +1015,7 @@ private:
     bool runTeamAction(const TextObject *action, int instigator, int trigger);
     // A part killed: whose rescue or protection fails.
     void partFell(size_t part);
-    // The roster, for characters joining by name.
+    // The roster, for characters joining by name and those screenplays name.
     std::vector<TeamMember> _roster;
     // An enemy's state changed, its actions and transitions run.
     void setState(Enemy &e, const std::string &to);
@@ -1343,6 +1362,17 @@ private:
     // The camera's scripts: the one playing first, panning or waiting.
     std::vector<CameraScript> _scripts;
     std::vector<CameraScript> _scriptMove; // to another map, its first's
+    // The screenplay playing, in the slot the camera's scripts have in the
+    // program (+0xe0, 0x5c3830); one asked for, started as the map next
+    // goes on, as starting it ends what's in the slot.
+    struct ScreenPlay {
+        const TextObject *play = nullptr;
+        int line = -1;         // of its Actor Lines
+        float lineTime = 0.0f; // seconds its line has left at least
+        bool holds = false;    // Pause Game When Run: time stopped while it plays
+    };
+    ScreenPlay _screenPlay;
+    const TextObject *_screenPlayNext = nullptr;
     bool _scriptBegun = false;
     bool _scriptWaiting = false;
     float _panStartX = 0.0f;

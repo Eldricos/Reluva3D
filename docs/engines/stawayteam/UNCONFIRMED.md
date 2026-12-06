@@ -24,7 +24,7 @@ None now.
 - **The original's saves:** the first officer chosen the one shown
   ([systems/menus.md](systems/menus.md#the-originals-saves)).
 - **The original's saves as Reluva writes them:** not yet loaded by the
-  program; the officers' parts, Banter Used's 14 and a queued action's
+  program; the officers' parts, Banter Used's length and a queued action's
   `Item` key as the retail saves have them, the picture's 129x96
   ([systems/menus.md](systems/menus.md#writing-the-originals-saves)).
 - **Skipping a camera script:** the info line cleared, as Reluva reads

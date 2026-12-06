@@ -96,6 +96,7 @@ void stateOf(StateIo &s, MissionProgress &progress) {
     s.io(progress.discovered);
     s.io(progress.offTeam);
     s.io(progress.joined);
+    s.io(progress.banterUsed);
 }
 
 void stateOf(StateIo &s, TeamMember &m) {

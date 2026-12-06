@@ -358,6 +358,7 @@ bool MainMenu::run() {
                         _campaign.toDescribe.push_back(item);
                     for (const std::string &item : foundByScore(loadItems(_data), _campaign))
                         _campaign.toDescribe.push_back(item);
+                    _campaign.banterUsed = progress.banterUsed;
                     _campaign.team.clear();
                     for (const int officer : _mapScreen->barOrder())
                         _campaign.team.push_back(_mapScreen->team()[_mapScreen->officers()[size_t(officer)].member].id);
@@ -599,6 +600,7 @@ void MainMenu::loadOriginal(const SaveGame &save) {
     shown->setObjectives(readMissionObjectives(objectives ? std::shared_ptr<const TextObject>(game.data, objectives)
                                                           : _mission.objectives));
     shown->setDiscovered(_campaign.discovered);
+    shown->setBanterUsed(_campaign.banterUsed);
     shown->progress()->time = float(game.data->number("Mission Time").value_or(save.missionTime));
     showMap(shown);
     if (!_mission.primarySong.empty())
@@ -663,6 +665,7 @@ void MainMenu::writeOriginal(const SaveGame &save) {
     (void)loadRoster(_data, state.roster);
     const std::map<std::string, ItemDefinition> items = loadItems(_data);
     state.campaign = _campaign;
+    state.campaign.banterUsed = _mapScreen->progress()->banterUsed;
     state.mission = mission;
     state.nextMission = _mapScreen->progress()->nextMission;
     state.missionTime = _mapScreen->missionTime();
@@ -690,7 +693,7 @@ void MainMenu::writeOriginal(const SaveGame &save) {
 namespace {
 
 // The version of what gameState writes.
-constexpr int kStateVersion = 9;
+constexpr int kStateVersion = 10;
 
 void stateOf(StateIo &s, Campaign &c) {
     s.io(c.mission);
@@ -700,6 +703,7 @@ void stateOf(StateIo &s, Campaign &c) {
     s.io(c.discovered);
     s.io(c.toDescribe);
     s.io(c.team);
+    s.io(c.banterUsed);
 }
 
 } // namespace
@@ -846,6 +850,7 @@ void MainMenu::startMission(std::vector<TeamMember> team) {
     if (_mapScreen) {
         _mapScreen->setObjectives(readMissionObjectives(_mission.objectives));
         _mapScreen->setDiscovered(_campaign.discovered);
+        _mapScreen->setBanterUsed(_campaign.banterUsed);
     }
     // As the maps start, the mission's Primary Song is queued (0x5c3258).
     if (!_mission.primarySong.empty())

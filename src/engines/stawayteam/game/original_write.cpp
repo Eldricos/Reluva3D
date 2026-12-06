@@ -22,8 +22,8 @@ constexpr uint32_t kCompressedSave = 1001;
 // The picture's size, as the program's own saves have it.
 constexpr int kPictureW = 129;
 constexpr int kPictureH = 96;
-// Each saved game's Banter Used, as both of the program's saves have it
-// (not traced).
+// Banter Used's flags, one for each of Rules.txt's banters, as both of the
+// program's saves have it; it grows as one past them is marked (0x5b49c0).
 constexpr int kBanters = 14;
 
 std::string number(double v) {
@@ -433,9 +433,11 @@ std::unique_ptr<TextObject> originalGameData(const OriginalGameState &state, Obj
         addValue(entity, "Sequence", "Walk");
     }
     addValue(*data, "Game Script", "");
-    TextObject &banter = array(*data, "Banter Used", kBanters);
-    for (int i = 0; i < kBanters; ++i)
-        addValue(banter, "Banter Used", "0");
+    const std::vector<int> &used = state.campaign.banterUsed;
+    const int banters = std::max(kBanters, used.empty() ? 0 : *std::max_element(used.begin(), used.end()) + 1);
+    TextObject &banter = array(*data, "Banter Used", size_t(banters));
+    for (int i = 0; i < banters; ++i)
+        addValue(banter, "Banter Used", std::find(used.begin(), used.end(), i) != used.end() ? "1" : "0");
     addValue(*data, "Simulation Time", number(state.clock));
     addValue(*data, "Score", std::to_string(state.campaign.score));
     return data;

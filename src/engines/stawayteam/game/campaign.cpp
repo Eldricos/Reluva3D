@@ -93,6 +93,8 @@ Error writeSaveGame(const std::filesystem::path &path, const SaveGame &save) {
         out << "to describe=" << item << "\n";
     for (const std::string &id : save.campaign.team)
         out << "team=" << id << "\n";
+    for (const int banter : save.campaign.banterUsed)
+        out << "banter used=" << banter << "\n";
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
     std::ofstream file(path, std::ios::binary);
@@ -165,6 +167,8 @@ Error readSaveGame(const std::filesystem::path &path, SaveGame &out, bool withSt
             out.campaign.toDescribe.push_back(value);
         else if (key == "team")
             out.campaign.team.push_back(value);
+        else if (key == "banter used")
+            out.campaign.banterUsed.push_back(std::atoi(value.c_str()));
     }
     if (out.campaign.mission < 1)
         return Error::fail(path.string() + " has no mission");

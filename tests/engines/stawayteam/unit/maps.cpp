@@ -2000,6 +2000,105 @@ void testReplaceTeam() {
     CHECK(loaded.takeReplacements().empty());
 }
 
+void testScreenPlay() {
+    // Ann ("Ann Bee") and Sheila, whose roster file is "Boa Rand": the
+    // screenplays name the roster's files, not the names shown.
+    const std::string zax = "CLayerSaveData\n{\nWidth=1000\nHeight=1000\nTree List=CSortList2D\n{\n}\n}\n";
+    const std::string rds = ":L1\r\nOne.\r\n:L2\r\nTwo.\r\n:L2z\r\nZed.\r\n:L3\r\nThree.\r\n:Hi\r\nHello.\r\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Levels/Banter.RDS"] = std::vector<uint8_t>(rds.begin(), rds.end());
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    const auto holder = [](const std::string &actor, int must, const std::string &line) {
+        return "Array Item=CActorLineHolder\n{\nActor=" + actor + "\nMust Be On Team=" + std::to_string(must) +
+               "\nScript=Banter\nLine=" + line + "\n}\n";
+    };
+    const auto required = [](const std::string &names) {
+        return "Required Actor=CRequiredActor\n{\nActor=Array\n{\nItem Count=1\n" + names + "}\n}\n";
+    };
+    // Rules.txt's banters: the first needs Cy, who isn't on the team.
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=0,0\nScreen Size=200,200\n}\n"
+                          "Banter=CBanterManager\n{\nScreen Play=Array\n{\nItem Count=2\n"
+                          "Screen Play=CScreenPlay\n{\nRequired Actor=Array\n{\nItem Count=1\n" +
+                              required("Actor=Cy Ode\n") +
+                              "}\nActor Lines=Array\n{\nItem Count=1\nActor Line=CActorLine\n{\nLine=Array\n{\n"
+                              "Array Count=1\n" +
+                              holder("Cy Ode", 1, "Hi") +
+                              "}\n}\n}\n}\n"
+                              "Screen Play=CScreenPlay\n{\nRequired Actor=Array\n{\nItem Count=0\n}\n"
+                              "Actor Lines=Array\n{\nItem Count=1\nActor Line=CActorLine\n{\nLine=Array\n{\n"
+                              "Array Count=1\n" +
+                              holder("Ann Bee", 1, "Hi") + "}\n}\n}\n}\n}\n}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.id = "Ann Bee";
+    ann.firstName = "Ann";
+    TeamMember sheila;
+    sheila.id = "Boa Rand";
+    sheila.firstName = "Sheila";
+    MapScreen screen(data, rules, map, options, 0, {ann, sheila});
+    // Random banter: the first of Rules.txt's not played whose actors are
+    // on the team, once a game; Space ends it.
+    TextObject random;
+    CHECK(!readTextObject("CDoRandomBanter\n{\nPercent Chance=100\n}\n", random));
+    screen.runAction(&random);
+    screen.update(50);
+    CHECK(screen.screenPlaying() && screen.dialogText() == "Hello.");
+    CHECK((screen.progress()->banterUsed == std::vector<int>{1}));
+    CHECK(screen.apply(Command::plain(Command::Kind::kSkip)));
+    CHECK(!screen.screenPlaying() && screen.dialogText().empty());
+    screen.runAction(&random);
+    screen.update(100);
+    CHECK(!screen.screenPlaying());
+    // A screenplay whose actors aren't all on the team plays nothing.
+    const std::string lines = "Actor Lines=Array\n{\nItem Count=3\n"
+                              "Actor Line=CActorLine\n{\nLine=Array\n{\nArray Count=1\n" +
+                              holder("Boa Rand", 1, "L1") +
+                              "}\n}\n"
+                              "Actor Line=CActorLine\n{\nLine=Array\n{\nArray Count=2\n" +
+                              holder("Zed Q", 1, "L2z") + holder("Ann Bee", 1, "L2") +
+                              "}\n}\n"
+                              "Actor Line=CActorLine\n{\nLine=Array\n{\nArray Count=1\n" +
+                              holder("Data", 0, "L3") + "}\n}\n}\n";
+    TextObject missing;
+    CHECK(!readTextObject("CAddBanterAction\n{\nScreen Play=CScreenPlay\n{\nRequired Actor=Array\n{\nItem Count=1\n" +
+                              required("Actor=Zed Q\n") + "}\n" + lines + "}\n}\n",
+                          missing));
+    screen.runAction(&missing);
+    screen.update(150);
+    CHECK(!screen.screenPlaying());
+    // Each line said by the first who may: Sheila, Ann (Zed's not on the
+    // team), then Data, who needn't be. Time's stopped while it plays;
+    // each line stays its dialog's time, then the next. Its Finished
+    // Action runs as it ends.
+    TextObject add;
+    CHECK(!readTextObject("CAddBanterAction\n{\nScreen Play=CScreenPlay\n{\nPause Game When Run=1\n"
+                          "Finished Action=CDisplayMissionFailedScreenAction\n{\nScript=None\n"
+                          "Mission Over Text=None\n}\nRequired Actor=Array\n{\nItem Count=2\n" +
+                              required("Actor=Boa Rand\n") + required("Actor=Zed Q\nActor=Ann Bee\n") + "}\n" + lines +
+                              "}\n}\n",
+                          add));
+    screen.runAction(&add);
+    const float time = screen.progress()->time;
+    uint64_t now = 200;
+    screen.update(now);
+    CHECK(screen.screenPlaying() && screen.dialogText() == "One.");
+    std::vector<std::string> said = {screen.dialogText()};
+    while (screen.screenPlaying() && now < 20000) {
+        screen.update(now += 50);
+        if (!screen.dialogText().empty() && screen.dialogText() != said.back())
+            said.push_back(screen.dialogText());
+    }
+    CHECK((said == std::vector<std::string>{"One.", "Two.", "Three."}));
+    // Time going on only as it ends, in its last frame.
+    CHECK(now > 7000 && now < 8500 && screen.progress()->time - time < 0.06f);
+    drawOnce(screen, now);
+    CHECK(screen.missionOver());
+}
+
 void testSlotAction() {
     // Ann with a hypospray chosen, Bo 200 off; the team bar down the left,
     // the view to its right. Over Bo's slot, the hypospray's cursor as over
@@ -5713,6 +5812,7 @@ static const reluva::test::Suite
                {"rogue captain", [](const std::filesystem::path &) { testRogueCaptain(); }},
                {"maps", [](const std::filesystem::path &) { testMaps(); }},
                {"replaceteam", [](const std::filesystem::path &) { testReplaceTeam(); }},
+               {"screenplay", [](const std::filesystem::path &) { testScreenPlay(); }},
                {"interface", [](const std::filesystem::path &) { testInterface(); }},
                {"warp", [](const std::filesystem::path &) { testWarp(); }},
                {"stop animation", [](const std::filesystem::path &) { testStopAnimation(); }},

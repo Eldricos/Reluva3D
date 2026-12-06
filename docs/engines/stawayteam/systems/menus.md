@@ -845,7 +845,10 @@ one, not yet loaded by the program *(inferred)*:
   but taken out of a list, with an update monitor's entry for such a
   part, as neither retail save has a listener or monitor entry naming
   nothing; `Referenced Objects` lists, in order, every ID referred to.
-- **Banter Used:** 14 zeros, as both retail saves have it.
+- **Banter Used:** a flag for each of Rules.txt's 14 banters, set for
+  those the game has played ([maps.md](maps.md#screenplays-banter)); both
+  retail saves have 14 zeros. They're read back from the original's
+  saves too.
 - **The `.frm16`:** a raw frame ([frm16.md](../formats/frm16.md)) of
   the map, 129x96 as the program's are, made from the screen by the
   nearest pixel.

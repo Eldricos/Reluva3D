@@ -576,6 +576,121 @@ int MapScreen::officerNamed(const std::string &name) const {
     return -1;
 }
 
+bool MapScreen::actorOnTeam(const std::string &id) const {
+    // By the roster's file, as the team's Team Member Info is: "Boa Rand"
+    // is Sheila Thatcher (0x5b4a10), on any of the mission's maps.
+    for (const int officer : barOrder())
+        if (text::equalsIgnoreCase(_team[_officers[size_t(officer)].member].id, id))
+            return true;
+    return false;
+}
+
+bool MapScreen::playable(const TextObject &play) const {
+    // Every Required Actor met, each by one of its names; one with none
+    // isn't (0x4474d9).
+    if (const TextObject *required = play.object("Required Actor"))
+        for (const TextField *field : required->items()) {
+            const TextObject *names = field->object ? field->object->object("Actor") : nullptr;
+            bool met = false;
+            if (names)
+                for (const TextField *name : names->items())
+                    met = met || actorOnTeam(text::trim(name->value));
+            if (!met)
+                return false;
+        }
+    return true;
+}
+
+const TextObject *MapScreen::nextBanter() {
+    const TextObject *manager = _rules.object("Banter");
+    const TextObject *plays = manager ? manager->object("Screen Play") : nullptr;
+    if (!plays)
+        return nullptr;
+    const auto items = plays->items();
+    std::vector<int> &used = _progress->banterUsed;
+    for (size_t i = 0; i < items.size(); ++i) {
+        const TextObject *play = items[i]->object.get();
+        if (!play || std::find(used.begin(), used.end(), int(i)) != used.end() || !playable(*play))
+            continue;
+        used.push_back(int(i));
+        return play;
+    }
+    return nullptr;
+}
+
+void MapScreen::playScreenPlay(float seconds) {
+    if (_screenPlayNext) {
+        // What's in the slot is skipped and ended first: a camera script
+        // as by the skip key, a screenplay with its Finished Action
+        // (0x5c3830).
+        const TextObject *play = std::exchange(_screenPlayNext, nullptr);
+        if (_screenPlay.play)
+            endScreenPlay();
+        if (!_scripts.empty())
+            skipScript();
+        _screenPlay = ScreenPlay{};
+        _screenPlay.play = play;
+        _screenPlay.holds = play->integer("Pause Game When Run").value_or(0) != 0;
+        if (!nextScreenPlayLine()) {
+            endScreenPlay();
+            return;
+        }
+    }
+    if (!_screenPlay.play)
+        return;
+    // Each line said for half a second at least, and till its dialog's
+    // gone, its voice and a quarter second after it (0x4468e0, 0x4468af).
+    _screenPlay.lineTime -= seconds;
+    if (_screenPlay.lineTime <= 0.0f && _dialogText.empty() && !nextScreenPlayLine())
+        endScreenPlay();
+}
+
+bool MapScreen::nextScreenPlayLine() {
+    const TextObject *lines = _screenPlay.play->object("Actor Lines");
+    if (!lines)
+        return false;
+    const auto items = lines->items();
+    // Each line said by the first who can: one who needn't be on the team,
+    // or is; a line none can is passed over (0x4467cd).
+    while (size_t(++_screenPlay.line) < items.size()) {
+        const TextObject *holders =
+            items[size_t(_screenPlay.line)]->object ? items[size_t(_screenPlay.line)]->object->object("Line") : nullptr;
+        if (!holders)
+            continue;
+        for (const TextField *field : holders->items()) {
+            const TextObject *holder = field->object.get();
+            if (!holder)
+                continue;
+            const std::string actor = text::trim(readText(holder, "Actor"));
+            if (holder->integer("Must Be On Team").value_or(0) != 0 && !actorOnTeam(actor))
+                continue;
+            // With the roster's head, and their own recording (0x5e5070,
+            // 0x5c9f3b).
+            if (_roster.empty())
+                (void)loadRoster(_data, _roster);
+            std::string head;
+            std::string voicer;
+            for (const TeamMember &m : _roster)
+                if (text::equalsIgnoreCase(m.id, actor)) {
+                    head = m.headIcon;
+                    voicer = m.name();
+                }
+            showDialog(readText(holder, "Script"), readText(holder, "Line"), head, voicer);
+            _screenPlay.lineTime = 0.5f;
+            return true;
+        }
+    }
+    return false;
+}
+
+void MapScreen::endScreenPlay() {
+    // Its Finished Action run with no instigator (0x446a60), and the game
+    // let go (0x446150).
+    const TextObject *finished = _screenPlay.play ? _screenPlay.play->object("Finished Action") : nullptr;
+    _screenPlay = ScreenPlay{};
+    runAction(finished);
+}
+
 bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trigger) {
     const std::string &kind = action->className;
     if (kind == "CAddToTeamAction") {

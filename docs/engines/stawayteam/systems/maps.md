@@ -338,8 +338,8 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
 
 The map's typed characters go to their own handler (`0x5c8800`), which
 takes them only while the input isn't locked (`+0x60c`), no window over
-the map takes them (`+0x350`, its `+0x68`) and no camera script plays
-(the game's `+0xe0`, `0x5c8862`). By the character, US-layout:
+the map takes them (`+0x350`, its `+0x68`) and no camera script or
+screenplay plays (the slot both play in, the game's `+0xe0`, `0x5c8862`). By the character, US-layout:
 
 - **`1` to `6`:** the officer at that place on the team (`0x50f8f0`). One
   fallen, or chosen by another player, isn't taken (`0x5c67a1`,
@@ -681,6 +681,59 @@ another as the map starts:
   relays and activations of the map's triggers.
 - **The team is hidden** till then: each spawn point's `CSpawnPointAI`
   makes who spawns there invisible (`CMakeVisibleAction`).
+
+### Screenplays (banter)
+
+A `CScreenPlay` is lines said one after another in the info dialog.
+Each has `Required Actor`s, `Actor Lines`, `Pause Game When Run` and a
+`Finished Action`. Two actions play one; both are used on every
+mission's maps.
+
+- **`CAddBanterAction`** (`0x4474c0`) plays its `Screen Play` if every
+  `CRequiredActor` has one of its `Actor`s on the team. One with no
+  names isn't met. Otherwise nothing happens, not even the `Finished
+  Action`. Its instigator isn't used.
+- **`CDoRandomBanter`** (`0x581e20`) draws a number from 0 to 99 and, if
+  it's below `Percent Chance` (15 to 100 in the maps), plays the first of
+  Rules.txt's `Banter` (`CBanterManager`, 14 screenplays, `0x446ff0`)
+  not played yet whose actors are on the team. That one is marked in
+  the game's `Banter Used` flags (`0x5b49c0`), kept with the game's save
+  data across missions, so each plays once a game. Mission 05's player
+  trigger waits 5 s and then has a 50% chance.
+- **Actors are roster files**, matched against each team member's `Team
+  Member Info` on any of the mission's maps (`0x5b4a10`): `Boa Rand` is
+  Sheila Thatcher and `Chad Verax` is Ivan Verov.
+- **Each line** (`CActorLine`) is said by the first of its holders
+  (`CActorLineHolder`) whose `Actor` is on the team, or who has `Must Be
+  On Team` 0 (`0x4467cd`). So Data speaks Mission 07's ending from the
+  ship. A line no one can say is passed over. The line is the holder's
+  `Script` and `Line`, shown with the roster entry's head, in their own
+  recording if they have one, else the levels' voice-over (`0x5c9d80`,
+  `0x5c9f3b`).
+- **Timing:** a line lasts at least half a second (`0x4468af`), and
+  until the dialog's gone: its voice, then a quarter of a second. The
+  next line follows at once (`0x4468e0`).
+- **`Pause Game When Run`** counts a hold on the game's time as the
+  screenplay starts, with Pause Time Activated and the red clock shown
+  (`0x5beeb0`). The hold is let go when the screenplay is deleted
+  (`0x446150`). Mission 07's footage shows its opening banter at
+  `00:00:28` that way: Sheila Thatcher, then T'Andorla.
+- **The slot:** a screenplay plays in the slot the camera's scripts play
+  in (the game's `+0xe0`, `0x5c3830`). Starting either skips and ends
+  what's there, so a banter ends a camera script, and a camera script or
+  another banter ends a banter, running its `Finished Action`.
+- **Ending:** the `Finished Action` runs, with no instigator, as the
+  last line ends, on a skip, or when it's put out of the slot
+  (`0x446a60`). Mission 07's win beams the team out and shows the
+  mission completed from it.
+- **Input:** Skip In-game Movie (Space) ends a screenplay whole: the
+  info line is cleared and the `Finished Action` runs (`0x5bff89`). The
+  number keys and the team bar's slots take nothing while one plays
+  (`0x5c8862`). It doesn't go on under a window (`+0x60c`). The program
+  clears the players' input each frame while the slot is full
+  (`0x510fe0`), but whether clicks on the map are lost wasn't checked.
+- **Saved:** the game's save data has no screenplay, so one playing as
+  a game is saved isn't in it *(inferred)*.
 
 ### A mission's maps
 
@@ -1613,8 +1666,10 @@ shows about half a second after the voice is heard to end, the
 voice-overs' own silent ends being 0.05 to 0.15 seconds); a line of
 plain text, such as "You need a%s %s Officer to do use that.", has 2.5
 seconds added to what's left (`0x5c9e37`). The time doesn't run while
-the voice-over plays or the game's paused, and at none the dialog's put
-away (`0x435f54`).
+the voice-over plays or a window holds the game (the input lock,
+`+0x60c`, `0x5ca120`), and at none the dialog's put away (`0x435f54`).
+With time stopped by Pause Time it runs on, so a screenplay's lines go
+on with time stopped ([screenplays](#screenplays-banter)).
 
 ## In Reluva
 
@@ -2051,7 +2106,13 @@ their part stands on the map that asked, else at its spawn point, and
 their part on another map goes *(inferred)*. One not in the mission yet
 joins from the roster. `CAddToTeamAction` naming an officer off the team
 brings them back where their part is. A map read back from a save
-doesn't run its First Load Action again. `CPlayAnimationAction` plays its `Animation` once, then
+doesn't run its First Load Action again. A screenplay asked for starts
+as the map next goes on, so one asked for by a camera script's step
+doesn't end the script from inside it. It skips the camera's scripts
+playing as the skip key does. A camera script added ends a screenplay
+playing, but one added while another plays still waits its turn, as
+Reluva has always queued them. A screenplay isn't kept in Reluva's
+saves either. The dialog's time runs with time stopped. `CPlayAnimationAction` plays its `Animation` once, then
 its `End Sequence Name`. A polygon with processes is picked with the
 pointer in it, when no picture's there or the one there has none,
 and an item's range is measured to where it's pointed at; a process run

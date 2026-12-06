@@ -1343,6 +1343,16 @@ void MapScreen::playScriptsFirst(std::vector<CameraScript> steps) {
 }
 
 bool MapScreen::skipScript() {
+    // A screenplay in the slot is done with, every line of it: the info
+    // line cleared and its Finished Action run (0x5bff89, 0x446a50).
+    if (_screenPlay.play) {
+        _dialogText.clear();
+        if (_mixer && _dialogVoice != audio::kNoSound)
+            _mixer->stop(_dialogVoice);
+        _dialogVoice = audio::kNoSound;
+        endScreenPlay();
+        return true;
+    }
     // The camera script playing goes to its last step: the view to its
     // place at once and its Destination Action run, those before it passed
     // over, and the script's done (0x5bff89, 0x478280, 0x4782d0). A script
@@ -1404,10 +1414,22 @@ void MapScreen::update(uint64_t now) {
     if (held())
         return;
     // The dialog's typed out while the map takes input, time stopped or
-    // not (0x5b59a8).
+    // not (0x5b59a8); and it goes once its time's out, held only under a
+    // window (0x435f54).
     _dialogTyped += seconds * kDialogTypeSpeed;
+    if (!_dialogText.empty()) {
+        const bool speaking = _mixer && _dialogVoice != audio::kNoSound && _mixer->isPlaying(_dialogVoice);
+        if (!speaking) {
+            _dialogLeft -= seconds;
+            if (_dialogLeft <= 0.0f)
+                _dialogText.clear();
+        }
+    }
+    // A screenplay goes on with time stopped: its own hold stops it
+    // (0x5bff0c).
+    playScreenPlay(seconds);
     // Time stopped, the view can still be moved (inferred).
-    if (_paused) {
+    if (timeStopped()) {
         scroll(seconds);
         return;
     }
@@ -1420,14 +1442,6 @@ void MapScreen::update(uint64_t now) {
     scroll(seconds);
     playScripts(seconds);
     _warpLeft = std::max(0.0f, _warpLeft - seconds);
-    if (!_dialogText.empty()) {
-        const bool speaking = _mixer && _dialogVoice != audio::kNoSound && _mixer->isPlaying(_dialogVoice);
-        if (!speaking) {
-            _dialogLeft -= seconds;
-            if (_dialogLeft <= 0.0f)
-                _dialogText.clear();
-        }
-    }
     // A script whose manager has Pause Actors tells every character on the
     // maps to stop as it starts (a CPauseActorMessage, 0x478246, 0x5ca760)
     // and to go on as it ends (0x4780f5): they neither walk nor act nor
@@ -1557,11 +1571,11 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         // map, with someone chosen: the chosen item used on them, a
         // hypospray healing them (0x5e1f80, 0x5c6640; Mission 15 at 1325).
         const Officer &on = _officers[size_t(hud.slot)];
-        if (on.present && _selected >= 0 && _teamShown && _scripts.empty())
+        if (on.present && _selected >= 0 && _teamShown && _scripts.empty() && !_screenPlay.play)
             issue(Command::actionClick(on.x, on.y));
-    } else if (hud.select >= 0 && _scripts.empty()) {
-        // The slots take no clicks while a camera script plays (0x5c3820,
-        // 0x5e23c8).
+    } else if (hud.select >= 0 && _scripts.empty() && !_screenPlay.play) {
+        // The slots take no clicks while a camera script or screenplay
+        // plays (0x5c3820, 0x5e23c8).
         const Officer &on = _officers[size_t(hud.select)];
         const bool shift = (ev.mods & keymod::kShift) != 0;
         const auto chosen =
@@ -1726,7 +1740,7 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         // back (0x5c891e). Here the keys whose own character is the digit,
         // the top row's on a US layout; not the keypad's.
         if (down && !joystick && !middle && ev.key >= '1' && ev.key <= '6' && playing && _scripts.empty() &&
-            !(ev.mods & keymod::kAlt)) {
+            !_screenPlay.play && !(ev.mods & keymod::kAlt)) {
             const int n = int(ev.key - '1');
             // The officer in that place on the bar (0x5c88d3).
             const std::vector<int> bar = barOrder();
@@ -2393,7 +2407,7 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
     }
     // Time stopped, shown on the view, under the interface (inferred); a
     // hold shows it as the pause button does (0x5beeb0, 0x5ca750).
-    if (_paused || held())
+    if (timeStopped() || held())
         drawPause(screen, now);
     _hud->setMove(_selected >= 0 ? _officers[size_t(_selected)].move : 0);
     std::vector<bool> chosen;
@@ -2411,7 +2425,7 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
     _hud->setHovered(inView && !_hud->mouseOver() ? officerAt(mapX(_mouseX), mapY(_mouseY)) : -1);
     _hud->setMissionTime(missionTime());
     _hud->setListening(_listening);
-    _hud->setPaused(_paused || held());
+    _hud->setPaused(timeStopped() || held());
     if (_selected >= 0) {
         const Officer &chosen = _officers[size_t(_selected)];
         const bool stun = chosen.item >= 0 && chosen.items[size_t(chosen.item)].stun;
