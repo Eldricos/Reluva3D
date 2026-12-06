@@ -2352,6 +2352,15 @@ not accepted or deferred. F8 final closure remains pending.
 The accepted limitations do not change skipped checks into passes
 or waive later-package responsibilities. R1 remains open.
 
+### R1 F5 owner decision
+
+On 2026-12-05 the owner selected option B: attempt native macOS
+verification before R1 closure; defer only if infrastructure
+prevents testing. A native build or test failure is not an
+infrastructure deferral. Record actual run evidence and any
+infrastructure limitation before resolving F5. No native pass
+or deferral is claimed yet. F8 remains pending.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
