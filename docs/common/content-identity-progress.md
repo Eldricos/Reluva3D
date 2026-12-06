@@ -2396,6 +2396,27 @@ R2 preparation begins with a source/interface inventory and decision review: reg
 
 All accepted residual limitations remain in force, including deferred macOS, unverified privileged Windows SACL preservation, bounded durability, cooperating writer assumptions and later engine authority. R7 retains commit-history compliance. The earlier Windows crash cause and cleanup warnings remain unresolved.
 
+### R2.1 bounded provisional discovery
+
+Owner authorized structured R2 work. Governing execution plan e48e073
+defines R2.1-R2.5. Source review covered mod_catalog, content_identity,
+content_limits, content_profile, content_mount, content_stack and
+mod_directory_archive interfaces and the existing catalog fixture.
+
+6744a53 bounds immediate root enumeration and each recursive mod scan
+to 65536 entries, limits relative nesting to 32 components and checks
+canonical discovered IDs. These are provisional per-scan limits, not
+an aggregate catalog work budget or an engine resource budget.
+validContentId checks syntax, not length; a separate identifier length
+policy remains to be decided. 3865a3c adds a depth boundary and
+unchanged-output regression. Entry-count boundary tests and aggregate
+work limits remain open. New CI evidence is pending.
+
+Next: complete bounded discovery and manifest review, then design
+registry-backed per-record observations without changing legacy ID
+semantics. Required-feature vocabulary and metadata encoding policy
+remain open. No runtime authorization or R3 changes.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
