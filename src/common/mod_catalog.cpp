@@ -279,6 +279,25 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
     return Error::success();
 }
 
+Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredModObservation &expected,
+                                   bool confirmPackageChange) {
+    if (!expected.metadataUsable || expected.folderState != LocalModFolderState::kAvailable)
+        return Error::fail("Registered mod metadata is unavailable");
+    std::vector<RegisteredModObservation> current;
+    if (Error e = inspectRegisteredMods(registry, current))
+        return e;
+    const auto it = std::find_if(current.begin(), current.end(), [&](const RegisteredModObservation &row) {
+        return row.record.id == expected.record.id;
+    });
+    if (it == current.end() || *it != expected)
+        return Error::fail("Registered mod observation changed");
+    auto metadata = expected.record.metadata;
+    metadata.displayName = expected.observed.name;
+    metadata.version = expected.observed.version;
+    metadata.folderName = expected.record.folder.filename().string();
+    return registry.reconcileMetadata(expected.record, expected.packageId, metadata, confirmPackageChange);
+}
+
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game) {
     std::map<std::string, const ModInfo *> byId;
