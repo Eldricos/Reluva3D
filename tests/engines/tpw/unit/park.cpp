@@ -1400,16 +1400,16 @@ void testSpecialRides(const std::filesystem::path &tmp) {
     const int q0 = early.place(1110, 0, {"2N"}, true, {2, 2}, 0);
     CHECK(q0 >= 0 && early.awaitsActivation(0) && !early.objects()[0].open);
     // Its hoarding, "F7" over its two cells from (2, 2): their top and
-    // sides boarded, a diagonal at each top corner, an end at each foot.
-    const std::vector<Park::FencePiece> hoarding = early.hoardingPieces(0);
+    // sides boarded, a panel on each edge.
+    const std::vector<Park::Edge> hoarding = early.hoardingEdges(0);
     CHECK(hoarding.size() == 4);
-    int diagonals = 0;
-    int ends = 0;
-    for (const Park::FencePiece &piece : hoarding) {
-        diagonals += piece.model == Park::FenceModel::kDiagonal;
-        ends += piece.model == Park::FenceModel::kEnd;
-    }
-    CHECK(diagonals == 2 && ends == 2);
+    auto boarded = [&](Park::Cell a, Park::Cell b) {
+        return std::any_of(hoarding.begin(), hoarding.end(), [&](const Park::Edge &e) {
+            return e.first.x == a.x && e.first.y == a.y && e.second.x == b.x && e.second.y == b.y;
+        });
+    };
+    CHECK(boarded({2, 3}, {3, 3}) && boarded({3, 3}, {4, 3}));
+    CHECK(boarded({2, 2}, {2, 3}) && boarded({4, 2}, {4, 3}));
     CHECK(early.abilityDiscovered(9) && !early.abilityDiscovered(11));
     CHECK(early.activate(0) == Park::Activation::kUndiscovered);
 
@@ -1472,7 +1472,7 @@ void testSpecialRides(const std::filesystem::path &tmp) {
     again.setParkOpen(true);
     CHECK(again.place(1110, 0, {"2N"}, true, {2, 2}, 0) >= 0 && again.awaitsActivation(0));
     again.setRidesActivated({1110});
-    CHECK(!again.awaitsActivation(0) && again.objects()[0].open && again.hoardingPieces(0).empty());
+    CHECK(!again.awaitsActivation(0) && again.objects()[0].open && again.hoardingEdges(0).empty());
 }
 
 void testAwards(const std::filesystem::path &tmp) {
@@ -1536,41 +1536,6 @@ void testAwards(const std::filesystem::path &tmp) {
     CHECK(park.statisticValue(6) == 3);
 }
 
-// Fences laid in pieces: a square's corners cut across and its sides'
-// straights facing in; a run of three edges between two ends, an end
-// piece to close the odd edge.
-void testFencePieces() {
-    using Edge = Park::Edge;
-    std::vector<Edge> square;
-    for (int i = 0; i < 4; ++i) {
-        square.push_back({{i, 0}, {i + 1, 0}});
-        square.push_back({{i, 4}, {i + 1, 4}});
-        square.push_back({{0, i}, {0, i + 1}});
-        square.push_back({{4, i}, {4, i + 1}});
-    }
-    auto inside = [](const Park::Cell &c) { return c.x >= 0 && c.x < 4 && c.y >= 0 && c.y < 4; };
-    const std::vector<Park::FencePiece> pieces = Park::fencePieces(square, inside);
-    CHECK(pieces.size() == 8);
-    for (const Park::FencePiece &p : pieces) {
-        if (p.at.x == 0 && p.at.y == 0)
-            CHECK(p.model == Park::FenceModel::kDiagonal && p.angle == 0);
-        if (p.at.x == 4 && p.at.y == 4)
-            CHECK(p.model == Park::FenceModel::kDiagonal && p.angle == 180);
-        if (p.at.x == 2 && p.at.y == 0)
-            CHECK(p.model == Park::FenceModel::kStraight && p.angle == 90);
-        if (p.at.x == 0 && p.at.y == 2)
-            CHECK(p.model == Park::FenceModel::kStraight && p.angle == 0);
-        if (p.at.x == 4 && p.at.y == 2)
-            CHECK(p.model == Park::FenceModel::kStraight && p.angle == 180);
-        CHECK(p.look >= 1 && p.look <= 4);
-    }
-    const std::vector<Park::FencePiece> run =
-        Park::fencePieces({{{0, 0}, {1, 0}}, {{1, 0}, {2, 0}}, {{2, 0}, {3, 0}}}, inside);
-    CHECK(run.size() == 3);
-    for (const Park::FencePiece &p : run)
-        CHECK(p.model == Park::FenceModel::kEnd && p.look == 1);
-}
-
 void testLand(const std::filesystem::path &tmp) {
     const std::filesystem::path data = tmp / "game" / "Data";
     writeText(data / "levels" / "Standard.sam", "BankAccountInfo.InitialCash 100000\r\nArrival.MinPeople 0\r\n");
@@ -1608,7 +1573,7 @@ void testLand(const std::filesystem::path &tmp) {
     CHECK(!park.load(files, "levels/science", 0));
     park.setParkOpen(true);
     CHECK(park.missions()[0].boundary.size() == 4 && park.missions()[0].newLand);
-    CHECK(park.fence().empty() && park.fencePieces().empty());
+    CHECK(park.fence().empty());
     CHECK(park.owns({3, 5}) && !park.owns({4, 0}) && park.ground({5, 2}) == Park::Ground::kOutside);
     CHECK(park.place(1209, 0, {"*"}, false, {5, 2}, 0) == Park::kNotPlaced);
     CHECK(park.place(1209, 0, {"*"}, false, {1, 2}, 0) == -1);
@@ -1616,8 +1581,8 @@ void testLand(const std::filesystem::path &tmp) {
     for (int t = 0; t < 3 && park.progress() == 0; ++t)
         park.advance(Park::kDayMillis);
     CHECK(park.progress() == 1 && park.owns({7, 5}) && park.ground({5, 2}) == Park::Ground::kOpen);
-    // Its fence stands in the world's own's place, from by the entrance.
-    CHECK(park.fence().size() == 4 && park.fence()[0].x == 0 && park.fence()[0].y == 0 && !park.fencePieces().empty());
+    // Its fence is the park's edge now, from by the entrance.
+    CHECK(park.fence().size() == 4 && park.fence()[0].x == 0 && park.fence()[0].y == 0);
     CHECK(park.place(1209, 0, {"*"}, false, {5, 2}, 0) == -1);
 
     // A park set up after it has the land from the start.
@@ -1980,7 +1945,6 @@ static const reluva::test::Suite
                                 {"special-rides", [](const std::filesystem::path &tmp) { testSpecialRides(tmp); }},
                                 {"awards", [](const std::filesystem::path &tmp) { testAwards(tmp); }},
                                 {"land", [](const std::filesystem::path &tmp) { testLand(tmp); }},
-                                {"fence-pieces", [](const std::filesystem::path &) { testFencePieces(); }},
                                 {"tracks", [](const std::filesystem::path &tmp) { testTracks(tmp); }},
                                 {"ride-extras", [](const std::filesystem::path &tmp) { testRideExtras(tmp); }},
                                 {"saving", [](const std::filesystem::path &tmp) { testSaving(tmp); }},

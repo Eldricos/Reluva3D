@@ -204,9 +204,7 @@ Error LoadedWorld::load(const SearchSet &files, const std::string &folder) {
         return err;
     const std::vector<Model::Mesh> &meshes = surroundings.model.meshes();
     for (size_t i = 0; i < meshes.size(); ++i)
-        if (meshes[i].name.rfind("basic hoard", 0) == 0)
-            fenceMeshes.push_back(i);
-        else if (meshes[i].name == "signpost")
+        if (meshes[i].name == "signpost")
             billboard = placedBox(meshes[i]);
 
     std::vector<uint8_t> data;
@@ -245,16 +243,7 @@ void drawWorld(Surface &screen, soft3d::Rasterizer &rasterizer, const LoadedWorl
         light = soft3d::normalize(toViewerWorld(world.sky.light));
     }
     rasterizer.begin(screen);
-    if (view.fence || world.fenceMeshes.empty()) {
-        drawMeshes(rasterizer, camera, world.surroundings, view.textured, light);
-    } else {
-        // The fence's meshes folded to nothing.
-        std::vector<gfx::Mat4> transforms = meshTransforms(world.surroundings, -1, 0);
-        for (size_t i : world.fenceMeshes)
-            if (i < transforms.size())
-                transforms[i] = gfx::Mat4{};
-        drawMeshes(rasterizer, camera, world.surroundings, view.textured, light, &transforms);
-    }
+    drawMeshes(rasterizer, camera, world.surroundings, view.textured, light);
     if (view.ground && world.hasLand && world.ground.w > 0)
         drawGround(rasterizer, camera, world, light);
     if (view.objects && world.hasObjects)

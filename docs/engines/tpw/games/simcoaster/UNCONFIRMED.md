@@ -211,13 +211,13 @@ None yet.
   ([tracks.md](systems/tracks.md)). A recording of a track being laid
   would settle most of it.
 
-- **Fences and hoardings**: how the game lays a fence's pieces, which
-  look where and which way they face, and that the world's own fence
-  goes once a mission's comes; that the billboard outside the gates is
-  the world's `signpost` and goes to the next world open
-  ([hoardings.md](formats/hoardings.md),
-  [park-windows.md](systems/park-windows.md#the-overview-map)). The game
-  played past Operation Expand! would settle it.
+- **Fences and hoardings**: what the hoardings' pieces (`ho_fos1` and
+  the rest) are for, when other objects' hoardings stand and with which
+  `miscmesh` picture, and the panels' exact size; that the billboard
+  outside the gates is the world's `signpost` and goes to the next world
+  open ([hoardings.md](formats/hoardings.md),
+  [park-windows.md](systems/park-windows.md#the-overview-map)). A
+  recording of a shop being built or upgraded would settle some of it.
 
 - **Missions**: how long an obstacle's staff work at it, what clearing
   costs, what training teaches with no ability picked, and the staff numbering

@@ -334,12 +334,9 @@ const std::array<std::pair<Park::QueueModel, const char *>, 7> kQueueModels{{
     {Park::QueueModel::kJoinBendEast, "quebin2.MD2"},
     {Park::QueueModel::kDeadEnd, "quedead.MD2"},
 }};
-// The hoardings' models, each in so many looks: `ho_fos1.md2` to 4.
-const std::array<std::tuple<Park::FenceModel, const char *, int>, 3> kFenceModels{{
-    {Park::FenceModel::kStraight, "ho_fos", 4},
-    {Park::FenceModel::kDiagonal, "ho_fob", 4},
-    {Park::FenceModel::kEnd, "ho_end", 1},
-}};
+// A hoarding's panel stands a cell tall on its edge (second recording,
+// ch008 0:20-0:30, the log mill's).
+constexpr float kPanelHeight = Park::kCellUnits;
 
 // Bumper.WhichTrackType's: a go-kart track, a water track.
 constexpr int kKartTrack = 1;
@@ -354,9 +351,6 @@ constexpr float kBoatUnitsPerSecond = 12;
 constexpr float kKartLift = 5;
 constexpr float kBoatLift = 2.8f;
 
-int fenceKey(Park::FenceModel model, int look) {
-    return int(model) * 8 + look;
-}
 constexpr float kRadiansPerDegree = 3.14159265f / 180;
 // How far path lies over the ground, in units, and objects' models (their
 // bases flat at 0, as the ground) over the path.
@@ -684,13 +678,8 @@ void ParkScreen::loadObjects(const SearchSet &files, const Park &park) {
         if (!model.load(files, prefix + "queue/" + file))
             _queueModels.emplace(int(piece), std::move(model));
     }
-    _fenceModels.clear();
-    for (const auto &[piece, stem, looks] : kFenceModels)
-        for (int look = 1; look <= looks; ++look) {
-            LoadedModel model;
-            if (!model.load(files, prefix + "hoarding/" + stem + std::to_string(look) + ".md2"))
-                _fenceModels.emplace(fenceKey(piece, look), std::move(model));
-        }
+    _closedPanel = {};
+    loadPicture(files, prefix + "miscmesh/textures/Closed.fsh", _closedPanel);
 }
 
 std::string ParkScreen::parkName(const Park &park) const {
@@ -1081,16 +1070,22 @@ void ParkScreen::drawObjects(soft3d::Rasterizer &rasterizer, const soft3d::Orbit
         const std::vector<TexCoords> texCoords = meshTexCoords(*model, pose.animation, pose.frame);
         drawMeshes(rasterizer, eye, *model, true, light, &transforms, &positions, &texCoords);
     }
-    // The park's fence, once a mission's stands, and the special rides' hoardings.
-    std::vector<Park::FencePiece> fence = park.fencePieces();
+    // The special rides' hoardings: a panel on each edge, its picture on
+    // both sides, as the recording's corners show it from in and out.
+    const image::Image *closed = _closedPanel.w > 0 ? &_closedPanel : nullptr;
+    const auto at = [](const Park::Cell &p, float y) {
+        return toViewerWorld({float(p.x) * Park::kCellUnits, kObjectLift + y, float(p.y) * Park::kCellUnits});
+    };
+    const TriangleStyle twoSided{false, false, false};
     for (size_t i = 0; i < park.objects().size(); ++i)
-        for (const Park::FencePiece &piece : park.hoardingPieces(i))
-            fence.push_back(piece);
-    for (const Park::FencePiece &piece : fence) {
-        const auto model = _fenceModels.find(fenceKey(piece.model, piece.look));
-        if (model != _fenceModels.end())
-            drawPiece(rasterizer, eye, model->second, piece.at, piece.angle, light);
-    }
+        for (const auto &[from, to] : park.hoardingEdges(i)) {
+            const soft3d::Vec a = at(from, 0);
+            const soft3d::Vec b = at(to, 0);
+            const soft3d::Vec c = at(to, kPanelHeight);
+            const soft3d::Vec d = at(from, kPanelHeight);
+            drawTexturedTriangle(rasterizer, eye, {a, b, c}, {{{0, 0}, {1, 0}, {1, 1}}}, closed, light, twoSided);
+            drawTexturedTriangle(rasterizer, eye, {a, c, d}, {{{0, 0}, {1, 1}, {0, 1}}}, closed, light, twoSided);
+        }
     drawTracks(rasterizer, eye, park, light);
     for (const Park::Queue &queue : park.queues()) {
         if (queue.kiosk)
@@ -1590,7 +1585,6 @@ void ParkScreen::drawHalfCashText(Surface &screen, int left, int top, const std:
 void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Park &park, const Camera &camera) const {
     std::fill(screen.pixels.begin(), screen.pixels.end(), uint8_t(0));
     WorldView view = viewOf(camera);
-    view.fence = park.fence().empty();
     drawWorld(screen, rasterizer, _world, view);
     const soft3d::OrbitCamera eye = worldCamera(_world, view, screen.w, screen.h);
     drawPaths(rasterizer, eye, park);
@@ -1982,7 +1976,6 @@ void ParkScreen::drawScene(Surface &screen, soft3d::Rasterizer &rasterizer, cons
     Camera facing;
     facing.yaw = yaw;
     WorldView view = viewOf(facing);
-    view.fence = park.fence().empty();
     // The recording's fly-in has no sky: black behind the world.
     view.skyShown = false;
     drawWorld(screen, rasterizer, _world, view, eye);

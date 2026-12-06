@@ -483,7 +483,7 @@ private:
     int _placementPrice = -1; // −1 for none
     std::optional<Park::Queue> _queuePreview;
     std::map<int, LoadedModel> _queueModels; // by Park::QueueModel, those read
-    std::map<int, LoadedModel> _fenceModels; // by Park::FenceModel and look, as fenceKey makes them
+    image::Image _closedPanel;               // the world's miscmesh `Closed`: a special ride's hoarding
 
     bool _furnitureRead = false;
     std::array<std::optional<LoadedSprite>, Park::kPeople> _personLooks; // by Park::Visitor::person, those read

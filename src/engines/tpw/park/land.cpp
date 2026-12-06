@@ -8,8 +8,6 @@
 #include "engines/tpw/park/path_tiles.h"
 
 #include <algorithm>
-#include <map>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -20,42 +18,6 @@ namespace {
 // hoardings.map: a byte for each of the world's 128 × 128 cells, 0 where
 // it's the park's.
 constexpr int kHoardingsSide = 128;
-
-// The ways from a point where cells' corners meet, as bits.
-enum Way : int { kEast = 1, kSouth = 2, kWest = 4, kNorth = 8 };
-constexpr Way kWays[] = {kEast, kSouth, kWest, kNorth};
-
-Park::Cell stepTo(const Park::Cell &p, int way) {
-    return {p.x + (way == kEast) - (way == kWest), p.y + (way == kSouth) - (way == kNorth)};
-}
-
-int opposite(int way) {
-    return way == kEast ? kWest : way == kWest ? kEast : way == kSouth ? kNorth : kSouth;
-}
-
-struct CellOrder {
-    bool operator()(const Park::Cell &a, const Park::Cell &b) const { return a.x != b.x ? a.x < b.x : a.y < b.y; }
-    bool operator()(const std::pair<Park::Cell, int> &a, const std::pair<Park::Cell, int> &b) const {
-        if (a.first.x != b.first.x || a.first.y != b.first.y)
-            return (*this)(a.first, b.first);
-        return a.second < b.second;
-    }
-};
-
-// Turned a quarter at a time, east towards south: an end's way from its
-// point, and a diagonal's two.
-int endAngle(int way) {
-    return way == kSouth ? 0 : way == kWest ? 90 : way == kNorth ? 180 : 270;
-}
-
-int diagonalAngle(int ways) {
-    return ways == (kSouth | kEast) ? 0 : ways == (kWest | kSouth) ? 90 : ways == (kNorth | kWest) ? 180 : 270;
-}
-
-// Which of the four looks a piece has, varied by its place (guessed).
-int lookAt(const Park::Cell &p) {
-    return (((p.x * 7 + p.y * 13) % 4) + 4) % 4 + 1;
-}
 
 } // namespace
 
@@ -101,86 +63,9 @@ void Park::growLand(const std::vector<Cell> &clicks) {
         }
 }
 
-// A fence's runs between where it turns or stops: a piece at each end of
-// a run reaches its first edge; between, a straight every other point
-// reaches two. A run of an odd number of edges ends with an end piece
-// against the turn's, where the game's pieces would overlap.
-std::vector<Park::FencePiece> Park::fencePieces(const std::vector<Edge> &edges,
-                                                const std::function<bool(const Cell &)> &facing) {
-    std::map<Cell, int, CellOrder> ways;
-    for (const Edge &e : edges) {
-        const int dx = e.second.x - e.first.x;
-        const int dy = e.second.y - e.first.y;
-        if (std::abs(dx) + std::abs(dy) != 1)
-            continue;
-        const int way = dx > 0 ? kEast : dx < 0 ? kWest : dy > 0 ? kSouth : kNorth;
-        ways[e.first] |= way;
-        ways[e.second] |= opposite(way);
-    }
-    auto turns = [&](const Cell &p) {
-        const auto it = ways.find(p);
-        const int w = it == ways.end() ? 0 : it->second;
-        return w != (kEast | kWest) && w != (kNorth | kSouth);
-    };
-    std::vector<FencePiece> pieces;
-    auto straight = [&](const Cell &p, int way) {
-        int angle = 0;
-        if (way == kSouth || way == kNorth)
-            angle = facing({p.x, p.y}) || facing({p.x, p.y - 1}) ? 0 : 180;
-        else
-            angle = facing({p.x, p.y}) || facing({p.x - 1, p.y}) ? 90 : 270;
-        pieces.push_back({p, FenceModel::kStraight, lookAt(p), angle});
-    };
-    std::set<std::pair<Cell, int>, CellOrder> walked;
-    for (const auto &[p, w] : ways) {
-        if (!turns(p))
-            continue;
-        if (w == (kSouth | kEast) || w == (kWest | kSouth) || w == (kNorth | kWest) || w == (kEast | kNorth))
-            pieces.push_back({p, FenceModel::kDiagonal, lookAt(p), diagonalAngle(w)});
-        else
-            for (int way : kWays)
-                if (w & way)
-                    pieces.push_back({p, FenceModel::kEnd, 1, endAngle(way)});
-        for (int way : kWays) {
-            if (!(w & way) || walked.count({p, way}))
-                continue;
-            std::vector<Cell> run{p};
-            Cell q = p;
-            do {
-                walked.insert({q, way});
-                q = stepTo(q, way);
-                walked.insert({q, opposite(way)});
-                run.push_back(q);
-            } while (!turns(q) && !(q.x == p.x && q.y == p.y));
-            const int k = int(run.size()) - 1;
-            const int last = k % 2 == 0 ? k - 2 : k - 3; // the last straight's point
-            for (int i = 2; i <= last; i += 2)
-                straight(run[size_t(i)], way);
-            if (k % 2 == 1 && k >= 3)
-                pieces.push_back({run[size_t(k - 1)], FenceModel::kEnd, 1, endAngle(opposite(way))});
-        }
-    }
-    return pieces;
-}
-
-std::vector<Park::FencePiece> Park::fencePieces() const {
-    std::vector<Edge> edges;
-    // From the first corner round to the last: the gap back to the first is the way in.
-    for (size_t i = 0; i + 1 < _fence.size(); ++i) {
-        Cell p = _fence[i];
-        const Cell &to = _fence[i + 1];
-        while (p.x != to.x || p.y != to.y) {
-            const Cell next{p.x + (to.x > p.x) - (to.x < p.x), p.y + (to.y > p.y) - (to.y < p.y)};
-            edges.emplace_back(p, next);
-            p = next;
-        }
-    }
-    return fencePieces(edges, [&](const Cell &c) { return owns(c); });
-}
-
 // Each mark's edges, in the shape's own cells (its last row at the first
 // cell, a row up y + 1), then turned as the ride is.
-std::vector<Park::FencePiece> Park::hoardingPieces(size_t object) const {
+std::vector<Park::Edge> Park::hoardingEdges(size_t object) const {
     if (object >= _objects.size() || !awaitsActivation(object))
         return {};
     const PlacedObject &o = _objects[object];
@@ -216,10 +101,7 @@ std::vector<Park::FencePiece> Park::hoardingPieces(size_t object) const {
             if (right)
                 edges.emplace_back(place(x + 1, y), place(x + 1, y + 1));
         }
-    const std::vector<Cell> own = footprint(a->shape, o.at, o.angle).cells;
-    return fencePieces(edges, [&](const Cell &c) {
-        return std::none_of(own.begin(), own.end(), [&](const Cell &f) { return f.x == c.x && f.y == c.y; });
-    });
+    return edges;
 }
 
 bool Park::pathLaid(const Cell &cell) const {

@@ -45,8 +45,6 @@ struct LoadedWorld {
      * recordings (docs/engines/tpw/games/simcoaster/formats/lnd.md).
      */
     image::Image ground;
-    /** Its model's meshes that are the park's fence as a new park has it ("basic hoard01" and on). */
-    std::vector<size_t> fenceMeshes;
     /** The billboard outside the gates, its model's `signpost`: its box, least x, y, z then most, y up. */
     std::optional<std::array<float, 6>> billboard;
 
@@ -72,7 +70,6 @@ struct WorldView {
     bool objects = true;  // the placed objects drawn as markers
     bool sky = true;      // the sky drawn behind, the world lit by its light
     bool skyShown = true; // with `sky`, the sky's picture drawn; else black behind, its light kept
-    bool fence = true;    // the world's own fence, its model's `basic hoard` meshes, drawn
 };
 
 /**

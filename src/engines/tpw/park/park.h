@@ -720,47 +720,19 @@ public:
     /**
      * The park's fence as the last mission done here gave it
      * (`BoundaryClicks`): its corners, in cells from the map's corner,
-     * where the cells' edges meet. Empty while the world's own fence, a
-     * part of its model, stands.
+     * where the cells' edges meet; empty till one does. It's the land's
+     * edge only: the world's own fence, a part of its model, stays drawn.
      */
     const std::vector<Cell> &fence() const { return _fence; }
 
-    /** The hoardings' models (`hoarding/ho_fos1.md2` and the rest). */
-    enum class FenceModel : uint8_t {
-        kStraight, // ho_fos: two cells of fence, a cell each way along the edge from its point
-        kDiagonal, // ho_fob: a corner, cut across from a cell along one edge to a cell along the other
-        kEnd,      // ho_end: a cell of fence from its point, ended there
-    };
-    /**
-     * A piece of fence: its model and look (1 to 4; an end has one),
-     * centred on a point where the cells' corners meet, turned so many
-     * degrees (east towards south). Unturned, a straight runs north and
-     * south, a diagonal joins the south and east, an end runs south; and
-     * the side they show their face on is the east.
-     */
-    struct FencePiece {
-        Cell at;
-        FenceModel model = FenceModel::kStraight;
-        int look = 1;
-        int angle = 0;
-    };
     /** A cell's edge: from one point where cells' corners meet to the next, along x or y. */
     using Edge = std::pair<Cell, Cell>;
     /**
-     * The pieces a fence of edges is drawn with: a diagonal where it turns,
-     * an end where it stops, straights between, each straight's face
-     * towards the cells `facing` takes (inferred, see
-     * docs/engines/tpw/games/simcoaster/formats/hoardings.md).
-     */
-    static std::vector<FencePiece> fencePieces(const std::vector<Edge> &edges,
-                                               const std::function<bool(const Cell &)> &facing);
-    /** The park's fence's pieces, their faces inwards; none while the world's own stands. */
-    std::vector<FencePiece> fencePieces() const;
-    /**
      * The hoarding round a special ride waiting to be activated, by its
-     * settings' `Info.Hoarding`, its faces outwards; none for another.
+     * settings' `Info.Hoarding`: the edges a panel stands on, a cell each;
+     * none for another object.
      */
-    std::vector<FencePiece> hoardingPieces(size_t object) const;
+    std::vector<Edge> hoardingEdges(size_t object) const;
 
     /** An object standing in the park, by its number (its settings' `Info.Id`). */
     struct PlacedObject {

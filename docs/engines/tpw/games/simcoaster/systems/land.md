@@ -32,7 +32,11 @@ gates), Operation Plughole! (the lake to the west), and missions 8 and 9
 missions' letters place them.
 
 The Park Map dims the land beyond the fence, as the second recording's
-*(confirmed)* ([park-windows.md](park-windows.md)).
+*(confirmed)* ([park-windows.md](park-windows.md)). In the park itself
+the world's own fence stays standing when the land grows: Operation
+Expand opens the gates in its palisade, and the new land runs to the
+world's wall with no fence of its own *(confirmed)*
+([hoardings.md](../formats/hoardings.md)).
 
 ## In Reluva
 
@@ -55,5 +59,5 @@ Map as the missions before n leave the land. The unit tests
 
 - Whether a mission's fence replaces the land or adds to it, where it
   leaves out a few of the earlier cells.
-- How the game lays a mission's fence's pieces
-  ([hoardings.md](../formats/hoardings.md)).
+- Whether a mission's fence is ever drawn, where its land doesn't end at
+  the world's walls ([hoardings.md](../formats/hoardings.md)).
