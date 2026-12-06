@@ -856,6 +856,20 @@ lines (each script carries every empire's) give the orders:
   marines to the artifacts smuggler ended in an access violation in
   the game at frame 44,920, which the run before had passed; why isn't
   known.
+- **Trial Run** (`Uni_X1M2Trial`): offered on the third move after
+  Smuggler's Blues (the second offered Convoy Escort and Patrol, which
+  can be passed over); its ACCEPT clicked before the new list shows
+  takes the old list's first mission instead. Its goals, from its text:
+  escort the Prison Transport, with the drug smuggler aboard, from
+  (-1220, 100) to the Penal Colony at (1300, 100), four Escort Ships
+  alongside; Orions are expected *(from the script's strings)*. The
+  pilot escorting it (`-escort "Prison Transport"`) kept within about
+  4 at its 16, fought off one Orion ship (1032) between frames 78,335
+  and 79,739 while a second, Cataclysm, stayed off, and the battle
+  ended at 89,340: "Astounding Victory. Good work! The criminal
+  largely responsible for the recent drug problem will now be brought
+  to justice", 300 prestige at 9:51, no ship lost, 16,426 after
+  *(confirmed)*.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's

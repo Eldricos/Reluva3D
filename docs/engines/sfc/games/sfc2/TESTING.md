@@ -130,6 +130,7 @@ note the release, the screen or mission, and what each does.
    | 12 | All Doors Must Open (`Uni_X4M3ADoors`) | Defeat: the system left, the ISC cruiser never come to the planet | 15,526 |
    | 13 | The Grim Resolve (`Uni_4Resolve`) | Astounding Victory: the freighter's destruct and the pilot took the shipyards; the base found with the deep scanners, the infiltration team beamed down and the data banks raided | 15,826 |
    | 14 | Smuggler's Blues (`Uni_X1M1ASmuggler`) | Astounding Victory: the freighters deep-scanned, the drug smuggler boarded and taken, the artifacts smuggler destroyed | 16,126 |
+   | 15 | Trial Run (`Uni_X1M2Trial`) | Astounding Victory: the prison transport escorted to the penal colony, an Orion driven off | 16,426 |
 
    A ship lost, the next mission starts in a new frigate. The story
    missions came in their order whatever the outcome; winning them needs
@@ -183,6 +184,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 6 December 2026 | English retail 1.0 | Linux | Trial Run won with the battleship alone, headless with `-fixed-clock` and snapshots: three moves after Smuggler's Blues, then the pilot escorting the Prison Transport (`-escort`) the length of the map: "Astounding Victory", 300 prestige, none lost |
 | 6 December 2026 | English retail 1.0 | Linux | Smuggler's Blues won with the battleship alone, headless with `-fixed-clock` and snapshots from the auto-save after The Grim Resolve, loaded: the deep scanners on (I) and the pilot boarding `#1027` then `#1028` (the three freighters share a name) with `-unshield 6`: the drug smuggler taken, the artifacts smuggler destroyed by the volleys, "Astounding Victory", 300 prestige |
 | 6 December 2026 | English retail 1.0 | Linux | The Grim Resolve won with the battleship alone, headless with `-fixed-clock` and snapshots: the pilot escorting the freighter to the yards, then held while the battleship ran out and Destruct was chosen from the comms menu; a fresh pilot finished the last docks; then held, the planet followed and the ship stopped 6.4 from it without firing, the deep scanners on (I), the team beamed down from 4.4 and Raid Data Banks chosen: "Astounding Victory", 300 prestige. The pilot fighting on for the planet lost the ship at its surface |
 | 5 December 2026 | English retail 1.0 | Linux | Cuckoo's Egg won with the battleship alone, headless with `-fixed-clock` and snapshots, from the map after A Thief In The Night: the pilot passing (-400, 1600) unseen and bringing the freighter's facing down with one bank of three Phaser-1 (`-unshield 6`); then held, the intrusion team beamed over with BEAM OUT and back with BEAM IN after another volley, the target dropped and the system left south: "Congratulations", 300 prestige, none lost. Volleys with every weapon chosen launched the drones that destroyed the freighter, and the freighter taken by marines aborted the mission |
