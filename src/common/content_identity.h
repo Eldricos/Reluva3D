@@ -56,6 +56,9 @@ struct LocalModFolderDiagnostic {
     std::string id;
     LocalModFolderState state = LocalModFolderState::kUnknown;
     std::string message;
+    uint64_t volume = 0;
+    uint64_t object = 0;
+    bool operator==(const LocalModFolderDiagnostic &) const = default;
 };
 
 /** Proposed relocation bound to a registry record and observed directory identity. */
