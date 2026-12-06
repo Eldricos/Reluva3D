@@ -1768,7 +1768,7 @@ Error Config::saveRecoverable() {
     return saveRecoverableDetailed().error;
 }
 
-ConfigSaveResult Config::saveRecoverableDetailed(ConfigSaveFault fault, ConfigDomainValidator validator,
+ConfigSaveResult Config::saveRecoverableDetailed(const ConfigSaveFault &fault, const ConfigDomainValidator &validator,
                                                  std::string_view revisionSection) {
     const auto failed = [](Error error) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(error)}; };
     const auto interrupted = [](ConfigSaveState state, std::string message) {
@@ -1969,7 +1969,7 @@ Error Config::reconcileSaveTransaction(const std::filesystem::path &primary, uin
 
 ConfigReconcileResult Config::reconcileSaveTransactionDetailed(const std::filesystem::path &primary, uint64_t limit,
                                                                IniValueEncoding encoding,
-                                                               ConfigDomainValidator validator) {
+                                                               const ConfigDomainValidator &validator) {
     const auto blocked = [](Error error) {
         return ConfigReconcileResult{ConfigReconcileState::kBlocked, std::move(error)};
     };
@@ -2244,7 +2244,7 @@ Error Config::inspectStageRecovery(const std::filesystem::path &primary, const s
     return Error::success();
 }
 
-ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspection, ConfigSaveFault fault) {
+ConfigRecoveryResult Config::confirmStageRecovery(ConfigStageRecovery &inspection, const ConfigSaveFault &fault) {
     const auto failed = [](Error error) {
         return ConfigRecoveryResult{ConfigSaveState::kFailed, std::move(error), {}};
     };
@@ -2406,7 +2406,7 @@ Error Config::confirmQuarantine(ConfigQuarantine &inspection, std::filesystem::p
     return result.error;
 }
 
-ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspection, ConfigSaveFault fault) {
+ConfigRecoveryResult Config::confirmQuarantineDetailed(ConfigQuarantine &inspection, const ConfigSaveFault &fault) {
     const auto failed = [](Error error) {
         return ConfigRecoveryResult{ConfigSaveState::kFailed, std::move(error), {}};
     };
@@ -2562,7 +2562,7 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
 
 ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &primary, const std::string &section,
                                                    const std::string &revision, bool preservePrimary,
-                                                   ConfigSaveFault fault, ConfigDomainValidator validator) {
+                                                   const ConfigSaveFault &fault, const ConfigDomainValidator &validator) {
     ConfigRecoveryResult result{ConfigSaveState::kFailed, Error::success(), {}};
     const auto failed = [&result](Error error) {
         result.error = std::move(error);
