@@ -288,17 +288,32 @@ these phases start from, is in [formats/install.md](formats/install.md).
    search's), a unit kept on a target no longer hostile (Locutus had
    chased the Enterprise into the Federation's base and died), and an
    inexhaustible moon (`mmooninf`) run dry like the others.
-   Once and Again (finale4.bzn, the finale's first) isn't won yet:
-   Spock's Galaxy (the map's `Vulcan`) and the Enterprise must reach the
-   Romulan starbase across the map, and the way the path planner takes,
-   west along the south, north at x 1900 past the nebula wall, then
-   round the asteroids' east end, has six scripted ambushes and
-   Diamonds whose Computer Override fails the mission on either ship:
-   `IsCompromised` reads the team the override gives it (0x436df0,
-   0x46e080), in the original too. Spock's ship reached 1168, 5357
-   once, but stood drained by Assimilators. Fixed on the way: a unit in
-   a hiding nebula seen by every one of the player's ships in any such
-   nebula, rather than only from as many nebulae deep within sight.
+   Once and Again (finale4.bzn, the finale's first) won in Reluva at
+   808 seconds, by the way its script lays out: the fleet sent west
+   along the south into the wormhole at 400, 393, which the script
+   marks found once it's seen (`WORMHOLE_5_DISCOVERED`), out of its
+   partner at 6000, 6000, then west along the north to the Romulan
+   starbase. Spock's ship within 400 of it (`spock_has_arrived`) hands
+   the Romulans' base and warbirds to the player; the win waits on
+   that and on the Borg's player having fewer than 4 objects
+   (`CountUnits(2, 0)`, every game object of the player's, 0x435f60).
+   A Cube and cruisers came out of a Borg conduit behind the fleet
+   and killed Spock's ship once, when it had stopped 466 short; sent
+   to the base itself, it lived, and the fleet and the base killed
+   what followed. Once the gate's conduits had shut, the two Cubes and
+   the transwarp gate at the map's west were all the Borg had, and
+   the mission was won with them standing. The way the path planner
+   takes without the wormhole, west along the south, north at x 1900
+   past the nebula wall and round the asteroids' east end, has six
+   scripted ambushes and Diamonds whose Computer Override fails the
+   mission on either ship: `IsCompromised` reads the team the
+   override gives it (0x436df0, 0x46e080), in the original too. Fixed
+   on the way: a unit in a hiding nebula seen by every one of the
+   player's ships in any such nebula, rather than only from as many
+   nebulae deep within sight. Still to check: whether the original
+   counts a transwarp conduit as one of the Borg's objects for as
+   long as Reluva does: it walks every game object *(inferred)*. Its
+   run in the original is left.
    Alpha and Omega pt.1 (finale5.bzn) won in Reluva at 7236 seconds:
    the Borg's transwarp gate boarded and taken (`get_warp_gate`) with
    every Borg station near it and both middle yards gone, then held
