@@ -149,6 +149,8 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
         } else {
             CHECK(row.metadataUsable);
             CHECK(row.packageId == "shared");
+            CHECK(row.manifestPresent);
+            CHECK(!row.packageMismatch);
             CHECK(row.observed.id == row.record.id);
         }
     }
@@ -162,6 +164,24 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
     CHECK(rows == previous);
     CHECK(inspectRegisteredMods(registry, rows, {2, 1}));
     CHECK(rows == previous);
+    std::ofstream(second / "reluva.mod.ini") << "[mod]\nschema=1\nid=changed\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    for (const auto &row : rows)
+        if (row.record.id == secondId) {
+            CHECK(row.metadataUsable);
+            CHECK(row.packageMismatch);
+            CHECK(row.packageId == "changed");
+            CHECK(row.record.packageId == "shared");
+        }
+    std::filesystem::remove(second / "reluva.mod.ini");
+    CHECK(!inspectRegisteredMods(registry, rows));
+    for (const auto &row : rows)
+        if (row.record.id == secondId) {
+            CHECK(row.metadataUsable);
+            CHECK(!row.manifestPresent);
+            CHECK(row.packageId.empty());
+            CHECK(row.packageMismatch);
+        }
     std::ofstream(second / "reluva.mod.ini") << "[mod]\nschema=2\n";
     CHECK(!inspectRegisteredMods(registry, rows));
     for (const auto &row : rows) {
