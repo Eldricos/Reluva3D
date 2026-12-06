@@ -1671,3 +1671,11 @@ recovery. Additional deterministic checks repeat neutral rearming with
 held axes, buttons, clutch and nonfinite samples, and verify nonfinite
 force components are zeroed for both wheel and pad profiles. These tests
 supplement C05 through C07 without replacing physical-device acceptance.
+
+Launcher certification supplement: deterministic geometry sweeps exercise
+five scales and viewport dimensions from 64 through 4096 logical pixels.
+Portable path recording tests cover internal and external installations,
+clearing stale relative paths and directory aliases escaping the root when
+symlinks are permitted. Resume cache tests cover target, engine, game and
+installation identity changes as well as save paths and settings. These
+checks supplement C02, C09 and C10 without changing executable behavior.

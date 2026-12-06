@@ -74,6 +74,46 @@ void testMetadata(const fs::path &) {
     CHECK(!metadata::valid(metadata::parse("[game]\ntitle=a\n")));
 }
 
+void testLayoutSweep(const fs::path &) {
+    for (float scale : {.5f, 1.0f, 1.5f, 2.0f, 3.0f}) {
+        int previous = 1;
+        for (int width = 64; width <= 4096; width += 16) {
+            const int columns = layout::gridColumns(float(width), scale);
+            CHECK(columns >= previous && columns <= 32);
+            previous = columns;
+            const float height = float(width);
+            const float stacked = layout::stackedLibraryHeight(height, scale);
+            CHECK(stacked > 0 && stacked <= height * .55f);
+            const float dialog = layout::dialogExtent(720 * scale, height);
+            CHECK(dialog >= 1 && dialog <= height - 16);
+        }
+    }
+}
+
+void testPortablePaths(const fs::path &tmp) {
+    const auto root = tmp / "portable";
+    const auto inside = root / "games" / "game";
+    const auto outside = tmp / "external";
+    fs::create_directories(inside);
+    fs::create_directories(outside);
+    Config config;
+    desktop::setInstallPath(config, "game", inside, root);
+    CHECK(config.get("game", "portable_path") == "games/game");
+    CHECK(fs::path(config.get("game", "path")) == fs::absolute(inside));
+    desktop::setInstallPath(config, "game", outside, root);
+    CHECK(!config.has("game", "portable_path"));
+    desktop::setInstallPath(config, "game", inside, root);
+    CHECK(config.has("game", "portable_path"));
+    desktop::setInstallPath(config, "game", inside, {});
+    CHECK(!config.has("game", "portable_path"));
+    std::error_code ec;
+    fs::create_directory_symlink(outside, root / "alias", ec);
+    if (!ec) {
+        desktop::setInstallPath(config, "game", root / "alias", root);
+        CHECK(!config.has("game", "portable_path"));
+    }
+}
+
 void testFramePacer(const fs::path &) {
     FramePacer pacer;
     CHECK(pacer.wait(0, 60) == 0);
@@ -199,6 +239,18 @@ void testResumeCache(const fs::path &tmp) {
     CHECK(!maintenance::sameSaveContext(a, b));
     b = a;
     b.savePath = tmp / "other";
+    CHECK(!maintenance::sameSaveContext(a, b));
+    b = a;
+    b.target = "other";
+    CHECK(!maintenance::sameSaveContext(a, b));
+    b = a;
+    b.engineId = "other";
+    CHECK(!maintenance::sameSaveContext(a, b));
+    b = a;
+    b.gameId = "other";
+    CHECK(!maintenance::sameSaveContext(a, b));
+    b = a;
+    b.path = tmp / "other";
     CHECK(!maintenance::sameSaveContext(a, b));
     const auto saves = maintenance::normalizeSaves({{"older", "Older", 1},
                                                     {"b", "B", 2},
@@ -684,6 +736,8 @@ static const reluva::test::Suite
                {"frame pacing sweep", testPacingSweep},
                {"compiled game metadata", testMetadata},
                {"responsive library geometry", testLibraryLayout},
+               {"responsive layout sweep", testLayoutSweep},
+               {"portable install paths", testPortablePaths},
                {"cooperative pause gate", testPauseGate},
                {"resume cache inputs and ordering", testResumeCache},
                {"profile copy", testProfileCopy},
