@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/mod_catalog.h"
+#include "common/content_mount.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -253,6 +254,32 @@ void testRegisteredRefresh(const std::filesystem::path &tmp) {
     CHECK(reopened.records() == registry.records());
 }
 
+void testRegisteredStorage(const std::filesystem::path &tmp) {
+    const auto base = tmp / "Base";
+    const auto data = tmp / "Data";
+    const auto folder = data / "Mod";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(folder);
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "", id));
+    std::filesystem::path profile = tmp / "unchanged";
+    const auto previous = profile;
+    CHECK(prepareRegisteredProfileDirectory(data, id, registry, {base}, profile));
+    CHECK(profile == previous);
+    ContentPaths paths{previous, previous, previous};
+    CHECK(prepareRegisteredContentPaths(data, id, id, "", "cache", registry, {base}, paths));
+    CHECK(paths.saves == previous && paths.settings == previous && paths.cache == previous);
+    CHECK(!std::filesystem::exists(data / "content"));
+    std::filesystem::remove(folder);
+    CHECK(prepareRegisteredProfileDirectory(data, id, registry, {base}, profile));
+    CHECK(profile == previous);
+    CHECK(prepareRegisteredContentPaths(data, id, id, "save", "cache", registry, {base}, paths));
+    CHECK(paths.saves == previous && paths.settings == previous && paths.cache == previous);
+    CHECK(!std::filesystem::exists(data / "content"));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
@@ -261,4 +288,5 @@ static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
                                                                        {"aggregate discovery budget", testDiscoveryBudget},
                                                                        {"registered discovery", testRegisteredDiscovery},
                                                                        {"registered metadata refresh", testRegisteredRefresh},
+                                                                       {"registered storage protection", testRegisteredStorage},
                                                                    });
