@@ -334,9 +334,21 @@ these phases start from, is in [formats/install.md](formats/install.md).
    at their starts; the script's wait for the gate's conduit
    (`OutOfSpecialAttackMode`) never ended; and the heroes, built off
    the map by the conduit's far end, were pulled inside the edge away
-   from it. Still to play: the third stage (find and destroy the Omega
-   Containment Facility, the gate kept), and the run in the original,
-   where the hosted game's objectives box didn't answer its OK click.
+   from it. In the third stage, the script's `SetOfficers` 500 had left
+   no officers free to build with (the program's counter is of those
+   free); with that fixed, the heroes cleared the Borg mining post by
+   the moon, the Klingon builder raised a yard, research station and
+   yard 2 clear of the Borg stations' 450, and five Negh'Vars and three
+   Vor'Chas went up the east edge. The generators' report came on time,
+   180 seconds after the fleet arrived, and the Borg alert sent their
+   ships at the base. The eastern generator (a Borg starbase, 6000
+   shields, eight pulse weapons of 400 reach against our 300) stands
+   among four Cubes and ten turrets: one Cube and two turrets fell, but
+   Martok, drawn in by the base, lost 1000 shields in 25 seconds, and
+   with him the mission. Still to play: the rest of the third stage
+   (both generators, then the Omega Containment Facility, the gate
+   kept), and the run in the original, where the hosted game's
+   objectives box didn't answer its OK click.
    A Line in the Sand (finale1.bzn, the finale's second) was won: the
    base held three Borg waves untouched; the Enterprise comes only once
    the third wave's eight are all compromised (`start_rally_delay`),
