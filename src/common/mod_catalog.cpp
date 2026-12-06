@@ -19,6 +19,10 @@ namespace reluva {
 
 namespace {
 
+// Bound discovery work independently of resource read budgets.
+constexpr size_t kMaxDiscoveryEntries = 65536;
+constexpr int kMaxDiscoveryDepth = 32;
+
 std::string trim(std::string_view value) {
     const auto first = value.find_first_not_of(" \t\r");
     if (first == std::string_view::npos)
@@ -128,7 +132,12 @@ Error inspectFolder(ModInfo &mod) {
     std::error_code ec;
     std::filesystem::path manifest;
     std::set<std::string> names;
-    for (std::filesystem::recursive_directory_iterator it(mod.folder, ec), end; !ec && it != end; it.increment(ec)) {
+    size_t entries = 0;
+    std::filesystem::recursive_directory_iterator it(mod.folder, ec);
+    const std::filesystem::recursive_directory_iterator end;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (++entries > kMaxDiscoveryEntries || it.depth() >= kMaxDiscoveryDepth)
+            return Error::fail("Mod discovery entry or depth limit exceeded");
         const auto status = it->symlink_status(ec);
         if (ec)
             break;
@@ -173,7 +182,11 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
     std::vector<ModInfo> mods;
     std::set<std::string> ids;
     std::set<std::string> folders;
-    for (std::filesystem::directory_iterator it(absolute, ec), end; !ec && it != end; it.increment(ec)) {
+    std::filesystem::directory_iterator it(absolute, ec);
+    const std::filesystem::directory_iterator end;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (++entries > kMaxDiscoveryEntries)
+            return Error::fail("Mod root discovery entry limit exceeded");
         const auto entry = it->symlink_status(ec);
         if (ec)
             break;
@@ -193,6 +206,8 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out)
         mod.id = folderId(mod.name);
         if (Error e = inspectFolder(mod))
             return Error::fail(mod.folder.string() + ": " + e.message);
+        if (!validContentId(mod.id))
+            return Error::fail("Invalid discovered mod ID: " + mod.id);
         if (!ids.insert(mod.id).second)
             return Error::fail("Duplicate mod ID: " + mod.id);
         mods.push_back(std::move(mod));
