@@ -8,6 +8,7 @@
 #include "engines/storm3d/play/mission_view.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 namespace reluva::storm3d {
@@ -32,6 +33,17 @@ void MissionView::logWatched() {
     };
     const double clock = _missionScripts ? double(_missionScripts->clock()) : 0;
     const gfx::Mat4 viewProj = pickingViewProj();
+    // A place on the map ("p6950:250", x and z), on the grid: where a
+    // script clicks to put a station there or send ships.
+    for (const std::string &w : _watch) {
+        const std::vector<std::string> xz = text::split(w.size() > 1 && w[0] == 'p' ? w.substr(1) : "", ':');
+        if (xz.size() != 2)
+            continue;
+        const gfx::Vec3 at{std::strtof(xz[0].c_str(), nullptr), 0, std::strtof(xz[1].c_str(), nullptr)};
+        if (auto p = MapScene::project(viewProj, at))
+            std::fprintf(stderr, "watch %.2f point %s screen %.0f,%.0f\n", double(_last) / 1000, w.c_str(),
+                         double((*p)[0]), double((*p)[1]));
+    }
     for (size_t i = 0; i < units.size() && i < _ships.size() && i < _vitals.size(); ++i) {
         if (!wanted(i))
             continue;

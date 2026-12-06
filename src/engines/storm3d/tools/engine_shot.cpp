@@ -287,8 +287,8 @@ const tool::Commands kCommands(
          "[event...]",
          "the game run without a window, events at their times (1500:move:x:y, "
          "2000:click:x:y, 2000:rclick:x:y, 2000:down:x:y, 2500:up:x:y, 300:key:escape), the player's files in dir, its screen at ms written as PNG; "
-         "started from a saved mission, saving one at ms, and writing the units named (an index, a definition, slotN; "
-         "comma separated) each second",
+         "started from a saved mission, saving one at ms, and writing the units named (an index, a definition, slotN, "
+         "or a place, pX:Z, where it is on the screen; comma separated) each second",
          cmdEngineShot},
     });
 
