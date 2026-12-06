@@ -3324,6 +3324,16 @@ void testMaps() {
     first.runAction(&group, 0);
     const std::vector<Relocation> groupMoves = first.takeRelocations();
     CHECK(groupMoves.size() == 1 && groupMoves[0].officers.empty() && groupMoves[0].group == "Door Team");
+    // An action for another map is kept for it, by the same instigator,
+    // its own action to run there (0x579f10).
+    TextObject other;
+    CHECK(!readTextObject("COtherMapAction\n{\n\tAction=CTriggerRelayAction\n\t{\n\t\tRelay Name=far relay\n"
+                          "\t}\n\tOther Map Name=Test B.zax\n}\n",
+                          other));
+    first.runAction(&other, 1);
+    const std::vector<MapScreen::OtherMapAction> sent = first.takeOtherMapActions();
+    CHECK(sent.size() == 1 && sent[0].map == "Test B.zax" && sent[0].instigator == 1);
+    CHECK(sent[0].action && sent[0].action->className == "CTriggerRelayAction" && first.takeOtherMapActions().empty());
     // A place named whole, else the first free numbered one, else the
     // team's spawn points: "Landing" on the second; a list of names, none
     // a part's, the first spawn point on the first.

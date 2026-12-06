@@ -727,6 +727,13 @@ bool MapScreen::runMissionAction(const TextObject *action, int instigator) {
         }
         if (!r.officers.empty() || r.everyMap)
             _relocations.push_back(std::move(r));
+    } else if (kind == "COtherMapAction") {
+        // Its Action run on the map it names, by the same instigator, if
+        // that map's open; nothing if not (0x579f10, looked for among
+        // those open at 0x4f83f0). Mission 02's Vent Movie sends the
+        // cooling terminal its repair this way.
+        if (const TextObject *other = action->object("Action"))
+            _otherMapActions.push_back({readText(action, "Other Map Name"), other, instigator});
     } else if (kind == "CDiscoverInventoryNextBriefingAction") {
         // Found: described in the next briefing (5 in the maps).
         const std::string item = readText(action, "Item to Discover");

@@ -846,14 +846,23 @@ void MainMenu::endMaps() {
     _maps.clear();
 }
 
-MapScreen *MainMenu::openMap(const std::string &name, bool arriving, std::shared_ptr<const TextObject> saved) {
+std::string MainMenu::mapFile(const std::string &name) {
     // A mission's maps by their names, as its actions give them ("Mission
     // 02/02 Security deck.zax"), whatever their case.
     // One named without its .zax (Mission 09's) is that (inferred).
-    const std::string file = name.ends_with(".zax") || name.ends_with(".ZAX") ? name : name + ".zax";
+    return name.ends_with(".zax") || name.ends_with(".ZAX") ? name : name + ".zax";
+}
+
+MapScreen *MainMenu::openedMap(const std::string &name) const {
+    const auto it = _maps.find(normalizeArchiveName(mapFile(name)));
+    return it != _maps.end() ? it->second.get() : nullptr;
+}
+
+MapScreen *MainMenu::openMap(const std::string &name, bool arriving, std::shared_ptr<const TextObject> saved) {
+    const std::string file = mapFile(name);
     const std::string key = normalizeArchiveName(file);
-    if (const auto it = _maps.find(key); it != _maps.end())
-        return it->second.get();
+    if (MapScreen *opened = openedMap(name))
+        return opened;
     const std::string base = "Levels/" + file;
     showLoading();
     GameMap map;
@@ -1001,6 +1010,14 @@ void MainMenu::moveOfficers() {
             map->apply(Command::plain(Command::Kind::kDetonate));
             (void)map->takeDetonation();
         }
+    // Actions sent to another map, run there if it's open (0x579f10).
+    std::vector<MapScreen::OtherMapAction> sent;
+    for (auto &[name, map] : _maps)
+        for (MapScreen::OtherMapAction &a : map->takeOtherMapActions())
+            sent.push_back(std::move(a));
+    for (const MapScreen::OtherMapAction &a : sent)
+        if (MapScreen *to = openedMap(a.map))
+            to->runAction(a.action, a.instigator);
     std::vector<std::pair<MapScreen *, Relocation>> moves;
     for (auto &[name, map] : _maps)
         for (Relocation &r : map->takeRelocations())

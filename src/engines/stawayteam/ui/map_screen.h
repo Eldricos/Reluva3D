@@ -589,6 +589,14 @@ public:
     void setActive(bool active) { _active = active; }
     /** The officers its actions have sent to other maps since asked last. */
     std::vector<Relocation> takeRelocations() { return std::exchange(_relocations, {}); }
+    /** An action to run on another of the mission's maps (`COtherMapAction`), by the instigator here. */
+    struct OtherMapAction {
+        std::string map;                    // as the action names it ("Mission 02/02 Leyte Gulf Bay.zax")
+        const TextObject *action = nullptr; // this map's own, living as long as it does
+        int instigator = kNobody;
+    };
+    /** The actions its actions have sent to other maps since asked last. */
+    std::vector<OtherMapAction> takeOtherMapActions() { return std::exchange(_otherMapActions, {}); }
     /**
      * The camera script, from a step naming another map ("Mission 02/02
      * Security Deck") as it begins: the steps left, to play there with the
@@ -1512,6 +1520,7 @@ private:
     int _difficulty = 2;
     bool _active = true;
     std::vector<Relocation> _relocations;
+    std::vector<OtherMapAction> _otherMapActions;
     bool _detonation = false;
     int _switchTo = -1;
     std::unique_ptr<EndGameWindow> _endGame;

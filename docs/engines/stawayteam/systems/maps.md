@@ -677,6 +677,15 @@ same one. `CStarTrekRelocateGroupAction` (4, all Mission 18's) moves a
 officers it sent to "video room #1-5#". Every relocation in the game
 moves officers: Mission 16's "Brexen Ijoula" is one of its team.
 
+A `COtherMapAction` (67 in the maps, 30 of them Mission 02's) runs its
+`Action` on the map its `Other Map Name` names, by the same instigator
+(`0x579f10`): the map is looked for among those loaded, by its name
+without the extension (`0x4f83f0`), and nothing's done if it isn't one.
+Mission 02's Vent Movie fires the Bay's `floor door relay` and `cooling
+terminal relay` this way, the latter giving the cooling terminal the
+Engineering Tech Kit's process that ends the mission. Reluva runs it on
+the map if that's open, after the map's update.
+
 Who goes (each action's execute):
 
 - **`CStarTrekRelocateTeamAction`** (`0x574a50`): with a `Touching Poly`,

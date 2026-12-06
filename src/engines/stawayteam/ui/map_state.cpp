@@ -525,6 +525,7 @@ void MapScreen::state(StateIo &s) {
     _left = _right = _up = _down = _zoomingIn = _zoomingOut = false;
     _pressed = _dragging = false;
     _relocations.clear();
+    _otherMapActions.clear();
     _switchTo = -1;
     _escape.reset();
     _objectivesWindow.reset();

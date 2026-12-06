@@ -157,6 +157,10 @@ private:
     // One of the mission's maps (of Levels/), loaded the first time; the
     // team's on it unless they're `arriving` later.
     MapScreen *openMap(const std::string &name, bool arriving, std::shared_ptr<const TextObject> saved = nullptr);
+    // One of the mission's maps if it's open, else nullptr.
+    MapScreen *openedMap(const std::string &name) const;
+    // A map's file under Levels/ for its name as an action gives it.
+    static std::string mapFile(const std::string &name);
     // Loads one of the original program's saves (game/original_save.h).
     void loadOriginal(const SaveGame &save);
     // Writes the game as the original program saves one, in its Save
