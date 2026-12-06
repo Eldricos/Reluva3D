@@ -1759,3 +1759,10 @@ for a known wall duration, resume and export with F3. Repeat at each cap
 and VSync setting; retain the report with the exact revision and settings.
 For C06/C07, record the assigned devices, neutral rearming and deliberate
 axis sweeps, and compare the exported ranges with observed gameplay.
+
+AWE refreshes its puzzle and movie restrictions on exit from scene
+activation, event handling and updates, including early returns. For C03,
+enter and leave a puzzle and a movie, then immediately request pause or
+change focus; verify that the current scene policy applies rather than
+that of the previous frame. Movie playback excludes the FPS override;
+puzzle playback excludes both pause and the FPS override.

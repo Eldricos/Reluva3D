@@ -149,6 +149,13 @@ const Ac2Record *ScenePage::objectWithFile(const std::string &file, int n) const
 }
 
 void ScenePage::activate() {
+    struct PausePolicy {
+        ScenePage &page;
+        ~PausePolicy() {
+            page._ctx.sys.setFocusPauseAllowed(!page.puzzleActive());
+            page._ctx.sys.setFrameLimitAllowed(!page.puzzleActive() && !page._movie);
+        }
+    } policy{*this};
     if (_ctx.sys.init3D(frameW(), frameH(), _renderer))
         _renderer = nullptr, begin2D();
     applyAntiAliasing();
@@ -1723,6 +1730,13 @@ const std::string &ScenePage::gameTitle() {
 }
 
 void ScenePage::update(uint64_t nowMs) {
+    struct PausePolicy {
+        ScenePage &page;
+        ~PausePolicy() {
+            page._ctx.sys.setFocusPauseAllowed(!page.puzzleActive());
+            page._ctx.sys.setFrameLimitAllowed(!page.puzzleActive() && !page._movie);
+        }
+    } policy{*this};
     // Puzzle-specific drag and timing rules are not yet certified for suspension.
     _ctx.sys.setFocusPauseAllowed(!puzzleActive());
     _ctx.sys.setFrameLimitAllowed(!puzzleActive() && !_movie);
@@ -3926,6 +3940,13 @@ void ScenePage::updateAdventureInput() {
 }
 
 void ScenePage::handleEvent(const Event &event) {
+    struct PausePolicy {
+        ScenePage &page;
+        ~PausePolicy() {
+            page._ctx.sys.setFocusPauseAllowed(!page.puzzleActive());
+            page._ctx.sys.setFrameLimitAllowed(!page.puzzleActive() && !page._movie);
+        }
+    } policy{*this};
     _frame++;
     // In a game the mouse's place is kept within x 1004 and y 748, or 758
     // while a conversation is on (0x4014ce..0x401546); clicks and picks
