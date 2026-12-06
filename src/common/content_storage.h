@@ -147,7 +147,7 @@ inline void appendRegisteredProtectedRoots(const LocalModRegistry &registry, std
         out.push_back({record.folder, ProtectedContentKind::kRegisteredMod});
 }
 
-namespace contentStorageDetail {
+namespace content_storage_detail {
 
 /** Observe every existing ancestor; reject links and non-directory entries.
  * Missing suffix components are allowed but are never created here.
@@ -261,7 +261,7 @@ inline Error overlap(const std::filesystem::path &a, const std::filesystem::path
     return Error::success();
 }
 
-} // namespace contentStorageDetail
+} // namespace content_storage_detail
 
 /** Validate a proposed writable directory against every protected source.
  * The caller supplies the complete inventory, including external libraries.
@@ -270,11 +270,11 @@ inline Error overlap(const std::filesystem::path &a, const std::filesystem::path
 inline Error validateContentWriteBoundary(const std::filesystem::path &writable,
                                           const std::vector<ProtectedContentRoot> &sources) {
     std::vector<std::filesystem::path> existing;
-    if (Error e = contentStorageDetail::observeDirectory(writable, existing))
+    if (Error e = content_storage_detail::observeDirectory(writable, existing))
         return e;
     for (const auto &source : sources) {
         bool overlaps = false;
-        if (Error e = contentStorageDetail::overlap(writable, source.path, overlaps))
+        if (Error e = content_storage_detail::overlap(writable, source.path, overlaps))
             return e;
         if (overlaps)
             return Error::fail("Writable storage overlaps protected content");
@@ -309,15 +309,15 @@ inline Error validateContentWritablePaths(const ContentWritablePaths &paths, boo
             return e;
     for (size_t i = 0; i < dirs.size(); ++i) {
         if (temporaryVanilla && i < 4) {
-            constexpr const char *names[] = {"saves", "settings", "redirected", "cache"};
-            if (dirs[i] != paths.session / names[i])
+            constexpr const char *kNames[] = {"saves", "settings", "redirected", "cache"};
+            if (dirs[i] != paths.session / kNames[i])
                 return Error::fail("Temporary writable directory does not match its session purpose");
         }
         for (size_t j = i + 1; j < dirs.size(); ++j) {
             if (temporaryVanilla && j == 4)
                 continue;
             bool overlaps = false;
-            if (Error e = contentStorageDetail::overlap(dirs[i], dirs[j], overlaps))
+            if (Error e = content_storage_detail::overlap(dirs[i], dirs[j], overlaps))
                 return e;
             if (overlaps)
                 return Error::fail("Writable content directories overlap");
@@ -402,11 +402,11 @@ inline Error inspectContentRetention(const ContentStorageRoots &roots, std::stri
                                         std::pair{ContentStoragePurpose::kRedirected, paths.redirected}}) {
         ContentRetentionEntry entry{purpose, path};
         std::vector<std::filesystem::path> observed;
-        if (Error e = contentStorageDetail::observeDirectory(path, observed))
+        if (Error e = content_storage_detail::observeDirectory(path, observed))
             return e;
         entry.exists = !observed.empty() && observed.back() == path;
         if (entry.exists)
-            if (Error e = contentStorageDetail::directoryIdentity(path, entry.identity))
+            if (Error e = content_storage_detail::directoryIdentity(path, entry.identity))
                 return e;
         next.entries.push_back(std::move(entry));
     }
@@ -511,14 +511,14 @@ inline Error validateContentCleanup(const ContentWritablePaths &paths, ContentSt
 inline Error validateContentSaveCopy(const std::filesystem::path &source, const std::filesystem::path &destination,
                                      const std::vector<ProtectedContentRoot> &sources) {
     std::vector<std::filesystem::path> observed;
-    if (Error e = contentStorageDetail::observeDirectory(source, observed))
+    if (Error e = content_storage_detail::observeDirectory(source, observed))
         return e;
     if (observed.empty() || observed.back() != source)
         return Error::fail("Save copy source must exist");
     if (Error e = validateContentWriteBoundary(destination, sources))
         return e;
     bool overlaps = false;
-    if (Error e = contentStorageDetail::overlap(source, destination, overlaps))
+    if (Error e = content_storage_detail::overlap(source, destination, overlaps))
         return e;
     if (overlaps)
         return Error::fail("Save copy source and destination overlap");
@@ -559,7 +559,7 @@ inline bool validContentSaveRelativePath(const std::filesystem::path &relative) 
     return true;
 }
 
-namespace contentStorageDetail {
+namespace content_storage_detail {
 
 // Use portable ASCII case equivalence even on case-sensitive hosts.
 // Reject inconsistent directory spelling as well as file collisions.
@@ -598,7 +598,7 @@ private:
     std::map<std::string, Entry> _entries;
 };
 
-} // namespace contentStorageDetail
+} // namespace content_storage_detail
 
 /** A bounded, non-destructive save migration observation.
  * The engine supplies the explicit file list and validates/transforms the
@@ -612,7 +612,7 @@ inline Error inspectContentSaveCopy(const std::filesystem::path &source, const s
         return e;
     if (files.empty() || files.size() > 10000 || byteLimit == 0)
         return Error::fail("Invalid save migration bounds");
-    contentStorageDetail::SavePathIndex index;
+    content_storage_detail::SavePathIndex index;
     for (const auto &relative : files)
         if (Error e = index.add(relative))
             return e;
@@ -678,7 +678,7 @@ inline Error prepareContentSaveMigration(const std::filesystem::path &source, co
         return e;
     if (next.empty() || next.size() > 10000)
         return Error::fail("Invalid engine migration result count");
-    contentStorageDetail::SavePathIndex index;
+    content_storage_detail::SavePathIndex index;
     uint64_t remaining = byteLimit;
     for (const auto &entry : next) {
         if (Error e = index.add(entry.relative))
@@ -718,7 +718,7 @@ inline Error inspectSaveMigrationEvidence(const std::filesystem::path &destinati
         return Error::fail("Invalid migration completion observation bounds");
     std::map<std::filesystem::path, const ContentSaveCopyEntry *> pending;
     std::set<std::filesystem::path> directories;
-    contentStorageDetail::SavePathIndex index;
+    content_storage_detail::SavePathIndex index;
     uint64_t expectedRemaining = byteLimit;
     for (const auto &entry : expected) {
         if (Error e = index.add(entry.relative))
@@ -742,9 +742,10 @@ inline Error inspectSaveMigrationEvidence(const std::filesystem::path &destinati
     if (ec || !std::filesystem::is_directory(rootStatus) || !plainContentEntry(destination, rootStatus))
         return Error::fail("Unsafe migration observation root");
     std::pair<uint64_t, uint64_t> identity;
-    if (Error e = contentStorageDetail::directoryIdentity(destination, identity))
+    if (Error e = content_storage_detail::directoryIdentity(destination, identity))
         return e;
-    std::filesystem::recursive_directory_iterator it(destination, ec), end;
+    std::filesystem::recursive_directory_iterator it(destination, ec);
+    std::filesystem::recursive_directory_iterator end;
     if (ec)
         return Error::fail("Cannot enumerate published migration");
     size_t scanned = 0;
@@ -794,7 +795,7 @@ inline Error inspectSaveMigrationEvidence(const std::filesystem::path &destinati
     if (Error e = validateContentWriteBoundary(destination, sources))
         return e;
     std::pair<uint64_t, uint64_t> current;
-    if (Error e = contentStorageDetail::directoryIdentity(destination, current))
+    if (Error e = content_storage_detail::directoryIdentity(destination, current))
         return e;
     if (current != identity)
         return Error::fail("Migration observation root changed");
@@ -830,7 +831,7 @@ struct ContentSaveReceipt {
     std::string operationId;
 };
 
-namespace contentStorageDetail {
+namespace content_storage_detail {
 
 // Store exact bytes rather than treating a weak digest as identity evidence.
 // The separate evidence budget leaves room for hexadecimal encoding and INI
@@ -840,10 +841,10 @@ inline Error encodeSaveReceipt(const ContentSaveReceipt &receipt, const std::fil
                                const std::vector<ContentSaveCopyEntry> &reviewed, std::string &out) {
     if (!validLocalContentId(receipt.operationId) || reviewed.empty() || reviewed.size() > 10000)
         return Error::fail("Invalid save completion receipt request");
-    constexpr size_t limit = kSaveReceiptEvidenceLimit;
+    constexpr size_t kLimit = kSaveReceiptEvidenceLimit;
     std::string next = "reluva-save-completion-v1\n";
     const auto append = [&](std::string_view value) {
-        if (value.size() > limit || next.size() > limit - value.size() || limit - next.size() - value.size() < 32)
+        if (value.size() > kLimit || next.size() > kLimit - value.size() || kLimit - next.size() - value.size() < 32)
             return false;
         next += std::to_string(value.size()) + ":";
         next.append(value);
@@ -896,17 +897,17 @@ inline Error checkReceiptLocation(const ContentSaveReceipt &receipt, const std::
 }
 
 inline std::string receiptHex(std::string_view bytes) {
-    constexpr char digits[] = "0123456789abcdef";
+    constexpr char kDigits[] = "0123456789abcdef";
     std::string result;
     result.reserve(bytes.size() * 2);
     for (unsigned char c : bytes) {
-        result += digits[c >> 4];
-        result += digits[c & 15];
+        result += kDigits[c >> 4];
+        result += kDigits[c & 15];
     }
     return result;
 }
 
-} // namespace contentStorageDetail
+} // namespace content_storage_detail
 
 /** Reconcile an interrupted receipt transaction, never manufacture a receipt
  * from matching output alone. The caller retains the reviewed operation
@@ -922,23 +923,23 @@ inline ConfigReconcileResult reconcileSaveCompletionReceipt(const ContentSaveRec
         return ConfigReconcileResult{ConfigReconcileState::kBlocked, std::move(error)};
     };
     std::string evidence;
-    if (Error e = contentStorageDetail::encodeSaveReceipt(receipt, source, destination, reviewed, evidence))
+    if (Error e = content_storage_detail::encodeSaveReceipt(receipt, source, destination, reviewed, evidence))
         return blocked(std::move(e));
-    if (Error e = contentStorageDetail::checkReceiptLocation(receipt, source, destination, sources))
+    if (Error e = content_storage_detail::checkReceiptLocation(receipt, source, destination, sources))
         return blocked(std::move(e));
     std::pair<uint64_t, uint64_t> identity;
-    if (Error e = contentStorageDetail::directoryIdentity(destination, identity))
+    if (Error e = content_storage_detail::directoryIdentity(destination, identity))
         return blocked(std::move(e));
     if (Error e = inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit))
         return blocked(std::move(e));
-    const auto encoded = contentStorageDetail::receiptHex(evidence);
+    const auto encoded = content_storage_detail::receiptHex(evidence);
     const auto validate = [&](const Config &file) -> Error {
         if (file.get("completion", "evidence") != encoded ||
             file.get("completion", "volume") != std::to_string(identity.first) ||
             file.get("completion", "object") != std::to_string(identity.second))
             return Error::fail("Receipt transaction does not match reviewed operation");
         std::pair<uint64_t, uint64_t> current;
-        if (Error e = contentStorageDetail::directoryIdentity(destination, current))
+        if (Error e = content_storage_detail::directoryIdentity(destination, current))
             return e;
         if (current != identity)
             return Error::fail("Receipt transaction destination identity changed");
@@ -956,9 +957,9 @@ inline Error inspectSaveCompletionReceipt(const ContentSaveReceipt &receipt, con
                                           const std::vector<ProtectedContentRoot> &sources,
                                           const std::vector<ContentSaveCopyEntry> &reviewed, uint64_t byteLimit) {
     std::string evidence;
-    if (Error e = contentStorageDetail::encodeSaveReceipt(receipt, source, destination, reviewed, evidence))
+    if (Error e = content_storage_detail::encodeSaveReceipt(receipt, source, destination, reviewed, evidence))
         return e;
-    if (Error e = contentStorageDetail::checkReceiptLocation(receipt, source, destination, sources))
+    if (Error e = content_storage_detail::checkReceiptLocation(receipt, source, destination, sources))
         return e;
     Config file;
     if (Error e = Config::checkNoPendingTransaction(receipt.path))
@@ -968,23 +969,23 @@ inline Error inspectSaveCompletionReceipt(const ContentSaveReceipt &receipt, con
     if (Error e = file.checkRecoverableSnapshot())
         return e;
     std::pair<uint64_t, uint64_t> identity;
-    if (Error e = contentStorageDetail::directoryIdentity(destination, identity))
+    if (Error e = content_storage_detail::directoryIdentity(destination, identity))
         return e;
-    if (file.get("completion", "evidence") != contentStorageDetail::receiptHex(evidence) ||
+    if (file.get("completion", "evidence") != content_storage_detail::receiptHex(evidence) ||
         file.get("completion", "volume") != std::to_string(identity.first) ||
         file.get("completion", "object") != std::to_string(identity.second))
         return Error::fail("Save completion receipt does not match reviewed operation");
     if (Error e = inspectPublishedSaveMigration(destination, sources, reviewed, byteLimit))
         return e;
     std::pair<uint64_t, uint64_t> current;
-    if (Error e = contentStorageDetail::directoryIdentity(destination, current))
+    if (Error e = content_storage_detail::directoryIdentity(destination, current))
         return e;
     if (current != identity)
         return Error::fail("Receipt destination changed during inspection");
     return file.checkRecoverableSnapshot();
 }
 
-namespace contentStorageDetail {
+namespace content_storage_detail {
 
 #if defined(_WIN32)
 /** Verify protected discretionary access on a newly created plain entry. */
@@ -1005,7 +1006,7 @@ inline bool privateSaveEntryMatches(const std::filesystem::path &path, bool dire
 }
 #endif
 
-} // namespace contentStorageDetail
+} // namespace content_storage_detail
 
 /** Publication state distinguishes incomplete new data from a refused copy. */
 enum class ContentSavePublicationState { kRefused, kIncomplete, kPublished };
@@ -1051,9 +1052,9 @@ publishContentSaveMigration(const std::filesystem::path &source, const std::file
     if (receiptFault && !receipt)
         return refused(Error::fail("Receipt fault requires a receipt"));
     if (receipt) {
-        if (Error e = contentStorageDetail::encodeSaveReceipt(*receipt, source, destination, checked, evidence))
+        if (Error e = content_storage_detail::encodeSaveReceipt(*receipt, source, destination, checked, evidence))
             return refused(std::move(e));
-        if (Error e = contentStorageDetail::checkReceiptLocation(*receipt, source, destination, sources))
+        if (Error e = content_storage_detail::checkReceiptLocation(*receipt, source, destination, sources))
             return refused(std::move(e));
         if (Error e = Config::checkNoPendingTransaction(receipt->path))
             return refused(std::move(e));
@@ -1063,7 +1064,7 @@ publishContentSaveMigration(const std::filesystem::path &source, const std::file
             return refused(Error::fail("Save completion receipt already exists"));
     }
     std::vector<std::filesystem::path> ancestors;
-    if (Error e = contentStorageDetail::observeDirectory(destination.parent_path(), ancestors))
+    if (Error e = content_storage_detail::observeDirectory(destination.parent_path(), ancestors))
         return refused(std::move(e));
     if (ancestors.empty() || ancestors.back() != destination.parent_path())
         return refused(Error::fail("Save publication parent must exist"));
@@ -1073,7 +1074,7 @@ publishContentSaveMigration(const std::filesystem::path &source, const std::file
         return refused(Error::fail("Cannot prepare private save output security"));
     if (!CreateDirectoryW(contentWindowsPath(destination).c_str(), security.attributes()))
         return refused(Error::fail("Cannot exclusively reserve save destination"));
-    if (!contentStorageDetail::privateSaveEntryMatches(destination, true, security))
+    if (!content_storage_detail::privateSaveEntryMatches(destination, true, security))
         return incomplete(Error::fail("Cannot verify private save destination security"));
 #else
     std::error_code ec;
@@ -1087,16 +1088,16 @@ publishContentSaveMigration(const std::filesystem::path &source, const std::file
         return incomplete(Error::fail("Cannot restrict save destination permissions"));
 #endif
     std::pair<uint64_t, uint64_t> reservation;
-    if (Error e = contentStorageDetail::directoryIdentity(destination, reservation))
+    if (Error e = content_storage_detail::directoryIdentity(destination, reservation))
         return incomplete(std::move(e));
     const auto checkReservation = [&]() -> Error {
         std::pair<uint64_t, uint64_t> current;
-        if (Error e = contentStorageDetail::directoryIdentity(destination, current))
+        if (Error e = content_storage_detail::directoryIdentity(destination, current))
             return e;
         if (current != reservation)
             return Error::fail("Save destination reservation identity changed");
 #if defined(_WIN32)
-        if (!contentStorageDetail::privateSaveEntryMatches(destination, true, security))
+        if (!content_storage_detail::privateSaveEntryMatches(destination, true, security))
             return Error::fail("Save destination access security changed");
 #endif
         return Error::success();
@@ -1107,12 +1108,12 @@ publishContentSaveMigration(const std::filesystem::path &source, const std::file
             return e;
         for (const auto &[path, identity] : ownedParents) {
             std::pair<uint64_t, uint64_t> current;
-            if (Error e = contentStorageDetail::directoryIdentity(path, current))
+            if (Error e = content_storage_detail::directoryIdentity(path, current))
                 return e;
             if (current != identity)
                 return Error::fail("Save output parent identity changed");
 #if defined(_WIN32)
-            if (!contentStorageDetail::privateSaveEntryMatches(path, true, security))
+            if (!content_storage_detail::privateSaveEntryMatches(path, true, security))
                 return Error::fail("Save output parent access security changed");
 #endif
         }
@@ -1140,7 +1141,7 @@ publishContentSaveMigration(const std::filesystem::path &source, const std::file
 #if defined(_WIN32)
             if (!CreateDirectoryW(contentWindowsPath(parent).c_str(), security.attributes()))
                 return incomplete(Error::fail("Cannot exclusively create save output parent"));
-            if (!contentStorageDetail::privateSaveEntryMatches(parent, true, security))
+            if (!content_storage_detail::privateSaveEntryMatches(parent, true, security))
                 return incomplete(Error::fail("Cannot verify private save output parent"));
 #else
             ec.clear();
@@ -1152,7 +1153,7 @@ publishContentSaveMigration(const std::filesystem::path &source, const std::file
                 return incomplete(Error::fail("Cannot restrict save output parent permissions"));
 #endif
             std::pair<uint64_t, uint64_t> identity;
-            if (Error e = contentStorageDetail::directoryIdentity(parent, identity))
+            if (Error e = content_storage_detail::directoryIdentity(parent, identity))
                 return incomplete(std::move(e));
             ownedParents.emplace(parent, identity);
         }
@@ -1174,7 +1175,7 @@ publishContentSaveMigration(const std::filesystem::path &source, const std::file
         }
         const bool synced = written && FlushFileBuffers(handle) != 0;
         const bool closed = CloseHandle(handle) != 0;
-        if (!written || !synced || !closed || !contentStorageDetail::privateSaveEntryMatches(file, false, security))
+        if (!written || !synced || !closed || !content_storage_detail::privateSaveEntryMatches(file, false, security))
             return incomplete(Error::fail("Cannot write complete private save output"));
 #else
         const int outputFd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
@@ -1258,13 +1259,13 @@ publishContentSaveMigration(const std::filesystem::path &source, const std::file
         return incomplete(std::move(e));
 #if defined(_WIN32)
     for (const auto &entry : checked)
-        if (!contentStorageDetail::privateSaveEntryMatches(destination / entry.relative, false, security))
+        if (!content_storage_detail::privateSaveEntryMatches(destination / entry.relative, false, security))
             return incomplete(Error::fail("Save output access security changed"));
 #endif
     if (receipt) {
-        if (Error e = contentStorageDetail::checkReceiptLocation(*receipt, source, destination, sources))
+        if (Error e = content_storage_detail::checkReceiptLocation(*receipt, source, destination, sources))
             return incomplete(std::move(e));
-        completion.set("completion", "evidence", contentStorageDetail::receiptHex(evidence));
+        completion.set("completion", "evidence", content_storage_detail::receiptHex(evidence));
         completion.set("completion", "volume", std::to_string(reservation.first));
         completion.set("completion", "object", std::to_string(reservation.second));
         const auto saved = completion.saveRecoverableDetailed(receiptFault);
