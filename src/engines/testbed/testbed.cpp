@@ -11,6 +11,7 @@
 #include "engines/engine.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -57,6 +58,21 @@ public:
         const uint64_t start = _sys.getMillis();
         _audioRate = audioError ? 0 : rate;
         resetDiagnostics();
+        _sys.setPauseHandshake([this](bool paused) {
+            if (paused && !_paused) {
+                _paused = true;
+                _pauseWall = Clock::now();
+                _pauseGame = _sys.getMillis();
+                _pauseAudio = _audioFrames.load(std::memory_order_relaxed);
+                ++_pauseCount;
+            } else if (!paused && _paused) {
+                _paused = false;
+                _pauseWallMs += std::chrono::duration<double, std::milli>(Clock::now() - _pauseWall).count();
+                _pauseGameMs += _sys.getMillis() - _pauseGame;
+                _pauseAudioFrames += _audioFrames.load(std::memory_order_relaxed) - _pauseAudio;
+            }
+            return true;
+        });
         bool running = true;
         while (running) {
             Event ev;
@@ -94,9 +110,11 @@ public:
             drawFrame(t);
             _sys.updateScreen(_screen);
             recordFrame();
+            sampleControllers();
             _sys.delayMillis(1); // vsync paces the loop; this just yields
         }
 
+        _sys.setPauseHandshake({});
         _sys.stopAudio();
         reportDiagnostics();
         return Error::success();
@@ -117,6 +135,11 @@ private:
         _keyDown = _keyUp = _mouseDown = _mouseUp = 0;
         _lastGameFrame = _gameStart;
         _largestClockGap = 0;
+        _pauseCount = 0;
+        _pauseWallMs = 0;
+        _pauseGameMs = _pauseAudioFrames = 0;
+        _controllers = {};
+        _nextSample = _wallStart;
     }
 
     void recordFrame() {
@@ -142,6 +165,55 @@ private:
         _lastFrame = now;
         _lastGameFrame = gameNow;
         ++_frames;
+    }
+
+    struct ControllerHistory {
+        bool connected = false;
+        bool ready = false;
+        uint64_t instance = 0;
+        unsigned changes = 0;
+        unsigned readyChanges = 0;
+        unsigned samples = 0;
+        std::array<float, 7> minimum{};
+        std::array<float, 7> maximum{};
+    };
+
+    void sampleControllers() {
+        const auto now = Clock::now();
+        if (now < _nextSample)
+            return;
+        _nextSample = now + std::chrono::milliseconds(100);
+        for (int player = 0; player < 2; ++player) {
+            GamepadState pad;
+            const bool connected = _sys.readGamepad(player, pad);
+            auto &history = _controllers[player];
+            const uint64_t instance = connected ? pad.deviceInstance : 0;
+            const bool ready = connected && pad.inputReady;
+            if (connected != history.connected || instance != history.instance) {
+                ++history.changes;
+                history.samples = 0;
+                std::fprintf(stderr, "Testbed: player=%d connection=%d instance=%llu\\n", player + 1,
+                             int(connected), static_cast<unsigned long long>(instance));
+            }
+            if (ready != history.ready) {
+                ++history.readyChanges;
+                std::fprintf(stderr, "Testbed: player=%d ready=%d\\n", player + 1, int(ready));
+            }
+            history.connected = connected;
+            history.instance = instance;
+            history.ready = ready;
+            if (!ready)
+                continue;
+            std::array<float, 7> axes{pad.axes[0], pad.axes[1], pad.axes[2], pad.axes[3],
+                                      pad.axes[4], pad.axes[5], pad.clutch};
+            if (!std::all_of(axes.begin(), axes.end(), [](float value) { return std::isfinite(value); }))
+                continue;
+            for (size_t i = 0; i < axes.size(); ++i) {
+                history.minimum[i] = history.samples == 0 ? axes[i] : std::min(history.minimum[i], axes[i]);
+                history.maximum[i] = history.samples == 0 ? axes[i] : std::max(history.maximum[i], axes[i]);
+            }
+            ++history.samples;
+        }
     }
 
     void observeEvent(const Event &ev) {
@@ -200,7 +272,19 @@ private:
                      _fast, _normal, _slow, _stall, _largestClockGap);
         std::fprintf(stderr, "Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\\n", _keyDown, _keyUp,
                      _mouseDown, _mouseUp);
+        std::fprintf(stderr,
+                     "Testbed: pause_requests=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\\n",
+                     _pauseCount, _pauseWallMs, static_cast<unsigned long long>(_pauseGameMs),
+                     static_cast<unsigned long long>(_pauseAudioFrames), int(_paused));
         for (int player = 0; player < 2; ++player) {
+            const auto &history = _controllers[player];
+            std::fprintf(stderr, "Testbed: player=%d connection_changes=%u readiness_changes=%u ready_samples=%u\\n",
+                         player + 1, history.changes, history.readyChanges, history.samples);
+            if (history.samples != 0) {
+                for (size_t i = 0; i < history.minimum.size(); ++i)
+                    std::fprintf(stderr, "Testbed: player=%d axis=%zu min=%.3f max=%.3f\\n", player + 1, i,
+                                 history.minimum[i], history.maximum[i]);
+            }
             GamepadState pad;
             if (!_sys.readGamepad(player, pad)) {
                 std::fprintf(stderr, "Testbed: player=%d disconnected\\n", player + 1);
@@ -311,6 +395,12 @@ private:
     unsigned _keyDown = 0, _keyUp = 0, _mouseDown = 0, _mouseUp = 0;
     uint64_t _lastGameFrame = 0;
     double _largestClockGap = 0;
+    std::array<ControllerHistory, 2> _controllers{};
+    Clock::time_point _nextSample, _pauseWall;
+    uint64_t _pauseGame = 0, _pauseAudio = 0, _pauseGameMs = 0, _pauseAudioFrames = 0;
+    double _pauseWallMs = 0;
+    unsigned _pauseCount = 0;
+    bool _paused = false;
     std::set<uint32_t> _heldKeys;
     std::set<MouseButton> _heldMouse;
     double _phase = 0; // audio thread only

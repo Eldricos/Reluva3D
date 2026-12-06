@@ -1717,3 +1717,12 @@ between wall and engine intervals is a pause investigation aid, not an
 exact pause duration. Key and mouse down/up totals are separate from
 held-state tracking. Connected auxiliary devices report their connection
 identity, readiness, raw buttons and bounded physical axis samples.
+
+Testbed also samples both primary controllers at most ten times per
+second, logging observed connection and readiness changes. Axis ranges
+cover finite ready samples for the current connection, with index six
+representing clutch. Short transitions between samples may be missed.
+The pause handshake records requests and completed handshake intervals
+in wall milliseconds, engine milliseconds and audio callback frames.
+These boundaries include backend suspension and resumption overhead;
+quit while paused may leave an incomplete interval, marked pending.
