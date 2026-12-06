@@ -56,6 +56,7 @@ constexpr int kTourTakeOff = 4;
 constexpr int kTourRunSeconds = 8;
 constexpr int kTourCarInStation = 10;
 constexpr int kTourSendOff = 11;
+constexpr int kTourBreakdownHolds = 15;
 constexpr int kTourRunning = 16;
 constexpr int kBumpSeat = 1;
 constexpr int kBumpTakeOff = 2;
@@ -362,6 +363,11 @@ HostResult SimulatedHost::moveRide(ScriptMachine &machine, uint16_t opcode, int 
                            });
     };
     const auto takeOff = [&] { return takeDue(_riding, _now, false); };
+    // No rider still out on the run.
+    const auto carsHome = [&] {
+        return std::none_of(_riding.begin(), _riding.end(),
+                            [&](const auto &g) { return int32_t(g.second - _now) > 0; });
+    };
     if (opcode == kTour) {
         switch (command) {
         case kTourSeat:
@@ -375,14 +381,19 @@ HostResult SimulatedHost::moveRide(ScriptMachine &machine, uint16_t opcode, int 
             _runMs = uint32_t(std::max(1, argument)) * 1000;
             break;
         case kTourCarInStation:
-            r.value = std::none_of(_riding.begin(), _riding.end(),
-                                   [&](const auto &g) { return int32_t(g.second - _now) > 0; });
+            r.value = carsHome();
             break;
         case kTourSendOff:
             sendOff(runMs());
             break;
         case kTourRunning:
             r.value = !_riding.empty();
+            break;
+        case kTourBreakdownHolds:
+            // Only an answer of yes marks the ride broken, and so plays
+            // the repair effect once mended: so once its cars are home
+            // (guessed); till then the station goes on letting them in.
+            r.value = carsHome();
             break;
         default:
             break;

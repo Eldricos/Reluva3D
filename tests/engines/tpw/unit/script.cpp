@@ -364,6 +364,29 @@ void testMovedRide() {
     CHECK(m.variable(2) == 7 && m.variable(3) == 0);
 }
 
+// A tour ride's breakdown holds only once its car is home: TOUR 15
+// answers no while it's out, yes once it's back.
+void testTourBreakdown() {
+    const Script script = build({kOp | 53, num(8),     num(2), // 0 TOUR 8 2
+                                 kOp | 53, num(3),     num(7), // 3 TOUR 3 7
+                                 kOp | 53, num(11),    num(0), // 6 TOUR 11 0
+                                 kOp | 53, num(15),    num(0), // 9 TOUR 15 0
+                                 kOp | 32, kAddr | 17,         // 12 BRANCH_Z 17
+                                 kOp | 3,  kVar | 0,   num(1), // 14 COPY V0 1
+                                 kOp | 44, num(3000),          // 17 WAIT 3000
+                                 kOp | 53, num(15),    num(0), // 19 TOUR 15 0
+                                 kOp | 32, kAddr | 27,         // 22 BRANCH_Z 27
+                                 kOp | 3,  kVar | 1,   num(1), // 24 COPY V1 1
+                                 kOp | 52},                    // 27 END
+                                2);
+    SearchSet files;
+    SimulatedHost host(files, "");
+    ScriptMachine m(script, host);
+    runFor(m, host, 4000);
+    CHECK(m.state() == ScriptMachine::State::kEnded);
+    CHECK(m.variable(0) == 0 && m.variable(1) == 1);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -378,4 +401,5 @@ static const reluva::test::Suite
                                   {"riders", [](const std::filesystem::path &) { testRiders(); }},
                                   {"offered", [](const std::filesystem::path &) { testOfferedGuests(); }},
                                   {"moved ride", [](const std::filesystem::path &) { testMovedRide(); }},
+                                  {"tour breakdown", [](const std::filesystem::path &) { testTourBreakdown(); }},
                               });

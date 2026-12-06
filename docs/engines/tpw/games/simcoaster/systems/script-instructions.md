@@ -87,7 +87,7 @@ start, on each loop, or on a breakdown. All *(inferred)* unless marked.
 | 4 | 0 or 1 | Broken down, or mended |
 | 5 | *n* | Closed or open |
 | 6 | capacity | The train's seats |
-| 7 | | Worn *(guessed)* |
+| 7 | `VAR_WORN` | Worn: every coaster gives it `VAR_WORN` each loop, as the bumper rides give `BUMP 9` |
 | 8 | 0 | Set up, once at the start |
 
 | `BUMP` | Value | What it does |
@@ -103,7 +103,7 @@ start, on each loop, or on a breakdown. All *(inferred)* unless marked.
 | 9 | *n* | Worn |
 | 10 | | The go-karts halt: the track not whole, or closed |
 | 11 | *v* | How many boats are out, into *v*: the water rides take no more past 64, and close only once it's 0 |
-| 12 | | After seating, on the bumper cars alone *(guessed)* |
+| 12 | 0 | After seating, on the four bumper car rides alone, where the go-karts add a car (`BUMP 4`): not worked out |
 | 13 | seconds | The bumper cars' run (`InitDuration` 25) |
 | 14 | laps | The go-karts' race |
 | 16 | | Takes a car away |
@@ -119,9 +119,9 @@ start, on each loop, or on a breakdown. All *(inferred)* unless marked.
 | 9 | 1 to 4 | The state: running, worn, broken, broken badly (`VAR_BREAKSTAT` 2) |
 | 10 | | Answers whether a car is in the station |
 | 11 | | Sends the car off |
-| 12 | 1 | Set once at the start *(guessed)* |
+| 12 | 1 | Set once at the start, after the setting up: not worked out |
 | 14 | 0 or 1 | Open or closed |
-| 15 | | Tested after a breakdown *(guessed)* |
+| 15 | | Answers whether a breakdown holds the ride: only a yes marks it broken (`VAR_BROKEN`, then the repair effect once it's mended); a no goes on to the station as though running |
 | 16 | *v* | Whether a car is out, into *v* |
 
 The water rides launch a boat when it's full (`VAR_BOATCOUNT` counts
@@ -194,7 +194,9 @@ its settings. The rides the game moves carry their riders: seated, sent
 off for the run (`TOUR 8`'s or `BUMP 13`'s seconds, `BUMP 14`'s laps of
 20 seconds each, the ride's duration otherwise), and taken off once
 it's back; a boat, a kart or a coaster's train goes round in 20 seconds
-*(guessed)*. `BUMP 5` is false for a track ride whose track isn't whole
+*(guessed)*. `TOUR 15` answers yes once no car is out *(guessed)*: so
+a breakdown stops the ride with its cars home, and the repair effect
+plays when it's mended. `BUMP 5` is false for a track ride whose track isn't whole
 ([tracks.md](tracks.md)); the other commands are only traced. A special
 ride's script waits on `VAR_SPECIAL` before it starts: it's set while
 the ride is activated ([special-rides.md](special-rides.md))
@@ -223,8 +225,11 @@ bouncing are drawn at the model's helpers
 
 ## Open questions
 
-- How long a boat, kart or train takes round, and what `COAST 7`,
-  `BUMP 12`, `TOUR 12` and `TOUR 15` do.
+- How long a boat, kart or train takes round: the second recording's
+  only ride is a coaster's, left after 39 seconds without its view
+  coming round again (ch006 3:28 to 4:07), and its go-kart track
+  (ch012 7:10) has no karts out. What `BUMP 12` and `TOUR 12` do, and
+  when `TOUR 15` answers yes.
 - `WALKON`'s six numbers; `BOUNCESETBASE` and `BOUNCESETNODE`.
 - What tells particle kinds 1 and 2 apart, and sound kinds 5 and 8.
 - `GETANIM_CH`'s answer while a channel plays: a frame, or time left.
