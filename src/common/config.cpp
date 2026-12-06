@@ -2562,7 +2562,8 @@ Error Config::restoreBackup(const std::filesystem::path &primary, const std::str
 
 ConfigRecoveryResult Config::restoreBackupDetailed(const std::filesystem::path &primary, const std::string &section,
                                                    const std::string &revision, bool preservePrimary,
-                                                   const ConfigSaveFault &fault, const ConfigDomainValidator &validator) {
+                                                   const ConfigSaveFault &fault,
+                                                   const ConfigDomainValidator &validator) {
     ConfigRecoveryResult result{ConfigSaveState::kFailed, Error::success(), {}};
     const auto failed = [&result](Error error) {
         result.error = std::move(error);

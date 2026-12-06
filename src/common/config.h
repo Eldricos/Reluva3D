@@ -205,7 +205,8 @@ public:
     /** Move the exact inspected stage into a reserved recovery directory.
      * The receipt remains at its original pathname as evidence.
      */
-    static ConfigRecoveryResult confirmStageRecovery(ConfigStageRecovery &inspection, const ConfigSaveFault &fault = {});
+    static ConfigRecoveryResult confirmStageRecovery(ConfigStageRecovery &inspection,
+                                                     const ConfigSaveFault &fault = {});
     /** All section names, including global and engine sections. */
     std::vector<std::string> sections() const;
     /** Replace the settings file only after a complete same-directory temporary write. */
@@ -219,7 +220,8 @@ public:
      */
     Error saveRecoverable();
     /** Detailed publication status; optional synthetic checkpoint failures. */
-    ConfigSaveResult saveRecoverableDetailed(const ConfigSaveFault &fault = {}, const ConfigDomainValidator &validator = {},
+    ConfigSaveResult saveRecoverableDetailed(const ConfigSaveFault &fault = {},
+                                             const ConfigDomainValidator &validator = {},
                                              std::string_view revisionSection = {});
     /**
      * Reconcile an interrupted recoverable save under the writer lock.
@@ -255,7 +257,8 @@ public:
     /** Detailed restoration outcome, including any preserved original. */
     ConfigRecoveryResult restoreBackupDetailed(const std::filesystem::path &primary, const std::string &section,
                                                const std::string &revision, bool preservePrimary,
-                                               const ConfigSaveFault &fault = {}, const ConfigDomainValidator &validator = {});
+                                               const ConfigSaveFault &fault = {},
+                                               const ConfigDomainValidator &validator = {});
     /**
      * Inspect an oversized or syntactically invalid generation for
      * explicit quarantine. Readable regular files only; valid INIs
@@ -275,7 +278,8 @@ public:
      */
     static Error confirmQuarantine(ConfigQuarantine &inspection, std::filesystem::path &preservedPath);
     /** Detailed quarantine outcome, including a candidate path on uncertain move. */
-    static ConfigRecoveryResult confirmQuarantineDetailed(ConfigQuarantine &inspection, const ConfigSaveFault &fault = {});
+    static ConfigRecoveryResult confirmQuarantineDetailed(ConfigQuarantine &inspection,
+                                                          const ConfigSaveFault &fault = {});
     /**
      * Prepare an empty strict snapshot only when both generations are
      * absent. Caller supplies valid new domain settings and saves with

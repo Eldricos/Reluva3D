@@ -2477,9 +2477,10 @@ void testStorageRetention(const std::filesystem::path &tmp) {
         publishContentSaveMigration(paths.saves, root / "private-nested", {}, observation, nestedOutput, 64);
     CHECK(privateNested.state == ContentSavePublicationState::kPublished);
     CHECK(content_storage_detail::privateSaveEntryMatches(root / "private-nested" / "nested", true, security));
-    CHECK(content_storage_detail::privateSaveEntryMatches(root / "private-nested" / "nested" / "deeper", true, security));
-    CHECK(content_storage_detail::privateSaveEntryMatches(root / "private-nested" / "nested" / "deeper" / "converted.dat",
-                                                        false, security));
+    CHECK(
+        content_storage_detail::privateSaveEntryMatches(root / "private-nested" / "nested" / "deeper", true, security));
+    CHECK(content_storage_detail::privateSaveEntryMatches(
+        root / "private-nested" / "nested" / "deeper" / "converted.dat", false, security));
 #else
     const auto privateMask = std::filesystem::perms::group_all | std::filesystem::perms::others_all;
     CHECK((std::filesystem::status(root / "published").permissions() & privateMask) == std::filesystem::perms::none);
