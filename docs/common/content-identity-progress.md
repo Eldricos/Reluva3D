@@ -2505,6 +2505,22 @@ and may fail because of unrelated aggregate budget exhaustion.
 CI remains pending. Next: physical identity consistency, native
 classification, manifest feature/encoding policy and protected roots.
 
+### R2.2/R2.3 physical folder observation consistency
+
+8b9fe82, 541d48a, ad09a11 and 9739810 carry the existing R1 physical
+folder key through diagnostics into registered observations. Discovery
+rechecks all folder diagnostics before publication and refuses changed
+states or identities without replacing output. Refresh equality now
+includes volume/object identity. 486db8b tests replacement by a new
+directory with identical parsed manifest metadata while retaining the
+original directory to prevent identity recycling.
+
+This is sampled identity evidence, not continuous handle retention,
+raw manifest equality, ancestor containment or a concurrent mutation
+sandbox. R1 folder diagnostic API is extended, not a change to the
+persistent registry schema. CI remains pending. Native classification,
+manifest encoding/required features and protected roots remain open.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
