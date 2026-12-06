@@ -195,6 +195,43 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
     CHECK(registry.records() == before);
 }
 
+void testRegisteredRefresh(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "Copy";
+    std::filesystem::create_directories(folder);
+    const auto manifest = folder / "reluva.mod.ini";
+    std::ofstream(manifest) << "[mod]\nschema=1\nid=original\nname=Original\nversion=1\n";
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "original", id));
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    if (rows.size() != 1) {
+        CHECK(rows.size() == 1);
+        return;
+    }
+    const auto stale = rows.front();
+    const auto before = registry.records();
+    std::ofstream(manifest) << "[mod]\nschema=1\nid=changed\nname=Updated\nversion=2\n";
+    CHECK(refreshRegisteredModMetadata(registry, stale, true));
+    CHECK(registry.records() == before);
+    CHECK(!inspectRegisteredMods(registry, rows));
+    CHECK(refreshRegisteredModMetadata(registry, rows.front(), false));
+    CHECK(registry.records() == before);
+    CHECK(!refreshRegisteredModMetadata(registry, rows.front(), true));
+    CHECK(registry.records().front().id == id);
+    CHECK(registry.records().front().packageId == "changed");
+    CHECK(registry.records().front().metadata.displayName == "Updated");
+    CHECK(registry.records().front().metadata.version == "2");
+    CHECK(registry.records().front().metadata.folderName == "Copy");
+    CHECK(registry.records().front().game == "game");
+    CHECK(refreshRegisteredModMetadata(registry, rows.front(), true));
+    CHECK(!registry.save());
+    LocalModRegistry reopened;
+    CHECK(!reopened.load(tmp / "registry.ini"));
+    CHECK(reopened.records() == registry.records());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
@@ -202,4 +239,5 @@ static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
                                                                        {"bounded discovery depth", testDiscoveryDepth},
                                                                        {"aggregate discovery budget", testDiscoveryBudget},
                                                                        {"registered discovery", testRegisteredDiscovery},
+                                                                       {"registered metadata refresh", testRegisteredRefresh},
                                                                    });
