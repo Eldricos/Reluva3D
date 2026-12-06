@@ -69,6 +69,12 @@ struct RegisteredModObservation {
 Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<RegisteredModObservation> &out,
                             const ModDiscoveryLimits &limits = {}, const NativeModClassifier &classify = {});
 
+/** Filter descriptive observations by explicit game association, retaining
+ * unavailable copies and duplicate package IDs. Association is not eligibility.
+ */
+Error registeredModsForGame(const std::vector<RegisteredModObservation> &observations,
+                            std::string_view game, std::vector<RegisteredModObservation> &out);
+
 /** Stage descriptive refresh against a freshly rechecked observation.
  * Does not save the registry or authorize content. Native hints are retained.
  */

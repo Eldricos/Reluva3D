@@ -183,15 +183,34 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
         }
     }
     CHECK(registry.records() == before);
+    std::vector<RegisteredModObservation> gameRows;
+    CHECK(!registeredModsForGame(rows, "game", gameRows));
+    CHECK(gameRows == rows);
+    CHECK(!registeredModsForGame(rows, "other", gameRows));
+    CHECK(gameRows.empty());
+    CHECK(!registry.associateGame(firstId, "other"));
+    std::vector<RegisteredModObservation> associated;
+    CHECK(!inspectRegisteredMods(registry, associated));
+    CHECK(!registeredModsForGame(associated, "other", gameRows));
+    CHECK(gameRows.size() == 1);
+    if (gameRows.size() == 1)
+        CHECK(gameRows.front().record.id == firstId);
+    const auto gameBefore = gameRows;
+    CHECK(registeredModsForGame(associated, "../bad", gameRows));
+    CHECK(gameRows == gameBefore);
+    associated.push_back(associated.front());
+    CHECK(registeredModsForGame(associated, "other", gameRows));
+    CHECK(gameRows == gameBefore);
     CHECK(rows[0].record.id < rows[1].record.id);
     CHECK(rows[1].record.id < rows[2].record.id);
     const auto previous = rows;
     CHECK(!inspectRegisteredMods(registry, rows, {5, 1}));
-    CHECK(rows == previous);
+    CHECK(rows.size() == previous.size());
+    const auto associatedPrevious = rows;
     CHECK(inspectRegisteredMods(registry, rows, {4, 1}));
-    CHECK(rows == previous);
+    CHECK(rows == associatedPrevious);
     CHECK(inspectRegisteredMods(registry, rows, {2, 1}));
-    CHECK(rows == previous);
+    CHECK(rows == associatedPrevious);
     std::ofstream(second / "reluva.mod.ini") << "[mod]\nschema=1\nid=changed\n";
     CHECK(!inspectRegisteredMods(registry, rows));
     for (const auto &row : rows)
@@ -220,7 +239,7 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
         if (row.record.id == firstId)
             CHECK(row.metadataUsable);
     }
-    CHECK(registry.records() == before);
+    CHECK(registry.records().size() == before.size());
 }
 
 void testRegisteredRefresh(const std::filesystem::path &tmp) {

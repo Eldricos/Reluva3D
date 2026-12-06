@@ -353,6 +353,25 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
     return Error::success();
 }
 
+Error registeredModsForGame(const std::vector<RegisteredModObservation> &observations,
+                            std::string_view game, std::vector<RegisteredModObservation> &out) {
+    if (!validContentId(game) || observations.size() > ModDiscoveryLimits{}.entries)
+        return Error::fail("Invalid registered game inventory");
+    std::set<std::string> ids;
+    std::vector<RegisteredModObservation> next;
+    for (const auto &row : observations) {
+        if (!validLocalContentId(row.record.id) || !ids.insert(row.record.id).second)
+            return Error::fail("Invalid or duplicate registered installation identity");
+        if (row.record.associatedWith(game))
+            next.push_back(row);
+    }
+    std::sort(next.begin(), next.end(), [](const RegisteredModObservation &a, const RegisteredModObservation &b) {
+        return a.record.id < b.record.id;
+    });
+    out = std::move(next);
+    return Error::success();
+}
+
 Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredModObservation &expected,
                                    bool confirmPackageChange, const NativeModClassifier &classify) {
     if (!expected.metadataUsable || expected.folderState != LocalModFolderState::kAvailable)

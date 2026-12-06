@@ -2616,6 +2616,25 @@ covers replacement of a registered ancestor. This is sampled evidence,
 not a concurrent mutation sandbox or full Unicode alias detection.
 The latest CI runs were queued; no build result is available.
 
+### R2.5 per-game inventory and requirement reconciliation
+
+registeredModsForGame projects registered observations by explicit
+association, retaining missing and unusable rows and duplicate package
+copies. It rejects malformed or repeated local IDs and invalid game
+IDs without replacing output. This is descriptive, not eligibility.
+
+| Requirement | Evidence | Remaining boundary |
+| --- | --- | --- |
+| B2 registered roots and copies | Registry observations, per-game projection, protected inventory | UI selection and engine discovery integration |
+| B3/B4 manifest policy | Bounded UTF-8 parser, duplicate sections/keys, required feature refusal | Supported capability vocabulary and field defaults review |
+| B5 native classification | Optional manifestless classifier, explicit refresh | Engine adapters and authorization in later packages |
+| B6 names | UTF-8 metadata/resource spelling, portable path checks | Full Unicode alias equivalence and engine matching |
+| G6 source protection | All registered paths, shared storage boundary checks | Consumer adoption and operation-time containment |
+
+Do not impose a new package ID length cap without a compatibility
+decision; manifest byte limits and registry limits already bound input.
+CI runs were queued; no combined R2 acceptance evidence yet.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
