@@ -58,6 +58,12 @@ void putFlag32(std::vector<uint8_t> &d, size_t at, bool value) {
         put32(d, at, value ? 1 : 0);
 }
 
+void putDouble(std::vector<uint8_t> &d, size_t at, double value) {
+    uint64_t bits = 0;
+    std::memcpy(&bits, &value, sizeof bits);
+    put64(d, at, bits);
+}
+
 Error missing(const char *name) {
     return Error::fail(std::string("the save has no ") + name);
 }
@@ -85,8 +91,8 @@ Error writeSummary(const SaveSummary &summary, SaveFiles &save) {
     return Error::success();
 }
 
+// Its outpost (0x08) is written with the outposts.
 void writeSector(const SavedSector &s, std::vector<uint8_t> &d, size_t at) {
-    put16(d, at + 8, s.starbase);
     put16(d, at + 10, s.stellarObject);
     put16(d, at + 12, s.system);
     put16(d, at + 14, s.claims);
@@ -203,18 +209,51 @@ Error writeGalaxy(const SavedGalaxy &g, SaveFiles &save) {
     return Error::success();
 }
 
-Error writeOutposts(const std::vector<SavedOutpost> &outposts, SaveFiles &save) {
-    std::vector<uint8_t> *d = save.file("starBaseInfo");
-    if (!d && outposts.empty())
+// starBaseInfo, whole, in the outposts' order. An outpost that was there
+// keeps its bytes, found by its sector (one a sector), so what isn't known
+// of it stays; a new one starts from zeros, as the game's have them. galInfo
+// counts them, and their sectors give their own numbers, the others -1.
+Error writeOutposts(const SavedGalaxy &g, SaveFiles &save) {
+    if (!save.has("starBaseInfo") && g.outposts.empty())
         return Error::success();
-    if (!d || d->size() / kOutpostSize != outposts.size())
-        return Error::fail("starBaseInfo's outposts aren't the game's");
-    for (size_t i = 0; i < outposts.size(); ++i) {
+    if (!save.has("starBaseInfo"))
+        save.add("starBaseInfo");
+    std::vector<uint8_t> *d = save.file("starBaseInfo");
+    std::vector<uint8_t> *info = save.file("galInfo");
+    std::vector<uint8_t> *sectors = save.file("sector.lst");
+    if (!d || !info || !sectors || info->size() < kGalInfoSize || sectors->size() != g.sectors.size() * kSectorSize ||
+        g.width <= 0)
+        return missing("galaxy");
+    std::unordered_map<int, size_t> was;
+    for (size_t at = 0; at + kOutpostSize <= d->size(); at += kOutpostSize)
+        was.emplace(s16(*d, at + 0x2A), at);
+    std::vector<uint8_t> out(g.outposts.size() * kOutpostSize, 0);
+    std::vector<bool> taken(g.sectors.size(), false);
+    for (size_t i = 0; i < g.outposts.size(); ++i) {
+        const SavedOutpost &o = g.outposts[i];
+        if (o.sector < 0 || size_t(o.sector) >= taken.size() || taken[size_t(o.sector)])
+            return Error::fail("an outpost isn't in a sector of its own");
+        taken[size_t(o.sector)] = true;
         const size_t at = i * kOutpostSize;
-        putText(*d, at, 40, outposts[i].name);
-        put16(*d, at + 0x28, outposts[i].owner);
-        put16(*d, at + 0x2A, outposts[i].sector);
+        if (const auto it = was.find(o.sector); it != was.end())
+            std::copy_n(&(*d)[it->second], kOutpostSize, &out[at]);
+        putText(out, at, 40, o.name);
+        put16(out, at + 0x28, o.owner);
+        put16(out, at + 0x2A, o.sector);
+        put16(out, at + 0x2C, o.role);
+        put16(out, at + 0x2E, o.shipClass);
+        put32(out, at + 0x30, o.sector / g.width);
+        put32(out, at + 0x34, o.sector % g.width);
+        putDouble(out, at + 0x38, o.buildCost);
+        putDouble(out, at + 0x40, o.unknown40);
+        put32(out, at + 0x48, o.unknown48);
+        put32(out, at + 0x4C, o.hitPoints);
     }
+    if (*d != out)
+        *d = std::move(out);
+    put16(*info, kOutpostCountAt, int(g.outposts.size()));
+    for (size_t i = 0; i < taken.size(); ++i)
+        put16(*sectors, i * kSectorSize + 8, taken[i] ? int(i) : -1);
     return Error::success();
 }
 
@@ -314,12 +353,6 @@ Error writeEmpires(const std::array<SavedEmpire, 5> &empires, SaveFiles &save) {
         save.add(name) = std::move(out);
     }
     return Error::success();
-}
-
-void putDouble(std::vector<uint8_t> &d, size_t at, double value) {
-    uint64_t bits = 0;
-    std::memcpy(&bits, &value, sizeof bits);
-    put64(d, at, bits);
 }
 
 // A list as GShipList and GWTForce are: a head giving the entry's size
@@ -554,22 +587,49 @@ Error writeCounters(const SavedGame &game, SaveFiles &save) {
     return Error::success();
 }
 
-Error writeTreaties(const std::vector<SavedTreaty> &treaties, SaveFiles &save) {
-    std::vector<uint8_t> *d = save.file("treaty");
-    if (!d && treaties.empty())
+// treaty, whole: the count and the next number, then the treaties in
+// their order. One that was there keeps its bytes, found by its number; a
+// new one starts from zeros, but for the word every treaty seen has -1.
+Error writeTreaties(const SavedGame &game, SaveFiles &save) {
+    if (!save.has("treaty") && game.treaties.empty() && game.nextTreatyNumber == 0)
         return Error::success();
-    if (!d || d->size() < kTreatyHeaderSize || s32(*d, 0) != int(treaties.size()) ||
-        d->size() < kTreatyHeaderSize + treaties.size() * kTreatySize)
-        return Error::fail("treaty's treaties aren't the game's");
-    for (size_t i = 0; i < treaties.size(); ++i) {
-        const SavedTreaty &t = treaties[i];
+    if (!save.has("treaty"))
+        save.add("treaty");
+    if (!save.file("treaty"))
+        return missing("treaty");
+    std::vector<uint8_t> &d = *save.file("treaty");
+    std::unordered_map<int, size_t> was;
+    if (d.size() >= kTreatyHeaderSize)
+        for (int i = 0; i < s32(d, 0) && kTreatyHeaderSize + size_t(i + 1) * kTreatySize <= d.size(); ++i)
+            was.emplace(s32(d, kTreatyHeaderSize + size_t(i) * kTreatySize + 0x2C),
+                        kTreatyHeaderSize + size_t(i) * kTreatySize);
+    std::vector<uint8_t> out(kTreatyHeaderSize + game.treaties.size() * kTreatySize, 0);
+    put32(out, 0, int(game.treaties.size()));
+    put32(out, 4, game.nextTreatyNumber);
+    std::vector<int> numbers;
+    for (size_t i = 0; i < game.treaties.size(); ++i) {
+        const SavedTreaty &t = game.treaties[i];
+        if (t.number < 0 || t.number >= game.nextTreatyNumber ||
+            std::find(numbers.begin(), numbers.end(), t.number) != numbers.end())
+            return Error::fail("a treaty's number isn't its own, or isn't below the next");
+        numbers.push_back(t.number);
         const size_t at = kTreatyHeaderSize + i * kTreatySize;
-        put32(*d, at + 0x30, t.type);
-        put16(*d, at + 0x34, t.from);
-        put16(*d, at + 0x36, t.to);
-        put32(*d, at + 0x3C, t.startTurn);
-        put32(*d, at + 0x40, t.endTurn);
+        if (const auto it = was.find(t.number); it != was.end())
+            std::copy_n(&d[it->second], kTreatySize, &out[at]);
+        else
+            put16(out, at + 0x70, -1);
+        putText(out, at, 40, t.name);
+        put32(out, at + 0x28, t.unknown28);
+        put32(out, at + 0x2C, t.number);
+        put32(out, at + 0x30, t.type);
+        put16(out, at + 0x34, t.from);
+        put16(out, at + 0x36, t.to);
+        put32(out, at + 0x38, t.duration);
+        put32(out, at + 0x3C, t.startTurn);
+        put32(out, at + 0x40, t.endTurn);
     }
+    if (d != out)
+        d = std::move(out);
     return Error::success();
 }
 
@@ -673,7 +733,7 @@ Error writeSavedGame(const SavedGame &game, SaveFiles &save) {
     if (!err)
         err = writeGalaxy(game.galaxy, save);
     if (!err)
-        err = writeOutposts(game.galaxy.outposts, save);
+        err = writeOutposts(game.galaxy, save);
     if (!err)
         err = writeBuildings(game.galaxy.systems, save);
     if (!err)
@@ -685,7 +745,7 @@ Error writeSavedGame(const SavedGame &game, SaveFiles &save) {
     if (!err)
         err = writeCounters(game, save);
     if (!err)
-        err = writeTreaties(game.treaties, save);
+        err = writeTreaties(game, save);
     if (!err)
         err = writeRaces(game.races, save);
     return err;

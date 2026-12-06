@@ -29,10 +29,6 @@ const SavedSystem *systemOf(const SavedGame &game, int system) {
     return &s;
 }
 
-bool mayBuild(const SavedTechnology &t, int building) {
-    return building >= 0 && size_t(building) < t.buildable.size() && t.buildable[size_t(building)];
-}
-
 int countOf(const SavedSystem &s, int building) {
     int n = 0;
     for (const SavedBuildings &b : s.buildings)

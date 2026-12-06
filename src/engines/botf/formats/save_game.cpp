@@ -578,19 +578,26 @@ Error readSavedOutposts(const std::filesystem::path &path, std::vector<SavedOutp
     std::vector<uint8_t> d;
     if (Error err = readFile(save, "starBaseInfo", d))
         return Error::fail(path.string() + ": " + err.message);
-    // Each: its name, then its owner and its sector's number.
+    // Its row and column (0x30, 0x34) repeat its sector's number.
     for (size_t at = 0; at + kOutpostSize <= d.size(); at += kOutpostSize) {
         SavedOutpost o;
         o.name = field(d, at, 40);
         o.owner = s16(d, at + 0x28);
         o.sector = s16(d, at + 0x2A);
+        o.role = s16(d, at + 0x2C);
+        o.shipClass = s16(d, at + 0x2E);
+        o.buildCost = readDouble(d, at + 0x38);
+        o.unknown40 = readDouble(d, at + 0x40);
+        o.unknown48 = s32(d, at + 0x48);
+        o.hitPoints = s32(d, at + 0x4C);
         outposts.push_back(std::move(o));
     }
     return Error::success();
 }
 
-Error readSavedTreaties(const std::filesystem::path &path, std::vector<SavedTreaty> &treaties) {
+Error readSavedTreaties(const std::filesystem::path &path, std::vector<SavedTreaty> &treaties, int &nextNumber) {
     treaties.clear();
+    nextNumber = 0;
     AltResArchive save;
     if (Error err = save.open(path))
         return err;
@@ -602,17 +609,22 @@ Error readSavedTreaties(const std::filesystem::path &path, std::vector<SavedTrea
     if (d.size() < kTreatyHeaderSize)
         return Error::fail(path.string() + ": treaty is too small");
     const int count = s32(d, 0);
+    nextNumber = s32(d, 4);
     for (int i = 0; i < count; ++i) {
         const size_t at = kTreatyHeaderSize + size_t(i) * kTreatySize;
         if (at + kTreatySize > d.size())
             return Error::fail(path.string() + ": treaty ends in a treaty");
         SavedTreaty t;
+        t.name = field(d, at, 40);
+        t.unknown28 = s32(d, at + 0x28);
+        t.number = s32(d, at + 0x2C);
         t.type = s32(d, at + 0x30);
         t.from = s16(d, at + 0x34);
         t.to = s16(d, at + 0x36);
         t.startTurn = s32(d, at + 0x3C);
+        t.duration = s32(d, at + 0x38);
         t.endTurn = s32(d, at + 0x40);
-        treaties.push_back(t);
+        treaties.push_back(std::move(t));
     }
     return Error::success();
 }
@@ -645,7 +657,7 @@ Error readSavedGame(const std::filesystem::path &path, SavedGame &game) {
         return err;
     if (Error err = readSavedCounters(path, game))
         return err;
-    if (Error err = readSavedTreaties(path, game.treaties))
+    if (Error err = readSavedTreaties(path, game.treaties, game.nextTreatyNumber))
         return err;
     if (Error err = readSavedRaces(path, game.races))
         return err;

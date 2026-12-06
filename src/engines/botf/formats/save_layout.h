@@ -66,10 +66,12 @@ inline double readDouble(const std::vector<uint8_t> &d, size_t at) {
 }
 
 // galInfo: the galaxy's size (0x08), and how many systems (0x0C), stellar
-// objects (0x0E) and sectors (0x14) the other files hold.
+// objects (0x0E), outposts and starbases (0x10) and sectors (0x14) the
+// other files hold.
 constexpr size_t kGalaxySizeAt = 0x08;
 constexpr size_t kSystemCountAt = 0x0C;
 constexpr size_t kStellarCountAt = 0x0E;
+constexpr size_t kOutpostCountAt = 0x10;
 constexpr size_t kSectorCountAt = 0x14;
 constexpr size_t kGalInfoSize = 48;
 

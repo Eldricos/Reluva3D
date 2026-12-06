@@ -124,21 +124,35 @@ struct SavedStellarObject {
     ///@}
 };
 
-/** An outpost or starbase (starBaseInfo). */
+/** An outpost or starbase (starBaseInfo): the ship class it was built as, standing in its sector. */
 struct SavedOutpost {
-    std::string name; // "Outpost"
-    int owner = 0;    // race.rst's number of the empire it's the outpost of
-    int sector = 0;   // its sector's number: row by the galaxy's width, and column
+    std::string name;     // "Outpost" or "Starbase"
+    int owner = 0;        // race.rst's number of the empire it's the outpost of
+    int sector = 0;       // its sector's number: row by the galaxy's width, and column; one a sector
+    int role = 6;         // its class's role, as shiplist.sst's: 6 an outpost, 7 a starbase
+    int shipClass = 0;    // its class's shiplist.sst number: 28, the Federation's outpost
+    double buildCost = 0; // its class's build cost, as it was when built
+    int hitPoints = 0;    // its class's
+    /**
+     * Not known: 400 when built and 400 more each turn after, to 1,600 (or
+     * 2,000); 6,137.5 for the one starbase seen, whose second word is 2
+     * where every outpost's is 1.
+     */
+    ///@{
+    double unknown40 = 400;
+    int unknown48 = 1;
+    ///@}
 };
 
 /** One square of the galaxy's grid. */
 struct SavedSector {
     int system = -1;        // an index into SavedGalaxy::systems, or -1
     int stellarObject = -1; // into SavedGalaxy::stellarObjects, or -1
-    int starbase = -1;      // the outpost or starbase there, or -1
-    uint16_t claims = 0;    // the empires claiming it: bit 0 Cardassians to bit 4 Romulans
-    uint64_t explored = 0;  // the races that have explored it, a bit each by race.rst's number
-    uint64_t revealed = 0;  // the races that have seen it, explored or not, a bit each
+    int starbase =
+        -1; // the sector's own number where an outpost or starbase is, else -1; written from SavedGalaxy::outposts
+    uint16_t claims = 0;   // the empires claiming it: bit 0 Cardassians to bit 4 Romulans
+    uint64_t explored = 0; // the races that have explored it, a bit each by race.rst's number
+    uint64_t revealed = 0; // the races that have seen it, explored or not, a bit each
     /**
      * Each empire's scanners' strength there, Cardassians to Romulans: more
      * than 0 where they reach it now, less where something hides it.
@@ -350,6 +364,8 @@ Error readSavedBuildings(const std::filesystem::path &path, std::vector<SavedSys
 
 /** A diplomatic agreement between two races (treaty). */
 struct SavedTreaty {
+    std::string name; // the race that took it's, in some ("Romulans"); empty in most
+    int number = 0;   // the treaty file's next number counts them, from 0
     int type = 0; // 1 peace (non-aggression and the like), 2 alliance, 3 war pact, 5 to 7 with minor races, 8 a gift
     /** The race that offered it and the one that took it, by race.rst's number. */
     ///@{
@@ -361,13 +377,16 @@ struct SavedTreaty {
     int startTurn = 0;
     int endTurn = 0;
     ///@}
+    int duration = 255; // in turns, endTurn less startTurn; 255 for one with no end
+    int unknown28 = 1;  // a word not known: 1 in every treaty between empires seen, 0 in some with minor races
 };
 
 /**
  * Reads the treaties from the saved game at `path`: a count, the next
- * number, then 116 bytes each; none if it has no treaty file.
+ * number, then 116 bytes each; none, and a next number of 0, if it has no
+ * treaty file.
  */
-Error readSavedTreaties(const std::filesystem::path &path, std::vector<SavedTreaty> &treaties);
+Error readSavedTreaties(const std::filesystem::path &path, std::vector<SavedTreaty> &treaties, int &nextNumber);
 
 /** A major empire's research: its level in each field, and what it may build. */
 struct SavedTechnology {
@@ -397,6 +416,7 @@ struct SavedGame {
     ///@}
     std::vector<SavedResult> results;
     std::vector<SavedTreaty> treaties;
+    int nextTreatyNumber = 0; // the number the next treaty will have
     std::vector<SavedRace> races;
     std::array<SavedTechnology, 5> technology;
 };

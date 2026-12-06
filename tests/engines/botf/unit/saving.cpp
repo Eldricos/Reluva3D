@@ -239,6 +239,81 @@ void testShipsAddedAndRemoved(const std::filesystem::path &tmp) {
     CHECK(bool(plans.save(tmp / "game2.sav")));
 }
 
+void testOutpostsAndTreaties(const std::filesystem::path &tmp) {
+    writeFile(tmp / "game0.sav", makeFullSave());
+    GameState state;
+    CHECK(!GameState::load(tmp / "game0.sav", state));
+    SavedGame &g = state.data();
+    // A Romulan outpost in the third sector, and a non-aggression treaty
+    // with the Federation, as the game's are when made.
+    SavedOutpost outpost;
+    outpost.name = "Outpost";
+    outpost.owner = 4;
+    outpost.sector = 5;
+    outpost.shipClass = 91;
+    outpost.buildCost = 1430;
+    outpost.hitPoints = 105;
+    g.galaxy.outposts.push_back(outpost);
+    SavedTreaty treaty;
+    treaty.name = "Federation";
+    treaty.number = g.nextTreatyNumber++;
+    treaty.type = 1;
+    treaty.from = 4;
+    treaty.to = 1;
+    treaty.startTurn = 22;
+    treaty.endTurn = 47;
+    treaty.duration = 25;
+    g.treaties.push_back(treaty);
+    CHECK(!state.save(tmp / "game1.sav"));
+    SavedGame b;
+    CHECK(!readSavedGame(tmp / "game1.sav", b));
+    CHECK(b.galaxy.outposts.size() == 1 && b.galaxy.outposts[0].shipClass == 91 &&
+          b.galaxy.outposts[0].hitPoints == 105);
+    CHECK(b.galaxy.outposts[0].buildCost == 1430 && b.galaxy.outposts[0].unknown40 == 400);
+    CHECK(b.galaxy.sectors[5].starbase == 5 && b.galaxy.sectors[4].starbase == -1);
+    CHECK(b.treaties.size() == 1 && b.treaties[0].name == "Federation" && b.treaties[0].duration == 25);
+    CHECK(b.nextTreatyNumber == 1 && b.treaties[0].number == 0 && b.treaties[0].endTurn == 47);
+    SaveFiles files;
+    CHECK(!files.open(tmp / "game1.sav"));
+    // galInfo counts it; it gives its row and column too.
+    CHECK(readLE16(&(*files.file("galInfo"))[0x10]) == 1);
+    const std::vector<uint8_t> &bases = *files.file("starBaseInfo");
+    CHECK(bases.size() == 92 && readLE32(&bases[0x30]) == 1 && readLE32(&bases[0x34]) == 2);
+    const std::vector<uint8_t> &t = *files.file("treaty");
+    CHECK(t.size() == 8 + 116 && readLE16(&t[8 + 0x70]) == 0xFFFF);
+
+    // What isn't known of them stays with them as others come and go.
+    (*files.file("starBaseInfo"))[0x58] = 7;
+    (*files.file("treaty"))[8 + 0x50] = 9;
+    CHECK(!files.write(tmp / "game2.sav"));
+    GameState again;
+    CHECK(!GameState::load(tmp / "game2.sav", again));
+    SavedGame &a = again.data();
+    outpost.sector = 0;
+    a.galaxy.outposts.insert(a.galaxy.outposts.begin(), outpost);
+    treaty.number = a.nextTreatyNumber++;
+    a.treaties.insert(a.treaties.begin(), treaty);
+    CHECK(!again.save(tmp / "game3.sav"));
+    SaveFiles kept;
+    CHECK(!kept.open(tmp / "game3.sav"));
+    CHECK((*kept.file("starBaseInfo"))[92 + 0x58] == 7 && (*kept.file("starBaseInfo"))[0x58] == 0);
+    CHECK((*kept.file("treaty"))[8 + 116 + 0x50] == 9 && readLE32(&(*kept.file("treaty"))[4]) == 2);
+    // And taken out, nothing is left of them.
+    a.galaxy.outposts.clear();
+    a.treaties.clear();
+    CHECK(!again.save(tmp / "game3.sav"));
+    SavedGame c;
+    CHECK(!readSavedGame(tmp / "game3.sav", c) && c.galaxy.outposts.empty() && c.treaties.empty());
+    CHECK(c.galaxy.sectors[0].starbase == -1 && c.galaxy.sectors[5].starbase == -1 && c.nextTreatyNumber == 2);
+
+    // Two outposts can't share a sector, nor two treaties a number.
+    a.galaxy.outposts = {outpost, outpost};
+    CHECK(bool(again.save(tmp / "game4.sav")));
+    a.galaxy.outposts.clear();
+    a.treaties = {treaty, treaty};
+    CHECK(bool(again.save(tmp / "game4.sav")));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -250,4 +325,6 @@ static const reluva::test::Suite
                {"save files", [](const std::filesystem::path &tmp) { testSaveFiles(tmp); }},
                {"saved game written", [](const std::filesystem::path &tmp) { testWriteSavedGame(tmp); }},
                {"ships added and removed", [](const std::filesystem::path &tmp) { testShipsAddedAndRemoved(tmp); }},
+               {"outposts and treaties added and removed",
+                [](const std::filesystem::path &tmp) { testOutpostsAndTreaties(tmp); }},
            });

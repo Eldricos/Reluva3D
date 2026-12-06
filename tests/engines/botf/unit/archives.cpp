@@ -297,19 +297,28 @@ void testSavedResults(const std::filesystem::path &tmp) {
 }
 
 void testSavedOutposts(const std::filesystem::path &tmp) {
-    // starBaseInfo: 92 bytes each, the name, then the owner and the sector.
+    // starBaseInfo: 92 bytes each, the name, then the owner and the sector,
+    // its class's role and number, its build cost and hit points.
     Bytes bases(184, 0);
     for (size_t i = 0; i < 2; ++i) {
         const std::string name = "Outpost";
         std::copy(name.begin(), name.end(), bases.begin() + std::ptrdiff_t(i * 92));
         bases[i * 92 + 0x28] = uint8_t(i == 0 ? 1 : 4);
         bases[i * 92 + 0x2A] = uint8_t(i == 0 ? 20 : 83);
+        bases[i * 92 + 0x2C] = 6;
+        bases[i * 92 + 0x2E] = uint8_t(i == 0 ? 28 : 91);
+        set32(bases, i * 92 + 0x3C, 0x40972000); // 1,480.0
+        set32(bases, i * 92 + 0x44, 0x40990000); // 1,600.0
+        bases[i * 92 + 0x48] = 1;
+        bases[i * 92 + 0x4C] = 127;
     }
     const auto path = tmp / "outposts.sav";
     writeFile(path, makeLzssArchive("outposts", {{"starBaseInfo", bases}}));
     std::vector<SavedOutpost> o;
     CHECK(!readSavedOutposts(path, o) && o.size() == 2);
     CHECK(o[0].name == "Outpost" && o[0].owner == 1 && o[0].sector == 20 && o[1].owner == 4 && o[1].sector == 83);
+    CHECK(o[0].role == 6 && o[0].shipClass == 28 && o[1].shipClass == 91 && o[0].buildCost == 1480);
+    CHECK(o[0].unknown40 == 1600 && o[0].unknown48 == 1 && o[0].hitPoints == 127);
     // None without the file.
     writeFile(path, makeSave("none", "x", 1));
     CHECK(!readSavedOutposts(path, o) && o.empty());
@@ -319,9 +328,13 @@ void testSavedTreaties(const std::filesystem::path &tmp) {
     // treaty: a count, the next number, then 116 bytes each.
     Bytes t(8 + 2 * 0x74, 0);
     set32(t, 0, 2);
+    set32(t, 4, 7);
     auto treaty = [&](size_t i, uint32_t type, uint8_t from, uint8_t to, uint32_t start, uint32_t end) {
         const size_t at = 8 + i * 0x74;
+        set32(t, at + 0x28, 1);
+        set32(t, at + 0x2C, uint32_t(i + 3));
         set32(t, at + 0x30, type);
+        set32(t, at + 0x38, end ? end - start : 255);
         t[at + 0x34] = from;
         t[at + 0x36] = to;
         set32(t, at + 0x3C, start);
@@ -329,18 +342,22 @@ void testSavedTreaties(const std::filesystem::path &tmp) {
     };
     treaty(0, 1, 4, 1, 14, 39);
     treaty(1, 5, 14, 1, 24, 0);
+    const std::string name = "Romulans";
+    std::copy(name.begin(), name.end(), t.begin() + 8);
     const auto path = tmp / "treaties.sav";
     writeFile(path, makeLzssArchive("treaties", {{"treaty", t}}));
     std::vector<SavedTreaty> r;
-    CHECK(!readSavedTreaties(path, r) && r.size() == 2);
+    int next = 0;
+    CHECK(!readSavedTreaties(path, r, next) && r.size() == 2 && next == 7);
     CHECK(r[0].type == 1 && r[0].from == 4 && r[0].to == 1 && r[0].startTurn == 14 && r[0].endTurn == 39);
-    CHECK(r[1].type == 5 && r[1].from == 14 && r[1].endTurn == 0);
+    CHECK(r[0].name == "Romulans" && r[0].number == 3 && r[0].duration == 25 && r[0].unknown28 == 1);
+    CHECK(r[1].type == 5 && r[1].from == 14 && r[1].endTurn == 0 && r[1].duration == 255 && r[1].number == 4);
     // One cut short is an error; a save without the file has none.
     t.resize(t.size() - 1);
     writeFile(path, makeLzssArchive("treaties", {{"treaty", t}}));
-    CHECK(readSavedTreaties(path, r));
+    CHECK(readSavedTreaties(path, r, next));
     writeFile(path, makeSave("none", "x", 1));
-    CHECK(!readSavedTreaties(path, r) && r.empty());
+    CHECK(!readSavedTreaties(path, r, next) && r.empty() && next == 0);
 }
 
 void testSavedRacesAndBuildings(const std::filesystem::path &tmp) {

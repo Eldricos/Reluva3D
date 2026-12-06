@@ -130,7 +130,7 @@ systems and 12 other objects. Numbers are little-endian.
 | 0x08 | `i32` | the galaxy's size: 0 small, 1 medium, 2 large (1 in the tutorials, medium as their setup says) |
 | 0x0C | `i16` | star systems: `systInfo`'s count |
 | 0x0E | `i16` | other objects: `stellInfo`'s count |
-| 0x10 | `i16` | outposts and starbases: 0, 4, 6 and 7 in the four tutorials, as the player builds them |
+| 0x10 | `i16` | outposts and starbases: 0, 4, 6 and 7 in the four tutorials, as the player builds them; `starBaseInfo`'s count |
 | 0x14 | `i16` | sectors: `sector.lst`'s count, 192 |
 
 The first 8 bytes are the same in the four tutorials and not known; the
@@ -142,7 +142,7 @@ rest are zeros.
 |---|---|---|
 | 0x00 | `i32` | its row, from 0 |
 | 0x04 | `i32` | its column, from 0: the last sector's row and column give the grid's size |
-| 0x08 | `i16` | its outpost or starbase, or -1 |
+| 0x08 | `i16` | where it has an outpost or starbase, its own number (the outpost's sector number), else -1: so in every save read |
 | 0x0A | `i16` | its other object, an index into `stellInfo`, or -1 |
 | 0x0C | `i16` | its star system, an index into `systInfo`, or -1 |
 | 0x0E | `u16` | the empires claiming it, a bit each from the Cardassians: the Ferengi home system's sector has 4; drawn as dots on the galaxy map |
@@ -437,13 +437,30 @@ turn), 92 bytes each:
 
 | Offset | Type | Field |
 |---|---|---|
-| 0x00 | `char[40]` | its name: "Outpost" |
+| 0x00 | `char[40]` | its name: "Outpost", "Starbase" |
 | 0x28 | `i16` | the empire it's the outpost of, by `race.rst`'s number |
-| 0x2A | `i16` | its sector's number, row by the width and column: matches `sector.lst`'s outpost index there |
+| 0x2A | `i16` | its sector's number, row by the width and column: `sector.lst`'s 0x08 there |
+| 0x2C | `i16` | its class's role, as `shiplist.sst`'s: 6 an outpost, 7 a starbase |
+| 0x2E | `i16` | its class, by `shiplist.sst`'s number: 6, 28, 51, 71 and 91, the five empires' outposts; 97, the Romulans' starbase |
+| 0x30, 0x34 | `i32` | its sector's row and column |
+| 0x38 | `f64` | its class's build cost: 1,480 for the Federation's |
+| 0x40 | `f64` | not known: 400 a turn after it's built, 400 more each turn to 1,600 (2,000 for two outposts); 6,137.5 for the starbase |
+| 0x48 | `i32` | not known: 1, and 2 for the starbase |
+| 0x4C | `i32` | its class's hit points: 127 for the Federation's |
 
-The rest isn't read yet. The galaxy screen draws the player's outposts
-and counts them in its ranges
-([systems/galaxy-screen.md](../systems/galaxy-screen.md#the-map)).
+The rest is 0, or bytes left over from the game's memory in the saves of
+the user's second game *(inferred)*. Worked out from the user's saves
+before and after the Federation built an outpost (December 2026): the
+turn the order is given only the task force's mission changes (5 to 7,
+"build outpost"); four turns later its construction ship is gone, the
+outpost is in `starBaseInfo` and counted in `galInfo`, and its sector
+gives its own number, is held by the Federation (0x10's second word 1,
+0x0E's bit) and has scan strength 20 *(inferred)*. Its class, cost and
+hit points are each empire's outpost's in `shiplist.sst` *(inferred)*;
+the cost is the build cost when it was built, for the second game's are
+20 less than `shiplist.sst`'s (the Federation's 1,460) *(seen, not traced)*.
+The galaxy screen draws the player's outposts and counts them in its
+ranges ([systems/galaxy-screen.md](../systems/galaxy-screen.md#the-map)).
 
 ### Treaties
 
@@ -452,12 +469,27 @@ number (`i32` each), then 116 bytes each *(published)*:
 
 | Offset | Type | Field |
 |---|---|---|
-| 0x00 | `char[40]` | its name |
+| 0x00 | `char[40]` | its name: the race that took it's in some ("Romulans", "Mintakans"), empty in most; bytes left over after it |
+| 0x28 | `i32` | not known: 1 in every treaty between empires, 0 or 1 in those with minor races |
+| 0x2C | `i32` | its number: the header's next number counts them, from 0 |
 | 0x30 | `i32` | its kind: 1 peace (non-aggression, friendship or affiliation between empires), 2 alliance, 3 war pact, 4 a demand accepted, 5 to 7 with a minor race, 8 a gift |
 | 0x34, 0x36 | `i16` | the race that offered it and the one that took it, by `race.rst`'s number |
+| 0x38 | `i32` | how many turns it runs: 25, or 255 for one with no end |
 | 0x3C, 0x40 | `i32` | the turns it runs from and to, to 0 for one with no end |
+| 0x70 | `i16` | -1 in every treaty; the word after it is left over |
 
-The other fields aren't read. At the thirty-fourth turn of the user's
+The fields between aren't read: they're 0 but in two treaties with minor
+races (0x44 1 and 0x54 640, the Romulans' with the Mintakans), perhaps
+the credits the proposal offered *(guessed)*. Worked out from the user's
+saves before and after the Federation offered the Romulans a 25-turn
+non-aggression treaty at the twenty-second turn (December 2026): the
+turn it's sent only `ordInfo` grows, by the proposal; the turn after,
+the Romulans having signed ("Peace Signed"), the treaty file has it
+(number 0, the next 1; from turn 22 to 47, 25 turns, named "Romulans"),
+and in `empsInfo` each of the two has treaty state 3 towards the other
+and may no longer enter its territory (0x124's word 0), as the game's
+message says *(inferred)*. `alienInfo` doesn't change: its treaties are
+the minor races'. At the thirty-fourth turn of the user's
 second game the Federation has non-aggression treaties with the Romulans
 (turns 14 to 39) and the Cardassians (28 to 78), and the galaxy screen's
 ranges keep out of their sectors
@@ -606,7 +638,7 @@ Reluva writes a save back into the files it was read from: each value it
 read that has changed, at the same place, and the rest of the files as
 they were. A file nothing changed in is written as it was stored, so a
 save read and written unchanged is the same file, byte for byte (so for
-all 18 of the user's saves); a file changed is compressed again, with
+all 18 of the user's saves, and the 12 of December 2026); a file changed is compressed again, with
 its check. The systems' buildings and the empires' provinces are written
 whole, in the game's layout. Ships and task forces may be added and
 taken out, written whole as their lists lay them out ([above](#lists)):
@@ -616,10 +648,23 @@ each task's `TskSh#`, its ships' numbers) can't be taken out yet, for
 want of the rest of those files. The game loads a save with a destroyer
 Reluva added to the first turn, and plays on with it, moving it and
 ending turns; and one with the destroyer Reluva took out, its race's list
-without it, plays on for several turns (the user, November 2026). A treaty or outpost more or
-fewer, a system's planets, or a system becoming the player's (whose
-record has a production queue more) isn't written yet, for want of the
-rest of their records.
+without it, plays on for several turns (the user, November 2026).
+
+Outposts and treaties may be added and taken out too, `starBaseInfo` and
+`treaty` written whole: one that was there keeps its bytes, found by its
+sector or its number, so what isn't read of it stays; a new one starts
+from zeros, as the game's do, but for the treaty's -1 at 0x70. With the
+outposts `galInfo`'s count and their sectors' 0x08 are written; a
+treaty's number must be below the next one, which is written too. What
+else the game changes with them is the caller's: a treaty's two empires'
+treaty states and territory access, an outpost's sector's claims and
+scanning (the game's own holder words at 0x10 aren't read), and the
+construction ship it took. Written so from the saves before, the game's
+treaty and the two empires' words come out as the game wrote them, and
+its outpost too but for 0x40, which had grown to 1,600 by then. A
+system's planets, or a system becoming the player's (whose record has a
+production queue more) isn't written yet, for want of the rest of their
+records.
 
 The game loads saves Reluva wrote (the user, November 2026): one with
 every file compressed again by Reluva and nothing changed, and ones with
