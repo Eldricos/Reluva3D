@@ -1783,3 +1783,11 @@ Audio reports include completed positive-length callbacks, tone frames and
 current tone state. Audio counters are independent atomic observations, not a
 transactional snapshot or proof of audible output. Controller regression tests
 also exercise axis-count changes, readiness loss and direct identity replacement.
+
+Diagnostic export validates a single version-one envelope with complete
+prefixed lines, no embedded report boundaries or control characters, and a
+nonempty body. Invalid exports leave the previous report intact; a directory
+at the destination is rejected. This is structural validation, not a semantic
+certification of the measurements. Pause history regression coverage now
+includes 100 repeated idempotent suspend/resume cycles with frozen game and
+audio counters. Live C01/C08 acceptance remains outstanding.

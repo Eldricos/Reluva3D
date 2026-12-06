@@ -165,10 +165,32 @@ struct FrameHistory {
     double fps() const { return sum > 0 ? 1000.0 * double(count) / sum : 0; }
 };
 
+/** Validate one complete report envelope, not the meaning of its measurements. */
+inline bool validReport(std::string_view report) {
+    constexpr std::string_view begin = "Testbed: report_begin version=1\n";
+    constexpr std::string_view end = "Testbed: report_end\n";
+    if (!report.starts_with(begin) || !report.ends_with(end) || report.size() <= begin.size() + end.size())
+        return false;
+    auto body = report.substr(begin.size(), report.size() - begin.size() - end.size());
+    while (!body.empty()) {
+        const auto newline = body.find('\n');
+        if (newline == std::string_view::npos)
+            return false;
+        const auto line = body.substr(0, newline);
+        if (!line.starts_with("Testbed: ") || line.starts_with("Testbed: report_begin") ||
+            line.starts_with("Testbed: report_end"))
+            return false;
+        for (unsigned char ch : line)
+            if (ch < 32 || ch == 127)
+                return false;
+        body.remove_prefix(newline + 1);
+    }
+    return true;
+}
+
 /** Publish only a complete version-one report in the assigned directory. */
 inline bool exportReport(const std::filesystem::path &folder, std::string_view report) {
-    if (folder.empty() || !report.starts_with("Testbed: report_begin version=1\n") ||
-        !report.ends_with("Testbed: report_end\n"))
+    if (folder.empty() || !validReport(report))
         return false;
     return replaceSaveFile(folder / "testbed-diagnostics.txt",
                            std::span(reinterpret_cast<const uint8_t *>(report.data()), report.size()));

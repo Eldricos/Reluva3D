@@ -41,6 +41,21 @@ void testDiagnosticExport(const fs::path &tmp) {
     const std::string replacement = "Testbed: report_begin version=1\nTestbed: frames=20\nTestbed: report_end\n";
     CHECK(testbed::exportReport(tmp, replacement));
     CHECK(fs::file_size(file) == replacement.size());
+    CHECK(testbed::validReport(replacement));
+    CHECK(!testbed::exportReport(tmp, report + replacement));
+    CHECK(!testbed::exportReport(tmp, "Testbed: report_begin version=1\nTestbed: report_end\n"));
+    CHECK(!testbed::exportReport(tmp, "Testbed: report_begin version=1\nforeign line\nTestbed: report_end\n"));
+    CHECK(!testbed::exportReport(tmp, "Testbed: report_begin version=1\nTestbed: bad\r\nTestbed: report_end\n"));
+    CHECK(!testbed::exportReport(tmp, "Testbed: report_begin version=2\nTestbed: frames=1\nTestbed: report_end\n"));
+    {
+        std::ifstream in(file, std::ios::binary);
+        const std::string actual{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        CHECK(actual == replacement);
+    }
+    const auto blocked = tmp / "blocked-export";
+    fs::create_directories(blocked / "testbed-diagnostics.txt");
+    CHECK(!testbed::exportReport(blocked, report));
+    CHECK(fs::is_directory(blocked / "testbed-diagnostics.txt"));
 }
 
 void testHeldHistory(const fs::path &) {
@@ -139,6 +154,15 @@ void testDiagnosticHistory(const fs::path &) {
     CHECK(testbed::elapsedCounter(20, 10) == 10);
     pause = {};
     CHECK(!pause.pending && pause.requests == 0 && pause.wallMs == 0);
+    for (unsigned i = 0; i < 100; ++i) {
+        pause.observe(true, i * 100.0, i * 10, i * 20);
+        pause.observe(true, i * 100.0 + 1, i * 10, i * 20);
+        pause.observe(false, i * 100.0 + 50, i * 10, i * 20);
+        pause.observe(false, i * 100.0 + 51, i * 10, i * 20);
+    }
+    CHECK(pause.requests == 100 && pause.completed == 100 && !pause.pending);
+    CHECK(pause.wallMs == 5000 && pause.gameMs == 0 && pause.audioFrames == 0);
+    CHECK(pause.invalidIntervals == 0);
     CHECK(testbed::intervalBucket(0) == 0);
     CHECK(testbed::intervalBucket(7.999) == 0);
     CHECK(testbed::intervalBucket(8) == 1);
