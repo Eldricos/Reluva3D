@@ -131,6 +131,7 @@ note the release, the screen or mission, and what each does.
    | 13 | The Grim Resolve (`Uni_4Resolve`) | Astounding Victory: the freighter's destruct and the pilot took the shipyards; the base found with the deep scanners, the infiltration team beamed down and the data banks raided | 15,826 |
    | 14 | Smuggler's Blues (`Uni_X1M1ASmuggler`) | Astounding Victory: the freighters deep-scanned, the drug smuggler boarded and taken, the artifacts smuggler destroyed | 16,126 |
    | 15 | Trial Run (`Uni_X1M2Trial`) | Astounding Victory: the prison transport escorted to the penal colony, an Orion driven off | 16,426 |
+   | 16 | Poison (`Uni_X1M3Poison`) | Astounding Victory: the drug factory destroyed, the asteroids passed to the south | 16,726 |
 
    A ship lost, the next mission starts in a new frigate. The story
    missions came in their order whatever the outcome; winning them needs
@@ -184,6 +185,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 6 December 2026 | English retail 1.0 | Linux | Poison won with the battleship alone, headless with `-fixed-clock` and snapshots: three moves after Trial Run, then the deep scanners on (I) and the pilot approaching the Drug Factory by (100, -350) (`-approach`, `-via`) and fighting it: "Astounding Victory", 300 prestige, none lost. The straight way lost the ship in the asteroids, and one party of marines didn't take the factory |
 | 6 December 2026 | English retail 1.0 | Linux | Trial Run won with the battleship alone, headless with `-fixed-clock` and snapshots: three moves after Smuggler's Blues, then the pilot escorting the Prison Transport (`-escort`) the length of the map: "Astounding Victory", 300 prestige, none lost |
 | 6 December 2026 | English retail 1.0 | Linux | Smuggler's Blues won with the battleship alone, headless with `-fixed-clock` and snapshots from the auto-save after The Grim Resolve, loaded: the deep scanners on (I) and the pilot boarding `#1027` then `#1028` (the three freighters share a name) with `-unshield 6`: the drug smuggler taken, the artifacts smuggler destroyed by the volleys, "Astounding Victory", 300 prestige |
 | 6 December 2026 | English retail 1.0 | Linux | The Grim Resolve won with the battleship alone, headless with `-fixed-clock` and snapshots: the pilot escorting the freighter to the yards, then held while the battleship ran out and Destruct was chosen from the comms menu; a fresh pilot finished the last docks; then held, the planet followed and the ship stopped 6.4 from it without firing, the deep scanners on (I), the team beamed down from 4.4 and Raid Data Banks chosen: "Astounding Victory", 300 prestige. The pilot fighting on for the planet lost the ship at its surface |

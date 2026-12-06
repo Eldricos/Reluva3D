@@ -870,6 +870,25 @@ lines (each script carries every empire's) give the orders:
   largely responsible for the recent drug problem will now be brought
   to justice", 300 prestige at 9:51, no ship lost, 16,426 after
   *(confirmed)*.
+- **Poison** (`Uni_X1M3Poison`): offered after three moves from Trial
+  Run's win. Its goal, from its text: capture or destroy the Drug
+  Factory at (500, -300), with the ISC battleship BB-3 Eternal Peace
+  beside it, four Sungliders (relation 4) at about (500, 0) and the
+  ally 2154 Kali. The script's lines name the factory for what it is
+  on a scan, and the Sungliders as what the drug is made from
+  *(from the code)*.
+- What was seen there *(seen, not traced)*: on the straight way to the
+  factory the ship was lost each time at about frame 68,000, the hull
+  gone in under 100 frames, whether fighting the battleship, firing on
+  the factory or going to board it. That was in the dust cloud near the
+  asteroids at (100, -100), so asteroid collisions *(inferred)*: by
+  (100, -350) (`-via`), the ship came to the factory unhurt. Boarded
+  (`-board`, `-unshield 6`), one party of marines went across at frame
+  69,850 and didn't take it, and the ship was lost beside it at 89,160.
+  Approached and fought (`-approach`), the factory went down by frame
+  78,300, the ship unhurt: "Astounding Victory.
+  Congratulations, Commander. You've shut down the drug operation", 300
+  prestige at 8:08, 16,726 after *(confirmed)*.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
