@@ -51,16 +51,24 @@ inline Bytes makeAttributeMap(int width, int height, const Bytes &tiles) {
 // zlib stream of stored blocks; the state some bytes, the grid of 128 x
 // 128 cells, each its 86 bytes and -1 (`entries` of 10 bytes before the
 // cells of kind 7), then the first tagged section, then `objects`' records:
-// each a number, a place in cells (8.8 fixed point) and an angle. `cell`
-// fills each cell's body, given (x, y).
+// each a number, a place in cells (8.8 fixed point) and an angle; then
+// `people`'s, each its tag, a place and a name; then the bank's with `cash`
+// when there's any. `cell` fills each cell's body, given (x, y).
 struct SavedObject {
     uint16_t id;
     uint16_t x;
     uint16_t y;
     uint32_t angle;
 };
+struct SavedPerson {
+    const char *tag; // "LDMTSREP" and the rest
+    uint16_t x;
+    uint16_t y;
+    const char *name;
+};
 template<typename Fill>
-inline Bytes makeSavedPark(Fill cell, const std::vector<SavedObject> &objects = {}) {
+inline Bytes makeSavedPark(Fill cell, const std::vector<SavedObject> &objects = {},
+                           const std::vector<SavedPerson> &people = {}, int32_t cash = -1) {
     Bytes state(40, 0xcd);
     for (int y = 0; y < 128; ++y)
         for (int x = 0; x < 128; ++x) {
@@ -92,6 +100,27 @@ inline Bytes makeSavedPark(Fill cell, const std::vector<SavedObject> &objects = 
         put32(state, at + 16, o.angle);
         state[at + 20] = uint8_t(o.id);
         state[at + 21] = uint8_t(o.id >> 8);
+    }
+    for (const SavedPerson &p : people) {
+        put32(state, state.size(), 1);
+        const Bytes tag = toBytes(p.tag);
+        const size_t at = state.size();
+        state.insert(state.end(), tag.begin(), tag.end());
+        state.resize(at + 0x27b, 0);
+        state[at + 8] = uint8_t(p.x);
+        state[at + 9] = uint8_t(p.x >> 8);
+        state[at + 10] = uint8_t(p.y);
+        state[at + 11] = uint8_t(p.y >> 8);
+        for (size_t i = 0; p.name[i] != 0; ++i)
+            state[at + 0x1a4 + 2 * i] = uint8_t(p.name[i]);
+    }
+    if (cash >= 0) {
+        put32(state, state.size(), 16);
+        const Bytes tag = toBytes("LDMTKNAB");
+        const size_t at = state.size();
+        state.insert(state.end(), tag.begin(), tag.end());
+        state.resize(at + 0x134, 0);
+        put32(state, at + 0x14, uint32_t(cash));
     }
 
     Bytes stream{0x78, 0x9c};

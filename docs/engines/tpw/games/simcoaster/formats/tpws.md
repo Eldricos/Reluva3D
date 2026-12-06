@@ -1,6 +1,6 @@
 # SimCoaster: saved parks (`.TPWS`)
 
-> **Status:** partial · **Code:** `src/engines/tpw/formats/saved_park.cpp` · **Checked on:** the US release's one save, `Data/PreBuilt/prebuilt.TPWS` · **Confidence:** inferred unless marked
+> **Status:** partial · **Code:** `src/engines/tpw/formats/saved_park.cpp` · **Checked on:** the US release's one save, `Data/PreBuilt/prebuilt.TPWS`, and six of a short game of Land of Invention · **Confidence:** inferred unless marked
 
 ## Overview
 
@@ -13,7 +13,16 @@ inflated: much of it the game's structures written as they lay in
 memory, padding and all (runs of 0xCD, a debugging build's fill for
 memory never set). Of the state, the park's grid of cells is worked
 out, and of each cell a few fields; of the records after it, the
-objects', the bank's, the challenges' and the research lab's in part.
+objects', the people's, the bank's, the challenges' and the research
+lab's in part.
+
+Six more were set beside it: a player's saves of a short game of Land
+of Invention, made at its start (`Day1`), some 20 days on with two staff
+hired (`Day20`), after buying a ride (`NewRide`), a shop (`Shop`) and a
+roller coaster (`Coaster`), and the game's own `autosave` *(confirmed)*:
+what each holds is what the player said was done before it, every one.
+They are in the player's folder under the world's (`science/Day1.TPWS`),
+beside `restart.TPWI` ([beside the saves](#beside-the-saves)).
 
 ## Layout
 
@@ -43,11 +52,30 @@ The state's chunk:
 
 ### The state
 
-The first 7 KB or so aren't worked out: lists of small records, some
-holding park cells (`0F 2F 16` then `14 2F 16`: cell (47, 22)). Then
-the grid, then records each with a number and a four-letter tag stored
+At 4, a size; at 8, that many bytes of what's been built, a log, it
+seems ([below](#the-build-log)): the log grows by just the bytes of
+each thing built, the size with it, in every save *(confirmed)*. Then
+some 6 KB not worked out, then the grid, then records each with a number and a four-letter tag stored
 backwards, most a second tag after it, also backwards
 ([the records](#the-records)).
+
+### The build log
+
+What's been built, one step after another, each step a byte and what it
+takes; the prebuilt park's log builds its path, its queue and its
+objects, a new game's adds to it *(inferred)*:
+
+| Step | Then | What |
+|---|---|---|
+| 0x05 | 2 bytes | An object of that number (`05 50 04` the TV ride, 1104), bought: the four bought, each where its object first appears *(confirmed)* |
+| 0x0A | 2 bytes | Turning it to that angle, degrees: the shop's three turns, 90, 180, 270, before it's laid at 270 *(confirmed)* |
+| 0x0F, 0x14 | 2 bytes each | A run of path from cell (x, y) to cell (x, y) *(inferred)* |
+| 0x55 | 2 bytes, 1 byte, text | Naming the object of that handle: its length, then UTF-16 characters (`55 B2 0E 06` "Pipe 2" in the prebuilt park, the fountain at (49, 29)'s handle 0xEB2; `55 26 12 06` "Rocket", the coaster's) *(confirmed)* |
+| 0x50 | as 0x55 | The same while it's typed, it seems: "Rocking" before "Rocket" *(guessed)* |
+| 0x44 | 2 bytes | 15 after the coaster's bought, between two 0x43 steps, as many as its track's supports in the grid: its track's pieces, it seems *(guessed)* |
+
+The rest (0x00, 0x01, 0x03, 0x04, 0x1E, 0x23, 0x37, 0x3C, 0x43, 0x45
+with their bytes) aren't worked out.
 
 ### The grid
 
@@ -75,9 +103,11 @@ the rest kind 3.
 | 13 | 1 | What's built: 0 nothing, 1 path, 2 a queue; 1 on the entrance's path and on the recording's, 2 on a short run to a ride beside the path *(inferred)* |
 | 17 | 1 | The piece it's drawn as. On a queue: 2 straight, 4 a bend, 5 where it meets the path. On path, its texture's number in the world's texture table: 9 `cnr1`, 10 and 20 `edg1` and `edg2`, 11 `icn1` and the rest *(confirmed: all 76, [paths.md](../systems/paths.md#the-textures))* |
 | 21 | 2 | That piece's angle, degrees: 0, 90, 180 or 270. At 0 a path's corner opens east and south, at 90 south and west: an angle turns east (+x) towards south (+y), as every corner of the prebuilt park's does *(inferred)* |
-| 25 | 1 | What fills it: 0 bare land, 1 path, 3 a queue, 4 an object, 9 and 10 an attraction's entrance and exit (its shape's `2` and `N`), 5 a margin kept clear about the lake, the river, the plaza, the park's edges and the attractions behind hoardings, 7 outside the park, as they lie drawn as a picture of the park *(inferred)*; 8 an obstacle's cells, its handle on them (the lake's 211, the fallen trees' 64, the gates' 16), and the bridge's, under a handle no object has *(inferred)*; 30 outside the gates: the plaza and the forecourt up to them, tiles 0x90 and 0x94, no one's, `base.MD2`'s, where the park's ground has none *(confirmed)*: [lnd.md](lnd.md#the-cells); 21 three cells of the log mill's beside it, west and east of it, not worked out |
+| 25 | 1 | What fills it: 0 bare land, 1 path, 3 a queue, 4 an object, 9 and 10 an attraction's entrance and exit (its shape's `2` and `N`), 5 a margin kept clear about the lake, the river, the plaza, the park's edges and the attractions behind hoardings, 7 outside the park, as they lie drawn as a picture of the park *(inferred)*; 8 an obstacle's cells, its handle on them (the lake's 211, the fallen trees' 64, the gates' 16), and the bridge's, under a handle no object has *(inferred)*; 30 outside the gates: the plaza and the forecourt up to them, tiles 0x90 and 0x94, no one's, `base.MD2`'s, where the park's ground has none *(confirmed)*: [lnd.md](lnd.md#the-cells); 21 a track's support, under the ride's handle: fifteen of the coaster's, about its track *(inferred)*, and three of the log mill's beside it |
+| 44 | 1 | Under a track's support (fill 21), the support's number, 1 up *(inferred)*: the coaster's 15 |
 | 46 | 1 | The cell's tile of the world's attribute map *(confirmed)* |
 | 51 | 1 | On an object's first cell, a number of its, not worked out (0x21 to 0x25 for the robot, fountain and rocks) |
+| 60 | 1 | Under a track's support, another number, 81 more than its own (82 to 96), not worked out |
 | 73 | 1 | 1 on the park's own land, it seems *(guessed)* |
 
 The rest vary but aren't worked out: some trace the river, the lake and
@@ -103,6 +133,8 @@ number isn't a size: `PARK`'s is 13 and it runs 76,621 bytes
 |---|---|---|
 | 37 | `EATC` | Not worked out |
 | 3 | `LDMT` `EJBO` ("TMDL", "OBJE") | An object, 24 of them ([the objects](#the-objects)) |
+| 1 | `LDMT` `SREP` ("PERS") | A visitor, it seems ([the people](#the-people)) |
+| 5, 4 | `LDMT` with `DNAH`, `HCEM` ("HAND", "MECH") | A handyman, a mechanic ([the people](#the-people)) |
 | 21, 22 | `TMDL` with `OBJH`, `CUTS` | Not worked out |
 | 19 | `TMDL` `CHHQ` | The challenges ([below](#the-challenges)) |
 | 17 | `TMDL` `UIMS` | Not worked out |
@@ -152,6 +184,14 @@ and 3), the record's neighbours in a list, it seems *(guessed)*.
 | 0x20 | 4 | 1 |
 | 0x24 | 4 | 47,375 again |
 | 0x2C | 4 | −2,625: 47,375 less 50,000, the settings' money |
+
+0x18 is the park's money: 50,000 in a new park, a new park's money
+*(confirmed)*, 1,265 less once the TV ride (§ 1,200) is bought with its
+queue, 37,584 once the coaster's track is laid *(inferred)*. 0x2C is
+the money less 52,625 in all seven saves *(confirmed)*: the money gained
+since the park began, carried on from the prebuilt park's −2,625, not
+started again, it seems *(inferred)*. 0x24 is the money too, but 25 and
+50 short in two saves, not worked out.
 | 0x30 | 32 × 8 | The loans on offer, below |
 | 0x130 | 4 | 7, not worked out |
 
@@ -239,6 +279,26 @@ zero byte, every one −999 in the prebuilt park, unset, it seems
 lists, and an 8-byte number most of the records have, 0x0001BF53EB256D40
 (a time, perhaps).
 
+### The people
+
+A person's record has the same tags and number as an object's, and
+falls among the objects', after one or another of them: three visitors
+after the coaster's, a handyman after the TV ride's; why there, not
+worked out. A visitor's, `PERS`, is 0x27B bytes, a handyman's, `HAND`,
+0x596, a mechanic's, `MECH`, 0x592, from the tag:
+
+| Offset | Size | Field |
+|---|---|---|
+| 8 | 2 | Where they are, x in cells, 8.8 fixed point, as an object's *(inferred)*: the staff about the path |
+| 10 | 2 | y, likewise |
+| 0x1C | 4 | Another place, x and y as above: where they're going, perhaps *(guessed)* |
+| 0x1A4 | 64 | A member of staff's name, 32 UTF-16 characters: Dan Blackstone, number 11 of `HANDYMAN_NAMES.str`; Austin Ellis, number 22 of `MECHANIC_NAMES.str` *(confirmed)* |
+
+None in a new park; the two staff from the save after they were hired
+on; visitors 2, 3, 6 and 9 as the game goes on. A visitor's has no name
+there. The other staff's tags, for gardeners, guards, entertainers and
+researchers, aren't seen: none were hired.
+
 ### The objects
 
 Each object the park has is a record of the section tagged `LDMT` then
@@ -279,12 +339,32 @@ in the grid are its shape turned end over end, its last row, `*2N*`,
 at y 26: its first cell is that row's first, its entrance `2` at
 (43, 26) by the queue's end.
 
+A new object's record goes first, before the rest: the bus (1600) at
+the head of a new game's, the TV ride's before it, then the shop's, then
+the coaster's *(confirmed)*. A shop's record is as long as a ride's,
+0x15D7.
+
+### Beside the saves
+
+- `restart.TPWI`, in the world's folder beside the saves: the same
+  format, the park as the game began, 24 objects without the bus, its
+  money 50,000 *(confirmed)*; to start the park again from, it seems
+  *(guessed)*.
+- A `.GMS` beside the world's folder for each save, by the same name,
+  18,655 bytes each: not worked out. Of what differs between them, a
+  number at 0x105D that counts 0, 1, 2, 3, then 5 for the save after the
+  autosave, the saves made before it, perhaps *(guessed)*; numbers at
+  0x1061, 0x1543 and 0x48CF that grow as the game goes on.
+- `addrbook.dat`, empty, and `outbox/outbox.dat`, 4 bytes of zeros: not
+  worked out.
+
 ## In Reluva
 
 `SavedPark` (`src/engines/tpw/formats/saved_park.cpp`) reads a save's
 version, inflates its state and reads the grid (each cell's kind,
 flags, tile, what's built on it and fills it, its piece and angle) and
-the objects. `Park` lays the prebuilt park's path, queue and objects
+the objects, the people (each one's role, place and name) and the
+bank's money. `Park` lays the prebuilt park's path, queue and objects
 over a new park of the world it matches, an obstacle's cells taken as
 an object's are
 ([paths.md](../systems/paths.md)), and `ParkScreen` draws them.
@@ -293,15 +373,18 @@ Reluva's own saved games aren't `.TPWS`: this format can't be written
 while most of it is unknown ([reluva-saves.md](reluva-saves.md)).
 
 `reluva-tool tpw tpws-check <game folder> [save] [-objects]` reads the
-prebuilt park, or another save, and says what's in its grid, how many
-objects it has (and, with `-objects`, lists them) and which world's it
-is; the game-files test runs it (`tpw.gamedata.saves`). The unit tests
+prebuilt park, or another save (in the game's Data, or a file), and
+says what's in its grid, how many objects it has (and, with `-objects`,
+lists them, and the staff), which world's it is, its money and its
+people; the game-files test runs it (`tpw.gamedata.saves`). The unit tests
 (`tpw.unit.formats`) read a save built in the test, and fail a cut one.
 
 ## Sources and checks
 
 - **Where the facts come from:** the one save, `prebuilt.TPWS` of the US
-  release (November 2026): its chunk inflated; the grid found by the
+  release (November 2026), and a player's six saves and restart file of
+  a short game, each made after what they said was done (December 2026),
+  set beside each other, record by record and byte by byte: its chunk inflated; the grid found by the
   period of its records; its fields by drawing each byte of every cell as
   a picture of the park, and setting them beside the world's attribute
     map and the recording; the objects by their numbers, against the
@@ -321,8 +404,9 @@ is; the game-files test runs it (`tpw.gamedata.saves`). The unit tests
   taken, the park's, the staff's), the objects' other fields, the
   cells' other fields and their entries; the rides' slots; what
   `KARTFLY_` holds with a track laid.
-- A save the game wrote of a park played, with visitors and money
-  spent, to set the records against.
+- The game's date: no field counts the days between the saves.
+- The coaster's track: where it's kept, and what the log's 0x44 steps
+  are.
 - Whether every new park of Land of Invention starts from it, and what
   the other worlds start from.
 - Saving a park.

@@ -465,7 +465,7 @@ int cmdParkRun(int argc, char **argv) {
 // its tiles are.
 int cmdTpwsCheck(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool tpw tpws-check <game folder> [save in Data] [-objects]\n");
+        std::fprintf(stderr, "usage: reluva-tool tpw tpws-check <game folder> [save in Data, or a file] [-objects]\n");
         return 2;
     }
     reluva::SearchSet files;
@@ -479,6 +479,14 @@ int cmdTpwsCheck(int argc, char **argv) {
     std::vector<uint8_t> data;
     reluva::tpw::SavedPark saved;
     reluva::Error err = files.read(name, data);
+    if (err) {
+        // A player's own saves are beside the game's Data, not in it.
+        std::ifstream in(name, std::ios::binary);
+        if (in) {
+            data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            err = reluva::Error::success();
+        }
+    }
     if (!err)
         err = saved.parse(data);
     if (err) {
@@ -553,11 +561,21 @@ int cmdTpwsCheck(int argc, char **argv) {
             std::printf("  object %u at %.1f, %.1f, %u degrees%s\n", o.id, o.x, o.y, o.angle,
                         o.placed() ? "" : " (not placed)");
     }
+    using Role = reluva::tpw::SavedPark::Role;
+    size_t visitors = 0;
+    for (const reluva::tpw::SavedPark::Person &p : saved.people()) {
+        visitors += p.role == Role::kVisitor;
+        if (listing && p.role != Role::kVisitor)
+            std::printf("  %s %s at %.1f, %.1f\n", p.role == Role::kHandyman ? "handyman" : "mechanic", p.name.c_str(),
+                        p.x, p.y);
+    }
     std::printf("%s: version %s, state %zu bytes, %d cells (%d of kind 3, %d of 7), %d path (%d of %d textures as "
                 "saved), %d queue (%d of %d pieces as saved), %zu objects (%zu placed), world %s; md5 %s\n",
                 name.c_str(), saved.version().c_str(), saved.state().size(), kSide * kSide, kinds[3], kinds[7], path,
                 tilesAgree, tiles, queues, agree, pieces, saved.objects().size(), placed, world.c_str(),
                 md5.hexDigest().c_str());
+    if (saved.cash())
+        std::printf("cash %d, %zu visitors, %zu staff\n", *saved.cash(), visitors, saved.people().size() - visitors);
     return 0;
 }
 
@@ -1279,7 +1297,7 @@ const Commands kCommands(
          cmdTrackShot},
         {"names", "<game folder> <world folder>",
          "list every attraction of a world: its settings' name, the name the game shows and its description", cmdNames},
-        {"tpws-check", "<game folder> [save in Data] [-objects]",
+        {"tpws-check", "<game folder> [save in Data, or a file] [-objects]",
          "read a saved park (.TPWS), the prebuilt one unless named: its cells, its path, its objects (listed with "
          "-objects) and its world",
          cmdTpwsCheck},

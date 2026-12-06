@@ -513,8 +513,8 @@ void testAttributeMap() {
 
 // A saved park: its version; its cells by (x, y), their tiles, what's
 // built on them and how it's drawn, those of kind 7 with an entry before;
-// its objects, one of them kept aside; then cut short, and without its
-// cells' end.
+// its objects, one of them kept aside; a visitor and two staff, and the
+// bank; then cut short, and without its cells' end.
 void testSavedPark() {
     const Bytes data = tpw::testing::makeSavedPark(
         [](int x, int y, Bytes &body) {
@@ -530,7 +530,11 @@ void testSavedPark() {
                 body[25] = 3;
             }
         },
-        {{1101, 0x2a80, 0x1a80, 0}, {1413, 0x3180, 0x1d80, 90}, {1601, 0x80, 0x80, 0}});
+        {{1101, 0x2a80, 0x1a80, 0}, {1413, 0x3180, 0x1d80, 90}, {1601, 0x80, 0x80, 0}},
+        {{"LDMTSREP", 0x36ca, 0x0806, ""},
+         {"LDMTDNAH", 0x2e00, 0x1960, "Dan Blackstone"},
+         {"LDMTHCEM", 0x2e80, 0x1960, "Austin Ellis"}},
+        48785);
     SavedPark saved;
     CHECK(!saved.parse(data));
     CHECK(saved.version() == "Test_1" && !saved.state().empty());
@@ -542,6 +546,12 @@ void testSavedPark() {
     const std::vector<SavedPark::Object> &objects = saved.objects();
     CHECK(objects.size() == 3 && objects[0].id == 1101 && objects[0].x == 42.5f && objects[0].y == 26.5f);
     CHECK(objects.size() == 3 && objects[1].angle == 90 && objects[0].placed() && !objects[2].placed());
+    using Role = SavedPark::Role;
+    const std::vector<SavedPark::Person> &people = saved.people();
+    CHECK(people.size() == 3 && people[0].role == Role::kVisitor && people[0].name.empty());
+    CHECK(people.size() == 3 && people[1].role == Role::kHandyman && people[1].name == "Dan Blackstone");
+    CHECK(people.size() == 3 && people[2].role == Role::kMechanic && people[2].x == 46.5f && people[2].y == 25.375f);
+    CHECK(saved.cash() == 48785);
     CHECK(saved.parse(Bytes(data.begin(), data.end() - 2000)));
     CHECK(saved.parse(toBytes("TPWS")));
 }

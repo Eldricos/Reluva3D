@@ -7,6 +7,7 @@
 #include "engines/tpw/formats/saved_park.h"
 
 #include "common/inflate.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <cstring>
@@ -40,6 +41,20 @@ constexpr size_t kObjectAngle = 16;
 constexpr size_t kObjectId = 20;
 constexpr size_t kObjectFields = 22;
 constexpr float kFixedOne = 256;
+// A person's record has its place where an object's has, and a member of
+// staff's name, 32 UTF-16 characters, further on.
+struct PersonTag {
+    const char *tag;
+    SavedPark::Role role;
+};
+constexpr PersonTag kPersonTags[] = {{"LDMTSREP", SavedPark::Role::kVisitor},
+                                     {"LDMTDNAH", SavedPark::Role::kHandyman},
+                                     {"LDMTHCEM", SavedPark::Role::kMechanic}};
+constexpr size_t kPersonName = 0x1A4;
+constexpr size_t kNameChars = 32;
+// The bank's record, and its money after the tags.
+constexpr char kBankTag[] = "LDMTKNAB";
+constexpr size_t kBankCash = 0x14;
 constexpr uint8_t kPlainCell = 3;
 constexpr uint8_t kCellWithEntry = 7;
 // The first tagged section after the grid ("CTAE" backwards), its size
@@ -137,6 +152,37 @@ Error SavedPark::parse(const std::vector<uint8_t> &data) {
         o.id = u16(kObjectId);
         _objects.push_back(o);
     }
+
+    // People and objects share one list, so a person's record is found by
+    // its tag wherever it falls.
+    for (size_t p = size_t(after - _state.begin()); p + 8 <= _state.size(); ++p) {
+        if (_state[p] != 'L' || std::memcmp(&_state[p], "LDMT", 4) != 0)
+            continue;
+        for (const PersonTag &t : kPersonTags) {
+            if (std::memcmp(&_state[p], t.tag, 8) != 0 || p + kPersonName + 2 * kNameChars > _state.size())
+                continue;
+            Person person;
+            person.role = t.role;
+            person.x = float(_state[p + kObjectX] | _state[p + kObjectX + 1] << 8) / kFixedOne;
+            person.y = float(_state[p + kObjectY] | _state[p + kObjectY + 1] << 8) / kFixedOne;
+            if (t.role != Role::kVisitor) {
+                std::vector<uint16_t> units;
+                for (size_t i = 0; i < kNameChars; ++i) {
+                    const size_t at = p + kPersonName + 2 * i;
+                    const uint16_t c = uint16_t(_state[at] | _state[at + 1] << 8);
+                    if (c == 0)
+                        break;
+                    units.push_back(c);
+                }
+                person.name = text::utf16leToUtf8(units.data(), units.size());
+            }
+            _people.push_back(person);
+        }
+    }
+
+    const auto bank = std::search(after, _state.end(), kBankTag, kBankTag + std::strlen(kBankTag));
+    if (bank != _state.end() && size_t(_state.end() - bank) >= kBankCash + 4)
+        _cash = int32_t(le32(_state, size_t(bank - _state.begin()) + kBankCash));
     return Error::success();
 }
 

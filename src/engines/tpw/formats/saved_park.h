@@ -6,6 +6,7 @@
 #include "common/types.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,7 +16,8 @@ namespace reluva::tpw {
  * A saved park (`.TPWS`), as SimCoaster's `Data/PreBuilt/prebuilt.TPWS`:
  * a header, then the park's state, deflated. Of the state only the park's
  * grid of cells is read (each cell's kind, its attribute map's tile, what's
- * built on it and how it's drawn), and where its objects are. See docs/engines/tpw/games/simcoaster/formats/tpws.md.
+ * built on it and how it's drawn), where its objects and people are, and
+ * the bank's money. See docs/engines/tpw/games/simcoaster/formats/tpws.md.
  */
 class SavedPark {
 public:
@@ -63,6 +65,19 @@ public:
         bool placed() const { return x != 0.5f || y != 0.5f; }
     };
 
+    /** Who a person is, by their record's tag. */
+    enum class Role : uint8_t { kVisitor, kHandyman, kMechanic };
+
+    /** Someone in the park: a visitor or one of the staff. */
+    struct Person {
+        Role role = Role::kVisitor;
+        /** Where they stand, in cells. */
+        float x = 0;
+        float y = 0;
+        /** A member of staff's name, from their kind's names table; empty for a visitor. */
+        std::string name;
+    };
+
     /**
      * Reads the save: its version, the state inflated, and the grid found
      * in it. Fails without the state's chunk, on a stream that won't
@@ -78,12 +93,18 @@ public:
     const Cell &cell(int x, int y) const { return _cells[size_t(y) * kSide + size_t(x)]; }
     /** The objects, in the save's order. */
     const std::vector<Object> &objects() const { return _objects; }
+    /** The people, in the save's order. */
+    const std::vector<Person> &people() const { return _people; }
+    /** The park's money, as the bank has it; none without the bank's record. */
+    std::optional<int32_t> cash() const { return _cash; }
 
 private:
     std::string _version;
     std::vector<uint8_t> _state;
     std::vector<Cell> _cells;
     std::vector<Object> _objects;
+    std::vector<Person> _people;
+    std::optional<int32_t> _cash;
 };
 
 } // namespace reluva::tpw
