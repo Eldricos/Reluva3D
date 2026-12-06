@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_mount.h"
+#include "common/content_storage.h"
 
 #include "common/mod_directory_archive.h"
 
@@ -46,37 +47,6 @@ bool validComponent(std::string_view value) {
 
 // Compare actual directory identities along the ancestor chain as well
 // as lexical paths. This catches aliases that canonical spelling misses.
-Error overlapsDirectory(const std::filesystem::path &first, const std::filesystem::path &second, bool &overlap) {
-    std::error_code ec;
-    for (const auto &pair : {std::pair{first, second}, std::pair{second, first}}) {
-        auto ancestor = pair.second;
-        while (!ancestor.empty()) {
-            if (std::filesystem::equivalent(pair.first, ancestor, ec)) {
-                overlap = true;
-                return Error::success();
-            }
-            if (ec)
-                return Error::fail("Cannot compare protected directory identity: " + ec.message());
-            const auto parent = ancestor.parent_path();
-            if (parent == ancestor)
-                break;
-            ancestor = parent;
-        }
-    }
-    overlap = false;
-    return Error::success();
-}
-
-bool containsPath(const std::filesystem::path &parent, const std::filesystem::path &child) {
-    auto it = child.begin();
-    for (const auto &part : parent) {
-        if (it == child.end() || fs::toLower(part.generic_string()) != fs::toLower(it->generic_string()))
-            return false;
-        ++it;
-    }
-    return true;
-}
-
 Error checkDirectory(const std::filesystem::path &path, bool create) {
     if (!path.is_absolute())
         return Error::fail("Storage path must be absolute");
@@ -191,16 +161,11 @@ Error checkedManagementRoot(const std::filesystem::path &dataRoot,
         return Error::fail("Data root must be an existing directory");
     if (root == root.root_path())
         return Error::fail("Data root must not be a filesystem root");
-    for (const auto &protectedRoot : protectedRoots) {
-        const auto protectedPath = std::filesystem::canonical(protectedRoot, ec);
-        if (ec || !std::filesystem::is_directory(protectedPath, ec) || ec)
-            return Error::fail("Invalid protected root: " + protectedRoot.string());
-        bool overlap = false;
-        if (Error e = overlapsDirectory(protectedPath, root, overlap))
-            return e;
-        if (overlap || containsPath(protectedPath, root) || containsPath(root, protectedPath))
-            return Error::fail("Writable root overlaps protected content: " + protectedPath.string());
-    }
+    std::vector<ProtectedContentRoot> sources;
+    for (const auto &protectedRoot : protectedRoots)
+        sources.push_back({protectedRoot, ProtectedContentKind::kExternalLibrary});
+    if (Error e = validateContentWriteBoundary(root, sources))
+        return e;
     out = std::move(root);
     return Error::success();
 }
