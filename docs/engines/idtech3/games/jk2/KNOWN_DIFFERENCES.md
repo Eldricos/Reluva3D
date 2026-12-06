@@ -39,6 +39,12 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   once the eye came within 300 of it *(inferred)*
   ([systems/weather.md](systems/weather.md)).
 
+- **A host leaving a match tells its players**, who go back to the
+  menus with the server's reason. The original's leaving is handled as
+  an error, during which its server sends nothing, so its players wait
+  200 seconds and time out ([systems/network.md](systems/network.md),
+  Leaving).
+
 - **Shadow volumes count to 63**, not 255: where more than 63 overlap
   in front of a point, Reluva's count stops there and may come back to
   0 early, leaving it unshadowed; the stencil's top bits hold its mirror

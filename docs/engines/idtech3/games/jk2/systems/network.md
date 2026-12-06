@@ -199,6 +199,34 @@ As Quake III 1.32's:
 - **Client messages** are Elite Force's (the level's id, the message and
   command acknowledged, commands, then moves) and end with 5.
 
+### Leaving
+
+- **A server shutting down** (`SV_Shutdown`, 0x44e1a0) sends every
+  player on another machine `print "<why>"` and `disconnect`, with two
+  snapshots to carry them (0x44e110), unless it shuts down while an
+  error is being handled (`com_errorEntered`, 0xaa1d6c; 1.04's
+  0x44ea7e). Quitting the program shuts it down that way.
+- **Leaving a match** (`disconnect`, as the in-game menu's Main Menu
+  runs it) is handled as an error, "Disconnected from server" (0x40ab16):
+  the error is set (0x427f5a), then the server is shut down with
+  "Server crashed: Disconnected from server" (0x428075), so a host
+  leaving tells nobody. Its players show "Connection Interrupted" until
+  `cl_timeout` (200 seconds) and five frames more have gone, then drop
+  with "Server connection timed out." (`SVINGAME`
+  `SERVER_CONNECTION_TIMED_OUT`, 0x40bfbd). 1.04's code is the same.
+- **A player given `disconnect`** (0x4014f9) drops with "Server
+  disconnected." (`SVINGAME` `SERVER_DISCONNECTED`), whatever came after
+  the word, and the menus show it as an error.
+- **An out-of-band `disconnect`**, which a running server sends to a
+  sequenced packet from an address it doesn't know (0x44eed2), drops a
+  player that has heard nothing from its server for 3 seconds, printing
+  "Server disconnected for unknown reason" (0x40b530) without an error
+  for the menus.
+- **The in-game menu's Restart Match** (`ingame_leave.menu`, `exec
+  map_restart`) is offered only while `cl_currentServerAddress` is
+  `Localhost`, which the engine sets as it loads a level of its own
+  (0x40a540); joining sets it to the address given (0x40ad22).
+
 ### Patches
 
 1.03 changes the wire without changing the protocol's number; 1.04
@@ -253,6 +281,16 @@ tried again, and each is sent "Sending heartbeat to". The original's
 check for a port in the name is `strstr(":", name)`, the wrong way
 round, so a master is always at port 28060, a port in the name or not;
 Reluva's is too.
+
+A Reluva host tells its players it has gone whenever it stops, leaving
+the match included, where the original's tells them only when it quits
+([../KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)). Its player
+words a `disconnect` and a time-out as the original's, from the string
+packages in the game's language (`sp_language`), and takes an
+out-of-band `disconnect` as the original does; its server sends one to a
+sequenced packet from a player it doesn't know. `cl_currentServerAddress`
+is set as the original sets it, so a host's in-game menu offers Restart
+Match.
 
 The CD key's authorization is left out: Raven's authorize server has
 long been gone, so there's nothing to ask, and every server has let

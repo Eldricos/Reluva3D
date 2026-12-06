@@ -118,6 +118,7 @@ void NetClient::frame(uint64_t now) {
     if (now - _lastReceived > kTimeoutMs) {
         _state = State::kDisconnected;
         _message = "Server connection timed out.";
+        _ending = Ending::kTimedOut;
         return;
     }
     if (_haveSnapshot) {
@@ -185,7 +186,13 @@ void NetClient::outOfBand(const std::string &text, uint64_t now) {
     const std::vector<std::string> words = splitCommand(text.substr(0, text.find('\n')));
     if (words.empty())
         return;
-    if (words[0] == "challengeResponse" && _state == State::kConnecting && words.size() >= 2) {
+    if (words[0] == "disconnect" && _protocol.keyed && _state >= State::kConnected && now - _lastReceived >= 3000) {
+        // A server that doesn't know us, once ours has been quiet for 3 s
+        // (jk2mp.exe 0x40b530): only printed, not an error.
+        _state = State::kDisconnected;
+        _message = "Server disconnected for unknown reason";
+        _ending = Ending::kDropped;
+    } else if (words[0] == "challengeResponse" && _state == State::kConnecting && words.size() >= 2) {
         _challenge = std::atoi(words[1].c_str());
         _state = State::kChallenging;
         _lastSent = 0;
@@ -259,6 +266,7 @@ void NetClient::serverCommand(int32_t sequence, const std::string &text) {
         // Protocol 24's reason is the rest of the line, unquoted.
         _state = State::kDisconnected;
         _message = text.size() > 11 ? text.substr(11) : "The server disconnected.";
+        _ending = Ending::kTold;
     }
 }
 

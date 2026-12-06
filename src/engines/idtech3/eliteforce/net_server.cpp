@@ -413,9 +413,14 @@ Error NetServer::receive(uint64_t now) {
         uint16_t qport = 0;
         if (!wire::Netchan::clientQport(d, qport))
             continue;
-        if (Client *c = clientFor(from, qport))
+        if (Client *c = clientFor(from, qport)) {
             if (Error err = packet(*c, d, now))
                 return err;
+        } else if (_protocol.keyed) {
+            // A player this server doesn't know, told so (jk2mp.exe
+            // 0x44eed2); its client drops if it hears nothing else.
+            sendText(from, "disconnect");
+        }
     }
     return Error::success();
 }

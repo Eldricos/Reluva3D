@@ -16,6 +16,7 @@
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/info_string.h"
 #include "engines/idtech3/pure.h"
+#include "engines/idtech3/raven/strings.h"
 #include "engines/idtech3/client/scene_drawer.h"
 #include "engines/idtech3/client/play_page.h"
 
@@ -312,6 +313,13 @@ void PlayPage::start(int index) {
     if (!loadLevel(path, bsp))
         return;
 
+    // Jedi Outcast's in-game menu offers Restart Match only while this
+    // says the server is our own (jk2mp.exe 0x40a540).
+    if (_ctx.game.code == GameCode::kJediOutcast) {
+        _cvars.create("cl_currentServerAddress", "", 0);
+        _cvars.set("cl_currentServerAddress", "Localhost");
+    }
+
     // The server: the level, and the player joining it. The holodeck
     // intro, which holds new players in place, is off until there's a
     // way to watch it.
@@ -587,6 +595,11 @@ void PlayPage::startHosting() {
 
 void PlayPage::connect(const std::string &address) {
     reset();
+    // As the address was given (jk2mp.exe 0x40ad22), so not Localhost.
+    if (_ctx.game.code == GameCode::kJediOutcast) {
+        _cvars.create("cl_currentServerAddress", "", 0);
+        _cvars.set("cl_currentServerAddress", address);
+    }
     setTitle("Connecting to " + address);
     const auto [host, port] = net::splitHostPort(address, _ctx.game.serverPort);
     uint32_t ip = 0;
@@ -671,11 +684,31 @@ void PlayPage::runRemote(uint64_t nowMs, int32_t dt) {
     }
     if (_client->state() == eliteforce::NetClient::State::kDisconnected) {
         // Back to the menus, which show why, as the original.
-        const std::string why = _client->message().empty() ? "Server disconnected" : _client->message();
+        std::string why = _client->message().empty() ? "Server disconnected" : _client->message();
+        // Jedi Outcast's says these in its own words, in the game's
+        // language, whatever the server gave (jk2mp.exe 0x4014f9, 0x40bfbd).
+        const auto ending = _client->ending();
+        if (_ctx.game.code == GameCode::kJediOutcast &&
+            (ending == eliteforce::NetClient::Ending::kTold || ending == eliteforce::NetClient::Ending::kTimedOut)) {
+            raven::StringTable strings;
+            strings.load(_ctx.files);
+            const int language = std::clamp(_cvars.integer("sp_language"), 0, 2);
+            if (const std::string *text = strings.find(ending == eliteforce::NetClient::Ending::kTold
+                                                           ? "SVINGAME_SERVER_DISCONNECTED"
+                                                           : "SVINGAME_SERVER_CONNECTION_TIMED_OUT",
+                                                       raven::StringTable::Language(language)))
+                why = *text;
+        }
         _client.reset();
         stop(why);
-        _cvars.create("com_errorMessage", "", 0);
-        _cvars.set("com_errorMessage", why);
+        if (ending == eliteforce::NetClient::Ending::kDropped) {
+            // Only printed, and back to the main menu with no error.
+            addPrint(why + "\n", false);
+            _error.clear();
+        } else {
+            _cvars.create("com_errorMessage", "", 0);
+            _cvars.set("com_errorMessage", why);
+        }
         _ctx.requestPage = "Menu";
         return;
     }

@@ -87,6 +87,10 @@ public:
     int connectPackets() const { return _connectPackets; }
     // Why it isn't connected, or what the server said ("print").
     const std::string &message() const { return _message; }
+    /// How the connection ended, for a game that words it itself
+    /// (kDropped: told out of band, which shows no error).
+    enum class Ending { kNone, kTold, kTimedOut, kDropped };
+    Ending ending() const { return _ending; }
 
     // The game state: configstrings, the command sequence it started at
     // and the incoming message it came with (for the client game's
@@ -148,6 +152,7 @@ private:
     uint16_t _qport;
     State _state = State::kConnecting;
     std::string _message;
+    Ending _ending = Ending::kNone;
     uint64_t _lastSent = 0;
     uint64_t _lastReceived = 0;
     uint64_t _lastPacket = 0;
