@@ -95,9 +95,32 @@ void testDiscoveryDepth(const std::filesystem::path &tmp) {
     CHECK(mods == previous);
 }
 
+void testDiscoveryBudget(const std::filesystem::path &tmp) {
+    const auto root = tmp / "mods";
+    std::filesystem::create_directories(root / "First");
+    std::filesystem::create_directories(root / "Second");
+    std::ofstream(root / "First" / "one.txt") << "one";
+    std::ofstream(root / "Second" / "two.txt") << "two";
+    std::vector<ModInfo> mods;
+    CHECK(!discoverMods(root, mods, {4, 1}));
+    CHECK(mods.size() == 2);
+    const auto previous = mods;
+    CHECK(discoverMods(root, mods, {3, 1}));
+    CHECK(mods == previous);
+    CHECK(discoverMods(root, mods, {0, 1}));
+    CHECK(mods == previous);
+    CHECK(discoverMods(root, mods, {65537, 1}));
+    CHECK(mods == previous);
+    CHECK(discoverMods(root, mods, {4, 0}));
+    CHECK(mods == previous);
+    CHECK(discoverMods(root, mods, {4, 33}));
+    CHECK(mods == previous);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
                                                                        {"discovery and dependencies", testCatalog},
                                                                        {"bounded discovery depth", testDiscoveryDepth},
+                                                                       {"aggregate discovery budget", testDiscoveryBudget},
                                                                    });
