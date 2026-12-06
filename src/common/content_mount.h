@@ -66,4 +66,14 @@ Error prepareContentPaths(const std::filesystem::path &dataRoot, std::string_vie
                           std::string_view cacheKey, const std::vector<std::filesystem::path> &protectedRoots,
                           ContentPaths &out);
 
+/** Registry-aware preparation; all registered roots are included automatically. */
+Error prepareRegisteredProfileDirectory(const std::filesystem::path &root, std::string_view targetId,
+                                        const LocalModRegistry &registry,
+                                        const std::vector<std::filesystem::path> &protectedRoots,
+                                        std::filesystem::path &out);
+Error prepareRegisteredContentPaths(const std::filesystem::path &dataRoot, std::string_view target,
+                                    std::string_view profile, std::string_view saveNamespace,
+                                    std::string_view cacheKey, const LocalModRegistry &registry,
+                                    const std::vector<std::filesystem::path> &protectedRoots, ContentPaths &out);
+
 } // namespace reluva
