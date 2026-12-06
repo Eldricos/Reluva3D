@@ -317,6 +317,26 @@ these phases start from, is in [formats/install.md](formats/install.md).
    sitting on it. Still to try: the Negh'Var's ion cannon and
    self-destruct and Sela's shield inverter on the Cubes, turrets by
    the gate, and the mission's run in the original.
+   Alpha and Omega pt.2 (finale6.bzn) is played to its third stage:
+   the heroes escape through conduit 160 (the script makes them unable
+   to die till then), and the Avenger's group comes in at the map's
+   north edge. Of the Borg's two Assemblers (`f6bconst`, 100 crew, each
+   with Borg destroyers and turrets near), the east one was taken: the
+   group's attack emptied its 700 shields in about 40 seconds, at the
+   cost of two destroyers, and its transporters took it in seven more.
+   Firing on past the shields lost it to a critical hit once. It built
+   the transwarp gate (5000 dilithium, 375 seconds) in the corner, and
+   the Enterprise, Sela, Martok and three construction ships came
+   through to it, with 11000 dilithium, 6000 crew and 500 officers for
+   the base the third stage wants. Fixed on the way: the Borg sent the
+   Assemblers off to their own base at 71 seconds, though they build
+   only the gate, where the original's save at 51 seconds has them idle
+   at their starts; the script's wait for the gate's conduit
+   (`OutOfSpecialAttackMode`) never ended; and the heroes, built off
+   the map by the conduit's far end, were pulled inside the edge away
+   from it. Still to play: the third stage (find and destroy the Omega
+   Containment Facility, the gate kept), and the run in the original,
+   where the hosted game's objectives box didn't answer its OK click.
    A Line in the Sand (finale1.bzn, the finale's second) was won: the
    base held three Borg waves untouched; the Enterprise comes only once
    the third wave's eight are all compromised (`start_rally_delay`),
