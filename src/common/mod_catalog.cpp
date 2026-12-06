@@ -205,7 +205,7 @@ Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhaust
         const auto name = normalizeArchiveName(relative);
         if (!names.insert(name).second)
             return Error::fail("Case collision: " + name);
-        if (name == "reluva.mod.ini") {
+        if (isContentManifestName(name)) {
             if (!std::filesystem::is_regular_file(status))
                 return Error::fail("Manifest is not a file");
             manifest = it->path();

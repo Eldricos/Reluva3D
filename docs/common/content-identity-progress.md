@@ -2755,6 +2755,40 @@ checkpoint triggers normal CI on the formatted sources without changing
 runtime behavior. R2.4 implementation is ready for consolidated review;
 R2 closure remains subject to current-head CI and owner acceptance.
 
+### R2.5 requirement traceability and metadata namespace
+
+CI 47705499905 on dc8332e passed all 22 executed jobs, including
+style, Windows, Linux and 15 standalone engines; macOS and Commits
+skipped under existing policy. R2.4 implementation exit is verified.
+
+The earlier G6 traceability row incorrectly described only source
+protection. G6 also requires metadata isolation. The existing loose
+mod archive excludes the root manifest; share its ASCII-insensitive
+name predicate with discovery and preserve nested ordinary files.
+Use UTF-8 resource spelling in loose archive indexing and listing,
+matching discovery instead of locale-dependent generic_string.
+Regression checks cover manifest invisibility, nested ordinary metadata,
+Unicode lookup and unchanged archive after a manifest-directory refusal.
+Full engine resource view isolation remains R4/R6 integration work.
+
+| Original requirement | Shared R2 evidence | Residual boundary |
+| --- | --- | --- |
+| B2 | Registered observations and explicit game associations | Ambiguous package selection and launch resolution R3 |
+| B3 | Per-copy diagnostics and transactional scan publication | Selected launch validity R3 |
+| B4 | 64 KiB UTF-8 schema-1 manifest, BOM, duplicate refusal | Supported capability vocabulary R6 |
+| B5 | Manifest classification and native classifier hook | Composite capability and engine authority R3/R6 |
+| B6 | Portable spelling, UTF-8 discovery and loose archive names | Unicode alias equivalence and engine matching |
+| G6 | Root manifest reserved and excluded from loose mod archive | Other management metadata and all engine views R4/R6 |
+
+Schema 1 defaults: absent ID uses folder-derived ID, absent or empty
+name uses folder name, absent or empty type means assets; version,
+author, description, engine, game and reference lists default empty.
+Empty compatibility constraints are unrestricted. Ordinary unknown
+fields are ignored, not rewritten; any nonempty required_features
+is refused. Values are trimmed, not a lossless editing format.
+New source and regression changes require CI; owner acceptance remains
+pending. No new namespace beyond the recognized root manifest is imposed.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
