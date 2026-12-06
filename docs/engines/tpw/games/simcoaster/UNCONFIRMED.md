@@ -285,13 +285,14 @@ None yet.
   walked ([sprites.md](formats/sprites.md#in-reluva)). A recording
   closer in, with the camera still, would settle it.
 
-- **The game leaves out faces seen from behind**, at least in the front
-  end's model, so its well shows the white floor through the beam's
-  funnel; and a face's front is the side its vertices turn clockwise
-  from ([md2.md](formats/md2.md#a-mesh),
-  [front-end.md](systems/front-end.md#the-effects)). The well seen in
-  the game from below its rim, or a model with one-sided parts seen
-  from behind, would settle it.
+- **The game leaves out faces seen from behind**, in every model: the
+  front end's well shows the white floor through the beam's funnel, and
+  two in five of all the models' faces have a twin wound the other way
+  so they can be seen from both sides; a face's front is the side its
+  vertices turn clockwise from ([md2.md](formats/md2.md#a-mesh),
+  [front-end.md](systems/front-end.md#the-effects)). A model with
+  one-sided parts seen from behind in a recording (the sleigh swing's
+  runners) would settle it.
 
 - **The flares at the front end's emitters are LaserRing**, the
   follow-on that FW1explosion's word 45 names, set off with each burst

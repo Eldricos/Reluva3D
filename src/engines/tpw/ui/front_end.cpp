@@ -104,7 +104,7 @@ void FrontEndScene::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const 
                          const std::vector<TexCoords> *texCoords) const {
     clear(screen);
     rasterizer.begin(screen);
-    drawMeshes(rasterizer, camera, _model, true, defaultLight(), &transforms, &positions, texCoords, true);
+    drawMeshes(rasterizer, camera, _model, true, defaultLight(), &transforms, &positions, texCoords);
 }
 
 PathEnd playFrontEnd(System &sys, const FrontEndScene &scene, FrontEndEffects *effects, FrontEndOverlay *overlay,

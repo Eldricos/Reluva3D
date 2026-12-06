@@ -166,8 +166,7 @@ void drawTexturedTriangle(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCam
 
 void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camera, const LoadedModel &loaded,
                 bool textured, const soft3d::Vec &light, const std::vector<gfx::Mat4> *transforms,
-                const std::vector<std::vector<gfx::Vec3>> *positions, const std::vector<TexCoords> *texCoords,
-                bool cullBack) {
+                const std::vector<std::vector<gfx::Vec3>> *positions, const std::vector<TexCoords> *texCoords) {
     struct MeshFaces {
         const Model::Mesh *mesh;
         const gfx::Mat4 *transform;
@@ -194,7 +193,7 @@ void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camer
             const bool blended =
                 g.texture < loaded.model.textures().size() && loaded.model.textures()[g.texture].flags & kAlphaTexture;
             std::fill_n(faceStyle.begin() + long(g.firstFace), g.faceCount,
-                        TriangleStyle{(g.flags & kUnlitGroup) != 0, blended, cullBack});
+                        TriangleStyle{(g.flags & kUnlitGroup) != 0, blended, true});
         }
         meshFaces.push_back({&mesh, &transform, &places, &uv, std::move(faceTexture), std::move(faceStyle)});
     }

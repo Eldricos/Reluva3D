@@ -92,7 +92,8 @@ yellow; from 36 s a white burst lights the well under the rising globe.
   isn't drawn: the white floor shows through it at the well's front,
   and through the funnel's foot as a white glow under the globe, as at
   36 to 40 s and over the globe in the recording *(inferred)*. So the
-  game leaves out faces seen from behind, here at least.
+  game leaves out faces seen from behind, as it does in every model
+  ([md2.md](../formats/md2.md#a-mesh)).
 - **The sparkles** are particles the script starts: `EVENT 2 <emitter>
   <effect>` starts a particle effect of the library
   ([plb.md](../formats/plb.md)) at one of the model's emitters. The

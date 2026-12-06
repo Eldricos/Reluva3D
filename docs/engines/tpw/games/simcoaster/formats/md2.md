@@ -216,7 +216,15 @@ After its 0x50 bytes of node, a mesh has, from the node's start:
   clockwise, in Reluva's right-handed world with z up *(inferred)*: the
   front end's model drawn with the backs left out loses nothing it
   shouldn't, and its well then looks as in the recording
-  ([front-end.md](../systems/front-end.md#the-effects)).
+  ([front-end.md](../systems/front-end.md#the-effects)). The game
+  draws a face from its front only, in every model *(inferred)*:
+  3,310 of the 7,641 meshes, 165,548 of their 415,599 faces, have a
+  twin at the same corners wound the other way, which only drawing
+  from the front would need; and 379 of the 380 meshes closed all
+  round wind their faces the same way, their fronts outwards, as
+  drawing so needs. The meshes nearly closed but wound inwards are
+  ones seen from inside or above: the lakes' surfaces, the chasm, the
+  monorail tunnel's inside, the swamp.
 - **Groups**: 16 bytes each, a run of faces drawn with one texture:
   where the texture's entry is (0 for none), the first face (2 bytes),
   how many (2 bytes), the lowest and highest vertex they use (2 bytes
@@ -278,12 +286,10 @@ up; the viewer's world has z up, and swapping the two axes also turns
 the game's space, left-handed as Direct3D's, into a right-handed one:
 drawn so, the front end's hall matches the recording, its paintings the
 right way round ([front-end.md](../systems/front-end.md)). `reluva-tool tpw md2-shot <game folder> <model>
-<out.png> [yaw pitch]` writes a model drawn so to a PNG. Faces are drawn
-from both sides but in the front end's model, whose backs are left out
-as the game's well shows; drawn so, a few other models lose thin parts
-made of one side only (the sleigh's runners, a track's open end), so
-whether the game leaves out backs everywhere, or which textures or
-groups it draws from both sides, isn't known.
+<out.png> [yaw pitch]` writes a model drawn so to a PNG. Faces seen from
+behind are left out, in every model, as above; the few thin parts made
+of one side only (the sleigh's runners, a track's open end) vanish
+from behind, as they would in the game *(inferred)*.
 
 ## Sources and checks
 
@@ -304,6 +310,10 @@ groups it draws from both sides, isn't known.
   Arabian world are a chip box, a drinks bottle, a hot dog, a magic lamp
   and a balloon stand, on sand; the front end's hall matches the
   recording's frame.
+- **How faces' sides were checked:** every mesh's faces matched by
+  their corners' places, for twins wound the other way, and their
+  edges paired, for meshes closed all round, and those meshes' volume
+  summed by its sign; models drawn with the backs left out, whole.
 - **How it was checked:** `reluva-tool tpw md2-check` reads all 698
   models with every index in range. The unit tests
   (`tpw.unit.formats`) read a model built in the test, and fail cut or
@@ -315,8 +325,7 @@ groups it draws from both sides, isn't known.
 - The header's words at 0x08 (203), 0x0C, 0x10, 0x2C (near the file's
   size) and 0x6C, and its flags.
 - The uses' third word, and the bits not in the table above.
-- The textures' flags, and the groups'; which faces the game draws
-  from both sides.
+- The textures' flags, and the groups'.
 - The node types other than meshes and helpers, and what type 0x401's
   0x400 says.
 - Why three models' meshes don't fill the header's box.

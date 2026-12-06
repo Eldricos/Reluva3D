@@ -112,16 +112,14 @@ void drawTexturedTriangle(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCam
  * lit by `light`; placed by `transforms` (meshTransforms'), or by their own
  * without; their positions `positions` (meshPositions') and texture
  * coordinates `texCoords` (meshTexCoords'), or their own. The groups with
- * blended textures go after the others.
- * @param cullBack Leaves out the faces seen from behind, as the game does
- *     for the front end's boardroom: its well shows the floor through the
- *     near side of the beam's funnel (front-end.md). Not yet known for the
- *     others, some of whose thin parts are faces on one side only.
+ * blended textures go after the others. The faces seen from behind are
+ * left out, as the game leaves them: its modellers gave every face meant
+ * to be seen from both sides a twin wound the other way (md2.md).
  */
 void drawMeshes(soft3d::Rasterizer &rasterizer, const soft3d::OrbitCamera &camera, const LoadedModel &loaded,
                 bool textured, const soft3d::Vec &light, const std::vector<gfx::Mat4> *transforms = nullptr,
                 const std::vector<std::vector<gfx::Vec3>> *positions = nullptr,
-                const std::vector<TexCoords> *texCoords = nullptr, bool cullBack = false);
+                const std::vector<TexCoords> *texCoords = nullptr);
 
 /**
  * Draws the model into an RGBA32 surface, over what is there, lit from
