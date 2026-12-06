@@ -86,6 +86,7 @@ struct Mission {
     std::string mapName; // of the mission's folder in Levels/: "01 Klingon Outpost.zax"
     int maxMembers = 0;
     std::vector<std::string> whoShouldStart; // roster ids; these can't be left behind
+    bool overrideTeam = false;               // Who Should Start starts it, whoever ended the last
     std::vector<std::string> items;          // each needed by one of the team
     std::vector<std::string> recommendedItems;
     std::string briefingMovie; // of DATA/Movies, "Generic/Starfield.bik"

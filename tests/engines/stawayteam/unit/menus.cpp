@@ -552,7 +552,7 @@ void testTeamSelection() {
     data.files["Character/Field/Engineering.txt"] = bytesOf("CFieldDefinition\n{\n}\n");
     data.files["Levels/Mission 02/Mission 02.MDS"] =
         bytesOf("CMissionDescription\n{\n\tMission Name=The Test\n\tShow Team Selection=1\n"
-                "\tTransporter Background=Shuttle\n\tMax Members To Start=2\n"
+                "\tTransporter Background=Shuttle\n\tMax Members To Start=2\n\tOverride selected team=1\n"
                 "\tWho Should Start=Array\n\t{\n\t\tItem Count=1\n\t\tWho Should Start=Slovaak\n\t}\n"
                 "\tItems=Array\n\t{\n\t\tItem Count=1\n\t\tItems=Tricorder\n\t}\n"
                 "\tRecommended Items=Array\n\t{\n\t\tItem Count=1\n\t\tRecommend=Hypospray\n\t}\n}\n");
@@ -575,7 +575,7 @@ void testTeamSelection() {
     Mission mission;
     CHECK(loadMission(data, 3, mission));
     CHECK(!loadMission(data, 2, mission) && mission.name == "The Test" && mission.showTeamSelection);
-    CHECK(mission.maxMembers == 2 && mission.items == std::vector<std::string>{"Tricorder"});
+    CHECK(mission.maxMembers == 2 && mission.overrideTeam && mission.items == std::vector<std::string>{"Tricorder"});
     CHECK(mission.recommendedItems == std::vector<std::string>{"Hypospray"});
     // The items by their files' names; the types but !None.
     const auto items = loadItems(data);
@@ -975,14 +975,15 @@ void testCampaign(const std::filesystem::path &tmp) {
     save.campaign = campaign;
     save.campaign.mission = 2;
     save.campaign.toDescribe = {"Super Rifle"};
+    save.campaign.team = {"Marcus Refelian", "Chad Verax"};
     const std::filesystem::path folder = tmp / "Save Games";
     CHECK(!writeSaveGame(folder / "a.sav", save));
     SaveGame back;
     CHECK(!readSaveGame(folder / "a.sav", back));
     CHECK(back.name == save.name && back.savedAt == 1000 && back.campaign.mission == 2 && back.campaign.score == 300 &&
           back.campaign.discovered == save.campaign.discovered &&
-          back.campaign.toDescribe == save.campaign.toDescribe && back.missionTime == 3725.5f &&
-          back.missionName == "Klingon Outpost");
+          back.campaign.toDescribe == save.campaign.toDescribe && back.campaign.team == save.campaign.team &&
+          back.missionTime == 3725.5f && back.missionName == "Klingon Outpost");
     save.name = "Later";
     save.savedAt = 2000;
     CHECK(!writeSaveGame(folder / "b.sav", save));

@@ -27,6 +27,7 @@ struct Campaign {
     int difficulty = 2;                  // 1 easy, 2 normal, as the difficulty window has them
     std::vector<std::string> discovered; // items found, by their definitions' names
     std::vector<std::string> toDescribe; // found since the last briefing, for the next to describe
+    std::vector<std::string> team;       // the last mission's team as it ended, by roster ids, top of the bar first
 };
 
 /**

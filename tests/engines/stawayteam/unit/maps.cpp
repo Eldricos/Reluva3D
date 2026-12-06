@@ -1971,7 +1971,8 @@ void testReplaceTeam() {
     screen.takeOffTeam(1, false);
     screen.takeOffTeam(0, false);
     CHECK((screen.progress()->offTeam == std::vector<int>{1, 0}));
-    CHECK(screen.bringBack(1));
+    CHECK(screen.barOrder().empty() && screen.bringBack(1));
+    CHECK((screen.barOrder() == std::vector<int>{1}));
     const auto &officers = screen.officers();
     CHECK(officers[1].present && officers[1].x == 300.0f && !officers[0].present && officers[0].standIn >= 0);
     CHECK((screen.progress()->offTeam == std::vector<int>{0}));
@@ -1982,6 +1983,14 @@ void testReplaceTeam() {
     screen.runAction(&add);
     CHECK(officers[0].present && officers[0].standIn < 0 && officers[0].x == 100.0f);
     CHECK(screen.progress()->offTeam.empty());
+    // Each put back at the bar's end, as in Mission 06's footage: Bo, then
+    // Ann. The number keys go by the bar: 1 is Bo.
+    CHECK((screen.barOrder() == std::vector<int>{1, 0}));
+    Event one;
+    one.type = EventType::kKeyDown;
+    one.key = '1';
+    screen.handleEvent(one, nullptr, 0);
+    CHECK(officers[1].chosen && !officers[0].chosen);
     screen.runAction(&add);
     CHECK(officers[0].present);
     // Read back from a save, the map's already had it.
@@ -2972,7 +2981,7 @@ void testTeamBar() {
     move.mouseY = 140;
     const GameHud::Result over = hud.handleEvent(move, 0);
     CHECK(over.slot == 2 && over.select == -1);
-    hud.setOnTeam({true, false, true});
+    hud.setBar({0, 2});
     CHECK(click(10) == 0 && click(70) == 2 && click(140) == -1);
 }
 

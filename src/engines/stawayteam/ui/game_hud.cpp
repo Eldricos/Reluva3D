@@ -101,12 +101,18 @@ GameHud::GameHud(const Archive &data, const TextObject &rules, std::vector<TeamM
     (void)_font.load(data, "Trek Small");
 }
 
+std::vector<int> GameHud::bar() const {
+    if (_barSet)
+        return _bar;
+    std::vector<int> all;
+    for (size_t i = 0; i < _team.size(); ++i)
+        all.push_back(int(i));
+    return all;
+}
+
 int GameHud::officerInSlot(int slot) const {
-    for (size_t i = 0; i < _team.size() && slot >= 0; ++i)
-        if (i >= _onTeam.size() || _onTeam[i])
-            if (slot-- == 0)
-                return int(i);
-    return -1;
+    const std::vector<int> officers = bar();
+    return slot >= 0 && size_t(slot) < officers.size() ? officers[size_t(slot)] : -1;
 }
 
 void GameHud::addMember(const TeamMember &member) {
@@ -482,8 +488,9 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     // (0x5bea57, 0x5b7060).
     int slot = 0;
     _choiceMade = _choiceMade || selected >= 0 || std::find(_chosen.begin(), _chosen.end(), true) != _chosen.end();
-    for (size_t i = 0; i < _team.size(); ++i) {
-        if (i < _onTeam.size() && !_onTeam[i])
+    for (const int officer : bar()) {
+        const auto i = size_t(officer);
+        if (i >= _team.size())
             continue;
         const int x = tx + iconX;
         const int y = ty + iconY + slot++ * spacing;

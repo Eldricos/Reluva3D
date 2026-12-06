@@ -35,8 +35,20 @@ their own in `DATA.dat`.
   `CMissionDescription`: `Mission Name`, `Show Briefing`, `Show Team
   Selection` (0 for mission 1, the only one; it goes straight in),
   `Transporter Background`, `Max Members To Start`, `Who Should Start`
-  (ids: they start on the transporter and can't be taken off), `Items`
-  (each needed by someone on the team) and `Recommended Items`.
+  (ids: they start on the transporter and can't be taken off), `Override
+  selected team`, `Items` (each needed by someone on the team) and
+  `Recommended Items`. Ids are the roster's files, not the names shown:
+  `Boa Rand.txt` is Sheila Thatcher and `Chad Verax.txt` is Ivan Verov.
+- **Without a team selection:** Missions 01, 06, 07 and 13 have none.
+  Mission 06 overrides the team with `Who Should Start`. Missions 07 and
+  13 don't: they start with the last mission's team as it ended, in its
+  team bar's order. Mission 07's footage starts with Marcus Refelian,
+  Ivan Verov, Matrina Sedik, Sheila Thatcher and T'Andorla, the bar as
+  Mission 06's footage ends; its `Who Should Start` is T'Andorla first.
+  Mission 13's footage has Wes Pulaski, on Mission 12's team at its end,
+  whom neither Mission 13's description nor its map names. Where the
+  program keeps that team wasn't traced. A first mission starts with
+  `Who Should Start` *(inferred)*.
 - **The items:** `Inventory/Item Definitions/<name>.txt`, a
   `CStarTrekInventoryItemDefinition` each, named by the file as the
   officers and missions name them: `Printable Item Name` (the name shown;
@@ -180,7 +192,9 @@ From the screen's handler (`0x5eb930`):
 static texts by `readStaticTexts` (`ui/static_text.cpp`). It shows
 before each mission that has one, after the briefing; START MISSION
 starts the mission with the team chosen, and EXIT, asked first, goes
-back to the main menu. In a build with developer keys, the engine's
+back to the main menu. A mission completed keeps its team bar's
+officers, top first, as the campaign's `team` (saved with it); the next
+mission without a team selection or an override starts with them. In a build with developer keys, the engine's
 "Developer: first mission" setting starts a new game at a later
 mission. The items are read by `loadItems` and `loadItemTypes`
 (`game/team.cpp`), the officers' inventories and the mission's items as

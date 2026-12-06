@@ -55,6 +55,7 @@ struct MissionProgress {
     std::vector<std::string> discover;   // items found, for the next briefing (CDiscoverInventoryNextBriefingAction)
     std::vector<std::string> discovered; // the items found before it, for CIsDiscoveredAction
     std::vector<int> offTeam;            // the officers off the team, on whichever map: off every map's team bar
+    std::vector<int> joined;             // those put on the team since it began, in order: at the bar's end
 };
 
 /** A mission's progress saved, or read back (Reluva's saves): all but its objectives' file. */
@@ -658,6 +659,10 @@ public:
      * @return false if there's no such part on this map.
      */
     bool bringBack(size_t officer);
+    /** Officer `officer` put on the team: off the list of those off it, and last on the bar. */
+    void onTeamAgain(size_t officer);
+    /** The officers on the team bar, top to bottom. */
+    std::vector<int> barOrder() const;
     /** The officer the roster names `name` (or whose id it is), or -1. */
     int officerNamed(const std::string &name) const;
     /** Its First Load Action counted as run: a map read back from a save. */

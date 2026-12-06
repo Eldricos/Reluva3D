@@ -147,8 +147,11 @@ public:
     void setVision(int state) { _vision = state; }
     /** Each officer's health, as a part of their whole (0-1). */
     void setHealth(std::vector<float> health) { _health = std::move(health); }
-    /** Which officers are on the team, on the bar in order; others left off it. */
-    void setOnTeam(std::vector<bool> onTeam) { _onTeam = std::move(onTeam); }
+    /** The officers on the team, top to bottom on the bar; others left off it. Unset, all in order. */
+    void setBar(std::vector<int> bar) {
+        _bar = std::move(bar);
+        _barSet = true;
+    }
     /** The officer the pointer's over on the map; -1 for none. */
     void setHovered(int officer) { _hovered = officer; }
     /** The mission's time so far, in seconds, for the clock. */
@@ -205,7 +208,9 @@ private:
     int _move = 0;
     std::vector<bool> _chosen;
     std::vector<float> _health;
-    std::vector<bool> _onTeam;
+    std::vector<int> _bar;
+    bool _barSet = false;
+    std::vector<int> bar() const;
     int _hovered = -1;
     std::vector<float> _hover;      // each head's Hover Background, 0-1
     std::vector<Hurt> _hurt;        // each officer's Damage Background

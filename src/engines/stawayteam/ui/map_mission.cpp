@@ -437,6 +437,7 @@ void MapScreen::partFell(size_t part) {
 }
 
 void MapScreen::joinedTeam(size_t officer) {
+    onTeamAgain(officer);
     // Who was to be rescued is (0x50c103).
     for (size_t i = 0; i < _progress->objectives.size(); ++i) {
         const Objective &o = _progress->objectives[i];
@@ -500,6 +501,8 @@ void MapScreen::takeOffTeam(size_t officer, bool gone) {
     std::vector<int> &off = _progress->offTeam;
     if (std::find(off.begin(), off.end(), int(officer)) == off.end())
         off.push_back(int(officer));
+    std::vector<int> &joined = _progress->joined;
+    joined.erase(std::remove(joined.begin(), joined.end(), int(officer)), joined.end());
     if (gone) {
         depart(officer);
         return;
@@ -535,9 +538,33 @@ bool MapScreen::bringBack(size_t officer) {
     o.present = true;
     o.standIn = -1;
     _partStates[part].deleted = true;
+    onTeamAgain(officer);
+    return true;
+}
+
+void MapScreen::onTeamAgain(size_t officer) {
+    // Added at the bar's end, if not on it (0x5b6ff0).
     std::vector<int> &off = _progress->offTeam;
     off.erase(std::remove(off.begin(), off.end(), int(officer)), off.end());
-    return true;
+    std::vector<int> &joined = _progress->joined;
+    if (std::find(joined.begin(), joined.end(), int(officer)) == joined.end())
+        joined.push_back(int(officer));
+}
+
+std::vector<int> MapScreen::barOrder() const {
+    // Those the mission began with, then those put on it since, in the
+    // order they were.
+    const auto has = [](const std::vector<int> &list, int i) {
+        return std::find(list.begin(), list.end(), i) != list.end();
+    };
+    std::vector<int> bar;
+    for (size_t i = 0; i < _officers.size(); ++i)
+        if (!has(_progress->offTeam, int(i)) && !has(_progress->joined, int(i)))
+            bar.push_back(int(i));
+    for (const int i : _progress->joined)
+        if (size_t(i) < _officers.size() && !has(_progress->offTeam, i))
+            bar.push_back(i);
+    return bar;
 }
 
 int MapScreen::officerNamed(const std::string &name) const {

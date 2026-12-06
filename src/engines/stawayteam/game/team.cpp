@@ -347,6 +347,7 @@ Error loadMission(const Archive &data, int number, Mission &out) {
     out.transporterBackground = text(mds, "Transporter Background");
     out.mapName = text(mds, "Map Name");
     out.maxMembers = int(mds.integer("Max Members To Start").value_or(4));
+    out.overrideTeam = mds.integer("Override selected team").value_or(0) != 0;
     if (const TextObject *who = mds.object("Who Should Start"))
         for (const TextField *item : who->items())
             out.whoShouldStart.push_back(item->value);

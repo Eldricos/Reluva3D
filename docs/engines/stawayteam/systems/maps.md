@@ -2027,7 +2027,12 @@ someone's own would show. A character whose `CBorgAI` is taken off
 stands where it is and does nothing of itself, nor can its sight be
 shown; its other AIs go on.
 They're on the team bar, the team's table being the game's, not a
-map's (`0x5b6ff0`), and on the mission's other maps as away from them. Taken off the team (`0x57ada0`, `0x5bea30`),
+map's (`0x5b6ff0`), and on the mission's other maps as away from them. One put
+on the team goes at the bar's end, unless already on it (`0x5b6ff0`):
+Mission 06's footage ends with Marcus Refelian and Ivan Verov first,
+then those met on Deck 02 in the order they were. A number key sends
+its place, 0 to 5 (`0x5c88d3`), taken as the place on the bar
+*(inferred)*. Taken off the team (`0x57ada0`, `0x5bea30`),
 they're taken off the team bar, those under them moving up
 (`0x5b7060`), and stay on the map, a part of it in their place: their name, body and head, where they stood
 and facing their way, with the AIs given them before (`$Instigator`

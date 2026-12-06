@@ -358,6 +358,9 @@ bool MainMenu::run() {
                         _campaign.toDescribe.push_back(item);
                     for (const std::string &item : foundByScore(loadItems(_data), _campaign))
                         _campaign.toDescribe.push_back(item);
+                    _campaign.team.clear();
+                    for (const int officer : _mapScreen->barOrder())
+                        _campaign.team.push_back(_mapScreen->team()[_mapScreen->officers()[size_t(officer)].member].id);
                     _nextMission = 0;
                     const std::string name = _mapScreen->nextMission();
                     if (std::sscanf(name.c_str(), "Mission %d", &_nextMission) != 1)
@@ -687,7 +690,7 @@ void MainMenu::writeOriginal(const SaveGame &save) {
 namespace {
 
 // The version of what gameState writes.
-constexpr int kStateVersion = 8;
+constexpr int kStateVersion = 9;
 
 void stateOf(StateIo &s, Campaign &c) {
     s.io(c.mission);
@@ -696,6 +699,7 @@ void stateOf(StateIo &s, Campaign &c) {
     s.io(c.difficulty);
     s.io(c.discovered);
     s.io(c.toDescribe);
+    s.io(c.team);
 }
 
 } // namespace
@@ -815,13 +819,18 @@ void MainMenu::beginMission(int number, bool loaded) {
 }
 
 std::vector<TeamMember> MainMenu::startingTeam() const {
-    // Without a team selection, who the mission says starts (inferred).
+    // Without a team selection, the last mission's team as it ended, in its
+    // bar's order: Mission 07's is 06's, 13's has 12's Wes Pulaski, whom
+    // neither names (their footage). Who the mission says starts if it
+    // overrides that, or there's none (inferred).
     std::vector<TeamMember> roster;
     std::vector<TeamMember> team;
     if (loadRoster(_data, roster))
         return team;
     resolveInventories(roster, loadItems(_data), _campaign.discovered);
-    for (const std::string &id : _mission.whoShouldStart)
+    const std::vector<std::string> &ids =
+        _mission.overrideTeam || _campaign.team.empty() ? _mission.whoShouldStart : _campaign.team;
+    for (const std::string &id : ids)
         for (const TeamMember &m : roster)
             if (m.id == id && int(team.size()) < _mission.maxMembers)
                 team.push_back(m);
@@ -1128,9 +1137,8 @@ void MainMenu::moveOfficers() {
                     sender->arrive(size_t(officer), state, x, y);
                     sender->arrivedAt(size_t(officer), at);
                 }
-                std::vector<int> &off = sender->progress()->offTeam;
-                off.erase(std::remove(off.begin(), off.end(), officer), off.end());
             }
+            sender->onTeamAgain(size_t(officer));
             if (first < 0)
                 first = officer;
         }

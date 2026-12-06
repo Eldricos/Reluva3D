@@ -1728,14 +1728,17 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
         if (down && !joystick && !middle && ev.key >= '1' && ev.key <= '6' && playing && _scripts.empty() &&
             !(ev.mods & keymod::kAlt)) {
             const int n = int(ev.key - '1');
+            // The officer in that place on the bar (0x5c88d3).
+            const std::vector<int> bar = barOrder();
+            const int officer = size_t(n) < bar.size() ? bar[size_t(n)] : -1;
             if (ev.mods & keymod::kCtrl)
                 issue(Command::storeGroup(n));
             else if (ev.mods & keymod::kShift)
                 issue(Command::recallGroup(n));
-            else if (size_t(n) < _officers.size() && !_officers[size_t(n)].present)
-                _switchTo = n;
+            else if (officer >= 0 && !_officers[size_t(officer)].present)
+                _switchTo = officer;
             else
-                issue(Command::numberKey(n));
+                issue(Command::numberKey(officer));
         }
         if (down && bound("Select Entire Team") && playing)
             issue(Command::chooseAll());
@@ -2401,11 +2404,7 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
     for (const Officer &o : _officers)
         health.push_back(o.maxHealth > 0.0f ? o.health / o.maxHealth : 1.0f);
     _hud->setHealth(health);
-    std::vector<bool> onTeam;
-    for (size_t i = 0; i < _officers.size(); ++i)
-        onTeam.push_back(std::find(_progress->offTeam.begin(), _progress->offTeam.end(), int(i)) ==
-                         _progress->offTeam.end());
-    _hud->setOnTeam(onTeam);
+    _hud->setBar(barOrder());
     // The officer the pointer's over in the view, their head lit on the bar.
     const bool inView =
         _mouseX >= _viewX && _mouseY >= _viewY && _mouseX < _viewX + _viewW && _mouseY < _viewY + _viewH;
