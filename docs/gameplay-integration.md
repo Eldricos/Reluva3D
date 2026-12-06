@@ -1557,10 +1557,14 @@ high scales and invalid DPI is ignored. Physical navigation tests remain.
 
 ## Stage 4 completion baseline and acceptance checklist
 
-The Windows and Linux builds, all 13 standalone engine jobs, documentation
-and code style passed CI run 2676 on the launcher/library-details branch.
-macOS and commit-policy jobs were skipped. This is an automated baseline,
-not a claim of retail game or hardware certification.
+The final Stage 4 code review baseline is commit
+`e58e96341e30c81e75ddcc67755296dbc967ddd6` on launcher/library-details.
+[CI run 47586498440](https://github.com/Eldricos/Reluva3D/actions/runs/47586498440)
+completed with 19 successful jobs, no failures and two skipped jobs (macOS
+and commit policy). Windows, Linux, all 13 standalone engine jobs,
+documentation, code style, engine list and template checks passed.
+Stage 4 code-level review is complete; retail and hardware certification
+remains open.
 
 | Engine | Local resume | Manual pause | Explicit shared FPS range |
 |---|---|---|---|
@@ -1615,3 +1619,41 @@ backups containing saves; restore rejects a missing or unexpected saves
 directory. Version-one backups remain readable for compatibility, without
 this completion check. Uninstall recovery cleanup removes only its known
 record and empty container after installation cleanup or rollback.
+
+## Practical certification execution register
+
+Use the verified baseline above for initial runs. Do not use irreplaceable
+installations or saves for destructive tests. Record the exact revision,
+OS, game edition, device model, settings, expected and observed result,
+and relevant logs. Use Pass, Fail, Blocked, Not applicable or Not run;
+only a recorded observation may change Not run to Pass or Fail.
+
+| ID | Test group | Initial status |
+|---|---|---|
+| C01 | Testbed pause, clocks, audio and frame pacing | Not run |
+| C02 | Six supported engines: native save and resume | Not run |
+| C03 | Local pause and FPS endpoints by engine | Not run |
+| C04 | Network and replay exclusions | Not run |
+| C05 | Keyboard, mouse, focus and held-input release | Not run |
+| C06 | Controller assignment, reconnect and identical devices | Not run |
+| C07 | Wheel calibration, pedals, shifter and force feedback | Not run |
+| C08 | Disposable installation and backup recovery | Not run |
+| C09 | Library views, keyboard navigation and DPI | Not run |
+| C10 | Desktop shortcuts and portable migration | Not run |
+| C11 | Live update service and Discord IPC | Not run |
+| C12 | macOS build and native runtime | Not run |
+
+### First execution batch
+
+Start with Testbed on Windows and Linux: native pacing, 15, 60 and 360 FPS
+requests with VSync off and on; pause and resume repeatedly; hold input
+across focus changes; quit while paused. Record achieved presentation rate
+separately from simulation time and audio continuity. Hardware and display
+limits may prevent reaching a requested cap without constituting a defect.
+Then exercise all three library views with keyboard and controller, a narrow
+window and high DPI, and use disposable copies for storage tests. Run retail
+resume and timing checks only after these shared checks are recorded.
+
+Keep the baseline unchanged for comparisons. Group reproducible fixes by
+subsystem and rerun affected tests before publishing a correction batch.
+No live retail, physical-device or native desktop results are recorded yet.
