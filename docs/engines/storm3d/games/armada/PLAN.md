@@ -209,6 +209,13 @@ these phases start from, is in [formats/install.md](formats/install.md).
    yard and mining station and 31 Birds of Prey took one Romulan base,
    but their Warbirds outfought the rest and took the mining station;
    it wants research for heavier ships and the mining station guarded.
+   Its win wants the Romulans' player down to no object at all
+   (`CountUnits(2, 0)` under 1). A second try, from the same base of
+   31 Birds of Prey at 2030 seconds with the alert's reach counted
+   hull to hull, sent every warship from station to station: by 3230
+   seconds the Romulans had lost a mining station and a freighter, and
+   the Klingons everything but Martok and one Bird of Prey, their base
+   taken while the fleet was away. The base wants a guard left by it.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
