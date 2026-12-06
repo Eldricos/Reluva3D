@@ -105,7 +105,7 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
             // Alerted, it's written patrolling: the program sets a state's
             // AI going only as it enters it (0x4348d9), and keeps no target
             // in its saves, so one read in Alert stood still; on patrol it
-            // looks again, and alerts itself at whom it sees (inferred).
+            // looks again, and alerts itself at whom it sees.
             const std::string state = e.state == "Alert" ? std::string("Patrol") : e.state;
             setValue(*ai, "Current State", e.alive() ? stateName(state) : "Dead");
             // Its home and its states' counts, which the program sets as

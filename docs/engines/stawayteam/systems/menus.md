@@ -788,7 +788,8 @@ one, not yet loaded by the program *(inferred)*:
   entered (`0x4348d9`, when its `Need To Change State` is set), and its
   saves keep no target, so a Romulan saved in Alert stood still, its
   back to the officer, as the program loaded it. On patrol it looks
-  again and is alerted by whom it sees *(inferred)*. One saved
+  again and is alerted by whom it sees: so saved, the Romulan went on
+  to attack as the program loaded it. One saved
   attacking attacked once the game went on.
 - **An enemy walking a path** (`CPatrolPathAI`, `CFollowPathAI`) has
   its `Target Point` the corner it's making for and its `Order` its way
@@ -799,7 +800,8 @@ one, not yet loaded by the program *(inferred)*:
   `0x532cf0`), before looking at its `Moving`. Its `Moving` is still the
   map's, a walk from the path's start: a Mission 13 Borg saved with the
   map's `Target Point` 0 took up that walk from where it stood, its
-  path turned, and stuck on a wall.
+  path turned, and stuck on a wall. So saved, the program's Borg walked
+  their paths on, 4 and 20 seconds into the mission.
 - **An enemy killed** is left on the map, its `Cur Damage` its whole Hit
   Points, as dying sets it (`0x495419`); its `CBorgAI` in `Dead`, its
   sequence `Dead`, not collided with, as neither retail save has one
