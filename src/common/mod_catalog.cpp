@@ -224,6 +224,46 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
     return Error::success();
 }
 
+Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<RegisteredModObservation> &out,
+                            const ModDiscoveryLimits &limits) {
+    const ModDiscoveryLimits maximum;
+    if (limits.entries == 0 || limits.entries > maximum.entries || limits.depth <= 0 || limits.depth > maximum.depth)
+        return Error::fail("Invalid mod discovery limits");
+    if (registry.records().size() > limits.entries)
+        return Error::fail("Registered mod discovery entry limit exceeded");
+    const auto diagnostics = registry.folderDiagnostics();
+    if (diagnostics.size() != registry.records().size())
+        return Error::fail("Incomplete registered folder diagnostics");
+    size_t remaining = limits.entries - registry.records().size();
+    std::vector<RegisteredModObservation> next;
+    for (size_t i = 0; i < registry.records().size(); ++i) {
+        const auto &record = registry.records()[i];
+        const auto &diagnostic = diagnostics[i];
+        if (record.id != diagnostic.id)
+            return Error::fail("Mismatched registered folder diagnostic");
+        RegisteredModObservation row;
+        row.record = record;
+        row.folderState = diagnostic.state;
+        row.diagnostic = diagnostic.message;
+        if (row.folderState == LocalModFolderState::kAvailable) {
+            ModInfo observed;
+            observed.folder = record.folder;
+            observed.name = record.folder.filename().string();
+            if (Error e = inspectFolder(observed, remaining, limits.depth))
+                row.diagnostic = e.message;
+            else {
+                row.packageId = observed.id;
+                observed.id = record.id;
+                row.observed = std::move(observed);
+                row.metadataUsable = true;
+            }
+        }
+        next.push_back(std::move(row));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game) {
     std::map<std::string, const ModInfo *> byId;
