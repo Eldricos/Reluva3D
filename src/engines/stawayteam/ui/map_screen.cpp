@@ -318,11 +318,16 @@ MapScreen::MapScreen(const Archive &data, const TextObject &rules, GameMap map, 
     if (!arriving)
         runSpawnActions();
 
-    // The map's camera scripts play as it starts. The team's spawn points
-    // hide them (their CSpawnPointAI's CMakeVisibleAction): one of the
-    // scripts beams them in. Without scripts, the view starts on the team
-    // (inferred).
-    _scripts = _map.cameraScripts;
+    // The mission's first map's camera scripts play as it starts. The
+    // team's spawn points hide them (their CSpawnPointAI's
+    // CMakeVisibleAction): one of the scripts beams them in. Without
+    // scripts, the view starts on the team (inferred). Another map's own
+    // never play: only the mission's start puts the shown map's in the
+    // game's one slot for them (0x5c38b0, 0x5c39dd), so Mission 10's Space
+    // Station, opened by the Planet Surface's script, doesn't play its
+    // copy of that opening again.
+    if (!arriving)
+        _scripts = _map.cameraScripts;
     bool beams = false;
     for (const CameraScript &s : _scripts)
         beams = beams || contains(s.action, "CAddEffectToTeam");

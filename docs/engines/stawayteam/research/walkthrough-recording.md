@@ -139,6 +139,19 @@ measurement could be off, and why.
   the team playing. Worf's two lines from about 1.9 s after the serum's
   used (1049 to 1050.9), paused, and Worf on the bar, fifth, as they
   end (1073). *seen*
+- Mission 10's opening (68.5 to 113): Data's two lines over the Space
+  Station, the Planet Surface with Marcus and the fourth officer
+  beaming in at 90, Marcus's two lines, the station's storage room
+  with the second and third officers and Aloram's "pinned down" line
+  (108 to 112), then the planet and play, nothing paused. Data's lines
+  aren't heard again, there or when the view moves to the station with
+  "The time is now" at 216.5, after the Warden's 22 s line at the
+  temple; the station's own copy of the opening never plays
+  ([systems/maps.md](../systems/maps.md#in-reluva)). *seen*
+- Mission 10's holodeck: the core's Computer Systems used at 704
+  (10:29), the view on the holodeck's orange grid, drawn over the black
+  above the station, at 706 (10:32), and Marcus's "It was all a hoax!"
+  at 708.5 (10:35). *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

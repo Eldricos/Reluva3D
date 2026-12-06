@@ -1841,7 +1841,14 @@ sequence's layer, above) on the ground and their head over them, as the
 officers are *(inferred)*.
 
 The camera's scripts play as the map starts, the view panned by them and
-not by the player meanwhile *(inferred)*. While a step of a manager with
+not by the player meanwhile *(inferred)*. Only the mission's first map's
+own: the mission's start puts the shown map's `Camera Script Manager` in
+the game's one slot for a camera script (`0x5c38b0`, `0x5c39dd`, the slot
+at `0x5c3830`), and no other map's is ever put there. Mission 10's Space
+Station has a copy of the first three steps of the Planet Surface's
+opening, ending in a beam-in; the footage shows them once, from the
+Planet Surface's script, and nothing when the view comes back to the
+station at 00:44 or 02:29. While a step of a manager with
 Pause Actors or Pause Game plays, the officers don't walk and the
 enemies and the fighting stand still, both kinds holding the characters
 *(inferred: what a character does with the message, and what the
@@ -1854,10 +1861,12 @@ naming another map is played there at once. A step passed over that
 would have beamed the team in leaves them hidden, as in the program:
 only the transporter's effect, put on each as `CAddEffectToTeam` runs,
 makes them Visible again (`0x5797b0`, `0x583984`), and the steps passed
-over run nothing (`0x478280`). In 23 of the 25 opening scripts with a
-beam-in it's the last step, which the skip runs; in the others, Mission
-10's Space Station's among them, the team stays hidden till something
-shows them.
+over run nothing (`0x478280`). In 13 of the 15 first maps' opening
+scripts with a beam-in it's the last step, which the skip runs. Mission
+16's beams the team in at its first step, so a skip after it shows them;
+Mission 10's Planet Surface's at its fourth, and its last step relays a
+second beam-in (`Backup Beam in of Team`) that the beam-in step itself
+turns off.
 A step naming another map moves the script, from that step on, to that
 map, opened if it isn't, which is shown (`MainMenu::moveOfficers`); a
 blank one plays on the map whose action added the script, its
