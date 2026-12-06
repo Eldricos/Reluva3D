@@ -309,9 +309,10 @@ these phases start from, is in [formats/install.md](formats/install.md).
    about 25 seconds, and its crew, 22 after the boarding, goes in two
    more. 24 Klingon ships beside it, sent at each wave in turn, didn't
    stop the third; a Cube is ended only through its 1000 crew. Ships
-   standing by don't take up an attacker of an ally out of their own
-   weapons' reach, which `combat.md` lists as not made: whether the
-   original's do may be what this hold wants. Fixed on the way: a
+   standing by take up an ally's attacker only within their own
+   weapons' reach, in the original too (its stop routine's "under
+   attack" test, 0x428a30, gives an attack order with no target), so
+   the hold wants them sent. Fixed on the way: a
    weapon's target click on the gate went to the transwarp conduit
    sitting on it. Still to try: the Negh'Var's ion cannon and
    self-destruct and Sela's shield inverter on the Cubes, turrets by
