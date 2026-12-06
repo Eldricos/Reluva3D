@@ -124,15 +124,19 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     return parseIds(fields[{"compatibility", "game_versions"}], mod.releases);
 }
 
-Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth) {
+Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhausted) {
     std::error_code ec;
     std::filesystem::path manifest;
     std::set<std::string> names;
     std::filesystem::recursive_directory_iterator it(mod.folder, ec);
     const std::filesystem::recursive_directory_iterator end;
     for (; !ec && it != end; it.increment(ec)) {
-        if (remaining == 0 || it.depth() >= maxDepth)
-            return Error::fail("Mod discovery entry or depth limit exceeded");
+        if (remaining == 0) {
+            exhausted = true;
+            return Error::fail("Mod discovery entry limit exceeded");
+        }
+        if (it.depth() >= maxDepth)
+            return Error::fail("Mod discovery depth limit exceeded");
         --remaining;
         const auto status = it->symlink_status(ec);
         if (ec)
@@ -209,7 +213,8 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
         if (!folders.insert(fs::toLower(mod.name)).second)
             return Error::fail("Case collision in mod folders: " + mod.name);
         mod.id = folderId(mod.name);
-        if (Error e = inspectFolder(mod, remaining, limits.depth))
+        bool exhausted = false;
+        if (Error e = inspectFolder(mod, remaining, limits.depth, exhausted))
             return Error::fail(mod.folder.string() + ": " + e.message);
         if (!validContentId(mod.id))
             return Error::fail("Invalid discovered mod ID: " + mod.id);
@@ -249,9 +254,12 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
             ModInfo observed;
             observed.folder = record.folder;
             observed.name = record.folder.filename().string();
-            if (Error e = inspectFolder(observed, remaining, limits.depth))
+            bool exhausted = false;
+            if (Error e = inspectFolder(observed, remaining, limits.depth, exhausted)) {
+                if (exhausted)
+                    return e;
                 row.diagnostic = e.message;
-            else {
+            } else {
                 row.packageId = observed.id;
                 observed.id = record.id;
                 row.observed = std::move(observed);
@@ -260,6 +268,9 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
         }
         next.push_back(std::move(row));
     }
+    std::sort(next.begin(), next.end(), [](const RegisteredModObservation &a, const RegisteredModObservation &b) {
+        return a.record.id < b.record.id;
+    });
     out = std::move(next);
     return Error::success();
 }
