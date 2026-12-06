@@ -9,6 +9,7 @@
 
 #include "common/archive.h"
 #include "common/types.h"
+#include "engines/botf/formats/save_game.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -80,9 +81,9 @@ Bytes lzssLiterals(const Bytes &raw);
  * A saved game's galaxy files: a 3x2 grid, a system in the middle of the
  * top row (the player's, with one planet and so a production queue) and a
  * nebula below it. galInfo counts `systems`; without `withQueue` the
- * system is cut short.
+ * system is cut short. Romulus is held by `holder`, race.rst's number.
  */
-std::vector<std::pair<std::string, Bytes>> galaxyFiles(int16_t systems, bool withQueue);
+std::vector<std::pair<std::string, Bytes>> galaxyFiles(int16_t systems, bool withQueue, uint8_t holder = 4);
 
 /**
  * A .tdb text table holding `strings` by their keys, as
@@ -91,7 +92,16 @@ std::vector<std::pair<std::string, Bytes>> galaxyFiles(int16_t systems, bool wit
  */
 Bytes makeTable(const std::vector<std::pair<uint32_t, std::string>> &strings);
 
-/** The Federation's galaxy screen's files (hmaingal.wdf, its panels, strips and pictures). */
+/**
+ * Sol at the first turn, the only sector of a 1x1 galaxy, the Federation's
+ * player's: its people, workers, buildings and build order as a new game
+ * has them, and three of its planets (Venus, Earth, Jupiter); the
+ * Federation's 86 credits a turn.
+ */
+SavedGame solGame();
+/** The Federation's system screen's files (hsolars.wdf, its Production panel, edifice.bst ...). */
+std::map<std::string, Bytes> systemAssets();
+/** The Federation's galaxy screen's files (hmaingal.wdf, its panels, strips and pictures), and the system screen's. */
 std::map<std::string, Bytes> galaxyAssets();
 
 /** result.lst of one chunk, counting no results. */
@@ -102,9 +112,9 @@ Bytes resultList();
  * `empire`, turn 3, "Tutorial #1", a medium ring galaxy), galaxyFiles(1, true), the empires (the
  * Romulans' 1,200 credits, 1,300 as the turn began), a ship and its task
  * force, the Romulans' task force list, Romulus's buildings, the counters
- * and resultList().
+ * and resultList(). Romulus is held by `holder`.
  */
-Bytes makeFullSave(uint8_t empire = 4);
+Bytes makeFullSave(uint8_t empire = 4, uint8_t holder = 4);
 
 /** A saved game holding only a gameInfo with `description`, `turn` and the player's `empire`. */
 Bytes makeSave(const std::string &name, const std::string &description, uint32_t turn, uint8_t empire = 1);

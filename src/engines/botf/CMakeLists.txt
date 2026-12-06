@@ -10,6 +10,7 @@ reluva_add_engine(botf
         game_files.cpp
         menu_audio.cpp
         formats/alt_res.cpp
+        formats/buildings.cpp
         formats/animation.cpp
         formats/planet_populations.cpp
         formats/data_table.cpp
@@ -22,6 +23,7 @@ reluva_add_engine(botf
         formats/text_table.cpp
         formats/window_layout.cpp
         game/game_state.cpp
+        game/production.cpp
         ui/assets.cpp
         ui/empire_screen.cpp
         ui/fame_screen.cpp
@@ -37,6 +39,7 @@ reluva_add_engine(botf
         ui/multiplayer_screen.cpp
         ui/options_screen.cpp
         ui/setup_screen.cpp
+        ui/system_screen.cpp
         ui/timers.cpp)
 
 # Its data viewer, for reluva-viewer only: reluva, which players get,

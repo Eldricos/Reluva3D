@@ -130,6 +130,9 @@ void testSavedGalaxy(const std::filesystem::path &tmp) {
     CHECK(s.name == "Romulus" && s.starAnimation == "s-r-" && s.starType == 4 && s.control == 2);
     CHECK(s.population == 355 && s.residentRace == 4 && s.controllingRace == 4 && s.dilithium == 3);
     CHECK(s.mapX == 7 && s.mapY == 2 && s.planets.size() == 1 && s.maxPopulation == 335);
+    // The last turn's figures: Sol's a turn after the start.
+    CHECK(s.food == 357 && s.industry == 234 && s.energy == 265 && s.energyUsed == 55 && s.intelligence == 32 &&
+          s.research == 34 && s.taxes == 76 && s.morale == 100);
     CHECK(s.workers == (std::array<int, 5>{10, 20, 30, 40, 50}) && s.buildOrder == 1 && s.building == 154);
     CHECK(s.ship == 30 && s.buying);
     // The planet's name without the line break the game ends it with.
@@ -379,6 +382,18 @@ void testGameState() {
     CHECK(s.mayEnter(1, 1, 1) && !s.mayEnter(1, 2, 1) && s.mayEnter(3, 2, 1) && !s.mayEnter(1, 5, 5));
     // A race met counts as an event; a new game's own ship doesn't.
     CHECK(s.eventCount(1) == 1 && s.eventCount(3) == 1);
+    // The system screen's: the selected sector's system if the empire holds
+    // it, else its home system, else the first it holds.
+    g.galaxy.systems.resize(3);
+    g.galaxy.systems[0].controllingRace = 1;
+    g.galaxy.systems[2].controllingRace = 1;
+    g.galaxy.sectors[3].system = 1;
+    g.races.resize(2);
+    g.races[1].homeSystem = 2;
+    const GameState held(g);
+    CHECK(held.systemToShow(1, 1, 0) == 0 && held.systemToShow(1, 0, 1) == 2 && held.systemToShow(1, -1, -1) == 2);
+    g.races[1].homeSystem = 1;
+    CHECK(GameState(g).systemToShow(1, 0, 0) == 0 && GameState(g).systemToShow(3, 1, 0) == -1);
 }
 
 void testSavedOrders(const std::filesystem::path &tmp) {

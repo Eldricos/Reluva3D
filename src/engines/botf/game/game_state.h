@@ -63,6 +63,12 @@ public:
     bool mayEnter(int empire, int x, int y) const;
     /** How many of the last turn's results count as `empire`'s events. */
     int eventCount(int empire) const;
+    /**
+     * The system the system screen shows for `empire`: the one in the
+     * sector at column `x` and row `y` if the empire holds it, else its home
+     * system (or, without one, the first it holds); -1 if it holds none.
+     */
+    int systemToShow(int empire, int x, int y) const;
 
 private:
     SavedGame _game;

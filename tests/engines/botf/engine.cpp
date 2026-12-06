@@ -14,7 +14,8 @@
 // a lexicon.dic, the Federation's galaxy screen and a saved game to play;
 // the run goes from the main menu through setup and empire selection and
 // back, as starting a new game does, through the other screens, then
-// loads the game, goes to the main menu by the game menu, saves the game
+// loads the game, opens its system screen by the game menu and goes back
+// to the galaxy, goes to the main menu by the game menu, saves the game
 // in another slot, goes back to it and quits.
 
 #include "common/headless_system.h"
@@ -275,7 +276,7 @@ void makeInstall(const std::filesystem::path &dir) {
     writeFile(dir / "game0.sav", makeSave("Tutorial #1", "Irregular", 0));
     writeFile(dir / "Game3.sav", makeSave("Mine", "Spiral", 120));
     // A Federation game with its galaxy, to play and save, in the sixth.
-    writeFile(dir / "game5.sav", makeFullSave(1));
+    writeFile(dir / "game5.sav", makeFullSave(1, 1)); // Romulus the Federation's, for its system screen
 }
 
 Event pointAt(int x, int y) {
@@ -443,8 +444,14 @@ void engineTest(const std::filesystem::path &tmp) {
             {"", click(460, 510, true)}, // Accept: its galaxy
             {"", click(460, 510, false)},
             {"galaxy.loaded", click(400, 300, true, 0, MouseButton::kRight)}, // the game menu
-            {"galaxy.game menu", pointAt(400, 335)},                          // its main menu button
-            {"galaxy.main menu pointed at", click(400, 335, true)},           // the main menu, the game in progress
+            {"galaxy.game menu", click(435, 295, true)},                      // its system button
+            {"", click(435, 295, false)},
+            {"system.shown", click(400, 300, true, 0, MouseButton::kRight)}, // the game menu
+            {"system.game menu", click(400, 265, true)},                     // its galaxy button
+            {"", click(400, 265, false)},
+            {"galaxy.from the system", click(400, 300, true, 0, MouseButton::kRight)},
+            {"galaxy.game menu again", pointAt(400, 335)},          // its main menu button
+            {"galaxy.main menu pointed at", click(400, 335, true)}, // the main menu, the game in progress
             {"", click(400, 335, false)},
             {"menu.game in progress", menuButton(4, true)}, // Save Game
             {"", menuButton(4, false)},

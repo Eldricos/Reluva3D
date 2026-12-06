@@ -105,6 +105,17 @@ public:
      */
     bool clickTaskForce(int x, int y);
 
+    /**
+     * The strip under the map alone: the selected sector's system, stellar
+     * object or task force; the system screen shows it along its foot too.
+     */
+    void drawStrip(Surface &screen) const;
+    /**
+     * Follows the pointer over the strip alone, for the planet under it.
+     * @return Whether the planet under the pointer changed.
+     */
+    bool pointStrip(int x, int y);
+
     /** Whether the player's scanners reach the sector at column `x` and row `y` now. */
     bool scanned(int x, int y) const;
     /** Whether the player has seen the sector at column `x` and row `y`, now or before. */
@@ -130,7 +141,6 @@ private:
     void drawGrid(Surface &view, int gx, int gy) const;
     // The empires' claims on a seen sector, its corner at (left, top).
     void drawClaims(Surface &screen, uint16_t claims, int left, int top, int sector) const;
-    void drawStrip(Surface &screen) const;
     void drawSystemStrip(Surface &screen, const SavedSystem &system) const;
     void drawStellarStrip(Surface &screen, const SavedStellarObject &object) const;
     void drawTaskForceStrip(Surface &screen, const SavedTaskForce &taskForce) const;

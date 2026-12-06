@@ -4,10 +4,12 @@
 // Birth of the Federation's unit tests: the .tdb text tables, the data tables and
 // lexicon.dic.
 
+#include "engines/botf/formats/buildings.h"
 #include "engines/botf/formats/data_table.h"
 #include "engines/botf/formats/lexicon.h"
 #include "engines/botf/formats/planet_populations.h"
 #include "engines/botf/formats/text_table.h"
+#include "engines/botf/game/production.h"
 
 #include "tests/engines/botf/unit/helpers.h"
 #include "tests/support/test.h"
@@ -190,6 +192,64 @@ void testPlanetPopulations() {
     CHECK(p.load(Bytes(41, 0)));
 }
 
+void testBuildings() {
+    const auto files = systemAssets();
+    Buildings b;
+    CHECK(!b.load(files.at("edifice.bst")));
+    const BuildingKind *farm = b.find(145);
+    CHECK(farm && farm->number == 145 && farm->name == "Type 2 Automated Farm" &&
+          farm->plural == "Type 2 Automated Farms" && farm->picture == "g" && farm->outputType == 0 &&
+          farm->output[1] == 30);
+    CHECK(b.find(54) && b.find(54)->energyCost == 25);
+    CHECK(!b.find(173) && !b.find(-1));
+    // A table of records past the file's end.
+    Bytes cut = files.at("edifice.bst");
+    cut.resize(cut.size() - 4);
+    CHECK(b.load(cut));
+    PlanetBonuses p;
+    CHECK(!p.load(files.at("planboni.bin")));
+    CHECK(p.bonus(7, 1, 2, 2) == 15 && p.bonus(6, 2, 2, 2) == 3 && p.bonus(3, 2, 0, 0) == 0);
+    CHECK(PlanetBonuses::energyBonus(7) && PlanetBonuses::energyBonus(2) && !PlanetBonuses::energyBonus(6));
+}
+
+void testProduction() {
+    const auto files = systemAssets();
+    Buildings buildings;
+    PlanetBonuses bonuses;
+    CHECK(!buildings.load(files.at("edifice.bst")) && !bonuses.load(files.at("planboni.bin")));
+    // Sol at the first turn, as the game shows it: its rows' buildings, the
+    // manned ones, and what they make with the 4% and the planets'.
+    SavedGame g = solGame();
+    SystemProduction p = systemProduction(g, 0, buildings, bonuses);
+    const auto line = [&](WorkLine l) { return p.lines[size_t(l)]; };
+    CHECK(line(WorkLine::kFood).built == 10 && line(WorkLine::kFood).manned == 10 &&
+          line(WorkLine::kFood).output == 357);
+    CHECK(line(WorkLine::kIndustry).output == 234 && p.industry == 234);
+    CHECK(line(WorkLine::kEnergy).built == 4 && line(WorkLine::kEnergy).output == 265);
+    CHECK(line(WorkLine::kIntelligence).built == 2 && line(WorkLine::kIntelligence).manned == 0 &&
+          line(WorkLine::kIntelligence).output == 0);
+    CHECK(line(WorkLine::kResearch).manned == 2 && line(WorkLine::kResearch).output == 34);
+    CHECK(p.foodEaten == 310 && p.energyUsed == 55 && p.credits == 86 && p.workers == 31 && p.idle == 0);
+    CHECK(line(WorkLine::kFood).kind && line(WorkLine::kFood).kind->number == 145);
+    // Without buildings, 5 industry all the same.
+    g.galaxy.systems[0].buildings.clear();
+    p = systemProduction(g, 0, buildings, bonuses);
+    CHECK(!line(WorkLine::kIndustry).kind && line(WorkLine::kIndustry).output == 0 && p.industry == 5);
+    CHECK(p.idle == 31);
+    // After a turn, the save's figures: Xerxes', its 5 industry not its
+    // row's, with no factories.
+    g.summary.turn = 10;
+    g.galaxy.systems[0].food = 26;
+    g.galaxy.systems[0].industry = 5;
+    g.galaxy.systems[0].taxes = 3;
+    p = systemProduction(g, 0, buildings, bonuses);
+    CHECK(line(WorkLine::kFood).output == 26 && line(WorkLine::kIndustry).output == 0 && p.industry == 5 &&
+          p.credits == 3);
+    // A system that isn't one.
+    p = systemProduction(g, 1, buildings, bonuses);
+    CHECK(!line(WorkLine::kFood).kind && p.workers == 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -199,4 +259,6 @@ static const reluva::test::Suite
                {"data tables", [](const std::filesystem::path &) { testDataTable(); }},
                {"lexicon", [](const std::filesystem::path &) { testLexicon(); }},
                {"planet populations", [](const std::filesystem::path &) { testPlanetPopulations(); }},
+               {"buildings", [](const std::filesystem::path &) { testBuildings(); }},
+               {"production", [](const std::filesystem::path &) { testProduction(); }},
            });

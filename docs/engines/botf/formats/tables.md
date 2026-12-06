@@ -325,7 +325,10 @@ with no record can't be lived on (`planspac.bin`) or gives no bonus
 - `planboni.bin`: bonus in steps of 5%, by food bonus level x 3 + energy
   bonus level: 0 for arctic and barren worlds; rising with the energy level
   for desert and volcanic worlds, with the food level for jungle, oceanic
-  and terran ones *(published)*.
+  and terran ones *(published)*. The steps are what each planet adds to
+  its system's energy (desert and volcanic worlds) or food (the others), 5%
+  a step: Sol's first turn's food and energy come out so
+  ([systems/system-screen.md](../systems/system-screen.md#production)).
 
 ### `edifbnft.bst`: building benefits
 
@@ -333,7 +336,10 @@ with no record can't be lived on (`planspac.bin`) or gives no bonus
 credits", " Ship experience", " Anti-Ship Defenses" ...): a `u32` (669:
 where the offset table starts), the zero-terminated strings, then 45 `u32`
 offsets of the strings. A building's output type (`edifice.bst` offset 114)
-is the number of its wording here.
+is the number of its wording here. The system screen's rows are the
+buildings whose wording is 0 " Food", 13 " Industry", 2 " Energy", 10
+" Intel" or 7 " Research"; 18 " Builds Ships" is a shipyard's
+([systems/system-screen.md](../systems/system-screen.md#the-production-tab)).
 
 ### `racetech.tec`: starting technology and buildings
 

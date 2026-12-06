@@ -43,8 +43,12 @@ with recordings of the original filling what the data can't show.
    and Save Game's lists, the Hall of Fame, Multiplayer Setup). The galaxy
    screen's frame, map, empire's panel and selected sector's strip are
    drawn from a save ([systems/galaxy-screen.md](systems/galaxy-screen.md));
-   it zooms; next its other buttons and later turns' maps, then the system, empire and diplomacy
-   screens, from their layouts and recordings of the original.
+   it zooms. The system screen's frame, figures and Production tab are
+   drawn too, with the first turn's production worked out
+   ([systems/system-screen.md](systems/system-screen.md)); next its other
+   tabs, the galaxy screen's other buttons and later turns' maps, then
+   the empire and diplomacy screens, from their layouts and recordings of
+   the original.
 10. **Rules:** turn processing (production, research, growth, morale, the
     AI) and ship combat, from the data tables, documentation and
     measurements in the running game, checked against saves. By far the

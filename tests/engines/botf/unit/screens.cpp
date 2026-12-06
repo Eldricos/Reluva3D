@@ -21,6 +21,7 @@
 #include "engines/botf/ui/multiplayer_screen.h"
 #include "engines/botf/ui/options_screen.h"
 #include "engines/botf/ui/setup_screen.h"
+#include "engines/botf/ui/system_screen.h"
 #include "engines/botf/ui/tool_tips.h"
 #include "engines/botf/ui/timers.h"
 #include "image/image.h"
@@ -1313,6 +1314,38 @@ void testEmpireScreen() {
     screen.draw(surface);
 }
 
+void testSystemScreen() {
+    MemoryArchive archive;
+    for (auto &[name, data] : systemAssets())
+        archive.files[name] = std::move(data);
+    archive.files["human15.fnt"] = makeFont(16);
+    Assets assets(archive);
+    const Lexicon lexicon;
+    SystemScreen screen(assets, lexicon);
+    CHECK(!screen.load(1));
+    // Only the Federation's layouts are there.
+    SystemScreen other(assets, lexicon);
+    CHECK(bool(other.load(0)));
+    const GameState state(solGame());
+    screen.open(state, 0);
+    CHECK(screen.system() == 0 && screen.tab() == SystemScreen::Tab::kProduction);
+    Surface surface;
+    surface.create(800, 600, PixelFormat::kRGBA32);
+    screen.draw(surface);
+    auto shade = [&](int x, int y) { return surface.pixels[size_t(y) * size_t(surface.pitch) + size_t(x) * 4]; };
+    // The rows' sliders, in the panel's place at 171, 0: a cell 9 pixels
+    // wide for each building (15 replicators fit no larger), lit (white)
+    // for those manned and grey for the others; nothing after.
+    constexpr int kBarX = 171 + 215;
+    CHECK(shade(kBarX, 94) == 255 && shade(kBarX + 89, 94) == 255 && shade(kBarX + 90, 94) == 0);
+    const int universities = 94 + 4 * 69;
+    CHECK(shade(kBarX + 17, universities) == 255 && shade(kBarX + 18, universities) == 128 &&
+          shade(kBarX + 89, universities) == 128 && shade(kBarX + 90, universities) == 0);
+    // The labor pool: Sol's 31 workers, each 4 pixels, all at work (grey).
+    const int pool = 94 + 5 * 69;
+    CHECK(shade(kBarX, pool) == 128 && shade(kBarX + 123, pool) == 128 && shade(kBarX + 124, pool) == 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1331,4 +1364,5 @@ static const reluva::test::Suite
                {"empire selection", [](const std::filesystem::path &) { testEmpireScreen(); }},
                {"galaxy", [](const std::filesystem::path &) { testGalaxyScreen(); }},
                {"game menu", [](const std::filesystem::path &) { testGameMenu(); }},
+               {"system", [](const std::filesystem::path &) { testSystemScreen(); }},
            });

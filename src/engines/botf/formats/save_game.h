@@ -84,6 +84,20 @@ struct SavedSystem {
     int building = 0;    // with build order 1, the building's edifice.bst number
     int ship = 0;        // with build order 3, the ship's shiplist.sst number
     bool buying = false; // the player's: the item being built is to be bought this turn
+    /**
+     * What the last turn worked out, as the system screen shows it; all 0
+     * in a save made before the first turn has passed.
+     */
+    ///@{
+    int food = 0;
+    int industry = 0;
+    int energy = 0;     // made, before what the buildings use
+    int energyUsed = 0; // by the buildings switched on
+    int intelligence = 0;
+    int research = 0;
+    int taxes = 0; // credits: Sol's 76 at 335 people, Xerxes' 3 at 14 (not all the screen's credits)
+    ///@}
+    int morale = 0;                        // its people's: 100, "content", in every save seen
     std::vector<SavedBuildings> buildings; // strcInfo's, by readSavedBuildings()
     /** Where it's drawn on the galaxy's small map, in its pixels: 5 a sector. */
     ///@{

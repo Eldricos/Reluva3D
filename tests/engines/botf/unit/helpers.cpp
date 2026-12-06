@@ -6,6 +6,8 @@
 #include "image/image.h"
 
 #include <algorithm>
+#include <array>
+#include <cstring>
 #include <fstream>
 #include <tuple>
 
@@ -246,7 +248,7 @@ Bytes makeSave(const std::string &name, const std::string &description, uint32_t
 }
 
 // Laid out as docs/engines/botf/formats/sav.md says.
-std::vector<std::pair<std::string, Bytes>> galaxyFiles(int16_t systems, bool withQueue) {
+std::vector<std::pair<std::string, Bytes>> galaxyFiles(int16_t systems, bool withQueue, uint8_t holder) {
     auto put16At = [](Bytes &b, size_t at, uint16_t v) {
         b[at] = uint8_t(v);
         b[at + 1] = uint8_t(v >> 8);
@@ -277,7 +279,7 @@ std::vector<std::pair<std::string, Bytes>> galaxyFiles(int16_t systems, bool wit
     std::copy(star.begin(), star.end(), system.begin() + 0x32);
     set32(system, 0x40, 355);
     put16At(system, 0x44, 4);
-    set32(system, 0x4C, 4);
+    set32(system, 0x4C, holder);
     put16At(system, 0x6A, 1);
     put16At(system, 0x6E, 3);
     for (uint32_t i = 0; i < 5; ++i)
@@ -289,6 +291,15 @@ std::vector<std::pair<std::string, Bytes>> galaxyFiles(int16_t systems, bool wit
     set32(system, 0x78, 7);
     set32(system, 0x7C, 2);
     system[0x308] = 1; // one trade route coming in
+    // What the last turn worked out: Sol's.
+    set32(system, 0x2AC, 357);
+    set32(system, 0x2C4, 234);
+    put16At(system, 0x2B6, 265);
+    put16At(system, 0x2B8, 55);
+    set32(system, 0x2D8, 32);
+    set32(system, 0x2C8, 34);
+    set32(system, 0x2BC, 76);
+    set32(system, 0x2DC, 100);
     Bytes planet(76, 0);
     const std::string pname = "Romulus II\n";
     const std::string pani = "atol.ani";
@@ -525,7 +536,196 @@ std::map<std::string, Bytes> galaxyAssets() {
     files["teachtip.tdb"] = makeTable({{8001, " Click here to bring up the main galactic \nscreen.\n"},
                                        {8006, " Click here to pause the game and return to \nthe main menu.\n"},
                                        {1002, " Click here to toggle the zoom level of the \ngalactic map.\n"}});
+    for (auto &[name, data] : systemAssets())
+        files[name] = std::move(data);
     return files;
+}
+
+// The Federation's system screen: hsolars.wdf and its Production tab's
+// panel, as the game's files place them; the sliders' pictures, the cells'
+// sizes' "on" white and "off" grey; and the buildings and planets' bonuses
+// it shows (Sol's).
+std::map<std::string, Bytes> systemAssets() {
+    auto layout = [](uint32_t w, uint32_t h, const std::vector<std::pair<uint32_t, uint32_t>> &counts) {
+        Bytes l;
+        put32(l, 2);
+        putWidget(l, 1, 0, 0, 0, w, h, "none");
+        putWindowCounts(l, counts);
+        return l;
+    };
+    auto button = [](Bytes &l, uint32_t id, uint32_t x, uint32_t y, uint32_t w, uint32_t h, const std::string &pic) {
+        putWidget(l, 2, id, x, y, w, h, pic);
+        put32(l, 0xffffffff);
+        l.push_back(0);
+        put32(l, 0);
+        put32(l, 0);
+        putName(l, pic);
+        putName(l, pic);
+    };
+    auto place = [](Bytes &l, uint32_t id, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
+        putWidget(l, 13, id, x, y, w, h, "none");
+        put32(l, 0xffffffff);
+    };
+    auto textBox = [](Bytes &l, uint32_t id, uint32_t x, uint32_t y, uint32_t w, uint32_t h, const char *font) {
+        putWidget(l, 14, id, x, y, w, h, "none");
+        for (const uint32_t v : {0U, 0U, w, h})
+            put32(l, v);
+        putFont(l, 1, 0, 0, font);
+    };
+    Bytes solars = layout(800, 600, {{2, 4}, {13, 6}, {14, 14}});
+    button(solars, 2002, 29, 78, 127, 24, "hs_prod0.tga");
+    button(solars, 2007, 29, 165, 127, 24, "hs_shpb0.tga");
+    button(solars, 2009, 619, 187, 53, 17, "hs_buy0.tga");
+    button(solars, 2054, 240, 7, 139, 23, "hs_sys0.tga");
+    place(solars, 2010, 639, 74, 120, 100);
+    place(solars, 2038, 171, 0, 443, 454);
+    for (const auto &[id, y] : {std::pair{2051U, 260U}, {2052U, 304U}, {2053U, 348U}, {2055U, 392U}})
+        place(solars, id, 620, y, 152, 38);
+    textBox(solars, 2036, 385, 5, 300, 30, "human28.fnt");
+    textBox(solars, 2037, 29, 40, 95, 30, "human28.fnt");
+    textBox(solars, 2043, 15, 230, 150, 22, "human20.fnt");
+    textBox(solars, 2045, 633, 36, 90, 22, "human15.fnt");
+    textBox(solars, 2031, 629, 208, 140, 17, "human15.fnt");
+    textBox(solars, 2030, 680, 230, 76, 17, "human15.fnt");
+    for (const auto &[id, y] : {std::pair{2020U, 275U},
+                                {2046U, 295U},
+                                {2021U, 325U},
+                                {2018U, 345U},
+                                {2016U, 365U},
+                                {2019U, 385U},
+                                {2027U, 405U},
+                                {2017U, 425U}})
+        textBox(solars, id, 28, y, 137, 17, "human15.fnt");
+    // The panel: a row each 69 pixels down, its arrows, slider, picture
+    // and text; then the labor pool.
+    Bytes labor = layout(443, 454, {{2, 10}, {7, 6}, {13, 5}, {14, 7}});
+    for (uint32_t i = 0; i < 5; ++i) {
+        button(labor, 2304 + i * 10, 197, 94 + i * 69, 13, 16, "hs_sdrl.tga");
+        button(labor, 2305 + i * 10, 402, 94 + i * 69, 13, 16, "hs_sdrr.tga");
+    }
+    for (uint32_t i = 0; i < 6; ++i) {
+        const std::string set = "hs_sld" + std::to_string(i < 5 ? i + 1 : 1);
+        putWidget(labor, 7, i < 5 ? 2306 + i * 10 : 2352, 215, 94 + i * 69, 182, 16, set + "0.tga");
+        labor.push_back(0);
+        labor.push_back(0);
+        for (const uint32_t v : {91U, 91U, 182U, 0U})
+            put32(labor, v);
+        for (const std::string &pic : {set + "0.tga", set + "1.tga", std::string("none"), std::string("none")})
+            putName(labor, pic);
+        for (const uint32_t v : {16U, 0U, 0U})
+            put32(labor, v);
+    }
+    for (uint32_t i = 0; i < 5; ++i)
+        place(labor, 2300 + i * 10, 70, 76 + i * 69, 60, 50);
+    for (uint32_t i = 0; i < 5; ++i)
+        textBox(labor, 2301 + i * 10, 58, 58 + i * 69, 360, 17, "human15.fnt");
+    textBox(labor, 2351, 70, 408, 125, 17, "human15.fnt");
+    textBox(labor, 2350, 71, 35, 165, 22, "human15.fnt");
+    std::map<std::string, Bytes> files;
+    files["hsolars.wdf"] = solars;
+    files["hlabor.wdf"] = labor;
+    for (int set = 1; set <= 5; ++set)
+        for (const uint8_t shade : {uint8_t(128), uint8_t(255)}) {
+            image::Image cells;
+            cells.w = 182;
+            cells.h = 16;
+            cells.rgba.assign(182 * 16 * 4, shade);
+            for (size_t i = 3; i < cells.rgba.size(); i += 4)
+                cells.rgba[i] = 255;
+            files["hs_sld" + std::to_string(set) + (shade == 255 ? "1" : "0") + ".tga"] = image::encodeTga(cells);
+        }
+    // Sol's buildings, at their numbers: farms (145), replicators (135),
+    // reactors (163), databanks (154), universities (172), and the shipyard
+    // (54) and refinery (6) that use energy.
+    struct Kind {
+        uint16_t number;
+        const char *name;
+        const char *plural;
+        uint8_t outputType;
+        uint16_t energy;
+        int16_t output;
+    };
+    const Kind kinds[] = {{145, "Type 2 Automated Farm", "Type 2 Automated Farms", 0, 0, 30},
+                          {135, "Type 2 Mass Replicator", "Type 2 Mass Replicators", 13, 0, 15},
+                          {163, "Type 2 Plasma Reactor", "Type 2 Plasma Reactors", 2, 0, 26},
+                          {154, "Type 2 Databank", "Type 2 Databanks", 10, 0, 16},
+                          {172, "Type 2 University", "Type 2 Universities", 7, 0, 17},
+                          {54, "Starfleet Shipyard", "Starfleet Shipyards", 18, 25, 0},
+                          {6, "Dilithium Refinery", "Dilithium Refineries", 31, 30, 1}};
+    constexpr uint32_t kCount = 173;
+    constexpr uint32_t kRecordsAt = 740;
+    Bytes edifice(kRecordsAt + kCount * 176 + kCount * 4, 0);
+    set32(edifice, 0, kCount);
+    set32(edifice, 4, kRecordsAt + kCount * 176);
+    for (uint32_t n = 0; n < kCount; ++n) {
+        const size_t at = kRecordsAt + n * 176;
+        set32(edifice, kRecordsAt + kCount * 176 + n * 4, uint32_t(at));
+        edifice[at + 80] = uint8_t(n);
+        edifice[at + 114] = 34; // no output the screen shows
+        for (const Kind &k : kinds) {
+            if (k.number != n)
+                continue;
+            std::copy(k.name, k.name + std::strlen(k.name), edifice.begin() + long(at));
+            std::copy(k.plural, k.plural + std::strlen(k.plural), edifice.begin() + long(at) + 40);
+            edifice[at + 88] = 'g';
+            edifice[at + 114] = k.outputType;
+            edifice[at + 124] = uint8_t(k.energy);
+            for (size_t r = 0; r < 6; ++r)
+                edifice[at + 134 + r * 2] = uint8_t(k.output);
+        }
+    }
+    files["edifice.bst"] = edifice;
+    // Sol's planets' rows, as the game's file has them: large terran worlds
+    // add to food, the volcanic and desert ones to energy.
+    Bytes planboni;
+    const std::pair<std::array<uint8_t, 2>, std::array<uint32_t, 9>> rows[] = {
+        {{6, 2}, {0, 0, 0, 0, 0, 0, 3, 3, 3}},
+        {{7, 0}, {0, 5, 10, 0, 5, 10, 0, 5, 10}},
+        {{7, 1}, {5, 10, 15, 5, 10, 15, 5, 10, 15}},
+        {{2, 2}, {5, 10, 15, 5, 10, 15, 5, 10, 15}}};
+    for (const auto &[key, values] : rows) {
+        planboni.insert(planboni.end(), {key[0], key[1], 0, 0});
+        for (const uint32_t v : values)
+            put32(planboni, v);
+    }
+    files["planboni.bin"] = planboni;
+    return files;
+}
+
+SavedGame solGame() {
+    SavedGame g;
+    g.galaxy.width = 1;
+    g.galaxy.height = 1;
+    g.galaxy.sectors.resize(1);
+    g.galaxy.sectors[0].system = 0;
+    SavedSystem sol;
+    sol.name = "Sol";
+    sol.control = 2;
+    sol.population = 310;
+    sol.residentRace = 1;
+    sol.controllingRace = 1;
+    sol.workers = {150, 40, 100, 20, 0};
+    sol.buildOrder = 5;
+    sol.morale = 100;
+    sol.buildings = {{135, 15, 0}, {6, 1, 1}, {145, 10, 0}, {154, 2, 0}, {163, 4, 0}, {172, 10, 0}, {54, 1, 1}};
+    // As the game has them: Mercury, small and volcanic, much food and
+    // some energy; Venus, medium and volcanic, much of both; Earth, large
+    // and terran, the same; Mars, large and desert, as Mercury; Jupiter, a
+    // gas giant, which gives nothing.
+    auto planet = [](int type, int size, int food, int energy) {
+        SavedPlanet p;
+        p.type = type;
+        p.size = size;
+        p.foodBonus = food;
+        p.energyBonus = energy;
+        return p;
+    };
+    sol.planets = {planet(7, 0, 620, 310), planet(7, 1, 620, 620), planet(6, 2, 620, 620), planet(2, 2, 620, 310),
+                   planet(3, 2, 0, 0)};
+    g.galaxy.systems.push_back(sol);
+    g.empires[1].creditsPerTurn = 86;
+    g.summary.empire = 1;
+    return g;
 }
 
 // One chunk: the count, 0.
@@ -539,8 +739,8 @@ Bytes resultList() {
     return lst;
 }
 
-Bytes makeFullSave(uint8_t empire) {
-    std::vector<std::pair<std::string, Bytes>> files = galaxyFiles(1, true);
+Bytes makeFullSave(uint8_t empire, uint8_t holder) {
+    std::vector<std::pair<std::string, Bytes>> files = galaxyFiles(1, true, holder);
     Bytes info(0x2C0, 0);
     const std::string description = "Tutorial #1";
     std::copy(description.begin(), description.end(), info.begin() + 0x0D);

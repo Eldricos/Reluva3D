@@ -224,6 +224,13 @@ bool GalaxyScreen::handle(const Event &e) {
     return click(e.mouseX, e.mouseY) || zoomOpen || changed;
 }
 
+bool GalaxyScreen::pointStrip(int x, int y) {
+    const int planet = planetAt(x, y);
+    const bool changed = planet != _pointedPlanet;
+    _pointedPlanet = planet;
+    return changed;
+}
+
 int GalaxyScreen::eventCount() const {
     return _state.eventCount(_empire);
 }

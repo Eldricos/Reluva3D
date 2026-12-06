@@ -131,6 +131,33 @@ constexpr int kTerraform = 1256;
 constexpr int kUninhabited = 1388;
 constexpr int kWormHole = 1447;
 constexpr int kXRayPulsar = 1450;
+// The system screen's words, found by their text.
+constexpr int kBuildQueue = 112;
+constexpr int kCredits = 193;
+constexpr int kEmpty = 276;
+constexpr int kEnergy = 279;
+constexpr int kFood = 365;
+constexpr int kGeneratedCredits = 412;
+constexpr int kIndustry = 528;
+constexpr int kIntelligence = 548;
+constexpr int kLaborPool = 595;
+constexpr int kMorale = 668;
+constexpr int kNoStructures = 853; // "No %s structures"
+constexpr int kOutput = 897;
+constexpr int kProductionSummary = 928;
+constexpr int kResearch = 996;
+constexpr int kSystemInfo = 1215;
+constexpr int kTradeGoods = 1364;
+// The morale levels, from worst to best; the lexicon has them in
+// alphabetical order.
+constexpr int kRebellious = 768;
+constexpr int kDefiant = 763;
+constexpr int kDisgruntled = 764;
+constexpr int kApathetic = 761;
+constexpr int kContent = 762;
+constexpr int kPleased = 767;
+constexpr int kLoyal = 766;
+constexpr int kFanatic = 765;
 } // namespace lex
 
 } // namespace reluva::botf

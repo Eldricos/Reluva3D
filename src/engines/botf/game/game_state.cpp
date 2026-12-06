@@ -107,6 +107,21 @@ bool GameState::mayEnter(int empire, int x, int y) const {
     return true;
 }
 
+int GameState::systemToShow(int empire, int x, int y) const {
+    const auto held = [&](int system) {
+        return system >= 0 && size_t(system) < _game.galaxy.systems.size() &&
+               _game.galaxy.systems[size_t(system)].controllingRace == empire;
+    };
+    if (const SavedSystem *here = systemAt(x, y); here && held(_game.galaxy.at(x, y).system))
+        return _game.galaxy.at(x, y).system;
+    if (empire >= 0 && size_t(empire) < _game.races.size() && held(_game.races[size_t(empire)].homeSystem))
+        return _game.races[size_t(empire)].homeSystem;
+    for (size_t i = 0; i < _game.galaxy.systems.size(); ++i)
+        if (held(int(i)))
+            return int(i);
+    return -1;
+}
+
 int GameState::eventCount(int empire) const {
     // The empire's results, but for a new game's own fleets (a task force's
     // or a ship's, with an event value of 0): as the galaxy screen's panel

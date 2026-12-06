@@ -22,6 +22,7 @@
 #include "engines/botf/ui/multiplayer_screen.h"
 #include "engines/botf/ui/options_screen.h"
 #include "engines/botf/ui/setup_screen.h"
+#include "engines/botf/ui/system_screen.h"
 #include "engines/engine.h"
 #include "audio/wav.h"
 #include "video/movie.h"
@@ -99,8 +100,9 @@ bool hasAutosave(const std::filesystem::path &dir) {
 }
 
 // Opens the saved game at `path` on the galaxy screen, as its player sees
-// it, with its empire's game menu; fails if the save can't be read.
-Error openSavedGame(const std::filesystem::path &path, GalaxyScreen &galaxy, GameMenu &menu) {
+// it, with its empire's game menu and system screen; fails if the save
+// can't be read.
+Error openSavedGame(const std::filesystem::path &path, GalaxyScreen &galaxy, GameMenu &menu, SystemScreen &system) {
     GameState game;
     if (Error err = GameState::load(path, game))
         return err;
@@ -109,6 +111,8 @@ Error openSavedGame(const std::filesystem::path &path, GalaxyScreen &galaxy, Gam
     if (Error err = galaxy.load(game.player()))
         return err;
     if (Error err = menu.load(game.player()))
+        return err;
+    if (Error err = system.load(game.player()))
         return err;
     galaxy.open(std::move(game));
     return Error::success();
@@ -240,6 +244,7 @@ public:
         LoadSaveScreen loading(assets, _lexicon);
         GalaxyScreen galaxy(assets, _lexicon);
         GameMenu gameMenu(assets);
+        SystemScreen systemScreen(assets, _lexicon);
         FameScreen fame(assets, _lexicon);
         MultiplayerScreen multiplayer(assets, _lexicon);
         SetupScreen setup(assets, _lexicon);
@@ -281,7 +286,7 @@ public:
         _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
         Surface screen;
         screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
-        enum class Showing { kMenu, kOptions, kLoad, kFame, kMultiplayer, kSetup, kEmpires, kGalaxy };
+        enum class Showing { kMenu, kOptions, kLoad, kFame, kMultiplayer, kSetup, kEmpires, kGalaxy, kSystem };
         Showing showing = Showing::kMenu;
         Showing shown = showing; // before the event
         bool redraw = true;
@@ -289,6 +294,33 @@ public:
         // A game is in progress once one is opened on the galaxy screen: the
         // main menu's Continue goes back to it, and Save Game saves it.
         bool inGame = false;
+        // The game's screen shown last, the galaxy's or the system's, which
+        // Continue and saving go back to.
+        Showing gameScreen = Showing::kGalaxy;
+        // The game menu's choice: the galaxy screen, the system screen (the
+        // selected system if the player holds it, else the home system), or
+        // the main menu, the game paused. The others aren't drawn yet.
+        const auto choose = [&](GameMenu::Choice choice) {
+            if (choice == GameMenu::Choice::kMainMenu) {
+                menu.setGameInProgress(true);
+                showing = Showing::kMenu;
+            } else if (choice == GameMenu::Choice::kGalaxy) {
+                showing = gameScreen = Showing::kGalaxy;
+            } else if (choice == GameMenu::Choice::kSystem) {
+                const GameState &state = galaxy.state();
+                const auto [x, y] = galaxy.selected();
+                const int system = state.systemToShow(state.player(), x, y);
+                if (system < 0)
+                    return;
+                // The strip along its foot is the galaxy's, showing it.
+                for (int sy = 0; sy < state.galaxy().height; ++sy)
+                    for (int sx = 0; sx < state.galaxy().width; ++sx)
+                        if (state.galaxy().at(sx, sy).system == system && (sx != x || sy != y))
+                            galaxy.select(sx, sy);
+                systemScreen.open(state, system);
+                showing = gameScreen = Showing::kSystem;
+            }
+        };
         uint64_t galaxyFrame = 0; // the galaxy's strip's frame last drawn
         while (true) {
             Event ev;
@@ -302,7 +334,7 @@ public:
                     if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
                         if (!inGame)
                             return Error::success();
-                        showing = shown = Showing::kGalaxy;
+                        showing = shown = gameScreen;
                         redraw = true;
                         continue;
                     }
@@ -310,13 +342,13 @@ public:
                     // Continue goes back to the game in progress, or opens
                     // the autosave's galaxy.
                     if (c == MainMenu::Choice::kContinue && inGame) {
-                        showing = Showing::kGalaxy;
+                        showing = gameScreen;
                     } else if (c == MainMenu::Choice::kContinue) {
                         if (const auto path = saveFile(_target.path, "auto.sav")) {
-                            if (Error err = openSavedGame(*path, galaxy, gameMenu)) {
+                            if (Error err = openSavedGame(*path, galaxy, gameMenu, systemScreen)) {
                                 log::warning("%s", err.message.c_str());
                             } else {
-                                showing = Showing::kGalaxy;
+                                showing = gameScreen = Showing::kGalaxy;
                                 inGame = true;
                             }
                         }
@@ -396,17 +428,17 @@ public:
                         if (Error err = saveGame(_target.path, loading.chosen(), loading.description(), galaxy)) {
                             log::warning("%s", err.message.c_str());
                         } else {
-                            showing = Showing::kGalaxy;
+                            showing = gameScreen;
                             audio.play(MenuAudio::Move::kSaved);
                         }
                     }
                     if (r == LoadSaveScreen::Result::kAccepted && loading.mode() == LoadSaveScreen::Mode::kLoad) {
                         const std::string name = "game" + std::to_string(loading.chosen()) + ".sav";
                         if (const auto path = saveFile(_target.path, name)) {
-                            if (Error err = openSavedGame(*path, galaxy, gameMenu)) {
+                            if (Error err = openSavedGame(*path, galaxy, gameMenu, systemScreen)) {
                                 log::warning("%s", err.message.c_str());
                             } else {
-                                showing = Showing::kGalaxy;
+                                showing = gameScreen = Showing::kGalaxy;
                                 inGame = true;
                             }
                         }
@@ -420,10 +452,7 @@ public:
                     const bool rightClick = ev.type == EventType::kMouseDown && ev.button == MouseButton::kRight;
                     galaxy.setToolTips(_options.toolTips);
                     if (gameMenu.isOpen()) {
-                        if (gameMenu.handle(ev) == GameMenu::Choice::kMainMenu) {
-                            menu.setGameInProgress(true);
-                            showing = Showing::kMenu;
-                        }
+                        choose(gameMenu.handle(ev));
                     } else if (rightClick) {
                         gameMenu.setToolTips(_options.toolTips);
                         galaxy.hideToolTip();
@@ -433,6 +462,23 @@ public:
                         showing = Showing::kMenu;
                     } else {
                         (void)galaxy.handle(ev);
+                    }
+                } else if (showing == Showing::kSystem) {
+                    // As the galaxy screen: the game menu on a right click.
+                    // The pointer over the strip shows a planet's details.
+                    const bool rightClick = ev.type == EventType::kMouseDown && ev.button == MouseButton::kRight;
+                    if (gameMenu.isOpen()) {
+                        choose(gameMenu.handle(ev));
+                    } else if (rightClick) {
+                        gameMenu.setToolTips(_options.toolTips);
+                        gameMenu.open(ev.mouseX, ev.mouseY);
+                    } else if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
+                        menu.setGameInProgress(true);
+                        showing = Showing::kMenu;
+                    } else {
+                        (void)systemScreen.handle(ev);
+                        if (ev.type == EventType::kMouseMove)
+                            (void)galaxy.pointStrip(ev.mouseX, ev.mouseY);
                     }
                 } else if (showing == Showing::kSetup) {
                     const SetupScreen::Result r = setup.handle(ev);
@@ -475,11 +521,13 @@ public:
             empires.setTime(_sys.getMillis());
             galaxy.setTime(_sys.getMillis());
             gameMenu.setTime(_sys.getMillis());
+            systemScreen.setTime(_sys.getMillis());
             if ((showing == Showing::kMenu && menu.pulsing()) || (showing == Showing::kEmpires && empires.pulsing()))
                 redraw = true;
             // The galaxy's selected system turns: drawn again at its star's
             // rate, the fastest of its animations.
-            if (showing == Showing::kGalaxy && _sys.getMillis() / GalaxyScreen::kFastestFrameMillis != galaxyFrame) {
+            if ((showing == Showing::kGalaxy || showing == Showing::kSystem) &&
+                _sys.getMillis() / GalaxyScreen::kFastestFrameMillis != galaxyFrame) {
                 galaxyFrame = _sys.getMillis() / GalaxyScreen::kFastestFrameMillis;
                 redraw = true;
             }
@@ -513,6 +561,10 @@ public:
                     setup.draw(screen);
                 else if (showing == Showing::kGalaxy) {
                     galaxy.draw(screen);
+                    gameMenu.draw(screen);
+                } else if (showing == Showing::kSystem) {
+                    systemScreen.draw(screen);
+                    galaxy.drawStrip(screen);
                     gameMenu.draw(screen);
                 } else
                     empires.draw(screen);

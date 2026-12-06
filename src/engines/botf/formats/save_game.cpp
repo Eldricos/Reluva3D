@@ -97,6 +97,14 @@ Error readSystems(const std::vector<uint8_t> &d, SavedGalaxy &g) {
         s.ship = s16(d, at + 0x90);
         // Kept as ten times what the screen shows.
         s.maxPopulation = s32(d, at + 0xBC) / 10;
+        s.food = s32(d, at + 0x2AC);
+        s.industry = s32(d, at + 0x2C4);
+        s.energy = s16(d, at + 0x2B6);
+        s.energyUsed = s16(d, at + 0x2B8);
+        s.intelligence = s32(d, at + 0x2D8);
+        s.research = s32(d, at + 0x2C8);
+        s.taxes = s32(d, at + 0x2BC);
+        s.morale = s32(d, at + 0x2DC);
         s.mapX = s32(d, at + 0x78);
         s.mapY = s32(d, at + 0x7C);
         const int tradeRoutes = d[at + 0x308] + d[at + 0x309];

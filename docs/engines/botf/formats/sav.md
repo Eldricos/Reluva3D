@@ -183,6 +183,13 @@ fixed part's fields read:
 | 0xBC | `i32` | its maximum population, ten times what the screen shows: Sol's 3,350 for 335 |
 | 0x78, 0x7C | `i32` | where it's drawn on the galaxy's small map, 5 pixels a sector: Acamar, in column 6 and row 0, at 32, 3 |
 | 0x308, 0x309 | `u8` | its trade routes, coming in and its own |
+| 0x2AC | `i32` | the last turn's food: Sol's 357, Xerxes' 26 |
+| 0x2C4 | `i32` | its industry: Sol's 234, Xerxes' 5 (with no factories) |
+| 0x2B6, 0x2B8 | `i16` | its energy, and what its buildings used of it: Sol's 265 and 55 (0x2BA has the 210 left) |
+| 0x2D8 | `i32` | its intelligence: Sol's 32, from its 2 databanks once manned *(inferred)* |
+| 0x2C8 | `i32` | its research: Sol's 34 |
+| 0x2BC | `i32` | credits rising with its people, Sol's 76 at 335, Xerxes' 3 at 14 and 5 at 21; less than the system screen shows ([systems/system-screen.md](../systems/system-screen.md#production)) |
+| 0x2DC | `i32` | its morale: 100, "content", in every system of every save seen *(inferred)* |
 
 A planet, 76 bytes: its name (`char[40]`, ending in a line break:
 "Acamar I\n"), its picture (`char[14]` at 0x28: "vsal.ani"), its number
@@ -194,12 +201,13 @@ planet; the terraforming it needs and the terraforming done (`u16` at
 0x3A and 0x3C) *(published)*: Babel's planets need 165 and 220 but for its class M,
 which needs none, as the galaxy screen colours their letters
 ([systems/galaxy-screen.md](../systems/galaxy-screen.md#the-strip)). The fixed
-part's other fields (production, morale, buildings, trade) are the
+part's other fields (buildings' bases, trade) are the
 editor's and not read yet. Saved at a new game's first turn, before one
 has passed, the fields the turn works out (output, consumption, the
 workers' shares) are all 0: the system screen works them out itself
-then, and the save a turn later has the screen's numbers (Sol's food 357,
-energy 265 less 55, industry 234, research 34). The player's production
+then, and the save a turn later has the screen's numbers, the last turn's
+fields in the table above (Sol's food 357, energy 265 less 55, industry
+234, research 34). The player's production
 queue, at the end, starts with the first item's build order (as at 0x80),
 8 bytes in its building and 16 bytes in its ship: they changed with the
 databank and the destroyer queued. Its last word is 1 when the first item

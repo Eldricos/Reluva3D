@@ -29,6 +29,13 @@ On top of them, the lookups:
   follow it.
 - **An empire's events:** how many of the last turn's results count, as
   the galaxy screen's panel shows them.
+- **The system to show** on the system screen: the selected sector's
+  system if the empire holds it, else its home system (`alienInfo`'s),
+  else the first it holds.
+- **What a system makes:** its rows of buildings, the manned ones and
+  their output, its food eaten, energy used, credits and workers
+  (`game/production.cpp`), as the save holds them after a turn and worked
+  out on the first ([system-screen.md](system-screen.md#production)).
 
 A game state read from a save keeps that save's files, and can be saved
 again: its values are written back into them, and the save written named
@@ -41,8 +48,9 @@ saved game, read whole by `GameState::load`, and written by
 `GameState::save`. The engine opens a save into one and hands it to the
 galaxy screen, and the main menu's Save Game saves it from there. The
 unit tests (`botf.unit.archives`: "game state", and
-the save's parts; `botf.unit.saving`: "saved game written") cover the
-lookups, the readers and saving; the engine test (`botf.engine`) loads
+the save's parts; `botf.unit.saving`: "saved game written";
+`botf.unit.tables`: "production") cover the
+lookups, the readers, the production rules and saving; the engine test (`botf.engine`) loads
 a game, saves it in another slot and goes back to it.
 
 ## Sources and checks

@@ -38,15 +38,19 @@ multiplayer.host: db701d89c3e17a3d
 multiplayer.network: 81b383611c6ef7bd
 multiplayer.name typed: e8bd9f706260aad6
 menu.after multiplayer: 3650ee45940809d6
-galaxy.loaded: b41a98ce2875b42c
-galaxy.game menu: f67205c9e435c48c
-galaxy.main menu pointed at: 7dc48f261b260cc4
+galaxy.loaded: 5f33fdc9d41dcbbd
+galaxy.game menu: 92f6fefbeb248a2d
+system.shown: f0c22c2b5b774ccd
+system.game menu: 3ae9337f0f62d6ad
+galaxy.from the system: 5f33fdc9d41dcbbd
+galaxy.game menu again: 92f6fefbeb248a2d
+galaxy.main menu pointed at: 4e9c3ec31d565035
 menu.game in progress: e89c5674271e5086
 save.shown: 7f83ed6354df0888
-save.typed: b20557489b419b71
-galaxy.saved: b41a98ce2875b42c
+save.typed: 78dff7655aa6b811
+galaxy.saved: 5f33fdc9d41dcbbd
 menu.after saving: e89c5674271e5086
-galaxy.continued: b41a98ce2875b42c
+galaxy.continued: 5f33fdc9d41dcbbd
 run: ok
 run.screen: 800x600
 stbof.ini: TACTICAL=ABSTRACT|AUTOSAVE=ON|TOOLTIPS=ON|RANDOMEVENTS=ON|TIMELIMIT=0|TACTIMELIMIT=0|SHAPE=0|SIZE=1|RACENUM=3|DIFFICULTY=4|CIVLEVEL1=1|CIVLEVEL2=1|CIVLEVEL3=1|CIVLEVEL4=1|CIVLEVEL5=1|MUSICVOLUME=100|FXVOLUME=100|VIDEOVOLUME=127|VOICEVOLUME=100|Version=1.0.2|

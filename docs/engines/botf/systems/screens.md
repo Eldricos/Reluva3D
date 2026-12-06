@@ -512,10 +512,12 @@ recording:
   slot's file (`gameN.sav`, or the file there in any case, its header
   named in lower case as every save seen is) and goes back to the game,
   as the manual says ([formats/sav.md](../formats/sav.md#writing-a-save)).
-  The galaxy screen's right click opens the game menu
+  The galaxy and system screens' right click opens the game menu
   (`ui/game_menu.cpp`), whose main menu button goes there with the game
-  in progress; its galaxy button closes it, and its other four, whose
-  screens aren't there yet, only close it. There's no game to start yet,
+  in progress; its galaxy and system buttons open those screens
+  ([system-screen.md](system-screen.md)), and its other three, whose
+  screens aren't there yet, only close it; Continue goes back to the
+  galaxy or system screen, whichever was shown. There's no game to start yet,
   so the empire screen's Accept comes back to the main menu, and Retire
   does nothing yet
   ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
