@@ -2388,6 +2388,14 @@ The manual comparison falls back to origin/main rather than the previous push co
 
 F6 full-branch mechanical verification is satisfied for this candidate. The seven owner dispositions remain resolved, including the explicit macOS deferral. Commit-history verification remains a later R7 obligation. Previously documented security, durability, coordination, inventory and engine-authority boundaries remain in force. The prior Windows crash cause and cleanup warnings have not been independently resolved. F8 explicit owner closure is still required; no R2 or Phase 2 work is authorized by this evidence alone.
 
+### R1 formal closure and R2 handoff
+
+On 2026-12-05 the owner explicitly decided: Accept R1, formally close it and prepare R2. F8 is satisfied. The accepted source baseline is 1980c8f6211998223403097773b88e94ca4d12b4, verified by manual CI 47606523728. Governing design closure is recorded in e3c4b621. Earlier pending status entries are historical.
+
+R2 preparation begins with a source/interface inventory and decision review: registered sources and discovery, bounded manifest parsing, metadata refresh and classification, game association and native hints, required-feature diagnostics, protected inventory completeness and synthetic refusal fixtures. Preserve R1 identity and recovery contracts. Discovery is not authorization. R3-R8 and Phase 2 boundaries remain unchanged. No R2 runtime implementation has yet been approved or performed.
+
+All accepted residual limitations remain in force, including deferred macOS, unverified privileged Windows SACL preservation, bounded durability, cooperating writer assumptions and later engine authority. R7 retains commit-history compliance. The earlier Windows crash cause and cleanup warnings remain unresolved.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
