@@ -404,7 +404,7 @@ namespace {
 enum class DraftWrite { kEdit, kReserve, kComplete, kDisposition };
 
 ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft, DraftWrite write,
-                                         ConfigSaveFault fault = {}) {
+                                         const ConfigSaveFault &fault = {}) {
     const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
     if (Error e = validateDraft(draft))
         return failed(std::move(e));
@@ -462,7 +462,7 @@ ConfigSaveResult saveImportDraftDetailed(const std::filesystem::path &root, Cont
     for (size_t i = 0; i < draft.selected.size(); ++i)
         file.set("draft", "slot." + std::to_string(i), draft.selected[i]);
     auto result = file.saveRecoverableDetailed(
-        std::move(fault),
+        fault,
         [&](const Config &generation) {
             ContentImportDraft ignored;
             return decodeDraft(generation, draft.targetId, draft.draftId, ignored);
@@ -480,11 +480,11 @@ Error writeContentImportDraft(const std::filesystem::path &root, ContentImportDr
 }
 
 ConfigSaveResult writeContentImportDraftDetailed(const std::filesystem::path &root, ContentImportDraft &draft,
-                                                 ConfigSaveFault fault) {
+                                                 const ConfigSaveFault &fault) {
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, draft.targetId, lifecycle))
         return {ConfigSaveState::kFailed, std::move(e)};
-    return saveImportDraftDetailed(root, draft, DraftWrite::kEdit, std::move(fault));
+    return saveImportDraftDetailed(root, draft, DraftWrite::kEdit, fault);
 }
 
 namespace {
@@ -518,8 +518,8 @@ Error checkImportTarget(const Config &config, const std::string &target, const C
 Error materializeImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
                              std::string_view engine, std::string_view game,
                              const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                             ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
-                             ConfigSaveFault completionFault, const Config *config, const std::string &target) {
+                             const ConfigSaveFault &reservationFault, const ConfigSaveFault &profileFault,
+                             const ConfigSaveFault &completionFault, const Config *config, const std::string &target) {
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, draft.targetId, lifecycle))
         return e;
@@ -557,7 +557,7 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
             return e;
         if (Error e = lifecycle.check())
             return e;
-        auto reservation = saveImportDraftDetailed(root, current, DraftWrite::kReserve, std::move(reservationFault));
+        auto reservation = saveImportDraftDetailed(root, current, DraftWrite::kReserve, reservationFault);
         if (reservation.state != ConfigSaveState::kCommitted)
             return reservation.error;
     }
@@ -591,7 +591,7 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
     } else {
         if (Error e = lifecycle.check())
             return e;
-        auto publication = writeStoredContentProfileDetailed(root, candidate, std::move(profileFault));
+        auto publication = writeStoredContentProfileDetailed(root, candidate, profileFault);
         if (publication.state != ConfigSaveState::kCommitted)
             return publication.error;
     }
@@ -609,7 +609,7 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
     if (Error e = lifecycle.check())
         return e;
     current.completedProfileRevision = verified.revision;
-    const auto completion = saveImportDraftDetailed(root, current, DraftWrite::kComplete, std::move(completionFault));
+    const auto completion = saveImportDraftDetailed(root, current, DraftWrite::kComplete, completionFault);
     if (completion.state != ConfigSaveState::kCommitted)
         return completion.error;
     out = std::move(verified);
@@ -621,20 +621,20 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
 Error materializeContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &draft,
                                     std::string_view engine, std::string_view game,
                                     const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                                    ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
-                                    ConfigSaveFault completionFault) {
-    return materializeImportDraft(root, draft, engine, game, catalog, out, std::move(reservationFault),
-                                  std::move(profileFault), std::move(completionFault), nullptr, {});
+                                    const ConfigSaveFault &reservationFault, const ConfigSaveFault &profileFault,
+                                    const ConfigSaveFault &completionFault) {
+    return materializeImportDraft(root, draft, engine, game, catalog, out, reservationFault,
+                                  profileFault, completionFault, nullptr, {});
 }
 
 Error materializeTargetContentImportDraft(const Config &config, const std::string &target,
                                           const std::filesystem::path &root, const ContentImportDraft &draft,
                                           std::string_view engine, std::string_view game,
                                           const std::vector<PortableModCandidate> &catalog, StoredContentProfile &out,
-                                          ConfigSaveFault reservationFault, ConfigSaveFault profileFault,
-                                          ConfigSaveFault completionFault) {
-    return materializeImportDraft(root, draft, engine, game, catalog, out, std::move(reservationFault),
-                                  std::move(profileFault), std::move(completionFault), &config, target);
+                                          const ConfigSaveFault &reservationFault, const ConfigSaveFault &profileFault,
+                                          const ConfigSaveFault &completionFault) {
+    return materializeImportDraft(root, draft, engine, game, catalog, out, reservationFault,
+                                  profileFault, completionFault, &config, target);
 }
 
 namespace {
@@ -643,7 +643,7 @@ ConfigSaveResult updateImportProfile(const std::filesystem::path &root, const Co
                                      std::string_view engine, std::string_view game,
                                      const std::vector<PortableModCandidate> &catalog,
                                      const StoredContentProfile &expected, StoredContentProfile &out,
-                                     const Config *config, const std::string &target, ConfigSaveFault fault) {
+                                     const Config *config, const std::string &target, const ConfigSaveFault &fault) {
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, draft.targetId, lifecycle))
         return {ConfigSaveState::kFailed, std::move(e)};
@@ -689,7 +689,7 @@ ConfigSaveResult updateImportProfile(const std::filesystem::path &root, const Co
     if (Error e = lifecycle.check())
         return failed(std::move(e));
     existing.choices = std::move(candidate.choices);
-    auto result = writeStoredContentProfileDetailed(root, existing, std::move(fault));
+    auto result = writeStoredContentProfileDetailed(root, existing, fault);
     if (result.state == ConfigSaveState::kCommitted)
         out = std::move(existing);
     return result;
@@ -709,8 +709,8 @@ ConfigSaveResult updateTargetProfileFromImportDraft(const Config &config, const 
                                                     std::string_view engine, std::string_view game,
                                                     const std::vector<PortableModCandidate> &catalog,
                                                     const StoredContentProfile &expected, StoredContentProfile &out,
-                                                    ConfigSaveFault fault) {
-    return updateImportProfile(root, draft, engine, game, catalog, expected, out, &config, target, std::move(fault));
+                                                    const ConfigSaveFault &fault) {
+    return updateImportProfile(root, draft, engine, game, catalog, expected, out, &config, target, fault);
 }
 
 namespace {
@@ -745,7 +745,7 @@ Error checkEmptyDraftReservation(const std::filesystem::path &root, const Conten
 
 ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root, const ContentImportDraft &expected,
                                         ContentDraftDisposition disposition, ContentImportDraft &out,
-                                        ConfigSaveFault fault) {
+                                        const ConfigSaveFault &fault) {
     ConfigOperationLock lifecycle;
     if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
         return {ConfigSaveState::kFailed, std::move(e)};
@@ -772,7 +772,7 @@ ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root, const
     if (Error e = lifecycle.check())
         return failed(std::move(e));
     current.disposition = disposition;
-    auto result = saveImportDraftDetailed(root, current, DraftWrite::kDisposition, std::move(fault));
+    auto result = saveImportDraftDetailed(root, current, DraftWrite::kDisposition, fault);
     if (result.state == ConfigSaveState::kCommitted)
         out = std::move(current);
     return result;
@@ -781,18 +781,18 @@ ConfigSaveResult changeDraftDisposition(const std::filesystem::path &root, const
 } // namespace
 
 ConfigSaveResult retainContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
-                                          ContentImportDraft &out, ConfigSaveFault fault) {
-    return changeDraftDisposition(root, expected, ContentDraftDisposition::kRetained, out, std::move(fault));
+                                          ContentImportDraft &out, const ConfigSaveFault &fault) {
+    return changeDraftDisposition(root, expected, ContentDraftDisposition::kRetained, out, fault);
 }
 
 ConfigSaveResult reopenContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
-                                          ContentImportDraft &out, ConfigSaveFault fault) {
-    return changeDraftDisposition(root, expected, ContentDraftDisposition::kOpen, out, std::move(fault));
+                                          ContentImportDraft &out, const ConfigSaveFault &fault) {
+    return changeDraftDisposition(root, expected, ContentDraftDisposition::kOpen, out, fault);
 }
 
 ConfigSaveResult abandonEmptyContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
-                                                ContentImportDraft &out, ConfigSaveFault fault) {
-    return changeDraftDisposition(root, expected, ContentDraftDisposition::kAbandoned, out, std::move(fault));
+                                                ContentImportDraft &out, const ConfigSaveFault &fault) {
+    return changeDraftDisposition(root, expected, ContentDraftDisposition::kAbandoned, out, fault);
 }
 
 ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
@@ -1126,7 +1126,7 @@ Error inspectManagedModReferences(const std::filesystem::path &main, const std::
 
 ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registryPath,
                                             const std::filesystem::path &main, const std::filesystem::path &root,
-                                            const LocalModRecord &expected, ConfigSaveFault fault) {
+                                            const LocalModRecord &expected, const ConfigSaveFault &fault) {
     const auto failed = [](Error e) { return ConfigSaveResult{ConfigSaveState::kFailed, std::move(e)}; };
     // Hold every currently observed target lock across the reference scan
     // and registry publication. Callers still exclude creation of new
@@ -1193,7 +1193,7 @@ ConfigSaveResult removeUnreferencedLocalMod(const std::filesystem::path &registr
     for (const auto &lock : locks)
         if (Error e = lock->check())
             return failed(std::move(e));
-    return registry.saveDetailed(std::move(fault));
+    return registry.saveDetailed(fault);
 }
 
 } // namespace reluva
