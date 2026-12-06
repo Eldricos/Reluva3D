@@ -2704,6 +2704,23 @@ The extended-path assertion correction in 8ae6422 is therefore directly
 relevant. Run 47695175471 is still in progress at this checkpoint. Formatting
 remains outstanding; no local compiler or formatter verification is claimed.
 
+### R2.5 consolidated CI evidence and formatting gate
+
+Run 47697422858 on 8bb189e passed Windows and Linux build/tests,
+all 15 standalone engines, docs, engine list and template. Windows
+registered storage and expanded catalog regressions therefore pass.
+Code style alone failed: five files need formatting; clang-tidy had
+zero findings, member splitting zero declarations, comments zero
+flags and license checks zero missing lines. macOS and Commits skipped.
+
+Use the existing branch-scoped RMS formatting workflow with the exact
+five files reported by CI. Keep its full repository check, layout-only
+verification, tracked-source restriction and fast-forward guard.
+The workflow may publish a separate formatting-only commit; its token
+push does not trigger normal CI. Acceptance requires verification of
+that resulting head, not merely the successful functional baseline.
+No new runtime authority or R3 implementation is included.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).
