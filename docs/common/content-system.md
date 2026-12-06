@@ -2084,23 +2084,40 @@ selected decision traceability rather than exhaustive coverage.
 Post-case cleanup remains best effort with warnings; the earlier
 Windows process exception cause is not established.
 
-#### R2 preparation
+#### R2 preparation and execution plan
 
-R2 may now be prepared against the accepted R1 baseline. Review existing
-discovery and metadata interfaces before proposing implementation
-decisions. Cover registered source inventory, bounded manifest parsing,
-metadata refresh and classification, game scope, native hints, required
-feature diagnostics and protected source inventory completeness.
-Preserve stable local identities, explicit association and fail-closed
-behavior; do not infer authorization from discovery. Establish synthetic
-fixtures for malformed, missing, inaccessible and ambiguous sources.
+R2 is active following owner authorization to begin structured work.
+The accepted R1 source baseline remains 1980c8f. Use the existing
+mod_catalog, LocalModRegistry, bounded content reader and protected
+inventory contracts rather than creating parallel identity systems.
 
-Keep effective release, dependency resolution and eligibility in R3,
-authorized resource access in R4, operation containment in R5,
-fingerprints and capability authorization in R6, compliance in R7
-and final Phase 1 acceptance in R8. Phase 2 remains gated.
-R2 preparation is authorized; implementation decisions are to be
-reviewed before changing runtime behavior.
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R2.1 | Inventory and bounded discovery/manifest review | Existing behavior and gaps recorded; synthetic boundary tests |
+| R2.2 | Registry-backed discovery and per-record diagnostics | Stable IDs, missing/unsafe rows, duplicate package copies |
+| R2.3 | Metadata and classification evidence | Explicit refresh, native hints, required feature refusal |
+| R2.4 | Protected source inventory integration | Complete registered roots, including unavailable records |
+| R2.5 | Consolidated review and verification | Decision traceability, full-branch CI, owner acceptance |
+
+The provisional discoverMods API currently scans immediate folders,
+uses manifest or folder-derived IDs, rejects duplicate IDs and fails
+the entire scan on malformed folders. Its recursive enumeration lacks
+explicit entry/depth budgets. The manifest reader is bounded to 64 KiB
+and rejects duplicate keys and unsupported schema, but does not yet
+interpret required features. LocalModRegistry already supports stable
+copy IDs, explicit game associations and expected-record metadata
+reconciliation. R2 must distinguish package IDs from local IDs and
+observations from persisted metadata. Do not silently reinterpret
+legacy catalog IDs or enable content during discovery.
+
+Preserve fail-closed behavior and unchanged outputs on operation
+failure. Review compatibility-sensitive decisions before changing
+public contracts. Keep effective release, dependency resolution and
+eligibility in R3, authorized resource access in R4, operation
+containment in R5, fingerprints and capability authorization in R6,
+compliance in R7 and final Phase 1 acceptance in R8. Phase 2 remains
+gated. Work in coherent large batches, record actual checks and avoid
+repeated status-only rounds.
 
 ### Phase 2: integrated manager
 
