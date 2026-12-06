@@ -63,10 +63,8 @@ constexpr uint32_t kSubjectLabelText = 857;
 // TAG_SYSTEM's: the president, who writes the letters.
 constexpr uint32_t kPresidentText = 173;
 
-// The visitors' tabs' models, and the attractions'.
+// The visitors' tabs' models.
 constexpr std::array<const char *, 4> kVisitorTabs{"tab_vall", "tab_vchild", "tab_vadult", "tab_vsenior"};
-constexpr std::array<const char *, 5> kAttractionTabs{"tab_arides", "tab_ashops", "tab_asshows", "tab_afeatures",
-                                                      "tab_afacility"};
 constexpr size_t kChosenTab = 5; // a tab's mesh when it's the one shown
 
 // A visitor is happy from this, unhappy below the other (guessed).
@@ -579,50 +577,164 @@ void VisitorListWindow::draw(Surface &screen, const WindowKit &kit, const Park &
 
 namespace {
 
-// A tab's kind, its tab's models' order: rides, shops, sideshows,
-// features, facilities.
-constexpr std::array<Attractions::Kind, 5> kTabKinds{Attractions::Kind::kRide, Attractions::Kind::kShop,
-                                                     Attractions::Kind::kSideshow, Attractions::Kind::kFeature,
-                                                     Attractions::Kind::kFacility};
-// Its title (342 to 346: All Rides, All Shops, All Sideshows, All
-// Features, All Facilities), and its columns.
-constexpr std::array<uint32_t, 5> kTabTitles{342, 343, 344, 345, 346};
-constexpr std::array<std::array<uint32_t, 4>, 5> kTabColumns{
-    {{347, 348, 349, 350}, {351, 352, 353, 354}, {356, 357, 359, 360}, {362, 363, 364, 0}, {351, 352, 353, 354}}};
+// As the second recording's at ch013 0:15 (and ch011 19:10).
+constexpr ScreenRect kAttractionsWindow{61, 2, 573, 430};
+constexpr ScreenRect kAttractionsHelp{561, 4, 26, 26};
+constexpr ScreenRect kAttractionsClose{590, 4, 26, 26};
+constexpr ScreenRect kAttractionsTab{106, 42, 42, 40}; // the rides'; the rest after it
+constexpr int kAttractionsTabStep = 42;
+constexpr ScreenRect kAttractionsPanel{81, 87, 532, 203};
+constexpr ScreenRect kAttractionsNameHeader{102, 102, 88, 33};
+constexpr ScreenRect kAttractionsHeader{193, 102, 72, 33}; // the second column's; the rest after it
+constexpr int kAttractionsColumnStep = 75;
+constexpr ScreenRect kAttractionsList{98, 142, 471, 140};
+constexpr int kAttractionsRowY = 143;
+constexpr int kAttractionsRow = 10;
+constexpr int kAttractionsRows = 13;
+constexpr int kAddOnIndent = 6;
+constexpr ScreenRect kAttractionsUp{575, 103, 21, 21};
+constexpr ScreenRect kAttractionsDown{575, 260, 21, 21};
+constexpr ScreenRect kAttractionsTrack{585, 125, 2, 134};
+constexpr ScreenRect kAttractionsThumb{574, 128, 22, 24};
+constexpr ScreenRect kAttractionsInfo{228, 306, 240, 98};
+constexpr int kInfoLabelX = 235;
+constexpr int kInfoValueRight = 461;
+constexpr std::array<int, 3> kInfoLineY{316, 333, 349};
+constexpr ScreenRect kInfoWeather{281, 370, 25, 25};
+constexpr int kInfoWeatherStep = 35;
+constexpr ScreenRect kAttractionsOk{549, 374, 30, 30};
+constexpr ScreenRect kAttractionsCancel{584, 374, 30, 30};
+constexpr Color kChosenBand{36, 107, 155};
+constexpr Color kChosenName{56, 92, 210};
+constexpr Color kLossText{220, 40, 40};
+constexpr int kBarHeight = 4;
+constexpr int kFigureEnd = 9; // past the column's middle
+constexpr uint32_t kRunningCostLabel = 123;
+constexpr uint32_t kProfitToDateLabel = 178;
+constexpr uint32_t kNotUpgradedLabel = 37;
+constexpr uint32_t kUpgradedLabel = 38;
+
+// What a column shows.
+enum class Figure : uint8_t {
+    kNone,
+    kUsers,
+    kExcitement,
+    kSatisfaction,
+    kRepair,
+    kProfit,
+    kProfitToDate,
+    kOwned,
+    kHealth
+};
+
+// A tab: its model, its kind, its title (All Rides and so on, 342 to 346)
+// and its columns after the name, by their headers' strings. The rides'
+// as the recording's; the others' from their strings, in their order
+// (guessed), the facilities' as the shops'.
+struct AttractionTab {
+    const char *model;
+    Attractions::Kind kind;
+    uint32_t title;
+    uint32_t name;
+    std::array<std::pair<uint32_t, Figure>, 5> columns;
+};
+constexpr std::array<AttractionTab, 5> kAttractionTabs{{
+    {"tab_arides",
+     Attractions::Kind::kRide,
+     342,
+     347,
+     {{{348, Figure::kUsers},
+       {349, Figure::kExcitement},
+       {355, Figure::kSatisfaction},
+       {350, Figure::kRepair},
+       {177, Figure::kProfit}}}},
+    {"tab_asshows",
+     Attractions::Kind::kSideshow,
+     344,
+     356,
+     {{{357, Figure::kUsers},
+       {358, Figure::kExcitement},
+       {359, Figure::kProfit},
+       {360, Figure::kProfitToDate},
+       {361, Figure::kSatisfaction}}}},
+    {"tab_ashops",
+     Attractions::Kind::kShop,
+     343,
+     351,
+     {{{352, Figure::kUsers},
+       {353, Figure::kProfit},
+       {354, Figure::kProfitToDate},
+       {355, Figure::kSatisfaction},
+       {0, Figure::kNone}}}},
+    {"tab_afacility",
+     Attractions::Kind::kFacility,
+     346,
+     351,
+     {{{352, Figure::kUsers},
+       {353, Figure::kProfit},
+       {354, Figure::kProfitToDate},
+       {355, Figure::kSatisfaction},
+       {0, Figure::kNone}}}},
+    {"tab_afeatures",
+     Attractions::Kind::kFeature,
+     345,
+     362,
+     {{{363, Figure::kOwned}, {364, Figure::kHealth}, {0, Figure::kNone}, {0, Figure::kNone}, {0, Figure::kNone}}}},
+}};
+
+ScreenRect columnRect(size_t column) {
+    return {kAttractionsHeader.x + int(column) * kAttractionsColumnStep, kAttractionsHeader.y, kAttractionsHeader.w,
+            kAttractionsHeader.h};
+}
+
+int profitLastMonth(const Park::PlacedObject &o) {
+    return o.lastTakings - o.lastCosts - o.lastGoods;
+}
 
 } // namespace
 
 ScreenRect AttractionListWindow::placeOf(Control control, size_t index) {
     switch (control) {
     case Control::kTab:
-        return {kListTabX + int(index) * kStatsTabStep, kListTabY, kStatsTab.w, kStatsTab.h};
+        return {kAttractionsTab.x + int(index) * kAttractionsTabStep, kAttractionsTab.y, kAttractionsTab.w,
+                kAttractionsTab.h};
     case Control::kRow:
+        return {kAttractionsList.x + 1, kAttractionsRowY + int(index) * kAttractionsRow, kAttractionsList.w - 2,
+                kAttractionsRow};
+    case Control::kUp:
+        return kAttractionsUp;
+    case Control::kDown:
+        return kAttractionsDown;
     case Control::kOk:
+        return kAttractionsOk;
+    case Control::kCancel:
+        return kAttractionsCancel;
     case Control::kClose:
-        return VisitorListWindow::placeOf(control == Control::kRow  ? VisitorListWindow::Control::kRow
-                                          : control == Control::kOk ? VisitorListWindow::Control::kOk
-                                                                    : VisitorListWindow::Control::kClose,
-                                          index);
-    default:
-        return {};
+        return kAttractionsClose;
+    case Control::kNone:
+        break;
     }
+    return {};
 }
 
-// The tab's kind's objects: a feature's kind once, its number owned the
-// count of it; obstacles not listed.
-std::vector<size_t> AttractionListWindow::listed(const Park &park) const {
-    std::vector<size_t> out;
+// A feature's kind once, its number owned the count of it; obstacles not
+// listed; a ride's add-ons under it, as the recording's Watt-er Wheel
+// Rapids with its three Wheel Deal Drops.
+std::vector<AttractionListWindow::Row> AttractionListWindow::rows(const Park &park) const {
+    std::vector<Row> out;
     std::vector<int> seen;
     for (size_t i = 0; i < park.objects().size(); ++i) {
         const Attractions::Attraction *a = park.attractions().find(park.objects()[i].id);
-        if (!a || a->obstacle || a->kind != kTabKinds[_tab])
+        if (!a || a->obstacle || a->kind != kAttractionTabs[_tab].kind)
             continue;
         if (a->kind == Attractions::Kind::kFeature) {
             if (std::find(seen.begin(), seen.end(), a->id) != seen.end())
                 continue;
             seen.push_back(a->id);
         }
-        out.push_back(i);
+        out.push_back({i, -1});
+        for (size_t n = 0; n < park.objects()[i].addOns.size(); ++n)
+            out.push_back({i, int(n)});
     }
     return out;
 }
@@ -630,7 +742,7 @@ std::vector<size_t> AttractionListWindow::listed(const Park &park) const {
 WindowResult AttractionListWindow::handle(const Event &ev, const Park &park) {
     if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
         return WindowResult::kNone;
-    const std::vector<size_t> objects = listed(park);
+    const std::vector<Row> listed = rows(park);
     _over = Control::kNone;
     size_t index = 0;
     for (size_t i = 0; i < kAttractionTabs.size(); ++i)
@@ -638,12 +750,12 @@ WindowResult AttractionListWindow::handle(const Event &ev, const Park &park) {
             _over = Control::kTab;
             index = i;
         }
-    for (size_t i = 0; i < objects.size() && placeOf(Control::kRow, i).y < kListFrame.y + kListFrame.h; ++i)
+    for (size_t i = 0; i < size_t(kAttractionsRows) && _first + i < listed.size(); ++i)
         if (placeOf(Control::kRow, i).contains(ev.mouseX, ev.mouseY)) {
             _over = Control::kRow;
             index = i;
         }
-    for (Control c : {Control::kOk, Control::kClose})
+    for (Control c : {Control::kUp, Control::kDown, Control::kOk, Control::kCancel, Control::kClose})
         if (placeOf(c).contains(ev.mouseX, ev.mouseY))
             _over = c;
     if (!WindowKit::isClick(ev))
@@ -652,83 +764,151 @@ WindowResult AttractionListWindow::handle(const Event &ev, const Park &park) {
     case Control::kTab:
         _tab = index;
         _chosen = -1;
+        _first = 0;
         return WindowResult::kNone;
     case Control::kRow:
-        _chosen = int(objects[index]);
+        _chosen = int(listed[_first + index].object);
+        return WindowResult::kNone;
+    case Control::kUp:
+        _first -= _first > 0 ? 1 : 0;
+        return WindowResult::kNone;
+    case Control::kDown:
+        _first += _first + size_t(kAttractionsRows) < listed.size() ? 1 : 0;
         return WindowResult::kNone;
     case Control::kOk:
         _open = false;
         return _chosen >= 0 ? WindowResult::kChose : WindowResult::kClosed;
+    case Control::kCancel:
     case Control::kClose:
         _open = false;
         return WindowResult::kClosed;
-    default:
-        return WindowResult::kNone;
+    case Control::kNone:
+        break;
     }
+    return WindowResult::kNone;
 }
 
 void AttractionListWindow::draw(Surface &screen, const WindowKit &kit, const Park &park,
                                 const ObjectNames &names) const {
     if (!_open)
         return;
-    kit.window(screen, kListWindow, kit.ui(kListAllAttractionsText));
-    kit.button(screen, Button::kClose, kListClose, _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
+    const AttractionTab &tab = kAttractionTabs[_tab];
+    const auto lit = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
+    kit.window(screen, kAttractionsWindow, kit.ui(tab.title));
+    kit.piece(screen, "b_help", 0, kAttractionsHelp);
+    kit.button(screen, Button::kClose, kAttractionsClose, lit(Control::kClose));
     for (size_t i = 0; i < kAttractionTabs.size(); ++i)
-        kit.piece(screen, kAttractionTabs[i], _tab == i ? kChosenTab : WindowKit::kPlain, placeOf(Control::kTab, i));
-    const std::string title = kit.ui(kTabTitles[_tab]);
-    kit.text(screen, kListWindow.x + kListWindow.w - 30 - kit.textWidth(title), kListTabY + 16, title);
-    const std::array<uint32_t, 4> &columns = kTabColumns[_tab];
-    const int nameWidth = 160;
-    const int width = (kListFrame.w - nameWidth) / 3;
-    const auto columnRect = [&](size_t c) {
-        return c == 0 ? ScreenRect{kListFrame.x, kListHeaderY, nameWidth - 2, 30}
-                      : ScreenRect{kListFrame.x + nameWidth + int(c - 1) * width, kListHeaderY, width - 2, 30};
-    };
-    for (size_t c = 0; c < columns.size(); ++c)
-        if (columns[c])
-            kit.header(screen, columnRect(c), kit.ui(columns[c]));
-    kit.frame(screen, kListFrame);
-    size_t row = 0;
-    for (size_t object : listed(park)) {
-        const ScreenRect r = placeOf(Control::kRow, row++);
-        if (r.y + r.h > kListFrame.y + kListFrame.h)
-            break;
-        const Park::PlacedObject &o = park.objects()[object];
+        kit.piece(screen, kAttractionTabs[i].model, _tab == i ? kChosenTab : WindowKit::kPlain,
+                  placeOf(Control::kTab, i));
+    kit.panel(screen, kAttractionsPanel);
+    kit.header(screen, kAttractionsNameHeader, kit.ui(tab.name));
+    for (size_t c = 0; c < tab.columns.size(); ++c)
+        if (tab.columns[c].first)
+            kit.header(screen, columnRect(c), kit.ui(tab.columns[c].first));
+    kit.frame(screen, kAttractionsList);
+
+    const std::vector<Row> listed = rows(park);
+    for (size_t i = 0; i < size_t(kAttractionsRows) && _first + i < listed.size(); ++i) {
+        const Row &row = listed[_first + i];
+        const ScreenRect r = placeOf(Control::kRow, i);
+        const Park::PlacedObject &o = park.objects()[row.object];
         const Attractions::Attraction *a = park.attractions().find(o.id);
-        if (int(object) == _chosen)
-            WindowKit::fill(screen, r, WindowKit::kChosenRow);
-        kit.text(screen, r.x + 4, r.y + 1, o.name.empty() ? names.shown(*a) : o.name);
-        // The kind's figures: users, then excitement and repair as bars;
-        // or customers and profits; a feature's number owned and health.
-        const auto value = [&](size_t c, const std::string &s) {
-            const ScreenRect h = columnRect(c);
-            kit.text(screen, h.x + (h.w - kit.textWidth(s)) / 2, r.y + 1, s);
-        };
-        const auto bar = [&](size_t c, float level) {
-            const ScreenRect h = columnRect(c);
-            kit.bar(screen, h.x + 8, r.y + 3, h.w - 16, level);
-        };
-        switch (a->kind) {
-        case Attractions::Kind::kRide:
-            value(1, std::to_string(o.lastUsers));
-            bar(2, float(std::max(0, a->excitement)) / 100);
-            bar(3, o.repair / 100);
-            break;
-        case Attractions::Kind::kFeature: {
-            const auto owned = std::count_if(park.objects().begin(), park.objects().end(),
-                                             [&](const Park::PlacedObject &p) { return p.id == o.id; });
-            value(1, std::to_string(owned));
-            bar(2, a->requiresWatering ? o.water / 100 : 1);
-            break;
+        const bool chosen = row.addOn < 0 && int(row.object) == _chosen;
+        if (chosen)
+            WindowKit::fill(screen, r, kChosenBand);
+        std::string name = o.name.empty() ? names.shown(*a) : o.name;
+        if (row.addOn >= 0) {
+            const Attractions::Attraction *addOn = park.attractions().find(o.addOns[size_t(row.addOn)].first);
+            name = addOn ? names.shown(*addOn) : "";
         }
-        default:
-            value(1, std::to_string(o.lastUsers));
-            value(2, WindowKit::money(o.lastTakings - o.lastCosts - o.lastGoods));
-            value(3, WindowKit::money(o.profit));
-            break;
+        kit.text(screen, kAttractionsNameHeader.x + (row.addOn >= 0 ? kAddOnIndent : 0), r.y, name,
+                 chosen ? kChosenName : Color{255, 255, 255});
+        // An add-on's row has its ride's figures but its profits, which
+        // Reluva doesn't keep apart (guessed).
+        for (size_t c = 0; c < tab.columns.size(); ++c) {
+            const ScreenRect h = columnRect(c);
+            // Figures end a little right of the column's middle.
+            const auto value = [&](const std::string &s, Color colour = Color{255, 255, 255}) {
+                kit.text(screen, h.x + h.w / 2 + kFigureEnd - kit.textWidth(s), r.y, s, colour);
+            };
+            const auto bar = [&](float level) { kit.bar(screen, h.x, r.y + 3, h.w, level, kBarHeight); };
+            const auto money = [&](int amount) {
+                value(WindowKit::money(amount), amount < 0 ? kLossText : Color{255, 255, 255});
+            };
+            switch (tab.columns[c].second) {
+            case Figure::kUsers:
+                value(std::to_string(o.lastUsers));
+                break;
+            case Figure::kExcitement:
+                bar(float(std::max(0, park.excitementOf(row.object))) / 100);
+                break;
+            case Figure::kSatisfaction:
+                bar(std::max(0.0f, park.satisfaction(row.object)));
+                break;
+            case Figure::kRepair:
+                bar(o.repair / 100);
+                break;
+            case Figure::kProfit:
+                if (row.addOn < 0)
+                    money(profitLastMonth(o));
+                break;
+            case Figure::kProfitToDate:
+                if (row.addOn < 0)
+                    money(o.profit);
+                break;
+            case Figure::kOwned:
+                value(std::to_string(std::count_if(park.objects().begin(), park.objects().end(),
+                                                   [&](const Park::PlacedObject &p) { return p.id == o.id; })));
+                break;
+            case Figure::kHealth:
+                bar(a->requiresWatering ? o.water / 100 : 1);
+                break;
+            case Figure::kNone:
+                break;
+            }
         }
     }
-    kit.button(screen, Button::kOk, kListOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
+    kit.piece(screen, "b_arup", lit(Control::kUp), kAttractionsUp);
+    WindowKit::fill(screen, kAttractionsTrack, Color{0, 0, 0});
+    const size_t hidden = listed.size() > size_t(kAttractionsRows) ? listed.size() - size_t(kAttractionsRows) : 0;
+    const int travel = kAttractionsDown.y - kAttractionsUp.y - kAttractionsUp.h - kAttractionsThumb.h -
+                       2 * (kAttractionsThumb.y - kAttractionsUp.y - kAttractionsUp.h);
+    kit.piece(screen, "b_vscroller", 0,
+              {kAttractionsThumb.x, kAttractionsThumb.y + (hidden ? travel * int(_first) / int(hidden) : 0),
+               kAttractionsThumb.w, kAttractionsThumb.h});
+    kit.piece(screen, "b_ardown", lit(Control::kDown), kAttractionsDown);
+
+    // The one chosen: what it costs to run a month and has made, its
+    // level if a ride, and the weather it's wanted more or less in.
+    kit.frame(screen, kAttractionsInfo);
+    if (_chosen >= 0 && size_t(_chosen) < park.objects().size()) {
+        const Park::PlacedObject &o = park.objects()[size_t(_chosen)];
+        const Attractions::Attraction *a = park.attractions().find(o.id);
+        const Attractions::Attraction::Level *level = park.levelOf(size_t(_chosen));
+        const auto right = [&](int y, const std::string &s, Color colour) {
+            kit.text(screen, kInfoValueRight - kit.textWidth(s), y, s, colour);
+        };
+        kit.text(screen, kInfoLabelX, kInfoLineY[0], kit.ui(kRunningCostLabel));
+        right(kInfoLineY[0], WindowKit::money(level ? level->runningCost : 0), kLossText);
+        kit.text(screen, kInfoLabelX, kInfoLineY[1], kit.ui(kProfitToDateLabel));
+        right(kInfoLineY[1], WindowKit::money(o.profit), o.profit < 0 ? kLossText : Color{255, 255, 255});
+        if (a && a->kind == Attractions::Kind::kRide)
+            right(kInfoLineY[2],
+                  o.level > 0 ? kit.ui(kUpgradedLabel, {{3, std::to_string(o.level + 1)}}) : kit.ui(kNotUpgradedLabel),
+                  Color{255, 255, 255});
+        if (a) {
+            static constexpr std::array<const char *, 4> kIcons{"clim_sun", "clim_rain", "clim_storm", "clim_snow"};
+            int x = kInfoWeather.x;
+            for (size_t w = 1; w < a->weatherPercent.size(); ++w)
+                if (a->weatherPercent[w] != 100) {
+                    kit.piece(screen, kIcons[w - 1], a->weatherPercent[w] > 100 ? 0 : 1,
+                              {x, kInfoWeather.y, kInfoWeather.w, kInfoWeather.h});
+                    x += kInfoWeatherStep;
+                }
+        }
+    }
+    kit.button(screen, Button::kOk, kAttractionsOk, lit(Control::kOk));
+    kit.button(screen, Button::kCancel, kAttractionsCancel, lit(Control::kCancel));
 }
 
 // Park Statistics.

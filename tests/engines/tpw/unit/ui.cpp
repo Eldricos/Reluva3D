@@ -42,6 +42,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <set>
 #include <tuple>
 #include <vector>
 
@@ -905,6 +906,32 @@ void testStaffWindow(const std::filesystem::path &tmp) {
     const std::vector<int> arrivals = tpw::ParkStatsWindow::points(park, 2, 1, months);
     CHECK(months == 144 && arrivals.size() == 3 &&
           arrivals[2] == park.history()[1].totalVisitors - park.history()[0].totalVisitors);
+
+    // The attractions' list: with nothing chosen the tick closes it; the
+    // features' tab lists each kind of feature once.
+    using List = tpw::AttractionListWindow;
+    List list;
+    auto choose = [&](List::Control c, size_t index = 0) {
+        Event ev;
+        ev.type = EventType::kMouseDown;
+        ev.button = MouseButton::kLeft;
+        std::tie(ev.mouseX, ev.mouseY) = middle(List::placeOf(c, index));
+        return list.handle(ev, park);
+    };
+    list.open();
+    CHECK(choose(List::Control::kOk) == tpw::WindowResult::kClosed && !list.isOpen());
+    list.open();
+    choose(List::Control::kTab, 4);
+    std::vector<int> kinds;
+    for (const List::Row &row : list.rows(park))
+        kinds.push_back(park.objects()[row.object].id);
+    CHECK(std::set<int>(kinds.begin(), kinds.end()).size() == kinds.size());
+    if (!kinds.empty()) {
+        choose(List::Control::kRow, 0);
+        CHECK(choose(List::Control::kOk) == tpw::WindowResult::kChose && list.chosen() >= 0);
+    }
+    list.open();
+    CHECK(choose(List::Control::kCancel) == tpw::WindowResult::kClosed);
 }
 
 // The Hire Staff window's clicks: an empty pool hires nobody; scientists
@@ -1068,7 +1095,7 @@ void testParkWindows() {
     using Loans = tpw::LoansWindow;
     Loans loans;
     loans.open();
-    loans.handle(at(EventType::kMouseDown, Loans::placeOf(Loans::Control::kAct)), park);
+    CHECK(park.availableLoans().empty());
     CHECK(park.loans().empty() && loans.handle(at(EventType::kMouseDown, Loans::placeOf(Loans::Control::kOk)), park) ==
                                       tpw::WindowResult::kClosed);
 

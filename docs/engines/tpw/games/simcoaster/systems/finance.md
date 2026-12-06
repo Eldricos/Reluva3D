@@ -56,10 +56,26 @@ at all it'll cost and a repayment made each month's first day, the
 last month what's left; a loan paid off at once (417), if the money's
 there (419), costs all that's still owed *(guessed)*.
 
-The Loans window lists those available (Lender Name, Loan Term
-(months), Amount, Interest Rate, Monthly Repayment, Total Payable, 407 to
-412) or outstanding (Lender Name, Original Amount, Monthly Repayment,
-Months Remaining, Remaining Balance, 407, 413, 411, 414, 415).
+The Loans window, as the second recording's (`ch011` 6:20, `ch013`
+3:04; measured at 640 × 480) *(confirmed)*: titled "Available Loans" or
+"Outstanding Loans" (403, 404) by the tab shown, "Available" or
+"Outstanding" (406, 405), both small tabs at (120, 106) and (214, 106);
+help and close buttons; on a panel at (99, 134), six column headers
+from (119, 150), the available loans' Lender Name, Amount, Loan Term
+(months), Interest Rate, Monthly Repayment, Total Payable (407, 409,
+408, 410, 411, 412), the outstanding ones' Lender Name, Original
+Amount, Months Remaining, Interest Rate, Monthly Repayment, Remaining
+Balance (407, 413, 414, 410, 411, 415). A header too narrow for its
+label puts it on two lines. Below, a black list at (114, 189), a row
+every 10 pixels: the lender from the left, the term and rate ("23%")
+in their columns' middles, the sums to the right; the outstanding
+loans in red. The first row is chosen when the window opens
+*(inferred)*. There's no button to take a loan: the tick asks "TAKE
+LOAN / Are you sure you want to take out a loan of §18000" in the
+game's dialog box, and its tick takes it, adds the money and closes the
+window (`ch011` 6:20 to 6:24) *(confirmed)*. On the Outstanding tab the
+tick asks "REPAY LOAN" (416, 417), or says it can't be (418, 419),
+likewise *(guessed)*.
 
 ### Shares
 
@@ -149,7 +165,8 @@ Price leaves them out.
 (`Park::takeMessages`) and goes bankrupt. `FinanceStatsWindow`,
 `LoansWindow`, `PortfolioWindow`, `AttractionFinanceWindow` and
 `MessageWindow` (`src/engines/tpw/ui/park_windows.cpp`) are its windows,
-laid out by guess in the style of those the recording shows; the
+Loans as the second recording's and the others laid out by guess in
+the style of those the recording shows; the
 messages arrive in the Message Center ([park-windows.md](park-windows.md#the-message-center)). `reluva-tool tpw window-shot <game folder> <world folder>
 <out.png> <stats|loans|owing|portfolio|prices|report>` draws them; `report`
 runs the park to its first annual report. The unit tests
@@ -163,14 +180,16 @@ reports, the first's note and the second's changes.
   comments; `UITEXT.str`, `TAG_SYSTEM.str`, `LOANNAMES.str`,
   `CHALLENGE_GENERIC.str`, `MISSION_DESC.str` ("Profit = Bank Balance
   less Outstanding Loans"); the recording's Personnel File at 1:06.
-- **How it was checked:** the loans' repayments worked out by hand; the
-  windows looked over in `window-shot`'s pictures; the annual report
+- **How it was checked:** the loans' repayments worked out by hand;
+  `window-shot loans` and `owing` beside `ch011` 6:20 and `ch013` 3:04,
+  their pieces within a few pixels; the other windows looked over in
+  `window-shot`'s pictures; the annual report
   against the second recording's (`ch012` 21:32).
 
 ## Open questions
 
-- The windows' looks; which period Financial Statistics shows; what the
-  park's value counts.
+- The other windows' looks; which period Financial Statistics shows;
+  what the park's value counts.
 - How loans are repaid and charged; whether any can be refused.
 - How exactly the annual report moves the share price and picks its
   news, and what its satisfaction is.

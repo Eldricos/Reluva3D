@@ -1022,9 +1022,18 @@ int cmdWindowShot(int argc, char **argv) {
             screen.visitorWindow().open(first);
         else
             screen.visitorList().open();
-    } else if (which == "attractions")
+    } else if (which == "attractions") {
+        // Its first row chosen, as the recording's.
+        using List = reluva::tpw::AttractionListWindow;
         screen.attractionList().open();
-    else if (which == "parkstats")
+        const reluva::tpw::ScreenRect row = List::placeOf(List::Control::kRow);
+        reluva::Event click;
+        click.type = reluva::EventType::kMouseDown;
+        click.button = reluva::MouseButton::kLeft;
+        click.mouseX = row.x + 2;
+        click.mouseY = row.y + 2;
+        screen.attractionList().handle(click, park);
+    } else if (which == "parkstats")
         screen.parkStats().open();
     else if (which == "awards") {
         screen.awards().open(screen.parkName(park));

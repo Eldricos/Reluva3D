@@ -102,13 +102,25 @@ private:
     Control _over = Control::kNone;
 };
 
-/** List All Attractions: a tab a kind (342 to 346), each with its kind's columns (347 to 364). */
+/**
+ * List All Attractions, as the second recording's: a tab a kind, its
+ * kind's columns, a row an attraction with its track's add-ons under it,
+ * a scrollbar; the row chosen's running cost, profit to date, level and
+ * weather below. The tick opens the chosen one's window.
+ */
 class AttractionListWindow {
 public:
-    enum class Control { kNone, kTab, kRow, kOk, kClose };
+    /** kTab takes the tab's place, 0 to 4, and kRow the row's on show. */
+    enum class Control { kNone, kTab, kRow, kUp, kDown, kOk, kCancel, kClose };
+    /** A row: its object, and the add-on's place among its own, −1 for the object itself. */
+    struct Row {
+        size_t object = 0;
+        int addOn = -1;
+    };
     void open() {
         _open = true;
         _chosen = -1;
+        _first = 0;
     }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
@@ -117,12 +129,14 @@ public:
     WindowResult handle(const Event &ev, const Park &park);
     void draw(Surface &screen, const WindowKit &kit, const Park &park, const ObjectNames &names) const;
     static ScreenRect placeOf(Control control, size_t index = 0);
+    /** The tab's rows, in the park's order. */
+    std::vector<Row> rows(const Park &park) const;
 
 private:
-    std::vector<size_t> listed(const Park &park) const;
     bool _open = false;
     size_t _tab = 0;
     int _chosen = -1;
+    size_t _first = 0; // the row at the top, scrolled to
     Control _over = Control::kNone;
 };
 

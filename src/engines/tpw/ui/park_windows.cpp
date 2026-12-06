@@ -585,7 +585,7 @@ Error WindowKit::load(const SearchSet &files) {
           "mappad",        "comp_zoomin",   "comp_zoomout", "b_help",      "effortslid", "b_vscroller", "effort",
           "atmapgizmo",    "comp_rotatel",  "comp_rotater", "b_hscroller", "checkbox2",  "b_select",    "slideboxh2",
           "varibox",       "clim_sun",      "clim_rain",    "clim_storm",  "clim_snow",  "chev",        "award",
-          "awardglow",     "gtick",         "mugshot",      "graphlight"})
+          "awardglow",     "gtick",         "mugshot",      "graphlight",  "b_arup",     "b_ardown"})
         if (Error err = _pieces[name].load(files, std::string("ui/") + name + ".MD2"))
             return err;
     return readStringTable(files, folder, "THOUGHTS", _characters, _thoughts);
@@ -846,10 +846,9 @@ int WindowKit::paragraph(Surface &screen, int x, int y, int width, const std::st
     return y;
 }
 
-void WindowKit::bar(Surface &screen, int x, int y, int width, float level) const {
-    constexpr int kHeight = 8;
+void WindowKit::bar(Surface &screen, int x, int y, int width, float level, int height) const {
     const int filled = int(std::lround(std::clamp(level, 0.0f, 1.0f) * float(width)));
-    for (int dy = 0; dy < kHeight; ++dy)
+    for (int dy = 0; dy < height; ++dy)
         for (int dx = 0; dx < width; ++dx) {
             // The picture's top half the fill, red to green; its bottom the empty.
             const uint8_t *src = _bar.pixel(dx * _bar.w / width, dx < filled ? _bar.h / 4 : 3 * _bar.h / 4);
@@ -881,6 +880,12 @@ std::optional<uint32_t> WindowKit::tipAt(int x, int y) const {
 }
 
 // Its label centred, a line at a time where it breaks ("Users\nLast Month").
+namespace {
+
+constexpr int kHeaderMargin = 6; // a header's label's room either side, all told
+
+} // namespace
+
 void WindowKit::header(Surface &screen, const ScreenRect &r, const std::string &label, bool greyed, bool chosen) const {
     drawUiMesh(screen, _header, 0, r);
     // Chosen, a third brighter and its label dark, as the second
@@ -901,10 +906,15 @@ void WindowKit::header(Surface &screen, const ScreenRect &r, const std::string &
                 const uint8_t v = uint8_t((p[0] * 30 + p[1] * 59 + p[2] * 11) / 100);
                 p[0] = p[1] = p[2] = v;
             }
+    // A line too wide for the button goes onto two, as the second
+    // recording's "Loan Term (months)" (ch011 6:20).
     std::vector<std::string> lines;
     for (size_t at = 0;;) {
         const size_t end = label.find('\n', at);
-        lines.push_back(label.substr(at, end == std::string::npos ? std::string::npos : end - at));
+        const std::string line = label.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        for (const std::string &part :
+             textWidth(line) > r.w - kHeaderMargin ? wrap(line, r.w - kHeaderMargin) : std::vector<std::string>{line})
+            lines.push_back(part);
         if (end == std::string::npos)
             break;
         at = end + 1;
@@ -3480,10 +3490,13 @@ constexpr uint32_t kLastMonthText = 399;
 constexpr uint32_t kTakingsText = 400; // then less expenditure, balance
 constexpr uint32_t kAvailableLoansText = 403;
 constexpr uint32_t kOutstandingLoansText = 404;
-constexpr std::array<uint32_t, 6> kAvailableColumns{407, 408, 409, 410, 411, 412};
-constexpr std::array<uint32_t, 5> kOutstandingColumns{407, 413, 411, 414, 415};
+constexpr uint32_t kOutstandingTabText = 405;
+constexpr uint32_t kAvailableTabText = 406;
+constexpr std::array<uint32_t, 6> kAvailableColumns{407, 409, 408, 410, 411, 412};
+constexpr std::array<uint32_t, 6> kOutstandingColumns{407, 413, 414, 410, 411, 415};
 constexpr uint32_t kRepayTitle = 416;
 constexpr uint32_t kRepayText = 417;
+constexpr uint32_t kCantRepayTitle = 418;
 constexpr uint32_t kCantRepayText = 419;
 constexpr uint32_t kTakeTitle = 420;
 constexpr uint32_t kTakeText = 421;
@@ -3503,24 +3516,33 @@ constexpr ScreenRect kStatsFrame{135, 68, 370, 316};
 constexpr ScreenRect kStatsOk{478, 404, 28, 28};
 constexpr int kStatsLine = 17;
 
-constexpr ScreenRect kLoansWindow{55, 50, 530, 380};
-constexpr ScreenRect kLoansClose{548, 54, 26, 26};
-constexpr ScreenRect kAvailableTab{78, 88, 180, 24};
-constexpr ScreenRect kOutstandingTab{266, 88, 180, 24};
-constexpr std::array<ScreenRect, 6> kAvailableHeaders{{{78, 120, 120, 30},
-                                                       {200, 120, 70, 30},
-                                                       {272, 120, 70, 30},
-                                                       {344, 120, 66, 30},
-                                                       {412, 120, 80, 30},
-                                                       {494, 120, 76, 30}}};
-constexpr std::array<ScreenRect, 5> kOutstandingHeaders{
-    {{78, 120, 120, 30}, {200, 120, 90, 30}, {292, 120, 90, 30}, {384, 120, 90, 30}, {476, 120, 94, 30}}};
-constexpr ScreenRect kLoanList{76, 154, 496, 196};
-constexpr ScreenRect kLoanAct{78, 362, 160, 26};
-constexpr ScreenRect kLoansOk{544, 394, 28, 28};
-constexpr ScreenRect kAskWindow{180, 160, 280, 160};
-constexpr ScreenRect kAskYes{368, 282, 28, 28};
-constexpr ScreenRect kAskNo{402, 284, 26, 26};
+// Loans, as the second recording's (ch011 6:20, ch013 3:04): both lists
+// in the same six columns' places, the names from the left, the term and
+// rate in their middles, the sums to the right.
+constexpr ScreenRect kLoansWindow{83, 67, 528, 300};
+constexpr ScreenRect kLoansHelp{538, 70, 26, 26};
+constexpr ScreenRect kLoansClose{567, 70, 26, 26};
+constexpr ScreenRect kAvailableTab{120, 106, 90, 26};
+constexpr ScreenRect kOutstandingTab{214, 106, 92, 26};
+constexpr int kLoansTabInset = 3; // the button within its tab
+constexpr ScreenRect kLoansPanel{99, 134, 498, 170};
+constexpr std::array<ScreenRect, 6> kLoanHeaders{{{119, 150, 98, 33},
+                                                  {222, 150, 62, 33},
+                                                  {291, 150, 62, 33},
+                                                  {358, 150, 60, 33},
+                                                  {424, 150, 60, 33},
+                                                  {488, 150, 62, 33}}};
+enum class Align : uint8_t { kLeft, kMiddle, kRight };
+constexpr std::array<Align, 6> kLoanAlign{Align::kLeft,   Align::kRight, Align::kMiddle,
+                                          Align::kMiddle, Align::kRight, Align::kRight};
+constexpr ScreenRect kLoanList{114, 189, 438, 101};
+constexpr int kLoanRowY = 191;
+constexpr int kLoanRow = 10;
+constexpr int kLoanNameX = 117;
+constexpr ScreenRect kLoansOk{530, 309, 30, 30};
+constexpr ScreenRect kLoansCancel{565, 309, 30, 30};
+constexpr Color kLoanChosen{36, 107, 155};
+constexpr Color kOwingText{220, 40, 40};
 
 constexpr ScreenRect kPortfolioWindow{150, 130, 340, 200};
 constexpr ScreenRect kPortfolioFrame{165, 168, 310, 108};
@@ -3608,52 +3630,57 @@ ScreenRect LoansWindow::placeOf(Control control, size_t row) {
     case Control::kOutstanding:
         return kOutstandingTab;
     case Control::kRow:
-        return {kLoanList.x + 2, kLoanList.y + 3 + int(row) * kRowHeight, kLoanList.w - 4, kRowHeight};
-    case Control::kAct:
-        return kLoanAct;
-    case Control::kYes:
-        return kAskYes;
-    case Control::kNo:
-        return kAskNo;
+        return {kLoanList.x + 1, kLoanRowY + int(row) * kLoanRow, kLoanList.w - 2, kLoanRow};
     case Control::kOk:
         return kLoansOk;
+    case Control::kCancel:
+        return kLoansCancel;
     case Control::kClose:
         return kLoansClose;
-    default:
-        return {};
+    case Control::kNone:
+        break;
     }
+    return {};
 }
 
 WindowResult LoansWindow::handle(const Event &ev, Park &park) {
-    if (!_open || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
+    if (!_open)
         return WindowResult::kNone;
-    _over = Control::kNone;
-    // Asking, only its buttons count.
+    if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
+        if (std::exchange(_asking, Asking::kNothing) == Asking::kNothing)
+            _open = false;
+        return _open ? WindowResult::kNone : WindowResult::kClosed;
+    }
+    if (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown)
+        return WindowResult::kNone;
+    // Asking, only the dialog's buttons count; yes takes or repays the
+    // loan and closes the window, as the recording's did on taking one.
     if (_asking != Asking::kNothing) {
-        for (Control c : {Control::kYes, Control::kNo})
-            if (placeOf(c).contains(ev.mouseX, ev.mouseY))
-                _over = c;
-        if (!isClick(ev) || _over == Control::kNone)
+        _overDialog = WindowKit::dialogControl(ev.mouseX, ev.mouseY);
+        if (!isClick(ev) || _overDialog == WindowKit::DialogControl::kNone)
             return WindowResult::kNone;
-        if (_over == Control::kYes && _asking == Asking::kTake) {
+        const Asking asked = std::exchange(_asking, Asking::kNothing);
+        if (_overDialog != WindowKit::DialogControl::kYes || asked == Asking::kCantRepay)
+            return WindowResult::kNone;
+        if (asked == Asking::kTake) {
             const std::vector<Park::Loan> offers = park.availableLoans();
             if (_row < offers.size())
                 park.takeLoan(offers[_row].offer);
-        } else if (_over == Control::kYes && _asking == Asking::kRepay) {
+        } else {
             park.repayLoan(_row);
         }
-        _asking = Asking::kNothing;
-        _row = 0;
-        return WindowResult::kNone;
+        _open = false;
+        return WindowResult::kChose;
     }
     const size_t rows = _outstanding ? park.loans().size() : park.availableLoans().size();
     size_t under = 0;
+    _over = Control::kNone;
     for (size_t i = 0; i < rows; ++i)
         if (placeOf(Control::kRow, i).contains(ev.mouseX, ev.mouseY)) {
             _over = Control::kRow;
             under = i;
         }
-    for (Control c : {Control::kAvailable, Control::kOutstanding, Control::kAct, Control::kOk, Control::kClose})
+    for (Control c : {Control::kAvailable, Control::kOutstanding, Control::kOk, Control::kCancel, Control::kClose})
         if (placeOf(c).contains(ev.mouseX, ev.mouseY))
             _over = c;
     if (!isClick(ev))
@@ -3667,87 +3694,96 @@ WindowResult LoansWindow::handle(const Event &ev, Park &park) {
     case Control::kRow:
         _row = under;
         return WindowResult::kNone;
-    case Control::kAct:
-        if (_row >= rows)
-            return WindowResult::kNone;
+    case Control::kOk:
+        // With none to take or repay, the tick only closes it (guessed).
+        if (_row >= rows) {
+            _open = false;
+            return WindowResult::kClosed;
+        }
         _asking = !_outstanding                               ? Asking::kTake
                   : park.cash() >= park.loans()[_row].balance ? Asking::kRepay
                                                               : Asking::kCantRepay;
+        _overDialog = WindowKit::DialogControl::kNone;
         return WindowResult::kNone;
-    case Control::kOk:
+    case Control::kCancel:
     case Control::kClose:
         _open = false;
         return WindowResult::kClosed;
-    default:
-        return WindowResult::kNone;
+    case Control::kNone:
+        break;
     }
+    return WindowResult::kNone;
 }
 
 void LoansWindow::draw(Surface &screen, const WindowKit &kit, const Park &park) const {
     if (!_open)
         return;
-    kit.window(screen, kLoansWindow, kit.ui(843));
-    kit.button(screen, WindowKit::Button::kClose, kLoansClose,
-               _over == Control::kClose ? WindowKit::kLit : WindowKit::kPlain);
-    kit.header(screen, kAvailableTab, kit.ui(kAvailableLoansText));
-    kit.header(screen, kOutstandingTab, kit.ui(kOutstandingLoansText));
-    // The list shown marked under its tab.
-    const ScreenRect &tab = _outstanding ? kOutstandingTab : kAvailableTab;
-    fill(screen, {tab.x + 4, tab.y + tab.h, tab.w - 8, 3}, kChosenRow);
-    kit.frame(screen, kLoanList);
-    std::vector<std::vector<std::string>> cells;
-    if (_outstanding) {
-        for (size_t c = 0; c < kOutstandingColumns.size(); ++c)
-            kit.header(screen, kOutstandingHeaders[c], kit.ui(kOutstandingColumns[c]));
-        for (const Park::Loan &l : park.loans())
-            cells.push_back({kit.lender(l.lender), money(l.amount), money(l.repayment), std::to_string(l.monthsLeft),
-                             money(l.balance)});
-    } else {
-        for (size_t c = 0; c < kAvailableColumns.size(); ++c)
-            kit.header(screen, kAvailableHeaders[c], kit.ui(kAvailableColumns[c]));
-        for (const Park::Loan &l : park.availableLoans()) {
-            char rate[16];
-            std::snprintf(rate, sizeof rate, "%g %%", double(l.rate));
-            cells.push_back({kit.lender(l.lender), std::to_string(l.months), money(l.amount), rate, money(l.repayment),
-                             money(l.totalPayable())});
-        }
+    const auto lit = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
+    kit.window(screen, kLoansWindow, kit.ui(_outstanding ? kOutstandingLoansText : kAvailableLoansText));
+    kit.piece(screen, "b_help", 0, kLoansHelp);
+    kit.button(screen, WindowKit::Button::kClose, kLoansClose, lit(Control::kClose));
+    for (auto [tab, text, shown] : {std::tuple{kAvailableTab, kAvailableTabText, !_outstanding},
+                                    std::tuple{kOutstandingTab, kOutstandingTabText, _outstanding}}) {
+        kit.panel(screen, tab);
+        kit.header(
+            screen,
+            {tab.x + kLoansTabInset, tab.y + kLoansTabInset, tab.w - 2 * kLoansTabInset, tab.h - 2 * kLoansTabInset},
+            kit.ui(text), false, shown);
     }
+    kit.panel(screen, kLoansPanel);
+    const std::array<uint32_t, 6> &columns = _outstanding ? kOutstandingColumns : kAvailableColumns;
+    for (size_t c = 0; c < columns.size(); ++c)
+        kit.header(screen, kLoanHeaders[c], kit.ui(columns[c]));
+    kit.frame(screen, kLoanList);
+    const auto percent = [](float rate) {
+        char text[16];
+        std::snprintf(text, sizeof text, "%g%%", double(rate));
+        return std::string(text);
+    };
+    std::vector<std::array<std::string, 6>> cells;
+    if (_outstanding) {
+        for (const Park::Loan &l : park.loans())
+            cells.push_back({kit.lender(l.lender), money(l.amount), std::to_string(l.monthsLeft), percent(l.rate),
+                             money(l.repayment), money(l.balance)});
+    } else {
+        for (const Park::Loan &l : park.availableLoans())
+            cells.push_back({kit.lender(l.lender), money(l.amount), std::to_string(l.months), percent(l.rate),
+                             money(l.repayment), money(l.totalPayable())});
+    }
+    // What's owed in red, as the recording's outstanding loans.
+    const Color text = _outstanding ? kOwingText : Color{255, 255, 255};
     for (size_t r = 0; r < cells.size(); ++r) {
         const ScreenRect place = placeOf(Control::kRow, r);
+        if (place.y + place.h > kLoanList.y + kLoanList.h)
+            break;
         if (r == _row)
-            fill(screen, place, kChosenRow);
+            fill(screen, place, kLoanChosen);
         for (size_t c = 0; c < cells[r].size(); ++c) {
-            const ScreenRect &h = _outstanding ? kOutstandingHeaders[c] : kAvailableHeaders[c];
-            // Names from the left; numbers to the right.
-            const int x = c == 0 ? h.x + 2 : h.x + h.w - 8 - kit.textWidth(cells[r][c]);
-            kit.text(screen, x, place.y + 1, cells[r][c]);
+            const ScreenRect &h = kLoanHeaders[c];
+            const int width = kit.textWidth(cells[r][c]);
+            const int x = kLoanAlign[c] == Align::kLeft     ? kLoanNameX
+                          : kLoanAlign[c] == Align::kMiddle ? h.x + (h.w - width) / 2
+                                                            : h.x + h.w - 2 - width;
+            kit.text(screen, x, place.y, cells[r][c], text);
         }
     }
-    if (!cells.empty())
-        kit.header(screen, kLoanAct, kit.ui(_outstanding ? kRepayTitle : kTakeTitle));
-    kit.button(screen, WindowKit::Button::kOk, kLoansOk, _over == Control::kOk ? WindowKit::kLit : WindowKit::kPlain);
+    kit.button(screen, WindowKit::Button::kOk, kLoansOk, lit(Control::kOk));
+    kit.button(screen, WindowKit::Button::kCancel, kLoansCancel, lit(Control::kCancel));
     if (_asking == Asking::kNothing)
         return;
-    // The question, over the list.
-    const bool taking = _asking == Asking::kTake;
-    kit.window(screen, kAskWindow, kit.ui(taking ? kTakeTitle : kRepayTitle));
     int amount = 0;
-    if (taking && _row < park.availableLoans().size())
+    if (_asking == Asking::kTake && _row < park.availableLoans().size())
         amount = park.availableLoans()[_row].amount;
-    else if (!taking && _row < park.loans().size())
+    else if (_asking != Asking::kTake && _row < park.loans().size())
         amount = park.loans()[_row].balance;
-    // The strings' first line is their title; the question follows.
-    std::string text = kit.ui(taking                      ? kTakeText
-                              : _asking == Asking::kRepay ? kRepayText
-                                                          : kCantRepayText,
-                              {{18, std::to_string(amount)}});
-    if (const size_t start = text.find_first_not_of('\n'); start != std::string::npos)
-        text = text.substr(start);
-    kit.paragraph(screen, kAskWindow.x + 18, kAskWindow.y + 40, kAskWindow.w - 36, text);
-    kit.button(screen, WindowKit::Button::kOk, kAskYes, _over == Control::kYes ? WindowKit::kLit : WindowKit::kPlain);
-    if (_asking != Asking::kCantRepay)
-        kit.button(screen, WindowKit::Button::kCancel, kAskNo,
-                   _over == Control::kNo ? WindowKit::kLit : WindowKit::kPlain);
+    const std::map<int, std::string> sum{{18, std::to_string(amount)}};
+    const uint32_t title = _asking == Asking::kTake    ? kTakeTitle
+                           : _asking == Asking::kRepay ? kRepayTitle
+                                                       : kCantRepayTitle;
+    const uint32_t body = _asking == Asking::kTake    ? kTakeText
+                          : _asking == Asking::kRepay ? kRepayText
+                                                      : kCantRepayText;
+    kit.dialog(screen, kit.ui(title) + "\n\n" + kit.ui(body, sum), _overDialog);
 }
 
 // The Share Portfolio.

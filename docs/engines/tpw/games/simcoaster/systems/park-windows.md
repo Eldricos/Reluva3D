@@ -61,7 +61,7 @@ cuts to it.
 
 | Menu item | Window |
 |---|---|
-| Attractions: List All Attractions (835) | a tab a kind (`tab_arides` and the rest; "All Rides" to "All Facilities", 342 to 346), each kind's columns: a ride's name, users last month, excitement and state of repair (347 to 350); a shop's or facility's customers, profit last month and to date (351 to 354); a sideshow's likewise (356 to 360); a feature's number owned and health, its water (362 to 364). A row and the tick open its window |
+| Attractions: List All Attractions (835) | below |
 | Visitors: Visitor Statistics (840) | below |
 | Visitors: List All Visitors (838) | a tab a generation (`tab_vall`, `tab_vchild`, `tab_vadult`, `tab_vsenior`); each visitor's number, cash, days in the park, rides ridden, thought and happiness (366 to 371); a row and the tick open their window |
 | Visitors: Locate Visitors (839) | the camera to each visitor in the park in turn |
@@ -72,9 +72,42 @@ cuts to it.
 | Maps: Visitor Opinion (854) | the Park Map, opened on the visitors' happiness and the rides' ratings *(guessed)* |
 | The envelope | the Message Center (861), below |
 
-The Attractions' and Visitors' lists are laid out by guess in the staff
-list's style. Challenges (849) opens the
-objectives' window on its Challenges tab ([challenges.md](challenges.md)).
+The Visitors' list is laid out by guess in the staff list's style.
+Challenges (849) opens the objectives' window on its Challenges tab
+([challenges.md](challenges.md)).
+
+### List All Attractions
+
+At 640 × 480, as the second recording shows it (`ch011` 19:10, `ch013`
+0:15) *(confirmed)*: the window (61, 2), 573 × 430, titled by its tab,
+"All Rides" and so on (342 to 346), with help and close buttons. Its
+tabs from (106, 42), 42 apart, in the order rides, sideshows, shops,
+facilities, features (`tab_arides`, `tab_asshows`, `tab_ashops`,
+`tab_afacility`, `tab_afeatures`). On a panel at (81, 87), the column
+headers: "Name" at (102, 102), 88 wide, then the rest from x 193, 72
+wide and 75 apart. The rides' are "Users Last Month", "Excitement",
+"Customer Satisfaction", "State Of Repair" and "Profit Last Month" (348,
+349, 355, 350, 177). Below them, a black list at (98, 142), a row every
+10 pixels, 13 on show, with a scrollbar (`b_arup`, `b_vscroller`,
+`b_ardown`) at its right. The users and profits are numbers ending a
+little right of their column's middle, a loss in red; the ratings are
+bars as wide as their column. A ride's track add-ons follow it as
+rows of their own, indented: Watt-er Wheel Rapids with its three Wheel
+Deal Drops, Mechanical Motordrome with Miniature Dreadnaughts. The row
+chosen is lit blue, its name darker. Under the panel, a black frame at
+(228, 306) shows the chosen one's "Monthly running cost" in red, "Total
+Profit To Date" (123, 178), "Upgraded to level {3}" (38) and its
+weather icons with their + and −, as its own window has them; the tick
+and the cross at the bottom right.
+
+The rows come in an order that isn't alphabetical and changed between
+two looks a few seconds apart in `ch013`, so it may be a column's sort.
+Reluva lists them in the park's order *(guessed)*. The other tabs'
+columns aren't seen: Reluva takes their strings in order (sideshows 357
+to 361, shops and facilities 352 to 355, features 363 and 364)
+*(guessed)*. An add-on's row shows its ride's users and ratings and no
+profits *(guessed)*. The frame's third line, "Arabian Nights" for rides
+in parks of other worlds, is left out: what it names isn't known.
 
 ### Park Statistics
 
@@ -284,8 +317,9 @@ the visitors' windows, and take up path.
 - **How it was checked:** `window-shot` set beside the recording's frames
   at 7:22 (Visitor Statistics), 9:30 (a visitor), 20:10 (the Message
   Center) and 4:20 (the game's menu), and the second recording's
-  `ch013` 55:00 (the tip of the day), and `window-shot parkstats 1200`
-  beside `ch013` 52:46: their pieces within a few pixels.
+  `ch013` 55:00 (the tip of the day), `window-shot parkstats 1200`
+  beside `ch013` 52:46 and `window-shot attractions` beside `ch013`
+  0:15: their pieces within a few pixels.
   The map's fit to the park's cells was judged by eye.
 
 ## Open questions
@@ -295,6 +329,8 @@ the visitors' windows, and take up path.
 - When a message shows over the park, rather than only arriving.
 - How the arrival rate and the park's rating are reckoned; what Park
   Statistics' 3 and 12 Years show.
+- How the attractions' list orders its rows; its other tabs' columns;
+  what the world's name in its frame says ("Arabian Nights").
 - What the bulldozer refunds for path, and what it may take up.
 - The camcorder's view, beyond being near the ground.
 - The ride's view's field of view, and how the swoop into the seat

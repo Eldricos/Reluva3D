@@ -78,7 +78,7 @@ public:
     /** A paragraph's lines' spacing. */
     static constexpr int kLineHeight = 12;
     /** A rating as a bar, 0 to 1: the stat bars' picture's red to green. */
-    void bar(Surface &screen, int x, int y, int width, float level) const;
+    void bar(Surface &screen, int x, int y, int width, float level, int height = 8) const;
     /** A button: minus, plus, the door, fire, train, OK, cancel, close, the arrows, a window's menu. */
     enum class Button { kMinus, kPlus, kDoor, kFire, kTrain, kOk, kCancel, kClose, kLeft, kRight, kMenu };
     void button(Surface &screen, Button b, const ScreenRect &r, size_t state) const;
@@ -961,12 +961,13 @@ private:
 };
 
 /**
- * Loans (UITEXT 403 to 421): those available and those outstanding, each
- * a list; a row chosen is taken or repaid, once confirmed.
+ * Loans (UITEXT 403 to 421), as the second recording's: those available
+ * or those outstanding, a tab each; the row chosen, the first to begin
+ * with, is taken or repaid by the tick once the game's dialog has asked.
  */
 class LoansWindow {
 public:
-    enum class Control { kNone, kAvailable, kOutstanding, kRow, kAct, kYes, kNo, kOk, kClose };
+    enum class Control { kNone, kAvailable, kOutstanding, kRow, kOk, kCancel, kClose };
     void open() {
         _open = true;
         _outstanding = false;
@@ -975,18 +976,20 @@ public:
     }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
+    /** kChose once a loan's been taken or repaid, the window closed; kClosed on the cross or Escape. */
     WindowResult handle(const Event &ev, Park &park);
     void draw(Surface &screen, const WindowKit &kit, const Park &park) const;
     static ScreenRect placeOf(Control control, size_t row = 0);
 
 private:
-    // The confirmation over it: to take a loan, to repay one, or that it can't be.
+    // The question over it: to take a loan, to repay one, or that it can't be.
     enum class Asking { kNothing, kTake, kRepay, kCantRepay };
     bool _open = false;
     bool _outstanding = false; // which list shows
     size_t _row = 0;
     Asking _asking = Asking::kNothing;
     Control _over = Control::kNone;
+    WindowKit::DialogControl _overDialog = WindowKit::DialogControl::kNone;
 };
 
 /** The Share Portfolio (UITEXT 466 to 470): the share price, the player's shares, their value and stake. */
