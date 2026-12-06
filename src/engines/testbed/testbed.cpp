@@ -13,9 +13,9 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <set>
-#include <cmath>
 
 namespace reluva {
 
@@ -113,35 +113,55 @@ private:
         _frames = _intervals = _focusLost = _focusGained = _removed = _repeats = 0;
         _intervalSum = _longest = 0;
         _shortest = 0;
+        _fast = _normal = _slow = _stall = 0;
+        _keyDown = _keyUp = _mouseDown = _mouseUp = 0;
+        _lastGameFrame = _gameStart;
+        _largestClockGap = 0;
     }
 
     void recordFrame() {
         const auto now = Clock::now();
+        const auto gameNow = _sys.getMillis();
         if (_frames != 0) {
             const double ms = std::chrono::duration<double, std::milli>(now - _lastFrame).count();
             _shortest = _intervals == 0 ? ms : std::min(_shortest, ms);
             _longest = std::max(_longest, ms);
             _intervalSum += ms;
+            if (ms < 8)
+                ++_fast;
+            else if (ms < 25)
+                ++_normal;
+            else if (ms < 100)
+                ++_slow;
+            else
+                ++_stall;
+            const double gameMs = double(gameNow - _lastGameFrame);
+            _largestClockGap = std::max(_largestClockGap, ms - gameMs);
             ++_intervals;
         }
         _lastFrame = now;
+        _lastGameFrame = gameNow;
         ++_frames;
     }
 
     void observeEvent(const Event &ev) {
         switch (ev.type) {
         case EventType::kKeyDown:
+            ++_keyDown;
             if (ev.repeat)
                 ++_repeats;
             _heldKeys.insert(ev.key);
             break;
         case EventType::kKeyUp:
+            ++_keyUp;
             _heldKeys.erase(ev.key);
             break;
         case EventType::kMouseDown:
+            ++_mouseDown;
             _heldMouse.insert(ev.button);
             break;
         case EventType::kMouseUp:
+            ++_mouseUp;
             _heldMouse.erase(ev.button);
             break;
         case EventType::kFocusLost:
@@ -174,6 +194,12 @@ private:
                      static_cast<unsigned long long>(audio), _audioRate);
         std::fprintf(stderr, "Testbed: focus_lost=%u focus_gained=%u repeats=%u held_keys=%zu held_mouse=%zu removed=%u\\n",
                      _focusLost, _focusGained, _repeats, _heldKeys.size(), _heldMouse.size(), _removed);
+        std::fprintf(stderr,
+                     "Testbed: intervals_lt8=%u intervals_8_25=%u intervals_25_100=%u intervals_ge100=%u "
+                     "largest_wall_game_gap_ms=%.3f\\n",
+                     _fast, _normal, _slow, _stall, _largestClockGap);
+        std::fprintf(stderr, "Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\\n", _keyDown, _keyUp,
+                     _mouseDown, _mouseUp);
         for (int player = 0; player < 2; ++player) {
             GamepadState pad;
             if (!_sys.readGamepad(player, pad)) {
@@ -187,7 +213,20 @@ private:
                          int(pad.wheel), int(pad.forceFeedback), unsigned(pad.buttons), pad.axes[0], pad.axes[1],
                          pad.axes[2], pad.axes[3], pad.axes[4], pad.axes[5], pad.clutch, int(pad.pedals.connected),
                          int(pad.shifter.connected));
+            reportAuxiliary(player, "pedals", pad.pedals);
+            reportAuxiliary(player, "shifter", pad.shifter);
         }
+    }
+
+    static void reportAuxiliary(int player, const char *role, const AuxiliaryInputState &aux) {
+        if (!aux.connected)
+            return;
+        std::fprintf(stderr, "Testbed: player=%d role=%s instance=%llu ready=%d buttons=%08x axes=", player + 1,
+                     role, static_cast<unsigned long long>(aux.deviceInstance), int(aux.inputReady),
+                     unsigned(aux.buttons));
+        for (int i = 0; i < std::clamp(aux.axisCount, 0, 32); ++i)
+            std::fprintf(stderr, "%s%.3f", i == 0 ? "" : ",", aux.axes[i]);
+        std::fprintf(stderr, "\\n");
     }
 
     // Switches between the system's pointer and the testbed's own: an arrow
@@ -268,6 +307,10 @@ private:
     int _audioRate = 0;
     double _intervalSum = 0, _shortest = 0, _longest = 0;
     unsigned _focusLost = 0, _focusGained = 0, _removed = 0, _repeats = 0;
+    unsigned _fast = 0, _normal = 0, _slow = 0, _stall = 0;
+    unsigned _keyDown = 0, _keyUp = 0, _mouseDown = 0, _mouseUp = 0;
+    uint64_t _lastGameFrame = 0;
+    double _largestClockGap = 0;
     std::set<uint32_t> _heldKeys;
     std::set<MouseButton> _heldMouse;
     double _phase = 0; // audio thread only

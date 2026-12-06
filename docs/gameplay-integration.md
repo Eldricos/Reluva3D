@@ -1710,3 +1710,10 @@ focus transitions. Both player controller samples include connection
 identity, readiness, normalized axes, clutch and auxiliary presence.
 No forces are applied by the diagnostic. Reset before each test case.
 macOS acceptance is deferred at the user's request until a runner returns.
+
+Reports also include interval counts below 8 ms, from 8 to below 25 ms,
+from 25 to below 100 ms, and at least 100 ms. The largest difference
+between wall and engine intervals is a pause investigation aid, not an
+exact pause duration. Key and mouse down/up totals are separate from
+held-state tracking. Connected auxiliary devices report their connection
+identity, readiness, raw buttons and bounded physical axis samples.
