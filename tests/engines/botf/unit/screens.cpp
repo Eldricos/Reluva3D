@@ -945,6 +945,11 @@ void testGalaxyScreen() {
     home.mission = 5;
     SavedTaskForce visitor = home;
     visitor.owner = 3;
+    t.id = 1;
+    klingon.id = 2;
+    hidden.id = 3;
+    home.id = 4;
+    visitor.id = 5;
     game.taskForces = {t, klingon, hidden, home, visitor};
     game.empires[1].credits = 2000;
     // No access to the Klingons' territory, who claim the sector right of
@@ -1206,6 +1211,31 @@ void testGalaxyScreen() {
     s.create(800, 600, PixelFormat::kRGBA32);
     screen.draw(s);
     CHECK(!tipBorder());
+
+    // Sol's rows in the panel, 40 pixels apart from 257: the outpost, the
+    // Federation's task force, the Klingons'. Only the Federation's can be
+    // selected; selected, its emblem is framed and its words orange, and
+    // the strip shows it: "GAL. SPEED" in orange where the text box starts.
+    screen.select(10, 8);
+    CHECK(!screen.clickTaskForce(60, 270) && !screen.clickTaskForce(60, 350) && screen.selectedTaskForce() == -1);
+    CHECK(screen.clickTaskForce(60, 310) && screen.selectedTaskForce() == 4);
+    s.create(800, 600, PixelFormat::kRGBA32);
+    screen.draw(s);
+    // (The test's font shades its glyphs: orange, not exactly the colour.)
+    auto orange = [&](int x0, int y0, int x1, int y1) {
+        for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x) {
+                const uint8_t *p = s.row(y) + size_t(x) * 4;
+                if (p[0] > 100 && p[0] > p[1] && p[1] > p[2])
+                    return true;
+            }
+        return false;
+    };
+    CHECK(colour(37, 310, 255, 150, 16) && orange(95, 300, 200, 336));
+    CHECK(orange(500, 474, 600, 492));
+    // Choosing a sector leaves it.
+    screen.select(10, 8);
+    CHECK(screen.selectedTaskForce() == -1);
 }
 
 void testEmpireScreen() {

@@ -85,7 +85,15 @@ void GalaxyScreen::drawRanges(Surface &screen, int gx, int gy) const {
     // the longer.
     const SavedGalaxy &g = game().galaxy;
     const int sector = kZooms[_zoom].sector;
+    // With one of its task forces selected, only its range: its 0 short, 1
+    // medium or 2 long (the colony ship's medium, yellow, alone).
+    int only = -1;
+    for (const SavedTaskForce &t : game().taskForces)
+        if (t.id == _selectedTaskForce)
+            only = std::clamp(int(std::lround(t.range)), 0, int(std::size(kRanges)) - 1);
     for (size_t r = std::size(kRanges); r-- > 0;) {
+        if (only >= 0 && int(r) != only)
+            continue;
         auto in = [&](int x, int y) {
             // Not into the sectors of an empire whose territory it has no
             // access to (the thirty-fourth turn's stop at the Cardassians'

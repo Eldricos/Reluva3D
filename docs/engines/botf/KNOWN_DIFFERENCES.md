@@ -24,6 +24,8 @@ None yet.
 
 - **On the main menu,** Retire can't be used, and Save Game only once a
   game has been loaded: a game can't be started yet.
+- **A selected task force's** Cloak, Redeploy and Orders buttons do
+  nothing yet.
 - **The game menu** leads only to the galaxy screen and the main menu:
   its system, research, diplomacy and intelligence buttons close it, as
   those screens aren't there yet.

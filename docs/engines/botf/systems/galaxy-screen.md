@@ -394,6 +394,44 @@ don't. With those, the five systems' strips match their screenshots, each
 planet at one of its frames, but for the larger planets' outermost
 pixels.
 
+### A selected task force
+
+A click on one of the player's task forces in the empire's panel selects
+it; a sector chosen leaves it. Two screenshots of the user's ShipBuild
+game, before and after the colony ship's row was clicked, with the save
+(December 2026):
+
+- **Its row:** its emblem framed by `h_sl_30.tga` (44 by 32, centred on
+  the 30-pixel emblem, black left out), and its words in (255, 150, 16)
+  instead of purple. Another empire's task force can't be chosen
+  *(guessed)*.
+- **The map** shows only its range: the colony ship's medium (its task
+  force's range, `GWTForce`'s 1.0), yellow; the short and long ranges'
+  borders go.
+- **The strip** is the task force's, `h_tfship.wdf` in the strip's place
+  over `h_taskbk.tga` (magenta left out): its buttons Cloak (1209),
+  Redeploy (1210) and Orders (1211) in their normal pictures, Cloak at
+  35% of its brightness where none of its ships can cloak (stealth under
+  4, [formats/tables.md](../formats/tables.md)); its ships in place 1212,
+  each in an `h_ship.wdf` place (85 by 50; across, then down
+  *(guessed)*): the ship's picture, `i_` and its class's model and
+  `30.tga` (`i_hc30.tga` for the Edward class colony ship) in 1213, its
+  crew's pips, `h_pips1.tga` at experience level 0, in 1070 (the other
+  levels a pip more each *(guessed)*), and its hit points' bar,
+  `hb_b_gr.tga` in 1215, whole (cut short as it's damaged *(guessed)*);
+  and in text box 1216 "GAL. SPEED" (405), "GAL. RANGE" (404) and
+  "SCANNER RANGE" (1097) in the labels' orange, their glyphs' tops a
+  pixel into the box and 17 apart, with the speed (1) and the scanner
+  range in the figures' green and the range's word ("MEDIUM") in yellow
+  (255, 255, 0), right-aligned 6 pixels short of the box's edge. The
+  scanner range shown is the task force's and 1: the colony ship's 0
+  shows as 1, the one seen *(inferred)*.
+
+Drawn by Reluva from the save, the strip, the row and the ranges match
+the screenshot pixel for pixel. Its buttons do nothing yet. Both
+screenshots show no orange square round Sol, where Reluva has one: why
+isn't known.
+
 ### Tool tips
 
 With the options' Tool Tips on, a control under the pointer shows its

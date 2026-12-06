@@ -475,6 +475,37 @@ std::map<std::string, Bytes> galaxyAssets() {
         putName(marker, "h_mbon.tga");
     }
     files["hmarker.wdf"] = marker;
+    // A task force's strip: its three buttons (Cloak, Redeploy, Orders), its
+    // ships' place and its text box; a ship's place in it, its picture and
+    // its crew's pips; the frame round a selected task force's emblem,
+    // orange on black, its top left pixel black.
+    Bytes taskForceStrip = layout(786, 134, {{2, 3}, {13, 1}, {14, 1}});
+    button(taskForceStrip, 1209, 56, 53, 76, 18);
+    button(taskForceStrip, 1210, 56, 74, 76, 18);
+    button(taskForceStrip, 1211, 56, 96, 76, 18);
+    putWidget(taskForceStrip, 13, 1212, 233, 17, 516, 100, "none");
+    put32(taskForceStrip, 0xffffffff);
+    textBox(taskForceStrip, 1216, 493, 15, 240, 102);
+    files["h_tfship.wdf"] = taskForceStrip;
+    Bytes shipSlot = layout(85, 50, {{13, 2}});
+    putWidget(shipSlot, 13, 1213, 25, 12, 30, 30, "none");
+    put32(shipSlot, 0xffffffff);
+    putWidget(shipSlot, 13, 1070, 7, 12, 5, 30, "none");
+    put32(shipSlot, 0xffffffff);
+    files["h_ship.wdf"] = shipSlot;
+    image::Image frame;
+    frame.w = 44;
+    frame.h = 32;
+    frame.rgba.assign(44 * 32 * 4, 255);
+    for (int y = 0; y < 32; ++y)
+        for (int x = 0; x < 44; ++x) {
+            uint8_t *p = frame.pixel(x, y);
+            const bool edge = (x < 4 || x >= 40) && y > 0;
+            p[0] = edge ? 255 : 0;
+            p[1] = edge ? 150 : 0;
+            p[2] = edge ? 16 : 0;
+        }
+    files["h_sl_30.tga"] = image::encodeTga(frame);
     image::Image middle;
     middle.w = middle.h = 100;
     middle.rgba.assign(100 * 100 * 4, 100);

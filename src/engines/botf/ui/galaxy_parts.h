@@ -278,6 +278,38 @@ constexpr StellarStrip kStellarStrips[] = {{0, "blkh.ani", lex::kBlackHole + 1},
                                            {11, "rpls.ani", lex::kRadioPulsar + 1}};
 constexpr Color kDescriptionColor{165, 121, 33};
 
+// A task force's strip (?_tfship.wdf, in the strip's place), measured on
+// a screenshot of the Federation's colony ship selected: its buttons, the
+// Cloak button dimmed where no ship can cloak, as the main menu's are; its
+// ships' places (?_ship.wdf each, 85 by 50, across then down); its text,
+// "GAL. SPEED", "GAL. RANGE" and "SCANNER RANGE" in orange, their glyphs'
+// tops 3 pixels into the box and 17 apart, the figures in the panel's green and the range's
+// word in yellow, right-aligned.
+constexpr int32_t kCloakButton = 1209;
+constexpr int32_t kRedeployButton = 1210;
+constexpr int32_t kOrdersButton = 1211;
+constexpr int32_t kTaskForceShips = 1212;
+constexpr int32_t kTaskForceText = 1216;
+constexpr int32_t kShipIcon = 1213;   // in ?_ship.wdf: the ship's picture, i_<model>30.tga
+constexpr int32_t kShipHealth = 1215; // its hit points' bar, as long as they're whole
+// Its crew's experience, ?_pips1.tga to ?_pips5.tga: one pip at level 0
+// (the colony ship's), the others guessed a pip a level.
+constexpr int32_t kShipPips = 1070;
+constexpr int kMaxPips = 5;
+constexpr int kDisabledBrightness = 35;
+constexpr int kTaskForceTextDy = 1;
+constexpr Color kRangeWordColor{255, 255, 0};
+// The selected task force's row's words (the Federation's; the others'
+// guessed the same).
+constexpr Color kSelectedRowColor{255, 150, 16};
+// shiplist.sst's fields: the model's name, the hit points, the stealth;
+// 4 and more is a ship that cloaks (docs/engines/botf/formats/tables.md).
+constexpr size_t kModelOffset = 88;
+constexpr size_t kModelSize = 14;
+constexpr size_t kHitPointsOffset = 168;
+constexpr size_t kStealthOffset = 176;
+constexpr uint32_t kCloakingStealth = 4;
+
 // The empires' letters in their files' names, Cardassians to Romulans.
 constexpr char kLetters[] = {'c', 'h', 'f', 'k', 'r'};
 

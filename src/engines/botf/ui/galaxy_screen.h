@@ -95,6 +95,15 @@ public:
      */
     int32_t toolTipAt(int x, int y) const;
 
+    /** The selected task force's id, or -1: one of the player's, picked in the empire's panel. */
+    int selectedTaskForce() const { return _selectedTaskForce; }
+    /**
+     * Selects one of the player's task forces in the selected sector, by a
+     * click on its row in the empire's panel at (x, y).
+     * @return Whether there was one there.
+     */
+    bool clickTaskForce(int x, int y);
+
     /** Whether the player's scanners reach the sector at column `x` and row `y` now. */
     bool scanned(int x, int y) const;
     /** Whether the player has seen the sector at column `x` and row `y`, now or before. */
@@ -123,6 +132,12 @@ private:
     void drawStrip(Surface &screen) const;
     void drawSystemStrip(Surface &screen, const SavedSystem &system) const;
     void drawStellarStrip(Surface &screen, const SavedStellarObject &object) const;
+    void drawTaskForceStrip(Surface &screen, const SavedTaskForce &taskForce) const;
+    // The task forces in the panel's rows, top down, after the selected
+    // sector's outposts (how many, in `outposts`).
+    std::vector<const SavedTaskForce *> panelTaskForces(int &outposts) const;
+    // A ship's class's record in shiplist.sst, or null.
+    const uint8_t *shipClass(int shipClass) const;
     // The planets' middles across the strip, innermost first, and the
     // star's and their middle down.
     std::vector<int> planetCentres(int &sunCx, int &cy) const;
@@ -160,13 +175,19 @@ private:
     int _zoom = 0;                                  // 0 out, 1 in
     std::pair<int, int> _pointed{-1, -1};           // the sector under the pointer
     int _pointedPlanet = -1;                        // the selected system's planet under the pointer
+    int _selectedTaskForce = -1;                    // the selected task force's id, or -1
     std::pair<int, int> _zoomCentre{-1, -1};        // the sector selected when zooming in
     // The strip's layouts, their widgets placed on the screen: a system's
-    // (h_sysmap.wdf) and a stellar object's (h_starmp.wdf).
+    // (h_sysmap.wdf), a stellar object's (h_starmp.wdf) and a task force's
+    // (h_tfship.wdf); and a ship's place in a task force's (h_ship.wdf),
+    // from its corner.
     WindowLayout _systemLayout;
     WindowLayout _stellarLayout;
+    WindowLayout _taskForceLayout;
+    WindowLayout _shipLayout;
     std::vector<WindowLayout::Placed> _systemStrip;
     std::vector<WindowLayout::Placed> _stellarStrip;
+    std::vector<WindowLayout::Placed> _taskForceStrip;
     std::vector<Animation> _planets; // the selected system's, innermost first
     Animation _sun;                  // its star, or the stellar object
 };

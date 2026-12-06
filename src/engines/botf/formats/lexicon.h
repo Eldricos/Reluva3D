@@ -98,6 +98,12 @@ constexpr int kEvents = 310;
 constexpr int kNoEvents = 833;
 constexpr int kTotalCredits = 1361;
 constexpr int kTurn = 1370;
+// A selected task force's strip.
+constexpr int kGalRange = 404;
+constexpr int kGalSpeed = 405;
+constexpr int kScannerRange = 1097;
+constexpr int kLong = 611;
+constexpr int kShort = 1147;
 // The selected sector's strip under the map; a stellar object's description
 // is the entry after its name's.
 constexpr int kBlackHole = 94;

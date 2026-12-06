@@ -99,15 +99,22 @@ void GalaxyScreen::drawPanel(Surface &screen) const {
         return;
     const Font *font = _assets.font(text->widget->fonts.empty() ? "" : text->widget->fonts[0].file);
     int row = 0;
-    auto drawRow = [&](const std::string &emblem, const std::string &first, const std::string &second) {
+    auto drawRow = [&](const std::string &emblem, const std::string &first, const std::string &second,
+                       bool selected = false) {
         const int dy = row++ * kRowHeight;
         if (icon->y + dy >= panel->y + panel->widget->h)
             return;
         drawIcon(screen, icon->x, icon->y + dy, *icon->widget, emblem);
+        // The selected task force's emblem framed, ?_sl_30.tga round it,
+        // its black left out (the screenshot's, to the pixel).
+        if (const image::Image *frame = selected ? _assets.picture(std::string(1, _letter) + "_sl_30.tga") : nullptr)
+            drawKeyed(screen, *frame, icon->x + (icon->widget->w - frame->w) / 2,
+                      icon->y + dy + (icon->widget->h - frame->h) / 2);
         if (!font)
             return;
-        font->drawInColor(screen, text->x, text->y + dy + 1, first, kTaskForceColor);
-        font->drawInColor(screen, text->x, text->y + dy + 1 + kLinePitch, second, kTaskForceColor);
+        const Color color = selected ? kSelectedRowColor : kTaskForceColor;
+        font->drawInColor(screen, text->x, text->y + dy + 1, first, color);
+        font->drawInColor(screen, text->x, text->y + dy + 1 + kLinePitch, second, color);
     };
     // An outpost: its emblem (i_ho30.tga), "Outpost" and "OPERATIONAL" (one
     // seen; one being built shows how far it's got, not read yet).
@@ -119,10 +126,9 @@ void GalaxyScreen::drawPanel(Surface &screen) const {
     // elsewhere, how long it'll take ("ENGAGE eta 2 TURNS"), then its first
     // ship's class; another empire's, its first ship's class alone, in the
     // same colour (guessed: the one seen is selected, its line orange).
-    for (const SavedTaskForce *tf : _state.taskForcesAt(_selected.first, _selected.second)) {
+    int outposts = 0;
+    for (const SavedTaskForce *tf : panelTaskForces(outposts)) {
         const SavedTaskForce &t = *tf;
-        if (t.owner < 0 || t.owner >= int(std::size(kLetters)))
-            continue;
         std::string ship;
         if (const SavedShip *first = t.shipIds.empty() ? nullptr : _state.ship(t.shipIds.front());
             first && size_t(first->shipClass) < _shipClasses.count())
@@ -137,8 +143,19 @@ void GalaxyScreen::drawPanel(Surface &screen) const {
             orders += (orders.empty() ? "" : " ") + word(lex::kEta, "eta") + " " + std::to_string(turns) + " " +
                       (turns == 1 ? std::string("TURN") : word(lex::kTurns, "TURNS"));
         }
-        drawRow(emblem, orders, ship);
+        drawRow(emblem, orders, ship, t.id == _selectedTaskForce);
     }
+}
+
+std::vector<const SavedTaskForce *> GalaxyScreen::panelTaskForces(int &outposts) const {
+    outposts = 0;
+    for (const SavedOutpost *o : _state.outpostsAt(_selected.first, _selected.second))
+        outposts += o->owner == _empire ? 1 : 0;
+    std::vector<const SavedTaskForce *> out;
+    for (const SavedTaskForce *t : _state.taskForcesAt(_selected.first, _selected.second))
+        if (t->owner >= 0 && t->owner < int(std::size(kLetters)))
+            out.push_back(t);
+    return out;
 }
 
 int GalaxyScreen::etaTurns(const SavedTaskForce &t) const {

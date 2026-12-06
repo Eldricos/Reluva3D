@@ -33,8 +33,12 @@ Error GalaxyScreen::load(int empire) {
         return err;
     if (Error err = loadStrip(_assets, (l + "_starmp.wdf").c_str(), _stellarLayout))
         return err;
-    for (auto [layout, placed] :
-         {std::pair{&_systemLayout, &_systemStrip}, std::pair{&_stellarLayout, &_stellarStrip}}) {
+    if (Error err = loadStrip(_assets, (l + "_tfship.wdf").c_str(), _taskForceLayout))
+        return err;
+    if (Error err = loadStrip(_assets, (l + "_ship.wdf").c_str(), _shipLayout))
+        return err;
+    for (auto [layout, placed] : {std::pair{&_systemLayout, &_systemStrip}, std::pair{&_stellarLayout, &_stellarStrip},
+                                  std::pair{&_taskForceLayout, &_taskForceStrip}}) {
         *placed = layout->placed();
         for (WindowLayout::Placed &w : *placed) {
             w.x += strip->x;
@@ -47,6 +51,9 @@ Error GalaxyScreen::load(int empire) {
     for (int32_t id : {kStripArea, kStripTitle, kStripHeading, kStripValues})
         if (!stripWidget(_stellarStrip, id))
             return Error::fail(l + "_starmp.wdf has no widget " + std::to_string(id));
+    for (int32_t id : {kCloakButton, kRedeployButton, kOrdersButton, kTaskForceShips, kTaskForceText})
+        if (!stripWidget(_taskForceStrip, id))
+            return Error::fail(l + "_tfship.wdf has no widget " + std::to_string(id));
     if (Error err = addPanel((l + "infobox.wdf").c_str(), kPanel, {kInfoText}, _infoPanel))
         return err;
     if (Error err = addPanel((l + "_eicon.wdf").c_str(), kPanel, {}, _emblemsPanel, 0, kEmblemsY))
@@ -100,6 +107,8 @@ void GalaxyScreen::open(GameState state) {
 }
 
 void GalaxyScreen::select(int x, int y) {
+    // A sector chosen leaves the task force chosen before it.
+    _selectedTaskForce = -1;
     const SavedGalaxy &g = game().galaxy;
     const bool on = x >= 0 && y >= 0 && x < g.width && y < g.height;
     _selected = on ? std::pair{x, y} : std::pair{-1, -1};
@@ -180,6 +189,8 @@ bool GalaxyScreen::handle(const Event &e) {
     }
     if (e.type != EventType::kMouseDown || e.button != MouseButton::kLeft)
         return changed;
+    if (clickTaskForce(e.mouseX, e.mouseY))
+        return true;
     const bool zoomOpen = panelShown(_zoomPanel);
     switch (buttonAt(e.mouseX, e.mouseY)) {
     case kMapButton:
@@ -271,6 +282,25 @@ int32_t GalaxyScreen::toolTipAt(int x, int y) const {
             return id;
     }
     return 0;
+}
+
+bool GalaxyScreen::clickTaskForce(int x, int y) {
+    const Placed *icon = find(kRowIcon);
+    const Placed *panel = find(kPanel);
+    if (!icon || !panel || _selected.first < 0)
+        return false;
+    // The rows are 40 pixels apart, from the first row's top (its icon's
+    // place less its offset in the row), as wide as the panel's place.
+    const int top = icon->y - icon->widget->y;
+    if (x < panel->x || x >= panel->x + panel->widget->w || y < top || y >= panel->y + panel->widget->h)
+        return false;
+    int outposts = 0;
+    const std::vector<const SavedTaskForce *> forces = panelTaskForces(outposts);
+    const int row = (y - top) / kRowHeight - outposts;
+    if (row < 0 || row >= int(forces.size()) || forces[size_t(row)]->owner != _empire)
+        return false;
+    _selectedTaskForce = forces[size_t(row)]->id;
+    return true;
 }
 
 } // namespace reluva::botf

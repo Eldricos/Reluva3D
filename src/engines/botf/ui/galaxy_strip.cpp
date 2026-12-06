@@ -3,6 +3,8 @@
 
 #include "engines/botf/ui/galaxy_screen.h"
 
+#include "common/bytes.h"
+
 #include "engines/botf/ui/galaxy_parts.h"
 
 #include <algorithm>
@@ -37,6 +39,9 @@ void GalaxyScreen::drawFrame(Surface &screen, const Animation &a, uint64_t frame
 }
 
 void GalaxyScreen::drawStrip(Surface &screen) const {
+    for (const SavedTaskForce &t : game().taskForces)
+        if (t.id == _selectedTaskForce)
+            return drawTaskForceStrip(screen, t);
     if (_selected.first < 0)
         return;
     const SavedSector &sector = game().galaxy.at(_selected.first, _selected.second);
@@ -212,6 +217,88 @@ void GalaxyScreen::drawStellarStrip(Surface &screen, const SavedStellarObject &o
     for (const std::string &line : font->wrap(word(stellarStrip(object.type)->description, ""), text.widget->textW)) {
         font->drawInColor(screen, text.x + text.widget->textX, y, line, kDescriptionColor);
         y += kStripLinePitch;
+    }
+}
+
+const uint8_t *GalaxyScreen::shipClass(int shipClass) const {
+    return shipClass >= 0 && size_t(shipClass) < _shipClasses.count() ? _shipClasses.record(size_t(shipClass))
+                                                                      : nullptr;
+}
+
+void GalaxyScreen::drawTaskForceStrip(Surface &screen, const SavedTaskForce &taskForce) const {
+    const std::vector<WindowLayout::Placed> &strip = _taskForceStrip;
+    if (const image::Image *back = _assets.picture(_taskForceLayout.root().background))
+        image::blit(screen, *back, strip.front().x, strip.front().y);
+    std::vector<const SavedShip *> ships;
+    bool cloaks = false;
+    for (const int id : taskForce.shipIds)
+        if (const SavedShip *ship = _state.ship(id)) {
+            ships.push_back(ship);
+            if (const uint8_t *c = shipClass(ship->shipClass))
+                cloaks |= readLE32(c + kStealthOffset) >= kCloakingStealth;
+        }
+    for (const int32_t id : {kCloakButton, kRedeployButton, kOrdersButton}) {
+        const WindowLayout::Placed &b = *stripWidget(strip, id);
+        for (const auto &[role, file] : b.widget->pictures)
+            if (role == "normal")
+                if (const image::Image *img = id == kCloakButton && !cloaks ? _assets.dimmed(file, kDisabledBrightness)
+                                                                            : _assets.picture(file))
+                    image::blit(screen, *img, b.x, b.y);
+    }
+    // Its ships, each in a place of ?_ship.wdf's size: its picture, its
+    // crew's pips, and its hit points' bar, cut short as it's damaged
+    // (guessed: the one seen is whole).
+    const WindowLayout::Placed &area = *stripWidget(strip, kTaskForceShips);
+    const Widget &slot = _shipLayout.root();
+    const int columns = slot.w > 0 ? std::max(1, area.widget->w / slot.w) : 1;
+    for (size_t i = 0; i < ships.size(); ++i) {
+        const int sx = area.x + int(i) % columns * slot.w;
+        const int sy = area.y + int(i) / columns * slot.h;
+        if (sy + slot.h > area.y + area.widget->h)
+            break;
+        const uint8_t *c = shipClass(ships[i]->shipClass);
+        for (const Widget &w : slot.children) {
+            if (w.id == kShipIcon && c) {
+                const std::string model(reinterpret_cast<const char *>(c + kModelOffset),
+                                        strnlen(reinterpret_cast<const char *>(c + kModelOffset), kModelSize));
+                if (const image::Image *img = _assets.picture("i_" + model + "30.tga"))
+                    image::blit(screen, *img, sx + w.x, sy + w.y);
+            }
+            if (w.id == kShipPips) {
+                const int pips = std::clamp(ships[i]->experienceLevel + 1, 1, kMaxPips);
+                if (const image::Image *img =
+                        _assets.picture(std::string(1, _letter) + "_pips" + std::to_string(pips) + ".tga"))
+                    image::blit(screen, *img, sx + w.x, sy + w.y);
+            }
+            if (w.id == kShipHealth && c && !w.background.empty())
+                if (const image::Image *bar = _assets.picture(w.background)) {
+                    const int whole = int(readLE32(c + kHitPointsOffset));
+                    const int width = whole > 0 ? w.w * std::clamp(ships[i]->hull, 0, whole) / whole : w.w;
+                    blitClipped(screen, *bar, sx + w.x, sy + w.y, sx + w.x, sy + w.y, width, w.h);
+                }
+        }
+    }
+    const WindowLayout::Placed &text = *stripWidget(strip, kTaskForceText);
+    const Font *font = _assets.font(text.widget->fonts.empty() ? "" : text.widget->fonts[0].file);
+    if (!font)
+        return;
+    const auto number = [](double v) { return std::to_string(int(std::lround(v))); };
+    static const std::pair<int, const char *> kRangeWords[] = {
+        {lex::kShort, "Short"}, {lex::kMedium, "Medium"}, {lex::kLong, "Long"}};
+    const auto &range = kRangeWords[size_t(std::clamp(int(std::lround(taskForce.range)), 0, 2))];
+    // The scanner range shown is the one stored and 1: the colony ship's 0
+    // shows as 1 (guessed from that one).
+    const std::pair<std::string, std::pair<std::string, Color>> lines[] = {
+        {word(lex::kGalSpeed, "Gal. Speed"), {number(taskForce.speed), kFigureColor}},
+        {word(lex::kGalRange, "Gal. Range"), {word(range.first, range.second), kRangeWordColor}},
+        {word(lex::kScannerRange, "Scanner Range"), {std::to_string(taskForce.scanRange + 1), kFigureColor}},
+    };
+    const int right = text.x + text.widget->w - kFigureMargin;
+    for (size_t i = 0; i < std::size(lines); ++i) {
+        const int y = text.y + kTaskForceTextDy + int(i) * kStripLinePitch;
+        font->drawInColor(screen, text.x, y, upperAscii(lines[i].first), kLabelColor);
+        const std::string value = upperAscii(lines[i].second.first);
+        font->drawInColor(screen, right - font->measure(value), y, value, lines[i].second.second);
     }
 }
 
