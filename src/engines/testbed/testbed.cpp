@@ -160,11 +160,20 @@ private:
             _longest = std::max(_longest, ms);
             _intervalSum += ms;
             switch (testbed::intervalBucket(ms)) {
-            case 0: ++_fast; break;
-            case 1: ++_normal; break;
-            case 2: ++_slow; break;
-            case 3: ++_stall; break;
-            default: break;
+            case 0:
+                ++_fast;
+                break;
+            case 1:
+                ++_normal;
+                break;
+            case 2:
+                ++_slow;
+                break;
+            case 3:
+                ++_stall;
+                break;
+            default:
+                break;
             }
             const double gameMs = double(gameNow >= _lastGameFrame ? gameNow - _lastGameFrame : 0);
             _largestClockGap = std::max(_largestClockGap, ms - gameMs);
@@ -189,8 +198,9 @@ private:
             const AuxiliaryInputState *auxiliary[] = {&pad.pedals, &pad.shifter};
             for (int role = 0; role < 2; ++role) {
                 const auto &aux = *auxiliary[role];
-                observeController(player, role + 1, connected && aux.connected, aux.inputReady,
-                                  aux.deviceInstance, std::span<const float>(std::data(aux.axes), size_t(std::clamp(aux.axisCount, 0, 32))));
+                observeController(
+                    player, role + 1, connected && aux.connected, aux.inputReady, aux.deviceInstance,
+                    std::span<const float>(std::data(aux.axes), size_t(std::clamp(aux.axisCount, 0, 32))));
             }
         }
     }
@@ -202,9 +212,8 @@ private:
         const auto readiness = history.readyChanges;
         history.observe(connected, ready, instance, axes);
         if (changes != history.changes || readiness != history.readyChanges)
-            std::fprintf(stderr, "Testbed: player=%d role=%d connected=%d instance=%llu ready=%d\n", player + 1,
-                         role, int(history.connected), static_cast<unsigned long long>(history.instance),
-                         int(history.ready));
+            std::fprintf(stderr, "Testbed: player=%d role=%d connected=%d instance=%llu ready=%d\n", player + 1, role,
+                         int(history.connected), static_cast<unsigned long long>(history.instance), int(history.ready));
     }
 
     void observeEvent(const Event &ev) {
@@ -261,33 +270,29 @@ private:
         const auto audio = _audioFrames.load(std::memory_order_relaxed) - _audioStart;
         const double fps = _intervalSum > 0 ? 1000 * double(_intervals) / _intervalSum : 0;
         append("Testbed: report_begin version=1\n");
-        append(
-                     "Testbed: wall=%.3fs game=%.3fs frames=%llu fps=%.2f interval_ms min=%.3f max=%.3f "
-                     "audio_frames=%llu audio_rate=%d\n",
-                     wall, game, static_cast<unsigned long long>(_frames), fps, _shortest, _longest,
-                     static_cast<unsigned long long>(audio), _audioRate);
+        append("Testbed: wall=%.3fs game=%.3fs frames=%llu fps=%.2f interval_ms min=%.3f max=%.3f "
+               "audio_frames=%llu audio_rate=%d\n",
+               wall, game, static_cast<unsigned long long>(_frames), fps, _shortest, _longest,
+               static_cast<unsigned long long>(audio), _audioRate);
         append("Testbed: focus_lost=%u focus_gained=%u repeats=%u held_keys=%zu held_mouse=%zu removed=%u\n",
-                     _focusLost, _focusGained, _repeats, _heldKeys.size(), _heldMouse.size(), _removed);
+               _focusLost, _focusGained, _repeats, _heldKeys.size(), _heldMouse.size(), _removed);
+        append("Testbed: intervals_lt8=%u intervals_8_25=%u intervals_25_100=%u intervals_ge100=%u "
+               "largest_wall_game_gap_ms=%.3f\n",
+               _fast, _normal, _slow, _stall, _largestClockGap);
+        append("Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\n", _keyDown, _keyUp, _mouseDown, _mouseUp);
         append(
-                     "Testbed: intervals_lt8=%u intervals_8_25=%u intervals_25_100=%u intervals_ge100=%u "
-                     "largest_wall_game_gap_ms=%.3f\n",
-                     _fast, _normal, _slow, _stall, _largestClockGap);
-        append("Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\n", _keyDown, _keyUp,
-                     _mouseDown, _mouseUp);
-        append(
-                     "Testbed: pause_requests=%u completed=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\n",
-                     _pause.requests, _pause.completed, _pause.wallMs, static_cast<unsigned long long>(_pause.gameMs),
-                     static_cast<unsigned long long>(_pause.audioFrames), int(_pause.pending));
+            "Testbed: pause_requests=%u completed=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\n",
+            _pause.requests, _pause.completed, _pause.wallMs, static_cast<unsigned long long>(_pause.gameMs),
+            static_cast<unsigned long long>(_pause.audioFrames), int(_pause.pending));
         for (int player = 0; player < 2; ++player) {
             for (int role = 0; role < 3; ++role) {
                 const auto &history = _controllers[player][role];
-                append(
-                             "Testbed: player=%d role=%d connection_changes=%u readiness_changes=%u ready_samples=%u\n",
-                             player + 1, role, history.changes, history.readyChanges, history.samples);
+                append("Testbed: player=%d role=%d connection_changes=%u readiness_changes=%u ready_samples=%u\n",
+                       player + 1, role, history.changes, history.readyChanges, history.samples);
                 if (history.samples != 0) {
                     for (size_t i = 0; i < history.axisCount; ++i)
-                        append("Testbed: player=%d role=%d axis=%zu min=%.3f max=%.3f\n", player + 1,
-                                     role, i, history.minimum[i], history.maximum[i]);
+                        append("Testbed: player=%d role=%d axis=%zu min=%.3f max=%.3f\n", player + 1, role, i,
+                               history.minimum[i], history.maximum[i]);
                 }
             }
             GamepadState pad;
@@ -295,13 +300,11 @@ private:
                 append("Testbed: player=%d disconnected\n", player + 1);
                 continue;
             }
-            append(
-                         "Testbed: player=%d instance=%llu ready=%d wheel=%d force=%d buttons=%08x "
-                         "axes=%.3f,%.3f,%.3f,%.3f,%.3f,%.3f clutch=%.3f pedals=%d shifter=%d\n",
-                         player + 1, static_cast<unsigned long long>(pad.deviceInstance), int(pad.inputReady),
-                         int(pad.wheel), int(pad.forceFeedback), unsigned(pad.buttons), pad.axes[0], pad.axes[1],
-                         pad.axes[2], pad.axes[3], pad.axes[4], pad.axes[5], pad.clutch, int(pad.pedals.connected),
-                         int(pad.shifter.connected));
+            append("Testbed: player=%d instance=%llu ready=%d wheel=%d force=%d buttons=%08x "
+                   "axes=%.3f,%.3f,%.3f,%.3f,%.3f,%.3f clutch=%.3f pedals=%d shifter=%d\n",
+                   player + 1, static_cast<unsigned long long>(pad.deviceInstance), int(pad.inputReady), int(pad.wheel),
+                   int(pad.forceFeedback), unsigned(pad.buttons), pad.axes[0], pad.axes[1], pad.axes[2], pad.axes[3],
+                   pad.axes[4], pad.axes[5], pad.clutch, int(pad.pedals.connected), int(pad.shifter.connected));
             reportAuxiliary(append, player, "pedals", pad.pedals);
             reportAuxiliary(append, player, "shifter", pad.shifter);
         }
@@ -322,9 +325,8 @@ private:
     static void reportAuxiliary(auto &append, int player, const char *role, const AuxiliaryInputState &aux) {
         if (!aux.connected)
             return;
-        append("Testbed: player=%d role=%s instance=%llu ready=%d buttons=%08x axes=", player + 1,
-                     role, static_cast<unsigned long long>(aux.deviceInstance), int(aux.inputReady),
-                     unsigned(aux.buttons));
+        append("Testbed: player=%d role=%s instance=%llu ready=%d buttons=%08x axes=", player + 1, role,
+               static_cast<unsigned long long>(aux.deviceInstance), int(aux.inputReady), unsigned(aux.buttons));
         for (int i = 0; i < std::clamp(aux.axisCount, 0, 32); ++i)
             append("%s%.3f", i == 0 ? "" : ",", aux.axes[i]);
         append("\n");
