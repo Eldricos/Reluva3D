@@ -106,6 +106,25 @@ void testFramePacer(const fs::path &) {
     CHECK(supportedFps(361, 15, 360) == 0);
 }
 
+void testPacingSweep(const fs::path &) {
+    for (int fps = 15; fps <= 360; ++fps) {
+        FramePacer pacer;
+        uint64_t now = 1000000000ULL;
+        const uint64_t interval = (1000000000ULL + uint64_t(fps) - 1) / uint64_t(fps);
+        pacer.submitted(now);
+        for (unsigned frame = 0; frame < 120; ++frame) {
+            const uint64_t work = frame % 3 == 0 ? interval * 2 : interval / 2;
+            const auto delay = pacer.wait(now + work, fps);
+            CHECK(delay == (work < interval ? interval - work : 0));
+            now += work + delay;
+            pacer.submitted(now);
+            CHECK(pacer.wait(now, fps) == interval);
+        }
+        pacer.reset();
+        CHECK(pacer.wait(now, fps) == 0);
+    }
+}
+
 void testPauseGate(const fs::path &) {
     using namespace std::chrono_literals;
     x86::PauseGate gate;
@@ -573,6 +592,16 @@ void testLinks(const fs::path &tmp) {
     CHECK(maintenance::copyVerifiedInstall(source, tmp / "destination", cancel));
     CHECK(!fs::exists(tmp / "destination"));
     CHECK(fs::file_size(tmp / "outside") == 4);
+    const std::vector<uint8_t> bytes{1, 2, 3};
+    CHECK(!replaceSaveFile(source / "link", bytes));
+    CHECK(fs::is_symlink(fs::symlink_status(source / "link")));
+    CHECK(fs::file_size(tmp / "outside") == 4);
+    fs::create_symlink(tmp / "absent", source / "dangling", ec);
+    if (!ec) {
+        CHECK(!replaceSaveFile(source / "dangling", bytes));
+        CHECK(fs::is_symlink(fs::symlink_status(source / "dangling")));
+        CHECK(!fs::exists(tmp / "absent"));
+    }
 }
 
 void testRestoreWriteFailure(const fs::path &tmp) {
@@ -652,6 +681,7 @@ static const reluva::test::Suite
                {"verified copy", testCopy},
                {"pause clock intervals", testPauseClock},
                {"frame pacing and supported ranges", testFramePacer},
+               {"frame pacing sweep", testPacingSweep},
                {"compiled game metadata", testMetadata},
                {"responsive library geometry", testLibraryLayout},
                {"cooperative pause gate", testPauseGate},

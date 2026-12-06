@@ -1657,3 +1657,10 @@ resume and timing checks only after these shared checks are recorded.
 Keep the baseline unchanged for comparisons. Group reproducible fixes by
 subsystem and rerun affected tests before publishing a correction batch.
 No live retail, physical-device or native desktop results are recorded yet.
+
+Automated certification supplement: the shared pacing test sweeps every
+integer cap from 15 through 360 with alternating short and overdue frames,
+checking reset and submission boundaries. Save replacement tests exercise
+existing and dangling symbolic links when the platform permits creating
+links. These checks supplement C01 and C08; they do not certify live display
+pacing or native filesystem behavior on untested platforms.
