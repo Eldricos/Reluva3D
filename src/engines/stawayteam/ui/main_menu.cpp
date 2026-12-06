@@ -1013,9 +1013,14 @@ void MainMenu::moveOfficers() {
         if (!to)
             continue;
         // Those on the sender's map first, then the team's on the others.
+        // One already gone isn't moved again: every officer using Mission
+        // 02's turbolift panel sends those in the lift, the first sending
+        // them all, as the program's, moving them at once, would find none
+        // left there for the rest (0x574a50).
         std::vector<std::pair<MapScreen *, size_t>> going;
         for (int officer : r.officers)
-            going.emplace_back(sender, size_t(officer));
+            if (size_t(officer) < sender->officers().size() && sender->officers()[size_t(officer)].present)
+                going.emplace_back(sender, size_t(officer));
         if (r.everyMap)
             for (auto &[name, map] : _maps) {
                 if (map.get() == sender)

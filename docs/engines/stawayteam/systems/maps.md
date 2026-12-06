@@ -707,6 +707,12 @@ Mission 10's and 16's by one whole, and Mission 06's empty one and
 Mission 15's lists at the spawn points. `New Map Name` "$return" would
 send a part back where it last came from (`0x63e198`); no map has it.
 
+Reluva queues the action, not each part's move, so an officer it names
+who's already gone is left where they are: each officer using Mission
+02's turbolift panel sends those in the lift, and the program, moving
+them at the first, would find none left for the rest *(inferred)*. An
+officer chosen stays chosen, as a recording shows.
+
 Every map loaded is updated each frame, whether anyone's looking at it
 or not (`0x4f7420`, `0x4f0880`): the maps the team's left go on.
 
@@ -1591,7 +1597,15 @@ officer chosen, the host passing them to the player who joined; on that
 copy they're always played, never written.
 `CAddAIAction` gives its parts the AI, a trigger watched from then on;
 `CRemoveAIAction` takes away theirs of that class, stopping its triggers
-*(inferred)*. The actions run as the gadgets need them
+*(inferred)*. `CAddProcessAIAction` gives the officer its `Target` names
+its `Process AI` as a process of their own, what they were doing
+dropped: each clicking Mission 02's turbolift door walks into the lift,
+or out of it (all 32 in the maps give a `CGotoTargetsAI`, 30 of them to
+`$instigator`) *(inferred)*. A `CConditionalAction` tries a
+`CCheckCurSequenceAction`, whether a part `Target Name` names shows its
+`Animation`, case aside, an enemy "dead" once it's down (24 ask
+"closed", 15 "dead"), and a `CCheckTouchingAction`, whether its `Target`
+stands in the polygon `Target Polygon` names *(inferred)*. The actions run as the gadgets need them
 ([items.md](items.md#in-reluva)): a radius's action picks by Who To
 Affect, the officers too when it names Player or Team Member, its
 $instigator in its Touching Action the one it's on and the place it's

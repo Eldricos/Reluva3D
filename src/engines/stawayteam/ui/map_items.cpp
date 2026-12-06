@@ -686,10 +686,14 @@ bool MapScreen::runProcess(size_t officer, float seconds) {
     // CGotoTargetsAI's Target, "#1-4#" the first), and actions run, the
     // officer their instigator and the part $Trigger (inferred).
     Officer &o = _officers[officer];
+    // One a CAddProcessAIAction gave is its Process AI alone.
     const TextObject *list = o.taskProcess->object("Process Activity");
-    const auto steps = list ? list->items() : std::vector<const TextField *>{};
+    const auto steps = o.taskProcess->className == "CAddProcessAIAction"
+                           ? std::vector<const TextField *>{o.taskProcess->field("Process AI")}
+                       : list ? list->items()
+                              : std::vector<const TextField *>{};
     while (o.taskStep < steps.size()) {
-        const TextObject *step = steps[o.taskStep]->object.get();
+        const TextObject *step = steps[o.taskStep] ? steps[o.taskStep]->object.get() : nullptr;
         if (!step) {
             ++o.taskStep;
             continue;

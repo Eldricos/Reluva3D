@@ -4821,6 +4821,70 @@ void testCompany() {
     CHECK(screen.partState(3).active);
 }
 
+void testLift() {
+    // Ann in a lift's polygon, Bo outside it; the lift's door closed, a
+    // spot to walk to, a lamp.
+    const auto bytesOf = [](const std::string &s) { return std::vector<uint8_t>(s.begin(), s.end()); };
+    const std::string zax =
+        "CLayerSaveData\n{\nWidth=2000\nHeight=2000\nView Position=500.000000,300.000000\nTree List=CSortList2D\n{\n"
+        "Level Part=CFreeRangePoly\n{\nName=Lift\nPolygon=250, 250, 350, 250, 350, 350, 250, 350, 250, 250\n}\n"
+        "Level Part=CEntityBase\n{\nName=Lift Door\nCur Sequence=closed\n}\n"
+        "Level Part=CEntityBase\n{\nName=Spot 1\nPosition X=700\nPosition Y=300\n}\n"
+        "Level Part=CEntityBase\n{\nName=Lamp\nActive=0\n}\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=300\nPosition Y=300\n}\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 2\nPosition X=400\nPosition Y=300\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = bytesOf(zax);
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    TeamMember ann;
+    ann.firstName = "Ann";
+    TeamMember bo;
+    bo.firstName = "Bo";
+    GameOptions options;
+    MapScreen screen(data, rules, map, options, 0, {ann, bo});
+    const auto &officers = screen.officers();
+    const auto act = [&](const std::string &text, int instigator) {
+        TextObject action;
+        CHECK(!readTextObject(text, action));
+        screen.runAction(&action, instigator);
+    };
+    const size_t lamp = 3;
+    // Bo isn't in the lift; Ann is.
+    const std::string touching = "CConditionalAction\n{\nTry Action=CCheckTouchingAction\n{\nTarget=$instigator\n"
+                                 "Target Polygon=Lift\n}\nSucceed Action=CActivateAction\n{\nTarget Name=Lamp\n}\n}\n";
+    act(touching, 1);
+    CHECK(!screen.partState(lamp).active);
+    act(touching, 0);
+    CHECK(screen.partState(lamp).active);
+    // The door shows "closed", whatever the case it's asked in.
+    act("CConditionalAction\n{\nTry Action=CCheckCurSequenceAction\n{\nTarget Name=Lift Door\nAnimation=open\n}\n"
+        "Succeed Action=CDeactivateAction\n{\nTarget Name=Lamp\n}\n}\n",
+        0);
+    CHECK(screen.partState(lamp).active);
+    act("CConditionalAction\n{\nTry Action=CCheckCurSequenceAction\n{\nTarget Name=Lift Door\nAnimation=Closed\n}\n"
+        "Succeed Action=CDeactivateAction\n{\nTarget Name=Lamp\n}\n}\n",
+        0);
+    CHECK(!screen.partState(lamp).active);
+    // Bo given a walk of his own to the spot goes there; Ann stays.
+    // The process stays the action's, as a map's actions stay the map's.
+    TextObject walk;
+    CHECK(!readTextObject("CAddProcessAIAction\n{\nTarget=$instigator\nProcess AI=CGotoTargetsAI\n{\n"
+                          "Target=Spot #1-1#\n}\n}\n",
+                          walk));
+    screen.runAction(&walk, 1);
+    uint64_t now = 0;
+    while (now < 10000)
+        screen.update(now += 50);
+    CHECK(std::hypot(officers[1].x - 700.0f, officers[1].y - 300.0f) <= 4.0f &&
+          officers[1].task == MapScreen::Officer::Task::kNone);
+    CHECK(officers[0].x == 300.0f && officers[0].y == 300.0f);
+}
+
 void testBeams() {
     // Ann's phaser, a beam weapon, at a guard.
     const auto bytesOf = [](const std::string &s) { return std::vector<uint8_t>(s.begin(), s.end()); };
@@ -5338,6 +5402,7 @@ static const reluva::test::Suite
                {"states", [](const std::filesystem::path &) { testStates(); }},
                {"doors", [](const std::filesystem::path &) { testDoors(); }},
                {"company", [](const std::filesystem::path &) { testCompany(); }},
+               {"lift", [](const std::filesystem::path &) { testLift(); }},
                {"beams", [](const std::filesystem::path &) { testBeams(); }},
                {"water", [](const std::filesystem::path &) { testWater(); }},
                {"fractal", [](const std::filesystem::path &) { testFractal(); }},

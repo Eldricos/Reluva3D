@@ -253,8 +253,9 @@ void MapScreen::hold(int who, float seconds) {
 
 bool MapScreen::checkAction(const TextObject *attempt, int instigator, int trigger) {
     // What a CConditionalAction tries: whether a part's there, whether
-    // someone carries an item, whether a part's of a category; anything
-    // else counts as failing (inferred).
+    // someone carries an item, whether a part's of a category, shows a
+    // sequence or stands in a polygon; anything else counts as failing
+    // (inferred).
     if (!attempt)
         return false;
     const std::string &kind = attempt->className;
@@ -288,6 +289,33 @@ bool MapScreen::checkAction(const TextObject *attempt, int instigator, int trigg
         const int who = whoNamed(readText(attempt, "Who To Check"), instigator, trigger);
         return who >= 0 && size_t(who) < _officers.size() &&
                lower(_team[_officers[size_t(who)].member].field) == lower(readText(attempt, "Class"));
+    }
+    if (kind == "CCheckCurSequenceAction") {
+        // A part showing its Animation: a turbolift's door "closed" before
+        // its panel moves the team; an enemy "dead" once it's down.
+        const std::string wanted = lower(readText(attempt, "Animation"));
+        for (size_t part : partsNamed(readText(attempt, "Target Name"), trigger)) {
+            if (const auto enemy = _enemyOfPart.find(part); enemy != _enemyOfPart.end()) {
+                if (wanted == "dead" && !_enemies[enemy->second].alive())
+                    return true;
+                continue;
+            }
+            if (lower(_map.parts[part].sequence) == wanted)
+                return true;
+        }
+        return false;
+    }
+    if (kind == "CCheckTouchingAction") {
+        // Whether its Target stands in the polygon: those in a turbolift
+        // clicking its door walk out, the others in.
+        float x = 0.0f;
+        float y = 0.0f;
+        if (!placeNamed(readText(attempt, "Target"), instigator, trigger, x, y))
+            return false;
+        for (size_t part : partsNamed(readText(attempt, "Target Polygon"), trigger))
+            if (_map.parts[part].polygon.size() >= 3 && inside(_map.parts[part].polygon, x, y))
+                return true;
+        return false;
     }
     if (kind == "CCheckCategoryAction") {
         const std::string wanted = readText(attempt, "Category to Check");
@@ -356,6 +384,24 @@ bool MapScreen::runGadgetAction(const TextObject *action, int instigator, int tr
         if (task && (task->className == "CWaitAI" || task->className == "CDoNothingAI"))
             hold(whoNamed(readText(action, "Target"), instigator, trigger),
                  task->className == "CWaitAI" ? number(task, "Time To Wait") : kHeldForever);
+    } else if (kind == "CAddProcessAIAction") {
+        // Its Process AI given its Target as a process of its own, their
+        // task till then left: each officer clicking a turbolift's door
+        // walks into the lift, to a spot of their own (inferred: all 32 in
+        // the maps give a CGotoTargetsAI, 30 of them to the instigator).
+        const int who = whoNamed(readText(action, "Target"), instigator, trigger);
+        if (who >= 0 && size_t(who) < _officers.size() && action->object("Process AI")) {
+            Officer &o = _officers[size_t(who)];
+            o.task = Officer::Task::kProcess;
+            o.taskPart = trigger;
+            o.taskX = o.x;
+            o.taskY = o.y;
+            o.taskProcess = action;
+            o.taskStep = 0;
+            o.targetStep = -1;
+            o.attacking = -1;
+            o.path.clear();
+        }
     } else if (kind == "CSendAIDoneMessage") {
         // Ends a task it's held to.
         const int who = whoNamed(readText(action, "Target"), instigator, trigger);
