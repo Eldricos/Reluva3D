@@ -370,6 +370,29 @@ void testUnicodeFolderMetadata(const std::filesystem::path &tmp) {
     CHECK(registry.records().front().metadata.displayName == expected);
 }
 
+void testRegisteredAncestorReplacement(const std::filesystem::path &tmp) {
+    const auto parent = tmp / "Parent";
+    const auto folder = parent / "Copy";
+    std::filesystem::create_directories(folder);
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string id;
+    CHECK(!registry.registerFolder("game", folder, "", id));
+    std::filesystem::rename(parent, tmp / "Moved");
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(tmp / "Moved", parent, ec);
+    if (ec)
+        return; // Some Windows test accounts cannot create directory links.
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    if (rows.size() != 1) {
+        CHECK(rows.size() == 1);
+        return;
+    }
+    CHECK(rows.front().folderState == LocalModFolderState::kUnsafe);
+    CHECK(!rows.front().metadataUsable);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
@@ -381,4 +404,5 @@ static const reluva::test::Suite kSuite("common.unit.mod_catalog", {
                                                                        {"registered storage protection", testRegisteredStorage},
                                                                        {"native classification", testNativeClassification},
                                                                        {"Unicode folder metadata", testUnicodeFolderMetadata},
+                                                                       {"registered ancestor replacement", testRegisteredAncestorReplacement},
                                                                    });

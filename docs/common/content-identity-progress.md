@@ -2605,6 +2605,17 @@ regression to error and oversized hint refusal, and add Unicode folder
 metadata refresh coverage. These are targeted corrections, not proof
 of full Unicode filesystem alias equivalence. CI remains unverified.
 
+### R2 consolidated review: ancestor and resource spelling checks
+
+Registered folder observations now inspect existing ancestors for
+non-directory or linked entries before sampling the leaf identity.
+Discovery validates UTF-8 folder and relative resource spelling and
+uses generic_u8string for resource names. Registered unsafe folder
+names retain diagnostic rows. A conditional directory symlink fixture
+covers replacement of a registered ancestor. This is sampled evidence,
+not a concurrent mutation sandbox or full Unicode alias detection.
+The latest CI runs were queued; no build result is available.
+
 ## Sources and checks
 
 **Confidence:** published (repository source and CI logs).

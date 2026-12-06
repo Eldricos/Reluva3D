@@ -196,8 +196,9 @@ Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhaust
             return Error::fail("Unsupported entry: " + it->path().string());
         if (std::filesystem::is_regular_file(status) && !plainContentFile(it->path(), status))
             return Error::fail("Unsafe linked mod file: " + it->path().string());
-        const auto relative = it->path().lexically_relative(mod.folder).generic_string();
-        if (!validContentName(relative) || relative.find('\\') != std::string::npos)
+        const auto relativeBytes = it->path().lexically_relative(mod.folder).generic_u8string();
+        const std::string relative(relativeBytes.begin(), relativeBytes.end());
+        if (!validManifestUtf8(relative) || !validContentName(relative) || relative.find('\\') != std::string::npos)
             return Error::fail("Unsafe mod entry: " + relative);
         const auto name = normalizeArchiveName(relative);
         if (!names.insert(name).second)
@@ -260,7 +261,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
         mod.name = utf8FolderName(mod.folder);
         if (mod.name.starts_with("."))
             continue;
-        if (!validContentName(mod.name) || mod.name.find('\\') != std::string::npos)
+        if (!validManifestUtf8(mod.name) || !validContentName(mod.name) || mod.name.find('\\') != std::string::npos)
             return Error::fail("Unsafe mod folder name: " + mod.name);
         if (!folders.insert(fs::toLower(mod.name)).second)
             return Error::fail("Case collision in mod folders: " + mod.name);
@@ -309,6 +310,12 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
             ModInfo observed;
             observed.folder = record.folder;
             observed.name = utf8FolderName(record.folder);
+            if (!validManifestUtf8(observed.name) || !validContentName(observed.name) ||
+                observed.name.find('\\') != std::string::npos) {
+                row.diagnostic = "Unsafe registered mod folder name";
+                next.push_back(std::move(row));
+                continue;
+            }
             bool exhausted = false;
             if (Error e = inspectFolder(observed, remaining, limits.depth, exhausted, row.manifestPresent)) {
                 if (exhausted)
