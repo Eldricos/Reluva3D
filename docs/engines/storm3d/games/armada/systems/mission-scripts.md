@@ -295,8 +295,11 @@ for what they take from Armada.exe.
 - **The other missions' calls** (`play/campaign_calls.cpp`), from the
   notes on the program's code *(from the code)* unless marked:
   - **players:** `SetTeamCrew`, `AddCrew`, `SetOfficers`, `AddOfficers`
-    (to the officers' limit) and `AddDilithium` set or add to a player's
-    counters and give back the new value; `SetRelation(player, other,
+    and `AddDilithium` set or add to a player's counters and give back
+    the new value. The officers' counter is of those free, the limit less
+    those in use (the player's record read back so, 0x446640), set up to
+    the limit (0x437b70): Finale 6's `SetOfficers` 500, as the fleet
+    comes through, leaves its player all 500 free; `SetRelation(player, other,
     stance)` sets one side's stance, 0 enemy, 1 neutral, 2 ally. A
     unit takes another for an enemy by its own player's stance alone
     (0x46a2d0, 0x446ae0), and for an ally only if both stances are ally

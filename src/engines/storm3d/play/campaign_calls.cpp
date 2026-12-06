@@ -343,9 +343,15 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         Hud::Resources *bank = bankOf(args.integer(0));
         if (!bank)
             return bitsOf(0);
+        // The program's counter is of those still free, the limit less those
+        // in use, and it's that the scripts set and add to, up to the limit
+        // (0x437b70; the player's record read back so, 0x446640). Finale
+        // 6's 500 frees its player's every officer.
         const int n = int(args.real(1));
-        bank->officers = std::min(name == "AddOfficers" ? bank->officers + n : n, bank->maxOfficers);
-        return bitsOf(float(bank->officers));
+        const int free =
+            std::clamp(name == "AddOfficers" ? bank->maxOfficers - bank->officers + n : n, 0, bank->maxOfficers);
+        bank->officers = bank->maxOfficers - free;
+        return bitsOf(float(free));
     }
     if (name == "AddDilithium") {
         Hud::Resources *bank = bankOf(args.integer(0));
