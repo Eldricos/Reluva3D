@@ -26,6 +26,7 @@ constexpr uint32_t kSlower = 'a';
 constexpr uint32_t kFire = 'z';
 constexpr uint32_t kNearestEnemy = '`';
 constexpr uint32_t kNextTarget = 't';
+constexpr uint32_t kDeselect = '\\'; // DeSelect in the game's bindings.ini
 constexpr uint32_t kTransporters = 'n';
 constexpr uint32_t kTractor = 'j';
 // On the transporters' panel: the first icon under BEAM OUT, and ENERGIZE
@@ -63,7 +64,11 @@ constexpr uint64_t kHelmSettle = 30;
 // range; the asteroids lie 100 apart); ways are tried kCourseStep degrees
 // apart, nearest the one wanted first. Within kArrived of the ship to
 // approach, it fights as usual.
+// Anything bigger than kObstacle, a planet, blocks a way as an asteroid
+// does, kClearance beyond its radius: the helm's follow and an approach
+// to range 30 flew a battleship into Organia (radius 150).
 constexpr float kClearance = 70.0f;
+constexpr float kObstacle = 50.0f;
 constexpr float kLookAhead = 250.0f;
 constexpr float kCourseStep = 15.0f;
 constexpr float kArrived = 30.0f;
@@ -390,9 +395,9 @@ float Pilot::clearCourse(const Battle::Object &player, const std::vector<Battle:
             const float ry = rock.y - player.y;
             // Only what lies ahead along the way blocks it: a rock beside or behind is being left.
             const float along = rx * dx + ry * dy;
-            if (along <= 0 || along > kLookAhead + kClearance)
+            if (along <= 0 || along > kLookAhead + kClearance + rock.radius)
                 continue;
-            if (std::fabs(rx * dy - ry * dx) < kClearance)
+            if (std::fabs(rx * dy - ry * dx) < kClearance + rock.radius)
                 return false;
         }
         return true;
@@ -411,6 +416,15 @@ void Pilot::head(uint64_t frame, float bearing, std::vector<Action> &out) {
     if (std::fabs(bearing) < kOnCourse || frame < _nextHelm)
         return;
     _nextHelm = frame + kHelmSettle;
+    // Dead astern the bearing flips side as the ship yaws, and clicks each
+    // way in turn held it on course away from J'Accuse's Organia: it keeps
+    // the side it chose until the way is ahead.
+    if (std::fabs(bearing) <= kHelmArc)
+        _helmSide = 0;
+    else if (_helmSide == 0)
+        _helmSide = bearing > 0 ? 1 : -1;
+    else
+        bearing = float(_helmSide) * std::fabs(bearing);
     const float a = std::clamp(bearing, -kHelmArc, kHelmArc) / 57.29578f;
     out.push_back(click(kShipX + int(std::lround(kHelmReach * std::sin(a))),
                         kShipY - int(std::lround(kHelmReach * std::cos(a)))));
@@ -419,6 +433,14 @@ void Pilot::head(uint64_t frame, float bearing, std::vector<Action> &out) {
 float Pilot::travel(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &asteroids,
                     float bearing, std::vector<Action> &out) {
     const float course = clearCourse(player, asteroids, bearing);
+    // A target held turns the camera toward it, and the clicks would be reckoned from the wrong view.
+    if (player.target >= 0) {
+        if (frame >= _nextSelect) {
+            _nextSelect = frame + kSelectSettle;
+            out.push_back(press(kDeselect));
+        }
+        return course;
+    }
     head(frame, course, out);
     if (std::fabs(player.speed - player.maxSpeed) > 0.5f && frame >= _nextSpeed) {
         _nextSpeed = frame + kSpeedSettle;
@@ -638,10 +660,13 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     std::vector<Battle::Object> ships;
     std::vector<Battle::Object> asteroids;
     std::vector<Battle::Object> edges;
+    // Planets are the game's ships (Organia is), and lie in the way as asteroids do.
     for (const Battle::Object &o : _battle.objects())
-        if (o.ship)
+        if (o.ship) {
             ships.push_back(o);
-        else if (o.asteroid)
+            if (o.radius > kObstacle)
+                asteroids.push_back(o);
+        } else if (o.asteroid)
             asteroids.push_back(o);
         else if (o.edge)
             edges.push_back(o);
@@ -682,7 +707,12 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         return escorting(frame, *player, ships);
     if (!_board.empty())
         return boarding(frame, *player, ships, asteroids);
-    if (!_approach.empty() && !_arrived)
+    // The ships to attack come first: J'Accuse's Organia can't be reached till its jammers are gone.
+    const bool attacking = std::any_of(_attack.begin(), _attack.end(), [&](const std::string &name) {
+        const Battle::Object *o = named(ships, name);
+        return o && o->health > 0;
+    });
+    if (!_approach.empty() && !_arrived && !attacking)
         return approaching(frame, *player, ships, asteroids);
     if (!_capture.empty())
         return capturing(frame, *player, ships, edges);
@@ -692,6 +722,28 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     // The game's own "nearest enemy" picks the target: again when the one
     // held isn't hostile, or another has come much nearer.
     const std::set<int> foes = hostiles(ships, playerId);
+    for (const std::string &name : _attack)
+        if (const Battle::Object *o = named(ships, name); o && o->health > 0) {
+            const float range = Battle::range(*player, *o);
+            if (range >= kArrived && o->id != _attacking) {
+                // Flown to round what's in the way, as an approach is: the helm's follow would cross a planet.
+                if (passing(frame, *player, asteroids, out))
+                    return out;
+                const float bearing = bearingOf(*player, *o);
+                const float course = travel(frame, *player, asteroids, bearing, out);
+                char line[200];
+                std::snprintf(line, sizeof line,
+                              "pilot: health %.2f, going to attack %d at range %.1f bearing %.0f, steering %.0f",
+                              double(player->health), o->id, double(range), double(bearing), double(course));
+                if (_lastNote != line)
+                    _note = _lastNote = line;
+                return out;
+            }
+            _attacking = o->id;
+            if (aim(frame, *player, *o, out))
+                return out;
+            return fight(frame, *player, *o, foes.size());
+        }
     const bool held = foes.count(player->target) != 0;
     const Battle::Object *target = nullptr;
     const Battle::Object *nearest = nullptr;

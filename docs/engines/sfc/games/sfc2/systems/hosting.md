@@ -900,6 +900,38 @@ lines (each script carries every empire's) give the orders:
   78,300, the ship unhurt: "Astounding Victory.
   Congratulations, Commander. You've shut down the drug operation", 300
   prestige at 8:08, 16,726 after *(confirmed)*.
+- **J'Accuse** (`Uni_5Accuse`): offered after Poison's DONE, a move
+  up one hex (MISSIONS, then ACCEPT). Its goal, from its text: with an
+  allied cruiser (a Romulan, R-KHK, in the run won), get through the
+  ISC blockade, remove the jamming devices and talk to the Organians;
+  destroying the ISC fleet is a secondary goal. The player starts at
+  (-1,600, 1,200), Organia (relation 3, flags 0xb) is at (1,500, -500)
+  with ISC defense platforms (DefSat, neutral, relation 5) at
+  (1,500, 0) and (1,500, -1,000), ISC destroyers about, and a field of
+  objects between, x -300 to 300 *(seen, not traced)*. The script's
+  lines: reached with the jammers up, "No response from the planet ...
+  Transmissions are being jammed"; with both gone, "Jamming field
+  destroyed ... We can now contact Organia"; then the ISC demand that
+  the two allies fight, which the ally gives in to unless talked round
+  *(from the code)*.
+- What was seen there *(seen, not traced)*: firing on a platform turns
+  the ISC destroyers hostile ("6 hostile" at once); with the jammers
+  gone and the pilot fighting on, the ally turned on the ship too and
+  it was lost each time, the debriefing "Defeat ... we haven't exposed
+  the ISC to them". Coming within 30 of Organia's middle did nothing;
+  flying round it the ship rammed it until the pilot read how far
+  things reach (+0x2c). Won with the deep scanners on (I) and the pilot
+  attacking the platforms by (-900, -900) (`-attack DefSat`, `-via`),
+  then approaching Organia (`-approach`); at range 31 the pilot was
+  stopped, Organia targeted (`-target`) and hailed from the
+  communications panel ((183, 114), then Hail (85, 212)): "Organian:
+  We understand you are distressed", the player's accusation and the
+  Organians' answer, "Mission complete", the ISC's hail, and the
+  session closed by itself. "Astounding Victory! Congratulations on
+  getting through to the Organians", 300 prestige at 17:29, no ship
+  lost, 17,876 after, and the player promoted to Captain with 250
+  bonus prestige *(confirmed)*. The record after DONE names
+  `Uni_6Immunity` next.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's

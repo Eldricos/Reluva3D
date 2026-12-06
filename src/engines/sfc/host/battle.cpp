@@ -84,6 +84,8 @@ Battle::Object Battle::object(int id) const {
     o.ship = o.kind == kShipKind;
     o.asteroid = o.kind == kAsteroidKind;
     o.edge = o.kind == kEdgeKind;
+    if (!o.asteroid)
+        o.radius = readFloat(a + 0x2c);
     if (o.ship) {
         for (uint32_t i = 0; i < 32; ++i) {
             const char ch = char(_cpu.read8(a + 0x13c + i));

@@ -59,7 +59,14 @@ public:
      * way, steering by clicks on the view; then fights as usual.
      */
     void approach(const std::string &ship) { _approach = ship; }
-    /** Flies by this place, in the world's units, on the way to the ship to approach or board. */
+    /**
+     * Fights the ships of this name first, one after another, though the
+     * game doesn't count them enemies: a neutral the mission needs gone
+     * (J'Accuse's jamming platforms). Flies to each round what's in the
+     * way, as an approach does, then fights it; then fights as usual.
+     */
+    void attack(const std::string &ship) { _attack.push_back(ship); }
+    /** Flies by this place, in the world's units, on the way to the ship to approach, board or attack. */
     void via(float x, float y) { _via = {x, y}; }
     /**
      * Approaches the ship of this name and holds it with the tractor beam,
@@ -151,9 +158,12 @@ private:
     float _alertCharge = 0;   ///< the phasers' lowest charge since the last look
     bool _alertFirst = false; ///< the next look is the first, after the press
     uint64_t _nextHelm = 0;
+    int _helmSide = 0; ///< the side a turn from astern was begun: 1 right, -1 left, 0 none
     std::string _approach;
     std::optional<std::pair<float, float>> _via; ///< the place to pass first, till passed
     bool _arrived = false;                       ///< it has come up to the ship to approach
+    std::vector<std::string> _attack;            ///< the ships to fight first, whatever their side
+    int _attacking = -1;                         ///< the one of them come up to and fought
     std::string _capture;
     bool _tractored = false; ///< J and ENGAGE pressed on the ship to capture
     uint64_t _towFrom = 0;   ///< the frame the tow's turning begins

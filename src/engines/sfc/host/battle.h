@@ -36,6 +36,12 @@ public:
         bool asteroid = false; ///< of the asteroids' class (0x71acf8, tEntityAsteroid)
         /** Of the map's edges' class (0x71b664, tEntity_Astral_Edge_O_Space): two, at opposite corners. */
         bool edge = false;
+        /**
+         * +0x2c, read for all but asteroids: how far it reaches from where it
+         * is, in the world's units, as seen (150 a planet, 11.8 a defense
+         * satellite, 3.9 a destroyer).
+         */
+        float radius = 0;
         std::string name; ///< +0x13c, a ship's: "USS Berlin", "Organia"
         /**
          * Its systems' state, from the object at +0xac8 (the fields as the

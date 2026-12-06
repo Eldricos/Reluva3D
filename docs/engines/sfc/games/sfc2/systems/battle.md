@@ -32,6 +32,7 @@ battle is kept and how the pilot plays it.
   | +0x18 | Flags: bit 0 set on what moves, 3 on ships, 0xb on Organia *(seen, not traced)* |
   | +0x1c | Its own number |
   | +0x28 | The number of the object it has targeted, -1 for none; the player's own is the HUD's target, changed by the targeting keys *(seen, not traced)* |
+  | +0x2c | How far it reaches from where it is, a float in the world's units: 150 on J'Accuse's Organia, 11.8 a defense platform, 3.9 a destroyer *(seen, not traced)* |
   | +0x34, +0x38, +0x3c | Where it is (floats), as 0x4221ab takes it *(from the code)*; +0x40 on, where it was a moment before *(seen, not traced)* |
   | +0x60 | Its slot among the mission's teams, as 0x4a7b2c takes it *(from the code)* |
   | +0x98, +0xa0 | The way it faces, a unit vector in the plane, the way it moves *(seen, not traced)* |
@@ -130,8 +131,27 @@ frame left the speed at 1):
   within 5 degrees). The way it takes is the nearest to the ship's
   bearing, in steps of 15 degrees, along which no asteroid comes within
   70 for 250 ahead (the world's units; Nor Iron Bars A Cage's lie 100
-  apart). Told a place to pass (`-via x y`, in the world's units), it
-  flies there first, to within 30.
+  apart), nor anything else reaching more than 50 (+0x2c) within 70 of
+  its edge: J'Accuse's ship rammed Organia, approaching the planet and
+  following a platform past it, until it went round. With the way dead
+  astern the bearing changes side as the ship yaws, and clicking each
+  way in turn held it on course away from Organia and out of the system;
+  so it keeps turning the side it began until the way is within 90
+  degrees. A target held turns the camera, so it first presses DeSelect
+  (`\`, `bindings.ini`) and clicks once nothing is targeted. Told a place
+  to pass (`-via x y`, in the world's units), it flies there first, to
+  within 30.
+- Told to attack ships (`-attack`, each name in turn), it fights those
+  first, whichever side the game counts them on, picking each with T
+  until it's the target: J'Accuse's jamming platforms are neutral
+  (relation 5), so the game's nearest enemy never picks them, and after
+  an approach to one the pilot found nothing to fight and flew on out of
+  the system ("We have left the system") *(confirmed)*. It flies to each
+  as an approach does, by the place to pass if one is given, and T-picks
+  it within range 30; from far off T didn't reach it. Once none of that
+  name is left whole it approaches the ship to approach, if one is
+  given (Organia, reached once its jammers are gone), and otherwise
+  fights as usual.
 - Told to capture a ship (`-capture`), it approaches it the same way,
   then targets and follows it, closing as an escort closes (at its
   speed, 0.5 more for each unit of range beyond 3), and within range 3
@@ -300,7 +320,8 @@ I-POLs.
   for a hail); `-approach <name>` sends it
   to that ship first ("pilot: health 1.00,
   approaching 1030 at range 158.1 bearing -35, steering -20, speed
-  0.0"); `-capture <name>` to capture it ("pilot: health 0.77, capturing
+  0.0"); `-attack <name>`, given once for each name, to fight those
+  first though they aren't enemies; `-capture <name>` to capture it ("pilot: health 0.77, capturing
   1030 (health 1.00) at range 2.4, tractored, at 626 617, turning 0",
   where it is on the map, and ROTATE held: 1 right, -1 left, 0 not);
   `-board <name>`, given once for each ship, to board them in turn,

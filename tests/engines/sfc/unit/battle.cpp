@@ -250,6 +250,15 @@ void testClearCourse() {
     aside.y = 200.0f;
     CHECK(sfc::Pilot::clearCourse(me, {aside}, 0.0f) == 0.0f);
     CHECK(sfc::Pilot::clearCourse(me, {}, 40.0f) == 40.0f);
+    // A planet 400 ahead and 200 aside, its radius 150, blocks the way an
+    // asteroid there leaves clear.
+    sfc::Battle::Object planet = aside;
+    planet.asteroid = false;
+    planet.ship = true;
+    planet.x = 400.0f;
+    CHECK(sfc::Pilot::clearCourse(me, {planet}, 0.0f) == 0.0f);
+    planet.radius = 150.0f;
+    CHECK(sfc::Pilot::clearCourse(me, {planet}, 0.0f) != 0.0f);
 }
 
 // A capture follows the ship named and engages the tractor beam (J, then
@@ -304,14 +313,23 @@ void testBoard() {
     near.board("ISC Tr #1");
     near.board("ISC Tr #2");
     CHECK(sent(fly(near, 200)) == std::make_pair(1, 1));
-    // With a place to pass first, it steers for that, nothing targeted yet.
+    // With a place to pass first, it steers for that by clicks, nothing
+    // targeted: a target held is let go first (DeSelect, \), no click till then.
     sfc::Pilot round(f.cpu);
     round.board("ISC Tr #1");
     round.via(0.0f, 3000.0f);
-    const auto steering = fly(round, 200);
+    const auto letGo = fly(round, 200);
+    CHECK(pressed(letGo, '\\') && std::none_of(letGo.begin(), letGo.end(), [](const auto &a) { return a.key == 0; }));
+    const uint32_t me = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
+    f.cpu.write32(me + 0x28, 0xffffffff);
+    sfc::Pilot round2(f.cpu);
+    round2.board("ISC Tr #1");
+    round2.via(0.0f, 3000.0f);
+    const auto steering = fly(round2, 200);
     CHECK(sent(steering) == std::make_pair(0, 0));
     CHECK(std::none_of(steering.begin(), steering.end(), [](const auto &a) { return a.key == 't'; }));
     CHECK(std::any_of(steering.begin(), steering.end(), [](const auto &a) { return a.key == 0; }));
+    f.cpu.write32(me + 0x28, 1026);
     // Its shield up, the marines sent again 600 frames on; told to unshield
     // it, fired on instead, and none sent while the shield holds.
     const int up[6] = {9 * 128, 9 * 128, 9 * 128, 9 * 128, 9 * 128, 9 * 128};
@@ -340,6 +358,99 @@ void testBoard() {
     // Taken and gone: the second isn't there, so it fights on.
     f.cpu.write32(kWorld + 0x30 + 4 * 1026, 0);
     CHECK(sent(fly(near, 400)) == std::make_pair(0, 0));
+}
+
+// A ship to attack is flown to, picked with T and fought though the game
+// counts it neutral (the delegate, relation 5), before the enemy targeted;
+// with none of that name left, the enemy is fought.
+void testAttack() {
+    Fixture f;
+    const uint32_t neutral = f.cpu.read32(kWorld + 0x30 + 4 * 1025);
+    for (uint32_t i = 0; i < 7; ++i)
+        f.cpu.write8(neutral + 0x13c + i, uint8_t("DefSat"[i]));
+    const uint32_t me = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
+    // Far off and to one side, it's flown to by clicks, nothing targeted: the enemy held is let go.
+    sfc::Pilot far(f.cpu);
+    far.attack("DefSat");
+    const auto letGo = fly(far, 200);
+    CHECK(pressed(letGo, '\\') && !pressed(letGo, 't') && !pressed(letGo, 'z'));
+    f.cpu.write32(me + 0x28, 0xffffffff);
+    writeFloat(f.cpu, neutral + 0x38, 300.0f);
+    sfc::Pilot going(f.cpu);
+    going.attack("DefSat");
+    const auto steering = fly(going, 200);
+    CHECK(std::any_of(steering.begin(), steering.end(), [](const auto &a) { return a.key == 0; }));
+    CHECK(!pressed(steering, 't') && !pressed(steering, 'z'));
+    // Come up to, it's picked with T, and once targeted fought.
+    writeFloat(f.cpu, neutral + 0x34, 4.0f);
+    writeFloat(f.cpu, neutral + 0x38, 0.0f);
+    sfc::Pilot near(f.cpu);
+    near.attack("DefSat");
+    const auto picking = fly(near, 200);
+    CHECK(pressed(picking, 't') && !pressed(picking, 'z'));
+    f.cpu.write32(me + 0x28, 1025);
+    CHECK(pressed(fly(near, 200), 'z'));
+    // None of that name left, the enemy is fought.
+    f.cpu.write32(kWorld + 0x30 + 4 * 1025, 0);
+    f.cpu.write32(me + 0x28, 1026);
+    const uint32_t enemy = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    writeFloat(f.cpu, enemy + 0x34, 4.0f);
+    writeFloat(f.cpu, enemy + 0x38, -3.0f);
+    sfc::Pilot after(f.cpu);
+    after.attack("DefSat");
+    const auto onward = fly(after, 200);
+    CHECK(!pressed(onward, 't') && pressed(onward, 'z'));
+}
+
+// The ship to approach waits while a ship to attack is left whole: picked
+// with T near, not flown to.
+void testAttackFirst() {
+    Fixture f;
+    const uint32_t neutral = f.cpu.read32(kWorld + 0x30 + 4 * 1025);
+    for (uint32_t i = 0; i < 7; ++i)
+        f.cpu.write8(neutral + 0x13c + i, uint8_t("DefSat"[i]));
+    writeFloat(f.cpu, neutral + 0x34, 4.0f);
+    const uint32_t planet = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    for (uint32_t i = 0; i < 8; ++i)
+        f.cpu.write8(planet + 0x13c + i, uint8_t("Organia"[i]));
+    writeFloat(f.cpu, planet + 0x34, -300.0f);
+    f.cpu.write32(f.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 0xffffffff);
+    sfc::Pilot pilot(f.cpu);
+    pilot.attack("DefSat");
+    pilot.approach("Organia");
+    const auto got = fly(pilot, 200);
+    CHECK(pressed(got, 't'));
+    CHECK(std::none_of(got.begin(), got.end(), [](const auto &a) { return a.key == 0; }));
+}
+
+// With the way dead astern, the turn keeps the side it began though the
+// bearing changes side as the ship yaws.
+void testTurnAstern() {
+    Fixture f;
+    const uint32_t planet = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    for (uint32_t i = 0; i < 8; ++i)
+        f.cpu.write8(planet + 0x13c + i, uint8_t("Organia"[i]));
+    writeFloat(f.cpu, planet + 0x34, -300.0f);
+    writeFloat(f.cpu, planet + 0x38, 5.0f);
+    f.cpu.write32(f.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 0xffffffff);
+    const auto side = [](const std::vector<sfc::Pilot::Action> &actions) {
+        int right = 0;
+        int left = 0;
+        for (const auto &a : actions)
+            if (a.key == 0) {
+                right += a.x > 500;
+                left += a.x < 500;
+            }
+        return std::make_pair(right, left);
+    };
+    sfc::Pilot pilot(f.cpu);
+    pilot.approach("Organia");
+    const auto first = side(fly(pilot, 40));
+    CHECK((first.first > 0) != (first.second > 0));
+    writeFloat(f.cpu, planet + 0x38, -5.0f);
+    const auto then = side(fly(pilot, 200));
+    CHECK(then.first + then.second > 0);
+    CHECK(first.first ? then.second == 0 : then.first == 0);
 }
 
 // A tow is turned toward the map's nearest side by ROTATE: with the map's
@@ -428,6 +539,9 @@ static const reluva::test::Suite
                                   {"capture", [](const std::filesystem::path &) { testCapture(); }},
                                   {"tow", [](const std::filesystem::path &) { testTow(); }},
                                   {"board", [](const std::filesystem::path &) { testBoard(); }},
+                                  {"attack", [](const std::filesystem::path &) { testAttack(); }},
+                                  {"attack first", [](const std::filesystem::path &) { testAttackFirst(); }},
+                                  {"turn astern", [](const std::filesystem::path &) { testTurnAstern(); }},
                                   {"red alert again", [](const std::filesystem::path &) { testRedAlertAgain(); }},
                                   {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
                               });
