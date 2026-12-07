@@ -267,6 +267,8 @@ Error backupGame(const Config &config, const std::string &target, const fs::path
         return failure("Choose an existing backup parent folder", destination, ec);
     if (containsPath(saveRoot, destination))
         return Error::fail("Choose a folder outside Reluva's saves");
+    if (config.get(target, "engine").empty() || config.get(target, "gameid").empty())
+        return Error::fail("Game identity is incomplete");
     const auto folder = uniqueChild(destination, "reluva-" + target + "-");
     if (!fs::create_directory(folder, ec))
         return failure("Cannot create backup", folder, ec);
@@ -304,6 +306,8 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
     if (Error err = readRecord(source / "backup.ini", record))
         return err;
     const auto format = record.get("backup", "format");
+    if (config.get(target, "engine").empty() || config.get(target, "gameid").empty())
+        return Error::fail("Game identity is incomplete");
     if ((format != "reluva-game-backup-1" && format != "reluva-game-backup-2") ||
         record.get("backup", "engine") != config.get(target, "engine") ||
         record.get("backup", "gameid") != config.get(target, "gameid"))
@@ -311,9 +315,6 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
     std::error_code ec;
     if (overlaps(saveRoot, source))
         return Error::fail("Choose a backup outside Reluva's saves directory");
-    fs::create_directories(saveRoot, ec);
-    if (ec)
-        return failure("Cannot create saves root", saveRoot, ec);
     const auto current = saveRoot / target;
     const auto workspace = uniqueChild(saveRoot, ".restore-");
     const auto staged = workspace / "saves";
@@ -336,6 +337,9 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
     if (hadCurrent && !fs::is_directory(currentStatus))
         return Error::fail("Current saves must be an ordinary directory");
     if (hasSaves) {
+        fs::create_directories(saveRoot, ec);
+        if (ec)
+            return failure("Cannot create saves root", saveRoot, ec);
         if (!fs::create_directory(workspace, ec))
             return failure("Cannot reserve restore workspace", workspace, ec);
         if (Error err = copyTree(backupSaves, staged)) {
@@ -470,7 +474,7 @@ Error importLibrary(Config &config, const fs::path &source, size_t &added, size_
     if (Error err = config.save()) {
         for (const auto &name : inserted)
             config.removeSection(name);
-        added = 0;
+        added = skipped = 0;
         return err;
     }
     return Error::success();

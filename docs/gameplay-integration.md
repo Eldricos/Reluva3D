@@ -1906,3 +1906,10 @@ retaining independent valid measurements. Frame rate reporting returns zero
 when a positive interval produces a nonrepresentable rate. Regression cases
 exercise finite extremes and counter wrap prevention; ordinary runtime
 certification remains outstanding.
+
+Storage acceptance supplements reject incomplete game identities before backup
+or restore, avoid creating a saves root for settings-only restores, and reset
+both import result counters when settings publication fails. Regression cases
+cover settings-only restores with and without existing saves, contradictory
+completion records and incomplete identities. These do not certify external
+filesystem races or power-loss recovery.

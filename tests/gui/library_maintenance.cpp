@@ -878,6 +878,36 @@ void testRestore(const fs::path &tmp) {
     CHECK(fs::file_size(saves / "game" / "slot") == 3);
 }
 
+void testSettingsOnlyRestore(const fs::path &tmp) {
+    const auto saves = tmp / "games";
+    const auto backup = tmp / "backup";
+    fs::create_directory(backup);
+    const auto record = backup / "backup.ini";
+    std::ofstream(record)
+        << "[backup]\nformat=reluva-game-backup-2\nengine=test\ngameid=testgame\nhas_saves=0\n[settings]\nvolume=10\n";
+    Config config;
+    CHECK(!config.load(tmp / "settings.ini"));
+    config.set("game", "engine", "test");
+    config.set("game", "gameid", "testgame");
+    config.set("game", "volume", "80");
+    CHECK(!maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(config.get("game", "volume") == "10");
+    CHECK(!fs::exists(saves));
+    fs::create_directories(saves / "game");
+    std::ofstream(saves / "game" / "slot") << "keep";
+    config.set("game", "volume", "80");
+    CHECK(!maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(fs::file_size(saves / "game" / "slot") == 4);
+    fs::create_directory(backup / "saves");
+    config.set("game", "volume", "80");
+    CHECK(maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(config.get("game", "volume") == "80");
+    CHECK(fs::file_size(saves / "game" / "slot") == 4);
+    config.unset("game", "engine");
+    CHECK(maintenance::backupGame(config, "game", saves, tmp));
+    CHECK(maintenance::restoreGame(config, "game", saves, backup));
+}
+
 void testLinks(const fs::path &tmp) {
     const auto source = tmp / "source";
     fs::create_directory(source);
@@ -985,7 +1015,7 @@ void testImport(const fs::path &tmp) {
     unwritable.set("existing", "engine", "other");
     unwritable.set("existing", "gameid", "othergame");
     CHECK(maintenance::importLibrary(unwritable, folder, added, skipped));
-    CHECK(added == 0 && !unwritable.hasSection("game"));
+    CHECK(added == 0 && skipped == 0 && !unwritable.hasSection("game"));
     CHECK(unwritable.get("existing", "gameid") == "othergame");
 }
 } // namespace
@@ -1015,6 +1045,7 @@ static const reluva::test::Suite
                {"Discord IPC payloads", [](const fs::path &) { testPresence(); }},
                {"Discord session exchange", [](const fs::path &) { testDiscordSession(); }},
                {"backup and restore", testRestore},
+               {"settings-only restore", testSettingsOnlyRestore},
                {"library import", testImport},
                {"symbolic links", testLinks},
                {"restore write failure", testRestoreWriteFailure},
