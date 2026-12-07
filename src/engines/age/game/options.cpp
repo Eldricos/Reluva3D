@@ -434,6 +434,70 @@ bool GameOptions::fileUnchanged(const std::filesystem::path &folder) const {
            readOptionsBytes(path, exists, bytes) && exists == _observedExists && bytes == _observedBytes;
 }
 
+bool GameOptions::bindingStorageSafe(const std::filesystem::path &folder) const {
+    if (!fileUnchanged(folder))
+        return false;
+    if (!_observedExists)
+        return true;
+    // Compare the original bytes with a fresh canonical serialization, not
+    // the edited instance. Unknown lines and lossy parses are ineligible.
+    GameOptions original;
+    return !original.parse(_observedBytes) && original.text() == _observedBytes;
+}
+
+OptionsBindingAdapter::OptionsBindingAdapter(GameOptions &options, std::filesystem::path folder,
+                                             std::map<std::string, Control> controls)
+    : _options(options), _folder(std::move(folder)), _controls(std::move(controls)) {}
+
+bool OptionsBindingAdapter::storageUnchanged() const {
+    return _options.bindingStorageSafe(_folder);
+}
+
+input::BindingSnapshot OptionsBindingAdapter::readBindings() const {
+    input::BindingSnapshot snapshot;
+    if (!storageUnchanged())
+        return snapshot;
+    for (const auto &[id, control] : _controls) {
+        std::vector<std::string> tokens;
+        if (readControlBindings(_options, control, tokens))
+            snapshot.emplace(id, std::move(tokens));
+    }
+    return snapshot;
+}
+
+bool OptionsBindingAdapter::stage(const input::BindingSnapshot &expected,
+                                  const input::BindingSnapshot &changes, GameOptions &staged) const {
+    if (!storageUnchanged() || readBindings() != expected)
+        return false;
+    std::map<Control, std::vector<std::string>> batch;
+    for (const auto &[id, tokens] : changes) {
+        const auto it = _controls.find(id);
+        if (it == _controls.end() || !expected.count(id) || !batch.emplace(it->second, tokens).second)
+            return false;
+    }
+    staged = _options;
+    return replaceControlBindingBatch(staged, batch);
+}
+
+bool OptionsBindingAdapter::canApplyBindings(const input::BindingSnapshot &expected,
+                                             const input::BindingSnapshot &changes) const {
+    GameOptions staged;
+    return stage(expected, changes, staged);
+}
+
+bool OptionsBindingAdapter::applyBindings(const input::BindingSnapshot &expected,
+                                          const input::BindingSnapshot &changes) {
+    GameOptions staged;
+    if (!stage(expected, changes, staged))
+        return false;
+    if (changes.empty())
+        return true;
+    if (staged.save(_folder))
+        return false;
+    _options = std::move(staged);
+    return true;
+}
+
 Error GameOptions::save(const std::filesystem::path &folder) const {
     if (!fileUnchanged(folder))
         return Error::fail("Options unavailable or changed externally: " + folder.string());

@@ -266,3 +266,13 @@ cover swaps, duplicate proposals, full-map ownership and opaque controls.
 B3 CI 47936086722 queued at inspection. This is an in-memory primitive,
 not yet a persisted NativeBindingAdapter; strict content validation,
 coordinator and lifecycle integration remain outstanding.
+
+### Batch B5: persisted AGE adapter
+
+Implement OptionsBindingAdapter against NativeBindingAdapter with caller-owned
+stable mapping, exact expected snapshot, staged batch validation and checked
+save before publishing. Only absent or byte-for-byte canonical options files
+are eligible; reject unknown content even after reload. Fixtures cover swap,
+readback, stale expected state and unknown-line rejection. B4 CI 47936568339
+queued at inspection. Mapping/lifecycle, rollback of initial file absence,
+controller fallback and compiled acceptance remain open. No live enrollment.

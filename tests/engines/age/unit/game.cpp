@@ -333,6 +333,33 @@ void testOptions(const std::filesystem::path &tmp) {
                                              {Control::kBrakes, {"key:DownArrow"}}}));
     CHECK(batch.keys == original);
 
+    const auto adapterFolder = tmp / "binding-adapter";
+    GameOptions persisted;
+    CHECK(!persisted.load(adapterFolder));
+    OptionsBindingAdapter adapter(persisted, adapterFolder,
+                                  {{"binding.driving.accelerator", Control::kThrottle},
+                                   {"binding.driving.brake", Control::kBrakes}});
+    const auto expected = adapter.readBindings();
+    const input::BindingSnapshot changes{{"binding.driving.accelerator", {"key:DownArrow"}},
+                                         {"binding.driving.brake", {"key:UpArrow"}}};
+    CHECK(expected.size() == 2);
+    CHECK(adapter.canApplyBindings(expected, changes));
+    CHECK(adapter.applyBindings(expected, changes));
+    CHECK(adapter.readBindings() == changes);
+    CHECK(!adapter.applyBindings(expected, changes));
+    GameOptions disk;
+    CHECK(!disk.load(adapterFolder));
+    CHECK(disk.keys == persisted.keys);
+    {
+        std::ofstream out(adapterFolder / GameOptions::kFileName, std::ios::app);
+        out << "future_setting 1\n";
+    }
+    CHECK(!adapter.storageUnchanged());
+    CHECK(!persisted.load(adapterFolder));
+    CHECK(!adapter.storageUnchanged());
+    CHECK(adapter.readBindings().empty());
+    CHECK(!adapter.applyBindings({}, changes));
+
     // Changed, saved and read back.
     o.music = false;
     o.effectsVolume = 0.25f;

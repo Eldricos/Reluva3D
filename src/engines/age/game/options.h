@@ -11,6 +11,7 @@
 
 #include "audio/mixer.h"
 #include "common/types.h"
+#include "common/input_actions.h"
 
 #include <array>
 #include <cstdint>
@@ -127,6 +128,8 @@ struct GameOptions {
     Error save(const std::filesystem::path &folder) const;
     /** Whether the options file still matches this instance's observed state. */
     bool fileUnchanged(const std::filesystem::path &folder) const;
+    /** Only canonical, fully understood files may participate in binding synchronization. */
+    bool bindingStorageSafe(const std::filesystem::path &folder) const;
     /**
      * Reads options.txt's text over the defaults: numbers out of range are
      * clamped, and lines it doesn't know are skipped, so it never fails.
@@ -168,6 +171,26 @@ bool replaceControlBindings(GameOptions &options, Control control, const std::ve
 /** Validate and replace a batch together, allowing swaps without intermediate collisions. */
 bool replaceControlBindingBatch(GameOptions &options,
                                 const std::map<Control, std::vector<std::string>> &changes);
+
+/** Persist complete keyboard batches using the caller's stable action-to-control mapping. */
+class OptionsBindingAdapter : public input::NativeBindingAdapter {
+public:
+    OptionsBindingAdapter(GameOptions &options, std::filesystem::path folder,
+                          std::map<std::string, Control> controls);
+    input::BindingSnapshot readBindings() const override;
+    bool storageUnchanged() const override;
+    bool canApplyBindings(const input::BindingSnapshot &expected,
+                          const input::BindingSnapshot &changes) const override;
+    bool applyBindings(const input::BindingSnapshot &expected,
+                       const input::BindingSnapshot &changes) override;
+
+private:
+    bool stage(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes,
+               GameOptions &staged) const;
+    GameOptions &_options;
+    std::filesystem::path _folder;
+    std::map<std::string, Control> _controls;
+};
 
 /** A screen size, in pixels. */
 struct Resolution {
