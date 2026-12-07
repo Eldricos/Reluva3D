@@ -209,7 +209,15 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
             return Error::fail("Invalid version constraint: " + package);
         mod.versions.push_back({package, op, version});
     }
-    return parseIds(fields[{"compatibility", "game_versions"}], mod.releases);
+    if (Error e = parseIds(fields[{"compatibility", "game_versions"}], mod.releases))
+        return e;
+    if (Error e = parseIds(fields[{"compatibility", "editions"}], mod.editions))
+        return e;
+    if (Error e = parseIds(fields[{"compatibility", "languages"}], mod.languages))
+        return e;
+    if (Error e = parseIds(fields[{"compatibility", "components"}], mod.components))
+        return e;
+    return parseIds(fields[{"compatibility", "capabilities"}], mod.capabilities);
 }
 
 Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhausted, bool &manifestPresent) {
@@ -725,7 +733,9 @@ Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::s
             return Error::fail("Invalid community content kind: " + mod.id);
         if ((!mod.engine.empty() && !validContentId(mod.engine)) || (!mod.game.empty() && !validContentId(mod.game)))
             return Error::fail("Invalid community catalog compatibility identity: " + mod.id);
-        if (!validContentIds(mod.required) || !validContentIds(mod.conflicts) || !validContentIds(mod.releases))
+        if (!validContentIds(mod.required) || !validContentIds(mod.conflicts) || !validContentIds(mod.releases) ||
+            !validContentIds(mod.editions) || !validContentIds(mod.languages) || !validContentIds(mod.components) ||
+            !validContentIds(mod.capabilities))
             return Error::fail("Invalid community catalog references: " + mod.id);
     }
     std::set<std::string> active;

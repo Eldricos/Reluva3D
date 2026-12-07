@@ -1724,6 +1724,14 @@ Error inspectContentCompatibility(const EffectiveGameCompatibility &effective,
     return Error::success();
 }
 
+Error inspectModCompatibility(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                              std::vector<ContentCompatibilityDiagnostic> &out) {
+    return inspectContentCompatibility(effective,
+                                       {mod.engine, mod.game, mod.releases, mod.editions, mod.languages,
+                                        mod.components, mod.capabilities},
+                                       out);
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {
@@ -1759,6 +1767,8 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
         if (!mod.releases.empty() && std::find(mod.releases.begin(), mod.releases.end(),
                                                fs::toLower(plan._effectiveRelease)) == mod.releases.end())
             return Error::fail("Mod incompatible with effective release: " + id);
+        if (!mod.editions.empty() || !mod.languages.empty() || !mod.components.empty() || !mod.capabilities.empty())
+            return Error::fail("Mod requires structured compatibility authorization: " + id);
         plan._enabledMods.push_back(mod);
         if (mod.kind == ContentKind::kNativeMod) {
             plan._availableNativeMods.push_back(mod);

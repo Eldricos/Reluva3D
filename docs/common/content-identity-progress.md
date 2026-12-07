@@ -3039,3 +3039,13 @@ cover all dimensions, unrestricted requirements, missing language and invalid
 duplicate requirements with output preservation. No override is granted by
 inspection. Manifest integration, severity policy, scoped acceptance and
 launch enforcement remain pending.
+
+### R3.4 community manifest compatibility requirements
+
+Community metadata now retains edition, language, component and capability
+requirements from the compatibility section. Catalog validation checks
+these IDs and the structured inspector accepts ModInfo directly. The legacy
+launch resolver refuses enabled mods with new structured requirements rather
+than silently ignoring them. Tests cover matching and missing capabilities
+and legacy refusal. Structured authorization and manifest fixture coverage
+remain pending; no override is granted by this batch.

@@ -412,6 +412,10 @@ Error inspectContentCompatibility(const EffectiveGameCompatibility &effective,
                                   const ContentCompatibilityRequirements &requirements,
                                   std::vector<ContentCompatibilityDiagnostic> &out);
 
+/** Inspect the declared requirements of a community mod. */
+Error inspectModCompatibility(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                              std::vector<ContentCompatibilityDiagnostic> &out);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:

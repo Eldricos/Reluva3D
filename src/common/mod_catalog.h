@@ -42,6 +42,10 @@ struct ModInfo {
     std::vector<std::string> before;
     std::vector<std::string> after;
     std::vector<std::string> releases; // exact effective release IDs; empty means unrestricted
+    std::vector<std::string> editions;
+    std::vector<std::string> languages;
+    std::vector<std::string> components;
+    std::vector<std::string> capabilities;
     bool operator==(const ModInfo &) const = default;
 };
 
