@@ -268,6 +268,10 @@ public:
             if (data.empty())
                 return Error::fail("can't read " + it->second);
             intro = stopIntro();
+            // The program's saves name their mission by its place in the
+            // campaigns' list, which the single-player screen reads.
+            if (Error err = single.load(_files, 0))
+                return err;
             if (Error err = loadData(data))
                 return err;
         }

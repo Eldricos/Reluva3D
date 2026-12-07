@@ -32,7 +32,8 @@ struct ProgramSave {
         float crew = 0;                   // a craft's curCrew
         std::array<int32_t, 5> systems{}; // a craft's systems' hit points
         bool craft = false;
-        uint32_t address = 0; // where it was when saved: what a process's owner names
+        bool specialForces = false; // a script holds it (SetSpecialForcesFlag): the computer player won't send it
+        uint32_t address = 0;       // where it was when saved: what a process's owner names
     };
     /**
      * A unit's AI process (0x424ea0): what it's doing. Its command is an

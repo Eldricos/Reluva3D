@@ -418,6 +418,10 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
         }
         kept.insert(unit);
         byAddress[o.address] = unit;
+        if (o.specialForces)
+            _scripted.insert(unit);
+        else
+            _scripted.erase(unit);
         if (unit < _ships.size()) {
             _ships[unit].at = at;
             _ships[unit].heading = heading;

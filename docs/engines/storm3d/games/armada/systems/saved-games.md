@@ -67,10 +67,14 @@ fields, and there was no saved game of the program's to check one on.
   above; the clock goes on from where it was saved.
 - **The program's own saves** list too, put in Reluva's save folder, and
   load (`ProgramSave`, `MissionView::loadProgram`): the campaign's
-  mission by its numbers in the save, started on its map, then each of
+  mission by its numbers in the save, which name it by its place in the
+  campaigns' list (so that list is read first, as the single-player
+  screen reads it), started on its map, then each of
   its craft by the handle it was saved under, which a map's objects keep
   in a save: those the map made where they were saved, with their side,
-  shields, crew, special energy and systems; those made since, made
+  shields, crew, special energy and systems, and whether a script holds
+  it (its `SpecialForces`, which the computer player won't send); those
+  made since, made
   again; the map's craft not in the save, gone. Then the players'
   dilithium, crew and officers' limits, the computer players' files and
   whether they're on, the difficulty and the objectives, and the

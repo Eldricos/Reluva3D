@@ -182,9 +182,9 @@ int cmdProgramSave(int argc, char **argv) {
     std::printf("\n");
     for (const reluva::storm3d::ProgramSave::Object &o : save.objects)
         if (o.craft)
-            std::printf("  %s \"%s\" team %d: shields %g of %g, crew %g, energy %g\n", o.head.odf.c_str(),
+            std::printf("  %s \"%s\" team %d: shields %g of %g, crew %g, energy %g%s\n", o.head.odf.c_str(),
                         o.head.label.c_str(), o.head.team, double(o.health), double(o.maxHealth), double(o.crew),
-                        double(o.energy));
+                        double(o.energy), o.specialForces ? ", special forces" : "");
     for (size_t p = 0; p < save.players.size(); ++p) {
         std::string stances;
         for (int32_t r : save.players[p].relations)

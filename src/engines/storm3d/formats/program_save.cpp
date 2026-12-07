@@ -175,7 +175,8 @@ void readCraft(Fields &f, ProgramSave::Object &o) {
         f.real("DisableTimeLeft"), f.flag("PermanentDisable");
     }
     f.real("hullHitPercent"), f.real("criticalHitPercent"), f.flag("manheimState"), f.real("manheimTimer");
-    f.flag("SpecialForces"), f.flag("CannotDie"), f.point(), f.real("impulseSpeed"), f.real("warpSpeedMultiplier");
+    o.specialForces = f.flag("SpecialForces");
+    f.flag("CannotDie"), f.point(), f.real("impulseSpeed"), f.real("warpSpeedMultiplier");
     f.real("desired_facing"), f.integer("attack_chain_ID"), f.integer("desired_attack_mode");
     f.flag("m_shield_disabled_last_frame"), f.real("m_shield_disabled_last_value"), f.real("m_self_destruct_radius");
     f.flag("m_blackHoleDeath"), f.point(), f.real("transportDelay"), f.integer("transportDestination");
