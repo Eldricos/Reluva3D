@@ -189,8 +189,8 @@ recording opens them (Attractions 4:02, Visitors 9:49, Staff 11:05, Park 11:47) 
 | Staff | "Staff": Hire Staff, List All Staff, Train Staff, Locate Staff, Staff Finance Controls (826 to 831) |
 | Visitors | "Visitors": Visitor Statistics, List All Visitors, Locate Visitors (837, 840, 838, 839) |
 | Park | "Park": Park Gates, Park Awards, Park Statistics, Objectives, Challenges, Close park (845, 847, 850, 846, 848, 849, 600; "Open park" 599) |
-| Finance | "Finance": Financial Statistics, Loans, Share Portfolio (841 to 844), in the table's order, never opened in the recording *(guessed)* |
-| Maps | "Maps": Park Map, Overview Map, Visitor Opinion (851 to 854), likewise *(guessed)* |
+| Finance | "Finance": Financial Statistics, Loans, Share Portfolio (841 to 844), in the table's order *(confirmed)*: the third recording opens it on 29 March 2003, Loans greyed, for a reason not seen |
+| Maps | "Maps": Park Map, Overview Map, Visitor Opinion (851 to 854), in the table's order *(guessed)* |
 
 The messages' button has none: it's the Message Center's (`UITEXT`
 861). Park's Objectives shows the mission's briefing again

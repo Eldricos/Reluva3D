@@ -1147,14 +1147,19 @@ public:
     int parkValue() const;
     /** How many visitors have come in; of a generation (0 children, 1 adults, 2 seniors). */
     int totalVisitors() const { return _totalVisitors; }
-    /** The park at a month's end, as Park Statistics graphs it. */
+    /** The park at a month's end, as Park Statistics and Financial Statistics graph it. */
     struct MonthEnd {
         int visitors = 0;      // in the park
         int totalVisitors = 0; // come in to date
         int points = 0;
+        int cash = 0;
+        int parkValue = 0;
+        Accounts accounts{}; // the month's
     };
     /** Each month's end since the park opened, January 2000's first. */
     const std::vector<MonthEnd> &history() const { return _history; }
+    /** The money the park opened with, the settings' InitialCash. */
+    int initialCash() const { return _initialCash; }
     int totalVisitors(int generation) const {
         return generation >= 0 && generation < 3 ? _generationVisitors[size_t(generation)] : 0;
     }
@@ -1452,6 +1457,7 @@ private:
     int _goldenTickets = 0;
     int _rank = 1;
     int _cash = 0;
+    int _initialCash = 0;
     Accounts _thisMonth{};
     Accounts _lastMonth{};
     Accounts _thisYear{};

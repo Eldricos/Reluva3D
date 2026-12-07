@@ -32,12 +32,45 @@ Financial Statistics shows (`UITEXT` 389 to 398):
 | Staff wages | each month's |
 | Research, loan repayments | counted in the total expenditure, without lines of their own |
 
-The window shows the bank balance, the park's value (its attractions'
-scrap values *(guessed)*), this year's income and expenditure by line,
-the year rather than the month or all time *(guessed)*, and last month
-in summary: its takings, less its expenditure, and the balance (399 to
-402). Money is shown "-$ 500" when it's below nothing, as "Cash  -$ {39}"
-(967) has it.
+### Financial Statistics
+
+The window is a graph, as Park Statistics' is, not a table *(confirmed)*:
+the third recording opens it in its last parts, once in a winter park and
+once at `ch016` 57:37. Down its left
+are twelve buttons, each with a lamp: Bank Balance and Park Value, a gap,
+then Total Income and the five takings, Total Expenditure and its three
+lines (387 to 398). A button shows or hides its line, its lamp lit in the
+line's colour while shown, and more than one can show at once: at 57:37
+Total Income in red and Total Expenditure in teal *(confirmed)*. It opens
+with the bank balance alone shown, in yellow *(confirmed)*; whether it
+remembers the choice from one opening to the next isn't seen.
+
+The lamps are `ui/graphlight.MD2`'s meshes, 0 the unlit grey and 1 to 10
+lit: yellow, magenta, red, cyan, orange, yellow-green, salmon, purple,
+teal and blue. The bank balance's is mesh 1, total income's 3 and total
+expenditure's 9 *(confirmed)*, so each line's is its place plus one
+*(inferred)*. The last two lines, past the tenth, aren't seen lit;
+Reluva starts the meshes again for them *(guessed)*.
+
+Over the graph are the tabs 1 Year, 3 Years and 12 Years (872 to 874),
+as Park Statistics' are. The graph is green lines on black, twelve
+columns numbered 1 to 12 below, a point a month from its left edge, each
+point but the first marked, and each line's last value written by it in
+its colour *(confirmed)*. The scale runs from nothing at the bottom to
+the highest point shown at the top *(inferred)*: in the winter opening
+the balance's highest point is the top and § 5,499 a third of the way
+up. How it shows a value below nothing isn't seen; Reluva runs it down
+to the lowest *(guessed)*. The bank balance and park value plot their
+figures at each month's end, the takings and costs each month's own
+*(inferred)*: the expenditure line at 57:37 leaps one month and comes
+back down.
+
+Below the graph, "Last Month In Summary" (399): Takings, less:
+Expenditure and Balance (400 to 402), the expenditure without a minus,
+the balance in red when it's below nothing ("-§ 1541" in winter)
+*(confirmed)*. A red cross at the bottom right closes it, as do the help
+and close buttons at the top right. Money elsewhere is shown "-$ 500"
+when it's below nothing, as "Cash  -$ {39}" (967) has it.
 
 ### The month's charges
 
@@ -194,14 +227,18 @@ Price leaves them out.
 `Park` (`src/engines/tpw/park/finance.cpp`) books the money
 (`Park::thisYear`, `lastMonth`), keeps the loans (`availableLoans`,
 `takeLoan`, `repayLoan`) and shares, writes the director's messages
-(`Park::takeMessages`) and goes bankrupt. `FinanceStatsWindow`,
+(`Park::takeMessages`) and goes bankrupt; each month's end it keeps the
+money, the park's value and the month's accounts (`Park::history`) for
+Financial Statistics' graph. `FinanceStatsWindow`,
 `LoansWindow`, `PortfolioWindow`, `AttractionFinanceWindow` and
 `MessageWindow` (`src/engines/tpw/ui/park_windows.cpp`) are its windows,
-Loans as the second recording's and the others laid out by guess in
-the style of those the recording shows; the
+Loans as the second recording's, Financial Statistics as the third's,
+and the others laid out by guess in the style of those the recordings
+show; the
 messages arrive in the Message Center ([park-windows.md](park-windows.md#the-message-center)). `reluva-tool tpw window-shot <game folder> <world folder>
-<out.png> <stats|loans|owing|portfolio|prices|report>` draws them; `report`
-runs the park to its first annual report. The unit tests
+<out.png> <stats|loans|owing|portfolio|prices|report>` draws them; `stats`
+runs the park five months and shows the totals beside the balance;
+`report` runs the park to its first annual report. The unit tests
 (`tpw.unit.park`, `tpw.unit.ui`) take, repay and pay off a loan, set
 prices, run a park into the red to bankruptcy, and read two years'
 reports, the first's note and the second's changes.
@@ -222,8 +259,8 @@ reports, the first's note and the second's changes.
 
 ## Open questions
 
-- The other windows' looks; which period Financial Statistics shows;
-  what the park's value counts.
+- The other windows' looks; what the park's value counts; Financial
+  Statistics' scale below nothing, and the last two lines' colours.
 - How loans are repaid and charged; whether any can be refused.
 - What a month's charge holds: the wages, the running costs, anything
   else; whether an attraction closed or building still costs its

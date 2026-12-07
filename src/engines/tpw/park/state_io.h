@@ -155,6 +155,9 @@ void io(A &a, Park::MonthEnd &m) {
     io(a, m.visitors);
     io(a, m.totalVisitors);
     io(a, m.points);
+    io(a, m.cash);
+    io(a, m.parkValue);
+    io(a, m.accounts);
 }
 
 template<class A>

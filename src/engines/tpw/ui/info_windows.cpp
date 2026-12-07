@@ -135,16 +135,7 @@ constexpr ScreenRect kParkStatsLamp{261, 226, 32, 26}; // graphlight's: its lead
 constexpr size_t kLampOff = 0;
 constexpr size_t kLampOn = 1; // yellow
 constexpr ScreenRect kParkStatsGraph{303, 200, 265, 128};
-// The grid: 12 columns from its left axis, 10 rows up from its bottom.
-constexpr int kGridLeft = 313;
-constexpr int kGridRight = 548;
-constexpr int kGridTop = 213;
-constexpr int kGridBottom = 309;
-constexpr int kGridColumns = 12;
-constexpr int kGridRows = 10;
-constexpr Color kGridLine{30, 56, 32};
-constexpr Color kGridAxis{40, 110, 45};
-constexpr Color kGridNumber{64, 170, 64};
+constexpr ScreenRect kParkStatsGrid{313, 213, 235, 96};
 constexpr Color kGraphLine{224, 224, 64};
 constexpr std::array<int, 3> kSpanYears{1, 3, 12};
 
@@ -983,20 +974,6 @@ WindowResult ParkStatsWindow::handle(const Event &ev) {
     return WindowResult::kNone;
 }
 
-namespace {
-
-// A line a pixel wide, from one point to the other.
-void plot(Surface &screen, int x0, int y0, int x1, int y1, Color c) {
-    const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
-    for (int i = 0; i <= steps; ++i) {
-        const int x = steps ? x0 + (x1 - x0) * i / steps : x0;
-        const int y = steps ? y0 + (y1 - y0) * i / steps : y0;
-        WindowKit::fill(screen, {x, y, 1, 1}, c);
-    }
-}
-
-} // namespace
-
 void ParkStatsWindow::draw(Surface &screen, const WindowKit &kit, const Park &park) const {
     if (!_open)
         return;
@@ -1022,39 +999,12 @@ void ParkStatsWindow::draw(Surface &screen, const WindowKit &kit, const Park &pa
             {kParkStatsLamp.x, kParkStatsLamp.y + int(i) * kParkStatsShowStep, kParkStatsLamp.w, kParkStatsLamp.h});
     }
     kit.frame(screen, kParkStatsGraph);
-    const auto columnX = [](int column) { return kGridLeft + (kGridRight - kGridLeft) * column / kGridColumns; };
-    for (int r = 0; r < kGridRows; ++r)
-        WindowKit::fill(screen,
-                        {kGridLeft, kGridTop + (kGridBottom - kGridTop) * r / kGridRows, kGridRight - kGridLeft + 1, 1},
-                        kGridLine);
-    for (int c = 1; c <= kGridColumns; ++c) {
-        WindowKit::fill(screen, {columnX(c), kGridTop, 1, kGridBottom - kGridTop}, kGridLine);
-        const std::string number = std::to_string(c);
-        kit.text(screen, columnX(c) - kit.textWidth(number) / 2, kGridBottom + 2, number, kGridNumber);
-    }
-    WindowKit::fill(screen, {kGridLeft, kGridTop, 1, kGridBottom - kGridTop + 1}, kGridAxis);
-    WindowKit::fill(screen, {kGridLeft, kGridBottom, kGridRight - kGridLeft + 1, 1}, kGridAxis);
-
-    // The highest point at the top, the line through a point a month, each
-    // marked but the first, and the last's value by it.
+    kit.graphGrid(screen, kParkStatsGrid, 12);
+    // The highest point at the top.
     int months = 0;
     const std::vector<int> values = points(park, _span, _shown, months);
-    const int top = std::max(1, *std::max_element(values.begin(), values.end()));
-    const auto at = [&](size_t i) {
-        return std::pair{kGridLeft + (kGridRight - kGridLeft) * int(i) / months,
-                         kGridBottom - (kGridBottom - kGridTop) * std::max(0, values[i]) / top};
-    };
-    for (size_t i = 1; i < values.size(); ++i) {
-        const auto [x0, y0] = at(i - 1);
-        const auto [x1, y1] = at(i);
-        plot(screen, x0, y0, x1, y1, kGraphLine);
-        WindowKit::fill(screen, {x1 - 1, y1 - 1, 3, 3}, kGraphLine);
-    }
-    if (values.size() > 1) {
-        const auto [x, y] = at(values.size() - 1);
-        const std::string last = std::to_string(values.back());
-        kit.text(screen, x - kit.textWidth(last) - 2, y - 9, last, kGraphLine);
-    }
+    kit.graphLine(screen, kParkStatsGrid, values, months, 0,
+                  std::max(1, *std::max_element(values.begin(), values.end())), kGraphLine);
 }
 
 // Park Awards.

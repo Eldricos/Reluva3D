@@ -127,6 +127,15 @@ public:
     int smallTitleWidth(const std::string &s) const;
     /** A rectangle filled with a colour. */
     static void fill(Surface &screen, const ScreenRect &r, Color c);
+    /** The statistics windows' graph paper over r: ten rows, and `columns` columns numbered below it from 1. */
+    void graphGrid(Surface &screen, const ScreenRect &r, int columns) const;
+    /**
+     * A line over graphGrid's paper, a point a month from its left edge,
+     * `low` at its bottom and `high` at its top: each point but the first
+     * marked, and the last's value by it.
+     */
+    void graphLine(Surface &screen, const ScreenRect &r, const std::vector<int> &values, int months, int low, int high,
+                   Color c) const;
     /** Money as the windows show it: "$ 500", "-$ 500". */
     static std::string money(int amount);
     /** Whether an event is a left click. */
@@ -943,21 +952,44 @@ private:
 };
 
 /**
- * Financial Statistics (UITEXT 386 to 402): the bank balance and the
- * park's value, this year's income and expenditure by line, and last
- * month's in summary.
+ * Financial Statistics (UITEXT 386 to 402), as the third recording's: a
+ * button and lamp for each of its twelve lines, from the bank balance to
+ * the staff's wages, each shown or not; the lines shown graphed over the
+ * year, three years or twelve, a point a month; last month in summary.
  */
 class FinanceStatsWindow {
 public:
-    void open() { _open = true; }
+    /** kSpan takes its place, 0 to 2; kLine its line, 0 to 11. */
+    enum class Control { kNone, kSpan, kLine, kClose, kCancel };
+    static constexpr size_t kLines = 12;
+    /** Opens on the year, the bank balance shown. */
+    void open() {
+        _open = true;
+        _span = 0;
+        _shown = {};
+        _shown[0] = true;
+        _over = Control::kNone;
+    }
     void close() { _open = false; }
     bool isOpen() const { return _open; }
+    bool shown(size_t line) const { return line < kLines && _shown[line]; }
+    /** A line's button shows or hides it; kClosed on the cross at either corner. */
     WindowResult handle(const Event &ev);
     void draw(Surface &screen, const WindowKit &kit, const Park &park) const;
-    static ScreenRect okRect();
+    static ScreenRect placeOf(Control control, size_t index = 0);
+    /**
+     * A line's points over a span, as ParkStatsWindow::points has them:
+     * the span's start, then each month's end since; and how many months
+     * it spans.
+     */
+    static std::vector<int> points(const Park &park, size_t span, size_t line, int &months);
 
 private:
     bool _open = false;
+    size_t _span = 0;
+    std::array<bool, kLines> _shown{};
+    Control _over = Control::kNone;
+    size_t _overIndex = 0;
 };
 
 /**

@@ -907,6 +907,30 @@ void testStaffWindow(const std::filesystem::path &tmp) {
     CHECK(months == 144 && arrivals.size() == 3 &&
           arrivals[2] == park.history()[1].totalVisitors - park.history()[0].totalVisitors);
 
+    // Financial Statistics' lines: the money from what the park opened
+    // with, the takings and costs each month's own; a line's button shows
+    // or hides it, the bank balance shown to begin with.
+    using Stats = tpw::FinanceStatsWindow;
+    const std::vector<int> money = Stats::points(park, 0, 0, months);
+    CHECK(months == 12 && money.size() == 3 && money[0] == park.initialCash() && money[2] == park.history()[1].cash);
+    const std::vector<int> spent = Stats::points(park, 0, 8, months);
+    CHECK(spent[0] == 0 && spent[1] == tpw::Park::expenditure(park.history()[0].accounts));
+    const std::vector<int> wages = Stats::points(park, 1, 11, months);
+    CHECK(months == 36 && wages[2] == park.history()[1].accounts[size_t(tpw::Park::Ledger::kWages)]);
+    Stats stats;
+    stats.open();
+    CHECK(stats.shown(0) && !stats.shown(8));
+    Event tap;
+    tap.type = EventType::kMouseDown;
+    tap.button = MouseButton::kLeft;
+    std::tie(tap.mouseX, tap.mouseY) = middle(Stats::placeOf(Stats::Control::kLine, 8));
+    stats.handle(tap);
+    std::tie(tap.mouseX, tap.mouseY) = middle(Stats::placeOf(Stats::Control::kLine, 0));
+    stats.handle(tap);
+    CHECK(stats.shown(8) && !stats.shown(0) && stats.isOpen());
+    std::tie(tap.mouseX, tap.mouseY) = middle(Stats::placeOf(Stats::Control::kCancel));
+    CHECK(stats.handle(tap) == tpw::WindowResult::kClosed && !stats.isOpen());
+
     // The attractions' list: with nothing chosen the tick closes it; the
     // features' tab lists each kind of feature once.
     using List = tpw::AttractionListWindow;

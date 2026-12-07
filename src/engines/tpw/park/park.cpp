@@ -57,7 +57,8 @@ Error Park::load(const SearchSet &files, const std::string &folder, int mission)
     SamFile general;
     if (Error err = readSettings(files, kGeneralSettings, general))
         return err;
-    _cash = int(general.number("BankAccountInfo.InitialCash"));
+    _initialCash = int(general.number("BankAccountInfo.InitialCash"));
+    _cash = _initialCash;
     _admissionFee = int(general.number("BankAccountInfo.InitialAdmissionFee"));
     _arrivals.minPeople = int(general.number("Arrival.MinPeople", 1));
     // Seconds would be too slow: the recordings' parks took in one every

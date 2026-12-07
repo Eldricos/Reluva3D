@@ -1026,9 +1026,15 @@ int cmdWindowShot(int argc, char **argv) {
         screen.financeSummary().open(ride, screen.nameOf(park, ride));
     else if (which == "rename")
         screen.renameWindow().open(ride, screen.nameOf(park, ride));
-    else if (which == "stats")
+    else if (which == "stats") {
+        // Five months' run, and the totals shown beside the bank balance.
+        while (park.history().size() < 5)
+            park.advance(1000);
+        using Stats = reluva::tpw::FinanceStatsWindow;
         screen.financeStats().open();
-    else if (which == "loans" || which == "owing") {
+        for (size_t line : {2, 8})
+            screen.financeStats().handle(clickOn(Stats::placeOf(Stats::Control::kLine, line)));
+    } else if (which == "loans" || which == "owing") {
         if (which == "owing")
             park.takeLoan(park.availableLoans().front().offer);
         screen.loansWindow().open();

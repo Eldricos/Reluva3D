@@ -605,6 +605,51 @@ void WindowKit::fill(Surface &screen, const ScreenRect &r, Color c) {
         }
 }
 
+namespace {
+
+constexpr int kGraphRows = 10;
+constexpr Color kGridLine{30, 56, 32};
+constexpr Color kGridAxis{40, 110, 45};
+constexpr Color kGridNumber{64, 170, 64};
+
+} // namespace
+
+void WindowKit::graphGrid(Surface &screen, const ScreenRect &r, int columns) const {
+    for (int row = 0; row < kGraphRows; ++row)
+        fill(screen, {r.x, r.y + r.h * row / kGraphRows, r.w + 1, 1}, kGridLine);
+    for (int column = 1; column <= columns; ++column) {
+        const int x = r.x + r.w * column / columns;
+        fill(screen, {x, r.y, 1, r.h}, kGridLine);
+        const std::string number = std::to_string(column);
+        text(screen, x - textWidth(number) / 2, r.y + r.h + 2, number, kGridNumber);
+    }
+    fill(screen, {r.x, r.y, 1, r.h + 1}, kGridAxis);
+    fill(screen, {r.x, r.y + r.h, r.w + 1, 1}, kGridAxis);
+}
+
+void WindowKit::graphLine(Surface &screen, const ScreenRect &r, const std::vector<int> &values, int months, int low,
+                          int high, Color c) const {
+    // In 64 bits: the money's values times the graph's height overflow 32.
+    const auto at = [&](size_t i) {
+        const int64_t above = int64_t(std::clamp(values[i], low, high)) - low;
+        return std::pair{r.x + r.w * int(i) / std::max(1, months),
+                         r.y + r.h - int(above * r.h / std::max<int64_t>(1, int64_t(high) - low))};
+    };
+    for (size_t i = 1; i < values.size(); ++i) {
+        const auto [x0, y0] = at(i - 1);
+        const auto [x1, y1] = at(i);
+        const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
+        for (int s = 0; s <= steps; ++s)
+            fill(screen, {steps ? x0 + (x1 - x0) * s / steps : x0, steps ? y0 + (y1 - y0) * s / steps : y0, 1, 1}, c);
+        fill(screen, {x1 - 1, y1 - 1, 3, 3}, c);
+    }
+    if (values.size() > 1) {
+        const auto [x, y] = at(values.size() - 1);
+        const std::string last = std::to_string(values.back());
+        text(screen, x - textWidth(last) - 2, y - 9, last, c);
+    }
+}
+
 // Below nothing, the minus before the sign, as "Cash  -$ {39}" (967) has it.
 std::string WindowKit::money(int amount) {
     return (amount < 0 ? "-$ " : "$ ") + std::to_string(std::abs(amount));
@@ -3509,10 +3554,53 @@ constexpr uint32_t kPriceKindText = 184; // ride, shop, sideshow, bathroom, phot
 constexpr uint32_t kAdjustmentTypeText = 180;
 constexpr uint32_t kSetToAmountText = 181; // then $ change, % change
 
-constexpr ScreenRect kStatsWindow{120, 30, 400, 420};
-constexpr ScreenRect kStatsFrame{135, 68, 370, 316};
-constexpr ScreenRect kStatsOk{478, 404, 28, 28};
-constexpr int kStatsLine = 17;
+// As the third recording's at ch016 57:37 (and 38:34), measured at 640 by
+// 480: the lines' buttons down the left, a gap after the park's value,
+// the spans' tabs over the graph and the summary below it.
+constexpr ScreenRect kStatsWindow{69, 2, 559, 414};
+constexpr ScreenRect kStatsHelp{556, 4, 26, 26};
+constexpr ScreenRect kStatsClose{585, 4, 26, 26};
+constexpr ScreenRect kStatsPanel{83, 43, 494, 364};
+constexpr ScreenRect kStatsSpan{295, 49, 78, 22}; // 1 year; 3 and 12 after it
+constexpr int kStatsSpanStep = 84;
+constexpr uint32_t kOneYearText = 872; // then 3 years, 12
+constexpr ScreenRect kStatsLine{90, 80, 135, 22};
+constexpr int kStatsLineStep = 26;
+constexpr int kStatsLineGap = 8;                  // after the park's value
+constexpr ScreenRect kStatsLamp{230, 77, 32, 26}; // graphlight's: its lead runs from the button
+constexpr ScreenRect kStatsGraph{270, 81, 297, 222};
+constexpr ScreenRect kStatsGrid{285, 107, 260, 163};
+constexpr ScreenRect kStatsSummary{300, 316, 237, 79};
+constexpr int kSummaryLabelX = 307;
+constexpr int kSummaryValueRight = 531;
+constexpr int kSummaryTitleY = 325;
+constexpr int kSummaryRowY = 346;
+constexpr int kSummaryRowStep = 17;
+constexpr ScreenRect kStatsCancel{584, 375, 32, 32};
+constexpr Color kStatsLoss{255, 20, 0};
+constexpr std::array<int, 3> kStatsSpanYears{1, 3, 12};
+// graphlight's lit meshes, 1 to 10: line n has mesh n + 1, as the
+// recording's bank balance, total income and total expenditure; the last
+// two lines, past the meshes, start them again (guessed).
+constexpr std::array<Color, 10> kLampColors{{{255, 255, 0},
+                                             {255, 0, 172},
+                                             {255, 0, 0},
+                                             {0, 213, 255},
+                                             {255, 131, 0},
+                                             {164, 255, 0},
+                                             {255, 106, 98},
+                                             {164, 74, 255},
+                                             {0, 255, 172},
+                                             {0, 82, 255}}};
+size_t lampOf(size_t line) {
+    return line % kLampColors.size() + 1;
+}
+// A line's colour, its lamp's a little darker, as the recording's yellow
+// and Park Statistics' are (guessed).
+Color lineColor(size_t line) {
+    const Color lamp = kLampColors[lampOf(line) - 1];
+    return {uint8_t(lamp.r * 7 / 8), uint8_t(lamp.g * 7 / 8), uint8_t(lamp.b * 7 / 8)};
+}
 
 // Loans, as the second recording's (ch011 6:20, ch013 3:04): both lists
 // in the same six columns' places, the names from the left, the term and
@@ -3545,6 +3633,7 @@ constexpr Color kOwingText{220, 40, 40};
 constexpr ScreenRect kPortfolioWindow{150, 130, 340, 200};
 constexpr ScreenRect kPortfolioFrame{165, 168, 310, 108};
 constexpr ScreenRect kPortfolioOk{452, 290, 28, 28};
+constexpr int kPortfolioLine = 17;
 
 constexpr ScreenRect kPricesWindow{150, 110, 340, 250};
 constexpr ScreenRect kPricesClose{456, 114, 26, 26};
@@ -3576,47 +3665,151 @@ void row(Surface &screen, const WindowKit &kit, const ScreenRect &frame, int y, 
 
 // Financial Statistics.
 
-ScreenRect FinanceStatsWindow::okRect() {
-    return kStatsOk;
+ScreenRect FinanceStatsWindow::placeOf(Control control, size_t index) {
+    switch (control) {
+    case Control::kSpan:
+        return {kStatsSpan.x + int(index) * kStatsSpanStep, kStatsSpan.y, kStatsSpan.w, kStatsSpan.h};
+    case Control::kLine:
+        return {kStatsLine.x, kStatsLine.y + int(index) * kStatsLineStep + (index >= 2 ? kStatsLineGap : 0),
+                kStatsLine.w, kStatsLine.h};
+    case Control::kClose:
+        return kStatsClose;
+    case Control::kCancel:
+        return kStatsCancel;
+    case Control::kNone:
+        break;
+    }
+    return {};
+}
+
+// The bank balance and the park's value as they stood at each month's end,
+// the rest each month's takings or costs; the span's start as Park
+// Statistics' is, the opening the money the park opened with and nothing
+// else (guessed).
+std::vector<int> FinanceStatsWindow::points(const Park &park, size_t span, size_t line, int &months) {
+    months = kStatsSpanYears[std::min(span, kStatsSpanYears.size() - 1)] * 12;
+    const std::vector<Park::MonthEnd> &history = park.history();
+    const size_t first = history.size() / size_t(months) * size_t(months);
+    const auto value = [&](size_t end) {
+        if (end == 0)
+            return line == 0 ? park.initialCash() : 0;
+        const Park::MonthEnd &m = history[end - 1];
+        switch (line) {
+        case 0:
+            return m.cash;
+        case 1:
+            return m.parkValue;
+        case 2:
+            return Park::income(m.accounts);
+        case 8:
+            return Park::expenditure(m.accounts);
+        case 9:
+        case 10:
+        case 11:
+            return m.accounts[size_t(Park::Ledger::kBuilding) + line - 9];
+        default:
+            return m.accounts[line - 3];
+        }
+    };
+    std::vector<int> out;
+    for (size_t end = first; end <= history.size(); ++end)
+        out.push_back(value(end));
+    return out;
 }
 
 WindowResult FinanceStatsWindow::handle(const Event &ev) {
-    if (!_open || !isClick(ev) || !kStatsOk.contains(ev.mouseX, ev.mouseY))
+    if (!_open)
         return WindowResult::kNone;
-    _open = false;
-    return WindowResult::kClosed;
+    if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
+        _open = false;
+        return WindowResult::kClosed;
+    }
+    if (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown)
+        return WindowResult::kNone;
+    _over = Control::kNone;
+    for (size_t i = 0; i < kStatsSpanYears.size(); ++i)
+        if (placeOf(Control::kSpan, i).contains(ev.mouseX, ev.mouseY)) {
+            _over = Control::kSpan;
+            _overIndex = i;
+        }
+    for (size_t i = 0; i < kLines; ++i)
+        if (placeOf(Control::kLine, i).contains(ev.mouseX, ev.mouseY)) {
+            _over = Control::kLine;
+            _overIndex = i;
+        }
+    for (Control c : {Control::kClose, Control::kCancel})
+        if (placeOf(c).contains(ev.mouseX, ev.mouseY))
+            _over = c;
+    if (!isClick(ev))
+        return WindowResult::kNone;
+    switch (_over) {
+    case Control::kSpan:
+        _span = _overIndex;
+        break;
+    case Control::kLine:
+        _shown[_overIndex] = !_shown[_overIndex];
+        break;
+    case Control::kClose:
+    case Control::kCancel:
+        _open = false;
+        return WindowResult::kClosed;
+    case Control::kNone:
+        break;
+    }
+    return WindowResult::kNone;
 }
 
 void FinanceStatsWindow::draw(Surface &screen, const WindowKit &kit, const Park &park) const {
     if (!_open)
         return;
+    const auto lit = [&](Control c) { return _over == c ? WindowKit::kLit : WindowKit::kPlain; };
     kit.window(screen, kStatsWindow, kit.ui(kFinancialStatisticsTitle));
-    kit.frame(screen, kStatsFrame);
-    const Park::Accounts &year = park.thisYear();
+    kit.piece(screen, "b_help", 0, kStatsHelp);
+    kit.button(screen, WindowKit::Button::kClose, kStatsClose, lit(Control::kClose));
+    kit.panel(screen, kStatsPanel);
+    for (size_t i = 0; i < kStatsSpanYears.size(); ++i)
+        kit.header(screen, placeOf(Control::kSpan, i), kit.ui(kOneYearText + uint32_t(i)), false, i == _span);
+    for (size_t i = 0; i < kLines; ++i) {
+        const ScreenRect button = placeOf(Control::kLine, i);
+        kit.header(screen, button, kit.ui(kBankBalanceText + uint32_t(i)), false, _shown[i]);
+        kit.piece(screen, "graphlight", _shown[i] ? lampOf(i) : 0,
+                  {kStatsLamp.x, button.y + kStatsLamp.y - kStatsLine.y, kStatsLamp.w, kStatsLamp.h});
+    }
+
+    // All the lines shown on one scale, from the highest down to nothing,
+    // or to the lowest when it's below (guessed).
+    kit.frame(screen, kStatsGraph);
+    int months = 12;
+    std::vector<std::vector<int>> lines(kLines);
+    int low = 0;
+    int high = 1;
+    for (size_t i = 0; i < kLines; ++i)
+        if (_shown[i]) {
+            lines[i] = points(park, _span, i, months);
+            low = std::min(low, *std::min_element(lines[i].begin(), lines[i].end()));
+            high = std::max(high, *std::max_element(lines[i].begin(), lines[i].end()));
+        }
+    kit.graphGrid(screen, kStatsGrid, 12);
+    for (size_t i = 0; i < kLines; ++i)
+        if (_shown[i])
+            kit.graphLine(screen, kStatsGrid, lines[i], months, low, high, lineColor(i));
+
+    kit.frame(screen, kStatsSummary);
+    const std::string title = kit.ui(kLastMonthText);
+    kit.text(screen, kStatsSummary.x + (kStatsSummary.w - kit.textWidth(title)) / 2, kSummaryTitleY, title);
     const Park::Accounts &month = park.lastMonth();
-    int y = kStatsFrame.y + 8;
-    auto line = [&](uint32_t label, int amount, int indent = 0) {
-        row(screen, kit, kStatsFrame, y, kit.ui(label), money(amount), indent);
-        y += kStatsLine;
-    };
-    constexpr int kIndent = 14;
-    line(kBankBalanceText, park.cash());
-    line(kParkValueText, park.parkValue());
-    y += kStatsLine / 2;
-    line(kTotalIncomeText, Park::income(year));
-    for (size_t i = 0; i < Park::kIncomeLines; ++i)
-        line(kGateTakingsText + uint32_t(i), year[i], kIndent);
-    y += kStatsLine / 2;
-    line(kTotalExpenditureText, Park::expenditure(year));
-    for (Park::Ledger l : {Park::Ledger::kBuilding, Park::Ledger::kRunning, Park::Ledger::kWages})
-        line(kNewAttractionsText + uint32_t(size_t(l) - size_t(Park::Ledger::kBuilding)), year[size_t(l)], kIndent);
-    y += kStatsLine / 2;
-    kit.text(screen, kStatsFrame.x + 8, y, kit.ui(kLastMonthText));
-    y += kStatsLine;
-    line(kTakingsText, Park::income(month), kIndent);
-    line(kTakingsText + 1, -Park::expenditure(month), kIndent);
-    line(kTakingsText + 2, Park::income(month) - Park::expenditure(month), kIndent);
-    kit.button(screen, WindowKit::Button::kOk, kStatsOk, WindowKit::kPlain);
+    const int balance = Park::income(month) - Park::expenditure(month);
+    int y = kSummaryRowY;
+    for (auto [label, amount] :
+         {std::pair{kTakingsText, Park::income(month)}, std::pair{kTakingsText + 1, Park::expenditure(month)},
+          std::pair{kTakingsText + 2, balance}}) {
+        const std::string value = money(amount);
+        kit.text(screen, kSummaryLabelX, y, kit.ui(label));
+        kit.text(screen, kSummaryValueRight - kit.textWidth(value), y, value,
+                 amount < 0 ? kStatsLoss : Color{255, 255, 255});
+        y += kSummaryRowStep;
+    }
+    kit.button(screen, WindowKit::Button::kCancel, kStatsCancel, lit(Control::kCancel));
 }
 
 // Loans.
@@ -3812,7 +4005,7 @@ void PortfolioWindow::draw(Surface &screen, const WindowKit &kit, const Park &pa
          {std::pair{kSharePriceText, money(shares.price)}, std::pair{kSharesOwnedText, std::to_string(shares.owned)},
           std::pair{kPortfolioValueText, money(shares.owned * shares.price)}}) {
         row(screen, kit, kPortfolioFrame, y, kit.ui(label), value);
-        y += kStatsLine;
+        y += kPortfolioLine;
     }
     // A whole percent, as the Personnel File shows it ("3%" for 1,000 of 30,000).
     const int stake = shares.issued > 0 ? shares.owned * 100 / shares.issued : 0;
