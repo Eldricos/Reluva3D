@@ -1214,6 +1214,43 @@ void testSavedParts() {
     CHECK(screen.enemies()[0].alive() && !screen.enemies()[2].alive() && screen.enemies()[2].health == 0.0f);
 }
 
+void testOriginalWithDeletedParts() {
+    // A delay whose trigger, the Bin, is deleted while it waits: the Bin's
+    // left out of the save, and the delay names no trigger part, not the
+    // copy taken out.
+    const std::string zax = "CLayerSaveData\n{\nWidth=2000\nHeight=2000\nAction Queue=CActionQueue\n{\nItems=Array\n{\n"
+                            "Item Count=0\n}\n}\nView Position=500.000000,500.000000\nTree List=CSortList2D\n{\n"
+                            "Level Part=CEntityBase\n{\nName=Bin\nVisible=1\nActive=1\n}\n"
+                            "Level Part=CEntityBase\n{\nName=Lamp\nVisible=1\nActive=0\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    MapScreen screen(data, rules, map, options, 0, {});
+    TextObject wait;
+    CHECK(!readTextObject("CDelayAction\n{\nDelay=5\nNext Action=CActivateAction\n{\nTarget Name=Lamp\n}\n}\n", wait));
+    TextObject drop;
+    CHECK(!readTextObject("CDeleteAction\n{\nTarget Name=Bin\n}\n", drop));
+    screen.runAction(&wait, -1, 0);
+    screen.runAction(&drop);
+    CHECK(screen.partState(0).deleted);
+    ObjectIds ids;
+    ids.avoid(*screen.map().object);
+    OriginalGameState state;
+    const std::unique_ptr<TextObject> layer = screen.originalLayer(ids, 0.0, "0x1", "0x2", state.on, nullptr);
+    bool bin = false;
+    for (const TextField &f : layer->object("Tree List")->fields)
+        bin = bin || (f.object && f.object->value("Name") && *f.object->value("Name") == "Bin");
+    CHECK(!bin);
+    const TextObject *items = layer->object("Action Queue")->object("Items");
+    CHECK(items && items->items().size() == 1 && *items->items()[0]->object->value("TriggerPart") == "");
+}
+
 void testWrittenOriginal(const std::filesystem::path &tmp) {
     // A map written as the original program saves one and read back as
     // its saves are: the officer a part of their own, chosen and on the
@@ -6049,6 +6086,8 @@ static const reluva::test::Suite
                {"processes", [](const std::filesystem::path &) { testProcesses(); }},
                {"numbered targets", [](const std::filesystem::path &) { testNumberedTargets(); }},
                {"polygon processes", [](const std::filesystem::path &) { testPolygonProcesses(); }},
+               {"going to a polygon", [](const std::filesystem::path &) { testGoingToAPolygon(); }},
+               {"original with deleted parts", [](const std::filesystem::path &) { testOriginalWithDeletedParts(); }},
                {"standing in the way", [](const std::filesystem::path &) { testStandingInTheWay(); }},
                {"scripts hold actors", [](const std::filesystem::path &) { testScriptsHoldActors(); }},
                {"door ways", [](const std::filesystem::path &) { testDoorWays(); }},

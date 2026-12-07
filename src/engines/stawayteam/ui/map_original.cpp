@@ -78,12 +78,6 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         setValue(*part, "Active", state.active ? "1" : "0");
         setValue(*part, "Collideable", state.collideable ? "1" : "0");
     }
-    if (tree)
-        tree->fields.erase(std::remove_if(tree->fields.begin(), tree->fields.end(),
-                                          [&](const TextField &f) {
-                                              return std::find(gone.begin(), gone.end(), f.object.get()) != gone.end();
-                                          }),
-                           tree->fields.end());
 
     // The enemies where they stand, hurt, and in the state they're in; a
     // dead one lies as the maps' own dead bodies do, out of the way.
@@ -437,12 +431,14 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         const int enemy = kEnemyInstigator - who;
         if (who > kEnemyInstigator || enemy < 0 || size_t(enemy) >= _enemies.size())
             return {};
-        TextObject *part = copyOf(_map.parts[_enemies[size_t(enemy)].part].object);
+        const size_t at = _enemies[size_t(enemy)].part;
+        TextObject *part = _partStates[at].deleted ? nullptr : copyOf(_map.parts[at].object);
         return part ? ids.ref(*part) : std::string();
     };
     const auto partRef = [&](int part) -> std::string {
-        TextObject *o =
-            part >= 0 && size_t(part) < _map.parts.size() ? copyOf(_map.parts[size_t(part)].object) : nullptr;
+        TextObject *o = part >= 0 && size_t(part) < _map.parts.size() && !_partStates[size_t(part)].deleted
+                            ? copyOf(_map.parts[size_t(part)].object)
+                            : nullptr;
         return o ? ids.ref(*o) : std::string();
     };
 
@@ -484,6 +480,13 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
         setValue(*ai, "Touching LayerPart", instigatorRef(t.occupant));
         setValue(*ai, "Next Repeat Time", number(clock + double(t.repeatIn)));
     }
+    // Taken out last: the copies of what's in them are written to above.
+    if (tree)
+        tree->fields.erase(std::remove_if(tree->fields.begin(), tree->fields.end(),
+                                          [&](const TextField &f) {
+                                              return std::find(gone.begin(), gone.end(), f.object.get()) != gone.end();
+                                          }),
+                           tree->fields.end());
     return layer;
 }
 
