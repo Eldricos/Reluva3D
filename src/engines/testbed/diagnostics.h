@@ -168,11 +168,11 @@ struct FrameHistory {
 
 /** Validate one complete report envelope, not the meaning of its measurements. */
 inline bool validReport(std::string_view report) {
-    constexpr std::string_view begin = "Testbed: report_begin version=1\n";
-    constexpr std::string_view end = "Testbed: report_end\n";
-    if (!report.starts_with(begin) || !report.ends_with(end) || report.size() <= begin.size() + end.size())
+    constexpr std::string_view kBegin = "Testbed: report_begin version=1\n";
+    constexpr std::string_view kEnd = "Testbed: report_end\n";
+    if (!report.starts_with(kBegin) || !report.ends_with(kEnd) || report.size() <= kBegin.size() + kEnd.size())
         return false;
-    auto body = report.substr(begin.size(), report.size() - begin.size() - end.size());
+    auto body = report.substr(kBegin.size(), report.size() - kBegin.size() - kEnd.size());
     while (!body.empty()) {
         const auto newline = body.find('\n');
         if (newline == std::string_view::npos)
