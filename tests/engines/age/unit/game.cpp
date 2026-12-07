@@ -7,6 +7,7 @@
 // Every file is built in the test.
 
 #include "common/headless_system.h"
+#include "common/config.h"
 #include "engines/age/filesystem.h"
 #include "engines/age/formats/lang.h"
 #include "engines/age/ui/game_menus.h"
@@ -415,6 +416,60 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(!adapter.storageUnchanged());
     CHECK(adapter.readBindings().empty());
     CHECK(!adapter.applyBindings({}, changes));
+
+    // Exercise the real launcher and native stores through the AGE entry point.
+    const auto syncFolder = tmp / "binding-coordinator";
+    Config config;
+    CHECK(!config.load(tmp / "age-binding-sync.ini"));
+    config.set("mm2-test", "engine", "age");
+    const std::vector<input::Action> actions{{"horn", "Horn", "driving", {}, false, true}};
+    const auto horn = input::bindingKey(actions.front());
+    const std::map<std::string, Control> controls{{horn, Control::kHorn}};
+    CHECK(!config.save());
+    GameOptions nativeOptions;
+    CHECK(!nativeOptions.load(syncFolder));
+    auto reconcile = [&](std::optional<input::BindingSyncAuthority> authority = std::nullopt,
+                         const input::BindingConflictResolution *review = nullptr) {
+        return synchronizeOptionsBindings(config, "mm2-test", nativeOptions, syncFolder, actions, controls,
+                                          authority, review).status;
+    };
+    CHECK(reconcile(input::BindingSyncAuthority::kNative) == input::BindingSyncStatus::kApplied);
+    CHECK(config.get("mm2-test", horn) == "key:Enter");
+    input::ConfigBindingAdapter launcher(config, "mm2-test", actions);
+    std::set<std::string> invalid;
+    CHECK(launcher.readBaseline(invalid) == launcher.readBindings() && invalid.empty());
+
+    config.set("mm2-test", horn, "key:G");
+    CHECK(!config.save());
+    CHECK(reconcile() == input::BindingSyncStatus::kApplied);
+    CHECK(nativeOptions.controlOf('g') == Control::kHorn);
+    CHECK(replaceControlBindings(nativeOptions, Control::kHorn, {"key:J"}));
+    CHECK(!nativeOptions.save(syncFolder));
+    CHECK(reconcile() == input::BindingSyncStatus::kApplied);
+    CHECK(config.get("mm2-test", horn) == "key:J");
+
+    config.set("mm2-test", horn, "key:G");
+    CHECK(!config.save());
+    CHECK(replaceControlBindings(nativeOptions, Control::kHorn, {}));
+    CHECK(!nativeOptions.save(syncFolder));
+    const auto baseline = launcher.readBaseline(invalid);
+    OptionsBindingAdapter native(nativeOptions, syncFolder, controls);
+    input::BindingConflictResolution review{baseline, launcher.readBindings(), native.readBindings(),
+                                           {{horn, input::BindingSyncAuthority::kNative}}};
+    review.confirmed = true;
+    CHECK(reconcile() == input::BindingSyncStatus::kConflict);
+    CHECK(launcher.readBaseline(invalid) == baseline);
+    CHECK(config.get("mm2-test", horn) == "key:G");
+    auto staleReview = review;
+    staleReview.native[horn] = {"key:J"};
+    CHECK(reconcile(std::nullopt, &staleReview) == input::BindingSyncStatus::kRejected);
+    CHECK(launcher.readBaseline(invalid) == baseline);
+    CHECK(reconcile(std::nullopt, &review) == input::BindingSyncStatus::kApplied);
+    CHECK(config.has("mm2-test", horn) && config.get("mm2-test", horn).empty());
+    CHECK(launcher.readBaseline(invalid) == native.readBindings());
+    GameOptions reopenedOptions;
+    CHECK(!reopenedOptions.load(syncFolder));
+    CHECK(readControlBindings(reopenedOptions, Control::kHorn, tokens) && tokens.empty());
 
     // Changed, saved and read back.
     o.music = false;

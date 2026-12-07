@@ -357,3 +357,11 @@ without reparsing potentially malformed bytes. Reject duplicate or invalid
 native control mappings. Add fixtures for unsaved options and alias rejection;
 mark inherited launcher transaction hooks override. B12 CI 47940609015 queued.
 Source audit only; compilation and full coordinator fixtures still pending.
+
+### Batch B14: real-store reconciliation fixture
+
+Extend AGE unit.game with a one-action real Config/Options reconciliation
+fixture: native enrollment, launcher export, native edit import, divergent
+explicit unbind, unchanged baseline on conflict, stale review rejection,
+confirmed native resolution and persisted readback. Existing adapter rollback
+fixtures remain; coordinator failure injection and execution still pending.
