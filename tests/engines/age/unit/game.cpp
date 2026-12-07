@@ -16,6 +16,7 @@
 
 #include <limits>
 #include <fstream>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::age;
@@ -380,6 +381,16 @@ void testOptions(const std::filesystem::path &tmp) {
     const input::BindingSnapshot changes{{"binding.driving.accelerator", {"key:DownArrow"}},
                                          {"binding.driving.brake", {"key:UpArrow"}}};
     CHECK(expected.size() == 2);
+    persisted.music = !persisted.music;
+    CHECK(!adapter.storageUnchanged());
+    CHECK(!adapter.canApplyBindings(expected, changes));
+    CHECK(!adapter.applyBindings(expected, changes));
+    CHECK(!std::filesystem::exists(adapterFolder / GameOptions::kFileName));
+    persisted.music = !persisted.music;
+    OptionsBindingAdapter duplicate(persisted, adapterFolder,
+                                    {{"first", Control::kThrottle}, {"second", Control::kThrottle}});
+    CHECK(!duplicate.storageUnchanged());
+    CHECK(duplicate.readBindings().empty());
     CHECK(adapter.canApplyBindings(expected, changes));
     CHECK(adapter.applyBindings(expected, changes));
     CHECK(adapter.readBindings() == changes);

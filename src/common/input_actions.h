@@ -143,10 +143,10 @@ public:
     /** Save matching baseline metadata with the target settings, without changing binding values. */
     virtual bool saveBaseline(const BindingSnapshot &baseline) = 0;
     /** Restore exact scoped state after a successful write in this transaction. */
-    virtual bool rollbackBindings(const BindingSnapshot &expected, const BindingSnapshot &previous) {
+    bool rollbackBindings(const BindingSnapshot &expected, const BindingSnapshot &previous) override {
         return applyBindings(expected, previous);
     }
-    virtual void finishTransaction() {}
+    void finishTransaction() override {}
 };
 
 /** Target-local Config implementation. A transaction must own the config on the UI thread. */

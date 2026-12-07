@@ -438,12 +438,9 @@ bool GameOptions::fileUnchanged(const std::filesystem::path &folder) const {
 bool GameOptions::bindingStorageSafe(const std::filesystem::path &folder) const {
     if (!fileUnchanged(folder))
         return false;
-    if (!_observedExists)
-        return true;
-    // Compare the original bytes with a fresh canonical serialization, not
-    // the edited instance. Unknown lines and lossy parses are ineligible.
-    GameOptions original;
-    return !original.parse(_observedBytes) && original.text() == _observedBytes;
+    // Binding transactions own only the keys, not unsaved options edits.
+    // Exact serialization also rejects unknown lines and lossy parses.
+    return text() == (_observedExists ? _observedBytes : GameOptions{}.text());
 }
 
 bool GameOptions::restoreBindingStorage(const std::filesystem::path &folder, const GameOptions &previous) {
@@ -471,7 +468,13 @@ OptionsBindingAdapter::OptionsBindingAdapter(GameOptions &options, std::filesyst
     : _options(options), _folder(std::move(folder)), _controls(std::move(controls)) {}
 
 bool OptionsBindingAdapter::storageUnchanged() const {
-    return _options.bindingStorageSafe(_folder);
+    if (!_options.bindingStorageSafe(_folder))
+        return false;
+    std::set<Control> owners;
+    for (const auto &[id, control] : _controls)
+        if (id.empty() || int(control) < 0 || control >= Control::kCount || !owners.insert(control).second)
+            return false;
+    return true;
 }
 
 input::BindingSnapshot OptionsBindingAdapter::readBindings() const {

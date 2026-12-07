@@ -348,3 +348,12 @@ inside the reconciliation entry point. Whole-store authority supersedes
 reviewed choices. Failed reviewed transactions block further session retries.
 Launcher capability remains disabled pending runtime semantics and acceptance.
 B11 CI 47940130670 queued; no compiled or dedicated AGE review fixture yet.
+
+### Batch B13: adapter scope audit
+
+Require the current options serialization to equal the observed canonical
+bytes (or defaults for absent storage), rejecting unsaved unrelated edits
+without reparsing potentially malformed bytes. Reject duplicate or invalid
+native control mappings. Add fixtures for unsaved options and alias rejection;
+mark inherited launcher transaction hooks override. B12 CI 47940609015 queued.
+Source audit only; compilation and full coordinator fixtures still pending.
