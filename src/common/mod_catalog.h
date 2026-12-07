@@ -96,6 +96,16 @@ Error selectRegisteredModCopies(const std::vector<RegisteredModObservation> &obs
                                 const std::vector<std::string> &selected, std::string_view game,
                                 std::vector<RegisteredModObservation> &out);
 
+/** Translate selected package references to local IDs and suggest a stable
+ * dependency order for a single simultaneously mounted group. Missing
+ * requirements, conflicts and cycles fail without replacing either output.
+ * The caller must explicitly accept the order; no activation occurs.
+ * Native alternatives must be evaluated separately.
+ */
+Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &observations,
+                                const std::vector<std::string> &selected, std::string_view game,
+                                std::vector<ModInfo> &catalog, std::vector<std::string> &order);
+
 /** Validates a low-to-high priority list of enabled community IDs for a game. */
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game);

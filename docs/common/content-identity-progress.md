@@ -2876,3 +2876,16 @@ unselected unusable rows. It is descriptive, not launch authorization.
 Legacy dependency IDs are not translated yet. Regression cases cover
 explicit duplicate-copy choice, missing copies, repeated selections,
 wrong game and unchanged output on failure. Current CI is pending.
+
+### R3.2 initial package ordering
+
+Added a descriptive selected-group package-to-local-ID translation and
+stable topological order proposal. Earliest caller position wins among
+currently ready nodes. Missing required packages, selected conflicts,
+cycles and ambiguous selected copies refuse publication of both outputs.
+Absent conflict targets are omitted only in this derived group catalog;
+original observations retain their package references. This is not a
+launch catalog for native alternatives or future additions. No automatic
+selection or order persistence occurs. Regression cases exercise explicit
+copy choice, missing requirements, conflicts, cycles and rollback.
+Previous CI 47725966927 was still running at publication; style passed.

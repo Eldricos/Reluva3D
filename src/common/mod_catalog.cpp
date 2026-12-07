@@ -441,6 +441,57 @@ Error selectRegisteredModCopies(const std::vector<RegisteredModObservation> &obs
     return Error::success();
 }
 
+Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &observations,
+                                const std::vector<std::string> &selected, std::string_view game,
+                                std::vector<ModInfo> &catalog, std::vector<std::string> &order) {
+    std::vector<RegisteredModObservation> rows;
+    if (Error e = selectRegisteredModCopies(observations, selected, game, rows))
+        return e;
+    std::map<std::string, size_t> packages;
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (!rows[i].packageId.empty())
+            packages.emplace(rows[i].packageId, i);
+    std::vector<ModInfo> next;
+    std::vector<size_t> incoming(rows.size(), 0);
+    std::vector<std::vector<size_t>> dependents(rows.size());
+    for (size_t i = 0; i < rows.size(); ++i) {
+        auto mod = rows[i].observed;
+        if (!validContentIds(mod.required) || !validContentIds(mod.conflicts))
+            return Error::fail("Invalid package references: " + mod.id);
+        for (auto &required : mod.required) {
+            const auto it = packages.find(required);
+            if (it == packages.end())
+                return Error::fail(mod.id + " requires selected package " + required);
+            dependents[it->second].push_back(i);
+            ++incoming[i];
+            required = rows[it->second].record.id;
+        }
+        for (const auto &conflict : mod.conflicts)
+            if (packages.count(conflict))
+                return Error::fail(mod.id + " conflicts with selected package " + conflict);
+        mod.conflicts.clear();
+        next.push_back(std::move(mod));
+    }
+    std::set<size_t> ready;
+    for (size_t i = 0; i < incoming.size(); ++i)
+        if (incoming[i] == 0)
+            ready.insert(i);
+    std::vector<std::string> suggested;
+    while (!ready.empty()) {
+        const auto i = *ready.begin();
+        ready.erase(ready.begin());
+        suggested.push_back(rows[i].record.id);
+        for (const auto dependent : dependents[i])
+            if (--incoming[dependent] == 0)
+                ready.insert(dependent);
+    }
+    if (suggested.size() != rows.size())
+        return Error::fail("Selected package dependency cycle");
+    catalog = std::move(next);
+    order = std::move(suggested);
+    return Error::success();
+}
+
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game) {
     std::map<std::string, const ModInfo *> byId;

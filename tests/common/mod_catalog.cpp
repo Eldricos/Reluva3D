@@ -145,6 +145,53 @@ void testDiscoveryBudget(const std::filesystem::path &tmp) {
     CHECK(mods == previous);
 }
 
+void testRegisteredOrder(const std::filesystem::path &tmp) {
+    const auto base = tmp / "Base";
+    const auto copy = tmp / "Copy";
+    const auto patch = tmp / "Patch";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(copy);
+    std::filesystem::create_directories(patch);
+    std::ofstream(base / "reluva.mod.ini") << "[mod]\nschema=1\nid=base\n";
+    std::ofstream(copy / "reluva.mod.ini") << "[mod]\nschema=1\nid=base\n";
+    std::ofstream(patch / "reluva.mod.ini") << "[mod]\nschema=1\nid=patch\n[dependencies]\nrequired=base\n";
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string baseId;
+    std::string copyId;
+    std::string patchId;
+    CHECK(!registry.registerFolder("game", base, "base", baseId));
+    CHECK(!registry.registerFolder("game", copy, "base", copyId));
+    CHECK(!registry.registerFolder("game", patch, "patch", patchId));
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    std::vector<ModInfo> catalog;
+    std::vector<std::string> order;
+    CHECK(!suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
+    CHECK((order == std::vector<std::string>{copyId, patchId}));
+    CHECK(!validateMods(catalog, order, "test", "game"));
+    CHECK(validateMods(catalog, {patchId, copyId}, "test", "game"));
+    const auto previous = catalog;
+    const auto previousOrder = order;
+    CHECK(suggestRegisteredModOrder(rows, {patchId}, "game", catalog, order));
+    CHECK(suggestRegisteredModOrder(rows, {baseId, copyId, patchId}, "game", catalog, order));
+    for (auto &row : rows)
+        if (row.record.id == copyId)
+            row.observed.required = {"patch"};
+    CHECK(suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
+    for (auto &row : rows)
+        if (row.record.id == copyId) {
+            row.observed.required.clear();
+            row.observed.conflicts = {"patch"};
+        }
+    CHECK(suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
+    CHECK(catalog == previous);
+    CHECK(order == previousOrder);
+    CHECK(!suggestRegisteredModOrder(rows, {}, "game", catalog, order));
+    CHECK(catalog.empty());
+    CHECK(order.empty());
+}
+
 void testRegisteredDiscovery(const std::filesystem::path &tmp) {
     const auto first = tmp / "First";
     const auto second = tmp / "Second";
@@ -487,6 +534,7 @@ static const reluva::test::Suite kSuite("common.unit.mod_catalog",
                                             {"bounded discovery depth", testDiscoveryDepth},
                                             {"aggregate discovery budget", testDiscoveryBudget},
                                             {"registered discovery", testRegisteredDiscovery},
+                                            {"registered package order", testRegisteredOrder},
                                             {"registered metadata refresh", testRegisteredRefresh},
                                             {"registered storage protection", testRegisteredStorage},
                                             {"native classification", testNativeClassification},
