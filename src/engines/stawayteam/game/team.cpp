@@ -363,6 +363,9 @@ Error loadMission(const Archive &data, int number, Mission &out) {
     if (const TextObject *items = mds.object("Recommended Items"))
         for (const TextField *item : items->items())
             out.recommendedItems.push_back(item->value);
+    if (const TextObject *items = mds.object("Temp Items"))
+        for (const TextField *item : items->items())
+            out.tempItems.push_back(item->value);
     out.briefingMovie = text(mds, "Briefing Movie");
     out.loopMovie = mds.integer("Loop movie").value_or(0) != 0;
     out.briefingMusic = text(mds, "Briefing Music");

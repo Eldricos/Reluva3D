@@ -359,6 +359,10 @@ bool MainMenu::run() {
                     for (const std::string &item : foundByScore(loadItems(_data), _campaign))
                         _campaign.toDescribe.push_back(item);
                     _campaign.banterUsed = progress.banterUsed;
+                    // Its Temp Items no longer found, even one found before
+                    // (0x5c2b22).
+                    for (const std::string &name : _mission.tempItems)
+                        std::erase(_campaign.discovered, name);
                     _campaign.team.clear();
                     for (const int officer : _mapScreen->barOrder())
                         _campaign.team.push_back(_mapScreen->team()[_mapScreen->officers()[size_t(officer)].member].id);
@@ -808,6 +812,12 @@ void MainMenu::beginMission(int number, bool loaded) {
         if (std::find(_campaign.discovered.begin(), _campaign.discovered.end(), name) == _campaign.discovered.end())
             _campaign.discovered.push_back(name);
     _campaign.toDescribe.clear();
+    // Its Temp Items are found before its team's chosen (0x5c31dd), and
+    // lost as it's won (below): the officers who carry them have them
+    // for it alone.
+    for (const std::string &name : _mission.tempItems)
+        if (std::find(_campaign.discovered.begin(), _campaign.discovered.end(), name) == _campaign.discovered.end())
+            _campaign.discovered.push_back(name);
     // The mission's Briefing Music is queued as it begins, with or without
     // a briefing to show (0x5c3104); its Random Songs follow what ends.
     _music.setRandomSongs(_mission.randomSongs);

@@ -166,6 +166,12 @@ measurement could be off, and why.
   panel at 779.4, all five ticked. Reluva the same: "Database" done 2 s
   after the officer reaches the panel, by its own delay, then the Win
   Action's beam-out and panel. *seen*
+- Mission 12's team selection: Thatcher, Brexen Ijoula, Wes Pulaski and
+  T'Andorla, all four required items OK, the Antimatter Charge
+  T'Andorla's ([systems/team-selection.md](../systems/team-selection.md)).
+  Its opening (143 to 168): Data's "start info" over a tour of the
+  planter, the wall and tower, the pyramid and the bridge, not paused,
+  the team beaming into the garden at 00:00:22. *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

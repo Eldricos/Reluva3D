@@ -89,7 +89,8 @@ struct Mission {
     bool overrideTeam = false;               // Who Should Start starts it, whoever ended the last
     std::vector<std::string> items;          // each needed by one of the team
     std::vector<std::string> recommendedItems;
-    std::string briefingMovie; // of DATA/Movies, "Generic/Starfield.bik"
+    std::vector<std::string> tempItems; // found for this mission alone: Mission 12's Antimatter Charges
+    std::string briefingMovie;          // of DATA/Movies, "Generic/Starfield.bik"
     bool loopMovie = false;
     std::string briefingMusic; // of Music/
     std::vector<BriefingLine> briefing;

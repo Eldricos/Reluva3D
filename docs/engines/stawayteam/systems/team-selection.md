@@ -36,9 +36,18 @@ their own in `DATA.dat`.
   Selection` (0 for mission 1, the only one; it goes straight in),
   `Transporter Background`, `Max Members To Start`, `Who Should Start`
   (ids: they start on the transporter and can't be taken off), `Override
-  selected team`, `Items` (each needed by someone on the team) and
-  `Recommended Items`. Ids are the roster's files, not the names shown:
-  `Boa Rand.txt` is Sheila Thatcher and `Chad Verax.txt` is Ivan Verov.
+  selected team`, `Items` (each needed by someone on the team),
+  `Recommended Items` and `Temp Items`. Ids are the roster's files, not
+  the names shown: `Boa Rand.txt` is Sheila Thatcher and `Chad
+  Verax.txt` is Ivan Verov.
+- **Temp Items:** found for that mission alone. Before its team
+  selection each is marked found (`0x5c31dd`, setting its flag among the
+  found items, `0x5b7b50`, after those the score has reached), and as
+  the mission's won and continued each is marked not found again, even
+  one found before (`0x5c2b22`). The officers who carry one have it
+  only then: Antimatter Charges in Missions 07, 12, 14 and 16, the Vial
+  of Borg Serum in 18. Mission 12's footage has T'Andorla with them and
+  its required Antimatter Charge OK; without them it stays NEEDED.
 - **Without a team selection:** Missions 01, 06, 07 and 13 have none.
   Mission 06 overrides the team with `Who Should Start`. Missions 07 and
   13 don't: they start with the last mission's team as it ended, in its

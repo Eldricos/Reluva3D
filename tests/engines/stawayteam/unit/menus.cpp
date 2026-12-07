@@ -556,7 +556,8 @@ void testTeamSelection() {
                 "\tTransporter Background=Shuttle\n\tMax Members To Start=2\n\tOverride selected team=1\n"
                 "\tWho Should Start=Array\n\t{\n\t\tItem Count=1\n\t\tWho Should Start=Slovaak\n\t}\n"
                 "\tItems=Array\n\t{\n\t\tItem Count=1\n\t\tItems=Tricorder\n\t}\n"
-                "\tRecommended Items=Array\n\t{\n\t\tItem Count=1\n\t\tRecommend=Hypospray\n\t}\n}\n");
+                "\tRecommended Items=Array\n\t{\n\t\tItem Count=1\n\t\tRecommend=Hypospray\n\t}\n"
+                "\tTemp Items=Array\n\t{\n\t\tItem Count=1\n\t\tTemporary Items=Antimatter Charges\n\t}\n}\n");
     data.files["Inventory/Item Definitions/Tricorder.txt"] =
         bytesOf("CStarTrekInventoryItemDefinition\n{\n\tPrintable Item Name=A Tricorder\n\tIcon Image=Tricorder\n"
                 "\tInventory Type=Gadget\n\tDisplay In Inventory=1\n\tBriefing Script=Items\n"
@@ -580,6 +581,7 @@ void testTeamSelection() {
     CHECK(!loadMission(data, 2, mission) && mission.name == "The Test" && mission.showTeamSelection);
     CHECK(mission.maxMembers == 2 && mission.overrideTeam && mission.items == std::vector<std::string>{"Tricorder"});
     CHECK(mission.recommendedItems == std::vector<std::string>{"Hypospray"});
+    CHECK(mission.tempItems == std::vector<std::string>{"Antimatter Charges"});
     // The items by their files' names; the types but !None.
     const auto items = loadItems(data);
     CHECK(items.size() == 1 && items.at("Tricorder").printableName == "A Tricorder");
