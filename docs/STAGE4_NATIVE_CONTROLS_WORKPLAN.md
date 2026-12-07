@@ -146,3 +146,15 @@ This is optimistic detection, not an interprocess lock or atomic compare
 and replace; a race remains between final comparison and rename. Launcher
 INI external edits and persistent request recovery remain open. Next add
 file-level regression fixtures and check CI/build/style before acceptance.
+
+### Batch A8: native file regression fixtures
+
+Commits `7274a4ae`, `76a6f75c` and `fa0d8112` extract the production
+file replacement operation for direct tests, reserve a staging directory,
+and cover unexpected creation, first/repeated saves, external edits, deletion
+and nonregular destinations. Mod inheritance and full PageContext lifecycle
+still need integration coverage. A7 CI run 47922558205 was queued at inspection.
+Build/style/test execution unverified. Next: inspect launcher Config staged
+copy and rollback semantics before introducing external INI protection; avoid
+invalidating legitimate staged transactions. Persistent request recovery and
+reference acceptance remain open. No package closed.
