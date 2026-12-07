@@ -172,6 +172,18 @@ measurement could be off, and why.
   Its opening (143 to 168): Data's "start info" over a tour of the
   planter, the wall and tower, the pyramid and the bridge, not paused,
   the team beaming into the garden at 00:00:22. *seen*
+- Mission 12's end: T'Andorla sets the last charge at a tower (the
+  count 4 of 4); the view pans to it from 3463.5 to 3466.5, the Borg's
+  "not infected" line comes at 3470.75 with the drones beaming in about
+  a second later, and the objectives panel at 3478, all ticked. That's
+  the borg relay's steps to the second: 3 s of pan, 2.7, the line's
+  1.5 s delay, then 0.7, 7 and 1.5 to "end game". Reluva the same, but
+  for one line: the first step's "12 Mission over" ("Ok, that is the
+  last of the antimatter charges") isn't shown in the footage, nor
+  anywhere from 3400 on. Every way the original's dialog action goes
+  shows it (`0x4df8e0`), so why it's missing is open; Reluva shows it.
+  The run ran through the objective's Success Action, which the
+  original runs with no instigator (`0x50a235`). *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
