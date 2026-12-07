@@ -97,3 +97,16 @@ compiled build. A2 checkpoint CI was queued at inspection; A3 tests and style
 remain unverified. Next: structured per-action conflict snapshots and explicit
 selection with stale-snapshot rejection; then external-file safety. Package A
 remains open.
+
+### Batch A4: reviewed per-action resolution foundation
+
+Commits `0cbdd9e7`, `1764c7c1` and `ae34cf5b` introduce exact reviewed
+baseline/launcher/native snapshots and explicit mixed authority choices.
+Validation rejects stale snapshots, missing or unrelated choices, and invalid
+values without changing the comparison baseline. Regression coverage includes
+mixed authority and explicit unbinding through the existing coordinator.
+Cross-action overlaps still require editing bindings; the coordinator rejects
+unsafe proposed merges. No launcher UI or session wiring for these choices yet.
+Next: carry structured conflict snapshots to the launcher, collect choices,
+consume them once at the next eligible base-game launch, revalidate, and force
+baseline publication through the coordinator. Build/style/CI unverified.
