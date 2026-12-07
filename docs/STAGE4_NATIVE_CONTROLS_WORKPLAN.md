@@ -318,3 +318,13 @@ alternatives. Malformed baseline or stale storage rejects before writes.
 No live call site yet: reviewed conflict choices, reporting, mode changes,
 modifier semantics and failure-injection fixtures remain open. B8 CI
 47939224586 queued at inspection; compilation unverified.
+
+### Batch B10: successful menu commit hook
+
+GameMenus notifies its owning session only after checked save and publication;
+refresh the menu's edit/entered snapshots after the callback in case the
+session republishes reconciled options. RaceScreen forwards the hook and
+releases held driving inputs before reconciliation. CANCEL and failed saves
+do not notify. No engine callback installed yet; live enrollment remains
+disabled. B9 CI 47939544885 queued at inspection. Menu callback fixtures,
+entry/exit wiring and compiled verification remain open.

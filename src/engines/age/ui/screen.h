@@ -206,6 +206,8 @@ public:
     static std::map<std::string, std::string> nativeRuntimeSettings(
         const std::map<std::string, std::string> &settings, const input::BindingSnapshot &acknowledged,
         const GameOptions &options);
+    /** Install a session-owned callback for successfully persisted menu changes. */
+    void setOptionsCommitted(std::function<void()> callback) { _optionsCommitted = std::move(callback); }
     /** Configure per-target driving overrides before activating the race screen. */
     void configureInput(const std::map<std::string, std::string> &settings);
     /** "Race". */
@@ -228,6 +230,7 @@ public:
     bool wantsToQuit() const override { return _quit; }
 
 private:
+    std::function<void()> _optionsCommitted;
     enum class State { kMenu, kCountdown, kRacing, kFinished };
     struct Racer {
         std::unique_ptr<CarActor> car;

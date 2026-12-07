@@ -341,6 +341,11 @@ void RaceScreen::activate() {
         else {
             _game->setDrivers(&_roster, &_record, &_cities);
             _game->setFrontEnd(_front.get());
+            _game->setOptionsCommitted([this] {
+                releaseDriveInput();
+                if (_optionsCommitted)
+                    _optionsCommitted();
+            });
         }
     }
     _quit = false;

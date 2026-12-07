@@ -101,6 +101,8 @@ public:
     }
     /** The race menu's choice, for Change Race Options and Race Locales. */
     void setFrontEnd(FrontEnd *front) { _front = front; }
+    /** Notify the owning session after a successful options commit. */
+    void setOptionsCommitted(std::function<void()> callback) { _optionsCommitted = std::move(callback); }
     /** The replay chosen to play (Action::kLoadReplay). */
     const std::filesystem::path &replayFile() const { return _replayFile; }
     /** A recording to say now (the time or weather chosen, an alert), once. */
@@ -152,6 +154,7 @@ private:
     Screen _under = Screen::kNone; // the screen a dialog is over
     int _controllerBefore = 0;     // CONTROLLERS before Control Warning asked
     int _focus = 0;
+    std::function<void()> _optionsCommitted;
     GameOptions _edit;    // as changed on the screens
     GameOptions _entered; // as they were when the Options opened
     // Customize Controls: the control and which of its two keys

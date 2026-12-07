@@ -564,6 +564,10 @@ GameMenus::Action GameMenus::done() {
     }
     _entered = _edit;
     go(Screen::kOptions);
+    if (_optionsCommitted)
+        _optionsCommitted();
+    // The owning session may have reconciled and republished the options.
+    _edit = _entered = currentOptions();
     return Action::kNone;
 }
 
