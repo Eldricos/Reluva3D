@@ -609,8 +609,11 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
     const auto &plan = result.plan;
     const auto nextLauncher = withChanges(oldLauncher, plan.toLauncher);
     const auto nextNative = withChanges(oldNative, plan.toNative);
-    if (!plan.conflicts.empty() || !newBindingConflicts(actions, oldLauncher, nextLauncher, aliases).empty() ||
-        !newBindingConflicts(actions, oldNative, nextNative, aliases).empty()) {
+    const auto launcherConflicts = newBindingConflicts(actions, oldLauncher, nextLauncher, aliases);
+    const auto nativeConflicts = newBindingConflicts(actions, oldNative, nextNative, aliases);
+    result.plan.conflicts.insert(launcherConflicts.begin(), launcherConflicts.end());
+    result.plan.conflicts.insert(nativeConflicts.begin(), nativeConflicts.end());
+    if (!plan.conflicts.empty()) {
         result.status = BindingSyncStatus::kConflict;
         return result;
     }
