@@ -662,7 +662,7 @@ bool MapScreen::fightDecoy(Enemy &e, float seconds) {
     // shoots it, as an officer; it's had with its hit points (inferred).
     // Unarmed, it stands at it, as at an officer.
     if (e.decoy < 0) {
-        if (e.state != "Patrol" && e.state != "Investigate" && e.state != "Recharge" && e.state != "DoSomething")
+        if (e.state != "Patrol" && e.state != "Investigate" && e.state != "DoSomething")
             return false;
         float distance = 0.0f;
         e.decoy = closestDecoy(e, distance);

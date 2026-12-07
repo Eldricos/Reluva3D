@@ -4881,7 +4881,8 @@ void testStates() {
     // Guards whose states' actions and transitions turn relays' arrows
     // on: one stunned (its Stun's transition), one with no Valid Targets,
     // one that sees a body, one recharging, one beamed out by its own
-    // alarm, and one going home to recharge.
+    // alarm, one going home to recharge, and one recharging for good
+    // beside Ann.
     const auto bytesOf = [](const std::string &s) { return std::vector<uint8_t>(s.begin(), s.end()); };
     const auto guard = [](const std::string &name, int x, int y, float angle, const std::string &ai,
                           const std::string &more) {
@@ -4921,6 +4922,7 @@ void testStates() {
               "Current State=Patrol\nPatrol=CBorgStatePatrol\n{\nTime to Patrol=1\n"
               "Patrol AI=CGoForwardAI\n{\nDist to Move=60\n}\n}\n",
               "") +
+        guard("Dozer", 350, 300, 0.0f, "Current State=Recharge\nRecharge=CBorgStateRecharge\n{\n}\n", "") +
         lamp("Stun Start") + lamp("Stun Over") + lamp("Body Found") +
         "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=300\nPosition Y=300\n}\n}\n}\n";
     MemoryArchive data;
@@ -4953,6 +4955,9 @@ void testStates() {
     run(1000);
     CHECK(enemies[1].state == "Patrol" && enemies[1].target < 0);
     CHECK(enemies[5].state == "Patrol" && std::abs(enemies[5].x - 500.0f) > 20.0f);
+    // Recharging, the dozer looks for no one, Ann within its sight
+    // (0x427e70).
+    CHECK(enemies[6].state == "Recharge" && enemies[6].target < 0);
     // Stunned by Ann: its Stun's Start Action; up again, the transition
     // from Stun and its Next State, Investigate, going to where she shot
     // from.

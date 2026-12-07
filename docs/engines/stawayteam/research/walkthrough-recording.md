@@ -194,6 +194,12 @@ measurement could be off, and why.
   12's start and end and at 13's, not at 01's or 02's; the sound button's
   lit at 13's start though not at 12's end, so whether they're kept from
   mission to mission is open. *seen*
+- Mission 13's force field (30 to 70): the Borg by it, out on its patrol
+  at 33, is back in its alcove at 48 and 56, Thatcher standing at the
+  field's end in its sight and left be, and steps out again at about
+  62. Reluva's Borg got stuck on the panel beside its alcove, patrolled
+  on and shot her at 47; and recharging, it saw the team. Now it's home
+  at 50 and out at 60, and leaves her be while it recharges. *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

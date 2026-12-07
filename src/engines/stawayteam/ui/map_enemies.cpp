@@ -605,8 +605,8 @@ bool MapScreen::goHome(Enemy &e, float seconds) {
     // Its Time to Patrol out, it walks to a spot before its home, steps
     // onto it and turns as it began, then recharges (0x4297e3); with no
     // way there it patrols on and tries again a second later (0x429932),
-    // and a way blocked on the walk puts it back on patrol likewise
-    // (0x429982). -1 patrols for good.
+    // as it does when no new way is found after something stops it on the
+    // walk (0x429982). -1 patrols for good.
     if (e.homing == 0) {
         if (e.patrolLeft < 0.0f)
             return false;
@@ -628,8 +628,15 @@ bool MapScreen::goHome(Enemy &e, float seconds) {
         if (!followRoute(e, seconds, false)) {
             if (e.walking)
                 return true;
-            // Stopped by something in the way (inferred: 0x429982's flag).
-            e.route.clear();
+            // Put back by something in the way, its move finds a way again
+            // from where it stands; only finding none fails it, its Failed
+            // Last Path (0x449f4a, 0x449f64, read at 0x429974).
+            if (!e.route.empty()) {
+                const auto [tx, ty] = e.route.back();
+                e.route = route(e, tx, ty);
+                if (!e.route.empty())
+                    return true;
+            }
             e.homing = 0;
             e.patrolLeft = 1.0f;
             return false;
@@ -1064,9 +1071,10 @@ void MapScreen::updateEnemies(float seconds, bool held) {
         // Seeing an officer, a patrolling enemy is alerted: its Alert
         // state's Start Action, turning to them for Alert Time; then it
         // attacks (inferred: CBorgStateGotATarget's transitions aren't
-        // traced).
-        const bool calm =
-            e.state == "Patrol" || e.state == "Investigate" || e.state == "Recharge" || e.state == "DoSomething";
+        // traced). Recharging, it looks for no one: only a hit, a call to
+        // investigate or an order to go somewhere stirs it (0x427e70,
+        // 0x427f00).
+        const bool calm = e.state == "Patrol" || e.state == "Investigate" || e.state == "DoSomething";
         if (calm && _teamShown) {
             const int seen = closestSeen(e);
             float decoy = 0.0f;
@@ -1077,7 +1085,7 @@ void MapScreen::updateEnemies(float seconds, bool held) {
                 e.route.clear();
                 // On patrol, alerted (0x4297b5); looking about or doing
                 // something, straight to Got a Target (0x42ed60, 0x4310ae).
-                if (e.state == "Patrol" || e.state == "Recharge") {
+                if (e.state == "Patrol") {
                     setState(e, "Alert");
                 } else {
                     e.seenX = _officers[size_t(seen)].x;
@@ -1402,8 +1410,7 @@ bool MapScreen::fightFoe(size_t self, float seconds) {
     // 0x4fe710).
     Enemy &e = _enemies[self];
     if (e.foe < 0 && e.foePart < 0) {
-        const bool calm =
-            e.state == "Patrol" || e.state == "Investigate" || e.state == "Recharge" || e.state == "DoSomething";
+        const bool calm = e.state == "Patrol" || e.state == "Investigate" || e.state == "DoSomething";
         if (!calm || !_teamShown)
             return false;
         int best = -1;

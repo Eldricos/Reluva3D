@@ -1238,9 +1238,17 @@ and `End Action`, and `Current State` the one it starts in (`Patrol`).
   (the AI's `Start Position`, the part's `Start FacingAngle`), steps
   onto its start, turns as it began, and goes to Recharge, state 1
   (`0x429aa7`); its patrol isn't run meanwhile. With no way to either
-  spot it patrols on and tries again a second later (`0x429932`); the
-  walk stopped on the way, likewise (`0x429982`), the flag it tests
-  taken for the walk's being stopped *(inferred)*. A map's `Start
+  spot it patrols on and tries again a second later (`0x429932`); and
+  likewise when the walk fails on the way (`0x429982`): the flag it
+  tests is the move's `Failed Last Path` (`+0x68` bit `0x40`,
+  `0x448c75`). Put back by something it meets, the move isn't failed:
+  further than 4 from where it's going (16 squared, `0x449f37`) it finds
+  a way again from where it stands, and only finding none sets the flag
+  (`0x449f4a`, `0x449f64`); it's set too when no way's found as the move
+  begins, or the move's stopped (`0x449635`, `0x4492ff`). Mission 13's
+  Borg by the force field at 1575, 408, its last step home catching the
+  panel beside its alcove, goes round it and in, as the recording shows
+  it back in its alcove at 0:48. A map's `Start
   Position` is 0, 0: `CBorgAI`'s begin sets it (`0x4347b1`) to the
   middle of the part's shape, its model's `Bounds Poly`'s box from
   where it stands (`0x4fd4d0`), as the program takes a part's place for
@@ -1333,7 +1341,11 @@ In all the maps' 776 enemies:
   Time` is what's left of it, set from the Time To Recharge as it begins
   (`0x427e5a`). A
   `CRechargeHealthAI` takes its `Hit Points` a second off the damage
-  taken, to none (`0x43c610`); it's never done of itself.
+  taken, to none (`0x43c610`); it's never done of itself. It looks for
+  no one, as Patrol does (`0x4296ae`, `0x4297b5`): only a
+  `CDamagedMessage`, `CInvestigateMessage` or `CGotoHereMessage` stirs
+  it (`0x427f00`). So the team walks past a Borg in its alcove, as the
+  Mission 13 recording's Thatcher does.
 - **Their actions:** Start and End Actions on every state: the Alert's
   relay to a voice (307), the Stun's (184 and 265), the Investigate Dead
   Body's relay, mostly to an alarm (254), the Attack's (300 or so).
@@ -2079,7 +2091,9 @@ one who stunned it stands, officer or enemy, or Recharge. Recharging, it
 runs its Recharge AI, its Hit Points back a second to whole, for its
 Time To Recharge if it has one, then End Recharge, whose AI runs one
 update before it asks for its patrol (`0x426dc0`), so a Borg's step out
-of its alcove is a step; it sees the team as on patrol. A target within a twentieth of its weapon's
+of its alcove is a step; recharging it doesn't see the team, and from
+its patrol it does. Going home, a step stopped by something has it find
+its way again, back on patrol only if there's none. A target within a twentieth of its weapon's
 range, one that Runs Away If Too Close runs off three seconds, then
 back at them; to the retreat's spot as above, tried in its cone and
 then anywhere, with no way there trying again a second on, running away
