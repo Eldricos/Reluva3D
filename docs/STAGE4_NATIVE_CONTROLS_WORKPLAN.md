@@ -1,0 +1,68 @@
+# Stage 4: native control-menu synchronization (temporary workplan)
+
+Scope: the nine-stage launcher roadmap, not the broader historical Stage 4
+milestone in gameplay-integration.md. Work on launcher/library-details only.
+Remove this guide after acceptance and transfer lasting facts to engine docs.
+Do not merge main or start Stage 5 as part of this work.
+
+## Contract
+
+For each applicable title, launcher edits must reach the native menu at launch,
+and native edits must return to the launcher on a successful session exit.
+Persist across restart. Use the shared BindingSyncCoordinator, ConfigBindingAdapter
+and stable action keys. Enroll only complete losslessly representable mappings;
+missing is not unbound. Preserve opaque commands, inherited settings, reserved
+keys, native ordering, unrelated settings and existing intentional overlaps.
+Never silently choose authority on divergent edits. Opt in per target; mods
+and different editions must not share baselines. Prevent duplicate runtime
+overrides. Advance baseline only after checked writes and readback. Report
+failure and recovery-required distinctly; do not claim cross-file crash atomicity.
+
+## Work packages (in order)
+
+- [ ] A: id Tech 3 reference implementation. Inspect session.cpp, bindings.cpp,
+  launcher.cpp and shared coordinator. Add actionable status reporting first;
+  then per-action conflict selection with explicit confirmation, safe one-shot
+  requests, external-file change detection and recovery behavior. Preserve
+  unsupported native commands and mod isolation. Test base-game single player
+  and Holomatch, first enrollment, both directions, unbind, reset, restart,
+  divergent edits, failed writes and stale snapshots.
+- [ ] B: AGE/MM2. Trace options.txt read/write and native menu confirmation.
+  Document authoritative fields and representable driving actions, including
+  keyboard-only and transmission constraints. Implement adapter and lifecycle
+  integration, test round trips and preserve replay format and unrelated options.
+- [ ] C: Unreal/The Fallen. Trace UWindow options and scripted key configuration.
+  Translate only complete standalone supported actions; preserve compound exec
+  commands, unknown keys and native mouse behavior. Add adapter, lifecycle,
+  tests and title-specific documentation.
+- [ ] D: hosted games. Separately inspect Jedi Knight, Mysteries of the Sith,
+  NFS II SE and NFS III native Setup/control persistence using allowed sources.
+  Distinguish virtual device mappings from guest action bindings. Document
+  evidence, ownership, formats and safe write boundaries before implementation.
+  If a lossless adapter is impossible, record the exact limitation and retain
+  Stage 3 behavior; do not modify unknown guest data.
+- [ ] E: applicability review. Clue/Cluedo, Orient Express, And Then There Were
+  None, BOTF, LEGO Alpha Team, Generations and Harbinger: inspect actual native
+  configurable controls, implement supported adapters or document evidence-based
+  exclusions. New Worlds is viewer-only; Testbed is diagnostic, not a retail
+  target. Do not advertise unsupported gameplay.
+- [ ] F: consolidate shared safety. Verify target isolation, inherited settings,
+  explicit empty bindings, conflict aliases, rollback, stale readback, baseline
+  publication, reserved controls, no duplicate execution and no silent retries.
+  Test each new adapter with deterministic fixtures and failure injection.
+- [ ] G: acceptance. Build and run affected tests and repository style tools;
+  require green combined-branch CI. Record retail title/edition, OS, revision,
+  device, settings, expected/observed result and evidence for round trips.
+  Mark unavailable retail assets/hardware or macOS runner as blocked, not pass.
+  Full release certification belongs to later roadmap stages; retain open cases.
+
+## Execution log
+
+Initial inspection: shared planner, coordinator, configuration adapter and
+id Tech 3 opt-in enrollment already exist. Documentation identifies per-action
+resolution, visible results and external file detection as open. Other engine
+adapters require source-level applicability review. Start with A; do not infer
+completion from the historical broad Stage 4 milestone.
+
+For each batch record commit, tests, CI result, remaining risks and next task.
+Follow AGENTS.md and the coding, documentation and commit standards.
