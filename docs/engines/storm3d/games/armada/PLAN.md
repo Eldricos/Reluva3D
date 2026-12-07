@@ -253,7 +253,12 @@ these phases start from, is in [formats/install.md](formats/install.md).
    Klingon ones at 8 to 9 minutes, then four destroyers at the mining
    station west of the base at 16 to 17 minutes, which took it and a
    construction ship for two of theirs; their fleet kept home till the
-   script's second AIP at about 37 minutes.
+   script's second AIP at about 37 minutes. Kept home to 45 minutes,
+   34 Birds of Prey lost 27 in ten seconds to two cloaked Raptors'
+   artillery: 22 of them stood on one point, the yard's launch point,
+   each new ship having come to rest on the last, so every shell
+   caught them all at its middle. The original stops a ship leaving
+   its yard short of those already there (0x42daad); fixed so.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
