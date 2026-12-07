@@ -343,6 +343,14 @@ void Session::startSettings(PageContext &ctx) {
     if (!ctx.gameDir.empty() && !std::filesystem::exists(own / "reluva.cfg"))
         ctx.savePath = ctx.homePath;
     loadConfig(ctx);
+    if (ctx.savePath != own) {
+        // Inherited base settings are not the mod's own file. The latter
+        // was absent when selected; a newly created file must not be overwritten.
+        ctx.configSnapshotPath = own / "reluva.cfg";
+        ctx.configSnapshotBytes.clear();
+        ctx.configSnapshotExists = false;
+        ctx.configSnapshotValid = !own.empty();
+    }
     ctx.savePath = own;
     ctx.cvars.create("fs_game", ctx.gameDir, CvarStore::kSystemInfo | CvarStore::kInit);
     ctx.cvars.set("fs_game", ctx.gameDir, true);
