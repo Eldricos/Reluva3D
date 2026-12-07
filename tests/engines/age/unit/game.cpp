@@ -17,6 +17,7 @@
 
 #include <limits>
 #include <fstream>
+#include <iterator>
 #include <set>
 
 using namespace reluva;
@@ -470,6 +471,55 @@ void testOptions(const std::filesystem::path &tmp) {
     GameOptions reopenedOptions;
     CHECK(!reopenedOptions.load(syncFolder));
     CHECK(readControlBindings(reopenedOptions, Control::kHorn, tokens) && tokens.empty());
+
+    // Fail baseline persistence after the actual native adapter writes.
+    class RejectBaseline final : public input::ConfigBindingAdapter {
+    public:
+        using input::ConfigBindingAdapter::ConfigBindingAdapter;
+        bool saveBaseline(const input::BindingSnapshot &) override {
+            attempted = true;
+            return false;
+        }
+        bool attempted = false;
+    };
+    for (bool existing : {false, true}) {
+        const auto folder = tmp / (existing ? "rollback-existing" : "rollback-absent");
+        GameOptions options;
+        CHECK(!options.load(folder));
+        if (existing) {
+            options.music = false;
+            CHECK(!options.save(folder));
+        }
+        const auto originalText = options.text();
+        const auto originalKeys = options.keys;
+        config.set("mm2-test", horn, "key:G");
+        CHECK(!config.save());
+        RejectBaseline failing(config, "mm2-test", actions);
+        OptionsBindingAdapter nativeStore(options, folder, controls);
+        const auto originalNative = nativeStore.readBindings();
+        const auto originalLauncher = failing.readBindings();
+        const auto originalBaseline = failing.readBaseline(invalid);
+        input::BindingSyncCoordinator coordinator;
+        const auto result = coordinator.synchronize(actions, originalNative, failing, nativeStore, {}, true);
+        CHECK(failing.attempted);
+        CHECK(result.status == input::BindingSyncStatus::kFailed);
+        CHECK(options.keys == originalKeys && options.text() == originalText);
+        CHECK(nativeStore.storageUnchanged());
+        CHECK(nativeStore.readBindings() == originalNative);
+        CHECK(failing.readBindings() == originalLauncher);
+        CHECK(failing.readBaseline(invalid) == originalBaseline);
+        CHECK(std::filesystem::exists(folder / GameOptions::kFileName) == existing);
+        if (existing) {
+            std::ifstream in(folder / GameOptions::kFileName, std::ios::binary);
+            const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            CHECK(bytes == originalText);
+        }
+        // A restored adapter must permit a fresh transaction.
+        input::ConfigBindingAdapter retry(config, "mm2-test", actions);
+        CHECK(coordinator.synchronize(actions, originalNative, retry, nativeStore, {}, true).status ==
+              input::BindingSyncStatus::kApplied);
+        CHECK(options.controlOf('g') == Control::kHorn);
+    }
 
     // Changed, saved and read back.
     o.music = false;

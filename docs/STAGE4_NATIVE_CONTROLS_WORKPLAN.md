@@ -365,3 +365,12 @@ fixture: native enrollment, launcher export, native edit import, divergent
 explicit unbind, unchanged baseline on conflict, stale review rejection,
 confirmed native resolution and persisted readback. Existing adapter rollback
 fixtures remain; coordinator failure injection and execution still pending.
+
+### Batch B15: baseline failure injection
+
+Exercise coordinator rollback using the real AGE persistent native adapter
+and a ConfigBindingAdapter subclass rejecting baseline persistence. Cover
+original absence and existing canonical bytes, unchanged launcher values and
+baseline, restored native provenance, and a successful subsequent retry.
+B14 CI 47942358095 queued at inspection; fixtures not executed. Recovery
+failure injection and runtime ownership acceptance remain open.
