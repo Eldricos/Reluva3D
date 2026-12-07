@@ -79,6 +79,37 @@ using namespace reluva::idtech3;
 namespace q3 = reluva::idtech3;
 using namespace reluva::idtech3::fixtures;
 
+static void testNativeConfigFile(const std::filesystem::path &dir) {
+    const auto path = dir / "reluva.cfg";
+    bool exists = false;
+    std::string bytes;
+    auto read = [&] {
+        std::ifstream in(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    auto external = [&](const std::string &text) {
+        std::ofstream out(path, std::ios::binary | std::ios::trunc);
+        out << text;
+    };
+    external("external");
+    CHECK(!saveConfigFile(path, "first", exists, bytes));
+    CHECK(read() == "external" && !exists && bytes.empty());
+    std::filesystem::remove(path);
+    CHECK(saveConfigFile(path, "first", exists, bytes));
+    CHECK(exists && bytes == "first" && read() == "first");
+    CHECK(saveConfigFile(path, "second", exists, bytes));
+    CHECK(bytes == "second" && read() == "second");
+    external("changed");
+    CHECK(!saveConfigFile(path, "third", exists, bytes));
+    CHECK(bytes == "second" && read() == "changed");
+    std::filesystem::remove(path);
+    CHECK(!saveConfigFile(path, "third", exists, bytes));
+    CHECK(!std::filesystem::exists(path) && exists && bytes == "second");
+    std::filesystem::create_directory(path);
+    CHECK(!saveConfigFile(path, "third", exists, bytes));
+    CHECK(std::filesystem::is_directory(path));
+}
+
 static void testNativeBindingAdapter() {
     KeyBindings keys;
     keys.set('w', "+forward");
@@ -563,6 +594,7 @@ void testVideoSettings() {
 static const reluva::test::Suite kSuite(
     "idtech3.unit.input",
     {
+        {"native configuration file", testNativeConfigFile},
         {"native binding adapter", [](const std::filesystem::path &) { testNativeBindingAdapter(); }},
         {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
         {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
