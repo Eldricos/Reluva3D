@@ -331,8 +331,8 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(nativeLaunch.nativeMod() == copyId);
     auto partial = candidates.reviews;
     partial.erase(patchId);
-    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, partial,
-                                         nativeLaunch));
+    CHECK(
+        !resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, partial, nativeLaunch));
     CHECK(!nativeLaunch.allowsNative(patchId));
     CHECK(selectNativeContent(nativeLaunch, patchId, nativeLaunch));
     auto disabled = nativeProfile;
@@ -362,8 +362,8 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     ContentLaunchPlan unified;
     auto reviewedProfile = profile;
     reviewedProfile.enabledMods = installed.group.requestedOrder;
-    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, rows, reviewedProfile, {{"", installed}},
-                                         unified));
+    CHECK(
+        !resolveInstalledNativeContent(graph, evidence, effective, rows, reviewedProfile, {{"", installed}}, unified));
     CHECK(unified.mountedMods() == launch.mountedMods());
     CHECK(unified.allowsNative("") == launch.allowsNative(""));
     CHECK(launch.installedReview() != nullptr);

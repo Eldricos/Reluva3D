@@ -1985,8 +1985,8 @@ Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialI
     ContentProfile reviewed = profile;
     reviewed.enabledMods = accepted.group.requestedOrder;
     ContentLaunchPlan next;
-    if (Error e = resolveInstalledNativeContent(graph, current, effective, observations, reviewed, {{"", accepted}},
-                                                next))
+    if (Error e =
+            resolveInstalledNativeContent(graph, current, effective, observations, reviewed, {{"", accepted}}, next))
         return e;
     next._enabledMods = next._mountedMods;
     out = std::move(next);
