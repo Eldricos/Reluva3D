@@ -154,6 +154,20 @@ Error Session::run() {
         const auto request = _target.bindingConfig->get(_target.target, "native_binding_sync_request");
         const bool explicitNative = request == "native";
         const bool explicitLauncher = request == "launcher";
+        auto &reviews = _target.bindingConfig->bindingConflictReviews;
+        bool explicitResolution = false;
+        if (const auto it = reviews.find(_target.target); it != reviews.end() && !it->second.choices.empty()) {
+            const auto resolution = it->second;
+            reviews.erase(it);
+            if (!explicitNative && !explicitLauncher) {
+                if (!input::bindingResolutionBaseline(enrolled, baseline, launcher.readBindings(),
+                                                      native.readBindings(), resolution, comparison)) {
+                    report("Reviewed controls changed or choices were incomplete; review conflicts again.");
+                    return;
+                }
+                explicitResolution = true;
+            }
+        }
         if (explicitNative || explicitLauncher) {
             const auto actions = PlayerInput::inputActions();
             const auto launcherValues = launcher.readBindings();
@@ -189,8 +203,14 @@ Error Session::run() {
             return;
         }
         input::BindingSyncCoordinator coordinator;
-        const auto result =
-            coordinator.synchronize(enrolled, comparison, launcher, native, {}, explicitNative || explicitLauncher);
+        const auto launcherBefore = launcher.readBindings();
+        const auto nativeBefore = native.readBindings();
+        const auto result = coordinator.synchronize(enrolled, comparison, launcher, native, {},
+                                                    explicitNative || explicitLauncher || explicitResolution);
+        reviews.erase(_target.target);
+        if (result.status == input::BindingSyncStatus::kConflict &&
+            !input::reconcileBindings(enrolled, baseline, launcherBefore, nativeBefore).conflicts.empty())
+            reviews[_target.target] = {baseline, launcherBefore, nativeBefore, {}};
         if (result.status != input::BindingSyncStatus::kApplied) {
             std::string message;
             switch (result.status) {
@@ -228,7 +248,7 @@ Error Session::run() {
             report(message);
             return;
         }
-        if (explicitNative || explicitLauncher || !result.plan.toNative.empty() || !result.plan.toLauncher.empty() ||
+        if (explicitNative || explicitLauncher || explicitResolution || !result.plan.toNative.empty() || !result.plan.toLauncher.empty() ||
             !result.plan.unavailable.empty()) {
             std::string message = "Supported controls synchronized.";
             for (const auto &key : result.plan.unavailable)
