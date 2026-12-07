@@ -3447,8 +3447,12 @@ void Launcher::drawInputBindings() {
                 auto &reviews = _config.bindingConflictReviews;
                 if (const auto it = reviews.find(_bindingsTarget); it != reviews.end()) {
                     auto &review = it->second;
+                    std::vector<input::Action> enrolled;
+                    for (const auto &action : actions)
+                        if (review.baseline.count(input::bindingKey(action)))
+                            enrolled.push_back(action);
                     const auto conflicts =
-                        input::reconcileBindings(actions, review.baseline, review.launcher, review.native).conflicts;
+                        input::reconcileBindings(enrolled, review.baseline, review.launcher, review.native).conflicts;
                     ImGui::TextWrapped("Choose authority for each divergent action. Choices apply on the next base-game "
                                        "session and are discarded if the reviewed values change.");
                     for (const auto &action : actions) {
