@@ -3440,6 +3440,9 @@ void Launcher::drawInputBindings() {
             const auto request = _config.get(_bindingsTarget, "native_binding_sync_request");
             if (!request.empty())
                 ImGui::TextWrapped("Pending next launch: %s", request.c_str());
+            const auto outcome = _config.bindingSyncOutcome(_bindingsTarget);
+            if (!outcome.empty())
+                ImGui::TextWrapped("Last session result: %s", outcome.c_str());
             auto requestSync = [&](const std::string &authority) {
                 const auto previous = _config;
                 _config.set(_bindingsTarget, "native_binding_sync", "1");
