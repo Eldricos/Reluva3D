@@ -208,6 +208,17 @@ measurement could be off, and why.
   sees on the ground as the cone shows. Replayed, Reluva's Borg on its
   beat still hears her steps by her cell and shoots her, so how the
   player got by isn't settled. *seen*
+- Mission 13's revives and end: Wes's "Where am I?" (111) and Thatcher's
+  answer (113 to about 122), Wes on the bar at once, as in Reluva; the
+  Tyraxys banter that follows in Reluva needs Tyraxys on the team, and
+  the footage's science officer is Wes, so it's rightly not there.
+  Brexen joins at 158 with no line, her spawn point's Done action having
+  none. The only dialog boxes are the opening's and Wes's. The third
+  node done at about 30:33, the objectives panel 3 seconds later ("Mission
+  completed. All primary objectives have been met.", the game paused),
+  the three rescues ticked; in Reluva, run with the nodes counted, the
+  same 3 seconds and panel, the rescues not done there failed with the
+  hidden Protects, as the win check fails what's still to do. *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
