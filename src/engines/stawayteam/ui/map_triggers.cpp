@@ -276,7 +276,9 @@ void MapScreen::updateTriggers(float seconds) {
             }
             continue;
         }
-        if (ai->className == "CRelayAI" || !_teamShown)
+        // Before the team beams in, the map's own characters still set
+        // them off: Mission 15's dying Borg walks into its pain.
+        if (ai->className == "CRelayAI")
             continue;
         if (updateOtherTrigger(t, seconds))
             continue;
@@ -319,7 +321,8 @@ void MapScreen::updateTriggers(float seconds) {
         for (size_t o = 0; o < _officers.size(); ++o) {
             const Officer &each = _officers[o];
             const bool named = !byName.empty() && lower(_team[each.member].name()) == byName;
-            if (each.present && (named || ((!mustLive || each.alive()) && byPlayers)) && touches(t, each.x, each.y))
+            if (_teamShown && each.present && (named || ((!mustLive || each.alive()) && byPlayers)) &&
+                touches(t, each.x, each.y))
                 take(int(o), each.settled >= kSettled);
         }
         for (size_t i = 0; i < _enemies.size(); ++i) {
@@ -408,7 +411,7 @@ bool MapScreen::updateOtherTrigger(Trigger &t, float seconds) {
     };
     std::vector<Who> about;
     for (size_t o = 0; o < _officers.size(); ++o)
-        if (_officers[o].present && _officers[o].alive())
+        if (_teamShown && _officers[o].present && _officers[o].alive())
             about.push_back({int(o), _officers[o].x, _officers[o].y, false});
     for (size_t i = 0; i < _enemies.size(); ++i)
         if (_enemies[i].alive() && shown(_enemies[i].part))
@@ -491,7 +494,7 @@ bool MapScreen::updateOtherTrigger(Trigger &t, float seconds) {
         // counts where it lies; so does a hologram of the Player category.
         size_t in = 0;
         for (const Officer &o : _officers)
-            if (o.present && touches(t, o.x, o.y))
+            if (_teamShown && o.present && touches(t, o.x, o.y))
                 ++in;
         for (size_t i = 0; i < _map.parts.size(); ++i) {
             const PartState &state = _partStates[i];

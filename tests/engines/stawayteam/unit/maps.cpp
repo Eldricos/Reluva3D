@@ -1065,6 +1065,68 @@ void testScriptOnAnotherMap() {
     CHECK(!bay.scripted() && bay.takeScriptMove(map).empty() && bay.cameraX() == 1200.0f);
 }
 
+void testTriggersBeforeBeamIn() {
+    // While the opening pans, before the team's beamed in, a guard walking
+    // into a trigger named for it still sets it off; the team's own, where
+    // they stand hidden, waits for them.
+    const std::string zax =
+        "CLayerSaveData\n{\n\tWidth=1000\n\tHeight=1000\n\tView Position=100.000000,100.000000\n"
+        "\tCustom Map Properties=CStarTrekLayerSaveData\n\t{\n\t\tCamera Script Manager=CCameraScriptManager\n\t\t{\n"
+        "\t\t\tCamera Script Array=Array\n\t\t\t{\n\t\t\t\tArray Count=1\n"
+        "\t\t\t\tArray Item=CCameraScript\n\t\t\t\t{\n\t\t\t\t\tWhere To Pan=Home\n\t\t\t\t\tTime To Pan=20\n"
+        "\t\t\t\t\tTime To Wait=0\n\t\t\t\t\tPan To Position=1\n"
+        "\t\t\t\t\tDestination Action=CAddEffectToTeam\n\t\t\t\t\t{\n"
+        "\t\t\t\t\t\tWarp Behavior=CStarTrekTransporterEffectBehavior\n\t\t\t\t\t\t{\n"
+        "\t\t\t\t\t\t\tWarp Time=1.75\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t}\n"
+        "\t\t\t}\n\t\t}\n\t}\n"
+        "\tTree List=CSortList2D\n\t{\n"
+        "\t\tLevel Part=CEntityWalking\n\t\t{\n\t\t\tName=Guard\n\t\t\tVisible=1\n\t\t\tActive=1\n"
+        "\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n\t\t\t\tActivity=CBorgAI\n\t\t\t\t{\n"
+        "\t\t\t\t\tPatrol=CBorgStatePatrol\n\t\t\t\t\t{\n\t\t\t\t\t\tPatrol AI=CPatrolPathAI\n\t\t\t\t\t\t{\n"
+        "\t\t\t\t\t\t\tPath Poly=Route\n\t\t\t\t\t\t\tOrder=Back and forth\n\t\t\t\t\t\t}\n\t\t\t\t\t}\n"
+        "\t\t\t\t\tMax Distance=1\n\t\t\t\t\tVision Cone=1\n\t\t\t\t\tCurrent State=Patrol\n"
+        "\t\t\t\t}\n\t\t\t}\n"
+        "\t\t\tModel=Characters/Guard\n\t\t\tPosition X=300\n\t\t\tPosition Y=300\n\t\t}\n"
+        "\t\tLevel Part=CFreeRangePoly\n\t\t{\n\t\t\tName=Route\n\t\t\tVisible=1\n"
+        "\t\t\tPolygon=300, 300, 500, 300, 300, 300\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Pit\n\t\t\tActive=1\n"
+        "\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n\t\t\t\tActivity=CTouchingOvalTriggerAI\n\t\t\t\t{\n"
+        "\t\t\t\t\tTriggered By Name=Guard\n\t\t\t\t\tEnter Action=CActivateAction\n\t\t\t\t\t{\n"
+        "\t\t\t\t\t\tTarget Name=Lamp\n\t\t\t\t\t}\n\t\t\t\t\tX Radius=20\n\t\t\t\t\tYX Ratio=1\n"
+        "\t\t\t\t}\n\t\t\t}\n\t\t\tPosition X=400\n\t\t\tPosition Y=300\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Mat\n\t\t\tActive=1\n"
+        "\t\t\tActivity=Array\n\t\t\t{\n\t\t\t\tItem Count=1\n\t\t\t\tActivity=CTouchingOvalTriggerAI\n\t\t\t\t{\n"
+        "\t\t\t\t\tTriggered By Players=1\n\t\t\t\t\tEnter Action=CActivateAction\n\t\t\t\t\t{\n"
+        "\t\t\t\t\t\tTarget Name=Bell\n\t\t\t\t\t}\n\t\t\t\t\tX Radius=40\n\t\t\t\t\tYX Ratio=1\n"
+        "\t\t\t\t}\n\t\t\t}\n\t\t\tPosition X=100\n\t\t\tPosition Y=100\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Home\n\t\t\tVisible=0\n\t\t\tPosition X=600\n"
+        "\t\t\tPosition Y=600\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Lamp\n\t\t\tVisible=0\n\t\t\tActive=0\n\t\t}\n"
+        "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tName=Bell\n\t\t\tVisible=0\n\t\t\tActive=0\n\t\t}\n"
+        "\t}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    options.pauseWhenHit = false;
+    TeamMember officer;
+    officer.firstName = "Ann";
+    MapScreen screen(data, rules, map, options, 0, {officer});
+    const auto lamp = static_cast<size_t>(
+        std::find_if(map.parts.begin(), map.parts.end(), [](const MapPart &p) { return p.name == "Lamp"; }) -
+        map.parts.begin());
+    uint64_t now = 0;
+    while (now < 10000 && !screen.partState(lamp).active)
+        screen.update(now += 50);
+    CHECK(screen.partState(lamp).active && !screen.teamShown());
+    CHECK(!screen.partState(lamp + 1).active);
+}
+
 void testPatrolPath() {
     // A guard by its route's third corner, Back and forth: it starts at the
     // nearest (0x532d20), walks back to the first, runs its End of path
@@ -6143,6 +6205,7 @@ static const reluva::test::Suite
                {"water", [](const std::filesystem::path &) { testWater(); }},
                {"fractal", [](const std::filesystem::path &) { testFractal(); }},
                {"script on another map", [](const std::filesystem::path &) { testScriptOnAnotherMap(); }},
+               {"triggers before beam-in", [](const std::filesystem::path &) { testTriggersBeforeBeamIn(); }},
                {"patrol path", [](const std::filesystem::path &) { testPatrolPath(); }},
                {"saved parts", [](const std::filesystem::path &) { testSavedParts(); }},
                {"saved under way", [](const std::filesystem::path &) { testSavedUnderway(); }},

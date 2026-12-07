@@ -894,7 +894,12 @@ scripts to find. Mission 01 has 103 `CRelayAI`, 31
   part's polygon; who sets it off (`Triggered By Name`, `Players`,
   `Enemies`, `Anything`); `Enter Action`, `Exit Action`, and `Repeat
   Action` every `Repeat Every` seconds while someone's there; `Trigger
-  Only Once` and `Auto-Flip Switch` (`CTriggerAI`).
+  Only Once` and `Auto-Flip Switch` (`CTriggerAI`). The map's own
+  characters set triggers off while the opening pans, before the team
+  beams in: Mission 15's "dying borg" walks its "path of the dead" into
+  a trigger's 150 points of pain then, and lies dead in the corridor
+  when the team arrives, as in the footage. *(inferred)* from the
+  footage: the team, hidden till then, sets none off.
 - **An anything-touching trigger** (`CAnyTouchingOvalTriggerAI`, 114 in
   the maps, `CAnyTouchingPolygonTriggerAI`, 21; `0x443140`): asks the
   layer for the Active parts of its `Triggered by` categories about it
