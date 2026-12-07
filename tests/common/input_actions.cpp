@@ -115,6 +115,18 @@ void testConfigBindingAdapter(const std::filesystem::path &dir) {
     CHECK(!reopened.has("game", move));
     input::ConfigBindingAdapter global(reopened, Config::kGlobalSection, actions);
     CHECK(!global.canApplyBindings({}, {}));
+    config.queueBindingAuthority("game", "native");
+    CHECK(config.bindingAuthority("other").empty());
+    CHECK(!config.save());
+    CHECK(!reopened.load(path));
+    CHECK(reopened.bindingAuthority("game").empty());
+    CHECK(!config.load(path));
+    CHECK(config.takeBindingAuthority("game") == "native");
+    CHECK(config.takeBindingAuthority("game").empty());
+    config.queueBindingAuthority("game", "launcher");
+    config.removeSection("game");
+    CHECK(config.bindingAuthority("game").empty());
+    CHECK(!config.load(path));
     input::BindingConflictResolution review;
     config.bindingConflictReviews["game"] = review;
     CHECK(!config.takeBindingConflictReview("game", review));
