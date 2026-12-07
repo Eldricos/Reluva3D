@@ -328,3 +328,14 @@ releases held driving inputs before reconciliation. CANCEL and failed saves
 do not notify. No engine callback installed yet; live enrollment remains
 disabled. B9 CI 47939544885 queued at inspection. Menu callback fixtures,
 entry/exit wiring and compiled verification remain open.
+
+### Batch B11: opt-in engine session wiring
+
+Connect MM2 reconciliation at entry, successful menu commits and normal exit.
+Consume whole-store authority only on entry, reject malformed baseline and
+block after recovery-required. Refresh runtime settings on acknowledgement,
+retain existing shared override ownership pending semantic verification.
+Report outcomes and action keys. No launcher capability advertised yet;
+manual opt-in is possible and unverified. Reviewed per-action choices,
+callback lifetime tests, failure injection and compilation remain open.
+B10 CI 47939865692 queued at inspection.

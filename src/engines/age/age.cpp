@@ -12,6 +12,8 @@
 
 #include "audio/mixer.h"
 #include "common/settings.h"
+#include "common/config.h"
+#include "common/log.h"
 #include "engines/age/filesystem.h"
 #include "engines/age/games.h"
 #include "engines/age/ui/screen.h"
@@ -83,9 +85,82 @@ public:
         ctx.openingPlayed = opening;
         std::vector<std::unique_ptr<Page>> pages;
         auto race = std::make_unique<RaceScreen>(ctx);
+        auto *raceScreen = race.get();
+        bool blocked = false;
+        auto synchronize = [&](bool entering) {
+            auto *config = _target.bindingConfig;
+            if (blocked || !config || _target.gameId != "mm2" || _target.savePath.empty() ||
+                !config->has(_target.target, "native_binding_sync") ||
+                config->get(_target.target, "native_binding_sync") != "1")
+                return;
+            std::optional<input::BindingSyncAuthority> authority;
+            if (entering) {
+                const auto request = config->takeBindingAuthority(_target.target);
+                if (request == "native")
+                    authority = input::BindingSyncAuthority::kNative;
+                else if (request == "launcher")
+                    authority = input::BindingSyncAuthority::kLauncher;
+            }
+            GameOptions options;
+            if (Error err = options.load(_target.savePath)) {
+                config->setBindingSyncOutcome(_target.target, err.message);
+                blocked = true;
+                return;
+            }
+            const auto actions = RaceScreen::inputActions();
+            input::ConfigBindingAdapter launcher(*config, _target.target, actions);
+            std::set<std::string> invalid;
+            const auto baseline = launcher.readBaseline(invalid);
+            if (!invalid.empty()) {
+                config->setBindingSyncOutcome(_target.target, "Malformed native binding baseline.");
+                blocked = true;
+                return;
+            }
+            if (!authority && baseline.empty())
+                return;
+            const auto result = synchronizeOptionsBindings(*config, _target.target, options, _target.savePath,
+                                                           actions, RaceScreen::nativeBindingControls(), authority);
+            std::string message;
+            switch (result.status) {
+            case input::BindingSyncStatus::kApplied:
+                setCurrentOptions(options);
+                _target.settings = config->settingsFor(_target.target);
+                if (raceScreen)
+                    raceScreen->configureInput(_target.settings);
+                if (authority || !result.plan.toNative.empty() || !result.plan.toLauncher.empty())
+                    message = "Supported AGE controls synchronized.";
+                break;
+            case input::BindingSyncStatus::kConflict:
+                message = "Conflicting AGE controls; inspect both configurations.";
+                break;
+            case input::BindingSyncStatus::kRecoveryRequired:
+                message = "AGE binding recovery required; inspect both configurations.";
+                blocked = true;
+                break;
+            default:
+                message = "AGE binding synchronization rejected or failed.";
+                break;
+            }
+            for (const auto &key : result.plan.conflicts)
+                message += "\nConflict: " + key;
+            for (const auto &key : result.plan.unavailable)
+                message += "\nUnavailable: " + key;
+            if (!message.empty()) {
+                config->setBindingSyncOutcome(_target.target, message);
+                log::warning("%s", message.c_str());
+            }
+        };
+        synchronize(true);
         race->configureInput(_target.settings);
+        race->setOptionsCommitted([&] { synchronize(false); });
         pages.push_back(std::move(race));
-        return runPages(_sys, _screen, pages, false);
+        const auto result = runPages(_sys, _screen, pages, false);
+        raceScreen = nullptr;
+        if (!result)
+            synchronize(false);
+        // Destroy callbacks before their captured session state goes out of scope.
+        pages.clear();
+        return result;
     }
 
 private:
