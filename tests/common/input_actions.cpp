@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 
 namespace {
@@ -44,6 +45,48 @@ public:
         return true;
     }
 };
+
+void testConfigExternalChanges(const std::filesystem::path &dir) {
+    const auto path = dir / "external.ini";
+    Config config;
+    CHECK(!config.load(path));
+    config.set("game", "engine", "test");
+    CHECK(!config.save());
+    Config stale = config;
+    Config next = config;
+    next.set("game", "name", "new");
+    CHECK(!next.save());
+    CHECK(next.fileUnchanged() && !stale.fileUnchanged());
+    CHECK(stale.save());
+    config = std::move(next);
+    CHECK(config.fileUnchanged());
+    const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false}};
+    const auto key = input::bindingKey(actions[0]);
+    input::ConfigBindingAdapter adapter(config, "game", actions);
+    const auto before = adapter.readBindings();
+    CHECK(adapter.applyBindings(before, {{key, {"key:A"}}}));
+    {
+        std::ofstream out(path, std::ios::app);
+        out << "# external edit\n";
+    }
+    CHECK(!config.fileUnchanged());
+    CHECK(!adapter.rollbackBindings(adapter.readBindings(), before));
+    CHECK(!adapter.saveBaseline(before));
+    CHECK(!config.load(path));
+    CHECK(config.fileUnchanged());
+    std::filesystem::remove(path);
+    CHECK(config.save());
+    CHECK(!std::filesystem::exists(path));
+    CHECK(!config.load(path));
+    {
+        std::ofstream out(path);
+        out << "[external]\nname=keep\n";
+    }
+    CHECK(config.save());
+    Config reopened;
+    CHECK(!reopened.load(path));
+    CHECK(reopened.get("external", "name") == "keep");
+}
 
 void testConfigBindingAdapter(const std::filesystem::path &dir) {
     const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false}};
@@ -1501,6 +1544,7 @@ void testCalibration() {
 static const reluva::test::Suite kSuite(
     "common.unit.input_actions",
     {
+        {"config external changes", testConfigExternalChanges},
         {"config binding adapter", [](const std::filesystem::path &dir) { testConfigBindingAdapter(dir); }},
         {"binding authority", [](const std::filesystem::path &) { testBindingAuthority(); }},
         {"binding resolution", [](const std::filesystem::path &) { testBindingResolution(); }},
