@@ -1829,3 +1829,10 @@ Do not enable uncertified engine capabilities merely to close the register.
 Formatting recovery uses the existing isolated-branch temporary workflow,
 which runs the repository formatter, verifies the result and checks the diff
 before publishing a style-only commit. The ordinary CI gate remains unchanged.
+
+The temporary formatting workflow completed successfully in run
+[14](https://github.com/Eldricos/Reluva3D/actions/runs/47741114943), publishing
+`b3178d2a478721dabf8558663a6bc288a55dc4cc`. Its formatter verification and
+whitespace checks passed. The temporary workflow is removed after use;
+ordinary CI must verify the cleanup revision before code-level sign-off.
+The formatting bot commit itself did not trigger ordinary CI.
