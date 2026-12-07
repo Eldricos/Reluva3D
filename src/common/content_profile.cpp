@@ -2048,9 +2048,11 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
                                       [&](const auto &entry) { return entry.record.id == id; });
         if (row == observations.end())
             return Error::fail("Missing enabled registered observation");
-        next._enabledMods.push_back(row->observed);
-        if (row->observed.kind == ContentKind::kNativeMod && accepted.count(id))
-            next._availableNativeMods.push_back(row->observed);
+        auto mod = row->observed;
+        mod.registeredTranslation = true;
+        next._enabledMods.push_back(mod);
+        if (mod.kind == ContentKind::kNativeMod && accepted.count(id))
+            next._availableNativeMods.push_back(mod);
     }
     next._nativeMod = profile.nativeMod;
     next._installedReview = selected->second;

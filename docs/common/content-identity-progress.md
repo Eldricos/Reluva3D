@@ -3145,3 +3145,14 @@ findings. macOS and commit checks were skipped. Formatting workflow
 pre-formatting trigger 82f1dc3, not the corrected head. This documentation
 checkpoint requests normal CI against the formatted sources; R3 remains
 open pending verification and residual authorization hardening.
+
+### R3.5 native authorization regression hardening
+
+Normal CI 47884702418 passed on 24d6707, establishing the formatted R3
+baseline. Registered enabled and available native snapshot metadata now
+carries the translated-catalog guard, not just mounted metadata. Added
+regressions for switching between independently accepted native groups and
+base, withholding acceptance, disabling an alternative, rejecting obsolete
+acceptance and changed folder evidence, and preserving the active selection.
+New regressions require CI verification. The marker remains descriptive,
+not a sealed authority type.

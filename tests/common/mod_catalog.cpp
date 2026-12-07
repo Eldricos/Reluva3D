@@ -305,6 +305,54 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(nativeLaunch.mountedMods().size() == 2);
     CHECK(resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, {}, nativeLaunch));
     CHECK(nativeLaunch.nativeMod() == copyId);
+    // Independent native alternatives with no shared overlay dependency.
+    auto alternatives = nativeRows;
+    for (auto &row : alternatives) {
+        if (row.record.id == patchId) {
+            row.observed.kind = ContentKind::kNativeMod;
+            row.observed.required.clear();
+            row.observed.versions.clear();
+        }
+    }
+    nativeProfile.nativeMod = copyId;
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, alternatives, nativeProfile,
+                                            candidates));
+    CHECK(candidates.reviews.size() == 3);
+    CHECK(candidates.failures.empty());
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, candidates.reviews,
+                                         nativeLaunch));
+    CHECK(nativeLaunch.availableNativeMods().size() == 2);
+    CHECK(!selectNativeContent(nativeLaunch, patchId, nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == patchId);
+    CHECK(nativeLaunch.mountedMods().size() == 1);
+    CHECK(!selectNativeContent(nativeLaunch, "", nativeLaunch));
+    CHECK(nativeLaunch.mountedMods().empty());
+    CHECK(!selectNativeContent(nativeLaunch, copyId, nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    auto partial = candidates.reviews;
+    partial.erase(patchId);
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, partial,
+                                         nativeLaunch));
+    CHECK(!nativeLaunch.allowsNative(patchId));
+    CHECK(selectNativeContent(nativeLaunch, patchId, nativeLaunch));
+    auto disabled = nativeProfile;
+    disabled.enabledMods = {copyId};
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, alternatives, disabled, candidates.reviews,
+                                        nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, alternatives, disabled, candidates));
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, alternatives, disabled, candidates.reviews,
+                                         nativeLaunch));
+    CHECK(nativeLaunch.enabledMods().size() == 1);
+    CHECK(!nativeLaunch.allowsNative(patchId));
+    CHECK(selectNativeContent(nativeLaunch, patchId, nativeLaunch));
+    auto changedAlternative = alternatives;
+    for (auto &row : changedAlternative)
+        if (row.record.id == copyId)
+            ++row.folderObject;
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, changedAlternative, disabled, candidates.reviews,
+                                        nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == copyId);
     ContentLaunchPlan launch;
     CHECK(!resolveInstalledContent(graph, evidence, effective, rows, profile, installed, launch));
     CHECK(launch.valid());
