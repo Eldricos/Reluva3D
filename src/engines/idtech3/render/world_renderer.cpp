@@ -7,6 +7,7 @@
 // it. This is new code written from that description.
 
 #include "engines/idtech3/render/world_renderer.h"
+#include "engines/idtech3/render/facing_quads.h"
 #include "engines/idtech3/render/patch.h"
 
 #include <algorithm>
@@ -374,17 +375,20 @@ Error WorldRenderer::load(const Bsp &bsp, const ShaderLibrary &library) {
                     continue;
                 sky = true;
             }
-            // Quads that turn to face the camera: kept aside, rebuilt as
-            // they're drawn (a quad each four vertices and six indices).
-            if (!sky && mat.autosprite && mi == 0 && s.type != SurfaceType::kPatch && s.numVertices >= 4 &&
-                s.numVertices % 4 == 0 && s.numIndices == s.numVertices / 4 * 6) {
+            // Quads that turn to face the camera (a quad each four vertices
+            // and six indices), and surfaces written over with text: kept
+            // aside, rebuilt as they're drawn.
+            const bool facing = mat.autosprite && s.numVertices % 4 == 0 && s.numIndices == s.numVertices / 4 * 6;
+            const bool text = mat.text >= 0;
+            if (!sky && (facing || text) && mi == 0 && s.type != SurfaceType::kPatch && s.numVertices >= 4) {
                 Sprite sp;
                 sp.surface = si;
                 sp.material = materialIndex;
                 sp.lightmap = lightmapped ? s.lightmap[0] : -1;
                 sp.fog = s.fog;
                 sp.sort = mat.sort;
-                sp.kind = mat.autosprite;
+                sp.kind = text ? 0 : mat.autosprite;
+                sp.text = mat.text;
                 const BspVertex *sv = &bsp.vertices[size_t(s.firstVertex)];
                 for (int i = 0; i < s.numVertices; ++i)
                     sp.vertices.push_back(toGfx(sv[i], s, _raven, _overbright));
@@ -1035,12 +1039,8 @@ void WorldRenderer::setCamera(const std::array<float, 3> &left, const std::array
 }
 
 void WorldRenderer::drawSprites(float time, float sortMin, float sortMax) const {
-    // As the original: an autosprite's every quad rebuilt round its middle
-    // facing the camera (as wide as its corners reach / sqrt 2, its texture
-    // the whole image); an autosprite2's turned about its long axis (the
-    // line between its two short edges' middles) to face it, its corners
-    // keeping their texture coordinates. Without a camera (setCamera), as
-    // they're laid out.
+    // Rebuilt as the original does each frame (facing_quads.h); without a
+    // camera (setCamera), autosprites as they're laid out.
     const ViewSlot *view = culled();
     std::vector<gfx::Vertex> verts;
     std::vector<uint32_t> idx;
@@ -1050,15 +1050,9 @@ void WorldRenderer::drawSprites(float time, float sortMin, float sortMax) const 
         uint32_t count;
     };
     std::vector<Part> parts;
-    using V = std::array<float, 3>;
-    auto at = [](const gfx::Vertex &v) { return V{v.pos[0], v.pos[1], v.pos[2]}; };
-    auto put = [](gfx::Vertex &v, const V &p) {
-        for (size_t k = 0; k < 3; ++k)
-            v.pos[k] = p[k];
-    };
-    V left = _camera[0];
+    FacingCamera camera{_camera[0], _camera[1], _camera[2]};
     if (_cameraMirrored)
-        for (float &c : left)
+        for (float &c : camera.left)
             c = -c;
     for (const Sprite &sp : _sprites) {
         if (sp.sort < sortMin || sp.sort > sortMax)
@@ -1067,86 +1061,29 @@ void WorldRenderer::drawSprites(float time, float sortMin, float sortMax) const 
                      view->visibleMark[size_t(sp.surface)] != view->visibleStamp))
             continue;
         const auto first = uint32_t(idx.size());
-        for (size_t q = 0; q + 3 < sp.vertices.size(); q += 4) {
-            const gfx::Vertex *in = &sp.vertices[q];
-            const auto qb = uint32_t(verts.size());
-            if (!_cameraSet) {
-                verts.insert(verts.end(), in, in + 4);
-            } else if (sp.kind == 1) {
-                V mid{};
-                for (int i = 0; i < 4; ++i)
-                    for (size_t k = 0; k < 3; ++k)
-                        mid[k] += in[i].pos[k] / 4;
-                V d{in[0].pos[0] - mid[0], in[0].pos[1] - mid[1], in[0].pos[2] - mid[2]};
-                const float radius = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * 0.707f;
-                const float corners[4][2] = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}}; // left, up
-                const float st[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-                for (int i = 0; i < 4; ++i) {
-                    gfx::Vertex v = in[0];
-                    put(v, {mid[0] + (left[0] * corners[i][0] + _camera[1][0] * corners[i][1]) * radius,
-                            mid[1] + (left[1] * corners[i][0] + _camera[1][1] * corners[i][1]) * radius,
-                            mid[2] + (left[2] * corners[i][0] + _camera[1][2] * corners[i][1]) * radius});
-                    v.uv[0] = st[i][0];
-                    v.uv[1] = st[i][1];
-                    verts.push_back(v);
+        if (sp.text >= 0) {
+            const gfx::Vec3 facing{-_camera[2][0], -_camera[2][1], -_camera[2][2]};
+            textQuads(sp.vertices.data(), _shaders.deformText(sp.text), facing, verts, idx);
+        } else {
+            for (size_t q = 0; q + 3 < sp.vertices.size(); q += 4) {
+                const gfx::Vertex *in = &sp.vertices[q];
+                const auto qb = uint32_t(verts.size());
+                uint32_t qi[6];
+                bool quad = true;
+                for (size_t i = 0; i < 6; ++i) {
+                    qi[i] = sp.indices[q / 4 * 6 + i] - uint32_t(q);
+                    quad = quad && qi[i] <= 3;
                 }
-            } else {
                 gfx::Vertex out[4] = {in[0], in[1], in[2], in[3]};
-                static const int kEdge[6][2] = {{0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
-                int nums[2] = {0, 0};
-                float lengths[2] = {1e30f, 1e30f};
-                for (int j = 0; j < 6; ++j) {
-                    const V a = at(in[kEdge[j][0]]);
-                    const V b = at(in[kEdge[j][1]]);
-                    const float l =
-                        (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]);
-                    if (l < lengths[0]) {
-                        nums[1] = nums[0];
-                        lengths[1] = lengths[0];
-                        nums[0] = j;
-                        lengths[0] = l;
-                    } else if (l < lengths[1]) {
-                        nums[1] = j;
-                        lengths[1] = l;
-                    }
-                }
-                V mid[2];
-                for (int j = 0; j < 2; ++j) {
-                    const V a = at(in[kEdge[nums[j]][0]]);
-                    const V b = at(in[kEdge[nums[j]][1]]);
-                    mid[j] = {(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2};
-                }
-                const V major{mid[1][0] - mid[0][0], mid[1][1] - mid[0][1], mid[1][2] - mid[0][2]};
-                const V &f = _camera[2];
-                V minor{major[1] * f[2] - major[2] * f[1], major[2] * f[0] - major[0] * f[2],
-                        major[0] * f[1] - major[1] * f[0]};
-                const float ml = std::sqrt(minor[0] * minor[0] + minor[1] * minor[1] + minor[2] * minor[2]);
-                if (ml > 1e-6f)
-                    for (float &c : minor)
-                        c /= ml;
-                const uint32_t *qi = &sp.indices[q / 4 * 6];
-                for (int j = 0; j < 2; ++j) {
-                    const int e0 = kEdge[nums[j]][0];
-                    const int e1 = kEdge[nums[j]][1];
-                    const float l = 0.5f * std::sqrt(lengths[j]);
-                    // Which way round the edge runs in the triangles says which
-                    // way to spread it.
-                    int k = 0;
-                    for (; k < 5; ++k)
-                        if (qi[k] == uint32_t(q) + uint32_t(e0) && qi[k + 1] == uint32_t(q) + uint32_t(e1))
-                            break;
-                    const float s = k == 5 ? 1.0f : -1.0f;
-                    put(out[e0],
-                        {mid[j][0] + minor[0] * l * s, mid[j][1] + minor[1] * l * s, mid[j][2] + minor[2] * l * s});
-                    put(out[e1],
-                        {mid[j][0] - minor[0] * l * s, mid[j][1] - minor[1] * l * s, mid[j][2] - minor[2] * l * s});
-                }
+                if (_cameraSet && quad)
+                    faceCamera(sp.kind, in, qi, camera, out);
                 verts.insert(verts.end(), out, out + 4);
+                for (const uint32_t i : qi)
+                    idx.push_back(qb + i);
             }
-            for (uint32_t i : {0u, 1u, 2u, 3u, 4u, 5u})
-                idx.push_back(qb + sp.indices[q / 4 * 6 + i] - uint32_t(q));
         }
-        parts.push_back({&sp, first, uint32_t(idx.size()) - first});
+        if (uint32_t(idx.size()) > first)
+            parts.push_back({&sp, first, uint32_t(idx.size()) - first});
     }
     if (parts.empty())
         return;

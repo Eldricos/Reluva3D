@@ -365,27 +365,21 @@ int cmdShaderCheck(int argc, char **argv) {
         if (examples.size() < 3 && std::find(examples.begin(), examples.end(), d.name) == examples.end())
             examples.push_back(d.name);
     };
-    static const char *const kDeformNames[] = {"wave", "normal",           "bulge", "move", "autosprite", "autosprite2",
-                                               "text", "projectionShadow", "other"};
     for (const q3::ShaderDef &d : shaders.all()) {
         for (const std::string &u : d.unknown)
             add("unknown directive: " + u, d);
+        // The GPU moves vertices by two deforms at most; autosprites, text
+        // and projectionShadow are rebuilt or laid down by their drawers.
+        using T = q3::ShaderDeform::Type;
+        int moved = 0;
         for (const q3::ShaderDeform &df : d.deforms) {
-            using T = q3::ShaderDeform::Type;
-            if (df.type == T::kAutosprite || df.type == T::kAutosprite2)
-                add(std::string("drawn on the level only, not on models: deformVertexes ") +
-                        kDeformNames[size_t(df.type)],
-                    d);
-            // projectionShadow: shadow mode 3's, drawn as the model's shadow.
-            else if (df.type != T::kWave && df.type != T::kBulge && df.type != T::kMove && df.type != T::kNormal &&
-                     df.type != T::kProjectionShadow)
-                add(std::string("not drawn: deformVertexes ") + kDeformNames[size_t(df.type)], d);
+            if (df.type == T::kOther)
+                add("not drawn: deformVertexes of a kind not known", d);
+            moved += df.type == T::kWave || df.type == T::kBulge || df.type == T::kMove || df.type == T::kNormal;
         }
-        if (d.deforms.size() > 2)
+        if (moved > 2)
             add("not drawn: more than two deformVertexes", d);
         for (const q3::ShaderStage &st : d.stages) {
-            if (st.blendSrc == "gl_src_alpha_saturate")
-                add("not drawn: blendFunc GL_SRC_ALPHA_SATURATE", d);
             if (!st.videoMap.empty() &&
                 !set.has(st.videoMap.find('.') == std::string::npos ? st.videoMap + ".roq" : st.videoMap))
                 add("stage not drawn: videoMap, its video missing", d);

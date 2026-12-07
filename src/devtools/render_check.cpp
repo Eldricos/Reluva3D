@@ -182,6 +182,7 @@ std::vector<Probe> probes() {
     add("additive blend: added", at(2, 0, 20, 40));
     add("additive blend: alone", at(2, 0, 60, 40));
     add("alpha blend: half white over blue", at(3, 0, 40, 40));
+    add("alpha saturate: white by 1 - the frame's alpha", at(3, 0, 40, 70));
     add("alpha test: kept (yellow)", at(0, 1, 20, 40));
     add("alpha test: discarded (magenta under)", at(0, 1, 60, 40));
     add("depth: nearer drawn first stays", at(1, 1, 20, 20));
@@ -237,6 +238,17 @@ void drawFrame(gfx::Renderer3D &r, Scene &s) {
         c.color = {1, 1, 1, 0.5f};
         c.state.src = Blend::kSrcAlpha;
         c.state.dst = Blend::kOneMinusSrcAlpha;
+        c.state.depthWrite = false;
+        r.draw(c);
+    }
+    // (3,0), its bottom strip: GL_SRC_ALPHA_SATURATE. Blue written with
+    // alpha 0.25, then white added by min(1, 1 - 0.25): light blue.
+    {
+        r.draw(Scene::call(s.quad(cx(3), cy(0) + 60, cx(4), cy(1), 0.3f, Rgba{0, 0, 255, 64})));
+        gfx::DrawCall c = Scene::call(s.quad(cx(3), cy(0) + 60, cx(4), cy(1), 0.2f, kWhite));
+        c.rgbSource = c.alphaSource = gfx::ColorSource::kConstant;
+        c.state.src = Blend::kSrcAlphaSaturate;
+        c.state.dst = Blend::kOne;
         c.state.depthWrite = false;
         r.draw(c);
     }

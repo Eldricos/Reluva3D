@@ -82,6 +82,8 @@ SDL_GPUBlendFactor blendFactor(gfx::Blend b) {
         return SDL_GPU_BLENDFACTOR_DST_ALPHA;
     case gfx::Blend::kOneMinusDstAlpha:
         return SDL_GPU_BLENDFACTOR_ONE_MINUS_DST_ALPHA;
+    case gfx::Blend::kSrcAlphaSaturate:
+        return SDL_GPU_BLENDFACTOR_SRC_ALPHA_SATURATE;
     }
     return SDL_GPU_BLENDFACTOR_ONE;
 }

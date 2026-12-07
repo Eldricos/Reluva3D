@@ -640,7 +640,7 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
         _scene.addLight(vm, a[0], Qvm::asFloat(a[1]), Qvm::asFloat(a[2]), Qvm::asFloat(a[3]), Qvm::asFloat(a[4]));
         return 0;
     case kRRenderScene:
-        _scene.render(vm, a[0], _pictures.size());
+        _scene.render(vm, a[0], _pictures.size(), _game == GameCode::kJediOutcast);
         if (vm.valid(a[0], 48))
             for (int i = 0; i < 3; ++i)
                 _lastViewForward[size_t(i)] = Qvm::asFloat(vm.readInt(a[0] + 36 + 4 * i));

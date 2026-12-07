@@ -519,7 +519,8 @@ int32_t UiHost::systemCall(Qvm &vm, int number, const int32_t *a) {
             v = int32_t(std::lround(float(v) * scale[i]));
             std::memcpy(&refdef[i * 4], &v, 4);
         }
-        _scene.render(refdef.data(), _pictures.size());
+        const std::optional<DeformTexts> texts = refdefTexts(vm, a[0]);
+        _scene.render(refdef.data(), _pictures.size(), texts ? &*texts : nullptr);
         return 0;
     }
     case kRModelBounds: {

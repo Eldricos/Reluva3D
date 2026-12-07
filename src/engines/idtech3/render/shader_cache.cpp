@@ -27,7 +27,9 @@ constexpr float kSortDecal = 4;
 constexpr float kSortSeeThrough = 5;
 constexpr float kSortBlend = 9;
 
-gfx::Blend blendFactor(const std::string &gl) {
+// GL_SRC_ALPHA_SATURATE only as the source's, as the original reads it
+// (jk2mp.exe 0x48dd6a); an unknown name is GL_ONE (0x48de80).
+gfx::Blend blendFactor(const std::string &gl, bool source) {
     static const std::pair<const char *, gfx::Blend> kNames[] = {
         {"gl_zero", gfx::Blend::kZero},          {"gl_one", gfx::Blend::kOne},
         {"gl_src_color", gfx::Blend::kSrcColor}, {"gl_one_minus_src_color", gfx::Blend::kOneMinusSrcColor},
@@ -38,13 +40,15 @@ gfx::Blend blendFactor(const std::string &gl) {
     for (const auto &[name, b] : kNames)
         if (gl == name)
             return b;
-    return gfx::Blend::kOne; // gl_src_alpha_saturate isn't supported
+    if (source && gl == "gl_src_alpha_saturate")
+        return gfx::Blend::kSrcAlphaSaturate;
+    return gfx::Blend::kOne;
 }
 
 bool stageBlends(const ShaderStage &s) {
     if (s.blendSrc.empty())
         return false;
-    return !(blendFactor(s.blendSrc) == gfx::Blend::kOne && blendFactor(s.blendDst) == gfx::Blend::kZero);
+    return !(blendFactor(s.blendSrc, true) == gfx::Blend::kOne && blendFactor(s.blendDst, false) == gfx::Blend::kZero);
 }
 
 std::string stripExtension(const std::string &name) {
@@ -251,8 +255,8 @@ ShaderCache::Stage ShaderCache::makeStage(const ShaderStage &def, const ShaderDe
 
     const bool blends = stageBlends(def);
     if (blends) {
-        st.state.src = blendFactor(def.blendSrc);
-        st.state.dst = blendFactor(def.blendDst);
+        st.state.src = blendFactor(def.blendSrc, true);
+        st.state.dst = blendFactor(def.blendDst, false);
     }
     // Stages write depth unless they blend, or say depthWrite.
     st.state.depthWrite = !blends || def.depthWrite;
@@ -368,6 +372,10 @@ ShaderCache::Material ShaderCache::makeMaterial(const ShaderDef &def, Lighting l
         } else if (d.type == T::kAutosprite || d.type == T::kAutosprite2) {
             // Quads turned to face the camera, each frame (WorldRenderer).
             m.autosprite = d.type == T::kAutosprite ? 1 : 2;
+            continue;
+        } else if (d.type == T::kText) {
+            // Its letters laid out each frame (textQuads).
+            m.text = d.text;
             continue;
         } else {
             static const char *const kNames[] = {

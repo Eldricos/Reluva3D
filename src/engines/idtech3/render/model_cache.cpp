@@ -377,6 +377,100 @@ gfx::MeshId ModelCache::poseGhoul2(const Loaded &m, int frame, int oldFrame, flo
     return mesh;
 }
 
+std::optional<gfx::MeshId> ModelCache::rebuild(const Loaded &m, size_t i, const ShaderCache::Material &mat, int frame,
+                                               int oldFrame, float backLerp, const std::vector<Bone34> &bones,
+                                               const gfx::Mat4 &transform, uint32_t &indexCount) {
+    // The surface as drawn this frame: a Ghoul2 one posed by its bones, an
+    // MD3 one between its frames as the GPU blends them.
+    const Md3Surface &s = m.md3.surfaces[i];
+    std::vector<gfx::Vertex> in;
+    std::vector<Md3Vertex> posed;
+    if (m.glm) {
+        if (i >= m.glmSurfaces.size())
+            return std::nullopt;
+        const GlmSurface &g = m.glm->lods[size_t(m.level)][m.glmSurfaces[i]];
+        skinSurface(g, bones, posed);
+        for (size_t v = 0; v < posed.size() && v < g.st.size(); ++v) {
+            gfx::Vertex out{};
+            for (size_t k = 0; k < 3; ++k) {
+                out.pos[k] = posed[v].pos[k];
+                out.normal[k] = posed[v].normal[k];
+            }
+            out.uv[0] = g.st[v][0];
+            out.uv[1] = g.st[v][1];
+            in.push_back(out);
+        }
+    } else {
+        const size_t now = size_t(frame) * size_t(s.vertexCount);
+        const size_t old = size_t(oldFrame) * size_t(s.vertexCount);
+        for (size_t v = 0;
+             v < size_t(s.vertexCount) && now + v < s.vertices.size() && old + v < s.vertices.size() && v < s.st.size();
+             ++v) {
+            const Md3Vertex &a = s.vertices[now + v];
+            const Md3Vertex &b = s.vertices[old + v];
+            gfx::Vertex out{};
+            for (size_t k = 0; k < 3; ++k) {
+                out.pos[k] = a.pos[k] + (b.pos[k] - a.pos[k]) * backLerp;
+                out.normal[k] = a.normal[k] + (b.normal[k] - a.normal[k]) * backLerp;
+            }
+            out.uv[0] = s.st[v][0];
+            out.uv[1] = s.st[v][1];
+            in.push_back(out);
+        }
+    }
+    for (gfx::Vertex &v : in) {
+        const float len = std::sqrt(v.normal[0] * v.normal[0] + v.normal[1] * v.normal[1] + v.normal[2] * v.normal[2]);
+        for (float &c : v.normal)
+            c = len > 0 ? c / len : 0;
+        v.color[0] = v.color[1] = v.color[2] = v.color[3] = 255;
+    }
+    const std::vector<uint32_t> &indices = m.glm ? m.glm->lods[size_t(m.level)][m.glmSurfaces[i]].indices : s.indices;
+    if (in.size() < 4)
+        return std::nullopt;
+    // The view's axes in the model's own: each against the model's axes as
+    // placed, as the original takes them for an entity.
+    auto local = [&transform](const Vec3 &w) {
+        Vec3 out{};
+        for (size_t c = 0; c < 3; ++c)
+            out[c] = w[0] * transform[c * 4] + w[1] * transform[c * 4 + 1] + w[2] * transform[c * 4 + 2];
+        return out;
+    };
+    FacingCamera camera{local(_camera.left), local(_camera.up), local(_camera.forward)};
+    if (_cameraMirrored)
+        for (float &c : camera.left)
+            c = -c;
+    std::vector<gfx::Vertex> vertices;
+    std::vector<uint32_t> out;
+    if (mat.text >= 0) {
+        // Facing back along the view in the world, as the original turns
+        // the letters' normals even on a model.
+        const Vec3 facing{-_camera.forward[0], -_camera.forward[1], -_camera.forward[2]};
+        textQuads(in.data(), _shaders.deformText(mat.text), facing, vertices, out);
+    } else {
+        if (!_cameraSet || in.size() % 4 != 0 || indices.size() != in.size() / 4 * 6)
+            return std::nullopt;
+        for (size_t q = 0; q < in.size(); q += 4) {
+            uint32_t qi[6];
+            for (size_t k = 0; k < 6; ++k) {
+                qi[k] = indices[q / 4 * 6 + k] - uint32_t(q);
+                if (qi[k] > 3) // not a quad of its own
+                    return std::nullopt;
+            }
+            gfx::Vertex quad[4];
+            faceCamera(mat.autosprite, &in[q], qi, camera, quad);
+            const auto base = uint32_t(vertices.size());
+            vertices.insert(vertices.end(), quad, quad + 4);
+            for (const uint32_t k : qi)
+                out.push_back(base + k);
+        }
+    }
+    indexCount = uint32_t(out.size());
+    gfx::MeshId mesh = 0;
+    if (out.empty() || _r.createMesh(vertices, out, mesh))
+        return gfx::MeshId(0);
+    return mesh;
+}
+
 int ModelCache::surfaceMaterial(int id, size_t i, const Skin *skin, const std::string &shader) {
     Loaded &m = _models[size_t(id)];
     std::vector<int> &chosen = m.chosen[{skin, shader}];
@@ -487,6 +581,7 @@ void ModelCache::draw(int id, int frame, const gfx::Mat4 &transform, const Point
     const gfx::MeshId posed = m.glm ? poseGhoul2(m, frame, oldFrame, backLerp, pose ? &pose->bones : nullptr) : 0;
     if (m.glm && !posed)
         return;
+    std::vector<Bone34> bones; // a Ghoul2 model's, if a surface is rebuilt
     for (size_t i = 0; i < m.surfaces.size(); ++i) {
         const Surface &s = m.surfaces[i];
         // A surface its game turned off.
@@ -509,6 +604,28 @@ void ModelCache::draw(int id, int frame, const gfx::Mat4 &transform, const Point
             call.vertexOffset = call.oldVertexOffset = 0;
             call.backLerp = 0;
         }
+        gfx::MeshId rebuilt = 0;
+        if (mat.autosprite || mat.text >= 0) {
+            if (m.glm && bones.empty()) {
+                if (pose)
+                    bones = pose->bones;
+                else
+                    poseBones(m.skeleton, frame, oldFrame, backLerp, bones);
+            }
+            uint32_t count = 0;
+            const std::optional<gfx::MeshId> made =
+                rebuild(m, i, mat, frame, oldFrame, backLerp, bones, transform, count);
+            if (made && !*made)
+                continue;
+            if (made) {
+                rebuilt = *made;
+                call.mesh = rebuilt;
+                call.firstIndex = 0;
+                call.indexCount = count;
+                call.vertexOffset = call.oldVertexOffset = 0;
+                call.backLerp = 0;
+            }
+        }
         call.model = transform;
         for (int c = 0; c < 3; ++c) {
             call.ambientLight[size_t(c)] = light.ambient[size_t(c)] / 255;
@@ -528,6 +645,8 @@ void ModelCache::draw(int id, int frame, const gfx::Mat4 &transform, const Point
             flat.model = *shadow;
             _shaders.draw(_shaders.material("projectionShadow", Lighting::kDiffuse), flat, 0, time);
         }
+        if (rebuilt)
+            _r.destroyMesh(rebuilt);
     }
     if (posed)
         _r.destroyMesh(posed);

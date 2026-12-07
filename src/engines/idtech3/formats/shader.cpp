@@ -348,7 +348,9 @@ bool applyShaderDirective(ShaderDef &def, const Directive &d) {
         } else if (a0 == "autosprite2") {
             df.type = T::kAutosprite2;
         } else if (a0.rfind("text", 0) == 0) {
+            // Its fifth letter's digit; another (or none) is text0 (jk2mp.exe 0x48ef75).
             df.type = T::kText;
+            df.text = a0.size() > 4 && a0[4] >= '0' && a0[4] <= '7' ? a0[4] - '0' : 0;
         } else if (a0 == "projectionshadow") {
             df.type = T::kProjectionShadow;
         }

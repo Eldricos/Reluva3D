@@ -88,6 +88,7 @@ reluva_add_engine(idtech3
         raven/roff.cpp
         raven/savegame.cpp
         raven/strings.cpp
+        render/facing_quads.cpp
         render/light_grid.cpp
         render/world_effects.cpp
         render/model_cache.cpp

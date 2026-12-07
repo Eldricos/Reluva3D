@@ -114,7 +114,8 @@ public:
     void setView(int slot, const std::array<float, 3> &eye, const std::array<uint8_t, 32> &areaMask,
                  const gfx::Mat4 &viewProj);
     // Which way the current view looks (its left, up and forward axes, and
-    // whether it's a mirror's): autosprite surfaces are turned to face it.
+    // whether it's a mirror's): autosprite surfaces are turned to face it,
+    // and text faces back along it.
     void setCamera(const std::array<float, 3> &left, const std::array<float, 3> &up,
                    const std::array<float, 3> &forward, bool mirrored);
     // The mirror and portal surfaces the current view draws, nearest
@@ -285,7 +286,7 @@ private:
     gfx::MeshId drawMesh() const { return culled() ? culled()->mesh : _mesh; }
     // The level's mirror and portal surfaces.
     std::vector<Portal> _portals;
-    // Its autosprite surfaces, kept as laid out and turned as drawn.
+    // Its autosprite and text surfaces, kept as laid out and rebuilt as drawn.
     struct Sprite {
         int surface = -1;
         int material = 0;
@@ -293,6 +294,7 @@ private:
         int fog = -1;
         float sort = 3;
         uint8_t kind = 1; // 1 autosprite, 2 autosprite2
+        int text = -1;    // or the view's string written over it
         std::vector<gfx::Vertex> vertices;
         std::vector<uint32_t> indices; // relative to the vertices
     };

@@ -68,6 +68,7 @@ enum class Blend : uint8_t {
     kOneMinusSrcAlpha,
     kDstAlpha,
     kOneMinusDstAlpha,
+    kSrcAlphaSaturate, // min(source alpha, 1 - destination alpha); 1 for alpha
 };
 enum class Cull : uint8_t { kNone, kBack, kFront };
 // Discard fragments by their alpha: none, alpha > 0, alpha < 0.5, alpha >= 0.5,

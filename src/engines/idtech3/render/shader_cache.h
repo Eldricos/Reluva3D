@@ -5,6 +5,7 @@
 
 #include "engines/idtech3/cinematic.h"
 #include "engines/idtech3/formats/shader.h"
+#include "engines/idtech3/render/facing_quads.h"
 
 #include "common/archive.h"
 #include "graphics/gfx3d.h"
@@ -58,6 +59,9 @@ public:
         // deformVertexes autosprite (1: each quad facing the camera) or
         // autosprite2 (2: each turned about its long axis to face it).
         uint8_t autosprite = 0;
+        // deformVertexes text0 to text7: which of the view's strings is
+        // written over the surface in place of it (-1: none).
+        int text = -1;
         bool portal = false;     // a mirror or portal surface
         float portalRange = 0;   // beyond which a portal's view isn't drawn (mirrors: always is)
         bool fogSurface = false; // surfaceparm fog
@@ -82,6 +86,10 @@ public:
     // `to` instead, its time `timeOffset` seconds behind; `to` the same as
     // `from` undoes it. Until clear().
     void remap(const std::string &from, const std::string &to, float timeOffset);
+    // The strings the view's text0 to text7 surfaces show; Raven's until
+    // set (ravenDeformTexts).
+    void setDeformTexts(const DeformTexts &texts) { _deformTexts = texts; }
+    const std::string &deformText(int n) const { return _deformTexts[size_t(n) & 7]; }
 
     // An image the engine makes itself, found by `name` as image() finds
     // files (clamped and without mipmaps, as asked of image()); nearest
@@ -182,6 +190,7 @@ private:
     // The video's texture at `time` (0 if it has none yet).
     gfx::TextureId videoTexture(int video, float time) const;
     TextureOptions _textureOptions;
+    DeformTexts _deformTexts = ravenDeformTexts();
 };
 
 } // namespace reluva::idtech3

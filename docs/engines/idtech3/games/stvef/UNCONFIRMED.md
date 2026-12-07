@@ -115,6 +115,12 @@ questions").
 
 ### Rendering
 
+- **Text and autosprites on models.** Text (`deformVertexes text0` to
+  `text7`, "Raven Software" in every release) is written on each surface,
+  where the original, drawing a run of surfaces with one shader together,
+  writes it once over the run; autosprites on models face the camera in
+  the model's own space. Both from Quake III's GPL source; no shipped
+  shader uses either ([shader.md](../../formats/shader.md)).
 - **macOS.** The Metal path passes the render check on GitHub's Mac
   runners, but hasn't been played on a Mac.
 - **Map rules taken from Quake III.** These were read from Quake III's

@@ -128,10 +128,35 @@ Read from the GPL Quake III Arena renderer (`tr_shader.c`,
   shrinking through mipmaps, softly. A name's first registration
   decides, as the renderer keeps the shader it made then *(inferred,
   from Quake III's GPL source)*.
-- **Autosprites:** the level's `autosprite` surfaces are kept aside and
-  rebuilt as they're drawn, each quad facing the camera round its middle;
-  `autosprite2` quads turn about their long axis (the fire shaders). They
-  work in mirrors too. Models don't use them.
+- **Autosprites:** `autosprite` surfaces are rebuilt as they're drawn,
+  each quad facing the camera round its middle; `autosprite2` quads turn
+  about their long axis (the fire shaders). They work in mirrors too. On
+  a model the view's axes are first taken into the model's own, against
+  its axes as placed *(inferred, from Quake III's GPL source; no shipped
+  model uses one)*.
+- **Text** (`deformVertexes text0` to `text7`): the surface is replaced
+  by a line of letters standing on the quad its first four vertices make
+  (jk2mp.exe 0x48a670) *(from the code)*. Each letter is half the quad's
+  height high and three quarters of that wide either side of its middle
+  (so 1.5 times as wide as high, end to end), the line centred on the
+  quad's middle and running along the first normal crossed with down;
+  each is a 1/16 cell of the stage's image, 16 rows of 16 characters by
+  character code, its vertices white, its normal facing back along the
+  view; a space only moves on. The fifth letter picks the string: `0`
+  to `7`, anything else 0 (0x48ef75). Which strings differ by program:
+  - Jedi Outcast's multiplayer takes them from the view: its `refdef_t`
+    goes on past the 112 bytes with eight strings of 32 characters, which
+    `R_RenderScene` copies (0x487f84) and the deform reads (0x48a8d9). An
+    empty one draws nothing. What the shipped client game puts there
+    isn't known; no shipped shader shows it.
+  - Elite Force (every release: stvoyHM.exe 0x47c018, stvoy.exe
+    0x46a016, the Expansion's 0x464da6) and Jedi Outcast's single player
+    (jk2sp.exe 0x47a8dc, 1.03 0x478d6c) write "Raven Software" for all
+    eight; their views have no strings.
+- **`GL_SRC_ALPHA_SATURATE`** (min(source alpha, 1 − the frame's alpha))
+  is read only as a stage's source factor; as its destination's, as any
+  name not known, it's `GL_ONE` (jk2mp.exe 0x48dd6a, 0x48de80)
+  *(from the code)*. No shipped shader uses it, nor text.
 - **Portals and mirrors:** as the original's renderer. The view from a
   mirror's reflection, or a portal's camera, is drawn first inside the
   surface's shape (marked in the stencil) and clipped at its plane; then
@@ -142,9 +167,12 @@ Read from the GPL Quake III Arena renderer (`tr_shader.c`,
 
 ## In Reluva
 
-Not drawn yet: `deformVertexes text*` and `GL_SRC_ALPHA_SATURATE`;
-autosprites on models (no Jedi Outcast or Elite Force model uses one:
-their four autosprite shaders are the level's flares and lights).
+Autosprites and text are rebuilt on the CPU each frame
+(`render/facing_quads.cpp`), for the level and for models. The original
+lays text over each run of surfaces it draws together (one shader, one
+entity, one fog) as one, so only the first surface of a run gets its
+letters; Reluva gives each surface its own *(inferred, from Quake III's
+GPL source's batching)*.
 `projectionShadow`, the shadow mode 3 shader, is drawn for Jedi Outcast:
 each opaque surface of a model flagged with a shadow plane (render flag
 0x100, its height at 24 in single player's `refEntity_t`, 120 in
@@ -282,9 +310,8 @@ Force's shaders: 1872 in 1.0, 1891 in 1.2, 2059 with the Expansion Pack.
 All are drawn but `deformVertexes projectionShadow` (1, the original's
 shader for r_shadows 3's projected shadows); autosprites (in 1.2, 2:
 `textures/scavenger/fire1` and `fire2`; the Expansion Pack adds
-`textures/singularity/flare_red` and `flare_blue`) on the level's surfaces,
-not on models (none uses them there); `deformVertexes normal` (2, the CTF
-flags) as below.
+`textures/singularity/flare_red` and `flare_blue`), all on the level's
+surfaces; `deformVertexes normal` (2, the CTF flags) as below.
 
 Jedi Outcast's 1187 shaders (1.02a) use 18 directives Quake III doesn't
 have, as the GPL Jedi Outcast renderer reads and draws them:

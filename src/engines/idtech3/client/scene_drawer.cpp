@@ -249,6 +249,8 @@ void SceneDrawer::drawView(const Scene &scene, const View &view, int screenW, in
                            WorldRenderer *world, const LightGrid *grid, bool dynamicLights) {
     const std::vector<uint8_t> &refdef = view.refdef;
     _mainRefdef = refdef;
+    _shaders.setDeformTexts(view.texts ? *view.texts : ravenDeformTexts());
+    _models.setCamera(readVec(refdef, 48), readVec(refdef, 60), readVec(refdef, 36), false);
     const bool withWorld = world && !(readInt(refdef, 76) & kNoWorldModel);
     // The goggles as the program set them for this view.
     _goggles = view.laGoggles && _gogglesFog;
@@ -762,6 +764,7 @@ void SceneDrawer::drawPortalView(WorldRenderer &world, const std::array<uint8_t,
     _r.setView(viewProj, eye);
     world.setView(1, entity->oldOrigin, areaMask, viewProj);
     world.setCamera(l2, u2, f2, mirrored);
+    _models.setCamera(l2, u2, f2, mirrored);
     world.drawSky(time);
     _layersView = {viewProj, eye};
     drawLayers(time, &world, true);
@@ -774,6 +777,7 @@ void SceneDrawer::drawPortalView(WorldRenderer &world, const std::array<uint8_t,
     _r.setView(mainViewProj, _eye);
     world.setView(0, _eye, areaMask, mainViewProj);
     world.setCamera(left, up, forward, false);
+    _models.setCamera(left, up, forward, false);
     gfx::DrawState depth = shape;
     depth.depthTest = depth.depthWrite = true;
     world.drawSurfaceShape(surface.surface, depth);

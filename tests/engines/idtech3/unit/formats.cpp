@@ -38,6 +38,7 @@
 #include "engines/idtech3/games.h"
 #include "engines/idtech3/formats/lexer.h"
 #include "engines/idtech3/formats/marks.h"
+#include "engines/idtech3/render/facing_quads.h"
 #include "engines/idtech3/render/light_grid.h"
 #include "engines/idtech3/formats/md3.h"
 #include "engines/idtech3/render/model_cache.h"
@@ -1382,6 +1383,85 @@ static void testShaderRemap() {
     CHECK(drawn(shaders.material("c", Lighting::kVertex), 10) == 110);
 }
 
+// deformVertexes text and GL_SRC_ALPHA_SATURATE, and the quads rebuilt
+// each frame: the letters laid out as jk2mp.exe 0x48a670 does, an
+// autosprite turned to the camera.
+static void testRebuiltSurfaces() {
+    std::vector<ShaderDef> defs;
+    const std::string text = R"(
+a
+{
+    deformVertexes text3
+    {
+        map x
+        blendFunc GL_SRC_ALPHA_SATURATE GL_ONE
+    }
+}
+b
+{
+    deformVertexes text9
+    {
+        map x
+        blendFunc GL_ONE GL_SRC_ALPHA_SATURATE
+    }
+}
+)";
+    CHECK(!parseShaderFile(text, "x.shader", defs));
+    CHECK(defs.size() == 2);
+    if (defs.size() != 2)
+        return;
+    CHECK(defs[0].deforms.size() == 1 && defs[0].deforms[0].type == ShaderDeform::Type::kText &&
+          defs[0].deforms[0].text == 3);
+    CHECK(defs[1].deforms.size() == 1 && defs[1].deforms[0].text == 0);
+    SearchSet files;
+    ShaderLibrary library;
+    library.add(defs[0]);
+    library.add(defs[1]);
+    StyleRenderer r;
+    ShaderCache shaders(r, files, library);
+    const ShaderCache::Material &a = shaders.get(shaders.material("a", Lighting::kVertex));
+    CHECK(a.text == 3 && a.stages.size() == 1);
+    if (!a.stages.empty())
+        CHECK(a.stages[0].state.src == gfx::Blend::kSrcAlphaSaturate && a.stages[0].state.dst == gfx::Blend::kOne);
+    // Only a source factor; as the destination's it's GL_ONE.
+    const ShaderCache::Material &b = shaders.get(shaders.material("b", Lighting::kVertex));
+    if (!b.stages.empty())
+        CHECK(b.stages[0].state.src == gfx::Blend::kOne && b.stages[0].state.dst == gfx::Blend::kOne);
+    CHECK(shaders.deformText(3) == "Raven Software");
+
+    // A quad in the plane x = 0 facing +x, 16 high: letters 8 high, 12
+    // apart, written from +y towards -y about its middle (0, 0, 8).
+    gfx::Vertex quad[4]{};
+    const float corners[4][3] = {{0, 8, 16}, {0, -8, 16}, {0, -8, 0}, {0, 8, 0}};
+    for (size_t i = 0; i < 4; ++i)
+        for (size_t k = 0; k < 3; ++k)
+            quad[i].pos[k] = corners[i][k];
+    for (gfx::Vertex &v : quad)
+        v.normal[0] = 1;
+    std::vector<gfx::Vertex> verts;
+    std::vector<uint32_t> idx;
+    textQuads(quad, "AB ", {-1, 0, 0}, verts, idx);
+    CHECK(verts.size() == 8 && idx.size() == 12); // the space only moves on
+    if (verts.size() == 8) {
+        // 'A' (65): row 4, column 1 of the 16 x 16 characters.
+        CHECK(verts[0].pos[0] == 0 && verts[0].pos[1] == -18 && verts[0].pos[2] == 16);
+        CHECK(verts[0].uv[0] == 0.0625f && verts[0].uv[1] == 0.25f && verts[2].uv[0] == 0.125f);
+        CHECK(verts[2].pos[1] == -6 && verts[2].pos[2] == 0);
+        // 'B' centred on the quad's middle.
+        CHECK(verts[4].pos[1] == -6 && verts[6].pos[1] == 6 && verts[0].normal[0] == -1);
+    }
+    CHECK((idx == std::vector<uint32_t>{0, 1, 3, 3, 1, 2, 4, 5, 7, 7, 5, 6}));
+
+    // An autosprite: rebuilt round its middle, facing a camera looking
+    // along -x, its left +y and up +z.
+    const uint32_t qi[6] = {0, 1, 3, 3, 1, 2};
+    gfx::Vertex out[4];
+    faceCamera(1, quad, qi, {{0, 1, 0}, {0, 0, 1}, {-1, 0, 0}}, out);
+    const float radius = std::sqrt(8.0f * 8 + 8 * 8) * 0.707f;
+    CHECK(std::fabs(out[0].pos[1] - radius) < 1e-4f && std::fabs(out[0].pos[2] - (8 + radius)) < 1e-4f);
+    CHECK(out[2].uv[0] == 1 && out[2].uv[1] == 1);
+}
+
 // A videoMap whose video isn't there: it and every stage after it left
 // out, as the original's shader keeps only the stages before the first it
 // turned off; nothing left, the shader isn't drawn.
@@ -2053,6 +2133,7 @@ static const reluva::test::Suite
                {"shadow volume sides", [](const std::filesystem::path &) { testShadowVolumeSides(); }},
                {"shader remap", [](const std::filesystem::path &) { testShaderRemap(); }},
                {"missing video", [](const std::filesystem::path &) { testMissingVideo(); }},
+               {"rebuilt surfaces", [](const std::filesystem::path &) { testRebuiltSurfaces(); }},
                {"roff", [](const std::filesystem::path &) { testRoff(); }},
                {"mdr", [](const std::filesystem::path &) { testMdr(); }},
                {"player animation", [](const std::filesystem::path &) { testPlayerAnimation(); }},

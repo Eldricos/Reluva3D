@@ -4,11 +4,13 @@
 #pragma once
 
 #include "engines/idtech3/formats/md3.h"
+#include "engines/idtech3/render/facing_quads.h"
 #include "engines/idtech3/vm/qvm.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -65,6 +67,9 @@ struct View {
     // The pictures drawn before it: it goes over them and under the rest,
     // as the original draws in the order asked.
     size_t picturesBefore = 0;
+    // The strings its text0 to text7 surfaces show, when the program's
+    // view holds them (Jedi Outcast's multiplayer); otherwise Raven's.
+    std::optional<DeformTexts> texts;
 };
 
 struct Scene {
@@ -105,13 +110,20 @@ struct Scene {
     void addEntity(Qvm &vm, int32_t address, int32_t clearedSize);
     void addPoly(Qvm &vm, int32_t shader, int32_t count, int32_t address);
     void addLight(Qvm &vm, int32_t origin, float intensity, float r, float g, float b);
-    void render(Qvm &vm, int32_t refdef, size_t picturesSoFar);
+    // `withTexts`: refdef_t goes on with Quake III's eight strings of 32
+    // characters, which text0 to text7 show (jk2mp.exe 0x487f84).
+    void render(Qvm &vm, int32_t refdef, size_t picturesSoFar, bool withTexts = false);
     // The same from bytes already read (native programs' memory).
     void addEntity(const uint8_t *bytes, size_t size, int32_t clearedSize);
     void addPoly(int32_t shader, int32_t count, const uint8_t *vertices);
     void addLight(const std::array<float, 3> &origin, float intensity, float r, float g, float b);
-    void render(const uint8_t *refdef, size_t picturesSoFar);
+    void render(const uint8_t *refdef, size_t picturesSoFar, const DeformTexts *texts = nullptr);
 };
+
+// The eight strings of 32 characters Jedi Outcast's multiplayer refdef_t
+// goes on with, after the 112 bytes Elite Force's has (jk2mp.exe
+// 0x487f84 copies them); none if they aren't in the program's memory.
+std::optional<DeformTexts> refdefTexts(Qvm &vm, int32_t refdef);
 
 // LerpTag (orientation_t*, model, startFrame, endFrame, frac, tagName):
 // `model`'s tag between two frames, the origin and axes blended (the axes

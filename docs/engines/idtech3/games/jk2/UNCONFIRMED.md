@@ -141,7 +141,11 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Inferred
 
-Nothing at present.
+- Text (`deformVertexes text0` to `text7`) on each surface, where the
+  original, drawing a run of surfaces with one shader together, writes
+  it once over the run; and autosprites on models facing the camera in
+  the model's own space. Both from Quake III's GPL source; no shipped
+  shader uses either ([shader.md](../../formats/shader.md)).
 
 ## Guessed
 

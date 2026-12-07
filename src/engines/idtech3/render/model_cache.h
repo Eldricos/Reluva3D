@@ -6,6 +6,7 @@
 #include "engines/idtech3/render/light_grid.h"
 #include "engines/idtech3/formats/ghoul2.h"
 #include "engines/idtech3/formats/md3.h"
+#include "engines/idtech3/render/facing_quads.h"
 #include "engines/idtech3/render/shader_cache.h"
 
 #include "common/archive.h"
@@ -14,6 +15,7 @@
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <unordered_map>
@@ -104,6 +106,14 @@ public:
     void shadowVolume(int id, int frame, int oldFrame, float backLerp, const Ghoul2Pose *pose, const Skin *skin,
                       const std::string &shader, const gfx::Mat4 &toEntity, const gfx::Mat4 &toWorld, const Vec3 &light,
                       std::vector<Vec3> &out);
+    // Which way the current view looks, in the world (its left, up and
+    // forward axes, and whether it's a mirror's): autosprite surfaces are
+    // turned to face it, and text faces back along it.
+    void setCamera(const Vec3 &left, const Vec3 &up, const Vec3 &forward, bool mirrored) {
+        _camera = {left, up, forward};
+        _cameraMirrored = mirrored;
+        _cameraSet = true;
+    }
     // Adds to `out` the sorts of the shaders draw() would draw model `id`
     // with (the same `skin` and `shader`).
     void addSorts(int id, const Skin *skin, const std::string &shader, std::vector<float> &out);
@@ -147,7 +157,18 @@ private:
     // own (frame 0's), to draw once and destroy; 0 if it can't be made.
     gfx::MeshId poseGhoul2(const Loaded &m, int frame, int oldFrame, float backLerp,
                            const std::vector<Bone34> *bones = nullptr);
+    // Surface `i` as an autosprite or text shader rebuilds it for this
+    // frame (facing_quads.h), the camera taken into the space `transform`
+    // places the model from: a mesh to draw once and destroy (its index
+    // count in `indexCount`), 0 for nothing to draw (no letters), or none
+    // to draw it as it is.
+    std::optional<gfx::MeshId> rebuild(const Loaded &m, size_t i, const ShaderCache::Material &mat, int frame,
+                                       int oldFrame, float backLerp, const std::vector<Bone34> &bones,
+                                       const gfx::Mat4 &transform, uint32_t &indexCount);
 
+    FacingCamera _camera; // in the world
+    bool _cameraMirrored = false;
+    bool _cameraSet = false;
     gfx::Renderer3D &_r;
     ShaderCache &_shaders;
     const SearchSet &_files;

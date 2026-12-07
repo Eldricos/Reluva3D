@@ -201,10 +201,6 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ### Rendering
 
-- **Not drawn:** `deformVertexes text*`, `GL_SRC_ALPHA_SATURATE`
-  blending and autosprites on models, which none of Elite Force's
-  shaders use on what they're drawn on (`reluva-tool idtech3
-  shader-check`).
 - **`rgbGen lightingDiffuse` on the level's surfaces** uses their vertex
   colours; on models, as the original, their light. See
   [shader.md](../../formats/shader.md).

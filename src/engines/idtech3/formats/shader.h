@@ -126,6 +126,7 @@ struct ShaderDeform {
         kProjectionShadow,
         kOther,
     } type = Type::kOther;
+    int text = 0;                  // text: which of text0 to text7
     float spread = 0;              // wave: 1 / div
     gfx::Wave wave;                // wave, normal (amplitude, frequency), move
     std::array<float, 3> vector{}; // move

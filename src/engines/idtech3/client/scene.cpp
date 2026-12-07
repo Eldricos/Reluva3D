@@ -58,16 +58,40 @@ void Scene::addLight(const std::array<float, 3> &origin, float intensity, float 
     lights.push_back(l);
 }
 
-void Scene::render(Qvm &vm, int32_t refdef, size_t picturesSoFar) {
-    render(vm.valid(refdef, kRefdefSize) ? &vm.memory()[size_t(refdef)] : nullptr, picturesSoFar);
+std::optional<DeformTexts> refdefTexts(Qvm &vm, int32_t refdef) {
+    constexpr int32_t kTextSize = 32;
+    DeformTexts texts;
+    if (!vm.valid(refdef + kRefdefSize, kTextSize * int32_t(texts.size())))
+        return std::nullopt;
+    for (size_t i = 0; i < texts.size(); ++i) {
+        const uint8_t *at = &vm.memory()[size_t(refdef + kRefdefSize) + i * kTextSize];
+        texts[i].assign(at, std::find(at, at + kTextSize, uint8_t(0)));
+    }
+    return texts;
 }
 
-void Scene::render(const uint8_t *refdef, size_t picturesSoFar) {
+void Scene::render(Qvm &vm, int32_t refdef, size_t picturesSoFar, bool withTexts) {
+    const std::optional<DeformTexts> texts = withTexts ? refdefTexts(vm, refdef) : std::nullopt;
+    render(vm.valid(refdef, kRefdefSize) ? &vm.memory()[size_t(refdef)] : nullptr, picturesSoFar,
+           texts ? &*texts : nullptr);
+}
+
+void Scene::render(const uint8_t *refdef, size_t picturesSoFar, const DeformTexts *texts) {
     if (refdef)
         view.assign(refdef, refdef + kRefdefSize);
     ++renders;
-    views.push_back({view, pending, entities.size() - pending, pendingPolys, polys.size() - pendingPolys, pendingLights,
-                     lights.size() - pendingLights, laGoggles, picturesSoFar});
+    views.push_back({view,
+                     pending,
+                     entities.size() - pending,
+                     pendingPolys,
+                     polys.size() - pendingPolys,
+                     pendingLights,
+                     lights.size() - pendingLights,
+                     laGoggles,
+                     picturesSoFar,
+                     {}});
+    if (texts)
+        views.back().texts = *texts;
     clear();
 }
 
