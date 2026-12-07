@@ -110,6 +110,9 @@ void loadConfig(PageContext &ctx);
  * to keep (Archive cvars), if any changed.
  */
 bool saveConfig(PageContext &ctx);
+/** Save a native configuration against its exact previously observed file state. */
+bool saveConfigFile(const std::filesystem::path &path, const std::string &text, bool &expectedExists,
+                    std::string &expectedBytes);
 /**
  * The brightness setting (r_gamma, the menus' brightness slider; 1 unless
  * set), which 3D pages show their frames with.
