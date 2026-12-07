@@ -1090,6 +1090,83 @@ lines (each script carries every empire's) give the orders:
   answers isn't known *(inferred from its lines: "Look, if you just
   scan us you'll see I'm telling the truth")*. The script names
   `Uni_7BattleGrave` next.
+- **Battle At The Grave Of Thoughts** (`Uni_7BattleGrave`): offered on
+  the first move after For Enyl's Sake's win, from its save loaded,
+  onto the hex at (355, 345). Its orders: take three ISC reeducation
+  stations with boarding parties, call a transport to each to carry
+  the prisoners out, and, as a secondary, destroy the ISC's listening
+  post. The player's battleship starts at (-1,100, 0) with two Gorn
+  cruisers (relation 2); the ISC (relation 6) have three "Reeducation
+  Camp"s at (500, -600), (0, -100) and (500, 400), their listening
+  post at (500, -100), cruisers CM-9 and CM-10 at (1,184, 0) and
+  (1,184, -183) and the command cruiser CC-5 Solidarity at (1,423,
+  -97); the player's own listening post, the transponder, is at
+  (-1,400, 200), and transports come in at (-1,400, 300) *(seen, not
+  traced)*.
+- Its script *(from the code)*: its lines are string objects at
+  0x10061650 on, 16 bytes each, a line's id its offset over 16 (0x54,
+  "captured the first space station", at 0x10061b90); they're given
+  with 0x100110c0 (0xcd10c0 loaded). The transponder's communications
+  menu (built at 0x1000a010, by the mission's state) holds LOAD
+  MARINES, Request Cruiser and, while a station is taken and not yet
+  emptied, Request Transport. LOAD MARINES (choice 0x25, 0x10009ac9)
+  loads marines only within range 5 (the float at 0x1004c450), else
+  "We need to get closer"; Request Cruiser brings a Gorn cruiser, but
+  no more than two at a time ("The fleet doesn't want to send more than
+  two cruisers at a time", line 0x37). A transport hailed offers GOTO
+  STATION. The capture handler (0x10003440) tells the stations by
+  their script ids: 300 the first, 600 the second (the camp at (0,
+  -100)). The prisoners' escape from each station sets its own flag
+  (+0x183, +0x188, +0x18d, at 0x10003952, 0x10003985, 0x100039b8), and
+  only those three together end the mission won ("That's all the
+  prisoners accounted for. Mission complete", 0x5b); a station
+  destroyed loses its prisoners ("All prisoners have been lost",
+  0x6a) and its flag is never set. A transport lost before two
+  stations are emptied ends it ("too many prisoners left to rescue
+  with only one transport", 0x7a), and so does the transponder lost
+  (0x73).
+- Tried and lost *(seen, not traced)*: the battleship came to it at
+  health 0.35, the damage of earlier missions (SUPPLY is off away from
+  a base, and the Federation's are some eight hexes away). Fighting
+  CC-5 and its reinforcements with the pilot, the battleship was
+  destroyed at 15:48. A station taken while the ISC fleet was still
+  whole was destroyed by it before the transport, called at once,
+  reached it.
+- How it was won *(confirmed)*: the transponder targeted and followed
+  (`-follow 41010 "#1034"`), S ten times, then A sixteen times from
+  range 10: stopped at range 4.4, LOAD MARINES (85, 190) gave "Marines
+  are being loaded onto our ship" and 32 on the security panel. The
+  battleship then waited there. The Gorn cruisers destroyed CM-9, CM-10
+  and the ISC listening post ("The ISC will no longer be able to call
+  for reinforcements. Secondary objective completed"), but were both
+  lost to CC-5 and the reinforcements it had called (CM-8 Asgard, CM-1
+  Truth). Two cruisers then requested (Request Cruiser, (85, 212),
+  twice) came in at the transponder as the ISC came west, and
+  destroyed CM-8, CM-1 and CC-5 ("Flagship terminated") by frame
+  94,000, both surviving. With no enemy ships left, the pilot boarded
+  the camps in turn (`-board "#1030" -unshield 8`, then 1031, then
+  1029), each taken with no damage taken (in an earlier try, the
+  security panel's CONTROLLING RACE showed 16 of ours aboard falling
+  to 2 as the defenders' count fell to 0); the
+  transport was requested after the first, and once in, targeted by
+  its number and sent with GOTO STATION (85, 212). Each transport
+  loads one station and leaves by the map's south edge, stopping at
+  (-122, -3,539), out of the target key's reach; Request Transport at
+  the transponder again (targeted from range 206) brings a new one in
+  at (-1,400, 300) ("F-41232", then "Large Freighter", then "Title
+  Inside"). The third load out: "Astounding Victory! Congratulations.
+  This was an extremely difficult mission, and you handled it
+  perfectly", at 1:38:48, 300 prestige and 300 more as a bonus, no
+  damage taken, 19,976 after. The script names `Uni_8Hammer` next.
+- Seen on the way *(seen, not traced)*: after boarding, the helm
+  stays following the station (the helm panel's button at (120, 173)
+  lit), and the ship circles it; the pilot's steering then only
+  circled too, at any speed. The keypad's * (follow) pressed again
+  left the ship on a straight course. The helm panel's turn buttons
+  are high-energy turns ("CHANCE FOR HET: 50.0"): the first turned the
+  battleship about 146 degrees, and after a second the ship was gone.
+  Flown on with nothing to follow, the ship left the system ("Mission
+  incomplete").
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's

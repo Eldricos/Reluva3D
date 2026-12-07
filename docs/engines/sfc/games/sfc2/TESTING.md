@@ -137,6 +137,7 @@ note the release, the screen or mission, and what each does.
    | 19 | Orion Moon (`Uni_X5M1AMoon`) | Astounding Victory: Prigger and the weapons platforms destroyed, the base orbited, the ship it launched destroyed with overloaded photons and the base hit at once | 18,776 |
    | 20 | The Pyre (`Uni_X5M1FPyre`) | Astounding Victory: the planet followed and orbited, scanned from range 4.7, the detonation device beamed into the weapons dump | 19,076 |
    | 21 | For Enyl's Sake (`Uni_X5M2Sake`) | Astounding Victory: the Orion flagship followed and scanned, hailed, and its sick let through | 19,376 |
+   | 22 | Battle At The Grave Of Thoughts (`Uni_7BattleGrave`) | Astounding Victory: marines loaded at the transponder, the ISC fleet left to requested Gorn cruisers, the three camps boarded, and a transport called to each | 19,976 |
 
    A ship lost, the next mission starts in a new frigate. The story
    missions came in their order whatever the outcome; winning them needs
@@ -190,6 +191,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 7 December 2026 | English retail 1.0 | Linux | Battle At The Grave Of Thoughts won with the battleship alone, at health 0.35, headless with `-fixed-clock` and snapshots, from For Enyl's Sake's save: the first move offered it; 32 marines loaded at the transponder, the ISC ships destroyed by Gorn cruisers (two lost, two more requested), the camps boarded with the pilot and their prisoners carried out by three transports in turn: "Astounding Victory", 600 prestige, no damage taken |
 | 7 December 2026 | English retail 1.0 | Linux | For Enyl's Sake won with the battleship alone, headless with `-fixed-clock` and snapshots, from The Pyre's save: the second move offered it; the Orion flagship followed without red alert, scanned within range 15, hailed and answered YES: "Astounding Victory", 300 prestige, no damage done or taken |
 | 7 December 2026 | English retail 1.0 | Linux | The Pyre won with the battleship alone, headless with `-fixed-clock` and snapshots, after Orion Moon's win saved by hand (a copy of the folder 6,000 frames after DONE held the campaign before it): the planet targeted and followed, the orbit pressed at range 8.9, the scanners turned off and on there, and the transporters' second BEAM OUT icon energized: "Astounding Victory", 300 prestige, none lost. Scanned from range 50 the dump was never found, and the first icon beamed something the script lets be |
 | 7 December 2026 | English retail 1.0 | Linux | Orion Moon won with the damaged battleship alone, headless with `-fixed-clock` and snapshots: weapons first in the energy panel, the pilot attacking Prigger, the platforms and the base while orbiting it (the keypad's .), then photons overloaded and `-orbit Moon -attack Bandit`: Bandit destroyed at 108,962 and the base hit at once, open as the script's launch leaves it: "Astounding Victory", 300 prestige, none lost. Following the base, or chasing Bandit past it, lost the ship; at NORMAL the photons and phasers never wore Bandit down |
