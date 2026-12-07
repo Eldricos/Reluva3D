@@ -417,7 +417,8 @@ private:
             }
         }
         // JSON numbers have an optional sign, fraction and exponent.
-        take('-');
+        if (_pos < _body.size() && _body[_pos] == '-')
+            ++_pos;
         auto digits = [&] {
             const auto start = _pos;
             while (_pos < _body.size() && _body[_pos] >= '0' && _body[_pos] <= '9')

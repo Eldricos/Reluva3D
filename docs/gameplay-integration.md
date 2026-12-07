@@ -1913,3 +1913,8 @@ both import result counters when settings publication fails. Regression cases
 cover settings-only restores with and without existing saves, contradictory
 completion records and incomplete identities. These do not certify external
 filesystem races or power-loss recovery.
+
+Desktop protocol regression cases reject malformed numeric tokens in release
+and Discord envelopes and retain valid signed exponent handling. Portable
+path recording excludes the profile root itself and empty paths, matching
+the resolver's restrictions. Live desktop acceptance is still required.

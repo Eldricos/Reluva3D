@@ -226,7 +226,8 @@ private:
             }
         }
         // JSON numbers have an optional sign, fraction and exponent.
-        take('-');
+        if (_pos < _body.size() && _body[_pos] == '-')
+            ++_pos;
         auto digits = [&] {
             const auto start = _pos;
             while (_pos < _body.size() && _body[_pos] >= '0' && _body[_pos] <= '9')
@@ -263,10 +264,11 @@ void setInstallPath(Config &config, const std::string &target, const fs::path &p
     const auto absolute = fs::absolute(path, ec);
     config.set(target, "path", (ec ? path : absolute).string());
     config.unset(target, "portable_path");
-    if (root.empty())
+    if (root.empty() || path.empty())
         return;
     const auto relative = fs::relative(path, root, ec);
-    if (!ec && !relative.empty() && !relative.is_absolute() && *relative.begin() != "..")
+    if (!ec && !relative.empty() && relative != "." && !relative.is_absolute() && !relative.has_root_name() &&
+        *relative.begin() != "..")
         config.set(target, "portable_path", relative.generic_string());
 }
 

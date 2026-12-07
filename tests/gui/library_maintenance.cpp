@@ -277,6 +277,10 @@ void testPortablePaths(const fs::path &tmp) {
     CHECK(config.has("game", "portable_path"));
     desktop::setInstallPath(config, "game", inside, {});
     CHECK(!config.has("game", "portable_path"));
+    desktop::setInstallPath(config, "game", root, root);
+    CHECK(!config.has("game", "portable_path"));
+    desktop::setInstallPath(config, "game", {}, root);
+    CHECK(!config.has("game", "portable_path"));
     std::error_code ec;
     fs::create_directory_symlink(outside, root / "alias", ec);
     if (!ec) {
@@ -568,7 +572,8 @@ void testReleaseResponses() {
     for (const auto *body :
          {R"({"assets":[{"tag_name":"9.9"}]})", R"({"tag_name":"1.2","tag_name":"1.3"})", R"({"tag_name":3})",
           R"({"tag_name":"1.2",})", R"({"tag_name":"1.2"} trailing)", R"({"tag_name":"1.2","bad":[true,]})",
-          R"({"tag_name":null})", R"({"tag_name":[]})", R"({"tag_name":{}})"}) {
+          R"({"tag_name":null})", R"({"tag_name":[]})", R"({"tag_name":{}})",
+          R"({"tag_name":"1.2","bad":- 1})", R"({"tag_name":"1.2","bad":01})"}) {
         available = true;
         CHECK(desktop::compareReleaseResponse("1.0", body, available) ==
               "Invalid release response; see the releases page.");
@@ -780,6 +785,9 @@ void testPresence() {
     CHECK(!discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY","evt":"ERROR"})"));
     CHECK(!discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY","data":[1,]})"));
     CHECK(!discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY"} trailing)"));
+    CHECK(!discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY","data":- 1})"));
+    CHECK(!discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY","data":01})"));
+    CHECK(discord::readyReply(R"({"cmd":"DISPATCH","evt":"READY","data":-1.2e+3})"));
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7","nonce":"8"})", "7") ==
           discord::Reply::kUnrelated);
     CHECK(discord::activityReply(R"({"cmd":"SET_ACTIVITY","nonce":"7",})", "7") == discord::Reply::kUnrelated);
