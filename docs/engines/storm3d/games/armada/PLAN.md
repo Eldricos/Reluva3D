@@ -276,12 +276,13 @@ these phases start from, is in [formats/install.md](formats/install.md).
    the west, out of the turrets' corridor; every player's own sight,
    the perceived player's hostility, cloaks acting at once and map
    ships' starting places no longer blocking sites were fixed on the
-   way; its run in the original is left. Call to Power can't be won,
-   in the original as in Reluva: its script never builds the
-   containment vessel its goal waits on (`BUILD` left at 1, read in
-   the original's memory); it ends, as players end it, with the
-   `kobayashimaru` cheat typed on the chat line, which Reluva now
-   takes. The Gauntlet won in Reluva at about 1100 seconds: Sela,
+   way; its run in the original is left. Call to Power's containment
+   vessel comes 1,400 seconds into play, from a timer `begin_mission`
+   starts (the rule named for it only replaces a lost one); footage
+   has the original won by play. Reluva's play past 1,400 seconds is
+   left to check; the `kobayashimaru` cheat typed on the chat line,
+   which Reluva takes, still wins at once.
+   The Gauntlet won in Reluva at about 1100 seconds: Sela,
    the containment vessel and their escort taken north up the
    middle, west of the Cardassian base, a cruiser lost to the
    patrol and a Borg battleship and destroyers fought off on the

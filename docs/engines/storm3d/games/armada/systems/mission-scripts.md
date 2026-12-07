@@ -494,17 +494,19 @@ three `Goto`s, Toral's ships sent through after Worf; its
 `second_wormhole` waits on `CUE_DEATH_BASE_DEAD`, the radiating base
 destroyed first.
 
-Call to Power can't be won as shipped *(confirmed)*. Its goal, the
-Omega particle captured, waits on the containment vessel, which its
-rule `containment_timer` builds only while the variable `BUILD` is 0
-(its test at 0x10002cb0 in the rules' DLL: `MISSION_BEGIN` set, `BUILD`
-0, no vessel alive). The scripts' DLL sets `BUILD` to 1 as it loads
-(0x10007470), and only that rule's own steps set it again, to 1 and,
-as the vessel is built (0x10009dd0), to 0. In the original's memory
-at 58 and 199 seconds of play (its DLL loaded at 0x4370000), `BUILD`
-was 1 both times, `MISSION_BEGIN` 0 and then 1: the vessel is never
-built, in the original as in Reluva. Players finish it with the
-`kobayashimaru` cheat ([play.md](play.md#chat-and-the-cheats)).
+Call to Power's containment vessel, which its goal (the Omega particle
+captured) waits on, comes 1,400 seconds into play *(confirmed)*:
+`begin_mission` starts the timer `containment_timer` for 1,400
+(0x10008bc7 in the scripts' DLL), and `build_containment_unit_romulan`,
+when it runs out, builds `romega` on `rom_containment_path` and sets
+`BUILD` to 0 (0x10009dd0). The rule `containment_timer` only builds
+again: its test (0x10002cb0 in the rules' DLL) wants `MISSION_BEGIN`
+set, `BUILD` 0 and the vessel dead, and its step (0x10009e90) sets
+`BUILD` to 1 and the timer to 500, so a lost vessel is replaced 500
+seconds later. `BUILD` starts at 1 (0x10007470), as the original's
+memory showed at 58 and 199 seconds. A player's run of the original
+(footage) has the vessel at the starbase at about 27 minutes into the
+video, and the mission won by play.
 
 ## Sources and checks
 
