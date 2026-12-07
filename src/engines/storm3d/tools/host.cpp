@@ -621,6 +621,22 @@ int cmdHost(int argc, char **argv) {
             return 2;
         }
     size_t nextInput = 0;
+    // A mission's pointer hears the cursor only once a frame, then puts it
+    // back at the centre (0x473568, 0x4735b1), and the cursor is clipped to
+    // the window: a motion past the edge waits here for the next frame, and
+    // a button or key waits for the motion before it, as a hand's would.
+    int owedX = 0;
+    int owedY = 0;
+    std::vector<tools::InputScript::Action> held;
+    auto payMotion = [&] {
+        if (!owedX && !owedY)
+            return;
+        const int x = process.cursorX;
+        const int y = process.cursorY;
+        process.mouseMoveTo(x + owedX, y + owedY);
+        owedX -= process.cursorX - x;
+        owedY -= process.cursorY - y;
+    };
     deliverDue = [&] {
         const uint64_t now = process.now();
         while (!o.dumpsAt.empty() && o.dumpsAt.begin()->first <= now) {
@@ -649,17 +665,28 @@ int cmdHost(int argc, char **argv) {
                 }
             }
             const bool fresh = screen.w && screenAt == now;
-            for (const tools::InputScript::Action &a : script.step(now, fresh ? &screen : nullptr)) {
-                using Kind = tools::InputScript::Action::Kind;
-                if (a.kind == Kind::kMove && a.relative)
-                    process.mouseMoveTo(process.cursorX + 2 * a.dx, process.cursorY + 2 * a.dy);
-                else if (a.kind == Kind::kMove)
+            using Kind = tools::InputScript::Action::Kind;
+            for (const tools::InputScript::Action &a : script.step(now, fresh ? &screen : nullptr))
+                held.push_back(a);
+            payMotion();
+            size_t done = 0;
+            for (; done < held.size(); ++done) {
+                const tools::InputScript::Action &a = held[done];
+                if (a.kind == Kind::kMove && a.relative) {
+                    owedX += 2 * a.dx;
+                    owedY += 2 * a.dy;
+                    payMotion();
+                } else if (a.kind == Kind::kMove) {
                     process.mouseMoveTo(a.x, a.y);
-                else if (a.kind == Kind::kDown || a.kind == Kind::kUp)
+                } else if (owedX || owedY) {
+                    break;
+                } else if (a.kind == Kind::kDown || a.kind == Kind::kUp) {
                     process.mouseButton(a.button, a.kind == Kind::kDown);
-                else
+                } else {
                     process.key(virtualKeyOf(a.key), scanCodeOf(virtualKeyOf(a.key)), a.kind == Kind::kKey);
+                }
             }
+            held.erase(held.begin(), held.begin() + long(done));
             for (const std::string &line : script.takeLog())
                 std::printf("script: %s\n", line.c_str());
             if (!script.failure().empty()) {
