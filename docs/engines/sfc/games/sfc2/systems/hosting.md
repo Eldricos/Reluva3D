@@ -1061,6 +1061,35 @@ lines (each script carries every empire's) give the orders:
   `Uni_X5M2Sake` next. The pilot's steering by clicks only circled at
   range 170 from the platforms, the planet still targeted (the camera
   turns to a target, and its DeSelect didn't drop it).
+- **For Enyl's Sake** (`Uni_X5M2Sake`): offered on the second move
+  after The Pyre's win, from its save loaded (the first, onto the hex
+  at (275, 300), offered Convoy Escort and Patrol, passed over by MAP
+  and the move back to (275, 385)). Its goal, from its text: find out
+  why the Orions are gathering at the system, and keep an eye on its
+  reckless defenders. The Orions are neutral (relation 5): the "Orion
+  Flagship" at (100, 100) with Aces and Eights, Rowdy, Prancer and
+  Patricoe close round it; the planet (1030) at (100, -1,200) with 524
+  Ares and 473 Tanabe, allies (relation 2); the player starts at (-300,
+  -700) *(seen, not traced)*. Its script, loaded at 0xcc0000 *(from the
+  code)*: with the scanners on, a check every 0.75 units (0x10002680)
+  that the ship's target is the flagship (id 200) says "We'll need to be
+  within range 15" (line 0x27) beyond that range, and within it sets a
+  flag (+0x104c6) and gives the medical officer's report of Rigellian
+  Fever aboard (0x28). The lines are in `Uni_X5M2Sake.scr`'s own table,
+  so its ids aren't Orion Moon's.
+- How it was won *(confirmed)*: no red alert; the flagship targeted
+  and followed (`-follow 37010 "Orion Flagship"`), S pressed 15 times,
+  then A 16 times from range 10 and the scanners on (I): "Scanning..."
+  and the fever report within 2,000 frames, the ship stopped alongside
+  the flagship (the panel's range 0.0). The communications panel
+  ((183, 114)), HAIL (85, 212) and, to the captain's question, YES (85,
+  190): "Astounding Victory! Congratulations. You have just won us a
+  very valuable prize - an edge against the ISC", 300 prestige at
+  10:50, no damage done or taken, 19,376 after. The planet's REQUEST
+  PERMISSION wasn't needed. Whether the scan first changes the hail's
+  answers isn't known *(inferred from its lines: "Look, if you just
+  scan us you'll see I'm telling the truth")*. The script names
+  `Uni_7BattleGrave` next.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
