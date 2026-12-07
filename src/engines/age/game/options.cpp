@@ -445,6 +445,26 @@ bool GameOptions::bindingStorageSafe(const std::filesystem::path &folder) const 
     return !original.parse(_observedBytes) && original.text() == _observedBytes;
 }
 
+bool GameOptions::restoreBindingStorage(const std::filesystem::path &folder, const GameOptions &previous) {
+    if (!bindingStorageSafe(folder) || !previous._observationValid ||
+        (!previous._observedPath.empty() && previous._observedPath != folder / kFileName))
+        return false;
+    if (previous._observedExists) {
+        auto staged = previous;
+        staged._observedPath = _observedPath;
+        staged._observedExists = _observedExists;
+        staged._observedBytes = _observedBytes;
+        if (staged.save(folder))
+            return false;
+    } else {
+        std::error_code ec;
+        if (!std::filesystem::remove(folder / kFileName, ec) || ec)
+            return false;
+    }
+    *this = previous;
+    return true;
+}
+
 OptionsBindingAdapter::OptionsBindingAdapter(GameOptions &options, std::filesystem::path folder,
                                              std::map<std::string, Control> controls)
     : _options(options), _folder(std::move(folder)), _controls(std::move(controls)) {}
@@ -492,10 +512,34 @@ bool OptionsBindingAdapter::applyBindings(const input::BindingSnapshot &expected
         return false;
     if (changes.empty())
         return true;
-    if (staged.save(_folder))
+    if (_before || staged.save(_folder))
         return false;
+    _before = _options;
+    _written = staged;
     _options = std::move(staged);
     return true;
+}
+
+bool OptionsBindingAdapter::rollbackBindings(const input::BindingSnapshot &expected,
+                                             const input::BindingSnapshot &previous) {
+    if (!_before || !_written || !storageUnchanged() || readBindings() != expected ||
+        _options.text() != _written->text())
+        return false;
+    for (const auto &[id, tokens] : previous) {
+        const auto it = _controls.find(id);
+        std::vector<std::string> original;
+        if (it == _controls.end() || !readControlBindings(*_before, it->second, original) || original != tokens)
+            return false;
+    }
+    if (!_options.restoreBindingStorage(_folder, *_before))
+        return false;
+    finishTransaction();
+    return true;
+}
+
+void OptionsBindingAdapter::finishTransaction() {
+    _before.reset();
+    _written.reset();
 }
 
 Error GameOptions::save(const std::filesystem::path &folder) const {

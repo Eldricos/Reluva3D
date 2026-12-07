@@ -347,6 +347,14 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(adapter.applyBindings(expected, changes));
     CHECK(adapter.readBindings() == changes);
     CHECK(!adapter.applyBindings(expected, changes));
+    CHECK(adapter.rollbackBindings(changes, expected));
+    CHECK(!std::filesystem::exists(adapterFolder / GameOptions::kFileName));
+    CHECK(adapter.readBindings() == expected);
+    CHECK(adapter.applyBindings(expected, changes));
+    adapter.finishTransaction();
+    CHECK(adapter.applyBindings(changes, expected));
+    CHECK(adapter.rollbackBindings(expected, changes));
+    CHECK(adapter.readBindings() == changes);
     GameOptions disk;
     CHECK(!disk.load(adapterFolder));
     CHECK(disk.keys == persisted.keys);

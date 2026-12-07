@@ -276,3 +276,13 @@ are eligible; reject unknown content even after reload. Fixtures cover swap,
 readback, stale expected state and unknown-line rejection. B4 CI 47936568339
 queued at inspection. Mapping/lifecycle, rollback of initial file absence,
 controller fallback and compiled acceptance remain open. No live enrollment.
+
+### Batch B6: native rollback lifecycle
+
+Extend the shared native adapter with rollback and finish hooks (default
+reverse apply/no-op for existing engines). AGE retains pre-write and written
+options snapshots, rejects stale rollback and restores canonical content or
+original file absence. Fixtures cover rollback after first creation and
+existing-file replacement. B5 CI 47936737274 queued at inspection. No live
+AGE enrollment; coordinator failure injection, runtime mapping and compiled
+acceptance remain open. Optimistic file checks are not interprocess locks.

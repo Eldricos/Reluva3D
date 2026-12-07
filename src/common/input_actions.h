@@ -124,6 +124,12 @@ public:
     virtual bool canApplyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) const = 0;
     /** Compare against expected again and apply atomically, or leave native state unchanged. */
     virtual bool applyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) = 0;
+    /** Restore native state after a successful write in the current transaction. */
+    virtual bool rollbackBindings(const BindingSnapshot &expected, const BindingSnapshot &previous) {
+        return applyBindings(expected, previous);
+    }
+    /** Release any transaction-local recovery state after successful acknowledgement. */
+    virtual void finishTransaction() {}
 };
 
 /** Store baseline metadata in the existing target section, never in inherited settings. */

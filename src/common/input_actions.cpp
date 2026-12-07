@@ -666,7 +666,7 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
             restored =
                 launcher.rollbackBindings(nextLauncher, previousValues(oldLauncher, plan.toLauncher)) && restored;
         if (nativeWritten)
-            restored = native.applyBindings(nextNative, previousValues(oldNative, plan.toNative)) && restored;
+            restored = native.rollbackBindings(nextNative, previousValues(oldNative, plan.toNative)) && restored;
         result.status = restored && launcher.storageUnchanged() && native.storageUnchanged() &&
                                 launcher.readBindings() == oldLauncher && native.readBindings() == oldNative
                             ? BindingSyncStatus::kFailed
@@ -699,6 +699,7 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
         return result;
     }
     launcher.finishTransaction();
+    native.finishTransaction();
     result.status = BindingSyncStatus::kApplied;
     return result;
 }

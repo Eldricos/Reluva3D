@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -130,6 +131,8 @@ struct GameOptions {
     bool fileUnchanged(const std::filesystem::path &folder) const;
     /** Only canonical, fully understood files may participate in binding synchronization. */
     bool bindingStorageSafe(const std::filesystem::path &folder) const;
+    /** Restore an observed canonical file or its original absence after a transaction. */
+    bool restoreBindingStorage(const std::filesystem::path &folder, const GameOptions &previous);
     /**
      * Reads options.txt's text over the defaults: numbers out of range are
      * clamped, and lines it doesn't know are skipped, so it never fails.
@@ -190,6 +193,13 @@ private:
     GameOptions &_options;
     std::filesystem::path _folder;
     std::map<std::string, Control> _controls;
+    std::optional<GameOptions> _before;
+    std::optional<GameOptions> _written;
+
+public:
+    bool rollbackBindings(const input::BindingSnapshot &expected,
+                          const input::BindingSnapshot &previous) override;
+    void finishTransaction() override;
 };
 
 /** A screen size, in pixels. */
