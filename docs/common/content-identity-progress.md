@@ -3017,3 +3017,14 @@ Tests cover matching, different, empty and stale choices. CI 47756611882
 and 47758049508 reported test-source formatting failures; the existing
 formatter workflow now targets the three R3.3 source/test files. Normal CI
 on the eventual corrected head remains required.
+
+### R3.3 evidence-bound launch resolution entry point
+
+Formatting run 47760877062 succeeded and published 7de0d4a. Added
+resolveProposedContent, a separate entry point that rechecks installation
+evidence and explicit official choices before legacy community resolution,
+then compares the resulting official layers and release before publication.
+Tests cover success, stale evidence, mismatched profile and preservation of
+a prior launch plan. Legacy entry points remain available; migration and
+frozen evidence enforcement are R3.5 work. Adapter verification and mutation
+coordination remain required. Normal CI on this checkpoint is pending.

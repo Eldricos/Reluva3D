@@ -3217,6 +3217,15 @@ void testOfficialGraph(const std::filesystem::path &) {
     CHECK(validateOfficialConfigurationChoice(graph, evidence, proposal, choice));
     choice.officialContent = {"cumulative"};
     CHECK(validateOfficialConfigurationChoice(graph, changed, proposal, choice));
+    ContentLaunchPlan officialPlan;
+    CHECK(!resolveProposedContent(choice, graph, evidence, proposal, {}, "test", "game", officialPlan));
+    CHECK(officialPlan.effectiveRelease() == "final");
+    CHECK(officialPlan.officialContent() == proposal.configuration.layers);
+    CHECK(resolveProposedContent(choice, graph, changed, proposal, {}, "test", "game", officialPlan));
+    CHECK(officialPlan.effectiveRelease() == "final");
+    choice.officialContent.clear();
+    CHECK(resolveProposedContent(choice, graph, evidence, proposal, {}, "test", "game", officialPlan));
+    CHECK(officialPlan.effectiveRelease() == "final");
     auto cycle = first;
     cycle.id = "cycle";
     cycle.sourceRelease = "final";

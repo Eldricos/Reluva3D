@@ -1749,6 +1749,23 @@ bool ContentLaunchPlan::allowsNative(std::string_view id) const {
                        [id](const ModInfo &mod) { return mod.id == id; });
 }
 
+Error resolveProposedContent(const ContentProfile &profile, const OfficialReleaseGraph &graph,
+                             const OfficialInstallationEvidence &current, const OfficialConfigurationProposal &proposal,
+                             const std::vector<ModInfo> &modCatalog, std::string_view engine, std::string_view game,
+                             ContentLaunchPlan &out) {
+    if (Error e = validateOfficialConfigurationChoice(graph, current, proposal, profile))
+        return e;
+    ContentLaunchPlan next;
+    if (Error e = resolveContent(profile, proposal.configuration.layers, modCatalog, current.baseRelease, engine, game,
+                                 next))
+        return e;
+    if (next.effectiveRelease() != proposal.configuration.release.id ||
+        next.officialContent() != proposal.configuration.layers)
+        return Error::fail("Resolved official configuration differs from proposal");
+    out = std::move(next);
+    return Error::success();
+}
+
 Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProfile &profile,
                              const std::vector<OfficialContent> &officialCatalog,
                              const std::vector<ModInfo> &modCatalog, std::string_view baseRelease,

@@ -428,6 +428,15 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out);
 
+/** Resolve a launch against a rechecked official proposal and explicit profile.
+ * The adapter must verify current evidence and exclude installation mutation.
+ * Community compatibility remains subject to the existing resolver.
+ */
+Error resolveProposedContent(const ContentProfile &profile, const OfficialReleaseGraph &graph,
+                             const OfficialInstallationEvidence &current, const OfficialConfigurationProposal &proposal,
+                             const std::vector<ModInfo> &modCatalog, std::string_view engine, std::string_view game,
+                             ContentLaunchPlan &out);
+
 /**
  * Resolves a native restart against the unchanged profile and trusted
  * catalogs. Does not persist changes or grant new mod availability.
