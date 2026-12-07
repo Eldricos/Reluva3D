@@ -161,7 +161,9 @@ first dilithium moon:
   mining station's freighter at its `dock`. Every ship a builder makes
   goes to that one point, which the rally point moves (0x425b38), by an
   order of its own, 0x27 (0x54d681). Under that order a ship within 100
-  of the point past its own radius, below half its top speed, and with
+  of the point past its own radius, below half its `warpSpeed` (the
+  definition's `impulseSpeed` times `warpSpeed` over `impulseSpeed`,
+  0x45e8e3, a script's speed change scaling it), and with
   every way round the others scoring under nothing, is stopped where it
   is (0x42daad): so each stops short of those already there, rather
   than coming to rest on the last *(from the code)*. Without it,
@@ -172,6 +174,10 @@ first dilithium moon:
   out of what it keeps clear of while it leaves *(guessed)*: counted,
   they block every way from the first frame, and each ship stopped in
   the yard's mouth, where the next came out on top of it.
+  Ships out of one yard still sometimes end on one point in twos and
+  threes: each takes the same way out, is stopped at the same place by
+  the same ships, and runs on along its heading the same distance
+  *(inferred)*. Whether the original's do the same isn't known.
 
 ## In Reluva
 
