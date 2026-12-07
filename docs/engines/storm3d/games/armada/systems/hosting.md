@@ -177,7 +177,9 @@ stops the run, naming the line. A `whenever pixel ... click ...` rule
 stands from its line on, for what comes at no set time, as a mission's
 objectives boxes, each of which holds the world still till it's shut:
 looked at each quarter second while nothing else is under way, and
-done at most once a second, the pointer put back after. The pictures
+done at most once a second, the pointer put back after. A mission
+may show more than one: Finale 6 shows a second some 25 seconds after
+the first is shut. The pictures
 are files beside the script. `engine-shot` takes the same script (`-script`), so one script
 plays the original and Reluva alike, though their screens come at
 different times and their views in slightly different places: from the

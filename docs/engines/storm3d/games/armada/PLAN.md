@@ -431,8 +431,14 @@ these phases start from, is in [formats/install.md](formats/install.md).
    (0x42e09a): here one Steamrunner 550 from Omega, with a scan of 500,
    brings it into sight through the fog's cells of 50, and the run
    played the same with that rule in.
-   Still to do: the run in the original, where the hosted game's
-   objectives box didn't answer its OK click.
+   In the original, hosted, the opening shows two objectives boxes:
+   the first after the bridge scene, shut by its OK at about 113
+   seconds of the program's clock, and the escape's (fi6ob1) at about
+   140, which a standing `whenever pixel` rule shut. Their clicks had
+   been lost to the pointer's clip, not to the boxes. Left alone from
+   there, the Enterprise is destroyed at about 165 seconds and the
+   game goes back to the Single Player screen.
+   Still to do: a played run in the original, to set beside Reluva's.
    A Line in the Sand (finale1.bzn, the finale's second) was won: the
    base held three Borg waves untouched; the Enterprise comes only once
    the third wave's eight are all compromised (`start_rally_delay`),
