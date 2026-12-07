@@ -543,6 +543,13 @@ void recordUpdateCheck(Config &config, int64_t now, const std::string &message, 
     config.set(section, "update_checked_build", version());
     config.set(section, "update_check_success", success ? "1" : "0");
     auto safe = message.substr(0, 512);
+    // Do not leave a partial UTF-8 sequence at the truncation boundary.
+    if (safe.size() < message.size()) {
+        size_t boundary = safe.size();
+        while (boundary > 0 && (static_cast<unsigned char>(message[boundary]) & 0xc0) == 0x80)
+            --boundary;
+        safe.resize(boundary);
+    }
     for (char &c : safe)
         if (static_cast<unsigned char>(c) < 32 || c == 127)
             c = ' ';

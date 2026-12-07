@@ -581,11 +581,24 @@ void testUpdateSchedule(const fs::path &tmp) {
     reopened.set(Config::kGlobalSection, "update_checked_build", desktop::version());
     reopened.set(Config::kGlobalSection, "update_checked_at", "invalid");
     CHECK(desktop::updateCheckDue(reopened, now));
+    for (const auto *timestamp : {"0", "-1", "1700000001", "1700000000x", "9223372036854775808", ""}) {
+        reopened.set(Config::kGlobalSection, "update_checked_at", timestamp);
+        CHECK(desktop::updateCheckDue(reopened, now));
+    }
+    desktop::recordUpdateCheck(reopened, now, std::string(511, 'a') + "\xc3\xa9", true);
+    CHECK(reopened.get(Config::kGlobalSection, "update_check_result") == std::string(511, 'a'));
+    desktop::recordUpdateCheck(reopened, now, std::string(510, 'a') + "\xc3\xa9" + "x", true);
+    CHECK(reopened.get(Config::kGlobalSection, "update_check_result").size() == 512);
+    desktop::recordUpdateCheck(reopened, now, std::string(600, 'a'), true);
+    CHECK(reopened.get(Config::kGlobalSection, "update_check_result").size() == 512);
 }
 
 class MockDiscord final : public discord::SessionTransport {
 public:
-    enum class Mode { kNormal, kReject, kDisconnect, kInvalidReady, kNoClear, kWriteFailure };
+    enum class Mode {
+        kNormal, kReject, kDisconnect, kInvalidReady, kNoClear, kWriteFailure,
+        kActiveDisconnect, kClearReject, kClearWriteFailure, kStopBeforeAck
+    };
     MockDiscord(std::atomic<bool> &stop, std::atomic<discord::Status> &state, Mode mode)
         : _stop(stop), _state(state), _mode(mode) {}
 
@@ -617,10 +630,12 @@ public:
         const auto ack = "{\"cmd\":\"SET_ACTIVITY\",\"nonce\":\"" + nonce + "\"";
         if (payload.find("\"activity\":null") != std::string::npos) {
             ++clears;
+            if (_mode == Mode::kClearWriteFailure)
+                return false;
             if (_mode == Mode::kNoClear)
                 _closed = true;
             else
-                _incoming.emplace_back(1, ack + ",\"evt\":null}");
+                _incoming.emplace_back(1, ack + (_mode == Mode::kClearReject ? ",\"evt\":\"ERROR\"}" : ",\"evt\":null}"));
             return true;
         }
         ++activities;
@@ -633,6 +648,8 @@ public:
             _closed = true;
             return true;
         }
+        if (_mode == Mode::kStopBeforeAck)
+            _stop = true;
         _incoming.emplace_back(1, R"({"cmd":"SET_ACTIVITY","nonce":"unrelated"})");
         _incoming.emplace_back(1, ack + (_mode == Mode::kReject ? ",\"evt\":\"ERROR\"}" : ",\"evt\":null}"));
         return true;
@@ -643,8 +660,11 @@ public:
             return Readiness::kReady;
         if (_closed)
             return Readiness::kClosed;
-        if (_state == discord::Status::kActive)
+        if (_state == discord::Status::kActive) {
+            if (_mode == Mode::kActiveDisconnect)
+                return Readiness::kClosed;
             _stop = true;
+        }
         return Readiness::kIdle;
     }
 
@@ -674,7 +694,11 @@ void testDiscordSession() {
     using Mode = MockDiscord::Mode;
     using Status = discord::Status;
     for (const auto &[mode, expected] :
-         {std::pair{Mode::kNormal, Status::kEnded}, std::pair{Mode::kReject, Status::kRejected},
+         {std::pair{Mode::kActiveDisconnect, Status::kUnavailable},
+          std::pair{Mode::kClearReject, Status::kClearUnconfirmed},
+          std::pair{Mode::kClearWriteFailure, Status::kClearUnconfirmed},
+          std::pair{Mode::kStopBeforeAck, Status::kEnded},
+          std::pair{Mode::kNormal, Status::kEnded}, std::pair{Mode::kReject, Status::kRejected},
           std::pair{Mode::kDisconnect, Status::kUnavailable}, std::pair{Mode::kInvalidReady, Status::kUnavailable},
           std::pair{Mode::kNoClear, Status::kClearUnconfirmed}, std::pair{Mode::kWriteFailure, Status::kUnavailable}}) {
         std::atomic<bool> stop{false};
@@ -683,7 +707,9 @@ void testDiscordSession() {
         CHECK(discord::exchange(mock, "123", 42, "Fixture game", 123, stop, state) == expected);
         CHECK(mock.handshakes == 1 && mock.pongs == 1);
         CHECK(mock.activities == (mode == Mode::kInvalidReady ? 0 : 1));
-        CHECK(mock.clears == (mode == Mode::kNormal || mode == Mode::kNoClear ? 1 : 0));
+        const bool clears = mode == Mode::kNormal || mode == Mode::kNoClear || mode == Mode::kClearReject ||
+                            mode == Mode::kClearWriteFailure || mode == Mode::kStopBeforeAck;
+        CHECK(mock.clears == (clears ? 1 : 0));
     }
     std::atomic<bool> stop{true};
     std::atomic<Status> state{Status::kIdle};

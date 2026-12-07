@@ -1799,3 +1799,9 @@ available copies and identify their locations. Regression tests cover settings
 write failure with and without existing saves, workspace cleanup, import
 rollback and profile copy overlap/existing-destination rejection. This does not
 certify power-loss recovery or concurrent external filesystem modification.
+
+Desktop integration supplements cover malformed and future update timestamps,
+UTF-8-safe result truncation, Discord disconnect after acknowledgement, clear
+rejection/write failure and cancellation before activity acknowledgement.
+Idle IPC polling now yields briefly in all three exchange phases. These mock
+transport tests do not certify a registered Discord application or live HTTPS.
