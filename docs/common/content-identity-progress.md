@@ -3049,3 +3049,15 @@ launch resolver refuses enabled mods with new structured requirements rather
 than silently ignoring them. Tests cover matching and missing capabilities
 and legacy refusal. Structured authorization and manifest fixture coverage
 remain pending; no override is granted by this batch.
+
+### R3.4 exact compatibility review scope
+
+Added typed warning versus blocked classification and exact per-mod review
+preparation and acceptance. Release, edition, language and component
+mismatches are reviewable; engine, game and capability mismatches block.
+Acceptance recomputes diagnostics and compares complete mod metadata and
+effective game metadata, rejecting changed or incomplete review evidence.
+Tests cover warning acceptance, changed mod version, changed release,
+omitted diagnostics and capability hard failure. This policy is provisional
+pending owner review. Installation identity, group order, version and soft
+conflict evidence, and launch enforcement remain to be bound in R3.4/R3.5.

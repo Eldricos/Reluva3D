@@ -1732,6 +1732,44 @@ Error inspectModCompatibility(const EffectiveGameCompatibility &effective, const
                                        out);
 }
 
+CompatibilitySeverity compatibilitySeverity(CompatibilityDimension dimension) {
+    switch (dimension) {
+    case CompatibilityDimension::kRelease:
+    case CompatibilityDimension::kEdition:
+    case CompatibilityDimension::kLanguage:
+    case CompatibilityDimension::kComponent:
+        return CompatibilitySeverity::kWarning;
+    default:
+        return CompatibilitySeverity::kBlocked;
+    }
+}
+
+Error prepareModCompatibilityReview(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                                    ModCompatibilityReview &out) {
+    if (!validContentId(mod.id))
+        return Error::fail("Invalid reviewed mod identity");
+    ModCompatibilityReview next{effective, mod, {}};
+    if (Error e = inspectModCompatibility(effective, mod, next.diagnostics))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error acceptModCompatibilityReview(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                                   const ModCompatibilityReview &accepted) {
+    ModCompatibilityReview current;
+    if (Error e = prepareModCompatibilityReview(effective, mod, current))
+        return e;
+    if (effective.engine != accepted.effective.engine || effective.game != accepted.effective.game ||
+        effective.release != accepted.effective.release || effective.capabilities != accepted.effective.capabilities ||
+        mod != accepted.mod || current.diagnostics != accepted.diagnostics)
+        return Error::fail("Compatibility review evidence changed");
+    for (const auto &diagnostic : current.diagnostics)
+        if (compatibilitySeverity(diagnostic.dimension) == CompatibilitySeverity::kBlocked)
+            return Error::fail("Compatibility review contains a hard failure");
+    return Error::success();
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {

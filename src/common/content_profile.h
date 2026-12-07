@@ -416,6 +416,26 @@ Error inspectContentCompatibility(const EffectiveGameCompatibility &effective,
 Error inspectModCompatibility(const EffectiveGameCompatibility &effective, const ModInfo &mod,
                               std::vector<ContentCompatibilityDiagnostic> &out);
 
+/** Engine, game and capability mismatches cannot be overridden. */
+enum class CompatibilitySeverity { kWarning, kBlocked };
+CompatibilitySeverity compatibilitySeverity(CompatibilityDimension dimension);
+
+/** Exact review scope for one selected local mod and effective game. */
+struct ModCompatibilityReview {
+    EffectiveGameCompatibility effective;
+    ModInfo mod;
+    std::vector<ContentCompatibilityDiagnostic> diagnostics;
+};
+
+Error prepareModCompatibilityReview(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                                    ModCompatibilityReview &out);
+
+/** Accept only an exact current review with no hard failures.
+ * This is a compatibility decision, not a launch authorization.
+ */
+Error acceptModCompatibilityReview(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                                   const ModCompatibilityReview &accepted);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:
