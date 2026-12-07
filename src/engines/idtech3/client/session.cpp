@@ -102,13 +102,10 @@ Error Session::run() {
     startSettings(ctx);
     // Opt in per target. Mods have separate native configuration and must
     // not share a baseline with the unmodified game.
-    bool requestConsumptionFailed = false;
     auto synchronize = [&](bool entering) {
         if (!_target.bindingConfig || !_target.bindingConfig->has(_target.target, "native_binding_sync") ||
             _target.bindingConfig->get(_target.target, "native_binding_sync") != "1" || !ctx.gameDir.empty() ||
             _target.gameId != "stvef" || ctx.savePath.empty())
-            return;
-        if (requestConsumptionFailed)
             return;
         auto report = [&](const std::string &message) {
             _target.bindingConfig->setBindingSyncOutcome(_target.target, message);
@@ -154,7 +151,7 @@ Error Session::run() {
             PageContext &_context;
         } native(ctx);
         auto comparison = baseline;
-        const auto request = _target.bindingConfig->get(_target.target, "native_binding_sync_request");
+        const auto request = entering ? _target.bindingConfig->takeBindingAuthority(_target.target) : std::string();
         const bool explicitNative = entering && request == "native";
         const bool explicitLauncher = entering && request == "launcher";
         auto &reviews = _target.bindingConfig->bindingConflictReviews;
@@ -188,17 +185,7 @@ Error Session::run() {
                 explicitNative ? input::BindingSyncAuthority::kNative : input::BindingSyncAuthority::kLauncher);
             for (const auto &[key, tokens] : selected)
                 comparison[key] = tokens;
-            // A request is one-shot even on failure; do not silently retry
-            // a destructive direction on a later launch or mod transition.
-            Config next = *_target.bindingConfig;
-            next.unset(_target.target, "native_binding_sync_request");
-            if (next.save()) {
-                requestConsumptionFailed = true;
-                report("Could not save request consumption; synchronization was not attempted.");
-                log::warning("Cannot consume native binding synchronization request");
-                return;
-            }
-            *_target.bindingConfig = std::move(next);
+
         }
         if (enrolled.empty()) {
             if (explicitNative || explicitLauncher)
