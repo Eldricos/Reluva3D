@@ -307,3 +307,14 @@ Fixtures cover controller fallback, stale acknowledgement and empty values.
 This helper is not wired into live gameplay: modifier semantics, mode changes
 and menu commit lifecycle still require review before enabling suppression.
 Build and CI unverified.
+
+### Batch B9: session reconciliation entry point
+
+Add synchronizeOptionsBindings using the shared ConfigBindingAdapter and
+BindingSyncCoordinator. Ordinary reconciliation is restricted to enrolled
+baseline actions; explicit authority selects representable actions, export
+requires target-local overrides, and import excludes existing non-keyboard
+alternatives. Malformed baseline or stale storage rejects before writes.
+No live call site yet: reviewed conflict choices, reporting, mode changes,
+modifier semantics and failure-injection fixtures remain open. B8 CI
+47939224586 queued at inspection; compilation unverified.

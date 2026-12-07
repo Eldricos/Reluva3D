@@ -202,6 +202,15 @@ public:
     void finishTransaction() override;
 };
 
+/** Reconcile enrolled controls or explicitly enroll representable controls.
+ * Does not change runtime ownership; the caller handles acknowledgement and reporting.
+ */
+input::BindingSyncResult synchronizeOptionsBindings(
+    Config &config, const std::string &target, GameOptions &options,
+    const std::filesystem::path &folder, const std::vector<input::Action> &actions,
+    const std::map<std::string, Control> &controls,
+    std::optional<input::BindingSyncAuthority> authority = std::nullopt);
+
 /** A screen size, in pixels. */
 struct Resolution {
     int w;

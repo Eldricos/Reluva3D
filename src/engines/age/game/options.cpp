@@ -5,6 +5,7 @@
 
 #include "audio/mixer.h"
 #include "common/events.h"
+#include "common/config.h"
 #include "common/log.h"
 
 #include <algorithm>
@@ -540,6 +541,49 @@ bool OptionsBindingAdapter::rollbackBindings(const input::BindingSnapshot &expec
 void OptionsBindingAdapter::finishTransaction() {
     _before.reset();
     _written.reset();
+}
+
+input::BindingSyncResult synchronizeOptionsBindings(
+    Config &config, const std::string &target, GameOptions &options,
+    const std::filesystem::path &folder, const std::vector<input::Action> &actions,
+    const std::map<std::string, Control> &controls,
+    std::optional<input::BindingSyncAuthority> authority) {
+    input::ConfigBindingAdapter launcher(config, target, actions);
+    OptionsBindingAdapter native(options, folder, controls);
+    std::set<std::string> invalid;
+    auto baseline = launcher.readBaseline(invalid);
+    if (!invalid.empty() || !launcher.storageUnchanged() || !native.storageUnchanged())
+        return {};
+    const auto launcherValues = launcher.readBindings();
+    const auto nativeValues = native.readBindings();
+    std::vector<input::Action> enrolled;
+    for (const auto &action : actions) {
+        const auto key = input::bindingKey(action);
+        if (!authority) {
+            if (baseline.count(key))
+                enrolled.push_back(action);
+        } else if (nativeValues.count(key) && launcherValues.count(key) &&
+                   (*authority == input::BindingSyncAuthority::kNative || config.has(target, key))) {
+            // Export only complete keyboard alternatives; never replace a
+            // controller override by an implicit keyboard default.
+            const auto &tokens = launcherValues.at(key);
+            if (*authority == input::BindingSyncAuthority::kNative &&
+                std::any_of(tokens.begin(), tokens.end(), [](const std::string &token) {
+                    return !token.starts_with("key:");
+                }))
+                continue;
+            enrolled.push_back(action);
+        }
+    }
+    if (enrolled.empty())
+        return {};
+    if (authority) {
+        const auto selected = input::bindingAuthorityBaseline(enrolled, launcherValues, nativeValues, *authority);
+        for (const auto &[key, tokens] : selected)
+            baseline[key] = tokens;
+    }
+    input::BindingSyncCoordinator coordinator;
+    return coordinator.synchronize(enrolled, baseline, launcher, native, {}, authority.has_value());
 }
 
 Error GameOptions::save(const std::filesystem::path &folder) const {
