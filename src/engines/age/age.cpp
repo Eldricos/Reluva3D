@@ -150,7 +150,9 @@ public:
             } else if (result.status == input::BindingSyncStatus::kApplied || authority || reviewed) {
                 reviews.erase(_target.target);
             }
-            if (reviewed && result.status != input::BindingSyncStatus::kApplied)
+            // Explicit authority is a one-shot operation. Do not silently retry
+            // a rejected request against the ordinary baseline later this session.
+            if ((reviewed || authority) && result.status != input::BindingSyncStatus::kApplied)
                 blocked = true;
             std::string message;
             switch (result.status) {

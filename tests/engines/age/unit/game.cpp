@@ -521,6 +521,47 @@ void testOptions(const std::filesystem::path &tmp) {
         CHECK(options.controlOf('g') == Control::kHorn);
     }
 
+    // An external writer during baseline persistence must not be overwritten
+    // by rollback, even when the native transaction originally created the file.
+    class ExternalBaselineFailure final : public input::ConfigBindingAdapter {
+    public:
+        using input::ConfigBindingAdapter::ConfigBindingAdapter;
+        std::filesystem::path path;
+        bool injected = false;
+        bool saveBaseline(const input::BindingSnapshot &) override {
+            std::ofstream out(path, std::ios::binary | std::ios::app);
+            out << "external_setting 1\n";
+            out.close();
+            injected = bool(out);
+            return false;
+        }
+    };
+    const auto recoveryFolder = tmp / "rollback-external";
+    GameOptions recoveryOptions;
+    CHECK(!recoveryOptions.load(recoveryFolder));
+    config.set("mm2-test", horn, "key:G");
+    CHECK(!config.save());
+    ExternalBaselineFailure external(config, "mm2-test", actions);
+    external.path = recoveryFolder / GameOptions::kFileName;
+    OptionsBindingAdapter recoveryNative(recoveryOptions, recoveryFolder, controls);
+    const auto recoveryBaseline = external.readBaseline(invalid);
+    const auto recoveryLauncher = external.readBindings();
+    const auto recoveryOriginal = recoveryNative.readBindings();
+    input::BindingSyncCoordinator recoveryCoordinator;
+    CHECK(recoveryCoordinator.synchronize(actions, recoveryOriginal, external, recoveryNative, {}, true).status ==
+          input::BindingSyncStatus::kRecoveryRequired);
+    CHECK(external.injected);
+    CHECK(!recoveryNative.storageUnchanged());
+    CHECK(external.readBaseline(invalid) == recoveryBaseline);
+    CHECK(external.readBindings() == recoveryLauncher);
+    CHECK(std::filesystem::exists(external.path));
+    std::ifstream recoveryFile(external.path, std::ios::binary);
+    const std::string recoveryBytes((std::istreambuf_iterator<char>(recoveryFile)), std::istreambuf_iterator<char>());
+    CHECK(recoveryBytes == recoveryOptions.text() + "external_setting 1\n");
+    recoveryFile.close();
+    CHECK(recoveryCoordinator.synchronize(actions, recoveryOriginal, external, recoveryNative, {}, true).status ==
+          input::BindingSyncStatus::kRejected);
+
     // Changed, saved and read back.
     o.music = false;
     o.effectsVolume = 0.25f;

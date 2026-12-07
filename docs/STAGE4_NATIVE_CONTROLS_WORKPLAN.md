@@ -374,3 +374,12 @@ original absence and existing canonical bytes, unchanged launcher values and
 baseline, restored native provenance, and a successful subsequent retry.
 B14 CI 47942358095 queued at inspection; fixtures not executed. Recovery
 failure injection and runtime ownership acceptance remain open.
+
+### Batch B16: recovery-required regression
+
+Inject an external append during baseline rejection after a native write.
+Assert recovery-required, exact preservation of externally changed bytes,
+unchanged launcher metadata and rejection of another stale transaction.
+Block automatic session reconciliation after unsuccessful explicit whole-store
+authority as well as unsuccessful reviewed resolution. B15 CI 47943302374
+in progress at inspection; new fixtures not executed.
