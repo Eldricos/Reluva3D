@@ -514,6 +514,12 @@ void testCopy(const fs::path &tmp) {
     CHECK(!maintenance::copyVerifiedInstall(source, destination, cancel));
     CHECK(fs::file_size(destination / "nested" / "data") == 8);
     CHECK(fs::file_size(destination / "empty") == 0);
+    CHECK(fs::is_directory(destination / "nested"));
+    CHECK(maintenance::copyVerifiedInstall(source / "empty", tmp / "file-copy", cancel));
+    CHECK(!fs::exists(tmp / "file-copy"));
+    CHECK(maintenance::copyVerifiedInstall(tmp / "missing", tmp / "missing-copy", cancel));
+    CHECK(!fs::exists(tmp / "missing-copy"));
+    CHECK(maintenance::copyVerifiedInstall(source, {}, cancel));
     CHECK(maintenance::copyVerifiedInstall(source, destination, cancel));
     CHECK(fs::exists(destination / "nested" / "data"));
     CHECK(maintenance::copyVerifiedInstall(source, source / "child", cancel));
@@ -843,6 +849,17 @@ void testNames(const fs::path &tmp) {
     CHECK(!maintenance::safeTarget("CoN"));
     CHECK(!maintenance::safeTarget("lpt1"));
     CHECK(!maintenance::safeTarget("reluva"));
+    CHECK(!maintenance::safeTarget(""));
+    CHECK(!maintenance::safeTarget("."));
+    CHECK(!maintenance::safeTarget("game name"));
+    CHECK(!maintenance::safeTarget("game:slot"));
+    CHECK(!maintenance::safeTarget("PRN"));
+    CHECK(!maintenance::safeTarget("aux"));
+    CHECK(!maintenance::safeTarget("NUL"));
+    CHECK(!maintenance::safeTarget("COM9"));
+    CHECK(!maintenance::safeTarget("LPT0"));
+    CHECK(maintenance::safeTarget("COM10"));
+    CHECK(maintenance::safeTarget("game_2"));
     Config config;
     config.set("Mixed", "engine", "test");
     config.set(Config::engineSection("removed-targets"), "Retired", "record");
@@ -852,6 +869,11 @@ void testNames(const fs::path &tmp) {
     CHECK(!maintenance::targetTaken(config, "new-game"));
     CHECK(maintenance::overlaps(tmp, tmp / "child"));
     CHECK(!maintenance::overlaps(tmp / "one", tmp / "two"));
+    CHECK(maintenance::overlaps({}, tmp));
+    CHECK(maintenance::overlaps(tmp, {}));
+    CHECK(maintenance::overlaps(tmp, tmp));
+    CHECK(maintenance::overlaps(tmp / "child", tmp));
+    CHECK(!maintenance::overlaps(tmp / "one", tmp / "one-more"));
     fs::create_directory(tmp / "MixedCase");
     std::error_code ec;
     if (fs::equivalent(tmp / "MixedCase", tmp / "mixedcase", ec) && !ec)
