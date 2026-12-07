@@ -159,9 +159,8 @@ Error Session::run() {
         const bool explicitLauncher = entering && request == "launcher";
         auto &reviews = _target.bindingConfig->bindingConflictReviews;
         bool explicitResolution = false;
-        if (const auto it = reviews.find(_target.target); it != reviews.end() && entering && it->second.confirmed) {
-            const auto resolution = it->second;
-            reviews.erase(it);
+        input::BindingConflictResolution resolution;
+        if (entering && _target.bindingConfig->takeBindingConflictReview(_target.target, resolution)) {
             if (!explicitNative && !explicitLauncher) {
                 if (!input::bindingResolutionBaseline(enrolled, baseline, launcher.readBindings(),
                                                       native.readBindings(), resolution, comparison)) {
