@@ -43,15 +43,12 @@ update the doc it comes from and remove it here.
 
 ### Single player
 
-- **Names.** The functions are named after Jedi Outcast's GPL source, by
-  their places and arguments. Elite Force's own names aren't known.
-- **Partly understood calls:**
-  - the client game's third force-feedback call (36);
-  - renderer entry 28, an A3D sound cache call that nothing calls.
+- **Names.** Functions the programs don't name in their own messages are
+  named after Jedi Outcast's GPL source, by their places and arguments
+  ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md)). Elite Force's own
+  names for them aren't in the binaries, so can't be known.
 - **The player state** (544 bytes): only a few fields are known (origin,
   view height, stats, ammo, Borg adaptation).
-- **The Expansion's optional save read** (its import 19): no caller was
-  found in its game code. Reluva serves it as the engine does anyway.
 
 ### Holomatch and network play
 

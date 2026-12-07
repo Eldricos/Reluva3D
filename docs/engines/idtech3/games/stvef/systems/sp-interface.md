@@ -82,7 +82,10 @@ comparing each slot's code, and the DLLs' own `Init` and `ReadLevel`.
   - **17, 18:** `AppendToSaveGame`, `ReadFromSaveGame` (1.x's 16, 17);
   - **19:** the same read, with a different chunk next rewinding and
     giving 0 instead of failing (an optional chunk; 0x427e50 calls the
-    reader with a flag of 1 where slot 18 passes 0);
+    reader with a flag of 1 where slot 18 passes 0). Nothing calls it: the
+    engine only puts it in the table (0x42560d), and the game DLL, which
+    copies the table to 0x20284950 (0x200691ce), never names slot 19's
+    address (0x2028499c) or reads the table any other way;
   - **20–41:** 1.x's 18–39 (`VoiceVolume` at 39).
 
   `ReadFromSaveGame` takes a fourth argument, as Jedi Outcast's: with no
@@ -234,7 +237,7 @@ This is Quake III's native-DLL convention:
 | 16 | `UpdateScreen()` |
 | 17–25 | collision: `CM_LoadMap(name)`, `CM_NumInlineModels()`, `CM_InlineModel(n)`, `CM_TempBoxModel(mins, maxs)`, `CM_PointContents(point, model)`, `CM_TransformedPointContents(point, model, origin, angles)`, `CM_BoxTrace` (7 arguments), `CM_TransformedBoxTrace` (9), `CM_MarkFragments(numPoints, points, projection, maxPoints, pointBuffer, maxFragments, fragmentBuffer)` → fragments, each (first point, count), as Quake III's |
 | 26–33 | sound: `StartSound(origin, entity, channel, sfx)`, `StartLocalSound(sfx, channel)`, `ClearLoopingSounds()`, `AddLoopingSound` (4), `UpdateEntityPosition(entity, origin)`, `Respatialize` (4), `RegisterSound(name)`, `StartBackgroundTrack(intro, loop)` |
-| 34–37 | force feedback (the engine's code for `FFC10.dll`): start (effect), stop (effect), a third taking an effect, stop all. Reluva can ignore these. |
+| 34–37 | force feedback, through `FFC10.dll` (Immersion's FEELit classes, whose exported names give the methods), for effects 0–31 and only while `use_ff` (default 0) is on. The engine plays up to four at once, each slot of up to three `CFeelEffect`s (0x9c7424, 33 an empty slot). **34** (0x441630) plays the effect, from the start again if it's already in a slot, else in an empty or finished slot, then sets the spring from `ff_defaultTension` (0–3: 0, 1000, 5000, 10000); **35** (0x4414f0) plays it only if it isn't already playing (`GetStatus`), so a held effect isn't restarted each frame; **36** (0x441780) stops it (`Stop` on each slot holding it); **37** (0x441750) stops all. Each returns 0. Reluva ignores them |
 | 38–42 | `R_LoadWorldMap`, `R_RegisterModel`, `R_RegisterSkin`, `R_RegisterShader`, `R_RegisterShaderNoMip` |
 | 43–48 | `R_ClearScene`, `R_AddRefEntityToScene`, `R_LightForPoint(point, ambient, directed, dir)` (the light grid as stored, without the models' minimum ambient; 0 when the level has no grid), `R_AddPolyToScene` (3), `R_AddLightToScene` (5), `R_RenderScene(refdef)` |
 | 49, 50 | `R_SetColor(rgba)`, `R_DrawStretchPic` (9) |
@@ -284,7 +287,7 @@ engine's renderer table (API version 9):
 | 25 | `MarkFragments` |
 | 26 | `LerpTag` |
 | 27 | `ModelBounds` |
-| 28 | not the renderer's: engine code (`0x41de60`) put in the table, beside the Aureal A3D sound code (the engine registers `a3d.dll`'s COM objects; its "RenderLeaf" code feeds the world to 3D sound). It keeps its four arguments, the fourth pointing at a mode (1, 2), and when the loaded world changes empties that code's caches. Nothing in the executable or the DLLs calls it |
+| 28 | not the renderer's: engine code (`0x41de60`) put in the table (0x445339), beside the Aureal A3D sound code (the engine registers `a3d.dll`'s COM objects; its "RenderLeaf" code feeds the world to 3D sound). It keeps its four arguments. The fourth points at a mode: 1, or a different world from last time, frees and empties that code's caches (0x41ecc0, 0x41eca0); 2 on the same world empties them without freeing. Then, with a world loaded, it sends the world through the A3D interface its second argument points at (0x41def0, reached only from here). Nothing in the executable or the DLLs calls it, so the rest of its arguments' meaning can't change what the game does |
 
 Entries 23 and 24 have one caller: the engine's saved-game writer
 (`0x42a7f0`), called as `save(name, autosave)`. An autosave (`auto`, made
@@ -665,7 +668,8 @@ Reluva tells them apart by that chunk's length
 
 Its game's direct calls to `ReadFromSaveGame` give a buffer (a length of
 0 for `OBJT`, taking it whatever its length); none was found calling the
-optional read (slot 19). Reluva's host serves both as described above.
+optional read (slot 19), nor anything else (see "The Expansion Pack's
+engine"). Reluva's host serves both as described above.
 
 #### Loading
 

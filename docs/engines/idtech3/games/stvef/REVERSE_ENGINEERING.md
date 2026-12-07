@@ -66,6 +66,16 @@ From there:
   - the Expansion's import table turned out to have two new slots, with
     the old ones moved up (see
     [sp-interface.md](systems/sp-interface.md)).
+- **Names.** The programs print 266 of their own function names in their
+  messages (`"G_Spawn: no free entities"`): 145 in the 1.2 game DLL
+  (104 of them the scripting calls, `Q3_SetEnemy` and so on, and `G_`,
+  `CG_` and `GEntity_` functions), 127 in its `stvoy.exe` (`SV_`, `CL_`,
+  `CM_`, `FS_`, `RE_`, `R_`, `S_`, `Z_`). 253 of them are names Jedi
+  Outcast's GPL source uses too; the other 13 (`Q3_SetHidingGoal`,
+  `Q3_SetBeam`, `Z_TagMalloc`, ...) are Elite Force's own. So the docs
+  give every other function its Jedi Outcast name, by its place and
+  arguments. Elite Force's own names for those are unknown, and can't be
+  found: nothing in the binaries holds them.
 - **Recording the result.** Each fact goes into the docs with the address
   it came from (for example "0x415700 in the Expansion's `stvoy.exe`"), so
   anyone with the same files can look again.
