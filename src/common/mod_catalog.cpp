@@ -662,6 +662,7 @@ Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &obs
             if (it != packages.end())
                 addEdge(it->second, i);
         }
+        mod.registeredTranslation = true;
         mod.conflicts.clear();
         mod.softConflicts.clear();
         mod.versions.clear();

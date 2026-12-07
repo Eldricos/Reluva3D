@@ -286,6 +286,18 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(launch.mountedMods().size() == 2);
     CHECK(launch.enabledMods() == launch.mountedMods());
     CHECK(launch.availableNativeMods().empty());
+    CHECK(launch.installedReview() != nullptr);
+    if (launch.installedReview())
+        CHECK(launch.installedReview()->group == installed.group);
+    ContentLaunchPlan legacy;
+    CHECK(resolveContent(profile, {}, installed.group.catalog, "release", "test", "game", legacy));
+    CHECK(!legacy.valid());
+    ContentLaunchPlan same;
+    CHECK(!selectNativeContent(launch, "", same));
+    CHECK(same.installedReview() != nullptr);
+    CHECK(same.mountedMods() == launch.mountedMods());
+    CHECK(selectNativeContent(launch, patchId, same));
+    CHECK(same.mountedMods() == launch.mountedMods());
     const auto frozen = launch.mountedMods();
     auto stale = evidence;
     stale.installationToken = "changed";

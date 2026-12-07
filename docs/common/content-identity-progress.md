@@ -3092,3 +3092,14 @@ soft conflict and optional ordering requirements. Populated tests cover
 successful mounted snapshot and stale evidence/order output preservation.
 Native alternatives, frozen evidence retention and adapter mutation exclusion
 remain outstanding. Translated descriptive catalogs are not yet sealed types.
+
+### R3.5 retained launch review and translated-catalog guard
+
+Registered launch plans retain a private copy of the exact installed review.
+Translated descriptive catalogs carry a marker rejected by legacy launch
+resolution. Frozen base selection copies the reviewed snapshot rather than
+reinterpreting translated metadata through legacy resolution; mutable native
+restart refuses registered plans. Tests cover retained evidence, translated
+catalog refusal and frozen selection preservation. The marker is a guard
+against accidental API misuse, not a sealed type or hostile caller boundary.
+Independent native eligibility and fresh adapter integrity checks remain.

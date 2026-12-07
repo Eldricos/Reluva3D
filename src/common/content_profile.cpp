@@ -1890,7 +1890,7 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
             return Error::fail("Mod incompatible with effective release: " + id);
         if (!mod.editions.empty() || !mod.languages.empty() || !mod.components.empty() || !mod.capabilities.empty())
             return Error::fail("Mod requires structured compatibility authorization: " + id);
-        if (!mod.versions.empty() || !mod.softConflicts.empty() || !mod.optional.empty() ||
+        if (mod.registeredTranslation || !mod.versions.empty() || !mod.softConflicts.empty() || !mod.optional.empty() ||
             !mod.before.empty() || !mod.after.empty())
             return Error::fail("Mod requires registered group authorization: " + id);
         plan._enabledMods.push_back(mod);
@@ -1944,6 +1944,7 @@ Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialI
         next._enabledMods.push_back(*mod);
         next._mountedMods.push_back(*mod);
     }
+    next._installedReview = accepted;
     out = std::move(next);
     return Error::success();
 }
@@ -1981,6 +1982,8 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
                              ContentLaunchPlan &out) {
     if (!current.allowsNative(requested))
         return Error::fail("Native selection is not authorized by the running plan");
+    if (current.installedReview())
+        return Error::fail("Registered launch requires fresh installed authorization");
     ContentProfile next = profile;
     next.nativeMod = requested;
     ContentLaunchPlan plan;
@@ -1997,6 +2000,12 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
 Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out) {
     if (!current.allowsNative(requested))
         return Error::fail("Native selection is not authorized by the running plan");
+    if (current.installedReview()) {
+        if (!requested.empty())
+            return Error::fail("Registered native alternative is not authorized");
+        out = current;
+        return Error::success();
+    }
     ContentProfile profile;
     for (const auto &mod : current.enabledMods())
         profile.enabledMods.push_back(mod.id);

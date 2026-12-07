@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -501,6 +502,10 @@ public:
     const std::vector<ModInfo> &availableNativeMods() const { return _availableNativeMods; }
     /** Selected native mod and overlays in increasing priority. */
     const std::vector<ModInfo> &mountedMods() const { return _mountedMods; }
+    /** Exact accepted registered evidence, absent for legacy plans. */
+    const InstalledGroupReview *installedReview() const {
+        return _installedReview ? &*_installedReview : nullptr;
+    }
     /** Whether a native selection is authorized, including empty (base). */
     bool allowsNative(std::string_view id) const;
     /** Selected native mod ID, empty for the base game. */
@@ -516,6 +521,7 @@ private:
                                          const std::vector<RegisteredModObservation> &, const ContentProfile &,
                                          const InstalledGroupReview &, ContentLaunchPlan &);
 
+    std::optional<InstalledGroupReview> _installedReview;
     std::string _baseRelease;
     std::string _engine;
     std::string _game;

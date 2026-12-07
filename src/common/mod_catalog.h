@@ -46,6 +46,8 @@ struct ModInfo {
     std::vector<std::string> languages;
     std::vector<std::string> components;
     std::vector<std::string> capabilities;
+    // Descriptive translated package references are not legacy launch authority.
+    bool registeredTranslation = false;
     bool operator==(const ModInfo &) const = default;
 };
 
