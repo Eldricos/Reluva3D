@@ -151,6 +151,27 @@ std::map<std::string, Control> RaceScreen::nativeBindingControls() {
     return controls;
 }
 
+std::map<std::string, std::string> RaceScreen::nativeRuntimeSettings(
+    const std::map<std::string, std::string> &settings, const input::BindingSnapshot &acknowledged,
+    const GameOptions &options) {
+    auto runtime = settings;
+    // Native pad axes and synthesized pad keys are not equivalent to an
+    // explicit keyboard-only shared override. Keep those overrides active
+    // unless the native controller path is disabled.
+    if (options.controller != GameOptions::kKeyboardOnly)
+        return runtime;
+    for (const auto &[key, control] : nativeBindingControls()) {
+        const auto confirmed = acknowledged.find(key);
+        const auto configured = settings.find(key);
+        std::vector<std::string> native;
+        if (confirmed != acknowledged.end() && configured != settings.end() &&
+            readControlBindings(options, control, native) && native == confirmed->second &&
+            configured->second == input::encodeBindings(native))
+            runtime.erase(key);
+    }
+    return runtime;
+}
+
 void RaceScreen::configureInput(const std::map<std::string, std::string> &settings) {
     _transmission = settings::transmissionProfile(settings, 0);
     _gearRequest = {};

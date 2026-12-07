@@ -202,6 +202,10 @@ public:
     static std::vector<input::Action> inputActions();
     /** Stable native control mapping derived from the same driving action catalogue. */
     static std::map<std::string, Control> nativeBindingControls();
+    /** Remove only acknowledged keyboard overrides when native controllers are disabled. */
+    static std::map<std::string, std::string> nativeRuntimeSettings(
+        const std::map<std::string, std::string> &settings, const input::BindingSnapshot &acknowledged,
+        const GameOptions &options);
     /** Configure per-target driving overrides before activating the race screen. */
     void configureInput(const std::map<std::string, std::string> &settings);
     /** "Race". */

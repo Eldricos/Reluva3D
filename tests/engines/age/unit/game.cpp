@@ -351,6 +351,25 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(!mapped.count(Control::kCdPlay));
     CHECK(!mapped.count(Control::kChat));
 
+    GameOptions runtimeOptions;
+    const std::map<std::string, std::string> runtimeSettings{
+        {"binding.driving.accelerator", "key:UpArrow"},
+        {"binding.driving.brake", "axis:4+"},
+        {"binding.driving.horn", "key:G"},
+        {"binding.driving.camera_pan", ""}};
+    const input::BindingSnapshot acknowledged{
+        {"binding.driving.accelerator", {"key:UpArrow"}},
+        {"binding.driving.horn", {"key:G"}},
+        {"binding.driving.camera_pan", {}}};
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions) == runtimeSettings);
+    runtimeOptions.controller = GameOptions::kKeyboardOnly;
+    const auto filtered = RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions);
+    CHECK(!filtered.count("binding.driving.accelerator"));
+    CHECK(!filtered.count("binding.driving.camera_pan"));
+    CHECK(filtered.at("binding.driving.brake") == "axis:4+");
+    CHECK(filtered.at("binding.driving.horn") == "key:G");
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, {}, runtimeOptions) == runtimeSettings);
+
     const auto adapterFolder = tmp / "binding-adapter";
     GameOptions persisted;
     CHECK(!persisted.load(adapterFolder));

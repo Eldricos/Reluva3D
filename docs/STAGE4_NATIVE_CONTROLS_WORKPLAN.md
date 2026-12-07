@@ -295,3 +295,15 @@ native ownership, representative mappings and exclusion of native-only
 controls. Mapping is not enrollment: opaque keyboard slots remain filtered
 by the adapter, and runtime controller fallback and coordinator lifecycle
 must be resolved before enabling sync. Build and CI unverified.
+
+### Batch B8: runtime ownership guard
+
+Source inspection of RaceScreen::updateDriveInput and ui/pad_input.cpp shows
+native axes and synthesized pad keys depend on override ownership. Add a
+pure runtime settings filter that removes only exact acknowledged native
+keyboard values in Keyboard Only mode, including explicit empty values.
+Preserve all overrides in controller modes and on mismatched readback.
+Fixtures cover controller fallback, stale acknowledgement and empty values.
+This helper is not wired into live gameplay: modifier semantics, mode changes
+and menu commit lifecycle still require review before enabling suppression.
+Build and CI unverified.
