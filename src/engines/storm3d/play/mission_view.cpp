@@ -4712,11 +4712,18 @@ void MissionView::draw(uint64_t millis) {
         const gfx::Vec3 want = fightWay != _fightWays.end() ? fightWay->second : Movement::wanted(_ships[i]);
         std::vector<Movement::Neighbour> others;
         const int target = i < _targets.size() ? _targets[i] : -1;
+        // One just built comes out at its yard's middle (kyard's build
+        // node): its yard, or any station it's still inside, isn't in its
+        // way, or it would be held there *(guessed)*.
+        const bool out = leaving(i);
+        const gfx::Vec3 me = _scene.units()[i].middle();
         for (size_t j = 0; j < everyone.size(); ++j) {
             const int theirs = j < _targets.size() ? _targets[j] : -1;
-            if (j != i && everyone[j].radius > 0 && int(j) != target && theirs != int(i) &&
-                (target < 0 || theirs != target))
-                others.push_back(everyone[j]);
+            const Movement::Neighbour &n = everyone[j];
+            if (out && n.station && std::hypot(n.middle[0] - me[0], n.middle[2] - me[2]) < n.radius)
+                continue;
+            if (j != i && n.radius > 0 && int(j) != target && theirs != int(i) && (target < 0 || theirs != target))
+                others.push_back(n);
         }
         const int avoidanceClass = i < _avoidanceClasses.size() ? _avoidanceClasses[i] : 5;
         const gfx::Vec3 steer = _avoiding ? Movement::avoid(_ships[i], _scene.units()[i].middle(),

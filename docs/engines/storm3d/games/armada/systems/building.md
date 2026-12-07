@@ -167,6 +167,11 @@ first dilithium moon:
   than coming to rest on the last *(from the code)*. Without it,
   Reluva's Gray Eminence stacked 22 Birds of Prey on one point, where
   each shell of two Raptors' artillery caught them all at its middle.
+  A ship comes out at its yard's middle (`kyard`'s `build` node is at
+  0, -1.8, 0), so its yard and any station it is still inside are left
+  out of what it keeps clear of while it leaves *(guessed)*: counted,
+  they block every way from the first frame, and each ship stopped in
+  the yard's mouth, where the next came out on top of it.
 
 ## In Reluva
 
