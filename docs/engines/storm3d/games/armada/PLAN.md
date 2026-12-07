@@ -248,7 +248,12 @@ these phases start from, is in [formats/install.md](formats/install.md).
    at the start: every squad bid for every goal at each plan, where the
    original pairs a squad with a goal only when one of them is new, and
    a ship's squad is new while it's still leaving its yard. Paired so,
-   they keep to the defend goals about their base.
+   they keep to the defend goals about their base. Replayed so from the
+   start with the base built as before: small Romulan ships first by
+   Klingon ones at 8 to 9 minutes, then four destroyers at the mining
+   station west of the base at 16 to 17 minutes, which took it and a
+   construction ship for two of theirs; their fleet kept home till the
+   script's second AIP at about 37 minutes.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
