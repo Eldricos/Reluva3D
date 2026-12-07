@@ -10,6 +10,7 @@
 #include "engines/age/ui/game_menus.h"
 
 #include "graphics/font.h"
+#include "common/log.h"
 
 #include <algorithm>
 #include <cmath>
@@ -550,13 +551,17 @@ std::string GameMenus::description(const std::string &w) const {
 
 GameMenus::Action GameMenus::done() {
     const GameOptions before = currentOptions();
+    if (Error err = _edit.save(_savePath)) {
+        log::warning("%s", err.message.c_str());
+        applySoundOptions(before, _mixer);
+        return Action::kNone;
+    }
     setCurrentOptions(_edit);
     applySoundOptions(_edit, _mixer);
     if (before.resolution != _edit.resolution || before.fullScreen != _edit.fullScreen) {
         const Resolution &r = resolutions()[size_t(_edit.resolution)];
         _sys.setVideoMode(r.w, r.h, _edit.fullScreen);
     }
-    _edit.save(_savePath);
     _entered = _edit;
     go(Screen::kOptions);
     return Action::kNone;

@@ -121,8 +121,10 @@ struct GameOptions {
      * @return Success, keeping the defaults, when there's no folder or no file yet.
      */
     Error load(const std::filesystem::path &folder);
-    /** Writes options.txt into the save folder, making the folder if need be; fails with no folder. */
+    /** Replace options.txt only if it still matches the loaded or last saved file. */
     Error save(const std::filesystem::path &folder) const;
+    /** Whether the options file still matches this instance's observed state. */
+    bool fileUnchanged(const std::filesystem::path &folder) const;
     /**
      * Reads options.txt's text over the defaults: numbers out of range are
      * clamped, and lines it doesn't know are skipped, so it never fails.
@@ -148,6 +150,12 @@ struct GameOptions {
     /** How fast the wheels turn as steered: 0.5 to 1.5 times the car's own, by the sensitivity. */
     float steerRate() const { return 0.5f + steering; }
     ///@}
+
+private:
+    mutable std::filesystem::path _observedPath;
+    mutable std::string _observedBytes;
+    mutable bool _observedExists = false;
+    mutable bool _observationValid = true;
 };
 
 /** A screen size, in pixels. */

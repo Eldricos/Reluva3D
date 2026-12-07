@@ -5,10 +5,14 @@
 
 #include "audio/mixer.h"
 #include "common/events.h"
+#include "common/log.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <chrono>
+#include <iterator>
+#include <system_error>
 #include <sstream>
 
 namespace reluva::age {
@@ -70,6 +74,24 @@ const char *const kControlNames[kControls] = {
     "transmission", "camera",   "mapzoom",   "fullmap",  "maptoggle",   "hud",  "mirror",    "nextcheck", "prevcheck",
     "thrill",       "lookleft", "lookright", "lookback", "lookforward", "wide", "dashboard", "rotatemap", "cd",
     "cdplay",       "cdprev",   "cdnext",    "pan",      "opponent",    "chat"};
+
+bool readOptionsBytes(const std::filesystem::path &path, bool &exists, std::string &bytes) {
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return false;
+    exists = std::filesystem::exists(status);
+    bytes.clear();
+    if (!exists)
+        return true;
+    if (!std::filesystem::is_regular_file(status))
+        return false;
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+        return false;
+    bytes.assign(std::istreambuf_iterator<char>(in), {});
+    return !in.bad();
+}
 
 float number(const std::string &s, float lo, float hi) {
     return std::clamp(std::strtof(s.c_str(), nullptr), lo, hi);
@@ -302,24 +324,65 @@ Error GameOptions::parse(const std::string &text) {
 Error GameOptions::load(const std::filesystem::path &folder) {
     if (folder.empty())
         return Error::success();
-    std::ifstream in(folder / kFileName, std::ios::binary);
-    if (!in)
-        return Error::success(); // none yet: the defaults
-    std::ostringstream s;
-    s << in.rdbuf();
-    return parse(s.str());
+    const auto path = folder / kFileName;
+    bool exists = false;
+    std::string bytes;
+    if (!readOptionsBytes(path, exists, bytes)) {
+        _observationValid = false;
+        return Error::fail("Cannot read options: " + path.string());
+    }
+    if (Error err = parse(bytes))
+        return err;
+    _observedPath = path;
+    _observedExists = exists;
+    _observedBytes = std::move(bytes);
+    _observationValid = true;
+    return Error::success();
+}
+
+bool GameOptions::fileUnchanged(const std::filesystem::path &folder) const {
+    if (folder.empty() || !_observationValid)
+        return false;
+    const auto path = folder / kFileName;
+    bool exists = false;
+    std::string bytes;
+    return (_observedPath.empty() || _observedPath == path) &&
+           readOptionsBytes(path, exists, bytes) && exists == _observedExists && bytes == _observedBytes;
 }
 
 Error GameOptions::save(const std::filesystem::path &folder) const {
-    if (folder.empty())
-        return Error::fail("no save folder");
+    if (!fileUnchanged(folder))
+        return Error::fail("Options unavailable or changed externally: " + folder.string());
+    const auto path = folder / kFileName;
     std::error_code ec;
     std::filesystem::create_directories(folder, ec);
-    std::ofstream out(folder / kFileName, std::ios::binary | std::ios::trunc);
-    if (!out)
-        return Error::fail("can't write " + (folder / kFileName).string());
-    out << text();
-    return out ? Error::success() : Error::fail("can't write " + (folder / kFileName).string());
+    if (ec)
+        return Error::fail("Cannot create options folder: " + folder.string());
+    const auto staging = folder / ("options.tmp-" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if (!std::filesystem::create_directory(staging, ec))
+        return Error::fail("Cannot reserve options staging directory");
+    const auto temp = staging / kFileName;
+    const auto bytes = text();
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out << bytes;
+    out.close();
+    if (!out || !fileUnchanged(folder)) {
+        std::filesystem::remove(temp, ec);
+        std::filesystem::remove(staging, ec);
+        return Error::fail("Cannot stage options or file changed: " + path.string());
+    }
+    std::filesystem::rename(temp, path, ec);
+    if (ec) {
+        std::filesystem::remove(temp, ec);
+        std::filesystem::remove(staging, ec);
+        return Error::fail("Cannot replace options: " + path.string());
+    }
+    std::filesystem::remove(staging, ec);
+    _observedPath = path;
+    _observedExists = true;
+    _observedBytes = bytes;
+    return Error::success();
 }
 
 void applySoundOptions(const GameOptions &o, audio::Mixer *mixer) {
@@ -334,7 +397,8 @@ void applySoundOptions(const GameOptions &o, audio::Mixer *mixer) {
 
 GameOptions loadOptions(const std::filesystem::path &folder) {
     GameOptions o;
-    o.load(folder);
+    if (Error err = o.load(folder))
+        log::warning("%s", err.message.c_str());
     setCurrentOptions(o);
     return o;
 }

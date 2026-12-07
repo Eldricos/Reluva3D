@@ -14,6 +14,7 @@
 #include "tests/support/zip_writer.h"
 
 #include <limits>
+#include <fstream>
 
 using namespace reluva;
 using namespace reluva::age;
@@ -312,6 +313,22 @@ void testOptions(const std::filesystem::path &tmp) {
           back.textureQuality == 2 && back.cloudShadows == 1 && back.startInCar &&
           back.controlOf('j') == Control::kHorn && back.controlOf(key::kReturn) == Control::kCount &&
           back.controller == GameOptions::kSteeringWheel && std::fabs(back.deadZone - 0.6f) < 1e-6f);
+    // A stale edit must not overwrite a newer saved copy.
+    auto stale = back;
+    back.music = true;
+    CHECK(!back.save(tmp));
+    CHECK(stale.save(tmp));
+    CHECK(!stale.fileUnchanged(tmp));
+    const auto path = tmp / GameOptions::kFileName;
+    std::filesystem::remove(path);
+    CHECK(back.save(tmp));
+    std::filesystem::create_directory(path);
+    GameOptions unreadable;
+    CHECK(unreadable.load(tmp));
+    CHECK(unreadable.save(tmp));
+    std::filesystem::remove(path);
+    CHECK(!unreadable.load(tmp));
+    CHECK(!unreadable.save(tmp));
     back.resetControls();
     CHECK(back.controlOf(key::kReturn) == Control::kHorn && !back.startInCar && !back.music); // the audio stays
     GameOptions none;

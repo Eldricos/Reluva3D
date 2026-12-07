@@ -188,9 +188,12 @@ establishes the Reluva-side persistence boundary. The original registry is
 not a synchronization target. Each Control has two ordered numeric key
 slots; zero means no key. DONE publishes the edited options and attempts
 options.txt save, whereas CANCEL restores the entered edit snapshot.
-Currently DONE ignores the save result and publishes before persistence;
-load treats an unreadable file like an absent file, and save truncates the
-live file. These must be corrected before enabling synchronization.
+DONE now saves before publishing, stays on the edit screen on failure and
+logs the error. Load distinguishes missing from unreadable or nonregular
+files; save stages replacement and checks observed bytes and existence.
+These optimistic checks do not lock other processes. Ordinary serialization
+still normalizes known fields; unknown-line preservation or strict rejection
+is required before synchronization is enabled.
 
 RaceScreen::inputActions derives stable driving IDs from kDriveActions;
 reuse that mapping rather than localized labels or a parallel ID table.

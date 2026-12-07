@@ -234,3 +234,14 @@ controller/transmission exclusions and persistence prerequisites in the
 engine options documentation. Next: implement checked options persistence
 and menu failure handling, then a staged keyboard adapter and fixtures.
 No live AGE synchronization enabled in this batch.
+
+### Batch B2: checked AGE options persistence
+
+Stage options writes in a reserved sibling directory, compare observed bytes
+and existence before staging and replacement, reject nonregular/unreadable
+files, and publish menu edits only after save succeeds. Failed DONE stays
+on the edit screen and logs the error; restore committed audio preview.
+Regression fixture covers stale copies, deletion and nonregular files.
+Unknown-line preservation and strict adapter parsing remain open; ordinary
+options serialization still normalizes known fields. B1 CI 47932194111
+in progress at inspection. Build and practical menu acceptance unverified.
