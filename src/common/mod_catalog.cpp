@@ -441,6 +441,56 @@ Error selectRegisteredModCopies(const std::vector<RegisteredModObservation> &obs
     return Error::success();
 }
 
+ModVersionMatch matchModVersion(std::string_view installed, ModVersionOperator op, std::string_view required) {
+    if (required.empty() || required.size() > 65536 || required.find('\0') != std::string_view::npos ||
+        !validManifestUtf8(required))
+        return ModVersionMatch::kInvalidConstraint;
+    if (op == ModVersionOperator::kExact) {
+        if (installed.empty())
+            return ModVersionMatch::kUnknown;
+        return installed == required ? ModVersionMatch::kMatch : ModVersionMatch::kMismatch;
+    }
+    if (op != ModVersionOperator::kAtLeast && op != ModVersionOperator::kAtMost &&
+        op != ModVersionOperator::kGreater && op != ModVersionOperator::kLess)
+        return ModVersionMatch::kInvalidConstraint;
+    const auto parse = [](std::string_view value, std::vector<std::string_view> &parts) {
+        if (value.empty() || value.size() > 65536)
+            return false;
+        while (true) {
+            const auto dot = value.find('.');
+            auto part = value.substr(0, dot);
+            if (part.empty() || part.find_first_not_of("0123456789") != std::string_view::npos)
+                return false;
+            const auto nonzero = part.find_first_not_of('0');
+            part = nonzero == std::string_view::npos ? part.substr(0, 1) : part.substr(nonzero);
+            parts.push_back(part);
+            if (dot == std::string_view::npos)
+                return true;
+            value.remove_prefix(dot + 1);
+        }
+    };
+    std::vector<std::string_view> expected;
+    std::vector<std::string_view> actual;
+    if (!parse(required, expected))
+        return ModVersionMatch::kInvalidConstraint;
+    if (!parse(installed, actual))
+        return ModVersionMatch::kUnknown;
+    int comparison = 0;
+    for (size_t i = 0; i < std::max(actual.size(), expected.size()); ++i) {
+        const auto a = i < actual.size() ? actual[i] : std::string_view("0");
+        const auto b = i < expected.size() ? expected[i] : std::string_view("0");
+        if (a == b)
+            continue;
+        comparison = a.size() == b.size() ? (a < b ? -1 : 1) : (a.size() < b.size() ? -1 : 1);
+        break;
+    }
+    const bool matches = (op == ModVersionOperator::kAtLeast && comparison >= 0) ||
+                         (op == ModVersionOperator::kAtMost && comparison <= 0) ||
+                         (op == ModVersionOperator::kGreater && comparison > 0) ||
+                         (op == ModVersionOperator::kLess && comparison < 0);
+    return matches ? ModVersionMatch::kMatch : ModVersionMatch::kMismatch;
+}
+
 Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &observations,
                                 const std::vector<std::string> &selected, std::string_view game,
                                 std::vector<ModInfo> &catalog, std::vector<std::string> &order) {

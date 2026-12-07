@@ -96,6 +96,14 @@ Error selectRegisteredModCopies(const std::vector<RegisteredModObservation> &obs
                                 const std::vector<std::string> &selected, std::string_view game,
                                 std::vector<RegisteredModObservation> &out);
 
+/** Version comparison is descriptive, not an override or authorization.
+ * Exact labels are case-sensitive. Ordered comparisons accept only
+ * dot-separated unsigned decimal components, with trailing zero equivalence.
+ */
+enum class ModVersionOperator { kExact, kAtLeast, kAtMost, kGreater, kLess };
+enum class ModVersionMatch { kMatch, kMismatch, kUnknown, kInvalidConstraint };
+ModVersionMatch matchModVersion(std::string_view installed, ModVersionOperator op, std::string_view required);
+
 /** Translate selected package references to local IDs and suggest a stable
  * dependency order for a single simultaneously mounted group. Missing
  * requirements, conflicts and cycles fail without replacing either output.

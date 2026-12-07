@@ -145,6 +145,24 @@ void testDiscoveryBudget(const std::filesystem::path &tmp) {
     CHECK(mods == previous);
 }
 
+void testVersionMatching(const std::filesystem::path &) {
+    using Op = ModVersionOperator;
+    using Match = ModVersionMatch;
+    CHECK(matchModVersion("release-beta", Op::kExact, "release-beta") == Match::kMatch);
+    CHECK(matchModVersion("Release-beta", Op::kExact, "release-beta") == Match::kMismatch);
+    CHECK(matchModVersion("", Op::kExact, "1") == Match::kUnknown);
+    CHECK(matchModVersion("1.10", Op::kGreater, "1.2") == Match::kMatch);
+    CHECK(matchModVersion("1.02.0", Op::kAtMost, "1.2") == Match::kMatch);
+    CHECK(matchModVersion("1.2", Op::kGreater, "1.2.0") == Match::kMismatch);
+    CHECK(matchModVersion("999999999999999999999999", Op::kGreater, "18446744073709551615") == Match::kMatch);
+    CHECK(matchModVersion("beta", Op::kAtLeast, "1") == Match::kUnknown);
+    CHECK(matchModVersion("1.", Op::kAtLeast, "1") == Match::kUnknown);
+    CHECK(matchModVersion("1", Op::kLess, "1..2") == Match::kInvalidConstraint);
+    CHECK(matchModVersion("1", Op::kExact, "") == Match::kInvalidConstraint);
+    CHECK(matchModVersion("1", Op::kLess, "2") == Match::kMatch);
+    CHECK(matchModVersion("2", Op::kAtLeast, "3") == Match::kMismatch);
+}
+
 void testRegisteredOrder(const std::filesystem::path &tmp) {
     const auto base = tmp / "Base";
     const auto copy = tmp / "Copy";
@@ -535,6 +553,7 @@ static const reluva::test::Suite kSuite("common.unit.mod_catalog",
                                             {"aggregate discovery budget", testDiscoveryBudget},
                                             {"registered discovery", testRegisteredDiscovery},
                                             {"registered package order", testRegisteredOrder},
+                                            {"version matching", testVersionMatching},
                                             {"registered metadata refresh", testRegisteredRefresh},
                                             {"registered storage protection", testRegisteredStorage},
                                             {"native classification", testNativeClassification},

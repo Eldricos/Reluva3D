@@ -2889,3 +2889,16 @@ launch catalog for native alternatives or future additions. No automatic
 selection or order persistence occurs. Regression cases exercise explicit
 copy choice, missing requirements, conflicts, cycles and rollback.
 Previous CI 47725966927 was still running at publication; style passed.
+
+### R3.2 version comparison foundation
+
+Added a typed descriptive version comparison API with exact labels,
+ordered decimal components, unknown installed versions and invalid
+constraints distinguished. Numeric comparison uses digit lengths and
+lexical comparison rather than integer conversion, avoiding overflow.
+Leading zeros and trailing zero components are equivalent for ordered
+comparison only. Exact matching is case-sensitive and preserves labels.
+No manifest syntax, version override or launch authority is introduced.
+Regression cases cover malformed constraints, unknown labels, numeric
+ordering, large components and strict/inclusive comparisons. Both prior
+CI runs were unfinished at inspection; this batch awaits CI as well.
