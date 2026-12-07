@@ -3443,6 +3443,40 @@ void Launcher::drawInputBindings() {
             const auto outcome = _config.bindingSyncOutcome(_bindingsTarget);
             if (!outcome.empty())
                 ImGui::TextWrapped("Last session result: %s", outcome.c_str());
+            if (enabled && request.empty()) {
+                auto &reviews = _config.bindingConflictReviews;
+                if (const auto it = reviews.find(_bindingsTarget); it != reviews.end()) {
+                    auto &review = it->second;
+                    const auto conflicts =
+                        input::reconcileBindings(actions, review.baseline, review.launcher, review.native).conflicts;
+                    ImGui::TextWrapped("Choose authority for each divergent action. Choices apply on the next base-game "
+                                       "session and are discarded if the reviewed values change.");
+                    for (const auto &action : actions) {
+                        const auto key = input::bindingKey(action);
+                        if (!conflicts.count(key))
+                            continue;
+                        ImGui::PushID(key.c_str());
+                        ImGui::TextUnformatted(action.label.c_str());
+                        const auto l = input::encodeBindings(review.launcher.at(key));
+                        const auto n = input::encodeBindings(review.native.at(key));
+                        ImGui::TextWrapped("Launcher: %s | Native: %s", l.empty() ? "Unbound" : l.c_str(),
+                                           n.empty() ? "Unbound" : n.c_str());
+                        if (ImGui::Button("Keep launcher"))
+                            review.choices[key] = input::BindingSyncAuthority::kLauncher;
+                        ImGui::SameLine();
+                        if (ImGui::Button("Keep native"))
+                            review.choices[key] = input::BindingSyncAuthority::kNative;
+                        if (const auto choice = review.choices.find(key); choice != review.choices.end())
+                            ImGui::TextUnformatted(choice->second == input::BindingSyncAuthority::kLauncher
+                                                       ? "Selected: launcher"
+                                                       : "Selected: native");
+                        ImGui::PopID();
+                    }
+                    if (ImGui::Button("Clear conflict choices"))
+                        review.choices.clear();
+                    ImGui::TextWrapped("Selections are temporary; save binding edits before selecting authority.");
+                }
+            }
             auto requestSync = [&](const std::string &authority) {
                 const auto previous = _config;
                 _config.set(_bindingsTarget, "native_binding_sync", "1");
