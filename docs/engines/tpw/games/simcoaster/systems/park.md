@@ -151,10 +151,12 @@ picture matched against its frames:
 | The golden tickets held, once there's one (the second recording's `ch012` 6:18) | `gtick`, a ticket; "x 1" in white, as small as a placed attraction's price | (62, 59), 32 square; "x 1" from (98, 67) ([challenges.md](challenges.md#a-golden-ticket-won)) |
 | The compass | `comp`, a clover-shaped plate; `comp_rotatel`, `comp_rotater` (above), `comp_zoomin`, `comp_zoomout` (below) in its corners; the dial `compgizn` over its middle | (553, 7), 80 square; the buttons 40 square; the dial (569, 23), 48 |
 | The weather, when it isn't fine (the second recording's `ch013` 64:20) | `heatwave`: a heatwave, rain, snow or a storm ([weather.md](weather.md#how-it-looks)) | (487, 6), 64 square |
-| The date | `datebox`; the date in `DATESMALL`, "30.Jan.00", the month's name from `MONTHS.str` | (554, 89), 80 × 32 |
+| The date | `datebox`; the date in `DATESMALL`, "30.Jan.00", the month's name from `MONTHS.str`; in its round end, a notepad, which Reluva doesn't draw: what model it is isn't found | (554, 89), 80 × 32 |
+| The research, while a project's going (a player's screenshot, 11 May 2000) | `researchbulb`'s first mesh, a yellow light bulb; its percent, "15%", in black across it *(confirmed)* | its globe from (556, 133) to (583, 162): the model's place moved 7 right and 5 down |
 | The tools down the left | `toolbox`, a bar; on it `tb_pointer`, `tb_path` (a hand), `tb_delete` (a bulldozer), `tb_camera`, `tb_postcard` (a newspaper) | the bar (7, 249), 48 × 218; the tools at x 12, y 253, 296, 339, 381 and 424, 38 square |
 | The buttons along the bottom | `gizmo`, a bar; `giz_message` (an envelope, the messages' count in a black ball), then on the bar `giz_attract`, `giz_staff`, `giz_visitors`, `giz_finance`, `giz_park` (the gate), `giz_maps` | the bar (163, 436), 360 × 13; the buttons at y 425, x 107, 181, 237, 293, 349, 405 and 461, 48 square |
 | Help | `b_help`, larger than its model | (570, 414), 36 square, its size by eye *(guessed)* |
+| The objective met, waiting for Proceed (a player's screenshot, 1 April 2000) | the Park button ringed in a white glow, white, yellow and green rays out of it *(confirmed)*; where it's drawn from isn't found, so Reluva draws its own, its rays' number, lengths and flicker guessed | about the Park button, some 28 out from its middle |
 
 A button shows its states as the models name them: the tool chosen as
 `down` (the pointer, yellow, at first), a button under the mouse

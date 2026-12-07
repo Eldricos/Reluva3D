@@ -80,7 +80,7 @@ three times, then `filetabd` (the player shown, light; the others grey).
 | `gizmo`, `giz_message`, `giz_attract`, `giz_staff`, `giz_visitors`, `giz_finance`, `giz_park`, `giz_maps` | The bar along the bottom and its buttons, in the six states |
 | `!f_plain`, `gizmojoin` | A bottom button's menu: its panel, and the tail down to the button |
 | `!tooltip` | A tooltip's box, four meshes; its textures `tooltip1` to `tooltip8`, pale yellow, more opaque each: its fading in |
-| `researchbulb` | A light bulb, three times: the research's, under the date while research is going (15:00, "9%"; 20:00, "33%") *(inferred)* |
+| `researchbulb` | A light bulb, three times, each brighter: the research's, under the date while research is going (15:00, "9%"; 20:00, "33%"), the first as a player's screenshot shows it ("15%") *(confirmed)*; when the brighter two show isn't seen |
 
 These, like the states, are laid out beside each other, or about (0, 0)
 (the compass's); the park's screen places them

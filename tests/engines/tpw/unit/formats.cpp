@@ -513,8 +513,9 @@ void testAttributeMap() {
 
 // A saved park: its version; its cells by (x, y), their tiles, what's
 // built on them and how it's drawn, those of kind 7 with an entry before;
-// its objects, one of them kept aside; a visitor and two staff, the bank
-// and the park's clock; then cut short, and without its cells' end.
+// its objects, one of them kept aside; a visitor and four staff, the bank
+// and when the park last built and hired; then cut short, and without its
+// cells' end.
 void testSavedPark() {
     const Bytes data = tpw::testing::makeSavedPark(
         [](int x, int y, Bytes &body) {
@@ -533,8 +534,10 @@ void testSavedPark() {
         {{1101, 0x2a80, 0x1a80, 0}, {1413, 0x3180, 0x1d80, 90}, {1601, 0x80, 0x80, 0}},
         {{"LDMTSREP", 0x36ca, 0x0806, ""},
          {"LDMTDNAH", 0x2e00, 0x1960, "Dan Blackstone"},
-         {"LDMTHCEM", 0x2e80, 0x1960, "Austin Ellis"}},
-        48785, (4 * 24 + 12) * 3600000LL + 20 * 60000);
+         {"LDMTHCEM", 0x2e80, 0x1960, "Austin Ellis"},
+         {"LDMTRAUG", 0x3000, 0x1500, "John Miles"},
+         {"LDMTESER", 0x2380, 0x1fe0, "Colin Robinson"}},
+        48785, (4 * 24 + 12) * 3600000LL + 20 * 60000, (43 * 24 + 21) * 3600000LL);
     SavedPark saved;
     CHECK(!saved.parse(data));
     CHECK(saved.version() == "Test_1" && !saved.state().empty());
@@ -548,11 +551,14 @@ void testSavedPark() {
     CHECK(objects.size() == 3 && objects[1].angle == 90 && objects[0].placed() && !objects[2].placed());
     using Role = SavedPark::Role;
     const std::vector<SavedPark::Person> &people = saved.people();
-    CHECK(people.size() == 3 && people[0].role == Role::kVisitor && people[0].name.empty());
-    CHECK(people.size() == 3 && people[1].role == Role::kHandyman && people[1].name == "Dan Blackstone");
-    CHECK(people.size() == 3 && people[2].role == Role::kMechanic && people[2].x == 46.5f && people[2].y == 25.375f);
+    CHECK(people.size() == 5 && people[0].role == Role::kVisitor && people[0].name.empty());
+    CHECK(people.size() == 5 && people[1].role == Role::kHandyman && people[1].name == "Dan Blackstone");
+    CHECK(people.size() == 5 && people[2].role == Role::kMechanic && people[2].x == 46.5f && people[2].y == 25.375f);
+    CHECK(people.size() == 5 && people[3].role == Role::kGuard && people[3].name == "John Miles");
+    CHECK(people.size() == 5 && people[4].role == Role::kScientist && people[4].name == "Colin Robinson");
     CHECK(saved.cash() == 48785);
-    CHECK(saved.clock() == (4 * 24 + 12) * 3600000LL + 20 * 60000); // 5 January, 12:20
+    CHECK(saved.lastBuilt() == (4 * 24 + 12) * 3600000LL + 20 * 60000); // 5 January, 12:20
+    CHECK(saved.lastHired() == (43 * 24 + 21) * 3600000LL);             // 13 February, 21:00
     CHECK(saved.parse(Bytes(data.begin(), data.end() - 2000)));
     CHECK(saved.parse(toBytes("TPWS")));
 }

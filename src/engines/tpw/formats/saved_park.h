@@ -17,7 +17,7 @@ namespace reluva::tpw {
  * a header, then the park's state, deflated. Of the state only the park's
  * grid of cells is read (each cell's kind, its attribute map's tile, what's
  * built on it and how it's drawn), where its objects and people are, the
- * bank's money and the park's clock. See docs/engines/tpw/games/simcoaster/formats/tpws.md.
+ * bank's money, and when the park last built and hired. See docs/engines/tpw/games/simcoaster/formats/tpws.md.
  */
 class SavedPark {
 public:
@@ -66,7 +66,7 @@ public:
     };
 
     /** Who a person is, by their record's tag. */
-    enum class Role : uint8_t { kVisitor, kHandyman, kMechanic };
+    enum class Role : uint8_t { kVisitor, kHandyman, kMechanic, kGuard, kEntertainer, kScientist, kGardener };
 
     /** Someone in the park: a visitor or one of the staff. */
     struct Person {
@@ -96,10 +96,13 @@ public:
     /** The people, in the save's order. */
     const std::vector<Person> &people() const { return _people; }
     /**
-     * The park's clock: milliseconds since 1 January 2000, the day its
-     * games begin; none without the park's record.
+     * When the park last built something, as that object's record has it:
+     * milliseconds since 1 January 2000, the day its games begin; none
+     * without the park's record. Not the park's date, which can be days on.
      */
-    std::optional<int64_t> clock() const { return _clock; }
+    std::optional<int64_t> lastBuilt() const { return _lastBuilt; }
+    /** When the park last hired one of its staff, likewise; 0, its first day, if it never has. */
+    std::optional<int64_t> lastHired() const { return _lastHired; }
     /** The park's money, as the bank has it; none without the bank's record. */
     std::optional<int32_t> cash() const { return _cash; }
 
@@ -110,7 +113,8 @@ private:
     std::vector<Object> _objects;
     std::vector<Person> _people;
     std::optional<int32_t> _cash;
-    std::optional<int64_t> _clock;
+    std::optional<int64_t> _lastBuilt;
+    std::optional<int64_t> _lastHired;
 };
 
 } // namespace reluva::tpw

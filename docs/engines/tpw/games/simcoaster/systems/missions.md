@@ -100,8 +100,13 @@ Operation Return! asks for a profit of § 50,000 and 4 golden tickets:
 Proceed is greyed at `ch016` 66:03 and blue and sparkling on 9 July 2006
 (71:18); pressed, the window closes, the golden tickets go from 17 to 13
 and no money is taken (71:26). So the tickets are given up as it's done
-*(confirmed)*. Whether the game reminds the player that an objective's
-met isn't seen. The president's letter for it (`OBJECTIVE_COMPLETE` by the
+*(confirmed)*. Till then the Park button on the bar along the bottom
+sparkles, the Objectives window being in its menu: a player's
+screenshot of the save `ObjectiveCompleteNotAdvanced`, 1 April 2000,
+the park's 40 visitors reached (Operation Expand!'s
+`ExitStatistic[0].TargetValue`) *(confirmed)*; the next, after Proceed,
+shows the button plain and the letter waiting ("1" by the envelope).
+The president's letter for it (`OBJECTIVE_COMPLETE` by the
 mission's number, under "Objective Complete!", `TAG_SYSTEM` 168) shows;
 the object it opens goes; the world it opens is opened; and the next
 mission is the objective. If it's played in the same world, it begins

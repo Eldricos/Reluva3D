@@ -1664,6 +1664,10 @@ void ParkScreen::draw(Surface &screen, soft3d::Rasterizer &rasterizer, const Par
         ParkHud::View hudView;
         hudView.mood = park.mood();
         hudView.weather = weatherIcon(park.weather());
+        hudView.objectiveMet = park.objectiveMet();
+        for (const std::optional<Park::Project> &project : park.projects())
+            if (project && !project->finished && hudView.research < 0)
+                hudView.research = int(100 * project->done / float(std::max(1, project->cost)));
         hudView.canZoomIn = camera.distance > kNearest;
         hudView.canZoomOut = camera.distance < kFarthest;
         hudView.unread = int(std::count_if(_inbox.begin(), _inbox.end(),

@@ -10,6 +10,9 @@
 #include "engines/tpw/game_files.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -43,6 +46,17 @@ constexpr ScreenRect kDateField{566, 97, 60, 16};
 // The rain's cloud over the park through the second recording's spring of
 // rain (ch013 64:20 to 70:10), gone in June.
 constexpr ScreenRect kWeatherIcon{487, 6, 64, 64};
+// Where the model puts it, (539, 124), moved as the user's screenshot of
+// 11 May 2000 has it: its globe from (556, 133) to (583, 162), its
+// percent in black across it.
+constexpr ScreenRect kResearchBulb{546, 129, 48, 48};
+constexpr int kBulbTextY = 142;
+// The sparkle round a button: rays out from its rim, flickering.
+constexpr int kSparkRays = 72;
+constexpr int kSparkRim = 25;
+constexpr int kSparkGlow = 6;
+constexpr int kSparkReach = 12;
+constexpr uint32_t kSparkFlicker = 80; // ms a ray keeps its length
 constexpr ScreenRect kToolBar{7, 249, 48, 218};
 constexpr ScreenRect kGizmoBar{163, 436, 360, 13};
 // The bar cut to the last two buttons' height, its ends as rounded.
@@ -126,7 +140,7 @@ constexpr std::array<const char *, ParkHud::kCompassButtons> kCompassModels{
 Error ParkHud::load(const SearchSet &files) {
     if (Error err = _tip.load(files))
         return err;
-    std::array<std::pair<LoadedModel *, const char *>, 11> singles{{
+    std::array<std::pair<LoadedModel *, const char *>, 12> singles{{
         {&_menuPanel, "ui/!f_plain.MD2"},
         {&_menuTail, "ui/gizmojoin.MD2"},
         {&_gauge, "ui/happyguage.MD2"},
@@ -135,6 +149,7 @@ Error ParkHud::load(const SearchSet &files) {
         {&_compassDial, "ui/compgizn.MD2"},
         {&_dateBox, "ui/datebox.MD2"},
         {&_weather, "ui/heatwave.MD2"},
+        {&_researchBulb, "ui/researchbulb.MD2"},
         {&_toolBar, "ui/toolbox.MD2"},
         {&_gizmoBar, "ui/gizmo.MD2"},
         {&_help, "ui/b_help.MD2"},
@@ -371,6 +386,14 @@ void ParkHud::draw(Surface &screen, const View &view) const {
     drawUiMesh(screen, _dateBox, 0, kDateBox);
     if (view.weather >= 0)
         drawUiMesh(screen, _weather, size_t(view.weather), kWeatherIcon);
+    // The bulb's first mesh, as the screenshot's; the brighter two unused.
+    if (view.research >= 0) {
+        drawUiMesh(screen, _researchBulb, 0, kResearchBulb);
+        const std::string percent = std::to_string(view.research) + "%";
+        drawGameText(screen, _itemFont, _characters,
+                     kResearchBulb.x + (kResearchBulb.w - gameTextWidth(_itemFont, _characters, percent)) / 2,
+                     kBulbTextY, percent, Color{0, 0, 0});
+    }
 
     drawUiMesh(screen, _toolBar, 0, kToolBar);
     for (size_t i = 0; i < kTools; ++i)
@@ -379,6 +402,8 @@ void ParkHud::draw(Surface &screen, const View &view) const {
     drawUiMesh(screen, _gizmoBar, 0, kGizmoBar);
     for (size_t i = 0; i < kGizmos; ++i)
         drawUiMesh(screen, _gizmos[i], stateOf({Hit::kGizmo, i}, _menu == int(i), false), gizmoRect(Gizmo(i)));
+    if (view.objectiveMet)
+        drawSparkle(screen, gizmoRect(Gizmo::kPark));
     // The unread messages' count by the envelope, as the recording's "1"
     // at its foot, on a dark spot.
     if (view.unread > 0) {
@@ -397,6 +422,43 @@ void ParkHud::draw(Surface &screen, const View &view) const {
     drawUiMesh(screen, _help, _over.kind == Hit::kHelp ? kLit : kPlain, kHelp);
     drawMenu(screen);
     drawTooltip(screen);
+}
+
+// The user's screenshot of the objective met (1 April 2000) has the Park
+// button ringed in a white glow, with white, yellow and green rays out of
+// it; their number, lengths and flicker are guessed. Added to what's
+// there, as light.
+void ParkHud::drawSparkle(Surface &screen, const ScreenRect &button) const {
+    constexpr std::array<Color, 4> kColours{Color{255, 255, 255}, Color{255, 255, 96}, Color{200, 255, 64},
+                                            Color{96, 255, 64}};
+    const float cx = float(button.x) + float(button.w) / 2;
+    const float cy = float(button.y) + float(button.h) / 2;
+    const auto add = [&](int x, int y, Color c, float strength) {
+        if (x < 0 || y < 0 || x >= screen.w || y >= screen.h || strength <= 0)
+            return;
+        uint8_t *p = screen.row(y) + x * 4;
+        p[0] = uint8_t(std::min(255.0f, float(p[0]) + float(c.r) * strength));
+        p[1] = uint8_t(std::min(255.0f, float(p[1]) + float(c.g) * strength));
+        p[2] = uint8_t(std::min(255.0f, float(p[2]) + float(c.b) * strength));
+    };
+    const int outer = kSparkRim + kSparkGlow;
+    for (int y = -outer; y <= outer; ++y)
+        for (int x = -outer; x <= outer; ++x) {
+            const float off = std::abs(std::sqrt(float(x * x + y * y)) - float(kSparkRim)) / float(kSparkGlow);
+            add(int(cx) + x, int(cy) + y, kColours[off < 0.5f ? 0 : 1], 0.8f * (1 - off));
+        }
+    const uint32_t beat = _clock / kSparkFlicker;
+    for (int i = 0; i < kSparkRays; ++i) {
+        // A length for each ray and beat, the same each frame of it.
+        const uint32_t hash = (uint32_t(i) * 2654435761U) ^ (beat * 40503U + uint32_t(i) * 97U);
+        const int reach = 3 + int(hash % uint32_t(kSparkReach));
+        const float angle = 6.2831853f * (float(i) + float(hash >> 20 & 7) / 8) / kSparkRays;
+        const Color c = kColours[(hash >> 8) % kColours.size()];
+        for (int r = kSparkRim; r < kSparkRim + reach; ++r) {
+            const float fade = 1 - float(r - kSparkRim) / float(reach);
+            add(int(cx + std::cos(angle) * float(r)), int(cy + std::sin(angle) * float(r)), c, fade);
+        }
+    }
 }
 
 // It rises from the bar, slowing as it comes, its items shown once it's

@@ -47,18 +47,22 @@ struct PersonTag {
     const char *tag;
     SavedPark::Role role;
 };
-constexpr PersonTag kPersonTags[] = {{"LDMTSREP", SavedPark::Role::kVisitor},
-                                     {"LDMTDNAH", SavedPark::Role::kHandyman},
-                                     {"LDMTHCEM", SavedPark::Role::kMechanic}};
+constexpr PersonTag kPersonTags[] = {
+    {"LDMTSREP", SavedPark::Role::kVisitor},     {"LDMTDNAH", SavedPark::Role::kHandyman},
+    {"LDMTHCEM", SavedPark::Role::kMechanic},    {"LDMTRAUG", SavedPark::Role::kGuard},
+    {"LDMTRTNE", SavedPark::Role::kEntertainer}, {"LDMTESER", SavedPark::Role::kScientist},
+    {"LDMTDRAG", SavedPark::Role::kGardener}};
 constexpr size_t kPersonName = 0x1A4;
 constexpr size_t kNameChars = 32;
 // The bank's record, and its money after the tags.
 constexpr char kBankTag[] = "LDMTKNAB";
 constexpr size_t kBankCash = 0x14;
-// The park's record, and its clock in it: a Windows FILETIME, 100 ns since
-// 1601, the game's own dates beginning at 1 January 2000.
+// The park's record, and when it last built and hired in it, each a
+// Windows FILETIME, 100 ns since 1601, the game's own dates beginning at
+// 1 January 2000, which a park that's never hired has as its last hire.
 constexpr char kParkTag[] = "LDMTKRAP";
-constexpr size_t kParkClock = 0x12B29;
+constexpr size_t kParkBuilt = 0x12B29;
+constexpr size_t kParkHired = 0x12B31;
 constexpr int64_t kFiletime2000 = 125911584000000000;
 constexpr int64_t kFiletimePerMs = 10000;
 constexpr uint8_t kPlainCell = 3;
@@ -190,12 +194,17 @@ Error SavedPark::parse(const std::vector<uint8_t> &data) {
     if (bank != _state.end() && size_t(_state.end() - bank) >= kBankCash + 4)
         _cash = int32_t(le32(_state, size_t(bank - _state.begin()) + kBankCash));
     const auto park = std::search(after, _state.end(), kParkTag, kParkTag + std::strlen(kParkTag));
-    if (park != _state.end() && size_t(_state.end() - park) >= kParkClock + 8) {
-        const size_t at = size_t(park - _state.begin()) + kParkClock;
+    const auto time = [&](size_t offset) -> std::optional<int64_t> {
+        if (park == _state.end() || size_t(_state.end() - park) < offset + 8)
+            return std::nullopt;
+        const size_t at = size_t(park - _state.begin()) + offset;
         const int64_t ticks = int64_t(uint64_t(le32(_state, at)) | uint64_t(le32(_state, at + 4)) << 32);
-        if (ticks >= kFiletime2000)
-            _clock = (ticks - kFiletime2000) / kFiletimePerMs;
-    }
+        if (ticks < kFiletime2000)
+            return std::nullopt;
+        return (ticks - kFiletime2000) / kFiletimePerMs;
+    };
+    _lastBuilt = time(kParkBuilt);
+    _lastHired = time(kParkHired);
     return Error::success();
 }
 

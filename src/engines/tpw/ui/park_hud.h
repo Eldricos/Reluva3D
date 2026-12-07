@@ -68,6 +68,10 @@ public:
          * a heatwave, 1 rain, 2 snow, 3 a storm; −1, fine, none.
          */
         int weather = -1;
+        /** How far the research going is, in percent, on the light bulb under the date; −1, none going, no bulb. */
+        int research = -1;
+        /** The mission's objective met, waiting for its Proceed: the Park button sparkles. */
+        bool objectiveMet = false;
     };
     /** Where the pointer's button is while riding. */
     static ScreenRect ridingPointerRect();
@@ -149,6 +153,7 @@ private:
     int menuItemAt(int x, int y) const;
     uint32_t tooltipText() const;
     void drawMenu(Surface &screen) const;
+    void drawSparkle(Surface &screen, const ScreenRect &button) const;
     void drawTooltip(Surface &screen) const;
 
     LoadedModel _gauge;
@@ -158,6 +163,7 @@ private:
     std::array<LoadedModel, kCompassButtons> _compass;
     LoadedModel _dateBox;
     LoadedModel _weather;
+    LoadedModel _researchBulb;
     LoadedModel _toolBar;
     std::array<LoadedModel, kTools> _tools;
     LoadedModel _gizmoBar;

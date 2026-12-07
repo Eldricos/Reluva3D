@@ -563,12 +563,14 @@ int cmdTpwsCheck(int argc, char **argv) {
                         o.placed() ? "" : " (not placed)");
     }
     using Role = reluva::tpw::SavedPark::Role;
+    // By Role's order.
+    constexpr std::array<const char *, 7> kRoles{"visitor",     "handyman",  "mechanic", "guard",
+                                                 "entertainer", "scientist", "gardener"};
     size_t visitors = 0;
     for (const reluva::tpw::SavedPark::Person &p : saved.people()) {
         visitors += p.role == Role::kVisitor;
         if (listing && p.role != Role::kVisitor)
-            std::printf("  %s %s at %.1f, %.1f\n", p.role == Role::kHandyman ? "handyman" : "mechanic", p.name.c_str(),
-                        p.x, p.y);
+            std::printf("  %s %s at %.1f, %.1f\n", kRoles[size_t(p.role)], p.name.c_str(), p.x, p.y);
     }
     std::printf("%s: version %s, state %zu bytes, %d cells (%d of kind 3, %d of 7), %d path (%d of %d textures as "
                 "saved), %d queue (%d of %d pieces as saved), %zu objects (%zu placed), world %s; md5 %s\n",
@@ -577,15 +579,16 @@ int cmdTpwsCheck(int argc, char **argv) {
                 md5.hexDigest().c_str());
     if (saved.cash())
         std::printf("cash %d, %zu visitors, %zu staff\n", *saved.cash(), visitors, saved.people().size() - visitors);
-    if (saved.clock()) {
+    for (auto [what, when] : {std::pair{"last built", saved.lastBuilt()}, std::pair{"last hired", saved.lastHired()}}) {
+        if (!when)
+            continue;
         constexpr int64_t kMinuteMs = 60000;
         constexpr int64_t kDayMs = 24 * 60 * kMinuteMs;
         static const char *const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                               "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-        const int64_t ms = *saved.clock();
-        const reluva::tpw::Park::Date date = reluva::tpw::Park::dateOf(uint32_t(ms / kDayMs));
-        const int64_t minutes = ms % kDayMs / kMinuteMs;
-        std::printf("clock %d %s %d, %02d:%02d\n", date.day, kMonths[date.month], date.year, int(minutes / 60),
+        const reluva::tpw::Park::Date date = reluva::tpw::Park::dateOf(uint32_t(*when / kDayMs));
+        const int64_t minutes = *when % kDayMs / kMinuteMs;
+        std::printf("%s %d %s %d, %02d:%02d\n", what, date.day, kMonths[date.month], date.year, int(minutes / 60),
                     int(minutes % 60));
     }
     return 0;

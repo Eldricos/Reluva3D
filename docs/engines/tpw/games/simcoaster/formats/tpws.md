@@ -24,6 +24,11 @@ what each holds is what the player said was done before it, every one.
 They are in the player's folder under the world's (`science/Day1.TPWS`),
 beside `restart.TPWI` ([beside the saves](#beside-the-saves)).
 
+Fifteen more came later from the same game, each named for what was
+done before it (`NewHires`, `ScientistHired`, `StaffRoomBuilt`,
+`ObjectiveCompleteNotAdvanced` and the rest, to 11 May 2000), eleven
+with a screenshot of the save loaded.
+
 ## Layout
 
 All numbers little-endian.
@@ -134,7 +139,7 @@ number isn't a size: `PARK`'s is 13 and it runs 76,621 bytes
 | 37 | `EATC` | Not worked out |
 | 3 | `LDMT` `EJBO` ("TMDL", "OBJE") | An object, 24 of them ([the objects](#the-objects)) |
 | 1 | `LDMT` `SREP` ("PERS") | A visitor, it seems ([the people](#the-people)) |
-| 5, 4 | `LDMT` with `DNAH`, `HCEM` ("HAND", "MECH") | A handyman, a mechanic ([the people](#the-people)) |
+| 5, 4, 7, 6, 8, 20 | `LDMT` with `DNAH`, `HCEM`, `RAUG`, `RTNE`, `ESER`, `DRAG` ("HAND", "MECH", "GUAR", "ENTR", "RESE", "GARD") | A handyman, a mechanic, a guard, an entertainer, a scientist, a gardener ([the people](#the-people)) |
 | 21, 22 | `TMDL` with `OBJH`, `CUTS` | Not worked out |
 | 19 | `TMDL` `CHHQ` | The challenges ([below](#the-challenges)) |
 | 17 | `TMDL` `UIMS` | Not worked out |
@@ -189,7 +194,9 @@ and 3), the record's neighbours in a list, it seems *(guessed)*.
 | 0x130 | 4 | 7, not worked out |
 
 0x18 is the park's money, as the HUD shows it on each save loaded: §
-50,000, 50,050, 48,785, 48,115 and 37,584, all five *(confirmed)*;
+50,000, 50,050, 48,785, 48,115 and 37,584, all five *(confirmed)*; and
+the later saves' exactly in ten of eleven screenshots, the
+eleventh § 10 more after a moment's play *(confirmed)*;
 § 1,265 less once the TV ride (§ 1,200) is bought with its queue
 *(inferred)*. 0x2C is the money less 52,625 in all seven saves
 *(confirmed)*: the money gained since the park began, carried on from
@@ -281,13 +288,19 @@ zero byte, every one −999 in the prebuilt park, unset, it seems
 lists, then six times, 8 bytes each, Windows' `FILETIME`s (100 ns from
 1601), the game's dates: 0x0001BF53EB256D40, which most of the records
 have, is 1 January 2000 00:00, the day a park opens. The fifth, 0x30
-before `TAGS`'s tag, is the park's clock *(inferred)*: 5 Jan 12:20,
-19 Jan 5:30, 26 Jan 8:20, 31 Jan 13:20 and 5 Feb 16:15 in the five saves,
-whose HUDs, a few seconds after each was loaded, show 8, 21 and 28 Jan, 2
-and 7 Feb: a day and a third to two and a half days on, at some 4.5
-seconds a day ([park.md](../systems/park.md)). The sixth, 12 Jan 7:52,
-from the save after the staff were hired on, not worked out; in the
-prebuilt park, 3 Jan 8:15 and 6:10, its clock the latter.
+before `TAGS`'s tag (0x12B29 from `PARK`'s), is when the park last built
+something: it's the latest of its objects' build times
+([the objects](#the-objects)) in all sixteen saves with objects built
+*(confirmed)*. The sixth, 0x12B31, is when it last hired: the latest of
+its staff's hire times ([the people](#the-people)), 1 January 2000 till
+anyone's hired *(confirmed)*. Neither is the park's date:
+`ResearchBuilt` and `ScientistHired` both last built on 16 April, 3:55,
+their HUDs 17 and 19 April. Where the date is kept isn't found: no
+`FILETIME`, nor any number at a fixed place in a record, keeps pace with
+the eleven screenshots' dates, but for a list in `ADVI` and `STAF`,
+entries 0x118 bytes apart, that go up some 1,462,000 a day, each a
+little differently: timers of some sort, not a clock, it seems
+*(guessed)*.
 
 ### The people
 
@@ -295,19 +308,24 @@ A person's record has the same tags and number as an object's, and
 falls among the objects', after one or another of them: three visitors
 after the coaster's, a handyman after the TV ride's; why there, not
 worked out. A visitor's, `PERS`, is 0x27B bytes, a handyman's, `HAND`,
-0x596, a mechanic's, `MECH`, 0x592, from the tag:
+0x596, a mechanic's, `MECH`, 0x592, a guard's, `GUAR`, 0x598, an
+entertainer's, `ENTR`, 0x590, a scientist's, `RESE`, 0x58C, from the
+tag; a gardener's, `GARD`, runs 0x592 to the next record:
 
 | Offset | Size | Field |
 |---|---|---|
 | 8 | 2 | Where they are, x in cells, 8.8 fixed point, as an object's *(inferred)*: the staff about the path |
 | 10 | 2 | y, likewise |
 | 0x1C | 4 | Another place, x and y as above: where they're going, perhaps *(guessed)* |
-| 0x1A4 | 64 | A member of staff's name, 32 UTF-16 characters: Dan Blackstone, number 11 of `HANDYMAN_NAMES.str`; Austin Ellis, number 22 of `MECHANIC_NAMES.str` *(confirmed)* |
+| 0x1A4 | 64 | A member of staff's name, 32 UTF-16 characters: Dan Blackstone, number 11 of `HANDYMAN_NAMES.str`; Austin Ellis, number 22 of `MECHANIC_NAMES.str` *(confirmed)*; John Miles, the guard, as the screenshot's tooltip names him over him (`NewHires`) |
+| 0x1F8 | 8 | When they were hired, a `FILETIME`: the guard and entertainer 12 and 13 February, the scientist 19 April, the day its screenshot shows *(confirmed)* |
 
 None in a new park; the two staff from the save after they were hired
-on; visitors 2, 3, 6 and 9 as the game goes on. A visitor's has no name
-there. The other staff's tags, for gardeners, guards, entertainers and
-researchers, aren't seen: none were hired.
+on; visitors 2, 3, 6 and 9 as the game goes on, then 77 by May. A
+visitor's has no name there. The other kinds' tags are their names
+backwards, as the first two's are: `RAUG` from `NewHires`, which hired a
+guard and an entertainer (`RTNE`), `ESER` from `ScientistHired`, `DRAG`
+from a gardener hired on 24 April *(confirmed)*.
 
 ### The objects
 
@@ -328,6 +346,7 @@ Each object the park has is a record of the section tagged `LDMT` then
 | 0xEE | 1 | 60 on every ride, not worked out |
 | 0x100 | 4 | A ride's price: its `UsageInfo.InitPricePerUse` (the robot's 10, the tour ride's 35) *(confirmed)*: the five rides |
 | 0x118 | 4 | Its working life, a float: its `Info.WorkingLife`, else 100 (the robot's 75, the log mill's 95) *(confirmed)* |
+| 0x133 | 8 | When it was built, a `FILETIME`; the park's own, 1 January 2000 or unset *(confirmed)*: the latest is the park's last built |
 
 Then its name, at 0x3C: UTF-16 characters four bytes apart, with older
 text between them where the buffer was written twice ("Giant " and
@@ -374,7 +393,7 @@ the coaster's *(confirmed)*. A shop's record is as long as a ride's,
 version, inflates its state and reads the grid (each cell's kind,
 flags, tile, what's built on it and fills it, its piece and angle) and
 the objects, the people (each one's role, place and name), the bank's
-money and the park's clock. `Park` lays the prebuilt park's path, queue and objects
+money, and when the park last built and hired. `Park` lays the prebuilt park's path, queue and objects
 over a new park of the world it matches, an obstacle's cells taken as
 an object's are
 ([paths.md](../systems/paths.md)), and `ParkScreen` draws them.
@@ -386,13 +405,13 @@ while most of it is unknown ([reluva-saves.md](reluva-saves.md)).
 prebuilt park, or another save (in the game's Data, or a file), and
 says what's in its grid, how many objects it has (and, with `-objects`,
 lists them, and the staff), which world's it is, its money, its people
-and its date; the game-files test runs it (`tpw.gamedata.saves`). The unit tests
+and when it last built and hired; the game-files test runs it (`tpw.gamedata.saves`). The unit tests
 (`tpw.unit.formats`) read a save built in the test, and fail a cut one.
 
 ## Sources and checks
 
 - **Where the facts come from:** the one save, `prebuilt.TPWS` of the US
-  release (November 2026), and a player's six saves and restart file of
+  release (November 2026), and a player's 21 saves and restart file of
   a short game, each made after what they said was done (December 2026),
   set beside each other, record by record and byte by byte: its chunk inflated; the grid found by the
   period of its records; its fields by drawing each byte of every cell as
@@ -415,8 +434,7 @@ and its date; the game-files test runs it (`tpw.gamedata.saves`). The unit tests
   taken, the park's, the staff's), the objects' other fields, the
   cells' other fields and their entries; the rides' slots; what
   `KARTFLY_` holds with a track laid.
-- The clock as the game was saved, not some seconds after it was
-  loaded: a save's screenshot from just before saving would confirm it.
+- Where the park's date is kept.
 - The coaster's track: where it's kept, and what the log's 0x44 steps
   are.
 - Whether every new park of Land of Invention starts from it, and what
