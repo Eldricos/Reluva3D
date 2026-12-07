@@ -1622,7 +1622,7 @@ record and empty container after installation cleanup or rollback.
 
 ## Practical certification execution register
 
-Use the verified baseline above for initial runs. Do not use irreplaceable
+Use the latest combined-branch baseline recorded below for initial runs. Do not use irreplaceable
 installations or saves for destructive tests. Record the exact revision,
 OS, game edition, device model, settings, expected and observed result,
 and relevant logs. Use Pass, Fail, Blocked, Not applicable or Not run;
@@ -1641,7 +1641,7 @@ only a recorded observation may change Not run to Pass or Fail.
 | C09 | Library views, keyboard navigation and DPI | Not run |
 | C10 | Desktop shortcuts and portable migration | Not run |
 | C11 | Live update service and Discord IPC | Not run |
-| C12 | macOS build and native runtime | Not run |
+| C12 | macOS build and native runtime | Blocked (runner deferred) |
 
 ### First execution batch
 
@@ -1735,8 +1735,7 @@ range accumulation, resets and frame interval boundaries.
 
 Pause accounting is shared with regression tests for duplicate boundaries,
 completed intervals, backwards samples and resets. Reports have versioned
-begin/end markers for extraction from the application log. These are not
-separate exported files. The backend calls the handshake before suspending
+begin/end markers for extraction from the application log. These markers also delimit the F3 exported file described below. The backend calls the handshake before suspending
 its clock/audio and after resuming them, so small advances are expected.
 
 F3 writes the same versioned text report to `testbed-diagnostics.txt` in
@@ -1871,3 +1870,33 @@ CI run [2911](https://github.com/Eldricos/Reluva3D/actions/runs/47744504927)
 passed all 19 executed jobs on `1d4a7be`; macOS and commit policy were skipped.
 The combined launcher branch retains the independent BOTF and Clue policy
 fixes and engine acceptance notes. Combined-revision CI remains required.
+
+### Combined launcher baseline and execution handoff
+
+The two launcher development branches were merged in `6d81a72`. CI run
+[2918](https://github.com/Eldricos/Reluva3D/actions/runs/47748718773) passed
+all build and functional jobs but exposed two constant naming findings and
+five grouped member declarations. The style-only correction `b96bc78` passed
+[CI run 2926](https://github.com/Eldricos/Reluva3D/actions/runs/47755465605):
+19 successful jobs, zero failures, two skips (macOS and commit policy).
+This supersedes the isolated formatting branch as the automated baseline.
+Continue on `launcher/library-details`; do not integrate into `main`.
+
+The code-level gate is satisfied at this revision. Practical acceptance is
+not inferred from CI. Use the following execution batches, retaining a
+separate result for every applicable platform, engine and device:
+
+| Batch | Cases | Required evidence |
+|---|---|---|
+| Shared runtime | C01, C05 | F3 reports before/after pause, focus and quit; observed audio and input recovery |
+| Physical devices | C06, C07 | Device identities, assignments, calibration ranges, reconnect and force recovery observations |
+| Native engines | C02, C03, C04 | Save identity, resume outcome, pause and pacing observations, network/replay exclusion checks |
+| Launcher and storage | C08, C09, C10 | Disposable save comparisons, recovery paths, layout screenshots and shortcut/portable launch outcomes |
+| External services | C11 | Sanitized update results and Discord activity/clear observations |
+| Deferred platform | C12 | Runner availability, native build and runtime evidence |
+
+Record each case with revision, OS, engine/game edition, device or fixture,
+settings, steps, expected outcome, observed outcome, status and evidence.
+A blocked case must name the missing prerequisite; a failure must include
+reproduction steps. Never attach credentials or private save contents.
+Retain the green baseline until a reproducible defect warrants a correction.
