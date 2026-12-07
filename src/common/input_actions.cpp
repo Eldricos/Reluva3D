@@ -588,6 +588,37 @@ BindingSnapshot bindingAuthorityBaseline(const std::vector<Action> &actions, con
     return result;
 }
 
+bool bindingResolutionBaseline(const std::vector<Action> &actions, const BindingSnapshot &baseline,
+                               const BindingSnapshot &launcher, const BindingSnapshot &native,
+                               const BindingConflictResolution &resolution, BindingSnapshot &comparison) {
+    if (resolution.baseline != baseline || resolution.launcher != launcher || resolution.native != native)
+        return false;
+    const auto plan = reconcileBindings(actions, baseline, launcher, native);
+    if (plan.conflicts.empty() || resolution.choices.size() != plan.conflicts.size())
+        return false;
+    auto selected = baseline;
+    for (const auto &[key, authority] : resolution.choices) {
+        if (!plan.conflicts.count(key))
+            return false;
+        const auto l = launcher.find(key);
+        const auto n = native.find(key);
+        if (l == launcher.end() || n == native.end() || !validBindingList(l->second) || !validBindingList(n->second))
+            return false;
+        switch (authority) {
+        case BindingSyncAuthority::kNative:
+            selected[key] = l->second;
+            break;
+        case BindingSyncAuthority::kLauncher:
+            selected[key] = n->second;
+            break;
+        default:
+            return false;
+        }
+    }
+    comparison = std::move(selected);
+    return true;
+}
+
 BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> &actions,
                                                       const BindingSnapshot &baseline, LauncherBindingAdapter &launcher,
                                                       NativeBindingAdapter &native, const BindingAliases &aliases,
