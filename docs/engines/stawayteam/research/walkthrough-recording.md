@@ -161,6 +161,11 @@ measurement could be off, and why.
   "You may pass" at 472.5 once the chip's carrier walks up to him, and
   the bio-filter's "Strange" line at 483.6 after the team crosses the
   scanner; none paused ([systems/maps.md](../systems/maps.md)). *seen*
+- Mission 11's end: Computer Systems used on the panel at the spire's
+  foot at 768.75, the team beaming out at 775.75 and the objectives
+  panel at 779.4, all five ticked. Reluva the same: "Database" done 2 s
+  after the officer reaches the panel, by its own delay, then the Win
+  Action's beam-out and panel. *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
