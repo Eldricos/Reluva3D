@@ -331,6 +331,20 @@ Error reachableOfficialReleases(const OfficialReleaseGraph &graph, std::string_v
 Error reconstructOfficialRelease(const OfficialReleaseGraph &graph, std::string_view base, std::string_view target,
                                  const std::vector<std::string> &available, std::vector<OfficialContent> &out);
 
+/** A reconstructable configuration, not a launch authorization. */
+struct OfficialReleaseConfiguration {
+    OfficialRelease release;
+    std::vector<OfficialContent> layers;
+    bool operator==(const OfficialReleaseConfiguration &) const = default;
+};
+
+/** Enumerate only configurations reconstructable using the supplied available
+ * layers. One deterministic proposal per release; errors preserve output.
+ */
+Error enumerateOfficialConfigurations(const OfficialReleaseGraph &graph, std::string_view base,
+                                      const std::vector<std::string> &available,
+                                      std::vector<OfficialReleaseConfiguration> &out);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:

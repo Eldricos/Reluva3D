@@ -3166,6 +3166,24 @@ void testOfficialGraph(const std::filesystem::path &) {
     CHECK(configuration == std::vector<OfficialContent>{cumulative});
     CHECK(!reconstructOfficialRelease(graph, "base", "base", {}, configuration));
     CHECK(configuration.empty());
+    std::vector<OfficialReleaseConfiguration> configurations;
+    CHECK(!enumerateOfficialConfigurations(graph, "base", {"first", "second", "branch"}, configurations));
+    CHECK(configurations.size() == 3);
+    if (configurations.size() == 3) {
+        CHECK(configurations[0].release.id == "base");
+        CHECK(configurations[0].layers.empty());
+        CHECK(configurations[1].release.id == "branch");
+        CHECK(configurations[2].release.id == "patch");
+    }
+    const auto previousConfigurations = configurations;
+    CHECK(enumerateOfficialConfigurations(graph, "base", {"unknown"}, configurations));
+    CHECK(configurations == previousConfigurations);
+    CHECK(!enumerateOfficialConfigurations(graph, "base", {"cumulative"}, configurations));
+    CHECK(configurations.size() == 2);
+    if (configurations.size() == 2) {
+        CHECK(configurations[1].release.id == "final");
+        CHECK(configurations[1].layers == std::vector<OfficialContent>{cumulative});
+    }
     auto cycle = first;
     cycle.id = "cycle";
     cycle.sourceRelease = "final";

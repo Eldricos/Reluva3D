@@ -2984,3 +2984,15 @@ cumulative preference, incremental fallback, unavailable layers, isolated
 releases, asymmetric conflicts and base-only selection. Availability is a
 caller assertion, not byte verification; no launch integration or automatic
 profile mutation is introduced. Previous graph CI was still running.
+
+### R3.3 reconstructable configuration inventory
+
+Shared bounded path search now supports both explicit target reconstruction
+and enumeration of reconstructable release configurations. Enumeration uses
+one traversal, retains distinct histories, returns one deterministic proposal
+per release in ID order, and fails transactionally on invalid evidence or
+budget exhaustion. Topological reachability is not used as availability.
+Tests cover unavailable and conflicting paths, base-only evidence, cumulative
+availability and unknown layer refusal. Adapter-provided availability remains
+an assertion; installation byte verification and launch binding are pending.
+Prior graph and reconstruction CI runs had not completed at batch start.

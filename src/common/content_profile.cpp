@@ -1515,8 +1515,11 @@ Error reachableOfficialReleases(const OfficialReleaseGraph &graph, std::string_v
     return Error::success();
 }
 
-Error reconstructOfficialRelease(const OfficialReleaseGraph &graph, std::string_view base, std::string_view target,
-                                 const std::vector<std::string> &available, std::vector<OfficialContent> &out) {
+namespace {
+
+Error searchOfficialConfigurations(const OfficialReleaseGraph &graph, std::string_view base, std::string_view target,
+                                   const std::vector<std::string> &available,
+                                   std::vector<OfficialReleaseConfiguration> &out) {
     if (Error e = validateOfficialReleaseGraph(graph))
         return e;
     if (Error e = validateIds(available))
@@ -1525,7 +1528,7 @@ Error reconstructOfficialRelease(const OfficialReleaseGraph &graph, std::string_
         return std::any_of(graph.releases.begin(), graph.releases.end(),
                            [&](const auto &release) { return release.id == id; });
     };
-    if (!known(base) || !known(target))
+    if (!known(base) || (!target.empty() && !known(target)))
         return Error::fail("Unknown official reconstruction endpoint");
     std::map<std::string, const OfficialContent *> layers;
     for (const auto &layer : graph.transitions)
@@ -1557,17 +1560,22 @@ Error reconstructOfficialRelease(const OfficialReleaseGraph &graph, std::string_
     };
     std::vector<Candidate> pending{{std::string(base), {}}};
     size_t work = 0;
+    std::map<std::string, OfficialReleaseConfiguration> found;
+    std::map<std::string, const OfficialRelease *> identities;
+    for (const auto &release : graph.releases)
+        identities.emplace(release.id, &release);
     for (size_t i = 0; i < pending.size(); ++i) {
         const auto current = std::move(pending[i]);
-        if (current.release == target) {
+        if (!found.count(current.release) && (target.empty() || current.release == target)) {
             ContentProfile profile;
             profile.officialContent = current.path;
             std::string release(base);
             std::vector<OfficialContent> result;
             if (Error e = resolveOfficial(profile, graph.transitions, release, result))
                 return e;
-            out = std::move(result);
-            return Error::success();
+            found.emplace(current.release, OfficialReleaseConfiguration{*identities.at(current.release), std::move(result)});
+            if (!target.empty())
+                break;
         }
         for (const auto *layer : edges[current.release]) {
             if (++work > 100000 || pending.size() >= 10000 || current.path.size() >= 256)
@@ -1593,7 +1601,32 @@ Error reconstructOfficialRelease(const OfficialReleaseGraph &graph, std::string_
             pending.push_back({layer->resultRelease, std::move(path)});
         }
     }
-    return Error::fail("No reconstructable official release path");
+    if (!target.empty() && found.empty())
+        return Error::fail("No reconstructable official release path");
+    std::vector<OfficialReleaseConfiguration> result;
+    for (auto &entry : found)
+        result.push_back(std::move(entry.second));
+    out = std::move(result);
+    return Error::success();
+}
+
+} // namespace
+
+Error reconstructOfficialRelease(const OfficialReleaseGraph &graph, std::string_view base, std::string_view target,
+                                 const std::vector<std::string> &available, std::vector<OfficialContent> &out) {
+    if (target.empty())
+        return Error::fail("Missing official target release");
+    std::vector<OfficialReleaseConfiguration> result;
+    if (Error e = searchOfficialConfigurations(graph, base, target, available, result))
+        return e;
+    out = std::move(result.front().layers);
+    return Error::success();
+}
+
+Error enumerateOfficialConfigurations(const OfficialReleaseGraph &graph, std::string_view base,
+                                      const std::vector<std::string> &available,
+                                      std::vector<OfficialReleaseConfiguration> &out) {
+    return searchOfficialConfigurations(graph, base, "", available, out);
 }
 
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
