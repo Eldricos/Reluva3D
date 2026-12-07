@@ -72,6 +72,20 @@ void testConfigBindingAdapter(const std::filesystem::path &dir) {
     CHECK(!reopened.has("game", move));
     input::ConfigBindingAdapter global(reopened, Config::kGlobalSection, actions);
     CHECK(!global.canApplyBindings({}, {}));
+    config.setBindingSyncOutcome("game", "Conflict");
+    CHECK(config.bindingSyncOutcome("game") == "Conflict");
+    CHECK(config.bindingSyncOutcome("other").empty());
+    CHECK(!config.save());
+    CHECK(!config.load(path));
+    CHECK(config.bindingSyncOutcome("game") == "Conflict");
+    CHECK(!reopened.load(path));
+    CHECK(reopened.bindingSyncOutcome("game").empty());
+    reopened.setBindingSyncOutcome("game", "Conflict");
+    reopened.removeSection("game");
+    CHECK(reopened.bindingSyncOutcome("game").empty());
+    config.setBindingSyncOutcome("game", "Conflict");
+    CHECK(!config.load(dir / "missing-binding-sync.ini"));
+    CHECK(config.bindingSyncOutcome("game").empty());
     std::filesystem::remove(path);
 }
 
