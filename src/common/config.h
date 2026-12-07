@@ -93,12 +93,12 @@ public:
     /** Queue an explicitly confirmed whole-store authority for this process only. */
     void queueBindingAuthority(const std::string &target, const std::string &authority) {
         if (authority == "native" || authority == "launcher")
-            _bindingAuthorities[target] = {authority, settingsFor(target)};
+            _bindingAuthorities[target] = {authority, bindingAuthoritySettings(target)};
     }
     /** Inspect the pending authority without consuming it. */
     std::string bindingAuthority(const std::string &target) const {
         const auto it = _bindingAuthorities.find(target);
-        return it == _bindingAuthorities.end() || it->second.second != settingsFor(target)
+        return it == _bindingAuthorities.end() || it->second.second != bindingAuthoritySettings(target)
                    ? std::string()
                    : it->second.first;
     }
@@ -110,6 +110,13 @@ public:
     }
 
 private:
+    /** Exclude frontend launch bookkeeping, which changes before engine entry. */
+    std::map<std::string, std::string> bindingAuthoritySettings(const std::string &target) const {
+        auto settings = settingsFor(target);
+        settings.erase("launch_count");
+        return settings;
+    }
+
     std::map<std::string, std::pair<std::string, std::map<std::string, std::string>>> _bindingAuthorities;
     std::map<std::string, std::string> _bindingSyncOutcomes;
     std::filesystem::path _path;

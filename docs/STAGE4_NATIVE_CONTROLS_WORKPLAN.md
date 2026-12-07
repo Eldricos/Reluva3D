@@ -210,3 +210,13 @@ baseline, stale reviewed choices or recovery-required. Preserve ordinary
 native settings saves, which still use external-file guards. A12 CI run
 47927776829 queued at inspection. Source review only; compiled failure-path
 and frontend lifecycle acceptance remain outstanding. Package A open.
+
+### Batch A14: frontend ownership and launch bookkeeping
+
+Inspected src/base/main.cpp: one Config is shared with Launcher and passed
+by pointer to the engine; no frontend reload occurs on ordinary return.
+The launch counter is incremented and saved before engine run, which would
+invalidate A12 authority snapshots. Exclude only launch_count and cover the
+actual increment/save/consume sequence in the regression fixture. A13 CI
+47928011110 queued at inspection. Source ownership verified; compiled and
+practical acceptance still outstanding. Package A remains open.

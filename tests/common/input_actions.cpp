@@ -123,6 +123,8 @@ void testConfigBindingAdapter(const std::filesystem::path &dir) {
     CHECK(!reopened.load(path));
     CHECK(reopened.bindingAuthority("game").empty());
     CHECK(!config.load(path));
+    config.set("game", "launch_count", "1");
+    CHECK(!config.save());
     CHECK(config.takeBindingAuthority("game") == "native");
     CHECK(config.takeBindingAuthority("game").empty());
     config.queueBindingAuthority("game", "launcher");

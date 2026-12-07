@@ -1273,7 +1273,9 @@ rather than silently choosing a winner. Whole-store requests and reviewed
 choices are process-local, target-specific and consumed once; restarting
 requires fresh confirmation. Legacy persisted authority keys are ignored.
 Whole-store confirmation is invalidated by changed effective launcher
-settings, including inherited values. Native commands continue to be
+settings, including inherited values, except the frontend's launch counter.
+The frontend owns one Config for the launcher and engine session; launch
+bookkeeping is saved before engine entry. Native commands continue to be
 protected by adapter preflight.
 
 Both launcher INI and native reluva.cfg saves now compare exact observed
