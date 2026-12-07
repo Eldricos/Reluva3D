@@ -239,6 +239,18 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(!inspectRegisteredMods(registry, rows));
     CHECK(suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
     CHECK((order == std::vector<std::string>{copyId, patchId}));
+    std::ofstream(patch / "reluva.mod.ini")
+        << "[mod]\nschema=1\nid=patch\n[dependencies]\nrequired=base\n[versions]\nbase=>=2\n[conflicts]\nsoft=base\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    RegisteredModAdvice advice;
+    CHECK(!inspectRegisteredModAdvice(rows, {patchId, copyId}, "game", advice));
+    CHECK(advice.versions.size() == 1);
+    CHECK(advice.softConflicts.size() == 1);
+    if (advice.versions.size() == 1)
+        CHECK(advice.versions.front().match == ModVersionMatch::kUnknown);
+    CHECK(inspectRegisteredModAdvice(rows, {patchId}, "game", advice));
+    CHECK(advice.versions.size() == 1);
+    CHECK(advice.softConflicts.size() == 1);
 }
 
 void testRegisteredDiscovery(const std::filesystem::path &tmp) {

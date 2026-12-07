@@ -2925,3 +2925,16 @@ retained by the caller. Legacy resolver does not enforce these fields;
 engine adoption remains gated. CI 47741171448 failed only formatting
 (two lines in mod_catalog.cpp), with zero tidy findings. Formatting
 remains unverified locally.
+
+### R3.2 manifest version and soft conflict evidence
+
+Added schema-1 [versions] package=constraint fields for declared required
+packages, and [conflicts] soft package lists. One constraint per package
+is supported; exact labels and decimal ordered operators use the existing
+comparison policy. Added registered advice reporting selected provider
+identity, version evidence and soft conflicts, without granting overrides.
+Derived ordering catalogs discard package-only advice fields; callers must
+inspect original observations before authorization. Tests cover manifest
+parsing, unknown version, selected soft conflict and transactional failure.
+Previous CI 47744554189 was queued at inspection; formatting and builds
+remain unverified for this batch.

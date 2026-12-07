@@ -179,6 +179,36 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
         return e;
     if (Error e = parseIds(fields[{"conflicts", "mods"}], mod.conflicts))
         return e;
+    if (Error e = parseIds(fields[{"conflicts", "soft"}], mod.softConflicts))
+        return e;
+    for (const auto &[field, value] : fields) {
+        if (field.first != "versions")
+            continue;
+        const auto &package = field.second;
+        if (std::find(mod.required.begin(), mod.required.end(), package) == mod.required.end())
+            return Error::fail("Version constraint has no required dependency: " + package);
+        auto op = ModVersionOperator::kExact;
+        std::string_view label = value;
+        if (label.starts_with(">=")) {
+            op = ModVersionOperator::kAtLeast;
+            label.remove_prefix(2);
+        } else if (label.starts_with("<=")) {
+            op = ModVersionOperator::kAtMost;
+            label.remove_prefix(2);
+        } else if (label.starts_with(">")) {
+            op = ModVersionOperator::kGreater;
+            label.remove_prefix(1);
+        } else if (label.starts_with("<")) {
+            op = ModVersionOperator::kLess;
+            label.remove_prefix(1);
+        } else if (label.starts_with("=")) {
+            label.remove_prefix(1);
+        }
+        const auto version = trim(label);
+        if (matchModVersion("", op, version) == ModVersionMatch::kInvalidConstraint)
+            return Error::fail("Invalid version constraint: " + package);
+        mod.versions.push_back({package, op, version});
+    }
     return parseIds(fields[{"compatibility", "game_versions"}], mod.releases);
 }
 
@@ -545,6 +575,35 @@ Error inspectRegisteredModVersions(const std::vector<RegisteredModObservation> &
     return Error::success();
 }
 
+Error inspectRegisteredModAdvice(const std::vector<RegisteredModObservation> &observations,
+                                 const std::vector<std::string> &selected, std::string_view game,
+                                 RegisteredModAdvice &out) {
+    std::vector<RegisteredModObservation> rows;
+    if (Error e = selectRegisteredModCopies(observations, selected, game, rows))
+        return e;
+    std::map<std::string, std::string> packages;
+    for (const auto &row : rows)
+        if (!row.packageId.empty())
+            packages.emplace(row.packageId, row.record.id);
+    RegisteredModAdvice next;
+    std::vector<ModVersionRequirement> requirements;
+    for (const auto &row : rows) {
+        if (!validContentIds(row.observed.softConflicts))
+            return Error::fail("Invalid soft conflict references");
+        for (const auto &constraint : row.observed.versions)
+            requirements.push_back({row.record.id, constraint.packageId, constraint.op, constraint.version});
+        for (const auto &package : row.observed.softConflicts) {
+            const auto it = packages.find(package);
+            if (it != packages.end())
+                next.softConflicts.push_back({row.record.id, it->second, package});
+        }
+    }
+    if (Error e = inspectRegisteredModVersions(observations, selected, game, requirements, next.versions))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
 Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &observations,
                                 const std::vector<std::string> &selected, std::string_view game,
                                 std::vector<ModInfo> &catalog, std::vector<std::string> &order) {
@@ -596,6 +655,8 @@ Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &obs
                 addEdge(it->second, i);
         }
         mod.conflicts.clear();
+        mod.softConflicts.clear();
+        mod.versions.clear();
         mod.optional.clear();
         mod.before.clear();
         mod.after.clear();

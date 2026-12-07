@@ -13,6 +13,16 @@
 
 namespace reluva {
 
+enum class ModVersionOperator { kExact, kAtLeast, kAtMost, kGreater, kLess };
+enum class ModVersionMatch { kMatch, kMismatch, kUnknown, kInvalidConstraint };
+
+struct PackageVersionConstraint {
+    std::string packageId;
+    ModVersionOperator op = ModVersionOperator::kExact;
+    std::string version;
+    bool operator==(const PackageVersionConstraint &) const = default;
+};
+
 /** Metadata for a discovered community mod, not an official release. */
 struct ModInfo {
     std::string id;
@@ -26,6 +36,8 @@ struct ModInfo {
     std::string game;
     std::vector<std::string> required;
     std::vector<std::string> conflicts;
+    std::vector<std::string> softConflicts;
+    std::vector<PackageVersionConstraint> versions;
     std::vector<std::string> optional;
     std::vector<std::string> before;
     std::vector<std::string> after;
@@ -103,8 +115,6 @@ Error selectRegisteredModCopies(const std::vector<RegisteredModObservation> &obs
  * Exact labels are case-sensitive. Ordered comparisons accept only
  * dot-separated unsigned decimal components, with trailing zero equivalence.
  */
-enum class ModVersionOperator { kExact, kAtLeast, kAtMost, kGreater, kLess };
-enum class ModVersionMatch { kMatch, kMismatch, kUnknown, kInvalidConstraint };
 ModVersionMatch matchModVersion(std::string_view installed, ModVersionOperator op, std::string_view required);
 
 /** A caller-supplied requirement bound to a selected dependent copy. */
@@ -130,6 +140,24 @@ Error inspectRegisteredModVersions(const std::vector<RegisteredModObservation> &
                                    const std::vector<std::string> &selected, std::string_view game,
                                    const std::vector<ModVersionRequirement> &requirements,
                                    std::vector<ModVersionDiagnostic> &out);
+
+struct ModSoftConflict {
+    std::string dependentId;
+    std::string installedId;
+    std::string packageId;
+};
+
+struct RegisteredModAdvice {
+    std::vector<ModVersionDiagnostic> versions;
+    std::vector<ModSoftConflict> softConflicts;
+};
+
+/** Inspect manifest-declared warnings for an explicitly selected group.
+ * No warning is accepted or overridden by this operation.
+ */
+Error inspectRegisteredModAdvice(const std::vector<RegisteredModObservation> &observations,
+                                 const std::vector<std::string> &selected, std::string_view game,
+                                 RegisteredModAdvice &out);
 
 /** Translate selected package references to local IDs and suggest a stable
  * dependency order for a single simultaneously mounted group. Missing
