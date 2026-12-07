@@ -4,6 +4,8 @@
 #include "common/config.h"
 
 #include <fstream>
+#include <iterator>
+#include <sstream>
 #include <chrono>
 #include <system_error>
 
@@ -18,23 +20,45 @@ static std::string trim(const std::string &s) {
     return s.substr(b, e - b + 1);
 }
 
-Error Config::load(const std::filesystem::path &path) {
+static bool readConfigBytes(const std::filesystem::path &path, bool &exists, std::string &bytes) {
     std::error_code ec;
-    const auto status = std::filesystem::status(path, ec);
+    const auto status = std::filesystem::symlink_status(path, ec);
     if (ec && ec != std::errc::no_such_file_or_directory)
-        return Error::fail("Cannot inspect " + path.string() + ": " + ec.message());
-    if (!std::filesystem::exists(status)) {
+        return false;
+    exists = std::filesystem::exists(status);
+    bytes.clear();
+    if (!exists)
+        return true;
+    if (!std::filesystem::is_regular_file(status))
+        return false;
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+        return false;
+    bytes.assign(std::istreambuf_iterator<char>(in), {});
+    return !in.bad();
+}
+
+bool Config::fileUnchanged() const {
+    bool exists = false;
+    std::string bytes;
+    return !_path.empty() && readConfigBytes(_path, exists, bytes) && exists == _fileExists && bytes == _fileBytes;
+}
+
+Error Config::load(const std::filesystem::path &path) {
+    bool exists = false;
+    std::string bytes;
+    if (!readConfigBytes(path, exists, bytes))
+        return Error::fail("Cannot read configuration: " + path.string());
+    if (!exists) {
         _path = path;
+        _fileExists = false;
+        _fileBytes.clear();
         _sections.clear();
         _bindingSyncOutcomes.clear();
         bindingConflictReviews.clear();
         return Error::success();
     }
-    if (!std::filesystem::is_regular_file(status))
-        return Error::fail("Not a configuration file: " + path.string());
-    std::ifstream in(path);
-    if (!in)
-        return Error::fail("Cannot read " + path.string());
+    std::istringstream in(bytes);
     decltype(_sections) sections;
 
     std::string line;
@@ -78,6 +102,8 @@ Error Config::load(const std::filesystem::path &path) {
     }
     _path = path;
     _sections = std::move(sections);
+    _fileExists = true;
+    _fileBytes = std::move(bytes);
     return Error::success();
 }
 
@@ -93,28 +119,38 @@ Error Config::save() const {
                 value.find_first_of("\r\n") != std::string::npos)
                 return Error::fail("Invalid configuration setting");
     }
+    if (!fileUnchanged())
+        return Error::fail("Configuration changed externally: " + _path.string());
     const auto staging =
         _path.string() + ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     std::error_code ec;
     if (!std::filesystem::create_directory(staging, ec))
         return Error::fail("Cannot reserve configuration staging directory: " + staging);
     const auto temp = std::filesystem::path(staging) / "config.ini";
-    std::ofstream out(temp, std::ios::trunc);
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     if (!out) {
         std::filesystem::remove(staging, ec);
         return Error::fail("Cannot write " + _path.string());
     }
+    std::ostringstream serialized;
     for (const auto &[name, values] : _sections) {
-        out << '[' << name << "]\n";
+        serialized << '[' << name << "]\n";
         for (const auto &[k, v] : values)
-            out << k << '=' << v << '\n';
-        out << '\n';
+            serialized << k << '=' << v << '\n';
+        serialized << '\n';
     }
+    const auto bytes = serialized.str();
+    out << bytes;
     out.close();
     if (!out) {
         std::filesystem::remove(temp, ec);
         std::filesystem::remove(staging, ec);
         return Error::fail("Error writing " + _path.string());
+    }
+    if (!fileUnchanged()) {
+        std::filesystem::remove(temp, ec);
+        std::filesystem::remove(staging, ec);
+        return Error::fail("Configuration changed during save: " + _path.string());
     }
     std::filesystem::rename(temp, _path, ec);
     if (ec) {
@@ -124,6 +160,8 @@ Error Config::save() const {
         return Error::fail("Cannot replace " + _path.string() + ": " + message);
     }
     std::filesystem::remove(staging, ec);
+    _fileExists = true;
+    _fileBytes = bytes;
     return Error::success();
 }
 
