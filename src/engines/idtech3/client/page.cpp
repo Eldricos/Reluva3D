@@ -70,13 +70,7 @@ bool readConfigSnapshot(const std::filesystem::path &path, bool &exists, std::st
     return !in.bad();
 }
 
-bool configUnchanged(const PageContext &ctx, const std::filesystem::path &path) {
-    bool exists = false;
-    std::string bytes;
-    return ctx.configSnapshotValid && ctx.configSnapshotPath == path &&
-           readConfigSnapshot(path, exists, bytes) && exists == ctx.configSnapshotExists &&
-           bytes == ctx.configSnapshotBytes;
-}
+
 }
 
 void loadConfig(PageContext &ctx) {
@@ -216,35 +210,53 @@ bool saveConfig(PageContext &ctx) {
     for (const CvarStore::Cvar &cv : ctx.cvars.all())
         if (cv.flags & CvarStore::kArchive)
             text += "seta " + cv.name + " \"" + (cv.hasLatched ? cv.latched : cv.value) + "\"\n";
-    std::error_code ec;
-    std::filesystem::create_directories(ctx.savePath, ec);
-    if (ec)
-        return false;
     const auto path = ctx.savePath / kConfigName;
-    if (!configUnchanged(ctx, path)) {
+    if (!ctx.configSnapshotValid || ctx.configSnapshotPath != path ||
+        !saveConfigFile(path, text, ctx.configSnapshotExists, ctx.configSnapshotBytes))
+        return false;
+    ctx.bindings.changed = false;
+    return true;
+}
+
+bool saveConfigFile(const std::filesystem::path &path, const std::string &text, bool &expectedExists,
+                    std::string &expectedBytes) {
+    auto unchanged = [&] {
+        bool exists = false;
+        std::string bytes;
+        return readConfigSnapshot(path, exists, bytes) && exists == expectedExists && bytes == expectedBytes;
+    };
+    if (!unchanged()) {
         log::warning("Native configuration changed externally or could not be read; refusing to overwrite");
         return false;
     }
-    const auto temp =
+    std::error_code ec;
+    std::filesystem::create_directories(path.parent_path(), ec);
+    if (ec)
+        return false;
+    const auto staging =
         path.string() + ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    if (!std::filesystem::create_directory(staging, ec))
+        return false;
+    const auto temp = std::filesystem::path(staging) / "config.cfg";
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out << text;
     out.close();
-    if (out && !configUnchanged(ctx, path)) {
+    if (!out || !unchanged()) {
         std::filesystem::remove(temp, ec);
-        log::warning("Native configuration changed during save; refusing to overwrite");
+        std::filesystem::remove(staging, ec);
+        log::warning("Cannot save id Tech 3 configuration or file changed during save");
         return false;
     }
-    if (out)
-        std::filesystem::rename(temp, path, ec);
-    if (!out || ec) {
+    std::filesystem::rename(temp, path, ec);
+    if (ec) {
         std::filesystem::remove(temp, ec);
-        log::warning("Cannot save id Tech 3 configuration");
+        std::filesystem::remove(staging, ec);
+        log::warning("Cannot replace id Tech 3 configuration");
         return false;
     }
-    ctx.configSnapshotBytes = text;
-    ctx.configSnapshotExists = true;
-    ctx.bindings.changed = false;
+    std::filesystem::remove(staging, ec);
+    expectedBytes = text;
+    expectedExists = true;
     return true;
 }
 
