@@ -66,3 +66,12 @@ completion from the historical broad Stage 4 milestone.
 
 For each batch record commit, tests, CI result, remaining risks and next task.
 Follow AGENTS.md and the coding, documentation and commit standards.
+
+### Batch A1: transaction diagnostics
+
+Commit `34ffa1f31b0bcd00c64831c590610c39aab8f0dd` distinguishes coordinator
+failure statuses and logs conflicting/unavailable action keys in id Tech 3.
+This is log reporting only, not launcher UI or per-action resolution.
+Build/style and CI verification pending. Next: inspect the launcher editor
+and session result handoff; expose target-specific outcomes without changing
+binding authority or silently retrying failed requests.
