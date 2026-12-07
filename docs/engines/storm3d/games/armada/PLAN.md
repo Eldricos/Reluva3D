@@ -233,7 +233,14 @@ these phases start from, is in [formats/install.md](formats/install.md).
    construction ship and the Weapons Center, and crew ran down to
    515. Thirteen SuQ'jagh came of it; sent to attack with Martok
    alone in the north-east corner, he was lost within 15 minutes.
-   Martok wants keeping with a guard of his own.
+   Martok wants keeping with a guard of his own. A fourth, from the
+   third's base with nine SuQ'jagh at about 2250 seconds, put heavy
+   turrets (`kturret2`, no crew) on the raids' ways in, west and east;
+   the base and Martok held, but an attack of three Warbirds, four
+   cruisers and four more came up from the south and took the Weapons
+   Center again, and the waves after it wore the fleet down. The
+   Cerulean band isn't a choke: it stops weapons and shields, not
+   flight, and the raids crossed it anywhere.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
