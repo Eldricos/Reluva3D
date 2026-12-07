@@ -220,3 +220,17 @@ invalidate A12 authority snapshots. Exclude only launch_count and cover the
 actual increment/save/consume sequence in the regression fixture. A13 CI
 47928011110 queued at inspection. Source ownership verified; compiled and
 practical acceptance still outstanding. Package A remains open.
+
+### Batch B1: AGE persistence and ownership investigation
+
+A14 CI 47928524189 in progress at inspection; package A remains open for
+acceptance. Begin independent AGE source investigation. GameOptions owns
+two ordered numeric keyboard slots per Control; GameMenus::done publishes
+before saving and ignores errors, cancel restores the entered edit snapshot.
+RaceScreen derives shared IDs from kDriveActions and currently suppresses
+native controls for explicit shared overrides. The Reluva options.txt file,
+not the original registry, is the integration boundary. Record the mapping,
+controller/transmission exclusions and persistence prerequisites in the
+engine options documentation. Next: implement checked options persistence
+and menu failure handling, then a staged keyboard adapter and fixtures.
+No live AGE synchronization enabled in this batch.

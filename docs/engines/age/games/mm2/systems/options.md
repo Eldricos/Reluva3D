@@ -180,3 +180,33 @@ folder: lines of a name and a value (`effectsvolume 0.8`, `key throttle
 
 - **Where the facts come from:** the options screens' files and pictures; the Graphics Options screen in public gameplay videos ([research/footage.md](../research/footage.md)).
 - **How it was checked:** `age.unit.game`; by hand.
+
+## Native control synchronization boundary (Stage 4)
+
+Source inspection of GameOptions, GameMenus::done/cancel and RaceScreen
+establishes the Reluva-side persistence boundary. The original registry is
+not a synchronization target. Each Control has two ordered numeric key
+slots; zero means no key. DONE publishes the edited options and attempts
+options.txt save, whereas CANCEL restores the entered edit snapshot.
+Currently DONE ignores the save result and publishes before persistence;
+load treats an unreadable file like an absent file, and save truncates the
+live file. These must be corrected before enabling synchronization.
+
+RaceScreen::inputActions derives stable driving IDs from kDriveActions;
+reuse that mapping rather than localized labels or a parallel ID table.
+Only complete representable keyboard alternatives (at most two) can be
+translated. Preserve all other controls and reject new ownership collisions
+against the entire native table, including controls outside the shared
+catalogue. Replay shortcuts, controller selection, calibration, analogue
+axes and transmission profiles are not keyboard slots. Keyboard Only must
+continue to disable controller input. Do not infer native gamepad bindings
+from the fixed PadInput layout. Acknowledged native keyboard actions must
+not also run as shared overrides; verify controller fallback and explicit
+unbind behavior before enabling that suppression.
+
+Before live integration: distinguish absent from unreadable options, stage
+and compare file replacement, preserve unknown lines or reject unsupported
+file content, and acknowledge only persisted menu edits. Test cancellation,
+defaults, duplicate-key handling, failed writes, external edits, two-slot
+ordering and unrelated settings preservation. This is source-derived
+Reluva implementation evidence, not new original-game behavioral evidence.
