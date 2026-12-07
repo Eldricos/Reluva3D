@@ -126,6 +126,13 @@ void testConfigBindingAdapter(const std::filesystem::path &dir) {
     CHECK(config.takeBindingAuthority("game") == "native");
     CHECK(config.takeBindingAuthority("game").empty());
     config.queueBindingAuthority("game", "launcher");
+    config.set(Config::kGlobalSection, move, "key:C");
+    CHECK(config.takeBindingAuthority("game").empty());
+    config.set(Config::kGlobalSection, move, "key:A");
+    config.queueBindingAuthority("game", "launcher");
+    config.set("game", "description", "changed");
+    CHECK(config.takeBindingAuthority("game").empty());
+    config.queueBindingAuthority("game", "launcher");
     config.removeSection("game");
     CHECK(config.bindingAuthority("game").empty());
     CHECK(!config.load(path));

@@ -10,6 +10,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace reluva {
 
@@ -92,12 +93,14 @@ public:
     /** Queue an explicitly confirmed whole-store authority for this process only. */
     void queueBindingAuthority(const std::string &target, const std::string &authority) {
         if (authority == "native" || authority == "launcher")
-            _bindingAuthorities[target] = authority;
+            _bindingAuthorities[target] = {authority, settingsFor(target)};
     }
     /** Inspect the pending authority without consuming it. */
     std::string bindingAuthority(const std::string &target) const {
         const auto it = _bindingAuthorities.find(target);
-        return it == _bindingAuthorities.end() ? std::string() : it->second;
+        return it == _bindingAuthorities.end() || it->second.second != settingsFor(target)
+                   ? std::string()
+                   : it->second.first;
     }
     /** Consume or cancel the pending authority. */
     std::string takeBindingAuthority(const std::string &target) {
@@ -107,7 +110,7 @@ public:
     }
 
 private:
-    std::map<std::string, std::string> _bindingAuthorities;
+    std::map<std::string, std::pair<std::string, std::map<std::string, std::string>>> _bindingAuthorities;
     std::map<std::string, std::string> _bindingSyncOutcomes;
     std::filesystem::path _path;
     mutable bool _fileExists = false;

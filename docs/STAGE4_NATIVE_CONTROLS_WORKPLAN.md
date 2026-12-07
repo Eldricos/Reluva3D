@@ -192,3 +192,12 @@ verification. Add stale-store regression cases. A10 CI 47926668288 queued
 at inspection. Build/style/test execution remain unverified. Next: actual
 frontend lifecycle and durable documentation, then reference acceptance.
 Use one combined commit per batch. Package A remains open.
+
+### Batch A12: authority provenance and durable documentation
+
+Bind transient whole-store confirmation to effective launcher settings,
+including inherited values, and add regression cases for changed settings.
+Update durable gameplay documentation with current UI, request lifecycle,
+optimistic file checks and remaining recovery limitations. A11 CI run
+47927494803 queued at inspection. Actual frontend Config ownership and
+compiled/practical acceptance remain unverified. Package A stays open.

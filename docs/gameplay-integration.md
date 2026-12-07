@@ -1223,8 +1223,8 @@ known target action keys, and restores the exact prior target-local value or
 absence on rollback. Baseline keys are saved in the target section and read
 without inheritance. Unrelated target and global settings are preserved.
 The adapter assumes exclusive ownership of the in-process Config during the
-transaction; external file edits and crash recovery require additional safety
-work. After a recovery-required result, discard the adapter and inspect both
+transaction; optimistic external-file checks are described below. Cross-file
+crash recovery remains open. After a recovery-required result, discard the adapter and inspect both
 stores before retrying. No engine invokes this adapter yet.
 
 ### Stage 4 id Tech 3 translation adapter
@@ -1253,7 +1253,7 @@ runtime overrides. Native menu edits then operate on the authoritative native
 table during the session. Mods retain Stage 3 behavior and separate configs.
 Initial enrollment and explicit conflict resolution UI remain outstanding;
 no automatic first-run import or overwrite occurs. Cross-file crash recovery
-and external file change detection remain open. A failed native save prevents
+remains open; optimistic external-file detection is described below. A failed native save prevents
 baseline advancement. The normal exit save is retained for other settings.
 
 Initial enrollment and explicit conflict resolution are now available in the
@@ -1265,8 +1265,27 @@ actions. Existing unsupported bindings are not enrolled. Equal values can
 be acknowledged without rewriting either binding table. Disable stops future
 synchronization without deleting native controls or baseline metadata. The
 editor closes on confirmation; unsaved changes are discarded as disclosed.
-Detailed per-action resolution and user-visible result reporting are still
-required. Native commands continue to be protected by adapter preflight.
+The input editor also displays the last process-local session outcome and
+allows individual authority choices for divergent enrolled actions. Choices
+must be explicitly confirmed; exact reviewed baseline and binding snapshots
+are checked again on entry. Cross-action overlaps require editing bindings
+rather than silently choosing a winner. Whole-store requests and reviewed
+choices are process-local, target-specific and consumed once; restarting
+requires fresh confirmation. Legacy persisted authority keys are ignored.
+Whole-store confirmation is invalidated by changed effective launcher
+settings, including inherited values. Native commands continue to be
+protected by adapter preflight.
+
+Both launcher INI and native reluva.cfg saves now compare exact observed
+file bytes and existence before staging and replacement. The coordinator
+checks backing-store provenance even for baseline-only or native-only
+transactions and verifies it before publishing the baseline and when
+checking rollback. External edits cause rejection or recovery-required
+rather than deliberate overwrite. These are optimistic checks, not
+interprocess locks; a comparison-to-rename race and cross-file crash
+recovery remain open. After a recovery-required result inspect both files,
+reload settings and review authority again. These implementation changes
+and regression fixtures still require compiled and practical acceptance.
 
 ## Stage 4 installation recovery and update checks
 
