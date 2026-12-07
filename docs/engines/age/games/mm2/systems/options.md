@@ -181,14 +181,15 @@ folder: lines of a name and a value (`effectsvolume 0.8`, `key throttle
 - **Where the facts come from:** the options screens' files and pictures; the Graphics Options screen in public gameplay videos ([research/footage.md](../research/footage.md)).
 - **How it was checked:** `age.unit.game`; by hand.
 
-## Native control synchronization boundary (Stage 4)
+## Open questions
+
+### Native control synchronization boundary (Stage 4)
 
 Source inspection of GameOptions, GameMenus::done/cancel and RaceScreen
 establishes the Reluva-side persistence boundary. The original registry is
 not a synchronization target. Each Control has two ordered numeric key
-slots; zero means no key. DONE publishes the edited options and attempts
-options.txt save, whereas CANCEL restores the entered edit snapshot.
-DONE now saves before publishing, stays on the edit screen on failure and
+slots; zero means no key. CANCEL restores the entered edit snapshot.
+DONE saves before publishing, stays on the edit screen on failure and
 logs the error. Load distinguishes missing from unreadable or nonregular
 files; save stages replacement and checks observed bytes and existence.
 These optimistic checks do not lock other processes. Ordinary serialization

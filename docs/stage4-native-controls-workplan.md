@@ -383,3 +383,12 @@ unchanged launcher metadata and rejection of another stale transaction.
 Block automatic session reconciliation after unsuccessful explicit whole-store
 authority as well as unsuccessful reviewed resolution. B15 CI 47943302374
 in progress at inspection; new fixtures not executed.
+
+### Batch B17: CI documentation correction
+
+B16 CI 47944145994 reported two documentation structure failures and ten
+files requiring formatting. Rename this temporary guide to the standard
+lowercase filename and place AGE synchronization notes under Open questions.
+Changed-file tidy, member, header and Doxygen checks reported zero findings.
+B15 individual engine jobs passed; full Linux and Windows jobs still running
+at inspection. Formatting remains outstanding; no checks weakened.
