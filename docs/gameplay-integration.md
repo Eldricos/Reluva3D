@@ -1791,3 +1791,11 @@ at the destination is rejected. This is structural validation, not a semantic
 certification of the measurements. Pause history regression coverage now
 includes 100 repeated idempotent suspend/resume cycles with frozen game and
 audio counters. Live C01/C08 acceptance remains outstanding.
+
+Restore now reserves an exclusive workspace before copying backup saves. The
+workspace remains reserved through activation and settings rollback, so a
+rollback does not reuse an unreserved timestamp path. Recovery failures retain
+available copies and identify their locations. Regression tests cover settings
+write failure with and without existing saves, workspace cleanup, import
+rollback and profile copy overlap/existing-destination rejection. This does not
+certify power-loss recovery or concurrent external filesystem modification.

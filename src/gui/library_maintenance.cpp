@@ -315,7 +315,8 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
     if (ec)
         return failure("Cannot create saves root", saveRoot, ec);
     const auto current = saveRoot / target;
-    const auto staged = uniqueChild(saveRoot, ".restore-");
+    const auto workspace = uniqueChild(saveRoot, ".restore-");
+    const auto staged = workspace / "saves";
     const auto previous = uniqueChild(saveRoot, target + "-before-restore-");
     const auto backupSaves = source / "saves";
     const auto backupStatus = fs::symlink_status(backupSaves, ec);
@@ -335,18 +336,22 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
     if (hadCurrent && !fs::is_directory(currentStatus))
         return Error::fail("Current saves must be an ordinary directory");
     if (hasSaves) {
-        if (Error err = copyTree(backupSaves, staged))
+        if (!fs::create_directory(workspace, ec))
+            return failure("Cannot reserve restore workspace", workspace, ec);
+        if (Error err = copyTree(backupSaves, staged)) {
+            removeStaging(workspace);
             return err;
+        }
     }
     const auto oldValues = config.values(target);
     if (hadCurrent) {
         if (!fs::create_directory(previous, ec)) {
-            removeStaging(staged);
+            removeStaging(workspace);
             return failure("Cannot reserve recovery directory", previous, ec);
         }
         fs::rename(current, previous / "saves", ec);
         if (ec) {
-            removeStaging(staged);
+            removeStaging(workspace);
             std::error_code cleanup;
             fs::remove(previous, cleanup);
             return failure("Cannot preserve current saves", current, ec);
@@ -359,9 +364,10 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
                 std::error_code rollback;
                 fs::rename(previous / "saves", current, rollback);
                 if (rollback)
-                    return Error::fail("Restore failed; recover original saves from " + (previous / "saves").string());
+                    return Error::fail("Restore failed; recover original saves from " + (previous / "saves").string() +
+                                       "; staged backup: " + staged.string());
             }
-            removeStaging(staged);
+            removeStaging(workspace);
             if (hadCurrent) {
                 std::error_code cleanup;
                 fs::remove(previous, cleanup);
@@ -384,13 +390,15 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
             // Keep the restored copy too if recovery fails.
             fs::rename(current, staged, ec);
             if (ec)
-                return failure("Cannot withdraw restored saves; recovery directory", previous, ec);
+                return failure("Cannot withdraw restored saves; recovery directory", hadCurrent ? previous : current,
+                               ec);
             if (hadCurrent) {
                 fs::rename(previous / "saves", current, ec);
                 if (ec)
-                    return failure("Cannot recover original saves", previous / "saves", ec);
+                    return Error::fail(failure("Cannot recover original saves", previous / "saves", ec).message +
+                                       "; staged backup: " + staged.string());
             }
-            removeStaging(staged);
+            removeStaging(workspace);
             if (hadCurrent)
                 fs::remove(previous, ec);
         }
@@ -398,6 +406,8 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
             return Error::fail(err.message + "; settings rollback failed: " + configRollback.message);
         return err;
     }
+    if (hasSaves)
+        removeStaging(workspace);
     return Error::success();
 }
 

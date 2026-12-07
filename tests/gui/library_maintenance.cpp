@@ -506,6 +506,15 @@ void testProfileCopy(const fs::path &tmp) {
     CHECK(fs::exists(source / "reluva.log"));
     CHECK(maintenance::copyVerifiedInstall({}, tmp / "invalid", cancel));
     CHECK(!fs::exists(tmp / "invalid"));
+    const auto full = tmp / "full-copy";
+    CHECK(!maintenance::copyVerifiedInstall(source, full, cancel));
+    CHECK(fs::file_size(full / "reluva.log") == 6);
+    CHECK(fs::file_size(full / "games" / "reluva.log") == 9);
+    CHECK(maintenance::copyVerifiedInstall(source, full, cancel, true));
+    CHECK(fs::file_size(full / "reluva.log") == 6);
+    CHECK(maintenance::copyVerifiedInstall(source, source, cancel));
+    CHECK(maintenance::copyVerifiedInstall(source, tmp, cancel));
+    CHECK(fs::exists(source / "reluva.ini"));
 }
 
 void testVersions() {
@@ -855,6 +864,15 @@ void testRestoreWriteFailure(const fs::path &tmp) {
     CHECK(config.get("game", "volume") == "80");
     CHECK(fs::file_size(saves / "game" / "slot") == 8);
     CHECK(fs::file_size(backup / "saves" / "slot") == 11);
+    for (const auto &entry : fs::directory_iterator(saves))
+        CHECK(!entry.path().filename().string().starts_with(".restore-"));
+    fs::remove_all(saves / "game");
+    CHECK(maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(!fs::exists(saves / "game"));
+    CHECK(config.get("game", "volume") == "80");
+    CHECK(fs::file_size(backup / "saves" / "slot") == 11);
+    for (const auto &entry : fs::directory_iterator(saves))
+        CHECK(!entry.path().filename().string().starts_with(".restore-"));
 }
 
 void testConfigSafety(const fs::path &tmp) {
@@ -905,6 +923,13 @@ void testImport(const fs::path &tmp) {
     CHECK(!imported.has("game", "portable_path"));
     CHECK(!maintenance::importLibrary(imported, folder, added, skipped));
     CHECK(added == 0 && skipped == 1);
+    Config unwritable;
+    CHECK(!unwritable.load(tmp / "missing-parent" / "import.ini"));
+    unwritable.set("existing", "engine", "other");
+    unwritable.set("existing", "gameid", "othergame");
+    CHECK(maintenance::importLibrary(unwritable, folder, added, skipped));
+    CHECK(added == 0 && !unwritable.hasSection("game"));
+    CHECK(unwritable.get("existing", "gameid") == "othergame");
 }
 } // namespace
 
