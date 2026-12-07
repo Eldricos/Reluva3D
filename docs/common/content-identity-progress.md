@@ -2950,3 +2950,11 @@ launch authority or effective-release compatibility. Tests cover all three
 states and retained warning evidence. Hard failure details remain textual;
 exact warning acceptance and frozen authorization belong to R3.4/R3.5.
 CI 47744554189 was running and 47745503716 queued at inspection.
+
+### R3.2 formatting verification
+
+RMS formatting run 47749442757 succeeded and published af0dfd5 after
+repository-wide formatting and layout-only verification. Normal CI
+47749442761 targets the earlier workflow-trigger commit d41dc2c, not
+the corrected sources. This ledger checkpoint triggers normal CI on
+the corrected baseline; R3.2 acceptance remains pending its result.
