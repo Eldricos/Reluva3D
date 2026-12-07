@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <set>
 #include <span>
 #include <string_view>
@@ -89,13 +90,20 @@ struct PauseHistory {
             startAudio = audio;
         } else {
             ++completed;
-            if (!std::isfinite(wall) || !std::isfinite(startWall) || wall < startWall || game < startGame ||
-                audio < startAudio)
+            const double delta = wall - startWall;
+            const bool validWall = std::isfinite(delta) && delta >= 0 && std::isfinite(wallMs + delta);
+            const bool validGame =
+                game >= startGame && game - startGame <= std::numeric_limits<uint64_t>::max() - gameMs;
+            const bool validAudio =
+                audio >= startAudio && audio - startAudio <= std::numeric_limits<uint64_t>::max() - audioFrames;
+            if (!validWall || !validGame || !validAudio)
                 ++invalidIntervals;
-            if (std::isfinite(wall) && std::isfinite(startWall) && wall >= startWall)
-                wallMs += wall - startWall;
-            gameMs += game >= startGame ? game - startGame : 0;
-            audioFrames += audio >= startAudio ? audio - startAudio : 0;
+            if (validWall)
+                wallMs += delta;
+            if (validGame)
+                gameMs += game - startGame;
+            if (validAudio)
+                audioFrames += audio - startAudio;
         }
     }
 };
@@ -163,7 +171,10 @@ struct FrameHistory {
     }
 
     /** Average presentation rate over accepted intervals. */
-    double fps() const { return sum > 0 ? 1000.0 * double(count) / sum : 0; }
+    double fps() const {
+        const double rate = sum > 0 ? 1000.0 * double(count) / sum : 0;
+        return std::isfinite(rate) ? rate : 0;
+    }
 };
 
 /** Validate one complete report envelope, not the meaning of its measurements. */

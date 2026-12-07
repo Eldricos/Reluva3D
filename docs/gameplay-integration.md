@@ -1900,3 +1900,9 @@ settings, steps, expected outcome, observed outcome, status and evidence.
 A blocked case must name the missing prerequisite; a failure must include
 reproduction steps. Never attach credentials or private save contents.
 Retain the green baseline until a reproducible defect warrants a correction.
+
+Diagnostic arithmetic now rejects overflowing pause deltas and totals while
+retaining independent valid measurements. Frame rate reporting returns zero
+when a positive interval produces a nonrepresentable rate. Regression cases
+exercise finite extremes and counter wrap prevention; ordinary runtime
+certification remains outstanding.

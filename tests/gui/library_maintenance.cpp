@@ -98,6 +98,14 @@ void testFrameHistory(const fs::path &) {
         history.observe(20);
     CHECK(history.count == 1000 && history.fps() == 50);
     CHECK(history.minimum == 20 && history.maximum == 20);
+    history = {};
+    history.observe(std::numeric_limits<double>::max());
+    history.observe(std::numeric_limits<double>::max());
+    CHECK(history.count == 1 && history.rejected == 1);
+    CHECK(std::isfinite(history.sum) && std::isfinite(history.fps()));
+    history = {};
+    history.observe(std::numeric_limits<double>::min());
+    CHECK(history.fps() == 0);
 }
 
 void testDiagnosticHistory(const fs::path &) {
@@ -163,6 +171,20 @@ void testDiagnosticHistory(const fs::path &) {
     CHECK(pause.requests == 100 && pause.completed == 100 && !pause.pending);
     CHECK(pause.wallMs == 5000 && pause.gameMs == 0 && pause.audioFrames == 0);
     CHECK(pause.invalidIntervals == 0);
+    pause = {};
+    const auto largest = std::numeric_limits<uint64_t>::max();
+    const auto largestWall = std::numeric_limits<double>::max();
+    pause.observe(true, -largestWall, 0, 0);
+    pause.observe(false, largestWall, largest, largest);
+    CHECK(pause.invalidIntervals == 1 && pause.wallMs == 0);
+    CHECK(pause.gameMs == largest && pause.audioFrames == largest);
+    pause.observe(true, 0, 0, 0);
+    pause.observe(false, largestWall, 1, 1);
+    CHECK(pause.invalidIntervals == 2 && pause.wallMs == largestWall);
+    CHECK(pause.gameMs == largest && pause.audioFrames == largest);
+    pause.observe(true, 0, 0, 0);
+    pause.observe(false, largestWall, 0, 0);
+    CHECK(pause.invalidIntervals == 3 && pause.wallMs == largestWall);
     CHECK(testbed::intervalBucket(0) == 0);
     CHECK(testbed::intervalBucket(7.999) == 0);
     CHECK(testbed::intervalBucket(8) == 1);
