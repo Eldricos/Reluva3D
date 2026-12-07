@@ -26,6 +26,7 @@ Error Config::load(const std::filesystem::path &path) {
     if (!std::filesystem::exists(status)) {
         _path = path;
         _sections.clear();
+        _bindingSyncOutcomes.clear();
         return Error::success();
     }
     if (!std::filesystem::is_regular_file(status))
@@ -53,6 +54,18 @@ Error Config::load(const std::filesystem::path &path) {
     }
     if (in.bad())
         return Error::fail("Error reading " + path.string());
+    if (_path != path)
+        _bindingSyncOutcomes.clear();
+    else {
+        for (auto it = _bindingSyncOutcomes.begin(); it != _bindingSyncOutcomes.end();) {
+            const auto oldTarget = _sections.find(it->first);
+            const auto newTarget = sections.find(it->first);
+            if (oldTarget == _sections.end() || newTarget == sections.end() || oldTarget->second != newTarget->second)
+                it = _bindingSyncOutcomes.erase(it);
+            else
+                ++it;
+        }
+    }
     _path = path;
     _sections = std::move(sections);
     return Error::success();
@@ -133,6 +146,7 @@ bool Config::hasSection(const std::string &section) const {
 
 void Config::removeSection(const std::string &section) {
     _sections.erase(section);
+    _bindingSyncOutcomes.erase(section);
 }
 
 std::map<std::string, std::string> Config::values(const std::string &section) const {
