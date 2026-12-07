@@ -158,7 +158,15 @@ first dilithium moon:
 - **Where a ship comes out:** at the builder's `buildHardpoint` (the
   definitions' `build`, `hp01` without), and it goes to twice the
   builder's radius on past it, along the node's axis (0x45ba30); a
-  mining station's freighter at its `dock`.
+  mining station's freighter at its `dock`. Every ship a builder makes
+  goes to that one point, which the rally point moves (0x425b38), by an
+  order of its own, 0x27 (0x54d681). Under that order a ship within 100
+  of the point past its own radius, below half its top speed, and with
+  every way round the others scoring under nothing, is stopped where it
+  is (0x42daad): so each stops short of those already there, rather
+  than coming to rest on the last *(from the code)*. Without it,
+  Reluva's Gray Eminence stacked 22 Birds of Prey on one point, where
+  each shell of two Raptors' artillery caught them all at its middle.
 
 ## In Reluva
 

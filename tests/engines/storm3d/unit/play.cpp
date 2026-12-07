@@ -1181,6 +1181,16 @@ void testAvoidance() {
     toward.speed = 50;
     const reluva::gfx::Vec3 round = Movement::avoid(toward, {0, 0, 0}, 20, 5, ahead, station);
     CHECK(round[1] == 0 && round[0] != 0);
+    // Coming slowly to rest on a ship standing where it's going: every way
+    // is bad, and the way chosen is shortened to 0.75, which a ship just
+    // built takes as its cue to stop there.
+    std::vector<Movement::Neighbour> resting(1);
+    resting[0].middle = {0, 0, 40};
+    resting[0].radius = 20;
+    Movement::Ship arriving;
+    arriving.speed = 10;
+    const reluva::gfx::Vec3 blocked = Movement::avoid(arriving, {0, 0, 0}, 20, 5, ahead, resting);
+    CHECK(std::abs(std::hypot(blocked[0], blocked[1], blocked[2]) - 0.75f) < 1e-4f);
 
     const auto way = Movement::routeAround({0, 0, 0}, {0, 0, 1000}, {{{10, 0, 300}, 50}, {{-10, 0, 700}, 50}}, 10);
     CHECK(way.size() == 2 && way[0][2] < way[1][2]);

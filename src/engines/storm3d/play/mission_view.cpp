@@ -4722,6 +4722,19 @@ void MissionView::draw(uint64_t millis) {
         const gfx::Vec3 steer = _avoiding ? Movement::avoid(_ships[i], _scene.units()[i].middle(),
                                                             ringHalfOf(_scene.units()[i]), avoidanceClass, want, others)
                                           : want;
+        // One just built, slowed within 100 of its point past its own
+        // radius and with no clear way, stops there, short of those already
+        // out (0x42daad): otherwise each would come to rest on the last.
+        if (leaving(i) && std::abs(_ships[i].speed) < 0.5f * physics.topSpeed) {
+            const float length = std::sqrt(steer[0] * steer[0] + steer[1] * steer[1] + steer[2] * steer[2]);
+            const gfx::Vec3 &end = *_ships[i].goal;
+            const float left =
+                std::hypot(end[0] - _ships[i].at[0], end[2] - _ships[i].at[2]) - _scene.units()[i].radius();
+            if (length > 0 && length < 0.9f && left < 100) {
+                _ships[i].goal.reset();
+                _ships[i].route.clear();
+            }
+        }
         for (int s = 0; s < steps; ++s)
             Movement::step(_ships[i], physics, seconds / steps, &steer);
         // Up or down only as the way chosen climbs or dives: towards the
