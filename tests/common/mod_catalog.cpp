@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/mod_catalog.h"
+#include "common/content_profile.h"
 #include "common/content_mount.h"
 #include "common/content_path_checks.h"
 #include "tests/support/test.h"
@@ -256,6 +257,34 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK((proposal.order == std::vector<std::string>{copyId, patchId}));
     CHECK(proposal.advice.versions.size() == 1);
     CHECK(proposal.advice.softConflicts.size() == 1);
+    EffectiveGameCompatibility effective{"test", "game", {"release", "standard", "en", {}}, {}};
+    RegisteredGroupReview review;
+    CHECK(!prepareRegisteredGroupReview(effective, rows, {patchId, copyId}, review));
+    CHECK(!acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {copyId, patchId}, review));
+    CHECK(acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {patchId, copyId}, review));
+    auto altered = review;
+    altered.advice.versions.clear();
+    CHECK(acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {copyId, patchId}, altered));
+    auto changedRows = rows;
+    for (auto &row : changedRows)
+        if (row.record.id == copyId)
+            ++row.folderObject;
+    CHECK(acceptRegisteredGroupReview(effective, changedRows, {patchId, copyId}, {copyId, patchId}, review));
+    OfficialReleaseGraph graph;
+    graph.releases = {effective.release};
+    OfficialInstallationEvidence evidence{"release", "installation", {}};
+    OfficialConfigurationProposal official;
+    CHECK(!proposeOfficialConfiguration(graph, evidence, "release", official));
+    InstalledGroupReview installed;
+    CHECK(!prepareInstalledGroupReview(graph, evidence, official, effective, rows, {patchId, copyId}, installed));
+    ContentProfile profile;
+    profile.enabledMods = {copyId, patchId};
+    CHECK(!acceptInstalledGroupReview(graph, evidence, effective, rows, profile, installed));
+    auto stale = evidence;
+    stale.installationToken = "changed";
+    CHECK(acceptInstalledGroupReview(graph, stale, effective, rows, profile, installed));
+    profile.enabledMods = {patchId, copyId};
+    CHECK(acceptInstalledGroupReview(graph, evidence, effective, rows, profile, installed));
     const auto blocked = resolveRegisteredModGroup(rows, {patchId}, "test", "game");
     CHECK(blocked.state == RegisteredResolutionState::kBlocked);
     CHECK(!blocked.diagnostic.empty());

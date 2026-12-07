@@ -3071,3 +3071,13 @@ game metadata. Acceptance recomputes evidence and rejects changed order,
 altered diagnostics and mandatory compatibility failures. Empty-group and
 tampered-review regression cases added; populated group fixtures and launch
 authorization remain pending. Observation equality is not byte integrity.
+
+### R3.4 combined official and registered review scope
+
+Added InstalledGroupReview to bind official installation proposal and exact
+registered group evidence. Acceptance requires matching official choice,
+effective release and explicit proposed mod order. Native alternatives are
+refused at this boundary pending independent R3.5 authorization. Populated
+registered fixtures exercise version and soft conflict acceptance, changed
+folder identity, altered diagnostics, stale official evidence and order
+refusal. No mounting authority is granted. CI queue remains outstanding.

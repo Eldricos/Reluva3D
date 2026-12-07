@@ -1819,6 +1819,40 @@ Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
     return Error::success();
 }
 
+Error prepareInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                  const OfficialConfigurationProposal &official,
+                                  const EffectiveGameCompatibility &effective,
+                                  const std::vector<RegisteredModObservation> &observations,
+                                  const std::vector<std::string> &selected, InstalledGroupReview &out) {
+    if (Error e = recheckOfficialConfiguration(graph, current, official))
+        return e;
+    if (effective.release != official.configuration.release)
+        return Error::fail("Effective game differs from official proposal");
+    InstalledGroupReview next;
+    next.official = official;
+    if (Error e = prepareRegisteredGroupReview(effective, observations, selected, next.group))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                 const EffectiveGameCompatibility &effective,
+                                 const std::vector<RegisteredModObservation> &observations,
+                                 const ContentProfile &profile, const InstalledGroupReview &accepted) {
+    if (Error e = validateOfficialConfigurationChoice(graph, current, accepted.official, profile))
+        return e;
+    if (effective.release != accepted.official.configuration.release)
+        return Error::fail("Effective game differs from official proposal");
+    if (!profile.nativeMod.empty())
+        return Error::fail("Native selection requires independent authorization");
+    for (const auto &mod : accepted.group.catalog)
+        if (mod.kind == ContentKind::kNativeMod)
+            return Error::fail("Native alternatives require independent authorization");
+    return acceptRegisteredGroupReview(effective, observations, accepted.group.requestedOrder, profile.enabledMods,
+                                       accepted.group);
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {

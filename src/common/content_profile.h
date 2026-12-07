@@ -463,6 +463,23 @@ Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
                                   const std::vector<std::string> &acceptedOrder,
                                   const RegisteredGroupReview &accepted);
 
+/** Bind a group review to the exact official installation proposal. */
+struct InstalledGroupReview {
+    OfficialConfigurationProposal official;
+    RegisteredGroupReview group;
+};
+
+Error prepareInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                  const OfficialConfigurationProposal &official,
+                                  const EffectiveGameCompatibility &effective,
+                                  const std::vector<RegisteredModObservation> &observations,
+                                  const std::vector<std::string> &selected, InstalledGroupReview &out);
+
+Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                 const EffectiveGameCompatibility &effective,
+                                 const std::vector<RegisteredModObservation> &observations,
+                                 const ContentProfile &profile, const InstalledGroupReview &accepted);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:
