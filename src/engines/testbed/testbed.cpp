@@ -284,7 +284,8 @@ private:
             "Testbed: pause_requests=%u completed=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\n",
             _pause.requests, _pause.completed, _pause.wallMs, static_cast<unsigned long long>(_pause.gameMs),
             static_cast<unsigned long long>(_pause.audioFrames), int(_pause.pending));
-        append("Testbed: clock_regressions=%u pause_invalid_intervals=%u\n", _clockRegressions, _pause.invalidIntervals);
+        append("Testbed: clock_regressions=%u pause_invalid_intervals=%u\n", _clockRegressions,
+               _pause.invalidIntervals);
         for (int player = 0; player < 2; ++player) {
             for (int role = 0; role < 3; ++role) {
                 const auto &history = _controllers[player][role];

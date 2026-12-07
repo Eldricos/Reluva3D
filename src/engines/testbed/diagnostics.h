@@ -113,7 +113,8 @@ inline int intervalBucket(double ms) {
 }
 
 /** Held-input observations; reset counters without forgetting held controls. */
-template <typename Key> struct HeldHistory {
+template<typename Key>
+struct HeldHistory {
     std::set<Key> held;
     unsigned downs = 0;
     unsigned ups = 0;

@@ -596,8 +596,16 @@ void testUpdateSchedule(const fs::path &tmp) {
 class MockDiscord final : public discord::SessionTransport {
 public:
     enum class Mode {
-        kNormal, kReject, kDisconnect, kInvalidReady, kNoClear, kWriteFailure,
-        kActiveDisconnect, kClearReject, kClearWriteFailure, kStopBeforeAck
+        kNormal,
+        kReject,
+        kDisconnect,
+        kInvalidReady,
+        kNoClear,
+        kWriteFailure,
+        kActiveDisconnect,
+        kClearReject,
+        kClearWriteFailure,
+        kStopBeforeAck
     };
     MockDiscord(std::atomic<bool> &stop, std::atomic<discord::Status> &state, Mode mode)
         : _stop(stop), _state(state), _mode(mode) {}
@@ -635,7 +643,8 @@ public:
             if (_mode == Mode::kNoClear)
                 _closed = true;
             else
-                _incoming.emplace_back(1, ack + (_mode == Mode::kClearReject ? ",\"evt\":\"ERROR\"}" : ",\"evt\":null}"));
+                _incoming.emplace_back(1,
+                                       ack + (_mode == Mode::kClearReject ? ",\"evt\":\"ERROR\"}" : ",\"evt\":null}"));
             return true;
         }
         ++activities;
@@ -697,10 +706,10 @@ void testDiscordSession() {
          {std::pair{Mode::kActiveDisconnect, Status::kUnavailable},
           std::pair{Mode::kClearReject, Status::kClearUnconfirmed},
           std::pair{Mode::kClearWriteFailure, Status::kClearUnconfirmed},
-          std::pair{Mode::kStopBeforeAck, Status::kEnded},
-          std::pair{Mode::kNormal, Status::kEnded}, std::pair{Mode::kReject, Status::kRejected},
-          std::pair{Mode::kDisconnect, Status::kUnavailable}, std::pair{Mode::kInvalidReady, Status::kUnavailable},
-          std::pair{Mode::kNoClear, Status::kClearUnconfirmed}, std::pair{Mode::kWriteFailure, Status::kUnavailable}}) {
+          std::pair{Mode::kStopBeforeAck, Status::kEnded}, std::pair{Mode::kNormal, Status::kEnded},
+          std::pair{Mode::kReject, Status::kRejected}, std::pair{Mode::kDisconnect, Status::kUnavailable},
+          std::pair{Mode::kInvalidReady, Status::kUnavailable}, std::pair{Mode::kNoClear, Status::kClearUnconfirmed},
+          std::pair{Mode::kWriteFailure, Status::kUnavailable}}) {
         std::atomic<bool> stop{false};
         std::atomic<Status> state{Status::kIdle};
         MockDiscord mock(stop, state, mode);
