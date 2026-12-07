@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "common/input_actions.h"
 
 #include <filesystem>
 #include <map>
@@ -72,6 +73,9 @@ public:
         const auto it = _bindingSyncOutcomes.find(target);
         return it == _bindingSyncOutcomes.end() ? std::string() : it->second;
     }
+
+    /** Reviewed conflicts and pending choices are process-local, like outcomes. */
+    std::map<std::string, input::BindingConflictResolution> bindingConflictReviews;
 
 private:
     std::map<std::string, std::string> _bindingSyncOutcomes;
