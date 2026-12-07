@@ -176,6 +176,7 @@ struct BindingConflictResolution {
     BindingSnapshot launcher;
     BindingSnapshot native;
     std::map<std::string, BindingSyncAuthority> choices;
+    bool confirmed = false;
 };
 
 /** Reject stale, incomplete or non-divergent choices without modifying the comparison baseline. */
