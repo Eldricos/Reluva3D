@@ -999,6 +999,20 @@ apart the match goes through (`RequestShips`, `SendMatchedMission`,
 `StartGame`), both ships in the mission *(seen, not traced)*. A player
 clicking as fast would see the same *(inferred)*.
 
+After a mission forfeited from its Esc menu the same race comes
+without moving fast *(seen, not traced)*. Within 3,000 frames of DONE
+the server pushed one match's list (`PushMissionListToMainPlayer`), and
+about 500 frames later a second match, which had pushed nothing,
+ended. A match tells the player when it ends (0x552e69), and the player
+handles that as a new list arriving: the list it holds is turned down
+(its choice, -1, sent by 0x5c618d) *(from the code)*. That ended the
+first match too, and ACCEPT, clicked 1,500 frames after MISSIONS, found
+no match; it went on so for each list after. MISSIONS and ACCEPT
+clicked within 300 frames of a push went through, the briefing shown;
+so did loading the auto-save made after the forfeit. The second match
+is the game's own server's, run in the hosted program, not the host's;
+why the forfeit leaves two going isn't known.
+
 
 Another empire's campaign, Klingon vs the ISC (the fifth on New
 Campaign's list): the Klingon map and interface in red, the IKV Fury, a
@@ -1431,3 +1445,6 @@ time isn't measured.
 
 - Whether the game also asks for other files no install has, besides
   `uibitmaps.zip` and `uq3.txt` ([answered](#questions-answered)).
+- Why a mission forfeited from its Esc menu leaves the server two
+  mission matches for the player at once, so that each match's end
+  turns the other's list down (see [Its missions](#its-missions)).
