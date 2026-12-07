@@ -241,6 +241,19 @@ measurement could be off, and why.
   put down there. Reluva had walked him to the map's corner, the
   polygon having no place of its own
   ([maps.md](../systems/maps.md)). *seen*
+- Mission 14's pod scans: the medical tricorder on a pod's base,
+  "Scanning initiated..." (the Doctor's first line, Scan Pods 1) at 3:51
+  on the footage's clock, after Thatcher was walked over; the objectives
+  panel at the end has all four pods scanned. Each pod's relay steps the
+  master series once, then says "This pod has been scanned and has no
+  new information." on any scan after, as Reluva does. *seen*
+- Mission 14's "new cloaking mines": Data's line comes on the fourth
+  Romulan getting up from a stun or retreating, 4 seconds after, and the
+  hidden mines and their scanners 10 seconds after that; in the footage
+  it never comes, the dialogs being only the opening's, the array's and
+  the end's. In Reluva a Romulan getting up sets the series' first step
+  going (a hidden Romulan let loose, the series shut for 20 seconds).
+  *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
