@@ -193,6 +193,17 @@ strip of one (`0x4913c0`):
   the first if it's `On Ground`, else the second (`0x54ed6f`). `On
   Ground` is 1 unless the map says 0 (`0x54e6c8`); 2,020 of the maps'
   2,683 polygons say 0.
+- **The ground's polygons among the ground's pictures:** a polygon on
+  the ground is keyed as a standing one is (below, `0x54e950`) and goes
+  into the first list with the strips drawn on the ground, so one whose
+  foot sorts after such a strip covers it. Mission 14's 18 mine scanners
+  are carpets (`Akira Ship/Living Quarters/carpet`), each under a
+  textured polygon of paving or grass whose foot is lower: hidden,
+  though they're `Visible` and scanned, and none shows in the footage.
+  Mission 16's "Fake Rug" description spots and Mission 18's "fake door
+  entry" gratings lie under theirs so too. Reluva draws the ground's
+  polygons first and then, over each strip on the ground, those that
+  come after it again, where the strip was drawn.
 - **A polygon drawn standing** (not `On Ground`) has a key of its
   bounds' foot plus its `YSort`, times 8, and its bounds' left across
   (`0x54e9a3`); the bounds are its corners' rounded to whole pixels

@@ -233,6 +233,7 @@ struct ModelLook {
     int size = 4;
     int sortingY = 0;
     int sequenceSortingY = 0;
+    bool onGround = false; // its first sequence's Render On Ground
     std::vector<std::pair<int, int>> cuts;
     float bounceFactor = 0.0f;
     float minBounce = 0.0f;
@@ -306,7 +307,8 @@ inline std::vector<uint8_t> modelFile(const std::string &name, int rotations, in
         w.u8(1).str(piece ? piece->name : look.sequence).u8(0);
         w.object(30575.0f);
         sequenceProperties(w, count, 10.0f);
-        w.i32(rotations).i32(0).i32(0).u8(0).u8(0).u8(0).u8(piece && piece->editorOnly ? 1 : 0).u8(0);
+        w.i32(rotations).i32(0).i32(0).u8(!piece && look.onGround ? 1 : 0).u8(0).u8(0);
+        w.u8(piece && piece->editorOnly ? 1 : 0).u8(0);
         w.i32(k < look.pieces.size() ? int32_t(k + 1) : -1).f32(0.0f).f32(6.2831855f);
         w.i32(piece ? piece->sortingY : look.sequenceSortingY);
         w.i32(piece ? 0 : int32_t(look.cuts.size()));

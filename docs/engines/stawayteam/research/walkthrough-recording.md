@@ -219,6 +219,22 @@ measurement could be off, and why.
   the three rescues ticked; in Reluva, run with the nodes counted, the
   same 3 seconds and panel, the rescues not done there failed with the
   hidden Protects, as the win check fails what's still to do. *seen*
+- Mission 14's opening and end: the second line at 16.4 seconds and the
+  third at 26.4 in Reluva, 15.5 to 16.5 and 25.5 to 26.5 in the footage;
+  the banter at 45.7, the footage's at 46.5. Of the map's win: the Main
+  Remote Panel's "false information" line 2 seconds after it (2803.0 in
+  the footage), the team beamed out 3 seconds after that (2806.5) and the
+  objectives panel ("Explosives have been set, the disinformation has
+  been planted and the fake distress message is in place. Mission
+  completed.") 2 more after (2808.5, paused); Reluva's are 5 and 7
+  seconds after the win. *seen*
+- Mission 14's communications array: hacked with Computer Systems, its
+  lights green a second after the officer gets there, the dish open at 3
+  and "The fake signal has been implanted successfully." at 5 (the line
+  at 17:20 on the footage's clock), as in Reluva. The array's courtyard
+  shows no carpets in the footage; Reluva had drawn two, the mine
+  scanners, over the paving that hides them
+  ([maps.md](../systems/maps.md#the-drawing-order)). *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

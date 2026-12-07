@@ -18,6 +18,7 @@
 #include <climits>
 #include <cmath>
 #include <cstring>
+#include <optional>
 #include <utility>
 
 namespace reluva::stawayteam {
@@ -2263,8 +2264,100 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
             return a.ground;
         return a.key != b.key ? a.key < b.key : across(a) < across(b);
     });
+    // The ground's polygons share the first list with the sequences on
+    // the ground, keyed as a standing one is (0x54e9a3, 0x54ed6f): one
+    // after such a picture covers it. Mission 14's mine scanners, carpets
+    // under the paving, are hidden so. The polygons are drawn into the
+    // ground beforehand, so those that come after are drawn again over
+    // what the picture changed.
+    struct Cover {
+        int x = 0; // on the view
+        int y = 0;
+        int w = 0;
+        int h = 0;
+        std::vector<uint8_t> before;
+        std::vector<size_t> polygons; // in their order
+    };
+    std::optional<Cover> cover;
+    const auto coverOf = [&](const Piece &piece) -> std::optional<Cover> {
+        const Look &look = piece.look;
+        const Animation::Picture *picture = look.body ? look.body->frame(look.frame, look.direction) : nullptr;
+        const int cellsX = std::max(0, _map.ground.width - 1);
+        if (!picture || cellsX == 0)
+            return std::nullopt;
+        int x = look.x;
+        int y = look.y;
+        if (look.body->shadow) {
+            x -= int(std::lround(float(look.lift) * kShadowSlantX));
+            y -= int(std::lround(float(look.lift) * 0.5f));
+        }
+        const int x0 = std::max({0, x - picture->originX, piece.clipLeft});
+        const int x1 = std::min({viewW, x - picture->originX + picture->image.w, piece.clipRight});
+        const int y0 = std::max(0, y - picture->originY);
+        const int y1 = std::min(viewH, y - picture->originY + picture->image.h);
+        if (x0 >= x1 || y0 >= y1)
+            return std::nullopt;
+        struct Later {
+            float key;
+            int across;
+            size_t part;
+        };
+        std::vector<Later> later;
+        const int cellsY = int(_cellPolygons.size()) / cellsX;
+        for (int cy = std::max(0, (top + y0) / kCell); cy <= std::min(cellsY - 1, (top + y1) / kCell); ++cy)
+            for (int cx = std::max(0, (left + x0) / kCell); cx <= std::min(cellsX - 1, (left + x1) / kCell); ++cx)
+                for (size_t i : _cellPolygons[size_t(cy) * size_t(cellsX) + size_t(cx)]) {
+                    if (std::any_of(later.begin(), later.end(), [&](const Later &l) { return l.part == i; }))
+                        continue;
+                    const MapPart &p = _map.parts[i];
+                    float px0 = p.polygon[0].first;
+                    float py1 = p.polygon[0].second;
+                    for (const auto &[px, py] : p.polygon) {
+                        px0 = std::min(px0, px);
+                        py1 = std::max(py1, py);
+                    }
+                    const float key = float((std::lround(py1) + p.ySort) * 8);
+                    const int across = int(std::lround(px0)) - left;
+                    if (key > piece.key || (key == piece.key && across > look.x))
+                        later.push_back({key, across, i});
+                }
+        if (later.empty())
+            return std::nullopt;
+        std::stable_sort(later.begin(), later.end(), [](const Later &a, const Later &b) {
+            return a.key != b.key ? a.key < b.key : a.across < b.across;
+        });
+        Cover c{x0, y0, x1 - x0, y1 - y0, {}, {}};
+        for (const Later &l : later)
+            c.polygons.push_back(l.part);
+        c.before.resize(size_t(c.w) * size_t(c.h) * 4);
+        for (int row = 0; row < c.h; ++row)
+            std::memcpy(&c.before[size_t(row) * size_t(c.w) * 4], view.row(c.y + row) + c.x * 4, size_t(c.w) * 4);
+        return c;
+    };
+    const auto covered = [&] {
+        if (!cover)
+            return;
+        const Cover &c = *cover;
+        Surface over;
+        over.create(c.w, c.h, PixelFormat::kRGBA32);
+        for (int row = 0; row < c.h; ++row)
+            std::memcpy(over.row(row), view.row(c.y + row) + c.x * 4, size_t(c.w) * 4);
+        for (size_t i : c.polygons)
+            drawPolygon([&](int row) { return over.row(row); }, c.w, c.h, left + c.x, top + c.y, _map.parts[i]);
+        for (int row = 0; row < c.h; ++row) {
+            uint8_t *to = view.row(c.y + row) + c.x * 4;
+            const uint8_t *was = &c.before[size_t(row) * size_t(c.w) * 4];
+            for (int col = 0; col < c.w * 4; col += 4)
+                if (std::memcmp(to + col, was + col, 4) != 0)
+                    std::memcpy(to + col, over.row(row) + col, 4);
+        }
+        cover.reset();
+    };
     _drawn.clear();
     for (const Piece &piece : order) {
+        covered();
+        if (piece.ground && piece.part >= 0)
+            cover = coverOf(piece);
         if (piece.part == -2) {
             blitBy(view, piece.particle, piece.look.x, piece.look.y);
             continue;
@@ -2334,6 +2427,7 @@ void MapScreen::draw(Surface &screen, uint64_t now) {
             drawn(underWarp(head.frame(look.frame, look.direction), effect, amount), x, y);
         }
     }
+    covered();
     drawVision(view, left, top);
     drawNoises(view, left, top);
     // The grenades thrown, flying or lying.

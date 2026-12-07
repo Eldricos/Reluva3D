@@ -754,6 +754,58 @@ void testStandingPolygons() {
     }
 }
 
+void testGroundPolygonsOverGroundModels() {
+    // A red polygon on the ground, its foot at 130, and a blue carpet
+    // drawn on the ground standing at 100: in one list, by the same keys
+    // (0x54e9a3, 0x54ed6f), the polygon covers it; with a YSort of -60,
+    // its foot's taken as 70 and the carpet's over it.
+    const auto zax = [](int ySort) {
+        std::string rows;
+        for (int r = 0; r < 9; ++r)
+            rows += "\t\tElevations Row " + std::to_string(r) + "=" + std::string(18, '0') + "\n\t\tSeeds Row " +
+                    std::to_string(r) + "=" + std::string(18, '0') + "\n";
+        return "CLayerSaveData\n{\n\tWidth=513\n\tHeight=513\n\tView Position=100.000000,100.000000\n"
+               "\tTree List=CSortList2D\n\t{\n"
+               "\t\tLevel Part=CEntityBase\n\t\t{\n\t\t\tVisible=1\n\t\t\tModel=Things/Carpet\n"
+               "\t\t\tPosition X=100\n\t\t\tPosition Y=100\n\t\t}\n"
+               "\t\tLevel Part=CRenderablePolygon\n\t\t{\n\t\t\tVisible=1\n\t\t\tActive=1\n"
+               "\t\t\tPolygon=20, 40, 180, 40, 180, 130, 20, 130, 20, 40\n\t\t\tOn Ground=1\n"
+               "\t\t\tRender Type=Textured\n\t\t\tStatic Texture=Red\n\t\t\tYSort=" +
+               std::to_string(ySort) +
+               "\n\t\t}\n\t}\n"
+               "\tPlasma Ground=CPlasmaTileMap\n\t{\n\t\tBlending=1\n\t\tNum Textures=1\n\t\tTexture 0=None\n" +
+               rows + "\t}\n}\n";
+    };
+    for (int ySort : {0, -60}) {
+        MemoryArchive data;
+        const std::string text = zax(ySort);
+        data.files["Levels/Test.zax"] = std::vector<uint8_t>(text.begin(), text.end());
+        data.files["Cache/Textures/Red.frm16"] = solidFrame(4, 4, 0xf800);
+        ModelLook carpet;
+        carpet.colour = 0x001f;
+        carpet.size = 40;
+        carpet.onGround = true;
+        data.files["Cache/Models/Things/Carpet.mdl16"] = modelFile("Carpet", 1, 1, 0.0f, {}, 0.0f, false, 0.0f, carpet);
+        GameMap map;
+        CHECK(!loadMap(data, "Levels/Test.zax", map));
+        CHECK(map.parts[1].onGround && map.ground.width == 9);
+        TextObject rules;
+        CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                              "\t\tScreen Size=200,200\n\t}\n}\n",
+                              rules));
+        GameOptions options;
+        MapScreen screen(data, rules, map, options, 0);
+        Surface surface;
+        surface.create(200, 200, PixelFormat::kRGBA32);
+        screen.draw(surface, 0);
+        const uint8_t *carpetMiddle = surface.row(90) + 100 * 4;
+        CHECK((carpetMiddle[2] > 200) == (ySort != 0));
+        CHECK((carpetMiddle[0] > 200) == (ySort == 0));
+        // The polygon beside the carpet, and the ground below it, as before.
+        CHECK(surface.row(120)[40 * 4] > 200 && surface.row(150)[40 * 4] == 0);
+    }
+}
+
 void testCommands() {
     // The player's input goes as commands (0x482ca0): to a sink when one
     // takes them, applied otherwise; a Move click on an officer chooses
@@ -5959,6 +6011,8 @@ static const reluva::test::Suite
                {"drawing order", [](const std::filesystem::path &) { testDrawingOrder(); }},
                {"chained sequences", [](const std::filesystem::path &) { testChainedSequences(); }},
                {"standing polygons", [](const std::filesystem::path &) { testStandingPolygons(); }},
+               {"ground polygons over ground models",
+                [](const std::filesystem::path &) { testGroundPolygonsOverGroundModels(); }},
                {"choosing", [](const std::filesystem::path &) { testChoosing(); }},
                {"occupant", [](const std::filesystem::path &) { testOccupant(); }},
                {"search order", [](const std::filesystem::path &) { testSearchOrder(); }},
