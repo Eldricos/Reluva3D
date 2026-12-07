@@ -134,3 +134,15 @@ request whose consumption cannot be saved may still remain on disk for a
 later process; review this with external-file and recovery safety. Next:
 inspect native config load/save paths and prevent external edits being
 silently overwritten, including destructor saves. Package A remains open.
+
+### Batch A7: native file change protection
+
+Commits `e9c91bba`, `04fe528c` and `0b915711` retain exact native config
+bytes and existence at load, reject changed/unreadable/nonregular files
+before staging and immediately before replacement, refresh the snapshot on
+successful save, and isolate first mod-local writes from inherited settings.
+All callers of saveConfig, including destructor saves, use the guard.
+This is optimistic detection, not an interprocess lock or atomic compare
+and replace; a race remains between final comparison and rename. Launcher
+INI external edits and persistent request recovery remain open. Next add
+file-level regression fixtures and check CI/build/style before acceptance.
