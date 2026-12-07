@@ -286,3 +286,12 @@ original file absence. Fixtures cover rollback after first creation and
 existing-file replacement. B5 CI 47936737274 queued at inspection. No live
 AGE enrollment; coordinator failure injection, runtime mapping and compiled
 acceptance remain open. Optimistic file checks are not interprocess locks.
+
+### Batch B7: driving catalogue mapping
+
+Expose RaceScreen::nativeBindingControls from the existing kDriveActions
+catalogue and shared bindingKey helper. Fixture checks coverage, unique
+native ownership, representative mappings and exclusion of native-only
+controls. Mapping is not enrollment: opaque keyboard slots remain filtered
+by the adapter, and runtime controller fallback and coordinator lifecycle
+must be resolved before enabling sync. Build and CI unverified.

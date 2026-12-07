@@ -200,6 +200,8 @@ public:
     ~RaceScreen() override;
     /** Driving actions exposed to the launcher; absent overrides retain native controls. */
     static std::vector<input::Action> inputActions();
+    /** Stable native control mapping derived from the same driving action catalogue. */
+    static std::map<std::string, Control> nativeBindingControls();
     /** Configure per-target driving overrides before activating the race screen. */
     void configureInput(const std::map<std::string, std::string> &settings);
     /** "Race". */

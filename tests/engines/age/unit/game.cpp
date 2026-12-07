@@ -10,6 +10,7 @@
 #include "engines/age/filesystem.h"
 #include "engines/age/formats/lang.h"
 #include "engines/age/ui/game_menus.h"
+#include "engines/age/ui/screen.h"
 #include "tests/engines/age/support.h"
 #include "tests/support/zip_writer.h"
 
@@ -332,6 +333,23 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:UpArrow"}},
                                              {Control::kBrakes, {"key:DownArrow"}}}));
     CHECK(batch.keys == original);
+
+    const auto catalogue = RaceScreen::inputActions();
+    const auto mapping = RaceScreen::nativeBindingControls();
+    CHECK(mapping.size() == catalogue.size());
+    std::set<Control> mapped;
+    for (const auto &action : catalogue) {
+        const auto it = mapping.find(input::bindingKey(action));
+        CHECK(it != mapping.end());
+        if (it != mapping.end())
+            CHECK(mapped.insert(it->second).second);
+    }
+    CHECK(mapping.at("binding.driving.accelerator") == Control::kThrottle);
+    CHECK(mapping.at("binding.driving.brake") == Control::kBrakes);
+    CHECK(mapping.at("binding.driving.horn") == Control::kHorn);
+    CHECK(!mapped.count(Control::kFullScreenMap));
+    CHECK(!mapped.count(Control::kCdPlay));
+    CHECK(!mapped.count(Control::kChat));
 
     const auto adapterFolder = tmp / "binding-adapter";
     GameOptions persisted;

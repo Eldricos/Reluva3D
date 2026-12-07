@@ -143,6 +143,14 @@ std::vector<input::Action> RaceScreen::inputActions() {
     return actions;
 }
 
+std::map<std::string, Control> RaceScreen::nativeBindingControls() {
+    std::map<std::string, Control> controls;
+    const auto actions = inputActions();
+    for (size_t i = 0; i < actions.size(); ++i)
+        controls.emplace(input::bindingKey(actions[i]), kDriveActions[i].control);
+    return controls;
+}
+
 void RaceScreen::configureInput(const std::map<std::string, std::string> &settings) {
     _transmission = settings::transmissionProfile(settings, 0);
     _gearRequest = {};
