@@ -3134,3 +3134,14 @@ Tests cover native-dependent base refusal, frozen selection and transactional
 missing acceptance. Explicit per-candidate order confirmation is represented
 by submission of the complete review; UI confirmation and adapter integrity
 remain required. Multi-native switch fixtures and CI verification remain.
+
+### R3.5 formatting recovery checkpoint
+
+CI 47871527315 on b11f6e7 passed Windows build/tests, Linux Vulkan,
+all standalone engine jobs, documentation and engine template/list checks.
+Code style failed on formatting only (three files); clang-tidy reported zero
+findings. macOS and commit checks were skipped. Formatting workflow
+47878521406 succeeded and published f191695. CI 47878521378 tested the
+pre-formatting trigger 82f1dc3, not the corrected head. This documentation
+checkpoint requests normal CI against the formatted sources; R3 remains
+open pending verification and residual authorization hardening.
