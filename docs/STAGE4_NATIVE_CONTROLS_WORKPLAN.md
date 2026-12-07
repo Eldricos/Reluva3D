@@ -255,3 +255,14 @@ collisions against all native controls. Empty list explicitly clears both
 slots. Add fixture coverage and correct B2 fixture audio expectation after
 its successful newer save. Multi-action atomic swaps, strict file content
 validation and coordinator integration remain open. No runtime sync enabled.
+
+### Batch B4: atomic in-memory keyboard batches
+
+Validate every participating original control before clearing staged slots,
+then validate replacements against unchanged owners and other proposed
+bindings. Publish only the completed key table, allowing swaps and rejecting
+partial changes, opaque controls and collisions outside the batch. Fixtures
+cover swaps, duplicate proposals, full-map ownership and opaque controls.
+B3 CI 47936086722 queued at inspection. This is an in-memory primitive,
+not yet a persisted NativeBindingAdapter; strict content validation,
+coordinator and lifecycle integration remain outstanding.

@@ -232,6 +232,24 @@ bool replaceControlBindings(GameOptions &options, Control control, const std::ve
     return true;
 }
 
+bool replaceControlBindingBatch(GameOptions &options,
+                                const std::map<Control, std::vector<std::string>> &changes) {
+    auto staged = options;
+    // Validate all original slots before clearing any participating control.
+    for (const auto &[control, tokens] : changes) {
+        std::vector<std::string> previous;
+        if (!readControlBindings(options, control, previous) || tokens.size() > 2)
+            return false;
+        staged.keys[size_t(control)] = {};
+    }
+    // Unchanged controls retain ownership, including opaque native keys.
+    for (const auto &[control, tokens] : changes)
+        if (!replaceControlBindings(staged, control, tokens))
+            return false;
+    options.keys = staged.keys;
+    return true;
+}
+
 const std::array<Resolution, 5> &resolutions() {
     static const std::array<Resolution, 5> kR{{{640, 480}, {800, 600}, {1024, 768}, {1280, 960}, {1600, 1200}}};
     return kR;

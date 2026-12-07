@@ -15,6 +15,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -163,6 +164,10 @@ private:
 bool readControlBindings(const GameOptions &options, Control control, std::vector<std::string> &tokens);
 /** Stage a complete keyboard replacement, rejecting collisions with any other native control. */
 bool replaceControlBindings(GameOptions &options, Control control, const std::vector<std::string> &tokens);
+
+/** Validate and replace a batch together, allowing swaps without intermediate collisions. */
+bool replaceControlBindingBatch(GameOptions &options,
+                                const std::map<Control, std::vector<std::string>> &changes);
 
 /** A screen size, in pixels. */
 struct Resolution {

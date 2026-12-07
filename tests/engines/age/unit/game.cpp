@@ -313,6 +313,26 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(!readControlBindings(translated, Control::kHorn, tokens));
     CHECK(!replaceControlBindings(translated, Control::kHorn, {}));
 
+    GameOptions batch;
+    const auto original = batch.keys;
+    CHECK(replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:DownArrow"}},
+                                             {Control::kBrakes, {"key:UpArrow"}}}));
+    CHECK(batch.controlOf(key::kDown) == Control::kThrottle);
+    CHECK(batch.controlOf(key::kUp) == Control::kBrakes);
+    const auto swapped = batch.keys;
+    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:G"}},
+                                              {Control::kBrakes, {"key:G"}}}));
+    CHECK(batch.keys == swapped);
+    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:Q"}},
+                                              {Control::kBrakes, {}}}));
+    CHECK(batch.keys == swapped);
+    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {}},
+                                              {Control::kLookBack, {}}}));
+    CHECK(batch.keys == swapped);
+    CHECK(replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:UpArrow"}},
+                                             {Control::kBrakes, {"key:DownArrow"}}}));
+    CHECK(batch.keys == original);
+
     // Changed, saved and read back.
     o.music = false;
     o.effectsVolume = 0.25f;
