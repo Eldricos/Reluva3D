@@ -1805,3 +1805,23 @@ UTF-8-safe result truncation, Discord disconnect after acknowledgement, clear
 rejection/write failure and cancellation before activity acknowledgement.
 Idle IPC polling now yields briefly in all three exchange phases. These mock
 transport tests do not certify a registered Discord application or live HTTPS.
+
+### Consolidated Stage 4 verification checkpoint
+
+CI run [2894](https://github.com/Eldricos/Reluva3D/actions/runs/47727288333)
+for revision `1602032a388e02a94ce66cb6d6deb312dc8b2a40` completed with
+18 successful jobs, one failed job and two skipped jobs. Windows and Linux
+build/test jobs and all 13 standalone engine jobs passed. The style job
+reported formatting differences in `src/engines/testbed/diagnostics.h`,
+`src/engines/testbed/testbed.cpp` and `tests/gui/library_maintenance.cpp`;
+its tidy, member, comment and license checks reported no findings. The
+macOS and commit-policy jobs were skipped. This checkpoint is not a green
+CI baseline: formatting must be corrected and CI rerun before sign-off.
+
+For final acceptance, retain the revision, platform, engine/game, settings,
+fixture or device identity, expected outcome, observed outcome and evidence
+for each C01–C12 case. Record blocked cases separately from failures and
+passes. In particular, automated mock IPC, synthetic input, save fixtures
+and diagnostic histories cannot replace live service, physical controller,
+native save or gameplay checks. Keep macOS deferred until a runner returns.
+Do not enable uncertified engine capabilities merely to close the register.
