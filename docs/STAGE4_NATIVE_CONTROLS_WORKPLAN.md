@@ -110,3 +110,14 @@ unsafe proposed merges. No launcher UI or session wiring for these choices yet.
 Next: carry structured conflict snapshots to the launcher, collect choices,
 consume them once at the next eligible base-game launch, revalidate, and force
 baseline publication through the coordinator. Build/style/CI unverified.
+
+### Batch A5: per-action session and launcher integration
+
+Commits `c8973c3b`, `67e4f74a`, `b3a70d12`, `ca390a49`, `fac32237`,
+`a3775058` and `b59c625b` wire process-local reviews, individual choices,
+explicit confirmation, one-shot consumption and profile/target cleanup.
+Choices do not survive process restart. Whole-store authority supersedes
+review choices. Build/style and actual frontend lifecycle are unverified.
+Next: add integration regression coverage for confirmation and consumption,
+check actual session return/reload ownership, guard external native file
+changes and save failures, then run reference acceptance. Package A remains open.
