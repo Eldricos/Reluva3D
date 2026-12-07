@@ -26,6 +26,9 @@ struct ModInfo {
     std::string game;
     std::vector<std::string> required;
     std::vector<std::string> conflicts;
+    std::vector<std::string> optional;
+    std::vector<std::string> before;
+    std::vector<std::string> after;
     std::vector<std::string> releases; // exact effective release IDs; empty means unrestricted
     bool operator==(const ModInfo &) const = default;
 };

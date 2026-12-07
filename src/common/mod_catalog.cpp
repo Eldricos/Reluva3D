@@ -171,6 +171,12 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
         return Error::fail("Unsupported community mod type: " + type);
     if (Error e = parseIds(fields[{"dependencies", "required"}], mod.required))
         return e;
+    if (Error e = parseIds(fields[{"dependencies", "optional"}], mod.optional))
+        return e;
+    if (Error e = parseIds(fields[{"ordering", "before"}], mod.before))
+        return e;
+    if (Error e = parseIds(fields[{"ordering", "after"}], mod.after))
+        return e;
     if (Error e = parseIds(fields[{"conflicts", "mods"}], mod.conflicts))
         return e;
     return parseIds(fields[{"compatibility", "game_versions"}], mod.releases);
@@ -552,22 +558,47 @@ Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &obs
     std::vector<ModInfo> next;
     std::vector<size_t> incoming(rows.size(), 0);
     std::vector<std::vector<size_t>> dependents(rows.size());
+    std::set<std::pair<size_t, size_t>> edges;
+    const auto addEdge = [&](size_t first, size_t second) {
+        if (edges.emplace(first, second).second) {
+            dependents[first].push_back(second);
+            ++incoming[second];
+        }
+    };
     for (size_t i = 0; i < rows.size(); ++i) {
         auto mod = rows[i].observed;
-        if (!validContentIds(mod.required) || !validContentIds(mod.conflicts))
+        if (!validContentIds(mod.required) || !validContentIds(mod.conflicts) || !validContentIds(mod.optional) ||
+            !validContentIds(mod.before) || !validContentIds(mod.after))
             return Error::fail("Invalid package references: " + mod.id);
         for (auto &required : mod.required) {
             const auto it = packages.find(required);
             if (it == packages.end())
                 return Error::fail(mod.id + " requires selected package " + required);
-            dependents[it->second].push_back(i);
-            ++incoming[i];
+            addEdge(it->second, i);
             required = rows[it->second].record.id;
         }
         for (const auto &conflict : mod.conflicts)
             if (packages.count(conflict))
                 return Error::fail(mod.id + " conflicts with selected package " + conflict);
+        for (const auto &package : mod.optional) {
+            const auto it = packages.find(package);
+            if (it != packages.end())
+                addEdge(it->second, i);
+        }
+        for (const auto &package : mod.before) {
+            const auto it = packages.find(package);
+            if (it != packages.end())
+                addEdge(i, it->second);
+        }
+        for (const auto &package : mod.after) {
+            const auto it = packages.find(package);
+            if (it != packages.end())
+                addEdge(it->second, i);
+        }
         mod.conflicts.clear();
+        mod.optional.clear();
+        mod.before.clear();
+        mod.after.clear();
         next.push_back(std::move(mod));
     }
     std::set<size_t> ready;

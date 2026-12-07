@@ -2913,3 +2913,15 @@ explicit selected providers, with match/mismatch/unknown evidence and
 transactional refusal of invalid ownership or constraints. This API is
 not yet manifest-driven or integrated into launch authorization. Tests
 cover provider identity, matching, mismatch and failed evidence retention.
+
+### R3.2 optional dependencies and ordering constraints
+
+Added schema-1 ordinary fields dependencies.optional and ordering.before/after.
+Selected optional providers precede dependents; absent optional or ordering
+references do not enable content. Duplicate graph edges are coalesced;
+contradictory constraints fail transactionally. Derived group catalogs
+clear these package-only fields; the proposed order must be accepted and
+retained by the caller. Legacy resolver does not enforce these fields;
+engine adoption remains gated. CI 47741171448 failed only formatting
+(two lines in mod_catalog.cpp), with zero tidy findings. Formatting
+remains unverified locally.
