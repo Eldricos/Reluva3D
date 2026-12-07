@@ -2902,3 +2902,14 @@ No manifest syntax, version override or launch authority is introduced.
 Regression cases cover malformed constraints, unknown labels, numeric
 ordering, large components and strict/inclusive comparisons. Both prior
 CI runs were unfinished at inspection; this batch awaits CI as well.
+
+### R3.2 selected-copy version evidence
+
+CI 47725966927 and 47727321004 passed. CI 47727759974 failed only
+formatting in mod_catalog.cpp; clang-tidy had zero findings. Replaced
+the comparison expression with explicit operator dispatch. Added typed
+caller-supplied version requirements bound to declared dependencies and
+explicit selected providers, with match/mismatch/unknown evidence and
+transactional refusal of invalid ownership or constraints. This API is
+not yet manifest-driven or integrated into launch authorization. Tests
+cover provider identity, matching, mismatch and failed evidence retention.

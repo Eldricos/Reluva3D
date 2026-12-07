@@ -484,11 +484,59 @@ ModVersionMatch matchModVersion(std::string_view installed, ModVersionOperator o
         comparison = a.size() == b.size() ? (a < b ? -1 : 1) : (a.size() < b.size() ? -1 : 1);
         break;
     }
-    const bool matches = (op == ModVersionOperator::kAtLeast && comparison >= 0) ||
-                         (op == ModVersionOperator::kAtMost && comparison <= 0) ||
-                         (op == ModVersionOperator::kGreater && comparison > 0) ||
-                         (op == ModVersionOperator::kLess && comparison < 0);
+    bool matches = false;
+    switch (op) {
+    case ModVersionOperator::kAtLeast:
+        matches = comparison >= 0;
+        break;
+    case ModVersionOperator::kAtMost:
+        matches = comparison <= 0;
+        break;
+    case ModVersionOperator::kGreater:
+        matches = comparison > 0;
+        break;
+    case ModVersionOperator::kLess:
+        matches = comparison < 0;
+        break;
+    default:
+        return ModVersionMatch::kInvalidConstraint;
+    }
     return matches ? ModVersionMatch::kMatch : ModVersionMatch::kMismatch;
+}
+
+Error inspectRegisteredModVersions(const std::vector<RegisteredModObservation> &observations,
+                                   const std::vector<std::string> &selected, std::string_view game,
+                                   const std::vector<ModVersionRequirement> &requirements,
+                                   std::vector<ModVersionDiagnostic> &out) {
+    std::vector<RegisteredModObservation> rows;
+    if (Error e = selectRegisteredModCopies(observations, selected, game, rows))
+        return e;
+    if (requirements.size() > ModDiscoveryLimits{}.entries)
+        return Error::fail("Version requirement limit exceeded");
+    std::map<std::string, const RegisteredModObservation *> packages;
+    std::map<std::string, const RegisteredModObservation *> copies;
+    for (const auto &row : rows) {
+        copies.emplace(row.record.id, &row);
+        if (!row.packageId.empty())
+            packages.emplace(row.packageId, &row);
+    }
+    std::vector<ModVersionDiagnostic> next;
+    for (const auto &requirement : requirements) {
+        const auto dependent = copies.find(requirement.dependentId);
+        const auto provider = packages.find(requirement.packageId);
+        if (dependent == copies.end() || provider == packages.end())
+            return Error::fail("Version requirement references an unselected copy or package");
+        const auto &required = dependent->second->observed.required;
+        if (std::find(required.begin(), required.end(), requirement.packageId) == required.end())
+            return Error::fail("Version requirement has no declared dependency");
+        const auto &row = *provider->second;
+        const auto match = matchModVersion(row.observed.version, requirement.op, requirement.version);
+        if (match == ModVersionMatch::kInvalidConstraint)
+            return Error::fail("Invalid package version constraint");
+        next.push_back({requirement, row.record.id, row.observed.version, match});
+    }
+    out = std::move(next);
+    return Error::success();
 }
 
 Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &observations,

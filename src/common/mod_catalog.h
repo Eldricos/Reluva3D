@@ -104,6 +104,30 @@ enum class ModVersionOperator { kExact, kAtLeast, kAtMost, kGreater, kLess };
 enum class ModVersionMatch { kMatch, kMismatch, kUnknown, kInvalidConstraint };
 ModVersionMatch matchModVersion(std::string_view installed, ModVersionOperator op, std::string_view required);
 
+/** A caller-supplied requirement bound to a selected dependent copy. */
+struct ModVersionRequirement {
+    std::string dependentId;
+    std::string packageId;
+    ModVersionOperator op = ModVersionOperator::kExact;
+    std::string version;
+};
+
+struct ModVersionDiagnostic {
+    ModVersionRequirement requirement;
+    std::string installedId;
+    std::string installedVersion;
+    ModVersionMatch match = ModVersionMatch::kUnknown;
+};
+
+/** Evaluate version requirements against explicit selected package copies.
+ * Missing packages and invalid requirement ownership fail transactionally.
+ * Mismatch and unknown results are evidence, never authorization.
+ */
+Error inspectRegisteredModVersions(const std::vector<RegisteredModObservation> &observations,
+                                   const std::vector<std::string> &selected, std::string_view game,
+                                   const std::vector<ModVersionRequirement> &requirements,
+                                   std::vector<ModVersionDiagnostic> &out);
+
 /** Translate selected package references to local IDs and suggest a stable
  * dependency order for a single simultaneously mounted group. Missing
  * requirements, conflicts and cycles fail without replacing either output.

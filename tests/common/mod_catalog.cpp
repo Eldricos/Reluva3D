@@ -188,6 +188,25 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(!suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
     CHECK((order == std::vector<std::string>{copyId, patchId}));
     CHECK(!validateMods(catalog, order, "test", "game"));
+    for (auto &row : rows)
+        if (row.record.id == copyId)
+            row.observed.version = "2.1";
+    std::vector<ModVersionDiagnostic> versions;
+    const std::vector<ModVersionRequirement> requirements{
+        {patchId, "base", ModVersionOperator::kAtLeast, "2"},
+        {patchId, "base", ModVersionOperator::kLess, "2"},
+    };
+    CHECK(!inspectRegisteredModVersions(rows, {patchId, copyId}, "game", requirements, versions));
+    CHECK(versions.size() == 2);
+    if (versions.size() == 2) {
+        CHECK(versions[0].installedId == copyId);
+        CHECK(versions[0].match == ModVersionMatch::kMatch);
+        CHECK(versions[1].match == ModVersionMatch::kMismatch);
+    }
+    CHECK(inspectRegisteredModVersions(rows, {patchId}, "game", requirements, versions));
+    CHECK(inspectRegisteredModVersions(rows, {patchId, copyId}, "game",
+                                       {{copyId, "base", ModVersionOperator::kExact, "2"}}, versions));
+    CHECK(versions.size() == 2);
     CHECK(validateMods(catalog, {patchId, copyId}, "test", "game"));
     const auto previous = catalog;
     const auto previousOrder = order;
