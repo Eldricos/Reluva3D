@@ -94,6 +94,10 @@ struct PageContext {
     // changed (the menus' Mods screens), as Elite Force's engines do.
     bool requestRestart = false;
     std::map<std::string, std::string> actionSettings;
+    std::filesystem::path configSnapshotPath;
+    std::string configSnapshotBytes;
+    bool configSnapshotExists = false;
+    bool configSnapshotValid = false;
 };
 
 /**
