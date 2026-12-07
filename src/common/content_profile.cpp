@@ -1690,13 +1690,13 @@ Error inspectContentCompatibility(const EffectiveGameCompatibility &effective,
     for (const auto *id : {&effective.engine, &effective.game, &effective.release.id})
         if (!validContentId(*id))
             return Error::fail("Invalid effective game identity");
-    for (const auto *id : {&effective.release.edition, &effective.release.language, &requirements.engine,
-                           &requirements.game})
+    for (const auto *id :
+         {&effective.release.edition, &effective.release.language, &requirements.engine, &requirements.game})
         if (!id->empty() && !validContentId(*id))
             return Error::fail("Invalid compatibility identity");
-    for (const auto *ids : {&effective.release.components, &effective.capabilities, &requirements.releases,
-                            &requirements.editions, &requirements.languages, &requirements.components,
-                            &requirements.capabilities})
+    for (const auto *ids :
+         {&effective.release.components, &effective.capabilities, &requirements.releases, &requirements.editions,
+          &requirements.languages, &requirements.components, &requirements.capabilities})
         if (Error e = validateIds(*ids))
             return e;
     std::vector<ContentCompatibilityDiagnostic> result;
@@ -1726,10 +1726,9 @@ Error inspectContentCompatibility(const EffectiveGameCompatibility &effective,
 
 Error inspectModCompatibility(const EffectiveGameCompatibility &effective, const ModInfo &mod,
                               std::vector<ContentCompatibilityDiagnostic> &out) {
-    return inspectContentCompatibility(effective,
-                                       {mod.engine, mod.game, mod.releases, mod.editions, mod.languages,
-                                        mod.components, mod.capabilities},
-                                       out);
+    return inspectContentCompatibility(
+        effective, {mod.engine, mod.game, mod.releases, mod.editions, mod.languages, mod.components, mod.capabilities},
+        out);
 }
 
 CompatibilitySeverity compatibilitySeverity(CompatibilityDimension dimension) {
@@ -1787,7 +1786,7 @@ Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
     next.advice = resolution.advice;
     for (const auto &id : selected) {
         const auto row = std::find_if(observations.begin(), observations.end(),
-                                     [&](const auto &entry) { return entry.record.id == id; });
+                                      [&](const auto &entry) { return entry.record.id == id; });
         if (row == observations.end())
             return Error::fail("Missing reviewed registered copy");
         next.selectedEvidence.push_back(*row);
@@ -1874,8 +1873,7 @@ Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const 
         if (it->second->observed.kind == ContentKind::kNativeMod)
             natives.push_back(id);
     }
-    if (natives.size() > 256 ||
-        (natives.size() + 1) * profile.enabledMods.size() > 100000)
+    if (natives.size() > 256 || (natives.size() + 1) * profile.enabledMods.size() > 100000)
         return Error::fail("Native candidate review budget exceeded");
     InstalledNativeCandidates next;
     const auto evaluate = [&](const std::string &native) {
@@ -1884,7 +1882,8 @@ Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const 
             if (byId.at(id)->observed.kind != ContentKind::kNativeMod || id == native)
                 selected.push_back(id);
         InstalledGroupReview review;
-        if (Error e = prepareInstalledGroupReview(graph, current, official, effective, observations, selected, review)) {
+        if (Error e =
+                prepareInstalledGroupReview(graph, current, official, effective, observations, selected, review)) {
             next.failures.emplace(native, e.message);
             return;
         }
@@ -1979,9 +1978,8 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
 
 Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                               const EffectiveGameCompatibility &effective,
-                              const std::vector<RegisteredModObservation> &observations,
-                              const ContentProfile &profile, const InstalledGroupReview &accepted,
-                              ContentLaunchPlan &out) {
+                              const std::vector<RegisteredModObservation> &observations, const ContentProfile &profile,
+                              const InstalledGroupReview &accepted, ContentLaunchPlan &out) {
     if (Error e = acceptInstalledGroupReview(graph, current, effective, observations, profile, accepted))
         return e;
     ContentLaunchPlan next;
@@ -2022,8 +2020,8 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
     if (selected == accepted.end())
         return Error::fail("Selected native group has not been accepted");
     InstalledNativeCandidates candidates;
-    if (Error e = prepareInstalledNativeCandidates(graph, current, selected->second.official, effective,
-                                                   observations, profile, candidates))
+    if (Error e = prepareInstalledNativeCandidates(graph, current, selected->second.official, effective, observations,
+                                                   profile, candidates))
         return e;
     ContentLaunchPlan next;
     next._baseRelease = current.baseRelease;
@@ -2047,7 +2045,7 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
             next._nativeFailures.emplace(id, "Native candidate has not been accepted");
     for (const auto &id : profile.enabledMods) {
         const auto row = std::find_if(observations.begin(), observations.end(),
-                                     [&](const auto &entry) { return entry.record.id == id; });
+                                      [&](const auto &entry) { return entry.record.id == id; });
         if (row == observations.end())
             return Error::fail("Missing enabled registered observation");
         next._enabledMods.push_back(row->observed);
@@ -2058,7 +2056,8 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
     next._installedReview = selected->second;
     for (const auto &id : selected->second.group.proposedOrder) {
         const auto &catalog = selected->second.group.catalog;
-        const auto mod = std::find_if(catalog.begin(), catalog.end(), [&](const auto &entry) { return entry.id == id; });
+        const auto mod =
+            std::find_if(catalog.begin(), catalog.end(), [&](const auto &entry) { return entry.id == id; });
         if (mod == catalog.end())
             return Error::fail("Missing accepted mounted entry");
         next._mountedMods.push_back(*mod);
@@ -2083,8 +2082,8 @@ Error resolveProposedContent(const ContentProfile &profile, const OfficialReleas
     if (Error e = validateOfficialConfigurationChoice(graph, current, proposal, profile))
         return e;
     ContentLaunchPlan next;
-    if (Error e = resolveContent(profile, proposal.configuration.layers, modCatalog, current.baseRelease, engine, game,
-                                 next))
+    if (Error e =
+            resolveContent(profile, proposal.configuration.layers, modCatalog, current.baseRelease, engine, game, next))
         return e;
     if (next.effectiveRelease() != proposal.configuration.release.id ||
         next.officialContent() != proposal.configuration.layers)
@@ -2128,8 +2127,8 @@ Error selectNativeContent(const ContentLaunchPlan &current, std::string_view req
         next._mountedMods.clear();
         for (const auto &id : review->second.group.proposedOrder) {
             const auto &catalog = review->second.group.catalog;
-            const auto mod = std::find_if(catalog.begin(), catalog.end(),
-                                          [&](const auto &entry) { return entry.id == id; });
+            const auto mod =
+                std::find_if(catalog.begin(), catalog.end(), [&](const auto &entry) { return entry.id == id; });
             if (mod == catalog.end())
                 return Error::fail("Missing frozen mounted entry");
             next._mountedMods.push_back(*mod);

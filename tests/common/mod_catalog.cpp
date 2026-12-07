@@ -295,8 +295,8 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     auto nativeProfile = profile;
     nativeProfile.nativeMod = copyId;
     ContentLaunchPlan nativeLaunch;
-    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile,
-                                         candidates.reviews, nativeLaunch));
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, candidates.reviews,
+                                         nativeLaunch));
     CHECK(nativeLaunch.nativeMod() == copyId);
     CHECK(nativeLaunch.allowsNative(copyId));
     CHECK(!nativeLaunch.allowsNative(""));

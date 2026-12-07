@@ -461,8 +461,7 @@ Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
 Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
                                   const std::vector<RegisteredModObservation> &observations,
                                   const std::vector<std::string> &selected,
-                                  const std::vector<std::string> &acceptedOrder,
-                                  const RegisteredGroupReview &accepted);
+                                  const std::vector<std::string> &acceptedOrder, const RegisteredGroupReview &accepted);
 
 /** Bind a group review to the exact official installation proposal. */
 struct InstalledGroupReview {
@@ -517,9 +516,7 @@ public:
     /** Selected native mod and overlays in increasing priority. */
     const std::vector<ModInfo> &mountedMods() const { return _mountedMods; }
     /** Exact accepted registered evidence, absent for legacy plans. */
-    const InstalledGroupReview *installedReview() const {
-        return _installedReview ? &*_installedReview : nullptr;
-    }
+    const InstalledGroupReview *installedReview() const { return _installedReview ? &*_installedReview : nullptr; }
     /** Reasons why enabled native alternatives (or base) are ineligible. */
     const std::map<std::string, std::string> &nativeEligibilityFailures() const { return _nativeFailures; }
     /** Whether a native selection is authorized, including empty (base). */
@@ -540,7 +537,8 @@ private:
     friend Error resolveInstalledNativeContent(const OfficialReleaseGraph &, const OfficialInstallationEvidence &,
                                                const EffectiveGameCompatibility &,
                                                const std::vector<RegisteredModObservation> &, const ContentProfile &,
-                                               const std::map<std::string, InstalledGroupReview> &, ContentLaunchPlan &);
+                                               const std::map<std::string, InstalledGroupReview> &,
+                                               ContentLaunchPlan &);
     friend Error selectNativeContent(const ContentLaunchPlan &, std::string_view, ContentLaunchPlan &);
     std::map<std::string, InstalledGroupReview> _nativeReviews;
     std::optional<InstalledGroupReview> _installedReview;
@@ -571,9 +569,8 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
  */
 Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                               const EffectiveGameCompatibility &effective,
-                              const std::vector<RegisteredModObservation> &observations,
-                              const ContentProfile &profile, const InstalledGroupReview &accepted,
-                              ContentLaunchPlan &out);
+                              const std::vector<RegisteredModObservation> &observations, const ContentProfile &profile,
+                              const InstalledGroupReview &accepted, ContentLaunchPlan &out);
 
 /** Authorize explicitly accepted candidate groups against fresh evidence.
  * Each supplied review must match its candidate and the enabled profile.
