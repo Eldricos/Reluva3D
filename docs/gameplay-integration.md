@@ -1284,7 +1284,9 @@ checking rollback. External edits cause rejection or recovery-required
 rather than deliberate overwrite. These are optimistic checks, not
 interprocess locks; a comparison-to-rename race and cross-file crash
 recovery remain open. After a recovery-required result inspect both files,
-reload settings and review authority again. These implementation changes
+reload settings and review authority again. The session blocks further automatic
+synchronization after recovery-required, malformed baseline or stale reviewed
+choices; explicit requests are consumed before baseline validation. These implementation changes
 and regression fixtures still require compiled and practical acceptance.
 
 ## Stage 4 installation recovery and update checks

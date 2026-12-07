@@ -201,3 +201,12 @@ Update durable gameplay documentation with current UI, request lifecycle,
 optimistic file checks and remaining recovery limitations. A11 CI run
 47927494803 queued at inspection. Actual frontend Config ownership and
 compiled/practical acceptance remain unverified. Package A stays open.
+
+### Batch A13: session failure-path review
+
+Consume explicit authority and confirmed reviews before baseline validation.
+Block further automatic synchronization in the session after malformed
+baseline, stale reviewed choices or recovery-required. Preserve ordinary
+native settings saves, which still use external-file guards. A12 CI run
+47927776829 queued at inspection. Source review only; compiled failure-path
+and frontend lifecycle acceptance remain outstanding. Package A open.

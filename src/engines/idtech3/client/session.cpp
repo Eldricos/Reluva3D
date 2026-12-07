@@ -102,7 +102,10 @@ Error Session::run() {
     startSettings(ctx);
     // Opt in per target. Mods have separate native configuration and must
     // not share a baseline with the unmodified game.
+    bool synchronizationBlocked = false;
     auto synchronize = [&](bool entering) {
+        if (synchronizationBlocked)
+            return;
         if (!_target.bindingConfig || !_target.bindingConfig->has(_target.target, "native_binding_sync") ||
             _target.bindingConfig->get(_target.target, "native_binding_sync") != "1" || !ctx.gameDir.empty() ||
             _target.gameId != "stvef" || ctx.savePath.empty())
@@ -110,10 +113,15 @@ Error Session::run() {
         auto report = [&](const std::string &message) {
             _target.bindingConfig->setBindingSyncOutcome(_target.target, message);
         };
+        // Consume explicit authority before validation, including malformed baselines.
+        const auto request = entering ? _target.bindingConfig->takeBindingAuthority(_target.target) : std::string();
+        input::BindingConflictResolution resolution;
+        const bool reviewed = entering && _target.bindingConfig->takeBindingConflictReview(_target.target, resolution);
         input::ConfigBindingAdapter launcher(*_target.bindingConfig, _target.target, PlayerInput::inputActions());
         std::set<std::string> invalid;
         const auto baseline = launcher.readBaseline(invalid);
         if (!invalid.empty()) {
+            synchronizationBlocked = true;
             report("Malformed synchronization baseline; inspect settings before retrying.");
             log::warning("Native binding synchronization: malformed baseline");
             return;
@@ -152,16 +160,15 @@ Error Session::run() {
             PageContext &_context;
         } native(ctx);
         auto comparison = baseline;
-        const auto request = entering ? _target.bindingConfig->takeBindingAuthority(_target.target) : std::string();
         const bool explicitNative = entering && request == "native";
         const bool explicitLauncher = entering && request == "launcher";
         auto &reviews = _target.bindingConfig->bindingConflictReviews;
         bool explicitResolution = false;
-        input::BindingConflictResolution resolution;
-        if (entering && _target.bindingConfig->takeBindingConflictReview(_target.target, resolution)) {
+        if (reviewed) {
             if (!explicitNative && !explicitLauncher) {
                 if (!input::bindingResolutionBaseline(enrolled, baseline, launcher.readBindings(),
                                                       native.readBindings(), resolution, comparison)) {
+                    synchronizationBlocked = true;
                     report("Reviewed controls changed or choices were incomplete; review conflicts again.");
                     return;
                 }
@@ -186,7 +193,6 @@ Error Session::run() {
                 explicitNative ? input::BindingSyncAuthority::kNative : input::BindingSyncAuthority::kLauncher);
             for (const auto &[key, tokens] : selected)
                 comparison[key] = tokens;
-
         }
         if (enrolled.empty()) {
             if (explicitNative || explicitLauncher)
@@ -222,6 +228,7 @@ Error Session::run() {
                 log::warning("Native binding synchronization failed: changes were not acknowledged");
                 break;
             case input::BindingSyncStatus::kRecoveryRequired:
+                synchronizationBlocked = true;
                 message = "Recovery required; inspect both configurations before retrying.";
                 log::warning("Native binding synchronization requires recovery: inspect both configurations before retrying");
                 break;
@@ -239,8 +246,8 @@ Error Session::run() {
             report(message);
             return;
         }
-        if (explicitNative || explicitLauncher || explicitResolution || !result.plan.toNative.empty() || !result.plan.toLauncher.empty() ||
-            !result.plan.unavailable.empty()) {
+        if (explicitNative || explicitLauncher || explicitResolution || !result.plan.toNative.empty() ||
+            !result.plan.toLauncher.empty() || !result.plan.unavailable.empty()) {
             std::string message = "Supported controls synchronized.";
             for (const auto &key : result.plan.unavailable)
                 message += "\nUnavailable: " + key;
