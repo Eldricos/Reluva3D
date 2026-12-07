@@ -171,3 +171,15 @@ newline compatibility (writer now uses binary LF). No interprocess lock;
 comparison-to-rename race remains. A8 CI 47925755337 queued at inspection.
 Build/style/test execution unverified. Next: persistent authority request
 recovery and full transaction preflight/readback review. Package A open.
+
+### Batch A10: persistent authority replay prevention
+
+Commits `6f0001a7`, `a5d6c7ae`, `37d80b09`, `76a69030` and `2f430e1d`
+move whole-store import/export authority to process-local target storage.
+Opt-in remains persisted; legacy persisted request keys are ignored and
+removed on fresh confirmation. Requests are consumed once on eligible entry,
+not on exit, and invalidated on profile/target changes. Tests cover reload,
+restart-equivalent isolation, removal and consumption. Verify actual frontend
+Config ownership and update durable gameplay documentation before acceptance.
+Build/style/CI unverified. Next: full transaction preflight/readback review,
+including native-only changes and baseline-only writes. Package A open.
