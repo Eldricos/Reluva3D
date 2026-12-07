@@ -86,6 +86,16 @@ Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredM
  */
 Error collectRegisteredProtectedRoots(const LocalModRegistry &registry, std::vector<std::filesystem::path> &out);
 
+/** Select exact local copies in caller order from fresh observations.
+ * Reject unavailable, mismatched or ambiguous selected packages.
+ * Unselected unusable rows do not block selection. No dependency
+ * translation, compatibility decision or launch authorization occurs.
+ * Caller coordinates registry and filesystem mutation.
+ */
+Error selectRegisteredModCopies(const std::vector<RegisteredModObservation> &observations,
+                                const std::vector<std::string> &selected, std::string_view game,
+                                std::vector<RegisteredModObservation> &out);
+
 /** Validates a low-to-high priority list of enabled community IDs for a game. */
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game);

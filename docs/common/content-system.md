@@ -2086,7 +2086,7 @@ Windows process exception cause is not established.
 
 #### R2 preparation and execution plan
 
-R2 implementation and owner review are complete; closure publication CI is pending.
+R2 is complete and accepted. R3 is active following owner authorization.
 The accepted R1 source baseline remains 1980c8f. Use the existing
 mod_catalog, LocalModRegistry, bounded content reader and protected
 inventory contracts rather than creating parallel identity systems.
@@ -2133,7 +2133,7 @@ jobs passed, including Windows and Linux build/tests, code style,
 documentation, engine list, template and all 15 standalone engines.
 macOS and Commits were skipped under the existing R1 dispositions.
 The owner accepted all eight recommendations on 2026-12-06.
-R3 execution remains gated on closure publication CI.
+Closure CI 47714681573 passed on 40ff1e8; R3 execution is authorized.
 
 | Decision | Accepted disposition |
 | --- | --- |
@@ -2160,8 +2160,8 @@ R2-H without additional conditions. All eight dispositions above are
 accepted, including their residual limitations. The verified runtime
 baseline is 8671d12 (CI 47711410318); the acceptance preparation
 checkpoint fc96329 had CI 47714270543 queued at closure recording.
-R2 owner acceptance is complete. Formal closure and R3 execution
-remain subject to successful CI on this documentation publication.
+R2 owner acceptance and formal closure are complete. CI 47714681573
+passed on 40ff1e8, and preparation CI 47714270543 also passed.
 Phase 2 remains gated.
 
 R3 preparation must inventory existing launch-plan and dependency
@@ -2169,6 +2169,38 @@ contracts, distinguish package and local-copy identities, and review
 trusted release, compatibility, ordering and authorization decisions
 before changing public behavior. Carry forward all R2-A through R2-H
 conditions; do not expand native execution authority or resource access.
+
+#### R3 preparation and execution plan
+
+R3 is active on the accepted R2 baseline 40ff1e8. Original requirements
+C1-C6 and D1-D4/D6 govern this stage, not the similarly numbered R1
+review decisions.
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R3.1 | Inventory and explicit local-copy selection | Selected usable registered rows, ambiguity and stale evidence refusal |
+| R3.2 | Package constraints and ordering | Dependency diagnostics, version policy, stable suggested order, no automatic enablement |
+| R3.3 | Trusted official release graph | Branching/cumulative paths, verified reconstructable configurations |
+| R3.4 | Compatibility and scoped overrides | Structured diagnostics and exact warning confirmation |
+| R3.5 | Frozen authorization and native eligibility | Independent alternatives, transactional selection, disabled exclusion |
+| R3.6 | Consolidated verification and owner review | Requirement traceability, CI and accepted residual boundaries |
+
+Existing ContentProfile stores ordered local IDs; ModInfo dependency
+references are package IDs. The legacy resolveContent/validateMods
+contracts use one ID namespace. Do not feed registered observations
+directly into those contracts. The first bridge selects exact local
+copies from fresh observations without translating dependencies or
+granting authorization. Multiple selected copies of one declared
+package are conservatively refused pending package policy review.
+Manifestless copies retain distinct local identities.
+
+Existing OfficialContent represents source/result releases and explicit
+layer dependencies, not a complete verified release graph.
+Portable profile proposals already require explicit mapping, including
+unique matches. ContentLaunchPlan freezes selected metadata but lacks
+independent eligibility diagnostics and installation integrity binding.
+Preserve these existing interfaces until replacement contracts are
+tested. No engine or launcher integration is authorized by R3.1.
 
 ### Phase 2: integrated manager
 

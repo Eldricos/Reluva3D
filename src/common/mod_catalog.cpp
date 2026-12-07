@@ -412,6 +412,35 @@ Error collectRegisteredProtectedRoots(const LocalModRegistry &registry, std::vec
     return Error::success();
 }
 
+Error selectRegisteredModCopies(const std::vector<RegisteredModObservation> &observations,
+                                const std::vector<std::string> &selected, std::string_view game,
+                                std::vector<RegisteredModObservation> &out) {
+    std::vector<RegisteredModObservation> gameRows;
+    if (Error e = registeredModsForGame(observations, game, gameRows))
+        return e;
+    if (selected.size() > gameRows.size() || !validContentIds(selected))
+        return Error::fail("Invalid selected mod identities");
+    std::map<std::string, const RegisteredModObservation *> byId;
+    for (const auto &row : gameRows)
+        byId.emplace(row.record.id, &row);
+    std::set<std::string> packages;
+    std::vector<RegisteredModObservation> next;
+    for (const auto &id : selected) {
+        const auto it = byId.find(id);
+        if (it == byId.end())
+            return Error::fail("Selected mod is not associated with game: " + id);
+        const auto &row = *it->second;
+        if (!row.metadataUsable || row.folderState != LocalModFolderState::kAvailable || row.packageMismatch ||
+            row.packageId != row.record.packageId || row.observed.id != id || row.observed.folder != row.record.folder)
+            return Error::fail("Selected mod observation is unusable: " + id);
+        if (!row.packageId.empty() && (!validContentId(row.packageId) || !packages.insert(row.packageId).second))
+            return Error::fail("Invalid or ambiguous selected package: " + row.packageId);
+        next.push_back(row);
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game) {
     std::map<std::string, const ModInfo *> byId;

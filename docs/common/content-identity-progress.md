@@ -2865,3 +2865,14 @@ member check.
 
 This ledger governs the shared content implementation across engines.
 Engine-specific integration remains in the approved plan.
+
+### R3.1 start — 2026-12-06
+
+R2 closed: CI 47714681573 on 40ff1e8 and 47714270543 on fc96329
+both passed. Owner authorized R3. The main plan records six R3 batches.
+The first selected-copy bridge retains caller order, refuses unusable
+or mismatched selected rows and duplicate declared packages, and ignores
+unselected unusable rows. It is descriptive, not launch authorization.
+Legacy dependency IDs are not translated yet. Regression cases cover
+explicit duplicate-copy choice, missing copies, repeated selections,
+wrong game and unchanged output on failure. Current CI is pending.

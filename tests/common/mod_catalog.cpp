@@ -191,6 +191,19 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
         }
     }
     CHECK(registry.records() == before);
+    std::vector<RegisteredModObservation> chosen;
+    CHECK(!selectRegisteredModCopies(rows, {secondId}, "game", chosen));
+    CHECK(chosen.size() == 1);
+    if (chosen.size() == 1)
+        CHECK(chosen.front().record.id == secondId);
+    const auto chosenBefore = chosen;
+    CHECK(selectRegisteredModCopies(rows, {firstId, secondId}, "game", chosen));
+    CHECK(selectRegisteredModCopies(rows, {missingId}, "game", chosen));
+    CHECK(selectRegisteredModCopies(rows, {secondId, secondId}, "game", chosen));
+    CHECK(selectRegisteredModCopies(rows, {secondId}, "other", chosen));
+    CHECK(chosen == chosenBefore);
+    CHECK(!selectRegisteredModCopies(rows, {}, "game", chosen));
+    CHECK(chosen.empty());
     std::vector<RegisteredModObservation> gameRows;
     CHECK(!registeredModsForGame(rows, "game", gameRows));
     CHECK(gameRows == rows);
