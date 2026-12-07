@@ -3205,6 +3205,15 @@ void testOfficialGraph(const std::filesystem::path &) {
     changedGraph.transitions[2].folder = "different";
     CHECK(recheckOfficialConfiguration(changedGraph, evidence, proposal));
     CHECK(!recheckOfficialConfiguration(graph, evidence, proposal));
+    ContentProfile choice;
+    choice.officialContent = {"cumulative"};
+    CHECK(!validateOfficialConfigurationChoice(graph, evidence, proposal, choice));
+    choice.officialContent = {"first", "second"};
+    CHECK(validateOfficialConfigurationChoice(graph, evidence, proposal, choice));
+    choice.officialContent.clear();
+    CHECK(validateOfficialConfigurationChoice(graph, evidence, proposal, choice));
+    choice.officialContent = {"cumulative"};
+    CHECK(validateOfficialConfigurationChoice(graph, changed, proposal, choice));
     auto cycle = first;
     cycle.id = "cycle";
     cycle.sourceRelease = "final";

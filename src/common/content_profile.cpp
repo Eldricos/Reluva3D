@@ -1667,6 +1667,22 @@ Error recheckOfficialConfiguration(const OfficialReleaseGraph &graph, const Offi
     return Error::success();
 }
 
+Error validateOfficialConfigurationChoice(const OfficialReleaseGraph &graph,
+                                          const OfficialInstallationEvidence &current,
+                                          const OfficialConfigurationProposal &proposal,
+                                          const ContentProfile &profile) {
+    if (Error e = recheckOfficialConfiguration(graph, current, proposal))
+        return e;
+    if (Error e = validateProfile(profile))
+        return e;
+    std::vector<std::string> expected;
+    for (const auto &layer : proposal.configuration.layers)
+        expected.push_back(layer.id);
+    if (profile.officialContent != expected)
+        return Error::fail("Official profile choice differs from reviewed proposal");
+    return Error::success();
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {

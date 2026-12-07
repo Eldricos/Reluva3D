@@ -370,6 +370,14 @@ Error proposeOfficialConfiguration(const OfficialReleaseGraph &graph, const Offi
 Error recheckOfficialConfiguration(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                                    const OfficialConfigurationProposal &proposal);
 
+/** Revalidate an explicit ordered official choice against current adapter evidence.
+ * Does not substitute a preferred path or change the caller's profile.
+ */
+Error validateOfficialConfigurationChoice(const OfficialReleaseGraph &graph,
+                                          const OfficialInstallationEvidence &current,
+                                          const OfficialConfigurationProposal &proposal,
+                                          const ContentProfile &profile);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:

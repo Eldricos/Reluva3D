@@ -3007,3 +3007,13 @@ are equality evidence only: the adapter must verify bytes and coordinate
 installation mutation. This is not a launch authorization or a substitute
 for R6 integrity verification. Regression cases cover stale evidence and
 unchanged proposal preservation on failure.
+
+### R3.3 explicit profile choice boundary and formatting refresh
+
+Added a preflight check requiring the saved or pending official layer order
+to match the rechecked evidence-bound proposal exactly. It does not silently
+substitute a preferred path, mutate the profile or grant launch authority.
+Tests cover matching, different, empty and stale choices. CI 47756611882
+and 47758049508 reported test-source formatting failures; the existing
+formatter workflow now targets the three R3.3 source/test files. Normal CI
+on the eventual corrected head remains required.
