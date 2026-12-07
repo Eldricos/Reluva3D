@@ -170,6 +170,19 @@ enum class BindingSyncAuthority { kNative, kLauncher };
 BindingSnapshot bindingAuthorityBaseline(const std::vector<Action> &actions, const BindingSnapshot &launcher,
                                          const BindingSnapshot &native, BindingSyncAuthority authority);
 
+/** Exact reviewed state and explicit authority for each divergent action. */
+struct BindingConflictResolution {
+    BindingSnapshot baseline;
+    BindingSnapshot launcher;
+    BindingSnapshot native;
+    std::map<std::string, BindingSyncAuthority> choices;
+};
+
+/** Reject stale, incomplete or non-divergent choices without modifying the comparison baseline. */
+bool bindingResolutionBaseline(const std::vector<Action> &actions, const BindingSnapshot &baseline,
+                               const BindingSnapshot &launcher, const BindingSnapshot &native,
+                               const BindingConflictResolution &resolution, BindingSnapshot &comparison);
+
 enum class BindingSyncStatus { kApplied, kBusy, kConflict, kRejected, kFailed, kRecoveryRequired };
 
 struct BindingSyncResult {
