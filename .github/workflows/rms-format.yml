@@ -5,7 +5,7 @@ name: RMS formatting
 
 on:
   workflow_dispatch:
-  # R3.3 formatting refresh: address CI 47756611882 and 47758049508.
+  # R3.5 formatting refresh: address CI 47871527315.
   # Bootstrap the workflow on the development branch without requiring
   # the workflow to be present on the repository's default branch.
   push:
@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           test -z "$(git status --porcelain)"
-          python3 tools/format.py src/common/content_profile.cpp src/common/content_profile.h tests/common/content_profile.cpp
+          python3 tools/format.py src/common/content_profile.cpp src/common/content_profile.h tests/common/mod_catalog.cpp
           python3 tools/format.py --check
           python3 tools/format.py --verify HEAD
           git diff --check
