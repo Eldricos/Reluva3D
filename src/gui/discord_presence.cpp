@@ -488,8 +488,10 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
     const auto deadline = std::chrono::steady_clock::now() + 3s;
     while (!stop && std::chrono::steady_clock::now() < deadline) {
         const auto input = channel.readable();
-        if (input == Readiness::kIdle)
+        if (input == Readiness::kIdle) {
+            std::this_thread::sleep_for(5ms);
             continue;
+        }
         uint32_t opcode = 0;
         std::string response;
         if (input == Readiness::kClosed || !channel.receiveFrame(opcode, response, 500ms))
@@ -520,8 +522,10 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
         if (!acknowledged && std::chrono::steady_clock::now() >= ackDeadline)
             return Status::kRejected;
         const auto input = channel.readable();
-        if (input == Readiness::kIdle)
+        if (input == Readiness::kIdle) {
+            std::this_thread::sleep_for(5ms);
             continue;
+        }
         uint32_t opcode = 0;
         std::string response;
         if (input == Readiness::kClosed || !channel.receiveFrame(opcode, response, 500ms))
@@ -549,8 +553,10 @@ Status exchange(SessionTransport &channel, const std::string &appId, uint32_t pi
     const auto clearDeadline = std::chrono::steady_clock::now() + 500ms;
     while (std::chrono::steady_clock::now() < clearDeadline) {
         const auto input = channel.readable();
-        if (input == Readiness::kIdle)
+        if (input == Readiness::kIdle) {
+            std::this_thread::sleep_for(5ms);
             continue;
+        }
         uint32_t opcode = 0;
         std::string response;
         if (input == Readiness::kClosed || !channel.receiveFrame(opcode, response, 200ms))

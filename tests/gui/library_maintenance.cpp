@@ -41,6 +41,63 @@ void testDiagnosticExport(const fs::path &tmp) {
     const std::string replacement = "Testbed: report_begin version=1\nTestbed: frames=20\nTestbed: report_end\n";
     CHECK(testbed::exportReport(tmp, replacement));
     CHECK(fs::file_size(file) == replacement.size());
+    CHECK(testbed::validReport(replacement));
+    CHECK(!testbed::exportReport(tmp, report + replacement));
+    CHECK(!testbed::exportReport(tmp, "Testbed: report_begin version=1\nTestbed: report_end\n"));
+    CHECK(!testbed::exportReport(tmp, "Testbed: report_begin version=1\nforeign line\nTestbed: report_end\n"));
+    CHECK(!testbed::exportReport(tmp, "Testbed: report_begin version=1\nTestbed: bad\r\nTestbed: report_end\n"));
+    CHECK(!testbed::exportReport(tmp, "Testbed: report_begin version=2\nTestbed: frames=1\nTestbed: report_end\n"));
+    {
+        std::ifstream in(file, std::ios::binary);
+        const std::string actual{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        CHECK(actual == replacement);
+    }
+    const auto blocked = tmp / "blocked-export";
+    fs::create_directories(blocked / "testbed-diagnostics.txt");
+    CHECK(!testbed::exportReport(blocked, report));
+    CHECK(fs::is_directory(blocked / "testbed-diagnostics.txt"));
+}
+
+void testHeldHistory(const fs::path &) {
+    testbed::HeldHistory<int> history;
+    history.down(1);
+    history.down(1);
+    history.down(2);
+    CHECK(history.held.size() == 2 && history.downs == 3 && history.duplicateDowns == 1);
+    history.up(3);
+    CHECK(history.unmatchedUps == 1 && history.held.size() == 2);
+    history.resetCounts();
+    CHECK(history.held.size() == 2 && history.downs == 0 && history.unmatchedUps == 0);
+    history.up(1);
+    history.clear();
+    history.clear();
+    CHECK(history.held.empty() && history.cleared == 1 && history.ups == 1);
+    history.up(2);
+    CHECK(history.unmatchedUps == 1);
+    history.down(2);
+    history.up(2);
+    CHECK(history.held.empty() && history.duplicateDowns == 0);
+}
+
+void testFrameHistory(const fs::path &) {
+    testbed::FrameHistory history;
+    CHECK(history.fps() == 0);
+    for (double ms : {0.0, 5.0, 8.0, 25.0, 100.0})
+        history.observe(ms);
+    CHECK(history.count == 5 && history.sum == 138);
+    CHECK(history.minimum == 0 && history.maximum == 100);
+    CHECK(history.buckets[0] == 2 && history.buckets[1] == 1);
+    CHECK(history.buckets[2] == 1 && history.buckets[3] == 1);
+    CHECK(std::abs(history.fps() - 5000.0 / 138) < 0.001);
+    history.observe(-1);
+    history.observe(std::numeric_limits<double>::infinity());
+    history.observe(std::numeric_limits<double>::quiet_NaN());
+    CHECK(history.rejected == 3 && history.count == 5 && history.sum == 138);
+    history = {};
+    for (int i = 0; i < 1000; ++i)
+        history.observe(20);
+    CHECK(history.count == 1000 && history.fps() == 50);
+    CHECK(history.minimum == 20 && history.maximum == 20);
 }
 
 void testDiagnosticHistory(const fs::path &) {
@@ -56,7 +113,7 @@ void testDiagnosticHistory(const fs::path &) {
     CHECK(history.minimum[1] == .25f && history.maximum[1] == .75f);
     const std::array<float, 2> invalid{0, std::numeric_limits<float>::quiet_NaN()};
     history.observe(true, true, 1, invalid);
-    CHECK(history.samples == 2);
+    CHECK(history.samples == 2 && history.rejected == 1 && history.suppressed == 1);
     history.observe(false, true, 1, first);
     CHECK(!history.ready && history.samples == 0 && history.instance == 0);
     history.observe(true, true, 2, second);
@@ -64,7 +121,15 @@ void testDiagnosticHistory(const fs::path &) {
     CHECK(history.minimum[0] == .5f);
     const std::array<float, 33> oversized{};
     history.observe(true, true, 2, oversized);
-    CHECK(history.samples == 1);
+    CHECK(history.samples == 1 && history.rejected == 2 && history.suppressed == 2);
+    const std::array<float, 1> changedAxes{-.75f};
+    history.observe(true, true, 2, changedAxes);
+    CHECK(history.axisCount == 1 && history.samples == 1 && history.minimum[0] == -.75f);
+    history.observe(true, false, 2, changedAxes);
+    CHECK(!history.ready && history.samples == 1);
+    history.observe(true, true, 3, first);
+    CHECK(history.instance == 3 && history.samples == 1 && history.axisCount == 2);
+    CHECK(history.minimum[0] == -.5f && history.maximum[0] == -.5f);
     history = {};
     CHECK(history.changes == 0 && history.samples == 0);
     testbed::PauseHistory pause;
@@ -80,8 +145,24 @@ void testDiagnosticHistory(const fs::path &) {
     pause.observe(false, 2999, 299, 399);
     CHECK(pause.completed == 2 && pause.wallMs == 1000);
     CHECK(pause.gameMs == 2 && pause.audioFrames == 4);
+    CHECK(pause.invalidIntervals == 1);
+    pause.observe(true, std::numeric_limits<double>::infinity(), 400, 500);
+    pause.observe(false, 5000, 400, 500);
+    CHECK(pause.invalidIntervals == 2 && pause.wallMs == 1000);
+    CHECK(testbed::elapsedCounter(0, 1) == 0);
+    CHECK(testbed::elapsedCounter(10, 10) == 0);
+    CHECK(testbed::elapsedCounter(20, 10) == 10);
     pause = {};
     CHECK(!pause.pending && pause.requests == 0 && pause.wallMs == 0);
+    for (unsigned i = 0; i < 100; ++i) {
+        pause.observe(true, i * 100.0, i * 10, i * 20);
+        pause.observe(true, i * 100.0 + 1, i * 10, i * 20);
+        pause.observe(false, i * 100.0 + 50, i * 10, i * 20);
+        pause.observe(false, i * 100.0 + 51, i * 10, i * 20);
+    }
+    CHECK(pause.requests == 100 && pause.completed == 100 && !pause.pending);
+    CHECK(pause.wallMs == 5000 && pause.gameMs == 0 && pause.audioFrames == 0);
+    CHECK(pause.invalidIntervals == 0);
     CHECK(testbed::intervalBucket(0) == 0);
     CHECK(testbed::intervalBucket(7.999) == 0);
     CHECK(testbed::intervalBucket(8) == 1);
@@ -363,6 +444,22 @@ void testCopy(const fs::path &tmp) {
     CHECK(!replaceSaveFile(tmp / "blocked.sav", original));
     CHECK(fs::is_directory(tmp / "blocked.sav"));
     CHECK(!fs::exists(tmp / "blocked.sav.part-0"));
+    const auto exhausted = tmp / "exhausted.sav";
+    CHECK(replaceSaveFile(exhausted, original));
+    for (unsigned i = 0; i < 100; ++i)
+        fs::create_directory(tmp / ("exhausted.sav.part-" + std::to_string(i)));
+    CHECK(!replaceSaveFile(exhausted, replacement));
+    {
+        std::ifstream in(exhausted, std::ios::binary);
+        const std::vector<uint8_t> actual{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        CHECK(actual == original);
+    }
+    for (unsigned i = 0; i < 100; ++i)
+        CHECK(fs::is_directory(tmp / ("exhausted.sav.part-" + std::to_string(i))));
+    const auto empty = tmp / "empty.sav";
+    CHECK(replaceSaveFile(empty, original));
+    CHECK(replaceSaveFile(empty, {}));
+    CHECK(fs::file_size(empty) == 0);
     const auto source = tmp / "source";
     const auto destination = tmp / "destination";
     fs::create_directories(source / "nested");
@@ -409,6 +506,15 @@ void testProfileCopy(const fs::path &tmp) {
     CHECK(fs::exists(source / "reluva.log"));
     CHECK(maintenance::copyVerifiedInstall({}, tmp / "invalid", cancel));
     CHECK(!fs::exists(tmp / "invalid"));
+    const auto full = tmp / "full-copy";
+    CHECK(!maintenance::copyVerifiedInstall(source, full, cancel));
+    CHECK(fs::file_size(full / "reluva.log") == 6);
+    CHECK(fs::file_size(full / "games" / "reluva.log") == 9);
+    CHECK(maintenance::copyVerifiedInstall(source, full, cancel, true));
+    CHECK(fs::file_size(full / "reluva.log") == 6);
+    CHECK(maintenance::copyVerifiedInstall(source, source, cancel));
+    CHECK(maintenance::copyVerifiedInstall(source, tmp, cancel));
+    CHECK(fs::exists(source / "reluva.ini"));
 }
 
 void testVersions() {
@@ -475,11 +581,32 @@ void testUpdateSchedule(const fs::path &tmp) {
     reopened.set(Config::kGlobalSection, "update_checked_build", desktop::version());
     reopened.set(Config::kGlobalSection, "update_checked_at", "invalid");
     CHECK(desktop::updateCheckDue(reopened, now));
+    for (const auto *timestamp : {"0", "-1", "1700000001", "1700000000x", "9223372036854775808", ""}) {
+        reopened.set(Config::kGlobalSection, "update_checked_at", timestamp);
+        CHECK(desktop::updateCheckDue(reopened, now));
+    }
+    desktop::recordUpdateCheck(reopened, now, std::string(511, 'a') + "\xc3\xa9", true);
+    CHECK(reopened.get(Config::kGlobalSection, "update_check_result") == std::string(511, 'a'));
+    desktop::recordUpdateCheck(reopened, now, std::string(510, 'a') + "\xc3\xa9" + "x", true);
+    CHECK(reopened.get(Config::kGlobalSection, "update_check_result").size() == 512);
+    desktop::recordUpdateCheck(reopened, now, std::string(600, 'a'), true);
+    CHECK(reopened.get(Config::kGlobalSection, "update_check_result").size() == 512);
 }
 
 class MockDiscord final : public discord::SessionTransport {
 public:
-    enum class Mode { kNormal, kReject, kDisconnect, kInvalidReady, kNoClear, kWriteFailure };
+    enum class Mode {
+        kNormal,
+        kReject,
+        kDisconnect,
+        kInvalidReady,
+        kNoClear,
+        kWriteFailure,
+        kActiveDisconnect,
+        kClearReject,
+        kClearWriteFailure,
+        kStopBeforeAck
+    };
     MockDiscord(std::atomic<bool> &stop, std::atomic<discord::Status> &state, Mode mode)
         : _stop(stop), _state(state), _mode(mode) {}
 
@@ -511,10 +638,13 @@ public:
         const auto ack = "{\"cmd\":\"SET_ACTIVITY\",\"nonce\":\"" + nonce + "\"";
         if (payload.find("\"activity\":null") != std::string::npos) {
             ++clears;
+            if (_mode == Mode::kClearWriteFailure)
+                return false;
             if (_mode == Mode::kNoClear)
                 _closed = true;
             else
-                _incoming.emplace_back(1, ack + ",\"evt\":null}");
+                _incoming.emplace_back(1,
+                                       ack + (_mode == Mode::kClearReject ? ",\"evt\":\"ERROR\"}" : ",\"evt\":null}"));
             return true;
         }
         ++activities;
@@ -527,6 +657,8 @@ public:
             _closed = true;
             return true;
         }
+        if (_mode == Mode::kStopBeforeAck)
+            _stop = true;
         _incoming.emplace_back(1, R"({"cmd":"SET_ACTIVITY","nonce":"unrelated"})");
         _incoming.emplace_back(1, ack + (_mode == Mode::kReject ? ",\"evt\":\"ERROR\"}" : ",\"evt\":null}"));
         return true;
@@ -537,8 +669,11 @@ public:
             return Readiness::kReady;
         if (_closed)
             return Readiness::kClosed;
-        if (_state == discord::Status::kActive)
+        if (_state == discord::Status::kActive) {
+            if (_mode == Mode::kActiveDisconnect)
+                return Readiness::kClosed;
             _stop = true;
+        }
         return Readiness::kIdle;
     }
 
@@ -568,16 +703,22 @@ void testDiscordSession() {
     using Mode = MockDiscord::Mode;
     using Status = discord::Status;
     for (const auto &[mode, expected] :
-         {std::pair{Mode::kNormal, Status::kEnded}, std::pair{Mode::kReject, Status::kRejected},
-          std::pair{Mode::kDisconnect, Status::kUnavailable}, std::pair{Mode::kInvalidReady, Status::kUnavailable},
-          std::pair{Mode::kNoClear, Status::kClearUnconfirmed}, std::pair{Mode::kWriteFailure, Status::kUnavailable}}) {
+         {std::pair{Mode::kActiveDisconnect, Status::kUnavailable},
+          std::pair{Mode::kClearReject, Status::kClearUnconfirmed},
+          std::pair{Mode::kClearWriteFailure, Status::kClearUnconfirmed},
+          std::pair{Mode::kStopBeforeAck, Status::kEnded}, std::pair{Mode::kNormal, Status::kEnded},
+          std::pair{Mode::kReject, Status::kRejected}, std::pair{Mode::kDisconnect, Status::kUnavailable},
+          std::pair{Mode::kInvalidReady, Status::kUnavailable}, std::pair{Mode::kNoClear, Status::kClearUnconfirmed},
+          std::pair{Mode::kWriteFailure, Status::kUnavailable}}) {
         std::atomic<bool> stop{false};
         std::atomic<Status> state{Status::kIdle};
         MockDiscord mock(stop, state, mode);
         CHECK(discord::exchange(mock, "123", 42, "Fixture game", 123, stop, state) == expected);
         CHECK(mock.handshakes == 1 && mock.pongs == 1);
         CHECK(mock.activities == (mode == Mode::kInvalidReady ? 0 : 1));
-        CHECK(mock.clears == (mode == Mode::kNormal || mode == Mode::kNoClear ? 1 : 0));
+        const bool clears = mode == Mode::kNormal || mode == Mode::kNoClear || mode == Mode::kClearReject ||
+                            mode == Mode::kClearWriteFailure || mode == Mode::kStopBeforeAck;
+        CHECK(mock.clears == (clears ? 1 : 0));
     }
     std::atomic<bool> stop{true};
     std::atomic<Status> state{Status::kIdle};
@@ -758,6 +899,15 @@ void testRestoreWriteFailure(const fs::path &tmp) {
     CHECK(config.get("game", "volume") == "80");
     CHECK(fs::file_size(saves / "game" / "slot") == 8);
     CHECK(fs::file_size(backup / "saves" / "slot") == 11);
+    for (const auto &entry : fs::directory_iterator(saves))
+        CHECK(!entry.path().filename().string().starts_with(".restore-"));
+    fs::remove_all(saves / "game");
+    CHECK(maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(!fs::exists(saves / "game"));
+    CHECK(config.get("game", "volume") == "80");
+    CHECK(fs::file_size(backup / "saves" / "slot") == 11);
+    for (const auto &entry : fs::directory_iterator(saves))
+        CHECK(!entry.path().filename().string().starts_with(".restore-"));
 }
 
 void testConfigSafety(const fs::path &tmp) {
@@ -808,6 +958,13 @@ void testImport(const fs::path &tmp) {
     CHECK(!imported.has("game", "portable_path"));
     CHECK(!maintenance::importLibrary(imported, folder, added, skipped));
     CHECK(added == 0 && skipped == 1);
+    Config unwritable;
+    CHECK(!unwritable.load(tmp / "missing-parent" / "import.ini"));
+    unwritable.set("existing", "engine", "other");
+    unwritable.set("existing", "gameid", "othergame");
+    CHECK(maintenance::importLibrary(unwritable, folder, added, skipped));
+    CHECK(added == 0 && !unwritable.hasSection("game"));
+    CHECK(unwritable.get("existing", "gameid") == "othergame");
 }
 } // namespace
 
@@ -821,6 +978,8 @@ static const reluva::test::Suite
                {"compiled game metadata", testMetadata},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
+               {"Testbed frame interval history", testFrameHistory},
+               {"Testbed held input history", testHeldHistory},
                {"Testbed diagnostic export", testDiagnosticExport},
                {"responsive layout sweep", testLayoutSweep},
                {"portable install paths", testPortablePaths},

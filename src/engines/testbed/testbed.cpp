@@ -19,7 +19,6 @@
 #include <cmath>
 #include <cstdio>
 #include <iterator>
-#include <set>
 
 namespace reluva {
 
@@ -46,7 +45,8 @@ public:
         _sys.setJoystickEventPlayers(2);
         // Audio failing is not fatal for the testbed; it just stays silent.
         const Error audioError = _sys.startAudio([this, rate](int16_t *out, int frames) {
-            _audioFrames.fetch_add(uint64_t(frames), std::memory_order_relaxed);
+            if (frames <= 0)
+                return;
             const bool on = _toneOn.load() && rate > 0;
             for (int i = 0; i < frames; ++i) {
                 int16_t s = 0;
@@ -59,6 +59,10 @@ public:
                 out[i * 2] = s;
                 out[i * 2 + 1] = s;
             }
+            _audioFrames.fetch_add(uint64_t(frames), std::memory_order_relaxed);
+            _audioCallbacks.fetch_add(1, std::memory_order_relaxed);
+            if (on)
+                _toneFrames.fetch_add(uint64_t(frames), std::memory_order_relaxed);
         });
 
         const uint64_t start = _sys.getMillis();
@@ -104,7 +108,7 @@ public:
 
             if (!running)
                 break;
-            const uint64_t t = _sys.getMillis() - start;
+            const uint64_t t = testbed::elapsedCounter(_sys.getMillis(), start);
             drawFrame(t);
             _sys.updateScreen(_screen);
             recordFrame();
@@ -139,13 +143,15 @@ private:
         _lastFrame = _wallStart;
         _gameStart = _sys.getMillis();
         _audioStart = _audioFrames.load(std::memory_order_relaxed);
-        _frames = _intervals = _focusLost = _focusGained = _removed = _repeats = 0;
-        _intervalSum = _longest = 0;
-        _shortest = 0;
-        _fast = _normal = _slow = _stall = 0;
-        _keyDown = _keyUp = _mouseDown = _mouseUp = 0;
+        _callbackStart = _audioCallbacks.load(std::memory_order_relaxed);
+        _toneStart = _toneFrames.load(std::memory_order_relaxed);
+        _frames = _focusLost = _focusGained = _removed = _repeats = 0;
+        _frameHistory = {};
+        _keys.resetCounts();
+        _mouse.resetCounts();
         _lastGameFrame = _gameStart;
         _largestClockGap = 0;
+        _clockRegressions = 0;
         _pause = {};
         _controllers = {};
         _nextSample = _wallStart;
@@ -156,28 +162,11 @@ private:
         const auto gameNow = _sys.getMillis();
         if (_frames != 0) {
             const double ms = std::chrono::duration<double, std::milli>(now - _lastFrame).count();
-            _shortest = _intervals == 0 ? ms : std::min(_shortest, ms);
-            _longest = std::max(_longest, ms);
-            _intervalSum += ms;
-            switch (testbed::intervalBucket(ms)) {
-            case 0:
-                ++_fast;
-                break;
-            case 1:
-                ++_normal;
-                break;
-            case 2:
-                ++_slow;
-                break;
-            case 3:
-                ++_stall;
-                break;
-            default:
-                break;
-            }
-            const double gameMs = double(gameNow >= _lastGameFrame ? gameNow - _lastGameFrame : 0);
+            _frameHistory.observe(ms);
+            if (gameNow < _lastGameFrame)
+                ++_clockRegressions;
+            const double gameMs = double(testbed::elapsedCounter(gameNow, _lastGameFrame));
             _largestClockGap = std::max(_largestClockGap, ms - gameMs);
-            ++_intervals;
         }
         _lastFrame = now;
         _lastGameFrame = gameNow;
@@ -219,32 +208,28 @@ private:
     void observeEvent(const Event &ev) {
         switch (ev.type) {
         case EventType::kKeyDown:
-            ++_keyDown;
             if (ev.repeat)
                 ++_repeats;
-            _heldKeys.insert(ev.key);
+            _keys.down(ev.key);
             break;
         case EventType::kKeyUp:
-            ++_keyUp;
-            _heldKeys.erase(ev.key);
+            _keys.up(ev.key);
             break;
         case EventType::kMouseDown:
-            ++_mouseDown;
-            _heldMouse.insert(ev.button);
+            _mouse.down(ev.button);
             break;
         case EventType::kMouseUp:
-            ++_mouseUp;
-            _heldMouse.erase(ev.button);
+            _mouse.up(ev.button);
             break;
         case EventType::kFocusLost:
             ++_focusLost;
-            _heldKeys.clear();
-            _heldMouse.clear();
+            _keys.clear();
+            _mouse.clear();
             break;
         case EventType::kFocusGained:
             ++_focusGained;
-            _heldKeys.clear();
-            _heldMouse.clear();
+            _keys.clear();
+            _mouse.clear();
             break;
         case EventType::kJoyRemoved:
             ++_removed;
@@ -266,29 +251,48 @@ private:
                 complete = false;
         };
         const double wall = std::chrono::duration<double>(Clock::now() - _wallStart).count();
-        const double game = double(_sys.getMillis() - _gameStart) / 1000;
-        const auto audio = _audioFrames.load(std::memory_order_relaxed) - _audioStart;
-        const double fps = _intervalSum > 0 ? 1000 * double(_intervals) / _intervalSum : 0;
+        const double game = double(testbed::elapsedCounter(_sys.getMillis(), _gameStart)) / 1000;
+        const auto audio = testbed::elapsedCounter(_audioFrames.load(std::memory_order_relaxed), _audioStart);
+        const double fps = _frameHistory.fps();
         append("Testbed: report_begin version=1\n");
         append("Testbed: wall=%.3fs game=%.3fs frames=%llu fps=%.2f interval_ms min=%.3f max=%.3f "
                "audio_frames=%llu audio_rate=%d\n",
-               wall, game, static_cast<unsigned long long>(_frames), fps, _shortest, _longest,
+               wall, game, static_cast<unsigned long long>(_frames), fps, _frameHistory.minimum, _frameHistory.maximum,
                static_cast<unsigned long long>(audio), _audioRate);
         append("Testbed: focus_lost=%u focus_gained=%u repeats=%u held_keys=%zu held_mouse=%zu removed=%u\n",
-               _focusLost, _focusGained, _repeats, _heldKeys.size(), _heldMouse.size(), _removed);
-        append("Testbed: intervals_lt8=%u intervals_8_25=%u intervals_25_100=%u intervals_ge100=%u "
-               "largest_wall_game_gap_ms=%.3f\n",
-               _fast, _normal, _slow, _stall, _largestClockGap);
-        append("Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\n", _keyDown, _keyUp, _mouseDown, _mouseUp);
+               _focusLost, _focusGained, _repeats, _keys.held.size(), _mouse.held.size(), _removed);
+        append("Testbed: intervals_lt8=%llu intervals_8_25=%llu intervals_25_100=%llu intervals_ge100=%llu "
+               "largest_wall_game_gap_ms=%.3f rejected_intervals=%llu\n",
+               static_cast<unsigned long long>(_frameHistory.buckets[0]),
+               static_cast<unsigned long long>(_frameHistory.buckets[1]),
+               static_cast<unsigned long long>(_frameHistory.buckets[2]),
+               static_cast<unsigned long long>(_frameHistory.buckets[3]), _largestClockGap,
+               static_cast<unsigned long long>(_frameHistory.rejected));
+        append("Testbed: key_down=%u key_up=%u mouse_down=%u mouse_up=%u\n", _keys.downs, _keys.ups, _mouse.downs,
+               _mouse.ups);
+        append("Testbed: key_duplicate_down=%u key_unmatched_up=%u key_cleared=%u "
+               "mouse_duplicate_down=%u mouse_unmatched_up=%u mouse_cleared=%u\n",
+               _keys.duplicateDowns, _keys.unmatchedUps, _keys.cleared, _mouse.duplicateDowns, _mouse.unmatchedUps,
+               _mouse.cleared);
+        append("Testbed: audio_callbacks=%llu tone_frames=%llu tone_enabled=%d\n",
+               static_cast<unsigned long long>(
+                   testbed::elapsedCounter(_audioCallbacks.load(std::memory_order_relaxed), _callbackStart)),
+               static_cast<unsigned long long>(
+                   testbed::elapsedCounter(_toneFrames.load(std::memory_order_relaxed), _toneStart)),
+               int(_toneOn.load()));
         append(
             "Testbed: pause_requests=%u completed=%u completed_wall_ms=%.3f game_ms=%llu audio_frames=%llu pending=%d\n",
             _pause.requests, _pause.completed, _pause.wallMs, static_cast<unsigned long long>(_pause.gameMs),
             static_cast<unsigned long long>(_pause.audioFrames), int(_pause.pending));
+        append("Testbed: clock_regressions=%u pause_invalid_intervals=%u\n", _clockRegressions,
+               _pause.invalidIntervals);
         for (int player = 0; player < 2; ++player) {
             for (int role = 0; role < 3; ++role) {
                 const auto &history = _controllers[player][role];
-                append("Testbed: player=%d role=%d connection_changes=%u readiness_changes=%u ready_samples=%u\n",
-                       player + 1, role, history.changes, history.readyChanges, history.samples);
+                append("Testbed: player=%d role=%d connection_changes=%u readiness_changes=%u ready_samples=%u "
+                       "suppressed=%u rejected=%u\n",
+                       player + 1, role, history.changes, history.readyChanges, history.samples, history.suppressed,
+                       history.rejected);
                 if (history.samples != 0) {
                     for (size_t i = 0; i < history.axisCount; ++i)
                         append("Testbed: player=%d role=%d axis=%zu min=%.3f max=%.3f\n", player + 1, role, i,
@@ -407,36 +411,22 @@ private:
     int _mouseY = kHeight / 2;
     bool _customCursor = false;
     std::atomic<bool> _toneOn{false};
-    Clock::time_point _wallStart;
-    Clock::time_point _lastFrame;
-    uint64_t _gameStart = 0;
-    uint64_t _audioStart = 0;
-    uint64_t _frames = 0;
-    uint64_t _intervals = 0;
+    Clock::time_point _wallStart, _lastFrame;
+    uint64_t _gameStart = 0, _audioStart = 0, _frames = 0;
     std::atomic<uint64_t> _audioFrames{0};
+    std::atomic<uint64_t> _audioCallbacks{0}, _toneFrames{0};
+    uint64_t _callbackStart = 0, _toneStart = 0;
     int _audioRate = 0;
-    double _intervalSum = 0;
-    double _shortest = 0;
-    double _longest = 0;
-    unsigned _focusLost = 0;
-    unsigned _focusGained = 0;
-    unsigned _removed = 0;
-    unsigned _repeats = 0;
-    unsigned _fast = 0;
-    unsigned _normal = 0;
-    unsigned _slow = 0;
-    unsigned _stall = 0;
-    unsigned _keyDown = 0;
-    unsigned _keyUp = 0;
-    unsigned _mouseDown = 0;
-    unsigned _mouseUp = 0;
+    testbed::FrameHistory _frameHistory;
+    unsigned _focusLost = 0, _focusGained = 0, _removed = 0, _repeats = 0;
     uint64_t _lastGameFrame = 0;
     double _largestClockGap = 0;
+    unsigned _clockRegressions = 0;
     std::array<std::array<testbed::ControllerHistory, 3>, 2> _controllers{};
     Clock::time_point _nextSample;
     testbed::PauseHistory _pause;
-    std::set<uint32_t> _heldKeys;
-    std::set<MouseButton> _heldMouse;
+    testbed::HeldHistory<uint32_t> _keys;
+    testbed::HeldHistory<MouseButton> _mouse;
     double _phase = 0; // audio thread only
 };
 

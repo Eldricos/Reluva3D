@@ -1789,3 +1789,85 @@ pause and pacing return after the session is destroyed.
 Generations and Harbinger translate both focus transitions through their
 platform adapters. C05 must still verify that held controls are released
 in the actual game, rather than treating event translation as proof.
+
+Diagnostic reports now distinguish suppressed controller samples (not ready)
+from rejected samples (nonfinite or oversized). These counters span the
+measurement window, while axis ranges remain connection-specific. Backwards
+engine clocks are counted and elapsed values clamp to zero instead of wrapping.
+Pause intervals with backwards counters or nonfinite wall samples are flagged;
+valid individual counter deltas remain available for investigation. Regression
+tests cover these cases. No live certification status changes.
+
+Frame interval aggregation is now shared with deterministic tests for bucket
+boundaries, zero intervals, invalid samples, reset and sustained 50 FPS.
+Reports count rejected intervals separately; FPS uses accepted intervals only.
+Storage regression coverage now exhausts all 100 staging reservations and
+checks that the original bytes and reservations survive, and verifies an empty
+replacement. These are automated supplements to C01 and C08, not live results.
+
+Testbed held-input histories now report duplicate downs, unmatched ups and
+controls cleared at focus boundaries. Reset preserves currently held controls
+but clears measurement counters. Repeated keys and synthetic releases can
+legitimately contribute to these observations; they are not automatic failures.
+Audio reports include completed positive-length callbacks, tone frames and
+current tone state. Audio counters are independent atomic observations, not a
+transactional snapshot or proof of audible output. Controller regression tests
+also exercise axis-count changes, readiness loss and direct identity replacement.
+
+Diagnostic export validates a single version-one envelope with complete
+prefixed lines, no embedded report boundaries or control characters, and a
+nonempty body. Invalid exports leave the previous report intact; a directory
+at the destination is rejected. This is structural validation, not a semantic
+certification of the measurements. Pause history regression coverage now
+includes 100 repeated idempotent suspend/resume cycles with frozen game and
+audio counters. Live C01/C08 acceptance remains outstanding.
+
+Restore now reserves an exclusive workspace before copying backup saves. The
+workspace remains reserved through activation and settings rollback, so a
+rollback does not reuse an unreserved timestamp path. Recovery failures retain
+available copies and identify their locations. Regression tests cover settings
+write failure with and without existing saves, workspace cleanup, import
+rollback and profile copy overlap/existing-destination rejection. This does not
+certify power-loss recovery or concurrent external filesystem modification.
+
+Desktop integration supplements cover malformed and future update timestamps,
+UTF-8-safe result truncation, Discord disconnect after acknowledgement, clear
+rejection/write failure and cancellation before activity acknowledgement.
+Idle IPC polling now yields briefly in all three exchange phases. These mock
+transport tests do not certify a registered Discord application or live HTTPS.
+
+### Consolidated Stage 4 verification checkpoint
+
+CI run [2894](https://github.com/Eldricos/Reluva3D/actions/runs/47727288333)
+for revision `1602032a388e02a94ce66cb6d6deb312dc8b2a40` completed with
+18 successful jobs, one failed job and two skipped jobs. Windows and Linux
+build/test jobs and all 13 standalone engine jobs passed. The style job
+reported formatting differences in `src/engines/testbed/diagnostics.h`,
+`src/engines/testbed/testbed.cpp` and `tests/gui/library_maintenance.cpp`;
+its tidy, member, comment and license checks reported no findings. The
+macOS and commit-policy jobs were skipped. This checkpoint is not a green
+CI baseline: formatting must be corrected and CI rerun before sign-off.
+
+For final acceptance, retain the revision, platform, engine/game, settings,
+fixture or device identity, expected outcome, observed outcome and evidence
+for each C01–C12 case. Record blocked cases separately from failures and
+passes. In particular, automated mock IPC, synthetic input, save fixtures
+and diagnostic histories cannot replace live service, physical controller,
+native save or gameplay checks. Keep macOS deferred until a runner returns.
+Do not enable uncertified engine capabilities merely to close the register.
+
+Formatting recovery uses the existing isolated-branch temporary workflow,
+which runs the repository formatter, verifies the result and checks the diff
+before publishing a style-only commit. The ordinary CI gate remains unchanged.
+
+The temporary formatting workflow completed successfully in run
+[14](https://github.com/Eldricos/Reluva3D/actions/runs/47741114943), publishing
+`b3178d2a478721dabf8558663a6bc288a55dc4cc`. Its formatter verification and
+whitespace checks passed. The temporary workflow is removed after use;
+ordinary CI must verify the cleanup revision before code-level sign-off.
+The formatting bot commit itself did not trigger ordinary CI.
+
+CI run [2911](https://github.com/Eldricos/Reluva3D/actions/runs/47744504927)
+passed all 19 executed jobs on `1d4a7be`; macOS and commit policy were skipped.
+The combined launcher branch retains the independent BOTF and Clue policy
+fixes and engine acceptance notes. Combined-revision CI remains required.
