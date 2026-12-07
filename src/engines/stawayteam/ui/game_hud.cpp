@@ -115,6 +115,13 @@ int GameHud::officerInSlot(int slot) const {
     return slot >= 0 && size_t(slot) < officers.size() ? officers[size_t(slot)] : -1;
 }
 
+std::map<std::string, float> GameHud::headColours() const {
+    std::map<std::string, float> colours = _carried;
+    for (size_t i = 0; i < _headColour.size() && i < _team.size(); ++i)
+        colours[_team[i].id] = _headColour[i];
+    return colours;
+}
+
 void GameHud::addMember(const TeamMember &member) {
     _team.push_back(member);
     _heads.push_back(cachePicture(_data, "Character/Character Icons/" + member.headIcon));
@@ -450,13 +457,19 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
     readPoint(_custom, "Team Hover Pos", hoverX, hoverY);
     readPoint(_custom, "Team Field Offset", fieldX, fieldY);
     readPoint(_custom, "Team Health Offset", healthX, healthY);
+    int classX = 0;
+    int classY = 0;
+    readPoint(_custom, "Team Class Offset", classX, classY);
     const int spacing = number(_custom, "Team Icon Spacing", 66);
     const float dt = _teamLast && now > _teamLast ? float(now - _teamLast) / 1000.0f : 0.0f;
     _teamLast = now;
     _hover.resize(_team.size(), 0.0f);
     _hurt.resize(_team.size());
     _lastHealth.resize(_team.size(), 1.0f);
-    _headColour.resize(_team.size(), 1.0f);
+    while (_headColour.size() < _team.size()) {
+        const auto carried = _carried.find(_team[_headColour.size()].id);
+        _headColour.push_back(carried == _carried.end() ? 1.0f : carried->second);
+    }
     for (size_t i = 0; i < _team.size(); ++i) {
         const float health = i < _health.size() ? _health[i] : 1.0f;
         // A hurt, the health going down but not to none, shows Damage
@@ -496,13 +509,17 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
         const int y = ty + iconY + slot++ * spacing;
         blit16(screen, picture("Team Bar/Member Background"), x - iconX, y - iconY);
         // A head's colour goes to full as its officer's chosen and to none
-        // as they're not, at 4 a second, from full as the mission begins
-        // (0x481820, 0x4db610, 0x480780). Every head's set each time anyone's
-        // chosen, and not before (0x5c6170), so they're all in colour till
-        // then: Missions 01 and 03's footage.
-        const bool chosen = !_choiceMade || int(i) == selected || (i < _chosen.size() && _chosen[i]);
+        // as they're not, at 4 a second (0x481820, 0x4db610). It's kept
+        // with the officer from mission to mission, full only as they're
+        // first in one (0x5b8df7, 0x480780). Every head's set each time
+        // anyone's chosen, and not before (0x5c6170), so till then they stay
+        // as they began: all in colour in Missions 01 and 03's footage,
+        // Thatcher grey in Mission 13's, as Mission 12 left her.
         float &colour = _headColour[i];
-        colour = chosen ? std::min(1.0f, colour + dt * 4.0f) : std::max(0.0f, colour - dt * 4.0f);
+        if (_choiceMade) {
+            const bool chosen = int(i) == selected || (i < _chosen.size() && _chosen[i]);
+            colour = chosen ? std::min(1.0f, colour + dt * 4.0f) : std::max(0.0f, colour - dt * 4.0f);
+        }
         if (colour >= 1.0f || colour <= 0.0f) {
             const image::Image &head = colour >= 1.0f ? _heads[i] : _greyHeads[i];
             blit16(screen, head, x + offX - head.w / 2, y + offY - head.h / 2);
@@ -510,6 +527,9 @@ void GameHud::draw(Surface &screen, uint64_t now, int selected, float cameraX, f
             const image::Image head = tintHead(_heads[i], colour);
             blit16(screen, head, x + offX - head.w / 2, y + offY - head.h / 2);
         }
+        // Their field's icon over the head's corner, by its top left, chosen
+        // or not (0x5e2a72; loaded as "<field> Icon", 0x480d8f).
+        blit16(screen, picture("Team Bar/" + _team[i].field + " Icon"), x + classX, y + classY);
         // With no health left, the Static Overlay over their head, centred
         // on it, a frame of it at random each time its frames per second
         // move it on (0x5e3080, 0x5e3590).

@@ -3228,6 +3228,7 @@ void testTeamBarHeads() {
     TeamMember ann;
     ann.firstName = "Ann";
     ann.headIcon = "Ann";
+    ann.id = "Ann";
     GameHud hud(data, rules, {ann}, "", 1000, 1000);
     Surface s;
     s.create(640, 480, PixelFormat::kRGBA32);
@@ -3285,6 +3286,34 @@ void testTeamBarHeads() {
     hud.setHovered(-1);
     const int out = lit(4725);
     CHECK(out > 100 && out < 155 && lit(4850) < 10);
+
+    // The next mission's bar: her head as this one left it, grey, till
+    // someone's chosen (0x5b8df7), and her field's icon at Team Class
+    // Offset by its top left, whether she's chosen or not (0x5e2a72).
+    ann.field = "Medical";
+    data.files["Cache/Interface/Screens/Team Bar/Medical Icon.frm16"] = solidFrame(4, 4, 0x07e0);
+    TextObject classRules;
+    CHECK(!readTextObject("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=0,0\nScreen Size=640,480\n"
+                          "Team Pos=0,0\nTeam Icon Pos=3,9\nTeam Icon Spacing=66\nTeam Icon Offset=37,21\n"
+                          "Team Class Offset=0,36\n}\n}\n",
+                          classRules));
+    GameHud next(data, classRules, {ann}, "", 1000, 1000);
+    next.setHeadColours(hud.headColours());
+    CHECK(next.headColours().at("Ann") >= 1.0f);
+    hud.setChosen({false});
+    run(5000);
+    next.setHeadColours(hud.headColours());
+    CHECK(next.headColours().at("Ann") <= 0.0f);
+    std::fill(s.pixels.begin(), s.pixels.end(), uint8_t(0));
+    next.setChosen({false});
+    next.draw(s, 100, -1, 500.0f, 500.0f, 400, 400);
+    next.draw(s, 900, -1, 500.0f, 500.0f, 400, 400);
+    CHECK(head[0] > 55 && head[0] < 70 && head[1] > 55 && head[1] < 70);
+    const auto icon = [&](int x, int y) { return s.row(y)[x * 4 + 1] > 240 && s.row(y)[x * 4] < 10; };
+    CHECK(icon(3, 45) && icon(6, 48) && !icon(2, 45) && !icon(3, 44) && !icon(7, 48));
+    next.setChosen({true});
+    next.draw(s, 1200, -1, 500.0f, 500.0f, 400, 400);
+    CHECK(head[0] > 240 && head[1] < 10 && icon(3, 45));
 }
 
 void testPauseClock() {

@@ -184,6 +184,16 @@ measurement could be off, and why.
   shows it (`0x4df8e0`), so why it's missing is open; Reluva shows it.
   The run ran through the objective's Success Action, which the
   original runs with no instigator (`0x50a235`). *seen*
+- Mission 13's start (0 to 30): "Doctor Thatcher?" at 0, "Data? What
+  happened?" at 2, Data's long line from 4, the view out to the other
+  cells from 8 and back by 18, the line done at about 30: the map's
+  camera script to the second, and Reluva the same. Thatcher's alone on
+  the bar, her head grey from the first frame, as Mission 12 left it,
+  and her field's icon, a "+", over its corner, as on every slot in
+  Mission 12; Reluva drew neither. The vision button's lit at Mission
+  12's start and end and at 13's, not at 01's or 02's; the sound button's
+  lit at 13's start though not at 12's end, so whether they're kept from
+  mission to mission is open. *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

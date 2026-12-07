@@ -77,6 +77,14 @@ public:
 
     /** How the chosen officer moves, as the move button shows it: 0 walk, 1 run, 2 crouch. */
     void setMove(int move) { _move = move; }
+    /**
+     * How much of its colour each officer's head has as the mission begins,
+     * 0 grey to 1, by roster id: as the last mission left it. One not given
+     * has all of it.
+     */
+    void setHeadColours(std::map<std::string, float> colours) { _carried = std::move(colours); }
+    /** How much of its colour each officer's head now has, by roster id, theirs before kept. */
+    std::map<std::string, float> headColours() const;
     /** Which officers are chosen, their slots lit. */
     void setChosen(std::vector<bool> chosen) { _chosen = std::move(chosen); }
     /** An item the inventory shows: its definition, and its uses left (-1 as many as wanted). */
@@ -191,9 +199,10 @@ private:
     const TextObject *_custom;
     std::vector<TeamMember> _team;
     std::vector<image::Image> _heads;
-    std::vector<image::Image> _greyHeads; // as shown while not chosen
-    std::vector<float> _headColour;       // how much of its colour each head has, 0 to 1
-    bool _choiceMade = false;             // the heads stay in colour till someone's first chosen
+    std::vector<image::Image> _greyHeads;  // as shown while not chosen
+    std::vector<float> _headColour;        // how much of its colour each head has, 0 to 1
+    std::map<std::string, float> _carried; // each head's colour as the mission began, by roster id
+    bool _choiceMade = false;              // the heads stay as they began till someone's first chosen
     std::map<std::string, ItemDefinition> _items;
     std::map<std::string, image::Image> _pictures; // of Interface/Screens
     std::map<std::string, image::Image> _icons;    // the items', by name

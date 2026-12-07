@@ -629,6 +629,10 @@ public:
     void setDiscovered(std::vector<std::string> items) { _progress->discovered = std::move(items); }
     /** The banters of Rules.txt the game's played, by their places (`Banter Used`). */
     void setBanterUsed(std::vector<int> used) { _progress->banterUsed = std::move(used); }
+    /** How much of its colour each officer's head has as the map begins, by roster id: as the last mission left it. */
+    void setHeadColours(std::map<std::string, float> colours) { _hud->setHeadColours(std::move(colours)); }
+    /** How much of its colour each officer's head now has, by roster id. */
+    std::map<std::string, float> headColours() const { return _hud->headColours(); }
     /** Whether a screenplay's playing: its lines said one by one (`CAddBanterAction`). */
     bool screenPlaying() const { return _screenPlay.play != nullptr; }
     /** An objective's words, as the lists show them: its line, with its count. */

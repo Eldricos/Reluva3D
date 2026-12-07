@@ -29,6 +29,8 @@ struct Campaign {
     std::vector<std::string> toDescribe; // found since the last briefing, for the next to describe
     std::vector<std::string> team;       // the last mission's team as it ended, by roster ids, top of the bar first
     std::vector<int> banterUsed;         // Rules.txt's banters played, by their places: each plays once a game
+    std::map<std::string, float>
+        headColour; // each officer's head on the team bar, 0 grey to 1, by roster id, as last left
 };
 
 /**

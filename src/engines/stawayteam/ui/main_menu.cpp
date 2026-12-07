@@ -359,6 +359,7 @@ bool MainMenu::run() {
                     for (const std::string &item : foundByScore(loadItems(_data), _campaign))
                         _campaign.toDescribe.push_back(item);
                     _campaign.banterUsed = progress.banterUsed;
+                    _campaign.headColour = _mapScreen->headColours();
                     // Its Temp Items no longer found, even one found before
                     // (0x5c2b22).
                     for (const std::string &name : _mission.tempItems)
@@ -861,6 +862,7 @@ void MainMenu::startMission(std::vector<TeamMember> team) {
         _mapScreen->setObjectives(readMissionObjectives(_mission.objectives));
         _mapScreen->setDiscovered(_campaign.discovered);
         _mapScreen->setBanterUsed(_campaign.banterUsed);
+        _mapScreen->setHeadColours(_campaign.headColour);
     }
     // As the maps start, the mission's Primary Song is queued (0x5c3258).
     if (!_mission.primarySong.empty())

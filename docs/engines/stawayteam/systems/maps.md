@@ -250,8 +250,10 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   same (`0x5c88d3`, [the number keys](#the-number-keys)); chosen with the
   others of a group, or the first by a `CReplaceTeamAction`, they say
   nothing (`0x5b7ac2`, `0x5c75f5`). No one's chosen as a map begins: the
-  item panel's empty, and every head in colour, till the player chooses
-  (Missions 01 and 03's footage, 00:00 to 00:52 and 00:24). Each line's picked by the program's
+  item panel's empty, and every head as the last mission left it, till
+  the player chooses (Missions 01 and 03's footage, 00:00 to 00:52 and
+  00:24, all in colour; Mission 13's, Thatcher grey from its first frame,
+  as she was in Mission 12's last). Each line's picked by the program's
   own generator (`0x54c120`, at `0x7706a0`) from what's in the folder
   (`0x56e640`). A recording shows the
   red blinking about 0.26 s on and off, the quarter second and a frame,
@@ -259,15 +261,22 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
   about 0.2 s and out over about 0.5
   ([research/walkthrough-recording.md](../research/walkthrough-recording.md#the-team-bar)).
   Each head is drawn with its team member's own settings (`+0x28`,
-  `0x5e2869`), which hold how much of its colour it has, from 1 as the
-  mission begins (`0x480780`): it goes toward 1 as the officer's chosen
-  and 0 as they're not (`0x481820`), 4 a second (`0x4db610`). Each time
-  anyone's chosen, every head's set so (`0x5c6170`), and not before, so
-  till then they stay in colour. Drawn, each
+  `0x5e2869`), which hold how much of its colour it has: 1 as they're
+  made (`0x480780`), which is once for each character, as they're first
+  on a team bar, and kept from then on (`0x5b8dc0` makes them only if
+  the character has none, `0x5b8df7`). It goes toward 1 as the officer's
+  chosen and 0 as they're not (`0x481820`), 4 a second (`0x4db610`).
+  Each time anyone's chosen, every head's set so (`0x5c6170`), and not
+  before, so till then they stay as they were. Drawn, each
   pixel's channels are taken toward its grey, halfway between its
   brightest and darkest channels, by that amount, then darkened by half
   of 1 less it, both in 255ths (`0x4db690`, `0x4db030`): so a head not
   chosen is grey at half brightness, a quarter second after.
+  Over the head's corner, after it, the officer's field's icon,
+  `Interface/Team Bar/<field> Icon` ("Medical Icon"; loaded at
+  `0x480d8f`), by its top left at `Team Icon Pos` and `Team Class Offset`
+  (0,36) from the slot, chosen or not (`0x5e2a72`): Mission 12's footage
+  shows it on all four, the one chosen among them.
 - **The button box** at `Button Box Pos`: the move, vision, sound,
   select-all, objectives and options buttons, and CANCEL ORDERS.
 - **The info bar** (`0x4de730`) at `Info Pos`, under the screen's bottom,
@@ -1739,7 +1748,10 @@ Rules.txt's places: the team bar with each officer's slot, name, head and
 health (the bar's foreground cut to what's left of it, from the
 bottom, as a recording shows); each head's colour going to none and
 half brightness as its officer's not chosen, and back as they are, as
-the program does; Hover Background over the head of the officer
+the program does, kept with the officer from mission to mission (the
+campaign's, so a new game's heads begin in colour, and a game loaded's
+too: whether the program's saves keep them isn't traced *(inferred)*);
+their field's icon over the head's corner; Hover Background over the head of the officer
 the pointer's over in the view, fading in and out at 4 a second, and
 Damage Background blinking a quarter second on and off from their health
 going down till 2 seconds after, as the program times them, and one
