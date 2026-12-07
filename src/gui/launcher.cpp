@@ -3437,7 +3437,7 @@ void Launcher::drawInputBindings() {
             ImGui::TextWrapped("Synchronize supported base-game controls on launch and return. Mods and opaque native "
                                "commands are excluded. Save pending binding edits before choosing an authority.");
             const bool enabled = _config.get(_bindingsTarget, "native_binding_sync") == "1";
-            const auto request = _config.get(_bindingsTarget, "native_binding_sync_request");
+            const auto request = _config.bindingAuthority(_bindingsTarget);
             if (!request.empty())
                 ImGui::TextWrapped("Pending next launch: %s", request.c_str());
             const auto outcome = _config.bindingSyncOutcome(_bindingsTarget);
@@ -3495,12 +3495,13 @@ void Launcher::drawInputBindings() {
             auto requestSync = [&](const std::string &authority) {
                 const auto previous = _config;
                 _config.set(_bindingsTarget, "native_binding_sync", "1");
-                _config.set(_bindingsTarget, "native_binding_sync_request", authority);
+                _config.unset(_bindingsTarget, "native_binding_sync_request");
                 if (Error err = _config.save()) {
                     _config = previous;
                     _bindingError = err.message;
                 } else {
                     _config.bindingConflictReviews.erase(_bindingsTarget);
+                    _config.queueBindingAuthority(_bindingsTarget, authority);
                     _inputBindingsOpen = false;
                     cancelCapture();
                 }
@@ -3537,6 +3538,7 @@ void Launcher::drawInputBindings() {
             if (enabled && ImGui::Button("Disable native synchronization")) {
                 const auto previous = _config;
                 _config.bindingConflictReviews.erase(_bindingsTarget);
+                _config.takeBindingAuthority(_bindingsTarget);
                 _config.unset(_bindingsTarget, "native_binding_sync");
                 _config.unset(_bindingsTarget, "native_binding_sync_request");
                 if (Error err = _config.save()) {
