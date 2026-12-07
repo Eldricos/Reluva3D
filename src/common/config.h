@@ -39,6 +39,8 @@ public:
      * sorted. Comments and lines that weren't settings aren't kept.
      */
     Error save() const;
+    /** Whether the file still matches the last successful load or save. */
+    bool fileUnchanged() const;
 
     /** A key's value, or `fallback` if the section or key isn't there. */
     std::string get(const std::string &section, const std::string &key, const std::string &fallback = {}) const;
@@ -90,6 +92,8 @@ public:
 private:
     std::map<std::string, std::string> _bindingSyncOutcomes;
     std::filesystem::path _path;
+    mutable bool _fileExists = false;
+    mutable std::string _fileBytes;
     std::map<std::string, std::map<std::string, std::string>> _sections;
 };
 
