@@ -24,6 +24,8 @@ public:
     input::BindingSnapshot values;
     input::BindingSnapshot saved;
     bool reject = false;
+    bool staleStorage = false;
+    bool storageUnchanged() const override { return !staleStorage; }
     bool failWrite = false;
     bool failBaseline = false;
 
@@ -179,6 +181,28 @@ void testBindingAuthority() {
     CHECK(sync.synchronize(actions, equal, launcher, native, {}, true).status == input::BindingSyncStatus::kApplied);
     CHECK(launcher.saved == native.values);
     CHECK(input::bindingAuthorityBaseline(actions, {}, native.values, input::BindingSyncAuthority::kNative).empty());
+}
+
+void testBindingStoragePreflight() {
+    const std::vector<input::Action> actions = {{"move", "Move", "game", {}, false}};
+    const auto key = input::bindingKey(actions[0]);
+    const input::BindingSnapshot baseline = {{key, {"key:W"}}};
+    TestSyncStore launcher;
+    TestSyncStore native;
+    launcher.values = {{key, {"key:A"}}};
+    native.values = baseline;
+    input::BindingSyncCoordinator sync;
+    launcher.staleStorage = true;
+    CHECK(sync.synchronize(actions, baseline, launcher, native, {}).status == input::BindingSyncStatus::kRejected);
+    CHECK(native.values == baseline && launcher.saved.empty());
+    launcher.staleStorage = false;
+    native.staleStorage = true;
+    CHECK(sync.synchronize(actions, baseline, launcher, native, {}).status == input::BindingSyncStatus::kRejected);
+    CHECK(native.values == baseline && launcher.saved.empty());
+    launcher.values = baseline;
+    CHECK(sync.synchronize(actions, baseline, launcher, native, {}, true).status ==
+          input::BindingSyncStatus::kRejected);
+    CHECK(launcher.saved.empty());
 }
 
 void testBindingResolution() {
@@ -1559,6 +1583,7 @@ static const reluva::test::Suite kSuite(
         {"config external changes", testConfigExternalChanges},
         {"config binding adapter", [](const std::filesystem::path &dir) { testConfigBindingAdapter(dir); }},
         {"binding authority", [](const std::filesystem::path &) { testBindingAuthority(); }},
+        {"binding storage preflight", [](const std::filesystem::path &) { testBindingStoragePreflight(); }},
         {"binding resolution", [](const std::filesystem::path &) { testBindingResolution(); }},
         {"binding sync transaction", [](const std::filesystem::path &) { testBindingSyncTransaction(); }},
         {"binding sync safety", [](const std::filesystem::path &) { testBindingSyncSafety(); }},

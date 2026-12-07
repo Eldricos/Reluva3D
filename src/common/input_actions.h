@@ -118,6 +118,8 @@ class NativeBindingAdapter {
 public:
     virtual ~NativeBindingAdapter() = default;
     virtual BindingSnapshot readBindings() const = 0;
+    /** Check backing-store provenance even when no binding write is planned. */
+    virtual bool storageUnchanged() const { return true; }
     /** Validate the entire batch without side effects, including opaque native command ownership. */
     virtual bool canApplyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) const = 0;
     /** Compare against expected again and apply atomically, or leave native state unchanged. */
@@ -146,6 +148,7 @@ class ConfigBindingAdapter : public LauncherBindingAdapter {
 public:
     ConfigBindingAdapter(Config &config, std::string target, std::vector<Action> actions);
     BindingSnapshot readBindings() const override;
+    bool storageUnchanged() const override;
     bool canApplyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) const override;
     bool applyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) override;
     bool rollbackBindings(const BindingSnapshot &expected, const BindingSnapshot &previous) override;

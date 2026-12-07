@@ -131,6 +131,7 @@ Error Session::run() {
                 NativeKeyBindingAdapter adapter(_context.bindings);
                 return adapter.readBindings();
             }
+            bool storageUnchanged() const override { return nativeConfigUnchanged(_context); }
             bool canApplyBindings(const input::BindingSnapshot &expected,
                                   const input::BindingSnapshot &changes) const override {
                 NativeKeyBindingAdapter adapter(_context.bindings);

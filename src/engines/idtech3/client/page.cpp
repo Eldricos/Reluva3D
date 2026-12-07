@@ -202,6 +202,15 @@ void applyVideoSettings(const VideoSettings &v, ShaderCache &shaders, WorldRende
         models->setLodBias(v.lodBias);
 }
 
+bool nativeConfigUnchanged(const PageContext &ctx) {
+    bool exists = false;
+    std::string bytes;
+    const auto path = ctx.savePath / kConfigName;
+    return ctx.configSnapshotValid && ctx.configSnapshotPath == path &&
+           readConfigSnapshot(path, exists, bytes) && exists == ctx.configSnapshotExists &&
+           bytes == ctx.configSnapshotBytes;
+}
+
 bool saveConfig(PageContext &ctx) {
     if (ctx.savePath.empty())
         return false;

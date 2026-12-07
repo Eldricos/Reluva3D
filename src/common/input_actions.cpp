@@ -509,6 +509,10 @@ BindingSnapshot ConfigBindingAdapter::readBaseline(std::set<std::string> &invali
     return decodeBindingBaseline(_actions, validTarget() ? _config.values(_target) : BindingSettings{}, invalid);
 }
 
+bool ConfigBindingAdapter::storageUnchanged() const {
+    return validTarget() && _config.fileUnchanged();
+}
+
 bool ConfigBindingAdapter::canApplyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) const {
     if (!validTarget() || !_config.fileUnchanged() || _pending || readBindings() != expected)
         return false;
@@ -634,6 +638,8 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
         ~BusyGuard() { busy = false; }
     } guard{_busy};
 
+    if (!launcher.storageUnchanged() || !native.storageUnchanged())
+        return result;
     const auto oldLauncher = launcher.readBindings();
     const auto oldNative = native.readBindings();
     result.plan = reconcileBindings(actions, baseline, oldLauncher, oldNative);
@@ -661,7 +667,8 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
                 launcher.rollbackBindings(nextLauncher, previousValues(oldLauncher, plan.toLauncher)) && restored;
         if (nativeWritten)
             restored = native.applyBindings(nextNative, previousValues(oldNative, plan.toNative)) && restored;
-        result.status = restored && launcher.readBindings() == oldLauncher && native.readBindings() == oldNative
+        result.status = restored && launcher.storageUnchanged() && native.storageUnchanged() &&
+                                launcher.readBindings() == oldLauncher && native.readBindings() == oldNative
                             ? BindingSyncStatus::kFailed
                             : BindingSyncStatus::kRecoveryRequired;
     };
@@ -679,7 +686,8 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
         }
         launcherWritten = true;
     }
-    if (launcher.readBindings() != nextLauncher || native.readBindings() != nextNative) {
+    if (!launcher.storageUnchanged() || !native.storageUnchanged() || launcher.readBindings() != nextLauncher ||
+        native.readBindings() != nextNative) {
         rollback();
         return result;
     }

@@ -183,3 +183,12 @@ restart-equivalent isolation, removal and consumption. Verify actual frontend
 Config ownership and update durable gameplay documentation before acceptance.
 Build/style/CI unverified. Next: full transaction preflight/readback review,
 including native-only changes and baseline-only writes. Package A open.
+
+### Batch A11: transaction backing-store preflight
+
+Check both backing stores even for native-only, baseline-only and no-op
+transactions; recheck before baseline publication and during rollback
+verification. Add stale-store regression cases. A10 CI 47926668288 queued
+at inspection. Build/style/test execution remain unverified. Next: actual
+frontend lifecycle and durable documentation, then reference acceptance.
+Use one combined commit per batch. Package A remains open.
