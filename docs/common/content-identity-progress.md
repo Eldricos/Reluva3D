@@ -3081,3 +3081,14 @@ refused at this boundary pending independent R3.5 authorization. Populated
 registered fixtures exercise version and soft conflict acceptance, changed
 folder identity, altered diagnostics, stale official evidence and order
 refusal. No mounting authority is granted. CI queue remains outstanding.
+
+### R3.5 accepted non-native launch resolution
+
+Added resolveInstalledContent to construct a transactional launch snapshot
+only after recomputing combined installation review and accepted order.
+Official layers are resolved again and compared exactly; translated group
+catalog is validated before mounting. Legacy resolution refuses raw version,
+soft conflict and optional ordering requirements. Populated tests cover
+successful mounted snapshot and stale evidence/order output preservation.
+Native alternatives, frozen evidence retention and adapter mutation exclusion
+remain outstanding. Translated descriptive catalogs are not yet sealed types.

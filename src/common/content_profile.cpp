@@ -1890,6 +1890,9 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
             return Error::fail("Mod incompatible with effective release: " + id);
         if (!mod.editions.empty() || !mod.languages.empty() || !mod.components.empty() || !mod.capabilities.empty())
             return Error::fail("Mod requires structured compatibility authorization: " + id);
+        if (!mod.versions.empty() || !mod.softConflicts.empty() || !mod.optional.empty() ||
+            !mod.before.empty() || !mod.after.empty())
+            return Error::fail("Mod requires registered group authorization: " + id);
         plan._enabledMods.push_back(mod);
         if (mod.kind == ContentKind::kNativeMod) {
             plan._availableNativeMods.push_back(mod);
@@ -1908,6 +1911,40 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
         return e;
     plan._nativeMod = profile.nativeMod;
     out = std::move(plan);
+    return Error::success();
+}
+
+Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                              const EffectiveGameCompatibility &effective,
+                              const std::vector<RegisteredModObservation> &observations,
+                              const ContentProfile &profile, const InstalledGroupReview &accepted,
+                              ContentLaunchPlan &out) {
+    if (Error e = acceptInstalledGroupReview(graph, current, effective, observations, profile, accepted))
+        return e;
+    ContentLaunchPlan next;
+    next._baseRelease = current.baseRelease;
+    next._engine = effective.engine;
+    next._game = effective.game;
+    next._effectiveRelease = current.baseRelease;
+    if (Error e = resolveOfficial(profile, accepted.official.configuration.layers, next._effectiveRelease,
+                                  next._officialContent))
+        return e;
+    if (next._effectiveRelease != effective.release.id ||
+        next._officialContent != accepted.official.configuration.layers)
+        return Error::fail("Resolved official configuration differs from accepted review");
+    if (Error e = validateMods(accepted.group.catalog, profile.enabledMods, effective.engine, effective.game))
+        return e;
+    for (const auto &id : profile.enabledMods) {
+        const auto mod = std::find_if(accepted.group.catalog.begin(), accepted.group.catalog.end(),
+                                      [&](const auto &entry) { return entry.id == id; });
+        if (mod == accepted.group.catalog.end() ||
+            (mod->kind != ContentKind::kCommunityOverlay && mod->kind != ContentKind::kCompatibilityPatch &&
+             mod->kind != ContentKind::kEnhancement))
+            return Error::fail("Invalid reviewed community content: " + id);
+        next._enabledMods.push_back(*mod);
+        next._mountedMods.push_back(*mod);
+    }
+    out = std::move(next);
     return Error::success();
 }
 

@@ -511,6 +511,11 @@ private:
                                 const std::vector<ModInfo> &, std::string_view, std::string_view, std::string_view,
                                 ContentLaunchPlan &);
 
+    friend Error resolveInstalledContent(const OfficialReleaseGraph &, const OfficialInstallationEvidence &,
+                                         const EffectiveGameCompatibility &,
+                                         const std::vector<RegisteredModObservation> &, const ContentProfile &,
+                                         const InstalledGroupReview &, ContentLaunchPlan &);
+
     std::string _baseRelease;
     std::string _engine;
     std::string _game;
@@ -530,6 +535,16 @@ private:
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out);
+
+/** Resolve an explicitly accepted non-native registered group.
+ * The adapter must supply fresh verified observations and exclude mutation.
+ * On failure, the previous launch plan remains unchanged.
+ */
+Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                              const EffectiveGameCompatibility &effective,
+                              const std::vector<RegisteredModObservation> &observations,
+                              const ContentProfile &profile, const InstalledGroupReview &accepted,
+                              ContentLaunchPlan &out);
 
 /** Resolve a launch against a rechecked official proposal and explicit profile.
  * The adapter must verify current evidence and exclude installation mutation.
