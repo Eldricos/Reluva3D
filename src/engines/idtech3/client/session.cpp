@@ -156,7 +156,7 @@ Error Session::run() {
         const bool explicitLauncher = request == "launcher";
         auto &reviews = _target.bindingConfig->bindingConflictReviews;
         bool explicitResolution = false;
-        if (const auto it = reviews.find(_target.target); it != reviews.end() && !it->second.choices.empty()) {
+        if (const auto it = reviews.find(_target.target); it != reviews.end() && it->second.confirmed) {
             const auto resolution = it->second;
             reviews.erase(it);
             if (!explicitNative && !explicitLauncher) {
