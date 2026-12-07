@@ -75,3 +75,13 @@ This is log reporting only, not launcher UI or per-action resolution.
 Build/style and CI verification pending. Next: inspect the launcher editor
 and session result handoff; expose target-specific outcomes without changing
 binding authority or silently retrying failed requests.
+
+### Batch A2: conflict detail propagation
+
+Commits `55dfe9b6` and `ca7bc5da` retain action keys for newly introduced
+cross-action overlaps in both stores and add a regression case for independent
+edits that collide on merge. The test checks rejection, unchanged stores and
+no baseline publication. CI/build/style remain unverified. A1 CI was queued
+at inspection. Next: design a target-specific session-to-launcher outcome
+handoff that does not export transient diagnostics as binding settings; then
+implement explicit per-action authority selection. No package is closed.
