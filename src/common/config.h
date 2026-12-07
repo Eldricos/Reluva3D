@@ -63,7 +63,18 @@ public:
      */
     std::map<std::string, std::string> settingsFor(const std::string &target) const;
 
+    /** Session-only native control synchronization outcome, never serialized. */
+    void setBindingSyncOutcome(const std::string &target, const std::string &outcome) {
+        _bindingSyncOutcomes[target] = outcome;
+    }
+    /** Last outcome for this target in the current frontend process. */
+    std::string bindingSyncOutcome(const std::string &target) const {
+        const auto it = _bindingSyncOutcomes.find(target);
+        return it == _bindingSyncOutcomes.end() ? std::string() : it->second;
+    }
+
 private:
+    std::map<std::string, std::string> _bindingSyncOutcomes;
     std::filesystem::path _path;
     std::map<std::string, std::map<std::string, std::string>> _sections;
 };
