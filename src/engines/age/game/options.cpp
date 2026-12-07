@@ -166,6 +166,72 @@ std::string keyName(uint32_t k) {
     return "Key " + std::to_string(k);
 }
 
+namespace {
+
+// Canonical shared tokens only. Exclude function keys, Escape, keypad and
+// modifiers until their native shortcut and event semantics are verified.
+std::string controlToken(uint32_t code) {
+    if (code >= 'a' && code <= 'z')
+        return "key:" + std::string(1, char(code - 'a' + 'A'));
+    if (code >= '0' && code <= '9')
+        return "key:" + std::string(1, char(code));
+    switch (code) {
+    case key::kUp: return "key:UpArrow";
+    case key::kDown: return "key:DownArrow";
+    case key::kLeft: return "key:LeftArrow";
+    case key::kRight: return "key:RightArrow";
+    case key::kSpace: return "key:Space";
+    case key::kReturn: return "key:Enter";
+    case key::kTab: return "key:Tab";
+    case key::kBackspace: return "key:Backspace";
+    default: return {};
+    }
+}
+
+} // namespace
+
+bool readControlBindings(const GameOptions &options, Control control, std::vector<std::string> &tokens) {
+    if (int(control) < 0 || int(control) >= kControls)
+        return false;
+    const auto &slots = options.keys[size_t(control)];
+    // A second-slot-only binding cannot round-trip through a compact list.
+    if ((!slots[0] && slots[1]) || (slots[0] && slots[0] == slots[1]))
+        return false;
+    std::vector<std::string> translated;
+    for (const auto code : slots) {
+        if (!code)
+            continue;
+        auto token = controlToken(code);
+        if (token.empty())
+            return false;
+        translated.push_back(token);
+    }
+    tokens = std::move(translated);
+    return true;
+}
+
+bool replaceControlBindings(GameOptions &options, Control control, const std::vector<std::string> &tokens) {
+    std::vector<std::string> previous;
+    if (!readControlBindings(options, control, previous) || tokens.size() > 2)
+        return false;
+    std::array<uint32_t, 2> slots{};
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        uint32_t code = 0;
+        for (uint32_t candidate : {key::kUp, key::kDown, key::kLeft, key::kRight, key::kSpace,
+                                   key::kReturn, key::kTab, key::kBackspace})
+            if (controlToken(candidate) == tokens[i])
+                code = candidate;
+        for (uint32_t candidate = '0'; candidate <= 'z'; ++candidate)
+            if (!controlToken(candidate).empty() && controlToken(candidate) == tokens[i])
+                code = candidate;
+        if (!code || (i && slots[0] == code) || options.otherWith(code, control) != Control::kCount)
+            return false;
+        slots[i] = code;
+    }
+    options.keys[size_t(control)] = slots;
+    return true;
+}
+
 const std::array<Resolution, 5> &resolutions() {
     static const std::array<Resolution, 5> kR{{{640, 480}, {800, 600}, {1024, 768}, {1280, 960}, {1600, 1200}}};
     return kR;

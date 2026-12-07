@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace reluva::age {
 
@@ -157,6 +158,11 @@ private:
     mutable bool _observedExists = false;
     mutable bool _observationValid = true;
 };
+
+/** Translate both native slots without losing order or unsupported keys. */
+bool readControlBindings(const GameOptions &options, Control control, std::vector<std::string> &tokens);
+/** Stage a complete keyboard replacement, rejecting collisions with any other native control. */
+bool replaceControlBindings(GameOptions &options, Control control, const std::vector<std::string> &tokens);
 
 /** A screen size, in pixels. */
 struct Resolution {

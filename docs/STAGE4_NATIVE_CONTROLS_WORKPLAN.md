@@ -245,3 +245,13 @@ Regression fixture covers stale copies, deletion and nonregular files.
 Unknown-line preservation and strict adapter parsing remain open; ordinary
 options serialization still normalizes known fields. B1 CI 47932194111
 in progress at inspection. Build and practical menu acceptance unverified.
+
+### Batch B3: conservative keyboard translation primitives
+
+Add complete ordered two-slot read and staged single-control replacement.
+Canonical letters, digits, arrows, Space, Enter, Tab and Backspace only;
+reject unsupported keys, holes, duplicates, chords, excess alternatives and
+collisions against all native controls. Empty list explicitly clears both
+slots. Add fixture coverage and correct B2 fixture audio expectation after
+its successful newer save. Multi-action atomic swaps, strict file content
+validation and coordinator integration remain open. No runtime sync enabled.

@@ -293,6 +293,26 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(o.otherWith('z', Control::kThrottle) == Control::kShiftDown &&
           o.otherWith('z', Control::kShiftDown) == Control::kCount);
 
+    GameOptions translated;
+    std::vector<std::string> tokens;
+    CHECK(readControlBindings(translated, Control::kThrottle, tokens));
+    CHECK(tokens == std::vector<std::string>{"key:UpArrow"});
+    CHECK(replaceControlBindings(translated, Control::kHorn, {"key:G", "key:J"}));
+    CHECK(readControlBindings(translated, Control::kHorn, tokens));
+    CHECK((tokens == std::vector<std::string>{"key:G", "key:J"}));
+    CHECK(!replaceControlBindings(translated, Control::kHorn, {"key:W"}));
+    CHECK(!replaceControlBindings(translated, Control::kHorn, {"key:Ctrl+G"}));
+    CHECK(!replaceControlBindings(translated, Control::kHorn, {"key:G", "key:G"}));
+    CHECK(!replaceControlBindings(translated, Control::kHorn, {"key:G", "key:J", "key:K"}));
+    CHECK(readControlBindings(translated, Control::kHorn, tokens));
+    CHECK((tokens == std::vector<std::string>{"key:G", "key:J"}));
+    CHECK(replaceControlBindings(translated, Control::kHorn, {}));
+    CHECK(readControlBindings(translated, Control::kHorn, tokens) && tokens.empty());
+    CHECK(!readControlBindings(translated, Control::kLookBack, tokens));
+    translated.keys[size_t(Control::kHorn)] = {0, 'g'};
+    CHECK(!readControlBindings(translated, Control::kHorn, tokens));
+    CHECK(!replaceControlBindings(translated, Control::kHorn, {}));
+
     // Changed, saved and read back.
     o.music = false;
     o.effectsVolume = 0.25f;
@@ -329,6 +349,7 @@ void testOptions(const std::filesystem::path &tmp) {
     std::filesystem::remove(path);
     CHECK(!unreadable.load(tmp));
     CHECK(!unreadable.save(tmp));
+    back.music = false;
     back.resetControls();
     CHECK(back.controlOf(key::kReturn) == Control::kHorn && !back.startInCar && !back.music); // the audio stays
     GameOptions none;
