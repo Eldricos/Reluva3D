@@ -85,3 +85,15 @@ no baseline publication. CI/build/style remain unverified. A1 CI was queued
 at inspection. Next: design a target-specific session-to-launcher outcome
 handoff that does not export transient diagnostics as binding settings; then
 implement explicit per-action authority selection. No package is closed.
+
+### Batch A3: launcher outcome handoff
+
+Commits `8b18ae71`, `26fe1743`, `ae8f80a5`, `d9078f08` and `f92a2054`
+add process-local target outcome storage, session reporting, launcher display,
+reload/removal isolation and regression coverage. Outcomes are not serialized.
+No-op successful reconciliation does not replace an explicit result. Verify
+actual frontend return/reload behavior and native save failure paths in a
+compiled build. A2 checkpoint CI was queued at inspection; A3 tests and style
+remain unverified. Next: structured per-action conflict snapshots and explicit
+selection with stale-snapshot rejection; then external-file safety. Package A
+remains open.
