@@ -68,9 +68,9 @@ Invention's goes from 0 to 1 on Proceed (0x133D in the file)
 
 | Offset | Size | Field |
 |---|---|---|
-| 0x1506 | 4 × 8 | The sounds' on and volume, in pairs: 75, 60, 75, 100 |
+| 0x1506 | 4 × 8 | The sounds' on and volume, in pairs: effects 75, music 60, speech 75, movies 100, `sound.sam`'s `DefaultVolume`s in its order *(confirmed)* |
 | 0x1526 | bytes | The options' switches |
-| 0x1531 | 4 × 3 | Floats 70, 280 and 10: the camera's nearest and farthest zoom and the frame rate's clip, it seems *(guessed)* |
+| 0x1531 | 4 × 3 | Floats 70, 280 and 10: the camera's nearest and farthest zoom and the frame rate below which the game spares its effort, `Config.sam`'s `MinZoom`, `MaxZoom` and `FPSClip` of `Config[3]` (`MinCPU` 400), the only one with 280 *(confirmed)* |
 | 0x1547 | 644 × 20 | The advisor's lines, one record each: when it was last said, a flag, counts *(guessed)* |
 | 0x4797 | 4, then 92 bytes | The tips of the day: their count, then one byte each, 1 once shown (tips 6, 20 and 23) *(inferred)* |
 

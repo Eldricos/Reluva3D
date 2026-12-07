@@ -145,16 +145,16 @@ number isn't a size: `PARK`'s is 13 and it runs 76,621 bytes
 
 | Number | Tags | What |
 |---|---|---|
-| 37 | `EATC` | Not worked out |
+| 37 | `EATC` | After its tag, how many `TMDL` records the state has, less one (or the count itself in seven of the 22 states); its number, before the tag, one more than that (but 56 in `ObjectiveCompleteNotAdvanced`) *(inferred)* |
 | 3 | `LDMT` `EJBO` ("TMDL", "OBJE") | An object, 24 of them ([the objects](#the-objects)) |
 | 1 | `LDMT` `SREP` ("PERS") | A visitor, it seems ([the people](#the-people)) |
 | 5, 4, 7, 6, 8, 20 | `LDMT` with `DNAH`, `HCEM`, `RAUG`, `RTNE`, `ESER`, `DRAG` ("HAND", "MECH", "GUAR", "ENTR", "RESE", "GARD") | A handyman, a mechanic, a guard, an entertainer, a scientist, a gardener ([the people](#the-people)) |
-| 21, 22 | `TMDL` with `OBJH`, `CUTS` | Not worked out |
+| 21, 22 | `TMDL` with `OBJH`, `CUTS` | Empty: their heads only, the same in all 22 states *(confirmed)* |
 | 19 | `TMDL` `CHHQ` | The challenges ([below](#the-challenges)) |
-| 17 | `TMDL` `UIMS` | Not worked out |
+| 17 | `TMDL` `UIMS` | Empty, likewise *(confirmed)* |
 | 16 | `TMDL` `BANK` | The bank ([below](#the-bank)) |
 | 15 | `TMDL` `WEAT` | The weather, it seems: two entries of 17 bytes, a kind and a quality (80, then 68, 61, in the settings' 40 to 95), the first copied to the second as March begins *(guessed)* |
-| 23 | `TMDL` `TRNR` | Not worked out |
+| 23 | `TMDL` `TRNR` | Empty, likewise *(confirmed)* |
 | 14 | `TMDL` `RLAB` | The research lab ([below](#the-research-lab)) |
 | 13 | `TMDL` `PARK` | The park ([below](#the-park)) |
 | 12 | `TMDL` `TAGS` | The player's letters: at 0x10 their count, then 3,628 bytes each, newest first, two numbers and the text in UTF-16: the welcome letter, the mission's done added on Proceed, the robot's "about to break down" from its breakdown until its repair *(confirmed)* |
@@ -162,8 +162,9 @@ number isn't a size: `PARK`'s is 13 and it runs 76,621 bytes
 | 10, 9 | `TMDL` with `MEHQ`, `STAF` | `STAF` the staff: a slot of 12 bytes for each kind, from 0x12 (handyman 1 to gardener 6), each stamped at each month's start once one of that kind is hired, in a clock of 23 a day: wages paid, it seems *(inferred)* |
 | 0 | `DONE` | The end of the `TMDL` records |
 | 7 | `WRLD` `SCPT` | Not worked out |
-| 0 | `SPSC` `PTCL` | The particle effects, by name (`BigSmokePuff`, `Firework1`, `Splash`, `GoldenTicket` and the rest) |
-| 0 | `PART`, `MESS`, `KAME`, `ADVS`, `SOUN` | Not worked out |
+| 0 | `SPSC` `PTCL` | The park's clock ([below](#the-parks-clock)), then the particle effects under way ([below](#the-particle-effects)) |
+| 0 | `PART`, `MESS`, `KAME`, `SOUN` | Not worked out |
+| 0 | `ADVS` | The sound: at 0x2C from its tag 100, 75, 60 and 75, `sound.sam`'s `DefaultVolume` for effects, music and speech after a 100 *(inferred)*; then the sound banks' folders |
 
 Between `MESS` and `KAME`, among more not worked out: `SYSR` with the
 game's build date, "17:55:58Dec 14 2000"; the bytes `KARTFLY_`, then
@@ -370,6 +371,23 @@ between. Each save's last built and last hired fall before it, all 21
 a day, milliseconds of play, it seems, and at 0x10 after its `KOLC`, the
 computer's own clock in milliseconds, which jumps between sittings
 *(inferred)*.
+
+### The particle effects
+
+`SPSC` is 76,256 bytes in every save. From 0x3C after its tag, slots of
+320 bytes, each as an effect of the particle library is
+([plb.md](plb.md)): its name at 0x118. In `autosave` the first 26 are
+named, `Fire`, `BigSmokePuff`, `LaserRing`, `FW1explosion` and others;
+each is a copy of its effect in `Tp2.plb`, its colours the same, word 3
+its number there (`BigSmokePuff` 92), all 26 *(confirmed)*. Words 1, 3,
+5 to 8, 14 to 16, 25 to 27, 52 and 53 differ from the library's: its
+state, where it is and how far on, it seems *(guessed)*. The slots after
+them aren't effects, not worked out.
+
+None of the other records not worked out holds a run of the settings'
+numbers: every `.sam` of the game's Data and its attractions' set
+against the state, value by value and in order, finds only the
+challenges, the loans and the volumes above *(confirmed)*.
 
 ### The people
 
