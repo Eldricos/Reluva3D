@@ -292,6 +292,19 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(candidates.failures.count("") == 1);
     CHECK(candidates.reviews.count(copyId) == 1);
     CHECK(candidates.reviews.count("") == 0);
+    auto nativeProfile = profile;
+    nativeProfile.nativeMod = copyId;
+    ContentLaunchPlan nativeLaunch;
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile,
+                                         candidates.reviews, nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    CHECK(nativeLaunch.allowsNative(copyId));
+    CHECK(!nativeLaunch.allowsNative(""));
+    CHECK(selectNativeContent(nativeLaunch, "", nativeLaunch));
+    CHECK(!selectNativeContent(nativeLaunch, copyId, nativeLaunch));
+    CHECK(nativeLaunch.mountedMods().size() == 2);
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, {}, nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == copyId);
     ContentLaunchPlan launch;
     CHECK(!resolveInstalledContent(graph, evidence, effective, rows, profile, installed, launch));
     CHECK(launch.valid());

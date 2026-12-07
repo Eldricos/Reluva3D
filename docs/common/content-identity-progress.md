@@ -3123,3 +3123,14 @@ orders and warnings still require explicit acceptance. Candidate count and
 aggregate selected-group size are bounded. Tests exercise base-only review
 and a native dependency that blocks base but permits its native group.
 Frozen multi-candidate authorization and switching remain pending.
+
+### R3.5 frozen registered native group authorization
+
+Added explicit accepted candidate map resolution and frozen switching using
+only accepted candidate reviews. Recomputes candidate evidence and official
+configuration, retains enabled inventory separately from mounted group, and
+excludes unaccepted alternatives. Selected candidate must be accepted.
+Tests cover native-dependent base refusal, frozen selection and transactional
+missing acceptance. Explicit per-candidate order confirmation is represented
+by submission of the complete review; UI confirmation and adapter integrity
+remain required. Multi-native switch fixtures and CI verification remain.

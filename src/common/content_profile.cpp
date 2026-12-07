@@ -2012,6 +2012,61 @@ Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialI
     return Error::success();
 }
 
+Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                    const EffectiveGameCompatibility &effective,
+                                    const std::vector<RegisteredModObservation> &observations,
+                                    const ContentProfile &profile,
+                                    const std::map<std::string, InstalledGroupReview> &accepted,
+                                    ContentLaunchPlan &out) {
+    const auto selected = accepted.find(profile.nativeMod);
+    if (selected == accepted.end())
+        return Error::fail("Selected native group has not been accepted");
+    InstalledNativeCandidates candidates;
+    if (Error e = prepareInstalledNativeCandidates(graph, current, selected->second.official, effective,
+                                                   observations, profile, candidates))
+        return e;
+    ContentLaunchPlan next;
+    next._baseRelease = current.baseRelease;
+    next._engine = effective.engine;
+    next._game = effective.game;
+    next._effectiveRelease = effective.release.id;
+    next._officialContent = selected->second.official.configuration.layers;
+    next._nativeFailures = candidates.failures;
+    for (const auto &[id, review] : accepted) {
+        const auto candidate = candidates.reviews.find(id);
+        if (candidate == candidates.reviews.end() || candidate->second.group != review.group)
+            return Error::fail("Accepted native candidate changed: " + id);
+        if (Error e = recheckOfficialConfiguration(graph, current, review.official))
+            return e;
+        if (review.official.configuration != selected->second.official.configuration)
+            return Error::fail("Accepted native candidate official configuration changed");
+        next._nativeReviews.emplace(id, review);
+    }
+    for (const auto &[id, review] : candidates.reviews)
+        if (!accepted.count(id))
+            next._nativeFailures.emplace(id, "Native candidate has not been accepted");
+    for (const auto &id : profile.enabledMods) {
+        const auto row = std::find_if(observations.begin(), observations.end(),
+                                     [&](const auto &entry) { return entry.record.id == id; });
+        if (row == observations.end())
+            return Error::fail("Missing enabled registered observation");
+        next._enabledMods.push_back(row->observed);
+        if (row->observed.kind == ContentKind::kNativeMod && accepted.count(id))
+            next._availableNativeMods.push_back(row->observed);
+    }
+    next._nativeMod = profile.nativeMod;
+    next._installedReview = selected->second;
+    for (const auto &id : selected->second.group.proposedOrder) {
+        const auto &catalog = selected->second.group.catalog;
+        const auto mod = std::find_if(catalog.begin(), catalog.end(), [&](const auto &entry) { return entry.id == id; });
+        if (mod == catalog.end())
+            return Error::fail("Missing accepted mounted entry");
+        next._mountedMods.push_back(*mod);
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
 bool ContentLaunchPlan::allowsNative(std::string_view id) const {
     if (!valid())
         return false;
@@ -2063,6 +2118,25 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
 Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out) {
     if (!current.allowsNative(requested))
         return Error::fail("Native selection is not authorized by the running plan");
+    if (!current._nativeReviews.empty()) {
+        const auto review = current._nativeReviews.find(std::string(requested));
+        if (review == current._nativeReviews.end())
+            return Error::fail("Native group has not been accepted");
+        ContentLaunchPlan next = current;
+        next._nativeMod = requested;
+        next._installedReview = review->second;
+        next._mountedMods.clear();
+        for (const auto &id : review->second.group.proposedOrder) {
+            const auto &catalog = review->second.group.catalog;
+            const auto mod = std::find_if(catalog.begin(), catalog.end(),
+                                          [&](const auto &entry) { return entry.id == id; });
+            if (mod == catalog.end())
+                return Error::fail("Missing frozen mounted entry");
+            next._mountedMods.push_back(*mod);
+        }
+        out = std::move(next);
+        return Error::success();
+    }
     if (current.installedReview()) {
         if (!requested.empty())
             return Error::fail("Registered native alternative is not authorized");

@@ -537,6 +537,12 @@ private:
                                          const std::vector<RegisteredModObservation> &, const ContentProfile &,
                                          const InstalledGroupReview &, ContentLaunchPlan &);
 
+    friend Error resolveInstalledNativeContent(const OfficialReleaseGraph &, const OfficialInstallationEvidence &,
+                                               const EffectiveGameCompatibility &,
+                                               const std::vector<RegisteredModObservation> &, const ContentProfile &,
+                                               const std::map<std::string, InstalledGroupReview> &, ContentLaunchPlan &);
+    friend Error selectNativeContent(const ContentLaunchPlan &, std::string_view, ContentLaunchPlan &);
+    std::map<std::string, InstalledGroupReview> _nativeReviews;
     std::optional<InstalledGroupReview> _installedReview;
     std::string _baseRelease;
     std::string _engine;
@@ -568,6 +574,17 @@ Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialI
                               const std::vector<RegisteredModObservation> &observations,
                               const ContentProfile &profile, const InstalledGroupReview &accepted,
                               ContentLaunchPlan &out);
+
+/** Authorize explicitly accepted candidate groups against fresh evidence.
+ * Each supplied review must match its candidate and the enabled profile.
+ * Unaccepted alternatives are not selectable. The selected group must be accepted.
+ */
+Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                    const EffectiveGameCompatibility &effective,
+                                    const std::vector<RegisteredModObservation> &observations,
+                                    const ContentProfile &profile,
+                                    const std::map<std::string, InstalledGroupReview> &accepted,
+                                    ContentLaunchPlan &out);
 
 /** Resolve a launch against a rechecked official proposal and explicit profile.
  * The adapter must verify current evidence and exclude installation mutation.
