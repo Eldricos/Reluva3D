@@ -184,7 +184,29 @@ Error Session::run() {
         const auto result =
             coordinator.synchronize(enrolled, comparison, launcher, native, {}, explicitNative || explicitLauncher);
         if (result.status != input::BindingSyncStatus::kApplied) {
-            log::warning("Native binding synchronization did not complete");
+            switch (result.status) {
+            case input::BindingSyncStatus::kBusy:
+                log::warning("Native binding synchronization is already running");
+                break;
+            case input::BindingSyncStatus::kConflict:
+                log::warning("Native binding synchronization conflict: choose authority in the launcher");
+                break;
+            case input::BindingSyncStatus::kRejected:
+                log::warning("Native binding synchronization rejected: check unsupported or overlapping controls");
+                break;
+            case input::BindingSyncStatus::kFailed:
+                log::warning("Native binding synchronization failed: changes were not acknowledged");
+                break;
+            case input::BindingSyncStatus::kRecoveryRequired:
+                log::warning("Native binding synchronization requires recovery: inspect both configurations before retrying");
+                break;
+            case input::BindingSyncStatus::kApplied:
+                break;
+            }
+            for (const auto &key : result.plan.conflicts)
+                log::warning("Native binding conflict: %s", key.c_str());
+            for (const auto &key : result.plan.unavailable)
+                log::warning("Native binding unavailable: %s", key.c_str());
             return;
         }
         ctx.actionSettings = _target.bindingConfig->settingsFor(_target.target);
