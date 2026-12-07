@@ -1016,6 +1016,51 @@ lines (each script carries every empire's) give the orders:
   fired at once, and the base was destroyed: "Astounding Victory! Well
   done! You completely smashed the Orion blockade", 300 prestige at
   45:44, none lost, 18,776 after. The Enforcer Lord was never fought.
+- After DONE the auto-save isn't written at once: a copy of the save
+  folder taken 6,000 frames after Orion Moon's DONE, loaded, held the
+  campaign from before it (18,476 prestige) *(seen, not traced)*.
+  SAVED GAMES (712, 38) and SAVE (401, 455), over "Auto Save", kept it.
+- **The Pyre** (`Uni_X5M1FPyre`): offered on the first move after
+  Orion Moon's win (the hex at (280, 385) after MAP). Its goal, from its
+  text: scan the planet, which sits on an old weapons dump under the
+  Orions' base, then beam a detonation device into the dump. The player
+  starts at (0, 1,100) and the planet (1025, unnamed) is at (0,
+  -1,100), with "DefSat" platforms at (200, -1,100), (0, -900) and
+  (-200, -1,100) and the O-DN2 "Enforcer Lord" at (-82, -300), which
+  came north; "Freedom" appeared at (300, -920) by 151,900 *(seen, not
+  traced)*. Its script, loaded at 0xcc0000 *(from the code)*:
+  - Told the scanners are on (0x100022c0, its argument true), the
+    player's ship starts a timer of 0.75 units, once: unlike Orion
+    Moon's, its handler (0x10002300) doesn't start it again. Then, with
+    the ship's target the planet (its id in the script 200), beyond
+    range 20 the science officer says "We'll need to be within range 20
+    of the planet in order to scan it" and nothing more; within it the
+    found flag (+0x104c0) is set: "I've pinpointed the location of the
+    old weapons stockpile" (line 0x14). "Scanning..." (0x10002ba0) comes
+    as the scanners go on.
+  - A transport of kind 10 (0x10002bc0) onto the planet with the flag
+    set starts the base's end (0x10002b80, the timers 0x3eb to 0x3ed);
+    onto the planet without it, "without the precise coordinates ... we
+    were unable to set off an explosion large enough", and onto anything
+    else, "probably not the best target": either ends the mission
+    (0x10017bc0). Other kinds are let be.
+- How it was won *(confirmed)*: the energy panel as for Orion Moon;
+  red alert, the planet targeted and the helm following it (`-follow
+  145600 "#1025"`), and S pressed 31 times, a step of speed each, to 25.
+  It passed the Enforcer Lord, and lost a photon tube and a phaser on
+  the way in past the platform at (0, -900), to what isn't known. At range 8.9 the helm's orbit (the keypad's .)
+  took it round the planet 140 from its middle, the panel's range 4.7.
+  The scanners, first turned on (I) from range 50, had found nothing;
+  pressed twice there (off, then on) they found the dump some 700
+  frames later (the handlers watched with `-watch`). The transporters
+  (N): the first BEAM OUT icon (27, 427) beamed kind 2, which the script
+  lets be; the second (51, 427) with ENERGIZE (62, 380) beamed the
+  device, kind 10: "Astounding Victory. Congratulations! With the
+  Orion base destroyed, we can take back control of the area", 300
+  prestige at 17:17, none lost, 19,076 after. The script names
+  `Uni_X5M2Sake` next. The pilot's steering by clicks only circled at
+  range 170 from the platforms, the planet still targeted (the camera
+  turns to a target, and its DeSelect didn't drop it).
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
