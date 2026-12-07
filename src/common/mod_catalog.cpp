@@ -486,8 +486,8 @@ ModVersionMatch matchModVersion(std::string_view installed, ModVersionOperator o
             return ModVersionMatch::kUnknown;
         return installed == required ? ModVersionMatch::kMatch : ModVersionMatch::kMismatch;
     }
-    if (op != ModVersionOperator::kAtLeast && op != ModVersionOperator::kAtMost &&
-        op != ModVersionOperator::kGreater && op != ModVersionOperator::kLess)
+    if (op != ModVersionOperator::kAtLeast && op != ModVersionOperator::kAtMost && op != ModVersionOperator::kGreater &&
+        op != ModVersionOperator::kLess)
         return ModVersionMatch::kInvalidConstraint;
     const auto parse = [](std::string_view value, std::vector<std::string_view> &parts) {
         if (value.empty() || value.size() > 65536)
@@ -683,8 +683,8 @@ Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &obs
 }
 
 RegisteredModResolution resolveRegisteredModGroup(const std::vector<RegisteredModObservation> &observations,
-                                                   const std::vector<std::string> &selected, std::string_view engine,
-                                                   std::string_view game) {
+                                                  const std::vector<std::string> &selected, std::string_view engine,
+                                                  std::string_view game) {
     RegisteredModResolution result;
     std::vector<ModInfo> catalog;
     std::vector<std::string> order;

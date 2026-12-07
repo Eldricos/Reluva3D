@@ -234,8 +234,7 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK((order == std::vector<std::string>{patchId}));
     CHECK(!suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
     CHECK((order == std::vector<std::string>{copyId, patchId}));
-    std::ofstream(patch / "reluva.mod.ini")
-        << "[mod]\nschema=1\nid=patch\n[ordering]\nbefore=base\nafter=base\n";
+    std::ofstream(patch / "reluva.mod.ini") << "[mod]\nschema=1\nid=patch\n[ordering]\nbefore=base\nafter=base\n";
     CHECK(!inspectRegisteredMods(registry, rows));
     CHECK(suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
     CHECK((order == std::vector<std::string>{copyId, patchId}));

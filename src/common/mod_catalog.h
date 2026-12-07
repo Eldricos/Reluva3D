@@ -186,8 +186,8 @@ struct RegisteredModResolution {
  * active configuration is changed.
  */
 RegisteredModResolution resolveRegisteredModGroup(const std::vector<RegisteredModObservation> &observations,
-                                                   const std::vector<std::string> &selected, std::string_view engine,
-                                                   std::string_view game);
+                                                  const std::vector<std::string> &selected, std::string_view engine,
+                                                  std::string_view game);
 
 /** Validates a low-to-high priority list of enabled community IDs for a game. */
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
