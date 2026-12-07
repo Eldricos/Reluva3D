@@ -1949,6 +1949,73 @@ void testHostage() {
     CHECK(screen.partState(size_t(2)).deleted);
 }
 
+void testPickUp() {
+    // The chip's process is its model's (Mission 11's isolinear chip, a
+    // map part with no AIs of its own): clicked, Ann walks within its
+    // Radius, is given the chip, and it goes. The cup's needs the cup
+    // carried already: its Fail Pickup Action runs, and it stays.
+    const auto pickUp = [](const std::string &item, bool mustHave) {
+        return "CProcessListAI\n{\nProcess=Array\n{\nItem Count=1\nProcess=CProcess\n{\nProcess Type=Use\n"
+               "Process Activity=Array\n{\nItem Count=1\nProcess Activity=CGotoRadiusAndGiveItemAI\n{\n"
+               "Destination=$trigger\nRadius=20\nY to X Ratio=0.712766\nMust Have Item=" +
+               std::string(mustHave ? "1" : "0") +
+               "\nItem to Give=CGiveInventoryItemDefinitionAction\n{\nInventory Item Definition=" + item +
+               "\nCount=1\n}\nTest Pickup Action=CCheckCategoryAction\n{\nWho to Check=$Instigator\n"
+               "Category to Check=Player,Team Member\n}\n"
+               "Fail Pickup Action=CDeleteAction\n{\nTarget Name=Failed\n}\n}\n}\n}\n}\n}\n";
+    };
+    const std::string zax =
+        "CLayerSaveData\n{\nWidth=2000\nHeight=2000\nView Position=500.000000,500.000000\nTree List=CSortList2D\n{\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nVisible=0\nPosition X=400\nPosition Y=500\n}\n"
+        "Level Part=CEntityAnimated\n{\nModel=Items/Chip\nPosition X=520\nPosition Y=500\n}\n"
+        "Level Part=CEntityAnimated\n{\nModel=Items/Cup\nPosition X=480\nPosition Y=520\n}\n"
+        "Level Part=CEntityBase\n{\nName=Failed\nVisible=0\nPosition X=0\nPosition Y=0\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    ModelLook chip;
+    chip.activity = {pickUp("Chip", false)};
+    data.files["Cache/Models/Items/Chip.mdl16"] = modelFile("Chip", 1, 1, 0.0f, {}, 0.0f, false, 0.0f, chip);
+    ModelLook cup;
+    cup.activity = {pickUp("Cup", true)};
+    data.files["Cache/Models/Items/Cup.mdl16"] = modelFile("Cup", 1, 1, 0.0f, {}, 0.0f, false, 0.0f, cup);
+    for (const char *name : {"Chip", "Cup"}) {
+        const std::string item = "CStarTrekInventoryItemDefinition\n{\nDisplay In Inventory=1\n}\n";
+        data.files["Inventory/Item Definitions/" + std::string(name) + ".txt"] =
+            std::vector<uint8_t>(item.begin(), item.end());
+    }
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    MapScreen screen(data, rules, map, options, 0, {ann});
+    const auto &officers = screen.officers();
+    screen.apply(Command::choose(0));
+    drawOnce(screen, 0);
+    CHECK(screen.partAt(520.0f, 500.0f) == 1);
+    CHECK(screen.apply(Command::actionClick(520.0f, 500.0f)));
+    uint64_t now = 0;
+    while (now < 10000 && !screen.partState(size_t(1)).deleted)
+        screen.update(now += 50);
+    const auto carries = [&](const std::string &name) {
+        return std::any_of(officers[0].items.begin(), officers[0].items.end(),
+                           [&](const auto &h) { return h.name == name; });
+    };
+    CHECK(screen.partState(size_t(1)).deleted && carries("Chip"));
+    const float dx = officers[0].x - 520.0f;
+    const float dy = (officers[0].y - 500.0f) / 0.712766f;
+    CHECK(dx * dx + dy * dy <= 30.0f * 30.0f);
+    drawOnce(screen, now);
+    CHECK(screen.apply(Command::actionClick(480.0f, 520.0f)));
+    while (now < 20000 && !screen.partState(size_t(3)).deleted)
+        screen.update(now += 50);
+    CHECK(screen.partState(size_t(3)).deleted && !screen.partState(size_t(2)).deleted && !carries("Cup"));
+}
+
 void testReplaceTeam() {
     // The map's First Load Action makes the team anew: only Bo on it, the
     // others parts where they stand (Mission 06's Bridge, Marcus Refelian
@@ -5797,6 +5864,7 @@ static const reluva::test::Suite
                {"closest", [](const std::filesystem::path &) { testClosest(); }},
                {"foes", [](const std::filesystem::path &) { testFoes(); }},
                {"hostage", [](const std::filesystem::path &) { testHostage(); }},
+               {"pick-up", [](const std::filesystem::path &) { testPickUp(); }},
                {"slot action", [](const std::filesystem::path &) { testSlotAction(); }},
                {"detonate button", [](const std::filesystem::path &) { testDetonateButton(); }},
                {"decoy wave", [](const std::filesystem::path &) { testDecoyWave(); }},

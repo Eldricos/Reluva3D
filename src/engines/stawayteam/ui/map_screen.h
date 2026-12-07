@@ -1032,7 +1032,14 @@ private:
     size_t spawnPart(const std::string &model, const std::string &name, float x, float y, const std::string &sequence);
     // A model's whole object (Cache/Models/<model>.mdl16), kept; nullptr
     // if it won't read.
-    const BinaryObject *modelObject(const std::string &model);
+    const BinaryObject *modelObject(const std::string &model) const;
+    // A part's model's Model Activity, which every part of that model
+    // shares (0x493670).
+    std::vector<const TextField *> modelActivities(size_t part) const;
+    // A part's AIs: its own, then its model's (0x5474c0, 0x491237).
+    std::vector<const TextObject *> activitiesOf(size_t part) const;
+    // The first of a part's AIs of the class `className`, or none.
+    const TextObject *activityOf(size_t part, const std::string &className) const;
     void updateDeployed(float seconds);
     // An enemy after a decoy: it goes to it and shoots it (false if it has
     // none).
@@ -1183,9 +1190,12 @@ private:
     // Whether officer `o` can be given `process` on `part`, clicked at
     // (x, y): what it needs chosen and carried, and in reach.
     bool canTakeProcess(const Officer &o, const TextObject *process, size_t part, float x, float y) const;
-    // A part's first process of the Process Type `type` (any, if empty), or
-    // none (0x5474c0).
+    // A part's first process of the Process Type `type` (any, if empty),
+    // its own CProcessListAIs' before its model's, or none (0x5474c0).
     const TextObject *processOfType(size_t part, const std::string &type) const;
+    // A CGotoRadiusAndGiveItemAI's officer come to `part`: given its item,
+    // or failed.
+    void pickUp(size_t officer, const TextObject *ai, int part);
     // Sends the chosen officers through the process of the part at (x, y),
     // as many as it allows; false if none is given it.
     bool startProcess(float x, float y);
@@ -1613,7 +1623,7 @@ private:
     void setupDoors();
     // Opens or closes a door, for `instigator`; true if it's a door.
     bool moveDoor(size_t part, bool open, int instigator);
-    std::map<std::string, std::unique_ptr<BinaryObject>> _modelObjects;
+    mutable std::map<std::string, std::unique_ptr<BinaryObject>> _modelObjects;
     std::map<std::string, std::unique_ptr<TextObject>> _deathBehaviors;
     // Parts beamed in or away.
     struct Warp {

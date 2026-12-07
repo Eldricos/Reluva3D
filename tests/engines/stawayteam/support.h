@@ -6,9 +6,12 @@
 #pragma once
 
 #include "common/archive.h"
+#include "engines/stawayteam/formats/object_schema.h"
+#include "engines/stawayteam/formats/text_object.h"
 
 #include <cstdint>
 #include <map>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -101,6 +104,82 @@ struct BinaryWriter {
 };
 
 /** CSequence's ten properties (version 586), with `frames` frames. */
+inline void binaryObject(BinaryWriter &w, const TextObject &o);
+
+// One property of `o` by its schema; one `o` hasn't is 0 or empty.
+inline void binaryValue(BinaryWriter &w, const PropertySchema &p, Saved saved, const TextField *f) {
+    const std::string value = f ? f->value : std::string();
+    const double number = value.empty() ? 0.0 : std::strtod(value.c_str(), nullptr);
+    switch (saved) {
+    case Saved::kInt:
+    case Saved::kRef:
+        w.i32(int32_t(number));
+        break;
+    case Saved::kFloat:
+        w.f32(float(number));
+        break;
+    case Saved::kBool:
+    case Saved::kFlag:
+        w.u8(number != 0.0 ? 1 : 0);
+        break;
+    case Saved::kPoint:
+        w.i32(0).i32(0);
+        break;
+    case Saved::kFloatPoint:
+    case Saved::kDouble:
+        w.f32(0.0f).f32(0.0f);
+        break;
+    case Saved::kColour:
+        w.u8(0).u8(0).u8(0);
+        break;
+    case Saved::kString:
+        w.str(value);
+        break;
+    case Saved::kObject:
+        w.str(f && f->object ? f->object->className : std::string());
+        if (f && f->object)
+            binaryObject(w, *f->object);
+        break;
+    case Saved::kInline: {
+        TextObject none;
+        none.className = allClasses()[size_t(p.cls)].name;
+        binaryObject(w, f && f->object ? *f->object : none);
+        break;
+    }
+    case Saved::kObjects:
+    case Saved::kArray: {
+        const std::vector<const TextField *> items =
+            f && f->object ? f->object->items() : std::vector<const TextField *>{};
+        w.i32(int32_t(items.size()));
+        for (const TextField *item : items) {
+            if (saved == Saved::kObjects) {
+                binaryObject(w, *item->object);
+                continue;
+            }
+            if (p.named)
+                w.str(item->key);
+            binaryValue(w, p, p.element, item);
+        }
+        break;
+    }
+    case Saved::kPolygon:
+        w.bytes({'P', 'O', 'L', 'Y', '2', 'D', 0, 7}).i32(0);
+        break;
+    case Saved::kUnknown:
+        break;
+    }
+}
+
+/** `o` as the game saves an object of its class, its properties in the class's order. */
+inline void binaryObject(BinaryWriter &w, const TextObject &o) {
+    const ClassSchema *cls = findClass(o.className);
+    w.object(cls->version);
+    for (const PropertySchema *p : propertiesOf(*cls)) {
+        const std::string name = p->name;
+        binaryValue(w, *p, p->saved, o.field(name.substr(name.rfind('/') + 1)));
+    }
+}
+
 inline void sequenceProperties(BinaryWriter &w, int frames, float fps) {
     w.i32(frames).f32(fps).u8(1).str("Transparent Mask").u8(0).u8(0).u8(0).u8(0).i32(0).i32(0);
 }
@@ -169,6 +248,8 @@ struct ModelLook {
         bool editorOnly = false;
     };
     std::vector<Piece> pieces;
+    // Its Model Activity: each AI in text, as a map's.
+    std::vector<std::string> activity;
 };
 
 /** How the game's grenades bounce (their models', "Player Shots/Concussion Grenade"). */
@@ -195,7 +276,18 @@ inline std::vector<uint8_t> modelFile(const std::string &name, int rotations, in
                                       const ModelLook &look = {}) {
     BinaryWriter w;
     w.object(1603.0f);
-    w.str(name).str("").str("Model Descriptions").str("A test model").str("").i32(0).str("");
+    w.str(name).str("").str("Model Descriptions").str("A test model").str("");
+    std::vector<TextObject> activity(look.activity.size());
+    for (size_t i = 0; i < activity.size(); ++i)
+        if (readTextObject(look.activity[i], activity[i]))
+            activity[i] = TextObject{};
+    w.i32(int32_t(activity.size()));
+    for (const TextObject &ai : activity) {
+        w.str(ai.className);
+        if (!ai.className.empty())
+            binaryObject(w, ai);
+    }
+    w.str("");
     w.f32(hitPoints).f32(0.0f).str("").f32(0.0f).f32(explosionRadius).u8(needsSight ? 1 : 0).i32(look.sortingY);
     w.str("Idle");
     for (int i = 0; i < 6; ++i)

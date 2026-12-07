@@ -152,6 +152,11 @@ measurement could be off, and why.
   (10:29), the view on the holodeck's orange grid, drawn over the black
   above the station, at 706 (10:32), and Marcus's "It was all a hoax!"
   at 708.5 (10:35). *seen*
+- Mission 11's opening (116.3 to 168.2): Data's four lines, not paused,
+  the team beaming in at 156.5 (00:40), then Ivan's and Quint's banter
+  about the tunics, paused (159.7 to 168.2). The blue isolinear chip on
+  the end table is picked up at 294.6 (02:49), by its model's own
+  process ([systems/maps.md](../systems/maps.md)). *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

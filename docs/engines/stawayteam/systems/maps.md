@@ -955,7 +955,23 @@ Activity`, the officer's AIs one after another: `CGoToAI` to its
 `Destination` (`$trigger` the part), `CGotoRadiusAI` within its `Radius`,
 `CGotoTargetsAI` to its `Target` ("leave #1-4#"), and `CActionAI` with
 its `Action`, most often a `CTricorderDialogAction` (89), whose line
-shows on the tricorder's panel. `CAddAIAction` gives a part an AI (59
+shows on the tricorder's panel. A `CGotoRadiusAndGiveItemAI` goes within
+its `Radius` too, then (`0x4da010`): with `Must Have Item`, only an
+officer already carrying the item goes on; then its `Test Pickup
+Action`. Failing either, its `Fail Pickup Action`; else its `Item to
+Give`, its `Sound to Play` and its `Succeed Pickup Action`, and the part
+is taken off the map (`0x4fe200`).
+
+A model can have processes of its own too: its `Model Activity` (`CModel`
++0xc), searched after the part's own (`0x5474c0`, the model through
+`0x493670`) and sent the part's messages with them (`0x491237`), shared
+by every part of that model. Mission 11's isolinear chip is one: a map
+part with no AIs, its model's `Use` process a `CGotoRadiusAndGiveItemAI`
+(`Radius` 20) giving the chip and completing `obtain chip`. A part counts
+as having processes for the pointer by its model's as well (*inferred*:
+the pick's own test, `0x5cb579`, isn't traced into the model): the chip
+lies on an end table, and the original's footage shows it picked up
+(02:49). `CAddAIAction` gives a part an AI (59
 processes, 28 points of interest, 8 triggers), and `CRemoveAIAction`
 takes one away by its class's name.
 

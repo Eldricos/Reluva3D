@@ -565,8 +565,33 @@ void MapScreen::updateItems(float seconds) {
     }
 }
 
+std::vector<const TextField *> MapScreen::modelActivities(size_t part) const {
+    const std::string &model = _map.parts[part].model;
+    const BinaryObject *object = model.empty() ? nullptr : modelObject(model);
+    const TextObject *own = object ? object->object.object("Activity") : nullptr;
+    return own ? own->items() : std::vector<const TextField *>{};
+}
+
+std::vector<const TextObject *> MapScreen::activitiesOf(size_t part) const {
+    std::vector<const TextObject *> all = _map.parts[part].activities;
+    for (const TextField *ai : modelActivities(part))
+        if (ai->object)
+            all.push_back(ai->object.get());
+    return all;
+}
+
+const TextObject *MapScreen::activityOf(size_t part, const std::string &className) const {
+    for (const TextObject *ai : _map.parts[part].activities)
+        if (ai->className == className)
+            return ai;
+    for (const TextField *ai : modelActivities(part))
+        if (ai->object && ai->object->className == className)
+            return ai->object.get();
+    return nullptr;
+}
+
 const TextObject *MapScreen::processOfType(size_t part, const std::string &type) const {
-    for (const TextObject *ai : _map.parts[part].activities) {
+    for (const TextObject *ai : activitiesOf(part)) {
         const TextObject *list = ai->className == "CProcessListAI" ? ai->object("Process") : nullptr;
         for (const TextField *f : list ? list->items() : std::vector<const TextField *>{})
             if (f->object && (type.empty() || readText(f->object.get(), "Process Type") == type))
@@ -706,7 +731,9 @@ bool MapScreen::runProcess(size_t officer, float seconds) {
             continue;
         }
         const std::string &kind = step->className;
-        if (kind == "CGoToAI" || kind == "CGotoRadiusAI" || kind == "CGotoTargetsAI") {
+        const bool gives = kind == "CGotoRadiusAndGiveItemAI";
+        const bool radial = kind == "CGotoRadiusAI" || gives;
+        if (kind == "CGoToAI" || radial || kind == "CGotoTargetsAI") {
             if (kind == "CGotoTargetsAI")
                 o.group = readText(step, "Movment Group Name"); // the program's spelling (0x437790)
             const std::string name = readText(step, kind == "CGotoTargetsAI" ? "Target" : "Destination");
@@ -763,10 +790,9 @@ bool MapScreen::runProcess(size_t officer, float seconds) {
             y += float(dy);
             // A CGotoTargetsAI walks onto its target: there as its move's
             // done (0x4379c7).
-            const float radius = kind == "CGotoRadiusAI"
-                                     ? std::max(kUseReach, float(step->number("Radius").value_or(0.0)))
-                                     : (kind == "CGotoTargetsAI" ? kOnTarget : kUseReach);
-            const float ratio = kind == "CGotoRadiusAI" ? float(step->number("Y to X Ratio").value_or(1.0)) : 1.0f;
+            const float radius = radial ? std::max(kUseReach, float(step->number("Radius").value_or(0.0)))
+                                        : (kind == "CGotoTargetsAI" ? kOnTarget : kUseReach);
+            const float ratio = radial ? float(step->number("Y to X Ratio").value_or(1.0)) : 1.0f;
             const float ex = (o.x - x) / radius;
             const float ey = (o.y - y) / (radius * (ratio > 0.0f ? ratio : 1.0f));
             // A numbered target taken as the officer comes to it: their move
@@ -782,6 +808,8 @@ bool MapScreen::runProcess(size_t officer, float seconds) {
                 // There: its Done action (a stasis field's picks it up).
                 o.path.clear();
                 ++o.taskStep;
+                if (gives)
+                    pickUp(officer, step, o.taskPart);
                 const TextObject *done =
                     step->object("Done action") ? step->object("Done action") : step->object("Done Action");
                 if (done) {
@@ -806,6 +834,30 @@ bool MapScreen::runProcess(size_t officer, float seconds) {
         ++o.taskStep;
     }
     return true;
+}
+
+void MapScreen::pickUp(size_t officer, const TextObject *ai, int part) {
+    // With Must Have Item, only one carrying the item to give already;
+    // then the Test Pickup Action. Failing either, the Fail Pickup Action;
+    // else the item's given, the Sound to Play played, the Succeed Pickup
+    // Action run and the part taken off the map (0x4da010, 0x4fe200).
+    // Mission 11's isolinear chip.
+    const TextObject *give = ai->object("Item to Give");
+    const std::string item = readText(give, "Inventory Item Definition");
+    const Officer &o = _officers[officer];
+    bool ok = ai->number("Must Have Item").value_or(0.0) == 0.0 ||
+              std::any_of(o.items.begin(), o.items.end(), [&](const Officer::Held &h) { return h.name == item; });
+    if (ok && ai->object("Test Pickup Action"))
+        ok = checkAction(ai->object("Test Pickup Action"), int(officer), part);
+    if (!ok) {
+        runAction(ai->object("Fail Pickup Action"), int(officer), part);
+        return;
+    }
+    runAction(give, int(officer), part);
+    runAction(ai->object("Sound to Play"), int(officer), part);
+    runAction(ai->object("Succeed Pickup Action"), int(officer), part);
+    if (part >= 0)
+        _partStates[size_t(part)].deleted = true;
 }
 
 std::pair<float, float> MapScreen::placeFor(size_t officer, const std::string &model, float x, float y) {
@@ -846,15 +898,11 @@ std::string MapScreen::describe(const std::string &script, const std::string &li
 }
 
 int MapScreen::partAt(float x, float y) const {
-    const auto processes = [](const MapPart &p) -> const TextObject * {
-        for (const TextObject *a : p.activities)
-            if (a->className == "CProcessListAI")
-                return a;
-        return nullptr;
-    };
+    // Mission 11's isolinear chip is picked up by its model's process.
+    const auto processes = [this](size_t part) { return activityOf(part, "CProcessListAI"); };
     // Many parts carry a CProcessListAI with no processes in it.
-    const auto hasProcesses = [&](const MapPart &p) {
-        const TextObject *list = processes(p);
+    const auto hasProcesses = [&](size_t i) {
+        const TextObject *list = processes(i);
         const TextObject *items = list ? list->object("Process") : nullptr;
         return items && !items->items().empty();
     };
@@ -864,7 +912,7 @@ int MapScreen::partAt(float x, float y) const {
     // first, as the panel's used by it beside it).
     for (size_t i = 0; i < _map.parts.size(); ++i) {
         const MapPart &p = _map.parts[i];
-        const TextObject *list = p.model.empty() || !shown(i) ? nullptr : processes(p);
+        const TextObject *list = p.model.empty() || !shown(i) ? nullptr : processes(i);
         const std::string spot = list ? readText(list, "Hot Spot") : std::string();
         const std::vector<size_t> found = spot.empty() ? std::vector<size_t>{} : partsNamed(spot);
         if (!found.empty() && _map.parts[found.front()].polygon.size() >= 3 &&
@@ -872,7 +920,7 @@ int MapScreen::partAt(float x, float y) const {
             return int(i);
     }
     const auto spotted = [&](size_t i) {
-        const TextObject *list = processes(_map.parts[i]);
+        const TextObject *list = processes(i);
         const std::string spot = list ? readText(list, "Hot Spot") : std::string();
         return !spot.empty() && !partsNamed(spot).empty();
     };
@@ -897,7 +945,7 @@ int MapScreen::partAt(float x, float y) const {
     for (const bool needList : {true, false}) {
         for (const auto &[dx, dy] : kAround) {
             for (auto d = _drawn.rbegin(); d != _drawn.rend() && best < 0; ++d)
-                if (d->part < _map.parts.size() && shown(d->part) && (!needList || processes(_map.parts[d->part])) &&
+                if (d->part < _map.parts.size() && shown(d->part) && (!needList || processes(d->part)) &&
                     on(*d, px + dx, py + dy))
                     best = int(d->part);
             if (best >= 0)
@@ -911,10 +959,10 @@ int MapScreen::partAt(float x, float y) const {
     // Else, or over a model with none, a polygon with processes it's in:
     // Mission 16's gas, scanned by the tricorder, over its carpets
     // (inferred: which comes first, a model or a polygon, isn't traced).
-    if (best < 0 || !hasProcesses(_map.parts[size_t(best)]))
+    if (best < 0 || !hasProcesses(size_t(best)))
         for (size_t i = 0; i < _map.parts.size(); ++i) {
             const MapPart &p = _map.parts[i];
-            if (p.model.empty() && p.polygon.size() >= 3 && hasProcesses(p) && shown(i) && inside(p.polygon, x, y))
+            if (p.model.empty() && p.polygon.size() >= 3 && hasProcesses(i) && shown(i) && inside(p.polygon, x, y))
                 return int(i);
         }
     return best;

@@ -96,7 +96,7 @@ void MapScreen::updateCharges(float seconds) {
     }
 }
 
-const BinaryObject *MapScreen::modelObject(const std::string &model) {
+const BinaryObject *MapScreen::modelObject(const std::string &model) const {
     auto it = _modelObjects.find(model);
     if (it == _modelObjects.end()) {
         std::unique_ptr<BinaryObject> object;
@@ -325,6 +325,10 @@ bool MapScreen::checkAction(const TextObject *attempt, int instigator, int trigg
             for (const Thrown &t : _thrown)
                 if (kThrownInstigator - t.id == who)
                     return inCategory(modelInfo(t.model).category, wanted);
+        // An officer's a Player and a Team Member, as everywhere (inferred):
+        // Mission 11's isolinear chip picked up by its Test Pickup Action.
+        if (who >= 0 && size_t(who) < _officers.size())
+            return inCategory("Player,Team Member", wanted);
         for (size_t part : partsNamed(readText(attempt, "Who to Check"), trigger))
             if (inCategory(_map.parts[part].category, wanted))
                 return true;
