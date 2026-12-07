@@ -1573,7 +1573,8 @@ Error searchOfficialConfigurations(const OfficialReleaseGraph &graph, std::strin
             std::vector<OfficialContent> result;
             if (Error e = resolveOfficial(profile, graph.transitions, release, result))
                 return e;
-            found.emplace(current.release, OfficialReleaseConfiguration{*identities.at(current.release), std::move(result)});
+            found.emplace(current.release,
+                          OfficialReleaseConfiguration{*identities.at(current.release), std::move(result)});
             if (!target.empty())
                 break;
         }

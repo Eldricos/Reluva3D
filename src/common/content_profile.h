@@ -375,8 +375,7 @@ Error recheckOfficialConfiguration(const OfficialReleaseGraph &graph, const Offi
  */
 Error validateOfficialConfigurationChoice(const OfficialReleaseGraph &graph,
                                           const OfficialInstallationEvidence &current,
-                                          const OfficialConfigurationProposal &proposal,
-                                          const ContentProfile &profile);
+                                          const OfficialConfigurationProposal &proposal, const ContentProfile &profile);
 
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {

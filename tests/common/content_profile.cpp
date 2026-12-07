@@ -3125,8 +3125,11 @@ void testResolution() {
 
 void testOfficialGraph(const std::filesystem::path &) {
     OfficialReleaseGraph graph;
-    graph.releases = {{"base", "", "", {}}, {"patch", "", "", {}}, {"final", "", "", {}},
-                      {"branch", "", "", {}}, {"isolated", "", "", {}}};
+    graph.releases = {{"base", "", "", {}},
+                      {"patch", "", "", {}},
+                      {"final", "", "", {}},
+                      {"branch", "", "", {}},
+                      {"isolated", "", "", {}}};
     OfficialContent first;
     first.id = "first";
     first.sourceRelease = "base";
