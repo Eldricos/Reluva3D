@@ -101,6 +101,8 @@ public:
                 else if (request == "launcher")
                     authority = input::BindingSyncAuthority::kLauncher;
             }
+            input::BindingConflictResolution review;
+            const bool reviewed = entering && config->takeBindingConflictReview(_target.target, review);
             GameOptions options;
             if (Error err = options.load(_target.savePath)) {
                 config->setBindingSyncOutcome(_target.target, err.message);
@@ -116,10 +118,40 @@ public:
                 blocked = true;
                 return;
             }
-            if (!authority && baseline.empty())
+            if (!authority && baseline.empty() && !reviewed)
                 return;
+            OptionsBindingAdapter native(options, _target.savePath, RaceScreen::nativeBindingControls());
+            const auto launcherBefore = launcher.readBindings();
+            const auto nativeBefore = native.readBindings();
+            std::vector<input::Action> enrolled;
+            for (const auto &action : actions)
+                if (baseline.count(input::bindingKey(action)))
+                    enrolled.push_back(action);
+            if (reviewed && !authority) {
+                input::BindingSnapshot comparison;
+                if (!input::bindingResolutionBaseline(enrolled, baseline, launcherBefore, nativeBefore,
+                                                      review, comparison)) {
+                    blocked = true;
+                    config->setBindingSyncOutcome(_target.target, "Reviewed AGE controls changed; review again.");
+                    return;
+                }
+            }
             const auto result = synchronizeOptionsBindings(*config, _target.target, options, _target.savePath,
-                                                           actions, RaceScreen::nativeBindingControls(), authority);
+                                                           actions, RaceScreen::nativeBindingControls(), authority,
+                                                           reviewed && !authority ? &review : nullptr);
+            auto &reviews = config->bindingConflictReviews;
+            if (result.status == input::BindingSyncStatus::kConflict &&
+                !input::reconcileBindings(enrolled, baseline, launcherBefore, nativeBefore).conflicts.empty()) {
+                // Preserve unconfirmed choices only while all reviewed snapshots remain identical.
+                const auto existing = reviews.find(_target.target);
+                if (existing == reviews.end() || existing->second.baseline != baseline ||
+                    existing->second.launcher != launcherBefore || existing->second.native != nativeBefore)
+                    reviews[_target.target] = {baseline, launcherBefore, nativeBefore, {}};
+            } else if (result.status == input::BindingSyncStatus::kApplied || authority || reviewed) {
+                reviews.erase(_target.target);
+            }
+            if (reviewed && result.status != input::BindingSyncStatus::kApplied)
+                blocked = true;
             std::string message;
             switch (result.status) {
             case input::BindingSyncStatus::kApplied:
@@ -127,7 +159,7 @@ public:
                 _target.settings = config->settingsFor(_target.target);
                 if (raceScreen)
                     raceScreen->configureInput(_target.settings);
-                if (authority || !result.plan.toNative.empty() || !result.plan.toLauncher.empty())
+                if (authority || reviewed || !result.plan.toNative.empty() || !result.plan.toLauncher.empty())
                     message = "Supported AGE controls synchronized.";
                 break;
             case input::BindingSyncStatus::kConflict:

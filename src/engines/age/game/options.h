@@ -209,7 +209,8 @@ input::BindingSyncResult synchronizeOptionsBindings(
     Config &config, const std::string &target, GameOptions &options,
     const std::filesystem::path &folder, const std::vector<input::Action> &actions,
     const std::map<std::string, Control> &controls,
-    std::optional<input::BindingSyncAuthority> authority = std::nullopt);
+    std::optional<input::BindingSyncAuthority> authority = std::nullopt,
+    const input::BindingConflictResolution *review = nullptr);
 
 /** A screen size, in pixels. */
 struct Resolution {

@@ -547,7 +547,8 @@ input::BindingSyncResult synchronizeOptionsBindings(
     Config &config, const std::string &target, GameOptions &options,
     const std::filesystem::path &folder, const std::vector<input::Action> &actions,
     const std::map<std::string, Control> &controls,
-    std::optional<input::BindingSyncAuthority> authority) {
+    std::optional<input::BindingSyncAuthority> authority,
+    const input::BindingConflictResolution *review) {
     input::ConfigBindingAdapter launcher(config, target, actions);
     OptionsBindingAdapter native(options, folder, controls);
     std::set<std::string> invalid;
@@ -582,8 +583,14 @@ input::BindingSyncResult synchronizeOptionsBindings(
         for (const auto &[key, tokens] : selected)
             baseline[key] = tokens;
     }
+    if (review && !authority) {
+        input::BindingSnapshot comparison;
+        if (!input::bindingResolutionBaseline(enrolled, baseline, launcherValues, nativeValues, *review, comparison))
+            return {};
+        baseline = std::move(comparison);
+    }
     input::BindingSyncCoordinator coordinator;
-    return coordinator.synchronize(enrolled, baseline, launcher, native, {}, authority.has_value());
+    return coordinator.synchronize(enrolled, baseline, launcher, native, {}, authority.has_value() || review);
 }
 
 Error GameOptions::save(const std::filesystem::path &folder) const {

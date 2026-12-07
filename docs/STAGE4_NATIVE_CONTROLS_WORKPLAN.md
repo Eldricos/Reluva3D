@@ -339,3 +339,12 @@ Report outcomes and action keys. No launcher capability advertised yet;
 manual opt-in is possible and unverified. Reviewed per-action choices,
 callback lifetime tests, failure injection and compilation remain open.
 B10 CI 47939865692 queued at inspection.
+
+### Batch B12: reviewed AGE conflicts
+
+Capture enrolled divergent snapshots, preserve unconfirmed choices only for
+identical snapshots, consume confirmed reviews on entry and validate again
+inside the reconciliation entry point. Whole-store authority supersedes
+reviewed choices. Failed reviewed transactions block further session retries.
+Launcher capability remains disabled pending runtime semantics and acceptance.
+B11 CI 47940130670 queued; no compiled or dedicated AGE review fixture yet.
