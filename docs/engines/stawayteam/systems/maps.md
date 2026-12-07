@@ -1179,8 +1179,14 @@ and `End Action`, and `Current State` the one it starts in (`Patrol`).
   Mission 01), `Vision Cone` (125 degrees) and `Valid Targets`
   (`Player,Team Member`). Its target is the nearest of its Valid Targets
   nearer than Max Distance and within half the cone either side of its
-  facing, a cone of 0 or of 360 degrees or more seeing all round
-  (`0x5dd690`, `0x4fe710`); the finding has no test of sight past what
+  facing, a cone of 0 or of 360 degrees or more seeing all round. The
+  class has a finder of its own (its vtable `0x616f48`, slot 20,
+  `0x4259d0`, where its parent's `0x62f6f8` has `0x5dd690` and
+  `0x4fe710`): it measures on the ground, the distance up and down the
+  view times 1.403 (`0x616fb8`, `0x425b30`) and the angle with it over
+  0.712766 (`0x4fd820` given `0x3f3677d4`, `0x425b78`), as the vision
+  cone's drawn, so it sees 300 across but only 214 up or down the view.
+  The parent's measures on the view itself. The finding has no test of sight past what
   stands between, but the states test their target with one
   (`0x434e90`, from Got a Target, `0x42e260`, and the others): the line
   from the enemy to the target swept as a noise's is (`0x497d40`).

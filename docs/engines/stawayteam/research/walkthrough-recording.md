@@ -200,6 +200,14 @@ measurement could be off, and why.
   62. Reluva's Borg got stuck on the panel beside its alcove, patrolled
   on and shot her at 47; and recharging, it saw the team. Now it's home
   at 50 and out at 60, and leaves her be while it recharges. *seen*
+- Mission 13's first hypospray (84 to 112): Thatcher leaves her cell at
+  about 84, walks past the Borg's beat with her footsteps' rings showing,
+  and revives Wes, lying by the green pillar ("science 1", 1814,251), at
+  111, his "Where am I?" from that spawn point's Done action. Reluva's
+  Borg saw farther up and down the view than its cone's drawn; now it
+  sees on the ground as the cone shows. Replayed, Reluva's Borg on its
+  beat still hears her steps by her cell and shoots her, so how the
+  player got by isn't settled. *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

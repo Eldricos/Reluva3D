@@ -147,11 +147,13 @@ const TextObject *MapScreen::sightOf(const Enemy &e) {
 bool MapScreen::seesPoint(const Enemy &e, float x, float y) const {
     // Nearer than its Max Distance (300 unless it says, 0x5dd316) and
     // within half its Vision Cone either side of its facing, a cone of 0
-    // or 360 degrees or more seeing all round (0x4fe873); nothing standing
-    // full height between (inferred: the program's finding has no such
-    // test of its own).
+    // or 360 degrees or more seeing all round, both on the ground, up and
+    // down the view stretched by the map's Y to X ratio, as its cone's
+    // drawn (the enemies' CBorgSetClosestTarget, 0x425b30, 0x425b78);
+    // nothing standing full height between (inferred: the program's
+    // finding has no such test of its own).
     const float dx = x - e.x;
-    const float dy = y - e.y;
+    const float dy = (y - e.y) / ParticleSystem::kYToX;
     const float reach = number(sightOf(e), "Max Distance", kSightDefault);
     if (dx * dx + dy * dy >= reach * reach)
         return false;
@@ -175,19 +177,19 @@ bool MapScreen::inView(const Enemy &e, const Officer &o) const {
     if (o.opacity <= kSeenOpacity)
         return false;
     const float half = number(sightOf(e), "Vision Cone", 125.0f) / 2.0f * kPi / 180.0f;
-    if (half > 0.0f && half < kPi && std::abs(wrap(angleOf(o.x - e.x, o.y - e.y) - e.angle)) > half)
+    if (half > 0.0f && half < kPi &&
+        std::abs(wrap(angleOf(o.x - e.x, (o.y - e.y) / ParticleSystem::kYToX) - e.angle)) > half)
         return false;
     return clearSight(e.x, e.y, o.x, o.y);
 }
 
 int MapScreen::closestSeen(const Enemy &e) const {
-    // Of those it sees, the nearest (CEntityBehaviorStateSetClosestTarget,
-    // 0x4fe710).
+    // Of those it sees, the nearest on the ground (0x425bd2).
     int best = -1;
     float bestDistance = 0.0f;
     for (size_t i = 0; i < _officers.size(); ++i) {
         const Officer &o = _officers[i];
-        const float distance = std::hypot(o.x - e.x, o.y - e.y);
+        const float distance = std::hypot(o.x - e.x, (o.y - e.y) / ParticleSystem::kYToX);
         if (sees(e, o) && (best < 0 || distance < bestDistance)) {
             best = int(i);
             bestDistance = distance;
@@ -1407,7 +1409,7 @@ bool MapScreen::fightFoe(size_t self, float seconds) {
     // weapon's range, gone after out of it, and given up out of sight a
     // while; one shot back whose Valid Targets name the shooter (inferred:
     // the program's target finder looks among all of a Valid Targets',
-    // 0x4fe710).
+    // 0x425a30).
     Enemy &e = _enemies[self];
     if (e.foe < 0 && e.foePart < 0) {
         const bool calm = e.state == "Patrol" || e.state == "Investigate" || e.state == "DoSomething";
@@ -1420,7 +1422,7 @@ bool MapScreen::fightFoe(size_t self, float seconds) {
             const Enemy &f = _enemies[j];
             if (j == self || !f.alive() || !shown(f.part) || !inCategory(_map.parts[f.part].category, e.validTargets))
                 continue;
-            const float distance = std::hypot(f.x - e.x, f.y - e.y);
+            const float distance = std::hypot(f.x - e.x, (f.y - e.y) / ParticleSystem::kYToX);
             if (seesPoint(e, f.x, f.y) && (best < 0 || distance < bestDistance)) {
                 best = int(j);
                 bestDistance = distance;
@@ -1430,7 +1432,7 @@ bool MapScreen::fightFoe(size_t self, float seconds) {
             const MapPart &f = _map.parts[part];
             if (!characterStanding(part) || !inCategory(f.category, e.validTargets))
                 continue;
-            const float distance = std::hypot(f.x - e.x, f.y - e.y);
+            const float distance = std::hypot(f.x - e.x, (f.y - e.y) / ParticleSystem::kYToX);
             if (seesPoint(e, f.x, f.y) && ((best < 0 && bestPart < 0) || distance < bestDistance)) {
                 best = -1;
                 bestPart = int(part);

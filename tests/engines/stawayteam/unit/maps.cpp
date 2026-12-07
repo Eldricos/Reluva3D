@@ -2958,6 +2958,40 @@ void testOverload() {
     CHECK(screen.thrown().empty() && screen.enemies()[1].health < 100.0f && b.health == 100.0f);
 }
 
+void testGroundSight() {
+    // Two guards seeing all round 300 away, Ann 250 from each on the view:
+    // across from one, and below the other, 350 away on the ground.
+    const auto guard = [](const std::string &name, int x, int y) {
+        return "Level Part=CEntityWalking\n{\nName=" + name +
+               "\nVisible=1\nActive=1\nCategory=Enemy\n"
+               "Activity=Array\n{\nItem Count=1\nActivity=CBorgAI\n{\nCurrent State=Patrol\n"
+               "Vision Cone=360\nMax Distance=300\n}\n}\nModel=Characters/Guard\nPosition X=" +
+               std::to_string(x) + "\nPosition Y=" + std::to_string(y) + "\n}\n";
+    };
+    const std::string zax = "CLayerSaveData\n{\nWidth=3000\nHeight=2000\nView Position=500.000000,500.000000\n"
+                            "Tree List=CSortList2D\n{\n" +
+                            guard("Across", 750, 500) + guard("Below", 500, 250) +
+                            "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=500\n"
+                            "Position Y=500\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Cache/Models/Characters/Guard.mdl16"] = modelFile("Guard", 1, 1, 100.0f);
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(
+        !readTextObject("CRules\n{\nCustom Rules=CCustomRules\n{\nScreen Pos=0,0\nScreen Size=200,200\n}\n}\n", rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    MapScreen screen(data, rules, map, options, 0, {ann});
+    uint64_t now = 0;
+    while (now < 1000)
+        screen.update(now += 50);
+    CHECK(screen.enemies()[0].state != "Patrol");
+    CHECK(screen.enemies()[1].state == "Patrol");
+}
+
 void testMeld() {
     // Slovaak's Psychic Rack, three guards: A, armed, 200 off; B, 300 past
     // it, unarmed; C, Immune to Psyche Displacement.
@@ -5939,6 +5973,7 @@ static const reluva::test::Suite
                {"overload", [](const std::filesystem::path &) { testOverload(); }},
                {"throw range", [](const std::filesystem::path &) { testThrowRange(); }},
                {"meld", [](const std::filesystem::path &) { testMeld(); }},
+               {"ground sight", [](const std::filesystem::path &) { testGroundSight(); }},
                {"rogue captain", [](const std::filesystem::path &) { testRogueCaptain(); }},
                {"maps", [](const std::filesystem::path &) { testMaps(); }},
                {"replaceteam", [](const std::filesystem::path &) { testReplaceTeam(); }},
