@@ -77,6 +77,16 @@ public:
     /** Reviewed conflicts and pending choices are process-local, like outcomes. */
     std::map<std::string, input::BindingConflictResolution> bindingConflictReviews;
 
+    /** Consume a confirmed review once, leaving unconfirmed drafts untouched. */
+    bool takeBindingConflictReview(const std::string &target, input::BindingConflictResolution &review) {
+        const auto it = bindingConflictReviews.find(target);
+        if (it == bindingConflictReviews.end() || !it->second.confirmed)
+            return false;
+        review = std::move(it->second);
+        bindingConflictReviews.erase(it);
+        return true;
+    }
+
 private:
     std::map<std::string, std::string> _bindingSyncOutcomes;
     std::filesystem::path _path;
