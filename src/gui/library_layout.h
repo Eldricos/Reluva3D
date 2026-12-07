@@ -11,7 +11,7 @@ inline float stackedLibraryHeight(float height, float scale) {
     if (!std::isfinite(height) || !std::isfinite(scale))
         return 1.0f;
     const float available = std::max(1.0f, height);
-    return std::min(available * 0.55f, std::max(80.0f * scale, available * 0.45f));
+    return std::max(1.0f, std::min(available * 0.55f, std::max(80.0f * scale, available * 0.45f)));
 }
 
 /** Relative luminance of an sRGB colour. */
