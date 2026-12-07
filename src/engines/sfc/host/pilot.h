@@ -99,6 +99,16 @@ public:
      */
     void unshield(float range) { _unshieldFrom = range; }
     /**
+     * Holds at this range from the ship of this name and fires on it till
+     * it's gone, then fights as usual: Dropping The Hammer's planet and
+     * Operation Tyr's starbase destroy what comes closer, but not what
+     * fires from beyond their guns' reach.
+     */
+    void bombard(const std::string &ship, float range) {
+        _bombard = ship;
+        _bombardFrom = range;
+    }
+    /**
      * The bearing nearest this one, in degrees from the bow and positive
      * to the right, along which the ship's way ahead misses the asteroids
      * given; this one when every way is blocked.
@@ -146,6 +156,8 @@ private:
     /** What to do now to board the first of the ships to board. */
     std::vector<Action> boarding(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &ships,
                                  const std::vector<Battle::Object> &asteroids);
+    /** What to do now to fire on the ship to bombard from its range. */
+    std::vector<Action> bombarding(uint64_t frame, const Battle::Object &player, const Battle::Object &target);
     /** A click on the view to turn the ship this many degrees, positive to the right. */
     void head(uint64_t frame, float bearing, std::vector<Action> &out);
     /** Follow and speed, to come up to this object at this speed. */
@@ -194,6 +206,8 @@ private:
     float _unshieldFrom = 0;        ///< the range to bring down a boarded ship's shield from; 0 not to
     bool _shieldDown = false;       ///< the first's shield facing the player was seen down since marines last went
     uint64_t _beamAgain = 0;        ///< the frame marines may be sent to the first again; 0 before they first are
+    std::string _bombard;           ///< the ship to fire on from afar
+    float _bombardFrom = 0;         ///< the range it's fired on from
     bool _attacked = false;         ///< it or the ship it escorts has been hurt
     /** Where a delivery stands: not begun, running in, beamed and going back, done. */
     enum class Delivery { kWaiting, kRunning, kReturning, kDone };

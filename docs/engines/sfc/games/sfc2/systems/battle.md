@@ -347,7 +347,12 @@ I-POLs.
   with `-unshield <range>` to bring its shield down first ("pilot:
   health 1.00, boarding 1027 "FSPh-122" (relation 6, health 0.83,
   shield toward it 3) at range 12.4, speed 12.0, marines sent no": its
-  health, and the boxes of its shield facing the player).
+  health, and the boxes of its shield facing the player);
+  `-bombard <name> <range>` to hold at that range from it and fire on
+  it till it's gone, never closing in (its note gives its own health,
+  the target's number, name and health, and the range): Dropping The Hammer's
+  planet destroyed the battleship at range 14, but didn't fire on it
+  at 23 ([hosting.md](hosting.md)).
 - `sfc.unit.battle` lays a battle out in memory as the game does and
   checks the reading (the shields and mounts too) and the pilot's
   inputs: its first, the weaker shield, each weapon by its reach, an
@@ -355,7 +360,8 @@ I-POLs.
   pressed again when the phasers don't charge (also later, begun full),
   photons fired once armed, a body orbited and fired on at any charge
   once the enemy fought from the orbit is gone, a tow turned toward the
-  nearest side, and a
+  nearest side, a target bombarded fired on only from about its
+  range and never boarded, and a
   capture's tractor
   beam engaged within range 3 and not before.
 

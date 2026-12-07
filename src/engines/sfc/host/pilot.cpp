@@ -625,6 +625,23 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
     return out;
 }
 
+std::vector<Pilot::Action> Pilot::bombarding(uint64_t frame, const Battle::Object &player,
+                                             const Battle::Object &target) {
+    std::vector<Action> out;
+    if (aim(frame, player, target, out))
+        return out;
+    const float range = Battle::range(player, target);
+    steer(frame, player, target, target.speed + kCatchUp * (range - _bombardFrom), out);
+    if (std::fabs(range - _bombardFrom) <= kStandOff)
+        fire(frame, player, target, out);
+    char line[200];
+    std::snprintf(line, sizeof line, "pilot: health %.2f, bombarding %d \"%s\" (health %.2f) at range %.1f",
+                  double(player.health), target.id, target.name.c_str(), double(target.health), double(range));
+    if (_lastNote != line)
+        _note = _lastNote = line;
+    return out;
+}
+
 void Pilot::tow(uint64_t frame, const Battle::Object &player, const Battle::Object &prize,
                 const std::vector<Battle::Object> &edges, std::vector<Action> &out) {
     if (edges.size() < 2)
@@ -798,6 +815,9 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         return escorting(frame, *player, ships);
     if (!_board.empty())
         return boarding(frame, *player, ships, asteroids);
+    if (!_bombard.empty())
+        if (const Battle::Object *o = named(ships, _bombard); o && standing(*o))
+            return bombarding(frame, *player, *o);
     // The ships to attack come first: J'Accuse's Organia can't be reached till its jammers are gone.
     const bool attacking = std::any_of(_attack.begin(), _attack.end(), [&](const std::string &name) {
         const Battle::Object *o = named(ships, name);

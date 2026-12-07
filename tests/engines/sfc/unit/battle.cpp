@@ -360,6 +360,31 @@ void testBoard() {
     CHECK(sent(fly(near, 400)) == std::make_pair(0, 0));
 }
 
+// A ship bombarded is fired on only from about the range given, never
+// boarded: the planet and starbase that destroy what comes closer.
+void testBombard() {
+    Fixture f;
+    const uint32_t prize = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    for (uint32_t i = 0; i < 9; ++i)
+        f.cpu.write8(prize + 0x13c + i, uint8_t("ISC Tr #1"[i]));
+    writeFloat(f.cpu, prize + 0x34, 20.0f);
+    writeFloat(f.cpu, prize + 0x38, -10.0f);
+    const int up[6] = {9 * 128, 9 * 128, 9 * 128, 9 * 128, 9 * 128, 9 * 128};
+    f.arm(up, {}, true, 1026);
+    const auto marines = [](const std::vector<sfc::Pilot::Action> &actions) {
+        return std::any_of(actions.begin(), actions.end(),
+                           [](const auto &a) { return a.key == 0 && a.x == 88 && a.y == 217; });
+    };
+    sfc::Pilot close(f.cpu);
+    close.bombard("ISC Tr #1", 2.0f);
+    const auto there = fly(close, 1000);
+    CHECK(pressed(there, 'z') && !marines(there));
+    sfc::Pilot afar(f.cpu);
+    afar.bombard("ISC Tr #1", 30.0f);
+    const auto outOfReach = fly(afar, 1000);
+    CHECK(!pressed(outOfReach, 'z') && !marines(outOfReach));
+}
+
 // A ship to attack is flown to, picked with T and fought though the game
 // counts it neutral (the delegate, relation 5), before the enemy targeted;
 // with none of that name left, the enemy is fought.
@@ -566,6 +591,7 @@ static const reluva::test::Suite
                                   {"capture", [](const std::filesystem::path &) { testCapture(); }},
                                   {"tow", [](const std::filesystem::path &) { testTow(); }},
                                   {"board", [](const std::filesystem::path &) { testBoard(); }},
+                                  {"bombard", [](const std::filesystem::path &) { testBombard(); }},
                                   {"attack", [](const std::filesystem::path &) { testAttack(); }},
                                   {"attack first", [](const std::filesystem::path &) { testAttackFirst(); }},
                                   {"orbit", [](const std::filesystem::path &) { testOrbit(); }},
