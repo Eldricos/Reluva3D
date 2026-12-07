@@ -1770,6 +1770,55 @@ Error acceptModCompatibilityReview(const EffectiveGameCompatibility &effective, 
     return Error::success();
 }
 
+Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
+                                   const std::vector<RegisteredModObservation> &observations,
+                                   const std::vector<std::string> &selected, RegisteredGroupReview &out) {
+    std::vector<ContentCompatibilityDiagnostic> checked;
+    if (Error e = inspectContentCompatibility(effective, {}, checked))
+        return e;
+    const auto resolution = resolveRegisteredModGroup(observations, selected, effective.engine, effective.game);
+    if (resolution.state == RegisteredResolutionState::kBlocked)
+        return Error::fail(resolution.diagnostic);
+    RegisteredGroupReview next;
+    next.effective = effective;
+    next.requestedOrder = selected;
+    next.proposedOrder = resolution.order;
+    next.catalog = resolution.catalog;
+    next.advice = resolution.advice;
+    for (const auto &id : selected) {
+        const auto row = std::find_if(observations.begin(), observations.end(),
+                                     [&](const auto &entry) { return entry.record.id == id; });
+        if (row == observations.end())
+            return Error::fail("Missing reviewed registered copy");
+        next.selectedEvidence.push_back(*row);
+        ModCompatibilityReview review;
+        if (Error e = prepareModCompatibilityReview(effective, row->observed, review))
+            return e;
+        next.compatibility.push_back(std::move(review));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
+Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
+                                  const std::vector<RegisteredModObservation> &observations,
+                                  const std::vector<std::string> &selected,
+                                  const std::vector<std::string> &acceptedOrder,
+                                  const RegisteredGroupReview &accepted) {
+    RegisteredGroupReview current;
+    if (Error e = prepareRegisteredGroupReview(effective, observations, selected, current))
+        return e;
+    if (current != accepted || acceptedOrder != current.proposedOrder)
+        return Error::fail("Registered group review evidence or order changed");
+    for (const auto &review : current.compatibility)
+        if (Error e = acceptModCompatibilityReview(effective, review.mod, review))
+            return e;
+    for (const auto &version : current.advice.versions)
+        if (version.match == ModVersionMatch::kInvalidConstraint)
+            return Error::fail("Invalid reviewed version constraint");
+    return Error::success();
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {

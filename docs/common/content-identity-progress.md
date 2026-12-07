@@ -3061,3 +3061,13 @@ Tests cover warning acceptance, changed mod version, changed release,
 omitted diagnostics and capability hard failure. This policy is provisional
 pending owner review. Installation identity, group order, version and soft
 conflict evidence, and launch enforcement remain to be bound in R3.4/R3.5.
+
+### R3.4 registered group review evidence
+
+Added exact group review preparation and acceptance, binding selected
+registered observations, requested and proposed order, translated catalog,
+version diagnostics, soft conflicts and per-mod compatibility to effective
+game metadata. Acceptance recomputes evidence and rejects changed order,
+altered diagnostics and mandatory compatibility failures. Empty-group and
+tampered-review regression cases added; populated group fixtures and launch
+authorization remain pending. Observation equality is not byte integrity.

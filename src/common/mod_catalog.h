@@ -127,6 +127,7 @@ struct ModVersionRequirement {
     std::string packageId;
     ModVersionOperator op = ModVersionOperator::kExact;
     std::string version;
+    bool operator==(const ModVersionRequirement &) const = default;
 };
 
 struct ModVersionDiagnostic {
@@ -134,6 +135,7 @@ struct ModVersionDiagnostic {
     std::string installedId;
     std::string installedVersion;
     ModVersionMatch match = ModVersionMatch::kUnknown;
+    bool operator==(const ModVersionDiagnostic &) const = default;
 };
 
 /** Evaluate version requirements against explicit selected package copies.
@@ -149,11 +151,13 @@ struct ModSoftConflict {
     std::string dependentId;
     std::string installedId;
     std::string packageId;
+    bool operator==(const ModSoftConflict &) const = default;
 };
 
 struct RegisteredModAdvice {
     std::vector<ModVersionDiagnostic> versions;
     std::vector<ModSoftConflict> softConflicts;
+    bool operator==(const RegisteredModAdvice &) const = default;
 };
 
 /** Inspect manifest-declared warnings for an explicitly selected group.

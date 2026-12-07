@@ -3184,6 +3184,14 @@ void testStructuredCompatibility(const std::filesystem::path &) {
     mod.capabilities = {"missing"};
     CHECK(!prepareModCompatibilityReview(effective, mod, review));
     CHECK(acceptModCompatibilityReview(effective, mod, review));
+    RegisteredGroupReview group;
+    CHECK(!prepareRegisteredGroupReview(effective, {}, {}, group));
+    CHECK(!acceptRegisteredGroupReview(effective, {}, {}, {}, group));
+    CHECK(acceptRegisteredGroupReview(effective, {}, {}, {"unexpected"}, group));
+    auto alteredGroup = group;
+    alteredGroup.advice.softConflicts.push_back({"a", "b", "package"});
+    CHECK(acceptRegisteredGroupReview(effective, {}, {}, {}, alteredGroup));
+    CHECK(acceptRegisteredGroupReview(changedEffective, {}, {}, {}, group));
     effective.release.language.clear();
     requirements.languages = {"en"};
     CHECK(!inspectContentCompatibility(effective, requirements, diagnostics));

@@ -383,6 +383,7 @@ struct EffectiveGameCompatibility {
     std::string game;
     OfficialRelease release;
     std::vector<std::string> capabilities;
+    bool operator==(const EffectiveGameCompatibility &) const = default;
 };
 
 struct ContentCompatibilityRequirements {
@@ -425,6 +426,7 @@ struct ModCompatibilityReview {
     EffectiveGameCompatibility effective;
     ModInfo mod;
     std::vector<ContentCompatibilityDiagnostic> diagnostics;
+    bool operator==(const ModCompatibilityReview &) const = default;
 };
 
 Error prepareModCompatibilityReview(const EffectiveGameCompatibility &effective, const ModInfo &mod,
@@ -435,6 +437,31 @@ Error prepareModCompatibilityReview(const EffectiveGameCompatibility &effective,
  */
 Error acceptModCompatibilityReview(const EffectiveGameCompatibility &effective, const ModInfo &mod,
                                    const ModCompatibilityReview &accepted);
+
+/** Exact review of one simultaneously mounted registered group. */
+struct RegisteredGroupReview {
+    EffectiveGameCompatibility effective;
+    std::vector<RegisteredModObservation> selectedEvidence;
+    std::vector<std::string> requestedOrder;
+    std::vector<std::string> proposedOrder;
+    std::vector<ModInfo> catalog;
+    RegisteredModAdvice advice;
+    std::vector<ModCompatibilityReview> compatibility;
+    bool operator==(const RegisteredGroupReview &) const = default;
+};
+
+Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
+                                   const std::vector<RegisteredModObservation> &observations,
+                                   const std::vector<std::string> &selected, RegisteredGroupReview &out);
+
+/** Recompute exact group evidence and require explicit acceptance of proposed order.
+ * Hard failures cannot be accepted. Does not authorize mounting.
+ */
+Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
+                                  const std::vector<RegisteredModObservation> &observations,
+                                  const std::vector<std::string> &selected,
+                                  const std::vector<std::string> &acceptedOrder,
+                                  const RegisteredGroupReview &accepted);
 
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
