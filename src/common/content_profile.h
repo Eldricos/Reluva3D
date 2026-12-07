@@ -345,6 +345,31 @@ Error enumerateOfficialConfigurations(const OfficialReleaseGraph &graph, std::st
                                       const std::vector<std::string> &available,
                                       std::vector<OfficialReleaseConfiguration> &out);
 
+/** Adapter-observed installation evidence. Tokens are opaque equality evidence,
+ * not cryptographic verification performed by the common resolver.
+ */
+struct OfficialInstallationEvidence {
+    std::string baseRelease;
+    std::string installationToken;
+    std::map<std::string, std::string> layerTokens;
+    bool operator==(const OfficialInstallationEvidence &) const = default;
+};
+
+struct OfficialConfigurationProposal {
+    OfficialInstallationEvidence evidence;
+    OfficialReleaseConfiguration configuration;
+};
+
+/** Build a proposal from current trusted adapter evidence. */
+Error proposeOfficialConfiguration(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &evidence,
+                                   std::string_view target, OfficialConfigurationProposal &out);
+
+/** Recheck exact evidence and reconstructed metadata before using a proposal.
+ * Does not grant launch authority; caller excludes concurrent installation changes.
+ */
+Error recheckOfficialConfiguration(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                   const OfficialConfigurationProposal &proposal);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:

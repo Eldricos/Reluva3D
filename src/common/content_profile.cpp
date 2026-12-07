@@ -1629,6 +1629,44 @@ Error enumerateOfficialConfigurations(const OfficialReleaseGraph &graph, std::st
     return searchOfficialConfigurations(graph, base, "", available, out);
 }
 
+Error proposeOfficialConfiguration(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &evidence,
+                                   std::string_view target, OfficialConfigurationProposal &out) {
+    const auto validToken = [](const std::string &token) {
+        return !token.empty() && token.size() <= 4096 && token.find('\0') == std::string::npos;
+    };
+    if (!validToken(evidence.installationToken) || evidence.layerTokens.size() > 10000)
+        return Error::fail("Invalid official installation evidence");
+    std::vector<std::string> available;
+    for (const auto &[id, token] : evidence.layerTokens) {
+        if (!validContentId(id) || !validToken(token))
+            return Error::fail("Invalid official layer evidence");
+        available.push_back(id);
+    }
+    OfficialConfigurationProposal next;
+    if (Error e = reconstructOfficialRelease(graph, evidence.baseRelease, target, available, next.configuration.layers))
+        return e;
+    const auto release = std::find_if(graph.releases.begin(), graph.releases.end(),
+                                      [&](const auto &entry) { return entry.id == target; });
+    if (release == graph.releases.end())
+        return Error::fail("Unknown official proposal release");
+    next.configuration.release = *release;
+    next.evidence = evidence;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error recheckOfficialConfiguration(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                   const OfficialConfigurationProposal &proposal) {
+    if (current != proposal.evidence)
+        return Error::fail("Official installation evidence changed");
+    OfficialConfigurationProposal next;
+    if (Error e = proposeOfficialConfiguration(graph, current, proposal.configuration.release.id, next))
+        return e;
+    if (next.configuration != proposal.configuration)
+        return Error::fail("Official configuration changed");
+    return Error::success();
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {

@@ -2996,3 +2996,14 @@ Tests cover unavailable and conflicting paths, base-only evidence, cumulative
 availability and unknown layer refusal. Adapter-provided availability remains
 an assertion; installation byte verification and launch binding are pending.
 Prior graph and reconstruction CI runs had not completed at batch start.
+
+### R3.3 installation evidence proposal binding
+
+Added adapter-supplied opaque installation and per-layer evidence tokens,
+transactional configuration proposals and exact recheck of evidence and
+reconstructed metadata. Missing tokens, changed installations, changed
+layer tokens and changed selected catalog metadata are refused. Tokens
+are equality evidence only: the adapter must verify bytes and coordinate
+installation mutation. This is not a launch authorization or a substitute
+for R6 integrity verification. Regression cases cover stale evidence and
+unchanged proposal preservation on failure.

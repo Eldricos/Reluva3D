@@ -3184,6 +3184,27 @@ void testOfficialGraph(const std::filesystem::path &) {
         CHECK(configurations[1].release.id == "final");
         CHECK(configurations[1].layers == std::vector<OfficialContent>{cumulative});
     }
+    OfficialInstallationEvidence evidence;
+    evidence.baseRelease = "base";
+    evidence.installationToken = "installation-a";
+    evidence.layerTokens = {{"cumulative", "layer-a"}};
+    OfficialConfigurationProposal proposal;
+    CHECK(!proposeOfficialConfiguration(graph, evidence, "final", proposal));
+    CHECK(!recheckOfficialConfiguration(graph, evidence, proposal));
+    auto changed = evidence;
+    changed.layerTokens["cumulative"] = "layer-b";
+    CHECK(recheckOfficialConfiguration(graph, changed, proposal));
+    changed = evidence;
+    changed.installationToken = "installation-b";
+    CHECK(recheckOfficialConfiguration(graph, changed, proposal));
+    changed = evidence;
+    changed.layerTokens["cumulative"].clear();
+    CHECK(proposeOfficialConfiguration(graph, changed, "final", proposal));
+    CHECK(proposal.evidence == evidence);
+    auto changedGraph = graph;
+    changedGraph.transitions[2].folder = "different";
+    CHECK(recheckOfficialConfiguration(changedGraph, evidence, proposal));
+    CHECK(!recheckOfficialConfiguration(graph, evidence, proposal));
     auto cycle = first;
     cycle.id = "cycle";
     cycle.sourceRelease = "final";
