@@ -1684,6 +1684,46 @@ Error validateOfficialConfigurationChoice(const OfficialReleaseGraph &graph,
     return Error::success();
 }
 
+Error inspectContentCompatibility(const EffectiveGameCompatibility &effective,
+                                  const ContentCompatibilityRequirements &requirements,
+                                  std::vector<ContentCompatibilityDiagnostic> &out) {
+    for (const auto *id : {&effective.engine, &effective.game, &effective.release.id})
+        if (!validContentId(*id))
+            return Error::fail("Invalid effective game identity");
+    for (const auto *id : {&effective.release.edition, &effective.release.language, &requirements.engine,
+                           &requirements.game})
+        if (!id->empty() && !validContentId(*id))
+            return Error::fail("Invalid compatibility identity");
+    for (const auto *ids : {&effective.release.components, &effective.capabilities, &requirements.releases,
+                            &requirements.editions, &requirements.languages, &requirements.components,
+                            &requirements.capabilities})
+        if (Error e = validateIds(*ids))
+            return e;
+    std::vector<ContentCompatibilityDiagnostic> result;
+    const auto alternatives = [&](CompatibilityDimension dimension, const std::vector<std::string> &expected,
+                                  const std::string &observed) {
+        if (!expected.empty() && std::find(expected.begin(), expected.end(), observed) == expected.end())
+            result.push_back({dimension, expected, observed});
+    };
+    const auto required = [&](CompatibilityDimension dimension, const std::vector<std::string> &expected,
+                              const std::vector<std::string> &observed) {
+        for (const auto &id : expected)
+            if (std::find(observed.begin(), observed.end(), id) == observed.end())
+                result.push_back({dimension, {id}, ""});
+    };
+    if (!requirements.engine.empty())
+        alternatives(CompatibilityDimension::kEngine, {requirements.engine}, effective.engine);
+    if (!requirements.game.empty())
+        alternatives(CompatibilityDimension::kGame, {requirements.game}, effective.game);
+    alternatives(CompatibilityDimension::kRelease, requirements.releases, effective.release.id);
+    alternatives(CompatibilityDimension::kEdition, requirements.editions, effective.release.edition);
+    alternatives(CompatibilityDimension::kLanguage, requirements.languages, effective.release.language);
+    required(CompatibilityDimension::kComponent, requirements.components, effective.release.components);
+    required(CompatibilityDimension::kCapability, requirements.capabilities, effective.capabilities);
+    out = std::move(result);
+    return Error::success();
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {

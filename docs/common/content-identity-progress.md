@@ -3028,3 +3028,14 @@ Tests cover success, stale evidence, mismatched profile and preservation of
 a prior launch plan. Legacy entry points remain available; migration and
 frozen evidence enforcement are R3.5 work. Adapter verification and mutation
 coordination remain required. Normal CI on this checkpoint is pending.
+
+### R3.4 structured effective-game compatibility foundation
+
+Added trusted effective-game metadata, explicit compatibility requirements,
+seven typed diagnostic dimensions and a transactional inspection function.
+Identity alternatives use exact matching; components and capabilities require
+all named entries. Missing evidence does not satisfy a requirement. Tests
+cover all dimensions, unrestricted requirements, missing language and invalid
+duplicate requirements with output preservation. No override is granted by
+inspection. Manifest integration, severity policy, scoped acceptance and
+launch enforcement remain pending.

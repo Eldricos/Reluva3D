@@ -3123,6 +3123,41 @@ void testResolution() {
     CHECK(resolveContent(profile, official, mods, "1.0", "test", "game", plan));
 }
 
+void testStructuredCompatibility(const std::filesystem::path &) {
+    EffectiveGameCompatibility effective{"engine", "game", {"release", "standard", "en", {"base"}}, {"render"}};
+    ContentCompatibilityRequirements requirements;
+    requirements.engine = "engine";
+    requirements.game = "game";
+    requirements.releases = {"release", "other"};
+    requirements.editions = {"standard"};
+    requirements.languages = {"en"};
+    requirements.components = {"base"};
+    requirements.capabilities = {"render"};
+    std::vector<ContentCompatibilityDiagnostic> diagnostics;
+    CHECK(!inspectContentCompatibility(effective, requirements, diagnostics));
+    CHECK(diagnostics.empty());
+    requirements.engine = "other";
+    requirements.game = "other";
+    requirements.releases = {"other"};
+    requirements.editions = {"deluxe"};
+    requirements.languages = {"fr"};
+    requirements.components.push_back("expansion");
+    requirements.capabilities.push_back("audio");
+    CHECK(!inspectContentCompatibility(effective, requirements, diagnostics));
+    CHECK(diagnostics.size() == 7);
+    const auto previous = diagnostics;
+    requirements.capabilities.push_back("audio");
+    CHECK(inspectContentCompatibility(effective, requirements, diagnostics));
+    CHECK(diagnostics == previous);
+    requirements = {};
+    CHECK(!inspectContentCompatibility(effective, requirements, diagnostics));
+    CHECK(diagnostics.empty());
+    effective.release.language.clear();
+    requirements.languages = {"en"};
+    CHECK(!inspectContentCompatibility(effective, requirements, diagnostics));
+    CHECK(diagnostics.size() == 1);
+}
+
 void testOfficialGraph(const std::filesystem::path &) {
     OfficialReleaseGraph graph;
     graph.releases = {{"base", "", "", {}},
@@ -3291,6 +3326,7 @@ static const reluva::test::Suite
                {"prepared file ownership", testPreparationOwnership},
                {"profile domain quarantine and outcomes", testProfileDomainRecovery},
                {"recoverable managed INI", testRecovery},
+               {"structured compatibility", testStructuredCompatibility},
                {"official release graph", testOfficialGraph},
                {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
            });

@@ -377,6 +377,41 @@ Error validateOfficialConfigurationChoice(const OfficialReleaseGraph &graph,
                                           const OfficialInstallationEvidence &current,
                                           const OfficialConfigurationProposal &proposal, const ContentProfile &profile);
 
+/** Effective game metadata supplied by a trusted adapter. */
+struct EffectiveGameCompatibility {
+    std::string engine;
+    std::string game;
+    OfficialRelease release;
+    std::vector<std::string> capabilities;
+};
+
+struct ContentCompatibilityRequirements {
+    std::string engine;
+    std::string game;
+    std::vector<std::string> releases;
+    std::vector<std::string> editions;
+    std::vector<std::string> languages;
+    std::vector<std::string> components;
+    std::vector<std::string> capabilities;
+};
+
+enum class CompatibilityDimension { kEngine, kGame, kRelease, kEdition, kLanguage, kComponent, kCapability };
+
+struct ContentCompatibilityDiagnostic {
+    CompatibilityDimension dimension;
+    std::vector<std::string> expected;
+    std::string observed;
+    bool operator==(const ContentCompatibilityDiagnostic &) const = default;
+};
+
+/** Evaluate exact alternatives for identities and all required components and
+ * capabilities. Missing evidence never satisfies a nonempty requirement.
+ * Diagnostics are descriptive, not override or launch authorization.
+ */
+Error inspectContentCompatibility(const EffectiveGameCompatibility &effective,
+                                  const ContentCompatibilityRequirements &requirements,
+                                  std::vector<ContentCompatibilityDiagnostic> &out);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:
