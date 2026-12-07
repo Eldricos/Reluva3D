@@ -102,7 +102,7 @@ Error Session::run() {
     startSettings(ctx);
     // Opt in per target. Mods have separate native configuration and must
     // not share a baseline with the unmodified game.
-    auto synchronize = [&] {
+    auto synchronize = [&](bool entering) {
         if (!_target.bindingConfig || !_target.bindingConfig->has(_target.target, "native_binding_sync") ||
             _target.bindingConfig->get(_target.target, "native_binding_sync") != "1" || !ctx.gameDir.empty() ||
             _target.gameId != "stvef" || ctx.savePath.empty())
@@ -152,11 +152,11 @@ Error Session::run() {
         } native(ctx);
         auto comparison = baseline;
         const auto request = _target.bindingConfig->get(_target.target, "native_binding_sync_request");
-        const bool explicitNative = request == "native";
-        const bool explicitLauncher = request == "launcher";
+        const bool explicitNative = entering && request == "native";
+        const bool explicitLauncher = entering && request == "launcher";
         auto &reviews = _target.bindingConfig->bindingConflictReviews;
         bool explicitResolution = false;
-        if (const auto it = reviews.find(_target.target); it != reviews.end() && it->second.confirmed) {
+        if (const auto it = reviews.find(_target.target); it != reviews.end() && entering && it->second.confirmed) {
             const auto resolution = it->second;
             reviews.erase(it);
             if (!explicitNative && !explicitLauncher) {
@@ -259,7 +259,7 @@ Error Session::run() {
         const auto acknowledged = launcher.readBaseline(invalid);
         useAcknowledgedNativeBindings(ctx.actionSettings, acknowledged, native.readBindings());
     };
-    synchronize();
+    synchronize(true);
     struct SaveConfig { // keeps settings changed while running, however it ends
         PageContext &ctx;
         ~SaveConfig() { saveConfig(ctx); }
@@ -275,14 +275,14 @@ Error Session::run() {
             return err;
         if (switchedFrom.empty()) {
             if (saveConfig(ctx))
-                synchronize();
+                synchronize(false);
             return Error::success();
         }
         // fs_game changed and vid_restart run: the files mounted again
         // for the mod (or none), its own settings, and the menus over.
         const std::string next = modFolderName(ctx.cvars.string("fs_game"), _game.baseDir);
         if (saveConfig(ctx))
-            synchronize();
+            synchronize(false);
         warnings.clear();
         if (Error err = mountFiles(next, skip, warnings))
             return err;
@@ -293,7 +293,7 @@ Error Session::run() {
         ctx.bindings = KeyBindings();
         ctx.actionSettings = _target.settings;
         startSettings(ctx);
-        synchronize();
+        synchronize(true);
         resumePage = switchedFrom;
     }
 }
