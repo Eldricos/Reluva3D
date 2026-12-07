@@ -1982,30 +1982,13 @@ Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialI
                               const InstalledGroupReview &accepted, ContentLaunchPlan &out) {
     if (Error e = acceptInstalledGroupReview(graph, current, effective, observations, profile, accepted))
         return e;
+    ContentProfile reviewed = profile;
+    reviewed.enabledMods = accepted.group.requestedOrder;
     ContentLaunchPlan next;
-    next._baseRelease = current.baseRelease;
-    next._engine = effective.engine;
-    next._game = effective.game;
-    next._effectiveRelease = current.baseRelease;
-    if (Error e = resolveOfficial(profile, accepted.official.configuration.layers, next._effectiveRelease,
-                                  next._officialContent))
+    if (Error e = resolveInstalledNativeContent(graph, current, effective, observations, reviewed, {{"", accepted}},
+                                                next))
         return e;
-    if (next._effectiveRelease != effective.release.id ||
-        next._officialContent != accepted.official.configuration.layers)
-        return Error::fail("Resolved official configuration differs from accepted review");
-    if (Error e = validateMods(accepted.group.catalog, profile.enabledMods, effective.engine, effective.game))
-        return e;
-    for (const auto &id : profile.enabledMods) {
-        const auto mod = std::find_if(accepted.group.catalog.begin(), accepted.group.catalog.end(),
-                                      [&](const auto &entry) { return entry.id == id; });
-        if (mod == accepted.group.catalog.end() ||
-            (mod->kind != ContentKind::kCommunityOverlay && mod->kind != ContentKind::kCompatibilityPatch &&
-             mod->kind != ContentKind::kEnhancement))
-            return Error::fail("Invalid reviewed community content: " + id);
-        next._enabledMods.push_back(*mod);
-        next._mountedMods.push_back(*mod);
-    }
-    next._installedReview = accepted;
+    next._enabledMods = next._mountedMods;
     out = std::move(next);
     return Error::success();
 }
@@ -2049,7 +2032,13 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
         if (row == observations.end())
             return Error::fail("Missing enabled registered observation");
         auto mod = row->observed;
+        mod.id = id;
         mod.registeredTranslation = true;
+        const auto &catalog = selected->second.group.catalog;
+        const auto mounted =
+            std::find_if(catalog.begin(), catalog.end(), [&](const auto &entry) { return entry.id == id; });
+        if (mounted != catalog.end())
+            mod = *mounted;
         next._enabledMods.push_back(mod);
         if (mod.kind == ContentKind::kNativeMod && accepted.count(id))
             next._availableNativeMods.push_back(mod);

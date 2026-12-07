@@ -359,6 +359,13 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(launch.mountedMods().size() == 2);
     CHECK(launch.enabledMods() == launch.mountedMods());
     CHECK(launch.availableNativeMods().empty());
+    ContentLaunchPlan unified;
+    auto reviewedProfile = profile;
+    reviewedProfile.enabledMods = installed.group.requestedOrder;
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, rows, reviewedProfile, {{"", installed}},
+                                         unified));
+    CHECK(unified.mountedMods() == launch.mountedMods());
+    CHECK(unified.allowsNative("") == launch.allowsNative(""));
     CHECK(launch.installedReview() != nullptr);
     if (launch.installedReview())
         CHECK(launch.installedReview()->group == installed.group);

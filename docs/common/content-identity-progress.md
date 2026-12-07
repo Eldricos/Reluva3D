@@ -3156,3 +3156,12 @@ base, withholding acceptance, disabling an alternative, rejecting obsolete
 acceptance and changed folder evidence, and preserving the active selection.
 New regressions require CI verification. The marker remains descriptive,
 not a sealed authority type.
+
+### R3.5 shared registered launch construction
+
+The non-native entry point retains explicit order acceptance and delegates
+snapshot construction to the independent candidate resolver using the original
+review request order. Its enabled list retains the accepted mounted order.
+Registered snapshot metadata uses local copy identity and accepted translated
+metadata where mounted. Added equivalence coverage for the two entry points.
+CI 47903792691 was still pending when this batch began; new changes are unverified.
