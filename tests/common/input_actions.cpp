@@ -133,6 +133,19 @@ void testBindingSyncTransaction() {
     encoded["sync." + fire] = "invalid";
     CHECK(input::decodeBindingBaseline(actions, encoded, invalid).count(fire) == 0);
     CHECK(invalid.count(fire) == 1);
+
+    launcher.values = baseline;
+    native.values = baseline;
+    launcher.values[move] = {"key:A"};
+    native.values[fire] = {"key:A"};
+    launcher.saved.clear();
+    const auto beforeLauncher = launcher.values;
+    const auto beforeNative = native.values;
+    const auto conflict = sync.synchronize(actions, baseline, launcher, native, {});
+    CHECK(conflict.status == input::BindingSyncStatus::kConflict);
+    CHECK(conflict.plan.conflicts.count(move) == 1 && conflict.plan.conflicts.count(fire) == 1);
+    CHECK(launcher.values == beforeLauncher && native.values == beforeNative);
+    CHECK(launcher.saved.empty());
 }
 
 void testBindingSyncSafety() {
