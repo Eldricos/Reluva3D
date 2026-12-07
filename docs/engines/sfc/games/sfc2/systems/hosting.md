@@ -1167,6 +1167,41 @@ lines (each script carries every empire's) give the orders:
   battleship about 146 degrees, and after a second the ship was gone.
   Flown on with nothing to follow, the ship left the system ("Mission
   incomplete").
+- **Dropping The Hammer** (`Uni_8Hammer`): offered on the fifth move
+  after Battle At The Grave Of Thoughts' win, from its save loaded
+  (the first, onto the hex at (275, 300), offered Patrol; the next
+  three none), back onto (275, 300); from then on any move offered it
+  first, so there was no going back to a base to repair. Its mission
+  list shows only while MISSIONS is lit, a few thousand frames after
+  the move. Its orders, from its text: draw out the ISC's echelons,
+  which come in wedges with PPDs and plasmas, destroy them, then bomb
+  the planet's installations; or take the planet with marines, after
+  which the ISC surrender. The player's battleship starts at (-1,300,
+  200) with two Federation allies, 2252 Franklin and 2151 Ares
+  (relation 2, with fighters); the ISC (relation 6) have the planet at
+  (0, -500), two "DefSat"s at (-400, -500) and (400, -100), and three
+  cruisers at about (1,300, 300).
+- Its script *(from the code)*: each ISC cruiser destroyed is counted,
+  and every third adds one to a second count; while that is under two,
+  more ISC ships warp in. The planet taken, or its bases destroyed, sets
+  a flag of its own; the outcome looks at both. The allies' comms offer
+  HAIL and DEFEND ME; ATTACK PLANET and CAPTURE PLANET belong to a
+  later state of their menu, not reached here.
+- Tried and lost *(confirmed)*: the pilot boarding the planet (`-board`
+  on its number) closed on it unharmed to range 14, where its guns took
+  the battleship (0.39) to 0.21 in 13 frames and destroyed it:
+  "Devastating Defeat", 75 prestige lost.
+- How it was won *(confirmed)*: the battleship held still at its start.
+  The allies and their fighters destroyed both DefSats and the first
+  three cruisers; three more came in (CA-12 Witness, DDG-3 and the
+  dreadnought DN-1 METRO). Both allies were lost by frame 150,000,
+  leaving only Witness (health 0.32), which came for the player; the
+  pilot destroyed it without taking damage. Then the pilot flew at the
+  planet and circled it at range 23 to 24, firing, out of its guns'
+  reach: the planet from 1.00 to 0.44, and "Astounding Victory! Well
+  done. You have destroyed all ISC ships in that system and destroyed
+  their major bases", at about 1:02, 300 prestige, 20,276 after. The
+  script names `Uni_9C1Welcome` and `Uni_9A1Tyr` next.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
