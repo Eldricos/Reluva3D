@@ -1969,7 +1969,8 @@ void testPickUp() {
         "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nVisible=0\nPosition X=400\nPosition Y=500\n}\n"
         "Level Part=CEntityAnimated\n{\nModel=Items/Chip\nPosition X=520\nPosition Y=500\n}\n"
         "Level Part=CEntityAnimated\n{\nModel=Items/Cup\nPosition X=480\nPosition Y=520\n}\n"
-        "Level Part=CEntityBase\n{\nName=Failed\nVisible=0\nPosition X=0\nPosition Y=0\n}\n}\n}\n";
+        "Level Part=CEntityBase\n{\nName=Failed\nVisible=0\nPosition X=0\nPosition Y=0\n}\n"
+        "Level Part=CEntityBase\n{\nName=Gate\nVisible=0\nPosition X=0\nPosition Y=0\n}\n}\n}\n";
     MemoryArchive data;
     data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
     ModelLook chip;
@@ -2014,6 +2015,19 @@ void testPickUp() {
     while (now < 20000 && !screen.partState(size_t(3)).deleted)
         screen.update(now += 50);
     CHECK(screen.partState(size_t(3)).deleted && !screen.partState(size_t(2)).deleted && !carries("Cup"));
+    // The gate asks what its $Instigator carries (Mission 11's): one chip
+    // isn't two.
+    const auto gate = [&](int count) {
+        TextObject open;
+        CHECK(!readTextObject("CConditionalAction\n{\nTry Action=CCheckForInventoryItemAction\n{\n"
+                              "Inventory Item Definition=Chip\nCount=" +
+                                  std::to_string(count) +
+                                  "\n}\nSucceed Action=CDeleteAction\n{\nTarget Name=Gate\n}\n}\n",
+                              open));
+        screen.runAction(&open, 0);
+        return screen.partState(size_t(4)).deleted;
+    };
+    CHECK(!gate(2) && gate(1));
 }
 
 void testReplaceTeam() {

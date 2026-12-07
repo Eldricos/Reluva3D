@@ -277,6 +277,25 @@ bool MapScreen::checkAction(const TextObject *attempt, int instigator, int trigg
                 return true;
         return false;
     }
+    if (kind == "CCheckForInventoryItemAction") {
+        // The $Instigator's own: at least Count of the item among what they
+        // carry, one with unlimited uses counting 1 (0x419b70, 0x4190b0);
+        // its Legacy Succeed or Fail Action run as it's decided. Mission
+        // 11's gate opened by the chip.
+        bool has = false;
+        const int who = whoNamed("$Instigator", instigator, trigger);
+        if (who >= 0 && size_t(who) < _officers.size()) {
+            const std::string item = readText(attempt, "Inventory Item Definition");
+            int count = 0;
+            for (const Officer::Held &h : _officers[size_t(who)].items)
+                if (h.name == item)
+                    count += h.count < 0 ? 1 : h.count;
+            has = count >= int(attempt->integer("Count").value_or(1));
+        }
+        runAction(attempt->object(has ? "Legacy Succeed Action Do NOT use" : "Legacy Fail Action Do NOT use"),
+                  instigator, trigger);
+        return has;
+    }
     if (kind == "CIsDiscoveredAction") {
         // Its item found in a mission before.
         const std::string item = readText(attempt, "Item to check");

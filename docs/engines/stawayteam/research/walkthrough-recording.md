@@ -157,6 +157,10 @@ measurement could be off, and why.
   about the tunics, paused (159.7 to 168.2). The blue isolinear chip on
   the end table is picked up at 294.6 (02:49), by its model's own
   process ([systems/maps.md](../systems/maps.md)). *seen*
+- Mission 11's gate: the gatekeeper's "Entry is forbidden" at 465,
+  "You may pass" at 472.5 once the chip's carrier walks up to him, and
+  the bio-filter's "Strange" line at 483.6 after the team crosses the
+  scanner; none paused ([systems/maps.md](../systems/maps.md)). *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

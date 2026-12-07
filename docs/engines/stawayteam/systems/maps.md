@@ -1806,7 +1806,15 @@ or out of it (all 32 in the maps give a `CGotoTargetsAI`, 30 of them to
 `CCheckCurSequenceAction`, whether a part `Target Name` names shows its
 `Animation`, case aside, an enemy "dead" once it's down (24 ask
 "closed", 15 "dead"), and a `CCheckTouchingAction`, whether its `Target`
-stands in the polygon `Target Polygon` names *(inferred)*. The actions run as the gadgets need them
+stands in the polygon `Target Polygon` names *(inferred)*. A
+`CCheckForInventoryItemAction` asks after the instigator's own items:
+passed when they carry at least `Count` of `Inventory Item Definition`,
+one with unlimited uses counting 1, its `Legacy Succeed` or `Legacy
+Fail Action` run as it decides (`0x419b70`, `0x4190b0`). Mission 11's
+gate is one: once `vision dude`, an unseen enemy at the gate, sights
+the team, `gate tester`'s radius checks each officer within it for the
+isolinear chip, and relays to the gatekeeper either "let you pass" or
+"kill" (`0x575830`, each touched one the instigator, `0x57594b`). The actions run as the gadgets need them
 ([items.md](items.md#in-reluva)): a radius's action picks by Who To
 Affect, the officers too when it names Player or Team Member, its
 $instigator in its Touching Action the one it's on and the place it's
