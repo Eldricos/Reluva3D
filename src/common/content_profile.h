@@ -324,6 +324,13 @@ Error validateOfficialReleaseGraph(const OfficialReleaseGraph &graph);
 Error reachableOfficialReleases(const OfficialReleaseGraph &graph, std::string_view base,
                                 std::vector<std::string> &out);
 
+/** Reconstruct one official configuration from adapter-verified available layer IDs.
+ * Prefer fewer transitions, then lexicographic layer order. No inferred edges.
+ * A bounded search failure leaves output unchanged. Not launch authorization.
+ */
+Error reconstructOfficialRelease(const OfficialReleaseGraph &graph, std::string_view base, std::string_view target,
+                                 const std::vector<std::string> &available, std::vector<OfficialContent> &out);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:

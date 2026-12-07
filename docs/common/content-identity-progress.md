@@ -2971,3 +2971,16 @@ unknown endpoints are refused. Reachability is topology only, not proof of
 reconstructability or installation integrity; dependency/conflict-aware path
 selection and verified availability remain next. Tests cover branching,
 cumulative edges, isolated releases, invalid bases and cycle refusal.
+
+### R3.3 bounded official path reconstruction
+
+Added deterministic shortest-layer reconstruction from explicitly supplied
+adapter-verified available layer IDs. Equal-length paths use lexical layer
+order. Required earlier layers and conflicts in either direction constrain
+search; distinct histories are retained at converging releases. Full catalog
+validation and final legacy official resolution are reused. Search limits
+(100000 edge attempts, 10000 candidates, 256 layers) fail closed. Tests cover
+cumulative preference, incremental fallback, unavailable layers, isolated
+releases, asymmetric conflicts and base-only selection. Availability is a
+caller assertion, not byte verification; no launch integration or automatic
+profile mutation is introduced. Previous graph CI was still running.

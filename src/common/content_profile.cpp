@@ -1515,6 +1515,87 @@ Error reachableOfficialReleases(const OfficialReleaseGraph &graph, std::string_v
     return Error::success();
 }
 
+Error reconstructOfficialRelease(const OfficialReleaseGraph &graph, std::string_view base, std::string_view target,
+                                 const std::vector<std::string> &available, std::vector<OfficialContent> &out) {
+    if (Error e = validateOfficialReleaseGraph(graph))
+        return e;
+    if (Error e = validateIds(available))
+        return e;
+    const auto known = [&](std::string_view id) {
+        return std::any_of(graph.releases.begin(), graph.releases.end(),
+                           [&](const auto &release) { return release.id == id; });
+    };
+    if (!known(base) || !known(target))
+        return Error::fail("Unknown official reconstruction endpoint");
+    std::map<std::string, const OfficialContent *> layers;
+    for (const auto &layer : graph.transitions)
+        layers.emplace(layer.id, &layer);
+    std::map<std::string, std::vector<const OfficialContent *>> edges;
+    std::set<std::string> verified(available.begin(), available.end());
+    for (const auto &id : verified) {
+        const auto it = layers.find(id);
+        if (it == layers.end())
+            return Error::fail("Unknown available official layer: " + id);
+        edges[it->second->sourceRelease].push_back(it->second);
+    }
+    // Validate the full catalog, including unavailable layers.
+    std::string initial(base);
+    std::vector<OfficialContent> checked;
+    if (Error e = resolveOfficial(ContentProfile{}, graph.transitions, initial, checked))
+        return e;
+    for (const auto &layer : graph.transitions) {
+        for (const auto &id : layer.required)
+            if (!layers.count(id) || id == layer.id)
+                return Error::fail("Invalid official requirement: " + id);
+        for (const auto &id : layer.conflicts)
+            if (!layers.count(id) || id == layer.id)
+                return Error::fail("Invalid official conflict: " + id);
+    }
+    struct Candidate {
+        std::string release;
+        std::vector<std::string> path;
+    };
+    std::vector<Candidate> pending{{std::string(base), {}}};
+    size_t work = 0;
+    for (size_t i = 0; i < pending.size(); ++i) {
+        const auto current = std::move(pending[i]);
+        if (current.release == target) {
+            ContentProfile profile;
+            profile.officialContent = current.path;
+            std::string release(base);
+            std::vector<OfficialContent> result;
+            if (Error e = resolveOfficial(profile, graph.transitions, release, result))
+                return e;
+            out = std::move(result);
+            return Error::success();
+        }
+        for (const auto *layer : edges[current.release]) {
+            if (++work > 100000 || pending.size() >= 10000 || current.path.size() >= 256)
+                return Error::fail("Official reconstruction search exceeds limit");
+            const auto contains = [&](const std::string &id) {
+                return std::find(current.path.begin(), current.path.end(), id) != current.path.end();
+            };
+            if (!std::all_of(layer->required.begin(), layer->required.end(), contains) ||
+                std::any_of(layer->conflicts.begin(), layer->conflicts.end(), contains))
+                continue;
+            bool conflict = false;
+            for (const auto &id : current.path) {
+                const auto &prior = layers.at(id)->conflicts;
+                if (std::find(prior.begin(), prior.end(), layer->id) != prior.end()) {
+                    conflict = true;
+                    break;
+                }
+            }
+            if (conflict)
+                continue;
+            auto path = current.path;
+            path.push_back(layer->id);
+            pending.push_back({layer->resultRelease, std::move(path)});
+        }
+    }
+    return Error::fail("No reconstructable official release path");
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {
