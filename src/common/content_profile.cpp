@@ -1453,6 +1453,68 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     return Error::success();
 }
 
+Error validateOfficialReleaseGraph(const OfficialReleaseGraph &graph) {
+    if (graph.releases.size() > 10000 || graph.transitions.size() > 10000)
+        return Error::fail("Official graph exceeds limit");
+    std::map<std::string, size_t> releases;
+    for (size_t i = 0; i < graph.releases.size(); ++i) {
+        const auto &release = graph.releases[i];
+        if (!validContentId(release.id) || !releases.emplace(release.id, i).second)
+            return Error::fail("Invalid or duplicate official release");
+        if ((!release.edition.empty() && !validContentId(release.edition)) ||
+            (!release.language.empty() && !validContentId(release.language)))
+            return Error::fail("Invalid official release metadata");
+        if (Error e = validateIds(release.components))
+            return e;
+    }
+    std::set<std::string> layers;
+    std::vector<size_t> incoming(releases.size(), 0);
+    std::vector<std::vector<size_t>> edges(releases.size());
+    for (const auto &transition : graph.transitions) {
+        if (!validContentId(transition.id) || !layers.insert(transition.id).second)
+            return Error::fail("Invalid or duplicate official transition");
+        const auto source = releases.find(transition.sourceRelease);
+        const auto target = releases.find(transition.resultRelease);
+        if (source == releases.end() || target == releases.end())
+            return Error::fail("Unknown official transition endpoint");
+        if (transition.kind != ContentKind::kOfficialPatch && transition.kind != ContentKind::kOfficialExpansion)
+            return Error::fail("Invalid official transition kind");
+        edges[source->second].push_back(target->second);
+        ++incoming[target->second];
+    }
+    std::vector<size_t> ready;
+    for (size_t i = 0; i < incoming.size(); ++i)
+        if (incoming[i] == 0)
+            ready.push_back(i);
+    for (size_t i = 0; i < ready.size(); ++i)
+        for (const auto target : edges[ready[i]])
+            if (--incoming[target] == 0)
+                ready.push_back(target);
+    if (ready.size() != releases.size())
+        return Error::fail("Official release graph contains a cycle");
+    return Error::success();
+}
+
+Error reachableOfficialReleases(const OfficialReleaseGraph &graph, std::string_view base,
+                                std::vector<std::string> &out) {
+    if (Error e = validateOfficialReleaseGraph(graph))
+        return e;
+    if (std::none_of(graph.releases.begin(), graph.releases.end(),
+                     [&](const auto &release) { return release.id == base; }))
+        return Error::fail("Unknown official base release");
+    std::map<std::string, std::vector<std::string>> edges;
+    for (const auto &transition : graph.transitions)
+        edges[transition.sourceRelease].push_back(transition.resultRelease);
+    std::set<std::string> seen{std::string(base)};
+    std::vector<std::string> pending{std::string(base)};
+    for (size_t i = 0; i < pending.size(); ++i)
+        for (const auto &target : edges[pending[i]])
+            if (seen.insert(target).second)
+                pending.push_back(target);
+    out.assign(seen.begin(), seen.end());
+    return Error::success();
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {

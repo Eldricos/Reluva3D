@@ -2958,3 +2958,16 @@ repository-wide formatting and layout-only verification. Normal CI
 47749442761 targets the earlier workflow-trigger commit d41dc2c, not
 the corrected sources. This ledger checkpoint triggers normal CI on
 the corrected baseline; R3.2 acceptance remains pending its result.
+
+### R3.3 initial trusted release graph
+
+R3.2 corrected baseline 87026e3 passed CI 47749917477. Package proposal
+implementation is verified; typed hard failures, exact warning acceptance
+and legacy-path gating remain tracked for subsequent hardening.
+Added trusted release identities (edition, language, components), directed
+transition validation and descriptive reachability. Incremental, cumulative
+and branching edges are represented explicitly; cycles, duplicate IDs and
+unknown endpoints are refused. Reachability is topology only, not proof of
+reconstructability or installation integrity; dependency/conflict-aware path
+selection and verified availability remain next. Tests cover branching,
+cumulative edges, isolated releases, invalid bases and cycle refusal.

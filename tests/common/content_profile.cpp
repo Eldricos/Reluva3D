@@ -3123,6 +3123,41 @@ void testResolution() {
     CHECK(resolveContent(profile, official, mods, "1.0", "test", "game", plan));
 }
 
+void testOfficialGraph(const std::filesystem::path &) {
+    OfficialReleaseGraph graph;
+    graph.releases = {{"base", "", "", {}}, {"patch", "", "", {}}, {"final", "", "", {}},
+                      {"branch", "", "", {}}, {"isolated", "", "", {}}};
+    OfficialContent first;
+    first.id = "first";
+    first.sourceRelease = "base";
+    first.resultRelease = "patch";
+    auto second = first;
+    second.id = "second";
+    second.sourceRelease = "patch";
+    second.resultRelease = "final";
+    auto cumulative = first;
+    cumulative.id = "cumulative";
+    cumulative.resultRelease = "final";
+    auto branch = first;
+    branch.id = "branch";
+    branch.resultRelease = "branch";
+    graph.transitions = {first, second, cumulative, branch};
+    CHECK(!validateOfficialReleaseGraph(graph));
+    std::vector<std::string> reachable;
+    CHECK(!reachableOfficialReleases(graph, "base", reachable));
+    CHECK((reachable == std::vector<std::string>{"base", "branch", "final", "patch"}));
+    const auto previous = reachable;
+    CHECK(reachableOfficialReleases(graph, "missing", reachable));
+    CHECK(reachable == previous);
+    auto cycle = first;
+    cycle.id = "cycle";
+    cycle.sourceRelease = "final";
+    cycle.resultRelease = "base";
+    graph.transitions.push_back(cycle);
+    CHECK(reachableOfficialReleases(graph, "base", reachable));
+    CHECK(reachable == previous);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -3179,5 +3214,6 @@ static const reluva::test::Suite
                {"prepared file ownership", testPreparationOwnership},
                {"profile domain quarantine and outcomes", testProfileDomainRecovery},
                {"recoverable managed INI", testRecovery},
+               {"official release graph", testOfficialGraph},
                {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
            });

@@ -300,6 +300,30 @@ struct OfficialContent {
     bool operator==(const OfficialContent &) const = default;
 };
 
+/** Trusted release identity; metadata does not prove installed bytes. */
+struct OfficialRelease {
+    std::string id;
+    std::string edition;
+    std::string language;
+    std::vector<std::string> components;
+    bool operator==(const OfficialRelease &) const = default;
+};
+
+struct OfficialReleaseGraph {
+    std::vector<OfficialRelease> releases;
+    std::vector<OfficialContent> transitions;
+};
+
+/** Validate a directed acyclic graph supplied by a trusted adapter. */
+Error validateOfficialReleaseGraph(const OfficialReleaseGraph &graph);
+
+/** Find reachable releases from an explicitly verified base identity.
+ * Results are sorted by release ID; no downgrade edges are inferred.
+ * On failure, output is unchanged.
+ */
+Error reachableOfficialReleases(const OfficialReleaseGraph &graph, std::string_view base,
+                                std::vector<std::string> &out);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:
