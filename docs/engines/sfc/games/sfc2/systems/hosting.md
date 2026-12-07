@@ -972,6 +972,50 @@ lines (each script carries every empire's) give the orders:
   pilot turned on the four cruisers and the hull went from 0.58 to
   0.25 in 1,300 frames. The record after DONE names `Uni_X5M1AMoon`
   next.
+- **Orion Moon** (`Uni_X5M1AMoon`): offered on a move (the hex at
+  (350, 345)) made 17,000 frames after the auto-save after Diplomatic
+  Immunity was loaded. Its goals, from its text: destroy the Orion
+  installation on the planet's moon and defeat the Orion ships
+  blockading the planet. The base, "Moon", reaching 80, is at (500,
+  100), with orbital weapons platforms ("DefSat") at (500, 300), (300,
+  100) and (500, -100), an O-DN2 "Enforcer Lord" and "Prigger"; the
+  ships the base launches are named Boxman or Bandit *(seen, not
+  traced)*. What the script does *(from the code)*:
+  - A hit on the base (its id in the script 200) is undone (0x10003c58)
+    unless the Orion side's open flag (+0x104c0) is set; with it set the
+    hit destroys it: "The moon base has been destroyed" (0x10003c77).
+  - The flag is set when the ship the base launched (an O-LR1, id 204)
+    is destroyed: the base launches another ("the moon base just
+    launched a vessel", 0x10003920) and starts a timer of half a unit
+    (0xfa0, 0x10001b67) that clears the flag. A second timer (0xbb8)
+    launches without opening it.
+  - The platforms (ids 201 to 203) are counted as each is destroyed:
+    "An orbital weapons platform has been destroyed", and at three "All
+    orbital weapons have been destroyed" (0x10001b91).
+  - The science officer's hint ("The moon base is heavily shielded.
+    However, it is vulnerable while it launches a ship") comes once,
+    from a check every 0.75 units on the player's ship that some value
+    of its systems is the base's id (0x10002110); it sets the player's
+    side's flag, not the base's. Which value, and what turns the check
+    on, isn't traced.
+- How it was won *(confirmed)*: weapons first in the energy panel's
+  order (the panel's icon (183, 195), its second box (25, 72) clicked
+  four times), photons NORMAL (64, 431), and the pilot attacking
+  Prigger, the platforms and the base (`-attack`), orbiting the base
+  once it was the target: Prigger destroyed by about 34,500, the
+  platforms by 44,000, the base worn to 0.00 but whole, and the
+  battleship at 0.48. Within about 105 of the base's middle the ship
+  lost 0.18 in a frame; the orbit kept it 140 to 145 out, unharmed for
+  39,000 frames. From 51,000 the photons OVERLOAD (64, 453) and the
+  pilot orbiting the base and attacking Bandit (`-orbit Moon -attack
+  Bandit`): at NORMAL or OFFLINE Bandit stayed at 0.98 to 1.00 for
+  15,000 frames, the phasers holding 1 or 2 of 18 and Bandit only
+  passing within range 5. Overloaded, its close passes took it to
+  0.45, 0.30 and 0.26 (once 0.45 to 0.75 within 11 frames, not
+  understood); at 108,962 it died, the pilot turned to the base and
+  fired at once, and the base was destroyed: "Astounding Victory! Well
+  done! You completely smashed the Orion blockade", 300 prestige at
+  45:44, none lost, 18,776 after. The Enforcer Lord was never fought.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's

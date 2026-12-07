@@ -92,6 +92,10 @@ frame left the speed at 1):
 - It follows the target with the helm's own steering (the keypad's *),
   pressed again when the target changes or is more than 20 degrees off
   the bow, and at most every 60 frames (the time a turn takes to show).
+  A target reaching more than 50 (a planet, Orion Moon's base) it
+  orbits instead (the keypad's ., `HelmOrbit`), pressed again only for
+  a new target: following the base flew a battleship into it, and the
+  orbit held it 140 to 145 from the base's middle *(confirmed)*.
 - Its speed follows what it sees: the most it can make, but half that
   with the target within range 15 and more than 60 degrees off the bow
   (S and A, a step a press, 30 frames apart): slower ships turn tighter,
@@ -152,6 +156,19 @@ frame left the speed at 1):
   name is left whole it approaches the ship to approach, if one is
   given (Organia, reached once its jammers are gone), and otherwise
   fights as usual.
+- A ship to attack that reaches more than 50 is still to fight at 0
+  health: Orion Moon's base, worn to 0, wasn't destroyed. One with such
+  a body within 70 of its edge across the way is flown to round it, as
+  an approach is: chasing a ship on the base's far side flew the
+  battleship within about 102 of the base's middle, where it was lost
+  *(confirmed)*.
+- Told to orbit a body (`-orbit`), it picks it with T, presses the
+  orbit once, and from there fires on the ships named to attack, else
+  on an enemy, else on the body; T doesn't break the orbit. Once the
+  ship it fired on is gone it fires on the body for 450 frames, its
+  phasers at any charge: Orion Moon's base is open to harm for half a
+  script time unit after a ship it launched dies (see
+  [hosting.md](hosting.md)), and how many frames that is isn't traced.
 - Told to capture a ship (`-capture`), it approaches it the same way,
   then targets and follows it, closing as an escort closes (at its
   speed, 0.5 more for each unit of range beyond 3), and within range 3
@@ -320,7 +337,9 @@ I-POLs.
   for a hail); `-approach <name>` sends it
   to that ship first ("pilot: health 1.00,
   approaching 1030 at range 158.1 bearing -35, steering -20, speed
-  0.0"); `-attack <name>`, given once for each name, to fight those
+  0.0"); `-orbit <name>` to orbit that body and fire from there
+  ("pilot: orbiting 1025, health 0.51, firing on 1106 health 0.26 at
+  range 10"); `-attack <name>`, given once for each name, to fight those
   first though they aren't enemies; `-capture <name>` to capture it ("pilot: health 0.77, capturing
   1030 (health 1.00) at range 2.4, tractored, at 626 617, turning 0",
   where it is on the map, and ROTATE held: 1 right, -1 left, 0 not);
@@ -334,7 +353,9 @@ I-POLs.
   inputs: its first, the weaker shield, each weapon by its reach, an
   enemy close astern, the way round an asteroid ahead, red alert
   pressed again when the phasers don't charge (also later, begun full),
-  photons fired once armed, a tow turned toward the nearest side, and a
+  photons fired once armed, a body orbited and fired on at any charge
+  once the enemy fought from the orbit is gone, a tow turned toward the
+  nearest side, and a
   capture's tractor
   beam engaged within range 3 and not before.
 
@@ -365,6 +386,9 @@ I-POLs.
 
 ## Open questions
 
+- How long a mission script's time unit is: Orion Moon's base is open
+  for half of one, and in All Doors Must Open one unit came to some 800
+  to 1,000 frames *(seen, not traced)*.
 - How the AI's ships fight: the pilot's turns win against one raider,
   not yet against two, nor against Promises to Keep's police ships, nor
   a battleship against Nor Iron Bars A Cage's two ISC cruisers, which

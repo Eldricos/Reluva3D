@@ -128,7 +128,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-            "[-approach name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-via x y] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -155,6 +155,7 @@ int cmdHost(int argc, char **argv) {
     std::string escort;                         // -escort: the ship the pilot keeps by instead of fighting
     std::string deliver;                        // -deliver: what the pilot beams cargo to while escorting
     std::string approach;                       // -approach: the ship the pilot flies to first, round the asteroids
+    std::string orbit;                          // -orbit: the body the pilot circles, firing from there
     std::vector<std::string> boards;            // -board: the ships the pilot boards, in turn
     std::vector<std::string> attacks;           // -attack: the ships the pilot fights first, whatever their side
     float unshield = 0;                         // -unshield: the range it fires on them from while their shield holds
@@ -231,6 +232,8 @@ int cmdHost(int argc, char **argv) {
                 deliver = args[++a].c_str();
             else if (arg == "-approach" && a + 1 < n)
                 approach = args[++a].c_str();
+            else if (arg == "-orbit" && a + 1 < n)
+                orbit = args[++a];
             else if (arg == "-attack" && a + 1 < n)
                 attacks.push_back(args[++a]);
             else if (arg == "-board" && a + 1 < n)
@@ -450,6 +453,7 @@ int cmdHost(int argc, char **argv) {
         pilot->escort(escort);
         pilot->deliver(deliver);
         pilot->approach(approach);
+        pilot->orbit(orbit);
         if (!capture.empty())
             pilot->capture(capture);
         if (via)
@@ -498,6 +502,7 @@ int cmdHost(int argc, char **argv) {
             escort.clear();
             deliver.clear();
             approach.clear();
+            orbit.clear();
             capture.clear();
             unshield = 0;
             via.reset();
@@ -961,7 +966,7 @@ const Commands kCommands(
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
          "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-         "[-approach name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-via x y] [-target frame name]... [-follow frame name]...",
+         "[-approach name] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-via x y] [-target frame name]... [-follow frame name]...",
          "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
          "given at frames it shows",
          cmdHost},

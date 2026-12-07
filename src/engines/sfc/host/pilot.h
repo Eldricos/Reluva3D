@@ -66,6 +66,14 @@ public:
      * way, as an approach does, then fights it; then fights as usual.
      */
     void attack(const std::string &ship) { _attack.push_back(ship); }
+    /**
+     * Circles the body of this name with the helm's orbit, and fires from
+     * there on the ships named to attack, else on an enemy, else on the
+     * body: Orion Moon's base fires on what comes closer. For a while after
+     * the ship it fired on dies it fires on the body at any charge: the
+     * base is open to harm just after a ship it launched dies.
+     */
+    void orbit(const std::string &body) { _orbit = body; }
     /** Flies by this place, in the world's units, on the way to the ship to approach, board or attack. */
     void via(float x, float y) { _via = {x, y}; }
     /**
@@ -105,8 +113,12 @@ private:
     /** What to do now as an escort: keep by the ship escorted, or deliver. */
     std::vector<Action> escorting(uint64_t frame, const Battle::Object &player,
                                   const std::vector<Battle::Object> &ships);
-    /** Shields and weapons, against this target: the weaker facing toward it reinforced, what reaches fired. */
-    void fire(uint64_t frame, const Battle::Object &player, const Battle::Object &target, std::vector<Action> &out);
+    /**
+     * Shields and weapons, against this target: the weaker facing toward it reinforced, what reaches fired.
+     * @param eager fire phasers on any charge, not waiting for a volley
+     */
+    void fire(uint64_t frame, const Battle::Object &player, const Battle::Object &target, std::vector<Action> &out,
+              bool eager = false);
     /** T, until the player's target is this object; false once it is. */
     bool aim(uint64_t frame, const Battle::Object &player, const Battle::Object &object, std::vector<Action> &out);
     /** Full speed along the clear way nearest this bearing, steering by clicks on the view; that way's bearing. */
@@ -122,6 +134,9 @@ private:
     /** Following and firing on this enemy, one of so many hostile. */
     std::vector<Action> fight(uint64_t frame, const Battle::Object &player, const Battle::Object &target,
                               size_t hostile);
+    /** Orbiting this body and firing from there. */
+    std::vector<Action> orbiting(uint64_t frame, const Battle::Object &player, const Battle::Object &body,
+                                 const std::vector<Battle::Object> &ships);
     /** What to do now to capture the ship approached. */
     /** Turns a tow toward the map's nearest side, its edges' two corners. */
     void tow(uint64_t frame, const Battle::Object &player, const Battle::Object &prize,
@@ -164,6 +179,10 @@ private:
     bool _arrived = false;                       ///< it has come up to the ship to approach
     std::vector<std::string> _attack;            ///< the ships to fight first, whatever their side
     int _attacking = -1;                         ///< the one of them come up to and fought
+    std::string _orbit;                          ///< the body to circle
+    int _orbited = -1;                           ///< the body the orbit was pressed on
+    int _foe = -1;                               ///< the ship last fired on from the orbit
+    uint64_t _window = 0;                        ///< till when the body is fired on at every chance
     std::string _capture;
     bool _tractored = false; ///< J and ENGAGE pressed on the ship to capture
     uint64_t _towFrom = 0;   ///< the frame the tow's turning begins

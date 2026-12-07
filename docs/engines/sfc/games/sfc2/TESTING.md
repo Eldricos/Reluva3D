@@ -134,6 +134,7 @@ note the release, the screen or mission, and what each does.
    | 16 | Poison (`Uni_X1M3Poison`) | Astounding Victory: the drug factory destroyed, the asteroids passed to the south | 16,726 |
    | 17 | J'Accuse (`Uni_5Accuse`) | Astounding Victory: the jamming platforms destroyed, Organia reached and hailed, the alliance kept | 17,876 |
    | 18 | Diplomatic Immunity (`Uni_6Immunity`) | Astounding Victory: the starbase's shields dropped by hail, the rescue team and engineers beamed over and back, the autodestruct sent, the system left | 18,476 |
+   | 19 | Orion Moon (`Uni_X5M1AMoon`) | Astounding Victory: Prigger and the weapons platforms destroyed, the base orbited, the ship it launched destroyed with overloaded photons and the base hit at once | 18,776 |
 
    A ship lost, the next mission starts in a new frigate. The story
    missions came in their order whatever the outcome; winning them needs
@@ -187,6 +188,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 7 December 2026 | English retail 1.0 | Linux | Orion Moon won with the damaged battleship alone, headless with `-fixed-clock` and snapshots: weapons first in the energy panel, the pilot attacking Prigger, the platforms and the base while orbiting it (the keypad's .), then photons overloaded and `-orbit Moon -attack Bandit`: Bandit destroyed at 108,962 and the base hit at once, open as the script's launch leaves it: "Astounding Victory", 300 prestige, none lost. Following the base, or chasing Bandit past it, lost the ship; at NORMAL the photons and phasers never wore Bandit down |
 | 6 December 2026 | English retail 1.0 | Linux | Poison won with the battleship alone, headless with `-fixed-clock` and snapshots: three moves after Trial Run, then the deep scanners on (I) and the pilot approaching the Drug Factory by (100, -350) (`-approach`, `-via`) and fighting it: "Astounding Victory", 300 prestige, none lost. The straight way lost the ship in the asteroids, and one party of marines didn't take the factory |
 | 6 December 2026 | English retail 1.0 | Linux | J'Accuse won with the battleship alone, headless with `-fixed-clock` and snapshots: offered a move after Poison, which needed VirtualFree's decommits kept for VirtualQuery (the map ran out of memory after Poison without them); the pilot attacking both ISC defense platforms by (-900, -900) and approaching Organia (`-attack`, `-via`, `-approach`), then Organia targeted and hailed: "Astounding Victory", 300 prestige, none lost, promoted to Captain. Fighting on after the platforms, or escorting Organia (rammed it), lost |
 | 6 December 2026 | English retail 1.0 | Linux | Diplomatic Immunity won with the battleship alone, headless with `-fixed-clock` and snapshots: the pilot to the starbase, the helm following it, DROP SHIELDS from the communications panel before each transport, the rescue team and the engineers beamed over and back, SEND DESTRUCT CODE once clear, and the pilot out past the map's west side: "Astounding Victory", 300 prestige and 300 bonus, none lost. Without dropping the shields nothing beamed |

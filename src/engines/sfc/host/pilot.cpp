@@ -45,6 +45,9 @@ constexpr uint32_t kReinforce[6] = {key::kKp0 + 8, key::kKp0 + 9, key::kKp0 + 3,
 // it follows whatever the target now is. Steering by clicks on the view
 // let raiders sit off the beam as often.
 constexpr uint32_t kFollow = key::kKpMultiply;
+// The helm's orbit (HelmOrbit), for a target bigger than kObstacle: the
+// follow flew a battleship into Orion Moon's base (radius 80).
+constexpr uint32_t kOrbit = key::kKpPeriod;
 
 // Steering by the view (Nor Iron Bars A Cage, which begins in a ring of
 // asteroids the helm's follow would cross): with no target, the camera
@@ -111,6 +114,13 @@ constexpr float kVolley = 0.75f;
 // power, and it waited.
 constexpr float kLeastVolley = 0.4f;
 constexpr uint64_t kChargeStalled = 120;
+// Phasers fired eagerly need this much: a hit of any size counts.
+constexpr float kEagerVolley = 0.05f;
+// How long after the ship it fired on dies the orbit fires on the body:
+// Orion Moon's base is open for half a script time unit after a ship it
+// launched dies (0x10001b67, the timer 0xfa0); a unit was some 800 to 1,000
+// frames in All Doors Must Open.
+constexpr uint64_t kWindow = 450;
 // Presses the game is given time to answer before the same again: a shot,
 // a change of target, a turn the follow begins, a step of speed.
 constexpr uint64_t kFireSettle = 30;
@@ -226,6 +236,34 @@ const Battle::Object *named(const std::vector<Battle::Object> &ships, const std:
     return nullptr;
 }
 
+// Whether a ship named to attack is still to fight. A body bigger than
+// kObstacle stays one at 0 health: Orion Moon's base, worn to 0, wasn't
+// destroyed, and its script says it is open only while it launches a ship.
+bool standing(const Battle::Object &o) {
+    return o.health > 0 || o.radius > kObstacle;
+}
+
+// Whether a body bigger than kObstacle lies across the way to the target,
+// kClearance beyond its radius: chasing a ship on the far side of Orion
+// Moon's base, the helm's follow flew a battleship into it.
+bool across(const Battle::Object &from, const Battle::Object &to, const std::vector<Battle::Object> &obstacles) {
+    const float tx = to.x - from.x;
+    const float ty = to.y - from.y;
+    const float length = std::hypot(tx, ty);
+    if (length <= 0)
+        return false;
+    for (const Battle::Object &body : obstacles) {
+        if (body.radius <= kObstacle || body.id == to.id)
+            continue;
+        const float bx = body.x - from.x;
+        const float by = body.y - from.y;
+        const float along = (bx * tx + by * ty) / length;
+        if (along > 0 && along < length && std::fabs(bx * ty - by * tx) / length < kClearance + body.radius)
+            return true;
+    }
+    return false;
+}
+
 float bearingOf(const Battle::Object &from, const Battle::Object &to) {
     // In degrees from the bow, positive to the right: the heading turned
     // a quarter clockwise is the right.
@@ -238,7 +276,8 @@ float bearingOf(const Battle::Object &from, const Battle::Object &to) {
 
 } // namespace
 
-void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Object &target, std::vector<Action> &out) {
+void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Object &target, std::vector<Action> &out,
+                 bool eager) {
     const float range = Battle::range(player, target);
     const float bearing = bearingOf(player, target);
     if (const int shield = weakerFacing(player, bearing); shield != _shield) {
@@ -252,7 +291,8 @@ void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Obj
         _peakCharge = player.phaserCharge;
         _peakSince = frame;
     }
-    const bool full = charge >= kVolley || (charge >= kLeastVolley && frame >= _peakSince + kChargeStalled);
+    const bool full = (eager && charge >= kEagerVolley) || charge >= kVolley ||
+                      (charge >= kLeastVolley && frame >= _peakSince + kChargeStalled);
     const bool phasers = (r.unknown || range <= r.phasers) && full;
     if (frame >= _nextFire && (photons || phasers)) {
         _nextFire = frame + kFireSettle;
@@ -625,10 +665,12 @@ std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &pl
     const float range = Battle::range(player, target);
     const float bearing = bearingOf(player, target);
 
-    if ((target.id != _followed || std::fabs(bearing) > kOffCourse) && frame >= _nextFollow) {
+    // An orbit keeps the target off the bow, so only a new target presses it again.
+    const bool body = target.radius > kObstacle;
+    if ((target.id != _followed || (!body && std::fabs(bearing) > kOffCourse)) && frame >= _nextFollow) {
         _followed = target.id;
         _nextFollow = frame + kFollowSettle;
-        out.push_back(press(kFollow));
+        out.push_back(press(body ? kOrbit : kFollow));
     }
     const float wanted =
         range < kCloseIn && std::fabs(bearing) > kTurnArc ? kTurnSpeed * player.maxSpeed : player.maxSpeed;
@@ -646,6 +688,54 @@ std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &pl
                   player.shield[0] / 128, player.shield[1] / 128, player.shield[2] / 128, player.shield[3] / 128,
                   player.shield[4] / 128, player.shield[5] / 128, target.id, double(target.health), double(range),
                   double(std::round(bearing / 10.0f) * 10.0f), hostile);
+    if (_lastNote != line)
+        _note = _lastNote = line;
+    return out;
+}
+
+std::vector<Pilot::Action> Pilot::orbiting(uint64_t frame, const Battle::Object &player, const Battle::Object &body,
+                                           const std::vector<Battle::Object> &ships) {
+    std::vector<Action> out;
+    if (_orbited != body.id) {
+        if (aim(frame, player, body, out))
+            return out;
+        _orbited = body.id;
+        _followed = body.id;
+        out.push_back(press(kOrbit));
+        return out;
+    }
+    // The orbit holds whatever is targeted after it is pressed.
+    const Battle::Object *target = nullptr;
+    if (_foe >= 0) {
+        const auto foe =
+            std::find_if(ships.begin(), ships.end(), [&](const Battle::Object &s) { return s.id == _foe; });
+        if (foe == ships.end() || foe->health <= 0) {
+            _foe = -1;
+            _window = frame + kWindow;
+        }
+    }
+    const bool open = frame < _window;
+    if (open)
+        target = &body;
+    for (const std::string &name : _attack)
+        if (const Battle::Object *o = named(ships, name); !target && o && standing(*o)) {
+            target = o;
+            break;
+        }
+    const std::set<int> foes = hostiles(ships, player.id);
+    for (const Battle::Object &s : ships)
+        if (!target && foes.count(s.id) && s.id != body.id)
+            target = &s;
+    if (!target)
+        target = &body;
+    if (target->id != body.id)
+        _foe = target->id;
+    if (aim(frame, player, *target, out))
+        return out;
+    fire(frame, player, *target, out, open);
+    char line[200];
+    std::snprintf(line, sizeof line, "pilot: orbiting %d, health %.2f, firing on %d health %.2f at range %.0f", body.id,
+                  double(player.health), target->id, double(target->health), double(Battle::range(player, *target)));
     if (_lastNote != line)
         _note = _lastNote = line;
     return out;
@@ -682,6 +772,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _started = false;
         _shield = -1;
         _followed = -1;
+        _orbited = -1;
     }
     if (!_started) {
         _started = true;
@@ -710,12 +801,15 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     // The ships to attack come first: J'Accuse's Organia can't be reached till its jammers are gone.
     const bool attacking = std::any_of(_attack.begin(), _attack.end(), [&](const std::string &name) {
         const Battle::Object *o = named(ships, name);
-        return o && o->health > 0;
+        return o && standing(*o);
     });
     if (!_approach.empty() && !_arrived && !attacking)
         return approaching(frame, *player, ships, asteroids);
     if (!_capture.empty())
         return capturing(frame, *player, ships, edges);
+    if (!_orbit.empty())
+        if (const Battle::Object *body = named(ships, _orbit))
+            return orbiting(frame, *player, *body, ships);
 
     // Each choice from what the ship sees: its target, how it bears, how
     // fast it goes, how strong its shields are and what its weapons reach.
@@ -723,9 +817,9 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     // held isn't hostile, or another has come much nearer.
     const std::set<int> foes = hostiles(ships, playerId);
     for (const std::string &name : _attack)
-        if (const Battle::Object *o = named(ships, name); o && o->health > 0) {
+        if (const Battle::Object *o = named(ships, name); o && standing(*o)) {
             const float range = Battle::range(*player, *o);
-            if (range >= kArrived && o->id != _attacking) {
+            if ((range >= kArrived && o->id != _attacking) || across(*player, *o, asteroids)) {
                 // Flown to round what's in the way, as an approach is: the helm's follow would cross a planet.
                 if (passing(frame, *player, asteroids, out))
                     return out;

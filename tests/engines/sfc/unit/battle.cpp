@@ -124,10 +124,10 @@ void testObjects() {
     CHECK(enemy.called("#1026") && !enemy.called("#1025") && !enemy.called("#1026x") && !enemy.called("#"));
 }
 
-// What the pilot pressed in its first frames.
-std::vector<sfc::Pilot::Action> fly(sfc::Pilot &pilot, uint64_t frames) {
+// What the pilot pressed in its first frames, or in so many from a later one.
+std::vector<sfc::Pilot::Action> fly(sfc::Pilot &pilot, uint64_t frames, uint64_t from = 1) {
     std::vector<sfc::Pilot::Action> got;
-    for (uint64_t frame = 1; frame <= frames; ++frame)
+    for (uint64_t frame = from; frame < from + frames; ++frame)
         if (auto a = pilot.step(frame))
             got.push_back(*a);
     return got;
@@ -423,6 +423,33 @@ void testAttackFirst() {
     CHECK(std::none_of(got.begin(), got.end(), [](const auto &a) { return a.key == 0; }));
 }
 
+// A body to orbit is picked with T and orbited (the keypad's .), and the
+// enemy fought from there; once that enemy dies the body is fired on at
+// any charge, as Orion Moon's base is open just after.
+void testOrbit() {
+    Fixture f;
+    const uint32_t moon = f.cpu.read32(kWorld + 0x30 + 4 * 1025);
+    for (uint32_t i = 0; i < 5; ++i)
+        f.cpu.write8(moon + 0x13c + i, uint8_t("Moon"[i]));
+    writeFloat(f.cpu, moon + 0x2c, 80.0f);
+    const uint32_t me = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
+    sfc::Pilot pilot(f.cpu);
+    pilot.orbit("Moon");
+    const auto picking = fly(pilot, 200);
+    CHECK(pressed(picking, 't') && !pressed(picking, key::kKpPeriod));
+    f.cpu.write32(me + 0x28, 1025);
+    CHECK(pressed(fly(pilot, 200, 201), key::kKpPeriod));
+    f.cpu.write32(me + 0x28, 1026);
+    CHECK(pressed(fly(pilot, 200, 401), 'z'));
+    // Its phasers at an eighth, the enemy gone: the body is picked and fired on.
+    const uint32_t systems = f.cpu.read32(me + 0xac8);
+    writeFloat(f.cpu, systems + 0x6fc, 0.5f);
+    f.cpu.write32(kWorld + 0x30 + 4 * 1026, 0);
+    CHECK(pressed(fly(pilot, 100, 601), 't'));
+    f.cpu.write32(me + 0x28, 1025);
+    CHECK(pressed(fly(pilot, 100, 701), 'z'));
+}
+
 // With the way dead astern, the turn keeps the side it began though the
 // bearing changes side as the ship yaws.
 void testTurnAstern() {
@@ -541,6 +568,7 @@ static const reluva::test::Suite
                                   {"board", [](const std::filesystem::path &) { testBoard(); }},
                                   {"attack", [](const std::filesystem::path &) { testAttack(); }},
                                   {"attack first", [](const std::filesystem::path &) { testAttackFirst(); }},
+                                  {"orbit", [](const std::filesystem::path &) { testOrbit(); }},
                                   {"turn astern", [](const std::filesystem::path &) { testTurnAstern(); }},
                                   {"red alert again", [](const std::filesystem::path &) { testRedAlertAgain(); }},
                                   {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
