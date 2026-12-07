@@ -158,3 +158,16 @@ Build/style/test execution unverified. Next: inspect launcher Config staged
 copy and rollback semantics before introducing external INI protection; avoid
 invalidating legitimate staged transactions. Persistent request recovery and
 reference acceptance remain open. No package closed.
+
+### Batch A9: launcher INI optimistic protection
+
+Commits `2d69cd66`, `131b9414`, `adfd0612` and `a8799ff1` retain exact
+launcher file bytes across staged Config copies, reject stale saves before
+staging and replacement, refresh provenance after success, and check
+launcher write preflight. Tests cover stale copies, rollback and baseline
+rejection, deletion and unexpected creation. This affects all Config saves;
+verify callers that intentionally replace or restore files, and Windows
+newline compatibility (writer now uses binary LF). No interprocess lock;
+comparison-to-rename race remains. A8 CI 47925755337 queued at inspection.
+Build/style/test execution unverified. Next: persistent authority request
+recovery and full transaction preflight/readback review. Package A open.
