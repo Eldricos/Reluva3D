@@ -121,3 +121,16 @@ review choices. Build/style and actual frontend lifecycle are unverified.
 Next: add integration regression coverage for confirmation and consumption,
 check actual session return/reload ownership, guard external native file
 changes and save failures, then run reference acceptance. Package A remains open.
+
+### Batch A6: entry and confirmation lifecycle hardening
+
+Commits `884c8e82`, `9629b1c5`, `896f894c`, `2d6ffc23`, `9bd823a7`
+and `317ee5af` restrict explicit requests to entry, suppress in-session
+retries after request consumption failure, report native save failures,
+match launcher review scope to enrolled actions and exercise confirmed
+one-shot consumption and process-local storage. A5 CI run 47915321156
+was queued at inspection. No compiled verification yet. A persisted whole-store
+request whose consumption cannot be saved may still remain on disk for a
+later process; review this with external-file and recovery safety. Next:
+inspect native config load/save paths and prevent external edits being
+silently overwritten, including destructor saves. Package A remains open.
