@@ -169,6 +169,26 @@ Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &obs
                                 const std::vector<std::string> &selected, std::string_view game,
                                 std::vector<ModInfo> &catalog, std::vector<std::string> &order);
 
+/** Descriptive resolution of one selected group, never launch authority. */
+enum class RegisteredResolutionState { kReady, kReviewRequired, kBlocked };
+
+struct RegisteredModResolution {
+    RegisteredResolutionState state = RegisteredResolutionState::kBlocked;
+    std::string diagnostic;
+    std::vector<ModInfo> catalog;
+    std::vector<std::string> order;
+    RegisteredModAdvice advice;
+    bool orderChanged = false;
+};
+
+/** Produce a complete proposal or a blocked result with no partial catalog.
+ * A changed order or any warning requires explicit review. No saved or
+ * active configuration is changed.
+ */
+RegisteredModResolution resolveRegisteredModGroup(const std::vector<RegisteredModObservation> &observations,
+                                                   const std::vector<std::string> &selected, std::string_view engine,
+                                                   std::string_view game);
+
 /** Validates a low-to-high priority list of enabled community IDs for a game. */
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game);

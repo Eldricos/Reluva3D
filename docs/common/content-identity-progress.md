@@ -2938,3 +2938,15 @@ inspect original observations before authorization. Tests cover manifest
 parsing, unknown version, selected soft conflict and transactional failure.
 Previous CI 47744554189 was queued at inspection; formatting and builds
 remain unverified for this batch.
+
+### R3.2 consolidated group proposal
+
+Added a descriptive group resolution result with ready, review-required
+and blocked states. Ordering, legacy engine/game validation and manifest
+advice must all succeed before a catalog and proposed order are returned.
+Changed order, nonmatching versions and soft conflicts require review.
+Blocked results contain a diagnostic and no partial catalog. Ready is not
+launch authority or effective-release compatibility. Tests cover all three
+states and retained warning evidence. Hard failure details remain textual;
+exact warning acceptance and frozen authorization belong to R3.4/R3.5.
+CI 47744554189 was running and 47745503716 queued at inspection.

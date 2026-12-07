@@ -682,6 +682,38 @@ Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &obs
     return Error::success();
 }
 
+RegisteredModResolution resolveRegisteredModGroup(const std::vector<RegisteredModObservation> &observations,
+                                                   const std::vector<std::string> &selected, std::string_view engine,
+                                                   std::string_view game) {
+    RegisteredModResolution result;
+    std::vector<ModInfo> catalog;
+    std::vector<std::string> order;
+    RegisteredModAdvice advice;
+    if (Error e = suggestRegisteredModOrder(observations, selected, game, catalog, order)) {
+        result.diagnostic = e.message;
+        return result;
+    }
+    if (Error e = validateMods(catalog, order, engine, game)) {
+        result.diagnostic = e.message;
+        return result;
+    }
+    if (Error e = inspectRegisteredModAdvice(observations, selected, game, advice)) {
+        result.diagnostic = e.message;
+        return result;
+    }
+    result.orderChanged = order != selected;
+    const bool versionWarning = std::any_of(advice.versions.begin(), advice.versions.end(), [](const auto &version) {
+        return version.match != ModVersionMatch::kMatch;
+    });
+    result.state = RegisteredResolutionState::kReady;
+    if (result.orderChanged || versionWarning || !advice.softConflicts.empty())
+        result.state = RegisteredResolutionState::kReviewRequired;
+    result.catalog = std::move(catalog);
+    result.order = std::move(order);
+    result.advice = std::move(advice);
+    return result;
+}
+
 Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::string> &enabled,
                    std::string_view engine, std::string_view game) {
     std::map<std::string, const ModInfo *> byId;

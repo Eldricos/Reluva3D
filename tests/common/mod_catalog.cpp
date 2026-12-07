@@ -251,6 +251,21 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(inspectRegisteredModAdvice(rows, {patchId}, "game", advice));
     CHECK(advice.versions.size() == 1);
     CHECK(advice.softConflicts.size() == 1);
+    const auto proposal = resolveRegisteredModGroup(rows, {patchId, copyId}, "test", "game");
+    CHECK(proposal.state == RegisteredResolutionState::kReviewRequired);
+    CHECK(proposal.orderChanged);
+    CHECK((proposal.order == std::vector<std::string>{copyId, patchId}));
+    CHECK(proposal.advice.versions.size() == 1);
+    CHECK(proposal.advice.softConflicts.size() == 1);
+    const auto blocked = resolveRegisteredModGroup(rows, {patchId}, "test", "game");
+    CHECK(blocked.state == RegisteredResolutionState::kBlocked);
+    CHECK(!blocked.diagnostic.empty());
+    CHECK(blocked.catalog.empty());
+    CHECK(blocked.order.empty());
+    const auto ready = resolveRegisteredModGroup(rows, {copyId}, "test", "game");
+    CHECK(ready.state == RegisteredResolutionState::kReady);
+    CHECK(!ready.orderChanged);
+    CHECK((ready.order == std::vector<std::string>{copyId}));
 }
 
 void testRegisteredDiscovery(const std::filesystem::path &tmp) {
