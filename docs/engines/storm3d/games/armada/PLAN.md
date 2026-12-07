@@ -262,6 +262,14 @@ these phases start from, is in [formats/install.md](formats/install.md).
    with it, the 31 still stood packed within about 30 of the yard's
    mouth, and lost 28 at 2540 to 2560 seconds the same way: whether the
    original's do the same, or something spreads them, isn't known.
+   Moved out in a group about the starbase, 100 apart, 29 of them came
+   through that raid; ships standing 300 off didn't join a fight at the
+   base, so they were kept about it. A Weapons Center can't go among
+   them (each ship's middle blocks a site), and one put east of the
+   fleet was shelled down by cloaked Raptors within 100 seconds of
+   finishing. With the fleet moved east to cover the next, the
+   Romulans took the starbase at about 3530 seconds and Martok at
+   3616, and the mission was lost.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
