@@ -258,7 +258,10 @@ these phases start from, is in [formats/install.md](formats/install.md).
    artillery: 22 of them stood on one point, the yard's launch point,
    each new ship having come to rest on the last, so every shell
    caught them all at its middle. The original stops a ship leaving
-   its yard short of those already there (0x42daad); fixed so.
+   its yard short of those already there (0x42daad); fixed so. Replayed
+   with it, the 31 still stood packed within about 30 of the yard's
+   mouth, and lost 28 at 2540 to 2560 seconds the same way: whether the
+   original's do the same, or something spreads them, isn't known.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
