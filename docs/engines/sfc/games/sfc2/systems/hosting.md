@@ -1229,6 +1229,42 @@ lines (each script carries every empire's) give the orders:
   to 0.03 by frame 99,700, and then destroyed: "Well done. The ISC base
   has been destroyed", at 27:43, 300 prestige, 20,576 after. The script
   names `Uni_10Criminals` next.
+- **The War Criminals** (`Uni_10Criminals`): offered on the first move
+  after Operation Tyr's win, from its save loaded, whichever hex. Its
+  orders, from its text: escort a freighter with equipment against the
+  Organians to Organia; once it's in position, hail the planet with a
+  neutrino pulse, best from within 15,000 km. The player's battleship
+  starts at (-1,300, 0) with the "Large Merchant Ship" and four Federation
+  ships (2006 Lakota, 2007 Repulse, 2252 Franklin, 2004 Charleston,
+  relation 2); seven ISC ships (relation 6), from DN-3 Doomgiver to
+  FF-8 JUDGE, are among them from the start; Organia (relation 4) is at
+  (600, 100).
+- Seen and lost *(confirmed)*: the freighter ran through the fight to
+  Organia by itself while the allies held the ISC. The battleship held
+  back till frame 60,000 and then sent round by the south (`-approach`
+  on Organia with `-via -300 -1000`) met the ISC fleet on the way, the
+  allies gone, and was left at health 0.06. Sent at once by the north
+  (`-via -500 900`), the freighter was lost.
+- How it was won *(confirmed)*: sent at once by the south (`-approach
+  "#1037" -via -500 -900` from the battle's start), the battleship was
+  at range 13 from Organia by frame 60,000 with the freighter beside
+  the planet. With no pilot (it kept an enemy targeted), Organia
+  targeted, the comm panel offered HAIL and NEUTRINO PULSE (85, 212);
+  the pulse sent: "Organian: All weapons will no longer function.
+  Including the ISC's -- and your freighter's. First Officer: Well,
+  we've got the Organians, and the ISC can't keep us from leaving. So I
+  guess this is mission accomplished", and the battle ended by itself:
+  "Congratulations on your success in Organia. And congratulations on
+  getting out of the system in time", at 11:00, 300 prestige, 20,876
+  after.
+- After its DONE *(seen, not traced)*: the map says "Hit spacebar to
+  continue..." (the program's campaign event, `tDisplayCampaignEvent`),
+  but neither the space bar nor a click went on; Return or Esc showed a
+  picture in the map's place, Federation ships, fireworks and an officer,
+  the stardate stopped at 2372.2, and further presses changed nothing.
+  The script names no mission after it, and it's the campaign's last
+  `Uni_` mission by number: the Federation campaign's end
+  *(inferred)*.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
