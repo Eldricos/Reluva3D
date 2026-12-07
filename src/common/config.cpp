@@ -56,6 +56,7 @@ Error Config::load(const std::filesystem::path &path) {
         _sections.clear();
         _bindingSyncOutcomes.clear();
         bindingConflictReviews.clear();
+        _bindingAuthorities.clear();
         return Error::success();
     }
     std::istringstream in(bytes);
@@ -82,7 +83,16 @@ Error Config::load(const std::filesystem::path &path) {
     if (_path != path) {
         _bindingSyncOutcomes.clear();
         bindingConflictReviews.clear();
+        _bindingAuthorities.clear();
     } else {
+        for (auto it = _bindingAuthorities.begin(); it != _bindingAuthorities.end();) {
+            const auto oldTarget = _sections.find(it->first);
+            const auto newTarget = sections.find(it->first);
+            if (oldTarget == _sections.end() || newTarget == sections.end() || oldTarget->second != newTarget->second)
+                it = _bindingAuthorities.erase(it);
+            else
+                ++it;
+        }
         for (auto it = bindingConflictReviews.begin(); it != bindingConflictReviews.end();) {
             const auto oldTarget = _sections.find(it->first);
             const auto newTarget = sections.find(it->first);
@@ -196,6 +206,7 @@ void Config::removeSection(const std::string &section) {
     _sections.erase(section);
     _bindingSyncOutcomes.erase(section);
     bindingConflictReviews.erase(section);
+    _bindingAuthorities.erase(section);
 }
 
 std::map<std::string, std::string> Config::values(const std::string &section) const {
