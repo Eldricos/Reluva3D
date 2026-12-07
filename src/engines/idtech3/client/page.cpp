@@ -51,9 +51,39 @@ void Page::setTitle(const std::string &detail) {
 
 namespace {
 constexpr const char *kConfigName = "reluva.cfg";
+
+bool readConfigSnapshot(const std::filesystem::path &path, bool &exists, std::string &bytes) {
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return false;
+    exists = std::filesystem::exists(status);
+    bytes.clear();
+    if (!exists)
+        return true;
+    if (!std::filesystem::is_regular_file(status))
+        return false;
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+        return false;
+    bytes.assign(std::istreambuf_iterator<char>(in), {});
+    return !in.bad();
+}
+
+bool configUnchanged(const PageContext &ctx, const std::filesystem::path &path) {
+    bool exists = false;
+    std::string bytes;
+    return ctx.configSnapshotValid && ctx.configSnapshotPath == path &&
+           readConfigSnapshot(path, exists, bytes) && exists == ctx.configSnapshotExists &&
+           bytes == ctx.configSnapshotBytes;
+}
 }
 
 void loadConfig(PageContext &ctx) {
+    ctx.configSnapshotPath = ctx.savePath / kConfigName;
+    ctx.configSnapshotValid = !ctx.savePath.empty() &&
+                              readConfigSnapshot(ctx.configSnapshotPath, ctx.configSnapshotExists,
+                                                 ctx.configSnapshotBytes);
     auto readFile = [&](const std::string &name, std::string &out) {
         // The player's own files first, then the game's.
         if (!ctx.savePath.empty()) {
@@ -112,12 +142,9 @@ void loadConfig(PageContext &ctx) {
     std::vector<uint8_t> data;
     if (!ctx.files.read("default.cfg", data))
         ctx.bindings.execute(std::string(data.begin(), data.end()), ctx.cvars, nullptr, readFile);
-    if (!ctx.savePath.empty()) {
-        std::ifstream in(ctx.savePath / kConfigName, std::ios::binary);
-        if (in) {
-            text.assign(std::istreambuf_iterator<char>(in), {});
-            ctx.bindings.execute(text, ctx.cvars, nullptr, readFile);
-        }
+    if (ctx.configSnapshotValid && ctx.configSnapshotExists) {
+        text = ctx.configSnapshotBytes;
+        ctx.bindings.execute(text, ctx.cvars, nullptr, readFile);
     }
     if (ctx.bindings.empty() && text.empty()) {
         // No default.cfg: the usual keys, so there's something to play with.
@@ -194,11 +221,20 @@ bool saveConfig(PageContext &ctx) {
     if (ec)
         return false;
     const auto path = ctx.savePath / kConfigName;
+    if (!configUnchanged(ctx, path)) {
+        log::warning("Native configuration changed externally or could not be read; refusing to overwrite");
+        return false;
+    }
     const auto temp =
         path.string() + ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out << text;
     out.close();
+    if (out && !configUnchanged(ctx, path)) {
+        std::filesystem::remove(temp, ec);
+        log::warning("Native configuration changed during save; refusing to overwrite");
+        return false;
+    }
     if (out)
         std::filesystem::rename(temp, path, ec);
     if (!out || ec) {
@@ -206,6 +242,8 @@ bool saveConfig(PageContext &ctx) {
         log::warning("Cannot save id Tech 3 configuration");
         return false;
     }
+    ctx.configSnapshotBytes = text;
+    ctx.configSnapshotExists = true;
     ctx.bindings.changed = false;
     return true;
 }
