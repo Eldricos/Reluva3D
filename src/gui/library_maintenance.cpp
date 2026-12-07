@@ -273,7 +273,10 @@ Error backupGame(const Config &config, const std::string &target, const fs::path
     if (!fs::create_directory(folder, ec))
         return failure("Cannot create backup", folder, ec);
     Config record;
-    record.load(folder / "backup.ini");
+    if (Error err = record.load(folder / "backup.ini")) {
+        removeStaging(folder);
+        return err;
+    }
     record.set("backup", "format", "reluva-game-backup-2");
     record.set("backup", "engine", config.get(target, "engine"));
     record.set("backup", "gameid", config.get(target, "gameid"));
@@ -329,14 +332,15 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
         return Error::fail("Backup saves do not match the completion record");
     if (hasSaves && !fs::is_directory(backupStatus))
         return Error::fail("Backup saves must be an ordinary directory");
-    const auto currentStatus = fs::symlink_status(current, ec);
-    if (ec && ec != std::errc::no_such_file_or_directory)
-        return failure("Cannot read current saves", current, ec);
-    ec.clear();
-    const bool hadCurrent = hasSaves && fs::exists(currentStatus);
-    if (hadCurrent && !fs::is_directory(currentStatus))
-        return Error::fail("Current saves must be an ordinary directory");
+    bool hadCurrent = false;
     if (hasSaves) {
+        const auto currentStatus = fs::symlink_status(current, ec);
+        if (ec && ec != std::errc::no_such_file_or_directory)
+            return failure("Cannot read current saves", current, ec);
+        ec.clear();
+        hadCurrent = fs::exists(currentStatus);
+        if (hadCurrent && !fs::is_directory(currentStatus))
+            return Error::fail("Current saves must be an ordinary directory");
         fs::create_directories(saveRoot, ec);
         if (ec)
             return failure("Cannot create saves root", saveRoot, ec);
@@ -423,7 +427,10 @@ Error exportLibrary(const Config &config, const fs::path &destination) {
     if (!fs::create_directory(folder, ec))
         return failure("Cannot create export folder", folder, ec);
     Config record;
-    record.load(folder / "library.ini");
+    if (Error err = record.load(folder / "library.ini")) {
+        removeStaging(folder);
+        return err;
+    }
     record.set(Config::kGlobalSection, "export_format", "reluva-library-1");
     for (const auto &target : config.targets())
         if (safeTarget(target))
@@ -471,6 +478,8 @@ Error importLibrary(Config &config, const fs::path &source, size_t &added, size_
         inserted.push_back(name);
         ++added;
     }
+    if (inserted.empty())
+        return Error::success();
     if (Error err = config.save()) {
         for (const auto &name : inserted)
             config.removeSection(name);

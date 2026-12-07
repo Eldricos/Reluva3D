@@ -901,6 +901,12 @@ void testSettingsOnlyRestore(const fs::path &tmp) {
     CHECK(!maintenance::restoreGame(config, "game", saves, backup));
     CHECK(config.get("game", "volume") == "10");
     CHECK(!fs::exists(saves));
+    std::ofstream(saves) << "not a directory";
+    config.set("game", "volume", "80");
+    CHECK(!maintenance::restoreGame(config, "game", saves, backup));
+    CHECK(config.get("game", "volume") == "10");
+    CHECK(fs::file_size(saves) == 15);
+    fs::remove(saves);
     fs::create_directories(saves / "game");
     std::ofstream(saves / "game" / "slot") << "keep";
     config.set("game", "volume", "80");
@@ -1025,6 +1031,11 @@ void testImport(const fs::path &tmp) {
     CHECK(maintenance::importLibrary(unwritable, folder, added, skipped));
     CHECK(added == 0 && skipped == 0 && !unwritable.hasSection("game"));
     CHECK(unwritable.get("existing", "gameid") == "othergame");
+    unwritable.set("existing", "engine", "test");
+    unwritable.set("existing", "gameid", "testgame");
+    unwritable.set("existing", "path", (tmp / "install").string());
+    CHECK(!maintenance::importLibrary(unwritable, folder, added, skipped));
+    CHECK(added == 0 && skipped == 1);
 }
 } // namespace
 

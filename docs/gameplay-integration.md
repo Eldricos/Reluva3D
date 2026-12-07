@@ -1925,3 +1925,9 @@ ignores transient mouse or wheel additions that would make an accumulator
 nonfinite. Regression coverage exercises both player slots, auxiliary pedals,
 clutch, digital and analogue claims, valid recovery and null controller state.
 Physical device certification remains outstanding.
+
+Settings-only restores now avoid inspecting the current save entry when no
+save payload is present. Backup and export record initialization errors
+are propagated, and imports with no new targets avoid rewriting the active
+configuration. Regression cases cover a save root occupied by a regular
+file and duplicate-only imports with an unwritable configuration path.
