@@ -889,6 +889,42 @@ void testMalformedInputEvents() {
     CHECK(resolver.value("second") == 0);
 }
 
+void testNonfiniteResolver() {
+    input::Resolver resolver;
+    resolver.configure({{"digital", "Digital", "play", {"axis:0"}, false, true},
+                        {"analogue", "Analogue", "play", {"axis:0"}, true, true},
+                        {"physical", "Physical", "play", {"physicalaxis2:1"}, false},
+                        {"pedal", "Pedal", "play", {"pedalaxis:0"}, false},
+                        {"clutch", "Clutch", "play", {"clutch:1"}, false}},
+                       {});
+    resolver.setContext("play");
+    GamepadState first{};
+    GamepadState second{};
+    first.pedals.connected = true;
+    first.pedals.axisCount = 1;
+    for (float invalid : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(),
+                          -std::numeric_limits<float>::infinity()}) {
+        first.axes[0] = invalid;
+        first.pedals.axes[0] = invalid;
+        first.clutch = invalid;
+        second.physicalAxes[1] = invalid;
+        resolver.controller(0, &first);
+        resolver.controller(1, &second);
+        for (const auto *id : {"digital", "analogue", "physical", "pedal", "clutch"})
+            CHECK(resolver.value(id) == 0);
+    }
+    first.axes[0] = .25f;
+    resolver.controller(0, &first);
+    CHECK(near(resolver.value("analogue"), .25f));
+    CHECK(resolver.value("digital") == 0);
+    first.axes[0] = .75f;
+    resolver.controller(0, &first);
+    CHECK(resolver.value("digital") == 1);
+    CHECK(resolver.value("analogue") == 0);
+    resolver.controller(0, nullptr);
+    CHECK(resolver.value("digital") == 0);
+}
+
 void testResolver() {
     input::Resolver resolver;
     resolver.configure({{"move", "Move", "play", {"key:W", "axis:1-", "physicalaxis:1-"}, true},
@@ -1409,6 +1445,7 @@ static const reluva::test::Suite kSuite(
         {"stable position capture", [](const std::filesystem::path &) { testStablePosition(); }},
         {"direct gear selection", [](const std::filesystem::path &) { testGearSelection(); }},
         {"malformed input events", [](const std::filesystem::path &) { testMalformedInputEvents(); }},
+        {"nonfinite resolver samples", [](const std::filesystem::path &) { testNonfiniteResolver(); }},
         {"resolver state", [](const std::filesystem::path &) { testResolver(); }},
         {"Unreal context suspension", [](const std::filesystem::path &) { testUnrealContextSuspension(); }},
         {"Unreal short actions", [](const std::filesystem::path &) { testUnrealShortActions(); }},

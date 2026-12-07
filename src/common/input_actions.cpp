@@ -63,6 +63,8 @@ int axisCode(std::string s, int &direction, int max) {
     return integer(s, max);
 }
 float directional(float v, int direction) {
+    if (!std::isfinite(v))
+        return 0;
     return direction ? std::max(0.0f, v * direction) : v;
 }
 uint16_t modifierFor(uint32_t k) {
@@ -734,11 +736,14 @@ void Resolver::event(const Event &e) {
         }
         break;
     case EventType::kMouseWheel:
-        _wheel += e.wheelY;
+        if (std::isfinite(_wheel + e.wheelY))
+            _wheel += e.wheelY;
         break;
     case EventType::kMouseMove:
-        _mouseX += e.moveX;
-        _mouseY += e.moveY;
+        if (std::isfinite(_mouseX + e.moveX))
+            _mouseX += e.moveX;
+        if (std::isfinite(_mouseY + e.moveY))
+            _mouseY += e.moveY;
         break;
     case EventType::kJoyAxis:
         if (e.joyAxis >= 0 && e.joyAxis < 32)
@@ -772,7 +777,7 @@ float Resolver::tokenValue(const std::string &s) const {
     uint16_t mods = 0;
     int direction = 0;
     if (s == "clutch:1" || s == "clutch:2")
-        return _pads[s.back() == '2'].clutch;
+        return directional(_pads[s.back() == '2'].clutch, 0);
     for (int player = 0; player < 2; ++player) {
         for (const bool pedal : {true, false}) {
             const auto &aux = pedal ? _pads[player].pedals : _pads[player].shifter;
@@ -891,7 +896,7 @@ std::vector<Resolver::AcceptedBinding> Resolver::acceptedBindings() const {
             continue;
         for (const auto &token : entry.tokens) {
             const float v = tokenValue(token);
-            if (entry.action.analogue ? v == 0 : std::abs(v) < .5f)
+            if (!std::isfinite(v) || (entry.action.analogue ? v == 0 : std::abs(v) < .5f))
                 continue;
             bool blocked = false;
             if (entry.action.exclusive)

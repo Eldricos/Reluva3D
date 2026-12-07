@@ -1918,3 +1918,10 @@ Desktop protocol regression cases reject malformed numeric tokens in release
 and Discord envelopes and retain valid signed exponent handling. Portable
 path recording excludes the profile root itself and empty paths, matching
 the resolver's restrictions. Live desktop acceptance is still required.
+
+Shared action resolution now treats nonfinite axis and clutch samples as
+neutral, rejects nonfinite action claims before exclusive arbitration, and
+ignores transient mouse or wheel additions that would make an accumulator
+nonfinite. Regression coverage exercises both player slots, auxiliary pedals,
+clutch, digital and analogue claims, valid recovery and null controller state.
+Physical device certification remains outstanding.
