@@ -110,6 +110,35 @@ void testBindingAuthority() {
     CHECK(input::bindingAuthorityBaseline(actions, {}, native.values, input::BindingSyncAuthority::kNative).empty());
 }
 
+void testBindingResolution() {
+    const std::vector<input::Action> actions = {{"move", "Move", "game", {}, false},
+                                                {"fire", "Fire", "game", {}, false}};
+    const auto move = input::bindingKey(actions[0]);
+    const auto fire = input::bindingKey(actions[1]);
+    const input::BindingSnapshot baseline = {{move, {"key:W"}}, {fire, {"key:F"}}};
+    TestSyncStore launcher;
+    TestSyncStore native;
+    launcher.values = {{move, {"key:A"}}, {fire, {"key:B"}}};
+    native.values = {{move, {"key:C"}}, {fire, {}}};
+    input::BindingConflictResolution resolution{baseline, launcher.values, native.values,
+                                                {{move, input::BindingSyncAuthority::kLauncher},
+                                                 {fire, input::BindingSyncAuthority::kNative}}};
+    input::BindingSnapshot comparison = baseline;
+    auto incomplete = resolution;
+    incomplete.choices.erase(fire);
+    CHECK(!input::bindingResolutionBaseline(actions, baseline, launcher.values, native.values, incomplete, comparison));
+    CHECK(comparison == baseline);
+    auto stale = native.values;
+    stale[fire] = {"key:D"};
+    CHECK(!input::bindingResolutionBaseline(actions, baseline, launcher.values, stale, resolution, comparison));
+    CHECK(comparison == baseline);
+    CHECK(input::bindingResolutionBaseline(actions, baseline, launcher.values, native.values, resolution, comparison));
+    input::BindingSyncCoordinator sync;
+    CHECK(sync.synchronize(actions, comparison, launcher, native, {}, true).status == input::BindingSyncStatus::kApplied);
+    const input::BindingSnapshot expected = {{move, {"key:A"}}, {fire, {}}};
+    CHECK(launcher.values == expected && native.values == expected && launcher.saved == expected);
+}
+
 void testBindingSyncTransaction() {
     const std::vector<input::Action> actions = {{"move", "Move", "game", {"key:W"}, false},
                                                 {"fire", "Fire", "game", {"mouse:left"}, false}};
@@ -1458,6 +1487,7 @@ static const reluva::test::Suite kSuite(
     {
         {"config binding adapter", [](const std::filesystem::path &dir) { testConfigBindingAdapter(dir); }},
         {"binding authority", [](const std::filesystem::path &) { testBindingAuthority(); }},
+        {"binding resolution", [](const std::filesystem::path &) { testBindingResolution(); }},
         {"binding sync transaction", [](const std::filesystem::path &) { testBindingSyncTransaction(); }},
         {"binding sync safety", [](const std::filesystem::path &) { testBindingSyncSafety(); }},
         {"binding reconciliation", [](const std::filesystem::path &) { testBindingReconciliation(); }},
