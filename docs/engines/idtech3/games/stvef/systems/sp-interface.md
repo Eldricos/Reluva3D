@@ -457,7 +457,46 @@ As the original engine reads and fills them.
 
   `svFlags`: 1 never sent to the client, 0x20 always sent, 0x40 a portal (what's seen from its `origin2` is sent too).
 
-- **Player state**: 544 bytes. Origin at 0x14, view height (an int) at 0xa8.
+- **Player state**: 544 bytes, cleared at spawn as 136 words (0x20058aff) and copied whole by the engine (stvoy.exe 0x42b487). Fields from how the game DLL's code uses them (Quake III's and Jedi Outcast's names where the use is theirs). Through the client game's snapshot it sits 0x30 further on.
+
+  | Offset | Field | Use | How sure |
+  |---|---|---|---|
+  | 0x00 | `commandTime` | Pmove takes the frame's length from it, 1 to 200 ms, then stores the command's time (0x200117d0) | from the code |
+  | 0x04 | `pm_type` | 0 normal, 1 noclip, 2 spectator, 3 dead (ClientThink, 0x20053784), 4 and 5 frozen (Pmove, 0x2001192a); 2 and 5 make the entity invisible | from the code |
+  | 0x08 | `bobCycle` | a byte's worth; a footstep each time bit 0x80 changes (0x20013fb3) | from the code |
+  | 0x0c | `pm_flags` | 0x10 moving backwards, 0x100 water jump, 0x200 attack held (0x200117a0) | from the code |
+  | 0x10 | `pm_time` | counted down; at 0 clears flags 0x160 (0x20014a48); 100 at spawn, 2000 for a water jump | from the code |
+  | 0x14 | `origin` |  | from the code |
+  | 0x20 | `velocity` | gravity, friction; rounded to whole numbers at the end of Pmove (0x20011abd) | from the code |
+  | 0x2c | `weaponTime` | counted down; no firing while above 0 (0x200143be) | from the code |
+  | 0x30 | ammo refill timer (name ours) | every 100 ms adds one of the weapon's ammo up to its most (0x20014320) | from the code |
+  | 0x34 | use timer, a short (name ours) | counted down by 100; at 0 with button 0x20 held starts a use and waits 2000 (0x20011490) | from the code |
+  | 0x38 | `gravity` | `g_gravity` each frame (0x200537ad) | from the code |
+  | 0x3c | lean, a signed byte (name ours) | ±4 a frame up to ±32, traced with an 8×8×4 box (0x2001053e); the view and the engine's PVS point move by half of it to the right (0x20035226, stvoy.exe 0x42b4e0) | from the code |
+  | 0x3e | friction, a short | 6 (0x2005381d) | from the code |
+  | 0x40 | `speed` | `g_speed` (0x20053af0) | from the code |
+  | 0x44 | `delta_angles` | three ints (0x20058500) | from the code |
+  | 0x50 | `groundEntityNum` | 1023 for none (0x2001281d) | from the code |
+  | 0x54–0x60 | legs animation, its timer, torso animation, its timer | copied to the entity (0x2000ff09); the timers counted down (0x20014a7d) | from the code |
+  | 0x68 | `movementDir` | 0–7 (0x200123d6) | from the code |
+  | 0x6c | `eFlags` | 1 dead, 4 teleported (toggled), 0x100 firing, 0x200 alt-fire, 0x1000 talking | from the code |
+  | 0x70 | `eventSequence`, `events[2]` at 0x74, `eventParms[2]` at 0x7c | (0x2000fde0) | from the code |
+  | 0x84 | `externalEvent` | cleared after 300 ms (0x20067c53) | from the code |
+  | 0x88, 0x8c | `externalEventParm`, `externalEventTime` | nothing reads them | inferred |
+  | 0x90 | `clientNum` | (0x2005901b) | from the code |
+  | 0x94, 0x98 | `weapon`, `weaponstate` | 3 firing (0x20014411) | from the code |
+  | 0x9c | `viewangles` | (0x20058565) | from the code |
+  | 0xa8 | `viewheight`, an int | down to −12 when dead (0x20011911) | from the code |
+  | 0xac–0xb8 | damage event, yaw, pitch, count | yaw and pitch 0–255, 255 for none (0x20052603); the client game's damage feedback when the event changes (0x20030956) | from the code |
+  | 0xbc | `stats[16]` | 0 health, 1 holdable item, 2 weapons (bits), 3 armor, 4 the yaw a dead player looks at, 6 most health | from the code |
+  | 0xfc | `persistant[16]` | kept over a respawn (0x20058e3a). 0 score, 3 spawn count, 7 deaths, 8 shots fired, 9 shots hit (the mission's accuracy, 0x20031807); 1 hits, 10 kills, 11 team members lost | from the code; 1, 10, 11 inferred |
+  | 0x13c | `powerups[16]` | the time each runs out; entity bit n set while n is non-zero (0x2000ff61) | from the code |
+  | 0x17c | `ammo[4]` | (0x20059710) | from the code |
+  | 0x18c | Borg adaptation, 32 ints | the player's hits on Borg, by weapon; at 10 the Borg adapt to it (0x2008151c) | from the code |
+  | 0x218 | `ping` | capped at 999 (stvoy.exe 0x42970b) | from the code |
+  | 0x21c | lean wait, a byte (name ours) | 20 after a lean trace, counted down; while set, strafing and the use button are ignored (0x20010698) | from the code |
+
+  Nothing was found using 0x36, 0x64, stats 5 and 7–15, `persistant` 2, 4–6 and 12–15, 0x20c–0x217, or which power-up each index is. Unlike Quake III's, there's no `legsYaw` and only four ammo counts; the Borg table stands where Jedi Outcast keeps its inventory and Force fields.
 - **User command** (`usercmd_t`, 28 bytes):
 
   | Offset | Field |

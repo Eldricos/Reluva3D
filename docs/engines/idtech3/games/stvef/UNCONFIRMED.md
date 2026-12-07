@@ -47,8 +47,9 @@ update the doc it comes from and remove it here.
   named after Jedi Outcast's GPL source, by their places and arguments
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md)). Elite Force's own
   names for them aren't in the binaries, so can't be known.
-- **The player state** (544 bytes): only a few fields are known (origin,
-  view height, stats, ammo, Borg adaptation).
+- **The player state** (544 bytes): about 22 of its words have no use
+  found, and the power-ups aren't told apart
+  ([sp-interface.md](systems/sp-interface.md)).
 
 ### Holomatch and network play
 
