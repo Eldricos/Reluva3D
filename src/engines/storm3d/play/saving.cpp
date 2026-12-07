@@ -22,7 +22,7 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 7;
+constexpr uint32_t kVersion = 8;
 // The oldest still read: 6, before an artillery shell's point and blast.
 constexpr uint32_t kOldest = 6;
 
@@ -226,6 +226,8 @@ struct Saver {
     static void io(Archive &a, Strategy::Bid &b) { io(a, b.squad), io(a, b.goal), io(a, b.utility), io(a, b.ships); }
     static void io(Archive &a, Strategy::Scheduler &s) {
         io(a, s.squads), io(a, s.goals), io(a, s.bids), io(a, s.committed), io(a, s.barred);
+        if (a.version >= 8)
+            io(a, s.squadIds), io(a, s.nextSquad), io(a, s.paired);
     }
     static void io(Archive &a, MissionView::Computer &c) {
         io(a, c.slot), io(a, c.race), io(a, c.stances), io(a, c.stance), io(a, c.list), io(a, c.bank);
@@ -269,6 +271,8 @@ struct Saver {
             io(a, v._mapObjects);
         io(a, v._nextVoice), io(a, v._jukebox), io(a, v._lastTrack), io(a, v._trackRoll);
         io(a, v._moonsLeft), io(a, v._saidAt);
+        if (a.version >= 8)
+            io(a, v._launching);
         // The explosions for their shockwaves, which do damage.
         io(a, v._explosions);
     }

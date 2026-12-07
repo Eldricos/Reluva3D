@@ -1024,13 +1024,22 @@ void MissionView::plan(Computer &c) {
     std::erase_if(c.escortFrom, [this](const auto &e) { return _dead[e.first]; });
     const std::vector<Strategy::Goal> goals =
         Strategy::capped(Strategy::goalsOf(cells, across, down, c.personality, escorted), c.personality);
+    std::erase_if(_launching, [this](const auto &l) { return _dead[l.first] || !leaving(l.first); });
     Strategy::plan(c.scheduler, goals, shipsOf(c), c.personality);
+}
+
+bool MissionView::leaving(size_t unit) const {
+    auto l = _launching.find(unit);
+    return l != _launching.end() && _ships[unit].goal && *_ships[unit].goal == l->second;
 }
 
 std::vector<Strategy::Ship> MissionView::shipsOf(const Computer &c) const {
     // Every craft of its own but freighters, construction ships, and those
     // exploring; armed or not. One a script has taken (SetSpecialForcesFlag)
-    // or ordered is in a squad but not sent (0x419d10, 0x4109f0).
+    // or ordered is in a squad but not sent (0x419d10, 0x4109f0); so is
+    // one still leaving the yard that built it, which the yard's own order
+    // holds (0x54b630 sets the unit's 0x67c, which 0x4109f0 refuses)
+    // *(inferred)*: a squad formed then is paired with no goal.
     const std::vector<MapScene::Unit> &units = _scene.units();
     const BznMap &map = _scene.map();
     std::vector<Strategy::Ship> ships;
@@ -1039,7 +1048,8 @@ std::vector<Strategy::Ship> MissionView::shipsOf(const Computer &c) const {
             _classes[i] == "freighter" || c.explorers.count(i))
             continue;
         auto order = _scriptOrders.find(i);
-        const bool refused = _scripted.count(i) || (order != _scriptOrders.end() && !order->second.byComputer);
+        const bool refused =
+            _scripted.count(i) || (order != _scriptOrders.end() && !order->second.byComputer) || leaving(i);
         const double strength = double(_vitals[i].maxShields) * (i < _attackPowers.size() ? _attackPowers[i] : 0.5f);
         ships.push_back({i, units[i].at[0] - map.area[0], units[i].at[2] - map.area[4], strength, refused});
     }
@@ -2604,8 +2614,10 @@ void MissionView::launch(size_t builder, const std::string &item) {
         ++_tallies[from.slot].shipsCreated;
     if (unit)
         announce("ShipConstructionComplete", builder);
-    if (unit && _physics[*unit])
+    if (unit && _physics[*unit]) {
         _ships[*unit].goal = to;
+        _launching[*unit] = to;
+    }
     // A freighter goes to work as the map's do, for its side's nearest
     // mining station, which is where the original's takes its cargo when
     // it wasn't sent to one (0x4d9b20) *(inferred)*.

@@ -827,6 +827,31 @@ void testStrategy() {
     after[2].threat = 0;
     Strategy::plan(both, Strategy::goalsOf(after, 3, 3, p), two, p);
     CHECK(both.squads.size() == 1 && both.squads[0].size() == 2 && both.committed.empty());
+    // Two held by a script when the goals appear, a third free: only the
+    // third's squad bids for them, the two not after they're let go; a
+    // goal new then has all three's bids.
+    std::vector<Strategy::Ship> three = two;
+    three.push_back({12, 1000, 400, 50});
+    std::vector<Strategy::Ship> held = three;
+    held[0].refused = held[1].refused = true;
+    Strategy::Scheduler late;
+    Strategy::plan(late, goals, held, p);
+    auto bidders = [&late] {
+        std::set<size_t> units;
+        for (const Strategy::Bid &bid : late.bids)
+            units.insert(late.squads[bid.squad].begin(), late.squads[bid.squad].end());
+        return units;
+    };
+    CHECK(bidders() == std::set<size_t>{12});
+    Strategy::plan(late, goals, three, p);
+    CHECK(bidders() == std::set<size_t>{12});
+    std::vector<Strategy::Cell> again = cells;
+    again[1].enemyShips = 1;
+    Strategy::plan(late, Strategy::goalsOf(again, 3, 3, p), three, p);
+    size_t onNew = 0;
+    for (const Strategy::Bid &bid : late.bids)
+        onNew += late.goals[bid.goal].kind == Strategy::Kind::kAttack && late.goals[bid.goal].x == 1;
+    CHECK(onNew == 3);
     // MAX_EVAL keeps the cheapest goals of a kind; 0, none.
     p.maxEval[size_t(Strategy::Kind::kDefend)] = 0;
     const auto kept = Strategy::capped(goals, p);

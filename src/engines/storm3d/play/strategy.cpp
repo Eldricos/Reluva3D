@@ -197,24 +197,67 @@ void Strategy::plan(Scheduler &s, const std::vector<Goal> &goals, const std::vec
     }
     // Ships gone, or no longer the player's, leave their squads; empty
     // squads go.
+    // A save from before squads had their numbers: each counts as new.
+    if (s.squadIds.size() != s.squads.size()) {
+        s.squadIds.clear();
+        s.paired.clear();
+        for (size_t q = 0; q < s.squads.size(); ++q)
+            s.squadIds.push_back(s.nextSquad++);
+    }
     std::set<size_t> squadded;
     for (std::vector<size_t> &squad : s.squads) {
         std::erase_if(squad, [&](size_t u) { return !byUnit.count(u) || moved.count(u); });
         squadded.insert(squad.begin(), squad.end());
     }
-    std::erase_if(s.squads, [](const std::vector<size_t> &squad) { return squad.empty(); });
+    for (size_t q = s.squads.size(); q-- > 0;)
+        if (s.squads[q].empty()) {
+            s.squads.erase(s.squads.begin() + std::ptrdiff_t(q));
+            s.squadIds.erase(s.squadIds.begin() + std::ptrdiff_t(q));
+        }
+    std::set<uint32_t> fresh;
+    auto addSquad = [&](std::vector<size_t> units) {
+        s.squads.push_back(std::move(units));
+        s.squadIds.push_back(s.nextSquad);
+        fresh.insert(s.nextSquad++);
+    };
     if (!moved.empty())
-        s.squads.emplace_back(moved.begin(), moved.end());
+        addSquad({moved.begin(), moved.end()});
     // A new ship, a squad of one.
     for (const Ship &ship : ships)
         if (!squadded.count(ship.unit) && !moved.count(ship.unit))
-            s.squads.push_back({ship.unit});
+            addSquad({ship.unit});
     s.goals = goals;
     s.committed.clear();
     s.barred.clear();
     s.bids.clear();
+    // Pairings last as long as their squad and goal (0x4144d0): a goal
+    // gets one from each squad when it has none, and a new squad one
+    // for each goal (0x414620, 0x4146d0), each only from a squad with a
+    // ship it may send then. A squad whose ships a script holds when a
+    // goal appears never bids for it after.
+    const std::set<uint32_t> present(s.squadIds.begin(), s.squadIds.end());
+    std::erase_if(s.paired, [&](const auto &pair) {
+        return !present.count(pair.first) ||
+               std::none_of(goals.begin(), goals.end(), [&](const Goal &g) { return g.same(pair.second); });
+    });
+    auto paired = [&](uint32_t id, const Goal &goal) {
+        return std::any_of(s.paired.begin(), s.paired.end(),
+                           [&](const auto &pair) { return pair.first == id && pair.second.same(goal); });
+    };
+    auto sendable = [&](size_t q) {
+        return std::any_of(s.squads[q].begin(), s.squads[q].end(), [&](size_t u) { return !byUnit[u]->refused; });
+    };
+    for (const Goal &goal : goals) {
+        const bool bare =
+            std::none_of(s.paired.begin(), s.paired.end(), [&](const auto &pair) { return pair.second.same(goal); });
+        for (size_t q = 0; q < s.squads.size(); ++q)
+            if ((bare || fresh.count(s.squadIds[q])) && !paired(s.squadIds[q], goal) && sendable(q))
+                s.paired.emplace_back(s.squadIds[q], goal);
+    }
     for (size_t q = 0; q < s.squads.size(); ++q)
         for (size_t g = 0; g < goals.size(); ++g) {
+            if (!paired(s.squadIds[q], goals[g]))
+                continue;
             Bid bid{q, g, 0, {}};
             int64_t sum = 0;
             for (size_t unit : s.squads[q]) {

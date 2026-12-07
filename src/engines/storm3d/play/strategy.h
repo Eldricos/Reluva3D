@@ -161,7 +161,10 @@ public:
      */
     struct Scheduler {
         std::vector<std::vector<size_t>> squads; // units
+        std::vector<uint32_t> squadIds;          // each squad's number, for as long as it lasts
+        uint32_t nextSquad = 0;
         std::vector<Goal> goals;
+        std::vector<std::pair<uint32_t, Goal>> paired; // squad number, goal: those it may bid for
         std::vector<Bid> bids;
         std::map<size_t, size_t> committed;         // unit, goal
         std::set<std::pair<size_t, size_t>> barred; // unit, goal: taken back, not offered it again till the next plan
@@ -169,7 +172,9 @@ public:
     /**
      * A plan (0x413710, 0x414090, 0x413a30): ships gone out of their
      * squads, new ones a squad each, those at a goal done merged into one;
-     * every commitment let go; and each squad's bid for each goal, its
+     * every commitment let go; squads paired with goals, a pairing made
+     * only when its squad is new or its goal has none, and kept while
+     * both last; and each paired squad's bid for its goal, its
      * ships' utility the goal's priority and their distance to its point,
      * x and z added, times distance_from_goal_match_modifier, whole, and 1
      * (0x410640); the squad's their whole average, the bids best first.

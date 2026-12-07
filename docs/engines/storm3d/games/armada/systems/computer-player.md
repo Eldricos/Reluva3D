@@ -285,9 +285,26 @@ all (0x4142e0).
   stations, our stations gone, the cell seen, the moons dry, the ship
   escorted gone) go on as one squad (0x414090, 0x414ac0). A ship lost or
   taken leaves its squad.
+- **Pairings** *(confirmed)*: a squad bids only for the goals it was
+  paired with, and a pairing is made only when its goal has none (a
+  new goal, or one back under the caps or no longer done: every squad,
+  0x414620) or its squad is new (every goal under the caps, 0x4146d0),
+  and only if the squad has a ship it may send then (0x4144d0: no bid
+  while its average utility is unset). A goal done or past the caps
+  loses its pairings (0x4143e1). A ship just built is in its yard's
+  build queue (`QueueManager`, which sets the unit's 0x67c that
+  0x4109f0 refuses, 0x54b630) till it's out (0x42562b) *(inferred)*,
+  so its squad, new then, is paired with nothing, and gets only goals
+  bare after. Read in the hosted original's memory in Gray Eminence at
+  700 and 820 seconds: the three scouts built before the attack AIP
+  was loaded, and the latest ship, had all 105 goals; the nine built
+  between, 9 to 14 each, a defend goal and explore goals; only the
+  first four bid for the attack on the Klingon start, 138 of the 1416
+  it needed, so it wasn't sent. Why the latest had them all isn't
+  known. After a load every squad is new *(inferred)*.
 - **A plan** lets every commitment go and makes each squad's bid for
-  each goal: its utility the whole average of its ships' (0x413a30,
-  0x412150); the bids sorted best first.
+  each goal it is paired with: its utility the whole average of its
+  ships' (0x413a30, 0x412150); the bids sorted best first.
 - **A walk** (0x413a90), on each of the five updates after: down the
   bids while ships are free, a goal not yet met takes every free ship
   of the squad, not stopping at enough; one met is ordered, and one

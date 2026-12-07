@@ -703,6 +703,7 @@ private:
     std::vector<std::pair<std::string, gfx::Vec3>> _mapObjects; // the map's objects: name, place
     std::vector<std::string> _mapObjectOdfs;                    // and their definitions
     std::set<size_t> _scripted;                                 // units the scripts order (SetSpecialForcesFlag)
+    std::map<size_t, gfx::Vec3> _launching;                     // ships just built, to where they leave the yard
     std::map<size_t, int> _picked;                              // targets units took up of themselves, by unit
     // Each unit's alert level, by its process's AlertStatus (0x424ea0):
     // 0 red, every unit's to start; 1 yellow; 2 green.
@@ -1135,6 +1136,7 @@ private:
     float specialScore(size_t unit, const Combat::Special &special, int &target, bool commanded,
                        std::optional<gfx::Vec3> *point = nullptr) const;
     std::vector<Strategy::Ship> shipsOf(const Computer &c) const;
+    bool leaving(size_t unit) const; // still on its way out of the yard that built it
     // Where its station goes, by the base `e` names (0x4182f0).
     std::optional<gfx::Vec3> siteFor(Computer &c, const ComputerPlayer::Element &e, const Footprint &station);
     void weighStances(); // each Medium or Hard one's, by its strength against the others'

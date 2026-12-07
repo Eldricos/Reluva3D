@@ -240,7 +240,15 @@ these phases start from, is in [formats/install.md](formats/install.md).
    cruisers and four more came up from the south and took the Weapons
    Center again, and the waves after it wore the fleet down. The
    Cerulean band isn't a choke: it stops weapons and shields, not
-   flight, and the raids crossed it anywhere.
+   flight, and the raids crossed it anywhere. Footage of the original
+   played from the start shows none of that early: the first fight
+   about 10 minutes in, away from the base, the first raid on the base
+   at about 14 minutes with five or six small ships, the mission won at
+   about 47 minutes. Reluva's Romulans had sent all 13 of their ships
+   at the start: every squad bid for every goal at each plan, where the
+   original pairs a squad with a goal only when one of them is new, and
+   a ship's squad is new while it's still leaving its yard. Paired so,
+   they keep to the defend goals about their base.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
