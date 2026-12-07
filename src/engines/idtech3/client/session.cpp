@@ -102,10 +102,13 @@ Error Session::run() {
     startSettings(ctx);
     // Opt in per target. Mods have separate native configuration and must
     // not share a baseline with the unmodified game.
+    bool requestConsumptionFailed = false;
     auto synchronize = [&](bool entering) {
         if (!_target.bindingConfig || !_target.bindingConfig->has(_target.target, "native_binding_sync") ||
             _target.bindingConfig->get(_target.target, "native_binding_sync") != "1" || !ctx.gameDir.empty() ||
             _target.gameId != "stvef" || ctx.savePath.empty())
+            return;
+        if (requestConsumptionFailed)
             return;
         auto report = [&](const std::string &message) {
             _target.bindingConfig->setBindingSyncOutcome(_target.target, message);
@@ -191,6 +194,7 @@ Error Session::run() {
             Config next = *_target.bindingConfig;
             next.unset(_target.target, "native_binding_sync_request");
             if (next.save()) {
+                requestConsumptionFailed = true;
                 report("Could not save request consumption; synchronization was not attempted.");
                 log::warning("Cannot consume native binding synchronization request");
                 return;
@@ -276,6 +280,10 @@ Error Session::run() {
         if (switchedFrom.empty()) {
             if (saveConfig(ctx))
                 synchronize(false);
+            else if (_target.bindingConfig && ctx.gameDir.empty() && _target.gameId == "stvef" &&
+                     _target.bindingConfig->get(_target.target, "native_binding_sync") == "1")
+                _target.bindingConfig->setBindingSyncOutcome(_target.target,
+                                                            "Native configuration save failed; baseline not advanced.");
             return Error::success();
         }
         // fs_game changed and vid_restart run: the files mounted again
@@ -283,6 +291,10 @@ Error Session::run() {
         const std::string next = modFolderName(ctx.cvars.string("fs_game"), _game.baseDir);
         if (saveConfig(ctx))
             synchronize(false);
+        else if (_target.bindingConfig && ctx.gameDir.empty() && _target.gameId == "stvef" &&
+                 _target.bindingConfig->get(_target.target, "native_binding_sync") == "1")
+            _target.bindingConfig->setBindingSyncOutcome(_target.target,
+                                                        "Native configuration save failed; baseline not advanced.");
         warnings.clear();
         if (Error err = mountFiles(next, skip, warnings))
             return err;
