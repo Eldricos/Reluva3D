@@ -139,6 +139,7 @@ note the release, the screen or mission, and what each does.
    | 21 | For Enyl's Sake (`Uni_X5M2Sake`) | Astounding Victory: the Orion flagship followed and scanned, hailed, and its sick let through | 19,376 |
    | 22 | Battle At The Grave Of Thoughts (`Uni_7BattleGrave`) | Astounding Victory: marines loaded at the transponder, the ISC fleet left to requested Gorn cruisers, the three camps boarded, and a transport called to each | 19,976 |
    | 23 | Dropping The Hammer (`Uni_8Hammer`) | Astounding Victory: the ISC cruisers left to the two allies, the last destroyed by the pilot, and the planet's bases bombed from range 23, out of its guns' reach | 20,276 |
+   | 24 | Operation Tyr (`Uni_9A1Tyr`) | Won ("The ISC base has been destroyed"): the battleship stopped, METRO and Eternal Peace destroyed beside two Gorn allies, then the starbase bombarded from range 35 | 20,576 |
 
    A ship lost, the next mission starts in a new frigate. The story
    missions came in their order whatever the outcome; winning them needs
@@ -192,6 +193,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 7 December 2026 | English retail 1.0 | Linux | Operation Tyr won with the battleship alone, at health 0.39, headless with `-fixed-clock` and snapshots, from Dropping The Hammer's save: the second move offered it; the battleship stopped, flown to the Gorn allies and fought METRO and Eternal Peace beside them, then the starbase bombarded from range 35 (`-bombard`), unharmed: "Well done. The ISC base has been destroyed", 300 prestige |
 | 7 December 2026 | English retail 1.0 | Linux | Dropping The Hammer won with the battleship alone, at health 0.39, headless with `-fixed-clock` and snapshots, from Battle At The Grave Of Thoughts' save: the fifth move offered it; the allies destroyed the DefSats and five cruisers, the pilot the sixth, and then the planet's bases from range 23 to 24: "Astounding Victory", 300 prestige, no internal damage taken |
 | 7 December 2026 | English retail 1.0 | Linux | Battle At The Grave Of Thoughts won with the battleship alone, at health 0.35, headless with `-fixed-clock` and snapshots, from For Enyl's Sake's save: the first move offered it; 32 marines loaded at the transponder, the ISC ships destroyed by Gorn cruisers (two lost, two more requested), the camps boarded with the pilot and their prisoners carried out by three transports in turn: "Astounding Victory", 600 prestige, no damage taken |
 | 7 December 2026 | English retail 1.0 | Linux | For Enyl's Sake won with the battleship alone, headless with `-fixed-clock` and snapshots, from The Pyre's save: the second move offered it; the Orion flagship followed without red alert, scanned within range 15, hailed and answered YES: "Astounding Victory", 300 prestige, no damage done or taken |

@@ -1202,6 +1202,33 @@ lines (each script carries every empire's) give the orders:
   done. You have destroyed all ISC ships in that system and destroyed
   their major bases", at about 1:02, 300 prestige, 20,276 after. The
   script names `Uni_9C1Welcome` and `Uni_9A1Tyr` next.
+- **Operation Tyr** (`Uni_9A1Tyr`): offered on the second move after
+  Dropping The Hammer's win, from its save loaded, whichever hex (the
+  first, onto (355, 345) or (200, 345), offered Patrol and Monster, with
+  FORFEIT, which would have cost the battleship; onto (355, 255) or
+  (275, 385), nothing). Its orders, from its text: destroy the ISC
+  starbase, with four allied ships, commanded from the comm panel
+  (SET ALLY TARGET, ATTACK MY TARGET). The player's battleship starts
+  at (-1,372, -280), moving; the allies (relation 4) are the Gorn GCS
+  Dragonicon Rex, Tyranicon Rex and Vipericon Rex and "Vertex"; the ISC
+  (relation 6) have the "Starbase" at (500, 100), BB-3 Eternal Peace,
+  DN-1 METRO and two DefSats at (400, 0) and (400, 200).
+- Tried and lost *(confirmed)*: left alone, the battleship flew on and
+  left the system by frame 65,000. Stopped (A pressed 40 times) and held,
+  it saw the four allies destroyed by frame 76,000, METRO and a DefSat
+  with them, leaving Eternal Peace at 0.98 against the battleship at
+  0.39. With the starbase targeted, the pilot's orbit circled it at range
+  14 and the starbase took the battleship from 0.23 to 0.09 in 1,000
+  frames. The comm panel showed nothing for a ship out of the target
+  key's reach.
+- How it was won *(confirmed)*: stopped, then flown to Dragonicon Rex
+  (`-approach`) and left to fight: with Dragonicon and Vipericon it
+  destroyed METRO, then Eternal Peace by frame 72,800, the battleship at
+  0.22. From there the pilot held at range 35 from the starbase and fired
+  on it (`-bombard "#1029" 35`): no damage taken, the starbase from 1.00
+  to 0.03 by frame 99,700, and then destroyed: "Well done. The ISC base
+  has been destroyed", at 27:43, 300 prestige, 20,576 after. The script
+  names `Uni_10Criminals` next.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
