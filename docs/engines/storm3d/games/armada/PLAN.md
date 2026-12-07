@@ -223,7 +223,17 @@ these phases start from, is in [formats/install.md](formats/install.md).
    fleet took the south-eastern starbase and its yard in ten minutes,
    with 3 of its 31 left, and the Klingon base and yard were taken
    behind it again. The base wants a guard left by it, and the
-   attack heavier ships than Birds of Prey.
+   attack heavier ships than Birds of Prey. A third try rebuilt the
+   economy from 530 seconds: a second mining station on the moon by
+   the base, refused 120 from the moon's middle and built 280 west of
+   it, three freighters, and a Weapons Center. The mission is also
+   lost when Martok's flagship dies, and Romulan raids of up to six
+   ships came every few minutes from east and west, at the freighters
+   and at Martok: twice the freighters were wiped out, then the
+   construction ship and the Weapons Center, and crew ran down to
+   515. Thirteen SuQ'jagh came of it; sent to attack with Martok
+   alone in the north-east corner, he was lost within 15 minutes.
+   Martok wants keeping with a guard of his own.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
