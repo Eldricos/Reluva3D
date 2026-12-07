@@ -510,7 +510,7 @@ BindingSnapshot ConfigBindingAdapter::readBaseline(std::set<std::string> &invali
 }
 
 bool ConfigBindingAdapter::canApplyBindings(const BindingSnapshot &expected, const BindingSnapshot &changes) const {
-    if (!validTarget() || _pending || readBindings() != expected)
+    if (!validTarget() || !_config.fileUnchanged() || _pending || readBindings() != expected)
         return false;
     for (const auto &[key, tokens] : changes)
         if (!expected.count(key) || !validBindingList(tokens) ||
