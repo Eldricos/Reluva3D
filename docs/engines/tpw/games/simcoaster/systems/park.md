@@ -301,9 +301,8 @@ played if it's in this world ([missions.md](missions.md)).
 [seconds] [yaw pitch distance]` draws a new park, its gates opened and
 its clock run on, as the other tools' shots open theirs;
 `reluva-tool tpw park-run <game folder> <world folder>` plays one
-headless: its briefing turned to the details and back, Proceed, path
-laid, the Park menu's Objectives chosen and the briefing proceeded
-from, the park opened from the Park menu, the camera moved by its keys and turned by the compass, the
+headless: its briefing turned to the details and back and closed, path
+laid, the Park menu's Objectives chosen and the briefing closed, the park opened from the Park menu, the camera moved by its keys and turned by the compass, the
 bulldozer chosen, the Attractions menu opened and closed, until a
 visitor has come in and paid (with `-shots`, the screen saved at the
 times given), with a

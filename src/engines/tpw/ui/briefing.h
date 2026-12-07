@@ -115,7 +115,8 @@ private:
 
 /**
  * Shows the briefing over the park until the player proceeds or closes
- * it, the park's clock stopped meanwhile; `backdrop` draws the park. With
+ * it, the park's clock stopped meanwhile; Proceed, once the objective's
+ * met, completes the mission (Park::proceedWithObjective); `backdrop` draws the park. With
  * `challenges`, it opens on the Challenges tab, as the Park menu's
  * Challenges does. The advisor, given, says the mission's line as it
  * shows, and others as its details and a challenge's are shown.

@@ -92,9 +92,16 @@ when its mission's objectives are reached.
 
 ### Doing a mission
 
-A mission without an obstacle to solve is done, checked daily, once each
-statistic is reached and the player has its rank, challenges and golden
-tickets. The president's letter for it (`OBJECTIVE_COMPLETE` by the
+A mission without an obstacle to solve is met once each statistic is
+reached and the player has its rank, challenges and golden tickets; it's
+done when the player presses Proceed in the Current Objective window,
+which until then is greyed *(confirmed)*. In the third recording,
+Operation Return! asks for a profit of § 50,000 and 4 golden tickets:
+Proceed is greyed at `ch016` 66:03 and blue and sparkling on 9 July 2006
+(71:18); pressed, the window closes, the golden tickets go from 17 to 13
+and no money is taken (71:26). So the tickets are given up as it's done
+*(confirmed)*. Whether the game reminds the player that an objective's
+met isn't seen. The president's letter for it (`OBJECTIVE_COMPLETE` by the
 mission's number, under "Objective Complete!", `TAG_SYSTEM` 168) shows;
 the object it opens goes; the world it opens is opened; and the next
 mission is the objective. If it's played in the same world, it begins
@@ -136,14 +143,16 @@ solution!" (`UITEXT` 81).
 `Park` reads every mission and keeps the campaign
 (`src/engines/tpw/park/missions.cpp`): `Park::load` takes the player's
 objective, the first mission not done; `mission()` is the one played
-here, `progress()` the objective, `proceedWithSolution()` sends the
+here, `progress()` the objective, `objectiveMet()` says it's waiting
+for Proceed and `proceedWithObjective()` does it, `proceedWithSolution()` sends the
 chosen staff to clear the obstacle and `clearing()` says they're at it. As the park closes, the objective, golden tickets and worlds
 opened go to the player's file ([players.md](players.md)). The obstacles are read with the attractions
 ([building.md](building.md#what-a-world-has)), and drawn by their models.
 `reluva-tool tpw park-shot`, `briefing-shot` and `window-shot` take
 `-mission <n>` to set a park up as the player's campaign stands at a
 mission. The unit tests (`tpw.unit.park`) play Operation Expand!,
-Plughole and Manager on a small world built in the test.
+Plughole and Manager on a small world built in the test, proceeding
+with each that's met and checking the golden tickets given up.
 
 ## Sources and checks
 
@@ -166,6 +175,8 @@ Plughole and Manager on a small world built in the test.
   [special-rides.md](special-rides.md)).
 - What an obstacle's shape and `AfterShape` mark. The park's land is in
   [land.md](land.md).
+- Whether a mission done by clearing its obstacle also waits for
+  Proceed: the third recording shows the clearing as a cutscene.
 - How long the staff work at an obstacle, and what the clearing shows
   (`Info.DestroyParticleEffect`, the obstacles' scripts); what clearing
   costs.

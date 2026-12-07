@@ -1071,7 +1071,8 @@ void testMissions(const std::filesystem::path &tmp) {
               "Obstacle.ResearchEffort 20\r\nObstacle.GoldenTickets 0\r\nObstacleStaff[0].Ability 10\r\n"
               "ObstacleStaff[0].StaffType 5\r\nObstacleStaff[0].Number 1\r\n");
     writeText(missions / "miss02.sam", "Info.Number 2\r\nCompletion.EndingTheme 1\r\nCompletion.ThemeOpened 1\r\n"
-                                       "Completion.ThemeNumber 2\r\nExitStatistic[0].Type 0\r\nPromotion.Number 2\r\n");
+                                       "Completion.ThemeNumber 2\r\nExitStatistic[0].Type 0\r\nPromotion.Number 2\r\n"
+                                       "Obstacle.GoldenTickets 2\r\n");
     writeText(missions / "miss03.sam", "Info.Number 3\r\nCompletion.EndingTheme 2\r\nExitStatistic[0].Type 8\r\n"
                                        "ExitStatistic[0].TargetValue 50\r\n");
     const std::filesystem::path world = data / "levels" / "science";
@@ -1125,9 +1126,15 @@ void testMissions(const std::filesystem::path &tmp) {
     CHECK(park.place(1700, 0, {}, false, {6, 1}, 0) == -1 && park.place(1703, 0, {}, false, {6, 5}, 0) == -1);
     CHECK(park.proceedWithSolution() == Park::Solution::kNoObstacle);
 
-    // The first visitor in, it's done: its letter, the gates gone, Plughole's begun.
-    for (int t = 0; t < 600 && park.mission().number == 0; ++t)
+    // The first visitor in, it's met, but waits for Proceed; then it's
+    // done: its letter, the gates gone, Plughole's begun.
+    CHECK(!park.objectiveMet() && !park.proceedWithObjective());
+    for (int t = 0; t < 600 && !park.objectiveMet(); ++t)
         advance(100);
+    advance(Park::kDayMillis);
+    CHECK(park.objectiveMet() && park.mission().number == 0);
+    CHECK(park.proceedWithObjective());
+    advance(0);
     CHECK(letter(0) && park.mission().number == 1 && park.progress() == 1);
     // The visitor counted as they came in, a child, what they paid kept.
     CHECK(park.totalVisitors() >= 1 && park.totalVisitors(0) == park.totalVisitors() && park.totalVisitors(1) == 0);
@@ -1187,12 +1194,14 @@ void testMissions(const std::filesystem::path &tmp) {
     advance(0);
     CHECK(park.objects()[0].id == 1704 && letter(1) && park.mission().number == 2);
 
-    // Manager's wants a promotion; given it, Polar Zone opens, and the
-    // next objective's there: none here.
+    // Manager's wants a promotion and two golden tickets; given them, and
+    // Proceed, the tickets are given up, Polar Zone opens, and the next
+    // objective's there: none here.
     advance(8000);
-    CHECK(park.mission().number == 2);
-    park.setPlayer(0, 2);
-    advance(8000);
+    CHECK(park.mission().number == 2 && !park.proceedWithObjective());
+    park.setPlayer(3, 2);
+    CHECK(park.mission().goldenTickets == 2 && park.proceedWithObjective() && park.goldenTickets() == 1);
+    advance(0);
     CHECK(letter(2) && park.progress() == 3 && park.mission().number == -1);
     CHECK(park.themesOpened() == std::vector<int>{2});
 
@@ -1328,7 +1337,7 @@ void testChallenges(const std::filesystem::path &tmp) {
     std::sort(won.begin(), won.end());
     CHECK((won == std::vector<int>{2, 14}) && park.challengesWonIn(1) == 2 && park.challengesWonIn(2) == 0);
     CHECK(park.rank() == 2);
-    CHECK(until([&] { return park.progress() == 1; }, 2));
+    CHECK(until([&] { return park.objectiveMet(); }, 2) && park.proceedWithObjective() && park.progress() == 1);
     CHECK(std::any_of(messages.begin(), messages.end(),
                       [](const Park::Message &m) { return m.title == 169 && m.rank == 2; }));
 
@@ -1585,10 +1594,12 @@ void testLand(const std::filesystem::path &tmp) {
     CHECK(park.owns({3, 5}) && !park.owns({4, 0}) && park.ground({5, 2}) == Park::Ground::kOutside);
     CHECK(park.place(1209, 0, {"*"}, false, {5, 2}, 0) == Park::kNotPlaced);
     CHECK(park.place(1209, 0, {"*"}, false, {1, 2}, 0) == -1);
-    // Its objective met the first day, the land beyond is the park's.
-    for (int t = 0; t < 3 && park.progress() == 0; ++t)
+    // Its objective met the first day and proceeded with, the land beyond
+    // is the park's.
+    for (int t = 0; t < 3 && !park.objectiveMet(); ++t)
         park.advance(Park::kDayMillis);
-    CHECK(park.progress() == 1 && park.owns({7, 5}) && park.ground({5, 2}) == Park::Ground::kOpen);
+    CHECK(park.proceedWithObjective() && park.progress() == 1 && park.owns({7, 5}) &&
+          park.ground({5, 2}) == Park::Ground::kOpen);
     // Its fence is the park's edge now, from by the entrance.
     CHECK(park.fence().size() == 4 && park.fence()[0].x == 0 && park.fence()[0].y == 0);
     CHECK(park.place(1209, 0, {"*"}, false, {5, 2}, 0) == -1);

@@ -367,22 +367,30 @@ void Park::clearObstacle(int id) {
     }
 }
 
-// Each day: a mission of objectives done once they're all reached, and
-// what else it asks: a rank, challenges won, golden tickets. One whose
-// obstacle wants a solution is done as the obstacle's cleared.
-void Park::missionDay() {
+// One whose obstacle wants a solution is done as the obstacle's cleared.
+bool Park::objectiveMet() const {
     const Mission &m = _mission;
     if (m.number < 0 || m.needsSolution())
-        return;
+        return false;
     // One asking nothing Reluva can count waits.
     if (m.objectives.empty() && m.promotion == 0 && m.challenges == 0)
-        return;
+        return false;
     for (const Mission::Objective &o : m.objectives)
         if (statisticValue(o.statistic) < o.target)
-            return;
-    if (_rank < m.promotion || challengesWonIn(m.challengesTheme) < m.challenges || _goldenTickets < m.goldenTickets)
-        return;
+            return false;
+    return _rank >= m.promotion && challengesWonIn(m.challengesTheme) >= m.challenges &&
+           _goldenTickets >= m.goldenTickets;
+}
+
+// The third recording's Operation Return!, met on 9 July 2006, waited for
+// Proceed, which took its 4 tickets of 17 and no money (ch016 71:18 to
+// 71:26).
+bool Park::proceedWithObjective() {
+    if (!objectiveMet())
+        return false;
+    _goldenTickets -= _mission.goldenTickets;
     completeMission();
+    return true;
 }
 
 // The president's letter (OBJECTIVE_COMPLETE.str, by the mission); what

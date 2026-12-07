@@ -927,7 +927,6 @@ void Park::newDay() {
     staffDay();
     researchDay();
     financeDay();
-    missionDay();
     clearingDay();
     trackDay();
     challengeDay();

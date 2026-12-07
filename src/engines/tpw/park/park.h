@@ -157,6 +157,18 @@ public:
     int rank() const { return _rank; }
     /** What a statistic stands at (Mission::Objective::statistic). */
     int statisticValue(int statistic) const;
+    /**
+     * Whether the mission's done but for the player's say: its objectives
+     * reached, its rank and challenges won, the golden tickets it asks
+     * for held. Never for one whose obstacle wants a solution.
+     */
+    bool objectiveMet() const;
+    /**
+     * The Current Objective window's Proceed (UITEXT 82): once the
+     * objective's met, its golden tickets given up and the mission done.
+     * @return false, nothing done, while it isn't met
+     */
+    bool proceedWithObjective();
     /** Whether the park may research: not in a mission with Info.NoResearch. */
     bool researchAllowed() const;
     /** Whether the mission's obstacle has been researched, and its staff are trained. */
@@ -1387,7 +1399,6 @@ private:
     void loadFinance(const SamFile &general, const SamFile *world);
     Error loadMissions(const SearchSet &files, int mission);
     void startMission(int number);
-    void missionDay();
     void completeMission();
     void researchedObstacle();
     void loadChallenges(const SearchSet &files, const SamFile &general, const SamFile *world);

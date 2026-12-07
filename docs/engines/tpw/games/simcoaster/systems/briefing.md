@@ -8,8 +8,12 @@ As a park opens, after the camera has flown in along the road, the game
 shows the mission's briefing over it: the "Current Objective" window,
 with the president's letter setting the objective, and, turned over,
 the objective's requirement and how far the park is with it ("Go to
-Details", "Go to Briefing"). "Proceed" or the red cross closes it, and
-the park's clock, stopped meanwhile, runs again. From 1:50 in the
+Details", "Go to Briefing"). The red cross closes it, and the park's
+clock, stopped meanwhile, runs again. "Proceed" is greyed until the
+objective's met; then it's blue and sparkling, and pressing it completes
+the mission ([missions.md](missions.md#doing-a-mission)) *(confirmed)*.
+Opened from the Park menu's Objectives, the third recording's clock runs
+behind it (`ch016` 66:03 to 66:13, 20 to 28 October 2005). From 1:50 in the
 recording, its first mission, Operation Expand! ([park.md](park.md)).
 
 ## How it works
@@ -49,7 +53,7 @@ of `ui.wad` ([ui-models.md](../formats/ui-models.md)):
 | The letter's plate | `!frame` | (310, 87), 296 × 262; its text from (318, 96), 11 pixels a line; the labels yellow |
 | The president's portrait | `mugshot`, the first (the front end's advisor, [front-end.md](front-end.md#the-portrait-and-the-button)) | (556, 92), 44 × 46 |
 | The bar | `b_updown`, where the model puts it: green arrows down (yellow under the pointer) to the details, up back | (318, 313), 284 × 32 |
-| Proceed | `!cbut` in greys | (392, 360), 135 × 23 |
+| Proceed | `!cbut` in greys; blue once the objective's met | (392, 360), 135 × 23 |
 | The red cross | `b_cancel` | (577, 356) |
 
 `objectim` has 17 pictures: the three worlds' gates (Arabian Nights',
@@ -62,12 +66,13 @@ the fence: the tenth. Which picture the other missions show isn't known.
 
 `Briefing` (`src/engines/tpw/ui/briefing.cpp`) draws the window as
 above; `showBriefing` shows it over the new park until it's closed (by
-Proceed, either cross, Esc or Enter), the park's clock stopped
-meanwhile. Its Challenges tab is [challenges.md](challenges.md)'s.
+either cross, Esc or Enter, or by Proceed once the objective's met,
+which completes it: `Park::proceedWithObjective`), the park's clock
+stopped meanwhile, from the Park menu too. Proceed doesn't sparkle. Its Challenges tab is [challenges.md](challenges.md)'s.
 `reluva-tool tpw briefing-shot <game folder> <world folder> <out.png>
 [player [-details | -challenges]] [-mission <n>]` draws it over a new park, the
 player's campaign at a mission, and prints its text;
-`park-run` turns it to the details and back and proceeds
+`park-run` turns it to the details and back and closes it
 ([park.md](park.md#in-reluva)).
 
 ## Sources and checks
@@ -85,3 +90,5 @@ player's campaign at a mission, and prints its text;
 - The Challenges tab: the park's challenges (`Challenges.sam`).
 - When the game shows the briefing again, and what the window's help
   button opens.
+- Whether the clock runs behind it as a park opens, as it does behind
+  the Park menu's Objectives; Proceed's sparkle.

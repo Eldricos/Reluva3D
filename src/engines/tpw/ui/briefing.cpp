@@ -389,10 +389,13 @@ void Briefing::draw(Surface &screen, const Park &park, const std::string &player
         }
     }
     drawBar(screen, view);
-    // A blue button in greys, as the recording has it.
-    drawUiMesh(screen, _button, 0, kProceed);
-    greyOut(screen, kProceed);
-    drawCentred(screen, _label, kProceed, kProceed.y + 7, _ui.text(kProceedText), kProceedColour);
+    // A blue button in greys until the objective's met, as the recordings
+    // have it; then blue (the third's ch016 71:18).
+    const bool met = park.objectiveMet();
+    drawUiMesh(screen, _button, met ? lit(Control::kProceed) : kPlainMesh, kProceed);
+    if (!met)
+        greyOut(screen, kProceed);
+    drawCentred(screen, _label, kProceed, kProceed.y + 7, _ui.text(kProceedText), met ? kWhite : kProceedColour);
     drawUiMesh(screen, _cancel, lit(Control::kCancel), kCancel);
 }
 
@@ -676,6 +679,9 @@ bool showBriefing(System &sys, const Briefing &briefing, Park &park, const std::
                         say(Advisor::kDetailsLine);
                     break;
                 case Briefing::Control::kProceed:
+                    if (park.proceedWithObjective())
+                        return true;
+                    break;
                 case Briefing::Control::kCancel:
                 case Briefing::Control::kClose:
                     return true;

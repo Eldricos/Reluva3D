@@ -289,7 +289,7 @@ int cmdBriefingShot(int argc, char **argv) {
 }
 
 // A new park played headless, by a clock that moves only as it waits:
-// its briefing turned to the details and back, then Proceed; the camera
+// its briefing turned to the details and back, then closed; the camera
 // moved by keys a second at a time (forward, a turn, out); Esc at 45 s,
 // a visitor having come; the screens shown, the date reached, the money
 // and visitors, with a checksum.
@@ -305,13 +305,14 @@ int cmdParkRun(int argc, char **argv) {
     if (!newPark(argv[2], argv[3], 0, files, park, screen, false))
         return 1;
     // What the run does, in order, each at its time: the briefing turned
-    // to the details and back and Proceed; the path tool chosen, a length
+    // to the details and back and closed by the red cross, Proceed doing
+    // nothing till the objective's met; the path tool chosen, a length
     // of four laid across the open land beside the path, another of three
     // on from it, then Esc dropping the next; Build Attraction chosen from
     // the Attractions menu, the second ride bought, turned and back,
     // placed right of the entrance's path, its queue laid down a cell,
     // along, up a cell and into the path; the Park menu opened and its Objectives
-    // chosen, the briefing shown again and Proceed, then its Open park,
+    // chosen, the briefing shown again and closed, then its Open park,
     // letting visitors in; Up held for a second,
     // E for the next, Page Down for the third, the compass's left turn for
     // the fourth; the bulldozer chosen; the Attractions menu opened and
@@ -347,7 +348,7 @@ int cmdParkRun(int argc, char **argv) {
     };
     click(500, centre(Briefing::placeOf(Briefing::Control::kTurn)));
     click(1000, centre(Briefing::placeOf(Briefing::Control::kTurn)));
-    click(1500, centre(Briefing::placeOf(Briefing::Control::kProceed)));
+    click(1500, centre(Briefing::placeOf(Briefing::Control::kCancel)));
     click(2000, centre(ParkHud::toolRect(ParkHud::Tool::kPath)));
     click(2200, onCell({end.x + 2, end.y + 5}));
     click(2400, onCell({end.x + 5, end.y + 5}));
@@ -369,7 +370,7 @@ int cmdParkRun(int argc, char **argv) {
     click(4800, onCell({end.x + 1, ride.y}));
     click(5000, centre(ParkHud::gizmoRect(ParkHud::Gizmo::kPark)));
     click(5500, centre(ParkHud::menuItemRect(ParkHud::Gizmo::kPark, 3)));
-    click(6000, centre(Briefing::placeOf(Briefing::Control::kProceed)));
+    click(6000, centre(Briefing::placeOf(Briefing::Control::kCancel)));
     click(6300, centre(ParkHud::gizmoRect(ParkHud::Gizmo::kPark)));
     click(6700, centre(ParkHud::menuItemRect(ParkHud::Gizmo::kPark, 5)));
     key(7000, 8000, reluva::key::kUp);
