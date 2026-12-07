@@ -254,11 +254,16 @@ measurement could be off, and why.
   the end's. In Reluva a Romulan getting up sets the series' first step
   going (a hidden Romulan let loose, the series shut for 20 seconds).
   *seen*
-- Mission 15's opening: no one's attacked after the beam-in, and a Borg
-  lies dead in the corridor (2:33 to 2:52 in the video). The "dying
-  borg" walks into the trigger hurting it while the opening pans, before
-  the team is there; in Reluva it now does, and dies about 7 seconds in.
-  *seen*
+- Mission 15's opening: no one's attacked after the beam-in. The "dying
+  borg" is seen as the view rests on its corridor: walking towards the
+  trigger that hurts it at 16 seconds on the clock, standing just short
+  of it from about 16 to 19.5, falling at 20, and its body beaming out
+  in green at 22 as the team beams in (2:26 to 2:34 in the video).
+  *seen*. In Reluva it walks straight in and dies at about 10 seconds,
+  while the view is elsewhere, so it's never seen; why the original's
+  is later, and stands, is open. Reluva's Borg in the alcove beside
+  that corridor walks out at 15 seconds; the original's is still in it
+  at 20.
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
