@@ -107,10 +107,14 @@ Error Session::run() {
             _target.bindingConfig->get(_target.target, "native_binding_sync") != "1" || !ctx.gameDir.empty() ||
             _target.gameId != "stvef" || ctx.savePath.empty())
             return;
+        auto report = [&](const std::string &message) {
+            _target.bindingConfig->setBindingSyncOutcome(_target.target, message);
+        };
         input::ConfigBindingAdapter launcher(*_target.bindingConfig, _target.target, PlayerInput::inputActions());
         std::set<std::string> invalid;
         const auto baseline = launcher.readBaseline(invalid);
         if (!invalid.empty()) {
+            report("Malformed synchronization baseline; inspect settings before retrying.");
             log::warning("Native binding synchronization: malformed baseline");
             return;
         }
@@ -173,31 +177,41 @@ Error Session::run() {
             Config next = *_target.bindingConfig;
             next.unset(_target.target, "native_binding_sync_request");
             if (next.save()) {
+                report("Could not save request consumption; synchronization was not attempted.");
                 log::warning("Cannot consume native binding synchronization request");
                 return;
             }
             *_target.bindingConfig = std::move(next);
         }
-        if (enrolled.empty())
+        if (enrolled.empty()) {
+            if (explicitNative || explicitLauncher)
+                report("No eligible native controls were found for the requested operation.");
             return;
+        }
         input::BindingSyncCoordinator coordinator;
         const auto result =
             coordinator.synchronize(enrolled, comparison, launcher, native, {}, explicitNative || explicitLauncher);
         if (result.status != input::BindingSyncStatus::kApplied) {
+            std::string message;
             switch (result.status) {
             case input::BindingSyncStatus::kBusy:
+                message = "Synchronization is already running.";
                 log::warning("Native binding synchronization is already running");
                 break;
             case input::BindingSyncStatus::kConflict:
+                message = "Conflicting controls; review bindings before choosing authority.";
                 log::warning("Native binding synchronization conflict: choose authority in the launcher");
                 break;
             case input::BindingSyncStatus::kRejected:
+                message = "Synchronization rejected; check unsupported or overlapping controls.";
                 log::warning("Native binding synchronization rejected: check unsupported or overlapping controls");
                 break;
             case input::BindingSyncStatus::kFailed:
+                message = "Synchronization failed; changes were not acknowledged.";
                 log::warning("Native binding synchronization failed: changes were not acknowledged");
                 break;
             case input::BindingSyncStatus::kRecoveryRequired:
+                message = "Recovery required; inspect both configurations before retrying.";
                 log::warning("Native binding synchronization requires recovery: inspect both configurations before retrying");
                 break;
             case input::BindingSyncStatus::kApplied:
@@ -207,7 +221,19 @@ Error Session::run() {
                 log::warning("Native binding conflict: %s", key.c_str());
             for (const auto &key : result.plan.unavailable)
                 log::warning("Native binding unavailable: %s", key.c_str());
+            for (const auto &key : result.plan.conflicts)
+                message += "\nConflict: " + key;
+            for (const auto &key : result.plan.unavailable)
+                message += "\nUnavailable: " + key;
+            report(message);
             return;
+        }
+        if (explicitNative || explicitLauncher || !result.plan.toNative.empty() || !result.plan.toLauncher.empty() ||
+            !result.plan.unavailable.empty()) {
+            std::string message = "Supported controls synchronized.";
+            for (const auto &key : result.plan.unavailable)
+                message += "\nUnavailable: " + key;
+            report(message);
         }
         ctx.actionSettings = _target.bindingConfig->settingsFor(_target.target);
         const auto acknowledged = launcher.readBaseline(invalid);
