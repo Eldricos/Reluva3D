@@ -3461,19 +3461,30 @@ void Launcher::drawInputBindings() {
                         const auto n = input::encodeBindings(review.native.at(key));
                         ImGui::TextWrapped("Launcher: %s | Native: %s", l.empty() ? "Unbound" : l.c_str(),
                                            n.empty() ? "Unbound" : n.c_str());
-                        if (ImGui::Button("Keep launcher"))
+                        if (ImGui::Button("Keep launcher")) {
                             review.choices[key] = input::BindingSyncAuthority::kLauncher;
+                            review.confirmed = false;
+                        }
                         ImGui::SameLine();
-                        if (ImGui::Button("Keep native"))
+                        if (ImGui::Button("Keep native")) {
                             review.choices[key] = input::BindingSyncAuthority::kNative;
+                            review.confirmed = false;
+                        }
                         if (const auto choice = review.choices.find(key); choice != review.choices.end())
                             ImGui::TextUnformatted(choice->second == input::BindingSyncAuthority::kLauncher
                                                        ? "Selected: launcher"
                                                        : "Selected: native");
                         ImGui::PopID();
                     }
-                    if (ImGui::Button("Clear conflict choices"))
+                    if (ImGui::Button("Clear conflict choices")) {
                         review.choices.clear();
+                        review.confirmed = false;
+                    }
+                    if (!conflicts.empty() && review.choices.size() == conflicts.size() &&
+                        ImGui::Button("Confirm resolution for next launch"))
+                        review.confirmed = true;
+                    if (review.confirmed)
+                        ImGui::TextUnformatted("Resolution queued for next base-game launch.");
                     ImGui::TextWrapped("Selections are temporary; save binding edits before selecting authority.");
                 }
             }
@@ -3485,6 +3496,7 @@ void Launcher::drawInputBindings() {
                     _config = previous;
                     _bindingError = err.message;
                 } else {
+                    _config.bindingConflictReviews.erase(_bindingsTarget);
                     _inputBindingsOpen = false;
                     cancelCapture();
                 }
@@ -3520,6 +3532,7 @@ void Launcher::drawInputBindings() {
             }
             if (enabled && ImGui::Button("Disable native synchronization")) {
                 const auto previous = _config;
+                _config.bindingConflictReviews.erase(_bindingsTarget);
                 _config.unset(_bindingsTarget, "native_binding_sync");
                 _config.unset(_bindingsTarget, "native_binding_sync_request");
                 if (Error err = _config.save()) {
