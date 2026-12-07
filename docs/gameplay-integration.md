@@ -1931,3 +1931,10 @@ save payload is present. Backup and export record initialization errors
 are propagated, and imports with no new targets avoid rewriting the active
 configuration. Regression cases cover a save root occupied by a regular
 file and duplicate-only imports with an unwritable configuration path.
+
+Launcher geometry helpers now choose conservative finite dimensions and a
+single-pane layout for nonfinite viewport or scale inputs. Invalid colour
+channels are treated as zero for contrast calculations. Regression tests
+cover NaN, positive and negative infinity, and invalid action row sizes.
+The preceding storage batch passed Windows and Linux tests; CI #2949
+reported only a formatting failure. Live visual and DPI checks remain open.

@@ -217,6 +217,20 @@ void testLibraryLayout(const fs::path &) {
     CHECK(layout::dialogExtent(300, std::numeric_limits<float>::quiet_NaN()) == 1);
     CHECK(layout::actionHeight(20, 20, 13) == 1);
     CHECK(layout::actionHeight(400, 20, 13) == 260);
+    for (float invalid : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(),
+                          -std::numeric_limits<float>::infinity()}) {
+        CHECK(layout::stackedLibraryHeight(invalid, 1) == 1);
+        CHECK(layout::stackedLibraryHeight(400, invalid) == 1);
+        CHECK(layout::narrow(invalid, 1));
+        CHECK(layout::narrow(800, invalid));
+        CHECK(layout::actionHeight(invalid, 20, 13) == 1);
+        CHECK(layout::actionHeight(400, invalid, 13) == 1);
+        CHECK(layout::actionHeight(400, 20, invalid) == 1);
+        const float malformed[] = {invalid, invalid, invalid};
+        CHECK(layout::contrast(malformed, white) == layout::contrast(black, white));
+    }
+    CHECK(layout::actionHeight(400, -20, 13) == 1);
+    CHECK(layout::actionHeight(400, 20, -13) == 1);
 }
 
 void testMetadata(const fs::path &) {
@@ -891,8 +905,7 @@ void testSettingsOnlyRestore(const fs::path &tmp) {
     const auto backup = tmp / "backup";
     fs::create_directory(backup);
     const auto record = backup / "backup.ini";
-    std::ofstream(record)
-        << "[backup]\nformat=reluva-game-backup-2\nengine=test\ngameid=testgame\nhas_saves=0\n[settings]\nvolume=10\n";
+    std::ofstream(record) << "[backup]\nformat=reluva-game-backup-2\nengine=test\ngameid=testgame\nhas_saves=0\n[settings]\nvolume=10\n";
     Config config;
     CHECK(!config.load(tmp / "settings.ini"));
     config.set("game", "engine", "test");

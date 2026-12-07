@@ -8,6 +8,8 @@
 namespace reluva::layout {
 /** Reserve room for both panels even at high interface scaling. */
 inline float stackedLibraryHeight(float height, float scale) {
+    if (!std::isfinite(height) || !std::isfinite(scale))
+        return 1.0f;
     const float available = std::max(1.0f, height);
     return std::min(available * 0.55f, std::max(80.0f * scale, available * 0.45f));
 }
@@ -15,7 +17,7 @@ inline float stackedLibraryHeight(float height, float scale) {
 /** Relative luminance of an sRGB colour. */
 inline float luminance(const float *rgb) {
     auto linear = [](float v) {
-        v = std::clamp(v, 0.0f, 1.0f);
+        v = std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 0.0f;
         return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f);
     };
     return 0.2126f * linear(rgb[0]) + 0.7152f * linear(rgb[1]) + 0.0722f * linear(rgb[2]);
@@ -35,7 +37,7 @@ inline float dialogExtent(float desired, float available) {
 
 /** Choose a single-pane layout when two usable panels cannot fit. */
 inline bool narrow(float width, float scale) {
-    return width < 580.0f * std::max(0.5f, scale);
+    return !std::isfinite(width) || !std::isfinite(scale) || width < 580.0f * std::max(0.5f, scale);
 }
 /** Keep grid column counts and tile dimensions within ImGui limits. */
 inline int gridColumns(float width, float scale) {
@@ -45,6 +47,9 @@ inline int gridColumns(float width, float scale) {
 }
 /** Keep a visible details region while allowing the actions to scroll. */
 inline float actionHeight(float height, float row, float desiredRows) {
+    if (!std::isfinite(height) || !std::isfinite(row) || !std::isfinite(desiredRows) || row <= 0 ||
+        desiredRows <= 0)
+        return 1.0f;
     return std::max(1.0f, std::min(desiredRows * row, height - std::max(3.0f * row, height * 0.25f)));
 }
 } // namespace reluva::layout
