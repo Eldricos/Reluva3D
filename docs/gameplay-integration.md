@@ -1825,3 +1825,7 @@ passes. In particular, automated mock IPC, synthetic input, save fixtures
 and diagnostic histories cannot replace live service, physical controller,
 native save or gameplay checks. Keep macOS deferred until a runner returns.
 Do not enable uncertified engine capabilities merely to close the register.
+
+Formatting recovery uses the existing isolated-branch temporary workflow,
+which runs the repository formatter, verifies the result and checks the diff
+before publishing a style-only commit. The ordinary CI gate remains unchanged.
