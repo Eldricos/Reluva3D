@@ -4,12 +4,14 @@
 #include "engines/idtech3/client/session.h"
 
 #include "audio/mixer.h"
+#include "common/events.h"
 #include "common/log.h"
 #include "common/settings.h"
 #include "common/zip.h"
 #include "engines/idtech3/client/menu_page.h"
 #include "engines/idtech3/client/play_page.h"
 #include "engines/idtech3/client/sp_play_page.h"
+#include "engines/idtech3/client/start_page.h"
 #include "engines/idtech3/filesystem.h"
 
 #include <cstdio>
@@ -29,8 +31,8 @@ GameInfo gameFor(const GameTarget &target) {
 
 } // namespace
 
-Session::Session(System &system, GameTarget target)
-    : _sys(system), _target(std::move(target)), _game(gameFor(_target)) {
+Session::Session(System &system, GameTarget target, ToolPages tools)
+    : _sys(system), _target(std::move(target)), _tools(std::move(tools)), _game(gameFor(_target)) {
 }
 
 Error Session::run() {
@@ -125,16 +127,6 @@ Error Session::run() {
     }
 }
 
-void Session::addPages(PageContext & /*ctx*/, Pages & /*pages*/, std::vector<StartPage::Choice> & /*choices*/) {
-}
-
-std::optional<size_t> Session::pageKey(const Event & /*ev*/, const Pages & /*pages*/, size_t /*page*/) {
-    return std::nullopt;
-}
-
-void Session::switched(size_t /*from*/, size_t /*to*/) {
-}
-
 // The game's files for a mod (or none), and their shader scripts.
 // Damaged archives or scripts don't stop the game; they're kept in
 // `warnings` (the viewer's Files page lists them) and logged, so they're
@@ -181,7 +173,15 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
         choices.push_back({"Single Player", "The story, from the game's own menus", pages[1]->name()});
     if (pages[2]->count() > 0)
         choices.push_back({_game.multiplayerName, "Multiplayer: bots, LAN and Internet servers", pages[2]->name()});
-    addPages(ctx, pages, choices);
+    const size_t firstTool = pages.size();
+    if (_tools)
+        _tools(ctx, pages);
+    for (size_t i = firstTool; i < pages.size(); ++i)
+        if (pages[i]->count() > 0) {
+            choices.push_back({"Developer tools", "The game's maps, models, textures and files (Ctrl+Tab between them)",
+                               pages[i]->name()});
+            break;
+        }
     if (choices.empty()) {
         const std::string folder = _target.path.string() + "/" + _game.baseDir;
         if (_files.list().empty())
@@ -197,6 +197,9 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
         if (!resume.empty() && pages[i]->name() == resume && pages[i]->count() > 0)
             page = i;
     pages[page]->activate();
+    // The tools are chosen on the Start page and left by going back to it;
+    // while they're chosen, Ctrl+Tab steps through every page.
+    bool inTools = false;
     // Leaving a 3D page: its renderer goes, the framebuffer comes back.
     auto switchTo = [&](size_t next) -> Error {
         const bool was3D = pages[page]->uses3D();
@@ -204,9 +207,9 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
         if (was3D)
             if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
                 return err;
-        const size_t from = page;
+        if (page == 0 || next == 0)
+            inTools = next >= firstTool;
         page = next;
-        switched(from, page);
         pages[page]->activate();
         return Error::success();
     };
@@ -233,8 +236,12 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
                     return err;
                 continue;
             }
-            if (const std::optional<size_t> next = pageKey(ev, pages, page)) {
-                if (Error err = switchTo(*next))
+            if (inTools && ev.type == EventType::kKeyDown && ev.key == key::kTab && (ev.mods & keymod::kCtrl)) {
+                size_t next = page;
+                do
+                    next = next + 1 < pages.size() ? next + 1 : 1;
+                while (pages[next]->count() == 0);
+                if (Error err = switchTo(next))
                     return err;
                 continue;
             }

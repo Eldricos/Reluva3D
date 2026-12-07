@@ -49,57 +49,22 @@ namespace {
 
 using namespace idtech3;
 
-class ViewerSession : public Session {
-public:
-    using Session::Session;
-
-protected:
-    void addPages(PageContext &ctx, Pages &pages, std::vector<StartPage::Choice> &choices) override {
-        _tools = false;
-        _firstTool = pages.size();
-        pages.push_back(std::make_unique<WorldViewer>(ctx));
-        pages.push_back(std::make_unique<ModelViewer>(ctx));
-        pages.push_back(std::make_unique<MapViewer>(ctx));
-        pages.push_back(std::make_unique<TextureViewer>(ctx));
-        pages.push_back(std::make_unique<TextViewer>(ctx));
-        pages.push_back(std::make_unique<VideoViewer>(ctx));
-        pages.push_back(std::make_unique<FileViewer>(ctx));
-        for (size_t i = _firstTool; i < pages.size(); ++i)
-            if (pages[i]->count() > 0) {
-                choices.push_back({"Developer tools",
-                                   "The game's maps, models, textures and files (Ctrl+Tab between them)",
-                                   pages[i]->name()});
-                break;
-            }
-    }
-
-    std::optional<size_t> pageKey(const Event &ev, const Pages &pages, size_t page) override {
-        if (!_tools || ev.type != EventType::kKeyDown || ev.key != key::kTab || !(ev.mods & keymod::kCtrl))
-            return std::nullopt;
-        size_t next = page;
-        do
-            next = next + 1 < pages.size() ? next + 1 : 1;
-        while (pages[next]->count() == 0);
-        return next;
-    }
-
-    // The tools are chosen on the Start page, and left by going back to it.
-    void switched(size_t from, size_t to) override {
-        if (from == 0 || to == 0)
-            _tools = to >= _firstTool;
-    }
-
-private:
-    size_t _firstTool = 0;
-    bool _tools = false; // the developer tools chosen: Ctrl+Tab steps through every page
-};
+void addToolPages(PageContext &ctx, Session::Pages &pages) {
+    pages.push_back(std::make_unique<WorldViewer>(ctx));
+    pages.push_back(std::make_unique<ModelViewer>(ctx));
+    pages.push_back(std::make_unique<MapViewer>(ctx));
+    pages.push_back(std::make_unique<TextureViewer>(ctx));
+    pages.push_back(std::make_unique<TextViewer>(ctx));
+    pages.push_back(std::make_unique<VideoViewer>(ctx));
+    pages.push_back(std::make_unique<FileViewer>(ctx));
+}
 
 class IdTech3MetaViewer : public MetaViewer {
 public:
     const char *engineId() const override { return "idtech3"; }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<ViewerSession>(system, target);
+        return std::make_unique<Session>(system, target, addToolPages);
     }
 };
 
