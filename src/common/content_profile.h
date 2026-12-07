@@ -506,6 +506,8 @@ public:
     const InstalledGroupReview *installedReview() const {
         return _installedReview ? &*_installedReview : nullptr;
     }
+    /** Reasons why enabled native alternatives (or base) are ineligible. */
+    const std::map<std::string, std::string> &nativeEligibilityFailures() const { return _nativeFailures; }
     /** Whether a native selection is authorized, including empty (base). */
     bool allowsNative(std::string_view id) const;
     /** Selected native mod ID, empty for the base game. */
@@ -531,6 +533,7 @@ private:
     std::vector<ModInfo> _availableNativeMods;
     std::vector<ModInfo> _mountedMods;
     std::string _nativeMod;
+    std::map<std::string, std::string> _nativeFailures;
 };
 
 /**

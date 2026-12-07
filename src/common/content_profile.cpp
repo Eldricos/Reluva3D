@@ -1873,8 +1873,6 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
         if (!validContentId(mod.id) || !byId.emplace(mod.id, &mod).second)
             return Error::fail("Invalid or duplicate mod ID: " + mod.id);
     }
-    bool nativeSelected = profile.nativeMod.empty();
-    std::vector<std::string> mounted;
     for (const auto &id : profile.enabledMods) {
         const auto it = byId.find(id);
         if (it == byId.end())
@@ -1883,32 +1881,48 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
         if (mod.kind != ContentKind::kNativeMod && mod.kind != ContentKind::kCommunityOverlay &&
             mod.kind != ContentKind::kCompatibilityPatch && mod.kind != ContentKind::kEnhancement)
             return Error::fail("Invalid community content kind: " + id);
-        if ((!mod.engine.empty() && mod.engine != engine) || (!mod.game.empty() && mod.game != game))
-            return Error::fail("Incompatible mod: " + id);
-        if (!mod.releases.empty() && std::find(mod.releases.begin(), mod.releases.end(),
-                                               fs::toLower(plan._effectiveRelease)) == mod.releases.end())
-            return Error::fail("Mod incompatible with effective release: " + id);
-        if (!mod.editions.empty() || !mod.languages.empty() || !mod.components.empty() || !mod.capabilities.empty())
-            return Error::fail("Mod requires structured compatibility authorization: " + id);
-        if (mod.registeredTranslation || !mod.versions.empty() || !mod.softConflicts.empty() || !mod.optional.empty() ||
-            !mod.before.empty() || !mod.after.empty())
-            return Error::fail("Mod requires registered group authorization: " + id);
         plan._enabledMods.push_back(mod);
-        if (mod.kind == ContentKind::kNativeMod) {
-            plan._availableNativeMods.push_back(mod);
-            if (id != profile.nativeMod)
-                continue;
-            nativeSelected = true;
-        }
-        mounted.push_back(id);
-        plan._mountedMods.push_back(mod);
     }
-    if (!nativeSelected)
-        return Error::fail("Selection is not an enabled native mod");
-    // Dependencies and conflicts apply to mounted content, not alternative
-    // native campaigns that are merely available for selection.
-    if (Error e = validateMods(modCatalog, mounted, engine, game))
+    const auto evaluate = [&](std::string_view native, std::vector<ModInfo> &group) -> Error {
+        std::vector<std::string> mounted;
+        bool found = native.empty();
+        for (const auto &mod : plan._enabledMods) {
+            if (mod.kind == ContentKind::kNativeMod) {
+                if (mod.id != native)
+                    continue;
+                found = true;
+            }
+            if ((!mod.engine.empty() && mod.engine != engine) || (!mod.game.empty() && mod.game != game))
+                return Error::fail("Incompatible mod: " + mod.id);
+            if (!mod.releases.empty() && std::find(mod.releases.begin(), mod.releases.end(),
+                                                   fs::toLower(plan._effectiveRelease)) == mod.releases.end())
+                return Error::fail("Mod incompatible with effective release: " + mod.id);
+            if (!mod.editions.empty() || !mod.languages.empty() || !mod.components.empty() || !mod.capabilities.empty())
+                return Error::fail("Mod requires structured compatibility authorization: " + mod.id);
+            if (mod.registeredTranslation || !mod.versions.empty() || !mod.softConflicts.empty() ||
+                !mod.optional.empty() || !mod.before.empty() || !mod.after.empty())
+                return Error::fail("Mod requires registered group authorization: " + mod.id);
+            mounted.push_back(mod.id);
+            group.push_back(mod);
+        }
+        if (!found)
+            return Error::fail("Selection is not an enabled native mod");
+        return validateMods(group, mounted, engine, game);
+    };
+    if (Error e = evaluate(profile.nativeMod, plan._mountedMods))
         return e;
+    std::vector<ModInfo> candidate;
+    if (Error e = evaluate("", candidate))
+        plan._nativeFailures.emplace("", e.message);
+    for (const auto &mod : plan._enabledMods) {
+        if (mod.kind != ContentKind::kNativeMod)
+            continue;
+        candidate.clear();
+        if (Error e = evaluate(mod.id, candidate))
+            plan._nativeFailures.emplace(mod.id, e.message);
+        else
+            plan._availableNativeMods.push_back(mod);
+    }
     plan._nativeMod = profile.nativeMod;
     out = std::move(plan);
     return Error::success();
@@ -1953,7 +1967,7 @@ bool ContentLaunchPlan::allowsNative(std::string_view id) const {
     if (!valid())
         return false;
     if (id.empty())
-        return true;
+        return !_nativeFailures.count("");
     return std::any_of(_availableNativeMods.begin(), _availableNativeMods.end(),
                        [id](const ModInfo &mod) { return mod.id == id; });
 }

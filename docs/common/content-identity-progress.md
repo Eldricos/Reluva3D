@@ -3103,3 +3103,13 @@ restart refuses registered plans. Tests cover retained evidence, translated
 catalog refusal and frozen selection preservation. The marker is a guard
 against accidental API misuse, not a sealed type or hostile caller boundary.
 Independent native eligibility and fresh adapter integrity checks remain.
+
+### R3.5 independent legacy native eligibility
+
+Legacy resolution now evaluates base and each enabled native alternative
+against only its simultaneous overlay group. Ineligible inactive alternatives
+remain enabled but are excluded from available native choices, with diagnostic
+reasons. Base eligibility is no longer unconditional. Selected group failure
+preserves the previous plan. Tests cover incompatible inactive native and
+native-dependent overlay preventing base or another native selection.
+Registered native review and bounded candidate evaluation remain pending.
