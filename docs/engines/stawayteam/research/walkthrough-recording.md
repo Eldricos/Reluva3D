@@ -235,6 +235,12 @@ measurement could be off, and why.
   shows no carpets in the footage; Reluva had drawn two, the mine
   scanners, over the paving that hides them
   ([maps.md](../systems/maps.md#the-drawing-order)). *seen*
+- Mission 14's antimatter charges: each pod's `Item use` walks the
+  officer to its "antimatter placement" polygon, beside the pod (Vin
+  Asunder by pod 2 at 3:31 on the footage's clock), and the charge is
+  put down there. Reluva had walked him to the map's corner, the
+  polygon having no place of its own
+  ([maps.md](../systems/maps.md)). *seen*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

@@ -783,6 +783,13 @@ bool MapScreen::runProcess(size_t officer, float seconds) {
             float x = 0.0f;
             float y = 0.0f;
             placeOf(places.front(), x, y);
+            // A CGoToAI heads for the part's middle, a polygon's its
+            // corners' box: it has no place of its own (0x4d83e7).
+            if (kind == "CGoToAI" && _enemyOfPart.find(places.front()) == _enemyOfPart.end()) {
+                const auto middle = partMiddle(places.front());
+                x = middle.first;
+                y = middle.second;
+            }
             int dx = 0;
             int dy = 0;
             readPoint(step, "Offset", dx, dy);

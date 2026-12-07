@@ -750,6 +750,12 @@ void MapScreen::maybeRetreat(Enemy &e) {
             float x = 0.0f;
             float y = 0.0f;
             placeOf(places.front(), x, y);
+            // As an officer's CGoToAI: a polygon's middle (0x4d83e7).
+            if (_enemyOfPart.find(places.front()) == _enemyOfPart.end()) {
+                const auto middle = partMiddle(places.front());
+                x = middle.first;
+                y = middle.second;
+            }
             e.route = route(e, x, y);
         }
     }

@@ -972,7 +972,10 @@ the Tricorder 80, `Use` with nothing chosen 69, `Item use` with Computer
 Systems 54, `Medical Scan`...), `Required Selected Item`, `Required Item
 In Inventory`, its cursors, `Default Use Sound`, and its `Process
 Activity`, the officer's AIs one after another: `CGoToAI` to its
-`Destination` (`$trigger` the part), `CGotoRadiusAI` within its `Radius`,
+`Destination` (`$trigger` the part) and `Offset`, the point the program
+takes for the part's place (`0x4d83e7`, `0x4fd4d0`): a polygon's its
+corners' box's middle, as Mission 14's "antimatter placement" spots
+have no place of their own, `CGotoRadiusAI` within its `Radius`,
 `CGotoTargetsAI` to its `Target` ("leave #1-4#"), and `CActionAI` with
 its `Action`, most often a `CTricorderDialogAction` (89), whose line
 shows on the tricorder's panel. A `CGotoRadiusAndGiveItemAI` goes within

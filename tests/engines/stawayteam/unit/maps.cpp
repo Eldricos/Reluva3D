@@ -4563,6 +4563,48 @@ void testPolygonProcesses() {
     CHECK(screen.partState(5).active);
 }
 
+void testGoingToAPolygon() {
+    // A console's Use walks Ann to a polygon, which has no place of its own:
+    // she goes to its corners' box's middle (600, 300), and its Done action
+    // lights the lamp there.
+    const auto bytesOf = [](const std::string &s) { return std::vector<uint8_t>(s.begin(), s.end()); };
+    const std::string zax =
+        "CLayerSaveData\n{\nWidth=2000\nHeight=2000\nView Position=400.000000,300.000000\nTree List=CSortList2D\n{\n"
+        "Level Part=CRenderablePolygon\n{\nVisible=1\nActive=1\nCollideable=0\nActivity=Array\n{\nItem Count=1\n"
+        "Activity=CProcessListAI\n{\nProcess=Array\n{\nItem Count=1\nProcess=CProcess\n{\nProcess Type=Use\n"
+        "Required Selected Item=!None\nRequired Item In Inventory=!None\nProcess Activity=Array\n{\nItem Count=1\n"
+        "Process Activity=CGoToAI\n{\nDestination=Spot\nDone action=CActivateAction\n{\nTarget Name=Lamp\n}\n}\n"
+        "}\n}\n}\n}\n}\nPolygon=380, 280, 420, 280, 420, 320, 380, 320, 380, 280\n}\n"
+        "Level Part=CFreeRangePoly\n{\nName=Spot\nVisible=1\nActive=1\n"
+        "Polygon=580, 280, 620, 280, 620, 320, 580, 320, 580, 280\n}\n"
+        "Level Part=CEntityBase\n{\nName=Lamp\nVisible=1\nActive=0\n}\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=300\nPosition Y=300\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = bytesOf(zax);
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    MapScreen screen(data, rules, map, options, 0, {ann});
+    const MapScreen::Officer &a = screen.officers()[0];
+    uint64_t now = 0;
+    const auto run = [&](uint64_t until) {
+        while (now < until)
+            screen.update(now += 50);
+    };
+    run(1000);
+    screen.apply(Command::choose(0));
+    CHECK(screen.apply(Command::actionClick(400.0f, 300.0f)));
+    run(now + 8000);
+    CHECK(screen.partState(2).active);
+    CHECK(std::hypot(a.x - 600.0f, a.y - 300.0f) <= 30.0f);
+}
+
 void testStandingInTheWay() {
     // Ann sent east along waypoints at 300, 400 and 500, Bo standing 8
     // pixels from the middle one. With a way round by (400, 360) she takes
