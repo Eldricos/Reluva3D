@@ -481,6 +481,20 @@ Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const Offici
                                  const std::vector<RegisteredModObservation> &observations,
                                  const ContentProfile &profile, const InstalledGroupReview &accepted);
 
+/** Independent candidate reviews; empty key represents the base game.
+ * Descriptive only: each successful review still requires explicit acceptance.
+ */
+struct InstalledNativeCandidates {
+    std::map<std::string, InstalledGroupReview> reviews;
+    std::map<std::string, std::string> failures;
+};
+
+Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                       const OfficialConfigurationProposal &official,
+                                       const EffectiveGameCompatibility &effective,
+                                       const std::vector<RegisteredModObservation> &observations,
+                                       const ContentProfile &profile, InstalledNativeCandidates &out);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:

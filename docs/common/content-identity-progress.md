@@ -3113,3 +3113,13 @@ reasons. Base eligibility is no longer unconditional. Selected group failure
 preserves the previous plan. Tests cover incompatible inactive native and
 native-dependent overlay preventing base or another native selection.
 Registered native review and bounded candidate evaluation remain pending.
+
+### R3.5 registered native candidate review
+
+Added independent descriptive review of base and enabled native candidates,
+filtering other native alternatives before package selection and compatibility
+review. Hard failures are separated from reviewable candidates; proposed
+orders and warnings still require explicit acceptance. Candidate count and
+aggregate selected-group size are bounded. Tests exercise base-only review
+and a native dependency that blocks base but permits its native group.
+Frozen multi-candidate authorization and switching remain pending.

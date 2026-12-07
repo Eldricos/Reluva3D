@@ -1853,6 +1853,55 @@ Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const Offici
                                        accepted.group);
 }
 
+Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                       const OfficialConfigurationProposal &official,
+                                       const EffectiveGameCompatibility &effective,
+                                       const std::vector<RegisteredModObservation> &observations,
+                                       const ContentProfile &profile, InstalledNativeCandidates &out) {
+    if (Error e = validateOfficialConfigurationChoice(graph, current, official, profile))
+        return e;
+    if (effective.release != official.configuration.release)
+        return Error::fail("Effective game differs from official proposal");
+    std::map<std::string, const RegisteredModObservation *> byId;
+    for (const auto &row : observations)
+        if (!byId.emplace(row.record.id, &row).second)
+            return Error::fail("Duplicate registered observation");
+    std::vector<std::string> natives;
+    for (const auto &id : profile.enabledMods) {
+        const auto it = byId.find(id);
+        if (it == byId.end())
+            return Error::fail("Missing enabled registered observation: " + id);
+        if (it->second->observed.kind == ContentKind::kNativeMod)
+            natives.push_back(id);
+    }
+    if (natives.size() > 256 ||
+        (natives.size() + 1) * profile.enabledMods.size() > 100000)
+        return Error::fail("Native candidate review budget exceeded");
+    InstalledNativeCandidates next;
+    const auto evaluate = [&](const std::string &native) {
+        std::vector<std::string> selected;
+        for (const auto &id : profile.enabledMods)
+            if (byId.at(id)->observed.kind != ContentKind::kNativeMod || id == native)
+                selected.push_back(id);
+        InstalledGroupReview review;
+        if (Error e = prepareInstalledGroupReview(graph, current, official, effective, observations, selected, review)) {
+            next.failures.emplace(native, e.message);
+            return;
+        }
+        if (Error e = acceptRegisteredGroupReview(effective, observations, selected, review.group.proposedOrder,
+                                                  review.group)) {
+            next.failures.emplace(native, e.message);
+            return;
+        }
+        next.reviews.emplace(native, std::move(review));
+    };
+    evaluate("");
+    for (const auto &native : natives)
+        evaluate(native);
+    out = std::move(next);
+    return Error::success();
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {

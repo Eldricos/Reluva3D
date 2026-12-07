@@ -280,6 +280,18 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     ContentProfile profile;
     profile.enabledMods = {copyId, patchId};
     CHECK(!acceptInstalledGroupReview(graph, evidence, effective, rows, profile, installed));
+    InstalledNativeCandidates candidates;
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, rows, profile, candidates));
+    CHECK(candidates.reviews.count("") == 1);
+    CHECK(candidates.failures.empty());
+    auto nativeRows = rows;
+    for (auto &row : nativeRows)
+        if (row.record.id == copyId)
+            row.observed.kind = ContentKind::kNativeMod;
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, nativeRows, profile, candidates));
+    CHECK(candidates.failures.count("") == 1);
+    CHECK(candidates.reviews.count(copyId) == 1);
+    CHECK(candidates.reviews.count("") == 0);
     ContentLaunchPlan launch;
     CHECK(!resolveInstalledContent(graph, evidence, effective, rows, profile, installed, launch));
     CHECK(launch.valid());
