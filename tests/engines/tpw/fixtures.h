@@ -70,7 +70,7 @@ struct SavedPerson {
 template<typename Fill>
 inline Bytes makeSavedPark(Fill cell, const std::vector<SavedObject> &objects = {},
                            const std::vector<SavedPerson> &people = {}, int32_t cash = -1, int64_t builtMs = -1,
-                           int64_t hiredMs = -1) {
+                           int64_t hiredMs = -1, int32_t clock = -1) {
     Bytes state(40, 0xcd);
     for (int y = 0; y < 128; ++y)
         for (int x = 0; x < 128; ++x) {
@@ -122,6 +122,7 @@ inline Bytes makeSavedPark(Fill cell, const std::vector<SavedObject> &objects = 
         const size_t at = state.size();
         state.insert(state.end(), tag.begin(), tag.end());
         state.resize(at + 0x134, 0);
+        put32(state, at + 0x10, 25);
         put32(state, at + 0x14, uint32_t(cash));
     }
     if (builtMs >= 0) {
@@ -136,6 +137,13 @@ inline Bytes makeSavedPark(Fill cell, const std::vector<SavedObject> &objects = 
                 put32(state, at + size_t(offset), uint32_t(filetime));
                 put32(state, at + size_t(offset) + 4, uint32_t(filetime >> 32));
             }
+    }
+    if (clock >= 0) {
+        const Bytes tag = toBytes("CSPSLCTP");
+        const size_t at = state.size();
+        state.insert(state.end(), tag.begin(), tag.end());
+        state.resize(at + 0x18, 0);
+        put32(state, at + 0x14, uint32_t(clock));
     }
 
     Bytes stream{0x78, 0x9c};

@@ -54,8 +54,9 @@ constexpr PersonTag kPersonTags[] = {
     {"LDMTDRAG", SavedPark::Role::kGardener}};
 constexpr size_t kPersonName = 0x1A4;
 constexpr size_t kNameChars = 32;
-// The bank's record, and its money after the tags.
+// The bank's record, and its admission fee and money after the tags.
 constexpr char kBankTag[] = "LDMTKNAB";
+constexpr size_t kBankAdmission = 0x10;
 constexpr size_t kBankCash = 0x14;
 // The park's record, and when it last built and hired in it, each a
 // Windows FILETIME, 100 ns since 1601, the game's own dates beginning at
@@ -65,6 +66,13 @@ constexpr size_t kParkBuilt = 0x12B29;
 constexpr size_t kParkHired = 0x12B31;
 constexpr int64_t kFiletime2000 = 125911584000000000;
 constexpr int64_t kFiletimePerMs = 10000;
+// The particle effects' section ("SPSC", "PTCL" backwards) keeps the
+// park's clock: 184 ticks a day, 597 on a new park's first day; the start
+// fits every screenshot's date from 587 to 591.
+constexpr char kClockTag[] = "CSPSLCTP";
+constexpr size_t kClockAt = 0x14;
+constexpr int32_t kClockStart = 589;
+constexpr int32_t kTicksPerDay = 184;
 constexpr uint8_t kPlainCell = 3;
 constexpr uint8_t kCellWithEntry = 7;
 // The first tagged section after the grid ("CTAE" backwards), its size
@@ -191,8 +199,10 @@ Error SavedPark::parse(const std::vector<uint8_t> &data) {
     }
 
     const auto bank = std::search(after, _state.end(), kBankTag, kBankTag + std::strlen(kBankTag));
-    if (bank != _state.end() && size_t(_state.end() - bank) >= kBankCash + 4)
+    if (bank != _state.end() && size_t(_state.end() - bank) >= kBankCash + 4) {
+        _admission = int32_t(le32(_state, size_t(bank - _state.begin()) + kBankAdmission));
         _cash = int32_t(le32(_state, size_t(bank - _state.begin()) + kBankCash));
+    }
     const auto park = std::search(after, _state.end(), kParkTag, kParkTag + std::strlen(kParkTag));
     const auto time = [&](size_t offset) -> std::optional<int64_t> {
         if (park == _state.end() || size_t(_state.end() - park) < offset + 8)
@@ -205,6 +215,11 @@ Error SavedPark::parse(const std::vector<uint8_t> &data) {
     };
     _lastBuilt = time(kParkBuilt);
     _lastHired = time(kParkHired);
+    const auto clock = std::search(after, _state.end(), kClockTag, kClockTag + std::strlen(kClockTag));
+    if (clock != _state.end() && size_t(_state.end() - clock) >= kClockAt + 4) {
+        const auto ticks = int32_t(le32(_state, size_t(clock - _state.begin()) + kClockAt));
+        _day = std::max(0, (ticks - kClockStart) / kTicksPerDay);
+    }
     return Error::success();
 }
 

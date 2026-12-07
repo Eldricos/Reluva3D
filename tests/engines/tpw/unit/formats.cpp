@@ -537,7 +537,7 @@ void testSavedPark() {
          {"LDMTHCEM", 0x2e80, 0x1960, "Austin Ellis"},
          {"LDMTRAUG", 0x3000, 0x1500, "John Miles"},
          {"LDMTESER", 0x2380, 0x1fe0, "Colin Robinson"}},
-        48785, (4 * 24 + 12) * 3600000LL + 20 * 60000, (43 * 24 + 21) * 3600000LL);
+        48785, (4 * 24 + 12) * 3600000LL + 20 * 60000, (43 * 24 + 21) * 3600000LL, 17493);
     SavedPark saved;
     CHECK(!saved.parse(data));
     CHECK(saved.version() == "Test_1" && !saved.state().empty());
@@ -556,7 +556,8 @@ void testSavedPark() {
     CHECK(people.size() == 5 && people[2].role == Role::kMechanic && people[2].x == 46.5f && people[2].y == 25.375f);
     CHECK(people.size() == 5 && people[3].role == Role::kGuard && people[3].name == "John Miles");
     CHECK(people.size() == 5 && people[4].role == Role::kScientist && people[4].name == "Colin Robinson");
-    CHECK(saved.cash() == 48785);
+    CHECK(saved.cash() == 48785 && saved.admission() == 25);
+    CHECK(saved.day() == 91); // 1 April, as the save that clock came from shows
     CHECK(saved.lastBuilt() == (4 * 24 + 12) * 3600000LL + 20 * 60000); // 5 January, 12:20
     CHECK(saved.lastHired() == (43 * 24 + 21) * 3600000LL);             // 13 February, 21:00
     CHECK(saved.parse(Bytes(data.begin(), data.end() - 2000)));

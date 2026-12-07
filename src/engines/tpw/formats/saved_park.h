@@ -105,6 +105,10 @@ public:
     std::optional<int64_t> lastHired() const { return _lastHired; }
     /** The park's money, as the bank has it; none without the bank's record. */
     std::optional<int32_t> cash() const { return _cash; }
+    /** The admission fee, likewise. */
+    std::optional<int32_t> admission() const { return _admission; }
+    /** The park's date, in days since 1 January 2000; none without the clock's record. */
+    std::optional<int32_t> day() const { return _day; }
 
 private:
     std::string _version;
@@ -113,6 +117,8 @@ private:
     std::vector<Object> _objects;
     std::vector<Person> _people;
     std::optional<int32_t> _cash;
+    std::optional<int32_t> _admission;
+    std::optional<int32_t> _day;
     std::optional<int64_t> _lastBuilt;
     std::optional<int64_t> _lastHired;
 };

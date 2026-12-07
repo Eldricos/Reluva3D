@@ -577,15 +577,20 @@ int cmdTpwsCheck(int argc, char **argv) {
                 name.c_str(), saved.version().c_str(), saved.state().size(), kSide * kSide, kinds[3], kinds[7], path,
                 tilesAgree, tiles, queues, agree, pieces, saved.objects().size(), placed, world.c_str(),
                 md5.hexDigest().c_str());
+    static const char *const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     if (saved.cash())
-        std::printf("cash %d, %zu visitors, %zu staff\n", *saved.cash(), visitors, saved.people().size() - visitors);
+        std::printf("cash %d, admission %d, %zu visitors, %zu staff\n", *saved.cash(), saved.admission().value_or(0),
+                    visitors, saved.people().size() - visitors);
+    if (saved.day()) {
+        const reluva::tpw::Park::Date date = reluva::tpw::Park::dateOf(uint32_t(*saved.day()));
+        std::printf("date %d %s %d\n", date.day, kMonths[date.month], date.year);
+    }
     for (auto [what, when] : {std::pair{"last built", saved.lastBuilt()}, std::pair{"last hired", saved.lastHired()}}) {
         if (!when)
             continue;
         constexpr int64_t kMinuteMs = 60000;
         constexpr int64_t kDayMs = 24 * 60 * kMinuteMs;
-        static const char *const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
         const reluva::tpw::Park::Date date = reluva::tpw::Park::dateOf(uint32_t(*when / kDayMs));
         const int64_t minutes = *when % kDayMs / kMinuteMs;
         std::printf("%s %d %s %d, %02d:%02d\n", what, date.day, kMonths[date.month], date.year, int(minutes / 60),
