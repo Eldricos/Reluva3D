@@ -89,7 +89,25 @@ public:
         return true;
     }
 
+    /** Queue an explicitly confirmed whole-store authority for this process only. */
+    void queueBindingAuthority(const std::string &target, const std::string &authority) {
+        if (authority == "native" || authority == "launcher")
+            _bindingAuthorities[target] = authority;
+    }
+    /** Inspect the pending authority without consuming it. */
+    std::string bindingAuthority(const std::string &target) const {
+        const auto it = _bindingAuthorities.find(target);
+        return it == _bindingAuthorities.end() ? std::string() : it->second;
+    }
+    /** Consume or cancel the pending authority. */
+    std::string takeBindingAuthority(const std::string &target) {
+        const auto authority = bindingAuthority(target);
+        _bindingAuthorities.erase(target);
+        return authority;
+    }
+
 private:
+    std::map<std::string, std::string> _bindingAuthorities;
     std::map<std::string, std::string> _bindingSyncOutcomes;
     std::filesystem::path _path;
     mutable bool _fileExists = false;
