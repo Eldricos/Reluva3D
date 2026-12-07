@@ -47,8 +47,7 @@ inline int gridColumns(float width, float scale) {
 }
 /** Keep a visible details region while allowing the actions to scroll. */
 inline float actionHeight(float height, float row, float desiredRows) {
-    if (!std::isfinite(height) || !std::isfinite(row) || !std::isfinite(desiredRows) || row <= 0 ||
-        desiredRows <= 0)
+    if (!std::isfinite(height) || !std::isfinite(row) || !std::isfinite(desiredRows) || row <= 0 || desiredRows <= 0)
         return 1.0f;
     return std::max(1.0f, std::min(desiredRows * row, height - std::max(3.0f * row, height * 0.25f)));
 }

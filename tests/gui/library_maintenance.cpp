@@ -586,8 +586,8 @@ void testReleaseResponses() {
     for (const auto *body :
          {R"({"assets":[{"tag_name":"9.9"}]})", R"({"tag_name":"1.2","tag_name":"1.3"})", R"({"tag_name":3})",
           R"({"tag_name":"1.2",})", R"({"tag_name":"1.2"} trailing)", R"({"tag_name":"1.2","bad":[true,]})",
-          R"({"tag_name":null})", R"({"tag_name":[]})", R"({"tag_name":{}})",
-          R"({"tag_name":"1.2","bad":- 1})", R"({"tag_name":"1.2","bad":01})"}) {
+          R"({"tag_name":null})", R"({"tag_name":[]})", R"({"tag_name":{}})", R"({"tag_name":"1.2","bad":- 1})",
+          R"({"tag_name":"1.2","bad":01})"}) {
         available = true;
         CHECK(desktop::compareReleaseResponse("1.0", body, available) ==
               "Invalid release response; see the releases page.");
@@ -905,7 +905,8 @@ void testSettingsOnlyRestore(const fs::path &tmp) {
     const auto backup = tmp / "backup";
     fs::create_directory(backup);
     const auto record = backup / "backup.ini";
-    std::ofstream(record) << "[backup]\nformat=reluva-game-backup-2\nengine=test\ngameid=testgame\nhas_saves=0\n[settings]\nvolume=10\n";
+    std::ofstream(record)
+        << "[backup]\nformat=reluva-game-backup-2\nengine=test\ngameid=testgame\nhas_saves=0\n[settings]\nvolume=10\n";
     Config config;
     CHECK(!config.load(tmp / "settings.ini"));
     config.set("game", "engine", "test");
