@@ -2407,7 +2407,12 @@ cache identities remain outside this checkpoint. Full engine adapter
 acceptance must enforce disabled-content exclusion across all access
 paths, including derived artifacts.
 
-Normal CI on this checkpoint and explicit owner acceptance remain
+Normal CI 3129 and 3134 passed Windows and Linux builds/tests, all
+standalone engine jobs, documentation, engine list and template checks.
+Both failed only the formatting check on their pre-format revisions.
+RMS formatting run 14 passed the repository-wide clang-format 18
+check and layout-only verification, publishing d122f94. Normal CI
+on the corrected checkpoint and explicit owner acceptance remain
 required before R4 is closed. Existing macOS and commit-history check
 deferrals are not new evidence of coverage. R5 is not started here;
 Phase 2 remains gated on completion of Phase 1.
