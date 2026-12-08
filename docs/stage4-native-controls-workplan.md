@@ -555,3 +555,12 @@ Test overlapping owners, repeated commands, unrelated releases and independent
 buttons. Existing press snapshots supply release ownership. Menu transitions,
 player replacement and gameplay action translation still need review; no
 synchronization capability enabled. Compilation and formatting pending.
+
+### Batch C12: release before context routing
+
+Route native mouse, digit, function and Escape releases before shared key
+reservation or current menu/window routing. A native press can change its
+own context; unmatched releases are harmless because pressKey uses snapshots.
+Keep console mouse release delivery and native menu press precedence intact.
+No new gameplay action mappings. C11 CI 48000012718 queued at inspection;
+compilation, formatting and retail transition regression remain pending.

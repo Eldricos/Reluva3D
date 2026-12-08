@@ -1218,6 +1218,22 @@ void LevelView::handleEvent(const Event &ev) {
         return;
     if (!_renderer || _names.empty())
         return;
+    // Release native press snapshots before routing to the current context.
+    // A menu command may have closed the menu on its own press.
+    if (_play && ev.type == EventType::kMouseUp) {
+        if (ev.button == MouseButton::kLeft)
+            _play->pressKey("LeftMouse", false);
+        else if (ev.button == MouseButton::kRight)
+            _play->pressKey("RightMouse", false);
+    }
+    if (_play && ev.type == EventType::kKeyUp) {
+        if (ev.key >= key::kF1 && ev.key < key::kF1 + 12)
+            _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1), false);
+        else if (ev.key >= '0' && ev.key <= '9')
+            _play->pressKey(std::string(1, char(ev.key)), false);
+        else if (ev.key == key::kEscape)
+            _play->pressKey("Escape", false);
+    }
     // Observe physical input even outside gameplay, but never dispatch
     // mapped actions in menus, during cutscenes or in the free camera.
     if (_inputConfigured) {
@@ -1307,14 +1323,6 @@ void LevelView::handleEvent(const Event &ev) {
         }
     };
     if (ev.type == EventType::kKeyUp) {
-        if (_play && !_freeCam) {
-            if (ev.key >= key::kF1 && ev.key < key::kF1 + 12)
-                _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1), false);
-            else if (ev.key >= '0' && ev.key <= '9')
-                _play->pressKey(std::string(1, char(ev.key)), false);
-            else if (ev.key == key::kEscape)
-                _play->pressKey("Escape", false);
-        }
         hold(ev.key, false);
     } else if (ev.type == EventType::kKeyDown) {
         if (_play && !ev.repeat && ev.key == 'v' && viewerKeys()) { // the camera let loose, or back to the game's
@@ -1424,8 +1432,8 @@ void LevelView::handleEvent(const Event &ev) {
         // Fire selects, RightMouse AltFire steps the choice), not a drag.
         const bool left = ev.button == MouseButton::kLeft;
         const bool down = ev.type == EventType::kMouseDown;
-        if (!_play->consoleKey(left ? 1 : 2, down))
-            _play->pressKey(left ? "LeftMouse" : "RightMouse", down);
+        if (!_play->consoleKey(left ? 1 : 2, down) && down)
+            _play->pressKey(left ? "LeftMouse" : "RightMouse");
     } else if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
         _dragging = !gameplayInputActive() || !_gameInput.reservesMouse("mouse:left");
         _lastX = ev.mouseX;
