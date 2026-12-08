@@ -105,6 +105,7 @@ public:
     Error fingerprint(std::string_view context, std::string &out) const;
 
 private:
+    friend class ContentCopyIndex;
     struct IndexedLayer {
         ContentLayer content;
         std::map<std::string, std::string> names;

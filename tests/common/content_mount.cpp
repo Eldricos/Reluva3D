@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_mount.h"
+#include "common/content_copy.h"
 #include "common/content_write.h"
 
 #include "common/mod_directory_archive.h"
@@ -604,6 +605,58 @@ void testWritableVisibility(const std::filesystem::path &tmp) {
     CHECK(!readContentFile(base / "asset", 4, out) && out == test::toBytes("base"));
 }
 
+void testCopyProvenance(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto mods = tmp / "mods";
+    const auto overlay = mods / "overlay";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(overlay);
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(base / "independent") << "base-only";
+    std::ofstream(overlay / "asset") << "mod";
+    std::vector<ModInfo> catalog;
+    CHECK(!discoverMods(mods, catalog));
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({{"folder.overlay"}, {}, {}}, {}, catalog, "1", "test", "game", plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    ContentCopyIndex copies;
+    const ContentCopyScope scope{std::string(32, 'a'), std::string(32, 'b'), std::string(32, 'c')};
+    CHECK(!copies.begin(stack, scope));
+    ContentCopyRecord record;
+    CHECK(!copies.record(stack, scope, "ASSET", std::string(32, 'd'), record));
+    CHECK(record.name == "asset" && record.origin == "mod:folder.overlay");
+    const auto first = record;
+    CHECK(copies.record(stack, scope, "asset", std::string(32, 'e'), record));
+    CHECK(copies.record(stack, scope, "independent", first.storageId, record));
+    CHECK(copies.record(stack, scope, "missing", std::string(32, 'e'), record));
+    CHECK(copies.record(stack, scope, "../asset", std::string(32, 'e'), record));
+    CHECK(copies.record(stack, scope, ".RMS-STAGE-test", std::string(32, 'e'), record));
+    CHECK(record == first);
+    CHECK(!copies.record(stack, scope, "independent", std::string(32, 'e'), record));
+    CHECK(record.origin == "base");
+    auto other = scope;
+    other.profileId = std::string(32, 'f');
+    CHECK(copies.lookup(stack, other, "asset", record));
+    other = scope;
+    other.sessionId = std::string(32, 'f');
+    CHECK(copies.lookup(stack, other, "asset", record));
+    CHECK(copies.begin(ContentStack{}, scope));
+    CHECK(!copies.lookup(stack, scope, "asset", record) && record == first);
+    CHECK(mountLooseContent(ContentLaunchPlan{}, openBase(base), stack));
+    CHECK(!copies.lookup(stack, scope, "asset", record) && record == first);
+    CHECK(!resolveContent({}, {}, catalog, "1", "test", "game", plan));
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    CHECK(stack.source("asset") == "base");
+    CHECK(copies.lookup(stack, scope, "asset", record));
+    CHECK(copies.lookup(stack, scope, "independent", record));
+    CHECK(record == first);
+    CHECK(!copies.begin(stack, scope));
+    CHECK(copies.lookup(stack, scope, "asset", record));
+    CHECK(!copies.record(stack, scope, "asset", std::string(32, 'f'), record));
+    CHECK(record.origin == "base");
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -685,6 +738,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"operation-level nested directories", testNestedWrites},
                                             {"checked replacement publication", testReplacement},
                                             {"writable resource staging isolation", testWritableVisibility},
+                                            {"copy provenance scope and revocation", testCopyProvenance},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });

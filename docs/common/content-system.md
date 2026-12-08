@@ -2564,6 +2564,30 @@ protected-root refusal. R5.3 shared implementation is ready for
 normal CI; R5.4 follows. Runtime integration, concurrent hostile
 mutation and durable crash recovery remain outside this checkpoint.
 
+#### R5.4 copy-on-write execution plan
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R5.4.1 | Provenance records and exact session view | Normalized source and storage identities, scope and generation refusal |
+| R5.4.2 | Authorized initial copy | Bounded source bytes and checked exclusive publication |
+| R5.4.3 | Writable overlay resolution and enumeration | Explicit published records only, consistent read and namespace |
+| R5.4.4 | Configuration changes and disabled origins | Stale copies and handles cannot resurface |
+| R5.4.5 | Persistent overlay validation and verification | Session recovery boundary, regression matrix and CI |
+
+R5.4.1 checkpoint: ContentCopyIndex captures the current winning
+origin for a normalized resource name, with a separate opaque storage
+identity. The index is bound to the caller's target/profile/session
+scope and the exact in-memory ContentStack generation. Any successful
+stack replacement or addition invalidates every record, including
+base-derived records; a failed mount preserves the previous view.
+Duplicate logical names and storage identities, missing sources,
+invalid paths and reserved stage components are refused. No bytes
+are copied and no disk reads are authorized merely by these records.
+Cross-session reuse requires persistent validated configuration and
+source evidence, not merely a matching origin label. Focused GCC
+C++20 tests pass 101 cases, including mod-to-vanilla replacement,
+scope mismatch and failed-mount preservation.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

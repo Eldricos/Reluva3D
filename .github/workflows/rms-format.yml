@@ -5,7 +5,7 @@ name: RMS formatting
 
 on:
   workflow_dispatch:
-  # R5.3.4 formatting refresh: writable staging isolation.
+  # R5.4.1 formatting refresh: writable copy provenance.
   # Bootstrap the workflow on the development branch without requiring
   # the workflow to be present on the repository's default branch.
   push:
@@ -46,6 +46,7 @@ jobs:
             src/common/content_mount.cpp src/common/content_mount.h src/common/content_names.h \
             src/common/content_read.cpp src/common/content_read.h \
             src/common/content_write.cpp src/common/content_write.h \
+            src/common/content_copy.cpp src/common/content_copy.h \
             src/common/content_stack.cpp src/common/content_stack.h \
             src/common/mod_directory_archive.cpp src/common/mod_directory_archive.h \
             tests/common/content_mount.cpp tests/common/mod_directory_archive.cpp
