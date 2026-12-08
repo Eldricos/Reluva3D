@@ -288,6 +288,16 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(exactInputAction("MOVE", aliases, expressions).empty());
     CHECK(exactInputAction("Jump | Unknown", aliases, expressions).empty());
     CHECK(exactInputAction("", aliases, expressions).empty());
+    CHECK(movementInputAction("Axis aBaseY Speed=+300", aliases) == "forward");
+    CHECK(movementInputAction("Axis aBaseY Speed=-300", aliases) == "back");
+    CHECK(movementInputAction("Axis aStrafe Speed=300", aliases) == "right");
+    CHECK(movementInputAction("Axis aStrafe Speed=-300", aliases) == "left");
+    CHECK(movementInputAction("Axis aBaseX Speed=150", aliases) == "turn_right");
+    CHECK(movementInputAction("Axis aBaseX Speed=-150", aliases) == "turn_left");
+    CHECK(movementInputAction("Axis aBaseY Speed=150", aliases).empty());
+    CHECK(movementInputAction("Axis aLookUp Speed=150", aliases).empty());
+    CHECK(movementInputAction("Axis aBaseY Speed=300 | Jump", aliases).empty());
+    CHECK(movementInputAction("Move", aliases).empty());
 
     const std::filesystem::path folder = tmp / "Config";
     std::filesystem::create_directories(folder);

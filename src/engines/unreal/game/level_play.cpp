@@ -197,6 +197,18 @@ std::string exactInputAction(const std::string &binding, const std::map<std::str
     return found == expressions.end() ? std::string{} : found->second;
 }
 
+std::string movementInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
+    // The documented held-key scales are 20 times these axis speeds.
+    // Do not infer look speeds or button/exec combinations from them.
+    static const std::map<std::string, std::string> expressions{
+        {"axis abasey speed=300", "forward"}, {"axis abasey speed=+300", "forward"},
+        {"axis abasey speed=-300", "back"},   {"axis astrafe speed=300", "right"},
+        {"axis astrafe speed=+300", "right"}, {"axis astrafe speed=-300", "left"},
+        {"axis abasex speed=150", "turn_right"}, {"axis abasex speed=+150", "turn_right"},
+        {"axis abasex speed=-150", "turn_left"}};
+    return exactInputAction(binding, aliases, expressions);
+}
+
 bool LevelPlay::pressKey(const std::string &key, bool down) {
     // "Jump | Axis aUp Speed=+300": the commands between the bars. A name
     // among the aliases (Aliases[n]=(Command="Button bShowObjectives",Alias=ShowObjectives))

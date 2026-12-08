@@ -600,3 +600,13 @@ from the current menu or free-camera state. Existing HeldKeyOwners tests
 cover unmatched releases and overlapping physical owners; event-level
 retail regression remains pending. C15 CI 48129599596 in progress at
 inspection. No retail mapping or native synchronization enabled.
+
+### Batch C17: candidate movement expression table
+
+Use the axis magnitudes documented in engines/unreal/games/ds9fallen/systems/playing.md
+(300 for aBaseY/aStrafe, 150 for aBaseX) to classify candidate signed
+movement expressions. These are synthetic canonical expressions, not a
+verified inventory of shipped INI bindings. Exclude look, aliases, compound
+commands and other speeds. Tests cover six directions and rejection.
+No runtime behavior or synchronization capability changes. C16 CI
+48129962892 queued at inspection; C17 formatting/build pending.

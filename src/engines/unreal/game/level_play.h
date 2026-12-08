@@ -45,6 +45,11 @@ std::string standaloneInputAction(const std::string &binding, const std::map<std
 std::string exactInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
                              const std::map<std::string, std::string> &expressions);
 
+/** Classify candidate movement expressions with documented axis magnitudes.
+ * This is not a retail binding inventory or a runtime dispatcher.
+ */
+std::string movementInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases);
+
 /** Track native script button ownership independently of binding edits. */
 class NativeButtonOwners {
 public:
