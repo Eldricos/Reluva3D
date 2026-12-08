@@ -33,7 +33,6 @@ private:
     std::set<uint32_t> _keys;
 };
 
-
 /**
  * The renderer as the Maps page draws with it, noting which textures its
  * draws used since asked last (UE1 ticks a procedural texture only as it's
@@ -550,7 +549,7 @@ private:
     float _startYaw = 0;
     float _yaw = 0;
     float _pitch = 0;
-    bool _held[12] = {}; // by level_view.cpp's Held
+    bool _held[12] = {};         // by level_view.cpp's Held
     HeldKeyOwners _heldKeys[12]; // physical owners of each fallback action
     void clearHeldKeys();
     void holdKey(int action, uint32_t key, bool down);

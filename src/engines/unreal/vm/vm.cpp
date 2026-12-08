@@ -608,9 +608,8 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     const auto original = observeIni(file);
     const auto observed = _iniObservations.find(file.string());
     if (!original.valid ||
-        (observed != _iniObservations.end() &&
-         (!observed->second.valid || observed->second.exists != original.exists ||
-          observed->second.bytes != original.bytes)))
+        (observed != _iniObservations.end() && (!observed->second.valid || observed->second.exists != original.exists ||
+                                                observed->second.bytes != original.bytes)))
         return false;
     const auto &text = original.bytes;
     std::vector<std::string> lines;
@@ -663,8 +662,8 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     if (ec)
         return false;
     // Reserve a private staging directory on the destination filesystem.
-    const auto staging = file.parent_path() /
-                         ("ini.tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto staging =
+        file.parent_path() / ("ini.tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     if (!std::filesystem::create_directory(staging, ec))
         return false;
     const auto temporary = staging / "settings.ini";

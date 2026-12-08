@@ -155,8 +155,7 @@ std::vector<std::string> expandInputCommands(const std::string &binding,
     return commands;
 }
 
-std::string standaloneInputAction(const std::string &binding,
-                                  const std::map<std::string, std::string> &aliases,
+std::string standaloneInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
                                   const std::map<std::string, std::string> &commands) {
     // Do not expand aliases or discard empty compound segments: rewriting
     // such a binding would lose its original native meaning or spelling.

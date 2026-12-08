@@ -35,8 +35,7 @@ std::vector<std::string> expandInputCommands(const std::string &binding,
  * Aliases and compound commands are opaque, even if expansion looks simple.
  * Command and alias lookup keys must be lowercase.
  */
-std::string standaloneInputAction(const std::string &binding,
-                                  const std::map<std::string, std::string> &aliases,
+std::string standaloneInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
                                   const std::map<std::string, std::string> &commands);
 
 /** Track native script button ownership independently of binding edits. */
