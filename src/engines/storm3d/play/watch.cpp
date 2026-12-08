@@ -62,6 +62,9 @@ void MissionView::logWatched() {
         std::string screen;
         if (auto p = MapScene::project(viewProj, units[i].middle()))
             screen = text::format(" screen %.0f,%.0f", double((*p)[0]), double((*p)[1]));
+        for (const Freighter &f : _freighters)
+            if (f.unit == i)
+                screen += text::format(" cargo %.0f state %d", double(f.cargo), int(f.state));
         std::string goal = "-";
         if (ship.goal)
             goal = text::format("%.0f,%.0f", (*ship.goal)[0], (*ship.goal)[2]);
