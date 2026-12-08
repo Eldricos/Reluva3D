@@ -428,3 +428,28 @@ key-up for the same shared-owned controls; the resolver receives the event
 first and owns the aggregate release. Native-only controls retain their
 existing path. B21 CI 47954452990 queued. End-to-end input tests and style
 remain outstanding; no capability enabled.
+
+### Batch C1: Unreal control persistence boundary
+
+Corrected baseline 76b8c6f passed CI 47960430775 (19 passed, two skipped).
+AGE practical acceptance and capability enablement remain open; investigate
+Unreal in parallel rather than treating AGE as accepted.
+
+Source trace: vm/vm_console.cpp implements KEYNAME from the loaded Console
+KeyEvent enum, KEYBINDING via configSetting, and SET Input via setConfig then
+saveSetting. vm/vm.cpp configFile routes User to the target config folder's
+User.ini, not the installation. saveSetting/writeSettings currently return
+void; a live override is published before persistence is acknowledged.
+game/level_play.cpp inputSetting uses the effective Engine.Input value;
+pressKey expands aliases and pipe-separated commands, handles Button and
+exec, and skips Axis (page controls steer). render/level_view.cpp exposes
+11 shared gameplay actions and applies shared amounts/digital controls.
+
+Before adapter integration, trace effective INI precedence and reload across
+travel, establish acknowledged compare-and-replace storage, and distinguish
+missing key from explicit empty. Preserve unknown sections, aliases, compound
+commands, axes and native mouse controls. Do not infer equivalence from a
+command name or collapse left/right modifiers. Establish exact action/key
+mapping from allowed shipped data and runtime dispatch; reject ambiguous
+ownership. Add fixtures for persistence failure, duplicate keys, stale bytes,
+explicit unbind, inherited defaults and rollback before capability exposure.
