@@ -2245,11 +2245,13 @@ Owner review is prepared but not recorded. Recommended decisions:
   dispositions; require current normal CI evidence before R3 closure.
 - [ ] Keep Phase 2 gated until all Phase 1 prerequisites are accepted.
 
-The corrected baseline CI 47954033328 was cancelled; R3.5.3 CI
-47958860140 and R3.5.4 CI 47959899332 were queued when checked.
-No full current CI pass is claimed. R3.6.1 remains open for the
-Windows/Linux, standalone-engine and Clang checks, and R3.6.2 requires
-explicit owner acceptance.
+R3.6.1 verification is complete on 7ce96c881ff613a7de3a095456c0886b44c85dec:
+[CI 47994004763](https://github.com/Eldricos/Reluva3D/actions/runs/47994004763)
+passed all 21 executed jobs, including Windows, Linux, all 15 standalone
+engines, documentation, engine list, template and code style. macOS
+and commit checks were skipped under the existing owner dispositions.
+The focused common-layer suite passed 86 cases. R3.6.2 still requires
+explicit owner acceptance; no Phase 2 authorization is recorded.
 
 ### Phase 2: integrated manager
 

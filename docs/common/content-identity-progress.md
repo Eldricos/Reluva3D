@@ -3337,3 +3337,14 @@ confirmed layout-only edits to the four reported files. Normal CI
 same formatting failure; its clang-tidy, other style checks, docs and
 standalone engines passed. Require a fresh normal CI run on the
 corrected tree before closing verification.
+
+
+### R3.6.1 consolidated CI passed
+
+Normal CI 47994004763 succeeded on 7ce96c881ff613a7de3a095456c0886b44c85dec.
+All 21 executed jobs passed, including Windows and Linux, all 15
+standalone engines, documentation, engine list, template and code
+style. macOS and commit checks retain their existing deferrals.
+Together with the 86 focused cases this completes R3.6.1 verification.
+R3.6.2 owner review remains pending; no runtime adapter adoption or
+Phase 2 authorization is claimed.
