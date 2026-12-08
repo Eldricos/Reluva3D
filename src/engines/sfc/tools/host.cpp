@@ -434,10 +434,14 @@ int cmdHost(int argc, char **argv) {
             out.samples.insert(out.samples.end(), pcm.begin(), pcm.end());
         };
     uint64_t raised = 0;
+    // The last told even quiet: a fault the game's own handler catches ends
+    // the run with its code, and nothing else says where it was.
+    std::string lastRaised;
     process.exceptionRaised = [&](x86::Cpu &c, uint32_t record) {
         ++raised;
+        lastRaised = sfc::GameProcess::describeException(c, record);
         if (!quiet)
-            std::printf("raised %s\n", sfc::GameProcess::describeException(c, record).c_str());
+            std::printf("raised %s\n", lastRaised.c_str());
     };
     uint64_t frames = 0;
     struct RateMark {
@@ -830,6 +834,8 @@ int cmdHost(int argc, char **argv) {
     if (fixedClock)
         std::ofstream(clockFile) << process.milliseconds() << "\n";
     std::printf("%llu exceptions raised\n", static_cast<unsigned long long>(raised));
+    if (!lastRaised.empty())
+        std::printf("the last: %s\n", lastRaised.c_str());
     std::printf("%llu instructions in %.2f s (%.1f million a second); %llu frames shown\n",
                 static_cast<unsigned long long>(executed), seconds,
                 seconds > 0 ? double(executed) / seconds / 1e6 : 0.0, static_cast<unsigned long long>(frames));

@@ -20,6 +20,11 @@ std::string GameProcess::describeException(x86::Cpu &c, uint32_t record) {
     char buf[96];
     std::snprintf(buf, sizeof buf, "exception 0x%08x at 0x%08x", c.read32(record), c.read32(record + 12));
     std::string what = buf;
+    // An access violation's second argument is the address it touched.
+    if (c.read32(record) == 0xc0000005 && c.read32(record + 16) >= 2) {
+        std::snprintf(buf, sizeof buf, ", touching 0x%08x", c.read32(record + 24));
+        what += buf;
+    }
     // Visual C++'s throw raises 0xe06d7363 with 0x19930520, the object and
     // its ThrowInfo; ThrowInfo's fourth word is its catchable types, whose
     // first names the thrown type (at its type descriptor's +8).
