@@ -450,6 +450,21 @@ measurement could be off, and why.
   1321. *seen*. By the console's Done Action and the Win Action, 1.5,
   4, 7 and 10 seconds after the console; Reluva's line, line and end
   come 1.5, 4 and 10 seconds after it.
+- Mission 06's Bridge: "What happened?" at 43.5, "Mutiny!" 2 seconds
+  after, then the Bridge crew's lines 8.75, 12.75, 19 and 28.25 seconds
+  after "Mutiny!" (54.25 to 73.75). *seen*. Reluva's Bridge camera
+  script gives 8.8, 12.8, 18.8 and 28.2, with "What happened?" 1.5
+  seconds before.
+- Mission 06's notice that a team member's been attacked doesn't show:
+  it shows once per player, and the recording's player had it in
+  Mission 01. Reluva shows it on fresh options, as the original would.
+- Mission 06's rescues and the Brexen guards (120.5, 164, 246, 269.5,
+  367, 385.5) come when the player gets there. *not compared*
+- Mission 06's ending: the warp core console's "back online" line at
+  432.5 and its second line at 443.75, about 11 seconds apart, then the
+  objectives about 12 seconds after (455.6–455.8). *seen*. Reluva's
+  console gives them 12 seconds apart (the camera's pan), and the
+  objectives 11 seconds after (the Win Action's 10 and 1 second delays).
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
