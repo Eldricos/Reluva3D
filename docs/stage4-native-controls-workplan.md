@@ -703,3 +703,13 @@ zero-tick repeated reads, consumption, overlapping physical owners,
 non-digital rejection and context reset in synthetic unit assertions.
 Runtime uses the same helper; callback integration itself remains untested.
 C26 CI 48137961005 queued at inspection. No default routing change.
+
+### Batch C28: effective native setting presence
+
+Expose an optional-valued nativeInputSetting helper over the VM lookup.
+Preserve missing versus explicitly empty values and keep legacy runtime
+lookup behavior unchanged. Seven assertions cover existing, missing,
+case-insensitive, saved-empty and reopened settings. Effective lookup
+includes inheritance; it is not proof of target-local ownership or a
+complete action snapshot. No adapter writes or capability enabled.
+C27 CI 48140689405 queued at inspection; build/style tests pending.

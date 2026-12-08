@@ -130,9 +130,15 @@ void LevelPlay::press(const char *exec) {
 
 // A setting of the player's [Engine.Input]: as the game last set it (the
 // controls page), else User.ini's, else DefUser.ini's.
+std::optional<std::string> nativeInputSetting(Vm &vm, const std::string &key) {
+    const std::string *value = vm.configSetting("Engine.Input", key);
+    if (!value)
+        return std::nullopt;
+    return *value;
+}
+
 std::string LevelPlay::inputSetting(const std::string &key) const {
-    const std::string *v = _vm->configSetting("Engine.Input", key);
-    return v ? *v : std::string();
+    return nativeInputSetting(*_vm, key).value_or(std::string());
 }
 
 std::vector<std::string> expandInputCommands(const std::string &binding,

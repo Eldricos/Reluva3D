@@ -18,6 +18,7 @@
 
 #include <array>
 #include <map>
+#include <optional>
 #include <set>
 #include <memory>
 #include <utility>
@@ -56,6 +57,11 @@ std::string movementInputAction(const std::string &binding, const std::map<std::
  * Candidate magnitudes follow the existing ScriptLevel runtime, not retail INI evidence.
  */
 std::string buttonInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases);
+
+/** Read an effective native key setting, distinguishing absence from an empty value.
+ * The VM resolves inherited settings; this is not a target-local storage snapshot.
+ */
+std::optional<std::string> nativeInputSetting(Vm &vm, const std::string &key);
 
 /** Track native script button ownership independently of binding edits. */
 class NativeButtonOwners {

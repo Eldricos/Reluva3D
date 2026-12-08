@@ -399,6 +399,19 @@ void testSettings(const std::filesystem::path &tmp) {
     const std::string external((std::istreambuf_iterator<char>(changed)), std::istreambuf_iterator<char>());
     CHECK(external == text + "; external edit\r\n");
     changed.close();
+    CHECK(nativeInputSetting(next, "F5") == std::optional<std::string>("QuickLoad"));
+    CHECK(!nativeInputSetting(next, "F7").has_value());
+    const auto emptyFolder = folder / "empty-binding";
+    std::filesystem::create_directories(emptyFolder);
+    Vm emptyBinding(set);
+    emptyBinding.setConfigFolder(emptyFolder);
+    CHECK(!nativeInputSetting(emptyBinding, "W").has_value());
+    CHECK(emptyBinding.saveSetting("User", "Engine.Input", "W", ""));
+    CHECK(nativeInputSetting(emptyBinding, "w") == std::optional<std::string>(""));
+    Vm reopened(set);
+    reopened.setConfigFolder(emptyFolder);
+    CHECK(nativeInputSetting(reopened, "W") == std::optional<std::string>(""));
+    CHECK(!nativeInputSetting(reopened, "A").has_value());
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));
