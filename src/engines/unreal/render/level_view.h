@@ -484,6 +484,7 @@ private:
     GameplayInput _gameInput;
     bool _inputConfigured = false;
     NativeMovementOwners _nativeMovement;
+    std::set<std::string> _nativeButtonPulses;
     bool _nativeMovementEnabled = false;
     bool _inputFocused = true;
     bool _inputActive = false;

@@ -100,9 +100,9 @@ public:
     /**
      * Moves the level on by `seconds` of real time, in whole ticks: at
      * most `maxTicks` at once, so when the scripts can't keep up the game
-     * runs slower than real time rather than falling ever further behind.
+     * runs slower than real time rather than falling ever further behind. Returns ticks executed.
      */
-    void advance(float seconds, int maxTicks = 4);
+    int advance(float seconds, int maxTicks = 4);
     /** The controls held now, for the page to set. */
     ScriptLevel::Controls &controls() { return _level->controls; }
     /** A key bound to an exec function pressed: the player's Jump, Fire... */

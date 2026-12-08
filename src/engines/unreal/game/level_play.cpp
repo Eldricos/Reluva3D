@@ -87,18 +87,19 @@ Error LevelPlay::start(const std::string &portal, const std::filesystem::path &s
     return Error::success();
 }
 
-void LevelPlay::advance(float seconds, int maxTicks) {
+int LevelPlay::advance(float seconds, int maxTicks) {
     // A cut scene fast-forwarded: as many ticks as fit in a frame's time
     // (a twentieth of a second of the scripts' running), however few were
     // owed, until the game turns it off.
     if (_level->fastForward()) {
         const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
-        for (int ticks = 0; ticks < 300 && _level->fastForward() && std::chrono::steady_clock::now() < until; ++ticks) {
+        int ticks = 0;
+        for (; ticks < 300 && _level->fastForward() && std::chrono::steady_clock::now() < until; ++ticks) {
             _level->tick(kTick);
             _time += kTick;
         }
         _owed = 0;
-        return;
+        return ticks;
     }
     _owed += std::max(0.0f, seconds);
     int ticks = 0;
@@ -113,6 +114,7 @@ void LevelPlay::advance(float seconds, int maxTicks) {
         _behind += _owed - std::fmod(_owed, kTick);
         _owed = std::fmod(_owed, kTick);
     }
+    return ticks;
 }
 
 void LevelPlay::press(const char *exec) {

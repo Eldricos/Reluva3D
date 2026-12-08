@@ -677,3 +677,12 @@ overridden. Existing reserved letters and non-letter controls retain legacy
 routing. Three ownership assertions added. Short press held-state timing,
 command order, retail equivalence and event-level tests remain open.
 Default routing and native synchronization capability remain disabled.
+
+### Batch C25: retain candidate button pulses until simulation advances
+
+Return actual tick count from LevelPlay::advance (including fast-forward).
+Latch experimental native digital presses until at least one tick executes;
+clear on context reset or inactive gameplay. Existing callers may ignore
+the return value. Pulses can span multiple ticks in one advance call;
+exact one-tick consumption and event-level regression remain outstanding.
+No default routing change. Build/style and retail validation pending.

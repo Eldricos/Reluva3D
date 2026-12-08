@@ -1160,6 +1160,7 @@ bool LevelView::gameplayInputActive() const {
 
 void LevelView::clearHeldKeys() {
     _nativeMovement.clear();
+    _nativeButtonPulses.clear();
     for (auto &keys : _heldKeys)
         keys.clear();
     for (bool &held : _held)
@@ -1210,9 +1211,9 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
     c.turn = amount("turn_right", _held[kTurnRight]) - amount("turn_left", _held[kTurnLeft]);
     c.lookUp = amount("look_up", _held[kLookUp]) - amount("look_down", _held[kLookDown]);
     _gameInput.capture([&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); });
-    c.jump = _gameInput.digital("jump", _held[kUp] || (_nativeMovementEnabled && _nativeMovement.held("jump")));
-    c.duck = _gameInput.digital("duck", _held[kDown] || (_nativeMovementEnabled && _nativeMovement.held("duck")));
-    c.fire = _gameInput.digital("fire", _held[kFire] || (_nativeMovementEnabled && _nativeMovement.held("fire")));
+    c.jump = _gameInput.digital("jump", _held[kUp] || (_nativeMovementEnabled && (_nativeMovement.held("jump") || _nativeButtonPulses.count("jump"))));
+    c.duck = _gameInput.digital("duck", _held[kDown] || (_nativeMovementEnabled && (_nativeMovement.held("duck") || _nativeButtonPulses.count("duck"))));
+    c.fire = _gameInput.digital("fire", _held[kFire] || (_nativeMovementEnabled && (_nativeMovement.held("fire") || _nativeButtonPulses.count("fire"))));
     _gameInput.beginFrame();
 }
 
@@ -1293,6 +1294,8 @@ void LevelView::handleEvent(const Event &ev) {
             const std::string keyName(1, char(ev.key - 'a' + 'A'));
             const auto action = _nativeMovement.press(ev.key, _play->nativeMovementAction(keyName));
             if (!_gameInput.overrides(action)) {
+                if (action == "jump" || action == "duck" || action == "fire")
+                    _nativeButtonPulses.insert(action);
                 if (action == "jump")
                     _play->press("Jump");
                 else if (action == "fire")
@@ -3184,11 +3187,15 @@ void LevelView::updatePlay(float dt) {
     c.fire = _held[kFire];
     if (gameplayInputActive())
         applyGameplayInput(c);
-    else if (_inputConfigured &&
-             (!_inputFocused || _view.letterbox || _play->paused() || _play->windowsOpen() || _play->menuShowing()))
+    else
+        _nativeButtonPulses.clear();
+    if (!gameplayInputActive() && _inputConfigured &&
+        (!_inputFocused || _view.letterbox || _play->paused() || _play->windowsOpen() || _play->menuShowing()))
         c = {};
+
     _mouseDx = _mouseDy = 0;
-    _play->advance(dt);
+    if (_play->advance(dt) > 0)
+        _nativeButtonPulses.clear();
     _playClock += dt;
     // The camera where the game puts it.
     _view = _play->view();
