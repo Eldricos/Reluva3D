@@ -12,8 +12,13 @@ What Reluva does that hasn't been checked against the running original.
   pipe in `kejim_post` (`setviewpos 1347 2507 -560 0`, sliding off to
   `viewpos 1342 2498 -547`) and on a ship's hull in `ns_starpad`
   (`setviewpos 628 451 -580 0`, `viewpos 628 451 -568`). Multiplayer's
-  hasn't been: the three drops tried over `ffa_bespin`'s dome never
-  fell, in either game ([bsp.md](../../formats/bsp.md)).
+  can't be compared with a player: its levels keep players off their
+  curves. `ffa_bespin`'s dome lies under a player clip brush (contents
+  0x30, from the dome to 1280), and a player put there with `setviewpos`
+  stays stuck in it in both games; the other walkable-looking curves
+  tried (in `ffa_deathstar`, `ffa_raven`, `ffa_bespin`) lie under a
+  clip or a floor brush a few units above them
+  ([bsp.md](../../formats/bsp.md)).
 - The replacing Ghoul2 angle override (0x4) follows the GPL renderer;
   no 1.02a multiplayer screen shows it ([ghoul2.md](../../formats/ghoul2.md)).
 - Surface sprites, light styles and the one-shot animMaps are drawn as
