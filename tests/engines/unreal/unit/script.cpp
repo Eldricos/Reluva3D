@@ -262,6 +262,24 @@ void testHeldKeys() {
 
 void testSettings(const std::filesystem::path &tmp) {
     testHeldKeys();
+    NativeMovementOwners movement;
+    CHECK(movement.press(1, "forward") == "forward");
+    CHECK(movement.press(1, "back") == "forward");
+    CHECK(movement.press(2, "forward") == "forward");
+    CHECK(movement.held("forward"));
+    CHECK(!movement.held("back"));
+    CHECK(movement.release(1) == "forward");
+    CHECK(movement.held("forward"));
+    CHECK(movement.release(2) == "forward");
+    CHECK(!movement.held("forward"));
+    CHECK(movement.release(2).empty());
+    CHECK(movement.press(3, "").empty());
+    CHECK(movement.press(3, "left").empty());
+    CHECK(!movement.held(""));
+    movement.clear();
+    CHECK(movement.press(3, "left") == "left");
+    movement.clear();
+    CHECK(!movement.held("left"));
     const std::map<std::string, std::string> aliases{
         {"move", "Button bRun | Axis aBaseY Speed=300"}, {"nested", "MOVE | Jump"}, {"loop", "loop"}};
     const std::vector<std::string> expected{"Button bRun", "Axis aBaseY Speed=300", "Jump", "Unknown"};

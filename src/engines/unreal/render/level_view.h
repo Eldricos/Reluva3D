@@ -8,6 +8,7 @@
 #include "engines/unreal/render/view.h"
 #include "common/input_actions.h"
 #include "engines/unreal/render/gameplay_input.h"
+#include <map>
 #include <set>
 
 #include <unordered_set>
@@ -31,6 +32,39 @@ public:
 
 private:
     std::set<uint32_t> _keys;
+};
+
+/** Capture movement ownership at physical key-down, including unmapped keys. */
+class NativeMovementOwners {
+public:
+    /** Return the original action on repeated presses until release. */
+    std::string press(uint32_t key, const std::string &action) { return _pressed.emplace(key, action).first->second; }
+
+    /** Release the captured action, if any. */
+    std::string release(uint32_t key) {
+        const auto found = _pressed.find(key);
+        if (found == _pressed.end())
+            return {};
+        const auto action = found->second;
+        _pressed.erase(found);
+        return action;
+    }
+
+    /** Whether any physical key still owns this action. */
+    bool held(const std::string &action) const {
+        if (action.empty())
+            return false;
+        for (const auto &entry : _pressed)
+            if (entry.second == action)
+                return true;
+        return false;
+    }
+
+    /** Drop all captures at a gameplay context boundary. */
+    void clear() { _pressed.clear(); }
+
+private:
+    std::map<uint32_t, std::string> _pressed;
 };
 
 /**

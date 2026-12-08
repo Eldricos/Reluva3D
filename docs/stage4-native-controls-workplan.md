@@ -619,3 +619,12 @@ menu edits cannot leave a stale alias cache; releases use the captured press
 commands without rereading aliases. Expose a non-executing movement lookup.
 No runtime routing changes or native synchronization enablement. Retail
 bindings, compilation, formatting and live alias-edit tests remain pending.
+
+### Batch C19: native movement press ownership
+
+Add a dispatcher ownership helper capturing action (including unmapped)
+per physical key until release. Repeats cannot retarget a held key;
+multiple keys can hold one action independently. Clear at context boundaries.
+Synthetic tests cover changed mappings, unmapped captures, overlapping keys
+and reset. Helper is not yet wired into LevelView; no runtime behavior or
+capability changes. Build/style and retail validation pending.
