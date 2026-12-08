@@ -11,6 +11,7 @@
 // The Maps page draws it; reluva-tool ue-play drives it without a window.
 // See docs/engines/unreal/games/ds9fallen/systems/playing.md.
 
+#include "common/input_actions.h"
 #include "engines/unreal/formats/actors.h"
 #include "engines/unreal/formats/package_set.h"
 #include "engines/unreal/vm/vm.h"
@@ -110,6 +111,25 @@ private:
     std::set<std::string> _actions;
     std::map<std::string, std::string> _aliases;
     bool _complete;
+};
+
+/** Experimental adapter for explicitly verified candidate coverage, not a production capability. */
+class CandidateNativeBindingAdapter : public input::NativeBindingAdapter {
+public:
+    CandidateNativeBindingAdapter(Vm &vm, std::set<std::string> actions,
+                                  std::map<std::string, std::string> aliases, bool complete);
+    input::BindingSnapshot readBindings() const override;
+    bool storageUnchanged() const override;
+    bool canApplyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) const override;
+    bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override;
+    bool rollbackBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &previous) override;
+    void finishTransaction() override;
+
+private:
+    Vm &_vm;
+    CandidateBindingPreflight _preflight;
+    input::BindingSnapshot _before;
+    bool _recoveryRequired = false;
 };
 
 /** Track native script button ownership independently of binding edits. */

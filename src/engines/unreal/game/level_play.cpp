@@ -315,6 +315,67 @@ bool CandidateBindingPreflight::stage(const std::map<std::string, std::vector<st
     return true;
 }
 
+CandidateNativeBindingAdapter::CandidateNativeBindingAdapter(Vm &vm, std::set<std::string> actions,
+                                                             std::map<std::string, std::string> aliases, bool complete)
+    : _vm(vm), _preflight(vm, std::move(actions), std::move(aliases), complete) {}
+
+input::BindingSnapshot CandidateNativeBindingAdapter::readBindings() const {
+    input::BindingSnapshot snapshot;
+    if (!_recoveryRequired)
+        _preflight.read(snapshot);
+    return snapshot;
+}
+
+bool CandidateNativeBindingAdapter::storageUnchanged() const {
+    input::BindingSnapshot snapshot;
+    return !_recoveryRequired && (!_vm.inputTransactionPending() || _vm.verifyInputTransaction()) &&
+           _preflight.read(snapshot);
+}
+
+bool CandidateNativeBindingAdapter::canApplyBindings(const input::BindingSnapshot &expected,
+                                                     const input::BindingSnapshot &changes) const {
+    std::map<std::string, Vm::InputEntry> entries;
+    std::map<std::string, std::string> writes;
+    return !_recoveryRequired && !_vm.inputTransactionPending() && _preflight.stage(expected, changes, entries, writes);
+}
+
+bool CandidateNativeBindingAdapter::applyBindings(const input::BindingSnapshot &expected,
+                                                  const input::BindingSnapshot &changes) {
+    std::map<std::string, Vm::InputEntry> entries;
+    std::map<std::string, std::string> writes;
+    if (_recoveryRequired || _vm.inputTransactionPending() || !_preflight.stage(expected, changes, entries, writes))
+        return false;
+    if (writes.empty())
+        return true;
+    _before = expected;
+    if (_vm.beginInputTransaction(entries, writes))
+        return true;
+    if (_vm.inputTransactionPending() && !_vm.rollbackInputTransaction())
+        _recoveryRequired = true;
+    return false;
+}
+
+bool CandidateNativeBindingAdapter::rollbackBindings(const input::BindingSnapshot &expected,
+                                                     const input::BindingSnapshot &previous) {
+    auto restored = expected;
+    for (const auto &[action, tokens] : previous)
+        restored[action] = tokens;
+    if (_recoveryRequired || restored != _before || readBindings() != expected ||
+        !_vm.rollbackInputTransaction()) {
+        _recoveryRequired = true;
+        return false;
+    }
+    _before.clear();
+    return true;
+}
+
+void CandidateNativeBindingAdapter::finishTransaction() {
+    if (_vm.inputTransactionPending() && !_vm.commitInputTransaction())
+        _recoveryRequired = true;
+    else
+        _before.clear();
+}
+
 bool stageCandidateReplacement(const std::map<std::string, Vm::InputEntry> &entries,
                                const std::map<std::string, std::string> &aliases, const std::string &action,
                                const std::vector<std::string> &tokens, std::map<std::string, std::string> &out) {

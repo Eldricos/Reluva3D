@@ -847,3 +847,14 @@ outputs. No persistent write or production activation. Alias coverage is
 caller-supplied and must be validated before actual adapter use. The shared
 adapter interface still needs apply/rollback/recovery wiring and dedicated
 preflight fixtures. Build and formatting not verified.
+
+### Batch C42: experimental shared native adapter
+
+Implement NativeBindingAdapter using strict preflight and VM transactions,
+including readback, rollback and pending recovery rejection. Failed apply
+attempts rollback before returning; failed restoration makes storage checks
+fail so the coordinator can report recovery. Ten synthetic assertions cover
+preflight, apply, rollback and incomplete coverage. The shared void finish
+hook cannot propagate late commit failure to the current coordinator result;
+this remains a blocker before activation. C41 CI 48166143911 queued at
+inspection. No retail coverage or production activation.

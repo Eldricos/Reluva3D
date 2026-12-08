@@ -585,6 +585,25 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(committed.commitInputTransaction());
     CHECK(!committed.inputTransactionPending());
     CHECK(!committed.rollbackInputTransaction());
+    const auto adapterFolder = folder / "candidate-adapter";
+    std::filesystem::create_directories(adapterFolder);
+    std::ofstream(adapterFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=300\nA=\n";
+    Vm adapterVm(set);
+    adapterVm.setConfigFolder(adapterFolder);
+    CandidateNativeBindingAdapter adapter(adapterVm, {"forward"}, {}, true);
+    const auto adapterBefore = adapter.readBindings();
+    CHECK(adapterBefore == (input::BindingSnapshot{{"forward", {"key:W"}}}));
+    const input::BindingSnapshot replacement{{"forward", {"key:A"}}};
+    CHECK(adapter.canApplyBindings(adapterBefore, replacement));
+    CHECK(adapter.readBindings() == adapterBefore);
+    CHECK(adapter.applyBindings(adapterBefore, replacement));
+    CHECK(adapter.storageUnchanged());
+    CHECK(adapter.readBindings() == replacement);
+    CHECK(adapter.rollbackBindings(replacement, adapterBefore));
+    CHECK(adapter.readBindings() == adapterBefore);
+    CandidateNativeBindingAdapter incomplete(adapterVm, {"forward"}, {}, false);
+    CHECK(incomplete.readBindings().empty());
+    CHECK(!incomplete.canApplyBindings(adapterBefore, replacement));
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));
