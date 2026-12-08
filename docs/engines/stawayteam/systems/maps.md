@@ -579,8 +579,11 @@ the main menu?" (`0x5bb190`).
   (`0x6523b8`), whose lines clear of what's fixed (`0x438cb0`, as the
   other's) each cost 1 (`0x435d20`), so it only asks whether there's a
   way at all; then, if there is, with its `Path Collide Checker`
-  (`CPathCollideChecker`, `0x449548`); with no way by either, it goes
-  straight there (`0x44960a`, `0x4495ef`). The
+  (`CPathCollideChecker`, `0x449548`); with no way by either, it stays where it
+  is, its destination set to where it stands, and the move fails
+  (`0x44960a`, `0x4495ef`). Reluva walks it straight there instead, the
+  test of the straight line that comes before the search (`0x52d9d0`)
+  not traced *(inferred)*. The
   way runs from the waypoint nearest the start to the one nearest the
   end, each taken only if some waypoint is within four times the map's
   `MaxDistToConnect` (29 in every map) of that end (`0x52f230`, then the
@@ -2231,7 +2234,8 @@ Sound, Opening played and then Open, out of the way only then, and its
 After Opened; closing likewise, back in the way at once. A way's planned through a closed
 door's outline only if it's not locked and answers to the walker's kind,
 officers by Triggered By Players, enemies by Enemies; without a way,
-they go straight there (`0x44960a`). An enemy
+they stay where they are and the move fails (`0x44960a`; Reluva walks
+them straight there, above). An enemy
 that Tries To Collide doesn't take a step that would put its outline
 into a part that collides, a closed door too; the rest walk through. The messages
 above are acted on: told to look, one on patrol or looking goes there,

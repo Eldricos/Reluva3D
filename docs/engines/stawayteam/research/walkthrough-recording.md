@@ -255,15 +255,37 @@ measurement could be off, and why.
   going (a hidden Romulan let loose, the series shut for 20 seconds).
   *seen*
 - Mission 15's opening: no one's attacked after the beam-in. The "dying
-  borg" is seen as the view rests on its corridor: walking towards the
-  trigger that hurts it at 16 seconds on the clock, standing just short
-  of it from about 16 to 19.5, falling at 20, and its body beaming out
-  in green at 22 as the team beams in (2:26 to 2:34 in the video).
-  *seen*. In Reluva it walks straight in and dies at about 10 seconds,
-  while the view is elsewhere, so it's never seen; why the original's
-  is later, and stands, is open. Reluva's Borg in the alcove beside
-  that corridor walks out at 15 seconds; the original's is still in it
-  at 20.
+  borg" is seen as the view rests on its corridor, struggling along it:
+  near its path's corner at 376,482 at about 16 seconds on the clock,
+  struck by the trap there at about 17 (falling at 149.5 in the video),
+  and its body beaming out in green at about 22 as the team beams in
+  (2:26 to 2:34 in the video). *seen*. In Reluva it gets there and dies
+  at about 10 seconds, while the view is elsewhere, so it's never seen.
+  The cause of the 7 seconds is open. What's been checked:
+  - The plain Borg (part 431, near the view) walks about 20.6 px/s
+    against Reluva's 19.8 and turns within half a second of Reluva's,
+    so the clock and the walk's pace agree.
+  - The Infected Borgs walk in lurches: dying borg2 is nearly still about
+    0.7 s, then moves about 19 px, once each 0.95 s (136.8–140.7 in the
+    video, the view still): one cycle of the Infected model's walk (11
+    frames at 12 a second), as Reluva walks it. It runs about 1.2 s
+    behind Reluva's at 5 seconds and 1.8 s at 8.5, within what can be
+    measured.
+  - The executable moves walkers as Reluva does: by their walk frames
+    (`0x449f80`–`0x44a060`, `0x5511d0`, `0x5512e0`), at the sequence's
+    rate times the move's play ratio (`0x449c07`, `0x4496c2`); the
+    patrol picks its nearest corner and steps along the path as Reluva
+    does (`0x53c9e0`, `0x532e20`); the traps have no outline, so block
+    nothing.
+  - Its 60 hit points are the Infected model's whole; the opening's
+    camera script brings the beam-in at 23.25 seconds in both; the Borg
+    at 463,561 (part 316) stands off its way; Reluva's path finding
+    finds short ways for both its legs.
+  Left: something that starts or updates characters late, perhaps those
+  far from the view, as this one and the alcove Borg are (dying borg2
+  and part 431 are near it). Reluva's Borg in the alcove beside that
+  corridor walks out at 15 seconds; the original's is still in it at
+  20.
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
