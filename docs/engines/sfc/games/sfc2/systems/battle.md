@@ -324,6 +324,17 @@ back. That battle is in another hex, so the colony is "System 17x.1y
 colony" and the police heavy cruisers (CC) where the frigate met
 I-POLs.
 
+`reluva-tool sfc campaign <save> -mission <script>` writes the
+name ([sds.md](../formats/sds.md)), so a save can start at a later
+story mission without the ones before it. From the battleship's save
+at Promises, each named in turn, Nor Iron Bars A Cage, J'Accuse and The
+Grim Resolve were offered on the second move, as Promises was, with
+FORFEIT and ACCEPT *(confirmed)*. Temple In The Sky was offered on none
+of seven moves there, nor Thief on the second, though Temple came on
+the fourth move from its own place in the story: the matcher still has
+to find the mission a hex it suits *(inferred)*. A script not in the
+campaign's `.mct` (Interceptor, not a Federation mission) gave a Patrol.
+
 ## In Reluva
 
 - `reluva-tool sfc host <game> ... -survey <frame>` lists the world's

@@ -13,6 +13,7 @@
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/sfc/formats/bft_font.h"
+#include "engines/sfc/formats/campaign_database.h"
 #include "engines/sfc/formats/intro_movie.h"
 #include "engines/sfc/formats/model.h"
 #include "engines/sfc/formats/settings.h"
@@ -23,10 +24,12 @@
 #include "video/bink.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -551,6 +554,77 @@ int cmdIntro(int argc, char **argv) {
     return decoded == movie.frameCount() ? 0 : 1;
 }
 
+// The player's record in each campaign database under a folder (the
+// live one and each save's copy), changed as asked: a story mission is
+// played without the missions before it.
+int cmdCampaign(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool sfc campaign <save folder or .sds> [-mission script [number]] "
+                             "[-prestige n]\n");
+        return 2;
+    }
+    std::string mission;
+    uint32_t missionValue = 350; // what most story missions give the next
+    std::optional<int32_t> prestige;
+    for (int a = 3; a < argc; ++a) {
+        const std::string arg = argv[a];
+        if (arg == "-mission" && a + 1 < argc) {
+            mission = argv[++a];
+            if (a + 1 < argc && std::isdigit(static_cast<unsigned char>(argv[a + 1][0])))
+                missionValue = uint32_t(std::strtoul(argv[++a], nullptr, 0));
+        } else if (arg == "-prestige" && a + 1 < argc)
+            prestige = int32_t(std::strtol(argv[++a], nullptr, 0));
+        else {
+            std::fprintf(stderr, "unknown option %s\n", arg.c_str());
+            return 2;
+        }
+    }
+    // A script's file name is accepted for its name.
+    if (mission.size() > 4 && mission.compare(mission.size() - 4, 4, ".scr") == 0)
+        mission.resize(mission.size() - 4);
+    std::vector<std::filesystem::path> files;
+    std::error_code ec;
+    if (std::filesystem::is_directory(argv[2], ec)) {
+        for (const auto &e : std::filesystem::recursive_directory_iterator(argv[2], ec))
+            if (e.is_regular_file() && fs::toLower(e.path().filename().string()) == "sfc2spd.sds")
+                files.push_back(e.path());
+        std::sort(files.begin(), files.end());
+    } else
+        files.emplace_back(argv[2]);
+    if (files.empty()) {
+        std::fprintf(stderr, "no Sfc2Spd.sds under %s\n", argv[2]);
+        return 1;
+    }
+    int failed = 0;
+    for (const auto &path : files) {
+        std::vector<uint8_t> data;
+        sfc::CampaignDatabase db;
+        if (!readFile(path, data)) {
+            std::fprintf(stderr, "%s: can't read it\n", path.string().c_str());
+            ++failed;
+            continue;
+        }
+        if (Error err = db.read(std::move(data))) {
+            std::fprintf(stderr, "%s: %s\n", path.string().c_str(), err.message.c_str());
+            ++failed;
+            continue;
+        }
+        const bool change = !mission.empty() || prestige;
+        if (!mission.empty())
+            db.setNextMission(mission, missionValue);
+        if (prestige)
+            db.setPrestige(*prestige);
+        if (change && !writeFile(path, db.data())) {
+            std::fprintf(stderr, "%s: can't write it\n", path.string().c_str());
+            ++failed;
+            continue;
+        }
+        std::printf("%s: %s, prestige %d, next story mission %s (%u)\n", path.string().c_str(), db.commander().c_str(),
+                    db.prestige(), db.nextMission().empty() ? "none" : db.nextMission().c_str(), db.nextMissionValue());
+    }
+    return failed ? 1 : 0;
+}
+
 const Commands kCommands(
     "sfc",
     {
@@ -567,6 +641,8 @@ const Commands kCommands(
         {"ships", "<game folder>", "read shiplist.txt as the game does", cmdShips},
         {"table", "<file>", "show a tab-separated table or a string table", cmdTable},
         {"intro", "<game folder> [-frame n out.png]...", "decode the opening movie in SFC2Intro.exe", cmdIntro},
+        {"campaign", "<save folder or .sds> [-mission script [number]] [-prestige n]",
+         "show the player's prestige and next story mission in a campaign's databases, or change them", cmdCampaign},
     });
 
 } // namespace

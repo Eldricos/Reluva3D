@@ -19,6 +19,8 @@ The game's settings are text in one syntax:
   from 800, [hosting.md](../systems/hosting.md#its-missions)), and its missions' scripts by number (`[Missions]`).
 - **A campaign map's header** ([mvm.md](mvm.md)).
 
+A campaign's state is a database of records instead ([sds.md](sds.md)).
+
 ## Layout
 
 8-bit text (Windows-1252), lines ending CR LF:

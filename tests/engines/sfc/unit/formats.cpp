@@ -5,6 +5,7 @@
 
 #include "common/bytes.h"
 #include "engines/sfc/formats/bft_font.h"
+#include "engines/sfc/formats/campaign_database.h"
 #include "engines/sfc/formats/intro_movie.h"
 #include "engines/sfc/formats/model.h"
 #include "engines/sfc/formats/settings.h"
@@ -568,6 +569,75 @@ void testStringTable() {
     CHECK(table.entries[2].text[0] == "\xc3\xa9t\xc3\xa9");
 }
 
+void putString(std::vector<uint8_t> &d, const std::string &s) {
+    put32(d, uint32_t(s.size()));
+    d.insert(d.end(), s.begin(), s.end());
+}
+
+// A record as the database keeps one: its two sizes, its class's name, then
+// what's given; the sizes count from the first of them.
+void putRecord(std::vector<uint8_t> &d, const std::string &cls, const std::vector<uint8_t> &body) {
+    put32(d, 7);
+    const uint32_t size = uint32_t(4 + 4 + 4 + cls.size() + body.size());
+    put32(d, size);
+    put32(d, size);
+    putString(d, cls);
+    d.insert(d.end(), body.begin(), body.end());
+}
+
+std::vector<uint8_t> campaignDatabase(const std::string &mission) {
+    std::vector<uint8_t> d;
+    // Another character, whose name appears once: not the player.
+    std::vector<uint8_t> other;
+    putString(other, "Zahn");
+    put32(other, 1200);
+    put32(other, 50);
+    putRecord(d, ".?AVtServCharacter@@", other);
+    std::vector<uint8_t> player;
+    putString(player, "USS Jackson");
+    putString(player, "Player");
+    put32(player, 1564);
+    put32(player, 12372); // prestige
+    put32(player, 0);
+    putString(player, "Player");
+    put32(player, 0);
+    put32(player, 0);
+    putString(player, mission);
+    put32(player, 350);
+    put32(player, 0x165c454a);
+    putRecord(d, ".?AVtServCharacter@@", player);
+    putRecord(d, ".?AVtNotify@@", {1, 2, 3, 4});
+    return d;
+}
+
+void testCampaignDatabase() {
+    CampaignDatabase db;
+    CHECK(!db.read(campaignDatabase("Uni_2Promises")));
+    CHECK(db.commander() == "Player" && db.prestige() == 12372);
+    CHECK(db.nextMission() == "Uni_2Promises" && db.nextMissionValue() == 350);
+    db.setPrestige(20000);
+    db.setNextMission("Uni_X3M1ATemple", 450);
+    // Read again from what was written: the record grew by two letters.
+    const std::vector<uint8_t> written = db.data();
+    CHECK(written.size() == campaignDatabase("Uni_2Promises").size() + 2);
+    CampaignDatabase again;
+    CHECK(!again.read(written));
+    CHECK(again.prestige() == 20000 && again.nextMission() == "Uni_X3M1ATemple" && again.nextMissionValue() == 450);
+    // The same file as one made with that name, but for the prestige and number.
+    std::vector<uint8_t> expected = campaignDatabase("Uni_X3M1ATemple");
+    const auto at = [&](uint32_t v) {
+        const uint8_t b[4] = {uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16), uint8_t(v >> 24)};
+        return size_t(std::search(expected.begin(), expected.end(), b, b + 4) - expected.begin());
+    };
+    for (const size_t field : {at(12372), at(350)})
+        std::copy_n(written.begin() + std::ptrdiff_t(field), 4, expected.begin() + std::ptrdiff_t(field));
+    CHECK(written == expected);
+    again.setNextMission("", 0);
+    CampaignDatabase empty;
+    CHECK(!empty.read(again.data()) && empty.nextMission().empty());
+    CHECK(db.read({1, 2, 3}));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -587,4 +657,5 @@ static const reluva::test::Suite
                {"string table", [](const std::filesystem::path &) { testStringTable(); }},
                {"settings", [](const std::filesystem::path &) { testSettings(); }},
                {"map", [](const std::filesystem::path &) { testMap(); }},
+               {"campaign database", [](const std::filesystem::path &) { testCampaignDatabase(); }},
            });
