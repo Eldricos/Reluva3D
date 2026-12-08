@@ -568,8 +568,23 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(reversible.beginInputTransaction(before, {{"w", ""}}));
     std::ofstream(rollbackFile, std::ios::binary | std::ios::app) << "; external\n";
     CHECK(!reversible.rollbackInputTransaction());
-    reversible.commitInputTransaction();
+    CHECK(reversible.inputTransactionPending());
+    CHECK(!reversible.verifyInputTransaction());
+    CHECK(!reversible.commitInputTransaction());
+    CHECK(reversible.inputTransactionPending());
     CHECK(!reversible.rollbackInputTransaction());
+    const auto commitFolder = folder / "commit-transaction";
+    std::filesystem::create_directories(commitFolder);
+    std::ofstream(commitFolder / "User.ini", std::ios::binary) << originalBytes;
+    Vm committed(set);
+    committed.setConfigFolder(commitFolder);
+    CHECK(committed.effectiveInputSettings(before));
+    CHECK(committed.beginInputTransaction(before, {{"w", ""}}));
+    CHECK(committed.inputTransactionPending());
+    CHECK(committed.verifyInputTransaction());
+    CHECK(committed.commitInputTransaction());
+    CHECK(!committed.inputTransactionPending());
+    CHECK(!committed.rollbackInputTransaction());
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));

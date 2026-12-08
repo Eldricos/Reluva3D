@@ -712,7 +712,11 @@ public:
     /** Restore exact previous bytes and runtime state if the acknowledged state still matches. */
     bool rollbackInputTransaction();
     /** Discard the pending rollback checkpoint after successful coordination. */
-    void commitInputTransaction() { _inputTransaction.reset(); }
+    bool commitInputTransaction();
+    /** A retained checkpoint needs explicit coordination or recovery. */
+    bool inputTransactionPending() const { return _inputTransaction.has_value(); }
+    /** Verify persisted bytes and effective values before acknowledging a transaction. */
+    bool verifyInputTransaction();
     /** One setting written to the config file `configName` names ("User", "System"). */
     bool saveSetting(const std::string &configName, const std::string &section, const std::string &key,
                      const std::string &value);

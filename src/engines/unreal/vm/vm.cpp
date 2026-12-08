@@ -722,6 +722,27 @@ bool Vm::beginInputTransaction(const std::map<std::string, InputEntry> &expected
     for (const auto &[key, value] : changes)
         checkpoint.acknowledged.at(key).value = value;
     _inputTransaction = std::move(checkpoint);
+    return verifyInputTransaction();
+}
+
+bool Vm::verifyInputTransaction() {
+    if (!_inputTransaction)
+        return false;
+    const auto &checkpoint = *_inputTransaction;
+    if (configFile("User") != checkpoint.file)
+        return false;
+    const auto currentFile = observeIni(checkpoint.file);
+    if (!currentFile.valid || currentFile.exists != checkpoint.after.exists ||
+        currentFile.bytes != checkpoint.after.bytes)
+        return false;
+    std::map<std::string, InputEntry> current;
+    return effectiveInputSettings(current) && current == checkpoint.acknowledged;
+}
+
+bool Vm::commitInputTransaction() {
+    if (!verifyInputTransaction())
+        return false;
+    _inputTransaction.reset();
     return true;
 }
 

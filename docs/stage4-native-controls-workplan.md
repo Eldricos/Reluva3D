@@ -826,3 +826,14 @@ synthetic assertions cover exact LF/comment restoration, nested rejection,
 external edit rejection and checkpoint disposal. Local existing files only;
 no crash recovery, no production adapter caller, and no post-write success
 verification yet. C38 CI 48163680099 queued at inspection.
+
+### Batch C40: verify transaction acknowledgement and retain recovery state
+
+Verify exact persisted bytes and effective inventory after applying and
+again before discarding a checkpoint. Failed verification returns false
+with a pending checkpoint; callers must distinguish rejection from a write
+requiring recovery using inputTransactionPending(). Commit refuses stale
+state instead of silently discarding recovery information. Extend synthetic
+fixtures with successful acknowledgement/commit and external edit rejection.
+No production caller yet; crash recovery and coordinator integration remain
+open. C39 CI 48164385726 queued at inspection.
