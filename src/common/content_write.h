@@ -39,9 +39,8 @@ Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryV
 /** Read a published writable file within the same category and boundary policy.
  * Staging files are inaccessible through this interface. Failure preserves out.
  */
-Error readWritableContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
-                              ContentStoragePurpose purpose, std::string_view name,
-                              const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+Error readWritableContentFile(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
+                              std::string_view name, const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
                               std::vector<uint8_t> &out);
 
 /** Replacement state distinguishes a published file from retained staging evidence. */

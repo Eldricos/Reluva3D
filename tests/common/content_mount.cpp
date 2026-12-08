@@ -588,12 +588,13 @@ void testWritableVisibility(const std::filesystem::path &tmp) {
     CHECK(prepareContentDirectory(paths, true, ContentStoragePurpose::kRedirected, "nested/.RMS-STAGE-test/sub",
                                   sources));
     CHECK(createContentFile(paths, true, ContentStoragePurpose::kRedirected, "nested/.rms-stage-test/sub", sources,
-                            bytes, 4).state == ContentCreateState::kRefused);
-    CHECK(replaceContentFile(paths, true, ContentStoragePurpose::kRedirected, relative, sources, replacement, bytes,
-                             4).state == ContentReplaceState::kRefused);
+                            bytes, 4)
+              .state == ContentCreateState::kRefused);
+    CHECK(replaceContentFile(paths, true, ContentStoragePurpose::kRedirected, relative, sources, replacement, bytes, 4)
+              .state == ContentReplaceState::kRefused);
     CHECK(read("../asset", 4) && out == bytes);
-    CHECK(readWritableContentFile(paths, true, ContentStoragePurpose::kSession, "redirected/nested/asset", sources,
-                                  4, out));
+    CHECK(readWritableContentFile(paths, true, ContentStoragePurpose::kSession, "redirected/nested/asset", sources, 4,
+                                  out));
     CHECK(out == bytes);
     auto unsafe = paths;
     unsafe.redirected = base;

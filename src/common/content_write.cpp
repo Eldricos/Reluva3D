@@ -57,7 +57,8 @@ Error writableDestination(const ContentWritablePaths &paths, bool temporaryVanil
     const auto key = normalizeArchiveName(name);
     const auto slash = key.find_last_of('/');
     const auto reserved = allowStage && slash != std::string::npos ? std::string_view(key).substr(0, slash)
-                          : allowStage ? std::string_view{} : std::string_view(key);
+                          : allowStage                             ? std::string_view{}
+                                                                   : std::string_view(key);
     if (isContentStageName(reserved))
         return Error::fail("Reserved content staging name");
     if (isContentManifestName(key))
@@ -333,9 +334,8 @@ Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryV
     return Error::success();
 }
 
-Error readWritableContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
-                              ContentStoragePurpose purpose, std::string_view name,
-                              const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+Error readWritableContentFile(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
+                              std::string_view name, const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
                               std::vector<uint8_t> &out) {
     std::filesystem::path file;
     if (Error e = writableDestination(paths, temporaryVanilla, purpose, name, sources, file))
