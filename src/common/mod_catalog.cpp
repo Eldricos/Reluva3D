@@ -457,29 +457,53 @@ Error collectRegisteredProtectedRoots(const LocalModRegistry &registry, std::vec
     return Error::success();
 }
 
+namespace {
+
+Error registeredFailure(RegisteredFailure *failure, RegisteredFailureCode code, const std::string &message,
+                        const std::string &localId = {}, const std::string &packageId = {},
+                        const std::string &relatedLocalId = {}) {
+    if (failure)
+        *failure = {code, localId, packageId, relatedLocalId};
+    return Error::fail(message);
+}
+
+} // namespace
+
 Error selectRegisteredModCopies(const std::vector<RegisteredModObservation> &observations,
                                 const std::vector<std::string> &selected, std::string_view game,
-                                std::vector<RegisteredModObservation> &out) {
+                                std::vector<RegisteredModObservation> &out, RegisteredFailure *failure) {
+    if (failure)
+        *failure = {};
     std::vector<RegisteredModObservation> gameRows;
     if (Error e = registeredModsForGame(observations, game, gameRows))
-        return e;
-    if (selected.size() > gameRows.size() || !validContentIds(selected))
-        return Error::fail("Invalid selected mod identities");
+        return registeredFailure(failure, RegisteredFailureCode::kInvalidInventory, e.message);
+    if (selected.size() > ModDiscoveryLimits{}.entries || !validContentIds(selected))
+        return registeredFailure(failure, RegisteredFailureCode::kInvalidSelection, "Invalid selected mod identities");
     std::map<std::string, const RegisteredModObservation *> byId;
     for (const auto &row : gameRows)
         byId.emplace(row.record.id, &row);
-    std::set<std::string> packages;
+    std::map<std::string, std::string> packages;
     std::vector<RegisteredModObservation> next;
     for (const auto &id : selected) {
         const auto it = byId.find(id);
         if (it == byId.end())
-            return Error::fail("Selected mod is not associated with game: " + id);
+            return registeredFailure(failure, RegisteredFailureCode::kMissingCopy,
+                                     "Selected mod is not associated with game: " + id, id);
         const auto &row = *it->second;
         if (!row.metadataUsable || row.folderState != LocalModFolderState::kAvailable || row.packageMismatch ||
             row.packageId != row.record.packageId || row.observed.id != id || row.observed.folder != row.record.folder)
-            return Error::fail("Selected mod observation is unusable: " + id);
-        if (!row.packageId.empty() && (!validContentId(row.packageId) || !packages.insert(row.packageId).second))
-            return Error::fail("Invalid or ambiguous selected package: " + row.packageId);
+            return registeredFailure(failure, RegisteredFailureCode::kUnusableCopy,
+                                     "Selected mod observation is unusable: " + id, id, row.packageId);
+        if (!row.packageId.empty()) {
+            if (!validContentId(row.packageId))
+                return registeredFailure(failure, RegisteredFailureCode::kInvalidPackageReference,
+                                         "Invalid selected package: " + row.packageId, id, row.packageId);
+            const auto [provider, inserted] = packages.emplace(row.packageId, id);
+            if (!inserted)
+                return registeredFailure(failure, RegisteredFailureCode::kAmbiguousPackage,
+                                         "Ambiguous selected package: " + row.packageId, id, row.packageId,
+                                         provider->second);
+        }
         next.push_back(row);
     }
     out = std::move(next);
@@ -552,12 +576,13 @@ ModVersionMatch matchModVersion(std::string_view installed, ModVersionOperator o
 Error inspectRegisteredModVersions(const std::vector<RegisteredModObservation> &observations,
                                    const std::vector<std::string> &selected, std::string_view game,
                                    const std::vector<ModVersionRequirement> &requirements,
-                                   std::vector<ModVersionDiagnostic> &out) {
+                                   std::vector<ModVersionDiagnostic> &out, RegisteredFailure *failure) {
     std::vector<RegisteredModObservation> rows;
-    if (Error e = selectRegisteredModCopies(observations, selected, game, rows))
+    if (Error e = selectRegisteredModCopies(observations, selected, game, rows, failure))
         return e;
     if (requirements.size() > ModDiscoveryLimits{}.entries)
-        return Error::fail("Version requirement limit exceeded");
+        return registeredFailure(failure, RegisteredFailureCode::kInvalidVersionRequirement,
+                                 "Version requirement limit exceeded");
     std::map<std::string, const RegisteredModObservation *> packages;
     std::map<std::string, const RegisteredModObservation *> copies;
     for (const auto &row : rows) {
@@ -570,14 +595,20 @@ Error inspectRegisteredModVersions(const std::vector<RegisteredModObservation> &
         const auto dependent = copies.find(requirement.dependentId);
         const auto provider = packages.find(requirement.packageId);
         if (dependent == copies.end() || provider == packages.end())
-            return Error::fail("Version requirement references an unselected copy or package");
+            return registeredFailure(failure, RegisteredFailureCode::kInvalidVersionRequirement,
+                                     "Version requirement references an unselected copy or package",
+                                     requirement.dependentId, requirement.packageId);
         const auto &required = dependent->second->observed.required;
         if (std::find(required.begin(), required.end(), requirement.packageId) == required.end())
-            return Error::fail("Version requirement has no declared dependency");
+            return registeredFailure(failure, RegisteredFailureCode::kInvalidVersionRequirement,
+                                     "Version requirement has no declared dependency", requirement.dependentId,
+                                     requirement.packageId);
         const auto &row = *provider->second;
         const auto match = matchModVersion(row.observed.version, requirement.op, requirement.version);
         if (match == ModVersionMatch::kInvalidConstraint)
-            return Error::fail("Invalid package version constraint");
+            return registeredFailure(failure, RegisteredFailureCode::kInvalidVersionConstraint,
+                                     "Invalid package version constraint", requirement.dependentId,
+                                     requirement.packageId, row.record.id);
         next.push_back({requirement, row.record.id, row.observed.version, match});
     }
     out = std::move(next);
@@ -586,9 +617,9 @@ Error inspectRegisteredModVersions(const std::vector<RegisteredModObservation> &
 
 Error inspectRegisteredModAdvice(const std::vector<RegisteredModObservation> &observations,
                                  const std::vector<std::string> &selected, std::string_view game,
-                                 RegisteredModAdvice &out) {
+                                 RegisteredModAdvice &out, RegisteredFailure *failure) {
     std::vector<RegisteredModObservation> rows;
-    if (Error e = selectRegisteredModCopies(observations, selected, game, rows))
+    if (Error e = selectRegisteredModCopies(observations, selected, game, rows, failure))
         return e;
     std::map<std::string, std::string> packages;
     for (const auto &row : rows)
@@ -598,7 +629,8 @@ Error inspectRegisteredModAdvice(const std::vector<RegisteredModObservation> &ob
     std::vector<ModVersionRequirement> requirements;
     for (const auto &row : rows) {
         if (!validContentIds(row.observed.softConflicts))
-            return Error::fail("Invalid soft conflict references");
+            return registeredFailure(failure, RegisteredFailureCode::kInvalidPackageReference,
+                                     "Invalid soft conflict references", row.record.id);
         for (const auto &constraint : row.observed.versions)
             requirements.push_back({row.record.id, constraint.packageId, constraint.op, constraint.version});
         for (const auto &package : row.observed.softConflicts) {
@@ -607,7 +639,7 @@ Error inspectRegisteredModAdvice(const std::vector<RegisteredModObservation> &ob
                 next.softConflicts.push_back({row.record.id, it->second, package});
         }
     }
-    if (Error e = inspectRegisteredModVersions(observations, selected, game, requirements, next.versions))
+    if (Error e = inspectRegisteredModVersions(observations, selected, game, requirements, next.versions, failure))
         return e;
     out = std::move(next);
     return Error::success();
@@ -615,9 +647,10 @@ Error inspectRegisteredModAdvice(const std::vector<RegisteredModObservation> &ob
 
 Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &observations,
                                 const std::vector<std::string> &selected, std::string_view game,
-                                std::vector<ModInfo> &catalog, std::vector<std::string> &order) {
+                                std::vector<ModInfo> &catalog, std::vector<std::string> &order,
+                                RegisteredFailure *failure) {
     std::vector<RegisteredModObservation> rows;
-    if (Error e = selectRegisteredModCopies(observations, selected, game, rows))
+    if (Error e = selectRegisteredModCopies(observations, selected, game, rows, failure))
         return e;
     std::map<std::string, size_t> packages;
     for (size_t i = 0; i < rows.size(); ++i)
@@ -637,17 +670,23 @@ Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &obs
         auto mod = rows[i].observed;
         if (!validContentIds(mod.required) || !validContentIds(mod.conflicts) || !validContentIds(mod.optional) ||
             !validContentIds(mod.before) || !validContentIds(mod.after))
-            return Error::fail("Invalid package references: " + mod.id);
+            return registeredFailure(failure, RegisteredFailureCode::kInvalidPackageReference,
+                                     "Invalid package references: " + mod.id, mod.id);
         for (auto &required : mod.required) {
             const auto it = packages.find(required);
             if (it == packages.end())
-                return Error::fail(mod.id + " requires selected package " + required);
+                return registeredFailure(failure, RegisteredFailureCode::kMissingRequiredPackage,
+                                         mod.id + " requires selected package " + required, mod.id, required);
             addEdge(it->second, i);
             required = rows[it->second].record.id;
         }
-        for (const auto &conflict : mod.conflicts)
-            if (packages.count(conflict))
-                return Error::fail(mod.id + " conflicts with selected package " + conflict);
+        for (const auto &conflict : mod.conflicts) {
+            const auto it = packages.find(conflict);
+            if (it != packages.end())
+                return registeredFailure(failure, RegisteredFailureCode::kHardConflict,
+                                         mod.id + " conflicts with selected package " + conflict, mod.id, conflict,
+                                         rows[it->second].record.id);
+        }
         for (const auto &package : mod.optional) {
             const auto it = packages.find(package);
             if (it != packages.end())
@@ -686,7 +725,7 @@ Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &obs
                 ready.insert(dependent);
     }
     if (suggested.size() != rows.size())
-        return Error::fail("Selected package dependency cycle");
+        return registeredFailure(failure, RegisteredFailureCode::kDependencyCycle, "Selected package dependency cycle");
     catalog = std::move(next);
     order = std::move(suggested);
     return Error::success();
@@ -699,15 +738,23 @@ RegisteredModResolution resolveRegisteredModGroup(const std::vector<RegisteredMo
     std::vector<ModInfo> catalog;
     std::vector<std::string> order;
     RegisteredModAdvice advice;
-    if (Error e = suggestRegisteredModOrder(observations, selected, game, catalog, order)) {
+    if (Error e = suggestRegisteredModOrder(observations, selected, game, catalog, order, &result.failure)) {
         result.diagnostic = e.message;
         return result;
     }
+    for (const auto &mod : catalog)
+        if ((!mod.engine.empty() && mod.engine != engine) || (!mod.game.empty() && mod.game != game)) {
+            result.diagnostic = "Incompatible mod: " + mod.id;
+            result.failure.code = RegisteredFailureCode::kIncompatibleGame;
+            result.failure.localId = mod.id;
+            return result;
+        }
     if (Error e = validateMods(catalog, order, engine, game)) {
         result.diagnostic = e.message;
+        result.failure.code = RegisteredFailureCode::kInvalidCatalog;
         return result;
     }
-    if (Error e = inspectRegisteredModAdvice(observations, selected, game, advice)) {
+    if (Error e = inspectRegisteredModAdvice(observations, selected, game, advice, &result.failure)) {
         result.diagnostic = e.message;
         return result;
     }

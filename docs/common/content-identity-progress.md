@@ -3212,3 +3212,23 @@ are pending; those programs and the compile database are unavailable
 locally. Next: typed diagnostics, explicit acceptance scope and
 candidate-specific authorization regressions. No engine or launcher
 integration has been enabled.
+
+### R3.5.3 package resolution failure evidence
+
+Registered group proposals now include a typed failure code and local
+copy, package and conflicting provider identities where known. Copy
+selection, dependency ordering and version advice supply this evidence
+at the refusal site, without interpreting diagnostic strings. Existing
+text messages remain available for logs; failed proposals still publish
+no catalog or order. Optional failure outputs reset on a successful
+operation, independently of transactional data outputs.
+
+A dedicated synthetic case covers missing and unusable copies,
+ambiguous packages, repeated selection, missing dependencies, cycles,
+hard conflicts, invalid version constraints, incompatible engines and
+invalid inventory. It also checks failed proposal rollback and cleared
+failure evidence on success. The seven focused Linux suites now pass
+85 cases. Documentation, license, comment and whitespace checks
+pass; normal CI and Clang checks remain pending. Extend the structured
+evidence through installed review and native authorization, then finalize
+warning lifetime and scope; do not interpret this batch as R3 acceptance.

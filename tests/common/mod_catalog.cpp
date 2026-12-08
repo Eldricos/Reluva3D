@@ -425,6 +425,86 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK((ready.order == std::vector<std::string>{copyId}));
 }
 
+void testRegisteredFailures(const std::filesystem::path &tmp) {
+    const auto provider = tmp / "Provider";
+    const auto alternate = tmp / "Alternate";
+    const auto dependent = tmp / "Dependent";
+    std::filesystem::create_directories(provider);
+    std::filesystem::create_directories(alternate);
+    std::filesystem::create_directories(dependent);
+    for (const auto &folder : {provider, alternate})
+        std::ofstream(folder / "reluva.mod.ini") << "[mod]\nschema=1\nid=provider\n";
+    std::ofstream(dependent / "reluva.mod.ini")
+        << "[mod]\nschema=1\nid=dependent\n[dependencies]\nrequired=provider\n";
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string providerId;
+    std::string alternateId;
+    std::string dependentId;
+    CHECK(!registry.registerFolder("game", provider, "provider", providerId));
+    CHECK(!registry.registerFolder("game", alternate, "provider", alternateId));
+    CHECK(!registry.registerFolder("game", dependent, "dependent", dependentId));
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    const std::vector<std::string> selected{dependentId, providerId};
+    const auto checkFailure = [&](const std::vector<RegisteredModObservation> &input,
+                                  const std::vector<std::string> &ids, const RegisteredFailure &expected) {
+        const auto result = resolveRegisteredModGroup(input, ids, "test", "game");
+        CHECK(result.state == RegisteredResolutionState::kBlocked);
+        CHECK(result.failure == expected);
+        CHECK(!result.diagnostic.empty());
+        CHECK(result.order.empty() && result.catalog.empty());
+    };
+    checkFailure(rows, {"missing"}, {RegisteredFailureCode::kMissingCopy, "missing", {}, {}});
+    checkFailure(rows, {providerId, providerId}, {RegisteredFailureCode::kInvalidSelection, {}, {}, {}});
+    checkFailure(rows, {providerId, alternateId},
+                 {RegisteredFailureCode::kAmbiguousPackage, alternateId, "provider", providerId});
+    checkFailure(rows, {dependentId}, {RegisteredFailureCode::kMissingRequiredPackage, dependentId, "provider", {}});
+    auto alteredRows = rows;
+    for (auto &row : alteredRows)
+        if (row.record.id == providerId)
+            row.metadataUsable = false;
+    checkFailure(alteredRows, selected, {RegisteredFailureCode::kUnusableCopy, providerId, "provider", {}});
+    alteredRows = rows;
+    for (auto &row : alteredRows)
+        if (row.record.id == providerId)
+            row.observed.required = {"dependent"};
+    checkFailure(alteredRows, selected, {RegisteredFailureCode::kDependencyCycle, {}, {}, {}});
+    alteredRows = rows;
+    for (auto &row : alteredRows)
+        if (row.record.id == dependentId)
+            row.observed.conflicts = {"provider"};
+    checkFailure(alteredRows, selected,
+                 {RegisteredFailureCode::kHardConflict, dependentId, "provider", providerId});
+    alteredRows = rows;
+    for (auto &row : alteredRows)
+        if (row.record.id == dependentId)
+            row.observed.versions = {{"provider", ModVersionOperator::kAtLeast, "invalid"}};
+    checkFailure(alteredRows, selected,
+                 {RegisteredFailureCode::kInvalidVersionConstraint, dependentId, "provider", providerId});
+    alteredRows = rows;
+    for (auto &row : alteredRows)
+        if (row.record.id == dependentId)
+            row.observed.engine = "other";
+    checkFailure(alteredRows, selected, {RegisteredFailureCode::kIncompatibleGame, dependentId, {}, {}});
+    alteredRows = rows;
+    if (rows.empty())
+        return;
+    alteredRows.push_back(rows.front());
+    checkFailure(alteredRows, selected, {RegisteredFailureCode::kInvalidInventory, {}, {}, {}});
+    const auto valid = resolveRegisteredModGroup(rows, selected, "test", "game");
+    CHECK(valid.state == RegisteredResolutionState::kReviewRequired);
+    CHECK(valid.failure.code == RegisteredFailureCode::kNone);
+    std::vector<ModInfo> catalog = valid.catalog;
+    std::vector<std::string> order = valid.order;
+    RegisteredFailure failure;
+    CHECK(suggestRegisteredModOrder(rows, {dependentId}, "game", catalog, order, &failure));
+    CHECK(failure.code == RegisteredFailureCode::kMissingRequiredPackage);
+    CHECK(catalog == valid.catalog && order == valid.order);
+    CHECK(!suggestRegisteredModOrder(rows, selected, "game", catalog, order, &failure));
+    CHECK(failure.code == RegisteredFailureCode::kNone);
+}
+
 void testRegisteredDiscovery(const std::filesystem::path &tmp) {
     const auto first = tmp / "First";
     const auto second = tmp / "Second";
@@ -768,6 +848,7 @@ static const reluva::test::Suite kSuite("common.unit.mod_catalog",
                                             {"aggregate discovery budget", testDiscoveryBudget},
                                             {"registered discovery", testRegisteredDiscovery},
                                             {"registered package order", testRegisteredOrder},
+                                            {"registered resolution failures", testRegisteredFailures},
                                             {"version matching", testVersionMatching},
                                             {"registered metadata refresh", testRegisteredRefresh},
                                             {"registered storage protection", testRegisteredStorage},

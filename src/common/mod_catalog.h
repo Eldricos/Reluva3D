@@ -113,15 +113,43 @@ Error refreshRegisteredModMetadata(LocalModRegistry &registry, const RegisteredM
  */
 Error collectRegisteredProtectedRoots(const LocalModRegistry &registry, std::vector<std::filesystem::path> &out);
 
+/** Machine-readable reason for a blocked registered group. */
+enum class RegisteredFailureCode {
+    kNone,
+    kInvalidInventory,
+    kInvalidSelection,
+    kMissingCopy,
+    kUnusableCopy,
+    kAmbiguousPackage,
+    kInvalidPackageReference,
+    kMissingRequiredPackage,
+    kHardConflict,
+    kDependencyCycle,
+    kInvalidVersionRequirement,
+    kInvalidVersionConstraint,
+    kIncompatibleGame,
+    kInvalidCatalog
+};
+
+/** Local copy and package identities, when known, for a resolution failure. */
+struct RegisteredFailure {
+    RegisteredFailureCode code = RegisteredFailureCode::kNone;
+    std::string localId;
+    std::string packageId;
+    std::string relatedLocalId;
+    bool operator==(const RegisteredFailure &) const = default;
+};
+
 /** Select exact local copies in caller order from fresh observations.
  * Reject unavailable, mismatched or ambiguous selected packages.
  * Unselected unusable rows do not block selection. No dependency
  * translation, compatibility decision or launch authorization occurs.
  * Caller coordinates registry and filesystem mutation.
+ * Optional failure evidence is reset on entry and filled on refusal.
  */
 Error selectRegisteredModCopies(const std::vector<RegisteredModObservation> &observations,
                                 const std::vector<std::string> &selected, std::string_view game,
-                                std::vector<RegisteredModObservation> &out);
+                                std::vector<RegisteredModObservation> &out, RegisteredFailure *failure = nullptr);
 
 /** Version comparison is descriptive, not an override or authorization.
  * Exact labels are case-sensitive. Ordered comparisons accept only
@@ -153,7 +181,7 @@ struct ModVersionDiagnostic {
 Error inspectRegisteredModVersions(const std::vector<RegisteredModObservation> &observations,
                                    const std::vector<std::string> &selected, std::string_view game,
                                    const std::vector<ModVersionRequirement> &requirements,
-                                   std::vector<ModVersionDiagnostic> &out);
+                                   std::vector<ModVersionDiagnostic> &out, RegisteredFailure *failure = nullptr);
 
 struct ModSoftConflict {
     std::string dependentId;
@@ -173,7 +201,7 @@ struct RegisteredModAdvice {
  */
 Error inspectRegisteredModAdvice(const std::vector<RegisteredModObservation> &observations,
                                  const std::vector<std::string> &selected, std::string_view game,
-                                 RegisteredModAdvice &out);
+                                 RegisteredModAdvice &out, RegisteredFailure *failure = nullptr);
 
 /** Translate selected package references to local IDs and suggest a stable
  * dependency order for a single simultaneously mounted group. Missing
@@ -183,7 +211,8 @@ Error inspectRegisteredModAdvice(const std::vector<RegisteredModObservation> &ob
  */
 Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &observations,
                                 const std::vector<std::string> &selected, std::string_view game,
-                                std::vector<ModInfo> &catalog, std::vector<std::string> &order);
+                                std::vector<ModInfo> &catalog, std::vector<std::string> &order,
+                                RegisteredFailure *failure = nullptr);
 
 /** Descriptive resolution of one selected group, never launch authority. */
 enum class RegisteredResolutionState { kReady, kReviewRequired, kBlocked };
@@ -191,6 +220,7 @@ enum class RegisteredResolutionState { kReady, kReviewRequired, kBlocked };
 struct RegisteredModResolution {
     RegisteredResolutionState state = RegisteredResolutionState::kBlocked;
     std::string diagnostic;
+    RegisteredFailure failure;
     std::vector<ModInfo> catalog;
     std::vector<std::string> order;
     RegisteredModAdvice advice;
