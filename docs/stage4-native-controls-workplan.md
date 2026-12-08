@@ -686,3 +686,12 @@ clear on context reset or inactive gameplay. Existing callers may ignore
 the return value. Pulses can span multiple ticks in one advance call;
 exact one-tick consumption and event-level regression remain outstanding.
 No default routing change. Build/style and retail validation pending.
+
+### Batch C26: consume candidate pulses after the first tick
+
+Add an optional synchronous first-tick callback to LevelPlay::advance,
+including the fast-forward loop. LevelView clears native pulses and restores
+physical held states after that tick without altering shared overrides.
+Zero-tick frames retain pulses. Existing callers retain default behavior.
+C25 CI 48137240744 queued at inspection. No new timing test harness yet;
+compile/style and practical validation remain pending.

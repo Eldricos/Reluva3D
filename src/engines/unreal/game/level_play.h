@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <functional>
+
 // A level being played: its scripts run live (vm_level.h) with a player
 // logged in, ticked in fixed steps as real time passes, steered by the
 // controls, seen from where the game's own PlayerCalcView puts the camera.
@@ -102,7 +104,7 @@ public:
      * most `maxTicks` at once, so when the scripts can't keep up the game
      * runs slower than real time rather than falling ever further behind. Returns ticks executed.
      */
-    int advance(float seconds, int maxTicks = 4);
+    int advance(float seconds, int maxTicks = 4, const std::function<void()> &afterFirstTick = {});
     /** The controls held now, for the page to set. */
     ScriptLevel::Controls &controls() { return _level->controls; }
     /** A key bound to an exec function pressed: the player's Jump, Fire... */
