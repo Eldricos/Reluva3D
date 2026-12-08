@@ -530,3 +530,10 @@ jump, crouch, fast camera). Clear ownership alongside existing held-state
 resets and camera speed reset. Preserve native dispatch and shared resolver
 precedence. No new native action mappings or capability enabled. C7 CI
 47998756461 queued at inspection. Runtime regression and compilation pending.
+
+### Batch C9: physical ownership regression
+
+Extract the per-action physical owner set into HeldKeyOwners, used directly
+by LevelView. Test repeated presses, overlapping alternatives, unrelated
+releases, last release and reset/rearm. No change to dispatch semantics.
+Compilation and formatting pending; no retail runtime validation.

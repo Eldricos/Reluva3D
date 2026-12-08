@@ -1161,12 +1161,7 @@ void LevelView::clearHeldKeys() {
 }
 
 void LevelView::holdKey(int action, uint32_t key, bool down) {
-    auto &keys = _heldKeys[action];
-    if (down)
-        keys.insert(key);
-    else
-        keys.erase(key);
-    _held[action] = !keys.empty();
+    _held[action] = _heldKeys[action].update(key, down);
 }
 
 void LevelView::releaseGameplayInput(bool preserveHeld) {

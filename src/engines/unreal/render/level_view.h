@@ -14,6 +14,26 @@
 
 namespace reluva::unreal {
 
+/** Physical alternatives holding one fallback action. */
+class HeldKeyOwners {
+public:
+    /** Update one physical key and return whether any owner remains. */
+    bool update(uint32_t key, bool down) {
+        if (down)
+            _keys.insert(key);
+        else
+            _keys.erase(key);
+        return !_keys.empty();
+    }
+
+    /** Release all physical owners at an input context boundary. */
+    void clear() { _keys.clear(); }
+
+private:
+    std::set<uint32_t> _keys;
+};
+
+
 /**
  * The renderer as the Maps page draws with it, noting which textures its
  * draws used since asked last (UE1 ticks a procedural texture only as it's
@@ -531,7 +551,7 @@ private:
     float _yaw = 0;
     float _pitch = 0;
     bool _held[12] = {}; // by level_view.cpp's Held
-    std::set<uint32_t> _heldKeys[12]; // physical owners of each fallback action
+    HeldKeyOwners _heldKeys[12]; // physical owners of each fallback action
     void clearHeldKeys();
     void holdKey(int action, uint32_t key, bool down);
     bool _dragging = false;

@@ -7,6 +7,7 @@
 
 #include "tests/engines/unreal/support.h"
 #include "engines/unreal/game/level_play.h"
+#include "engines/unreal/render/level_view.h"
 #include "engines/unreal/vm/vm_level.h"
 #include <chrono>
 
@@ -232,7 +233,24 @@ void testVm() {
 // Settings written as SaveConfig writes them: in place of a key's line in
 // its section, at the section's end, or in a section of their own, the
 // rest of the file kept; and read back before the game's own.
+void testHeldKeys() {
+    HeldKeyOwners owners;
+    CHECK(!owners.update(1, false));
+    CHECK(owners.update(1, true));
+    CHECK(owners.update(1, true));
+    CHECK(owners.update(2, true));
+    CHECK(owners.update(3, false));
+    CHECK(owners.update(1, false));
+    CHECK(!owners.update(2, false));
+    CHECK(owners.update(1, true));
+    owners.clear();
+    CHECK(!owners.update(2, false));
+    CHECK(owners.update(2, true));
+    CHECK(!owners.update(2, false));
+}
+
 void testSettings(const std::filesystem::path &tmp) {
+    testHeldKeys();
     const std::map<std::string, std::string> aliases{
         {"move", "Button bRun | Axis aBaseY Speed=300"}, {"nested", "MOVE | Jump"}, {"loop", "loop"}};
     const std::vector<std::string> expected{"Button bRun", "Axis aBaseY Speed=300", "Jump", "Unknown"};
