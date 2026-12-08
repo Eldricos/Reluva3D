@@ -232,8 +232,7 @@ void PlayPage::reset() {
         _scene->reset();
     _models->clear();
     _world->clear();
-    _shaders->clear();
-    _weatherDrawing.reset();
+    clearShaders();
     _input.yaw = _input.pitch = 0;
 }
 
@@ -399,8 +398,7 @@ bool PlayPage::changeLevel(const std::string &map) {
         _scene->reset();
     _models->clear();
     _world->clear();
-    _shaders->clear();
-    _weatherDrawing.reset();
+    clearShaders();
     tell();
     tell();
     std::shared_ptr<Bsp> bsp;
@@ -519,8 +517,7 @@ bool PlayPage::finishDownload(const std::string &name, const std::vector<uint8_t
         stop("Couldn't use " + name);
         return false;
     }
-    _shaders->clear(); // the shader scripts were read again
-    _weatherDrawing.reset();
+    clearShaders(); // the shader scripts were read again
     addPrint("Downloaded " + name + "\n", true);
     if (!_downloads.empty())
         _client->download(_downloads.front().first);
@@ -758,8 +755,7 @@ void PlayPage::runRemote(uint64_t nowMs, int32_t dt) {
             _scene->reset();
         _models->clear();
         _world->clear();
-        _shaders->clear();
-        _weatherDrawing.reset();
+        clearShaders();
         if (!_client->playingDemo())
             setTitle(map + " on " + _serverAddress);
         std::shared_ptr<Bsp> bsp;
@@ -840,6 +836,12 @@ void PlayPage::stop(const std::string &why) {
     _cgame.reset();
     _game.reset();
     stopSounds();
+}
+
+void PlayPage::clearShaders() {
+    _shaders->clear();
+    _weatherDrawing.reset();
+    _consoleShadersLoaded = false;
 }
 
 void PlayPage::stopSounds() {

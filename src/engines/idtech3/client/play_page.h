@@ -132,6 +132,8 @@ private:
     std::string matchConfigstring(int32_t index) const;
     void runBinding(const std::string &line, int32_t key, bool down);
     void stopSounds();
+    // Empties the shader cache and forgets every number taken from it.
+    void clearShaders();
     void drawOverlay(uint64_t nowMs, bool haveView);
     // What the games print: kept for the console, and the client game's
     // (chat, kills, joins) shown at the top for a few seconds, as the
