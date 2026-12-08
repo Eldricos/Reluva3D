@@ -315,6 +315,21 @@ measurement could be off, and why.
   nanites…" as she gets there (1478, 1630, 1670 in the video). *seen*.
   Reluva says it there too, the Starfleet Officers count going up 2
   seconds after, as the map's actions have it.
+- Mission 15's Bridge: Wes's Computer Systems on the science terminal
+  brings "The containment field in engineering has been taken down…"
+  (1772.5 in the video) and 13 seconds later "It seems we have
+  triggered a Borg security system…", up 28 seconds (to 1813.5).
+  *seen*. They're the Bridge's camera script: a 6-second wait, a
+  6-second pan and a 1-second delay between. Reluva matches, both lines
+  in the user's own recording: 12.5 and 27.5 seconds up, 13 apart.
+- Mission 15's end: Data's "We have isolated your positions. I will now
+  beam you aboard." (2288.75 in the video, about 4 seconds), then the
+  objectives' "Mission complete" with Pause Time Activated 5.5 seconds
+  after the line (2294.5), and MISSION SUCCESSFUL. *seen*. Engineering's
+  `done relay` says the line, completes Get to Warp Core 1.5 seconds
+  after and beams the team out at 4.5. Reluva's the same: the line up
+  3.9 seconds, the beam-out at 4.5 and the objectives 5.5 seconds after
+  the line.
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
