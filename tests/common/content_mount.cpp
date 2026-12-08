@@ -714,6 +714,60 @@ void testAuthorizedCopy(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::exists(file));
 }
 
+void testWritableOverlay(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    std::filesystem::create_directories(base / "nested");
+    std::ofstream(base / "nested" / "asset") << "original";
+    std::ofstream(base / "metadata") << "base";
+    ContentStack stack;
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({}, {}, {}, "1", "test", "game", plan));
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    const ContentCopyScope scope{std::string(32, 'a'), std::string(32, 'b'), std::string(32, 'c')};
+    ContentCopyIndex copies;
+    CHECK(!copies.begin(stack, scope));
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, scope.targetId, scope.profileId, "v1", scope.sessionId, false, paths));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    ContentCopyRecord record;
+    CHECK(!copies.record(stack, scope, "metadata", std::string(32, 'd'), record));
+    CHECK(copies.copy(stack, scope, "nested/asset", roots, "v1", false, sources, 8, record).state ==
+          ContentCopyState::kPublished);
+    const auto physical = "copy-" + record.storageId;
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kRedirected, physical, sources,
+                             test::toBytes("original"), test::toBytes("changed"), 8).state ==
+          ContentReplaceState::kReplaced);
+    std::ofstream(paths.redirected / "unregistered") << "hidden";
+    std::vector<uint8_t> bytes;
+    const auto read = [&](std::string_view name, uint64_t limit) {
+        return copies.read(stack, scope, name, roots, "v1", false, sources, limit, bytes);
+    };
+    CHECK(!read("NESTED/ASSET", 8) && bytes == test::toBytes("changed"));
+    CHECK(!read("metadata", 4) && bytes == test::toBytes("base"));
+    CHECK(read(physical, 8) && bytes == test::toBytes("base"));
+    CHECK(read("unregistered", 8));
+    CHECK(read("nested/asset", 6));
+    ContentOverlayEntry entry;
+    CHECK(!copies.attributes(stack, scope, "nested/asset", entry) && entry.redirected &&
+          entry.entry.source == "base");
+    CHECK(!copies.attributes(stack, scope, "metadata", entry) && !entry.redirected);
+    std::vector<ContentOverlayEntry> children;
+    CHECK(!copies.listDirectory(stack, scope, "", children) && children.size() == 2);
+    CHECK(children[1].entry.name == "nested" && children[1].entry.directory && !children[1].redirected);
+    CHECK(!copies.listDirectory(stack, scope, "NESTED", children) && children.size() == 1 &&
+          children[0].redirected && children[0].entry.name == "nested/asset");
+    std::filesystem::remove(paths.redirected / physical);
+    CHECK(read("nested/asset", 8) && bytes == test::toBytes("base"));
+    auto other = scope;
+    other.sessionId = std::string(32, 'e');
+    CHECK(copies.listDirectory(stack, other, "", children) && children.size() == 1);
+    CHECK(!copies.begin(stack, scope));
+    CHECK(!read("nested/asset", 8) && bytes == test::toBytes("original"));
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -797,6 +851,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"writable resource staging isolation", testWritableVisibility},
                                             {"copy provenance scope and revocation", testCopyProvenance},
                                             {"authorized bounded initial copy", testAuthorizedCopy},
+                                            {"merged writable overlay", testWritableOverlay},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });

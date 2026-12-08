@@ -2599,6 +2599,16 @@ must serialize filesystem mutations; unsupported source readers refuse
 without fallback. Merged resource resolution, engine integration and durable
 cross-session binding remain later work.
 
+R5.4.3 checkpoint: the explicit merged view resolves logical attributes
+and directory children against the authorized stack, marking only published
+copies as redirected while retaining the original layer identity. Metadata-only
+records leave the original winner unchanged. Unregistered physical objects
+and reserved stages never enter enumeration. Bounded reads rederive and check
+the published storage binding; missing or inaccessible copies fail without
+falling back to immutable source bytes. A stale view refuses rather than
+silently switching configurations. This is a shared bounded whole-resource
+interface, not an engine adapter or persistent overlay reader.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

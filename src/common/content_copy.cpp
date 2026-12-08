@@ -116,4 +116,76 @@ Error ContentCopyIndex::lookup(const ContentStack &stack, const ContentCopyScope
     return Error::success();
 }
 
+Error ContentCopyIndex::attributes(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                                   ContentOverlayEntry &out) const {
+    if (!matches(stack, scope) || isContentStageName(name))
+        return Error::fail("Invalid or stale writable overlay view");
+    ContentOverlayEntry next;
+    if (Error e = stack.attributes(name, next.entry))
+        return e;
+    const auto it = _records.find(next.entry.name);
+    next.redirected = !next.entry.directory && it != _records.end() && it->second.published &&
+                      it->second.origin == next.entry.source;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error ContentCopyIndex::listDirectory(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                                      std::vector<ContentOverlayEntry> &out) const {
+    if (!matches(stack, scope) || isContentStageName(name))
+        return Error::fail("Invalid or stale writable overlay view");
+    std::vector<ContentEntry> children;
+    if (Error e = stack.listDirectory(name, children))
+        return e;
+    std::vector<ContentOverlayEntry> next;
+    for (const auto &child : children) {
+        if (isContentStageName(child.name))
+            continue;
+        ContentOverlayEntry entry;
+        if (Error e = attributes(stack, scope, child.name, entry))
+            return e;
+        next.push_back(std::move(entry));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
+Error ContentCopyIndex::read(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                             const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
+                             const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+                             std::vector<uint8_t> &out) const {
+    ContentOverlayEntry entry;
+    if (Error e = attributes(stack, scope, name, entry))
+        return e;
+    if (entry.entry.directory || (temporaryVanilla && !scope.profileId.empty()))
+        return Error::fail("Invalid writable overlay read");
+    std::vector<uint8_t> bytes;
+    if (entry.redirected) {
+        const auto &record = _records.at(entry.entry.name);
+        ContentWritablePaths paths;
+        if (Error e = contentWritablePaths(roots, scope.targetId, scope.profileId, compatibility, scope.sessionId,
+                                           temporaryVanilla, paths))
+            return e;
+        if (sources.empty() || record.storageRoot != paths.redirected)
+            return Error::fail("Writable overlay storage binding mismatch");
+        if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kRedirected,
+                                              "copy-" + record.storageId, sources, limit, bytes))
+            return e;
+    } else {
+        std::unique_ptr<ContentReader> reader;
+        if (Error e = stack.openReader(entry.entry.name, {limit, limit}, reader))
+            return e;
+        if (reader->size() > limit)
+            return Error::fail("Content exceeds overlay byte budget");
+        if (Error e = reader->read(reader->size(), bytes))
+            return e;
+        if (bytes.size() != reader->size())
+            return Error::fail("Incomplete overlay resource read");
+    }
+    if (!matches(stack, scope))
+        return Error::fail("Writable overlay view changed");
+    out = std::move(bytes);
+    return Error::success();
+}
+
 } // namespace reluva

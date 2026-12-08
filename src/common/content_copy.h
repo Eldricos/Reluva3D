@@ -28,6 +28,12 @@ struct ContentCopyRecord {
     bool operator==(const ContentCopyRecord &) const = default;
 };
 
+/** Logical entry in the merged view; source remains the original layer ID. */
+struct ContentOverlayEntry {
+    ContentEntry entry;
+    bool redirected = false;
+};
+
 /** Publication outcome; an unpublished object is retained for management recovery. */
 enum class ContentCopyState { kRefused, kUnpublished, kPublished };
 
@@ -62,6 +68,17 @@ public:
     /** Query a record only within its original authorized view and scope. */
     Error lookup(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
                  ContentCopyRecord &out) const;
+
+    /** Resolve a logical file or directory without exposing physical storage names. */
+    Error attributes(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                     ContentOverlayEntry &out) const;
+    /** Enumerate logical children, never scanning redirected storage. */
+    Error listDirectory(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                        std::vector<ContentOverlayEntry> &out) const;
+    /** Read the merged winner within a byte limit; published copy errors never fall back. */
+    Error read(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+               const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
+               const std::vector<ProtectedContentRoot> &sources, uint64_t limit, std::vector<uint8_t> &out) const;
 
 private:
     bool matches(const ContentStack &stack, const ContentCopyScope &scope) const;
