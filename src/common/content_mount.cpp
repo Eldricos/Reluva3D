@@ -116,7 +116,8 @@ Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> 
     if (Error e = stack.add({"base", ContentKind::kBase, std::move(base), {}}))
         return e;
     for (const auto &item : plan.officialContent()) {
-        if (Error e = mountFolder(stack, "official:" + item.id, item.kind, item.folder, item.deletions, maxResourceBytes))
+        if (Error e =
+                mountFolder(stack, "official:" + item.id, item.kind, item.folder, item.deletions, maxResourceBytes))
             return e;
     }
     for (const auto &mod : plan.mountedMods()) {

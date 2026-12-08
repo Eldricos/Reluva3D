@@ -136,7 +136,7 @@ Error FileContentReader::open(const std::filesystem::path &absolutePath) {
             return Error::fail("Unsafe content directory: " + current.string());
     }
     _file.reset(CreateFileW(contentWindowsPath(absolutePath).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                                   OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+                            OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
     BY_HANDLE_FILE_INFORMATION info{};
     if (_file.get() == INVALID_HANDLE_VALUE || GetFileType(_file.get()) != FILE_TYPE_DISK ||
         !GetFileInformationByHandle(_file.get(), &info) ||
@@ -237,8 +237,8 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
     return reader->read(reader->size(), out);
 }
 
-Error readContentFileRange(const std::filesystem::path &absolutePath, uint64_t offset, uint64_t length,
-                           uint64_t limit, std::vector<uint8_t> &out) {
+Error readContentFileRange(const std::filesystem::path &absolutePath, uint64_t offset, uint64_t length, uint64_t limit,
+                           std::vector<uint8_t> &out) {
     std::unique_ptr<ContentReader> reader;
     if (Error e = openContentReader(absolutePath, {limit, limit}, reader))
         return e;
