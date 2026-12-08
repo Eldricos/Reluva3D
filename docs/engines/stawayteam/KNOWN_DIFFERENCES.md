@@ -45,10 +45,10 @@ None yet.
   Reluva reads the game's, and a game's save comes back in part; the
   one Reluva writes for the game has no officer's order under way, as
   [systems/menus.md](systems/menus.md#writing-the-originals-saves) says.
-- **Keys' names**: a key that types something is named as the player's
-  layout names it, as in the game; the others (Shift, Num +, Left) keep
-  Windows' English names, where the game has the names in the player's
-  Windows' language
+- **Keys' names** off Windows: a key that types something is named as
+  the player's layout names it, as in the game; the others (Shift, Num
+  +, Left) keep Windows' English names, as only Windows names them in
+  the player's language. On Windows they're Windows' own, as the game's
   ([systems/menus.md](systems/menus.md#the-keyboard-screen)).
 - **A character joining the team with its `CBorgAI`** loses it, where
   the program keeps it running. No map of the game's shows it: each

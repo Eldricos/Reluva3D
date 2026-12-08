@@ -488,9 +488,12 @@ Left is 0x14b), a key held with it, a joystick's button, and the mouse's
 (bits 1, 2 and 4 its buttons, 8 the wheel down, 16 up). A key is
 bound by its place on the keyboard, whatever the layout, and named by
 Windows (`GetKeyNameTextA`) as the player's layout names it: "A" where
-a French keyboard has it. Reluva takes the key's place from the platform
-and asks it for the layout's name of a key that types something; the
-other keys have Windows' English names, the table in `controls.cpp`.
+a French keyboard has it, and the others in Windows' language. Reluva on
+Windows asks Windows the same way (`GetKeyNameTextW`, its UTF-8 turned
+to the fonts' Latin-1). Elsewhere, where the system names no keys so,
+it takes the key's place from the platform and asks it for the layout's
+name of a key that types something; the other keys have Windows' English
+names, the table in `controls.cpp`.
 Shown, a binding is the held key's name, "+" and the key's, then the
 joystick's, then the mouse's joined by "+" ("Wheel Down", "Mouse Button
 1"), all apart by ", ". They're kept (`0x4845c0`) in a section "NO

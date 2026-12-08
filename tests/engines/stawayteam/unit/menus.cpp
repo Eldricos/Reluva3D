@@ -421,6 +421,15 @@ void testControls() {
     };
     CHECK(keyName(0x10, french) == "A" && keyName(0x03, french) == "\xc9" && keyName(0x56, french) == "<");
     CHECK(keyName(0x2a, french) == "Shift" && keyName(0x11, french) == "W" && keyName(0x56).empty());
+    // Where the system names keys itself, as Windows does in its language,
+    // its names are taken for every key, as the game's are.
+    const KeyLabels german = [](int code) -> std::string {
+        if (code == 0x2a)
+            return "Umschalt";
+        return code == 0x14b ? "Nach-links" : "";
+    };
+    CHECK(keyName(0x2a, french, german) == "Umschalt" && keyName(0x14b, {}, german) == "Nach-links" &&
+          keyName(0x10, french, german) == "A" && keyName(0x4e, {}, german) == "Num +");
 
     // Binding a key another action has takes it from that one.
     const auto lost = controls.bindKey(25, 0x11, 0);

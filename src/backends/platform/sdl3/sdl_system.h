@@ -59,6 +59,7 @@ public:
     bool pollEvent(Event &event) override;
     void setTextInput(bool on) override;
     std::string keyLabel(uint16_t place) override;
+    std::string scanCodeName(int scanCode) override;
     void setMouseCursorVisible(bool visible) override;
     void setMouseCursor(const Cursor *cursor) override;
     void setVideoMode(int width, int height, bool fullscreen) override;

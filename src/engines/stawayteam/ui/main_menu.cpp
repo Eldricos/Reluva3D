@@ -500,6 +500,7 @@ void MainMenu::showCursor(const Animation::Picture *p) {
 void MainMenu::openKeyConfig() {
     _keyConfig = std::make_unique<KeyConfigScreen>(_data, _rules, _options);
     _keyConfig->labels = [this](int code) { return _sys.keyLabel(keyPlace(code)); };
+    _keyConfig->systemNames = [this](int code) { return _sys.scanCodeName(code); };
 }
 
 void MainMenu::openSaveScreen(SaveGameScreen::Mode mode) {

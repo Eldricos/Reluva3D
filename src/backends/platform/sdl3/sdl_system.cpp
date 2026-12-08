@@ -9,7 +9,18 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <string>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace reluva {
 
@@ -479,6 +490,24 @@ bool SdlSystem::pollEvent(Event &out) {
 std::string SdlSystem::keyLabel(uint16_t place) {
     const SDL_Keycode k = SDL_GetKeyFromScancode(SDL_Scancode(place), SDL_KMOD_NONE, false);
     return k == SDLK_UNKNOWN ? std::string() : SDL_GetKeyName(k);
+}
+
+std::string SdlSystem::scanCodeName(int scanCode) {
+#ifdef _WIN32
+    // The scan code in bits 16-23 of a key message's lParam, bit 24 an
+    // extended key's.
+    const LONG param = LONG((scanCode & 0xff) << 16) | (scanCode & 0x100 ? LONG(1) << 24 : 0);
+    wchar_t wide[64] = {};
+    const int n = GetKeyNameTextW(param, wide, int(std::size(wide)));
+    if (n <= 0)
+        return {};
+    char utf8[256] = {};
+    const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide, n, utf8, int(sizeof utf8), nullptr, nullptr);
+    return bytes > 0 ? std::string(utf8, size_t(bytes)) : std::string();
+#else
+    (void)scanCode;
+    return {};
+#endif
 }
 
 void SdlSystem::setTextInput(bool on) {

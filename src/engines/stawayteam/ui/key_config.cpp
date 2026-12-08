@@ -286,7 +286,8 @@ void KeyConfigScreen::draw(Surface &screen, uint64_t now) {
         row.name.draw(screen, _panelX, _panelY, now);
         if (_panelFont.loaded())
             _panelFont.draw(screen, _panelX + row.name.x() + row.name.width() + kLabelBorder,
-                            _panelY + row.name.y() + kLabelBorder + 1, _options.controls.text(row.action, labels));
+                            _panelY + row.name.y() + kLabelBorder + 1,
+                            _options.controls.text(row.action, labels, systemNames));
     }
 
     // The changes, the oldest first, each for 10 seconds (0x4e9c70).

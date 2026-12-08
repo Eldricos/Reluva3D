@@ -45,11 +45,12 @@ const std::vector<Action> &gameActions();
 using KeyLabels = std::function<std::string(int scanCode)>;
 
 /**
- * A scan code's name: Windows' name for it on a US keyboard ("Num +",
- * "Left"), but what `labels` calls a key that types something ("A" where
- * a French keyboard has it); empty if it has none.
+ * A scan code's name: the system's own, from `systemNames`, where it gives
+ * one, as the game's from Windows; else Windows' name for it on a US
+ * keyboard ("Num +", "Left"), but what `labels` calls a key that types
+ * something ("A" where a French keyboard has it); empty if it has none.
  */
-std::string keyName(int scanCode, const KeyLabels &labels = {});
+std::string keyName(int scanCode, const KeyLabels &labels = {}, const KeyLabels &systemNames = {});
 
 /** The scan code of one of Reluva's key codes (common/events.h), as if typed on a US keyboard; 0 if it has none. */
 int scanCode(uint32_t key);
@@ -92,7 +93,7 @@ public:
     /** Every action's default binding back (RESET). */
     void reset();
     /** A binding as the keyboard screen shows it ("], Wheel Down"). */
-    std::string text(size_t action, const KeyLabels &labels = {}) const;
+    std::string text(size_t action, const KeyLabels &labels = {}, const KeyLabels &systemNames = {}) const;
 
     /** The mouse's scheme: 0, or 1 with its buttons reversed (the "Control Scheme" option). */
     int scheme = 0;

@@ -44,6 +44,8 @@ public:
 
     /** What the player's keyboard layout calls the keys, for their names. */
     KeyLabels labels;
+    /** The system's own names for the keys, in its language, where it has them. */
+    KeyLabels systemNames;
 
 private:
     /** An action's row: its name, which a click sets waiting for a key, and what it's bound to. */

@@ -111,9 +111,14 @@ const std::vector<Action> &gameActions() {
     return kActions;
 }
 
-std::string keyName(int code, const KeyLabels &labels) {
-    // The game asks Windows (GetKeyNameTextA); these are the US keyboard's
-    // keys under the names it gives them.
+std::string keyName(int code, const KeyLabels &labels, const KeyLabels &systemNames) {
+    // The game asks Windows (GetKeyNameTextA), in Windows' language.
+    if (systemNames) {
+        std::string own = latin1(systemNames(code));
+        if (!own.empty())
+            return own;
+    }
+    // Elsewhere, the US keyboard's keys under the names Windows gives them.
     static const std::map<int, const char *> kNames = {
         {0x01, "Esc"},         {0x02, "1"},       {0x03, "2"},          {0x04, "3"},           {0x05, "4"},
         {0x06, "5"},           {0x07, "6"},       {0x08, "7"},          {0x09, "8"},           {0x0a, "9"},
@@ -280,7 +285,7 @@ void Controls::clearKey(size_t action) {
     _bindings[action].modifier = 0;
 }
 
-std::string Controls::text(size_t action, const KeyLabels &labels) const {
+std::string Controls::text(size_t action, const KeyLabels &labels, const KeyLabels &systemNames) const {
     // The key (after the key held with it and "+"), the joystick's button,
     // then the mouse's, joined by "+", all apart by ", " (0x484f00).
     const Binding &b = _bindings[action];
@@ -288,8 +293,8 @@ std::string Controls::text(size_t action, const KeyLabels &labels) const {
     if (b.key) {
         std::string k;
         if (b.modifier)
-            k = keyName(b.modifier, labels) + "+";
-        parts.push_back(k + keyName(b.key, labels));
+            k = keyName(b.modifier, labels, systemNames) + "+";
+        parts.push_back(k + keyName(b.key, labels, systemNames));
     }
     // The joystick's: "Joy ", then each of its bits' names joined by "+":
     // "Button 1" on, the hat's and the stick's directions (0x4e1730,

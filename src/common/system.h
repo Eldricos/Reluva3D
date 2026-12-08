@@ -93,6 +93,16 @@ public:
         return {};
     }
     /**
+     * The system's own name for the key with a PC scan code (set 1, an
+     * extended key's with 0x100), in UTF-8 and the system's language, as
+     * Windows' GetKeyNameText gives it ("Umschalt" for Shift in German);
+     * empty where the system names no keys so (all but Windows).
+     */
+    virtual std::string scanCodeName(int scanCode) {
+        (void)scanCode;
+        return {};
+    }
+    /**
      * Whether the system's mouse pointer shows over the game (for games
      * that draw their own).
      */
