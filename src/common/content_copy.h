@@ -97,9 +97,9 @@ public:
      * Limit bounds the complete evidence including original and redirected bytes.
      */
     ContentCreateResult checkpoint(const ContentStack &stack, const ContentCopyScope &scope,
-                                    const ContentStorageRoots &roots, std::string_view compatibility,
-                                    const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
-                                    std::string &checkpointId) const;
+                                   const ContentStorageRoots &roots, std::string_view compatibility,
+                                   const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+                                   std::string &checkpointId) const;
     /** Restore an exact checkpoint into a fresh index; failure preserves the current view. */
     Error recover(const ContentStack &stack, const ContentCopyScope &scope, const ContentStorageRoots &roots,
                   std::string_view compatibility, const std::vector<ProtectedContentRoot> &sources,

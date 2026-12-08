@@ -868,12 +868,11 @@ void testOverlayRecovery(const std::filesystem::path &tmp) {
     CHECK(copies.copy(stack, scope, "asset", roots, "v1", false, sources, 8, record).state ==
           ContentCopyState::kPublished);
     const auto physical = "copy-" + record.storageId;
-    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kRedirected, physical, sources,
-                             test::toBytes("mod"), test::toBytes("changed"), 8).state ==
-          ContentReplaceState::kReplaced);
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kRedirected, physical, sources, test::toBytes("mod"),
+                             test::toBytes("changed"), 8)
+              .state == ContentReplaceState::kReplaced);
     std::string checkpoint;
-    CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 8, checkpoint).state ==
-          ContentCreateState::kRefused);
+    CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 8, checkpoint).state == ContentCreateState::kRefused);
     CHECK(checkpoint.empty());
     std::ofstream(mods / "overlay" / "asset", std::ios::trunc) << "new";
     CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 4096, checkpoint).state ==
@@ -899,12 +898,12 @@ void testOverlayRecovery(const std::filesystem::path &tmp) {
     CHECK(copies.recover(stack, other, roots, "v1", sources, checkpoint, 4096));
     CHECK(copies.recover(stack, session, roots, "v2", sources, checkpoint, 4096));
     CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kRedirected, physical, sources,
-                             test::toBytes("changed"), test::toBytes("altered"), 8).state ==
-          ContentReplaceState::kReplaced);
+                             test::toBytes("changed"), test::toBytes("altered"), 8)
+              .state == ContentReplaceState::kReplaced);
     CHECK(copies.recover(stack, session, roots, "v1", sources, checkpoint, 4096));
     CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kRedirected, physical, sources,
-                             test::toBytes("altered"), test::toBytes("changed"), 8).state ==
-          ContentReplaceState::kReplaced);
+                             test::toBytes("altered"), test::toBytes("changed"), 8)
+              .state == ContentReplaceState::kReplaced);
     std::ofstream(base / "asset", std::ios::trunc) << "different";
     CHECK(copies.recover(stack, session, roots, "v1", sources, checkpoint, 4096));
     std::ofstream(base / "asset", std::ios::trunc) << "base";
