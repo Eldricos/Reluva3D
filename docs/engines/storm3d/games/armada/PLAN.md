@@ -281,10 +281,23 @@ these phases start from, is in [formats/install.md](formats/install.md).
    starts (the rule named for it only replaces a lost one); footage
    has the original won by play. In Reluva the vessel is built at
    1,549 seconds of the scripts' clock, 1,400 after `begin_mission`,
-   and is the player's at the starbase by 1,743; the particle's
-   capture is still to be played. Left idle, Sela was lost at 1,488,
-   which ends the mission first. The `kobayashimaru` cheat typed on
-   the chat line, which Reluva takes, still wins at once.
+   and is the player's at the starbase by 1,743. Left idle, Sela was
+   lost at 1,488, which ends the mission first. Played on: the
+   Ferengi deal made at 1,549, two full freighters brought to the
+   rendezvous (Reluva's had unloaded wherever they stopped); the
+   vessel taken down the corridor at x 4,430, the only way the
+   planner finds south, as the footage's player went, and the
+   particle towed from 558,309 to 4,431,2,976 before the vessel was
+   lost by the Cardassian base; the Cardassians' own vessel, once it
+   no longer pulled the particle across the map from its rally point
+   (Reluva fired specials from any range), came for it, took it home
+   and failed the mission, as did Sela, chasing that vessel into
+   their base. Not yet won: the junction's turret and the Cardassian
+   patrols kill a lone vessel and a few Shrikes, so a win wants a
+   larger fleet built before 1,750. Not looked into: the planner's
+   106-point way back north from the particle's corner. The
+   `kobayashimaru` cheat typed on the chat line, which Reluva takes,
+   still wins at once.
    The Gauntlet won in Reluva at about 1100 seconds: Sela,
    the containment vessel and their escort taken north up the
    middle, west of the Cardassian base, a cruiser lost to the
