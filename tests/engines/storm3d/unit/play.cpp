@@ -14,6 +14,7 @@
 #include "engines/storm3d/play/mission_scripts.h"
 #include "engines/storm3d/play/mission_view.h"
 #include "engines/storm3d/play/movement.h"
+#include "engines/storm3d/play/order_script.h"
 #include "engines/storm3d/play/strategy.h"
 
 #include "tests/support/test.h"
@@ -514,6 +515,32 @@ void testMapIcons() {
 
 // A freighter's rounds between the original's mining station and its
 // moon: 150 a time, unloaded over ten seconds, about every 44 seconds.
+// engine-shot's -orders: each step's words checked as the file is read,
+// a bad one named by its line.
+void testOrderScript() {
+    reluva::storm3d::OrderScript script;
+    CHECK(!script.read("# Call to Power\n"
+                       "dismiss\n"
+                       "select ships,-rconst\n"
+                       "move 4430 1850 formation   # the corridor\n"
+                       "until near ships 4430 1850 300\n"
+                       "until variable FERENGI_OFFER 1\n"
+                       "special tractor 61\n"
+                       "build rdestroy\n"
+                       "build rshipyard 3000 2000\n"
+                       "log at the corridor\n"));
+    CHECK(script.steps.size() == 9);
+    CHECK(script.steps[2].line == 4 && script.steps[2].words.size() == 4);
+    CHECK(script.steps[3].words[1] == "near");
+    reluva::storm3d::OrderScript bad;
+    CHECK(bad.read("wait 2\nfly 1 2\n").message == "orders line 2: no step fly");
+    CHECK(bad.read("move 1\n").message == "orders line 1: move takes 2 to 3 words");
+    CHECK(bad.read("attack the-omega\n").message == "orders line 1: the-omega isn't a number");
+    CHECK(bad.read("until near ships 1 2\n"));
+    CHECK(bad.read("build rshipyard 3000\n"));
+    CHECK(bad.read("move 1 2 column\n"));
+}
+
 void testFreighter() {
     using reluva::storm3d::Movement;
     const reluva::gfx::Vec3 station{923, 38.5f, 800};
@@ -1319,6 +1346,7 @@ static const reluva::test::Suite
                {"climb", [](const std::filesystem::path &) { testClimb(); }},
                {"map icons", [](const std::filesystem::path &) { testMapIcons(); }},
                {"freighter", [](const std::filesystem::path &) { testFreighter(); }},
+               {"order script", [](const std::filesystem::path &) { testOrderScript(); }},
                {"combat", [](const std::filesystem::path &) { testCombat(); }},
                {"settled", [](const std::filesystem::path &) { testSettled(); }},
                {"plan", [](const std::filesystem::path &) { testPlan(); }},

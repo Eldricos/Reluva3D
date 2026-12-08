@@ -3856,34 +3856,10 @@ void MissionView::handleEvent(const Event &ev) {
         // settings name it; there was no enemy near to try)*.
         const int unit = liveUnitAt(pickingViewProj(), ev.mouseX, ev.mouseY);
         // On one of its own mining stations, the selected freighters work
-        // for it: the station the original's freighter takes its cargo to
-        // is the one it was sent to (0x4d9b20) *(inferred: the order's
-        // giving isn't read)*.
-        if (unit >= 0 && _scene.units()[size_t(unit)].slot == _slot && _classes[size_t(unit)] == "mining") {
-            bool sent = false;
-            for (int i : obeying(_selection)) {
-                if (_classes[size_t(i)] != "freighter")
-                    continue;
-                // What it carries it brings in first.
-                float cargo = 0;
-                for (const Freighter &f : _freighters)
-                    if (f.unit == size_t(i))
-                        cargo = f.cargo;
-                std::erase_if(_freighters, [i](const Freighter &f) { return f.unit == size_t(i); });
-                Freighter f{size_t(i), size_t(unit)};
-                f.cargo = cargo;
-                if (cargo > 0) {
-                    f.state = Freighter::State::kToStation;
-                    _ships[size_t(i)].goal =
-                        gfx::Vec3{_ships[size_t(unit)].at[0], _ships[size_t(i)].at[1], _ships[size_t(unit)].at[2]};
-                }
-                _freighters.push_back(f);
-                sent = true;
-            }
-            if (sent) {
-                voice(obeying(_selection), kVoiceMove);
-                return;
-            }
+        // for it.
+        if (unit >= 0 && workFor(unit)) {
+            voice(obeying(_selection), kVoiceMove);
+            return;
         }
         if (unit >= 0 && _scene.units()[size_t(unit)].slot != _slot && attack(unit)) {
             voice(obeying(_selection), kVoiceAttack);
@@ -3907,27 +3883,11 @@ void MissionView::handleEvent(const Event &ev) {
             return;
         }
         // Sent to the point under the pointer, on the plane the selected
-        // units fly in; an order to go gives up their attack, and their
-        // chase with it, which would otherwise drop the new goal and
-        // leave its route unflown. Their transport too: Assimilation's
-        // Locutus, sent on, kept after the battleship it took to crew it.
-        for (int i : _selection)
-            if (size_t(i) < _targets.size() && size_t(i) < _moves.size() && _moves[size_t(i)]) {
-                _targets[size_t(i)] = -1;
-                _chasing[size_t(i)] = false;
-                _searching.erase(size_t(i));
-                _transportTo.erase(size_t(i));
-                _specialOrders.erase(size_t(i));
-            }
+        // units fly in.
         if (!_selection.empty() && size_t(_selection.front()) < _ships.size())
             if (auto point =
                     MapScene::pointOn(camera(), _ships[size_t(_selection.front())].at[1], ev.mouseX, ev.mouseY)) {
-                std::vector<float> warps(_ships.size());
-                for (size_t i = 0; i < warps.size() && i < _physics.size(); ++i)
-                    warps[i] = _physics[i] ? _physics[i]->topSpeed : 0;
-                sendTo(_ships, _scene.units(), obeying(_selection), _moves, *point, _terrain, warps,
-                       (ev.mods & keymod::kCtrl) != 0);
-                stopWorking(obeying(_selection));
+                sendSelected(*point, (ev.mods & keymod::kCtrl) != 0);
                 voice(obeying(_selection), kVoiceMove);
             }
         return;
@@ -3994,6 +3954,54 @@ void MissionView::handleEvent(const Event &ev) {
         _held.insert(action);
     else
         _held.erase(action);
+}
+
+void MissionView::sendSelected(const gfx::Vec3 &point, bool formation) {
+    // An order to go gives up their attack, and their chase with it, which
+    // would otherwise drop the new goal and leave its route unflown. Their
+    // transport too: Assimilation's Locutus, sent on, kept after the
+    // battleship it took to crew it.
+    for (int i : _selection)
+        if (size_t(i) < _targets.size() && size_t(i) < _moves.size() && _moves[size_t(i)]) {
+            _targets[size_t(i)] = -1;
+            _chasing[size_t(i)] = false;
+            _searching.erase(size_t(i));
+            _transportTo.erase(size_t(i));
+            _specialOrders.erase(size_t(i));
+        }
+    std::vector<float> warps(_ships.size());
+    for (size_t i = 0; i < warps.size() && i < _physics.size(); ++i)
+        warps[i] = _physics[i] ? _physics[i]->topSpeed : 0;
+    sendTo(_ships, _scene.units(), obeying(_selection), _moves, point, _terrain, warps, formation);
+    stopWorking(obeying(_selection));
+}
+
+bool MissionView::workFor(int station) {
+    // The station the original's freighter takes its cargo to is the one
+    // it was sent to (0x4d9b20) *(inferred: the order's giving isn't read)*.
+    if (station < 0 || _scene.units()[size_t(station)].slot != _slot || _classes[size_t(station)] != "mining")
+        return false;
+    bool sent = false;
+    for (int i : obeying(_selection)) {
+        if (_classes[size_t(i)] != "freighter")
+            continue;
+        // What it carries it brings in first.
+        float cargo = 0;
+        for (const Freighter &f : _freighters)
+            if (f.unit == size_t(i))
+                cargo = f.cargo;
+        std::erase_if(_freighters, [i](const Freighter &f) { return f.unit == size_t(i); });
+        Freighter f{size_t(i), size_t(station)};
+        f.cargo = cargo;
+        if (cargo > 0) {
+            f.state = Freighter::State::kToStation;
+            _ships[size_t(i)].goal =
+                gfx::Vec3{_ships[size_t(station)].at[0], _ships[size_t(i)].at[1], _ships[size_t(station)].at[2]};
+        }
+        _freighters.push_back(f);
+        sent = true;
+    }
+    return sent;
 }
 
 bool MissionView::attack(int target) {
@@ -4690,6 +4698,7 @@ void MissionView::draw(uint64_t millis) {
     double seconds = double(millis - _last) / 1000;
     _overview = moved(_overview, _held, seconds);
     _last = millis;
+    runOrders();
     // A campaign's objectives box holds the world still while it's up
     // (0x43dad4); the camera and interface run on.
     if (_objectivesShown && _missionScripts)

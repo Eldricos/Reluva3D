@@ -48,6 +48,7 @@ reluva_add_engine(storm3d
         play/nebulae.cpp
         play/special_weapons.cpp
         play/watch.cpp
+        play/order_script.cpp
         shell/credits_screen.cpp
         shell/debriefing_screen.cpp
         shell/full_screen_movie.cpp

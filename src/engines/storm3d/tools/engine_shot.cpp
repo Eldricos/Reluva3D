@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool storm3d engine-shot <game folder> <out.png> <ms> [-save dir]
-// [-script file] [-load file] [-save-at ms file] [-watch units] [event...]:
+// [-script file] [-load file] [-save-at ms file] [-watch units]
+// [-orders file] [event...]:
 // runs the game itself (its front end) without a window, by a clock of its
 // own, the player's moves given as events or as a script waiting on the
 // screen (devtools/input_script.h), its player's files in `dir` if given,
@@ -10,7 +11,8 @@
 // from `host`. A run can start from a saved mission, save one at a time on
 // its clock, and write units' state each second, so a mission is played to
 // a checkpoint once and tried on from there; -save-at may be given more
-// than once.
+// than once. -orders gives the player's orders by unit and place
+// (play/order_script.h), beside or instead of the screen's clicks.
 
 #include "common/headless_system.h"
 #include "common/text.h"
@@ -27,6 +29,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -222,7 +225,7 @@ int cmdEngineShot(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr,
                      "usage: reluva-tool storm3d engine-shot <game folder> <out.png> <ms> [-save dir] [-script file] "
-                     "[-load file] [-save-at ms file] [-watch units] [event...]\n");
+                     "[-load file] [-save-at ms file] [-watch units] [-orders file] [event...]\n");
         return 2;
     }
     ScriptSystem sys;
@@ -241,6 +244,15 @@ int cmdEngineShot(int argc, char **argv) {
             saves += (saves.empty() ? "" : "\n") + at + ":" + std::filesystem::absolute(argv[++i]).string();
         } else if (std::string(argv[i]) == "-watch" && i + 1 < argc) {
             settings["watch"] = argv[++i];
+        } else if (std::string(argv[i]) == "-orders" && i + 1 < argc) {
+            std::ifstream in(argv[++i]);
+            if (!in) {
+                std::fprintf(stderr, "can't read %s\n", argv[i]);
+                return 2;
+            }
+            std::ostringstream text;
+            text << in.rdbuf();
+            settings["orders"] = text.str();
         } else if (std::string(argv[i]) == "-script" && i + 1 < argc) {
             if (Error err = script.readFile(argv[++i])) {
                 std::fprintf(stderr, "%s\n", err.message.c_str());
@@ -284,11 +296,12 @@ const tool::Commands kCommands(
     {
         {"engine-shot",
          "<game folder> <out.png> <ms> [-save dir] [-script file] [-load file] [-save-at ms file] [-watch units] "
-         "[event...]",
+         "[-orders file] [event...]",
          "the game run without a window, events at their times (1500:move:x:y, "
          "2000:click:x:y, 2000:rclick:x:y, 2000:down:x:y, 2500:up:x:y, 300:key:escape), the player's files in dir, its screen at ms written as PNG; "
          "started from a saved mission, saving one at ms, and writing the units named (an index, a definition, slotN, "
-         "or a place, pX:Z, where it is on the screen; comma separated) each second",
+         "or a place, pX:Z, where it is on the screen; comma separated) each second; the player's orders given by unit "
+         "and place from a file (select, move, attack, special, mine, build, at, wait, until)",
          cmdEngineShot},
     });
 

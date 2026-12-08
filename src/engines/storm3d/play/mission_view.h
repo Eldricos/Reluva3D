@@ -18,6 +18,7 @@
 #include "engines/storm3d/play/hud.h"
 #include "engines/storm3d/play/mission_scripts.h"
 #include "engines/storm3d/play/movement.h"
+#include "engines/storm3d/play/order_script.h"
 #include "engines/storm3d/play/strategy.h"
 #include "engines/storm3d/scene/map_scene.h"
 #include "engines/storm3d/shell/credits_screen.h"
@@ -29,6 +30,7 @@
 #include <cstdint>
 #include <array>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -371,6 +373,8 @@ public:
      * separated.
      */
     void setWatch(const std::string &what);
+    /** For the tools: orders given by unit and place, as OrderScript reads them; an error is written to stderr. */
+    void setOrders(const std::string &text);
     void setDirectorsCut(bool on) { _directorsCut = on; }
     void setGameSpeed(int speed) { _gameSpeed = speed >= 1 && speed <= 12 ? speed : 3; }
     /**
@@ -564,6 +568,15 @@ private:
     uint64_t _watchedAt = 0;
     std::map<std::string, int32_t> _watchedValues; // the scripts' variables watched, as last logged
     void logWatched();
+    // order_script.cpp: engine-shot's -orders.
+    std::optional<OrderScript> _orderScript;
+    void runOrders();
+    bool runOrder(const OrderScript::Step &step, double waited); // whether it's done
+    std::vector<int> unitsOf(const std::string &spec) const;     // the live units a spec names
+    void buildOrdered(const std::string &item, const std::optional<std::pair<double, double>> &at,
+                      const std::function<void(const std::string &)> &say);
+    void sendSelected(const gfx::Vec3 &point, bool formation); // as a right click on the map sends them
+    bool workFor(int station); // the selected freighters for a mining station; whether any were
     void readNebulae(const BznMap &map);
     void runNebulae(double seconds);
     /** Whether `unit`'s side can see and fire on `target`: not one a nebula hides from it. */

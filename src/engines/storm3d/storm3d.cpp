@@ -245,7 +245,7 @@ public:
             (void)player().write("save/" + name, game.bytes());
             listSaved();
         };
-        // For the tools (engine-shot's -load, -save-at and -watch): a saved
+        // For the tools (engine-shot's -load, -save-at, -watch and -orders): a saved
         // game started at once, the intro passed over; the mission saved at
         // a time on the run's clock; a unit's state written each second.
         // Several saves, one "ms:file" a line, in time order; one that can't
@@ -262,6 +262,8 @@ public:
         }
         if (auto it = _target.settings.find("watch"); it != _target.settings.end())
             mission.setWatch(it->second);
+        if (auto it = _target.settings.find("orders"); it != _target.settings.end())
+            mission.setOrders(it->second);
         if (auto it = _target.settings.find("load"); it != _target.settings.end()) {
             std::ifstream in(it->second, std::ios::binary);
             const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());

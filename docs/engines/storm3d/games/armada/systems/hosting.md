@@ -210,6 +210,36 @@ Game, as a script can press them, and its saves are read by
 `program-save`; its Load Game list isn't drawn in the emulator, so it
 isn't yet started from a save by a script.
 
+Long missions are played by unit and place rather than by the screen's
+clicks: `-orders <file>` gives Reluva's run the player's orders a step a
+line (`src/engines/storm3d/play/order_script.h` lists them), each begun
+when the last is done. Units are named as `-watch` names them, with
+`ships` for the player's that move and `-` to leave some out; a step
+waits on the mission's clock (`at`, the seconds `-watch` prints first,
+which a save carries on), on time (`wait`), or on the game (`until near`,
+`dead`, `idle`, `count`, or a scripts' variable). `select`, `move`,
+`attack`, `special`, `mine` and `build` give the orders a click would,
+through the same code: the selection's move gives up attacks and
+freighters' rounds, a special out of reach closes first, an item is
+built only when its build menu would offer it, and a station only where
+the build pointer could put it. `dismiss` puts the objectives box away
+whenever it shows, as the world waits while it's up. Each step reached,
+and each order refused with why, is written to stderr
+(`orders 2776.00 line 6: arrived`). A screen script (`-script`) can run
+beside it. Only Reluva's run takes orders: the original is still played
+by its screen.
+
+```text
+dismiss
+select rdestroy
+move 2500 2500
+until near rdestroy 2500 2500 400
+select 168
+build ryard 4600 5400        # a construction ship builds at a place
+select rbase
+build rfreight               # a station queues it
+```
+
 A skirmish: Multiplayer, a name typed (`PLAYER`), Instant Action, then
 the Game Setup screen's launch:
 
