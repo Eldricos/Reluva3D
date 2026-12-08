@@ -73,6 +73,12 @@ struct CandidateInputInventory {
 CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
                                                const std::map<std::string, std::string> &aliases);
 
+/** Convert a candidate inventory only when the caller has verified complete key coverage.
+ * Opaque entries, invalid alternatives or unknown actions reject the entire snapshot.
+ */
+bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const std::set<std::string> &actions,
+                              bool complete, std::map<std::string, std::vector<std::string>> &out);
+
 /** Track native script button ownership independently of binding edits. */
 class NativeButtonOwners {
 public:

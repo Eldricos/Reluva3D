@@ -743,3 +743,13 @@ synthetic assertions cover alternatives, reserved and unknown keys,
 empty physical entries and missing actions. This intermediate inventory
 is not a coordinator BindingSnapshot: retail key coverage, alias proof,
 ordering and completeness remain unresolved. No adapter writes enabled.
+
+### Batch C32: gated candidate snapshot conversion
+
+Convert eligible letter alternatives to shared key tokens only with an
+explicit caller completeness assertion and no opaque entries. Reject
+unknown actions, duplicate physical ownership and invalid binding lists.
+Eight synthetic assertions; no production caller asserts completeness.
+C31 CI 48150839048: all build/test jobs passed, style failed (four files
+formatting, two static constant naming warnings). Rename constants here;
+formatter unavailable locally, remaining style verification outstanding.

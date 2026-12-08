@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/unreal/game/level_play.h"
+#include "common/input_actions.h"
 
 #include "common/fs.h"
 
@@ -212,7 +213,7 @@ std::string exactInputAction(const std::string &binding, const std::map<std::str
 std::string movementInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
     // The documented held-key scales are 20 times these axis speeds.
     // vm_level.cpp also applies a signed look speed of 300.
-    static const std::map<std::string, std::string> expressions{
+    static const std::map<std::string, std::string> kExpressions{
         {"axis abasey speed=300", "forward"}, {"axis abasey speed=+300", "forward"},
         {"axis abasey speed=-300", "back"},   {"axis astrafe speed=300", "right"},
         {"axis astrafe speed=+300", "right"}, {"axis astrafe speed=-300", "left"},
@@ -220,18 +221,18 @@ std::string movementInputAction(const std::string &binding, const std::map<std::
         {"axis abasex speed=-150", "turn_left"},
         {"axis alookup speed=300", "look_up"}, {"axis alookup speed=+300", "look_up"},
         {"axis alookup speed=-300", "look_down"}};
-    return exactInputAction(binding, aliases, expressions);
+    return exactInputAction(binding, aliases, kExpressions);
 }
 
 std::string buttonInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
     // Fire requires both the held script button and the press-time exec.
     // vm_level.cpp applies aUp at +/-300 for jump and duck.
-    static const std::map<std::string, std::string> expressions{{"button bfire|fire", "fire"},
+    static const std::map<std::string, std::string> kExpressions{{"button bfire|fire", "fire"},
                                                                {"fire|button bfire", "fire"},
                                                                {"button bextra1|axis aup speed=300|jump", "jump"},
                                                                {"button bextra1|axis aup speed=+300|jump", "jump"},
                                                                {"button bduck|axis aup speed=-300", "duck"}};
-    return exactInputAction(binding, aliases, expressions);
+    return exactInputAction(binding, aliases, kExpressions);
 }
 
 CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
@@ -257,6 +258,31 @@ CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::I
         result.actions[action].push_back(key);
     }
     return result;
+}
+
+bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const std::set<std::string> &actions,
+                              bool complete, std::map<std::string, std::vector<std::string>> &out) {
+    if (!complete || !inventory.opaque.empty())
+        return false;
+    std::map<std::string, std::vector<std::string>> snapshot;
+    std::set<std::string> used;
+    for (const auto &action : actions)
+        snapshot.emplace(action, std::vector<std::string>{});
+    for (const auto &[action, keys] : inventory.actions) {
+        const auto found = snapshot.find(action);
+        if (found == snapshot.end())
+            return false;
+        for (const auto &key : keys) {
+            if (key.size() != 1 || key[0] < 'a' || key[0] > 'z' || inventory.empty.count(key) ||
+                !used.insert(key).second)
+                return false;
+            found->second.push_back("key:" + std::string(1, char(key[0] - 'a' + 'A')));
+        }
+        if (!input::validBindingList(found->second))
+            return false;
+    }
+    out = std::move(snapshot);
+    return true;
 }
 
 void LevelPlay::refreshInputAliases() {

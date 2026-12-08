@@ -385,6 +385,18 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(classified.opaque.size() == 2);
     CHECK(classified.empty.count("z") == 1);
     CHECK(classified.actions.count("back") == 0);
+    std::map<std::string, std::vector<std::string>> snapshot{{"sentinel", {"key:A"}}};
+    CHECK(!candidateBindingSnapshot(classified, {"forward", "back"}, true, snapshot));
+    CHECK(snapshot.count("sentinel") == 1);
+    auto verified = classified;
+    verified.opaque.clear();
+    CHECK(!candidateBindingSnapshot(verified, {"forward", "back"}, false, snapshot));
+    CHECK(candidateBindingSnapshot(verified, {"forward", "back"}, true, snapshot));
+    CHECK(snapshot.at("forward") == (std::vector<std::string>{"key:I", "key:W"}));
+    CHECK(snapshot.at("back").empty());
+    verified.actions["back"] = {"w"};
+    CHECK(!candidateBindingSnapshot(verified, {"forward", "back"}, true, snapshot));
+    CHECK(snapshot.at("back").empty());
     const std::filesystem::path folder = tmp / "Config";
     std::filesystem::create_directories(folder);
     std::ofstream(folder / "User.ini", std::ios::binary) << "[Engine.HUD]\r\nHudMode=1\r\nCrosshair=0\r\n\r\n"
