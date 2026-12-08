@@ -125,6 +125,13 @@ void testRegisteredMount(const std::filesystem::path &tmp) {
     CHECK(stack.source("asset") == "mod:" + overlayId);
     CHECK(stack.source("native-only").empty());
     CHECK(stack.source("disabled-only").empty());
+    ContentEntry entry;
+    CHECK(stack.attributes("native-only", entry));
+    CHECK(stack.attributes("disabled-only", entry));
+    std::vector<ContentEntry> children;
+    CHECK(!stack.listDirectory("", children) && children.size() == 1);
+    if (children.size() == 1)
+        CHECK(children[0].name == "asset" && children[0].source == "mod:" + overlayId);
     CHECK(!selectNativeContent(plan, nativeId, plan));
     CHECK(mountLooseContent(plan, openBase(base), stack));
     CHECK(stack.source("asset") == "mod:" + overlayId);

@@ -2302,6 +2302,28 @@ manifest syntax for community whiteouts, or virtual rename API is
 introduced here. The focused suite passes 88 cases, including an
 official loose-mount subtree deletion and restoration by vanilla.
 
+R4.3 checkpoint: ContentStack maintains one normalized visible-file
+index, selecting the winning layer by stable index. Publication follows
+collision validation, so a failed addition preserves the previous view.
+Read, source, flat list, attributes and immediate directory enumeration
+consume that same index. Directories are implicit from visible
+descendants, have no single supplying layer, and disappear when their
+last visible descendant is hidden. Empty path denotes the virtual
+root; invalid paths and file-as-directory requests fail without
+changing output. New attributes expose normalized path, entry kind
+and winning file-layer ID, without opening resources. They are
+namespace attributes, not physical sizes, timestamps, access
+permissions or integrity evidence. Those require archive-specific
+metadata or R5/R6 policy. The flat list retains original winning
+spelling for existing callers. Explicit empty directory records are
+not supported by Archive. No engine is switched to the new API.
+
+Focused GCC C++20 regressions pass 89 cases, including root and
+nested enumeration, case matching, subtree deletion and restoration,
+file/directory replacement, failed publication, and disabled registered
+content exclusion through both attributes and enumeration. Full CI
+remains pending.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

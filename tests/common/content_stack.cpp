@@ -142,6 +142,48 @@ void testDirectoryWhiteouts() {
     CHECK(stack.source("maps").empty());
 }
 
+void testVirtualDirectory() {
+    ContentStack stack;
+    ContentEntry entry;
+    std::vector<ContentEntry> children;
+    CHECK(!stack.attributes("", entry) && entry.directory && entry.name.empty());
+    CHECK(!stack.listDirectory("", children) && children.empty());
+    CHECK(!stack.add(layer("base", {{"maps/one", "a"}, {"maps/sub/two", "b"}, {"maps2/one", "c"}})));
+    CHECK(!stack.add(layer("patch", {{"maps/one", "p"}, {"lua/script", "s"}}, {"maps/"})));
+    CHECK(!stack.attributes("MAPS\\ONE", entry) && !entry.directory && entry.source == "patch");
+    CHECK(entry.name == "maps/one");
+    CHECK(!stack.attributes("MAPS", entry) && entry.directory && entry.source.empty());
+    CHECK(stack.attributes("maps/sub", entry));
+    CHECK(entry.name == "maps" && entry.directory);
+    CHECK(!stack.listDirectory("", children));
+    CHECK(children.size() == 3);
+    if (children.size() == 3) {
+        CHECK(children[0].name == "lua" && children[0].directory);
+        CHECK(children[1].name == "maps" && children[1].directory);
+        CHECK(children[2].name == "maps2" && children[2].directory);
+    }
+    CHECK(!stack.listDirectory("MAPS", children));
+    CHECK(children.size() == 1);
+    if (children.size() == 1)
+        CHECK(children[0].name == "maps/one" && children[0].source == "patch" && !children[0].directory);
+    CHECK(stack.listDirectory("maps/one", children));
+    CHECK(stack.listDirectory("maps/", children));
+    CHECK(stack.listDirectory("../maps", children));
+    CHECK(children.size() == 1);
+    CHECK(stack.add(layer("bad", {{"maps", "file"}})));
+    CHECK(!stack.attributes("maps/one", entry) && entry.source == "patch");
+    CHECK(!stack.add(layer("replace", {{"maps", "file"}}, {"maps/"})));
+    CHECK(!stack.attributes("maps", entry) && !entry.directory && entry.source == "replace");
+    CHECK(stack.attributes("maps/one", entry));
+    CHECK(!stack.add(layer("hide", {}, {"maps"})));
+    CHECK(stack.attributes("maps", entry));
+    CHECK(!stack.listDirectory("", children) && children.size() == 2);
+    CHECK(!stack.add(layer("restore", {{"maps/sub/two", "r"}})));
+    CHECK(!stack.listDirectory("maps", children) && children.size() == 1);
+    if (children.size() == 1)
+        CHECK(children[0].name == "maps/sub" && children[0].directory);
+}
+
 void testNamespace() {
     ContentStack stack;
     CHECK(!stack.add(layer("base", {{"data", "file"}, {"maps/one", "map"}})));
@@ -168,5 +210,6 @@ static const reluva::test::Suite
                {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
                {"reserved root metadata", [](const std::filesystem::path &) { testMetadata(); }},
                {"directory whiteouts", [](const std::filesystem::path &) { testDirectoryWhiteouts(); }},
+               {"virtual directory attributes", [](const std::filesystem::path &) { testVirtualDirectory(); }},
                {"file and directory collisions", [](const std::filesystem::path &) { testNamespace(); }},
            });

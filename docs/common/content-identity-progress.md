@@ -3380,3 +3380,20 @@ duplicate whiteouts, failed mount preservation, and vanilla restoration.
 Focused GCC C++20 tests pass all 88 cases; normal CI remains pending.
 Community manifest whiteout syntax and virtual renames require later
 contracts. Next: R4.3 unified lookup, enumeration and attributes.
+
+
+### R4.3 unified visible resource namespace
+
+Publish a normalized winning-file index only after layer validation.
+Use it for resource reads, source identity, flat enumeration,
+virtual entry attributes and immediate directory enumeration.
+Implicit directories derive exclusively from visible descendants;
+the root is always present and directories have no single supplier.
+Invalid paths and failed queries preserve caller output. The existing
+registered mount fixture also checks that inactive native and disabled
+content cannot appear in attributes or root enumeration.
+The focused GCC C++20 regression suite passes all 89 cases after
+recompiling all direct ContentStack consumers. Physical file attributes,
+explicit empty directories, streaming and integrity remain outside
+this namespace contract. Normal CI is pending. Next: archive-member
+addressing and authorized resolution.

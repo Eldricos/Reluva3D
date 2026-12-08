@@ -47,6 +47,13 @@ struct ContentConflict {
     std::vector<ContentContribution> layers;
 };
 
+/** A visible virtual entry. Directories are implicit and have no single supplier. */
+struct ContentEntry {
+    std::string name;
+    bool directory = false;
+    std::string source;
+};
+
 /** Ordered resource layers, independent of a game's runtime or writable data. */
 class ContentStack {
 public:
@@ -58,6 +65,14 @@ public:
     Error read(std::string_view name, std::vector<uint8_t> &out) const;
     /** Visible names once each, sorted by normalized name. */
     std::vector<std::string> list() const;
+    /** Find a file or implicit directory by normalized path; empty denotes the root.
+     * Failure leaves out unchanged. No resource bytes are read.
+     */
+    Error attributes(std::string_view name, ContentEntry &out) const;
+    /** Immediate children of a virtual directory, sorted by normalized name.
+     * Empty denotes the root. Returned paths are normalized and relative to the root.
+     */
+    Error listDirectory(std::string_view name, std::vector<ContentEntry> &out) const;
     /** Names affected by two or more layers, including virtual deletions. */
     std::vector<ContentConflict> conflicts() const;
     /** Cache identity of every ordered layer, resource byte and deletion.
@@ -73,6 +88,7 @@ private:
 
     const IndexedLayer *find(std::string_view name) const;
     std::vector<IndexedLayer> _layers;
+    std::map<std::string, size_t> _visible;
 };
 
 } // namespace reluva
