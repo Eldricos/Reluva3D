@@ -279,9 +279,12 @@ these phases start from, is in [formats/install.md](formats/install.md).
    way; its run in the original is left. Call to Power's containment
    vessel comes 1,400 seconds into play, from a timer `begin_mission`
    starts (the rule named for it only replaces a lost one); footage
-   has the original won by play. Reluva's play past 1,400 seconds is
-   left to check; the `kobayashimaru` cheat typed on the chat line,
-   which Reluva takes, still wins at once.
+   has the original won by play. In Reluva the vessel is built at
+   1,549 seconds of the scripts' clock, 1,400 after `begin_mission`,
+   and is the player's at the starbase by 1,743; the particle's
+   capture is still to be played. Left idle, Sela was lost at 1,488,
+   which ends the mission first. The `kobayashimaru` cheat typed on
+   the chat line, which Reluva takes, still wins at once.
    The Gauntlet won in Reluva at about 1100 seconds: Sela,
    the containment vessel and their escort taken north up the
    middle, west of the Cardassian base, a cruiser lost to the
