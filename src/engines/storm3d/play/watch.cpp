@@ -82,6 +82,11 @@ void MissionView::logWatched() {
         for (const Freighter &f : _freighters)
             if (f.unit == i)
                 screen += text::format(" cargo %.0f state %d", double(f.cargo), int(f.state));
+        // Its beams on, and on whom: a tow already on the Omega keeps
+        // another's off it.
+        for (const Hold &h : _holds)
+            if (h.unit == i)
+                screen += text::format(" %s %zu", h.kind.c_str(), h.target);
         std::string goal = "-";
         if (ship.goal)
             goal = text::format("%.0f,%.0f", (*ship.goal)[0], (*ship.goal)[2]);

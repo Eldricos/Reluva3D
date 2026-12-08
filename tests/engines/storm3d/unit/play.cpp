@@ -528,8 +528,9 @@ void testOrderScript() {
                        "special tractor 61\n"
                        "build rdestroy\n"
                        "build rshipyard 3000 2000\n"
+                       "hunt slot2\n"
                        "log at the corridor\n"));
-    CHECK(script.steps.size() == 9);
+    CHECK(script.steps.size() == 10);
     CHECK(script.steps[2].line == 4 && script.steps[2].words.size() == 4);
     CHECK(script.steps[3].words[1] == "near");
     reluva::storm3d::OrderScript bad;

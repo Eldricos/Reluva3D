@@ -19,7 +19,8 @@ namespace reluva::storm3d {
  *
  *     at SECONDS                   once the mission's clock reads it
  *     wait SECONDS                 that long after the last step
- *     until near UNITS X Z R       all of them within R of the point
+ *     until near UNITS X Z R [N]   all of them within R of the point, or
+ *                                  N of them
  *     until dead UNITS             none of them left
  *     until idle UNITS             none of them going anywhere
  *     until count UNITS N          at least N of them alive
@@ -35,6 +36,9 @@ namespace reluva::storm3d {
  *     produce UNITS ITEM           the stations' queues kept full of it,
  *                                  those named now and later; ITEM none
  *                                  stops it
+ *     hunt UNITS                   each ship of the selection without a
+ *                                  live target takes the nearest of them,
+ *                                  from now on; UNITS none stops it
  *     dismiss                      the objectives box put away whenever
  *                                  it shows, from now on
  *     log TEXT                     written as the step is reached
@@ -55,6 +59,8 @@ struct OrderScript {
     double begunAt = -1;                          // seconds on the clock the step was reached; less than 0 not yet
     bool dismissing = false;                      // `dismiss` reached
     std::map<std::string, std::string> producing; // UNITS, item: `produce`'s
+    std::vector<int> hunters;                     // `hunt`'s ships
+    std::string hunted;                           // and the UNITS they go after
 
     /** The steps of `text`, each checked for its words. */
     Error read(const std::string &text);

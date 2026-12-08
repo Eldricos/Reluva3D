@@ -226,7 +226,11 @@ built only when its build menu would offer it, and a station only where
 the build pointer could put it. `dismiss` puts the objectives box away
 whenever it shows, as the world waits while it's up, and `produce`
 keeps the named stations' queues full from then on, stations built
-later too. `-watch resources` writes the player's dilithium, crew and
+later too; `hunt` sets the selected ships each on the nearest of the
+units named whenever it has no live target, to finish a side to its
+last object. A wait on units none of which is left (`near`, `idle`,
+`cargo`) keeps waiting, so a ship's loss doesn't pass for its arrival.
+`-watch` adds the beams a unit has on, and on whom (`tow 61`). `-watch resources` writes the player's dilithium, crew and
 officers each second. Each step reached,
 and each order refused with why, is written to stderr
 (`orders 2776.00 line 6: arrived`). A screen script (`-script`) can run

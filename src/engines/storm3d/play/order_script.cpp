@@ -35,12 +35,12 @@ struct Shape {
 
 const std::map<std::string, Shape> &shapes() {
     static const std::map<std::string, Shape> kShapes = {
-        {"at", {1, 1, {0}}},          {"wait", {1, 1, {0}}},           {"until near", {4, 4, {1, 2, 3}}},
+        {"at", {1, 1, {0}}},          {"wait", {1, 1, {0}}},           {"until near", {4, 5, {1, 2, 3, 4}}},
         {"until dead", {1, 1, {}}},   {"until idle", {1, 1, {}}},      {"until count", {2, 2, {1}}},
         {"until cargo", {2, 2, {1}}}, {"until variable", {2, 2, {1}}}, {"select", {1, 1, {}}},
         {"move", {2, 3, {0, 1}}},     {"attack", {1, 1, {}}},          {"special", {2, 2, {}}},
         {"mine", {1, 1, {}}},         {"build", {1, 3, {1, 2}}},       {"produce", {2, 2, {}}},
-        {"dismiss", {0, 0, {}}},      {"log", {0, 1000, {}}},
+        {"hunt", {1, 1, {}}},         {"dismiss", {0, 0, {}}},         {"log", {0, 1000, {}}},
     };
     return kShapes;
 }
@@ -62,6 +62,8 @@ Error OrderScript::read(const std::string &text) {
     begunAt = -1;
     dismissing = false;
     producing.clear();
+    hunters.clear();
+    hunted.clear();
     int line = 0;
     for (const std::string &raw : text::split(text, '\n')) {
         ++line;
@@ -138,6 +140,7 @@ void MissionView::runOrders() {
         for (int station : unitsOf(spec))
             if (_scene.units()[size_t(station)].slot == _slot && _queues[size_t(station)].size() < kMostQueued)
                 buildOrdered(size_t(station), item, std::nullopt, [](const std::string &) {});
+    runHunt();
     const double now = double(_last) / 1000;
     // Steps that take no time follow one another in the same frame.
     while (script.next < script.steps.size()) {
@@ -190,6 +193,10 @@ bool MissionView::runOrder(const OrderScript::Step &step, double waited) {
         const std::vector<int> them = unitsOf(w[2]);
         if (w[1] == "dead")
             return them.empty();
+        // Waiting on units none of which is left waits on: their loss
+        // shouldn't pass for their arrival.
+        if (them.empty() && w[1] != "count")
+            return false;
         if (w[1] == "count")
             return them.size() >= size_t(num(w[3]));
         if (w[1] == "cargo")
@@ -205,10 +212,11 @@ bool MissionView::runOrder(const OrderScript::Step &step, double waited) {
         const double x = num(w[3]);
         const double z = num(w[4]);
         const double r = num(w[5]);
-        return std::all_of(them.begin(), them.end(), [&](int i) {
+        const auto near = std::count_if(them.begin(), them.end(), [&](int i) {
             const gfx::Vec3 at = units[size_t(i)].middle();
             return std::hypot(double(at[0]) - x, double(at[2]) - z) <= r;
         });
+        return w.size() > 6 ? double(near) >= num(w[6]) : size_t(near) == them.size();
     }
     if (w[0] == "log") {
         std::string text;
@@ -227,6 +235,11 @@ bool MissionView::runOrder(const OrderScript::Step &step, double waited) {
             _orderScript->producing.erase(w[1]);
         else
             _orderScript->producing[w[1]] = w[2];
+        return true;
+    }
+    if (w[0] == "hunt") {
+        _orderScript->hunted = w[1] == "none" ? std::string() : w[1];
+        _orderScript->hunters = _orderScript->hunted.empty() ? std::vector<int>{} : _selection;
         return true;
     }
     if (w[0] == "select") {
@@ -275,6 +288,39 @@ bool MissionView::runOrder(const OrderScript::Step &step, double waited) {
                          w.size() > 2 ? std::optional{std::pair{num(w[2]), num(w[3])}} : std::nullopt, say);
     }
     return true;
+}
+
+void MissionView::runHunt() {
+    OrderScript &script = *_orderScript;
+    if (script.hunted.empty())
+        return;
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    std::vector<int> prey = unitsOf(script.hunted);
+    std::erase_if(prey, [&](int i) { return units[size_t(i)].slot == _slot; });
+    const std::vector<int> selection = _selection;
+    for (int h : script.hunters) {
+        if (size_t(h) >= _targets.size() || _dead[size_t(h)])
+            continue;
+        const int now = _targets[size_t(h)];
+        if (now >= 0 && !_dead[size_t(now)])
+            continue;
+        int best = -1;
+        double bestDistance = 0;
+        for (int t : prey) {
+            const gfx::Vec3 a = units[size_t(h)].middle();
+            const gfx::Vec3 b = units[size_t(t)].middle();
+            const double d = std::hypot(double(a[0] - b[0]), double(a[2] - b[2]));
+            if (best < 0 || d < bestDistance) {
+                best = t;
+                bestDistance = d;
+            }
+        }
+        if (best < 0)
+            break;
+        _selection = {h};
+        attack(best);
+    }
+    _selection = selection;
 }
 
 void MissionView::buildOrdered(size_t builder, const std::string &item,

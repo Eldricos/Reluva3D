@@ -571,6 +571,7 @@ private:
     // order_script.cpp: engine-shot's -orders.
     std::optional<OrderScript> _orderScript;
     void runOrders();
+    void runHunt();                                              // `hunt`'s ships each on the nearest of their quarry
     bool runOrder(const OrderScript::Step &step, double waited); // whether it's done
     std::vector<int> unitsOf(const std::string &spec) const;     // the live units a spec names
     void buildOrdered(size_t builder, const std::string &item, const std::optional<std::pair<double, double>> &at,
