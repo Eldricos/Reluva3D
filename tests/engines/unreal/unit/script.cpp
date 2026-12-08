@@ -417,6 +417,17 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(local.size() == 1);
     CHECK(local.count("w") == 1);
     CHECK(local.at("w").empty());
+    std::map<std::string, Vm::InputEntry> effective;
+    CHECK(reopened.effectiveInputSettings(effective));
+    CHECK(effective.count("w") == 1);
+    CHECK(effective.at("w").local);
+    CHECK(effective.at("w").value.empty());
+    CHECK(effective.at("w").source == emptyFolder / "User.ini");
+    reopened.setConfig("Engine.Input", "W", "Live");
+    CHECK(reopened.effectiveInputSettings(effective));
+    CHECK(effective.at("w").value == "Live");
+    CHECK(!effective.at("w").local);
+    CHECK(effective.at("w").source.empty());
     std::ofstream(emptyFolder / "User.ini", std::ios::binary | std::ios::app) << "w=Other\r\n";
     CHECK(!reopened.localInputSettings(local));
     Vm duplicate(set);

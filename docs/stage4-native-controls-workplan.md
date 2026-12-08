@@ -723,3 +723,13 @@ entries. Preserve caller output on failure; capture successful observation
 for subsequent stale checks. Eight synthetic assertions added. This is
 not a complete inherited inventory or action snapshot; no writes enabled.
 Build/style and retail validation pending.
+
+### Batch C30: effective inventory with source provenance
+
+Reuse strict input inventory parsing across target User/System and installed
+User/DefUser/system INIs, in legacy precedence order. Live VM entries win
+and are marked without a file source, conservatively not target-local.
+Missing installed package path is skipped rather than reading the working
+directory. Nine assertions cover local and live precedence/provenance;
+installed inheritance fixtures remain outstanding. No writes or capability
+change. C29 CI 48141150151 queued at inspection; tests/style unverified.

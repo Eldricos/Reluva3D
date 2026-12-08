@@ -688,6 +688,14 @@ public:
      * Returns false for stale, unreadable or ambiguous storage; output is unchanged on failure.
      */
     bool localInputSettings(std::map<std::string, std::string> &out);
+    /** Effective input entries with their winning source; live values have no file path. */
+    struct InputEntry {
+        std::string value;
+        std::filesystem::path source;
+        bool local = false;
+    };
+    /** Read effective entries in legacy precedence order, rejecting ambiguous or stale files. */
+    bool effectiveInputSettings(std::map<std::string, InputEntry> &out);
     /** One setting written to the config file `configName` names ("User", "System"). */
     bool saveSetting(const std::string &configName, const std::string &section, const std::string &key,
                      const std::string &value);
@@ -807,6 +815,7 @@ private:
     };
     std::map<std::string, IniObservation> _iniObservations;
     static IniObservation observeIni(const std::filesystem::path &file);
+    bool inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out);
     IniFile _configSet; // settings changed while running (setConfig)
     std::filesystem::path _configFolder;
     const IniFile &iniFileAt(const std::filesystem::path &file);

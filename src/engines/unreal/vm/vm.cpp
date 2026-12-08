@@ -603,7 +603,10 @@ Vm::IniObservation Vm::observeIni(const std::filesystem::path &file) {
 }
 
 bool Vm::localInputSettings(std::map<std::string, std::string> &out) {
-    const auto file = configFile("User");
+    return inputSettingsAt(configFile("User"), out);
+}
+
+bool Vm::inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out) {
     if (file.empty())
         return false;
     const auto current = observeIni(file);
@@ -641,6 +644,33 @@ bool Vm::localInputSettings(std::map<std::string, std::string> &out) {
             return false;
     }
     _iniObservations.try_emplace(file.string(), current);
+    out = std::move(entries);
+    return true;
+}
+
+bool Vm::effectiveInputSettings(std::map<std::string, InputEntry> &out) {
+    std::map<std::string, InputEntry> entries;
+    if (const auto live = _configSet.find("engine.input"); live != _configSet.end())
+        for (const auto &[key, value] : live->second)
+            entries.emplace(key, InputEntry{value, {}, false});
+    const auto local = configFile("User");
+    const auto installed = _packages.iniFile();
+    std::vector<std::filesystem::path> files;
+    if (!local.empty())
+        files = {local, configFile("System")};
+    if (!installed.empty()) {
+        const auto system = installed.parent_path();
+        files.push_back(system / "User.ini");
+        files.push_back(system / "DefUser.ini");
+        files.push_back(installed);
+    }
+    for (const auto &file : files) {
+        std::map<std::string, std::string> values;
+        if (!inputSettingsAt(file, values))
+            return false;
+        for (const auto &[key, value] : values)
+            entries.emplace(key, InputEntry{value, file, file == local});
+    }
     out = std::move(entries);
     return true;
 }
