@@ -91,7 +91,8 @@ bool stageCandidateReplacement(const std::map<std::string, Vm::InputEntry> &entr
 bool stageCandidateReplacements(const std::map<std::string, Vm::InputEntry> &entries,
                                 const std::map<std::string, std::string> &aliases,
                                 const std::map<std::string, std::vector<std::string>> &requests,
-                                std::map<std::string, std::string> &out);
+                                std::map<std::string, std::string> &out,
+                                const std::map<std::string, std::string> &templates = {});
 
 /** Experimental native adapter preflight; coverage must be established by the caller. */
 class CandidateBindingPreflight {
@@ -111,6 +112,7 @@ private:
     std::set<std::string> _actions;
     std::map<std::string, std::string> _aliases;
     bool _complete;
+    std::map<std::string, std::string> _templates;
 };
 
 /** Experimental adapter for explicitly verified candidate coverage, not a production capability. */

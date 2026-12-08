@@ -878,3 +878,13 @@ adapter boundary and reject unknown keys or ambiguous duplicate IDs. Update
 synthetic adapter fixtures to use bindingKey and reject bare requests.
 No production activation. Explicit unbind re-enrollment and alias provenance
 remain open; build/style/CI not verified.
+
+### Batch C45: retain observed local command templates for reassignment
+
+Capture uniform target-local expressions at experimental preflight creation.
+When an action is subsequently unbound, permit reassignment only with a
+retained expression that still classifies as that action. No invented
+commands or persistent template metadata. Eight synthetic assertions cover
+unbind, commit, reassignment and rejection by a newly created adapter
+without an observed template. Restart persistence and alias provenance
+remain open; no production activation or verified build/style.

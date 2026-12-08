@@ -287,7 +287,22 @@ bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const st
 
 CandidateBindingPreflight::CandidateBindingPreflight(Vm &vm, std::set<std::string> actions,
                                                      std::map<std::string, std::string> aliases, bool complete)
-    : _vm(vm), _actions(std::move(actions)), _aliases(std::move(aliases)), _complete(complete) {}
+    : _vm(vm), _actions(std::move(actions)), _aliases(std::move(aliases)), _complete(complete) {
+    std::map<std::string, Vm::InputEntry> entries;
+    if (!_complete || !_vm.effectiveInputSettings(entries))
+        return;
+    const auto inventory = classifyInputInventory(entries, _aliases);
+    for (const auto &[action, keys] : inventory.actions) {
+        if (keys.empty() || !_actions.count(action))
+            continue;
+        const auto &expression = entries.at(keys.front()).value;
+        bool uniform = true;
+        for (const auto &key : keys)
+            uniform = uniform && entries.at(key).local && entries.at(key).value == expression;
+        if (uniform)
+            _templates.emplace(action, expression);
+    }
+}
 
 bool CandidateBindingPreflight::read(std::map<std::string, std::vector<std::string>> &out) const {
     std::map<std::string, Vm::InputEntry> entries;
@@ -304,7 +319,7 @@ bool CandidateBindingPreflight::stage(const std::map<std::string, std::vector<st
     std::map<std::string, std::string> staged;
     if (!_vm.effectiveInputSettings(current) ||
         !candidateBindingSnapshot(classifyInputInventory(current, _aliases), _actions, _complete, snapshot) ||
-        snapshot != expected || !stageCandidateReplacements(current, _aliases, changes, staged))
+        snapshot != expected || !stageCandidateReplacements(current, _aliases, changes, staged, _templates))
         return false;
     for (const auto &[key, value] : staged) {
         if (!current.at(key).local)
@@ -422,14 +437,29 @@ bool stageCandidateReplacement(const std::map<std::string, Vm::InputEntry> &entr
 bool stageCandidateReplacements(const std::map<std::string, Vm::InputEntry> &entries,
                                 const std::map<std::string, std::string> &aliases,
                                 const std::map<std::string, std::vector<std::string>> &requests,
-                                std::map<std::string, std::string> &out) {
+                                std::map<std::string, std::string> &out,
+                                const std::map<std::string, std::string> &templates) {
     const auto inventory = classifyInputInventory(entries, aliases);
     std::map<std::string, std::string> changes;
     std::map<std::string, std::string> expressions;
     for (const auto &[action, tokens] : requests) {
         const auto existing = inventory.actions.find(action);
-        if (existing == inventory.actions.end() || existing->second.empty() || !input::validBindingList(tokens))
+        if (!input::validBindingList(tokens))
             return false;
+        if (existing == inventory.actions.end() || existing->second.empty()) {
+            if (tokens.empty())
+                continue;
+            const auto saved = templates.find(action);
+            if (saved == templates.end())
+                return false;
+            auto classified = movementInputAction(saved->second, aliases);
+            if (classified.empty())
+                classified = buttonInputAction(saved->second, aliases);
+            if (classified != action)
+                return false;
+            expressions.emplace(action, saved->second);
+            continue;
+        }
         const auto &expression = entries.at(existing->second.front()).value;
         expressions.emplace(action, expression);
         for (const auto &key : existing->second) {

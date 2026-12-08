@@ -604,6 +604,18 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(adapter.readBindings() == replacement);
     CHECK(adapter.rollbackBindings(replacement, adapterBefore));
     CHECK(adapter.readBindings() == adapterBefore);
+    const input::BindingSnapshot unbound{{forwardKey, {}}};
+    CHECK(adapter.applyBindings(adapterBefore, unbound));
+    CHECK(adapter.readBindings() == unbound);
+    adapter.finishTransaction();
+    CHECK(adapter.storageUnchanged());
+    CandidateNativeBindingAdapter noTemplate(adapterVm, adapterActions, {}, true);
+    CHECK(!noTemplate.canApplyBindings(unbound, replacement));
+    CHECK(adapter.canApplyBindings(unbound, replacement));
+    CHECK(adapter.applyBindings(unbound, replacement));
+    CHECK(adapter.readBindings() == replacement);
+    adapter.finishTransaction();
+    CHECK(adapter.storageUnchanged());
     CandidateNativeBindingAdapter incomplete(adapterVm, adapterActions, {}, false);
     CHECK(incomplete.readBindings().empty());
     CHECK(!incomplete.canApplyBindings(adapterBefore, replacement));
