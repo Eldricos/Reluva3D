@@ -180,8 +180,11 @@ these phases start from, is in [formats/install.md](formats/install.md).
    played to its end; the computer's attack firing its special weapons;
    the program's own saved games laid out from its code
    ([formats/saved-game.md](formats/saved-game.md)), their settings and
-   objects' headers read, then read whole, checked on a save the program
-   made in the emulator, and loaded into play. Federation 2 won in both
+   objects' headers read, then read whole, checked on saves the program
+   made in the emulator, and loaded into play with their orders,
+   stations' queues, freighters, repairs and sites; and written in the
+   program's form, from its own saves or from Reluva's play, for the
+   hosted original to load and play on. Federation 2 won in both
    from one script of inputs, the original's ending about 100 seconds
    sooner (its starbase's crew, Search and Destroy and the units'
    crew from the map fixed on the way). Vendetta won in Reluva, played
@@ -553,9 +556,8 @@ these phases start from, is in [formats/install.md](formats/install.md).
    long dead. Its run in the original is left.
    Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
-   the saves' records of stations, shots and effects checked on a save
-   later in a mission, which wants such a run in the original; the
-   orders, AI processes and shroud of a loaded save; writing one.
+   the saves' shots, effects, asteroid belts and camera, read and
+   written; runs set beside each other from the same save.
 9. **Network play:** on a local network, through `src/common/net.h`.
 10. **Other releases and Armada II:** the patches and other languages
     hashed and added; then Armada II's files on the shared code.

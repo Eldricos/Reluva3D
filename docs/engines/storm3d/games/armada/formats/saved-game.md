@@ -171,8 +171,28 @@ for scratch the program makes again (steering, the shot timer, spin and
 acceleration, the computer players' counters, a station's rally point,
 the exploration grid and the title's padding); the second, loaded in
 the hosted original, played the same fight as the save it was made
-from, frame for frame *(confirmed)*. Asteroid belts, shots, explosions
-and effects aren't written yet, nor the camera.
+from, frame for frame *(confirmed)*.
+
+Reluva writes its own play in that form too (`engine-shot
+-save-program-at <ms> <file>`): the map's scenery as it was put, the
+units living, each craft's process from its order, the players, the
+computer players, the shroud and the scripts' values, their handles
+turned back into the program's. Two things the program needs that its
+reader doesn't check *(confirmed: without them the hosted original
+failed)*:
+
+- An object is found by its handle's low 15 bits, a slot in a table
+  (0x469030); a unit made in play needs a handle in a slot no map
+  object has, or its weapons, made as it loads, find no owner.
+- Every process has a route, even one standing: an idle unit keeps to
+  the last point of its route (0x428db4).
+
+Federation 1 saved so by Reluva 5 seconds after loading the program's
+second save loaded in the hosted original, and played on: the
+Enterprise's fight with the Jem'Hadar went on, a destroyer lost, the
+counters and scene as in the run from the program's own save
+*(confirmed)*. Asteroid belts, shots, explosions and effects aren't
+written yet, nor the camera.
 
 ## Sources and checks
 

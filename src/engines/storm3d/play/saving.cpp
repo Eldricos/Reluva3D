@@ -628,4 +628,302 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
     return Error::success();
 }
 
+Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
+    if (!canSave())
+        return Error::fail("a mission can be saved only in a campaign, out of a cut scene");
+    const BznMap &map = _scene.map();
+    save = ProgramSave{};
+    // Both the map's name as saved in it, as the program's saves have them.
+    save.map = map.name.empty() ? _map : map.name;
+    save.terrain = save.map;
+    save.area = map.area;
+    save.light = {map.light[0], map.light[1], map.light[2]};
+    save.background = map.background;
+    save.campaign = campaign;
+    save.mission = mission;
+    save.clock = _missionScripts->clock();
+    save.techTree = map.techTree;
+    save.race = map.race;
+    save.description = map.description;
+    save.title = map.description;
+
+    // Handles and addresses: a map's unit keeps its object's handle, as
+    // the program's saves do; one made in play gets one of its own, the
+    // top bit set as the program's are, in a slot no other has: the
+    // program finds an object by its handle's low 15 bits, a slot in its
+    // table (0x469030). The addresses only have to differ and be the same
+    // wherever they're named.
+    std::vector<std::optional<size_t>> unitOfObject(map.objects.size());
+    for (size_t i = 0; i < _scene.units().size(); ++i)
+        if (auto object = _scene.units()[i].object; object && *object < map.objects.size())
+            unitOfObject[*object] = i;
+    constexpr uint32_t kSlots = 0x7fff;
+    std::set<uint32_t> slotsTaken;
+    for (const BznMap::Object &o : map.objects)
+        slotsTaken.insert(o.handle & kSlots);
+    std::map<size_t, uint32_t> made;
+    for (size_t i = 0, slot = 1; i < _scene.units().size(); ++i)
+        if (const auto object = _scene.units()[i].object; !object || *object >= map.objects.size()) {
+            while (slotsTaken.count(uint32_t(slot)))
+                ++slot;
+            made[i] = 0x80400000u | uint32_t(slot++);
+        }
+    auto handleOf = [&](size_t unit) -> int32_t {
+        const auto object = _scene.units()[unit].object;
+        return int32_t(object && *object < map.objects.size() ? map.objects[*object].handle : made[unit]);
+    };
+    auto alive = [&](size_t unit) { return unit < _dead.size() && !_dead[unit]; };
+    auto craft = [&](size_t unit) { return unit < _vitals.size() && _vitals[unit].maxCrew > 0; };
+    auto placeOf = [&](size_t unit) { return unit < _ships.size() ? _ships[unit].at : _scene.units()[unit].at; };
+    auto headingOf = [&](size_t unit) {
+        return unit < _ships.size() ? _ships[unit].heading : _scene.units()[unit].heading;
+    };
+    constexpr uint32_t kObjectAddresses = 0x03000000;
+    constexpr uint32_t kProcessAddresses = 0x05000000;
+    constexpr uint32_t kPathAddresses = 0x06000000;
+    save.missionAddress = 0x02000000;
+
+    // The map's scenery as it was put, but for what its units became.
+    for (size_t k = 0; k < map.objects.size(); ++k) {
+        if (unitOfObject[k])
+            continue;
+        ProgramSave::Object o;
+        o.head = map.objects[k];
+        o.address = kObjectAddresses + 0x800 * uint32_t(save.objects.size());
+        const bool light = text::equalsIgnoreCase(o.head.odf, "dlight");
+        // A light's colour is its fields' 7th to 9th.
+        if (const size_t at = o.head.firstField + 7; light && at + 3 <= map.fields.size())
+            for (size_t c = 0; c < 3; ++c)
+                if (map.fields[at + c].data.size() >= 4)
+                    std::memcpy(&o.lightColour[c], map.fields[at + c].data.data(), 4);
+        o.visible = o.seen = light ? 0 : 1u << std::clamp(o.head.team, 0, 31);
+        save.objects.push_back(std::move(o));
+    }
+
+    // The units, each with its process.
+    const std::map<size_t, size_t> &repairing = _repairingAt;
+    for (size_t i = 0; i < _scene.units().size(); ++i) {
+        if (!alive(i))
+            continue;
+        const MapScene::Unit &u = _scene.units()[i];
+        ProgramSave::Object o;
+        if (u.object && *u.object < map.objects.size())
+            o.head = map.objects[*u.object];
+        else
+            o.head.label = u.odf + std::to_string(i);
+        o.head.odf = u.odf;
+        o.head.handle = uint32_t(handleOf(i));
+        o.head.team = u.slot;
+        const gfx::Vec3 at = placeOf(i);
+        const float heading = headingOf(i);
+        o.head.position = {at[0], at[1], at[2]};
+        const float s = std::sin(heading);
+        const float c = std::cos(heading);
+        o.head.transform = {c, 0, -s, 0, 1, 0, s, 0, c, at[0], at[1], at[2]};
+        o.place = {at[0], at[1], at[2]};
+        o.classLabel = i < _classes.size() ? _classes[i] : std::string();
+        o.address = kObjectAddresses + 0x800 * uint32_t(save.objects.size());
+        if (i < _vitals.size()) {
+            const Combat::Vitals &v = _vitals[i];
+            o.health = v.shields;
+            o.maxHealth = v.maxShields;
+            o.energy = v.energy;
+            o.maxEnergy = v.maxEnergy;
+            o.crew = v.crew;
+            for (size_t k = 0; k < Combat::kSystems && k < o.systems.size(); ++k)
+                o.systems[k] = int32_t(std::lround(v.systems[k].hitPoints));
+        }
+        o.craft = craft(i);
+        o.specialForces = _scripted.count(i) != 0;
+        const uint32_t own = 1u << std::clamp(u.slot, 0, 31);
+        const uint32_t player = _slot >= 0 && _slot < 32 && seenBy(i, _slot) ? 1u << _slot : 0;
+        o.visible = o.seen = own | player;
+        if (i < _ships.size() && _ships[i].speed != 0)
+            o.velocity = {s * _ships[i].speed, 0, c * _ships[i].speed};
+        if (Odf def; o.craft && !def.load(u.odf + ".odf", odfLoader()))
+            o.race = text::toLower(def.string("race"));
+        // A station's queue: the one under way done when its time's built.
+        if (auto queue = _queues.find(i); queue != _queues.end() && !queue->second.empty()) {
+            const Order &now = queue->second.front();
+            o.building = now.item;
+            o.buildDone = save.clock + float(now.time - now.elapsed);
+            for (size_t k = 1; k < queue->second.size(); ++k)
+                o.queued.push_back(queue->second[k].item);
+        }
+        const auto site = std::find_if(_sites.begin(), _sites.end(), [i](const Site &x) { return x.builder == i; });
+        if (site != _sites.end()) {
+            o.building = site->order.item;
+            o.site = {site->at[0], site->at[1], site->at[2]};
+        }
+        const auto freighter =
+            std::find_if(_freighters.begin(), _freighters.end(), [i](const Freighter &x) { return x.unit == i; });
+        if (freighter != _freighters.end()) {
+            o.cargo = freighter->cargo;
+            // Its moon: the map's object nearest the moon nearest it.
+            float nearest = std::numeric_limits<float>::max();
+            std::optional<gfx::Vec3> moon;
+            for (const gfx::Vec3 &m : _moons)
+                if (const float d = std::hypot(m[0] - at[0], m[2] - at[2]); d < nearest)
+                    nearest = d, moon = m;
+            nearest = std::numeric_limits<float>::max();
+            for (size_t k = 0; k < map.objects.size() && moon; ++k) {
+                const auto &p = map.objects[k].position;
+                if (const float d = std::hypot(p[0] - (*moon)[0], p[2] - (*moon)[2]); d < nearest && !unitOfObject[k])
+                    nearest = d, o.moon = int32_t(map.objects[k].handle);
+            }
+        }
+        if (o.craft) {
+            ProgramSave::Process p;
+            const std::string &k = o.classLabel;
+            const bool station = k == "starbase" || k == "shipyard" || k == "mining" || k == "research" ||
+                                 k == "turret" || k == "sensor";
+            p.kind = station ? "StarbaseProcess" : "CraftProcess";
+            p.address = kProcessAddresses + 0x100 * uint32_t(save.processList.size());
+            p.owner = o.address;
+            p.serial = int32_t(save.processList.size());
+            p.alert = alertOf(i);
+            p.at = o.place;
+            p.heading = heading;
+            p.destination = o.place;
+            constexpr int32_t kIdle = 2;
+            constexpr int32_t kGo = 3;
+            constexpr int32_t kAttack = 5;
+            constexpr int32_t kRepair = 0x13;
+            constexpr int32_t kMine = 0x18;
+            constexpr int32_t kBuild = 0x1c;
+            p.command = kIdle;
+            const int target = i < _targets.size() ? _targets[i] : -1;
+            if (freighter != _freighters.end() && freighter->state != Freighter::State::kIdle) {
+                p.command = kMine;
+            } else if (site != _sites.end()) {
+                p.command = kBuild;
+                p.buildingState = site->started ? 1 : 0;
+                p.destination = o.site;
+            } else if (auto station = repairing.find(i); station != repairing.end() && alive(station->second)) {
+                p.command = kRepair;
+                p.queueDestination = handleOf(station->second);
+                const gfx::Vec3 there = placeOf(station->second);
+                p.destination = {there[0], there[1], there[2]};
+            } else if (target >= 0 && size_t(target) < _scene.units().size() && alive(size_t(target))) {
+                p.command = kAttack;
+                p.target = handleOf(size_t(target));
+                const gfx::Vec3 there = placeOf(size_t(target));
+                p.destination = {there[0], there[1], there[2]};
+            } else if (i < _ships.size() && _ships[i].goal) {
+                p.command = kGo;
+                const gfx::Vec3 &goal = *_ships[i].goal;
+                p.destination = {goal[0], goal[1], goal[2]};
+            }
+            // Its route, which every process has, even one standing (the
+            // program's keeps it where its route ends, 0x428db4): an
+            // unnamed path of the one point.
+            p.route = kPathAddresses + 0x40 * uint32_t(map.paths.size() + save.paths.size());
+            save.paths.push_back({"", {{p.destination[0], p.destination[1], p.destination[2]}}, 0});
+            save.pathAddresses.push_back(p.route);
+            o.process = p.address;
+            save.processList.push_back(p);
+        }
+        save.objects.push_back(std::move(o));
+    }
+    save.processes = int(save.processList.size());
+    // The map's paths before the routes.
+    std::vector<BznMap::Path> paths = map.paths;
+    std::vector<uint32_t> addresses;
+    for (size_t k = 0; k < map.paths.size(); ++k)
+        addresses.push_back(kPathAddresses + 0x40 * uint32_t(k));
+    paths.insert(paths.end(), save.paths.begin(), save.paths.end());
+    addresses.insert(addresses.end(), save.pathAddresses.begin(), save.pathAddresses.end());
+    save.paths = std::move(paths);
+    save.pathAddresses = std::move(addresses);
+
+    // The players: slot 0, then 1 to 8; their stances as Reluva holds
+    // them, else the map's (slot 0 neutral to all, each its own ally).
+    for (int slot = 0; slot < 9; ++slot) {
+        ProgramSave::Player p;
+        if (size_t(slot) < map.players.size()) {
+            const BznMap::PlayerStart &start = map.players[size_t(slot)];
+            p.dilithium = start.dilithium;
+            p.maxDilithium = start.maxDilithium;
+            p.officers = start.officerLimit;
+            p.crew = start.crew;
+            p.maxCrew = start.maxCrew;
+            p.teamColour = start.teamColour;
+            p.mapColour = start.mapColour;
+        }
+        if (const Hud::Resources *bank = bankOf(slot)) {
+            p.dilithium = float(bank->dilithium);
+            p.crew = float(bank->crew);
+            p.officers = bank->maxOfficers;
+        }
+        for (int other = 0; other < 9; ++other) {
+            auto stance = _relations.find({slot, other});
+            p.relations[size_t(other)] = stance != _relations.end() ? stance->second
+                                         : slot == other            ? 2
+                                         : slot == 0 || other == 0  ? 1
+                                                                    : 0;
+        }
+        save.players.push_back(p);
+    }
+
+    save.missionClass = "EmptyMission";
+    if (map.scripts.size() >= 2)
+        save.scripts = map.scripts[0], save.rules = map.scripts[1];
+
+    // The computer players: one for each slot, the player's not the
+    // computer's, each's special weapons' timer as the program's runs
+    // from 5 seconds by the difficulty's multiplier *(inferred: its saves
+    // at medium hold 5 less the clock)*.
+    const float multiplier = _difficulty == 1 ? 2.0f : _difficulty == 3 ? 0.25f : 1.0f;
+    for (int slot = 0; slot < 9; ++slot) {
+        ProgramSave::Computer c;
+        c.team = slot;
+        c.computer = slot != _slot;
+        c.enabled = c.computer && !_teamsOff.count(slot);
+        for (const Computer &x : _computers)
+            if (x.slot == slot)
+                c.personality = x.personalityFile;
+        c.weaponModifier = multiplier;
+        c.specialTimer = 5 * multiplier - save.clock;
+        save.computers.push_back(c);
+    }
+
+    // The shroud: the cells the player has seen, its bit in each, the
+    // grid as loadProgram reads it.
+    save.shroudResolution = 128;
+    {
+        const auto &area = map.area;
+        const float cell = std::max(area[1] - area[0], area[5] - area[4]) / float(save.shroudResolution);
+        const int across = cell > 0 ? int((area[1] - area[0]) / cell) : 0;
+        const int down = cell > 0 ? int((area[5] - area[4]) / cell) : 0;
+        save.shroud.assign(size_t(std::max(across, 0)) * size_t(std::max(down, 0)), 0);
+        for (int row = 0; row < down && _slot >= 0 && _slot < 32; ++row)
+            for (int column = 0; column < across; ++column) {
+                const gfx::Vec3 middle{area[0] + (float(column) + 0.5f) * cell, 0,
+                                       area[5] - (float(row) + 0.5f) * cell};
+                if (_scene.explored(middle))
+                    save.shroud[size_t(row) * size_t(across) + size_t(column)] |= 1u << _slot;
+            }
+    }
+
+    // The scripts' values, each of Reluva's handles the program's.
+    if (Error e = _missionScripts->saveValues(save.scriptValues))
+        return e;
+    std::map<uint32_t, uint32_t> handles;
+    for (size_t i = 0; i < _scene.units().size(); ++i)
+        handles[uint32_t(handleOfUnit(i))] = uint32_t(handleOf(i));
+    for (size_t k = 0; k < map.objects.size(); ++k)
+        handles[uint32_t(kObjectHandles) + uint32_t(k)] = map.objects[k].handle;
+    for (BznMap::Field &f : save.scriptValues)
+        if (f.type == BznMap::kInt)
+            for (size_t k = 0; k + 4 <= f.data.size(); k += 4) {
+                uint32_t w = 0;
+                std::memcpy(&w, f.data.data() + k, 4);
+                if (auto known = handles.find(w); known != handles.end())
+                    std::memcpy(f.data.data() + k, &known->second, 4);
+            }
+    save.difficulty = _difficulty;
+    save.objectives = _objectivesFile;
+    return Error::success();
+}
+
 } // namespace reluva::storm3d

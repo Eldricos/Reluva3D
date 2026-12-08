@@ -207,7 +207,9 @@ a checkpoint once, and each try from there costs only its own minutes
 (Vendetta's 160 seconds took 3 minutes 40 to reach; 30 more from the
 save took 3 seconds). The original saves by its MENU button and Save
 Game, as a script can press them, and its saves are read by
-`program-save`. The hosted original starts from a save too: put it in
+`program-save`; `-save-program-at <ms> <file>` saves Reluva's run in the
+program's own form, so both can start from the same moment. The hosted
+original starts from a save too: put it in
 `<save folder>/save/` and click through Single Player, Load Game, its
 row and Load Game (the disc's table of contents given by `-toc`, as its
 CD check asks for it).

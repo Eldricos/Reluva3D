@@ -213,6 +213,15 @@ void testSavedGame() {
     CHECK(program.players.size() == 9 && program.players[1].dilithium == 2000 && program.scripts == "Federation1S.dsl");
     CHECK(program.paths.size() == 1 && program.paths[0].name == "START" && program.scriptValues.size() == 1);
     CHECK(program.difficulty == 2 && program.objectives == "F1OB1.txt");
+    // Written in the program's form: read back the same, and written again the same.
+    const std::vector<uint8_t> rewritten = program.write(moons);
+    reluva::storm3d::ProgramSave reread;
+    CHECK(!reread.parse(rewritten, moons));
+    CHECK(reread.map == program.map && reread.clock == program.clock && reread.objects.size() == 1 &&
+          reread.objects[0].maxHealth == 500 && reread.objects[0].head.handle == program.objects[0].head.handle);
+    CHECK(reread.players.size() == 9 && reread.players[1].dilithium == 2000 && reread.paths.size() == 1 &&
+          reread.paths[0].name == "START" && reread.scriptValues.size() == 1 && reread.objectives == "F1OB1.txt");
+    CHECK(reread.write(moons) == rewritten);
     // A field short: the program's reader would fail it.
     std::vector<uint8_t> shorter(save.begin(), save.end() - 28);
     CHECK(program.parse(shorter, moons));

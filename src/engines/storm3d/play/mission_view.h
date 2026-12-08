@@ -392,10 +392,18 @@ public:
      * map hadn't them and gone where it has; their places, shields, crew,
      * special energy and systems; the players' counters; the computer
      * players' files; the scripts' values, through their load functions;
-     * the clock, the difficulty and the objectives. Their orders aren't
-     * read, so its units stand.
+     * the clock, the difficulty and the objectives; their orders, stations'
+     * queues, freighters' rounds, repairs and building sites.
      */
     Error loadProgram(gfx::Renderer3D *renderer, const ProgramSave &save, const std::string &map, uint64_t millis);
+    /**
+     * The mission as it is, as the program's own saved game would hold it,
+     * for the program to load: what loadProgram reads, the map's scenery
+     * as it was put, and each unit's order as a process.
+     * @param campaign the program's campaignNumber, as the single-player screen's
+     * @param mission its missionNumber
+     */
+    Error saveProgram(ProgramSave &save, int campaign, int mission);
 
 private:
     friend struct Saver;       // saving.cpp: what a saved game holds, written and read alike

@@ -121,8 +121,14 @@ fields, and there was no saved game of the program's to check one on.
   for repair or docked stay there, and a construction ship building a
   station goes on with it at its site.
 
+- **Saved by Reluva for the program:** Federation 1, loaded in Reluva
+  from the program's save at 237.9 seconds and saved 5 seconds on in the
+  program's form, loaded in the hosted original from its Load Game and
+  played on 65 seconds, the fight going on as in the run from the
+  program's own save; loaded back in Reluva, at 242.9 seconds of its
+  clock, too.
+
 ## Open questions
 
-- Writing saves the program can load from Reluva's play; its saves'
-  shots and effects, and the camera.
+- Its saves' shots and effects, and the camera.
 - Whether the program keeps a voice or a fade going on across a save.

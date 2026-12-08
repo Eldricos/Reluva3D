@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool storm3d engine-shot <game folder> <out.png> <ms> [-save dir]
-// [-script file] [-load file] [-save-at ms file] [-watch units]
-// [-orders file] [event...]:
+// [-script file] [-load file] [-save-at ms file] [-save-program-at ms file]
+// [-watch units] [-orders file] [event...]:
 // runs the game itself (its front end) without a window, by a clock of its
 // own, the player's moves given as events or as a script waiting on the
 // screen (devtools/input_script.h), its player's files in `dir` if given,
@@ -11,7 +11,8 @@
 // from `host`. A run can start from a saved mission, save one at a time on
 // its clock, and write units' state each second, so a mission is played to
 // a checkpoint once and tried on from there; -save-at may be given more
-// than once. -orders gives the player's orders by unit and place
+// than once, and -save-program-at saves in the program's own form, for
+// the original to load. -orders gives the player's orders by unit and place
 // (play/order_script.h), beside or instead of the screen's clicks.
 
 #include "common/headless_system.h"
@@ -223,9 +224,10 @@ bool parseEvent(const std::string &text, std::vector<ScriptSystem::Timed> &out) 
 
 int cmdEngineShot(int argc, char **argv) {
     if (argc < 5) {
-        std::fprintf(stderr,
-                     "usage: reluva-tool storm3d engine-shot <game folder> <out.png> <ms> [-save dir] [-script file] "
-                     "[-load file] [-save-at ms file] [-watch units] [-orders file] [event...]\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool storm3d engine-shot <game folder> <out.png> <ms> [-save dir] [-script file] "
+            "[-load file] [-save-at ms file] [-save-program-at ms file] [-watch units] [-orders file] [event...]\n");
         return 2;
     }
     ScriptSystem sys;
@@ -242,6 +244,11 @@ int cmdEngineShot(int argc, char **argv) {
             const std::string at = argv[++i];
             std::string &saves = settings["saveAt"];
             saves += (saves.empty() ? "" : "\n") + at + ":" + std::filesystem::absolute(argv[++i]).string();
+        } else if (std::string(argv[i]) == "-save-program-at" && i + 2 < argc) {
+            // Marked with a '!' before its file: in the program's form.
+            const std::string at = argv[++i];
+            std::string &saves = settings["saveAt"];
+            saves += (saves.empty() ? "" : "\n") + at + ":!" + std::filesystem::absolute(argv[++i]).string();
         } else if (std::string(argv[i]) == "-watch" && i + 1 < argc) {
             settings["watch"] = argv[++i];
         } else if (std::string(argv[i]) == "-orders" && i + 1 < argc) {
@@ -295,7 +302,7 @@ const tool::Commands kCommands(
     "storm3d",
     {
         {"engine-shot",
-         "<game folder> <out.png> <ms> [-save dir] [-script file] [-load file] [-save-at ms file] [-watch units] "
+         "<game folder> <out.png> <ms> [-save dir] [-script file] [-load file] [-save-at ms file] [-save-program-at ms file] [-watch units] "
          "[-orders file] [event...]",
          "the game run without a window, events at their times (1500:move:x:y, "
          "2000:click:x:y, 2000:rclick:x:y, 2000:down:x:y, 2500:up:x:y, 300:key:escape), the player's files in dir, its screen at ms written as PNG; "

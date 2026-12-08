@@ -178,6 +178,13 @@ public:
         };
         // A saved game read and its map loaded, as a mission starts; the
         // mission then put back as it was saved (0x53b8b0).
+        const Odf::Loader odfLoader = [this](std::string_view file, std::string &text) {
+            std::vector<uint8_t> bytes;
+            if (Error err = _files.read(file, bytes))
+                return err;
+            text.assign(bytes.begin(), bytes.end());
+            return Error::success();
+        };
         auto loadData = [&](const std::vector<uint8_t> &data) -> Error {
             SavedGame game;
             // Reluva's own, else the program's, its campaign's mission
@@ -185,14 +192,7 @@ public:
             std::optional<ProgramSave> program;
             if (game.parse(data)) {
                 ProgramSave theirs;
-                const Odf::Loader loader = [this](std::string_view file, std::string &text) {
-                    std::vector<uint8_t> bytes;
-                    if (Error err = _files.read(file, bytes))
-                        return err;
-                    text.assign(bytes.begin(), bytes.end());
-                    return Error::success();
-                };
-                if (theirs.parse(data, loader) || single.mapOf(theirs.campaign, theirs.mission).empty())
+                if (theirs.parse(data, odfLoader) || single.mapOf(theirs.campaign, theirs.mission).empty())
                     return Error::success();
                 game.campaign = theirs.campaign;
                 game.mission = theirs.mission;
@@ -728,8 +728,11 @@ public:
                 } else {
                     mission.draw(now);
                     if (!saveAt.empty() && now >= saveAt.front().first) {
+                        const bool program = saveAt.front().second.starts_with('!');
                         SavedGame game;
-                        if (Error err = mission.save(game.state)) {
+                        ProgramSave written;
+                        if (Error err = program ? mission.saveProgram(written, single.campaign(), single.missionIndex())
+                                                : mission.save(game.state)) {
                             if (!saveRefused)
                                 std::fprintf(stderr, "not saved yet at %llu ms: %s\n", (unsigned long long)now,
                                              err.message.c_str());
@@ -739,11 +742,11 @@ public:
                             game.campaign = single.campaign();
                             game.mission = single.missionIndex();
                             game.map = mission.map();
-                            const std::vector<uint8_t> bytes = game.bytes();
-                            std::ofstream out(saveAt.front().second, std::ios::binary);
+                            const std::vector<uint8_t> bytes = program ? written.write(odfLoader) : game.bytes();
+                            const std::string file = saveAt.front().second.substr(program ? 1 : 0);
+                            std::ofstream out(file, std::ios::binary);
                             out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
-                            std::fprintf(stderr, "saved at %llu ms: %s\n", (unsigned long long)now,
-                                         saveAt.front().second.c_str());
+                            std::fprintf(stderr, "saved at %llu ms: %s\n", (unsigned long long)now, file.c_str());
                             saveAt.pop_front();
                             saveRefused = false;
                         }
