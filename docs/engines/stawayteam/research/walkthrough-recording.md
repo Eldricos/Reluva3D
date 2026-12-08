@@ -361,6 +361,26 @@ measurement could be off, and why.
   seconds through the speech and the Captain's line comes 22 seconds
   after it starts, against the footage's 22.5
   ([systems/maps.md](../systems/maps.md)).
+- Mission 17's team screen: "OK" beside Computer Systems and Security
+  Doors and Systems, the recommended list at the panel's foot. *seen*.
+  Reluva's the same.
+- Mission 17's pods: Data's "I have received your first scan of the
+  pods…" (586–595.5 in the video) and "We have analyzed the readings of
+  the pods…" (1033–1042.5), the second scan completing the secondary
+  objective. *seen*. Both are the pod relay's series, each a second
+  after its scan.
+- Mission 17's ending: Ivan uses the Main Computer (about 1045), two
+  Vulcans beam in (from about 1048), and their leader walks up and says
+  "Finally, we have you…" (1052–1071); then Ivan's "We will see who has
+  who. Now Commander Data!" (1071.5), the Vulcan's "An interesting but
+  ultimately illogical tactic…" (1076), Ivan's "Things aren't always as
+  they seem…" (about 1083.5), everyone beamed out (1088.5–1090) and
+  MISSION SUCCESSFUL (1091). *seen*. The leader walks by a `CGoToAI` of
+  his own, with no `CBorgAI`, which Reluva never ran: he stood where he
+  beamed in and his first line never came. Now he walks, and the lines
+  come as the footage's: the first 6.5 seconds after Retrieve Data, the
+  rest 19.5, 24.5 and 32 seconds after it, the beam-out 5 after the last
+  ([systems/maps.md](../systems/maps.md#the-enemies)).
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
