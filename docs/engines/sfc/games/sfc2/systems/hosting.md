@@ -1275,8 +1275,18 @@ lines (each script carries every empire's) give the orders:
   next to the ship then offered Monster, which blocks moving; Monster
   accepted, the battleship's allies won it alone in 2:08 ("Astounding
   Victory", 300 prestige), but its DONE ended the program with
-  0xC0000005 each time, one exception more than the run without it, and
-  Return didn't leave the debriefing *(seen, not traced)*. The auto-save
+  0xC0000005 each time, and Return didn't leave the debriefing
+  *(confirmed)*. The fault, a read of address 0 at 0x5623c8, is the
+  game's: DONE runs `nAsyncShipProcedures::tAssignShip`, which asks its
+  data store for the character to give the ship to
+  (`tGetCharactersRequest`, built at 0x562867) and reads the first of
+  the characters sent back without looking whether there are any
+  (0x5623bf) *(from the code)*. The character's `nDatabase::tID`, at
+  +0x90 in the `tAssignShip`, was the database's tag (0x09b6b291, the
+  first word of every record's ID in `Sfc2Spd.sds`) with record number
+  0, which no record has: none came back *(confirmed)*. Why the ship
+  went to no one isn't known; it may be the allies this Monster had, or
+  the expulsion *(inferred)*. The auto-save
   it had made by then loaded, with the map at stardate 2368.0, and
   Welcome was offered on the third move from it (to (355, 255), back,
   and again), the first two offering nothing *(confirmed)*.
@@ -1595,7 +1605,10 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   its first arguments point to each time the program gets there;
   `-frame <out.png>` saves the last frame; `-save <folder>` is where its
   writes go (by default `reluva-sfc-host` in the system's temporary
-  folder). Each exception raised is listed as it is. Input is given at
+  folder). Each exception raised is listed as it is, and the last again
+  as the run ends, `-quiet` or not, an access violation with the address
+  it touched: a fault the game's own handler catches ends the run with
+  only its code. Input is given at
   the frames the program shows, a step a frame: `-type <frame> <text>`
   types (Shift held for capitals, `\n` for Enter), `-click <frame> <x>
   <y>` clicks with the left button, `-shot <frame> <out.png>` saves that
