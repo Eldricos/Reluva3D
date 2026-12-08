@@ -561,6 +561,7 @@ private:
     std::vector<float> _speedMost;       // and least limit, negative none
     std::vector<std::string> _watch;     // the units whose state is written each second (setWatch)
     uint64_t _watchedAt = 0;
+    std::map<std::string, int32_t> _watchedValues; // the scripts' variables watched, as last logged
     void logWatched();
     void readNebulae(const BznMap &map);
     void runNebulae(double seconds);

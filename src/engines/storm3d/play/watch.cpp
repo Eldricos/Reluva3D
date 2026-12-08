@@ -44,6 +44,18 @@ void MissionView::logWatched() {
             std::fprintf(stderr, "watch %.2f point %s screen %.0f,%.0f\n", double(_last) / 1000, w.c_str(),
                          double((*p)[0]), double((*p)[1]));
     }
+    // A variable the mission's scripts export ("vFERENGI_OFFER"), when it
+    // changes: what their rules wait on.
+    for (const std::string &w : _watch) {
+        if (w.size() < 2 || w[0] != 'v' || !_missionScripts)
+            continue;
+        const std::optional<int32_t> value = _missionScripts->variable(w.substr(1));
+        if (!value || _watchedValues[w] == *value)
+            continue;
+        _watchedValues[w] = *value;
+        std::fprintf(stderr, "watch %.2f (scripts %.2f) variable %s %d\n", double(_last) / 1000, clock,
+                     w.substr(1).c_str(), *value);
+    }
     for (size_t i = 0; i < units.size() && i < _ships.size() && i < _vitals.size(); ++i) {
         if (!wanted(i))
             continue;
