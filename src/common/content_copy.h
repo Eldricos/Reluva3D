@@ -78,6 +78,12 @@ public:
                              const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
                              const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
                              uint64_t limit, ContentCopyRecord &out);
+    /** Hide one visible file or directory subtree without modifying physical bytes.
+     * A subtree deletion uses an explicit directory flag; root deletion is refused.
+     */
+    Error remove(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name, bool directory);
+    /** Remove exactly one whiteout; other ancestor or descendant whiteouts remain. */
+    Error restore(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name, bool directory);
     /** Query a record only within its original authorized view and scope. */
     Error lookup(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
                  ContentCopyRecord &out) const;
@@ -118,6 +124,7 @@ private:
                               const std::string &origin, const ContentWritablePaths &paths, bool temporaryVanilla,
                               const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
                               uint64_t limit, ContentCopyRecord &out);
+    bool hidden(std::string_view key) const;
     std::map<std::string, ContentOverlayEntry> visibleEntries(const ContentStack &stack) const;
     Error recoveryEvidence(const ContentStack &stack, const ContentCopyScope &scope, std::string_view compatibility,
                            uint64_t limit, std::vector<uint8_t> &out) const;
@@ -126,6 +133,7 @@ private:
     std::weak_ptr<const int> _generation;
     std::shared_ptr<const int> _viewGeneration;
     std::map<std::string, ContentCopyRecord> _records;
+    std::unordered_set<std::string> _whiteouts;
     std::map<std::string, std::vector<uint8_t>> _originalBytes;
 };
 

@@ -2660,6 +2660,18 @@ Existing R5.4 checkpoint creation refuses a view containing new files
 until persistent mutation evidence is defined; it cannot silently omit
 those files. No immutable source is changed.
 
+R5.5.2 checkpoint: explicit file and subtree whiteouts hide both
+immutable winners and redirected files without deleting any physical
+object. All reads, attributes, enumeration and provenance lookup observe
+the same whiteout rules. Subtree matching is component-boundary aware;
+restoration removes exactly one marker, leaving independent nested
+whiteouts intact. Creating or copying through hidden paths is refused,
+as are collisions with retained entries, so restoration cannot introduce
+file/directory ambiguity. Successful deletion or restoration revokes open
+overlay handles; refused operations preserve them. Whiteouts are
+session-scoped and checkpoint creation refuses them until persistent
+mutation evidence is implemented in R5.5.5.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

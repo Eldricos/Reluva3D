@@ -982,6 +982,83 @@ void testVirtualCreate(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::exists(physical));
 }
 
+void testVirtualDeletion(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    std::filesystem::create_directories(base / "dir");
+    std::filesystem::create_directories(base / "dir2");
+    std::ofstream(base / "dir" / "first") << "first";
+    std::ofstream(base / "dir" / "second") << "second";
+    std::ofstream(base / "dir2" / "asset") << "base";
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({}, {}, {}, "1", "test", "game", plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    const ContentCopyScope scope{std::string(32, 'a'), std::string(32, 'b'), std::string(32, 'c')};
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, scope.targetId, scope.profileId, "v1", scope.sessionId, false, paths));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    ContentCopyIndex copies;
+    CHECK(!copies.begin(stack, scope));
+    ContentCopyRecord record;
+    CHECK(copies.copy(stack, scope, "dir/first", roots, "v1", false, sources, 5, record).state ==
+          ContentCopyState::kPublished);
+    const auto copied = paths.redirected / ("copy-" + record.storageId);
+    CHECK(copies.create(stack, scope, "dir/generated", roots, "v1", false, sources, test::toBytes("new"), 3,
+                        record).state == ContentCopyState::kPublished);
+    const auto generated = paths.redirected / ("copy-" + record.storageId);
+    std::unique_ptr<ContentReader> reader;
+    CHECK(!copies.openReader(stack, scope, "dir/first", roots, "v1", false, sources, {5, 5}, reader));
+    CHECK(copies.remove(stack, scope, "", true));
+    CHECK(copies.remove(stack, scope, "dir", false));
+    std::vector<uint8_t> bytes;
+    CHECK(!reader->read(1, bytes) && bytes == test::toBytes("f"));
+    CHECK(!copies.remove(stack, scope, "DIR/FIRST", false));
+    CHECK(reader->read(1, bytes));
+    CHECK(copies.lookup(stack, scope, "dir/first", record));
+    CHECK(copies.read(stack, scope, "dir/first", roots, "v1", false, sources, 5, bytes));
+    CHECK(copies.copy(stack, scope, "dir/first", roots, "v1", false, sources, 5, record).state ==
+          ContentCopyState::kRefused);
+    CHECK(!copies.remove(stack, scope, "dir", true));
+    ContentOverlayEntry entry;
+    CHECK(copies.attributes(stack, scope, "dir", entry));
+    CHECK(copies.attributes(stack, scope, "dir/generated", entry));
+    CHECK(!copies.attributes(stack, scope, "dir2/asset", entry));
+    CHECK(copies.create(stack, scope, "dir/new", roots, "v1", false, sources, test::toBytes("new"), 3,
+                        record).state == ContentCopyState::kRefused);
+    CHECK(copies.create(stack, scope, "dir", roots, "v1", false, sources, {}, 0, record).state ==
+          ContentCopyState::kRefused);
+    std::vector<ContentOverlayEntry> children;
+    CHECK(!copies.listDirectory(stack, scope, "", children) && children.size() == 1);
+    CHECK(children[0].entry.name == "dir2");
+    CHECK(copies.restore(stack, scope, "dir", false));
+    CHECK(!copies.restore(stack, scope, "DIR", true));
+    CHECK(copies.attributes(stack, scope, "dir/first", entry));
+    CHECK(!copies.listDirectory(stack, scope, "dir", children) && children.size() == 2);
+    CHECK(!copies.restore(stack, scope, "dir/first", false));
+    CHECK(!copies.read(stack, scope, "dir/first", roots, "v1", false, sources, 5, bytes));
+    CHECK(bytes == test::toBytes("first"));
+    CHECK(!copies.remove(stack, scope, "dir/generated", false));
+    CHECK(copies.attributes(stack, scope, "dir/generated", entry));
+    CHECK(!copies.restore(stack, scope, "dir/generated", false));
+    CHECK(!copies.read(stack, scope, "dir/generated", roots, "v1", false, sources, 3, bytes));
+    CHECK(bytes == test::toBytes("new"));
+    CHECK(std::filesystem::exists(copied) && std::filesystem::exists(generated));
+    CHECK(!readContentFile(base / "dir" / "first", 5, bytes) && bytes == test::toBytes("first"));
+    CHECK(!copies.remove(stack, scope, "dir2/asset", false));
+    std::string checkpoint;
+    CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 4096, checkpoint).state ==
+          ContentCreateState::kRefused);
+    CHECK(!copies.begin(stack, scope));
+    CHECK(!copies.attributes(stack, scope, "dir2/asset", entry));
+    CHECK(copies.attributes(stack, scope, "dir/generated", entry));
+    CHECK(!copies.remove(stack, scope, "dir2/asset", false));
+    CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 4096, checkpoint).state ==
+          ContentCreateState::kRefused);
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -1069,6 +1146,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"writable overlay configuration transitions", testOverlayTransitions},
                                             {"persistent overlay recovery validation", testOverlayRecovery},
                                             {"virtual file creation", testVirtualCreate},
+                                            {"virtual file and subtree deletion", testVirtualDeletion},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });
