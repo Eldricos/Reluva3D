@@ -1160,7 +1160,6 @@ bool LevelView::gameplayInputActive() const {
 
 void LevelView::clearHeldKeys() {
     _nativeMovement.clear();
-    _nativeButtonPulses.clear();
     for (auto &keys : _heldKeys)
         keys.clear();
     for (bool &held : _held)
@@ -1212,14 +1211,11 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
     c.lookUp = amount("look_up", _held[kLookUp]) - amount("look_down", _held[kLookDown]);
     _gameInput.capture([&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); });
     c.jump = _gameInput.digital("jump", _held[kUp] ||
-                                         (_nativeMovementEnabled && (_nativeMovement.held("jump") ||
-                                                                     _nativeButtonPulses.count("jump"))));
+                                         (_nativeMovementEnabled && _nativeMovement.digital("jump")));
     c.duck = _gameInput.digital("duck", _held[kDown] ||
-                                         (_nativeMovementEnabled && (_nativeMovement.held("duck") ||
-                                                                     _nativeButtonPulses.count("duck"))));
+                                         (_nativeMovementEnabled && _nativeMovement.digital("duck")));
     c.fire = _gameInput.digital("fire", _held[kFire] ||
-                                         (_nativeMovementEnabled && (_nativeMovement.held("fire") ||
-                                                                     _nativeButtonPulses.count("fire"))));
+                                         (_nativeMovementEnabled && _nativeMovement.digital("fire")));
     _gameInput.beginFrame();
 }
 
@@ -1300,8 +1296,7 @@ void LevelView::handleEvent(const Event &ev) {
             const std::string keyName(1, char(ev.key - 'a' + 'A'));
             const auto action = _nativeMovement.press(ev.key, _play->nativeMovementAction(keyName));
             if (!_gameInput.overrides(action)) {
-                if (action == "jump" || action == "duck" || action == "fire")
-                    _nativeButtonPulses.insert(action);
+                _nativeMovement.pulse(action);
                 if (action == "jump")
                     _play->press("Jump");
                 else if (action == "fire")
@@ -3194,7 +3189,7 @@ void LevelView::updatePlay(float dt) {
     if (gameplayInputActive()) {
         applyGameplayInput(c);
     } else {
-        _nativeButtonPulses.clear();
+        _nativeMovement.consumePulses();
         if (_inputConfigured &&
             (!_inputFocused || _view.letterbox || _play->paused() || _play->windowsOpen() || _play->menuShowing()))
             c = {};
@@ -3204,9 +3199,8 @@ void LevelView::updatePlay(float dt) {
     _play->advance(dt, 4, [&] {
         // A pending tap belongs to one simulation tick, not one render frame.
         // Preserve physically held buttons and shared overrides.
-        if (_nativeButtonPulses.empty())
+        if (!_nativeMovement.consumePulses())
             return;
-        _nativeButtonPulses.clear();
         if (!_gameInput.overrides("jump"))
             c.jump = _held[kUp] || _nativeMovement.held("jump");
         if (!_gameInput.overrides("duck"))

@@ -695,3 +695,11 @@ physical held states after that tick without altering shared overrides.
 Zero-tick frames retain pulses. Existing callers retain default behavior.
 C25 CI 48137240744 queued at inspection. No new timing test harness yet;
 compile/style and practical validation remain pending.
+
+### Batch C27: shared pulse ownership regression coverage
+
+Move candidate digital pulse state into NativeMovementOwners. Exercise
+zero-tick repeated reads, consumption, overlapping physical owners,
+non-digital rejection and context reset in synthetic unit assertions.
+Runtime uses the same helper; callback integration itself remains untested.
+C26 CI 48137961005 queued at inspection. No default routing change.

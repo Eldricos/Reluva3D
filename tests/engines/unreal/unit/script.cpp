@@ -296,6 +296,29 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(movement.press(3, "left") == "left");
     movement.clear();
     CHECK(!movement.held("left"));
+    movement.press(4, "jump");
+    movement.pulse("jump");
+    movement.release(4);
+    CHECK(!movement.held("jump"));
+    CHECK(movement.digital("jump"));
+    CHECK(movement.digital("jump")); // No simulation tick between reads.
+    CHECK(movement.consumePulses());
+    CHECK(!movement.digital("jump"));
+    CHECK(!movement.consumePulses());
+    movement.press(5, "fire");
+    movement.press(6, "fire");
+    movement.pulse("fire");
+    movement.release(5);
+    CHECK(movement.consumePulses());
+    CHECK(movement.digital("fire"));
+    movement.release(6);
+    CHECK(!movement.digital("fire"));
+    movement.pulse("forward");
+    CHECK(!movement.digital("forward"));
+    movement.pulse("duck");
+    movement.clear();
+    CHECK(!movement.digital("duck"));
+    CHECK(!movement.consumePulses());
     const std::map<std::string, std::string> aliases{
         {"move", "Button bRun | Axis aBaseY Speed=300"}, {"nested", "MOVE | Jump"}, {"loop", "loop"}};
     const std::vector<std::string> expected{"Button bRun", "Axis aBaseY Speed=300", "Jump", "Unknown"};

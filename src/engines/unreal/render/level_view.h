@@ -63,11 +63,31 @@ public:
         return false;
     }
 
+    /** Retain a digital press until a simulation tick consumes it. */
+    void pulse(const std::string &action) {
+        if (action == "jump" || action == "duck" || action == "fire")
+            _pulses.insert(action);
+    }
+
+    /** Include pending taps as well as physical owners. */
+    bool digital(const std::string &action) const { return held(action) || _pulses.count(action) != 0; }
+
+    /** Consume pending taps after an executed tick, retaining physical owners. */
+    bool consumePulses() {
+        const bool pending = !_pulses.empty();
+        _pulses.clear();
+        return pending;
+    }
+
     /** Drop all captures at a gameplay context boundary. */
-    void clear() { _pressed.clear(); }
+    void clear() {
+        _pressed.clear();
+        _pulses.clear();
+    }
 
 private:
     std::map<uint32_t, std::string> _pressed;
+    std::set<std::string> _pulses;
 };
 
 /**
@@ -484,7 +504,6 @@ private:
     GameplayInput _gameInput;
     bool _inputConfigured = false;
     NativeMovementOwners _nativeMovement;
-    std::set<std::string> _nativeButtonPulses;
     bool _nativeMovementEnabled = false;
     bool _inputFocused = true;
     bool _inputActive = false;
