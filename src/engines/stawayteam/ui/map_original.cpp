@@ -95,7 +95,7 @@ std::unique_ptr<TextObject> MapScreen::originalLayer(ObjectIds &ids, double cloc
                                                 : e.maxHealth - e.health;
         setValue(*part, "Cur Damage", number(damage));
         setValue(*part, "Updates Since Relocate", std::to_string(e.settled));
-        if (TextObject *ai = copyOf(e.ai)) {
+        if (TextObject *ai = e.ai->className == "CBorgAI" ? copyOf(e.ai) : nullptr) {
             // Alerted, it's written patrolling: the program sets a state's
             // AI going only as it enters it (0x4348d9), and keeps no target
             // in its saves, so one read in Alert stood still; on patrol it

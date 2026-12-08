@@ -648,6 +648,11 @@ the main menu?" (`0x5bb190`).
   `CPauseActorAction` and `CUnpauseActorAction`, the scientist beamed out,
   and the objective's count. Who speaks is chosen by `CCheckForClassAction`
   (116), the officer's field (`Class` Security, Science, Medical).
+- **Letting actors go:** `CUnpauseActorAction`'s `Target` names one or
+  more, by commas, and lets each go of a `CPauseActorAction`'s hold and
+  of a playing script's `Pause Actors` alike *(inferred: from Mission
+  17's ending, where the Vulcans named walk in and speak while the script
+  holding the team plays, as the footage shows)*.
 
 ### The camera's scripts
 
@@ -1188,6 +1193,17 @@ collideable, and runs its After Opened (`0x48e460`); as it starts
 closing it's collideable again at once (`0x48e353`).
 
 ### The enemies
+
+A character with hit points and a `CGoToAI` of its own, but no
+`CBorgAI`, goes to its `Destination` once active and runs its `Done
+action` there, then does nothing more; it can be shot as an enemy can.
+Only Mission 17's Vulcan leader is one: he beams in with the ending's
+camera script, walks to his spot and says his first line, about 4
+seconds after the beam-in starts in the footage *seen*, 4.5 in Reluva
+(every part's
+activities run alike, so his AI runs as it would under a `CBorgAI`
+*(inferred)*). Mission 09's troop transport has one too, but no hit
+points, and isn't.
 
 A character with a `CBorgAI` (the enemies' AI, whatever their race) is a
 state machine: `Patrol`, `Alert`, `Attack`, `Pursue`, `Investigate`,

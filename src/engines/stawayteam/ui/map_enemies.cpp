@@ -70,13 +70,26 @@ float wrap(float a) {
 } // namespace
 
 void MapScreen::setupEnemies() {
-    for (size_t i = 0; i < _map.parts.size(); ++i)
-        if (!_map.parts[i].model.empty())
-            for (const TextObject *ai : _map.parts[i].activities)
-                if (ai->className == "CBorgAI") {
-                    addEnemy(i, ai);
-                    break;
-                }
+    for (size_t i = 0; i < _map.parts.size(); ++i) {
+        const MapPart &p = _map.parts[i];
+        if (p.model.empty())
+            continue;
+        const auto has = [&](const char *kind) {
+            return std::find_if(p.activities.begin(), p.activities.end(),
+                                [&](const TextObject *ai) { return ai->className == kind; });
+        };
+        if (const auto borg = has("CBorgAI"); borg != p.activities.end()) {
+            addEnemy(i, *borg);
+            continue;
+        }
+        // A character with hit points going somewhere by its own CGoToAI,
+        // as every part's activities run (Mission 17's Vulcan leader, the
+        // only one): one too, that AI its only one; Mission 09's troop
+        // transport, with none, isn't.
+        const auto goTo = has("CGoToAI");
+        if (goTo != p.activities.end() && p.object && p.object->integer("Has Hit Points").value_or(0) != 0)
+            addEnemy(i, *goTo);
+    }
 }
 
 void MapScreen::addEnemy(size_t i, const TextObject *ai) {
@@ -1109,6 +1122,12 @@ void MapScreen::updateEnemies(float seconds, bool held) {
         }
         e.stateTime += seconds;
         e.reaction = std::max(0.0f, e.reaction - seconds); // 0x434806
+        // One going by its own CGoToAI does that, and then nothing.
+        if (e.ai->className == "CGoToAI") {
+            if (runAI(e, e.ai, seconds))
+                e.aiRemoved = true;
+            continue;
+        }
         const TextObject *states = e.ai;
         const int self = int(e.part);
         // Seeing an officer, a patrolling enemy is alerted: its Alert

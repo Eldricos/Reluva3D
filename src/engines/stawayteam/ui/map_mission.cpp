@@ -796,16 +796,28 @@ bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trig
         r.spawnPoint = readText(action, "New Spawn Point Name");
         r.deleteOld = action->integer("Delete Old Team").value_or(0) != 0;
         _replacements.push_back(std::move(r));
-    } else if (kind == "CPauseActorAction" || kind == "CUnpauseActorAction") {
-        // An actor held still, and let go (a scientist till they're
-        // reached; inferred).
-        const int who = whoNamed(readText(action, "Target"), instigator, trigger);
-        if (kind == "CPauseActorAction")
-            hold(who, kHeldForever);
-        else if (who >= 0 && size_t(who) < _officers.size())
-            _officers[size_t(who)].held = 0.0f;
-        else if (who <= kEnemyInstigator && size_t(kEnemyInstigator - who) < _enemies.size())
-            _enemies[size_t(kEnemyInstigator - who)].held = 0.0f;
+    } else if (kind == "CPauseActorAction") {
+        // An actor held still (a scientist till they're reached; inferred).
+        hold(whoNamed(readText(action, "Target"), instigator, trigger), kHeldForever);
+    } else if (kind == "CUnpauseActorAction") {
+        // Each named let go, of a script's Pause Actors too: Mission 17's
+        // Vulcans walk in while the script holding the team plays.
+        const std::string names = readText(action, "Target");
+        std::vector<int> whom;
+        for (size_t at = 0; at <= names.size();) {
+            const size_t comma = std::min(names.find(',', at), names.size());
+            const int who = whoNamed(text::trim(names.substr(at, comma - at)), instigator, trigger);
+            if (who != kNobody)
+                whom.push_back(who);
+            at = comma + 1;
+        }
+        for (const int who : whom)
+            if (who >= 0 && size_t(who) < _officers.size()) {
+                _officers[size_t(who)].held = 0.0f;
+            } else if (who <= kEnemyInstigator && size_t(kEnemyInstigator - who) < _enemies.size()) {
+                _enemies[size_t(kEnemyInstigator - who)].held = 0.0f;
+                _enemies[size_t(kEnemyInstigator - who)].unheld = true;
+            }
     } else {
         return false;
     }

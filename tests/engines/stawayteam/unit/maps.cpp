@@ -4846,6 +4846,51 @@ void testScriptsHoldGame() {
     CHECK(!screen.scripted() && std::abs(a.x - 400.0f) < 1.0f && screen.missionTime() > 4.0f);
 }
 
+void testOwnGoTo() {
+    // A character with hit points and a CGoToAI of its own, no CBorgAI,
+    // goes to its Destination once active, then runs its Done action:
+    // here while a script holding the actors plays, it let go by a
+    // CUnpauseActorAction naming it among others.
+    const std::string zax =
+        "CLayerSaveData\n{\nWidth=1000\nHeight=1000\nView Position=300.000000,300.000000\n"
+        "Custom Map Properties=CStarTrekLayerSaveData\n{\nCamera Script Manager=CCameraScriptManager\n{\n"
+        "Pause Game=0\nPause Actors=1\nCamera Script Array=Array\n{\nArray Count=1\n"
+        "Array Item=CCameraScript\n{\nWhere To Pan=Spot\nTime To Pan=0\nTime To Wait=10\nPan To Position=0\n"
+        "Destination Action=CMultipleActionsAction\n{\nAction=Array\n{\nItem Count=2\n"
+        "Action=CActivateAction\n{\nTarget Name=Leader\n}\n"
+        "Action=CUnpauseActorAction\n{\nTarget=Nobody, Leader\n}\n}\n}\n}\n}\n}\n}\n"
+        "Tree List=CSortList2D\n{\n"
+        "Level Part=CEntityWalking\n{\nName=Leader\nVisible=1\nActive=0\nHas Hit Points=1\n"
+        "Activity=Array\n{\nItem Count=1\nActivity=CGoToAI\n{\nDestination=Spot\n"
+        "Done action=CActivateAction\n{\nTarget Name=Flag\n}\n}\n}\n"
+        "Model=Characters/Guard\nPosition X=500\nPosition Y=500\n}\n"
+        "Level Part=CFreeRangePoly\n{\nName=Spot\nVisible=0\n"
+        "Polygon=390, 490, 410, 490, 410, 510, 390, 510, 390, 490\n}\n"
+        "Level Part=CEntityBase\n{\nName=Flag\nVisible=0\nActive=0\n}\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=300\nPosition Y=300\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    MapScreen screen(data, rules, map, options, 0, {ann});
+    CHECK(screen.enemies().size() == 1);
+    const auto flag =
+        std::find_if(map.parts.begin(), map.parts.end(), [](const MapPart &p) { return p.name == "Flag"; });
+    const size_t flagPart = size_t(flag - map.parts.begin());
+    uint64_t now = 0;
+    while (now < 8000)
+        screen.update(now += 50);
+    CHECK(screen.scripted() && screen.partState(flagPart).active);
+    CHECK(std::hypot(screen.enemies()[0].x - 400.0f, screen.enemies()[0].y - 500.0f) < 2.0f);
+}
+
 void testDoorWays() {
     // A door across the way at 400, 300, its outline 20 by 80, and a way
     // round it by 400, 380. Locked, Ann's way goes round; unlocked and
@@ -6317,6 +6362,7 @@ static const reluva::test::Suite
                {"standing in the way", [](const std::filesystem::path &) { testStandingInTheWay(); }},
                {"scripts hold actors", [](const std::filesystem::path &) { testScriptsHoldActors(); }},
                {"scripts hold game", [](const std::filesystem::path &) { testScriptsHoldGame(); }},
+               {"own go to", [](const std::filesystem::path &) { testOwnGoTo(); }},
                {"door ways", [](const std::filesystem::path &) { testDoorWays(); }},
                {"shot lines", [](const std::filesystem::path &) { testShotLines(); }},
                {"kit", [](const std::filesystem::path &) { testKit(); }},
