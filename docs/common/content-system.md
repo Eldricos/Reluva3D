@@ -2348,6 +2348,26 @@ duplicate refusal, disabled and inactive native origin exclusion,
 active native membership and transactional replacement. Full normal
 CI and real-format adapter verification remain pending.
 
+R4.5 checkpoint: query a normalized file's complete ordered history
+through ContentStack, including exact and subtree whiteouts, layer
+kind, and winning file identity. Container-scoped diagnostics reuse
+the same API on the selected member stack. Histories include applicable
+whiteouts even when no file has yet been supplied; the existing
+conflicts summary remains a list of known overlaps. Byte comparison
+is explicit opt-in and compares each file with its preceding file
+contribution, including across intervening whiteouts. Identical,
+different, first, not compared and unavailable are distinct results.
+Read failures retain their diagnostic and never alter the winner
+or fall back. The comparison uses existing whole-resource reader
+contracts and is observational rather than verified integrity;
+engine budgets and streaming remain R5, fingerprints R6.
+Metadata-only queries perform no reads.
+
+Focused GCC C++20 regression testing passes 91 cases, including
+restoration, unreadable winning files, comparison after failed
+reads, hidden resources, disabled registered origins and independent
+container histories.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

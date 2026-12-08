@@ -47,6 +47,25 @@ struct ContentConflict {
     std::vector<ContentContribution> layers;
 };
 
+/** Observed relationship to the preceding file contribution, even across a whiteout. */
+enum class ContentComparison {
+    kNotCompared,
+    kFirst,
+    kIdentical,
+    kDifferent,
+    kUnavailable
+};
+
+/** One event in a resource's ordered history. */
+struct ContentHistoryEntry {
+    std::string id;
+    ContentKind kind = ContentKind::kBase;
+    bool deleted = false;
+    bool winning = false;
+    ContentComparison comparison = ContentComparison::kNotCompared;
+    std::string readError;
+};
+
 /** A visible virtual entry. Directories are implicit and have no single supplier. */
 struct ContentEntry {
     std::string name;
@@ -75,6 +94,12 @@ public:
     Error listDirectory(std::string_view name, std::vector<ContentEntry> &out) const;
     /** Names affected by two or more layers, including virtual deletions. */
     std::vector<ContentConflict> conflicts() const;
+    /** Describe all contributions to one file, including applicable whiteouts.
+     * Byte comparison is opt-in and uses whole-resource archive reads. It is
+     * observational, not integrity verification. Failed reads are reported in
+     * the history without changing the winner. Invalid paths leave out unchanged.
+     */
+    Error history(std::string_view name, bool compareBytes, std::vector<ContentHistoryEntry> &out) const;
     /** Cache identity of every ordered layer, resource byte and deletion.
      * Not an authenticity or security check; context includes release and adapter version.
      */

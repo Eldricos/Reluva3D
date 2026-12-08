@@ -128,6 +128,9 @@ void testRegisteredMount(const std::filesystem::path &tmp) {
     ContentEntry entry;
     CHECK(stack.attributes("native-only", entry));
     CHECK(stack.attributes("disabled-only", entry));
+    std::vector<ContentHistoryEntry> history;
+    CHECK(!stack.history("disabled-only", true, history) && history.empty());
+    CHECK(!stack.history("native-only", true, history) && history.empty());
     std::vector<ContentEntry> children;
     CHECK(!stack.listDirectory("", children) && children.size() == 1);
     if (children.size() == 1)
@@ -189,6 +192,11 @@ void testContainers(const std::filesystem::path &tmp) {
         CHECK(one->source("old").empty());
         CHECK(two->source("asset") == "base");
         CHECK(two->source("old") == "base");
+        std::vector<ContentHistoryEntry> history;
+        CHECK(!one->history("asset", true, history) && history.size() == 2);
+        if (history.size() == 2)
+            CHECK(history.back().winning && history.back().comparison == ContentComparison::kDifferent);
+        CHECK(!two->history("asset", true, history) && history.size() == 1);
         std::vector<uint8_t> bytes;
         CHECK(!one->read("asset", bytes));
         CHECK(std::string(bytes.begin(), bytes.end()) == "overlay");

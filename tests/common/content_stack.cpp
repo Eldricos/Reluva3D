@@ -184,6 +184,49 @@ void testVirtualDirectory() {
         CHECK(children[0].name == "maps/sub" && children[0].directory);
 }
 
+void testHistory() {
+    ContentStack stack;
+    CHECK(!stack.add(layer("base", {{"maps/asset", "a"}})));
+    CHECK(!stack.add(layer("same", {{"maps/asset", "a"}})));
+    CHECK(!stack.add(layer("whiteout", {}, {"maps/"})));
+    CHECK(!stack.add(layer("restore", {{"maps/asset", "b"}})));
+    auto archive = std::make_unique<MemoryArchive>(std::map<std::string, std::string>{{"maps/asset", "b"}});
+    auto *mutableArchive = archive.get();
+    CHECK(!stack.add({"unreadable", ContentKind::kCommunityOverlay, std::move(archive), {}}));
+    mutableArchive->remove("maps/asset");
+    std::vector<ContentHistoryEntry> entries;
+    CHECK(!stack.history("MAPS\\ASSET", true, entries));
+    CHECK(entries.size() == 5);
+    if (entries.size() == 5) {
+        CHECK(entries[0].comparison == ContentComparison::kFirst);
+        CHECK(entries[1].comparison == ContentComparison::kIdentical);
+        CHECK(entries[2].deleted && !entries[2].winning);
+        CHECK(entries[3].comparison == ContentComparison::kDifferent);
+        CHECK(entries[4].comparison == ContentComparison::kUnavailable);
+        CHECK(!entries[4].readError.empty() && entries[4].winning);
+    }
+    CHECK(stack.source("maps/asset") == "unreadable");
+    CHECK(!stack.history("maps/asset", false, entries));
+    CHECK(entries.size() == 5);
+    for (const auto &entry : entries)
+        CHECK(entry.comparison == ContentComparison::kNotCompared && entry.readError.empty());
+    CHECK(stack.history("../maps/asset", true, entries));
+    CHECK(entries.size() == 5);
+    CHECK(!stack.add(layer("later", {{"maps/asset", "b"}})));
+    CHECK(!stack.history("maps/asset", true, entries));
+    CHECK(entries.size() == 6);
+    if (entries.size() == 6)
+        CHECK(entries.back().winning && entries.back().comparison == ContentComparison::kUnavailable);
+    CHECK(!stack.add(layer("hide", {}, {"maps/asset"})));
+    CHECK(!stack.history("maps/asset", true, entries));
+    CHECK(entries.size() == 7);
+    for (const auto &entry : entries)
+        CHECK(!entry.winning);
+    CHECK(!stack.history("maps/unknown", false, entries));
+    CHECK(entries.size() == 1 && entries.front().deleted);
+    CHECK(!stack.history("reluva.mod.ini", true, entries) && entries.empty());
+}
+
 void testNamespace() {
     ContentStack stack;
     CHECK(!stack.add(layer("base", {{"data", "file"}, {"maps/one", "map"}})));
@@ -211,5 +254,6 @@ static const reluva::test::Suite
                {"reserved root metadata", [](const std::filesystem::path &) { testMetadata(); }},
                {"directory whiteouts", [](const std::filesystem::path &) { testDirectoryWhiteouts(); }},
                {"virtual directory attributes", [](const std::filesystem::path &) { testVirtualDirectory(); }},
+               {"resource contribution history", [](const std::filesystem::path &) { testHistory(); }},
                {"file and directory collisions", [](const std::filesystem::path &) { testNamespace(); }},
            });

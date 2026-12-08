@@ -3338,7 +3338,6 @@ same formatting failure; its clang-tidy, other style checks, docs and
 standalone engines passed. Require a fresh normal CI run on the
 corrected tree before closing verification.
 
-
 ### R3.6.1 consolidated CI passed
 
 Normal CI 47994004763 succeeded on 7ce96c881ff613a7de3a095456c0886b44c85dec.
@@ -3348,7 +3347,6 @@ style. macOS and commit checks retain their existing deferrals.
 Together with the 86 focused cases this completes R3.6.1 verification.
 R3.6.2 owner review remains pending; no runtime adapter adoption or
 Phase 2 authorization is claimed.
-
 
 ### R3 closure and R4.1 resource contract audit
 
@@ -3365,7 +3363,6 @@ C++20 regression testing passed all 87 cases. Full platform CI remains
 pending. No engine adoption, archive-member enforcement or write
 containment is claimed. Next: directory whiteout and replacement semantics.
 
-
 ### R4.2 directory whiteouts and replacement
 
 Extend the existing deletion set with explicit trailing-separator
@@ -3380,7 +3377,6 @@ duplicate whiteouts, failed mount preservation, and vanilla restoration.
 Focused GCC C++20 tests pass all 88 cases; normal CI remains pending.
 Community manifest whiteout syntax and virtual renames require later
 contracts. Next: R4.3 unified lookup, enumeration and attributes.
-
 
 ### R4.3 unified visible resource namespace
 
@@ -3398,7 +3394,6 @@ explicit empty directories, streaming and integrity remain outside
 this namespace contract. Normal CI is pending. Next: archive-member
 addressing and authorized resolution.
 
-
 ### R4.4 container-scoped archive members
 
 Add ContentContainers and a transactional plan-authorized builder
@@ -3413,3 +3408,18 @@ and native intra-layer ordering. Synthetic reader and registered
 mount coverage passes all 90 focused GCC C++20 cases. Full normal
 CI, native archive adapters, generated writers and byte integrity
 remain outstanding. Next: R4.5 provenance and overlap reporting.
+
+### R4.5 resource provenance and overlap reporting
+
+Add ordered resource history with layer kinds, whiteouts and exact
+winning identity. Optional whole-resource reads compare consecutive
+file contributions, including across deletion and restoration.
+Unreadable contributions report unavailable comparisons and their
+own read errors; no fallback or activation change occurs.
+Container member histories use the same contract. Registered disabled
+and inactive native resources have no history in the mounted view.
+All 91 focused GCC C++20 cases pass. CI 48000602577 on b6be9d3 passed
+all code and platform jobs but failed Markdown lint on five redundant
+blank lines in this ledger; removed those blank lines without changing
+the recorded evidence. Full CI for R4.5 remains pending. Next:
+R4.6 consolidated verification and owner review.

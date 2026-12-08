@@ -187,6 +187,51 @@ std::vector<ContentConflict> ContentStack::conflicts() const {
     return out;
 }
 
+Error ContentStack::history(std::string_view name, bool compareBytes, std::vector<ContentHistoryEntry> &out) const {
+    if (!validContentName(name))
+        return Error::fail("Invalid virtual resource name");
+    const auto key = normalizeArchiveName(name);
+    std::vector<ContentHistoryEntry> next;
+    if (isContentManifestName(key)) {
+        out = std::move(next);
+        return Error::success();
+    }
+    const auto *winner = find(key);
+    std::vector<uint8_t> previous;
+    bool hadFile = false;
+    bool previousReadable = false;
+    for (const auto &layer : _layers) {
+        if (hides(layer.content.deletions, key))
+            next.push_back({layer.content.id, layer.content.kind, true, false, ContentComparison::kNotCompared, {}});
+        if (!layer.names.count(key))
+            continue;
+        ContentHistoryEntry entry;
+        entry.id = layer.content.id;
+        entry.kind = layer.content.kind;
+        entry.winning = &layer == winner;
+        if (compareBytes) {
+            std::vector<uint8_t> bytes;
+            const Error error = layer.content.archive->read(key, bytes);
+            if (error) {
+                entry.comparison = ContentComparison::kUnavailable;
+                entry.readError = error.message;
+            } else if (!hadFile) {
+                entry.comparison = ContentComparison::kFirst;
+            } else if (!previousReadable) {
+                entry.comparison = ContentComparison::kUnavailable;
+            } else {
+                entry.comparison = bytes == previous ? ContentComparison::kIdentical : ContentComparison::kDifferent;
+            }
+            previous = std::move(bytes);
+            previousReadable = !error;
+            hadFile = true;
+        }
+        next.push_back(std::move(entry));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
 Error ContentStack::fingerprint(std::string_view context, std::string &out) const {
     Md5 hash;
     hashText(hash, "reluva-content-cache-1");
