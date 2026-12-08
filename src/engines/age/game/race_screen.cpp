@@ -157,7 +157,9 @@ std::map<std::string, std::string> RaceScreen::nativeRuntimeSettings(
     auto runtime = settings;
     // Native pad axes and synthesized pad keys are not equivalent to an
     // explicit keyboard-only shared override. Keep those overrides active
-    // unless the native controller path is disabled.
+    // unless the native controller path is disabled. Nonempty keyboard
+    // bindings also retain shared modifier semantics; only empty slots
+    // are equivalent without further input-path acceptance.
     if (options.controller != GameOptions::kKeyboardOnly)
         return runtime;
     for (const auto &[key, control] : nativeBindingControls()) {
@@ -165,7 +167,7 @@ std::map<std::string, std::string> RaceScreen::nativeRuntimeSettings(
         const auto configured = settings.find(key);
         std::vector<std::string> native;
         if (confirmed != acknowledged.end() && configured != settings.end() &&
-            readControlBindings(options, control, native) && native == confirmed->second &&
+            readControlBindings(options, control, native) && native.empty() && native == confirmed->second &&
             configured->second == input::encodeBindings(native))
             runtime.erase(key);
     }

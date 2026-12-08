@@ -367,7 +367,7 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions) == runtimeSettings);
     runtimeOptions.controller = GameOptions::kKeyboardOnly;
     const auto filtered = RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions);
-    CHECK(!filtered.count("binding.driving.accelerator"));
+    CHECK(filtered.at("binding.driving.accelerator") == "key:UpArrow");
     CHECK(!filtered.count("binding.driving.camera_pan"));
     CHECK(filtered.at("binding.driving.brake") == "axis:4+");
     CHECK(filtered.at("binding.driving.horn") == "key:G");

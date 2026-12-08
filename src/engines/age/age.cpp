@@ -168,8 +168,16 @@ public:
             case input::BindingSyncStatus::kApplied:
                 setCurrentOptions(options);
                 _target.settings = config->settingsFor(_target.target);
-                if (raceScreen)
-                    raceScreen->configureInput(_target.settings);
+                if (raceScreen) {
+                    // Only explicit empty bindings are equivalent in both
+                    // keyboard paths regardless of modifier handling.
+                    std::set<std::string> invalidAcknowledged;
+                    const auto acknowledged = launcher.readBaseline(invalidAcknowledged);
+                    auto runtime = _target.settings;
+                    if (invalidAcknowledged.empty())
+                        runtime = RaceScreen::nativeRuntimeSettings(runtime, acknowledged, options);
+                    raceScreen->configureInput(runtime);
+                }
                 if (authority || reviewed || !result.plan.toNative.empty() || !result.plan.toLauncher.empty())
                     message = "Supported AGE controls synchronized.";
                 break;
@@ -193,8 +201,8 @@ public:
                 log::warning("%s", message.c_str());
             }
         };
-        synchronize(true);
         race->configureInput(_target.settings);
+        synchronize(true);
         race->setOptionsCommitted([&] { synchronize(false); });
         pages.push_back(std::move(race));
         const auto result = runPages(_sys, _screen, pages, false);

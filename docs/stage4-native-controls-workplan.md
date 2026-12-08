@@ -401,3 +401,13 @@ commit checks skipped. At menu commit and exit use currentOptions provenance
 rather than reloading external bytes as authoritative. Reject noncanonical
 or externally changed options and block session reconciliation. Keep runtime
 override ownership unchanged pending semantic acceptance. New change awaits CI.
+
+### Batch B20: conservative runtime ownership
+
+Wire acknowledged runtime filtering after successful reconciliation, including
+entry (configure defaults before reconciliation rather than overwriting the
+filtered result). Suppress only acknowledged explicit empty native slots in
+Keyboard Only mode. Retain nonempty overrides for shared modifier semantics
+and all overrides in controller modes to preserve axes and pad fallback.
+Update fixture expectation. Full native ownership remains an acceptance item;
+B19 CI 47953636240 in progress. No launcher capability enabled.
