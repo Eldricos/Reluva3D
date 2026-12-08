@@ -401,6 +401,23 @@ measurement could be off, and why.
   by a `CCloneAction`, and the wardens' map's skill checkers run on the
   team by `CExecuteActionOnTeamAction` and `COrAction`: none of these
   were run before ([systems/maps.md](../systems/maps.md#the-enemies)).
+- Mission 01's opening: the briefing's five lines at 75.5, 85.5, 99, 108 and
+  117.5 in the video. *seen*. Reluva's come 10.2, 23.8, 32.3 and 41.8
+  seconds after the first, as the camera script's waits.
+- Mission 01's Sirta "Sweet dreams, Romulan weasel." (472) as the
+  stunned Romulan falls. *seen*. It's a `CCloneAction` copying a
+  trigger onto him, which Reluva didn't run before Mission 18's work.
+- Mission 01's scientists: the first's line at 1010, a team member's
+  answer 20 seconds after, Refelian's "Good work…" 27.5 after, Sirta's
+  "And more Romulans…" and Refelian's "Let's keep moving." in the
+  same span;
+  the second's line at 1478, "Energize!" 16.5 after, Data's "Captain,
+  long range sensors…" 21.5 after. *seen*. Reluva's come 20.2, 27.5,
+  31.6, 34.5, then 16.3 and 21.3 seconds after, as the camera scripts'
+  waits. Data's line is the Win Action's, so it waits for the band's
+  objective as well as the scientists'. The warriors' lines ("Well
+  fought!" at 1244.5, "I will toast your honor…" at 1337.5) were not
+  played to in Reluva. *not compared*
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
