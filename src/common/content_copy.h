@@ -91,12 +91,29 @@ public:
                      const std::vector<ProtectedContentRoot> &sources, ContentReadBudget budget,
                      std::unique_ptr<ContentReader> &out) const;
 
+    /** Explicit immutable recovery checkpoint, not automatic discovery.
+     * Caller serializes changes and supplies a trusted local checkpoint ID on recovery.
+     * Temporary vanilla sessions cannot be checkpointed or recovered.
+     * Limit bounds the complete evidence including original and redirected bytes.
+     */
+    ContentCreateResult checkpoint(const ContentStack &stack, const ContentCopyScope &scope,
+                                    const ContentStorageRoots &roots, std::string_view compatibility,
+                                    const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+                                    std::string &checkpointId) const;
+    /** Restore an exact checkpoint into a fresh index; failure preserves the current view. */
+    Error recover(const ContentStack &stack, const ContentCopyScope &scope, const ContentStorageRoots &roots,
+                  std::string_view compatibility, const std::vector<ProtectedContentRoot> &sources,
+                  std::string_view checkpointId, uint64_t limit);
+
 private:
+    Error recoveryEvidence(const ContentStack &stack, const ContentCopyScope &scope, std::string_view compatibility,
+                           uint64_t limit, std::vector<uint8_t> &out) const;
     bool matches(const ContentStack &stack, const ContentCopyScope &scope) const;
     ContentCopyScope _scope;
     std::weak_ptr<const int> _generation;
     std::shared_ptr<const int> _viewGeneration;
     std::map<std::string, ContentCopyRecord> _records;
+    std::map<std::string, std::vector<uint8_t>> _originalBytes;
 };
 
 } // namespace reluva

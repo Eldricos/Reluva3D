@@ -5,9 +5,79 @@
 
 #include "common/content_names.h"
 
+#include <set>
+
 namespace reluva {
 
 namespace {
+
+class EvidenceWriter {
+public:
+    EvidenceWriter(std::vector<uint8_t> &bytes, uint64_t limit) : _bytes(bytes), _limit(limit) {}
+    bool field(std::span<const uint8_t> bytes) {
+        if (_bytes.size() > _limit || _limit - _bytes.size() < 8 ||
+            bytes.size() > _limit - _bytes.size() - 8)
+            return false;
+        uint64_t length = bytes.size();
+        for (unsigned i = 0; i < 8; ++i) {
+            _bytes.push_back(static_cast<uint8_t>(length));
+            length >>= 8;
+        }
+        _bytes.insert(_bytes.end(), bytes.begin(), bytes.end());
+        return true;
+    }
+    bool text(std::string_view value) {
+        return field({reinterpret_cast<const uint8_t *>(value.data()), value.size()});
+    }
+    uint64_t remaining() const { return _limit - _bytes.size(); }
+
+private:
+    std::vector<uint8_t> &_bytes;
+    uint64_t _limit;
+};
+
+class EvidenceReader {
+public:
+    explicit EvidenceReader(std::span<const uint8_t> bytes) : _bytes(bytes) {}
+    bool field(std::span<const uint8_t> &out) {
+        if (_bytes.size() < 8)
+            return false;
+        uint64_t length = 0;
+        for (unsigned i = 0; i < 8; ++i)
+            length |= static_cast<uint64_t>(_bytes[i]) << (8 * i);
+        _bytes = _bytes.subspan(8);
+        if (length > _bytes.size())
+            return false;
+        out = _bytes.first(static_cast<size_t>(length));
+        _bytes = _bytes.subspan(static_cast<size_t>(length));
+        return true;
+    }
+    bool text(std::string &out) {
+        std::span<const uint8_t> bytes;
+        if (!field(bytes))
+            return false;
+        out.assign(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+        return true;
+    }
+    bool empty() const { return _bytes.empty(); }
+
+private:
+    std::span<const uint8_t> _bytes;
+};
+
+Error readEvidence(Archive &archive, std::string_view name, uint64_t limit, std::vector<uint8_t> &out) {
+    std::unique_ptr<ContentReader> reader;
+    if (Error e = archive.openReader(name, {limit, limit}, reader))
+        return e;
+    if (!reader || reader->size() > limit)
+        return Error::fail("Source exceeds recovery evidence budget");
+    const auto size = reader->size();
+    if (Error e = reader->read(size, out))
+        return e;
+    if (out.size() != size)
+        return Error::fail("Incomplete source recovery evidence");
+    return Error::success();
+}
 
 class OverlayReader : public ContentReader {
 public:
@@ -40,6 +110,7 @@ void ContentCopyIndex::revoke() {
     _viewGeneration.reset();
     _generation.reset();
     _records.clear();
+    _originalBytes.clear();
 }
 
 Error ContentCopyIndex::begin(const ContentStack &stack, const ContentCopyScope &scope) {
@@ -139,6 +210,7 @@ ContentCopyResult ContentCopyIndex::copy(const ContentStack &stack, const Conten
     auto view = std::make_shared<const int>(0);
     ContentCopyRecord next{key, origin, id, true, paths.redirected};
     _records.emplace(key, next);
+    _originalBytes.emplace(key, std::move(bytes));
     _viewGeneration = std::move(view);
     out = std::move(next);
     return {ContentCopyState::kPublished, Error::success(), {}};
@@ -237,6 +309,163 @@ Error ContentCopyIndex::openReader(const ContentStack &stack, const ContentCopyS
     if (!reader || !matches(stack, scope))
         return Error::fail("Writable overlay view changed");
     out = std::make_unique<OverlayReader>(std::move(reader), _generation, _viewGeneration);
+    return Error::success();
+}
+
+Error ContentCopyIndex::recoveryEvidence(const ContentStack &stack, const ContentCopyScope &scope,
+                                        std::string_view compatibility, uint64_t limit,
+                                        std::vector<uint8_t> &out) const {
+    std::vector<uint8_t> bytes;
+    EvidenceWriter writer(bytes, limit);
+    if (!writer.text("RMS-overlay-1") || !writer.text(scope.targetId) || !writer.text(scope.profileId) ||
+        !writer.text(compatibility) || !writer.text(std::to_string(stack._layers.size())))
+        return Error::fail("Overlay evidence exceeds budget");
+    for (const auto &layer : stack._layers) {
+        if (!writer.text(layer.content.id) || !writer.text(std::to_string(static_cast<int>(layer.content.kind))) ||
+            !writer.text(std::to_string(layer.content.deletions.size())))
+            return Error::fail("Overlay evidence exceeds budget");
+        const std::set<std::string> deletions(layer.content.deletions.begin(), layer.content.deletions.end());
+        for (const auto &name : deletions)
+            if (!writer.text(name))
+                return Error::fail("Overlay evidence exceeds budget");
+        if (!writer.text(std::to_string(layer.names.size())))
+            return Error::fail("Overlay evidence exceeds budget");
+        for (const auto &[key, name] : layer.names) {
+            std::vector<uint8_t> source;
+            if (!writer.text(key))
+                return Error::fail("Overlay evidence exceeds budget");
+            if (Error e = readEvidence(*layer.content.archive, key, writer.remaining(), source))
+                return e;
+            if (!writer.field(source))
+                return Error::fail("Overlay evidence exceeds budget");
+        }
+    }
+    out = std::move(bytes);
+    return Error::success();
+}
+
+ContentCreateResult ContentCopyIndex::checkpoint(const ContentStack &stack, const ContentCopyScope &scope,
+                                                  const ContentStorageRoots &roots, std::string_view compatibility,
+                                                  const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+                                                  std::string &checkpointId) const {
+    const auto refuse = [](Error e) { return ContentCreateResult{ContentCreateState::kRefused, std::move(e)}; };
+    if (!matches(stack, scope) || scope.profileId.empty() || sources.empty())
+        return refuse(Error::fail("Invalid persistent overlay scope"));
+    ContentWritablePaths paths;
+    if (Error e = contentWritablePaths(roots, scope.targetId, scope.profileId, compatibility, scope.sessionId,
+                                       false, paths))
+        return refuse(std::move(e));
+    std::vector<uint8_t> evidence;
+    if (Error e = recoveryEvidence(stack, scope, compatibility, limit, evidence))
+        return refuse(std::move(e));
+    std::string id;
+    if (Error e = newContentIdentity(id))
+        return refuse(std::move(e));
+    std::vector<uint8_t> receipt;
+    EvidenceWriter writer(receipt, limit);
+    if (!writer.text(id) || !writer.field(evidence))
+        return refuse(Error::fail("Overlay checkpoint exceeds budget"));
+    for (const auto &[key, record] : _records) {
+        if (!record.published)
+            continue;
+        const auto *layer = stack.find(key);
+        const auto original = _originalBytes.find(key);
+        if (!layer || layer->content.id != record.origin || original == _originalBytes.end() ||
+            record.storageRoot != paths.redirected)
+            return refuse(Error::fail("Overlay checkpoint binding mismatch"));
+        std::vector<uint8_t> source;
+        if (Error e = readEvidence(*layer->content.archive, key, writer.remaining(), source))
+            return refuse(std::move(e));
+        if (source != original->second)
+            return refuse(Error::fail("Original source changed since copy"));
+        if (!writer.text(key) || !writer.text(record.origin) || !writer.text(record.storageId) || !writer.field(source))
+            return refuse(Error::fail("Overlay checkpoint exceeds budget"));
+        std::vector<uint8_t> redirected;
+        if (Error e = readWritableContentFile(paths, false, ContentStoragePurpose::kRedirected,
+                                              "copy-" + record.storageId, sources, writer.remaining(), redirected))
+            return refuse(std::move(e));
+        if (!writer.field(redirected))
+            return refuse(Error::fail("Overlay checkpoint exceeds budget"));
+    }
+    if (!writer.text(""))
+        return refuse(Error::fail("Overlay checkpoint exceeds budget"));
+    if (!matches(stack, scope))
+        return refuse(Error::fail("Overlay checkpoint view changed"));
+    const auto result = createContentFile(paths, false, ContentStoragePurpose::kRedirected, "checkpoint-" + id,
+                                          sources, receipt, limit);
+    if (result.state != ContentCreateState::kCreated || result.error)
+        return result;
+    std::vector<uint8_t> verified;
+    if (Error e = readWritableContentFile(paths, false, ContentStoragePurpose::kRedirected, "checkpoint-" + id,
+                                          sources, limit, verified))
+        return {ContentCreateState::kIncomplete, std::move(e)};
+    if (verified != receipt)
+        return {ContentCreateState::kIncomplete, Error::fail("Overlay checkpoint verification failed")};
+    checkpointId = id;
+    return result;
+}
+
+Error ContentCopyIndex::recover(const ContentStack &stack, const ContentCopyScope &scope,
+                               const ContentStorageRoots &roots, std::string_view compatibility,
+                               const std::vector<ProtectedContentRoot> &sources, std::string_view checkpointId,
+                               uint64_t limit) {
+    if (!stack._readerGeneration || scope.profileId.empty() || sources.empty() || !validLocalContentId(checkpointId))
+        return Error::fail("Invalid persistent overlay recovery");
+    ContentWritablePaths paths;
+    if (Error e = contentWritablePaths(roots, scope.targetId, scope.profileId, compatibility, scope.sessionId,
+                                       false, paths))
+        return e;
+    std::vector<uint8_t> receipt;
+    if (Error e = readWritableContentFile(paths, false, ContentStoragePurpose::kRedirected,
+                                          "checkpoint-" + std::string(checkpointId), sources, limit, receipt))
+        return e;
+    EvidenceReader reader(receipt);
+    std::span<const uint8_t> saved;
+    std::vector<uint8_t> evidence;
+    std::string savedId;
+    if (!reader.text(savedId) || savedId != checkpointId || !reader.field(saved))
+        return Error::fail("Invalid overlay checkpoint");
+    if (Error e = recoveryEvidence(stack, scope, compatibility, limit, evidence))
+        return e;
+    if (!std::equal(saved.begin(), saved.end(), evidence.begin(), evidence.end()))
+        return Error::fail("Overlay configuration or source evidence changed");
+    std::map<std::string, ContentCopyRecord> records;
+    std::map<std::string, std::vector<uint8_t>> originals;
+    std::set<std::string> ids;
+    while (true) {
+        std::string key, origin, id;
+        if (!reader.text(key))
+            return Error::fail("Incomplete overlay checkpoint");
+        if (key.empty()) {
+            if (!reader.empty())
+                return Error::fail("Unexpected trailing overlay evidence");
+            break;
+        }
+        std::span<const uint8_t> original, redirected;
+        if (!reader.text(origin) || !reader.text(id) || !reader.field(original) ||
+            !reader.field(redirected) || !validContentName(key) || normalizeArchiveName(key) != key ||
+            isContentStageName(key) || !validLocalContentId(id) || !ids.insert(id).second || records.count(key))
+            return Error::fail("Invalid overlay checkpoint record");
+        const auto *layer = stack.find(key);
+        if (!layer || layer->content.id != origin)
+            return Error::fail("Overlay checkpoint origin changed");
+        std::vector<uint8_t> bytes;
+        if (Error e = readEvidence(*layer->content.archive, key, original.size(), bytes))
+            return e;
+        if (!std::equal(original.begin(), original.end(), bytes.begin(), bytes.end()))
+            return Error::fail("Overlay original bytes changed");
+        if (Error e = readWritableContentFile(paths, false, ContentStoragePurpose::kRedirected, "copy-" + id,
+                                              sources, redirected.size(), bytes))
+            return e;
+        if (!std::equal(redirected.begin(), redirected.end(), bytes.begin(), bytes.end()))
+            return Error::fail("Overlay redirected bytes changed");
+        records.emplace(key, ContentCopyRecord{key, origin, id, true, paths.redirected});
+        originals.emplace(key, std::vector<uint8_t>(original.begin(), original.end()));
+    }
+    if (Error e = begin(stack, scope))
+        return e;
+    _records = std::move(records);
+    _originalBytes = std::move(originals);
     return Error::success();
 }
 

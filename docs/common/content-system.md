@@ -2621,6 +2621,24 @@ switches and temporary vanilla use distinct session scopes. The caller
 must serialize transitions and supply the resolved configuration; durable
 recovery and engine lifecycle integration are not yet implemented.
 
+R5.4.5 checkpoint: explicit checkpoint creation exclusively publishes a
+bounded, versioned local receipt with exact ordered layer identities, kinds,
+deletions, normalized names and source bytes, plus each published copy's
+original and redirected bytes. Capture refuses changed original bytes,
+unsupported readers and insufficient evidence budgets. Recovery requires
+a trusted checkpoint ID, matching target/profile/compatibility and freshly
+resolved stack, complete receipt and identical source and redirected bytes.
+Only a completely verified receipt replaces the index and revokes old
+handles; failed recovery changes no live authorization. No physical
+directory scan or automatic old-copy reuse occurs. The receipt contains
+local resource bytes and can be large; the explicit budget bounds its
+size. This is exact local evidence, not authenticity protection against
+a hostile writer or a general crash transaction. Vanilla (including
+temporary vanilla) is conservatively excluded from persistent recovery.
+Caller serialization and trusted checkpoint selection remain required;
+engine-specific configuration inputs and lifecycle integration remain
+adapter work. R5.5 and consolidated R5.6 verification remain open.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
