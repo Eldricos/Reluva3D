@@ -3348,3 +3348,19 @@ style. macOS and commit checks retain their existing deferrals.
 Together with the 86 focused cases this completes R3.6.1 verification.
 R3.6.2 owner review remains pending; no runtime adapter adoption or
 Phase 2 authorization is claimed.
+
+
+### R3 closure and R4.1 resource contract audit
+
+Owner accepted R3-A through R3-F on 2026-12-08. R3 is formally closed;
+R4 is authorized. Phase 2 remains gated. The verified runtime baseline
+is 7ce96c8, CI 47994004763.
+
+R4 execution plan and resource contract audit are in content-system.md.
+The shared ContentStack now excludes root reluva.mod.ini from generic
+archive indexing and deletion evidence, retaining nested ordinary
+resources. Synthetic coverage exercises lookup, list, read refusal,
+overlap reporting and preservation of nested resources. Focused GCC
+C++20 regression testing passed all 87 cases. Full platform CI remains
+pending. No engine adoption, archive-member enforcement or write
+containment is claimed. Next: directory whiteout and replacement semantics.

@@ -95,6 +95,22 @@ void testSnapshot() {
     CHECK(stack.conflicts().size() == 1);
 }
 
+void testMetadata() {
+    ContentStack stack;
+    CHECK(!stack.add(layer("base", {{"reluva.mod.ini", "metadata"}, {"data/reluva.mod.ini", "resource"}})));
+    CHECK(!stack.add(layer("mod", {{"reluva.mod.ini", "other"}, {"asset", "content"}})));
+    CHECK(!stack.add(layer("whiteout", {}, {"RELUVA.MOD.INI"})));
+    CHECK(stack.source("RELUVA.MOD.INI").empty());
+    CHECK(stack.source("data/reluva.mod.ini") == "base");
+    CHECK((stack.list() == std::vector<std::string>{"asset", "data/reluva.mod.ini"}));
+    CHECK(stack.conflicts().empty());
+    std::vector<uint8_t> bytes{'x'};
+    CHECK(stack.read("reluva.mod.ini", bytes));
+    CHECK(bytes == std::vector<uint8_t>{'x'});
+    CHECK(!stack.read("DATA/RELUVA.MOD.INI", bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "resource");
+}
+
 void testNamespace() {
     ContentStack stack;
     CHECK(!stack.add(layer("base", {{"data", "file"}, {"maps/one", "map"}})));
@@ -119,5 +135,6 @@ static const reluva::test::Suite
            {
                {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
                {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
+               {"reserved root metadata", [](const std::filesystem::path &) { testMetadata(); }},
                {"file and directory collisions", [](const std::filesystem::path &) { testNamespace(); }},
            });

@@ -2086,7 +2086,7 @@ Windows process exception cause is not established.
 
 #### R2 preparation and execution plan
 
-R2 is complete and accepted. R3 is active following owner authorization.
+R2 and R3 are complete and accepted. R4 is active following owner authorization.
 The accepted R1 source baseline remains 1980c8f. Use the existing
 mod_catalog, LocalModRegistry, bounded content reader and protected
 inventory contracts rather than creating parallel identity systems.
@@ -2172,7 +2172,7 @@ conditions; do not expand native execution authority or resource access.
 
 #### R3 preparation and execution plan
 
-R3 is active on the accepted R2 baseline 40ff1e8. Original requirements
+R3 was implemented on the accepted R2 baseline 40ff1e8. Original requirements
 C1-C6 and D1-D4/D6 govern this stage, not the similarly numbered R1
 review decisions.
 
@@ -2232,26 +2232,59 @@ execution; it is not a native execution adapter. R2-A through R2-H
 remain applicable. R4 resource handling, R5 operation containment
 and R6 byte-level integrity are not claimed by R3.
 
-Owner review is prepared but not recorded. Recommended decisions:
+Owner accepted R3-A through R3-F on 2026-12-08:
 
-- [ ] Accept exact registered copy selection and stable order proposals;
+- [x] R3-A: Accept exact registered copy selection and stable order proposals;
   no automatic enabling or reordering.
-- [ ] Accept trusted graph reconstruction and adapter evidence contract.
-- [ ] Accept provisional warning/hard-failure policy and session-scoped
+- [x] R3-B: Accept trusted graph reconstruction and adapter evidence contract.
+- [x] R3-C: Accept provisional warning/hard-failure policy and session-scoped
   consent; no persisted or cross-profile override.
-- [ ] Accept independently authorized frozen candidates and transactional
+- [x] R3-D: Accept independently authorized frozen candidates and transactional
   common-layer rollback, subject to engine adapter integration.
-- [ ] Retain the R2 residual boundaries and existing macOS/commit-history
+- [x] R3-E: Retain the R2 residual boundaries and existing macOS/commit-history
   dispositions; require current normal CI evidence before R3 closure.
-- [ ] Keep Phase 2 gated until all Phase 1 prerequisites are accepted.
+- [x] R3-F: Keep Phase 2 gated until all Phase 1 prerequisites are accepted.
 
 R3.6.1 verification is complete on 7ce96c881ff613a7de3a095456c0886b44c85dec:
 [CI 47994004763](https://github.com/Eldricos/Reluva3D/actions/runs/47994004763)
 passed all 21 executed jobs, including Windows, Linux, all 15 standalone
 engines, documentation, engine list, template and code style. macOS
 and commit checks were skipped under the existing owner dispositions.
-The focused common-layer suite passed 86 cases. R3.6.2 still requires
-explicit owner acceptance; no Phase 2 authorization is recorded.
+The focused common-layer suite passed 86 cases. R3.6.2 owner acceptance
+is recorded above; R3 is closed. No Phase 2 authorization is recorded.
+
+#### R4 preparation and execution plan
+
+R4 is authorized on the verified R3 baseline 7ce96c8. The original
+D5, E1-E6 and G6 requirements govern this package.
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R4.1 | Resource contract audit and metadata isolation | Shared stack rejects exposure of reserved root metadata across archive implementations |
+| R4.2 | Directory whiteouts and explicit replacement | Boundary-safe subtree removal, restoration, collision rejection and consistent provenance |
+| R4.3 | Unified visible namespace | Lookup, enumeration and attributes agree; stable ordered source evidence |
+| R4.4 | Archive-member addressing | Container-scoped normalized identities and authorized member resolution, preserving adapter ordering |
+| R4.5 | Overlap and conflict reporting | Winning source, deletions, byte equality and disabled composite exclusion |
+| R4.6 | Consolidated verification | Synthetic regression matrix, normal CI and explicit owner acceptance |
+
+Audit: Archive exposes list, has, read and describe; SearchSet orders
+archives by priority without RMS deletion policy. ContentStack snapshots
+normalized names, handles exact-file whiteouts and last-layer wins,
+rejects file/directory collisions and does not fall back on failed
+reads. It lacks directory whiteouts, directory attributes, container
+member addressing and byte-equivalence reporting. The loose mount
+consumes only selected R3 layers and refuses native execution; no engine
+adopts the new stack. Keep SearchSet and ordinary archive behavior
+unchanged for disabled RMS. Extend the shared stack rather than duplicating
+archive readers; preserve transactional publication.
+
+R4.1 first checkpoint: exclude the recognized root reluva.mod.ini from
+generic stack indexing and whiteout evidence, not only loose-directory
+archives. Nested ordinary files with the same name remain visible.
+Full management namespace, native adapters, source mutation containment,
+verified transformations and cache publication remain later work.
+The focused GCC C++20 harness passed 87 cases, including the new generic
+archive metadata fixture. Full normal CI is pending.
 
 ### Phase 2: integrated manager
 

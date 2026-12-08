@@ -42,7 +42,10 @@ Error ContentStack::add(ContentLayer layer) {
     for (const auto &name : layer.deletions) {
         if (!validContentName(name))
             return Error::fail("Invalid deletion name: " + name);
-        if (!deletions.insert(normalizeArchiveName(name)).second)
+        const auto key = normalizeArchiveName(name);
+        if (isContentManifestName(key))
+            continue;
+        if (!deletions.insert(key).second)
             return Error::fail("Duplicate normalized deletion: " + name);
     }
 
@@ -51,6 +54,8 @@ Error ContentStack::add(ContentLayer layer) {
         if (!validContentName(name))
             return Error::fail("Invalid content name: " + name);
         const auto key = normalizeArchiveName(name);
+        if (isContentManifestName(key))
+            continue;
         if (!layer.archive->has(key))
             return Error::fail("Archive lists an inaccessible resource: " + name);
         if (!names.emplace(key, name).second || deletions.count(key))
