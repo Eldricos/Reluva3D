@@ -2672,6 +2672,14 @@ overlay handles; refused operations preserve them. Whiteouts are
 session-scoped and checkpoint creation refuses them until persistent
 mutation evidence is implemented in R5.5.5.
 
+CI 3189 built on Windows but reported two overlay test failures:
+the retained-file existence check and checkpoint truncation used raw
+filesystem paths exceeding the Windows path limit. The corrected
+fixtures use native long-path spelling and verify retained and modified
+bytes. The recovery parser also uses separate declarations for the
+clang-tidy check. The focused suite passes 107 cases locally; Windows
+and full code-style verification require the follow-up CI run.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

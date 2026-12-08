@@ -563,7 +563,9 @@ Error ContentCopyIndex::recover(const ContentStack &stack, const ContentCopyScop
     std::map<std::string, std::vector<uint8_t>> originals;
     std::set<std::string> ids;
     while (true) {
-        std::string key, origin, id;
+        std::string key;
+        std::string origin;
+        std::string id;
         if (!reader.text(key))
             return Error::fail("Incomplete overlay checkpoint");
         if (key.empty()) {
@@ -571,7 +573,8 @@ Error ContentCopyIndex::recover(const ContentStack &stack, const ContentCopyScop
                 return Error::fail("Unexpected trailing overlay evidence");
             break;
         }
-        std::span<const uint8_t> original, redirected;
+        std::span<const uint8_t> original;
+        std::span<const uint8_t> redirected;
         if (!reader.text(origin) || !reader.text(id) || !reader.field(original) || !reader.field(redirected) ||
             !validContentName(key) || normalizeArchiveName(key) != key || isContentStageName(key) ||
             !validLocalContentId(id) || !ids.insert(id).second || records.count(key))

@@ -3,6 +3,7 @@
 
 #include "common/content_mount.h"
 #include "common/content_copy.h"
+#include "common/content_path_checks.h"
 #include "common/content_write.h"
 
 #include "common/mod_directory_archive.h"
@@ -16,6 +17,15 @@
 using namespace reluva;
 
 namespace {
+
+// Derived writable paths can exceed MAX_PATH on the Windows CI runner.
+std::filesystem::path nativeTestPath(const std::filesystem::path &path) {
+#if defined(_WIN32)
+    return std::filesystem::path(contentWindowsPath(path));
+#else
+    return path;
+#endif
+}
 
 std::unique_ptr<Archive> openBase(const std::filesystem::path &root) {
     auto base = std::make_unique<DirectoryArchive>();
@@ -687,7 +697,7 @@ void testAuthorizedCopy(const std::filesystem::path &tmp) {
     CHECK(copies.copy(stack, scope, "asset", roots, "v1", false, sources, 2, record).state ==
           ContentCopyState::kRefused);
     CHECK(copies.copy(stack, scope, "asset", roots, "v1", false, {}, 3, record).state == ContentCopyState::kRefused);
-    CHECK(record == initial && std::filesystem::is_empty(paths.redirected));
+    CHECK(record == initial && std::filesystem::is_empty(nativeTestPath(paths.redirected)));
     CHECK(copies.copy(stack, scope, "ASSET", roots, "v1", false, sources, 3, record).state ==
           ContentCopyState::kPublished);
     CHECK(record.published && record.name == "asset" && record.origin == "mod:folder.overlay");
@@ -711,7 +721,7 @@ void testAuthorizedCopy(const std::filesystem::path &tmp) {
     CHECK(!resolveContent({}, {}, catalog, "1", "test", "game", plan));
     CHECK(!mountLooseContent(plan, openBase(base), stack));
     CHECK(copies.lookup(stack, scope, "asset", record));
-    CHECK(std::filesystem::exists(file));
+    CHECK(!readContentFile(file, 8, bytes) && bytes == test::toBytes("mod"));
 }
 
 void testWritableOverlay(const std::filesystem::path &tmp) {
@@ -740,7 +750,10 @@ void testWritableOverlay(const std::filesystem::path &tmp) {
     CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kRedirected, physical, sources,
                              test::toBytes("original"), test::toBytes("changed"), 8)
               .state == ContentReplaceState::kReplaced);
-    std::ofstream(paths.redirected / "unregistered") << "hidden";
+    std::ofstream(nativeTestPath(paths.redirected / "unregistered")) << "hidden";
+    std::vector<uint8_t> unregistered;
+    CHECK(!readContentFile(paths.redirected / "unregistered", 6, unregistered) &&
+          unregistered == test::toBytes("hidden"));
     std::vector<uint8_t> bytes;
     const auto read = [&](std::string_view name, uint64_t limit) {
         return copies.read(stack, scope, name, roots, "v1", false, sources, limit, bytes);
@@ -758,7 +771,7 @@ void testWritableOverlay(const std::filesystem::path &tmp) {
     CHECK(children[1].entry.name == "nested" && children[1].entry.directory && !children[1].redirected);
     CHECK(!copies.listDirectory(stack, scope, "NESTED", children) && children.size() == 1 && children[0].redirected &&
           children[0].entry.name == "nested/asset");
-    std::filesystem::remove(paths.redirected / physical);
+    CHECK(std::filesystem::remove(nativeTestPath(paths.redirected / physical)));
     CHECK(read("nested/asset", 8) && bytes == test::toBytes("base"));
     auto other = scope;
     other.sessionId = std::string(32, 'e');
@@ -838,7 +851,7 @@ void testOverlayTransitions(const std::filesystem::path &tmp) {
     copies.revoke();
     CHECK(switched->read(1, bytes));
     CHECK(copies.read(stack, vanilla, "asset", roots, "v1", true, sources, 6, bytes));
-    CHECK(std::filesystem::exists(file));
+    CHECK(!readContentFile(file, 5, bytes) && bytes == test::toBytes("first"));
 }
 
 void testOverlayRecovery(const std::filesystem::path &tmp) {
@@ -915,7 +928,11 @@ void testOverlayRecovery(const std::filesystem::path &tmp) {
     CHECK(!copies.recover(stack, session, roots, "v1", sources, checkpoint, 4096));
     const auto receipt = paths.redirected / ("checkpoint-" + checkpoint);
     CHECK(!readContentFile(receipt, 4096, bytes));
-    std::filesystem::resize_file(receipt, bytes.size() - 8);
+    CHECK(bytes.size() >= 8);
+    if (bytes.size() < 8)
+        return;
+    std::filesystem::resize_file(nativeTestPath(receipt), bytes.size() - 8);
+    CHECK(std::filesystem::file_size(nativeTestPath(receipt)) == bytes.size() - 8);
     CHECK(copies.recover(stack, session, roots, "v1", sources, checkpoint, 4096));
     CHECK(!copies.read(stack, session, "asset", roots, "v1", false, sources, 8, bytes));
     CHECK(bytes == test::toBytes("changed"));
@@ -947,7 +964,7 @@ void testVirtualCreate(const std::filesystem::path &tmp) {
     for (const auto name : {"asset", "ASSET/child", "nested", "../escape", ".rms-stage-test", "reluva.mod.ini"})
         CHECK(create(name, 3).state == ContentCopyState::kRefused);
     CHECK(create("newdir/file", 2).state == ContentCopyState::kRefused);
-    CHECK(std::filesystem::is_empty(paths.redirected));
+    CHECK(std::filesystem::is_empty(nativeTestPath(paths.redirected)));
     std::unique_ptr<ContentReader> original;
     CHECK(!copies.openReader(stack, scope, "asset", roots, "v1", false, sources, {4, 4}, original));
     CHECK(create("NewDir/File", 3).state == ContentCopyState::kPublished);
@@ -976,10 +993,10 @@ void testVirtualCreate(const std::filesystem::path &tmp) {
           ContentCreateState::kRefused);
     CHECK(checkpoint.empty());
     const auto physical = paths.redirected / ("copy-" + first.storageId);
-    CHECK(std::filesystem::exists(physical));
+    CHECK(std::filesystem::exists(nativeTestPath(physical)));
     CHECK(!copies.begin(stack, scope));
     CHECK(copies.attributes(stack, scope, "newdir/file", entry));
-    CHECK(std::filesystem::exists(physical));
+    CHECK(std::filesystem::exists(nativeTestPath(physical)));
 }
 
 void testVirtualDeletion(const std::filesystem::path &tmp) {
@@ -1045,7 +1062,7 @@ void testVirtualDeletion(const std::filesystem::path &tmp) {
     CHECK(!copies.restore(stack, scope, "dir/generated", false));
     CHECK(!copies.read(stack, scope, "dir/generated", roots, "v1", false, sources, 3, bytes));
     CHECK(bytes == test::toBytes("new"));
-    CHECK(std::filesystem::exists(copied) && std::filesystem::exists(generated));
+    CHECK(std::filesystem::exists(nativeTestPath(copied)) && std::filesystem::exists(nativeTestPath(generated)));
     CHECK(!readContentFile(base / "dir" / "first", 5, bytes) && bytes == test::toBytes("first"));
     CHECK(!copies.remove(stack, scope, "dir2/asset", false));
     std::string checkpoint;
