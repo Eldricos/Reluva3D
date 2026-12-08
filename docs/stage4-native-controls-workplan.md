@@ -463,3 +463,13 @@ config folder and a regular file used as config directory. Effective lookup
 order is live, target User, target System, installed User, DefUser, game INI.
 Direct truncating writes still need staged replacement, provenance checks and
 readback; this is not yet a transaction-safe adapter. No capability enabled.
+
+### Batch C3: staged INI replacement
+
+Read exact original bytes, reject nonregular destinations and read errors,
+reserve a staging directory on the destination filesystem, check writes and
+close, compare destination existence and bytes again before rename, and
+publish only after replacement. Add a nonregular destination regression.
+This is per-write comparison, not yet VM-session provenance or a cross-file
+transaction; a race remains between comparison and rename. Existing CRLF
+serialization is retained. C2 CI 47992914203 in progress; new tests pending.

@@ -8,6 +8,7 @@
 #include "common/fs.h"
 
 #include <algorithm>
+#include <chrono>
 #include <optional>
 #include <cmath>
 #include <cstdio>
@@ -582,13 +583,30 @@ bool Vm::saveSetting(const std::string &configName, const std::string &section, 
 bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings) {
     if (settings.empty())
         return true;
-    std::vector<std::string> lines;
-    if (FILE *f = std::fopen(file.string().c_str(), "rb")) {
-        std::string text;
+    auto read = [&](bool &exists, std::string &bytes) {
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(file, ec);
+        exists = std::filesystem::exists(status);
+        bytes.clear();
+        if (status.type() == std::filesystem::file_type::not_found)
+            return true;
+        if (ec || !std::filesystem::is_regular_file(status))
+            return false;
+        FILE *f = std::fopen(file.string().c_str(), "rb");
+        if (!f)
+            return false;
         char buf[4096];
         for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
-            text.append(buf, n);
-        std::fclose(f);
+            bytes.append(buf, n);
+        const bool ok = !std::ferror(f);
+        return std::fclose(f) == 0 && ok;
+    };
+    bool existed = false;
+    std::string text;
+    if (!read(existed, text))
+        return false;
+    std::vector<std::string> lines;
+    {
         for (size_t at = 0; at < text.size();) {
             size_t end = text.find('\n', at);
             if (end == std::string::npos)
@@ -636,9 +654,17 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     std::filesystem::create_directories(file.parent_path(), ec);
     if (ec)
         return false;
-    FILE *f = std::fopen(file.string().c_str(), "wb");
-    if (!f)
+    // Reserve a private staging directory on the destination filesystem.
+    const auto staging = file.parent_path() /
+                         ("ini.tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if (!std::filesystem::create_directory(staging, ec))
         return false;
+    const auto temporary = staging / "settings.ini";
+    FILE *f = std::fopen(temporary.string().c_str(), "wb");
+    if (!f) {
+        std::filesystem::remove_all(staging, ec);
+        return false;
+    }
     bool written = true;
     for (const std::string &l : lines) {
         if (std::fputs(l.c_str(), f) == EOF || std::fputs("\r\n", f) == EOF) {
@@ -648,9 +674,18 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     }
     if (std::fclose(f) != 0)
         written = false;
-    _iniFiles.erase(file.string());
+    bool stillExists = false;
+    std::string current;
+    if (written && read(stillExists, current) && stillExists == existed && current == text) {
+        std::filesystem::rename(temporary, file, ec);
+        written = !ec;
+    } else {
+        written = false;
+    }
+    std::filesystem::remove_all(staging, ec);
     if (!written)
         return false;
+    _iniFiles.erase(file.string());
     for (const auto &[section, key, value] : settings)
         setConfig(section, key, value);
     return true;

@@ -258,6 +258,12 @@ void testSettings(const std::filesystem::path &tmp) {
     nowhere.setConfigFolder(folder / "User.ini"); // A file cannot be a config directory.
     CHECK(!nowhere.saveSetting("User", "Engine.Input", "F6", "Other"));
     CHECK(!nowhere.configSetting("Engine.Input", "F6"));
+    const auto blocked = folder / "blocked";
+    std::filesystem::create_directories(blocked / "User.ini");
+    nowhere.setConfigFolder(blocked);
+    CHECK(!nowhere.saveSetting("User", "Engine.Input", "F6", "Other"));
+    CHECK(std::filesystem::is_directory(blocked / "User.ini"));
+    CHECK(!nowhere.configSetting("Engine.Input", "F6"));
 }
 void testResumeDiscovery(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(tmp);
