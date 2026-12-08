@@ -483,3 +483,23 @@ reader for parsing and comparison. Test external append against both a
 reader VM and a writer VM, preserving bytes and live values. First write
 without a prior read still observes at write time; travel and inherited
 storage provenance require further review. Compilation and formatting pending.
+
+### Batch C5: gameplay dispatch boundary
+
+Audit render/level_view.cpp event dispatch and game/level_play.cpp pressKey.
+The eleven shared actions are not yet equivalent to native INI commands:
+LevelView's hold lambda hardcodes WASD, arrows, Space/E, C/Q and Ctrl/F;
+Space and Ctrl/F also invoke Jump/Fire directly. Digits and F1-F12 dispatch
+native commands on press (only F1-F12 on release); Escape dispatches the
+native menu command. Console KeyEvent runs first; menu mouse dispatch and
+left-button gameplay camera drag are separate paths. pressKey expands aliases,
+executes Button/exec commands and deliberately ignores Axis commands.
+
+Do not enroll movement, turning, looking, jump, crouch or fire merely from
+matching INI command names. First establish a native gameplay dispatcher with
+explicit press/release ownership, axis semantics, menu/focus transitions and
+shared override precedence. Preserve reserved Escape, function keys, weapon
+selection, unknown/compound commands and mouse drag. Require shipped-data
+fixtures for exact command semantics and modifier handling before enabling
+translation. No retail data inspected in this batch; no capability exposed.
+C4 CI 47994387261 queued at inspection.
