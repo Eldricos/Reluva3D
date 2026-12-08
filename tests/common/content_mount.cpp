@@ -236,8 +236,8 @@ void testCompositeResources(const std::filesystem::path &tmp) {
     const auto modZip = composite / "mod.pk3";
     const auto baseBytes = test::buildZip({{"maps/asset", test::toBytes("base"), {}}});
     const auto modBytes = test::buildZip({{"maps/asset", test::toBytes("mod"), {}},
-                                         {"maps/extra", test::toBytes("extra"), {}},
-                                         {"reluva.mod.ini", test::toBytes("metadata"), {}}});
+                                          {"maps/extra", test::toBytes("extra"), {}},
+                                          {"reluva.mod.ini", test::toBytes("metadata"), {}}});
     test::writeFile(baseZip, baseBytes);
     test::writeFile(modZip, modBytes);
     const auto openZip = [](const std::filesystem::path &path) -> std::unique_ptr<Archive> {

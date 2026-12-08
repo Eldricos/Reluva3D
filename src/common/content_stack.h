@@ -48,13 +48,7 @@ struct ContentConflict {
 };
 
 /** Observed relationship to the preceding file contribution, even across a whiteout. */
-enum class ContentComparison {
-    kNotCompared,
-    kFirst,
-    kIdentical,
-    kDifferent,
-    kUnavailable
-};
+enum class ContentComparison { kNotCompared, kFirst, kIdentical, kDifferent, kUnavailable };
 
 /** One event in a resource's ordered history. */
 struct ContentHistoryEntry {
