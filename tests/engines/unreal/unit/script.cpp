@@ -534,6 +534,17 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(persisted.at("a") == "Jump");
     CHECK(persisted.at("f") == "Other");
     CHECK(!transaction.compareAndWriteInputSettings(expected, {{"w", "Jump"}}));
+    std::map<std::string, Vm::InputEntry> acknowledged;
+    CHECK(transaction.effectiveInputSettings(acknowledged));
+    CHECK(acknowledged.at("w").local && acknowledged.at("w").value.empty());
+    CHECK(acknowledged.at("a").local && acknowledged.at("a").value == "Jump");
+    CHECK(transaction.compareAndWriteInputSettings(acknowledged, {{"w", "Jump"}, {"a", ""}}));
+    CHECK(transaction.effectiveInputSettings(acknowledged));
+    CHECK(acknowledged.at("w").local && acknowledged.at("w").value == "Jump");
+    transaction.setConfig("Engine.Input", "W", "Jump");
+    CHECK(transaction.effectiveInputSettings(acknowledged));
+    CHECK(!acknowledged.at("w").local);
+    CHECK(!transaction.compareAndWriteInputSettings(acknowledged, {{"w", ""}}));
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));

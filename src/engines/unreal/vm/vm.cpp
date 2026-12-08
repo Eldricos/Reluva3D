@@ -514,6 +514,8 @@ void Vm::setFromText(const VmProperty &prop, Value &v, const std::string &text) 
 // A setting changed while running (a console command's "set"): it comes
 // before the .ini files' for as long as this VM lasts.
 void Vm::setConfig(const std::string &section, const std::string &key, const std::string &value) {
+    if (lower(section) == "engine.input")
+        _savedInputSources.erase(lower(key));
     _configSet[lower(section)][lower(key)] = value;
 }
 
@@ -668,8 +670,13 @@ bool Vm::effectiveInputSettings(std::map<std::string, InputEntry> &out) {
         std::map<std::string, std::string> values;
         if (!inputSettingsAt(file, values))
             return false;
-        for (const auto &[key, value] : values)
-            entries.emplace(key, InputEntry{value, file, file == local});
+        for (const auto &[key, value] : values) {
+            const auto [entry, inserted] = entries.emplace(key, InputEntry{value, file, file == local});
+            const auto saved = _savedInputSources.find(key);
+            if (!inserted && entry->second.source.empty() && saved != _savedInputSources.end() &&
+                saved->second == file && file == local && entry->second.value == value)
+                entry->second = InputEntry{value, file, true};
+        }
     }
     out = std::move(entries);
     return true;
@@ -803,8 +810,11 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     for (const auto &line : lines)
         saved.bytes += line + "\r\n";
     _iniObservations[file.string()] = std::move(saved);
-    for (const auto &[section, key, value] : settings)
+    for (const auto &[section, key, value] : settings) {
         setConfig(section, key, value);
+        if (lower(section) == "engine.input" && file == configFile("User"))
+            _savedInputSources[lower(key)] = file;
+    }
     return true;
 }
 

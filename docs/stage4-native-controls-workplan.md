@@ -795,3 +795,13 @@ and preservation of unrelated entries. This intentionally excludes inherited
 writes until exact rollback of local absence is available. No production
 caller or adapter activation; post-write acknowledgement and rollback remain
 outstanding. Existing live values after save are conservatively nonlocal.
+
+### Batch C37: acknowledge saved input provenance
+
+Track the source of successfully persisted live input values. Promote a live
+entry to local only when strict file inventory readback matches its value and
+recorded target source. Explicit runtime setConfig invalidates acknowledgement,
+as does changing config folder. Nine synthetic assertions cover repeated
+transactions and same-value unsaved overrides. C36 CI 48162321448 queued at
+inspection. Exact rollback and adapter-level recovery remain outstanding;
+no production activation.

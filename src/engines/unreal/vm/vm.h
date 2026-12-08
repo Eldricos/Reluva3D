@@ -677,7 +677,11 @@ public:
      * Where settings are written (Reluva's folder for the game, not the
      * game's own); empty: they last only as long as this VM.
      */
-    void setConfigFolder(std::filesystem::path folder) { _configFolder = std::move(folder); }
+    void setConfigFolder(std::filesystem::path folder) {
+        if (folder != _configFolder)
+            _savedInputSources.clear();
+        _configFolder = std::move(folder);
+    }
     /**
      * SaveConfig: `cls`'s config properties, from `values` (an object's or
      * the class's defaults), written to its config file in the config
@@ -822,6 +826,7 @@ private:
     std::map<std::string, IniObservation> _iniObservations;
     static IniObservation observeIni(const std::filesystem::path &file);
     bool inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out);
+    std::map<std::string, std::filesystem::path> _savedInputSources;
     IniFile _configSet; // settings changed while running (setConfig)
     std::filesystem::path _configFolder;
     const IniFile &iniFileAt(const std::filesystem::path &file);
