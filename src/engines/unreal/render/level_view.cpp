@@ -1210,9 +1210,9 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
     c.turn = amount("turn_right", _held[kTurnRight]) - amount("turn_left", _held[kTurnLeft]);
     c.lookUp = amount("look_up", _held[kLookUp]) - amount("look_down", _held[kLookDown]);
     _gameInput.capture([&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); });
-    c.jump = _gameInput.digital("jump", _held[kUp]);
-    c.duck = _gameInput.digital("duck", _held[kDown]);
-    c.fire = _gameInput.digital("fire", _held[kFire]);
+    c.jump = _gameInput.digital("jump", _held[kUp] || (_nativeMovementEnabled && _nativeMovement.held("jump")));
+    c.duck = _gameInput.digital("duck", _held[kDown] || (_nativeMovementEnabled && _nativeMovement.held("duck")));
+    c.fire = _gameInput.digital("fire", _held[kFire] || (_nativeMovementEnabled && _nativeMovement.held("fire")));
     _gameInput.beginFrame();
 }
 
@@ -1289,9 +1289,15 @@ void LevelView::handleEvent(const Event &ev) {
     // script, viewer and non-movement controls on their existing paths.
     if (_nativeMovementEnabled && gameplayInputActive() && ev.type == EventType::kKeyDown &&
         nativeMovementKey(ev.key)) {
-        if (!ev.repeat) {
+        if (!ev.repeat && !_nativeMovement.contains(ev.key)) {
             const std::string keyName(1, char(ev.key - 'a' + 'A'));
-            _nativeMovement.press(ev.key, _play->nativeMovementAction(keyName));
+            const auto action = _nativeMovement.press(ev.key, _play->nativeMovementAction(keyName));
+            if (!_gameInput.overrides(action)) {
+                if (action == "jump")
+                    _play->press("Jump");
+                else if (action == "fire")
+                    _play->press("Fire");
+            }
         }
         return;
     }

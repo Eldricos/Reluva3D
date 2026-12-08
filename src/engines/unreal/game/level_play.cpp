@@ -240,7 +240,9 @@ void LevelPlay::refreshInputAliases() {
 
 std::string LevelPlay::nativeMovementAction(const std::string &key) {
     refreshInputAliases();
-    return movementInputAction(inputSetting(key), _aliases);
+    const auto binding = inputSetting(key);
+    const auto movement = movementInputAction(binding, _aliases);
+    return movement.empty() ? buttonInputAction(binding, _aliases) : movement;
 }
 
 bool LevelPlay::pressKey(const std::string &key, bool down) {

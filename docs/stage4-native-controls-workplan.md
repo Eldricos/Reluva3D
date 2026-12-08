@@ -667,3 +667,13 @@ look and complete jump/duck expressions. These are runtime-derived
 synthetic expressions, not verified retail command spelling or order.
 Six assertions cover accepted effects and incorrect signs/speeds.
 No new routing or capability enabled; build/style and retail tests pending.
+
+### Batch C24: gated button and exec dispatch
+
+Extend live candidate lookup to button expressions. Eligible experimental
+letter presses capture jump/duck/fire ownership and feed shared digital
+states; jump/fire exec runs once per new physical press unless explicitly
+overridden. Existing reserved letters and non-letter controls retain legacy
+routing. Three ownership assertions added. Short press held-state timing,
+command order, retail equivalence and event-level tests remain open.
+Default routing and native synchronization capability remain disabled.

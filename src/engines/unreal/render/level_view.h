@@ -40,6 +40,9 @@ public:
     /** Return the original action on repeated presses until release. */
     std::string press(uint32_t key, const std::string &action) { return _pressed.emplace(key, action).first->second; }
 
+    /** Whether a physical key already has a captured press. */
+    bool contains(uint32_t key) const { return _pressed.count(key) != 0; }
+
     /** Release the captured action, if any. */
     std::string release(uint32_t key) {
         const auto found = _pressed.find(key);

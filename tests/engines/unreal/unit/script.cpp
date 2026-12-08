@@ -276,12 +276,15 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(movementInput.amount("forward", true) == 0.0f);
     CHECK(movementInput.amount("back", true) == 1.0f);
     NativeMovementOwners movement;
+    CHECK(!movement.contains(1));
     CHECK(movement.press(1, "forward") == "forward");
+    CHECK(movement.contains(1));
     CHECK(movement.press(1, "back") == "forward");
     CHECK(movement.press(2, "forward") == "forward");
     CHECK(movement.held("forward"));
     CHECK(!movement.held("back"));
     CHECK(movement.release(1) == "forward");
+    CHECK(!movement.contains(1));
     CHECK(movement.held("forward"));
     CHECK(movement.release(2) == "forward");
     CHECK(!movement.held("forward"));
