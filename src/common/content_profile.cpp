@@ -1453,6 +1453,532 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     return Error::success();
 }
 
+Error validateOfficialReleaseGraph(const OfficialReleaseGraph &graph) {
+    if (graph.releases.size() > 10000 || graph.transitions.size() > 10000)
+        return Error::fail("Official graph exceeds limit");
+    std::map<std::string, size_t> releases;
+    for (size_t i = 0; i < graph.releases.size(); ++i) {
+        const auto &release = graph.releases[i];
+        if (!validContentId(release.id) || !releases.emplace(release.id, i).second)
+            return Error::fail("Invalid or duplicate official release");
+        if ((!release.edition.empty() && !validContentId(release.edition)) ||
+            (!release.language.empty() && !validContentId(release.language)))
+            return Error::fail("Invalid official release metadata");
+        if (Error e = validateIds(release.components))
+            return e;
+    }
+    std::set<std::string> layers;
+    std::vector<size_t> incoming(releases.size(), 0);
+    std::vector<std::vector<size_t>> edges(releases.size());
+    for (const auto &transition : graph.transitions) {
+        if (!validContentId(transition.id) || !layers.insert(transition.id).second)
+            return Error::fail("Invalid or duplicate official transition");
+        const auto source = releases.find(transition.sourceRelease);
+        const auto target = releases.find(transition.resultRelease);
+        if (source == releases.end() || target == releases.end())
+            return Error::fail("Unknown official transition endpoint");
+        if (transition.kind != ContentKind::kOfficialPatch && transition.kind != ContentKind::kOfficialExpansion)
+            return Error::fail("Invalid official transition kind");
+        edges[source->second].push_back(target->second);
+        ++incoming[target->second];
+    }
+    std::vector<size_t> ready;
+    for (size_t i = 0; i < incoming.size(); ++i)
+        if (incoming[i] == 0)
+            ready.push_back(i);
+    for (size_t i = 0; i < ready.size(); ++i)
+        for (const auto target : edges[ready[i]])
+            if (--incoming[target] == 0)
+                ready.push_back(target);
+    if (ready.size() != releases.size())
+        return Error::fail("Official release graph contains a cycle");
+    return Error::success();
+}
+
+Error reachableOfficialReleases(const OfficialReleaseGraph &graph, std::string_view base,
+                                std::vector<std::string> &out) {
+    if (Error e = validateOfficialReleaseGraph(graph))
+        return e;
+    if (std::none_of(graph.releases.begin(), graph.releases.end(),
+                     [&](const auto &release) { return release.id == base; }))
+        return Error::fail("Unknown official base release");
+    std::map<std::string, std::vector<std::string>> edges;
+    for (const auto &transition : graph.transitions)
+        edges[transition.sourceRelease].push_back(transition.resultRelease);
+    std::set<std::string> seen{std::string(base)};
+    std::vector<std::string> pending{std::string(base)};
+    for (size_t i = 0; i < pending.size(); ++i)
+        for (const auto &target : edges[pending[i]])
+            if (seen.insert(target).second)
+                pending.push_back(target);
+    out.assign(seen.begin(), seen.end());
+    return Error::success();
+}
+
+namespace {
+
+Error searchOfficialConfigurations(const OfficialReleaseGraph &graph, std::string_view base, std::string_view target,
+                                   const std::vector<std::string> &available,
+                                   std::vector<OfficialReleaseConfiguration> &out) {
+    if (Error e = validateOfficialReleaseGraph(graph))
+        return e;
+    if (Error e = validateIds(available))
+        return e;
+    const auto known = [&](std::string_view id) {
+        return std::any_of(graph.releases.begin(), graph.releases.end(),
+                           [&](const auto &release) { return release.id == id; });
+    };
+    if (!known(base) || (!target.empty() && !known(target)))
+        return Error::fail("Unknown official reconstruction endpoint");
+    std::map<std::string, const OfficialContent *> layers;
+    for (const auto &layer : graph.transitions)
+        layers.emplace(layer.id, &layer);
+    std::map<std::string, std::vector<const OfficialContent *>> edges;
+    std::set<std::string> verified(available.begin(), available.end());
+    for (const auto &id : verified) {
+        const auto it = layers.find(id);
+        if (it == layers.end())
+            return Error::fail("Unknown available official layer: " + id);
+        edges[it->second->sourceRelease].push_back(it->second);
+    }
+    // Validate the full catalog, including unavailable layers.
+    std::string initial(base);
+    std::vector<OfficialContent> checked;
+    if (Error e = resolveOfficial(ContentProfile{}, graph.transitions, initial, checked))
+        return e;
+    for (const auto &layer : graph.transitions) {
+        for (const auto &id : layer.required)
+            if (!layers.count(id) || id == layer.id)
+                return Error::fail("Invalid official requirement: " + id);
+        for (const auto &id : layer.conflicts)
+            if (!layers.count(id) || id == layer.id)
+                return Error::fail("Invalid official conflict: " + id);
+    }
+    struct Candidate {
+        std::string release;
+        std::vector<std::string> path;
+    };
+    std::vector<Candidate> pending{{std::string(base), {}}};
+    size_t work = 0;
+    std::map<std::string, OfficialReleaseConfiguration> found;
+    std::map<std::string, const OfficialRelease *> identities;
+    for (const auto &release : graph.releases)
+        identities.emplace(release.id, &release);
+    for (size_t i = 0; i < pending.size(); ++i) {
+        const auto current = std::move(pending[i]);
+        if (!found.count(current.release) && (target.empty() || current.release == target)) {
+            ContentProfile profile;
+            profile.officialContent = current.path;
+            std::string release(base);
+            std::vector<OfficialContent> result;
+            if (Error e = resolveOfficial(profile, graph.transitions, release, result))
+                return e;
+            found.emplace(current.release,
+                          OfficialReleaseConfiguration{*identities.at(current.release), std::move(result)});
+            if (!target.empty())
+                break;
+        }
+        for (const auto *layer : edges[current.release]) {
+            if (++work > 100000 || pending.size() >= 10000 || current.path.size() >= 256)
+                return Error::fail("Official reconstruction search exceeds limit");
+            const auto contains = [&](const std::string &id) {
+                return std::find(current.path.begin(), current.path.end(), id) != current.path.end();
+            };
+            if (!std::all_of(layer->required.begin(), layer->required.end(), contains) ||
+                std::any_of(layer->conflicts.begin(), layer->conflicts.end(), contains))
+                continue;
+            bool conflict = false;
+            for (const auto &id : current.path) {
+                const auto &prior = layers.at(id)->conflicts;
+                if (std::find(prior.begin(), prior.end(), layer->id) != prior.end()) {
+                    conflict = true;
+                    break;
+                }
+            }
+            if (conflict)
+                continue;
+            auto path = current.path;
+            path.push_back(layer->id);
+            pending.push_back({layer->resultRelease, std::move(path)});
+        }
+    }
+    if (!target.empty() && found.empty())
+        return Error::fail("No reconstructable official release path");
+    std::vector<OfficialReleaseConfiguration> result;
+    for (auto &entry : found)
+        result.push_back(std::move(entry.second));
+    out = std::move(result);
+    return Error::success();
+}
+
+} // namespace
+
+Error reconstructOfficialRelease(const OfficialReleaseGraph &graph, std::string_view base, std::string_view target,
+                                 const std::vector<std::string> &available, std::vector<OfficialContent> &out) {
+    if (target.empty())
+        return Error::fail("Missing official target release");
+    std::vector<OfficialReleaseConfiguration> result;
+    if (Error e = searchOfficialConfigurations(graph, base, target, available, result))
+        return e;
+    out = std::move(result.front().layers);
+    return Error::success();
+}
+
+Error enumerateOfficialConfigurations(const OfficialReleaseGraph &graph, std::string_view base,
+                                      const std::vector<std::string> &available,
+                                      std::vector<OfficialReleaseConfiguration> &out) {
+    return searchOfficialConfigurations(graph, base, "", available, out);
+}
+
+Error proposeOfficialConfiguration(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &evidence,
+                                   std::string_view target, OfficialConfigurationProposal &out) {
+    const auto validToken = [](const std::string &token) {
+        return !token.empty() && token.size() <= 4096 && token.find('\0') == std::string::npos;
+    };
+    if (!validToken(evidence.installationToken) || evidence.layerTokens.size() > 10000)
+        return Error::fail("Invalid official installation evidence");
+    std::vector<std::string> available;
+    for (const auto &[id, token] : evidence.layerTokens) {
+        if (!validContentId(id) || !validToken(token))
+            return Error::fail("Invalid official layer evidence");
+        available.push_back(id);
+    }
+    OfficialConfigurationProposal next;
+    if (Error e = reconstructOfficialRelease(graph, evidence.baseRelease, target, available, next.configuration.layers))
+        return e;
+    const auto release = std::find_if(graph.releases.begin(), graph.releases.end(),
+                                      [&](const auto &entry) { return entry.id == target; });
+    if (release == graph.releases.end())
+        return Error::fail("Unknown official proposal release");
+    next.configuration.release = *release;
+    next.evidence = evidence;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error recheckOfficialConfiguration(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                   const OfficialConfigurationProposal &proposal) {
+    if (current != proposal.evidence)
+        return Error::fail("Official installation evidence changed");
+    OfficialConfigurationProposal next;
+    if (Error e = proposeOfficialConfiguration(graph, current, proposal.configuration.release.id, next))
+        return e;
+    if (next.configuration != proposal.configuration)
+        return Error::fail("Official configuration changed");
+    return Error::success();
+}
+
+Error validateOfficialConfigurationChoice(const OfficialReleaseGraph &graph,
+                                          const OfficialInstallationEvidence &current,
+                                          const OfficialConfigurationProposal &proposal,
+                                          const ContentProfile &profile) {
+    if (Error e = recheckOfficialConfiguration(graph, current, proposal))
+        return e;
+    if (Error e = validateProfile(profile))
+        return e;
+    std::vector<std::string> expected;
+    for (const auto &layer : proposal.configuration.layers)
+        expected.push_back(layer.id);
+    if (profile.officialContent != expected)
+        return Error::fail("Official profile choice differs from reviewed proposal");
+    return Error::success();
+}
+
+Error inspectContentCompatibility(const EffectiveGameCompatibility &effective,
+                                  const ContentCompatibilityRequirements &requirements,
+                                  std::vector<ContentCompatibilityDiagnostic> &out) {
+    for (const auto *id : {&effective.engine, &effective.game, &effective.release.id})
+        if (!validContentId(*id))
+            return Error::fail("Invalid effective game identity");
+    for (const auto *id :
+         {&effective.release.edition, &effective.release.language, &requirements.engine, &requirements.game})
+        if (!id->empty() && !validContentId(*id))
+            return Error::fail("Invalid compatibility identity");
+    for (const auto *ids :
+         {&effective.release.components, &effective.capabilities, &requirements.releases, &requirements.editions,
+          &requirements.languages, &requirements.components, &requirements.capabilities})
+        if (Error e = validateIds(*ids))
+            return e;
+    std::vector<ContentCompatibilityDiagnostic> result;
+    const auto alternatives = [&](CompatibilityDimension dimension, const std::vector<std::string> &expected,
+                                  const std::string &observed) {
+        if (!expected.empty() && std::find(expected.begin(), expected.end(), observed) == expected.end())
+            result.push_back({dimension, expected, observed});
+    };
+    const auto required = [&](CompatibilityDimension dimension, const std::vector<std::string> &expected,
+                              const std::vector<std::string> &observed) {
+        for (const auto &id : expected)
+            if (std::find(observed.begin(), observed.end(), id) == observed.end())
+                result.push_back({dimension, {id}, ""});
+    };
+    if (!requirements.engine.empty())
+        alternatives(CompatibilityDimension::kEngine, {requirements.engine}, effective.engine);
+    if (!requirements.game.empty())
+        alternatives(CompatibilityDimension::kGame, {requirements.game}, effective.game);
+    alternatives(CompatibilityDimension::kRelease, requirements.releases, effective.release.id);
+    alternatives(CompatibilityDimension::kEdition, requirements.editions, effective.release.edition);
+    alternatives(CompatibilityDimension::kLanguage, requirements.languages, effective.release.language);
+    required(CompatibilityDimension::kComponent, requirements.components, effective.release.components);
+    required(CompatibilityDimension::kCapability, requirements.capabilities, effective.capabilities);
+    out = std::move(result);
+    return Error::success();
+}
+
+Error inspectModCompatibility(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                              std::vector<ContentCompatibilityDiagnostic> &out) {
+    return inspectContentCompatibility(
+        effective, {mod.engine, mod.game, mod.releases, mod.editions, mod.languages, mod.components, mod.capabilities},
+        out);
+}
+
+CompatibilitySeverity compatibilitySeverity(CompatibilityDimension dimension) {
+    switch (dimension) {
+    case CompatibilityDimension::kRelease:
+    case CompatibilityDimension::kEdition:
+    case CompatibilityDimension::kLanguage:
+    case CompatibilityDimension::kComponent:
+        return CompatibilitySeverity::kWarning;
+    default:
+        return CompatibilitySeverity::kBlocked;
+    }
+}
+
+Error prepareModCompatibilityReview(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                                    ModCompatibilityReview &out) {
+    if (!validContentId(mod.id))
+        return Error::fail("Invalid reviewed mod identity");
+    ModCompatibilityReview next{effective, mod, {}};
+    if (Error e = inspectModCompatibility(effective, mod, next.diagnostics))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error acceptModCompatibilityReview(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                                   const ModCompatibilityReview &accepted) {
+    ModCompatibilityReview current;
+    if (Error e = prepareModCompatibilityReview(effective, mod, current))
+        return e;
+    if (current != accepted)
+        return Error::fail("Compatibility review evidence changed");
+    for (const auto &diagnostic : current.diagnostics)
+        if (compatibilitySeverity(diagnostic.dimension) == CompatibilitySeverity::kBlocked)
+            return Error::fail("Compatibility review contains a hard failure");
+    return Error::success();
+}
+
+namespace {
+
+Error reviewFailure(ReviewFailure *failure, ReviewFailureCode code, const std::string &message,
+                    const std::string &localId = {}, const RegisteredFailure &group = {}) {
+    if (failure)
+        *failure = {code, group, localId};
+    return Error::fail(message);
+}
+
+} // namespace
+
+Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
+                                   const std::vector<RegisteredModObservation> &observations,
+                                   const std::vector<std::string> &selected, RegisteredGroupReview &out,
+                                   ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
+    std::vector<ContentCompatibilityDiagnostic> checked;
+    if (Error e = inspectContentCompatibility(effective, {}, checked))
+        return reviewFailure(failure, ReviewFailureCode::kInvalidCompatibility, e.message);
+    const auto resolution = resolveRegisteredModGroup(observations, selected, effective.engine, effective.game);
+    if (resolution.state == RegisteredResolutionState::kBlocked)
+        return reviewFailure(failure, ReviewFailureCode::kRegisteredGroup, resolution.diagnostic,
+                             resolution.failure.localId, resolution.failure);
+    RegisteredGroupReview next;
+    next.effective = effective;
+    next.requestedOrder = selected;
+    next.proposedOrder = resolution.order;
+    next.catalog = resolution.catalog;
+    next.advice = resolution.advice;
+    for (const auto &id : selected) {
+        const auto row = std::find_if(observations.begin(), observations.end(),
+                                      [&](const auto &entry) { return entry.record.id == id; });
+        if (row == observations.end())
+            return reviewFailure(failure, ReviewFailureCode::kChangedEvidence, "Missing reviewed registered copy", id);
+        next.selectedEvidence.push_back(*row);
+        ModCompatibilityReview review;
+        if (Error e = prepareModCompatibilityReview(effective, row->observed, review))
+            return reviewFailure(failure, ReviewFailureCode::kInvalidCompatibility, e.message, id);
+        next.compatibility.push_back(std::move(review));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
+Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
+                                  const std::vector<RegisteredModObservation> &observations,
+                                  const std::vector<std::string> &selected,
+                                  const std::vector<std::string> &acceptedOrder, const RegisteredGroupReview &accepted,
+                                  ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
+    RegisteredGroupReview current;
+    if (Error e = prepareRegisteredGroupReview(effective, observations, selected, current, failure))
+        return e;
+    if (current != accepted)
+        return reviewFailure(failure, ReviewFailureCode::kChangedEvidence, "Registered review evidence changed");
+    if (acceptedOrder != current.proposedOrder)
+        return reviewFailure(failure, ReviewFailureCode::kOrderNotAccepted, "Proposed order not accepted");
+    for (const auto &review : current.compatibility)
+        if (Error e = acceptModCompatibilityReview(effective, review.mod, review))
+            return reviewFailure(failure, ReviewFailureCode::kHardCompatibility, e.message, review.mod.id);
+    for (const auto &version : current.advice.versions)
+        if (version.match == ModVersionMatch::kInvalidConstraint)
+            return reviewFailure(failure, ReviewFailureCode::kInvalidCompatibility,
+                                 "Invalid reviewed version constraint");
+    return Error::success();
+}
+
+bool InstalledGroupReview::hasWarnings() const {
+    if (!group.advice.softConflicts.empty())
+        return true;
+    for (const auto &version : group.advice.versions)
+        if (version.match == ModVersionMatch::kMismatch || version.match == ModVersionMatch::kUnknown)
+            return true;
+    for (const auto &review : group.compatibility)
+        for (const auto &diagnostic : review.diagnostics)
+            if (compatibilitySeverity(diagnostic.dimension) == CompatibilitySeverity::kWarning)
+                return true;
+    return false;
+}
+
+void InstalledGroupReview::acceptWarnings() {
+    _acceptedWarnings = group;
+    _acceptedOfficial = official;
+}
+
+bool InstalledGroupReview::warningsAccepted() const {
+    return !hasWarnings() || (_acceptedWarnings == group && _acceptedOfficial == official);
+}
+
+namespace {
+
+bool validReviewScope(const ContentReviewScope &scope) {
+    return !scope.targetId.empty() && !scope.profileId.empty() && !scope.profileRevision.empty() &&
+           !scope.sessionToken.empty();
+}
+
+} // namespace
+
+Error prepareInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                  const OfficialConfigurationProposal &official,
+                                  const EffectiveGameCompatibility &effective,
+                                  const std::vector<RegisteredModObservation> &observations,
+                                  const std::vector<std::string> &selected, InstalledGroupReview &out,
+                                  ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
+    if (!validReviewScope(effective.scope))
+        return reviewFailure(failure, ReviewFailureCode::kInvalidScope, "Missing target, profile or session identity");
+    if (Error e = recheckOfficialConfiguration(graph, current, official))
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message);
+    if (effective.release != official.configuration.release)
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration,
+                             "Effective game differs from official proposal");
+    InstalledGroupReview next;
+    next.official = official;
+    if (Error e = prepareRegisteredGroupReview(effective, observations, selected, next.group, failure))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                 const EffectiveGameCompatibility &effective,
+                                 const std::vector<RegisteredModObservation> &observations,
+                                 const ContentProfile &profile, const InstalledGroupReview &accepted,
+                                 ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
+    if (!validReviewScope(effective.scope))
+        return reviewFailure(failure, ReviewFailureCode::kInvalidScope, "Missing target, profile or session identity");
+    if (Error e = validateOfficialConfigurationChoice(graph, current, accepted.official, profile))
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message);
+    if (effective.release != accepted.official.configuration.release)
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration,
+                             "Effective game differs from official proposal");
+    if (!profile.nativeMod.empty())
+        return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
+                             "Native selection requires independent authorization", profile.nativeMod);
+    for (const auto &mod : accepted.group.catalog)
+        if (mod.kind == ContentKind::kNativeMod)
+            return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
+                                 "Native alternatives require independent authorization", mod.id);
+    if (Error e = acceptRegisteredGroupReview(effective, observations, accepted.group.requestedOrder,
+                                              profile.enabledMods, accepted.group, failure))
+        return e;
+    if (!accepted.warningsAccepted())
+        return reviewFailure(failure, ReviewFailureCode::kWarningsNotAccepted, "Installed warnings not accepted");
+    return Error::success();
+}
+
+Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                       const OfficialConfigurationProposal &official,
+                                       const EffectiveGameCompatibility &effective,
+                                       const std::vector<RegisteredModObservation> &observations,
+                                       const ContentProfile &profile, InstalledNativeCandidates &out,
+                                       ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
+    if (!validReviewScope(effective.scope))
+        return reviewFailure(failure, ReviewFailureCode::kInvalidScope, "Missing target, profile or session identity");
+    if (Error e = validateOfficialConfigurationChoice(graph, current, official, profile))
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message);
+    if (effective.release != official.configuration.release)
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration,
+                             "Effective game differs from official proposal");
+    std::map<std::string, const RegisteredModObservation *> byId;
+    for (const auto &row : observations)
+        if (!byId.emplace(row.record.id, &row).second)
+            return reviewFailure(failure, ReviewFailureCode::kInvalidInventory, "Duplicate registered observation",
+                                 row.record.id);
+    std::vector<std::string> natives;
+    for (const auto &id : profile.enabledMods) {
+        const auto it = byId.find(id);
+        if (it == byId.end())
+            return reviewFailure(failure, ReviewFailureCode::kInvalidInventory,
+                                 "Missing enabled registered observation: " + id, id);
+        if (it->second->observed.kind == ContentKind::kNativeMod)
+            natives.push_back(id);
+    }
+    if (natives.size() > 256 || (natives.size() + 1) * profile.enabledMods.size() > 100000)
+        return reviewFailure(failure, ReviewFailureCode::kBudget, "Native candidate review budget exceeded");
+    InstalledNativeCandidates next;
+    const auto evaluate = [&](const std::string &native) {
+        std::vector<std::string> selected;
+        for (const auto &id : profile.enabledMods)
+            if (byId.at(id)->observed.kind != ContentKind::kNativeMod || id == native)
+                selected.push_back(id);
+        InstalledGroupReview review;
+        ReviewFailure candidateFailure;
+        if (Error e = prepareInstalledGroupReview(graph, current, official, effective, observations, selected, review,
+                                                  &candidateFailure)) {
+            next.failures.emplace(native, e.message);
+            next.failureEvidence.emplace(native, candidateFailure);
+            return;
+        }
+        if (Error e = acceptRegisteredGroupReview(effective, observations, selected, review.group.proposedOrder,
+                                                  review.group, &candidateFailure)) {
+            next.failures.emplace(native, e.message);
+            next.failureEvidence.emplace(native, candidateFailure);
+            return;
+        }
+        next.reviews.emplace(native, std::move(review));
+    };
+    evaluate("");
+    for (const auto &native : natives)
+        evaluate(native);
+    out = std::move(next);
+    return Error::success();
+}
+
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out) {
@@ -1470,11 +1996,11 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
 
     std::map<std::string, const ModInfo *> byId;
     for (const auto &mod : modCatalog) {
+        if (mod.requiresRegisteredAuthorization())
+            return Error::fail("Mod requires registered group authorization: " + mod.id);
         if (!validContentId(mod.id) || !byId.emplace(mod.id, &mod).second)
             return Error::fail("Invalid or duplicate mod ID: " + mod.id);
     }
-    bool nativeSelected = profile.nativeMod.empty();
-    std::vector<std::string> mounted;
     for (const auto &id : profile.enabledMods) {
         const auto it = byId.find(id);
         if (it == byId.end())
@@ -1483,29 +2009,147 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
         if (mod.kind != ContentKind::kNativeMod && mod.kind != ContentKind::kCommunityOverlay &&
             mod.kind != ContentKind::kCompatibilityPatch && mod.kind != ContentKind::kEnhancement)
             return Error::fail("Invalid community content kind: " + id);
-        if ((!mod.engine.empty() && mod.engine != engine) || (!mod.game.empty() && mod.game != game))
-            return Error::fail("Incompatible mod: " + id);
-        if (!mod.releases.empty() && std::find(mod.releases.begin(), mod.releases.end(),
-                                               fs::toLower(plan._effectiveRelease)) == mod.releases.end())
-            return Error::fail("Mod incompatible with effective release: " + id);
         plan._enabledMods.push_back(mod);
-        if (mod.kind == ContentKind::kNativeMod) {
-            plan._availableNativeMods.push_back(mod);
-            if (id != profile.nativeMod)
-                continue;
-            nativeSelected = true;
-        }
-        mounted.push_back(id);
-        plan._mountedMods.push_back(mod);
     }
-    if (!nativeSelected)
-        return Error::fail("Selection is not an enabled native mod");
-    // Dependencies and conflicts apply to mounted content, not alternative
-    // native campaigns that are merely available for selection.
-    if (Error e = validateMods(modCatalog, mounted, engine, game))
+    const auto evaluate = [&](std::string_view native, std::vector<ModInfo> &group) -> Error {
+        std::vector<std::string> mounted;
+        bool found = native.empty();
+        for (const auto &mod : plan._enabledMods) {
+            if (mod.kind == ContentKind::kNativeMod) {
+                if (mod.id != native)
+                    continue;
+                found = true;
+            }
+            if ((!mod.engine.empty() && mod.engine != engine) || (!mod.game.empty() && mod.game != game))
+                return Error::fail("Incompatible mod: " + mod.id);
+            if (!mod.releases.empty() && std::find(mod.releases.begin(), mod.releases.end(),
+                                                   fs::toLower(plan._effectiveRelease)) == mod.releases.end())
+                return Error::fail("Mod incompatible with effective release: " + mod.id);
+            if (!mod.editions.empty() || !mod.languages.empty() || !mod.components.empty() || !mod.capabilities.empty())
+                return Error::fail("Mod requires structured compatibility authorization: " + mod.id);
+            if (!mod.versions.empty() || !mod.softConflicts.empty() || !mod.optional.empty() || !mod.before.empty() ||
+                !mod.after.empty())
+                return Error::fail("Mod requires registered group authorization: " + mod.id);
+            mounted.push_back(mod.id);
+            group.push_back(mod);
+        }
+        if (!found)
+            return Error::fail("Selection is not an enabled native mod");
+        return validateMods(group, mounted, engine, game);
+    };
+    if (Error e = evaluate(profile.nativeMod, plan._mountedMods))
         return e;
+    std::vector<ModInfo> candidate;
+    if (Error e = evaluate("", candidate))
+        plan._nativeFailures.emplace("", e.message);
+    for (const auto &mod : plan._enabledMods) {
+        if (mod.kind != ContentKind::kNativeMod)
+            continue;
+        candidate.clear();
+        if (Error e = evaluate(mod.id, candidate))
+            plan._nativeFailures.emplace(mod.id, e.message);
+        else
+            plan._availableNativeMods.push_back(mod);
+    }
     plan._nativeMod = profile.nativeMod;
     out = std::move(plan);
+    return Error::success();
+}
+
+Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                              const EffectiveGameCompatibility &effective,
+                              const std::vector<RegisteredModObservation> &observations, const ContentProfile &profile,
+                              const InstalledGroupReview &accepted, ContentLaunchPlan &out, ReviewFailure *failure) {
+    if (Error e = acceptInstalledGroupReview(graph, current, effective, observations, profile, accepted, failure))
+        return e;
+    ContentProfile reviewed = profile;
+    reviewed.enabledMods = accepted.group.requestedOrder;
+    ContentLaunchPlan next;
+    if (Error e = resolveInstalledNativeContent(graph, current, effective, observations, reviewed, {{"", accepted}},
+                                                next, failure))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                    const EffectiveGameCompatibility &effective,
+                                    const std::vector<RegisteredModObservation> &observations,
+                                    const ContentProfile &profile,
+                                    const std::map<std::string, InstalledGroupReview> &accepted, ContentLaunchPlan &out,
+                                    ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
+    const auto selected = accepted.find(profile.nativeMod);
+    if (selected == accepted.end())
+        return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
+                             "Selected native group has not been accepted", profile.nativeMod);
+    InstalledNativeCandidates candidates;
+    if (Error e = prepareInstalledNativeCandidates(graph, current, selected->second.official, effective, observations,
+                                                   profile, candidates, failure))
+        return e;
+    ContentLaunchPlan next;
+    next._baseRelease = current.baseRelease;
+    next._engine = effective.engine;
+    next._game = effective.game;
+    next._effectiveRelease = effective.release.id;
+    next._officialContent = selected->second.official.configuration.layers;
+    next._nativeFailures = candidates.failures;
+    next._nativeFailureEvidence = candidates.failureEvidence;
+    for (const auto &[id, review] : accepted) {
+        const auto candidate = candidates.reviews.find(id);
+        if (candidate == candidates.reviews.end()) {
+            const auto blocked = candidates.failureEvidence.find(id);
+            if (blocked != candidates.failureEvidence.end()) {
+                if (failure)
+                    *failure = blocked->second;
+                return Error::fail(candidates.failures.at(id));
+            }
+            return reviewFailure(failure, ReviewFailureCode::kChangedEvidence,
+                                 "Accepted native candidate is no longer enabled: " + id, id);
+        }
+        if (candidate->second.group != review.group)
+            return reviewFailure(failure, ReviewFailureCode::kChangedEvidence,
+                                 "Accepted native candidate changed: " + id, id);
+        if (Error e = recheckOfficialConfiguration(graph, current, review.official))
+            return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message, id);
+        if (review.official.configuration != selected->second.official.configuration)
+            return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration,
+                                 "Accepted native candidate official configuration changed", id);
+        if (!review.warningsAccepted())
+            return reviewFailure(failure, ReviewFailureCode::kWarningsNotAccepted,
+                                 "Native candidate warnings not accepted", id);
+        next._nativeReviews.emplace(id, review);
+    }
+    for (const auto &[id, review] : candidates.reviews)
+        if (!accepted.count(id)) {
+            next._nativeFailures.emplace(id, "Native candidate has not been accepted");
+            next._nativeFailureEvidence.emplace(id, ReviewFailure{ReviewFailureCode::kNativeAuthorization, {}, id});
+        }
+    for (const auto &id : profile.enabledMods) {
+        const auto row = std::find_if(observations.begin(), observations.end(),
+                                      [&](const auto &entry) { return entry.record.id == id; });
+        if (row == observations.end())
+            return reviewFailure(failure, ReviewFailureCode::kInvalidInventory,
+                                 "Missing enabled registered observation", id);
+        auto mod = row->observed;
+        mod.id = id;
+        mod.requireRegisteredAuthorization();
+        next._enabledMods.push_back(mod);
+        if (mod.kind == ContentKind::kNativeMod && accepted.count(id))
+            next._availableNativeMods.push_back(mod);
+    }
+    next._nativeMod = profile.nativeMod;
+    next._installedReview = selected->second;
+    for (const auto &id : selected->second.group.proposedOrder) {
+        const auto &catalog = selected->second.group.catalog;
+        const auto mod =
+            std::find_if(catalog.begin(), catalog.end(), [&](const auto &entry) { return entry.id == id; });
+        if (mod == catalog.end())
+            return reviewFailure(failure, ReviewFailureCode::kChangedEvidence, "Missing accepted mounted entry", id);
+        next._mountedMods.push_back(*mod);
+    }
+    out = std::move(next);
     return Error::success();
 }
 
@@ -1513,9 +2157,26 @@ bool ContentLaunchPlan::allowsNative(std::string_view id) const {
     if (!valid())
         return false;
     if (id.empty())
-        return true;
+        return !_nativeFailures.count("");
     return std::any_of(_availableNativeMods.begin(), _availableNativeMods.end(),
                        [id](const ModInfo &mod) { return mod.id == id; });
+}
+
+Error resolveProposedContent(const ContentProfile &profile, const OfficialReleaseGraph &graph,
+                             const OfficialInstallationEvidence &current, const OfficialConfigurationProposal &proposal,
+                             const std::vector<ModInfo> &modCatalog, std::string_view engine, std::string_view game,
+                             ContentLaunchPlan &out) {
+    if (Error e = validateOfficialConfigurationChoice(graph, current, proposal, profile))
+        return e;
+    ContentLaunchPlan next;
+    if (Error e =
+            resolveContent(profile, proposal.configuration.layers, modCatalog, current.baseRelease, engine, game, next))
+        return e;
+    if (next.effectiveRelease() != proposal.configuration.release.id ||
+        next.officialContent() != proposal.configuration.layers)
+        return Error::fail("Resolved official configuration differs from proposal");
+    out = std::move(next);
+    return Error::success();
 }
 
 Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProfile &profile,
@@ -1525,6 +2186,8 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
                              ContentLaunchPlan &out) {
     if (!current.allowsNative(requested))
         return Error::fail("Native selection is not authorized by the running plan");
+    if (current.installedReview())
+        return Error::fail("Registered launch requires fresh installed authorization");
     ContentProfile next = profile;
     next.nativeMod = requested;
     ContentLaunchPlan plan;
@@ -1538,17 +2201,56 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
     return Error::success();
 }
 
-Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out) {
-    if (!current.allowsNative(requested))
-        return Error::fail("Native selection is not authorized by the running plan");
+Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out,
+                          ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
+    if (!current.allowsNative(requested)) {
+        const auto evidence = current._nativeFailureEvidence.find(std::string(requested));
+        if (failure && evidence != current._nativeFailureEvidence.end()) {
+            *failure = evidence->second;
+            return Error::fail("Native selection is not authorized by the running plan");
+        }
+        return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
+                             "Native selection is not authorized by the running plan", std::string(requested));
+    }
+    if (!current._nativeReviews.empty()) {
+        const auto review = current._nativeReviews.find(std::string(requested));
+        if (review == current._nativeReviews.end())
+            return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization, "Native group has not been accepted",
+                                 std::string(requested));
+        ContentLaunchPlan next = current;
+        next._nativeMod = requested;
+        next._installedReview = review->second;
+        next._mountedMods.clear();
+        for (const auto &id : review->second.group.proposedOrder) {
+            const auto &catalog = review->second.group.catalog;
+            const auto mod =
+                std::find_if(catalog.begin(), catalog.end(), [&](const auto &entry) { return entry.id == id; });
+            if (mod == catalog.end())
+                return reviewFailure(failure, ReviewFailureCode::kChangedEvidence, "Missing frozen mounted entry", id);
+            next._mountedMods.push_back(*mod);
+        }
+        out = std::move(next);
+        return Error::success();
+    }
+    if (current.installedReview()) {
+        if (!requested.empty())
+            return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
+                                 "Registered native alternative is not authorized", std::string(requested));
+        out = current;
+        return Error::success();
+    }
     ContentProfile profile;
     for (const auto &mod : current.enabledMods())
         profile.enabledMods.push_back(mod.id);
     for (const auto &item : current.officialContent())
         profile.officialContent.push_back(item.id);
     profile.nativeMod = requested;
-    return resolveContent(profile, current.officialContent(), current.enabledMods(), current.baseRelease(),
-                          current.engine(), current.game(), out);
+    if (Error e = resolveContent(profile, current.officialContent(), current.enabledMods(), current.baseRelease(),
+                                 current.engine(), current.game(), out))
+        return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization, e.message, std::string(requested));
+    return Error::success();
 }
 
 } // namespace reluva

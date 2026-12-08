@@ -82,6 +82,57 @@ void testMount(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::is_regular_file(patchDir / "asset"));
 }
 
+void testRegisteredMount(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto overlay = tmp / "overlay";
+    const auto native = tmp / "native";
+    const auto disabled = tmp / "disabled";
+    for (const auto &folder : {base, overlay, native, disabled})
+        std::filesystem::create_directories(folder);
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(overlay / "asset") << "overlay";
+    std::ofstream(native / "native-only") << "native";
+    std::ofstream(disabled / "disabled-only") << "disabled";
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string overlayId;
+    std::string nativeId;
+    std::string disabledId;
+    CHECK(!registry.registerFolder("game", overlay, "", overlayId));
+    CHECK(!registry.registerFolder("game", native, "", nativeId));
+    CHECK(!registry.registerFolder("game", disabled, "", disabledId));
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    for (auto &row : rows)
+        if (row.record.id == nativeId)
+            row.observed.kind = ContentKind::kNativeMod;
+    EffectiveGameCompatibility effective{
+        "test", "game", {"release", "standard", "en", {}}, {}, {"target", "profile", "revision", "session"}};
+    OfficialReleaseGraph graph;
+    graph.releases = {effective.release};
+    OfficialInstallationEvidence evidence{"release", "installation", {}};
+    OfficialConfigurationProposal official;
+    CHECK(!proposeOfficialConfiguration(graph, evidence, "release", official));
+    ContentProfile profile{{overlayId, nativeId}, {}, {}};
+    InstalledNativeCandidates candidates;
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, rows, profile, candidates));
+    CHECK(candidates.reviews.size() == 2);
+    ContentLaunchPlan plan;
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, rows, profile, candidates.reviews, plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    CHECK(stack.source("asset") == "mod:" + overlayId);
+    CHECK(stack.source("native-only").empty());
+    CHECK(stack.source("disabled-only").empty());
+    CHECK(!selectNativeContent(plan, nativeId, plan));
+    CHECK(mountLooseContent(plan, openBase(base), stack));
+    CHECK(stack.source("asset") == "mod:" + overlayId);
+    CHECK(stack.source("native-only").empty());
+    CHECK(!selectNativeContent(plan, "", plan));
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    CHECK(stack.source("disabled-only").empty());
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -154,6 +205,7 @@ void testPreparation(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("common.unit.content_mount",
                                         {
                                             {"resolved loose content", testMount},
+                                            {"registered mount authorization", testRegisteredMount},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });

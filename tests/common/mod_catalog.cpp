@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/mod_catalog.h"
+#include "common/content_profile.h"
 #include "common/content_mount.h"
 #include "common/content_path_checks.h"
 #include "tests/support/test.h"
@@ -145,6 +146,487 @@ void testDiscoveryBudget(const std::filesystem::path &tmp) {
     CHECK(mods == previous);
 }
 
+void testVersionMatching(const std::filesystem::path &) {
+    using Op = ModVersionOperator;
+    using Match = ModVersionMatch;
+    CHECK(matchModVersion("release-beta", Op::kExact, "release-beta") == Match::kMatch);
+    CHECK(matchModVersion("Release-beta", Op::kExact, "release-beta") == Match::kMismatch);
+    CHECK(matchModVersion("", Op::kExact, "1") == Match::kUnknown);
+    CHECK(matchModVersion("1.10", Op::kGreater, "1.2") == Match::kMatch);
+    CHECK(matchModVersion("1.02.0", Op::kAtMost, "1.2") == Match::kMatch);
+    CHECK(matchModVersion("1.2", Op::kGreater, "1.2.0") == Match::kMismatch);
+    CHECK(matchModVersion("999999999999999999999999", Op::kGreater, "18446744073709551615") == Match::kMatch);
+    CHECK(matchModVersion("beta", Op::kAtLeast, "1") == Match::kUnknown);
+    CHECK(matchModVersion("1.", Op::kAtLeast, "1") == Match::kUnknown);
+    CHECK(matchModVersion("1", Op::kLess, "1..2") == Match::kInvalidConstraint);
+    CHECK(matchModVersion("1", Op::kExact, "") == Match::kInvalidConstraint);
+    CHECK(matchModVersion("1", Op::kLess, "2") == Match::kMatch);
+    CHECK(matchModVersion("2", Op::kAtLeast, "3") == Match::kMismatch);
+}
+
+void testRegisteredOrder(const std::filesystem::path &tmp) {
+    const auto base = tmp / "Base";
+    const auto copy = tmp / "Copy";
+    const auto patch = tmp / "Patch";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(copy);
+    std::filesystem::create_directories(patch);
+    std::ofstream(base / "reluva.mod.ini") << "[mod]\nschema=1\nid=base\n";
+    std::ofstream(copy / "reluva.mod.ini") << "[mod]\nschema=1\nid=base\n";
+    std::ofstream(patch / "reluva.mod.ini") << "[mod]\nschema=1\nid=patch\n[dependencies]\nrequired=base\n";
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string baseId;
+    std::string copyId;
+    std::string patchId;
+    CHECK(!registry.registerFolder("game", base, "base", baseId));
+    CHECK(!registry.registerFolder("game", copy, "base", copyId));
+    CHECK(!registry.registerFolder("game", patch, "patch", patchId));
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    std::vector<ModInfo> catalog;
+    std::vector<std::string> order;
+    CHECK(!suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
+    CHECK((order == std::vector<std::string>{copyId, patchId}));
+    CHECK(!validateMods(catalog, order, "test", "game"));
+    for (auto &row : rows)
+        if (row.record.id == copyId)
+            row.observed.version = "2.1";
+    std::vector<ModVersionDiagnostic> versions;
+    const std::vector<ModVersionRequirement> requirements{
+        {patchId, "base", ModVersionOperator::kAtLeast, "2"},
+        {patchId, "base", ModVersionOperator::kLess, "2"},
+    };
+    CHECK(!inspectRegisteredModVersions(rows, {patchId, copyId}, "game", requirements, versions));
+    CHECK(versions.size() == 2);
+    if (versions.size() == 2) {
+        CHECK(versions[0].installedId == copyId);
+        CHECK(versions[0].match == ModVersionMatch::kMatch);
+        CHECK(versions[1].match == ModVersionMatch::kMismatch);
+    }
+    CHECK(inspectRegisteredModVersions(rows, {patchId}, "game", requirements, versions));
+    CHECK(inspectRegisteredModVersions(rows, {patchId, copyId}, "game",
+                                       {{copyId, "base", ModVersionOperator::kExact, "2"}}, versions));
+    CHECK(versions.size() == 2);
+    CHECK(validateMods(catalog, {patchId, copyId}, "test", "game"));
+    const auto previous = catalog;
+    const auto previousOrder = order;
+    CHECK(suggestRegisteredModOrder(rows, {patchId}, "game", catalog, order));
+    CHECK(suggestRegisteredModOrder(rows, {baseId, copyId, patchId}, "game", catalog, order));
+    for (auto &row : rows)
+        if (row.record.id == copyId)
+            row.observed.required = {"patch"};
+    CHECK(suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
+    for (auto &row : rows)
+        if (row.record.id == copyId) {
+            row.observed.required.clear();
+            row.observed.conflicts = {"patch"};
+        }
+    CHECK(suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
+    CHECK(catalog == previous);
+    CHECK(order == previousOrder);
+    CHECK(!suggestRegisteredModOrder(rows, {}, "game", catalog, order));
+    CHECK(catalog.empty());
+    CHECK(order.empty());
+    std::ofstream(patch / "reluva.mod.ini")
+        << "[mod]\nschema=1\nid=patch\n[dependencies]\noptional=base\n[ordering]\nafter=base\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    CHECK(!suggestRegisteredModOrder(rows, {patchId}, "game", catalog, order));
+    CHECK((order == std::vector<std::string>{patchId}));
+    CHECK(!suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
+    CHECK((order == std::vector<std::string>{copyId, patchId}));
+    std::ofstream(patch / "reluva.mod.ini") << "[mod]\nschema=1\nid=patch\n[ordering]\nbefore=base\nafter=base\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    CHECK(suggestRegisteredModOrder(rows, {patchId, copyId}, "game", catalog, order));
+    CHECK((order == std::vector<std::string>{copyId, patchId}));
+    std::ofstream(patch / "reluva.mod.ini")
+        << "[mod]\nschema=1\nid=patch\n[dependencies]\nrequired=base\n[versions]\nbase=>=2\n[conflicts]\nsoft=base\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    RegisteredModAdvice advice;
+    CHECK(!inspectRegisteredModAdvice(rows, {patchId, copyId}, "game", advice));
+    CHECK(advice.versions.size() == 1);
+    CHECK(advice.softConflicts.size() == 1);
+    if (advice.versions.size() == 1)
+        CHECK(advice.versions.front().match == ModVersionMatch::kUnknown);
+    CHECK(inspectRegisteredModAdvice(rows, {patchId}, "game", advice));
+    CHECK(advice.versions.size() == 1);
+    CHECK(advice.softConflicts.size() == 1);
+    const auto proposal = resolveRegisteredModGroup(rows, {patchId, copyId}, "test", "game");
+    CHECK(proposal.state == RegisteredResolutionState::kReviewRequired);
+    CHECK(proposal.orderChanged);
+    CHECK((proposal.order == std::vector<std::string>{copyId, patchId}));
+    CHECK(proposal.advice.versions.size() == 1);
+    CHECK(proposal.advice.softConflicts.size() == 1);
+    EffectiveGameCompatibility effective{
+        "test", "game", {"release", "standard", "en", {}}, {}, {"target", "profile", "revision", "session"}};
+    RegisteredGroupReview review;
+    CHECK(!prepareRegisteredGroupReview(effective, rows, {patchId, copyId}, review));
+    CHECK(!acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {copyId, patchId}, review));
+    ReviewFailure failure;
+    CHECK(acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {patchId, copyId}, review, &failure));
+    CHECK(failure.code == ReviewFailureCode::kOrderNotAccepted);
+    auto altered = review;
+    altered.advice.versions.clear();
+    CHECK(acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {copyId, patchId}, altered, &failure));
+    CHECK(failure.code == ReviewFailureCode::kChangedEvidence);
+    auto changedRows = rows;
+    for (auto &row : changedRows)
+        if (row.record.id == copyId)
+            ++row.folderObject;
+    CHECK(acceptRegisteredGroupReview(effective, changedRows, {patchId, copyId}, {copyId, patchId}, review));
+    OfficialReleaseGraph graph;
+    graph.releases = {effective.release};
+    OfficialInstallationEvidence evidence{"release", "installation", {}};
+    OfficialConfigurationProposal official;
+    CHECK(!proposeOfficialConfiguration(graph, evidence, "release", official));
+    InstalledGroupReview installed;
+    CHECK(!prepareInstalledGroupReview(graph, evidence, official, effective, rows, {patchId, copyId}, installed));
+    ContentProfile profile;
+    profile.enabledMods = {copyId, patchId};
+    CHECK(installed.hasWarnings());
+    CHECK(!installed.warningsAccepted());
+    CHECK(acceptInstalledGroupReview(graph, evidence, effective, rows, profile, installed, &failure));
+    CHECK(failure.code == ReviewFailureCode::kWarningsNotAccepted);
+    installed.acceptWarnings();
+    CHECK(installed.warningsAccepted());
+    CHECK(!acceptInstalledGroupReview(graph, evidence, effective, rows, profile, installed));
+    auto otherScope = effective;
+    otherScope.scope.targetId = "another-target";
+    CHECK(acceptInstalledGroupReview(graph, evidence, otherScope, rows, profile, installed, &failure));
+    CHECK(failure.code == ReviewFailureCode::kChangedEvidence);
+    otherScope = effective;
+    otherScope.scope.profileId = "another-profile";
+    CHECK(acceptInstalledGroupReview(graph, evidence, otherScope, rows, profile, installed));
+    otherScope = effective;
+    otherScope.scope.profileRevision = "another-revision";
+    CHECK(acceptInstalledGroupReview(graph, evidence, otherScope, rows, profile, installed));
+    otherScope = effective;
+    otherScope.scope.sessionToken = "another-session";
+    CHECK(acceptInstalledGroupReview(graph, evidence, otherScope, rows, profile, installed));
+    otherScope.scope = {};
+    CHECK(acceptInstalledGroupReview(graph, evidence, otherScope, rows, profile, installed, &failure));
+    CHECK(failure.code == ReviewFailureCode::kInvalidScope);
+    auto editedReview = installed;
+    editedReview.group.effective.scope.sessionToken = "another-session";
+    CHECK(!editedReview.warningsAccepted());
+    InstalledNativeCandidates candidates;
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, rows, profile, candidates));
+    CHECK(candidates.reviews.count("") == 1);
+    CHECK(candidates.failures.empty());
+    auto nativeRows = rows;
+    for (auto &row : nativeRows)
+        if (row.record.id == copyId)
+            row.observed.kind = ContentKind::kNativeMod;
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, nativeRows, profile, candidates));
+    CHECK(candidates.failures.count("") == 1);
+    CHECK(candidates.failureEvidence.count("") == 1);
+    if (candidates.failureEvidence.count("")) {
+        CHECK(candidates.failureEvidence.at("").code == ReviewFailureCode::kRegisteredGroup);
+        CHECK(candidates.failureEvidence.at("").group.code == RegisteredFailureCode::kMissingRequiredPackage);
+    }
+    CHECK(candidates.reviews.count(copyId) == 1);
+    CHECK(candidates.reviews.count("") == 0);
+    auto nativeProfile = profile;
+    nativeProfile.nativeMod = copyId;
+    ContentLaunchPlan nativeLaunch;
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, candidates.reviews,
+                                        nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kWarningsNotAccepted);
+    CHECK(!nativeLaunch.valid());
+    candidates.reviews.at(copyId).acceptWarnings();
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, candidates.reviews,
+                                         nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    otherScope = effective;
+    otherScope.scope.sessionToken = "new-session";
+    CHECK(resolveInstalledNativeContent(graph, evidence, otherScope, nativeRows, nativeProfile, candidates.reviews,
+                                        nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kChangedEvidence);
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    CHECK(nativeLaunch.allowsNative(copyId));
+    CHECK(!nativeLaunch.allowsNative(""));
+    CHECK(selectNativeContent(nativeLaunch, "", nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kRegisteredGroup);
+    CHECK(failure.group.code == RegisteredFailureCode::kMissingRequiredPackage);
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    CHECK(!selectNativeContent(nativeLaunch, copyId, nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kNone);
+    CHECK(nativeLaunch.mountedMods().size() == 2);
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, {}, nativeLaunch,
+                                        &failure));
+    CHECK(failure.code == ReviewFailureCode::kNativeAuthorization);
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    // Independent native alternatives with no shared overlay dependency.
+    auto alternatives = nativeRows;
+    for (auto &row : alternatives) {
+        if (row.record.id == patchId) {
+            row.observed.kind = ContentKind::kNativeMod;
+            row.observed.required.clear();
+            row.observed.versions.clear();
+        }
+    }
+    nativeProfile.nativeMod = copyId;
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, alternatives, nativeProfile,
+                                            candidates));
+    CHECK(candidates.reviews.size() == 3);
+    for (auto &[id, candidate] : candidates.reviews)
+        candidate.acceptWarnings();
+    CHECK(candidates.failures.empty());
+    CHECK(!candidates.reviews.at("").hasWarnings());
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, candidates.reviews,
+                                         nativeLaunch));
+    CHECK(nativeLaunch.availableNativeMods().size() == 2);
+    const auto enabledInventory = nativeLaunch.enabledMods();
+    const auto nativeInventory = nativeLaunch.availableNativeMods();
+    ContentLaunchPlan rejected;
+    CHECK(resolveContent(nativeProfile, {}, nativeInventory, "release", "test", "game", rejected));
+    CHECK(!rejected.valid());
+    CHECK(!selectNativeContent(nativeLaunch, patchId, nativeLaunch));
+    CHECK(nativeLaunch.enabledMods() == enabledInventory);
+    CHECK(nativeLaunch.availableNativeMods() == nativeInventory);
+    CHECK(nativeLaunch.nativeMod() == patchId);
+    CHECK(nativeLaunch.mountedMods().size() == 1);
+    CHECK(!selectNativeContent(nativeLaunch, "", nativeLaunch));
+    CHECK(nativeLaunch.mountedMods().empty());
+    CHECK(!selectNativeContent(nativeLaunch, copyId, nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    auto hardAlternative = alternatives;
+    for (auto &row : hardAlternative)
+        if (row.record.id == patchId)
+            row.observed.capabilities = {"unsupported"};
+    InstalledNativeCandidates isolated;
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, hardAlternative, nativeProfile,
+                                            isolated));
+    CHECK(isolated.reviews.size() == 2);
+    CHECK(isolated.failureEvidence.at(patchId).code == ReviewFailureCode::kHardCompatibility);
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, hardAlternative, nativeProfile, candidates.reviews,
+                                        nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kHardCompatibility);
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    CHECK(nativeLaunch.availableNativeMods() == nativeInventory);
+    ContentLaunchPlan isolatedLaunch;
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, hardAlternative, nativeProfile, isolated.reviews,
+                                         isolatedLaunch));
+    CHECK(isolatedLaunch.allowsNative(copyId));
+    CHECK(!isolatedLaunch.allowsNative(patchId));
+    CHECK(selectNativeContent(isolatedLaunch, patchId, isolatedLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kHardCompatibility);
+    CHECK(isolatedLaunch.nativeMod() == copyId);
+    CHECK(!selectNativeContent(isolatedLaunch, "", isolatedLaunch));
+    CHECK(isolatedLaunch.mountedMods().empty());
+    auto conflictingRows = nativeRows;
+    for (auto &row : conflictingRows)
+        if (row.record.id == patchId)
+            row.observed.conflicts = {"base"};
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, conflictingRows, nativeProfile,
+                                            isolated));
+    CHECK(isolated.reviews.empty());
+    CHECK(isolated.failureEvidence.at(copyId).group.code == RegisteredFailureCode::kHardConflict);
+    CHECK(isolated.failureEvidence.at("").group.code == RegisteredFailureCode::kMissingRequiredPackage);
+    auto swapped = candidates.reviews;
+    std::swap(swapped.at(copyId), swapped.at(patchId));
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, swapped, nativeLaunch,
+                                        &failure));
+    CHECK(failure.code == ReviewFailureCode::kChangedEvidence);
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    CHECK(nativeLaunch.mountedMods().size() == 1);
+    auto duplicateRows = alternatives;
+    duplicateRows.push_back(duplicateRows.front());
+    CHECK(prepareInstalledNativeCandidates(graph, evidence, official, effective, duplicateRows, nativeProfile, isolated,
+                                           &failure));
+    CHECK(failure.code == ReviewFailureCode::kInvalidInventory);
+    CHECK(isolated.reviews.empty());
+    CHECK(isolated.failureEvidence.at(copyId).group.code == RegisteredFailureCode::kHardConflict);
+    auto tooMany = alternatives;
+    auto largeProfile = nativeProfile;
+    for (int i = 0; i < 257; ++i) {
+        auto row = alternatives.front();
+        row.record.id = "candidate-" + std::to_string(i);
+        row.observed.kind = ContentKind::kNativeMod;
+        largeProfile.enabledMods.push_back(row.record.id);
+        tooMany.push_back(std::move(row));
+    }
+    CHECK(prepareInstalledNativeCandidates(graph, evidence, official, effective, tooMany, largeProfile, isolated,
+                                           &failure));
+    CHECK(failure.code == ReviewFailureCode::kBudget);
+    CHECK(isolated.reviews.empty());
+    CHECK(isolated.failureEvidence.at(copyId).group.code == RegisteredFailureCode::kHardConflict);
+    CHECK(!selectNativeContent(nativeLaunch, patchId, nativeLaunch));
+    CHECK(nativeLaunch.mountedMods().size() == 1);
+    CHECK(nativeLaunch.nativeMod() == patchId);
+    CHECK(!selectNativeContent(nativeLaunch, copyId, nativeLaunch));
+    auto partial = candidates.reviews;
+    partial.erase(patchId);
+    CHECK(
+        !resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, partial, nativeLaunch));
+    CHECK(!nativeLaunch.allowsNative(patchId));
+    CHECK(selectNativeContent(nativeLaunch, patchId, nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kNativeAuthorization);
+    CHECK(failure.localId == patchId);
+    auto disabled = nativeProfile;
+    disabled.enabledMods = {copyId};
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, alternatives, disabled, candidates.reviews,
+                                        nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, alternatives, disabled, candidates));
+    for (auto &[id, candidate] : candidates.reviews)
+        candidate.acceptWarnings();
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, alternatives, disabled, candidates.reviews,
+                                         nativeLaunch));
+    CHECK(nativeLaunch.enabledMods().size() == 1);
+    CHECK(!nativeLaunch.allowsNative(patchId));
+    CHECK(selectNativeContent(nativeLaunch, patchId, nativeLaunch));
+    auto changedAlternative = alternatives;
+    for (auto &row : changedAlternative)
+        if (row.record.id == copyId)
+            ++row.folderObject;
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, changedAlternative, disabled, candidates.reviews,
+                                        nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    ContentLaunchPlan launch;
+    CHECK(!resolveInstalledContent(graph, evidence, effective, rows, profile, installed, launch));
+    CHECK(launch.valid());
+    CHECK(launch.mountedMods().size() == 2);
+    CHECK(launch.enabledMods().size() == 2);
+    if (launch.enabledMods().size() == 2 && launch.mountedMods().size() == 2) {
+        CHECK(launch.enabledMods()[0].id == patchId);
+        CHECK(launch.mountedMods()[0].id == copyId);
+        CHECK(launch.enabledMods()[0].required == std::vector<std::string>{"base"});
+        CHECK(launch.mountedMods()[1].required == std::vector<std::string>{copyId});
+    }
+    CHECK(launch.availableNativeMods().empty());
+    ContentLaunchPlan unified;
+    auto reviewedProfile = profile;
+    reviewedProfile.enabledMods = installed.group.requestedOrder;
+    CHECK(
+        !resolveInstalledNativeContent(graph, evidence, effective, rows, reviewedProfile, {{"", installed}}, unified));
+    CHECK(unified.mountedMods() == launch.mountedMods());
+    CHECK(unified.enabledMods() == launch.enabledMods());
+    CHECK(unified.allowsNative("") == launch.allowsNative(""));
+    CHECK(launch.installedReview() != nullptr);
+    if (launch.installedReview())
+        CHECK(launch.installedReview()->group == installed.group);
+    ContentLaunchPlan legacy;
+    CHECK(resolveContent(profile, {}, installed.group.catalog, "release", "test", "game", legacy));
+    CHECK(!legacy.valid());
+    // Copies of raw observation, inventory and mounted metadata remain restricted.
+    ContentProfile single;
+    single.enabledMods = {copyId};
+    for (const auto &row : rows)
+        if (row.record.id == copyId) {
+            CHECK(row.observed.requiresRegisteredAuthorization());
+            CHECK(resolveContent(single, {}, {row.observed}, "release", "test", "game", legacy));
+        }
+    CHECK(resolveContent(profile, {}, launch.enabledMods(), "release", "test", "game", legacy));
+    CHECK(resolveContent(profile, {}, launch.mountedMods(), "release", "test", "game", legacy));
+    CHECK(resolveContent({}, {}, launch.enabledMods(), "release", "test", "game", legacy));
+    CHECK(!legacy.valid());
+    ContentLaunchPlan same;
+    CHECK(!selectNativeContent(launch, "", same));
+    CHECK(same.installedReview() != nullptr);
+    CHECK(same.mountedMods() == launch.mountedMods());
+    CHECK(selectNativeContent(launch, patchId, same));
+    CHECK(same.mountedMods() == launch.mountedMods());
+    const auto frozen = launch.mountedMods();
+    auto stale = evidence;
+    stale.installationToken = "changed";
+    CHECK(acceptInstalledGroupReview(graph, stale, effective, rows, profile, installed, &failure));
+    CHECK(failure.code == ReviewFailureCode::kOfficialConfiguration);
+    CHECK(resolveInstalledContent(graph, stale, effective, rows, profile, installed, launch));
+    CHECK(launch.mountedMods() == frozen);
+    profile.enabledMods = {patchId, copyId};
+    CHECK(resolveInstalledContent(graph, evidence, effective, rows, profile, installed, launch));
+    CHECK(launch.mountedMods() == frozen);
+    CHECK(acceptInstalledGroupReview(graph, evidence, effective, rows, profile, installed));
+    const auto blocked = resolveRegisteredModGroup(rows, {patchId}, "test", "game");
+    CHECK(blocked.state == RegisteredResolutionState::kBlocked);
+    CHECK(!blocked.diagnostic.empty());
+    CHECK(blocked.catalog.empty());
+    CHECK(blocked.order.empty());
+    const auto ready = resolveRegisteredModGroup(rows, {copyId}, "test", "game");
+    CHECK(ready.state == RegisteredResolutionState::kReady);
+    CHECK(!ready.orderChanged);
+    CHECK((ready.order == std::vector<std::string>{copyId}));
+}
+
+void testRegisteredFailures(const std::filesystem::path &tmp) {
+    const auto provider = tmp / "Provider";
+    const auto alternate = tmp / "Alternate";
+    const auto dependent = tmp / "Dependent";
+    std::filesystem::create_directories(provider);
+    std::filesystem::create_directories(alternate);
+    std::filesystem::create_directories(dependent);
+    for (const auto &folder : {provider, alternate})
+        std::ofstream(folder / "reluva.mod.ini") << "[mod]\nschema=1\nid=provider\n";
+    std::ofstream(dependent / "reluva.mod.ini") << "[mod]\nschema=1\nid=dependent\n[dependencies]\nrequired=provider\n";
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string providerId;
+    std::string alternateId;
+    std::string dependentId;
+    CHECK(!registry.registerFolder("game", provider, "provider", providerId));
+    CHECK(!registry.registerFolder("game", alternate, "provider", alternateId));
+    CHECK(!registry.registerFolder("game", dependent, "dependent", dependentId));
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    const std::vector<std::string> selected{dependentId, providerId};
+    const auto checkFailure = [&](const std::vector<RegisteredModObservation> &input,
+                                  const std::vector<std::string> &ids, const RegisteredFailure &expected) {
+        const auto result = resolveRegisteredModGroup(input, ids, "test", "game");
+        CHECK(result.state == RegisteredResolutionState::kBlocked);
+        CHECK(result.failure == expected);
+        CHECK(!result.diagnostic.empty());
+        CHECK(result.order.empty() && result.catalog.empty());
+    };
+    checkFailure(rows, {"missing"}, {RegisteredFailureCode::kMissingCopy, "missing", {}, {}});
+    checkFailure(rows, {providerId, providerId}, {RegisteredFailureCode::kInvalidSelection, {}, {}, {}});
+    checkFailure(rows, {providerId, alternateId},
+                 {RegisteredFailureCode::kAmbiguousPackage, alternateId, "provider", providerId});
+    checkFailure(rows, {dependentId}, {RegisteredFailureCode::kMissingRequiredPackage, dependentId, "provider", {}});
+    auto alteredRows = rows;
+    for (auto &row : alteredRows)
+        if (row.record.id == providerId)
+            row.metadataUsable = false;
+    checkFailure(alteredRows, selected, {RegisteredFailureCode::kUnusableCopy, providerId, "provider", {}});
+    alteredRows = rows;
+    for (auto &row : alteredRows)
+        if (row.record.id == providerId)
+            row.observed.required = {"dependent"};
+    checkFailure(alteredRows, selected, {RegisteredFailureCode::kDependencyCycle, {}, {}, {}});
+    alteredRows = rows;
+    for (auto &row : alteredRows)
+        if (row.record.id == dependentId)
+            row.observed.conflicts = {"provider"};
+    checkFailure(alteredRows, selected, {RegisteredFailureCode::kHardConflict, dependentId, "provider", providerId});
+    alteredRows = rows;
+    for (auto &row : alteredRows)
+        if (row.record.id == dependentId)
+            row.observed.versions = {{"provider", ModVersionOperator::kAtLeast, "invalid"}};
+    checkFailure(alteredRows, selected,
+                 {RegisteredFailureCode::kInvalidVersionConstraint, dependentId, "provider", providerId});
+    alteredRows = rows;
+    for (auto &row : alteredRows)
+        if (row.record.id == dependentId)
+            row.observed.engine = "other";
+    checkFailure(alteredRows, selected, {RegisteredFailureCode::kIncompatibleGame, dependentId, {}, {}});
+    alteredRows = rows;
+    if (rows.empty())
+        return;
+    alteredRows.push_back(rows.front());
+    checkFailure(alteredRows, selected, {RegisteredFailureCode::kInvalidInventory, {}, {}, {}});
+    const auto valid = resolveRegisteredModGroup(rows, selected, "test", "game");
+    CHECK(valid.state == RegisteredResolutionState::kReviewRequired);
+    CHECK(valid.failure.code == RegisteredFailureCode::kNone);
+    std::vector<ModInfo> catalog = valid.catalog;
+    std::vector<std::string> order = valid.order;
+    RegisteredFailure failure;
+    CHECK(suggestRegisteredModOrder(rows, {dependentId}, "game", catalog, order, &failure));
+    CHECK(failure.code == RegisteredFailureCode::kMissingRequiredPackage);
+    CHECK(catalog == valid.catalog && order == valid.order);
+    CHECK(!suggestRegisteredModOrder(rows, selected, "game", catalog, order, &failure));
+    CHECK(failure.code == RegisteredFailureCode::kNone);
+}
+
 void testRegisteredDiscovery(const std::filesystem::path &tmp) {
     const auto first = tmp / "First";
     const auto second = tmp / "Second";
@@ -191,6 +673,19 @@ void testRegisteredDiscovery(const std::filesystem::path &tmp) {
         }
     }
     CHECK(registry.records() == before);
+    std::vector<RegisteredModObservation> chosen;
+    CHECK(!selectRegisteredModCopies(rows, {secondId}, "game", chosen));
+    CHECK(chosen.size() == 1);
+    if (chosen.size() == 1)
+        CHECK(chosen.front().record.id == secondId);
+    const auto chosenBefore = chosen;
+    CHECK(selectRegisteredModCopies(rows, {firstId, secondId}, "game", chosen));
+    CHECK(selectRegisteredModCopies(rows, {missingId}, "game", chosen));
+    CHECK(selectRegisteredModCopies(rows, {secondId, secondId}, "game", chosen));
+    CHECK(selectRegisteredModCopies(rows, {secondId}, "other", chosen));
+    CHECK(chosen == chosenBefore);
+    CHECK(!selectRegisteredModCopies(rows, {}, "game", chosen));
+    CHECK(chosen.empty());
     std::vector<RegisteredModObservation> gameRows;
     CHECK(!registeredModsForGame(rows, "game", gameRows));
     CHECK(gameRows == rows);
@@ -474,6 +969,9 @@ static const reluva::test::Suite kSuite("common.unit.mod_catalog",
                                             {"bounded discovery depth", testDiscoveryDepth},
                                             {"aggregate discovery budget", testDiscoveryBudget},
                                             {"registered discovery", testRegisteredDiscovery},
+                                            {"registered package order", testRegisteredOrder},
+                                            {"registered resolution failures", testRegisteredFailures},
+                                            {"version matching", testVersionMatching},
                                             {"registered metadata refresh", testRegisteredRefresh},
                                             {"registered storage protection", testRegisteredStorage},
                                             {"native classification", testNativeClassification},

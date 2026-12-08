@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -300,6 +301,255 @@ struct OfficialContent {
     bool operator==(const OfficialContent &) const = default;
 };
 
+/** Trusted release identity; metadata does not prove installed bytes. */
+struct OfficialRelease {
+    std::string id;
+    std::string edition;
+    std::string language;
+    std::vector<std::string> components;
+    bool operator==(const OfficialRelease &) const = default;
+};
+
+struct OfficialReleaseGraph {
+    std::vector<OfficialRelease> releases;
+    std::vector<OfficialContent> transitions;
+};
+
+/** Validate a directed acyclic graph supplied by a trusted adapter. */
+Error validateOfficialReleaseGraph(const OfficialReleaseGraph &graph);
+
+/** Find reachable releases from an explicitly verified base identity.
+ * Results are sorted by release ID; no downgrade edges are inferred.
+ * On failure, output is unchanged.
+ */
+Error reachableOfficialReleases(const OfficialReleaseGraph &graph, std::string_view base,
+                                std::vector<std::string> &out);
+
+/** Reconstruct one official configuration from adapter-verified available layer IDs.
+ * Prefer fewer transitions, then lexicographic layer order. No inferred edges.
+ * A bounded search failure leaves output unchanged. Not launch authorization.
+ */
+Error reconstructOfficialRelease(const OfficialReleaseGraph &graph, std::string_view base, std::string_view target,
+                                 const std::vector<std::string> &available, std::vector<OfficialContent> &out);
+
+/** A reconstructable configuration, not a launch authorization. */
+struct OfficialReleaseConfiguration {
+    OfficialRelease release;
+    std::vector<OfficialContent> layers;
+    bool operator==(const OfficialReleaseConfiguration &) const = default;
+};
+
+/** Enumerate only configurations reconstructable using the supplied available
+ * layers. One deterministic proposal per release; errors preserve output.
+ */
+Error enumerateOfficialConfigurations(const OfficialReleaseGraph &graph, std::string_view base,
+                                      const std::vector<std::string> &available,
+                                      std::vector<OfficialReleaseConfiguration> &out);
+
+/** Adapter-observed installation evidence. Tokens are opaque equality evidence,
+ * not cryptographic verification performed by the common resolver.
+ */
+struct OfficialInstallationEvidence {
+    std::string baseRelease;
+    std::string installationToken;
+    std::map<std::string, std::string> layerTokens;
+    bool operator==(const OfficialInstallationEvidence &) const = default;
+};
+
+struct OfficialConfigurationProposal {
+    OfficialInstallationEvidence evidence;
+    OfficialReleaseConfiguration configuration;
+    bool operator==(const OfficialConfigurationProposal &) const = default;
+};
+
+/** Build a proposal from current trusted adapter evidence. */
+Error proposeOfficialConfiguration(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &evidence,
+                                   std::string_view target, OfficialConfigurationProposal &out);
+
+/** Recheck exact evidence and reconstructed metadata before using a proposal.
+ * Does not grant launch authority; caller excludes concurrent installation changes.
+ */
+Error recheckOfficialConfiguration(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                   const OfficialConfigurationProposal &proposal);
+
+/** Revalidate an explicit ordered official choice against current adapter evidence.
+ * Does not substitute a preferred path or change the caller's profile.
+ */
+Error validateOfficialConfigurationChoice(const OfficialReleaseGraph &graph,
+                                          const OfficialInstallationEvidence &current,
+                                          const OfficialConfigurationProposal &proposal, const ContentProfile &profile);
+
+/** Adapter-owned identity for a single launch session, not persisted consent.
+ * The adapter supplies a fresh session token and a revision covering the
+ * target's reviewed choices, including temporary profiles.
+ */
+struct ContentReviewScope {
+    std::string targetId;
+    std::string profileId;
+    std::string profileRevision;
+    std::string sessionToken;
+    bool operator==(const ContentReviewScope &) const = default;
+};
+
+/** Effective game metadata supplied by a trusted adapter. */
+struct EffectiveGameCompatibility {
+    std::string engine;
+    std::string game;
+    OfficialRelease release;
+    std::vector<std::string> capabilities;
+    ContentReviewScope scope{};
+    bool operator==(const EffectiveGameCompatibility &) const = default;
+};
+
+struct ContentCompatibilityRequirements {
+    std::string engine;
+    std::string game;
+    std::vector<std::string> releases;
+    std::vector<std::string> editions;
+    std::vector<std::string> languages;
+    std::vector<std::string> components;
+    std::vector<std::string> capabilities;
+};
+
+enum class CompatibilityDimension { kEngine, kGame, kRelease, kEdition, kLanguage, kComponent, kCapability };
+
+struct ContentCompatibilityDiagnostic {
+    CompatibilityDimension dimension;
+    std::vector<std::string> expected;
+    std::string observed;
+    bool operator==(const ContentCompatibilityDiagnostic &) const = default;
+};
+
+/** Evaluate exact alternatives for identities and all required components and
+ * capabilities. Missing evidence never satisfies a nonempty requirement.
+ * Diagnostics are descriptive, not override or launch authorization.
+ */
+Error inspectContentCompatibility(const EffectiveGameCompatibility &effective,
+                                  const ContentCompatibilityRequirements &requirements,
+                                  std::vector<ContentCompatibilityDiagnostic> &out);
+
+/** Inspect the declared requirements of a community mod. */
+Error inspectModCompatibility(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                              std::vector<ContentCompatibilityDiagnostic> &out);
+
+/** Engine, game and capability mismatches cannot be overridden. */
+enum class CompatibilitySeverity { kWarning, kBlocked };
+CompatibilitySeverity compatibilitySeverity(CompatibilityDimension dimension);
+
+/** Exact review scope for one selected local mod and effective game. */
+struct ModCompatibilityReview {
+    EffectiveGameCompatibility effective;
+    ModInfo mod;
+    std::vector<ContentCompatibilityDiagnostic> diagnostics;
+    bool operator==(const ModCompatibilityReview &) const = default;
+};
+
+Error prepareModCompatibilityReview(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                                    ModCompatibilityReview &out);
+
+/** Accept only an exact current review with no hard failures.
+ * This is a compatibility decision, not a launch authorization.
+ */
+Error acceptModCompatibilityReview(const EffectiveGameCompatibility &effective, const ModInfo &mod,
+                                   const ModCompatibilityReview &accepted);
+
+/** Exact review of one simultaneously mounted registered group. */
+struct RegisteredGroupReview {
+    EffectiveGameCompatibility effective;
+    std::vector<RegisteredModObservation> selectedEvidence;
+    std::vector<std::string> requestedOrder;
+    std::vector<std::string> proposedOrder;
+    std::vector<ModInfo> catalog;
+    RegisteredModAdvice advice;
+    std::vector<ModCompatibilityReview> compatibility;
+    bool operator==(const RegisteredGroupReview &) const = default;
+};
+
+/** Reasons for refusal of an installed or registered review. */
+enum class ReviewFailureCode {
+    kNone,
+    kInvalidCompatibility,
+    kRegisteredGroup,
+    kChangedEvidence,
+    kOrderNotAccepted,
+    kWarningsNotAccepted,
+    kInvalidScope,
+    kHardCompatibility,
+    kOfficialConfiguration,
+    kNativeAuthorization,
+    kInvalidInventory,
+    kBudget
+};
+
+/** Structured review failure, separate from the human-readable Error. */
+struct ReviewFailure {
+    ReviewFailureCode code = ReviewFailureCode::kNone;
+    RegisteredFailure group;
+    std::string localId;
+};
+
+Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
+                                   const std::vector<RegisteredModObservation> &observations,
+                                   const std::vector<std::string> &selected, RegisteredGroupReview &out,
+                                   ReviewFailure *failure = nullptr);
+
+/** Recompute exact group evidence and require explicit acceptance of proposed order.
+ * Hard failures cannot be accepted. Does not authorize mounting.
+ */
+Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
+                                  const std::vector<RegisteredModObservation> &observations,
+                                  const std::vector<std::string> &selected,
+                                  const std::vector<std::string> &acceptedOrder, const RegisteredGroupReview &accepted,
+                                  ReviewFailure *failure = nullptr);
+
+/** Bind a group review to the exact official installation proposal. */
+struct InstalledGroupReview {
+    OfficialConfigurationProposal official;
+    RegisteredGroupReview group;
+
+    /** Whether this group contains reviewable compatibility or package warnings. */
+    bool hasWarnings() const;
+    /** Record explicit consent to the current evidence for this session only.
+     * This cannot authorize hard failures or replace fresh evidence checks.
+     */
+    void acceptWarnings();
+    /** Consent cannot survive edits to the reviewed evidence. */
+    bool warningsAccepted() const;
+
+private:
+    std::optional<RegisteredGroupReview> _acceptedWarnings;
+    std::optional<OfficialConfigurationProposal> _acceptedOfficial;
+};
+
+Error prepareInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                  const OfficialConfigurationProposal &official,
+                                  const EffectiveGameCompatibility &effective,
+                                  const std::vector<RegisteredModObservation> &observations,
+                                  const std::vector<std::string> &selected, InstalledGroupReview &out,
+                                  ReviewFailure *failure = nullptr);
+
+Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                 const EffectiveGameCompatibility &effective,
+                                 const std::vector<RegisteredModObservation> &observations,
+                                 const ContentProfile &profile, const InstalledGroupReview &accepted,
+                                 ReviewFailure *failure = nullptr);
+
+/** Independent candidate reviews; empty key represents the base game.
+ * Descriptive only: each successful review still requires explicit acceptance.
+ */
+struct InstalledNativeCandidates {
+    std::map<std::string, InstalledGroupReview> reviews;
+    std::map<std::string, std::string> failures;
+    std::map<std::string, ReviewFailure> failureEvidence;
+};
+
+Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                       const OfficialConfigurationProposal &official,
+                                       const EffectiveGameCompatibility &effective,
+                                       const std::vector<RegisteredModObservation> &observations,
+                                       const ContentProfile &profile, InstalledNativeCandidates &out,
+                                       ReviewFailure *failure = nullptr);
+
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {
 public:
@@ -309,7 +559,9 @@ public:
     const std::string &effectiveRelease() const { return _effectiveRelease; }
     /** Official layers in increasing priority. */
     const std::vector<OfficialContent> &officialContent() const { return _officialContent; }
-    /** All enabled community entries in original profile order. */
+    /** Descriptive enabled inventory in reviewed request order.
+     * Registered entries retain package references, not mounted precedence.
+     */
     const std::vector<ModInfo> &enabledMods() const { return _enabledMods; }
     /** Base release used to resolve the plan. */
     const std::string &baseRelease() const { return _baseRelease; }
@@ -317,10 +569,18 @@ public:
     const std::string &engine() const { return _engine; }
     /** Game identity used during resolution. */
     const std::string &game() const { return _game; }
-    /** Native alternatives authorized by the profile, not all mounted. */
+    /** Descriptive inventory of independently authorized native alternatives. */
     const std::vector<ModInfo> &availableNativeMods() const { return _availableNativeMods; }
-    /** Selected native mod and overlays in increasing priority. */
+    /** Selected native mod and overlays in accepted increasing resource priority.
+     * Registered package dependencies are translated to local copy IDs here.
+     */
     const std::vector<ModInfo> &mountedMods() const { return _mountedMods; }
+    /** Exact accepted registered evidence, absent for legacy plans. */
+    const InstalledGroupReview *installedReview() const { return _installedReview ? &*_installedReview : nullptr; }
+    /** Reasons why enabled native alternatives (or base) are ineligible. */
+    const std::map<std::string, std::string> &nativeEligibilityFailures() const { return _nativeFailures; }
+    /** Structured refusal evidence for registered native alternatives. */
+    const std::map<std::string, ReviewFailure> &nativeFailureEvidence() const { return _nativeFailureEvidence; }
     /** Whether a native selection is authorized, including empty (base). */
     bool allowsNative(std::string_view id) const;
     /** Selected native mod ID, empty for the base game. */
@@ -331,6 +591,19 @@ private:
                                 const std::vector<ModInfo> &, std::string_view, std::string_view, std::string_view,
                                 ContentLaunchPlan &);
 
+    friend Error resolveInstalledContent(const OfficialReleaseGraph &, const OfficialInstallationEvidence &,
+                                         const EffectiveGameCompatibility &,
+                                         const std::vector<RegisteredModObservation> &, const ContentProfile &,
+                                         const InstalledGroupReview &, ContentLaunchPlan &, ReviewFailure *);
+
+    friend Error resolveInstalledNativeContent(const OfficialReleaseGraph &, const OfficialInstallationEvidence &,
+                                               const EffectiveGameCompatibility &,
+                                               const std::vector<RegisteredModObservation> &, const ContentProfile &,
+                                               const std::map<std::string, InstalledGroupReview> &, ContentLaunchPlan &,
+                                               ReviewFailure *);
+    friend Error selectNativeContent(const ContentLaunchPlan &, std::string_view, ContentLaunchPlan &, ReviewFailure *);
+    std::map<std::string, InstalledGroupReview> _nativeReviews;
+    std::optional<InstalledGroupReview> _installedReview;
     std::string _baseRelease;
     std::string _engine;
     std::string _game;
@@ -340,6 +613,8 @@ private:
     std::vector<ModInfo> _availableNativeMods;
     std::vector<ModInfo> _mountedMods;
     std::string _nativeMod;
+    std::map<std::string, std::string> _nativeFailures;
+    std::map<std::string, ReviewFailure> _nativeFailureEvidence;
 };
 
 /**
@@ -350,6 +625,37 @@ private:
 Error resolveContent(const ContentProfile &profile, const std::vector<OfficialContent> &officialCatalog,
                      const std::vector<ModInfo> &modCatalog, std::string_view baseRelease, std::string_view engine,
                      std::string_view game, ContentLaunchPlan &out);
+
+/** Resolve an explicitly accepted non-native registered group.
+ * The adapter must supply fresh verified observations and exclude mutation.
+ * On failure, the previous launch plan remains unchanged.
+ */
+Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                              const EffectiveGameCompatibility &effective,
+                              const std::vector<RegisteredModObservation> &observations, const ContentProfile &profile,
+                              const InstalledGroupReview &accepted, ContentLaunchPlan &out,
+                              ReviewFailure *failure = nullptr);
+
+/** Authorize explicitly accepted candidate groups against fresh evidence.
+ * Each supplied review must match its candidate and the enabled profile.
+ * Warning-bearing reviews require explicit session consent.
+ * Unaccepted alternatives are not selectable. The selected group must be accepted.
+ */
+Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
+                                    const EffectiveGameCompatibility &effective,
+                                    const std::vector<RegisteredModObservation> &observations,
+                                    const ContentProfile &profile,
+                                    const std::map<std::string, InstalledGroupReview> &accepted, ContentLaunchPlan &out,
+                                    ReviewFailure *failure = nullptr);
+
+/** Resolve a launch against a rechecked official proposal and explicit profile.
+ * The adapter must verify current evidence and exclude installation mutation.
+ * Community compatibility remains subject to the existing resolver.
+ */
+Error resolveProposedContent(const ContentProfile &profile, const OfficialReleaseGraph &graph,
+                             const OfficialInstallationEvidence &current, const OfficialConfigurationProposal &proposal,
+                             const std::vector<ModInfo> &modCatalog, std::string_view engine, std::string_view game,
+                             ContentLaunchPlan &out);
 
 /**
  * Resolves a native restart against the unchanged profile and trusted
@@ -369,6 +675,7 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
  * The adapter must bind the plan to its running installation and verify
  * resource integrity before switching. On failure, out is unchanged.
  */
-Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out);
+Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out,
+                          ReviewFailure *failure = nullptr);
 
 } // namespace reluva

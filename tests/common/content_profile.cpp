@@ -3097,8 +3097,23 @@ void testResolution() {
     dependent.back().required = {"first"};
     ContentLaunchPlan dependentPlan;
     CHECK(!resolveContent(profile, official, dependent, "1.0", "test", "game", dependentPlan));
+    CHECK(!dependentPlan.allowsNative(""));
+    CHECK(!dependentPlan.allowsNative("second"));
+    CHECK(dependentPlan.nativeEligibilityFailures().count("") == 1);
+    CHECK(dependentPlan.nativeEligibilityFailures().count("second") == 1);
     CHECK(selectNativeContent(dependentPlan, "", dependentPlan));
     CHECK(dependentPlan.nativeMod() == "first");
+    auto incompatible = mods;
+    incompatible[1].releases = {"unavailable"};
+    ContentLaunchPlan independent;
+    CHECK(!resolveContent(profile, official, incompatible, "1.0", "test", "game", independent));
+    CHECK(independent.enabledMods().size() == 3);
+    CHECK(independent.availableNativeMods().size() == 1);
+    CHECK(!independent.allowsNative("second"));
+    CHECK(independent.allowsNative(""));
+    CHECK(independent.nativeEligibilityFailures().count("second") == 1);
+    CHECK(selectNativeContent(independent, "second", independent));
+    CHECK(independent.nativeMod() == "first");
     const auto snapshot = plan;
     profile.nativeMod = "second";
     CHECK(!resolveContent(profile, official, mods, "1.0", "test", "game", plan));
@@ -3121,6 +3136,193 @@ void testResolution() {
     profile.enabledMods = {"overlay"};
     profile.nativeMod = "first";
     CHECK(resolveContent(profile, official, mods, "1.0", "test", "game", plan));
+}
+
+void testStructuredCompatibility(const std::filesystem::path &) {
+    EffectiveGameCompatibility effective{"engine", "game", {"release", "standard", "en", {"base"}}, {"render"}};
+    ContentCompatibilityRequirements requirements;
+    requirements.engine = "engine";
+    requirements.game = "game";
+    requirements.releases = {"release", "other"};
+    requirements.editions = {"standard"};
+    requirements.languages = {"en"};
+    requirements.components = {"base"};
+    requirements.capabilities = {"render"};
+    std::vector<ContentCompatibilityDiagnostic> diagnostics;
+    CHECK(!inspectContentCompatibility(effective, requirements, diagnostics));
+    CHECK(diagnostics.empty());
+    requirements.engine = "other";
+    requirements.game = "other";
+    requirements.releases = {"other"};
+    requirements.editions = {"deluxe"};
+    requirements.languages = {"fr"};
+    requirements.components.push_back("expansion");
+    requirements.capabilities.push_back("audio");
+    CHECK(!inspectContentCompatibility(effective, requirements, diagnostics));
+    CHECK(diagnostics.size() == 7);
+    const auto previous = diagnostics;
+    requirements.capabilities.push_back("audio");
+    CHECK(inspectContentCompatibility(effective, requirements, diagnostics));
+    CHECK(diagnostics == previous);
+    requirements = {};
+    CHECK(!inspectContentCompatibility(effective, requirements, diagnostics));
+    CHECK(diagnostics.empty());
+    ModInfo mod;
+    mod.editions = {"standard"};
+    mod.languages = {"en"};
+    mod.components = {"base"};
+    mod.capabilities = {"render"};
+    CHECK(!inspectModCompatibility(effective, mod, diagnostics));
+    CHECK(diagnostics.empty());
+    mod.capabilities = {"missing"};
+    CHECK(!inspectModCompatibility(effective, mod, diagnostics));
+    CHECK(diagnostics.size() == 1);
+    ContentProfile profile;
+    mod.id = "example";
+    profile.enabledMods = {mod.id};
+    ContentLaunchPlan plan;
+    CHECK(resolveContent(profile, {}, {mod}, "release", "engine", "game", plan));
+    mod.capabilities = {"render"};
+    mod.editions = {"deluxe"};
+    ModCompatibilityReview review;
+    CHECK(!prepareModCompatibilityReview(effective, mod, review));
+    CHECK(!acceptModCompatibilityReview(effective, mod, review));
+    auto changedMod = mod;
+    changedMod.version = "2";
+    CHECK(acceptModCompatibilityReview(effective, changedMod, review));
+    auto changedEffective = effective;
+    changedEffective.release.id = "other";
+    CHECK(acceptModCompatibilityReview(changedEffective, mod, review));
+    auto incomplete = review;
+    incomplete.diagnostics.clear();
+    CHECK(acceptModCompatibilityReview(effective, mod, incomplete));
+    mod.capabilities = {"missing"};
+    CHECK(!prepareModCompatibilityReview(effective, mod, review));
+    CHECK(acceptModCompatibilityReview(effective, mod, review));
+    RegisteredGroupReview group;
+    CHECK(!prepareRegisteredGroupReview(effective, {}, {}, group));
+    CHECK(!acceptRegisteredGroupReview(effective, {}, {}, {}, group));
+    CHECK(acceptRegisteredGroupReview(effective, {}, {}, {"unexpected"}, group));
+    auto alteredGroup = group;
+    alteredGroup.advice.softConflicts.push_back({"a", "b", "package"});
+    CHECK(acceptRegisteredGroupReview(effective, {}, {}, {}, alteredGroup));
+    CHECK(acceptRegisteredGroupReview(changedEffective, {}, {}, {}, group));
+    effective.release.language.clear();
+    requirements.languages = {"en"};
+    CHECK(!inspectContentCompatibility(effective, requirements, diagnostics));
+    CHECK(diagnostics.size() == 1);
+}
+
+void testOfficialGraph(const std::filesystem::path &) {
+    OfficialReleaseGraph graph;
+    graph.releases = {{"base", "", "", {}},
+                      {"patch", "", "", {}},
+                      {"final", "", "", {}},
+                      {"branch", "", "", {}},
+                      {"isolated", "", "", {}}};
+    OfficialContent first;
+    first.id = "first";
+    first.sourceRelease = "base";
+    first.resultRelease = "patch";
+    auto second = first;
+    second.id = "second";
+    second.sourceRelease = "patch";
+    second.resultRelease = "final";
+    auto cumulative = first;
+    cumulative.id = "cumulative";
+    cumulative.resultRelease = "final";
+    auto branch = first;
+    branch.id = "branch";
+    branch.resultRelease = "branch";
+    graph.transitions = {first, second, cumulative, branch};
+    CHECK(!validateOfficialReleaseGraph(graph));
+    std::vector<std::string> reachable;
+    CHECK(!reachableOfficialReleases(graph, "base", reachable));
+    CHECK((reachable == std::vector<std::string>{"base", "branch", "final", "patch"}));
+    const auto previous = reachable;
+    CHECK(reachableOfficialReleases(graph, "missing", reachable));
+    CHECK(reachable == previous);
+    std::vector<OfficialContent> configuration;
+    CHECK(!reconstructOfficialRelease(graph, "base", "final", {"first", "second", "cumulative"}, configuration));
+    CHECK(configuration == std::vector<OfficialContent>{cumulative});
+    CHECK(!reconstructOfficialRelease(graph, "base", "final", {"first", "second"}, configuration));
+    CHECK((configuration == std::vector<OfficialContent>{first, second}));
+    const auto saved = configuration;
+    CHECK(reconstructOfficialRelease(graph, "base", "final", {"second"}, configuration));
+    CHECK(configuration == saved);
+    CHECK(reconstructOfficialRelease(graph, "base", "isolated", {"first"}, configuration));
+    CHECK(configuration == saved);
+    graph.transitions[1].required = {"first"};
+    graph.transitions[0].conflicts = {"second"};
+    CHECK(reconstructOfficialRelease(graph, "base", "final", {"first", "second"}, configuration));
+    CHECK(!reconstructOfficialRelease(graph, "base", "final", {"first", "second", "cumulative"}, configuration));
+    CHECK(configuration == std::vector<OfficialContent>{cumulative});
+    CHECK(!reconstructOfficialRelease(graph, "base", "base", {}, configuration));
+    CHECK(configuration.empty());
+    std::vector<OfficialReleaseConfiguration> configurations;
+    CHECK(!enumerateOfficialConfigurations(graph, "base", {"first", "second", "branch"}, configurations));
+    CHECK(configurations.size() == 3);
+    if (configurations.size() == 3) {
+        CHECK(configurations[0].release.id == "base");
+        CHECK(configurations[0].layers.empty());
+        CHECK(configurations[1].release.id == "branch");
+        CHECK(configurations[2].release.id == "patch");
+    }
+    const auto previousConfigurations = configurations;
+    CHECK(enumerateOfficialConfigurations(graph, "base", {"unknown"}, configurations));
+    CHECK(configurations == previousConfigurations);
+    CHECK(!enumerateOfficialConfigurations(graph, "base", {"cumulative"}, configurations));
+    CHECK(configurations.size() == 2);
+    if (configurations.size() == 2) {
+        CHECK(configurations[1].release.id == "final");
+        CHECK(configurations[1].layers == std::vector<OfficialContent>{cumulative});
+    }
+    OfficialInstallationEvidence evidence;
+    evidence.baseRelease = "base";
+    evidence.installationToken = "installation-a";
+    evidence.layerTokens = {{"cumulative", "layer-a"}};
+    OfficialConfigurationProposal proposal;
+    CHECK(!proposeOfficialConfiguration(graph, evidence, "final", proposal));
+    CHECK(!recheckOfficialConfiguration(graph, evidence, proposal));
+    auto changed = evidence;
+    changed.layerTokens["cumulative"] = "layer-b";
+    CHECK(recheckOfficialConfiguration(graph, changed, proposal));
+    changed = evidence;
+    changed.installationToken = "installation-b";
+    CHECK(recheckOfficialConfiguration(graph, changed, proposal));
+    changed = evidence;
+    changed.layerTokens["cumulative"].clear();
+    CHECK(proposeOfficialConfiguration(graph, changed, "final", proposal));
+    CHECK(proposal.evidence == evidence);
+    auto changedGraph = graph;
+    changedGraph.transitions[2].folder = "different";
+    CHECK(recheckOfficialConfiguration(changedGraph, evidence, proposal));
+    CHECK(!recheckOfficialConfiguration(graph, evidence, proposal));
+    ContentProfile choice;
+    choice.officialContent = {"cumulative"};
+    CHECK(!validateOfficialConfigurationChoice(graph, evidence, proposal, choice));
+    choice.officialContent = {"first", "second"};
+    CHECK(validateOfficialConfigurationChoice(graph, evidence, proposal, choice));
+    choice.officialContent.clear();
+    CHECK(validateOfficialConfigurationChoice(graph, evidence, proposal, choice));
+    choice.officialContent = {"cumulative"};
+    CHECK(validateOfficialConfigurationChoice(graph, changed, proposal, choice));
+    ContentLaunchPlan officialPlan;
+    CHECK(!resolveProposedContent(choice, graph, evidence, proposal, {}, "test", "game", officialPlan));
+    CHECK(officialPlan.effectiveRelease() == "final");
+    CHECK(officialPlan.officialContent() == proposal.configuration.layers);
+    CHECK(resolveProposedContent(choice, graph, changed, proposal, {}, "test", "game", officialPlan));
+    CHECK(officialPlan.effectiveRelease() == "final");
+    choice.officialContent.clear();
+    CHECK(resolveProposedContent(choice, graph, evidence, proposal, {}, "test", "game", officialPlan));
+    CHECK(officialPlan.effectiveRelease() == "final");
+    auto cycle = first;
+    cycle.id = "cycle";
+    cycle.sourceRelease = "final";
+    cycle.resultRelease = "base";
+    graph.transitions.push_back(cycle);
+    CHECK(reachableOfficialReleases(graph, "base", reachable));
+    CHECK(reachable == previous);
 }
 
 } // namespace
@@ -3179,5 +3381,7 @@ static const reluva::test::Suite
                {"prepared file ownership", testPreparationOwnership},
                {"profile domain quarantine and outcomes", testProfileDomainRecovery},
                {"recoverable managed INI", testRecovery},
+               {"structured compatibility", testStructuredCompatibility},
+               {"official release graph", testOfficialGraph},
                {"official and native selection", [](const std::filesystem::path &) { testResolution(); }},
            });

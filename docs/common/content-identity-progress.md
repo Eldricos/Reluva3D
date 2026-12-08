@@ -2865,3 +2865,486 @@ member check.
 
 This ledger governs the shared content implementation across engines.
 Engine-specific integration remains in the approved plan.
+
+### R3.1 start — 2026-12-06
+
+R2 closed: CI 47714681573 on 40ff1e8 and 47714270543 on fc96329
+both passed. Owner authorized R3. The main plan records six R3 batches.
+The first selected-copy bridge retains caller order, refuses unusable
+or mismatched selected rows and duplicate declared packages, and ignores
+unselected unusable rows. It is descriptive, not launch authorization.
+Legacy dependency IDs are not translated yet. Regression cases cover
+explicit duplicate-copy choice, missing copies, repeated selections,
+wrong game and unchanged output on failure. Current CI is pending.
+
+### R3.2 initial package ordering
+
+Added a descriptive selected-group package-to-local-ID translation and
+stable topological order proposal. Earliest caller position wins among
+currently ready nodes. Missing required packages, selected conflicts,
+cycles and ambiguous selected copies refuse publication of both outputs.
+Absent conflict targets are omitted only in this derived group catalog;
+original observations retain their package references. This is not a
+launch catalog for native alternatives or future additions. No automatic
+selection or order persistence occurs. Regression cases exercise explicit
+copy choice, missing requirements, conflicts, cycles and rollback.
+Previous CI 47725966927 was still running at publication; style passed.
+
+### R3.2 version comparison foundation
+
+Added a typed descriptive version comparison API with exact labels,
+ordered decimal components, unknown installed versions and invalid
+constraints distinguished. Numeric comparison uses digit lengths and
+lexical comparison rather than integer conversion, avoiding overflow.
+Leading zeros and trailing zero components are equivalent for ordered
+comparison only. Exact matching is case-sensitive and preserves labels.
+No manifest syntax, version override or launch authority is introduced.
+Regression cases cover malformed constraints, unknown labels, numeric
+ordering, large components and strict/inclusive comparisons. Both prior
+CI runs were unfinished at inspection; this batch awaits CI as well.
+
+### R3.2 selected-copy version evidence
+
+CI 47725966927 and 47727321004 passed. CI 47727759974 failed only
+formatting in mod_catalog.cpp; clang-tidy had zero findings. Replaced
+the comparison expression with explicit operator dispatch. Added typed
+caller-supplied version requirements bound to declared dependencies and
+explicit selected providers, with match/mismatch/unknown evidence and
+transactional refusal of invalid ownership or constraints. This API is
+not yet manifest-driven or integrated into launch authorization. Tests
+cover provider identity, matching, mismatch and failed evidence retention.
+
+### R3.2 optional dependencies and ordering constraints
+
+Added schema-1 ordinary fields dependencies.optional and ordering.before/after.
+Selected optional providers precede dependents; absent optional or ordering
+references do not enable content. Duplicate graph edges are coalesced;
+contradictory constraints fail transactionally. Derived group catalogs
+clear these package-only fields; the proposed order must be accepted and
+retained by the caller. Legacy resolver does not enforce these fields;
+engine adoption remains gated. CI 47741171448 failed only formatting
+(two lines in mod_catalog.cpp), with zero tidy findings. Formatting
+remains unverified locally.
+
+### R3.2 manifest version and soft conflict evidence
+
+Added schema-1 [versions] package=constraint fields for declared required
+packages, and [conflicts] soft package lists. One constraint per package
+is supported; exact labels and decimal ordered operators use the existing
+comparison policy. Added registered advice reporting selected provider
+identity, version evidence and soft conflicts, without granting overrides.
+Derived ordering catalogs discard package-only advice fields; callers must
+inspect original observations before authorization. Tests cover manifest
+parsing, unknown version, selected soft conflict and transactional failure.
+Previous CI 47744554189 was queued at inspection; formatting and builds
+remain unverified for this batch.
+
+### R3.2 consolidated group proposal
+
+Added a descriptive group resolution result with ready, review-required
+and blocked states. Ordering, legacy engine/game validation and manifest
+advice must all succeed before a catalog and proposed order are returned.
+Changed order, nonmatching versions and soft conflicts require review.
+Blocked results contain a diagnostic and no partial catalog. Ready is not
+launch authority or effective-release compatibility. Tests cover all three
+states and retained warning evidence. Hard failure details remain textual;
+exact warning acceptance and frozen authorization belong to R3.4/R3.5.
+CI 47744554189 was running and 47745503716 queued at inspection.
+
+### R3.2 formatting verification
+
+RMS formatting run 47749442757 succeeded and published af0dfd5 after
+repository-wide formatting and layout-only verification. Normal CI
+47749442761 targets the earlier workflow-trigger commit d41dc2c, not
+the corrected sources. This ledger checkpoint triggers normal CI on
+the corrected baseline; R3.2 acceptance remains pending its result.
+
+### R3.3 initial trusted release graph
+
+R3.2 corrected baseline 87026e3 passed CI 47749917477. Package proposal
+implementation is verified; typed hard failures, exact warning acceptance
+and legacy-path gating remain tracked for subsequent hardening.
+Added trusted release identities (edition, language, components), directed
+transition validation and descriptive reachability. Incremental, cumulative
+and branching edges are represented explicitly; cycles, duplicate IDs and
+unknown endpoints are refused. Reachability is topology only, not proof of
+reconstructability or installation integrity; dependency/conflict-aware path
+selection and verified availability remain next. Tests cover branching,
+cumulative edges, isolated releases, invalid bases and cycle refusal.
+
+### R3.3 bounded official path reconstruction
+
+Added deterministic shortest-layer reconstruction from explicitly supplied
+adapter-verified available layer IDs. Equal-length paths use lexical layer
+order. Required earlier layers and conflicts in either direction constrain
+search; distinct histories are retained at converging releases. Full catalog
+validation and final legacy official resolution are reused. Search limits
+(100000 edge attempts, 10000 candidates, 256 layers) fail closed. Tests cover
+cumulative preference, incremental fallback, unavailable layers, isolated
+releases, asymmetric conflicts and base-only selection. Availability is a
+caller assertion, not byte verification; no launch integration or automatic
+profile mutation is introduced. Previous graph CI was still running.
+
+### R3.3 reconstructable configuration inventory
+
+Shared bounded path search now supports both explicit target reconstruction
+and enumeration of reconstructable release configurations. Enumeration uses
+one traversal, retains distinct histories, returns one deterministic proposal
+per release in ID order, and fails transactionally on invalid evidence or
+budget exhaustion. Topological reachability is not used as availability.
+Tests cover unavailable and conflicting paths, base-only evidence, cumulative
+availability and unknown layer refusal. Adapter-provided availability remains
+an assertion; installation byte verification and launch binding are pending.
+Prior graph and reconstruction CI runs had not completed at batch start.
+
+### R3.3 installation evidence proposal binding
+
+Added adapter-supplied opaque installation and per-layer evidence tokens,
+transactional configuration proposals and exact recheck of evidence and
+reconstructed metadata. Missing tokens, changed installations, changed
+layer tokens and changed selected catalog metadata are refused. Tokens
+are equality evidence only: the adapter must verify bytes and coordinate
+installation mutation. This is not a launch authorization or a substitute
+for R6 integrity verification. Regression cases cover stale evidence and
+unchanged proposal preservation on failure.
+
+### R3.3 explicit profile choice boundary and formatting refresh
+
+Added a preflight check requiring the saved or pending official layer order
+to match the rechecked evidence-bound proposal exactly. It does not silently
+substitute a preferred path, mutate the profile or grant launch authority.
+Tests cover matching, different, empty and stale choices. CI 47756611882
+and 47758049508 reported test-source formatting failures; the existing
+formatter workflow now targets the three R3.3 source/test files. Normal CI
+on the eventual corrected head remains required.
+
+### R3.3 evidence-bound launch resolution entry point
+
+Formatting run 47760877062 succeeded and published 7de0d4a. Added
+resolveProposedContent, a separate entry point that rechecks installation
+evidence and explicit official choices before legacy community resolution,
+then compares the resulting official layers and release before publication.
+Tests cover success, stale evidence, mismatched profile and preservation of
+a prior launch plan. Legacy entry points remain available; migration and
+frozen evidence enforcement are R3.5 work. Adapter verification and mutation
+coordination remain required. Normal CI on this checkpoint is pending.
+
+### R3.4 structured effective-game compatibility foundation
+
+Added trusted effective-game metadata, explicit compatibility requirements,
+seven typed diagnostic dimensions and a transactional inspection function.
+Identity alternatives use exact matching; components and capabilities require
+all named entries. Missing evidence does not satisfy a requirement. Tests
+cover all dimensions, unrestricted requirements, missing language and invalid
+duplicate requirements with output preservation. No override is granted by
+inspection. Manifest integration, severity policy, scoped acceptance and
+launch enforcement remain pending.
+
+### R3.4 community manifest compatibility requirements
+
+Community metadata now retains edition, language, component and capability
+requirements from the compatibility section. Catalog validation checks
+these IDs and the structured inspector accepts ModInfo directly. The legacy
+launch resolver refuses enabled mods with new structured requirements rather
+than silently ignoring them. Tests cover matching and missing capabilities
+and legacy refusal. Structured authorization and manifest fixture coverage
+remain pending; no override is granted by this batch.
+
+### R3.4 exact compatibility review scope
+
+Added typed warning versus blocked classification and exact per-mod review
+preparation and acceptance. Release, edition, language and component
+mismatches are reviewable; engine, game and capability mismatches block.
+Acceptance recomputes diagnostics and compares complete mod metadata and
+effective game metadata, rejecting changed or incomplete review evidence.
+Tests cover warning acceptance, changed mod version, changed release,
+omitted diagnostics and capability hard failure. This policy is provisional
+pending owner review. Installation identity, group order, version and soft
+conflict evidence, and launch enforcement remain to be bound in R3.4/R3.5.
+
+### R3.4 registered group review evidence
+
+Added exact group review preparation and acceptance, binding selected
+registered observations, requested and proposed order, translated catalog,
+version diagnostics, soft conflicts and per-mod compatibility to effective
+game metadata. Acceptance recomputes evidence and rejects changed order,
+altered diagnostics and mandatory compatibility failures. Empty-group and
+tampered-review regression cases added; populated group fixtures and launch
+authorization remain pending. Observation equality is not byte integrity.
+
+### R3.4 combined official and registered review scope
+
+Added InstalledGroupReview to bind official installation proposal and exact
+registered group evidence. Acceptance requires matching official choice,
+effective release and explicit proposed mod order. Native alternatives are
+refused at this boundary pending independent R3.5 authorization. Populated
+registered fixtures exercise version and soft conflict acceptance, changed
+folder identity, altered diagnostics, stale official evidence and order
+refusal. No mounting authority is granted. CI queue remains outstanding.
+
+### R3.5 accepted non-native launch resolution
+
+Added resolveInstalledContent to construct a transactional launch snapshot
+only after recomputing combined installation review and accepted order.
+Official layers are resolved again and compared exactly; translated group
+catalog is validated before mounting. Legacy resolution refuses raw version,
+soft conflict and optional ordering requirements. Populated tests cover
+successful mounted snapshot and stale evidence/order output preservation.
+Native alternatives, frozen evidence retention and adapter mutation exclusion
+remain outstanding. Translated descriptive catalogs are not yet sealed types.
+
+### R3.5 retained launch review and translated-catalog guard
+
+Registered launch plans retain a private copy of the exact installed review.
+Translated descriptive catalogs carry a marker rejected by legacy launch
+resolution. Frozen base selection copies the reviewed snapshot rather than
+reinterpreting translated metadata through legacy resolution; mutable native
+restart refuses registered plans. Tests cover retained evidence, translated
+catalog refusal and frozen selection preservation. The marker is a guard
+against accidental API misuse, not a sealed type or hostile caller boundary.
+Independent native eligibility and fresh adapter integrity checks remain.
+
+### R3.5 independent legacy native eligibility
+
+Legacy resolution now evaluates base and each enabled native alternative
+against only its simultaneous overlay group. Ineligible inactive alternatives
+remain enabled but are excluded from available native choices, with diagnostic
+reasons. Base eligibility is no longer unconditional. Selected group failure
+preserves the previous plan. Tests cover incompatible inactive native and
+native-dependent overlay preventing base or another native selection.
+Registered native review and bounded candidate evaluation remain pending.
+
+### R3.5 registered native candidate review
+
+Added independent descriptive review of base and enabled native candidates,
+filtering other native alternatives before package selection and compatibility
+review. Hard failures are separated from reviewable candidates; proposed
+orders and warnings still require explicit acceptance. Candidate count and
+aggregate selected-group size are bounded. Tests exercise base-only review
+and a native dependency that blocks base but permits its native group.
+Frozen multi-candidate authorization and switching remain pending.
+
+### R3.5 frozen registered native group authorization
+
+Added explicit accepted candidate map resolution and frozen switching using
+only accepted candidate reviews. Recomputes candidate evidence and official
+configuration, retains enabled inventory separately from mounted group, and
+excludes unaccepted alternatives. Selected candidate must be accepted.
+Tests cover native-dependent base refusal, frozen selection and transactional
+missing acceptance. Explicit per-candidate order confirmation is represented
+by submission of the complete review; UI confirmation and adapter integrity
+remain required. Multi-native switch fixtures and CI verification remain.
+
+### R3.5 formatting recovery checkpoint
+
+CI 47871527315 on b11f6e7 passed Windows build/tests, Linux Vulkan,
+all standalone engine jobs, documentation and engine template/list checks.
+Code style failed on formatting only (three files); clang-tidy reported zero
+findings. macOS and commit checks were skipped. Formatting workflow
+47878521406 succeeded and published f191695. CI 47878521378 tested the
+pre-formatting trigger 82f1dc3, not the corrected head. This documentation
+checkpoint requests normal CI against the formatted sources; R3 remains
+open pending verification and residual authorization hardening.
+
+### R3.5 native authorization regression hardening
+
+Normal CI 47884702418 passed on 24d6707, establishing the formatted R3
+baseline. Registered enabled and available native snapshot metadata now
+carries the translated-catalog guard, not just mounted metadata. Added
+regressions for switching between independently accepted native groups and
+base, withholding acceptance, disabling an alternative, rejecting obsolete
+acceptance and changed folder evidence, and preserving the active selection.
+New regressions require CI verification. The marker remains descriptive,
+not a sealed authority type.
+
+### R3.5 shared registered launch construction
+
+The non-native entry point retains explicit order acceptance and delegates
+snapshot construction to the independent candidate resolver using the original
+review request order. Its enabled list retains the accepted mounted order.
+Registered snapshot metadata uses local copy identity and accepted translated
+metadata where mounted. Added equivalence coverage for the two entry points.
+CI 47903792691 was still pending when this batch began; new changes are unverified.
+
+### R3.5.1 corrected baseline and continuation
+
+Normal CI 47905116935 and 47936452042 passed Windows build/tests,
+Linux Vulkan, all fifteen standalone engine jobs, documentation and
+engine template/list checks. Code style failed only formatting; tidy,
+member declarations, comments and license checks passed. macOS and
+commit checks were skipped. Formatting run 47936452164 passed and
+published 2482b05; its bot push has no normal CI run.
+
+Independent Linux GCC C++20 compilation of the common library and
+seven RMS suites at 2482b05 passed all 84 cases. This is focused
+verification, not the full CMake/platform matrix. The documentation
+checkpoint triggers full normal CI without changing runtime sources.
+
+The remaining sequence is R3.5.2 authorization contract hardening,
+R3.5.3 typed diagnostics and override scope, R3.5.4 native authorization
+regression audit, R3.6.1 consolidated verification and R3.6.2 owner
+review and closure. Keep R4 resource work and R6 integrity mechanisms
+out of this batch. Phase 2 remains gated.
+
+### R3.5.2 registered authorization contract
+
+The corrected baseline checkpoint 11e7057 triggered CI 47954033328.
+The registered metadata guard is now private and can only be set, not
+cleared through a public field. Registered discovery marks raw usable
+observations as well as translated proposals and launch inventories.
+Legacy resolution rejects a marked catalog even when its marked
+entries are not mounted. This prevents accidental reuse, not deliberate
+reconstruction of arbitrary catalog data by a trusted caller.
+
+Both registered launch entry points now retain the reviewed request
+order and original package references in their enabled inventory.
+Only mountedMods supplies accepted resource precedence and translated
+local dependency IDs. The descriptive native inventory remains stable
+when the active candidate changes. Regression assertions cover both
+entry points, order and reference distinction, snapshot stability and
+refusal of raw, translated, enabled, mounted and native inventory
+metadata by the legacy resolver.
+
+The focused GCC C++20 common library and RMS test run passed all
+84 cases. Documentation, license headers, comment and whitespace
+checks passed. Full CMake/CI and clang-format/tidy/member verification
+are pending; those programs and the compile database are unavailable
+locally. Next: typed diagnostics, explicit acceptance scope and
+candidate-specific authorization regressions. No engine or launcher
+integration has been enabled.
+
+### R3.5.3 package resolution failure evidence
+
+Registered group proposals now include a typed failure code and local
+copy, package and conflicting provider identities where known. Copy
+selection, dependency ordering and version advice supply this evidence
+at the refusal site, without interpreting diagnostic strings. Existing
+text messages remain available for logs; failed proposals still publish
+no catalog or order. Optional failure outputs reset on a successful
+operation, independently of transactional data outputs.
+
+A dedicated synthetic case covers missing and unusable copies,
+ambiguous packages, repeated selection, missing dependencies, cycles,
+hard conflicts, invalid version constraints, incompatible engines and
+invalid inventory. It also checks failed proposal rollback and cleared
+failure evidence on success. The seven focused Linux suites now pass
+85 cases. Documentation, license, comment and whitespace checks
+pass; normal CI and Clang checks remain pending. Extend the structured
+evidence through installed review and native authorization, then finalize
+warning lifetime and scope; do not interpret this batch as R3 acceptance.
+
+### R3.5.3 installed and candidate review diagnostics
+
+Group review and acceptance now return optional structured failure
+evidence, distinguishing changed review evidence, unaccepted order,
+hard compatibility, invalid compatibility and package resolution
+failures. Installed review identifies official configuration refusal
+and native selection requiring independent authorization. Native
+candidate preparation retains per-candidate structured failures beside
+its existing log messages. No failed review publishes a partial
+configuration. Tests cover changed evidence, wrong accepted order,
+stale official evidence and a native-dependent blocked base candidate.
+
+All 85 focused Linux RMS cases passed; documentation, license,
+comment and whitespace checks passed. Full CI and Clang checks remain
+pending. Next: propagate typed failures into frozen launch selection
+and finalize explicit session warning acceptance and identity scope.
+
+### R3.5.3 frozen launch diagnostic propagation
+
+Registered launch resolution and frozen native selection now expose
+optional typed refusal evidence. The frozen plan retains independent
+candidate failures and distinguishes unaccepted alternatives from
+blocked groups, including their original package failure. Successful
+selection clears the failure output; refusal preserves the active
+snapshot. Regression assertions cover a blocked base candidate,
+unaccepted native alternative, missing acceptance and successful
+selection after refusal. All 85 focused Linux cases passed, as did
+documentation, license, comment and whitespace checks. CI and Clang
+verification remain pending. Explicit session warning acceptance and
+target/profile identity scope remain the next implementation batch.
+
+### R3.5.3 session-scoped warning acceptance
+
+Installed reviews require adapter-supplied target ID, profile ID, profile
+revision and fresh session token. Exact effective-game equality includes
+this scope. Warning-bearing installed reviews now require an explicit
+acceptWarnings decision, retaining private copies of the official and
+group evidence. Compatibility warnings, mismatched or unknown versions,
+and soft conflicts require consent; warning-free groups do not. Native
+candidate preparation remains descriptive, and each accepted candidate
+is checked independently before publication. Hard failures still refuse
+launch regardless of consent. The adapter owns scope issuance and must
+cover temporary choices in its revision; this is not persistent consent,
+a hostile-caller boundary or byte integrity verification.
+
+Tests cover refusal before consent, changed target/profile/revision/session,
+missing scope, edited evidence, native consent, warning-free base and
+failed cross-session selection preserving the active plan. Focused GCC
+C++20 verification passed all 85 cases; documentation, license, comments
+and whitespace checks passed. Full CMake and Clang verification remain
+pending. Next: R3.5.4 native authorization regression audit.
+
+### R3.5.4 native authorization regression audit
+
+A previously accepted candidate that becomes blocked now returns its
+fresh structured refusal (including package or hard compatibility
+reason), rather than collapsing it into changed evidence. Removed or
+mismatched candidate reviews still report changed evidence. Refusal
+leaves the entire running plan unchanged.
+
+Expanded registered native fixtures cover independent hard-incompatible
+alternatives, a native-dependent overlay with a hard conflict, swapped
+candidate reviews, duplicate inventory, candidate budget refusal and
+frozen switching after failed fresh resolution. Warning acceptance,
+dependency order, partial acceptance, stale scope, disabled candidates
+and legacy bypass refusal remain covered by the existing fixtures.
+This is common-layer verification; adapters still own mutation exclusion
+and resource integrity. Focused GCC C++20 tests passed all 85 cases;
+documentation, header, comment and whitespace checks passed. Full
+CMake/Clang and platform CI remain outstanding. Next: R3.6.1 consolidated
+verification and owner review, without enabling Phase 2.
+
+### R3.6.1 consolidated verification preparation
+
+Rebuilt all common C++20 sources and seven RMS suites from clean
+objects with GCC on Linux; all 85 existing cases passed. Added a
+registered loose-mount authorization fixture, then reran all 86 cases
+successfully. It proves that inactive native and disabled resources
+are not exposed by the loose stack, and a refused native mount leaves
+the existing stack unchanged. The source call-site audit found no
+engine or launcher adoption of the registered resolver. The requirement
+matrix and owner checklist in content-system.md separate common-layer
+evidence from deferred runtime enforcement. Corrected baseline CI
+47954033328 was cancelled; subsequent runs remain queued/in progress.
+Full normal CI remains a closure gate; no owner acceptance is recorded.
+
+### R3.6.1 CI formatting recovery
+
+Normal CI 47960473926 on 97cd5d1 completed: 20 jobs passed,
+including Windows, Linux, all 15 standalone engines, documentation,
+engine list and template. Code style failed formatting in four files;
+clang-tidy on the changed source reported zero findings, member
+declarations, comments and license checks passed. macOS and commit
+checks were skipped under existing dispositions. Refresh the existing
+branch-scoped formatter for all four reported files, verify the
+layout-only diff and require normal CI on the formatted head.
+No runtime behavior or owner acceptance changes in this checkpoint.
+
+Formatter run 47991849081 succeeded and published 6ab6ab4; inspection
+confirmed layout-only edits to the four reported files. Normal CI
+47991849091 checks the preceding unformatted commit and repeats the
+same formatting failure; its clang-tidy, other style checks, docs and
+standalone engines passed. Require a fresh normal CI run on the
+corrected tree before closing verification.
+
+
+### R3.6.1 consolidated CI passed
+
+Normal CI 47994004763 succeeded on 7ce96c881ff613a7de3a095456c0886b44c85dec.
+All 21 executed jobs passed, including Windows and Linux, all 15
+standalone engines, documentation, engine list, template and code
+style. macOS and commit checks retain their existing deferrals.
+Together with the 86 focused cases this completes R3.6.1 verification.
+R3.6.2 owner review remains pending; no runtime adapter adoption or
+Phase 2 authorization is claimed.
