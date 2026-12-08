@@ -114,4 +114,15 @@ Error ModDirectoryArchive::readRange(std::string_view name, uint64_t offset, uin
     return readContentFileRange(_root / it->second, offset, length, std::min(limit, _maxResourceBytes), out);
 }
 
+Error ModDirectoryArchive::openReader(std::string_view name, ContentReadBudget budget,
+                                      std::unique_ptr<ContentReader> &out) const {
+    if (!validContentName(name))
+        return Error::fail("Invalid mod resource name");
+    const auto it = _files.find(normalizeArchiveName(name));
+    if (it == _files.end())
+        return Error::fail("Missing mod resource: " + std::string(name));
+    budget.perRead = std::min(budget.perRead, _maxResourceBytes);
+    return openContentReader(_root / it->second, budget, out);
+}
+
 } // namespace reluva

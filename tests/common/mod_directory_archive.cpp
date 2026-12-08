@@ -123,6 +123,61 @@ void testRanges(const std::filesystem::path &tmp) {
     CHECK(std::string(bytes.begin(), bytes.end()) == "0123456789");
 }
 
+void testReader(const std::filesystem::path &tmp) {
+    const auto root = tmp / "mod";
+    std::filesystem::create_directories(root);
+    std::ofstream(root / "asset") << "0123456789";
+    auto archive = std::make_unique<ModDirectoryArchive>();
+    CHECK(!archive->open(root, 4));
+    ContentStack stack;
+    CHECK(!stack.add({"mod", ContentKind::kCommunityOverlay, std::move(archive), {}}));
+    std::unique_ptr<ContentReader> reader;
+    CHECK(!stack.openReader("ASSET", {8, 7}, reader));
+    if (!reader)
+        return;
+    CHECK(reader->size() == 10 && reader->position() == 0 && reader->remainingBudget() == 7);
+    std::vector<uint8_t> bytes;
+    CHECK(!reader->read(3, bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "012");
+    CHECK(reader->position() == 3 && reader->remainingBudget() == 4);
+    CHECK(reader->read(5, bytes));
+    CHECK(reader->seek(11));
+    CHECK(reader->position() == 3 && reader->remainingBudget() == 4);
+    CHECK(std::string(bytes.begin(), bytes.end()) == "012");
+    auto duplicate = std::make_unique<DirectoryArchive>();
+    CHECK(!duplicate->open(root));
+    CHECK(stack.add({"mod", ContentKind::kCommunityOverlay, std::move(duplicate), {}}));
+    CHECK(!reader->seek(6));
+    CHECK(!reader->read(4, bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "6789");
+    CHECK(reader->position() == 10 && reader->remainingBudget() == 0);
+    CHECK(!reader->read(0, bytes) && bytes.empty());
+    CHECK(!reader->seek(0));
+    CHECK(reader->read(1, bytes) && bytes.empty());
+    CHECK(stack.openReader("../asset", {4, 4}, reader));
+    CHECK(reader->size() == 10);
+    auto unsupported = std::make_unique<DirectoryArchive>();
+    CHECK(!unsupported->open(root));
+    CHECK(!stack.add({"higher", ContentKind::kCommunityOverlay, std::move(unsupported), {}}));
+    CHECK(stack.openReader("asset", {4, 4}, reader));
+    CHECK(reader->remainingBudget() == 0);
+    CHECK(reader->size() == 0);
+    CHECK(reader->read(0, bytes));
+    CHECK(reader->seek(0));
+    reader.reset();
+    ContentStack replacement;
+    auto latest = std::make_unique<ModDirectoryArchive>();
+    CHECK(!latest->open(root, 4));
+    CHECK(!replacement.add({"mod", ContentKind::kCommunityOverlay, std::move(latest), {}}));
+    CHECK(!replacement.openReader("asset", {4, 4}, reader));
+    CHECK(reader);
+    if (reader) {
+        replacement = ContentStack{};
+        CHECK(reader->read(1, bytes));
+        CHECK(bytes.empty());
+    }
+}
+
 void testMetadataNamespace(const std::filesystem::path &tmp) {
     const auto root = tmp / "mod";
     std::filesystem::create_directories(root / "Data");
@@ -152,5 +207,6 @@ static const reluva::test::Suite kSuite("common.unit.mod_directory_archive",
                                         {
                                             {"read-only resources and metadata", testDirectory},
                                             {"bounded resource ranges", testRanges},
+                                            {"persistent bounded reader", testReader},
                                             {"reserved manifest and Unicode resources", testMetadataNamespace},
                                         });

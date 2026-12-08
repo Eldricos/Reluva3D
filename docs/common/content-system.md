@@ -2466,6 +2466,24 @@ persistent streaming handles remain subsequent work. Clean GCC C++20
 focused regression testing passes 94 cases, including oversized
 resources, offset overflow, EOF and linked-path refusal.
 
+R5.2 second checkpoint: persistent single-threaded ContentReader
+handles support size queries, absolute seeking and exact sequential
+reads with per-operation and cumulative byte budgets. Failed reads
+preserve the cursor and output; attempted data I/O consumes budget
+even on failure. Loose readers pin the checked file handle and
+recheck size and link count before and after reads. The same
+opening path serves existing whole-file and range reads. A changed
+ContentStack generation revokes previously opened readers; failed
+mounts do not revoke current readers. Engine adapters must still
+close retained handles on restart and coordinate concurrent access.
+A pinned handle prevents path substitution but does not establish
+immutable content bytes, especially on a mutable POSIX filesystem.
+Archive formats without native streaming support explicitly refuse;
+no universal decompression or engine integration is claimed.
+Focused GCC C++20 regression testing passes 95 cases, including
+budget exhaustion, failed publication preserving readers, and
+successful stack changes revoking retained readers.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
