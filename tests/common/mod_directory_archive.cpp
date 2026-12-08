@@ -4,7 +4,9 @@
 #include "common/mod_directory_archive.h"
 
 #include "common/content_stack.h"
+#include "common/zip.h"
 #include "tests/support/test.h"
+#include "tests/support/zip_writer.h"
 
 #include <fstream>
 
@@ -114,8 +116,10 @@ void testRanges(const std::filesystem::path &tmp) {
     CHECK(bytes == before);
     CHECK(!stack.readRange("asset", 10, 0, 0, bytes) && bytes.empty());
     CHECK(stack.readRange("asset", 11, 0, 0, bytes));
-    auto unsupported = std::make_unique<DirectoryArchive>();
-    CHECK(!unsupported->open(root));
+    const auto zipPath = tmp / "unsupported.pk3";
+    test::writeFile(zipPath, test::buildZip({{"asset", test::toBytes("0123456789"), {}}}));
+    auto unsupported = std::make_unique<ZipArchive>();
+    CHECK(!unsupported->open(zipPath));
     CHECK(!stack.add({"higher", ContentKind::kCommunityOverlay, std::move(unsupported), {}}));
     CHECK(stack.readRange("asset", 0, 1, 3, bytes) && bytes.empty());
     CHECK(stack.source("asset") == "higher");
@@ -156,8 +160,10 @@ void testReader(const std::filesystem::path &tmp) {
     CHECK(reader->read(1, bytes) && bytes.empty());
     CHECK(stack.openReader("../asset", {4, 4}, reader));
     CHECK(reader->size() == 10);
-    auto unsupported = std::make_unique<DirectoryArchive>();
-    CHECK(!unsupported->open(root));
+    const auto zipPath = tmp / "unsupported.pk3";
+    test::writeFile(zipPath, test::buildZip({{"asset", test::toBytes("0123456789"), {}}}));
+    auto unsupported = std::make_unique<ZipArchive>();
+    CHECK(!unsupported->open(zipPath));
     CHECK(!stack.add({"higher", ContentKind::kCommunityOverlay, std::move(unsupported), {}}));
     CHECK(stack.openReader("asset", {4, 4}, reader));
     CHECK(reader->remainingBudget() == 0);

@@ -2484,6 +2484,22 @@ Focused GCC C++20 regression testing passes 95 cases, including
 budget exhaustion, failed publication preserving readers, and
 successful stack changes revoking retained readers.
 
+R5.2 third checkpoint: DirectoryArchive now opts into bounded
+range and persistent reader access for absolute indexed file paths,
+using the same checked handle implementation as mod readers.
+Legacy whole-file directory and SearchSet behavior is unchanged.
+The mount tests exercise the enabled overlay reader, its revocation
+on vanilla replacement, the base reader, linked-path refusal and
+independent container member views. Failed container replacement
+preserves existing readers; successful replacement revokes them.
+Actual synthetic ZIP/PK3 readers still refuse bounded access; their
+existing whole-file CRC contract must not be weakened by partial
+unverified reads. Format-specific bounded decoding is an adapter
+follow-up. The common bounded-access contract is now implemented
+for suitable loose readers; no engine runtime has opted in yet.
+Clean GCC C++20 focused regression testing passes 96 cases.
+R5.2 shared implementation is ready for normal CI; R5.3 follows.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

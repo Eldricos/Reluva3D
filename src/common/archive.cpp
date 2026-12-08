@@ -4,6 +4,8 @@
 #include "common/archive.h"
 
 #include "common/fs.h"
+#include "common/content_names.h"
+#include "common/content_read.h"
 
 #include <algorithm>
 #include <fstream>
@@ -77,6 +79,26 @@ Error DirectoryArchive::read(std::string_view name, std::vector<uint8_t> &out) c
     if (size > 0 && !in.read(reinterpret_cast<char *>(out.data()), size))
         return Error::fail("Cannot read " + it->second.string());
     return Error::success();
+}
+
+Error DirectoryArchive::openReader(std::string_view name, ContentReadBudget budget,
+                                   std::unique_ptr<ContentReader> &out) const {
+    if (!validContentName(name))
+        return Error::fail("Invalid bounded directory resource name");
+    const auto it = _files.find(normalizeArchiveName(name));
+    if (it == _files.end())
+        return Error::fail("Missing bounded directory resource");
+    return openContentReader(it->second, budget, out);
+}
+
+Error DirectoryArchive::readRange(std::string_view name, uint64_t offset, uint64_t length, uint64_t limit,
+                                  std::vector<uint8_t> &out) const {
+    std::unique_ptr<ContentReader> reader;
+    if (Error e = openReader(name, {limit, limit}, reader))
+        return e;
+    if (Error e = reader->seek(offset))
+        return e;
+    return reader->read(length, out);
 }
 
 void SearchSet::add(std::unique_ptr<Archive> archive, int priority) {

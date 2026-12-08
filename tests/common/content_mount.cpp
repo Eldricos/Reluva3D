@@ -121,6 +121,47 @@ void testLooseBudget(const std::filesystem::path &tmp) {
     CHECK(stack.read("asset", bytes) && bytes.empty());
 }
 
+void testBaseReader(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto mods = tmp / "mods";
+    const auto overlay = mods / "overlay";
+    for (const auto &folder : {base, overlay})
+        std::filesystem::create_directories(folder);
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(overlay / "asset") << "mod";
+    std::vector<ModInfo> catalog;
+    CHECK(!discoverMods(mods, catalog));
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({{"folder.overlay"}, {}, {}}, {}, catalog, "1", "test", "game", plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(base), 2, stack));
+    std::unique_ptr<ContentReader> reader;
+    CHECK(!stack.openReader("asset", {2, 4}, reader));
+    if (!reader)
+        return;
+    std::vector<uint8_t> bytes;
+    CHECK(!reader->read(2, bytes) && bytes == test::toBytes("mo"));
+    CHECK(!resolveContent({}, {}, catalog, "1", "test", "game", plan));
+    CHECK(!mountLooseContent(plan, openBase(base), 2, stack));
+    CHECK(reader->read(1, bytes) && bytes == test::toBytes("mo"));
+    CHECK(!stack.readRange("ASSET", 1, 2, 2, bytes) && bytes == test::toBytes("as"));
+    CHECK(!stack.openReader("asset", {2, 3}, reader));
+    if (!reader)
+        return;
+    CHECK(reader->size() == 4);
+    CHECK(!reader->read(2, bytes) && bytes == test::toBytes("ba"));
+    CHECK(reader->read(2, bytes) && bytes == test::toBytes("ba"));
+    reader.reset();
+    std::filesystem::remove(base / "asset");
+    std::error_code ec;
+    std::filesystem::create_symlink(overlay / "asset", base / "asset", ec);
+    if (!ec) {
+        CHECK(stack.openReader("asset", {2, 2}, reader));
+        CHECK(stack.readRange("asset", 0, 1, 2, bytes));
+        CHECK(bytes == test::toBytes("ba"));
+    }
+}
+
 void testRegisteredMount(const std::filesystem::path &tmp) {
     const auto base = tmp / "base";
     const auto overlay = tmp / "overlay";
@@ -225,6 +266,7 @@ void testContainers(const std::filesystem::path &tmp) {
     const auto *one = containers.find("PAK\\ONE.PK3");
     const auto *two = containers.find("pak/two.pk3");
     CHECK(one && two);
+    std::unique_ptr<ContentReader> memberReader;
     if (one && two) {
         CHECK(one->source("asset") == "mod:folder.overlay");
         CHECK(one->source("old").empty());
@@ -238,6 +280,9 @@ void testContainers(const std::filesystem::path &tmp) {
         std::vector<uint8_t> bytes;
         CHECK(!one->read("asset", bytes));
         CHECK(std::string(bytes.begin(), bytes.end()) == "overlay");
+        CHECK(!one->openReader("asset", {2, 4}, memberReader));
+        CHECK(!two->readRange("asset", 1, 2, 2, bytes) && bytes == test::toBytes("as"));
+        CHECK(!one->read("asset", bytes));
         CHECK(one->read("old", bytes));
         CHECK(std::string(bytes.begin(), bytes.end()) == "overlay");
     }
@@ -257,6 +302,14 @@ void testContainers(const std::filesystem::path &tmp) {
     rows.push_back({"../bad", "base", openBase(base), {}});
     CHECK(mountContentContainers(plan, std::move(rows), containers));
     CHECK(containers.list().size() == 2);
+    if (memberReader) {
+        std::vector<uint8_t> bytes;
+        CHECK(!memberReader->read(2, bytes) && bytes == test::toBytes("ov"));
+        rows.clear();
+        rows.push_back({"pak/one.pk3", "base", openBase(base), {}});
+        CHECK(!mountContentContainers(plan, std::move(rows), containers));
+        CHECK(memberReader->read(2, bytes) && bytes == test::toBytes("ov"));
+    }
 }
 
 void testCompositeResources(const std::filesystem::path &tmp) {
@@ -406,6 +459,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                         {
                                             {"resolved loose content", testMount},
                                             {"engine loose resource budget", testLooseBudget},
+                                            {"bounded base and mod readers", testBaseReader},
                                             {"registered mount authorization", testRegisteredMount},
                                             {"authorized archive containers", testContainers},
                                             {"composite resource exclusion", testCompositeResources},
