@@ -29,6 +29,17 @@ void hashText(Md5 &hash, std::string_view text) {
         hash.update(text.data(), text.size());
 }
 
+bool hides(const std::unordered_set<std::string> &deletions, std::string_view key) {
+    if (deletions.empty())
+        return false;
+    if (deletions.count(std::string(key)))
+        return true;
+    for (auto slash = key.find('/'); slash != std::string_view::npos; slash = key.find('/', slash + 1))
+        if (deletions.count(std::string(key.substr(0, slash + 1))))
+            return true;
+    return false;
+}
+
 } // namespace
 
 Error ContentStack::add(ContentLayer layer) {
@@ -40,7 +51,7 @@ Error ContentStack::add(ContentLayer layer) {
 
     std::unordered_set<std::string> deletions;
     for (const auto &name : layer.deletions) {
-        if (!validContentName(name))
+        if (!validContentDeletion(name))
             return Error::fail("Invalid deletion name: " + name);
         const auto key = normalizeArchiveName(name);
         if (isContentManifestName(key))
@@ -61,13 +72,11 @@ Error ContentStack::add(ContentLayer layer) {
         if (!names.emplace(key, name).second || deletions.count(key))
             return Error::fail("Ambiguous content name: " + name);
     }
-    // A visible file cannot also be an implicit directory. Exact whiteouts
-    // may remove the conflicting file(s) before a replacement is mounted.
+    // Explicit whiteouts permit replacement without ambiguous file/directory names.
     std::set<std::string> visible;
     for (const auto &name : list())
-        visible.insert(normalizeArchiveName(name));
-    for (const auto &name : deletions)
-        visible.erase(name);
+        if (!hides(deletions, normalizeArchiveName(name)))
+            visible.insert(normalizeArchiveName(name));
     for (const auto &[key, name] : names)
         visible.insert(key);
     for (const auto &name : visible) {
@@ -87,10 +96,10 @@ const ContentStack::IndexedLayer *ContentStack::find(std::string_view name) cons
         return nullptr;
     const auto key = normalizeArchiveName(name);
     for (auto it = _layers.rbegin(); it != _layers.rend(); ++it) {
-        if (it->content.deletions.count(key))
-            return nullptr;
         if (it->names.count(key))
             return &*it;
+        if (hides(it->content.deletions, key))
+            return nullptr;
     }
     return nullptr;
 }
@@ -115,8 +124,12 @@ Error ContentStack::read(std::string_view name, std::vector<uint8_t> &out) const
 std::vector<std::string> ContentStack::list() const {
     std::map<std::string, std::string> names;
     for (const auto &layer : _layers) {
-        for (const auto &name : layer.content.deletions)
-            names.erase(name);
+        for (auto it = names.begin(); it != names.end();) {
+            if (hides(layer.content.deletions, it->first))
+                it = names.erase(it);
+            else
+                ++it;
+        }
         for (const auto &[key, name] : layer.names)
             names[key] = name;
     }
@@ -130,10 +143,14 @@ std::vector<std::string> ContentStack::list() const {
 std::vector<ContentConflict> ContentStack::conflicts() const {
     std::map<std::string, std::vector<ContentContribution>> entries;
     for (const auto &layer : _layers) {
+        for (auto &[key, contributions] : entries)
+            if (hides(layer.content.deletions, key))
+                contributions.push_back({layer.content.id, true});
+        for (const auto &name : layer.content.deletions)
+            if (!name.ends_with('/') && !entries.count(name))
+                entries[name].push_back({layer.content.id, true});
         for (const auto &[key, name] : layer.names)
             entries[key].push_back({layer.content.id, false});
-        for (const auto &name : layer.content.deletions)
-            entries[name].push_back({layer.content.id, true});
     }
     std::vector<ContentConflict> out;
     for (auto &[name, layers] : entries)

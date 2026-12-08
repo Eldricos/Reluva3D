@@ -111,6 +111,37 @@ void testMetadata() {
     CHECK(std::string(bytes.begin(), bytes.end()) == "resource");
 }
 
+void testDirectoryWhiteouts() {
+    ContentStack stack;
+    CHECK(!stack.add(layer("base", {{"maps/one", "a"}, {"maps/sub/two", "b"}, {"maps2/one", "c"}})));
+    CHECK(stack.add(layer("invalid", {}, {"maps//"})));
+    CHECK(stack.add(layer("invalid", {}, {"/"})));
+    CHECK(stack.add(layer("invalid", {}, {"maps/", "MAPS/"})));
+    CHECK(!stack.add(layer("patch", {{"maps/one", "p"}}, {"MAPS/"})));
+    CHECK((stack.list() == std::vector<std::string>{"maps/one", "maps2/one"}));
+    CHECK(stack.source("MAPS/ONE") == "patch");
+    CHECK(stack.source("maps/sub/two").empty());
+    CHECK(stack.source("maps2/one") == "base");
+    std::vector<uint8_t> bytes{'x'};
+    CHECK(stack.read("maps/sub/two", bytes));
+    CHECK(bytes == std::vector<uint8_t>{'x'});
+    const auto conflicts = stack.conflicts();
+    CHECK(conflicts.size() == 2);
+    if (conflicts.size() == 2) {
+        CHECK(conflicts[0].layers.size() == 3);
+        CHECK(!conflicts[0].layers.back().deleted);
+        CHECK(conflicts[1].layers.back().deleted);
+    }
+    CHECK(stack.add(layer("bad", {{"maps", "file"}})));
+    CHECK(!stack.add(layer("replace", {{"maps", "file"}}, {"maps/"})));
+    CHECK(stack.source("maps") == "replace");
+    CHECK(stack.source("maps/one").empty());
+    CHECK(!stack.add(layer("restore", {{"maps/sub/two", "r"}}, {"maps"})));
+    CHECK(stack.source("maps/sub/two") == "restore");
+    CHECK(stack.source("maps/one").empty());
+    CHECK(stack.source("maps").empty());
+}
+
 void testNamespace() {
     ContentStack stack;
     CHECK(!stack.add(layer("base", {{"data", "file"}, {"maps/one", "map"}})));
@@ -136,5 +167,6 @@ static const reluva::test::Suite
                {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
                {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
                {"reserved root metadata", [](const std::filesystem::path &) { testMetadata(); }},
+               {"directory whiteouts", [](const std::filesystem::path &) { testDirectoryWhiteouts(); }},
                {"file and directory collisions", [](const std::filesystem::path &) { testNamespace(); }},
            });

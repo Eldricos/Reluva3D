@@ -97,7 +97,7 @@ Error resolveOfficial(const ContentProfile &profile, const std::vector<OfficialC
             return Error::fail("Invalid official catalog references: " + item.id);
         std::set<std::string> deletions;
         for (const auto &name : item.deletions)
-            if (!validContentName(name) || !deletions.insert(normalizeArchiveName(name)).second)
+            if (!validContentDeletion(name) || !deletions.insert(normalizeArchiveName(name)).second)
                 return Error::fail("Invalid official deletion: " + item.id + ": " + name);
     }
     const std::set<std::string> selected(profile.officialContent.begin(), profile.officialContent.end());

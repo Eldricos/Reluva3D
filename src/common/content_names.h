@@ -52,6 +52,13 @@ inline bool validContentName(std::string_view name) {
     return false;
 }
 
+/** A whiteout ending in a separator hides descendants, not the exact file. */
+inline bool validContentDeletion(std::string_view name) {
+    if (!name.empty() && (name.back() == '/' || name.back() == '\\'))
+        name.remove_suffix(1);
+    return validContentName(name);
+}
+
 /** Recognized RMS root manifest; nested files with this name are ordinary resources. */
 inline bool isContentManifestName(std::string_view name) {
     constexpr std::string_view kManifest = "reluva.mod.ini";

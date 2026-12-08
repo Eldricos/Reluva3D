@@ -3364,3 +3364,19 @@ overlap reporting and preservation of nested resources. Focused GCC
 C++20 regression testing passed all 87 cases. Full platform CI remains
 pending. No engine adoption, archive-member enforcement or write
 containment is claimed. Next: directory whiteout and replacement semantics.
+
+
+### R4.2 directory whiteouts and replacement
+
+Extend the existing deletion set with explicit trailing-separator
+subtree whiteouts. Exact deletion behavior remains unchanged. The
+shared stack applies subtree deletion to lower descendants only,
+supports same-layer replacement and later restoration, rejects
+ambiguous file/directory collisions, and records affected resource
+provenance in priority order. Trusted official layers use the same
+validation. No physical source deletion occurs. Synthetic coverage
+includes neighboring prefixes, nested descendants, invalid and
+duplicate whiteouts, failed mount preservation, and vanilla restoration.
+Focused GCC C++20 tests pass all 88 cases; normal CI remains pending.
+Community manifest whiteout syntax and virtual renames require later
+contracts. Next: R4.3 unified lookup, enumeration and attributes.

@@ -26,7 +26,8 @@ enum class ContentKind {
     kEnhancement
 };
 
-/** A read-only archive and the names it hides in lower layers. */
+/** A read-only archive and the names it hides in lower layers.
+ * A trailing slash marks a subtree whiteout; same-layer files may restore descendants. */
 struct ContentLayer {
     std::string id;
     ContentKind kind = ContentKind::kCommunityOverlay;

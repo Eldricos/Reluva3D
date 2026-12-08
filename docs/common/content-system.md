@@ -2267,7 +2267,7 @@ D5, E1-E6 and G6 requirements govern this package.
 | R4.5 | Overlap and conflict reporting | Winning source, deletions, byte equality and disabled composite exclusion |
 | R4.6 | Consolidated verification | Synthetic regression matrix, normal CI and explicit owner acceptance |
 
-Audit: Archive exposes list, has, read and describe; SearchSet orders
+Starting audit: Archive exposes list, has, read and describe; SearchSet orders
 archives by priority without RMS deletion policy. ContentStack snapshots
 normalized names, handles exact-file whiteouts and last-layer wins,
 rejects file/directory collisions and does not fall back on failed
@@ -2285,6 +2285,22 @@ Full management namespace, native adapters, source mutation containment,
 verified transformations and cache publication remain later work.
 The focused GCC C++20 harness passed 87 cases, including the new generic
 archive metadata fixture. Full normal CI is pending.
+
+R4.2 checkpoint: a deletion name ending in a slash (or backslash)
+is an explicit subtree whiteout, matched at a normalized component
+boundary. It hides lower descendants but not a file at the exact
+directory spelling; that requires an exact-file whiteout. Same-layer
+resources can replace a removed subtree or restore selected descendants.
+An exact-file whiteout and same-layer file remain ambiguous and are
+refused. Higher layers may restore hidden files. Lookup, enumeration
+and conflict evidence use the same whiteout rule; a same-layer
+restoration records the deletion before its replacement. Invalid and
+duplicate normalized whiteouts fail without publishing a partial stack.
+Official catalog validation accepts the same syntax and the existing
+cache identity includes the whiteout spelling. No source mutation,
+manifest syntax for community whiteouts, or virtual rename API is
+introduced here. The focused suite passes 88 cases, including an
+official loose-mount subtree deletion and restoration by vanilla.
 
 ### Phase 2: integrated manager
 

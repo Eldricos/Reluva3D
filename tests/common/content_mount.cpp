@@ -28,7 +28,8 @@ void testMount(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(mods / "enabled");
     std::filesystem::create_directories(mods / "disabled");
     std::ofstream(base / "asset") << "base";
-    std::ofstream(base / "obsolete") << "old";
+    std::filesystem::create_directories(base / "obsolete");
+    std::ofstream(base / "obsolete" / "asset") << "old";
     std::ofstream(patchDir / "asset") << "patch";
     std::ofstream(mods / "enabled" / "asset") << "mod";
     std::ofstream(mods / "disabled" / "asset") << "disabled";
@@ -42,7 +43,7 @@ void testMount(const std::filesystem::path &tmp) {
     patch.folder = patchDir;
     patch.sourceRelease = "1";
     patch.resultRelease = "2";
-    patch.deletions = {"obsolete"};
+    patch.deletions = {"obsolete/"};
     ContentProfile profile{{"folder.enabled"}, {"patch"}, {}};
     ContentLaunchPlan plan;
     CHECK(!resolveContent(profile, {patch}, catalog, "1", "test", "game", plan));
@@ -50,13 +51,13 @@ void testMount(const std::filesystem::path &tmp) {
     CHECK(mountLooseContent(ContentLaunchPlan{}, openBase(base), stack));
     CHECK(!mountLooseContent(plan, openBase(base), stack));
     CHECK(stack.source("asset") == "mod:folder.enabled");
-    CHECK(stack.source("obsolete").empty());
+    CHECK(stack.source("obsolete/asset").empty());
     const auto conflicts = stack.conflicts();
     CHECK(conflicts.size() == 2);
     if (conflicts.size() == 2) {
         CHECK(conflicts[0].name == "asset" && conflicts[0].layers.size() == 3);
         CHECK(conflicts[0].layers.back().id == "mod:folder.enabled");
-        CHECK(conflicts[1].name == "obsolete" && conflicts[1].layers.back().deleted);
+        CHECK(conflicts[1].name == "obsolete/asset" && conflicts[1].layers.back().deleted);
     }
     std::string fingerprint;
     std::string changed;
@@ -75,9 +76,9 @@ void testMount(const std::filesystem::path &tmp) {
     CHECK(!mountLooseContent(plan, openBase(base), stack));
     std::vector<uint8_t> bytes;
     CHECK(!stack.read("asset", bytes) && std::string(bytes.begin(), bytes.end()) == "base");
-    CHECK(stack.source("obsolete") == "base");
+    CHECK(stack.source("obsolete/asset") == "base");
     CHECK(stack.conflicts().empty());
-    CHECK(!stack.read("obsolete", bytes) && std::string(bytes.begin(), bytes.end()) == "old");
+    CHECK(!stack.read("obsolete/asset", bytes) && std::string(bytes.begin(), bytes.end()) == "old");
     CHECK(std::filesystem::is_regular_file(base / "asset"));
     CHECK(std::filesystem::is_regular_file(patchDir / "asset"));
 }
