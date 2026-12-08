@@ -187,7 +187,9 @@ frame left the speed at 1):
   quarter turn in some 1,000 frames, and its middle (165, 447) stops
   them *(confirmed)*. It turns them toward the map's nearest side, from
   the two edges' corners, until the ship's heading is within 15 degrees
-  of it, then stops.
+  of it, then stops. Given `-deliver <name>` too, it turns them toward
+  that object instead: Insurrection's troop transport, held, was towed
+  to its station at about 0.25 a frame (see [hosting.md](hosting.md)).
 - Told to board ships (`-board`, each one named in turn), it first
   flies by the place to pass, if one is given (`-via`), steering by
   clicks as an approach does and with nothing targeted, since a target
@@ -340,8 +342,9 @@ I-POLs.
   0.0"); `-orbit <name>` to orbit that body and fire from there
   ("pilot: orbiting 1025, health 0.51, firing on 1106 health 0.26 at
   range 10"); `-attack <name>`, given once for each name, to fight those
-  first though they aren't enemies; `-capture <name>` to capture it ("pilot: health 0.77, capturing
-  1030 (health 1.00) at range 2.4, tractored, at 626 617, turning 0",
+  first though they aren't enemies; `-capture <name>` to capture it,
+  and tow it to the object `-deliver` names if one is given ("pilot:
+  health 0.77, capturing 1030 (health 1.00) at range 2.4, tractored, at 626 617, turning 0",
   where it is on the map, and ROTATE held: 1 right, -1 left, 0 not);
   `-board <name>`, given once for each ship, to board them in turn,
   with `-unshield <range>` to bring its shield down first ("pilot:

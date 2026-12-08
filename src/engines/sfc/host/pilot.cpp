@@ -90,7 +90,8 @@ constexpr float kTractorReach = 3.0f;
 // left, the ship and what it holds go round in circles that way (Nor Iron
 // Bars A Cage, some 150 across, a quarter turn in about 1,000 frames), its
 // middle stops them. Begun kTowSettle after the beam holds, it turns them
-// toward the map's nearest side until within kTowOnCourse of it.
+// toward the map's nearest side, or the object to deliver to if one is
+// named, until within kTowOnCourse of it.
 constexpr int kRotateLeftX = 132;
 constexpr int kRotateStopX = 165;
 constexpr int kRotateRightX = 181;
@@ -559,8 +560,14 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
         out.push_back(press(kTractor));
         out.push_back(click(kEngageX, kEngageY));
     }
-    if (_tractored && frame >= _towFrom)
-        tow(frame, player, *prize, edges, out);
+    if (_tractored && frame >= _towFrom) {
+        // Insurrection's transport, towed to its station past the rebels
+        // that wore it down on its own course.
+        if (const Battle::Object *to = _deliver.empty() ? nullptr : named(ships, _deliver))
+            tow(frame, player, to->x - prize->x, to->y - prize->y, out);
+        else if (const auto way = nearestSide(*prize, edges))
+            tow(frame, player, way->first, way->second, out);
+    }
     char line[200];
     std::snprintf(line, sizeof line,
                   "pilot: health %.2f, capturing %d (health %.2f) at range %.1f, %s, at %.0f %.0f, turning %d",
@@ -642,10 +649,10 @@ std::vector<Pilot::Action> Pilot::bombarding(uint64_t frame, const Battle::Objec
     return out;
 }
 
-void Pilot::tow(uint64_t frame, const Battle::Object &player, const Battle::Object &prize,
-                const std::vector<Battle::Object> &edges, std::vector<Action> &out) {
+std::optional<std::pair<float, float>> Pilot::nearestSide(const Battle::Object &prize,
+                                                          const std::vector<Battle::Object> &edges) {
     if (edges.size() < 2)
-        return;
+        return std::nullopt;
     float west = edges[0].x;
     float east = edges[0].x;
     float south = edges[0].y;
@@ -656,14 +663,16 @@ void Pilot::tow(uint64_t frame, const Battle::Object &player, const Battle::Obje
         south = std::min(south, e.y);
         north = std::max(north, e.y);
     }
-    // The nearest side, as a way to go.
     const std::pair<float, std::pair<float, float>> sides[] = {{east - prize.x, {1.0f, 0.0f}},
                                                                {prize.x - west, {-1.0f, 0.0f}},
                                                                {north - prize.y, {0.0f, 1.0f}},
                                                                {prize.y - south, {0.0f, -1.0f}}};
-    const auto nearest = *std::min_element(std::begin(sides), std::end(sides),
-                                           [](const auto &a, const auto &b) { return a.first < b.first; });
-    const auto [dx, dy] = nearest.second;
+    return std::min_element(std::begin(sides), std::end(sides),
+                            [](const auto &a, const auto &b) { return a.first < b.first; })
+        ->second;
+}
+
+void Pilot::tow(uint64_t frame, const Battle::Object &player, float dx, float dy, std::vector<Action> &out) {
     // Its bearing from the bow, positive to the right, as bearingOf has it.
     const float ahead = dx * player.headingX + dy * player.headingY;
     const float right = dx * player.headingY - dy * player.headingX;

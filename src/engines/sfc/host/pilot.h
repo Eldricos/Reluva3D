@@ -51,7 +51,8 @@ public:
     void escort(const std::string &ship) { _escort = ship; }
     /**
      * While escorting, runs in once to the object of this name, beams it
-     * the cargo of the transporters' first BEAM OUT icon and goes back.
+     * the cargo of the transporters' first BEAM OUT icon and goes back;
+     * while capturing, tows the prize to it.
      */
     void deliver(const std::string &object) { _deliver = object; }
     /**
@@ -78,7 +79,8 @@ public:
     void via(float x, float y) { _via = {x, y}; }
     /**
      * Approaches the ship of this name and holds it with the tractor beam,
-     * following it.
+     * then tows it toward the map's nearest side, or to the object named
+     * by deliver().
      */
     void capture(const std::string &ship) {
         _approach = ship;
@@ -148,9 +150,11 @@ private:
     std::vector<Action> orbiting(uint64_t frame, const Battle::Object &player, const Battle::Object &body,
                                  const std::vector<Battle::Object> &ships);
     /** What to do now to capture the ship approached. */
-    /** Turns a tow toward the map's nearest side, its edges' two corners. */
-    void tow(uint64_t frame, const Battle::Object &player, const Battle::Object &prize,
-             const std::vector<Battle::Object> &edges, std::vector<Action> &out);
+    /** The way to the map's side nearest the prize, from its edges' corners; none without two. */
+    static std::optional<std::pair<float, float>> nearestSide(const Battle::Object &prize,
+                                                              const std::vector<Battle::Object> &edges);
+    /** Turns a tow toward the way (dx, dy), which needn't be of unit length. */
+    void tow(uint64_t frame, const Battle::Object &player, float dx, float dy, std::vector<Action> &out);
     std::vector<Action> capturing(uint64_t frame, const Battle::Object &player,
                                   const std::vector<Battle::Object> &ships, const std::vector<Battle::Object> &edges);
     /** What to do now to board the first of the ships to board. */
