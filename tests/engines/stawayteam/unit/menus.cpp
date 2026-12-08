@@ -30,6 +30,7 @@
 #include "tests/engines/stawayteam/support.h"
 #include "tests/support/test.h"
 
+#include <array>
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -545,7 +546,7 @@ void testTeamSelection() {
     MemoryArchive data;
     data.files["Character/Starting Roster/Slovaak.txt"] = bytesOf(officer("Slovaak", "", "Engineering", ""));
     data.files["Character/Starting Roster/Ann Bee.txt"] = bytesOf(officer("Ann", "Bee", "Command", "Tricorder"));
-    data.files["Character/Starting Roster/Cy Dee.txt"] = bytesOf(officer("Cy", "Dee", "Command", ""));
+    data.files["Character/Starting Roster/Cy Dee.txt"] = bytesOf(officer("Cy", "Dee", "Command", "Hypospray"));
     data.files["Character/Character Portraits/Ann.TXT"] =
         bytesOf("CStarTrekFrame\n{\n\tRace=Human\n\tGender=Female\n\tHead Icon=Ann Head\n"
                 "\tHead Model=!Unknown Model\n\tBody Model=Characters/Ann\n}\n");
@@ -630,6 +631,40 @@ void testTeamSelection() {
     other.setTeam({0, 2});
     CHECK(other.team() == std::vector<size_t>({0, 2}) && asked.empty());
     CHECK(other.handleEvent(start, nullptr, 0) == TeamSelectionScreen::Choice::kNone);
+
+    // The items' lists in a font 8 high, lines 9 apart: the required
+    // Tricorder at 12 and the recommended Hypospray at the panel's foot, 51,
+    // not under the required at 33. A click shows its holder, banded red
+    // while the team hasn't it, blue once it has (0x5e9781, 0x5e986d).
+    data.files["Cache/Fonts/Trek Small.seq16"] = fontFile({solidFrame(3, 5, 0xffff)}, 65);
+    TextObject panel;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tMenu=Array\n\t\t{\n\t\t\tItem Count=1\n"
+                          "\t\t\tMenu=CAnimatedMenuInfo\n\t\t\t{\n\t\t\t\tMenu Name=Team Selection\n"
+                          "\t\t\t\tMenu Definition=CStarTrekTeamSelectionMenu\n\t\t\t\t{\n"
+                          "\t\t\t\t\tSkill Pos=300,300\n\t\t\t\t\tSkill Size=100,60\n"
+                          "\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n",
+                          panel));
+    TeamSelectionScreen lists(data, panel, mission, roster);
+    lists.setTeam({});
+    Event click;
+    click.type = EventType::kMouseDown;
+    click.button = MouseButton::kLeft;
+    click.mouseX = 395;
+    const auto band = [&](int y) {
+        std::fill(surface.pixels.begin(), surface.pixels.end(), uint8_t(0));
+        lists.draw(surface, 500);
+        const uint8_t *p = surface.row(y) + 350 * 4;
+        return std::array<int, 3>{p[0], p[1], p[2]};
+    };
+    click.mouseY = 300 + 51;
+    lists.handleEvent(click, nullptr, 0);
+    CHECK((band(351) == std::array<int, 3>{80, 0, 0}) && (band(333) == std::array<int, 3>{0, 0, 0}));
+    click.mouseY = 300 + 12;
+    lists.handleEvent(click, nullptr, 0);
+    CHECK((band(312) == std::array<int, 3>{80, 0, 0}));
+    lists.setTeam({0, 1, 2});
+    lists.handleEvent(click, nullptr, 0);
+    CHECK((band(312) == std::array<int, 3>{0, 0, 80}));
 }
 void testBriefing() {
     MemoryArchive data;

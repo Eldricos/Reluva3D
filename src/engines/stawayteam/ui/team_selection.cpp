@@ -28,6 +28,7 @@ const char *const kRequired = "%s is a required team member for this mission, an
 const char *const kDoubleClick = " (Double-Click for description)";                                    // 0x64af38
 const char *const kNone = "NONE";                                                                      // 0x64af30
 const char *const kNeeded = "NEEDED";                                                                  // 0x64b08c
+const char *const kOk = "OK";                                                                          // 0x635fb4
 const char *const kRequiredTitle = "Required Items for Mission";                                       // 0x64b094
 const char *const kRecommendedTitle = "Recommended Items";                                             // 0x64b078
 const char *const kBeep = "Interface/Generic Beep.wav";                                                // 0x64b0b0
@@ -543,14 +544,21 @@ const image::Image &TeamSelectionScreen::itemIcon(const std::string &name) {
 std::vector<TeamSelectionScreen::ItemRow> TeamSelectionScreen::itemRows() const {
     std::vector<ItemRow> rows;
     // Each list its title, then its items a line each; the required with
-    // NONE when there are none, the recommended left out (0x5e9620).
+    // NONE when there are none, the recommended left out (0x5e9620). The
+    // recommended list ends at the panel's foot, lower the fewer its items,
+    // as Missions 14 and 15's footage shows; under the required if they meet.
     const int title = _goldFont.loaded() ? _goldFont.height() : _font.height();
     const int line = _font.height() + 1;
+    int sw = 0;
+    int sh = 0;
+    readPoint(_def, "Skill Size", sw, sh);
     int y = 0;
     for (int list = 0; list < 2; ++list) {
         const std::vector<std::string> &items = list == 0 ? _mission.items : _mission.recommendedItems;
         if (items.empty() && list == 1)
             continue;
+        if (list == 1)
+            y = std::max(y, sh - title - 4 - int(items.size()) * line);
         rows.push_back({ItemRow::Kind::kTitle, list == 0, nullptr, y});
         y += title + 4;
         if (items.empty()) {
@@ -861,8 +869,8 @@ void TeamSelectionScreen::drawMission(Surface &screen, uint64_t now) {
     _font.draw(screen, x + (w - _font.width(_mission.name)) / 2, y + _font.height(), _mission.name);
     // The required and recommended items: each list's title centred, its
     // items on the left, those no one on the team has in red, the required
-    // ones NEEDED on the right; a band behind those the officer shown has
-    // (0x5e9620, inferred for the band's colour).
+    // ones OK or NEEDED on the right; a band behind those the officer shown
+    // has (0x5e9620).
     int sx = 0;
     int sy = 0;
     int sw = 0;
@@ -889,24 +897,27 @@ void TeamSelectionScreen::drawMission(Surface &screen, uint64_t now) {
         }
         const auto def = _items.find(*row.item);
         const std::string name = def == _items.end() ? *row.item : def->second.printableName;
-        // Behind an item the officer shown has, a band of dark red pulsing
-        // every 2 seconds, its red 64 and up to 16 either way (0x5e9781).
+        const bool had = teamHas(*row.item);
+        // Behind an item the officer shown has, a band pulsing every 2
+        // seconds, 64 and up to 16 either way: blue if the team has the
+        // item, else red (0x5e9781, 0x5e986d).
         if (shown >= 0 && _roster[size_t(shown)].hasItem(*row.item)) {
             const double pulse = std::sin(3.14159265358979 * double(now) / 1000.0);
-            const uint8_t red = uint8_t(64 - std::lround(-16.0 * pulse));
+            const uint8_t level = uint8_t(64 - std::lround(-16.0 * pulse));
             for (int by = std::max(0, y); by < y + _font.height() + 1 && by < screen.h; ++by)
                 for (int bx = std::max(0, sx); bx < sx + sw && bx < screen.w; ++bx) {
                     uint8_t *p = screen.row(by) + bx * 4;
-                    p[0] = red;
+                    p[0] = had ? 0 : level;
                     p[1] = 0;
-                    p[2] = 0;
+                    p[2] = had ? level : 0;
                 }
         }
-        const bool had = teamHas(*row.item);
         const Font &f = had ? _font : redFont;
         f.draw(screen, sx, y, name);
-        if (!had && row.required)
-            f.draw(screen, sx + sw - f.width(kNeeded), y, kNeeded);
+        if (row.required) {
+            const char *status = had ? kOk : kNeeded;
+            f.draw(screen, sx + sw - f.width(status), y, status);
+        }
     }
 }
 

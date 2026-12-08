@@ -162,12 +162,17 @@ said:
 - **The items it needs** (`0x5e91e0`) at `Skill Pos`: two lists, each
   its title in Trek Small Gold centred across `Skill Size`, then its
   items a line each, a pixel between lines (`0x5e9620`): *"Required Items
-  for Mission"*, its items, or *"NONE"*; under it *"Recommended Items"*,
-  left out when there are none. An item no one on the team has is in
-  Trek Small Red, a required one with *"NEEDED"* at the line's right. A
-  band of dark red, its red 64 + 16 sin(pi t) of 255, pulsing every 2
-  seconds, is behind those the officer shown has (`0x5e9781`), the items
-  compared as had (`0x5ebf7b`). Clicking an
+  for Mission"*, its items, or *"NONE"*; then *"Recommended Items"*,
+  left out when there are none, its list ending at the panel's foot
+  (`Skill Size`'s height), so the fewer its items the lower it starts,
+  but never over the required list *seen* (Missions 12, 14, 15 and 16's
+  footage). An item no one on the team has is in Trek Small Red, one
+  someone has in Trek Small; a required one has *"NEEDED"* at the line's
+  right in red, or *"OK"* (`0x635fb4`) once it's had (`0x5e985d`). A
+  band, its level 64 + 16 sin(pi t) of 255, pulsing every 2 seconds, is
+  behind those the officer shown has: blue if the team has the item, red
+  if not (`0x5e9781`, `0x5e986d`), the items compared as had
+  (`0x5ebf7b`). Clicking an
   item's line goes on to the next available officer, after the one shown,
   who has it, choosing them on the transporter or in the roster, with
   `Interface/Generic Beep.wav` (`0x5e9ad9`, `0x5ebf10`).
