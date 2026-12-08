@@ -713,3 +713,13 @@ case-insensitive, saved-empty and reopened settings. Effective lookup
 includes inheritance; it is not proof of target-local ownership or a
 complete action snapshot. No adapter writes or capability enabled.
 C27 CI 48140689405 queued at inspection; build/style tests pending.
+
+### Batch C29: strict target-local input inventory
+
+Read target User.ini Engine.Input entries separately from effective lookup.
+Reject stale observations, unreadable storage, embedded NUL, duplicate
+case-insensitive keys or repeated input sections, and malformed input
+entries. Preserve caller output on failure; capture successful observation
+for subsequent stale checks. Eight synthetic assertions added. This is
+not a complete inherited inventory or action snapshot; no writes enabled.
+Build/style and retail validation pending.

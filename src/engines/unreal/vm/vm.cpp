@@ -602,6 +602,49 @@ Vm::IniObservation Vm::observeIni(const std::filesystem::path &file) {
     return result;
 }
 
+bool Vm::localInputSettings(std::map<std::string, std::string> &out) {
+    const auto file = configFile("User");
+    if (file.empty())
+        return false;
+    const auto current = observeIni(file);
+    const auto observed = _iniObservations.find(file.string());
+    if (!current.valid ||
+        (observed != _iniObservations.end() && (!observed->second.valid || observed->second.exists != current.exists ||
+                                               observed->second.bytes != current.bytes)))
+        return false;
+    std::map<std::string, std::string> entries;
+    bool input = false;
+    bool seen = false;
+    const auto &bytes = current.bytes;
+    if (bytes.find('\0') != std::string::npos)
+        return false;
+    for (size_t at = 0; at < bytes.size();) {
+        size_t end = bytes.find('\n', at);
+        if (end == std::string::npos)
+            end = bytes.size();
+        auto line = bytes.substr(at, end - at);
+        at = end + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+            line.pop_back();
+        if (line.size() >= 2 && line.front() == '[' && line.back() == ']') {
+            input = lower(line.substr(1, line.size() - 2)) == "engine.input";
+            if (input && seen)
+                return false;
+            seen = seen || input;
+            continue;
+        }
+        if (!input || line.empty() || line.front() == ';')
+            continue;
+        const auto eq = line.find('=');
+        if (eq == std::string::npos || eq == 0 ||
+            !entries.emplace(lower(line.substr(0, eq)), line.substr(eq + 1)).second)
+            return false;
+    }
+    _iniObservations.try_emplace(file.string(), current);
+    out = std::move(entries);
+    return true;
+}
+
 bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings) {
     if (settings.empty())
         return true;

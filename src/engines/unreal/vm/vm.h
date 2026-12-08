@@ -684,6 +684,10 @@ public:
      * folder, as Core.dll's SaveConfig (0x10150f90).
      */
     void saveConfig(const VmClass &cls, const std::vector<Value> &values);
+    /** Read unambiguous target-local Engine.Input entries without inherited values.
+     * Returns false for stale, unreadable or ambiguous storage; output is unchanged on failure.
+     */
+    bool localInputSettings(std::map<std::string, std::string> &out);
     /** One setting written to the config file `configName` names ("User", "System"). */
     bool saveSetting(const std::string &configName, const std::string &section, const std::string &key,
                      const std::string &value);

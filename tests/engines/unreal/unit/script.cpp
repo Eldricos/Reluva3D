@@ -412,6 +412,21 @@ void testSettings(const std::filesystem::path &tmp) {
     reopened.setConfigFolder(emptyFolder);
     CHECK(nativeInputSetting(reopened, "W") == std::optional<std::string>(""));
     CHECK(!nativeInputSetting(reopened, "A").has_value());
+    std::map<std::string, std::string> local;
+    CHECK(reopened.localInputSettings(local));
+    CHECK(local.size() == 1);
+    CHECK(local.count("w") == 1);
+    CHECK(local.at("w").empty());
+    std::ofstream(emptyFolder / "User.ini", std::ios::binary | std::ios::app) << "w=Other\r\n";
+    CHECK(!reopened.localInputSettings(local));
+    Vm duplicate(set);
+    duplicate.setConfigFolder(emptyFolder);
+    CHECK(!duplicate.localInputSettings(local));
+    CHECK(local.size() == 1 && local.at("w").empty());
+    std::ofstream(emptyFolder / "User.ini", std::ios::binary) << "[Engine.Input]\r\nW=\r\n[engine.input]\r\nA=Other\r\n";
+    Vm duplicateSection(set);
+    duplicateSection.setConfigFolder(emptyFolder);
+    CHECK(!duplicateSection.localInputSettings(local));
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));
