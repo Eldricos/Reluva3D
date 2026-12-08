@@ -330,6 +330,37 @@ measurement could be off, and why.
   after and beams the team out at 4.5. Reluva's the same: the line up
   3.9 seconds, the beam-out at 4.5 and the objectives 5.5 seconds after
   the line.
+- Mission 16's team screen: the required Antimatter Charges reads "OK"
+  in the plain font once someone on the team has them, "NEEDED" in red
+  before; the pulsing band behind the shown officer's items is blue for
+  an item the team has, red for one it hasn't; the recommended list
+  sits at the panel's foot (as in Missions 12, 14 and 15). *seen*.
+  Reluva showed only "NEEDED", always a red band, and the recommended
+  list straight under the required; now as the footage, traced after
+  ([systems/team-selection.md](../systems/team-selection.md)).
+- Mission 16's opening: after the beam-in (109.5 in the video) Ivan's
+  "The Borg beamed Brexen away" (116.5), Brexen's "Get off of me"
+  (124.25), Ivan's "disposed of these Borg permanently" (129.5), the
+  Borg's "Collective would agree" (133.25–153.25) and "Many areas…"
+  (154.25–170.75), then Ivan's "Cube destroyed?" (177.25), answered by
+  Sinjin (183–188). *seen*. Reluva's lines come within about half a
+  second of these, counted from the first; the answer is by the first
+  of the banter's speakers on the team, Yulana on the team Reluva was
+  run with.
+- Mission 16's floor banter: Ivan's "Be careful everyone…" (212.5) is
+  the "floor trigger banter science" polygon's, so it comes where the
+  player walks. *seen*.
+- Mission 16's end: Brexen's speech (2661–2681.75 in the video) with
+  "Pause Time Activated" and the clock held at 00:42:00 throughout, then
+  the Captain's line (2683.5). *seen*. The rescue's camera script waits
+  20 seconds with its manager's Pause Game; the win's line comes 3
+  seconds after the win. Reluva held only the characters, so the clock
+  ran on and the Captain's line came 1.5 seconds into the speech,
+  cutting it off. Pause Game holds the game's time as the pause button
+  does (`0x47822b`, `0x4780e9`); Reluva now holds the clock 20.5
+  seconds through the speech and the Captain's line comes 22 seconds
+  after it starts, against the footage's 22.5
+  ([systems/maps.md](../systems/maps.md)).
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
