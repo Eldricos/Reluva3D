@@ -69,7 +69,8 @@ struct BznMap {
     struct Path {
         std::string name;
         std::vector<Vec3> points;
-        uint32_t kind = 0; // the word after its points: 0, 2 or 3 (meaning not known)
+        uint32_t kind = 0;   // the word after its points: 2 a patrol's loop, 3 an asteroid belt's, else 0
+        float speed = 0.01f; // asteroid_belt_speed: a belt's, its time along the path a second
     };
 
     int version = 0;             // the header's: 2051 (2050 in one map)

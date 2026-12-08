@@ -43,8 +43,9 @@ The program's, *(from the code)* with no save there to check it on:
   flight, explosions and effects; `[Global AI]`, the nine computer
   players; the shroud (one word a cell, a bit a player); the special
   flags' next id; `[CCA_Scripts]`, the scripts' variables; `[Ghosts]`;
-  and `[ScriptUtils]`: the difficulty, the camera, the Ctrl-number groups
-  and the objectives' file.
+  and `[ScriptUtils]`: the difficulty, the scripts' camera
+  (`cameraReady`, `cameraCallCount`), the Ctrl-number groups and the
+  objectives' file. Where the player's view was isn't kept.
 - **An object:** the seven fields a map's starts with (its definition,
   handle, place, side, name, address, matrix), then its class's own
   save: the most derived class's fields first and its base's after, down
@@ -191,8 +192,22 @@ Federation 1 saved so by Reluva 5 seconds after loading the program's
 second save loaded in the hosted original, and played on: the
 Enterprise's fight with the Jem'Hadar went on, a destroyer lost, the
 counters and scene as in the run from the program's own save
-*(confirmed)*. Asteroid belts, shots, explosions and effects aren't
-written yet, nor the camera.
+*(confirmed)*.
+
+An asteroid field on a belt is written where it is now, its matrix's
+place and its own with it, and with its belt's values: `have_belt`, its
+offset (`m_closest_offset`), where it was put (`m_closest_t_on_path`),
+its time (`m_asteroid_belt_time`), its speed and its path's name; a
+path's own `asteroid_belt_speed` after its points. Read back, a belt
+goes on from its time.
+
+Shots in flight, explosions and effects aren't written: the program's
+records name its own projectiles, by their class and definition, with
+their hardpoint, weapon and matrix, which Reluva's shots aren't made
+as; a shot lives under two seconds, so a save loaded in the original
+lacks only those in the air as it was made. The view isn't in the
+save; loaded in either game it's put the same way, as the frames of
+both runs from the same save showed *(confirmed)*.
 
 ## Sources and checks
 
@@ -206,5 +221,5 @@ written yet, nor the camera.
 ## Open questions
 
 - Saves with explosions and effects and more kinds of shots, to check
-  those records on; asteroid belts.
+  those records on.
 - What orders 0x1d, 0x24 and 0x27 are.

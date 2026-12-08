@@ -25,11 +25,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 10;
-// The oldest still read: 10, the first with the scripts' unit handles
-// from kUnitHandles (before, a unit's place + 1, which the scripts' saved
-// values hold).
-constexpr uint32_t kOldest = 10;
+constexpr uint32_t kVersion = 11;
+// The oldest still read: 11, the first with the asteroid belts' times.
+constexpr uint32_t kOldest = 11;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -185,6 +183,10 @@ struct Saver {
         io(a, o.item), io(a, o.time), io(a, o.elapsed), io(a, o.dilithium), io(a, o.crew), io(a, o.officers),
             io(a, o.paid), io(a, o.unpaid);
     }
+    static void io(Archive &a, MissionView::Belt &b) {
+        io(a, b.object), io(a, b.name), io(a, b.path), io(a, b.offset), io(a, b.closest), io(a, b.time);
+        io(a, b.speed);
+    }
     static void io(Archive &a, MissionView::Site &s) {
         io(a, s.builder), io(a, s.at), io(a, s.order), io(a, s.started), io(a, s.footprint);
     }
@@ -275,7 +277,7 @@ struct Saver {
         io(a, v._billboards), io(a, v._stanceClock), io(a, v._aiTicks), io(a, v._aiCarry), io(a, v._computers),
             io(a, v._mapObjects);
         io(a, v._nextVoice), io(a, v._jukebox), io(a, v._lastTrack), io(a, v._trackRoll);
-        io(a, v._moonsLeft), io(a, v._saidAt), io(a, v._launching), io(a, v._specialOrders);
+        io(a, v._moonsLeft), io(a, v._saidAt), io(a, v._launching), io(a, v._specialOrders), io(a, v._belts);
         // The explosions for their shockwaves, which do damage.
         io(a, v._explosions);
     }
@@ -448,6 +450,14 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
                                 v.systems[s].hitPoints <= 0;
         }
     }
+    // The belts' asteroid fields, along their paths as they were.
+    for (const ProgramSave::Object &o : save.objects)
+        for (Belt &b : _belts)
+            if (!o.beltPath.empty() && b.object < _scene.map().objects.size() &&
+                _scene.map().objects[b.object].handle == o.head.handle) {
+                b.offset = {o.beltOffset[0], o.beltOffset[1], o.beltOffset[2]};
+                b.time = o.beltTime;
+            }
     // The map's craft not in the save are gone.
     for (size_t i = 0; i < _scene.units().size() && i < _dead.size(); ++i)
         if (!kept.count(i) && _scene.units()[i].object && i < _vitals.size() && _vitals[i].maxCrew > 0) {
@@ -697,6 +707,19 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
                 if (map.fields[at + c].data.size() >= 4)
                     std::memcpy(&o.lightColour[c], map.fields[at + c].data.data(), 4);
         o.visible = o.seen = light ? 0 : 1u << std::clamp(o.head.team, 0, 31);
+        // A belt's asteroid field where its belt has carried it.
+        for (const Belt &b : _belts)
+            if (b.object == k && k < _mapObjects.size()) {
+                const gfx::Vec3 &at = _mapObjects[k].second;
+                o.head.position = {at[0], at[1], at[2]};
+                std::copy(at.begin(), at.end(), o.head.transform.begin() + 9);
+                o.place = o.head.position;
+                o.beltPath = b.name;
+                o.beltOffset = {b.offset[0], b.offset[1], b.offset[2]};
+                o.beltClosest = b.closest;
+                o.beltTime = b.time;
+                o.beltSpeed = b.speed;
+            }
         save.objects.push_back(std::move(o));
     }
 

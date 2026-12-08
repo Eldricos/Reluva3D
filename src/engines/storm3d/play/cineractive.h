@@ -123,6 +123,14 @@ public:
 
     /** The look-along frame the program makes (0x5534f0): right, up, front; it never rolls. */
     static std::array<gfx::Vec3, 3> frameOf(const gfx::Vec3 &direction);
+    /**
+     * A point on the curve through a path's points from `first` (0x4ab530,
+     * 0x4ab260): segment `i`, `f` (0 to 1) along it, each segment's ends'
+     * tangents the way between their neighbours at its own length, the
+     * ends' neighbours mirrored. `direction`, if given, gets its tangent.
+     */
+    static gfx::Vec3 curveAt(const std::vector<gfx::Vec3> &path, size_t first, size_t i, float f,
+                             gfx::Vec3 *direction = nullptr);
 
 private:
     struct Fade {

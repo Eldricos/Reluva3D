@@ -588,6 +588,28 @@ private:
     bool workFor(int station); // the selected freighters for a mining station; whether any were
     void readNebulae(const BznMap &map);
     void runNebulae(double seconds);
+    /**
+     * An asteroid field on a belt's path (kind 3), carried along it
+     * (0x44cd90): at the path's point for its time, `offset` from it, its
+     * time on by the path's speed a second and round again past the last.
+     */
+    struct Belt {
+        size_t object = 0; // the map's
+        std::string name;  // its path's
+        std::vector<gfx::Vec3> path;
+        gfx::Vec3 offset{};
+        float closest = 0; // where along it it was put
+        float time = 0;    // where along it it is: its segments from the first point
+        float speed = 0;
+    };
+    std::vector<Belt> _belts;
+    /** The middles of the squares, 75 each way, the asteroids keep stations and paths off (0x4097c0). */
+    std::vector<gfx::Vec3> _asteroidSquares;
+    /** The belts' fields and the terrain they mark (0x44cf60, 0x432f80). */
+    void readBelts(const BznMap &map);
+    void runBelts(double seconds);
+    /** A path's point at `time` (0x4ab530): its curve, held at its ends. */
+    static gfx::Vec3 pathPointOf(const std::vector<gfx::Vec3> &path, float time);
     /** Whether `unit`'s side can see and fire on `target`: not one a nebula hides from it. */
     bool notVeiled(size_t unit, size_t target) const;
     // A field a special weapon leaves on the map: an ion storm, a black

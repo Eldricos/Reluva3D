@@ -127,6 +127,14 @@ position a little way along its front axis, the way it shines
 *(inferred)*. They, and the settings' colour as the ambient
 light, are how the game lights the map ([Lighting](#lighting)).
 
+An asteroid field (`asteroidfield`) has, after its seven (0x44d020)
+*(from the code)*: a flag, whether it's on a belt; its offset from the
+belt's path (points); where along the path it was put and its time
+there (floats, in the path's segments); its speed; and its path's name,
+its length then the text. Romulan 3's ten on `asteroid_path_1` are the
+campaign's only ones on a belt; how they move is in
+[movement](../systems/movement.md#asteroid-belts).
+
 ### After the objects
 
 After the last object, the players' counters: nine runs of seven fields,
@@ -168,7 +176,7 @@ in `fulltech.bzn`. Each is seven fields:
 | 3 | integer | Its points' number |
 | 4 | points | Its points |
 | 5 | 0 | `pathType`: 0 (1,186 paths), 2 (33) or 3 (19). The patrols' are 2, as the script's `Patrol` sets it *(from the code)*; that 2 loops is *(inferred)* |
-| 6 | float | `asteroid_belt_speed`: 0.01 in 1,221 of the 1,238; 0 to 0.15 in the others *(from the code)* |
+| 6 | float | `asteroid_belt_speed`, a belt's in segments a second, its fields' own speed (0x44d120): 0.01 in 1,221 of the 1,238; 0 to 0.15 in the others *(from the code)* |
 
 A mission's script moves its ships along them, by name. A patrol's last
 point is its first.
@@ -414,7 +422,6 @@ as the file says.
 - Each kind of object's own fields as a map has them (a saved game's
   are listed in [saved-game.md](saved-game.md)), and what follows the
   objects.
-- The header's two flags, the second word of each path and its last
-  float.
+- The header's two flags, and the second word of each path.
 - Whether the area bounds the camera or the ships.
 - How the game places an asteroid field's asteroids, and the background.

@@ -97,9 +97,10 @@ first dilithium moon:
   radius about its middle (0x45062b), which gives the moon's 3 × 3
   block, and is never taken off; a nebula its `effectRadius`
   (0x44f410); a black hole half again its `effectRadius` (0x44dd6a); a
-  wormhole its radius (0x451468); an asteroid field 75 about each point
-  75 apart over it (0x433073). Planets and backgrounds mark nothing.
-  A model's radius is the sphere the program copies from the model
+  wormhole its radius (0x451468); an asteroid field on no belt 75 about
+  its middle (0x44cfcd); an asteroid belt 75 about points along its
+  path, as [movement](movement.md#the-path-planner) gives (0x433073).
+  Planets and backgrounds mark nothing. A model's radius is the sphere the program copies from the model
   (0x582ba0); Reluva takes half its box's diagonal, 53.3 the moon's
   *(guessed)*.
 - **A station's own,** drawn as it's placed: an odd square of cells

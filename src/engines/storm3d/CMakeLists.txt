@@ -45,6 +45,7 @@ reluva_add_engine(storm3d
         scene/sod_meshes.cpp
         scene/sprite_font.cpp
         play/crew.cpp
+        play/belts.cpp
         play/nebulae.cpp
         play/special_weapons.cpp
         play/watch.cpp

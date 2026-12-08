@@ -394,10 +394,12 @@ void readObject(Fields &f, ProgramSave::Object &o, const Odf &def, const Odf::Lo
         readCraft(f, o);
     } else if (c == "asteroidfield") {
         if (f.flag("have_belt")) {
-            f.point("m_closest_offset"), f.real("m_closest_t_on_path"), f.real("m_asteroid_belt_time");
-            f.real("m_asteroid_belt_speed_coefficient");
+            o.beltOffset = f.point("m_closest_offset");
+            o.beltClosest = f.real("m_closest_t_on_path");
+            o.beltTime = f.real("m_asteroid_belt_time");
+            o.beltSpeed = f.real("m_asteroid_belt_speed_coefficient");
             if (const int32_t n = f.integer("label_length"); n > 0)
-                f.text(size_t(n), "the belt's path");
+                o.beltPath = f.text(size_t(n), "the belt's path");
         }
     } else if (c == "background_obj" || c == "planet_obj") {
         // Only one with a light: the directional light's colour (0x44d970)
@@ -653,6 +655,14 @@ void valuesOf(const ProgramSave::Object &o, const Odf &def, const Odf::Loader &l
     // A producer's, a freighter's, a construction ship's.
     v.text("buildClass", o.building);
     v.real("buildDoneTime", o.buildDone);
+    // An asteroid field's belt, its path's name counted without a nul.
+    v.flag("have_belt", !o.beltPath.empty());
+    v.point("m_closest_offset", o.beltOffset);
+    v.real("m_closest_t_on_path", o.beltClosest);
+    v.real("m_asteroid_belt_time", o.beltTime);
+    v.real("m_asteroid_belt_speed_coefficient", o.beltSpeed);
+    v.integer("label_length", int32_t(o.beltPath.size()));
+    v.text("the belt's path", o.beltPath);
     v.integer("BuildListCount", int32_t(o.queued.size()));
     for (const std::string &q : o.queued)
         v.text("BuildQueueClass", q);
@@ -849,6 +859,7 @@ Error walk(Fields &f, ProgramSave &into, const ProgramSave *from, const std::vec
             top.integer("a path's points' count", int32_t(p.points.size()));
             top.add("a path's points", bytesOf(p.points.data(), p.points.size() * 12));
             top.add("pathType", bytesOf(&p.kind, 4));
+            top.real("asteroid_belt_speed", p.speed);
         }
         top.integer("NumTeams", 9);
         top.add("m_team_strength",
@@ -1013,7 +1024,7 @@ Error walk(Fields &f, ProgramSave &into, const ProgramSave *from, const std::vec
         }
         const std::vector<uint8_t> &kind = f.take(0, 4, "pathType");
         std::memcpy(&p.kind, kind.data(), 4);
-        f.real("asteroid_belt_speed");
+        p.speed = f.real("asteroid_belt_speed");
         into.paths.push_back(std::move(p));
         into.pathAddresses.push_back(address);
     }

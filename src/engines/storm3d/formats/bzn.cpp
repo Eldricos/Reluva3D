@@ -21,7 +21,7 @@ constexpr size_t kHeaderFields = 17; // the settings before the first object
 constexpr uint8_t kObjectStart[] = {BznMap::kClass, BznMap::kInt,     BznMap::kVector, BznMap::kInt,
                                     BznMap::kText,  BznMap::kPointer, BznMap::kMatrix};
 // A path's: a word, its name's length, its name, its points' count, its
-// points, its kind, and a float (0.01 in every map).
+// points, its kind, and its asteroid_belt_speed (0.01 but for a belt's).
 constexpr uint8_t kPathFields[] = {BznMap::kRaw,    BznMap::kInt, BznMap::kText, BznMap::kInt,
                                    BznMap::kVector, BznMap::kRaw, BznMap::kFloat};
 
@@ -235,6 +235,7 @@ Error BznMap::readMap() {
         for (uint32_t k = 0; k < points; ++k)
             path.points.push_back(point(fields[p + 4], k));
         path.kind = word(fields[p + 5]);
+        path.speed = real(fields[p + 6]);
         paths.insert(paths.begin(), std::move(path));
         first = p;
     }

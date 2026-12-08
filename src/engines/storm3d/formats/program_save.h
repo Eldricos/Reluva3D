@@ -54,6 +54,14 @@ struct ProgramSave {
         std::array<float, 3> place{};       // pos: where it is now, the header's being where it was put
         int32_t nameIndex = 0;              // m_nameIndex: its name's in its race's list
         std::array<float, 3> lightColour{}; // the directional light's
+        // An asteroid field on a belt's: its path's name (empty for none),
+        // its offset from it, where along it it was put and is now, and
+        // its speed along it.
+        std::string beltPath;
+        std::array<float, 3> beltOffset{};
+        float beltClosest = 0;
+        float beltTime = 0;
+        float beltSpeed = 0;
     };
     /**
      * A unit's AI process (0x424ea0): what it's doing. Its command is an

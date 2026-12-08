@@ -2936,14 +2936,14 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
     // The path planner's terrain, each object marking its square as the
     // program's do (0x4097c0), by RTS_CFG.h's settings: a nebula its
     // effectRadius times NEBULAE_PATHING_SAFETY_COEFFICIENT (1.8) each way
-    // at its own pathing_cost, 199 if it says none (0x449934); an asteroid
-    // belt squares ASTEROID_BELT_PATHING_DISTANCE (150) across at 201, one
-    // each 75 over it (0x433026); a black hole impassable, its size times
+    // at its own pathing_cost, 199 if it says none (0x449934); a black hole impassable, its size times
     // BLACKHOLE_PATHING_SAFETY_COEFFICIENT (1.5) (0x44dd25); a wormhole at 500,
     // its size and 80 (0x451415). The holes' sizes are their models'
-    // *(guessed: the program's fields for them aren't named)*.
+    // *(guessed: the program's fields for them aren't named)*. The asteroid
+    // fields' and belts' are readBelts's.
     _terrain = Movement::Terrain::over(parsed.area[0], parsed.area[4], parsed.area[1], parsed.area[5]);
     readNebulae(parsed);
+    readBelts(parsed);
     _blackHoles.clear();
     for (const BznMap::Object &o : parsed.objects) {
         Odf def;
@@ -2957,13 +2957,6 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
         if (label == "nebula_obj") {
             _terrain.mark(o.position, float(def.number("effectRadius")) * 1.8f,
                           int(def.number("pathing_cost", Movement::Terrain::kCannotEnter - 1)));
-        } else if (label == "asteroidfield") {
-            constexpr float kBelt = 150;
-            const float radius = float(def.number("fieldRadius"));
-            for (float dz = -radius; dz <= radius; dz += kBelt / 2)
-                for (float dx = -radius; dx <= radius; dx += kBelt / 2)
-                    if (std::hypot(dx, dz) <= radius)
-                        _terrain.mark({o.position[0] + dx, 0, o.position[2] + dz}, kBelt / 2, 201);
         } else if (label == "blackhole_obj") {
             _terrain.mark(o.position, sizeOf() * 1.5f, Movement::Terrain::kImpassable);
             _blackHoles.push_back({o.position, float(def.number("GravityRadius", 50))});
@@ -3066,14 +3059,6 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
             mark(o.position[0], o.position[2], float(def.number("effectRadius", 100)));
         else if (kind == "blackhole_obj")
             mark(o.position[0], o.position[2], 1.5f * float(def.number("effectRadius", 100)));
-        else if (kind == "asteroidfield") {
-            constexpr float kRock = 75;
-            const float field = float(def.number("fieldRadius"));
-            for (float dz = -field; dz <= field; dz += kRock)
-                for (float dx = -field; dx <= field; dx += kRock)
-                    if (std::hypot(dx, dz) <= field)
-                        mark(o.position[0] + dx, o.position[2] + dz, kRock);
-        }
         if (kind != "planet_obj" && kind != "background_obj" && radius > 0 && !unitObjects.count(index))
             _siteBlockers.push_back({o.position[0], o.position[2], radius});
         // The dilithium moons are the map's scrap (mdmoon's classLabel).
@@ -3084,6 +3069,11 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
             _moonsLeft.push_back(def.number("infinite") != 0 ? std::numeric_limits<float>::infinity()
                                                              : float(def.number("maxHealth", 20000)));
         }
+    }
+    for (const gfx::Vec3 &at : _asteroidSquares) {
+        Footprint f;
+        f.x = at[0], f.z = at[2], f.halfX = f.halfZ = 75;
+        _footprints.push_back(f);
     }
     std::vector<std::string> myUnits;
     std::string myRace = "fed";
@@ -4732,6 +4722,7 @@ void MissionView::draw(uint64_t millis) {
     think(seconds);
     build(seconds);
     runNebulae(seconds);
+    runBelts(seconds);
     engage();
     pursue();
     directFights();

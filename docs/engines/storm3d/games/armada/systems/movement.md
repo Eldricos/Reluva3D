@@ -284,7 +284,8 @@ map and 500 past each edge (0x408d38), split down to
 | What | Its square, each way | Its cost |
 |---|---|---|
 | A nebula (`nebula_obj`) | its `effectRadius` × `NEBULAE_PATHING_SAFETY_COEFFICIENT` (1.8) | its own `pathing_cost`, 199 if it says none (0x449934) |
-| An asteroid belt | half `ASTEROID_BELT_PATHING_DISTANCE`, 75, one each 75 along it (0x433026) | `ASTEROID_BELT_PATHING_COST`, 201 |
+| An asteroid belt | half `ASTEROID_BELT_PATHING_DISTANCE`, 75, at its path's first point and each time the path has gone more than 75 on, by 0.01 of a segment (0x432f80, 0x433073) | `ASTEROID_BELT_PATHING_COST`, 201 |
+| An asteroid field on no belt | 75, one square about its middle (0x44cfcd) | 201 |
 | A black hole | its size × `BLACKHOLE_PATHING_SAFETY_COEFFICIENT` (1.5) (0x44dd25) | `BLACKHOLE_PATHING_COST`, impassable |
 | A wormhole | its size and 80 (0x451415) | 500 |
 
@@ -319,8 +320,36 @@ and smooths the way by going straight on from each point to the
 furthest the straight line reaches for no more than the way there
 costs *(inferred)*. That the black hole's and wormhole's sizes are
 their models' is *(guessed)*: the program's fields for them aren't
-named. Reluva marks an asteroid field's squares over its whole
-`fieldRadius`, not along a belt's line.
+named. These squares are the grid's that stations are placed by, too
+([building](building.md)).
+
+### Asteroid belts
+
+An asteroid field (`classLabel "asteroidfield"`) whose map says it's on
+a belt is carried along a path of kind 3 *(from the code)*:
+
+- **Set up** (0x44cf60, 0x44d120): the map's fields after its object's
+  give whether it's on a belt, its offset, its place along the path,
+  its time, its speed and the path's name ([the map](../formats/bzn.md));
+  the path's own `asteroid_belt_speed` is its speed. Its place is found
+  again: of the path's points each 0.01 of a segment along it, the
+  nearest within a squared distance of 100,000, and its offset the way
+  from there to it; its time starts there.
+- **Each update** (0x44cd90): it is at the path's point for its time
+  (0x4ab530: the curve the cut scenes' camera follows, 0x4ab260, held at
+  the path's ends) plus its offset, then put back on the map (0x44ce63),
+  which keeps the map's height for it whatever its offset's; and its
+  time goes on by the speed a second, in segments, round again past the
+  last point.
+
+Only Romulan 3 among the campaign's maps has belts: ten fields on
+`asteroid_path_1`, twelve points, at 0.15 segments a second. A field on
+no belt stays where the map puts it. The original's save of Romulan 3
+at 94.77 seconds of its clock and Reluva's at 94.78 have the ten at the
+same places along the path, each 0.15 × the clock past where it was put,
+round past 11, and within 0.6 of each other, at the map's heights
+*(confirmed)*; Reluva had at first lifted them by their offsets'
+heights, up to 50.
 
 ### Search and Destroy
 
@@ -368,6 +397,9 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   anyway, Federation 1's Premonition, sent to its start, went round the
   Borg it had picked instead, and the script waited until it died. Its own physics file isn't switched to, nor are ships that
   only turn their turrets given part 8.
+- **Asteroid belts** (`MissionView::readBelts`, `runBelts`): as above,
+  each field carried along its path every update, the squares it marks
+  set once along the path.
 - **Game speed:** the world's step is scaled by the setting over 3, but
   in a cut scene; the clock the scripts' `GetTime` reads is not. The
   computer players' periods are counted in Reluva's seconds, so they're
@@ -413,8 +445,7 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
 ## Open questions
 
 - What a step of the program's A* costs, and how its rubber banding smooths the way;
-  the fields its black holes' and wormholes' squares are sized by, and
-  the line an asteroid belt's squares follow.
+  the fields its black holes' and wormholes' squares are sized by.
 - The program's banking, yaw servo and braking control by
   `fastphys.odf`'s constants worked through, rather than the turn fitted
   to one flight; whether a freighter does turn in place off its dock.

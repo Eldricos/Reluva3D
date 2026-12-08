@@ -55,8 +55,8 @@ fields, and there was no saved game of the program's to check one on.
   weapons, targets, cloaks, effects, holds and boarding parties, the
   builders' queues and sites, the freighters, the players' counters,
   tallies and research, the computer players, the relations, the
-  wormholes and conduits, the people aboard, the markers, titles and
-  objectives, the shots in flight, the explosions, whose shockwaves can
+  wormholes and conduits, the asteroid belts' fields and their times,
+  the people aboard, the markers, titles and objectives, the shots in flight, the explosions, whose shockwaves can
   do damage, the computer players' count of updates, the clock, and the
   scripts' variables as their own save functions write them. The camera
   and the selection are kept too. Not kept: what's only drawn (debris,
@@ -84,9 +84,11 @@ fields, and there was no saved game of the program's to check one on.
   alert, and where it was going (its order 3, or a wormhole's leg) or
   whom it was attacking (5, 7); the player's team's bit of the shroud
   marks seen each of Reluva's cells whose middle falls in a seen cell of
-  the program's grid. Not read into play: the other orders (mining,
-  building, repair, docking), the shots, explosions and effects, the
-  computer players' plans and maps, and the camera.
+  the program's grid. An asteroid field on a belt goes on from its
+  saved time and offset. Not read into play: the other orders (mining,
+  building, repair, docking), the shots, explosions and effects, and
+  the computer players' plans and maps. The program keeps no view;
+  after loading, both games show the same one *(confirmed)*.
 
 ## Sources and checks
 
@@ -130,5 +132,7 @@ fields, and there was no saved game of the program's to check one on.
 
 ## Open questions
 
-- Its saves' shots and effects, and the camera.
+- Its saves' shots, explosions and effects, read into play and written:
+  their records are the program's projectiles', which Reluva's shots
+  aren't made as ([the format](../formats/saved-game.md)).
 - Whether the program keeps a voice or a fade going on across a save.

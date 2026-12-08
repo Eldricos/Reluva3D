@@ -556,8 +556,9 @@ these phases start from, is in [formats/install.md](formats/install.md).
    long dead. Its run in the original is left.
    Left: the other missions played
    to their ends and set beside the original's, each wanting a script;
-   the saves' shots, effects, asteroid belts and camera, read and
-   written; runs set beside each other from the same save.
+   the saves' shots and effects, read and written (the asteroid belts
+   are, and the view isn't in a save); runs set beside each other from
+   the same save.
 9. **Network play:** on a local network, through `src/common/net.h`.
 10. **Other releases and Armada II:** the patches and other languages
     hashed and added; then Armada II's files on the shared code.

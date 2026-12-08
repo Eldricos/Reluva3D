@@ -91,25 +91,31 @@ void Cineractive::Controller::evaluate(const Locate &locate) {
         // Stopped at its last point, done.
         position = path[n - 1];
     } else {
-        // A Hermite curve through every point, each segment a whole second
-        // at speed 1 whatever its length; the ends' neighbours mirrored.
+        // Each segment a whole second at speed 1 whatever its length.
         done = false;
-        const gfx::Vec3 &p1 = path[i];
-        const gfx::Vec3 &p2 = path[i + 1];
-        const gfx::Vec3 p0 = i == first ? minus(times(p1, 2), p2) : path[i - 1];
-        const gfx::Vec3 p3 = i == n - 2 ? minus(times(p2, 2), p1) : path[i + 2];
-        const float span = lengthOf(minus(p2, p1));
-        const gfx::Vec3 m1 = times(normalised(minus(p2, p0)), span);
-        const gfx::Vec3 m2 = times(normalised(minus(p3, p1)), span);
-        const float f2 = f * f;
-        const float f3 = f2 * f;
-        position = plus(plus(times(p1, 2 * f3 - 3 * f2 + 1), times(m1, f3 - 2 * f2 + f)),
-                        plus(times(m2, f3 - f2), times(p2, -2 * f3 + 3 * f2)));
-        direction = plus(plus(times(p1, 6 * f2 - 6 * f), times(m1, 3 * f2 - 4 * f + 1)),
-                         plus(times(m2, 3 * f2 - 2 * f), times(p2, 6 * f - 6 * f2)));
+        position = curveAt(path, first, i, f, &direction);
     }
     if (relative && first >= 1)
         position = minus(position, path[first - 1]);
+}
+
+gfx::Vec3 Cineractive::curveAt(const std::vector<gfx::Vec3> &path, size_t first, size_t i, float f,
+                               gfx::Vec3 *direction) {
+    const size_t n = path.size();
+    const gfx::Vec3 &p1 = path[i];
+    const gfx::Vec3 &p2 = path[i + 1];
+    const gfx::Vec3 p0 = i == first ? minus(times(p1, 2), p2) : path[i - 1];
+    const gfx::Vec3 p3 = i == n - 2 ? minus(times(p2, 2), p1) : path[i + 2];
+    const float span = lengthOf(minus(p2, p1));
+    const gfx::Vec3 m1 = times(normalised(minus(p2, p0)), span);
+    const gfx::Vec3 m2 = times(normalised(minus(p3, p1)), span);
+    const float f2 = f * f;
+    const float f3 = f2 * f;
+    if (direction)
+        *direction = plus(plus(times(p1, 6 * f2 - 6 * f), times(m1, 3 * f2 - 4 * f + 1)),
+                          plus(times(m2, 3 * f2 - 2 * f), times(p2, 6 * f - 6 * f2)));
+    return plus(plus(times(p1, 2 * f3 - 3 * f2 + 1), times(m1, f3 - 2 * f2 + f)),
+                plus(times(m2, f3 - f2), times(p2, -2 * f3 + 3 * f2)));
 }
 
 void Cineractive::start() {
