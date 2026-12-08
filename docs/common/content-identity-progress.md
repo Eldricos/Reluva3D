@@ -3318,3 +3318,15 @@ matrix and owner checklist in content-system.md separate common-layer
 evidence from deferred runtime enforcement. Corrected baseline CI
 47954033328 was cancelled; subsequent runs remain queued/in progress.
 Full normal CI remains a closure gate; no owner acceptance is recorded.
+
+### R3.6.1 CI formatting recovery
+
+Normal CI 47960473926 on 97cd5d1 completed: 20 jobs passed,
+including Windows, Linux, all 15 standalone engines, documentation,
+engine list and template. Code style failed formatting in four files;
+clang-tidy on the changed source reported zero findings, member
+declarations, comments and license checks passed. macOS and commit
+checks were skipped under existing dispositions. Refresh the existing
+branch-scoped formatter for all four reported files, verify the
+layout-only diff and require normal CI on the formatted head.
+No runtime behavior or owner acceptance changes in this checkpoint.
