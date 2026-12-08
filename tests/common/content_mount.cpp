@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_mount.h"
+#include "common/content_write.h"
 
 #include "common/mod_directory_archive.h"
 #include "common/zip.h"
@@ -386,6 +387,65 @@ void testCompositeResources(const std::filesystem::path &tmp) {
     CHECK(readBytes(composite / "asset") == test::toBytes("mod"));
 }
 
+void testExclusiveWrites(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto mod = tmp / "mod";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(mod);
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(mod / "asset") << "mod";
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame},
+                                                    {mod, ProtectedContentKind::kRegisteredMod}};
+    const auto data = tmp / "data";
+    ContentStorageRoots roots{data, data, data, data};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'), "v1",
+                                std::string(32, 'c'), false, paths));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    const auto bytes = test::toBytes("write");
+    const auto create = [&](std::string_view name, uint64_t limit) {
+        return createContentFile(paths, false, ContentStoragePurpose::kRedirected, name, sources, bytes, limit);
+    };
+    CHECK(create("asset", 4).state == ContentCreateState::kRefused);
+    CHECK(!std::filesystem::exists(paths.redirected / "asset"));
+    CHECK(create("../asset", 5).state == ContentCreateState::kRefused);
+    CHECK(create("reluva.mod.ini", 5).state == ContentCreateState::kRefused);
+    CHECK(create("missing/asset", 5).state == ContentCreateState::kRefused);
+    CHECK(create("ASSET", 5).state == ContentCreateState::kCreated);
+    CHECK(create("asset", 5).state == ContentCreateState::kRefused);
+    std::vector<uint8_t> checkBytes;
+    CHECK(!readContentFile(paths.redirected / "asset", 5, checkBytes));
+    CHECK(checkBytes == bytes);
+    CHECK(createContentFile(paths, false, ContentStoragePurpose::kSaves, "asset", sources, bytes, 5).state ==
+          ContentCreateState::kCreated);
+    auto unsafe = paths;
+    unsafe.redirected = base;
+    CHECK(createContentFile(unsafe, false, ContentStoragePurpose::kRedirected, "new", sources, bytes, 5).state ==
+          ContentCreateState::kRefused);
+    CHECK(!std::filesystem::exists(base / "new"));
+    std::error_code ec;
+    std::filesystem::create_hard_link(base / "asset", paths.redirected / "hard", ec);
+    if (!ec) {
+        CHECK(create("hard", 5).state == ContentCreateState::kRefused);
+        std::filesystem::remove(paths.redirected / "hard");
+    }
+    ec.clear();
+    std::filesystem::create_directory_symlink(mod, paths.redirected / "link", ec);
+    if (!ec) {
+        CHECK(create("link/new", 5).state == ContentCreateState::kRefused);
+        CHECK(!std::filesystem::exists(mod / "new"));
+    }
+    CHECK(!readContentFile(base / "asset", 4, checkBytes) && checkBytes == test::toBytes("base"));
+    CHECK(!readContentFile(mod / "asset", 3, checkBytes) && checkBytes == test::toBytes("mod"));
+    ContentWritablePaths temporary;
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), "", "v1", std::string(32, 'd'), true, temporary));
+    CHECK(!prepareContentWritablePaths(temporary, true, sources));
+    CHECK(createContentFile(temporary, true, ContentStoragePurpose::kSession, "saves/asset", sources, bytes, 5).state ==
+          ContentCreateState::kRefused);
+    CHECK(createContentFile(temporary, true, ContentStoragePurpose::kSaves, "asset", sources, bytes, 5).state ==
+          ContentCreateState::kCreated);
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -463,6 +523,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"registered mount authorization", testRegisteredMount},
                                             {"authorized archive containers", testContainers},
                                             {"composite resource exclusion", testCompositeResources},
+                                            {"operation-level exclusive writes", testExclusiveWrites},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });

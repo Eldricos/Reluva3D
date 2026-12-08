@@ -2500,6 +2500,27 @@ for suitable loose readers; no engine runtime has opted in yet.
 Clean GCC C++20 focused regression testing passes 96 cases.
 R5.2 shared implementation is ready for normal CI; R5.3 follows.
 
+R5.3 first checkpoint: content storage already distinguishes
+persistent saves, settings and redirected writes, rebuildable cache
+and per-session storage; management logs are separate. Reuse the
+existing protected-root inventory and path derivation instead of
+introducing another layout. The new createContentFile operation
+selects an explicit prepared storage category and checks the complete
+inventory, directory aliases, normalized names, reserved metadata,
+existing parents and byte budget before opening a new file.
+POSIX uses no-follow directory descriptors and exclusive creation;
+Windows pins plain ancestor handles without delete sharing and uses
+exclusive creation with private access security. Existing files,
+including linked entries, are never opened for writing. Temporary
+session paths cannot bypass their separate child categories.
+The result distinguishes refusal, incomplete creation and successful
+creation. No overwrite, rename, deletion or automatic cleanup is
+introduced. Callers must exclude concurrent hierarchy mutation and
+supply all protected roots; this is not a hostile-host sandbox or
+crash-atomic publication protocol. Focused GCC C++20 tests pass 97
+cases, including exclusive creation, protected-root overlap, linked
+entries, category isolation and unchanged original sources.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
