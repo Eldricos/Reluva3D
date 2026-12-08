@@ -205,7 +205,7 @@ these phases start from, is in [formats/install.md](formats/install.md).
    A Good Day to Die won in Reluva at 4137 seconds: Birds of Prey
    built in batches, Toral's stations taken and taken again as he
    rebuilt, his last two turrets gone round; its run in the original
-   is left. Gray Eminence isn't won yet: from no base, a starbase,
+   is left. Gray Eminence wasn't won at first: from no base, a starbase,
    yard and mining station and 31 Birds of Prey took one Romulan base,
    but their Warbirds outfought the rest and took the mining station;
    it wants research for heavier ships and the mining station guarded.
@@ -301,7 +301,7 @@ these phases start from, is in [formats/install.md](formats/install.md).
    no longer pulled the particle across the map from its rally point
    (Reluva fired specials from any range), came for it, took it home
    and failed the mission, as did Sela, chasing that vessel into
-   their base. Not yet won: the junction's turret and the Cardassian
+   their base. Not won so: the junction's turret and the Cardassian
    patrols kill a lone vessel and a few Shrikes, so a win wants a
    larger fleet built before 1,750. Not looked into: the planner's
    106-point way back north from the particle's corner. The
@@ -371,7 +371,7 @@ these phases start from, is in [formats/install.md](formats/install.md).
    doesn't ask, a station keeping a target it could never reach, and
    a destroyed station's cells kept from building. Its run in the
    original is left.
-   The Twilight Hour (borg5.bzn) isn't won yet: the Enterprise
+   The Twilight Hour (borg5.bzn) wasn't won at first: the Enterprise
    escaped through the rift as its rules have it, Worf died, and the
    Federation went from 95 units to 32 (its western yard, the
    Premonition, its outer turrets and the eastern ones gone), but
@@ -382,7 +382,24 @@ these phases start from, is in [formats/install.md](formats/install.md).
    target when fighting back (that rule is only the next-target
    search's), a unit kept on a target no longer hostile (Locutus had
    chased the Enterprise into the Federation's base and died), and an
-   inexhaustible moon (`mmooninf`) run dry like the others.
+   inexhaustible moon (`mmooninf`) run dry like the others. Its rules'
+   DLL has the steps in order: Worf dies once the Avenger's shields
+   are under 5% (0x10001ca0, its constant at 0x10011020); after that,
+   the Enterprise's or the Premonition's under 50% sets off the escape
+   (0x10011030); and once ENDCHECK is set the mission is won when
+   `CountUnits(2, 0)`, the Federation's player, is under 1
+   (0x100021b0) *(from the code)*. Won in Reluva on easy at 3520
+   seconds, played from the start by an `-orders` script: a starbase
+   at 3250,589, mining stations at 1400,589 and 5573,711, eight
+   freighters, a yard, research, an advanced yard and four turrets in
+   front of the base, with Locutus kept behind the starbase at
+   3250,330 (left at the front, the Federation's waves at about 570,
+   920 and 1170 seconds wore him down by 1232, which lost the
+   mission). From 2400 seconds 6 Cubes, 25 Assimilators and smaller
+   ships were sent at the Avenger: Worf died at 2466, the Enterprise
+   escaped at about 2488, and hunting the 76 units left took to 3520.
+   The win's scene removed every craft, put the Borg fleet over Earth
+   and ended the mission won.
    Once and Again (finale4.bzn, the finale's first) won in Reluva at
    808 seconds, by the way its script lays out: the fleet sent west
    along the south into the wormhole at 400, 393, which the script
