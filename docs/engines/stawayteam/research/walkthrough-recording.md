@@ -281,11 +281,19 @@ measurement could be off, and why.
     camera script brings the beam-in at 23.25 seconds in both; the Borg
     at 463,561 (part 316) stands off its way; Reluva's path finding
     finds short ways for both its legs.
+  - Reluva's Borg in the alcove beside that corridor walks out at 15
+    seconds; the original's is still in it at 20. It starts in
+    `Recharge` (Time To Recharge 15), and the executable's recharge
+    counts down as Reluva's does (`0x427e10`, `0x427e70`).
+  - The game's step (`0x4d5410`, at most 1/6 second a frame in steps of
+    1/30) is Reluva's; the update monitor list (`0x720778`, added to at
+    `0x4edf20`, `0x4edfa0`) holds parts whose ground is to be drawn
+    again, not parts to update; the opening's script doesn't pause the
+    actors (Pause Actors 0).
   Left: something that starts or updates characters late, perhaps those
   far from the view, as this one and the alcove Borg are (dying borg2
-  and part 431 are near it). Reluva's Borg in the alcove beside that
-  corridor walks out at 15 seconds; the original's is still in it at
-  20.
+  and part 431 are near it), or the recording's machine losing time to
+  the 1/6-second cap on slow frames while the view was elsewhere.
 - Mission 15's Deck 09: as the team comes out of Engineering's lift the
   view pans to the Borg's movie, a Borg beams in and says "You are not
   part of the collective" (1227.5 in the video). *seen*. Engineering's
