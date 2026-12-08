@@ -599,8 +599,8 @@ private:
     friend Error resolveInstalledNativeContent(const OfficialReleaseGraph &, const OfficialInstallationEvidence &,
                                                const EffectiveGameCompatibility &,
                                                const std::vector<RegisteredModObservation> &, const ContentProfile &,
-                                               const std::map<std::string, InstalledGroupReview> &,
-                                               ContentLaunchPlan &, ReviewFailure *);
+                                               const std::map<std::string, InstalledGroupReview> &, ContentLaunchPlan &,
+                                               ReviewFailure *);
     friend Error selectNativeContent(const ContentLaunchPlan &, std::string_view, ContentLaunchPlan &, ReviewFailure *);
     std::map<std::string, InstalledGroupReview> _nativeReviews;
     std::optional<InstalledGroupReview> _installedReview;
@@ -645,8 +645,8 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
                                     const EffectiveGameCompatibility &effective,
                                     const std::vector<RegisteredModObservation> &observations,
                                     const ContentProfile &profile,
-                                    const std::map<std::string, InstalledGroupReview> &accepted,
-                                    ContentLaunchPlan &out, ReviewFailure *failure = nullptr);
+                                    const std::map<std::string, InstalledGroupReview> &accepted, ContentLaunchPlan &out,
+                                    ReviewFailure *failure = nullptr);
 
 /** Resolve a launch against a rechecked official proposal and explicit profile.
  * The adapter must verify current evidence and exclude installation mutation.

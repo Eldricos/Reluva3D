@@ -106,8 +106,8 @@ void testRegisteredMount(const std::filesystem::path &tmp) {
     for (auto &row : rows)
         if (row.record.id == nativeId)
             row.observed.kind = ContentKind::kNativeMod;
-    EffectiveGameCompatibility effective{"test", "game", {"release", "standard", "en", {}}, {},
-                                         {"target", "profile", "revision", "session"}};
+    EffectiveGameCompatibility effective{
+        "test", "game", {"release", "standard", "en", {}}, {}, {"target", "profile", "revision", "session"}};
     OfficialReleaseGraph graph;
     graph.releases = {effective.release};
     OfficialInstallationEvidence evidence{"release", "installation", {}};

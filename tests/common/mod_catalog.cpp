@@ -257,8 +257,8 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK((proposal.order == std::vector<std::string>{copyId, patchId}));
     CHECK(proposal.advice.versions.size() == 1);
     CHECK(proposal.advice.softConflicts.size() == 1);
-    EffectiveGameCompatibility effective{"test", "game", {"release", "standard", "en", {}}, {},
-                                         {"target", "profile", "revision", "session"}};
+    EffectiveGameCompatibility effective{
+        "test", "game", {"release", "standard", "en", {}}, {}, {"target", "profile", "revision", "session"}};
     RegisteredGroupReview review;
     CHECK(!prepareRegisteredGroupReview(effective, rows, {patchId, copyId}, review));
     CHECK(!acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {copyId, patchId}, review));
@@ -352,7 +352,8 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(!selectNativeContent(nativeLaunch, copyId, nativeLaunch, &failure));
     CHECK(failure.code == ReviewFailureCode::kNone);
     CHECK(nativeLaunch.mountedMods().size() == 2);
-    CHECK(resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, {}, nativeLaunch, &failure));
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, {}, nativeLaunch,
+                                        &failure));
     CHECK(failure.code == ReviewFailureCode::kNativeAuthorization);
     CHECK(nativeLaunch.nativeMod() == copyId);
     // Independent native alternatives with no shared overlay dependency.
@@ -398,14 +399,14 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
                                             isolated));
     CHECK(isolated.reviews.size() == 2);
     CHECK(isolated.failureEvidence.at(patchId).code == ReviewFailureCode::kHardCompatibility);
-    CHECK(resolveInstalledNativeContent(graph, evidence, effective, hardAlternative, nativeProfile,
-                                        candidates.reviews, nativeLaunch, &failure));
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, hardAlternative, nativeProfile, candidates.reviews,
+                                        nativeLaunch, &failure));
     CHECK(failure.code == ReviewFailureCode::kHardCompatibility);
     CHECK(nativeLaunch.nativeMod() == copyId);
     CHECK(nativeLaunch.availableNativeMods() == nativeInventory);
     ContentLaunchPlan isolatedLaunch;
-    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, hardAlternative, nativeProfile,
-                                         isolated.reviews, isolatedLaunch));
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, hardAlternative, nativeProfile, isolated.reviews,
+                                         isolatedLaunch));
     CHECK(isolatedLaunch.allowsNative(copyId));
     CHECK(!isolatedLaunch.allowsNative(patchId));
     CHECK(selectNativeContent(isolatedLaunch, patchId, isolatedLaunch, &failure));
@@ -424,15 +425,15 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(isolated.failureEvidence.at("").group.code == RegisteredFailureCode::kMissingRequiredPackage);
     auto swapped = candidates.reviews;
     std::swap(swapped.at(copyId), swapped.at(patchId));
-    CHECK(resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, swapped,
-                                        nativeLaunch, &failure));
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, swapped, nativeLaunch,
+                                        &failure));
     CHECK(failure.code == ReviewFailureCode::kChangedEvidence);
     CHECK(nativeLaunch.nativeMod() == copyId);
     CHECK(nativeLaunch.mountedMods().size() == 1);
     auto duplicateRows = alternatives;
     duplicateRows.push_back(duplicateRows.front());
-    CHECK(prepareInstalledNativeCandidates(graph, evidence, official, effective, duplicateRows, nativeProfile,
-                                           isolated, &failure));
+    CHECK(prepareInstalledNativeCandidates(graph, evidence, official, effective, duplicateRows, nativeProfile, isolated,
+                                           &failure));
     CHECK(failure.code == ReviewFailureCode::kInvalidInventory);
     CHECK(isolated.reviews.empty());
     CHECK(isolated.failureEvidence.at(copyId).group.code == RegisteredFailureCode::kHardConflict);
@@ -445,8 +446,8 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
         largeProfile.enabledMods.push_back(row.record.id);
         tooMany.push_back(std::move(row));
     }
-    CHECK(prepareInstalledNativeCandidates(graph, evidence, official, effective, tooMany, largeProfile,
-                                           isolated, &failure));
+    CHECK(prepareInstalledNativeCandidates(graph, evidence, official, effective, tooMany, largeProfile, isolated,
+                                           &failure));
     CHECK(failure.code == ReviewFailureCode::kBudget);
     CHECK(isolated.reviews.empty());
     CHECK(isolated.failureEvidence.at(copyId).group.code == RegisteredFailureCode::kHardConflict);
@@ -557,8 +558,7 @@ void testRegisteredFailures(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(dependent);
     for (const auto &folder : {provider, alternate})
         std::ofstream(folder / "reluva.mod.ini") << "[mod]\nschema=1\nid=provider\n";
-    std::ofstream(dependent / "reluva.mod.ini")
-        << "[mod]\nschema=1\nid=dependent\n[dependencies]\nrequired=provider\n";
+    std::ofstream(dependent / "reluva.mod.ini") << "[mod]\nschema=1\nid=dependent\n[dependencies]\nrequired=provider\n";
     LocalModRegistry registry;
     CHECK(!registry.load(tmp / "registry.ini"));
     std::string providerId;
@@ -597,8 +597,7 @@ void testRegisteredFailures(const std::filesystem::path &tmp) {
     for (auto &row : alteredRows)
         if (row.record.id == dependentId)
             row.observed.conflicts = {"provider"};
-    checkFailure(alteredRows, selected,
-                 {RegisteredFailureCode::kHardConflict, dependentId, "provider", providerId});
+    checkFailure(alteredRows, selected, {RegisteredFailureCode::kHardConflict, dependentId, "provider", providerId});
     alteredRows = rows;
     for (auto &row : alteredRows)
         if (row.record.id == dependentId)

@@ -1815,8 +1815,8 @@ Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
 Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
                                   const std::vector<RegisteredModObservation> &observations,
                                   const std::vector<std::string> &selected,
-                                  const std::vector<std::string> &acceptedOrder,
-                                  const RegisteredGroupReview &accepted, ReviewFailure *failure) {
+                                  const std::vector<std::string> &acceptedOrder, const RegisteredGroupReview &accepted,
+                                  ReviewFailure *failure) {
     if (failure)
         *failure = {};
     RegisteredGroupReview current;
@@ -1937,8 +1937,8 @@ Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const 
     std::map<std::string, const RegisteredModObservation *> byId;
     for (const auto &row : observations)
         if (!byId.emplace(row.record.id, &row).second)
-            return reviewFailure(failure, ReviewFailureCode::kInvalidInventory,
-                                 "Duplicate registered observation", row.record.id);
+            return reviewFailure(failure, ReviewFailureCode::kInvalidInventory, "Duplicate registered observation",
+                                 row.record.id);
     std::vector<std::string> natives;
     for (const auto &id : profile.enabledMods) {
         const auto it = byId.find(id);
@@ -1958,9 +1958,8 @@ Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const 
                 selected.push_back(id);
         InstalledGroupReview review;
         ReviewFailure candidateFailure;
-        if (Error e =
-                prepareInstalledGroupReview(graph, current, official, effective, observations, selected, review,
-                                            &candidateFailure)) {
+        if (Error e = prepareInstalledGroupReview(graph, current, official, effective, observations, selected, review,
+                                                  &candidateFailure)) {
             next.failures.emplace(native, e.message);
             next.failureEvidence.emplace(native, candidateFailure);
             return;
@@ -2028,8 +2027,8 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
                 return Error::fail("Mod incompatible with effective release: " + mod.id);
             if (!mod.editions.empty() || !mod.languages.empty() || !mod.components.empty() || !mod.capabilities.empty())
                 return Error::fail("Mod requires structured compatibility authorization: " + mod.id);
-            if (!mod.versions.empty() || !mod.softConflicts.empty() || !mod.optional.empty() ||
-                !mod.before.empty() || !mod.after.empty())
+            if (!mod.versions.empty() || !mod.softConflicts.empty() || !mod.optional.empty() || !mod.before.empty() ||
+                !mod.after.empty())
                 return Error::fail("Mod requires registered group authorization: " + mod.id);
             mounted.push_back(mod.id);
             group.push_back(mod);
@@ -2060,15 +2059,14 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
 Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                               const EffectiveGameCompatibility &effective,
                               const std::vector<RegisteredModObservation> &observations, const ContentProfile &profile,
-                              const InstalledGroupReview &accepted, ContentLaunchPlan &out,
-                              ReviewFailure *failure) {
+                              const InstalledGroupReview &accepted, ContentLaunchPlan &out, ReviewFailure *failure) {
     if (Error e = acceptInstalledGroupReview(graph, current, effective, observations, profile, accepted, failure))
         return e;
     ContentProfile reviewed = profile;
     reviewed.enabledMods = accepted.group.requestedOrder;
     ContentLaunchPlan next;
-    if (Error e =
-            resolveInstalledNativeContent(graph, current, effective, observations, reviewed, {{"", accepted}}, next, failure))
+    if (Error e = resolveInstalledNativeContent(graph, current, effective, observations, reviewed, {{"", accepted}},
+                                                next, failure))
         return e;
     out = std::move(next);
     return Error::success();
@@ -2078,8 +2076,8 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
                                     const EffectiveGameCompatibility &effective,
                                     const std::vector<RegisteredModObservation> &observations,
                                     const ContentProfile &profile,
-                                    const std::map<std::string, InstalledGroupReview> &accepted,
-                                    ContentLaunchPlan &out, ReviewFailure *failure) {
+                                    const std::map<std::string, InstalledGroupReview> &accepted, ContentLaunchPlan &out,
+                                    ReviewFailure *failure) {
     if (failure)
         *failure = {};
     const auto selected = accepted.find(profile.nativeMod);
