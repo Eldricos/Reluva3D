@@ -535,7 +535,7 @@ void testOrderScript() {
     reluva::storm3d::OrderScript bad;
     CHECK(bad.read("wait 2\nfly 1 2\n").message == "orders line 2: no step fly");
     CHECK(bad.read("move 1\n").message == "orders line 1: move takes 2 to 3 words");
-    CHECK(bad.read("attack the-omega\n").message == "orders line 1: the-omega isn't a number");
+    CHECK(bad.read("wait soon\n").message == "orders line 1: soon isn't a number");
     CHECK(bad.read("until near ships 1 2\n"));
     CHECK(bad.read("build rshipyard 3000\n"));
     CHECK(bad.read("move 1 2 column\n"));

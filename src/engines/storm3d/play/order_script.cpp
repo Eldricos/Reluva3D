@@ -35,21 +35,12 @@ struct Shape {
 
 const std::map<std::string, Shape> &shapes() {
     static const std::map<std::string, Shape> kShapes = {
-        {"at", {1, 1, {0}}},
-        {"wait", {1, 1, {0}}},
-        {"until near", {4, 4, {1, 2, 3}}},
-        {"until dead", {1, 1, {}}},
-        {"until idle", {1, 1, {}}},
-        {"until count", {2, 2, {1}}},
-        {"until variable", {2, 2, {1}}},
-        {"select", {1, 1, {}}},
-        {"move", {2, 3, {0, 1}}},
-        {"attack", {1, 1, {0}}},
-        {"special", {2, 2, {1}}},
-        {"mine", {1, 1, {0}}},
-        {"build", {1, 3, {1, 2}}},
-        {"dismiss", {0, 0, {}}},
-        {"log", {0, 1000, {}}},
+        {"at", {1, 1, {0}}},          {"wait", {1, 1, {0}}},           {"until near", {4, 4, {1, 2, 3}}},
+        {"until dead", {1, 1, {}}},   {"until idle", {1, 1, {}}},      {"until count", {2, 2, {1}}},
+        {"until cargo", {2, 2, {1}}}, {"until variable", {2, 2, {1}}}, {"select", {1, 1, {}}},
+        {"move", {2, 3, {0, 1}}},     {"attack", {1, 1, {}}},          {"special", {2, 2, {}}},
+        {"mine", {1, 1, {}}},         {"build", {1, 3, {1, 2}}},       {"produce", {2, 2, {}}},
+        {"dismiss", {0, 0, {}}},      {"log", {0, 1000, {}}},
     };
     return kShapes;
 }
@@ -70,6 +61,7 @@ Error OrderScript::read(const std::string &text) {
     next = 0;
     begunAt = -1;
     dismissing = false;
+    producing.clear();
     int line = 0;
     for (const std::string &raw : text::split(text, '\n')) {
         ++line;
@@ -111,6 +103,8 @@ void MissionView::setOrders(const std::string &text) {
 std::vector<int> MissionView::unitsOf(const std::string &spec) const {
     const std::vector<MapScene::Unit> &units = _scene.units();
     auto matches = [&](size_t i, const std::string &w) {
+        if (w == "selected")
+            return std::find(_selection.begin(), _selection.end(), int(i)) != _selection.end();
         if (w == "ships")
             return units[i].slot == _slot && i < _moves.size() && _moves[i];
         if (w.starts_with("slot"))
@@ -138,6 +132,12 @@ void MissionView::runOrders() {
     OrderScript &script = *_orderScript;
     if (script.dismissing)
         _objectivesShown = false;
+    // A station producing keeps its queue full, quietly: a full queue or
+    // a short stock only waits.
+    for (const auto &[spec, item] : script.producing)
+        for (int station : unitsOf(spec))
+            if (_scene.units()[size_t(station)].slot == _slot && _queues[size_t(station)].size() < kMostQueued)
+                buildOrdered(size_t(station), item, std::nullopt, [](const std::string &) {});
     const double now = double(_last) / 1000;
     // Steps that take no time follow one another in the same frame.
     while (script.next < script.steps.size()) {
@@ -159,13 +159,24 @@ bool MissionView::runOrder(const OrderScript::Step &step, double waited) {
         std::fprintf(stderr, "orders %.2f line %d: %s\n", now, step.line, what.c_str());
     };
     auto num = [](const std::string &s) { return std::strtod(s.c_str(), nullptr); };
-    auto unitAt = [&](const std::string &s) -> int {
-        const int i = int(num(s));
-        if (i < 0 || size_t(i) >= units.size() || size_t(i) >= _dead.size() || _dead[size_t(i)]) {
-            say("no unit " + s);
-            return -1;
+    // A unit by index, or the live one of a spec nearest the selection.
+    auto unitAt = [&](const std::string &spec) -> int {
+        const std::vector<int> them = unitsOf(spec);
+        int best = -1;
+        double bestDistance = 0;
+        for (int i : them) {
+            const gfx::Vec3 a =
+                _selection.empty() ? units[size_t(i)].middle() : units[size_t(_selection.front())].middle();
+            const gfx::Vec3 b = units[size_t(i)].middle();
+            const double d = std::hypot(double(a[0] - b[0]), double(a[2] - b[2]));
+            if (best < 0 || d < bestDistance) {
+                best = i;
+                bestDistance = d;
+            }
         }
-        return i;
+        if (best < 0)
+            say("no unit " + spec);
+        return best;
     };
     if (w[0] == "at")
         return now >= num(w[1]);
@@ -181,6 +192,12 @@ bool MissionView::runOrder(const OrderScript::Step &step, double waited) {
             return them.empty();
         if (w[1] == "count")
             return them.size() >= size_t(num(w[3]));
+        if (w[1] == "cargo")
+            return std::all_of(them.begin(), them.end(), [&](int i) {
+                return std::none_of(_freighters.begin(), _freighters.end(), [&](const Freighter &f) {
+                    return f.unit == size_t(i) && double(f.cargo) < num(w[3]);
+                });
+            });
         if (w[1] == "idle")
             return std::all_of(them.begin(), them.end(), [this](int i) {
                 return size_t(i) >= _ships.size() || (!_ships[size_t(i)].goal && _ships[size_t(i)].route.empty());
@@ -203,6 +220,13 @@ bool MissionView::runOrder(const OrderScript::Step &step, double waited) {
     if (w[0] == "dismiss") {
         _orderScript->dismissing = true;
         _objectivesShown = false;
+        return true;
+    }
+    if (w[0] == "produce") {
+        if (w[2] == "none")
+            _orderScript->producing.erase(w[1]);
+        else
+            _orderScript->producing[w[1]] = w[2];
         return true;
     }
     if (w[0] == "select") {
@@ -244,18 +268,20 @@ bool MissionView::runOrder(const OrderScript::Step &step, double waited) {
         if (const int t = unitAt(w[1]); t >= 0 && !workFor(t))
             say("no freighter to work for it");
     } else if (w[0] == "build") {
-        buildOrdered(w[1], w.size() > 2 ? std::optional{std::pair{num(w[2]), num(w[3])}} : std::nullopt, say);
+        if (_selection.size() != 1)
+            say("build wants one builder selected");
+        else
+            buildOrdered(size_t(_selection.front()), w[1],
+                         w.size() > 2 ? std::optional{std::pair{num(w[2]), num(w[3])}} : std::nullopt, say);
     }
     return true;
 }
 
-void MissionView::buildOrdered(const std::string &item, const std::optional<std::pair<double, double>> &at,
+void MissionView::buildOrdered(size_t builder, const std::string &item,
+                               const std::optional<std::pair<double, double>> &at,
                                const std::function<void(const std::string &)> &say) {
-    const size_t builder = size_t(_selection.front());
-    if (_selection.size() != 1 || builder >= _ships.size()) {
-        say("build wants one builder selected");
+    if (builder >= _ships.size())
         return;
-    }
     // As the build menu offers it: on the builder's list, and not dark.
     const std::vector<std::string> items = buildListOf(_scene.units()[builder].odf, odfLoader());
     const auto it =

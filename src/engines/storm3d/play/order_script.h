@@ -6,6 +6,7 @@
 #include "common/types.h"
 
 #include <cstddef>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,7 @@ namespace reluva::storm3d {
  *     until dead UNITS             none of them left
  *     until idle UNITS             none of them going anywhere
  *     until count UNITS N          at least N of them alive
+ *     until cargo UNITS N          the freighters among them carrying N
  *     until variable NAME VALUE    a variable the scripts export
  *     select UNITS                 the player's own of them
  *     move X Z [formation]         the selection sent there
@@ -30,13 +32,18 @@ namespace reluva::storm3d {
  *     mine STATION                 the selected freighters work for it
  *     build ITEM [X Z]             the one selected builds it, a ship
  *                                  its station at the place
+ *     produce UNITS ITEM           the stations' queues kept full of it,
+ *                                  those named now and later; ITEM none
+ *                                  stops it
  *     dismiss                      the objectives box put away whenever
  *                                  it shows, from now on
  *     log TEXT                     written as the step is reached
  *
  * UNITS is a comma list of indexes, definitions ("fdestroy"), `ships`
- * (the player's that move) and `slotN` (a player's), and the same after
- * `-` to leave them out: `ships,-fconst`.
+ * (the player's that move), `selected` (the selection, as it is when
+ * the step runs) and `slotN` (a player's), and the same after
+ * `-` to leave them out: `ships,-fconst`. Where one unit is wanted
+ * (UNIT, STATION), it's the live one named nearest the selection.
  */
 struct OrderScript {
     struct Step {
@@ -44,9 +51,10 @@ struct OrderScript {
         std::vector<std::string> words;
     };
     std::vector<Step> steps;
-    size_t next = 0;         // the step being run
-    double begunAt = -1;     // seconds on the clock the step was reached; less than 0 not yet
-    bool dismissing = false; // `dismiss` reached
+    size_t next = 0;                              // the step being run
+    double begunAt = -1;                          // seconds on the clock the step was reached; less than 0 not yet
+    bool dismissing = false;                      // `dismiss` reached
+    std::map<std::string, std::string> producing; // UNITS, item: `produce`'s
 
     /** The steps of `text`, each checked for its words. */
     Error read(const std::string &text);

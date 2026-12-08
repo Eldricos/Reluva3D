@@ -573,7 +573,7 @@ private:
     void runOrders();
     bool runOrder(const OrderScript::Step &step, double waited); // whether it's done
     std::vector<int> unitsOf(const std::string &spec) const;     // the live units a spec names
-    void buildOrdered(const std::string &item, const std::optional<std::pair<double, double>> &at,
+    void buildOrdered(size_t builder, const std::string &item, const std::optional<std::pair<double, double>> &at,
                       const std::function<void(const std::string &)> &say);
     void sendSelected(const gfx::Vec3 &point, bool formation); // as a right click on the map sends them
     bool workFor(int station); // the selected freighters for a mining station; whether any were

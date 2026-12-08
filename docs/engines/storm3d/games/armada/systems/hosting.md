@@ -214,16 +214,20 @@ Long missions are played by unit and place rather than by the screen's
 clicks: `-orders <file>` gives Reluva's run the player's orders a step a
 line (`src/engines/storm3d/play/order_script.h` lists them), each begun
 when the last is done. Units are named as `-watch` names them, with
-`ships` for the player's that move and `-` to leave some out; a step
-waits on the mission's clock (`at`, the seconds `-watch` prints first,
-which a save carries on), on time (`wait`), or on the game (`until near`,
-`dead`, `idle`, `count`, or a scripts' variable). `select`, `move`,
-`attack`, `special`, `mine` and `build` give the orders a click would,
+`ships` for the player's that move, `selected` for the selection and
+`-` to leave some out; a step waits on the mission's clock (`at`, the
+seconds `-watch` prints first, which a save carries on), on time
+(`wait`), or on the game (`until near`, `dead`, `idle`, `count`,
+`cargo`, or a scripts' variable). `select`, `move`, `attack`,
+`special`, `mine` and `build` give the orders a click would,
 through the same code: the selection's move gives up attacks and
 freighters' rounds, a special out of reach closes first, an item is
 built only when its build menu would offer it, and a station only where
 the build pointer could put it. `dismiss` puts the objectives box away
-whenever it shows, as the world waits while it's up. Each step reached,
+whenever it shows, as the world waits while it's up, and `produce`
+keeps the named stations' queues full from then on, stations built
+later too. `-watch resources` writes the player's dilithium, crew and
+officers each second. Each step reached,
 and each order refused with why, is written to stderr
 (`orders 2776.00 line 6: arrived`). A screen script (`-script`) can run
 beside it. Only Reluva's run takes orders: the original is still played

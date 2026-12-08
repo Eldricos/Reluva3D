@@ -7,6 +7,7 @@
 #include "common/text.h"
 #include "engines/storm3d/play/mission_view.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -44,6 +45,10 @@ void MissionView::logWatched() {
             std::fprintf(stderr, "watch %.2f point %s screen %.0f,%.0f\n", double(_last) / 1000, w.c_str(),
                          double((*p)[0]), double((*p)[1]));
     }
+    // The player's stock ("resources"), what a plan's building waits on.
+    if (_resources && std::find(_watch.begin(), _watch.end(), "resources") != _watch.end())
+        std::fprintf(stderr, "watch %.2f resources dilithium %d crew %d officers %d/%d\n", double(_last) / 1000,
+                     _resources->dilithium, _resources->crew, _resources->officers, _resources->maxOfficers);
     // A variable the mission's scripts export ("vFERENGI_OFFER"), when it
     // changes: what their rules wait on.
     for (const std::string &w : _watch) {
