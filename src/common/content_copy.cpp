@@ -34,10 +34,76 @@ Error ContentCopyIndex::record(const ContentStack &stack, const ContentCopyScope
     for (const auto &[existingName, existing] : _records)
         if (existing.storageId == storageId)
             return Error::fail("Duplicate writable copy storage identity");
-    ContentCopyRecord next{key, origin, std::string(storageId)};
+    ContentCopyRecord next{key, origin, std::string(storageId), false, {}};
     _records.emplace(key, next);
     out = std::move(next);
     return Error::success();
+}
+
+ContentCopyResult ContentCopyIndex::copy(const ContentStack &stack, const ContentCopyScope &scope,
+                                         std::string_view name, const ContentStorageRoots &roots,
+                                         std::string_view compatibility, bool temporaryVanilla,
+                                         const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+                                         ContentCopyRecord &out) {
+    const auto refuse = [](Error error) {
+        return ContentCopyResult{ContentCopyState::kRefused, std::move(error), {}};
+    };
+    if (!matches(stack, scope) || !validContentName(name) || isContentStageName(name) ||
+        (temporaryVanilla && !scope.profileId.empty()))
+        return refuse(Error::fail("Invalid writable copy request"));
+    const auto key = normalizeArchiveName(name);
+    const auto origin = stack.source(key);
+    if (origin.empty() || _records.count(key))
+        return refuse(Error::fail("Missing or duplicate writable copy source"));
+    ContentWritablePaths paths;
+    if (Error e = contentWritablePaths(roots, scope.targetId, scope.profileId, compatibility, scope.sessionId,
+                                       temporaryVanilla, paths))
+        return refuse(std::move(e));
+    for (const auto &[existingName, existing] : _records)
+        if (existing.published && existing.storageRoot != paths.redirected)
+            return refuse(Error::fail("Writable copy storage root changed"));
+    if (sources.empty())
+        return refuse(Error::fail("Missing protected content inventory"));
+    if (Error e = validateContentWritablePaths(paths, temporaryVanilla, sources))
+        return refuse(std::move(e));
+    std::unique_ptr<ContentReader> reader;
+    if (Error e = stack.openReader(key, {limit, limit}, reader))
+        return refuse(std::move(e));
+    const auto size = reader->size();
+    if (size > limit)
+        return refuse(Error::fail("Writable copy source exceeds byte budget"));
+    std::vector<uint8_t> bytes;
+    if (Error e = reader->read(size, bytes))
+        return refuse(std::move(e));
+    if (bytes.size() != size || !matches(stack, scope) || stack.source(key) != origin)
+        return refuse(Error::fail("Writable copy source changed"));
+    std::string id;
+    if (Error e = newContentIdentity(id))
+        return refuse(std::move(e));
+    for (const auto &[existingName, existing] : _records)
+        if (existing.storageId == id)
+            return refuse(Error::fail("Duplicate writable copy storage identity"));
+    const auto storageName = "copy-" + id;
+    const auto file = paths.redirected / storageName;
+    const auto created = createContentFile(paths, temporaryVanilla, ContentStoragePurpose::kRedirected, storageName,
+                                          sources, bytes, limit);
+    if (created.state == ContentCreateState::kRefused)
+        return refuse(created.error);
+    const auto unpublished = [&file](Error error) {
+        return ContentCopyResult{ContentCopyState::kUnpublished, std::move(error), file};
+    };
+    if (created.state != ContentCreateState::kCreated || created.error)
+        return unpublished(created.error);
+    std::vector<uint8_t> verified;
+    if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kRedirected, storageName,
+                                          sources, limit, verified))
+        return unpublished(std::move(e));
+    if (verified != bytes || !matches(stack, scope) || stack.source(key) != origin)
+        return unpublished(Error::fail("Writable copy verification failed"));
+    ContentCopyRecord next{key, origin, id, true, paths.redirected};
+    _records.emplace(key, next);
+    out = std::move(next);
+    return {ContentCopyState::kPublished, Error::success(), {}};
 }
 
 Error ContentCopyIndex::lookup(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,

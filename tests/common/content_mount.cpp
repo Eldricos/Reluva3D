@@ -625,7 +625,7 @@ void testCopyProvenance(const std::filesystem::path &tmp) {
     CHECK(!copies.begin(stack, scope));
     ContentCopyRecord record;
     CHECK(!copies.record(stack, scope, "ASSET", std::string(32, 'd'), record));
-    CHECK(record.name == "asset" && record.origin == "mod:folder.overlay");
+    CHECK(record.name == "asset" && record.origin == "mod:folder.overlay" && !record.published);
     const auto first = record;
     CHECK(copies.record(stack, scope, "asset", std::string(32, 'e'), record));
     CHECK(copies.record(stack, scope, "independent", first.storageId, record));
@@ -655,6 +655,64 @@ void testCopyProvenance(const std::filesystem::path &tmp) {
     CHECK(copies.lookup(stack, scope, "asset", record));
     CHECK(!copies.record(stack, scope, "asset", std::string(32, 'f'), record));
     CHECK(record.origin == "base");
+}
+
+void testAuthorizedCopy(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto mods = tmp / "mods";
+    const auto overlay = mods / "overlay";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(overlay);
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(base / "independent") << "base-only";
+    std::ofstream(overlay / "asset") << "mod";
+    std::vector<ModInfo> catalog;
+    CHECK(!discoverMods(mods, catalog));
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({{"folder.overlay"}, {}, {}}, {}, catalog, "1", "test", "game", plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    ContentCopyIndex copies;
+    const ContentCopyScope scope{std::string(32, 'a'), std::string(32, 'b'), std::string(32, 'c')};
+    CHECK(!copies.begin(stack, scope));
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame},
+                                                    {mods, ProtectedContentKind::kRegisteredMod}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, scope.targetId, scope.profileId, "v1", scope.sessionId, false, paths));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    ContentCopyRecord record;
+    const auto initial = record;
+    CHECK(copies.copy(stack, scope, "asset", roots, "v1", false, sources, 2, record).state ==
+          ContentCopyState::kRefused);
+    CHECK(copies.copy(stack, scope, "asset", roots, "v1", false, {}, 3, record).state ==
+          ContentCopyState::kRefused);
+    CHECK(record == initial && std::filesystem::is_empty(paths.redirected));
+    CHECK(copies.copy(stack, scope, "ASSET", roots, "v1", false, sources, 3, record).state ==
+          ContentCopyState::kPublished);
+    CHECK(record.published && record.name == "asset" && record.origin == "mod:folder.overlay");
+    CHECK(record.storageRoot == paths.redirected && validLocalContentId(record.storageId));
+    const auto first = record;
+    const auto file = paths.redirected / ("copy-" + record.storageId);
+    std::vector<uint8_t> bytes;
+    CHECK(!readContentFile(file, 3, bytes) && bytes == test::toBytes("mod"));
+    CHECK(!readContentFile(overlay / "asset", 3, bytes) && bytes == test::toBytes("mod"));
+    CHECK(!readContentFile(base / "asset", 4, bytes) && bytes == test::toBytes("base"));
+    CHECK(copies.copy(stack, scope, "asset", roots, "v1", false, sources, 3, record).state ==
+          ContentCopyState::kRefused);
+    auto other = scope;
+    other.sessionId = std::string(32, 'f');
+    CHECK(copies.copy(stack, other, "independent", roots, "v1", false, sources, 9, record).state ==
+          ContentCopyState::kRefused);
+    CHECK(record == first);
+    CHECK(copies.copy(stack, scope, "independent", roots, "v1", false, sources, 9, record).state ==
+          ContentCopyState::kPublished);
+    CHECK(record.published && record.origin == "base" && record.storageId != first.storageId);
+    CHECK(!resolveContent({}, {}, catalog, "1", "test", "game", plan));
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    CHECK(copies.lookup(stack, scope, "asset", record));
+    CHECK(std::filesystem::exists(file));
 }
 
 void testPaths(const std::filesystem::path &tmp) {
@@ -739,6 +797,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"checked replacement publication", testReplacement},
                                             {"writable resource staging isolation", testWritableVisibility},
                                             {"copy provenance scope and revocation", testCopyProvenance},
+                                            {"authorized bounded initial copy", testAuthorizedCopy},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });

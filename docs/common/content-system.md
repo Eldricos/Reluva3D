@@ -2588,6 +2588,17 @@ source evidence, not merely a matching origin label. Focused GCC
 C++20 tests pass 101 cases, including mod-to-vanilla replacement,
 scope mismatch and failed-mount preservation.
 
+R5.4.2 checkpoint: authorized initial copy reads the current winner through
+a bounded reader, derives the target/profile/session writable paths and
+validates the supplied protected-root inventory. It exclusively creates an
+opaque redirected file and verifies its bytes before publishing the in-memory
+provenance record. A failure after creation retains the unpublished file for
+management recovery; metadata-only records do not confer publication.
+A changed generation or scope cannot authorize a stale copy. The caller
+must serialize filesystem mutations; unsupported source readers refuse
+without fallback. Merged resource resolution, engine integration and durable
+cross-session binding remain later work.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

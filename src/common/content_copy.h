@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_stack.h"
+#include "common/content_write.h"
 
 namespace reluva {
 
@@ -22,7 +23,18 @@ struct ContentCopyRecord {
     std::string name;
     std::string origin;
     std::string storageId;
+    bool published = false;
+    std::filesystem::path storageRoot;
     bool operator==(const ContentCopyRecord &) const = default;
+};
+
+/** Publication outcome; an unpublished object is retained for management recovery. */
+enum class ContentCopyState { kRefused, kUnpublished, kPublished };
+
+struct ContentCopyResult {
+    ContentCopyState state;
+    Error error;
+    std::filesystem::path retainedFile;
 };
 
 /** In-memory provenance index for one exact authorized resource view.
@@ -39,6 +51,14 @@ public:
      */
     Error record(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
                  std::string_view storageId, ContentCopyRecord &out);
+    /** Copy the winning resource through a bounded reader, using derived storage.
+     * Records become published only after exclusive creation and byte verification.
+     * Caller supplies complete protected roots and serializes filesystem mutations.
+     * Unsupported readers refuse; no unbounded whole-resource fallback.
+     */
+    ContentCopyResult copy(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                           const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
+                           const std::vector<ProtectedContentRoot> &sources, uint64_t limit, ContentCopyRecord &out);
     /** Query a record only within its original authorized view and scope. */
     Error lookup(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
                  ContentCopyRecord &out) const;
