@@ -686,8 +686,7 @@ void testAuthorizedCopy(const std::filesystem::path &tmp) {
     const auto initial = record;
     CHECK(copies.copy(stack, scope, "asset", roots, "v1", false, sources, 2, record).state ==
           ContentCopyState::kRefused);
-    CHECK(copies.copy(stack, scope, "asset", roots, "v1", false, {}, 3, record).state ==
-          ContentCopyState::kRefused);
+    CHECK(copies.copy(stack, scope, "asset", roots, "v1", false, {}, 3, record).state == ContentCopyState::kRefused);
     CHECK(record == initial && std::filesystem::is_empty(paths.redirected));
     CHECK(copies.copy(stack, scope, "ASSET", roots, "v1", false, sources, 3, record).state ==
           ContentCopyState::kPublished);

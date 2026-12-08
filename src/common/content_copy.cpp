@@ -45,9 +45,7 @@ ContentCopyResult ContentCopyIndex::copy(const ContentStack &stack, const Conten
                                          std::string_view compatibility, bool temporaryVanilla,
                                          const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
                                          ContentCopyRecord &out) {
-    const auto refuse = [](Error error) {
-        return ContentCopyResult{ContentCopyState::kRefused, std::move(error), {}};
-    };
+    const auto refuse = [](Error error) { return ContentCopyResult{ContentCopyState::kRefused, std::move(error), {}}; };
     if (!matches(stack, scope) || !validContentName(name) || isContentStageName(name) ||
         (temporaryVanilla && !scope.profileId.empty()))
         return refuse(Error::fail("Invalid writable copy request"));
@@ -86,7 +84,7 @@ ContentCopyResult ContentCopyIndex::copy(const ContentStack &stack, const Conten
     const auto storageName = "copy-" + id;
     const auto file = paths.redirected / storageName;
     const auto created = createContentFile(paths, temporaryVanilla, ContentStoragePurpose::kRedirected, storageName,
-                                          sources, bytes, limit);
+                                           sources, bytes, limit);
     if (created.state == ContentCreateState::kRefused)
         return refuse(created.error);
     const auto unpublished = [&file](Error error) {
