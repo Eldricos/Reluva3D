@@ -805,3 +805,13 @@ as does changing config folder. Nine synthetic assertions cover repeated
 transactions and same-value unsaved overrides. C36 CI 48162321448 queued at
 inspection. Exact rollback and adapter-level recovery remain outstanding;
 no production activation.
+
+### Batch C38: extract exact-byte replacement primitive
+
+Factor the existing staged INI replacement into a reusable byte-oriented
+operation, retaining expected existence/byte comparison before rename and
+cache invalidation only after success. Forward writes still serialize CRLF
+as before; the primitive can restore original bytes without normalization.
+Existing writer regression fixtures cover the forward path. No rollback
+caller yet, and the compare-to-rename race remains. C37 CI 48162919151
+queued at inspection; build and formatting not locally verified.

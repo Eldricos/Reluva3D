@@ -769,6 +769,23 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
         if (!done)
             lines.insert(lines.begin() + std::ptrdiff_t(last + 1), line);
     }
+    std::string bytes;
+    for (const auto &line : lines)
+        bytes += line + "\r\n";
+    if (!replaceIniBytes(file, original, bytes))
+        return false;
+    for (const auto &[section, key, value] : settings) {
+        setConfig(section, key, value);
+        if (lower(section) == "engine.input" && file == configFile("User"))
+            _savedInputSources[lower(key)] = file;
+    }
+    return true;
+}
+
+bool Vm::replaceIniBytes(const std::filesystem::path &file, const IniObservation &expected,
+                         const std::string &bytes) {
+    if (!expected.valid)
+        return false;
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
     if (ec)
@@ -784,17 +801,11 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
         std::filesystem::remove_all(staging, ec);
         return false;
     }
-    bool written = true;
-    for (const std::string &l : lines) {
-        if (std::fputs(l.c_str(), f) == EOF || std::fputs("\r\n", f) == EOF) {
-            written = false;
-            break;
-        }
-    }
+    bool written = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
     if (std::fclose(f) != 0)
         written = false;
     const auto current = observeIni(file);
-    if (written && current.valid && current.exists == original.exists && current.bytes == text) {
+    if (written && current.valid && current.exists == expected.exists && current.bytes == expected.bytes) {
         std::filesystem::rename(temporary, file, ec);
         written = !ec;
     } else {
@@ -804,17 +815,7 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     if (!written)
         return false;
     _iniFiles.erase(file.string());
-    IniObservation saved;
-    saved.valid = true;
-    saved.exists = true;
-    for (const auto &line : lines)
-        saved.bytes += line + "\r\n";
-    _iniObservations[file.string()] = std::move(saved);
-    for (const auto &[section, key, value] : settings) {
-        setConfig(section, key, value);
-        if (lower(section) == "engine.input" && file == configFile("User"))
-            _savedInputSources[lower(key)] = file;
-    }
+    _iniObservations[file.string()] = IniObservation{true, true, bytes};
     return true;
 }
 
