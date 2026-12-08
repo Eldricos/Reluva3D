@@ -25,7 +25,7 @@ struct ContentCreateResult {
  */
 ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
                                       ContentStoragePurpose purpose, std::string_view name,
-                                      const std::vector<ProtectedContentRoot> &sources,
-                                      std::span<const uint8_t> bytes, uint64_t limit);
+                                      const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
+                                      uint64_t limit);
 
 } // namespace reluva

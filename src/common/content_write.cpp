@@ -53,8 +53,8 @@ struct WriteHandle {
 
 ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
                                       ContentStoragePurpose purpose, std::string_view name,
-                                      const std::vector<ProtectedContentRoot> &sources,
-                                      std::span<const uint8_t> bytes, uint64_t limit) {
+                                      const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
+                                      uint64_t limit) {
     if (sources.empty() || bytes.size() > limit || !validContentName(name))
         return refused(Error::fail("Invalid content write name or byte budget"));
     const auto key = normalizeArchiveName(name);
@@ -83,9 +83,9 @@ ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool te
     auto current = parent.root_path();
     const auto pin = [&ancestors](const std::filesystem::path &path) {
         auto handle = std::make_unique<WriteHandle>();
-        handle->value = CreateFileW(contentWindowsPath(path).c_str(), FILE_READ_ATTRIBUTES,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
-                                    FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        handle->value =
+            CreateFileW(contentWindowsPath(path).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                        nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
         BY_HANDLE_FILE_INFORMATION info{};
         if (handle->value == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(handle->value, &info) ||
             !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
@@ -103,8 +103,9 @@ ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool te
     }
     BY_HANDLE_FILE_INFORMATION info{};
     if (!GetFileInformationByHandle(ancestors.back()->value, &info) ||
-        expected != std::pair<uint64_t, uint64_t>{info.dwVolumeSerialNumber,
-            (static_cast<uint64_t>(info.nFileIndexHigh) << 32) | info.nFileIndexLow})
+        expected !=
+            std::pair<uint64_t, uint64_t>{info.dwVolumeSerialNumber,
+                                          (static_cast<uint64_t>(info.nFileIndexHigh) << 32) | info.nFileIndexLow})
         return refused(Error::fail("Writable parent identity changed"));
     if (Error e = validateContentWriteBoundary(parent, sources))
         return refused(std::move(e));
@@ -112,9 +113,9 @@ ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool te
     if (!security.initialize())
         return refused(Error::fail("Cannot initialize writable file security"));
     WriteHandle output;
-    output.value = CreateFileW(contentWindowsPath(file).c_str(), GENERIC_WRITE | READ_CONTROL | FILE_READ_ATTRIBUTES,
-                               0, security.attributes(), CREATE_NEW,
-                               FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    output.value =
+        CreateFileW(contentWindowsPath(file).c_str(), GENERIC_WRITE | READ_CONTROL | FILE_READ_ATTRIBUTES, 0,
+                    security.attributes(), CREATE_NEW, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
     if (output.value == INVALID_HANDLE_VALUE)
         return refused(Error::fail("Cannot exclusively create content file"));
     if (!security.matches(output.value))
@@ -144,13 +145,14 @@ ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool te
     }
     struct stat info {};
     if (::fstat(directory.value, &info) != 0 ||
-        expected != std::pair<uint64_t, uint64_t>{static_cast<uint64_t>(info.st_dev), static_cast<uint64_t>(info.st_ino)})
+        expected !=
+            std::pair<uint64_t, uint64_t>{static_cast<uint64_t>(info.st_dev), static_cast<uint64_t>(info.st_ino)})
         return refused(Error::fail("Writable parent identity changed"));
     if (Error e = validateContentWriteBoundary(parent, sources))
         return refused(std::move(e));
     WriteHandle output;
-    output.value = ::openat(directory.value, file.filename().c_str(),
-                            O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    output.value =
+        ::openat(directory.value, file.filename().c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (output.value < 0)
         return refused(Error::fail("Cannot exclusively create content file"));
     if (::fchmod(output.value, 0600) != 0)

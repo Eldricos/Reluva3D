@@ -399,8 +399,8 @@ void testExclusiveWrites(const std::filesystem::path &tmp) {
     const auto data = tmp / "data";
     ContentStorageRoots roots{data, data, data, data};
     ContentWritablePaths paths;
-    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'), "v1",
-                                std::string(32, 'c'), false, paths));
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'), "v1", std::string(32, 'c'), false,
+                                paths));
     CHECK(!prepareContentWritablePaths(paths, false, sources));
     const auto bytes = test::toBytes("write");
     const auto create = [&](std::string_view name, uint64_t limit) {
