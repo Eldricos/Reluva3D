@@ -590,10 +590,13 @@ void testSettings(const std::filesystem::path &tmp) {
     std::ofstream(adapterFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=300\nA=\n";
     Vm adapterVm(set);
     adapterVm.setConfigFolder(adapterFolder);
-    CandidateNativeBindingAdapter adapter(adapterVm, {"forward"}, {}, true);
+    const std::vector<input::Action> adapterActions = {{"forward", "Forward", "game", {"key:W"}, false}};
+    const auto forwardKey = input::bindingKey(adapterActions.front());
+    CandidateNativeBindingAdapter adapter(adapterVm, adapterActions, {}, true);
     const auto adapterBefore = adapter.readBindings();
-    CHECK(adapterBefore == (input::BindingSnapshot{{"forward", {"key:W"}}}));
-    const input::BindingSnapshot replacement{{"forward", {"key:A"}}};
+    CHECK(adapterBefore == (input::BindingSnapshot{{forwardKey, {"key:W"}}}));
+    const input::BindingSnapshot replacement{{forwardKey, {"key:A"}}};
+    CHECK(!adapter.canApplyBindings(adapterBefore, {{"forward", {"key:A"}}}));
     CHECK(adapter.canApplyBindings(adapterBefore, replacement));
     CHECK(adapter.readBindings() == adapterBefore);
     CHECK(adapter.applyBindings(adapterBefore, replacement));
@@ -601,7 +604,7 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(adapter.readBindings() == replacement);
     CHECK(adapter.rollbackBindings(replacement, adapterBefore));
     CHECK(adapter.readBindings() == adapterBefore);
-    CandidateNativeBindingAdapter incomplete(adapterVm, {"forward"}, {}, false);
+    CandidateNativeBindingAdapter incomplete(adapterVm, adapterActions, {}, false);
     CHECK(incomplete.readBindings().empty());
     CHECK(!incomplete.canApplyBindings(adapterBefore, replacement));
     Vm nowhere(set);

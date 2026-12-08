@@ -869,3 +869,12 @@ required rather than attempting partial rollback. Six synthetic assertions
 cover late failure on either side, both hooks running and retained baseline.
 Existing Elite Force/AGE overrides need no signature changes. No crash
 atomicity or production Unreal activation; CI/build/style not verified.
+
+### Batch C44: qualify shared adapter action keys
+
+The coordinator uses binding.<context>.<id>, while candidate classification
+uses bare IDs. Accept shared Action declarations, translate snapshots at the
+adapter boundary and reject unknown keys or ambiguous duplicate IDs. Update
+synthetic adapter fixtures to use bindingKey and reject bare requests.
+No production activation. Explicit unbind re-enrollment and alias provenance
+remain open; build/style/CI not verified.

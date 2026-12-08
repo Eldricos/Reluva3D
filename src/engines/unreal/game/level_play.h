@@ -116,7 +116,7 @@ private:
 /** Experimental adapter for explicitly verified candidate coverage, not a production capability. */
 class CandidateNativeBindingAdapter : public input::NativeBindingAdapter {
 public:
-    CandidateNativeBindingAdapter(Vm &vm, std::set<std::string> actions,
+    CandidateNativeBindingAdapter(Vm &vm, std::vector<input::Action> actions,
                                   std::map<std::string, std::string> aliases, bool complete);
     input::BindingSnapshot readBindings() const override;
     bool storageUnchanged() const override;
@@ -128,6 +128,9 @@ public:
 private:
     Vm &_vm;
     CandidateBindingPreflight _preflight;
+    std::map<std::string, std::string> _actionKeys;
+    bool _validActions = true;
+    bool translate(const input::BindingSnapshot &qualified, input::BindingSnapshot &bare) const;
     input::BindingSnapshot _before;
     bool _recoveryRequired = false;
 };

@@ -315,20 +315,51 @@ bool CandidateBindingPreflight::stage(const std::map<std::string, std::vector<st
     return true;
 }
 
-CandidateNativeBindingAdapter::CandidateNativeBindingAdapter(Vm &vm, std::set<std::string> actions,
+CandidateNativeBindingAdapter::CandidateNativeBindingAdapter(Vm &vm, std::vector<input::Action> actions,
                                                              std::map<std::string, std::string> aliases, bool complete)
-    : _vm(vm), _preflight(vm, std::move(actions), std::move(aliases), complete) {}
+    : _vm(vm), _preflight(vm, [&actions] {
+          std::set<std::string> ids;
+          for (const auto &action : actions)
+              ids.insert(action.id);
+          return ids;
+      }(), std::move(aliases), complete) {
+    std::set<std::string> ids;
+    for (const auto &action : actions) {
+        if (action.id.empty() || action.context.empty() || !ids.insert(action.id).second ||
+            !_actionKeys.emplace(input::bindingKey(action), action.id).second)
+            _validActions = false;
+    }
+    _validActions = _validActions && !actions.empty();
+}
+
+bool CandidateNativeBindingAdapter::translate(const input::BindingSnapshot &qualified,
+                                               input::BindingSnapshot &bare) const {
+    if (!_validActions)
+        return false;
+    input::BindingSnapshot translated;
+    for (const auto &[key, tokens] : qualified) {
+        const auto action = _actionKeys.find(key);
+        if (action == _actionKeys.end())
+            return false;
+        translated.emplace(action->second, tokens);
+    }
+    bare = std::move(translated);
+    return true;
+}
 
 input::BindingSnapshot CandidateNativeBindingAdapter::readBindings() const {
     input::BindingSnapshot snapshot;
-    if (!_recoveryRequired)
-        _preflight.read(snapshot);
-    return snapshot;
+    if (_recoveryRequired || !_validActions || !_preflight.read(snapshot))
+        return {};
+    input::BindingSnapshot qualified;
+    for (const auto &[key, id] : _actionKeys)
+        qualified.emplace(key, snapshot.at(id));
+    return qualified;
 }
 
 bool CandidateNativeBindingAdapter::storageUnchanged() const {
     input::BindingSnapshot snapshot;
-    return !_recoveryRequired && (!_vm.inputTransactionPending() || _vm.verifyInputTransaction()) &&
+    return _validActions && !_recoveryRequired && (!_vm.inputTransactionPending() || _vm.verifyInputTransaction()) &&
            _preflight.read(snapshot);
 }
 
@@ -336,14 +367,20 @@ bool CandidateNativeBindingAdapter::canApplyBindings(const input::BindingSnapsho
                                                      const input::BindingSnapshot &changes) const {
     std::map<std::string, Vm::InputEntry> entries;
     std::map<std::string, std::string> writes;
-    return !_recoveryRequired && !_vm.inputTransactionPending() && _preflight.stage(expected, changes, entries, writes);
+    input::BindingSnapshot bareExpected;
+    input::BindingSnapshot bareChanges;
+    return !_recoveryRequired && !_vm.inputTransactionPending() && translate(expected, bareExpected) &&
+           translate(changes, bareChanges) && _preflight.stage(bareExpected, bareChanges, entries, writes);
 }
 
 bool CandidateNativeBindingAdapter::applyBindings(const input::BindingSnapshot &expected,
                                                   const input::BindingSnapshot &changes) {
     std::map<std::string, Vm::InputEntry> entries;
     std::map<std::string, std::string> writes;
-    if (_recoveryRequired || _vm.inputTransactionPending() || !_preflight.stage(expected, changes, entries, writes))
+    input::BindingSnapshot bareExpected;
+    input::BindingSnapshot bareChanges;
+    if (_recoveryRequired || _vm.inputTransactionPending() || !translate(expected, bareExpected) ||
+        !translate(changes, bareChanges) || !_preflight.stage(bareExpected, bareChanges, entries, writes))
         return false;
     if (writes.empty())
         return true;
