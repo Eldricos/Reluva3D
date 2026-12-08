@@ -2100,7 +2100,17 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
     next._nativeFailureEvidence = candidates.failureEvidence;
     for (const auto &[id, review] : accepted) {
         const auto candidate = candidates.reviews.find(id);
-        if (candidate == candidates.reviews.end() || candidate->second.group != review.group)
+        if (candidate == candidates.reviews.end()) {
+            const auto blocked = candidates.failureEvidence.find(id);
+            if (blocked != candidates.failureEvidence.end()) {
+                if (failure)
+                    *failure = blocked->second;
+                return Error::fail(candidates.failures.at(id));
+            }
+            return reviewFailure(failure, ReviewFailureCode::kChangedEvidence,
+                                 "Accepted native candidate is no longer enabled: " + id, id);
+        }
+        if (candidate->second.group != review.group)
             return reviewFailure(failure, ReviewFailureCode::kChangedEvidence,
                                  "Accepted native candidate changed: " + id, id);
         if (Error e = recheckOfficialConfiguration(graph, current, review.official))

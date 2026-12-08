@@ -389,6 +389,71 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(nativeLaunch.mountedMods().empty());
     CHECK(!selectNativeContent(nativeLaunch, copyId, nativeLaunch));
     CHECK(nativeLaunch.nativeMod() == copyId);
+    auto hardAlternative = alternatives;
+    for (auto &row : hardAlternative)
+        if (row.record.id == patchId)
+            row.observed.capabilities = {"unsupported"};
+    InstalledNativeCandidates isolated;
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, hardAlternative, nativeProfile,
+                                            isolated));
+    CHECK(isolated.reviews.size() == 2);
+    CHECK(isolated.failureEvidence.at(patchId).code == ReviewFailureCode::kHardCompatibility);
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, hardAlternative, nativeProfile,
+                                        candidates.reviews, nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kHardCompatibility);
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    CHECK(nativeLaunch.availableNativeMods() == nativeInventory);
+    ContentLaunchPlan isolatedLaunch;
+    CHECK(!resolveInstalledNativeContent(graph, evidence, effective, hardAlternative, nativeProfile,
+                                         isolated.reviews, isolatedLaunch));
+    CHECK(isolatedLaunch.allowsNative(copyId));
+    CHECK(!isolatedLaunch.allowsNative(patchId));
+    CHECK(selectNativeContent(isolatedLaunch, patchId, isolatedLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kHardCompatibility);
+    CHECK(isolatedLaunch.nativeMod() == copyId);
+    CHECK(!selectNativeContent(isolatedLaunch, "", isolatedLaunch));
+    CHECK(isolatedLaunch.mountedMods().empty());
+    auto conflictingRows = nativeRows;
+    for (auto &row : conflictingRows)
+        if (row.record.id == patchId)
+            row.observed.conflicts = {"base"};
+    CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, conflictingRows, nativeProfile,
+                                            isolated));
+    CHECK(isolated.reviews.empty());
+    CHECK(isolated.failureEvidence.at(copyId).group.code == RegisteredFailureCode::kHardConflict);
+    CHECK(isolated.failureEvidence.at("").group.code == RegisteredFailureCode::kMissingRequiredPackage);
+    auto swapped = candidates.reviews;
+    std::swap(swapped.at(copyId), swapped.at(patchId));
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, swapped,
+                                        nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kChangedEvidence);
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    CHECK(nativeLaunch.mountedMods().size() == 1);
+    auto duplicateRows = alternatives;
+    duplicateRows.push_back(duplicateRows.front());
+    CHECK(prepareInstalledNativeCandidates(graph, evidence, official, effective, duplicateRows, nativeProfile,
+                                           isolated, &failure));
+    CHECK(failure.code == ReviewFailureCode::kInvalidInventory);
+    CHECK(isolated.reviews.empty());
+    CHECK(isolated.failureEvidence.at(copyId).group.code == RegisteredFailureCode::kHardConflict);
+    auto tooMany = alternatives;
+    auto largeProfile = nativeProfile;
+    for (int i = 0; i < 257; ++i) {
+        auto row = alternatives.front();
+        row.record.id = "candidate-" + std::to_string(i);
+        row.observed.kind = ContentKind::kNativeMod;
+        largeProfile.enabledMods.push_back(row.record.id);
+        tooMany.push_back(std::move(row));
+    }
+    CHECK(prepareInstalledNativeCandidates(graph, evidence, official, effective, tooMany, largeProfile,
+                                           isolated, &failure));
+    CHECK(failure.code == ReviewFailureCode::kBudget);
+    CHECK(isolated.reviews.empty());
+    CHECK(isolated.failureEvidence.at(copyId).group.code == RegisteredFailureCode::kHardConflict);
+    CHECK(!selectNativeContent(nativeLaunch, patchId, nativeLaunch));
+    CHECK(nativeLaunch.mountedMods().size() == 1);
+    CHECK(nativeLaunch.nativeMod() == patchId);
+    CHECK(!selectNativeContent(nativeLaunch, copyId, nativeLaunch));
     auto partial = candidates.reviews;
     partial.erase(patchId);
     CHECK(

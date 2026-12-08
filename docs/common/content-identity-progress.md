@@ -3284,3 +3284,23 @@ failed cross-session selection preserving the active plan. Focused GCC
 C++20 verification passed all 85 cases; documentation, license, comments
 and whitespace checks passed. Full CMake and Clang verification remain
 pending. Next: R3.5.4 native authorization regression audit.
+
+### R3.5.4 native authorization regression audit
+
+A previously accepted candidate that becomes blocked now returns its
+fresh structured refusal (including package or hard compatibility
+reason), rather than collapsing it into changed evidence. Removed or
+mismatched candidate reviews still report changed evidence. Refusal
+leaves the entire running plan unchanged.
+
+Expanded registered native fixtures cover independent hard-incompatible
+alternatives, a native-dependent overlay with a hard conflict, swapped
+candidate reviews, duplicate inventory, candidate budget refusal and
+frozen switching after failed fresh resolution. Warning acceptance,
+dependency order, partial acceptance, stale scope, disabled candidates
+and legacy bypass refusal remain covered by the existing fixtures.
+This is common-layer verification; adapters still own mutation exclusion
+and resource integrity. Focused GCC C++20 tests passed all 85 cases;
+documentation, header, comment and whitespace checks passed. Full
+CMake/Clang and platform CI remain outstanding. Next: R3.6.1 consolidated
+verification and owner review, without enabling Phase 2.
