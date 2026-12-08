@@ -146,6 +146,8 @@ public:
     static std::vector<input::Action> inputActions();
     /** Set per-target overrides before starting the game. */
     void configureInput(const std::map<std::string, std::string> &settings);
+    /** Enable candidate native movement routing for controlled validation only. */
+    void enableNativeMovementForTesting(bool enabled);
     const char *name() const override { return "Maps"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
@@ -478,6 +480,8 @@ private:
     int liveMesh(const ObjectRef &mesh, const std::string &anim);
     GameplayInput _gameInput;
     bool _inputConfigured = false;
+    NativeMovementOwners _nativeMovement;
+    bool _nativeMovementEnabled = false;
     bool _inputFocused = true;
     bool _inputActive = false;
     bool gameplayInputActive() const;

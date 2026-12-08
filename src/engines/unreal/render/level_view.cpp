@@ -1148,12 +1148,18 @@ void LevelView::configureInput(const std::map<std::string, std::string> &setting
     _inputConfigured = true;
 }
 
+void LevelView::enableNativeMovementForTesting(bool enabled) {
+    releaseGameplayInput();
+    _nativeMovementEnabled = enabled;
+}
+
 bool LevelView::gameplayInputActive() const {
     return _inputConfigured && _inputFocused && _play && !_freeCam && !_play->paused() && !_play->windowsOpen() &&
            !_play->menuShowing() && !_view.letterbox;
 }
 
 void LevelView::clearHeldKeys() {
+    _nativeMovement.clear();
     for (auto &keys : _heldKeys)
         keys.clear();
     for (bool &held : _held)
@@ -1196,7 +1202,9 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
         _gameInput.controller(player, _ctx.sys.readGamepad(player, pad) ? &pad : nullptr);
     }
     _gameInput.rearm();
-    auto amount = [&](const char *id, bool native) { return _gameInput.amount(id, native); };
+    auto amount = [&](const char *id, bool native) {
+        return _gameInput.amount(id, native || (_nativeMovementEnabled && _nativeMovement.held(id)));
+    };
     c.forward = amount("forward", _held[kForward]) - amount("back", _held[kBack]);
     c.strafe = amount("right", _held[kRight]) - amount("left", _held[kLeft]);
     c.turn = amount("turn_right", _held[kTurnRight]) - amount("turn_left", _held[kTurnLeft]);
@@ -1218,6 +1226,8 @@ void LevelView::handleEvent(const Event &ev) {
         return;
     if (!_renderer || _names.empty())
         return;
+    if (ev.type == EventType::kKeyUp)
+        _nativeMovement.release(ev.key);
     // Release every fallback owner before context or reservation checks.
     // The key's current action need not be the action it originally held.
     if (ev.type == EventType::kKeyUp)
@@ -1274,6 +1284,17 @@ void LevelView::handleEvent(const Event &ev) {
         if ((ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) && ev.key != key::kEscape &&
             _gameInput.reservesKey(ev.key))
             return;
+    }
+    // Candidate routing is deliberately opt-in for validation. Keep reserved
+    // script, viewer and non-movement controls on their existing paths.
+    if (_nativeMovementEnabled && gameplayInputActive() && ev.type == EventType::kKeyDown &&
+        ev.key >= 'a' && ev.key <= 'z' && ev.key != 'v' && ev.key != 'f' && ev.key != 'e' &&
+        ev.key != 'c' && ev.key != 'q') {
+        if (!ev.repeat) {
+            const std::string keyName(1, char(ev.key - 'a' + 'A'));
+            _nativeMovement.press(ev.key, _play->nativeMovementAction(keyName));
+        }
+        return;
     }
     auto hold = [&](uint32_t k, bool down) {
         if (_play && !_freeCam) // playing, the arrows turn and look, and Ctrl or F fires

@@ -628,3 +628,14 @@ multiple keys can hold one action independently. Clear at context boundaries.
 Synthetic tests cover changed mappings, unmapped captures, overlapping keys
 and reset. Helper is not yet wired into LevelView; no runtime behavior or
 capability changes. Build/style and retail validation pending.
+
+### Batch C20: gated runtime movement routing
+
+Wire candidate movement ownership into LevelView event release, context
+reset and shared action amounts. An explicit testing-only method enables
+letter-key routing after shared reservations; default is disabled and no
+launcher setting calls it. Preserve viewer and existing jump/duck/fire
+letter paths, arrows and reserved script keys. Unsupported candidate
+letters are consumed in this experimental mode, not silently mapped to
+legacy movement. Retail equivalence, event-level tests and build/style
+validation remain outstanding; no synchronization capability enabled.
