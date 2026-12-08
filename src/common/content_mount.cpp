@@ -25,9 +25,9 @@ namespace reluva {
 namespace {
 
 Error mountFolder(ContentStack &stack, const std::string &id, ContentKind kind, const std::filesystem::path &folder,
-                  const std::unordered_set<std::string> &deletions) {
+                  const std::unordered_set<std::string> &deletions, uint64_t maxResourceBytes) {
     auto archive = std::make_unique<ModDirectoryArchive>();
-    if (Error e = archive->open(folder))
+    if (Error e = archive->open(folder, maxResourceBytes))
         return Error::fail(id + ": " + e.message);
     return stack.add({id, kind, std::move(archive), deletions});
 }
@@ -105,13 +105,18 @@ Error checkDirectory(const std::filesystem::path &path, bool create) {
 } // namespace
 
 Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> base, ContentStack &out) {
+    return mountLooseContent(plan, std::move(base), 256ull * 1024 * 1024, out);
+}
+
+Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> base, uint64_t maxResourceBytes,
+                        ContentStack &out) {
     if (!plan.valid())
         return Error::fail("Content plan has not been resolved");
     ContentStack stack;
     if (Error e = stack.add({"base", ContentKind::kBase, std::move(base), {}}))
         return e;
     for (const auto &item : plan.officialContent()) {
-        if (Error e = mountFolder(stack, "official:" + item.id, item.kind, item.folder, item.deletions))
+        if (Error e = mountFolder(stack, "official:" + item.id, item.kind, item.folder, item.deletions, maxResourceBytes))
             return e;
     }
     for (const auto &mod : plan.mountedMods()) {
@@ -119,7 +124,7 @@ Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> 
             return Error::fail("Native mods require an engine-specific mount adapter");
         if (mod.kind != ContentKind::kCommunityOverlay && mod.kind != ContentKind::kCompatibilityPatch)
             return Error::fail("Unsupported loose mod kind: " + mod.id);
-        if (Error e = mountFolder(stack, "mod:" + mod.id, mod.kind, mod.folder, {}))
+        if (Error e = mountFolder(stack, "mod:" + mod.id, mod.kind, mod.folder, {}, maxResourceBytes))
             return e;
     }
     out = std::move(stack);

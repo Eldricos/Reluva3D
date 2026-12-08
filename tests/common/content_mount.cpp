@@ -86,6 +86,41 @@ void testMount(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::is_regular_file(patchDir / "asset"));
 }
 
+void testLooseBudget(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto mods = tmp / "mods";
+    const auto overlay = mods / "overlay";
+    const auto patchDir = tmp / "patch";
+    for (const auto &folder : {base, overlay, patchDir})
+        std::filesystem::create_directories(folder);
+    std::ofstream(base / "asset") << "b";
+    std::ofstream(overlay / "asset") << "long";
+    std::ofstream(overlay / "empty");
+    std::ofstream(patchDir / "patch") << "123";
+    std::vector<ModInfo> catalog;
+    CHECK(!discoverMods(mods, catalog));
+    OfficialContent patch;
+    patch.id = "patch";
+    patch.folder = patchDir;
+    patch.sourceRelease = "1";
+    patch.resultRelease = "2";
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({{"folder.overlay"}, {"patch"}, {}}, {patch}, catalog, "1", "test", "game", plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(base), 3, stack));
+    auto bytes = test::toBytes("unchanged");
+    CHECK(stack.read("asset", bytes) && bytes == test::toBytes("unchanged"));
+    CHECK(stack.source("asset") == "mod:folder.overlay");
+    CHECK(!stack.read("patch", bytes) && bytes == test::toBytes("123"));
+    CHECK(!mountLooseContent(plan, openBase(base), 2, stack));
+    CHECK(stack.read("patch", bytes) && bytes == test::toBytes("123"));
+    CHECK(!mountLooseContent(plan, openBase(base), 4, stack));
+    CHECK(!stack.read("asset", bytes) && bytes == test::toBytes("long"));
+    CHECK(!mountLooseContent(plan, openBase(base), 0, stack));
+    CHECK(!stack.read("empty", bytes) && bytes.empty());
+    CHECK(stack.read("asset", bytes) && bytes.empty());
+}
+
 void testRegisteredMount(const std::filesystem::path &tmp) {
     const auto base = tmp / "base";
     const auto overlay = tmp / "overlay";
@@ -370,6 +405,7 @@ void testPreparation(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("common.unit.content_mount",
                                         {
                                             {"resolved loose content", testMount},
+                                            {"engine loose resource budget", testLooseBudget},
                                             {"registered mount authorization", testRegisteredMount},
                                             {"authorized archive containers", testContainers},
                                             {"composite resource exclusion", testCompositeResources},

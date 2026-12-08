@@ -2389,9 +2389,9 @@ are required for this test.
 | E6 | Ordered provenance, whiteouts, winners and opt-in byte comparisons | Verified integrity, streaming and advanced conflict choices |
 | G6 | Recognized root metadata excluded; nested ordinary names preserved | Full management namespace and adapter enforcement |
 
-Owner acceptance is requested for the following bounded decisions:
+Owner accepted all six bounded decisions on 2026-12-08:
 
-| ID | Proposed acceptance |
+| ID | Accepted decision |
 | --- | --- |
 | R4-A | Deterministic layer priority and strict transactional namespace rules |
 | R4-B | Explicit exact/subtree whiteouts and consistent normalized enumeration; implicit directories only |
@@ -2411,11 +2411,45 @@ Normal CI 3129 and 3134 passed Windows and Linux builds/tests, all
 standalone engine jobs, documentation, engine list and template checks.
 Both failed only the formatting check on their pre-format revisions.
 RMS formatting run 14 passed the repository-wide clang-format 18
-check and layout-only verification, publishing d122f94. Normal CI
-on the corrected checkpoint and explicit owner acceptance remain
-required before R4 is closed. Existing macOS and commit-history check
-deferrals are not new evidence of coverage. R5 is not started here;
-Phase 2 remains gated on completion of Phase 1.
+check and layout-only verification, publishing d122f94.
+[CI 48129730152](https://github.com/Eldricos/Reluva3D/actions/runs/48129730152)
+passed all 21 executed jobs on bf5f8d5, including code style.
+macOS and commit checks remain skipped under the existing dispositions.
+R4-A through R4-F are accepted and R4 is closed. Phase 2 remains
+gated on completion of Phase 1.
+
+#### R5 preparation and execution plan
+
+R5 is authorized on the verified R4 baseline bf5f8d5. A5 and F1-F7
+govern the shared writable access and resource budgets work.
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R5.1 | Read budget audit and explicit reader policy | Exact limit, zero limit, failed read preserves output and winner |
+| R5.2 | Bounded streaming and random access | Checked offsets, bounded allocations and unsupported-reader refusal |
+| R5.3 | Writable category and protected boundary audit | Isolated destinations and operation-time checks for links and aliases |
+| R5.4 | Copy-on-write namespace and provenance | Redirected bytes tied to authorized source/configuration; stale copies excluded |
+| R5.5 | Virtual create, delete, rename and mapping contracts | Transactional mutations, consistent namespace and immutable sources |
+| R5.6 | Consolidated verification and acceptance | Synthetic regressions, normal CI and owner acceptance |
+
+Starting audit: ModDirectoryArchive already enforces a per-reader
+whole-resource limit through readContentFile, with no-follow handle
+checks. The loose mount previously selected the provisional default
+for every official/mod reader. General Archive and SearchSet expose
+whole-resource reads only; caller-owned base and container readers
+need their own bounded contracts. ContentWritablePaths already
+separates saves, settings, redirects, caches and sessions, with
+protected-root validation; management logs are separate. Preparation
+alone does not authorize subsequent operations. Existing engine and
+guest filesystem interfaces are not yet RMS adapters.
+
+R5.1 checkpoint: the shared loose mount accepts an explicit engine
+whole-file budget for official and mod readers. The legacy overload
+retains the provisional default for compatibility. Zero permits
+empty files only; the base remains governed by its supplied reader.
+Refusal leaves read output unchanged and never falls back to a lower
+layer. Streaming, base/container budgets and runtime write containment
+remain subsequent work. No engine or launcher is changed.
 
 ### Phase 2: integrated manager
 
