@@ -2324,6 +2324,30 @@ file/directory replacement, failed publication, and disabled registered
 content exclusion through both attributes and enumeration. Full CI
 remains pending.
 
+R4.4 checkpoint: ContentContainers exposes independent member stacks
+keyed by normalized logical container path, not host file path.
+Mount contributions name base, official:<id> or mod:<id>; membership
+and precedence derive from the resolved plan's mounted group, not
+the enabled inventory or input row ordering. Duplicate contributions
+to one container from one origin, invalid container names, unauthorized
+origins and invalid member stacks refuse the entire publication.
+Member lookup, whiteouts, replacement, attributes and enumeration use
+ContentStack, preserving independent container identities.
+The adapter must supply readers from the correct authorized physical
+sources, map logical container identities and preserve native archive
+ordering within each origin. A row label is not source verification;
+omitted rows are not proof of a complete inventory. The common view
+does not open containers, flatten native search paths or grant code
+execution. Format-specific readers, archive writers, generated output
+integrity and runtime adoption remain later work. Existing Archive
+implementations and disabled-RMS behavior are unchanged.
+
+Focused GCC C++20 tests pass 90 cases. Synthetic reader fixtures prove
+container independence, plan ordering, whiteouts, invalid-name and
+duplicate refusal, disabled and inactive native origin exclusion,
+active native membership and transactional replacement. Full normal
+CI and real-format adapter verification remain pending.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

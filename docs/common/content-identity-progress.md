@@ -3397,3 +3397,19 @@ recompiling all direct ContentStack consumers. Physical file attributes,
 explicit empty directories, streaming and integrity remain outside
 this namespace contract. Normal CI is pending. Next: archive-member
 addressing and authorized resolution.
+
+
+### R4.4 container-scoped archive members
+
+Add ContentContainers and a transactional plan-authorized builder
+over existing Archive readers. Logical container identities are
+normalized independently of member paths. Derive precedence and
+kind from the plan's base, official and mounted mod origins; refuse
+disabled or inactive native origins, invalid names and duplicate
+origin/container rows. Reuse ContentStack for member visibility,
+deletions and provenance. Adapter-supplied origin labels are not
+physical evidence, and the adapter still owns complete inventory
+and native intra-layer ordering. Synthetic reader and registered
+mount coverage passes all 90 focused GCC C++20 cases. Full normal
+CI, native archive adapters, generated writers and byte integrity
+remain outstanding. Next: R4.5 provenance and overlap reporting.
