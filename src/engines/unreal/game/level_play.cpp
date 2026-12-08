@@ -127,6 +127,32 @@ std::string LevelPlay::inputSetting(const std::string &key) const {
     return v ? *v : std::string();
 }
 
+std::vector<std::string> expandInputCommands(const std::string &binding,
+                                             const std::map<std::string, std::string> &aliases) {
+    std::vector<std::string> commands;
+    auto split = [&](const std::string &binding, auto &self, int depth) -> void {
+        size_t at = 0;
+        while (at <= binding.size()) {
+            size_t end = binding.find('|', at);
+            if (end == std::string::npos)
+                end = binding.size();
+            std::string command = binding.substr(at, end - at);
+            at = end + 1;
+            command.erase(0, command.find_first_not_of(' '));
+            command.erase(command.find_last_not_of(' ') + 1);
+            if (command.empty())
+                continue;
+            auto alias = aliases.find(fs::toLower(command));
+            if (alias != aliases.end() && depth < 4)
+                self(alias->second, self, depth + 1);
+            else
+                commands.push_back(command);
+        }
+    };
+    split(binding, split, 0);
+    return commands;
+}
+
 bool LevelPlay::pressKey(const std::string &key, bool down) {
     // "Jump | Axis aUp Speed=+300": the commands between the bars. A name
     // among the aliases (Aliases[n]=(Command="Button bShowObjectives",Alias=ShowObjectives))
@@ -147,27 +173,7 @@ bool LevelPlay::pressKey(const std::string &key, bool down) {
             if (cEnd != std::string::npos)
                 _aliases[fs::toLower(alias)] = a.substr(c + 9, cEnd - c - 9);
         }
-    std::vector<std::string> commands;
-    auto split = [&](const std::string &binding, auto &self, int depth) -> void {
-        size_t at = 0;
-        while (at <= binding.size()) {
-            size_t end = binding.find('|', at);
-            if (end == std::string::npos)
-                end = binding.size();
-            std::string command = binding.substr(at, end - at);
-            at = end + 1;
-            command.erase(0, command.find_first_not_of(' '));
-            command.erase(command.find_last_not_of(' ') + 1);
-            if (command.empty())
-                continue;
-            auto alias = _aliases.find(fs::toLower(command));
-            if (alias != _aliases.end() && depth < 4)
-                self(alias->second, self, depth + 1);
-            else
-                commands.push_back(command);
-        }
-    };
-    split(inputSetting(key), split, 0);
+    const auto commands = expandInputCommands(inputSetting(key), _aliases);
     bool any = false;
     for (const std::string &command : commands) {
         const size_t space = command.find(' ');

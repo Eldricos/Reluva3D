@@ -6,6 +6,7 @@
 //   reluva-tests unreal.unit.script
 
 #include "tests/engines/unreal/support.h"
+#include "engines/unreal/game/level_play.h"
 #include "engines/unreal/vm/vm_level.h"
 #include <chrono>
 
@@ -232,6 +233,13 @@ void testVm() {
 // its section, at the section's end, or in a section of their own, the
 // rest of the file kept; and read back before the game's own.
 void testSettings(const std::filesystem::path &tmp) {
+    const std::map<std::string, std::string> aliases{
+        {"move", "Button bRun | Axis aBaseY Speed=300"}, {"nested", "MOVE | Jump"}, {"loop", "loop"}};
+    const std::vector<std::string> expected{"Button bRun", "Axis aBaseY Speed=300", "Jump", "Unknown"};
+    CHECK(expandInputCommands(" nested | | Unknown ", aliases) == expected);
+    CHECK(expandInputCommands(" | ", aliases).empty());
+    CHECK(expandInputCommands("loop", aliases) == std::vector<std::string>{"loop"});
+
     const std::filesystem::path folder = tmp / "Config";
     std::filesystem::create_directories(folder);
     std::ofstream(folder / "User.ini", std::ios::binary) << "[Engine.HUD]\r\nHudMode=1\r\nCrosshair=0\r\n\r\n"

@@ -24,6 +24,12 @@
 
 namespace reluva::unreal {
 
+/** Expand pipe-separated native input commands using lowercase alias names.
+ * Expansion is bounded to retain the existing interpreter's recursion limit.
+ */
+std::vector<std::string> expandInputCommands(const std::string &binding,
+                                             const std::map<std::string, std::string> &aliases);
+
 /** A level being played (see the top of this file). */
 class LevelPlay {
 public:

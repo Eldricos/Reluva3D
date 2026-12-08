@@ -503,3 +503,12 @@ selection, unknown/compound commands and mouse drag. Require shipped-data
 fixtures for exact command semantics and modifier handling before enabling
 translation. No retail data inspected in this batch; no capability exposed.
 C4 CI 47994387261 queued at inspection.
+
+### Batch C6: testable native command expansion
+
+Extract the existing bounded pipe/alias expansion from LevelPlay::pressKey
+into expandInputCommands, preserving execution behavior and unknown commands.
+Exercise nested case-insensitive aliases, compound axes/buttons, empty segments,
+unknown commands and cyclic aliases. This is parser groundwork only; action
+translation, runtime ownership and safe adapter integration remain open.
+Compilation and formatting pending.
