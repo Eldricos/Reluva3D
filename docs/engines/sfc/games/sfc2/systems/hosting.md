@@ -1265,6 +1265,37 @@ lines (each script carries every empire's) give the orders:
   The script names no mission after it, and it's the campaign's last
   `Uni_` mission by number: the Federation campaign's end
   *(inferred)*.
+- **Where You're Not Welcome** (`Uni_9C1Welcome`), Dropping The
+  Hammer's other branch: Hammer's end reads the outcome and names
+  `Uni_9A1Tyr` for 0 to 2, `Uni_9C1Welcome` for anything else
+  (0x10003948 in `Uni_8Hammer.scr`) *(from the code)*. Hammer lost by
+  leaving the system at once (S held from its start) did it: "Devastating
+  Defeat", 75 prestige lost, "We're expelling you from the Federation
+  special forces" *(confirmed)*; the map went on as before. Every hex
+  next to the ship then offered Monster, which blocks moving; Monster
+  accepted, the battleship's allies won it alone in 2:08 ("Astounding
+  Victory", 300 prestige), but its DONE ended the program with
+  0xC0000005 each time, one exception more than the run without it, and
+  Return didn't leave the debriefing *(seen, not traced)*. The auto-save
+  it had made by then loaded, with the map at stardate 2368.0, and
+  Welcome was offered on the third move from it (to (355, 255), back,
+  and again), the first two offering nothing *(confirmed)*.
+- Its orders, from its text: destroy the ISC starbase alone. The
+  battleship starts at (-1,074, 613) at health 0.39, as it has been since
+  before Dropping The Hammer, with no base to repair at; the ISC
+  (relation 6) have the starbase at (500, 100), DefSats at (400, 0) and
+  (400, 200), BB-3 Eternal Peace and DN-3 Doomgiver by the base, and
+  DN-4 Chief and BB-2 Stellar Peace at about (-500, 600), range 54 from
+  the player *(confirmed)*. With an ISC ship targeted the comm panel
+  offers HAIL and DEMAND SURRENDER: answered only by "You will not
+  defeat the dream of peace through force of arms" and "Your outnumbered
+  and outgunned" *(confirmed)*.
+- Tried and lost *(confirmed)*: the battleship held at its start (the
+  pilot told to bombard the starbase, which T never reached from there,
+  so it only pressed T) lasted 8:01: "The ISC base still stands",
+  75 prestige lost. Sent round by the south (`-approach Starbase -via
+  -900 -800`), it reached 27 speed, but DN-4 and BB-2 kept pace and it
+  was destroyed within 6,000 frames, the starbase not reached. Not won.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
