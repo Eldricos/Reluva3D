@@ -433,6 +433,23 @@ measurement could be off, and why.
   the Win Action's check on another map counted as failing. It passes
   now, as the original's does while that map's open
   ([systems/maps.md](../systems/maps.md#in-reluva)).
+- Mission 05's opening: the first line at 153, then the team beamed in
+  at 156, the rest of the camera script skipped by the player. *seen*
+- Mission 05's War Room: Data's "What is transpiring here?" (271), the
+  officer's "The birth of a New Galactic Order…" 2 seconds after; once
+  Data's reached, Data's "Your assistance is appreciated…" (293.5), the
+  officer's "Commander, we need to escort you out of here." 14 seconds
+  after, "Of course. Please proceed." 3 after that, and "First, this
+  camera must be taken offline…" 20.5 seconds after the first (314).
+  *seen*. Each step's action comes as its pan ends, then its wait, and
+  the relay's line a second after the script's last step: 2, 14, 17 and
+  20 seconds after, as Reluva runs them.
+- Mission 05's ending: the shield console done, "Shields are down."
+  (1312.5), Data's "Incursion, base shields are down. Beam us up." 2.5
+  seconds after, the team beamed out at 1318 and the objectives at
+  1321. *seen*. By the console's Done Action and the Win Action, 1.5,
+  4, 7 and 10 seconds after the console; Reluva's line, line and end
+  come 1.5, 4 and 10 seconds after it.
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
