@@ -236,8 +236,7 @@ private:
         bool castsShadow = false;
         gfx::Mat4 shadowTransform{};
         // Shadow mode 2's: its points taken to the entity's space, that
-        // to the world, and the world's light direction, which the
-        // original uses in the entity's space unturned (0x470e04).
+        // to the world, and the light's direction in the entity's space.
         bool castsVolume = false;
         gfx::Mat4 toEntity{};
         gfx::Mat4 entityToWorld{};

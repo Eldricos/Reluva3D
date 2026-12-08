@@ -102,12 +102,18 @@ gfx::Mat4 placement(const Vec3 &origin, const std::array<Vec3, 3> &axes) {
     return m;
 }
 
+Vec3 toEntitySpace(const std::array<Vec3, 3> &axes, const Vec3 &direction) {
+    Vec3 out{};
+    for (size_t i = 0; i < 3; ++i)
+        out[i] = direction[0] * axes[i][0] + direction[1] * axes[i][1] + direction[2] * axes[i][2];
+    return out;
+}
+
 gfx::Mat4 shadowProjection(const std::array<Vec3, 3> &axes, const Vec3 &origin, float plane, Vec3 light) {
     // As the projection shadow deform (jk2sp.exe 0x480860), in the model's
     // own space: each point moved along the light by its height over the
     // plane, the ground's normal the world's up seen from the model, the
-    // light (towards it, the world's, as the original uses it) bent up to
-    // at least 0.5 along it.
+    // light bent up to at least 0.5 along it.
     const Vec3 ground{axes[0][2], axes[1][2], axes[2][2]};
     const float groundDist = origin[2] - plane;
     auto dot = [](const Vec3 &a, const Vec3 &b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };

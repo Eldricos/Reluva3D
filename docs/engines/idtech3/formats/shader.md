@@ -181,7 +181,14 @@ flattened along the model's light onto the plane, in the model's own
 space with the world's up as the ground's normal and the light bent up
 to at least 0.5 along it (jk2sp.exe 0x4747b4, 0x46759a, 0x45b64e; the
 deform 0x480860; jk2mp.exe 0x477f38, 0x4840b8, the deform 0x490d80)
-*(confirmed)*. That includes the player's own body in first person, which
+*(confirmed)*. The light is the entity's direction from the light grid,
+turned into the model's space: once the grid has given it (0x470e04),
+the entity's lighting normalizes it and keeps its dot product with each
+of the entity's axes in its place (jk2sp.exe 0x470631, jk2mp.exe
+0x480823), so a shadow falls the same way in the world whichever way the
+model faces *(from the code; seen against the original's screenshots in
+kejim_post, December 2026, where reading it unturned had turned the
+player's shadow about half a turn)*. That includes the player's own body in first person, which
 isn't drawn but whose shadow is: only mode 2 leaves it out (0x474768,
 0x477ebf) *(from the code)*.
 Reluva does it with one matrix before the model's placement rather than
@@ -203,9 +210,7 @@ faces the light when its normal, (b−a)×(c−a), points the light's way;
 each edge of a facing triangle that no other facing triangle has the
 other way round (each point keeps at most 32 edges) is drawn out 512
 units away from the light as a quad, with no caps (0x480470, 0x480300,
-0x480340). The light is the entity's direction from the light grid,
-kept in world space (0x470e04) and used unturned in the model's own
-space, as mode 3 does. The quads are drawn into the stencil, adding
+0x480340). The light is mode 3's, in the model's own space. The quads are drawn into the stencil, adding
 where their faces towards the eye pass the depth test and taking away
 where their back faces do (the culling swapped in a mirror); then, once
 the view's surfaces are drawn, where the stencil isn't 0 the picture is

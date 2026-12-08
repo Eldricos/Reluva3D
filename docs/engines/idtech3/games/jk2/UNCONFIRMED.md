@@ -81,9 +81,13 @@ What Reluva does that hasn't been checked against the running original.
 - Volumetric shadows (`cg_shadows 2`) are built and drawn as
   `jk2sp.exe`'s and `jk2mp.exe`'s code does; seen in `kejim_post` and
   on Bespin Streets (multiplayer, with `developer 1`) falling the same
-  way as the projected ones, which multiplayer now draws too; neither
-  compared with the original running. The player's own projected shadow
-  in first person, which both executables draw, hasn't been either
+  way as the projected ones, which multiplayer now draws too. Against
+  the original's screenshots in `kejim_post` (December 2026, both modes,
+  third person) the player's shadow fell about half a turn the wrong
+  way: the light wasn't turned into the model's space. Fixed from the
+  code, not yet seen again against the original. The player's own
+  projected shadow in first person, which both executables draw,
+  hasn't been compared either
   ([formats/shader.md](../../formats/shader.md)).
 
 ## Seen running, not traced in the code

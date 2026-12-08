@@ -1408,14 +1408,15 @@ void SceneDrawer::placeEntities(const Scene &scene, const View &view, const Ligh
         p.light = modelLight(grid, lightAt);
         if (shadows == 3 && (flags & refent::kShadowPlane)) {
             p.castsShadow = true;
-            p.shadowTransform = gfx::multiply(
-                p.transform, shadowProjection(axes, origin, readFloat(e, _layout.shadowPlane), p.light.direction));
+            p.shadowTransform =
+                gfx::multiply(p.transform, shadowProjection(axes, origin, readFloat(e, _layout.shadowPlane),
+                                                            toEntitySpace(axes, p.light.direction)));
         }
         if (castsVolume(flags)) {
             p.castsVolume = true;
             p.toEntity = gfx::identity();
             p.entityToWorld = p.transform;
-            p.entityLight = p.light.direction;
+            p.entityLight = toEntitySpace(axes, p.light.direction);
         }
         if (const int32_t skin = readInt(e, _layout.customSkin); skin > 0 && !name(_handles.skins, skin).empty())
             p.skin = &_models.skin(name(_handles.skins, skin));
@@ -1459,7 +1460,7 @@ bool SceneDrawer::placeGhoul2(const std::vector<uint8_t> &e, int32_t viewTime, c
     const gfx::Mat4 flattened =
         castsShadow
             ? gfx::multiply(gfx::multiply(placed, shadowProjection(axes, origin, readFloat(e, _layout.shadowPlane),
-                                                                   light.direction)),
+                                                                   toEntitySpace(axes, light.direction))),
                             scaled)
             : gfx::Mat4{};
     const int32_t entitySkin = readInt(e, _layout.customSkin);
@@ -1482,7 +1483,7 @@ bool SceneDrawer::placeGhoul2(const std::vector<uint8_t> &e, int32_t viewTime, c
             p.castsVolume = true;
             p.toEntity = gfx::multiply(scaled, at);
             p.entityToWorld = placed;
-            p.entityLight = light.direction;
+            p.entityLight = toEntitySpace(axes, light.direction);
         }
         p.light = light;
         const int32_t skin = entitySkin > 0 ? entitySkin : pose.customSkin;

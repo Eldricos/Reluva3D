@@ -2027,6 +2027,13 @@ static void testShadowProjection() {
     CHECK(a[0] == 5 && a[1] == 6 && a[2] == 0);
     const Vec3 b = land({1, 0, 0}, {0, 0, 0});
     CHECK(b[2] == 0 && b[0] == -200);
+    // Turned a quarter to face +y, with the light turned into its space as
+    // the renderers do: its shadow falls the same way in the world.
+    const std::array<Vec3, 3> turned{Vec3{0, 1, 0}, Vec3{-1, 0, 0}, Vec3{0, 0, 1}};
+    CHECK(toEntitySpace(turned, {1, 0, 0}) == (Vec3{0, -1, 0}));
+    const gfx::Mat4 m = gfx::multiply(placement({0, 0, 100}, turned),
+                                      shadowProjection(turned, {0, 0, 100}, 0, toEntitySpace(turned, {1, 0, 0})));
+    CHECK(std::fabs(m[12] + 200) < 0.01f && std::fabs(m[13]) < 0.01f && std::fabs(m[14]) < 0.01f);
 }
 
 static void testShadowVolumeSides() {
