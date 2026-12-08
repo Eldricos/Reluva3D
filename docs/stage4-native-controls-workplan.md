@@ -419,3 +419,12 @@ not the filtered runtime copy. Verify native edits, stale acknowledgement and
 changed launcher values prevent empty-slot suppression. Confirm original
 settings remain intact. B20 CI 47953943199 queued; fixtures not yet executed.
 Practical controller and modifier acceptance remains open.
+
+### Batch B22: symmetric keyboard ownership
+
+RaceScreen already suppresses native key-down for shared-owned controls,
+but key-up unconditionally released native view state. Suppress native
+key-up for the same shared-owned controls; the resolver receives the event
+first and owns the aggregate release. Native-only controls retain their
+existing path. B21 CI 47954452990 queued. End-to-end input tests and style
+remain outstanding; no capability enabled.

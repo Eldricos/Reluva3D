@@ -1072,6 +1072,10 @@ void RaceScreen::handleEvent(const Event &ev) {
     if (netEvent(ev))
         return;
     if (ev.type == EventType::kKeyUp) {
+        // Shared overrides own release as well as press. A native key-up
+        // must not release a view action held by another shared alternative.
+        if (_driveConfigured && _driveOverrides.count(controlOf(ev.key)))
+            return;
         _nativeDriveKeys &= ~driveKeyOf(ev.key);
         _keys &= ~driveKeyOf(ev.key);
         _view.press(controlOf(ev.key), false);
