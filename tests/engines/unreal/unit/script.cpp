@@ -370,6 +370,21 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(buttonInputAction("Button bDuck | Axis aUp Speed=300", aliases).empty());
     CHECK(buttonInputAction("Button bExtra1 | Axis aUp Speed=150 | Jump", aliases).empty());
 
+    const std::map<std::string, Vm::InputEntry> inventory{
+        {"w", {"Axis aBaseY Speed=300", {}, false}},
+        {"i", {"Axis aBaseY Speed=300", {}, false}},
+        {"f", {"Button bFire | Fire", {}, false}},
+        {"x", {"Unknown", {}, false}},
+        {"z", {"", {}, false}},
+        {"aliases[0]", {"Alias=Move", {}, false}}};
+    const auto classified = classifyInputInventory(inventory, aliases);
+    CHECK(classified.actions.size() == 1);
+    CHECK(classified.actions.at("forward") == (std::vector<std::string>{"i", "w"}));
+    CHECK(classified.opaque.count("f") == 1);
+    CHECK(classified.opaque.count("x") == 1);
+    CHECK(classified.opaque.size() == 2);
+    CHECK(classified.empty.count("z") == 1);
+    CHECK(classified.actions.count("back") == 0);
     const std::filesystem::path folder = tmp / "Config";
     std::filesystem::create_directories(folder);
     std::ofstream(folder / "User.ini", std::ios::binary) << "[Engine.HUD]\r\nHudMode=1\r\nCrosshair=0\r\n\r\n"

@@ -63,6 +63,16 @@ std::string buttonInputAction(const std::string &binding, const std::map<std::st
  */
 std::optional<std::string> nativeInputSetting(Vm &vm, const std::string &key);
 
+/** Candidate inventory only; opaque keys prevent complete action snapshots. */
+struct CandidateInputInventory {
+    std::map<std::string, std::vector<std::string>> actions;
+    std::set<std::string> opaque;
+    std::set<std::string> empty;
+};
+/** Classify effective entries without inferring an unbound action from absence. */
+CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
+                                               const std::map<std::string, std::string> &aliases);
+
 /** Track native script button ownership independently of binding edits. */
 class NativeButtonOwners {
 public:

@@ -733,3 +733,13 @@ Missing installed package path is skipped rather than reading the working
 directory. Nine assertions cover local and live precedence/provenance;
 installed inheritance fixtures remain outstanding. No writes or capability
 change. C29 CI 48141150151 queued at inspection; tests/style unverified.
+
+### Batch C31: classify candidate inventory without claiming completeness
+
+Group recognized eligible letter alternatives, record opaque/reserved keys
+and explicit empty physical entries separately, skip alias metadata.
+Do not synthesize empty action bindings from absent candidates. Seven
+synthetic assertions cover alternatives, reserved and unknown keys,
+empty physical entries and missing actions. This intermediate inventory
+is not a coordinator BindingSnapshot: retail key coverage, alias proof,
+ordering and completeness remain unresolved. No adapter writes enabled.

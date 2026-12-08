@@ -234,6 +234,31 @@ std::string buttonInputAction(const std::string &binding, const std::map<std::st
     return exactInputAction(binding, aliases, expressions);
 }
 
+CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
+                                               const std::map<std::string, std::string> &aliases) {
+    CandidateInputInventory result;
+    for (const auto &[key, entry] : entries) {
+        // Alias definitions are metadata, not physical key alternatives.
+        if (key.starts_with("aliases["))
+            continue;
+        if (entry.value.empty()) {
+            result.empty.insert(key);
+            continue;
+        }
+        auto action = movementInputAction(entry.value, aliases);
+        if (action.empty())
+            action = buttonInputAction(entry.value, aliases);
+        // Only the experimental letter routing currently supports these keys.
+        if (action.empty() || key.size() != 1 || key[0] < 'a' || key[0] > 'z' ||
+            key == "v" || key == "f" || key == "e" || key == "c" || key == "q") {
+            result.opaque.insert(key);
+            continue;
+        }
+        result.actions[action].push_back(key);
+    }
+    return result;
+}
+
 void LevelPlay::refreshInputAliases() {
     _aliases.clear();
     for (int k = 0; k < 64; ++k) {
