@@ -678,6 +678,17 @@ bool Vm::effectiveInputSettings(std::map<std::string, InputEntry> &out) {
 bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings) {
     if (settings.empty())
         return true;
+    // Reject values that cannot round-trip through the line-based INI parser.
+    // In particular, fputs would silently truncate embedded NUL bytes.
+    const auto singleLine = [](const std::string &value) {
+        return value.find_first_of("\r\n") == std::string::npos && value.find('\0') == std::string::npos;
+    };
+    for (const auto &[section, key, value] : settings) {
+        if (section.empty() || key.empty() || !singleLine(section) || !singleLine(key) || !singleLine(value) ||
+            section.find_first_of("[]") != std::string::npos || key.find('=') != std::string::npos ||
+            key.front() == '[' || (!value.empty() && value.back() == ' '))
+            return false;
+    }
     const auto original = observeIni(file);
     const auto observed = _iniObservations.find(file.string());
     if (!original.valid ||
@@ -685,6 +696,8 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
                                                 observed->second.bytes != original.bytes)))
         return false;
     const auto &text = original.bytes;
+    if (text.find('\0') != std::string::npos)
+        return false;
     std::vector<std::string> lines;
     {
         for (size_t at = 0; at < text.size();) {

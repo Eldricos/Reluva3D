@@ -753,3 +753,14 @@ Eight synthetic assertions; no production caller asserts completeness.
 C31 CI 48150839048: all build/test jobs passed, style failed (four files
 formatting, two static constant naming warnings). Rename constants here;
 formatter unavailable locally, remaining style verification outstanding.
+
+### Batch C33: reject non-roundtrippable INI writes
+
+Reject embedded NUL, line breaks, malformed section/key delimiters and
+trailing value spaces before staging. Reject existing files containing NUL
+rather than silently truncating unrelated lines via fputs. Eleven synthetic
+assertions cover rejection, retained live and reopened values and binary
+file size preservation. This affects the general VM writer; trailing spaces
+are rejected because the reader strips them. C32 CI 48158165817 in progress
+at inspection; formatting and new tests remain unverified. Adapter staging
+and rollback are still outstanding.

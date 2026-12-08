@@ -465,6 +465,27 @@ void testSettings(const std::filesystem::path &tmp) {
     Vm duplicateSection(set);
     duplicateSection.setConfigFolder(emptyFolder);
     CHECK(!duplicateSection.localInputSettings(local));
+    const auto safeFolder = folder / "safe-write";
+    Vm safe(set);
+    safe.setConfigFolder(safeFolder);
+    CHECK(safe.saveSetting("User", "Engine.Input", "W", "Jump"));
+    CHECK(!safe.saveSetting("User", "Engine.Input", "W", "Fire\nA=Jump"));
+    CHECK(!safe.saveSetting("User", "Engine.Input", "W", std::string("Fire\0Jump", 9)));
+    CHECK(!safe.saveSetting("User", "Engine.Input", "W=A", "Fire"));
+    CHECK(!safe.saveSetting("User", "Engine.Input]", "W", "Fire"));
+    CHECK(!safe.saveSetting("User", "Engine.Input", "W", "Fire "));
+    CHECK(nativeInputSetting(safe, "W") == std::optional<std::string>("Jump"));
+    Vm safeReopened(set);
+    safeReopened.setConfigFolder(safeFolder);
+    CHECK(nativeInputSetting(safeReopened, "W") == std::optional<std::string>("Jump"));
+    CHECK(!nativeInputSetting(safeReopened, "A").has_value());
+    const auto binaryFolder = folder / "binary-write";
+    std::filesystem::create_directories(binaryFolder);
+    std::ofstream(binaryFolder / "User.ini", std::ios::binary).write("x\0y", 3);
+    Vm binary(set);
+    binary.setConfigFolder(binaryFolder);
+    CHECK(!binary.saveSetting("User", "Engine.Input", "W", "Jump"));
+    CHECK(std::filesystem::file_size(binaryFolder / "User.ini") == 3);
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));
