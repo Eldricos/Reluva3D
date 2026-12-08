@@ -319,22 +319,19 @@ void testOptions(const std::filesystem::path &tmp) {
 
     GameOptions batch;
     const auto original = batch.keys;
-    CHECK(replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:DownArrow"}},
-                                             {Control::kBrakes, {"key:UpArrow"}}}));
+    CHECK(replaceControlBindingBatch(batch,
+                                     {{Control::kThrottle, {"key:DownArrow"}}, {Control::kBrakes, {"key:UpArrow"}}}));
     CHECK(batch.controlOf(key::kDown) == Control::kThrottle);
     CHECK(batch.controlOf(key::kUp) == Control::kBrakes);
     const auto swapped = batch.keys;
-    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:G"}},
-                                              {Control::kBrakes, {"key:G"}}}));
+    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:G"}}, {Control::kBrakes, {"key:G"}}}));
     CHECK(batch.keys == swapped);
-    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:Q"}},
-                                              {Control::kBrakes, {}}}));
+    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:Q"}}, {Control::kBrakes, {}}}));
     CHECK(batch.keys == swapped);
-    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {}},
-                                              {Control::kLookBack, {}}}));
+    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {}}, {Control::kLookBack, {}}}));
     CHECK(batch.keys == swapped);
-    CHECK(replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:UpArrow"}},
-                                             {Control::kBrakes, {"key:DownArrow"}}}));
+    CHECK(replaceControlBindingBatch(batch,
+                                     {{Control::kThrottle, {"key:UpArrow"}}, {Control::kBrakes, {"key:DownArrow"}}}));
     CHECK(batch.keys == original);
 
     const auto catalogue = RaceScreen::inputActions();
@@ -355,15 +352,13 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(!mapped.count(Control::kChat));
 
     GameOptions runtimeOptions;
-    const std::map<std::string, std::string> runtimeSettings{
-        {"binding.driving.accelerator", "key:UpArrow"},
-        {"binding.driving.brake", "axis:4+"},
-        {"binding.driving.horn", "key:G"},
-        {"binding.driving.camera_pan", ""}};
-    const input::BindingSnapshot acknowledged{
-        {"binding.driving.accelerator", {"key:UpArrow"}},
-        {"binding.driving.horn", {"key:G"}},
-        {"binding.driving.camera_pan", {}}};
+    const std::map<std::string, std::string> runtimeSettings{{"binding.driving.accelerator", "key:UpArrow"},
+                                                             {"binding.driving.brake", "axis:4+"},
+                                                             {"binding.driving.horn", "key:G"},
+                                                             {"binding.driving.camera_pan", ""}};
+    const input::BindingSnapshot acknowledged{{"binding.driving.accelerator", {"key:UpArrow"}},
+                                              {"binding.driving.horn", {"key:G"}},
+                                              {"binding.driving.camera_pan", {}}};
     CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions) == runtimeSettings);
     runtimeOptions.controller = GameOptions::kKeyboardOnly;
     const auto filtered = RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions);
@@ -395,9 +390,9 @@ void testOptions(const std::filesystem::path &tmp) {
     const auto adapterFolder = tmp / "binding-adapter";
     GameOptions persisted;
     CHECK(!persisted.load(adapterFolder));
-    OptionsBindingAdapter adapter(persisted, adapterFolder,
-                                  {{"binding.driving.accelerator", Control::kThrottle},
-                                   {"binding.driving.brake", Control::kBrakes}});
+    OptionsBindingAdapter adapter(
+        persisted, adapterFolder,
+        {{"binding.driving.accelerator", Control::kThrottle}, {"binding.driving.brake", Control::kBrakes}});
     const auto expected = adapter.readBindings();
     const input::BindingSnapshot changes{{"binding.driving.accelerator", {"key:DownArrow"}},
                                          {"binding.driving.brake", {"key:UpArrow"}}};
@@ -450,8 +445,9 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(!nativeOptions.load(syncFolder));
     auto reconcile = [&](std::optional<input::BindingSyncAuthority> authority = std::nullopt,
                          const input::BindingConflictResolution *review = nullptr) {
-        return synchronizeOptionsBindings(config, "mm2-test", nativeOptions, syncFolder, actions, controls,
-                                          authority, review).status;
+        return synchronizeOptionsBindings(config, "mm2-test", nativeOptions, syncFolder, actions, controls, authority,
+                                          review)
+            .status;
     };
     CHECK(reconcile(input::BindingSyncAuthority::kNative) == input::BindingSyncStatus::kApplied);
     CHECK(config.get("mm2-test", horn) == "key:Enter");
@@ -474,8 +470,8 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(!nativeOptions.save(syncFolder));
     const auto baseline = launcher.readBaseline(invalid);
     OptionsBindingAdapter native(nativeOptions, syncFolder, controls);
-    input::BindingConflictResolution review{baseline, launcher.readBindings(), native.readBindings(),
-                                           {{horn, input::BindingSyncAuthority::kNative}}};
+    input::BindingConflictResolution review{
+        baseline, launcher.readBindings(), native.readBindings(), {{horn, input::BindingSyncAuthority::kNative}}};
     review.confirmed = true;
     CHECK(reconcile() == input::BindingSyncStatus::kConflict);
     CHECK(launcher.readBaseline(invalid) == baseline);

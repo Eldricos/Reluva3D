@@ -3453,8 +3453,9 @@ void Launcher::drawInputBindings() {
                             enrolled.push_back(action);
                     const auto conflicts =
                         input::reconcileBindings(enrolled, review.baseline, review.launcher, review.native).conflicts;
-                    ImGui::TextWrapped("Choose authority for each divergent action. Choices apply on the next base-game "
-                                       "session and are discarded if the reviewed values change.");
+                    ImGui::TextWrapped(
+                        "Choose authority for each divergent action. Choices apply on the next base-game "
+                        "session and are discarded if the reviewed values change.");
                     for (const auto &action : actions) {
                         const auto key = input::bindingKey(action);
                         if (!conflicts.count(key))

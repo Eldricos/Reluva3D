@@ -224,9 +224,11 @@ void testBindingResolution() {
     TestSyncStore native;
     launcher.values = {{move, {"key:A"}}, {fire, {"key:B"}}};
     native.values = {{move, {"key:C"}}, {fire, {}}};
-    input::BindingConflictResolution resolution{baseline, launcher.values, native.values,
-                                                {{move, input::BindingSyncAuthority::kLauncher},
-                                                 {fire, input::BindingSyncAuthority::kNative}}};
+    input::BindingConflictResolution resolution{
+        baseline,
+        launcher.values,
+        native.values,
+        {{move, input::BindingSyncAuthority::kLauncher}, {fire, input::BindingSyncAuthority::kNative}}};
     input::BindingSnapshot comparison = baseline;
     auto incomplete = resolution;
     incomplete.choices.erase(fire);
@@ -238,7 +240,8 @@ void testBindingResolution() {
     CHECK(comparison == baseline);
     CHECK(input::bindingResolutionBaseline(actions, baseline, launcher.values, native.values, resolution, comparison));
     input::BindingSyncCoordinator sync;
-    CHECK(sync.synchronize(actions, comparison, launcher, native, {}, true).status == input::BindingSyncStatus::kApplied);
+    CHECK(sync.synchronize(actions, comparison, launcher, native, {}, true).status ==
+          input::BindingSyncStatus::kApplied);
     const input::BindingSnapshot expected = {{move, {"key:A"}}, {fire, {}}};
     CHECK(launcher.values == expected && native.values == expected && launcher.saved == expected);
 }

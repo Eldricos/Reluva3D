@@ -70,14 +70,13 @@ bool readConfigSnapshot(const std::filesystem::path &path, bool &exists, std::st
     return !in.bad();
 }
 
-
-}
+} // namespace
 
 void loadConfig(PageContext &ctx) {
     ctx.configSnapshotPath = ctx.savePath / kConfigName;
-    ctx.configSnapshotValid = !ctx.savePath.empty() &&
-                              readConfigSnapshot(ctx.configSnapshotPath, ctx.configSnapshotExists,
-                                                 ctx.configSnapshotBytes);
+    ctx.configSnapshotValid =
+        !ctx.savePath.empty() &&
+        readConfigSnapshot(ctx.configSnapshotPath, ctx.configSnapshotExists, ctx.configSnapshotBytes);
     auto readFile = [&](const std::string &name, std::string &out) {
         // The player's own files first, then the game's.
         if (!ctx.savePath.empty()) {
@@ -206,9 +205,8 @@ bool nativeConfigUnchanged(const PageContext &ctx) {
     bool exists = false;
     std::string bytes;
     const auto path = ctx.savePath / kConfigName;
-    return ctx.configSnapshotValid && ctx.configSnapshotPath == path &&
-           readConfigSnapshot(path, exists, bytes) && exists == ctx.configSnapshotExists &&
-           bytes == ctx.configSnapshotBytes;
+    return ctx.configSnapshotValid && ctx.configSnapshotPath == path && readConfigSnapshot(path, exists, bytes) &&
+           exists == ctx.configSnapshotExists && bytes == ctx.configSnapshotBytes;
 }
 
 bool saveConfig(PageContext &ctx) {

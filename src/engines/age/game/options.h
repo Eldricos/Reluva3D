@@ -172,20 +172,16 @@ bool readControlBindings(const GameOptions &options, Control control, std::vecto
 bool replaceControlBindings(GameOptions &options, Control control, const std::vector<std::string> &tokens);
 
 /** Validate and replace a batch together, allowing swaps without intermediate collisions. */
-bool replaceControlBindingBatch(GameOptions &options,
-                                const std::map<Control, std::vector<std::string>> &changes);
+bool replaceControlBindingBatch(GameOptions &options, const std::map<Control, std::vector<std::string>> &changes);
 
 /** Persist complete keyboard batches using the caller's stable action-to-control mapping. */
 class OptionsBindingAdapter : public input::NativeBindingAdapter {
 public:
-    OptionsBindingAdapter(GameOptions &options, std::filesystem::path folder,
-                          std::map<std::string, Control> controls);
+    OptionsBindingAdapter(GameOptions &options, std::filesystem::path folder, std::map<std::string, Control> controls);
     input::BindingSnapshot readBindings() const override;
     bool storageUnchanged() const override;
-    bool canApplyBindings(const input::BindingSnapshot &expected,
-                          const input::BindingSnapshot &changes) const override;
-    bool applyBindings(const input::BindingSnapshot &expected,
-                       const input::BindingSnapshot &changes) override;
+    bool canApplyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) const override;
+    bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override;
 
 private:
     bool stage(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes,
@@ -197,20 +193,19 @@ private:
     std::optional<GameOptions> _written;
 
 public:
-    bool rollbackBindings(const input::BindingSnapshot &expected,
-                          const input::BindingSnapshot &previous) override;
+    bool rollbackBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &previous) override;
     void finishTransaction() override;
 };
 
 /** Reconcile enrolled controls or explicitly enroll representable controls.
  * Does not change runtime ownership; the caller handles acknowledgement and reporting.
  */
-input::BindingSyncResult synchronizeOptionsBindings(
-    Config &config, const std::string &target, GameOptions &options,
-    const std::filesystem::path &folder, const std::vector<input::Action> &actions,
-    const std::map<std::string, Control> &controls,
-    std::optional<input::BindingSyncAuthority> authority = std::nullopt,
-    const input::BindingConflictResolution *review = nullptr);
+input::BindingSyncResult synchronizeOptionsBindings(Config &config, const std::string &target, GameOptions &options,
+                                                    const std::filesystem::path &folder,
+                                                    const std::vector<input::Action> &actions,
+                                                    const std::map<std::string, Control> &controls,
+                                                    std::optional<input::BindingSyncAuthority> authority = std::nullopt,
+                                                    const input::BindingConflictResolution *review = nullptr);
 
 /** A screen size, in pixels. */
 struct Resolution {

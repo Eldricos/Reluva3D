@@ -230,7 +230,8 @@ Error Session::run() {
             case input::BindingSyncStatus::kRecoveryRequired:
                 synchronizationBlocked = true;
                 message = "Recovery required; inspect both configurations before retrying.";
-                log::warning("Native binding synchronization requires recovery: inspect both configurations before retrying");
+                log::warning(
+                    "Native binding synchronization requires recovery: inspect both configurations before retrying");
                 break;
             case input::BindingSyncStatus::kApplied:
                 break;
@@ -276,8 +277,8 @@ Error Session::run() {
                 synchronize(false);
             else if (_target.bindingConfig && ctx.gameDir.empty() && _target.gameId == "stvef" &&
                      _target.bindingConfig->get(_target.target, "native_binding_sync") == "1")
-                _target.bindingConfig->setBindingSyncOutcome(_target.target,
-                                                            "Native configuration save failed; baseline not advanced.");
+                _target.bindingConfig->setBindingSyncOutcome(
+                    _target.target, "Native configuration save failed; baseline not advanced.");
             return Error::success();
         }
         // fs_game changed and vid_restart run: the files mounted again
@@ -288,7 +289,7 @@ Error Session::run() {
         else if (_target.bindingConfig && ctx.gameDir.empty() && _target.gameId == "stvef" &&
                  _target.bindingConfig->get(_target.target, "native_binding_sync") == "1")
             _target.bindingConfig->setBindingSyncOutcome(_target.target,
-                                                        "Native configuration save failed; baseline not advanced.");
+                                                         "Native configuration save failed; baseline not advanced.");
         warnings.clear();
         if (Error err = mountFiles(next, skip, warnings))
             return err;

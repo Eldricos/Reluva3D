@@ -177,15 +177,24 @@ std::string controlToken(uint32_t code) {
     if (code >= '0' && code <= '9')
         return "key:" + std::string(1, char(code));
     switch (code) {
-    case key::kUp: return "key:UpArrow";
-    case key::kDown: return "key:DownArrow";
-    case key::kLeft: return "key:LeftArrow";
-    case key::kRight: return "key:RightArrow";
-    case key::kSpace: return "key:Space";
-    case key::kReturn: return "key:Enter";
-    case key::kTab: return "key:Tab";
-    case key::kBackspace: return "key:Backspace";
-    default: return {};
+    case key::kUp:
+        return "key:UpArrow";
+    case key::kDown:
+        return "key:DownArrow";
+    case key::kLeft:
+        return "key:LeftArrow";
+    case key::kRight:
+        return "key:RightArrow";
+    case key::kSpace:
+        return "key:Space";
+    case key::kReturn:
+        return "key:Enter";
+    case key::kTab:
+        return "key:Tab";
+    case key::kBackspace:
+        return "key:Backspace";
+    default:
+        return {};
     }
 }
 
@@ -218,8 +227,8 @@ bool replaceControlBindings(GameOptions &options, Control control, const std::ve
     std::array<uint32_t, 2> slots{};
     for (size_t i = 0; i < tokens.size(); ++i) {
         uint32_t code = 0;
-        for (uint32_t candidate : {key::kUp, key::kDown, key::kLeft, key::kRight, key::kSpace,
-                                   key::kReturn, key::kTab, key::kBackspace})
+        for (uint32_t candidate :
+             {key::kUp, key::kDown, key::kLeft, key::kRight, key::kSpace, key::kReturn, key::kTab, key::kBackspace})
             if (controlToken(candidate) == tokens[i])
                 code = candidate;
         for (uint32_t candidate = '0'; candidate <= 'z'; ++candidate)
@@ -233,8 +242,7 @@ bool replaceControlBindings(GameOptions &options, Control control, const std::ve
     return true;
 }
 
-bool replaceControlBindingBatch(GameOptions &options,
-                                const std::map<Control, std::vector<std::string>> &changes) {
+bool replaceControlBindingBatch(GameOptions &options, const std::map<Control, std::vector<std::string>> &changes) {
     auto staged = options;
     // Validate all original slots before clearing any participating control.
     for (const auto &[control, tokens] : changes) {
@@ -431,8 +439,8 @@ bool GameOptions::fileUnchanged(const std::filesystem::path &folder) const {
     const auto path = folder / kFileName;
     bool exists = false;
     std::string bytes;
-    return (_observedPath.empty() || _observedPath == path) &&
-           readOptionsBytes(path, exists, bytes) && exists == _observedExists && bytes == _observedBytes;
+    return (_observedPath.empty() || _observedPath == path) && readOptionsBytes(path, exists, bytes) &&
+           exists == _observedExists && bytes == _observedBytes;
 }
 
 bool GameOptions::bindingStorageSafe(const std::filesystem::path &folder) const {
@@ -465,7 +473,8 @@ bool GameOptions::restoreBindingStorage(const std::filesystem::path &folder, con
 
 OptionsBindingAdapter::OptionsBindingAdapter(GameOptions &options, std::filesystem::path folder,
                                              std::map<std::string, Control> controls)
-    : _options(options), _folder(std::move(folder)), _controls(std::move(controls)) {}
+    : _options(options), _folder(std::move(folder)), _controls(std::move(controls)) {
+}
 
 bool OptionsBindingAdapter::storageUnchanged() const {
     if (!_options.bindingStorageSafe(_folder))
@@ -489,8 +498,8 @@ input::BindingSnapshot OptionsBindingAdapter::readBindings() const {
     return snapshot;
 }
 
-bool OptionsBindingAdapter::stage(const input::BindingSnapshot &expected,
-                                  const input::BindingSnapshot &changes, GameOptions &staged) const {
+bool OptionsBindingAdapter::stage(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes,
+                                  GameOptions &staged) const {
     if (!storageUnchanged() || readBindings() != expected)
         return false;
     std::map<Control, std::vector<std::string>> batch;
@@ -546,12 +555,12 @@ void OptionsBindingAdapter::finishTransaction() {
     _written.reset();
 }
 
-input::BindingSyncResult synchronizeOptionsBindings(
-    Config &config, const std::string &target, GameOptions &options,
-    const std::filesystem::path &folder, const std::vector<input::Action> &actions,
-    const std::map<std::string, Control> &controls,
-    std::optional<input::BindingSyncAuthority> authority,
-    const input::BindingConflictResolution *review) {
+input::BindingSyncResult synchronizeOptionsBindings(Config &config, const std::string &target, GameOptions &options,
+                                                    const std::filesystem::path &folder,
+                                                    const std::vector<input::Action> &actions,
+                                                    const std::map<std::string, Control> &controls,
+                                                    std::optional<input::BindingSyncAuthority> authority,
+                                                    const input::BindingConflictResolution *review) {
     input::ConfigBindingAdapter launcher(config, target, actions);
     OptionsBindingAdapter native(options, folder, controls);
     std::set<std::string> invalid;
@@ -572,9 +581,8 @@ input::BindingSyncResult synchronizeOptionsBindings(
             // controller override by an implicit keyboard default.
             const auto &tokens = launcherValues.at(key);
             if (*authority == input::BindingSyncAuthority::kNative &&
-                std::any_of(tokens.begin(), tokens.end(), [](const std::string &token) {
-                    return !token.starts_with("key:");
-                }))
+                std::any_of(tokens.begin(), tokens.end(),
+                            [](const std::string &token) { return !token.starts_with("key:"); }))
                 continue;
             enrolled.push_back(action);
         }
@@ -604,8 +612,8 @@ Error GameOptions::save(const std::filesystem::path &folder) const {
     std::filesystem::create_directories(folder, ec);
     if (ec)
         return Error::fail("Cannot create options folder: " + folder.string());
-    const auto staging = folder / ("options.tmp-" +
-        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto staging =
+        folder / ("options.tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     if (!std::filesystem::create_directory(staging, ec))
         return Error::fail("Cannot reserve options staging directory");
     const auto temp = staging / kFileName;

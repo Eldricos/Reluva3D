@@ -151,9 +151,9 @@ std::map<std::string, Control> RaceScreen::nativeBindingControls() {
     return controls;
 }
 
-std::map<std::string, std::string> RaceScreen::nativeRuntimeSettings(
-    const std::map<std::string, std::string> &settings, const input::BindingSnapshot &acknowledged,
-    const GameOptions &options) {
+std::map<std::string, std::string> RaceScreen::nativeRuntimeSettings(const std::map<std::string, std::string> &settings,
+                                                                     const input::BindingSnapshot &acknowledged,
+                                                                     const GameOptions &options) {
     auto runtime = settings;
     // Native pad axes and synthesized pad keys are not equivalent to an
     // explicit keyboard-only shared override. Keep those overrides active

@@ -138,15 +138,15 @@ public:
                     enrolled.push_back(action);
             if (reviewed && !authority) {
                 input::BindingSnapshot comparison;
-                if (!input::bindingResolutionBaseline(enrolled, baseline, launcherBefore, nativeBefore,
-                                                      review, comparison)) {
+                if (!input::bindingResolutionBaseline(enrolled, baseline, launcherBefore, nativeBefore, review,
+                                                      comparison)) {
                     blocked = true;
                     config->setBindingSyncOutcome(_target.target, "Reviewed AGE controls changed; review again.");
                     return;
                 }
             }
-            const auto result = synchronizeOptionsBindings(*config, _target.target, options, _target.savePath,
-                                                           actions, RaceScreen::nativeBindingControls(), authority,
+            const auto result = synchronizeOptionsBindings(*config, _target.target, options, _target.savePath, actions,
+                                                           RaceScreen::nativeBindingControls(), authority,
                                                            reviewed && !authority ? &review : nullptr);
             auto &reviews = config->bindingConflictReviews;
             if (result.status == input::BindingSyncStatus::kConflict &&
