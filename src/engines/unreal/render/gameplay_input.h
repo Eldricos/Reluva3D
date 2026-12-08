@@ -8,6 +8,11 @@
 
 namespace reluva::unreal {
 
+/** Candidate movement keys that do not overlap existing script/view controls. */
+inline bool nativeMovementKey(uint32_t key) {
+    return key >= 'a' && key <= 'z' && key != 'v' && key != 'f' && key != 'e' && key != 'c' && key != 'q';
+}
+
 /** Explicit gameplay overrides; native defaults remain owned by the view. */
 class GameplayInput {
 public:

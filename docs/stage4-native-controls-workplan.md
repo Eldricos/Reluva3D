@@ -639,3 +639,12 @@ letter paths, arrows and reserved script keys. Unsupported candidate
 letters are consumed in this experimental mode, not silently mapped to
 legacy movement. Retail equivalence, event-level tests and build/style
 validation remain outstanding; no synchronization capability enabled.
+
+### Batch C21: candidate dispatcher eligibility and override tests
+
+Extract the letter eligibility predicate used by LevelView and test every
+letter plus non-letter inputs. Verify the shared resolver accepts native
+movement without an override, suppresses it on explicit unbind, and leaves
+other actions unaffected. These are helper-level tests, not event-level
+retail acceptance. C20 CI 48133143481 queued at inspection. No capability
+or default routing change.

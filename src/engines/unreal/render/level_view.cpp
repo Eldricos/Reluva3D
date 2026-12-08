@@ -1288,8 +1288,7 @@ void LevelView::handleEvent(const Event &ev) {
     // Candidate routing is deliberately opt-in for validation. Keep reserved
     // script, viewer and non-movement controls on their existing paths.
     if (_nativeMovementEnabled && gameplayInputActive() && ev.type == EventType::kKeyDown &&
-        ev.key >= 'a' && ev.key <= 'z' && ev.key != 'v' && ev.key != 'f' && ev.key != 'e' &&
-        ev.key != 'c' && ev.key != 'q') {
+        nativeMovementKey(ev.key)) {
         if (!ev.repeat) {
             const std::string keyName(1, char(ev.key - 'a' + 'A'));
             _nativeMovement.press(ev.key, _play->nativeMovementAction(keyName));

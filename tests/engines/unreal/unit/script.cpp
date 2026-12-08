@@ -262,6 +262,19 @@ void testHeldKeys() {
 
 void testSettings(const std::filesystem::path &tmp) {
     testHeldKeys();
+    for (uint32_t key = 'a'; key <= 'z'; ++key)
+        CHECK(nativeMovementKey(key) == (key != 'v' && key != 'f' && key != 'e' && key != 'c' && key != 'q'));
+    CHECK(!nativeMovementKey('0'));
+    CHECK(!nativeMovementKey(' '));
+    CHECK(!nativeMovementKey(0));
+    GameplayInput movementInput;
+    movementInput.configure(LevelView::inputActions(), {});
+    CHECK(movementInput.amount("forward", true) == 1.0f);
+    movementInput.configure(LevelView::inputActions(), {{"binding.gameplay.forward", ""}});
+    movementInput.rearm();
+    CHECK(movementInput.overrides("forward"));
+    CHECK(movementInput.amount("forward", true) == 0.0f);
+    CHECK(movementInput.amount("back", true) == 1.0f);
     NativeMovementOwners movement;
     CHECK(movement.press(1, "forward") == "forward");
     CHECK(movement.press(1, "back") == "forward");
