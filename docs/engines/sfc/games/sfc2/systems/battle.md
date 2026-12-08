@@ -221,6 +221,22 @@ frame left the speed at 1):
   default: firing on A Thief In The Night's transports brought the
   debriefing some 20,000 frames later (the same win), and on the moves
   tried after, Cuckoo's Egg wasn't offered *(seen, not traced)*.
+- A crewed ship is fought for. The ship's handler of marines sent
+  (0x4172f1) takes a kind, the target, a count and a system: kind 0
+  moves the count, capped at the marines the sender has, from its
+  security system (0x432edf) to the target's (0x4328e1); the other kinds
+  roll against the target's marines and hit one system *(from the
+  code)*. Temple In The Sky's freighter, by hand just after a volley
+  brought its facing shield down: CAPTURE and ALL MARINES sent 5 (kind
+  0); the gauge, the holders' marines against the boarders', went from
+  2 against 0 to 1 against 4, then 0 against 4 within 2,400 frames, and
+  the ship changed hands 3,250 to 3,450 frames after the send. A second
+  5, sent 1,240 frames after the first (after another volley,
+  "Transporters not ready" between), brought the change to 1,850 to
+  2,050 frames after the first *(confirmed)*. A Thief In The Night's gauge, 8 against 0 after
+  its capture, fits the same reading *(inferred)*. Some of the pilot's
+  sends went as kind 1, with "Hit and Run Target Destroyed!" shown,
+  though CAPTURE was clicked first *(seen, not traced)*.
 - The fire key fires the weapons chosen on the ship panel, all of them
   (MULTIPLE) unless some are clicked, and the battleship's drone racks
   with them: after volleys with all chosen, Cuckoo's Egg's freighter

@@ -1351,6 +1351,73 @@ lines (each script carries every empire's) give the orders:
   brought the rebellion to a peaceful end", 300 prestige at 5:33, no
   losses on either side, and "How could you let the rebel leader
   escape?" for the flagship left alone.
+- **Temple In The Sky** (`Uni_X3M1ATemple`), Promises to Keep's other
+  branch: Promises' end (0x10001fd0 in `Uni_2Promises.scr`) names Nor
+  Iron Bars A Cage for a Draw or a Defeat; for any other outcome it
+  rolls 1 to 20 and names Temple for 1 to 5, Iron Cage for the rest
+  *(from the code)*. The roll is made as the mission ends: DONE's timing
+  didn't change it, the pilot's start frame did. From the battleship's
+  save at Promises ([battle.md](battle.md#a-stronger-ship-before-the-story)),
+  the pilot escorting from frame 13,400 lost it ("Devastating Defeat")
+  with a roll of 4; starts at 13,250, 13,300 and 13,600 rolled 10, 18
+  and 13. Temple was offered on the fourth move after (to (365, 410),
+  (365, 330), (290, 310), then (365, 330), MISSIONS 4,400 frames after
+  each) *(confirmed)*.
+- From its lines: Dr. Sevrin, in a Federation freighter (F-FLPh) with
+  "only a skeleton crew aboard", is taking a secret to the ISC, who
+  "must not return home with" it; the pulsar is "most remarkable". At
+  the start *(confirmed)*: the battleship at (-1100, 500), "Dr. Sevrin"
+  (slot 2, relation 4) at (1, 872), "CM-2 Nirvana" and "DDG-1
+  Excalibur" (ISC, slot 1, relation 4, not counted as enemies) near
+  (-351, -780), and the "Pulsar" (slot 3) at (600, 100). Sevrin answers
+  DEMAND SURRENDER with "We can't fight a warship. Of course we
+  surrender, you idiot!" *(confirmed)*.
+- The script *(from the code; its handlers watched as the battle ran,
+  confirmed)*: a timer (0x3e9) sends the secret ("The transport just
+  sent a heavily encrypted narrow-band transmission to the ISC") when
+  an ISC ship is within 50 (range 5) of Sevrin while it is still slot
+  2's; after that, an ISC ship leaving the map is counted. Sevrin taken
+  by the player (its owner 0, its first owner 2: 0x10002950) sets "the
+  transport is ours"; ISC ships destroyed are counted (0x10002890). The
+  outcome (0x10002840) is a Victory with Sevrin taken, both ISC ships
+  destroyed, and either no secret sent or no ISC ship gone; Astounding
+  with the pulsar contacted besides; a Defeat for the player's ship
+  lost, or the secret sent with fewer than two ISC ships destroyed;
+  otherwise a Draw. The pulsar is contacted by hailing it from within
+  50 with Sevrin taken (0x100026b0; from farther, a line only).
+- Tried and not won *(confirmed)*:
+  - Boarding with the pilot (`-board "Dr. Sevrin" -unshield 3`) after
+    the surrender: the marines went over from 65,790, too late; the
+    secret went at about 67,030 and Sevrin changed hands at 68,505, and
+    an ISC ship then left the system.
+  - The pilot's volleys between sends brought Sevrin to 0.3 of its
+    hull; a volley before each send by hand, every 300 frames,
+    destroyed it, which ended the battle as a Draw at 7:06.
+  - With Sevrin taken in time, the pilot fighting the ISC ships with
+    the photons at NORMAL, or the cruiser after the destroyer: the
+    cruiser took almost no damage while the battleship was worn to
+    0.14, or, left to them, Sevrin was destroyed ("Transport
+    destroyed. Good night, Dr. Sevrin.") and the ISC ships left: a
+    Draw.
+- How it was won *(confirmed)*: Sevrin targeted and followed, slowed (A
+  pressed 30 times), DEMAND SURRENDER; the pilot closing to board it,
+  and just after its first volley (64,540, range 4.2), by hand: the
+  security officer's strip (183, 75), CAPTURE (45, 43), ALL MARINES
+  (88, 217), which sent 5 marines; one more volley (Z) at 65,800 and
+  ALL MARINES again sent 5 more. The gauge went from 2 against 0 to 1
+  against 4 and then 0 against 4, and Sevrin was the player's between
+  66,400 and 66,600, before any ISC ship came within 5 of it; it then
+  made off north out of the system. Then the pilot attacking the
+  cruiser and then the destroyer, the photons at OVERLOAD (64, 453):
+  the cruiser destroyed at 77,309, the destroyer at 88,746, the
+  battleship at health 0.90. Flown to the pulsar (`-approach Pulsar`,
+  `-target Pulsar`), the communications panel opened and HAIL (85, 212)
+  clicked every 100 frames: the fifth, at 92,000, reached it, and the
+  battle ended at 20:43, "Congratulations on your success. ... Talking
+  with stars? And yet you did it, you succeeded in a great, historic
+  achievement.", 300 prestige. Without the hail, leaving the system
+  instead gave 225: "Talking with stars? I only wish you had
+  experimented with the technique before you returned."
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
