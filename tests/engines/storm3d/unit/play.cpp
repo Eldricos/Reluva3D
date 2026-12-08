@@ -528,7 +528,7 @@ void testOrderScript() {
                        "special tractor 61\n"
                        "build rdestroy\n"
                        "build rshipyard 3000 2000\n"
-                       "hunt slot2\n"
+                       "hunt slot2 together\n"
                        "log at the corridor\n"));
     CHECK(script.steps.size() == 10);
     CHECK(script.steps[2].line == 4 && script.steps[2].words.size() == 4);
@@ -537,6 +537,7 @@ void testOrderScript() {
     CHECK(bad.read("wait 2\nfly 1 2\n").message == "orders line 2: no step fly");
     CHECK(bad.read("move 1\n").message == "orders line 1: move takes 2 to 3 words");
     CHECK(bad.read("wait soon\n").message == "orders line 1: soon isn't a number");
+    CHECK(bad.read("hunt slot2 apart\n").message == "orders line 1: hunt's second word is together");
     CHECK(bad.read("until near ships 1 2\n"));
     CHECK(bad.read("build rshipyard 3000\n"));
     CHECK(bad.read("move 1 2 column\n"));

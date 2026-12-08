@@ -228,7 +228,8 @@ whenever it shows, as the world waits while it's up, and `produce`
 keeps the named stations' queues full from then on, stations built
 later too; `hunt` sets the selected ships each on the nearest of the
 units named whenever it has no live target, to finish a side to its
-last object. A wait on units none of which is left (`near`, `idle`,
+last object; `hunt UNITS together` gives them all the one nearest
+their middle instead, so a fleet stays together against turrets. A wait on units none of which is left (`near`, `idle`,
 `cargo`) keeps waiting, so a ship's loss doesn't pass for its arrival.
 `-watch` adds the beams a unit has on, and on whom (`tow 61`). `-watch resources` writes the player's dilithium, crew and
 officers each second. Each step reached,

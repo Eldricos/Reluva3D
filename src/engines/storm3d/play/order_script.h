@@ -36,9 +36,11 @@ namespace reluva::storm3d {
  *     produce UNITS ITEM           the stations' queues kept full of it,
  *                                  those named now and later; ITEM none
  *                                  stops it
- *     hunt UNITS                   each ship of the selection without a
+ *     hunt UNITS [together]        each ship of the selection without a
  *                                  live target takes the nearest of them,
- *                                  from now on; UNITS none stops it
+ *                                  from now on; with `together`, the one
+ *                                  nearest the ships' middle, the same
+ *                                  for all; UNITS none stops it
  *     dismiss                      the objectives box put away whenever
  *                                  it shows, from now on
  *     log TEXT                     written as the step is reached
@@ -61,6 +63,7 @@ struct OrderScript {
     std::map<std::string, std::string> producing; // UNITS, item: `produce`'s
     std::vector<int> hunters;                     // `hunt`'s ships
     std::string hunted;                           // and the UNITS they go after
+    bool together = false;                        // all on one quarry
 
     /** The steps of `text`, each checked for its words. */
     Error read(const std::string &text);

@@ -40,7 +40,7 @@ const std::map<std::string, Shape> &shapes() {
         {"until cargo", {2, 2, {1}}}, {"until variable", {2, 2, {1}}}, {"select", {1, 1, {}}},
         {"move", {2, 3, {0, 1}}},     {"attack", {1, 1, {}}},          {"special", {2, 2, {}}},
         {"mine", {1, 1, {}}},         {"build", {1, 3, {1, 2}}},       {"produce", {2, 2, {}}},
-        {"hunt", {1, 1, {}}},         {"dismiss", {0, 0, {}}},         {"log", {0, 1000, {}}},
+        {"hunt", {1, 2, {}}},         {"dismiss", {0, 0, {}}},         {"log", {0, 1000, {}}},
     };
     return kShapes;
 }
@@ -64,6 +64,7 @@ Error OrderScript::read(const std::string &text) {
     producing.clear();
     hunters.clear();
     hunted.clear();
+    together = false;
     int line = 0;
     for (const std::string &raw : text::split(text, '\n')) {
         ++line;
@@ -85,6 +86,8 @@ Error OrderScript::read(const std::string &text) {
             if (n < args && !number(words[verbLength(words) + n]))
                 return Error::fail(
                     text::format("orders line %d: %s isn't a number", line, words[verbLength(words) + n].c_str()));
+        if (words[0] == "hunt" && args == 2 && words[2] != "together")
+            return Error::fail(text::format("orders line %d: hunt's second word is together", line));
         if (words[0] == "move" && args == 3 && words[3] != "formation")
             return Error::fail(text::format("orders line %d: move's third word is formation", line));
         if (words[0] == "build" && args == 2)
@@ -240,6 +243,7 @@ bool MissionView::runOrder(const OrderScript::Step &step, double waited) {
     if (w[0] == "hunt") {
         _orderScript->hunted = w[1] == "none" ? std::string() : w[1];
         _orderScript->hunters = _orderScript->hunted.empty() ? std::vector<int>{} : _selection;
+        _orderScript->together = w.size() > 2 && w[2] == "together";
         return true;
     }
     if (w[0] == "select") {
@@ -297,28 +301,52 @@ void MissionView::runHunt() {
     const std::vector<MapScene::Unit> &units = _scene.units();
     std::vector<int> prey = unitsOf(script.hunted);
     std::erase_if(prey, [&](int i) { return units[size_t(i)].slot == _slot; });
-    const std::vector<int> selection = _selection;
-    for (int h : script.hunters) {
-        if (size_t(h) >= _targets.size() || _dead[size_t(h)])
-            continue;
-        const int now = _targets[size_t(h)];
-        if (now >= 0 && !_dead[size_t(now)])
-            continue;
+    const auto nearest = [&](const gfx::Vec3 &from) {
         int best = -1;
         double bestDistance = 0;
         for (int t : prey) {
-            const gfx::Vec3 a = units[size_t(h)].middle();
             const gfx::Vec3 b = units[size_t(t)].middle();
-            const double d = std::hypot(double(a[0] - b[0]), double(a[2] - b[2]));
+            const double d = std::hypot(double(from[0] - b[0]), double(from[2] - b[2]));
             if (best < 0 || d < bestDistance) {
                 best = t;
                 bestDistance = d;
             }
         }
-        if (best < 0)
-            break;
-        _selection = {h};
-        attack(best);
+        return best;
+    };
+    std::vector<int> idle;
+    gfx::Vec3 centre{0, 0, 0};
+    int alive = 0;
+    for (int h : script.hunters) {
+        if (size_t(h) >= _targets.size() || _dead[size_t(h)])
+            continue;
+        const gfx::Vec3 at = units[size_t(h)].middle();
+        centre = {centre[0] + at[0], centre[1] + at[1], centre[2] + at[2]};
+        ++alive;
+        const int now = _targets[size_t(h)];
+        if (now < 0 || _dead[size_t(now)])
+            idle.push_back(h);
+    }
+    if (idle.empty())
+        return;
+    const std::vector<int> selection = _selection;
+    if (script.together) {
+        // One quarry for the lot, the one nearest their middle, so a
+        // fleet keeps together rather than spreading out one by one.
+        const float n = float(alive);
+        const int best = nearest({centre[0] / n, centre[1] / n, centre[2] / n});
+        if (best >= 0) {
+            _selection = idle;
+            attack(best);
+        }
+    } else {
+        for (int h : idle) {
+            const int best = nearest(units[size_t(h)].middle());
+            if (best < 0)
+                break;
+            _selection = {h};
+            attack(best);
+        }
     }
     _selection = selection;
 }
