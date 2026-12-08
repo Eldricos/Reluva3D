@@ -171,6 +171,32 @@ std::string standaloneInputAction(const std::string &binding, const std::map<std
     return found == commands.end() ? std::string{} : found->second;
 }
 
+std::string exactInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
+                             const std::map<std::string, std::string> &expressions) {
+    if (binding.find_first_of("\r\n\t") != std::string::npos || binding.find('\0') != std::string::npos)
+        return {};
+    std::string normalized;
+    size_t start = 0;
+    while (true) {
+        const size_t end = binding.find('|', start);
+        const auto segment = binding.substr(start, end == std::string::npos ? end : end - start);
+        const auto first = segment.find_first_not_of(' ');
+        if (first == std::string::npos)
+            return {};
+        const auto command = fs::toLower(segment.substr(first, segment.find_last_not_of(' ') - first + 1));
+        if (aliases.count(command))
+            return {};
+        if (!normalized.empty())
+            normalized += '|';
+        normalized += command;
+        if (end == std::string::npos)
+            break;
+        start = end + 1;
+    }
+    const auto found = expressions.find(normalized);
+    return found == expressions.end() ? std::string{} : found->second;
+}
+
 bool LevelPlay::pressKey(const std::string &key, bool down) {
     // "Jump | Axis aUp Speed=+300": the commands between the bars. A name
     // among the aliases (Aliases[n]=(Command="Button bShowObjectives",Alias=ShowObjectives))

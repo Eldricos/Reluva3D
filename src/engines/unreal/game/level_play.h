@@ -38,6 +38,13 @@ std::vector<std::string> expandInputCommands(const std::string &binding,
 std::string standaloneInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
                                   const std::map<std::string, std::string> &commands);
 
+/** Match a complete native expression against an explicitly approved action table.
+ * Lookup keys are lowercase, with outer spaces removed from each command.
+ * Reject aliases, empty segments and control characters.
+ */
+std::string exactInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
+                             const std::map<std::string, std::string> &expressions);
+
 /** Track native script button ownership independently of binding edits. */
 class NativeButtonOwners {
 public:

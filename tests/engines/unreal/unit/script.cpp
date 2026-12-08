@@ -277,6 +277,17 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(standaloneInputAction("Jump 1", aliases, commands).empty());
     CHECK(standaloneInputAction("Unknown", aliases, commands).empty());
     CHECK(standaloneInputAction("", aliases, commands).empty());
+    // Synthetic approved expressions: matching must preserve order and speed.
+    const std::map<std::string, std::string> expressions{
+        {"axis abasey speed=300", "forward"}, {"jump|axis aup speed=+300", "jump"}, {"move", "forward"}};
+    CHECK(exactInputAction(" Axis aBaseY Speed=300 ", aliases, expressions) == "forward");
+    CHECK(exactInputAction("Jump | Axis aUp Speed=+300", aliases, expressions) == "jump");
+    CHECK(exactInputAction("Axis aBaseY Speed=150", aliases, expressions).empty());
+    CHECK(exactInputAction("Axis aUp Speed=+300 | Jump", aliases, expressions).empty());
+    CHECK(exactInputAction("Jump | Axis aUp Speed=+300 |", aliases, expressions).empty());
+    CHECK(exactInputAction("MOVE", aliases, expressions).empty());
+    CHECK(exactInputAction("Jump | Unknown", aliases, expressions).empty());
+    CHECK(exactInputAction("", aliases, expressions).empty());
 
     const std::filesystem::path folder = tmp / "Config";
     std::filesystem::create_directories(folder);

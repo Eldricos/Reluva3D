@@ -581,3 +581,13 @@ formatting and clang-tidy. The sole failure was the grouped input flags
 in level_view.h; split them without changing initialization or behavior.
 macOS and commit checks skipped. Await CI on the correction before
 claiming green status. Retail mapping validation remains outstanding.
+
+### Batch C15: exact native expression classification
+
+Add a conservative complete-expression matcher with caller-approved tables.
+Preserve command order, axis speed and argument spelling; normalize case and
+outer segment spaces only. Reject aliases, empty segments and control
+characters. Synthetic tests cover axis and compound matches and rejection.
+The documented gameplay semantics in systems/playing.md guide future tables;
+no retail expression table or runtime dispatch is enabled by this batch.
+C14 CI passed per user confirmation; C15 CI and retail validation pending.
