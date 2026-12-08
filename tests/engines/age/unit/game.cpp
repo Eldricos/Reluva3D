@@ -373,6 +373,25 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(filtered.at("binding.driving.horn") == "key:G");
     CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, {}, runtimeOptions) == runtimeSettings);
 
+    // Recompute from the complete launcher settings on every mode change.
+    // A filtered runtime copy must never become the persistent source.
+    runtimeOptions.controller = GameOptions::kGamePad;
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions) == runtimeSettings);
+    runtimeOptions.controller = GameOptions::kKeyboardOnly;
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions) == filtered);
+
+    // A native edit invalidates the equivalence of an acknowledged empty slot.
+    CHECK(replaceControlBindings(runtimeOptions, Control::kCameraPan, {"key:G"}));
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions) == runtimeSettings);
+    CHECK(replaceControlBindings(runtimeOptions, Control::kCameraPan, {}));
+    auto changedBaseline = acknowledged;
+    changedBaseline["binding.driving.camera_pan"] = {"key:G"};
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, changedBaseline, runtimeOptions) == runtimeSettings);
+    auto changedSettings = runtimeSettings;
+    changedSettings["binding.driving.camera_pan"] = "key:G";
+    CHECK(RaceScreen::nativeRuntimeSettings(changedSettings, acknowledged, runtimeOptions) == changedSettings);
+    CHECK(runtimeSettings.at("binding.driving.camera_pan").empty());
+
     const auto adapterFolder = tmp / "binding-adapter";
     GameOptions persisted;
     CHECK(!persisted.load(adapterFolder));

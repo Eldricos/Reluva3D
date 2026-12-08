@@ -411,3 +411,11 @@ Keyboard Only mode. Retain nonempty overrides for shared modifier semantics
 and all overrides in controller modes to preserve axes and pad fallback.
 Update fixture expectation. Full native ownership remains an acceptance item;
 B19 CI 47953636240 in progress. No launcher capability enabled.
+
+### Batch B21: runtime transition fixtures
+
+Cover Keyboard Only to Game Pad and back using complete persistent settings,
+not the filtered runtime copy. Verify native edits, stale acknowledgement and
+changed launcher values prevent empty-slot suppression. Confirm original
+settings remain intact. B20 CI 47953943199 queued; fixtures not yet executed.
+Practical controller and modifier acceptance remains open.
