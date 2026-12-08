@@ -1263,7 +1263,7 @@ void MapScreen::resumeVoice(float at) {
     }
 }
 
-void MapScreen::playScripts(float seconds) {
+void MapScreen::playDelayed(float seconds) {
     for (size_t i = 0; i < _delayed.size();) {
         _delayed[i].left -= seconds;
         if (_delayed[i].left <= 0.0f) {
@@ -1274,6 +1274,9 @@ void MapScreen::playScripts(float seconds) {
             ++i;
         }
     }
+}
+
+void MapScreen::playScripts(float seconds) {
     if (_scripts.empty())
         return;
     const CameraScript &s = _scripts.front();
@@ -1435,9 +1438,15 @@ void MapScreen::update(uint64_t now) {
     // A screenplay goes on with time stopped: its own hold stops it
     // (0x5bff0c).
     playScreenPlay(seconds);
-    // Time stopped, the view can still be moved (inferred).
+    // Time stopped, the view can still be moved (inferred). A camera
+    // script with Pause Game holds the game as the pause button does
+    // (0x47822b, 0x5beeb0) and lets it go as it ends (0x4780ee, 0x5bef00),
+    // playing on meanwhile: Mission 16's clock stands through Brexen's
+    // speech in the footage.
     if (timeStopped()) {
         scroll(seconds);
+        if (scriptHoldsGame())
+            playScripts(seconds);
         return;
     }
     if (_active)
@@ -1447,15 +1456,15 @@ void MapScreen::update(uint64_t now) {
     // (0x5bff1a, 0x5c0139); a script panning sets the view after it each
     // frame (0x47779c), so only its wait leaves it to the player.
     scroll(seconds);
+    playDelayed(seconds);
     playScripts(seconds);
     _warpLeft = std::max(0.0f, _warpLeft - seconds);
     // A script whose manager has Pause Actors tells every character on the
     // maps to stop as it starts (a CPauseActorMessage, 0x478246, 0x5ca760)
     // and to go on as it ends (0x4780f5): they neither walk nor act nor
     // shoot meanwhile; one made an enemy since wasn't told (Mission 02's
-    // Jurai shoots in the brig's movie). One with Pause Game stops the
-    // game (0x47822b), here as that (inferred: what the game's stopping
-    // leaves going isn't traced).
+    // Jurai shoots in the brig's movie). One with Pause Game stops time
+    // instead, above.
     const bool held = !_scripts.empty() && _scripts.front().holdsActors;
     for (Officer &o : _officers)
         if (o.held <= 0.0f && !held)

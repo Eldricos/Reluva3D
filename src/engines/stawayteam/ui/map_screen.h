@@ -960,8 +960,10 @@ private:
     // How much of the map the view shows, in its pixels.
     int shownW() const { return int(std::lround(float(_viewW) / _zoom)); }
     int shownH() const { return int(std::lround(float(_viewH) / _zoom)); }
-    // The camera's scripts and their actions (0x4776a0).
+    // The camera's scripts and their actions (0x4776a0); the actions
+    // waiting their delays, in the game's time.
     void playScripts(float seconds);
+    void playDelayed(float seconds);
     // Screenplays (map_mission.cpp): whether the roster's `id` is on the
     // team; whether `play`'s Required Actors are.
     bool actorOnTeam(const std::string &id) const;
@@ -970,8 +972,10 @@ private:
     // played; nullptr if none (0x446ff0).
     const TextObject *nextBanter();
     void playScreenPlay(float seconds);
-    // Time stopped: by the pause button, or a screenplay's hold.
-    bool timeStopped() const { return _paused || _screenPlay.holds; }
+    // Time stopped: by the pause button, a screenplay's hold, or a camera
+    // script's Pause Game.
+    bool timeStopped() const { return _paused || _screenPlay.holds || scriptHoldsGame(); }
+    bool scriptHoldsGame() const { return !_scripts.empty() && _scripts.front().holdsGame; }
     // Its next line said; false once it has none left.
     bool nextScreenPlayLine();
     // It's done: its Finished Action run and the game let go (0x446a60).

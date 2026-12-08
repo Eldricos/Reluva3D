@@ -1940,10 +1940,18 @@ Station has a copy of the first three steps of the Planet Surface's
 opening, ending in a beam-in; the footage shows them once, from the
 Planet Surface's script, and nothing when the view comes back to the
 station at 00:44 or 02:29. While a step of a manager with
-Pause Actors or Pause Game plays, the officers don't walk and the
-enemies and the fighting stand still, both kinds holding the characters
-*(inferred: what a character does with the message, and what the
-game's stopping leaves going, aren't traced)*. Skip In-game Movie is a
+Pause Actors plays, the officers don't walk and the enemies and the
+fighting stand still *(inferred: what a character does with the
+message isn't traced)*. A manager with Pause Game instead holds the
+game's time as the Pause Time button does, for as long as it plays: it
+calls the game's hold as it begins and its release as it ends
+(`0x47822b`, `0x4780e9`; the game's `0x5beeb0` and `0x5bef00`, its
+pause count), sending no pause to the characters. The clock, the
+delayed actions and everything else on the map stop, "Pause Time
+Activated" is shown, and the script's own pans and waits go on *seen*:
+in Mission 16's footage the clock stands at 00:42:00 through Brexen's
+20 seconds of speech, and the Captain's line, 3 seconds after the
+mission's won, comes about 22.5 seconds after it starts. Skip In-game Movie is a
 command (`Command::Kind::kSkip`), so in a network game it goes to the
 host: it ends the playing manager as above, each manager's last step
 marked as it's read, and clears the info line. A last step already

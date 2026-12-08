@@ -243,6 +243,7 @@ void MapScreen::state(StateIo &s) {
         s.io(c.panToPosition);
         s.io(c.action);
         s.io(c.holdsActors);
+        s.io(c.holdsGame);
         s.io(c.last);
         s.io(c.instigator);
         s.io(c.trigger);

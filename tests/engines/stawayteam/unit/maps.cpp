@@ -4805,6 +4805,47 @@ void testScriptsHoldActors() {
     CHECK(!screen.scripted() && std::abs(a.x - 400.0f) < 1.0f);
 }
 
+void testScriptsHoldGame() {
+    // A script whose manager has Pause Game, waiting 3 seconds, stops the
+    // game's time as the pause button does: the clock stands and Ann,
+    // sent off meanwhile, stays put; the script plays on and ends, and
+    // time goes on.
+    const std::string zax =
+        "CLayerSaveData\n{\nWidth=1000\nHeight=1000\nView Position=300.000000,300.000000\n"
+        "Custom Map Properties=CStarTrekLayerSaveData\n{\nCamera Script Manager=CCameraScriptManager\n{\n"
+        "Pause Game=1\nPause Actors=0\nCamera Script Array=Array\n{\nArray Count=1\n"
+        "Array Item=CCameraScript\n{\nWhere To Pan=Spot\nTime To Pan=0\nTime To Wait=3\nPan To Position=0\n}\n}\n}\n}\n"
+        "Tree List=CSortList2D\n{\n"
+        "Level Part=CFreeRangePoly\n{\nName=Spot\nVisible=0\n"
+        "Polygon=550, 250, 650, 250, 650, 350, 550, 350, 550, 250\n}\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=300\nPosition Y=300\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    CHECK(map.cameraScripts.size() == 1 && map.cameraScripts[0].holdsGame);
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    MapScreen screen(data, rules, map, options, 0, {ann});
+    const MapScreen::Officer &a = screen.officers()[0];
+    uint64_t now = 0;
+    screen.update(now += 50);
+    CHECK(screen.cameraX() == 600.0f && screen.cameraY() == 300.0f);
+    screen.apply(Command::choose(0));
+    screen.apply(Command::order(400.0f, 300.0f));
+    while (now < 2500)
+        screen.update(now += 50);
+    CHECK(screen.scripted() && a.x == 300.0f && screen.missionTime() < 0.1f);
+    while (now < 8000)
+        screen.update(now += 50);
+    CHECK(!screen.scripted() && std::abs(a.x - 400.0f) < 1.0f && screen.missionTime() > 4.0f);
+}
+
 void testDoorWays() {
     // A door across the way at 400, 300, its outline 20 by 80, and a way
     // round it by 400, 380. Locked, Ann's way goes round; unlocked and
@@ -6275,6 +6316,7 @@ static const reluva::test::Suite
                {"original with deleted parts", [](const std::filesystem::path &) { testOriginalWithDeletedParts(); }},
                {"standing in the way", [](const std::filesystem::path &) { testStandingInTheWay(); }},
                {"scripts hold actors", [](const std::filesystem::path &) { testScriptsHoldActors(); }},
+               {"scripts hold game", [](const std::filesystem::path &) { testScriptsHoldGame(); }},
                {"door ways", [](const std::filesystem::path &) { testDoorWays(); }},
                {"shot lines", [](const std::filesystem::path &) { testShotLines(); }},
                {"kit", [](const std::filesystem::path &) { testKit(); }},

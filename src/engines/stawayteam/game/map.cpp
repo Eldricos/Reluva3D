@@ -83,8 +83,8 @@ std::vector<CameraScript> readCameraScripts(const TextObject &manager) {
     const TextObject *array = manager.object("Camera Script Array");
     if (!array)
         return out;
-    const bool holds =
-        manager.integer("Pause Actors").value_or(0) != 0 || manager.integer("Pause Game").value_or(0) != 0;
+    const bool game = manager.integer("Pause Game").value_or(0) != 0;
+    const bool holds = game || manager.integer("Pause Actors").value_or(0) != 0;
     for (const TextField *item : array->items()) {
         if (!item->object)
             continue;
@@ -97,6 +97,7 @@ std::vector<CameraScript> readCameraScripts(const TextObject &manager) {
         s.panToPosition = o.integer("Pan To Position").value_or(0) != 0;
         s.action = o.object("Destination Action");
         s.holdsActors = holds;
+        s.holdsGame = game;
         out.push_back(s);
     }
     if (!out.empty())

@@ -84,6 +84,7 @@ struct CameraScript {
     bool panToPosition = false;         // false: there at once
     const TextObject *action = nullptr; // its Destination Action, in the map's object; nullptr for none
     bool holdsActors = false;           // its manager's Pause Actors or Pause Game: the characters held meanwhile
+    bool holdsGame = false;             // its manager's Pause Game: the game's time held meanwhile, as by Pause Time
     bool last = false;                  // its manager's last step, where Skip In-game Movie goes (0x478280)
     int instigator = -1;                // its action's instigator and trigger: those of the action that added it
     int trigger = -1;                   // (0x57f220, 0x4777e9); -1 for the map's own
