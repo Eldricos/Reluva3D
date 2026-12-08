@@ -269,7 +269,16 @@ these phases start from, is in [formats/install.md](formats/install.md).
    fleet was shelled down by cloaked Raptors within 100 seconds of
    finishing. With the fleet moved east to cover the next, the
    Romulans took the starbase at about 3530 seconds and Martok at
-   3616, and the mission was lost.
+   3616, and the mission was lost. Won in Reluva on easy at 2097
+   seconds, played from the start by an `-orders` script: a starbase
+   at 5200,6000, mining stations at 5732,5350 and 3180,5650, two
+   yards and eight freighters; Birds of Prey from both yards met the
+   Romulan strike group by the base (gone by 1036), took the west's
+   yard, base and research station by 1527, then, with about 50 of
+   them, went through the band's gap, took its three turrets, the
+   south-eastern base and yard, the mining stations and the
+   south-western base, and hunted down the ships left. The win's
+   scene (`first_win`) played and the mission ended won.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
@@ -297,7 +306,15 @@ these phases start from, is in [formats/install.md](formats/install.md).
    larger fleet built before 1,750. Not looked into: the planner's
    106-point way back north from the particle's corner. The
    `kobayashimaru` cheat typed on the chat line, which Reluva takes,
-   still wins at once.
+   still wins at once. Won in Reluva on easy at 2605 seconds and on
+   medium, played by an `-orders` script: the Ferengi paid with two
+   freighters, each moved off the rendezvous as it filled so neither
+   unloaded the other's cargo first; the fleet took the junction's
+   turrets (48, 5 and 47) and went ahead of the vessel each leg; the
+   vessel's tractor (`gtracbmo`) held the particle at 742,482 and
+   towed it by 1300,1000, 2500,1850, 3600,1900 and 4430,2600 to
+   4808,5932, inside the 200 of the starbase the goal wants. A lone
+   vessel sent ahead of its escort on medium was lost by 4458,3863.
    The Gauntlet won in Reluva at about 1100 seconds: Sela,
    the containment vessel and their escort taken north up the
    middle, west of the Cardassian base, a cruiser lost to the
