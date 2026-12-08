@@ -249,6 +249,28 @@ void readMap(std::shared_ptr<const TextObject> object, GameMap &out) {
 
 namespace {
 
+void collectLinks(const TextObject &o, std::vector<std::string> &out) {
+    if (o.className == "CStarTrekRelocateTeamAction" || o.className == "CStarTrekRelocateAction" ||
+        o.className == "CStarTrekRelocateGroupAction") {
+        const std::string *name = o.value("New Map Name");
+        if (name && !name->empty() && std::find(out.begin(), out.end(), *name) == out.end())
+            out.push_back(*name);
+    }
+    for (const TextField &f : o.fields)
+        if (f.object)
+            collectLinks(*f.object, out);
+}
+
+} // namespace
+
+std::vector<std::string> linkedMaps(const TextObject &map) {
+    std::vector<std::string> out;
+    collectLinks(map, out);
+    return out;
+}
+
+namespace {
+
 // The first object of class `className` in `o`, however deep.
 const TextObject *find(const TextObject &o, const std::string &className) {
     if (o.className == className)

@@ -123,6 +123,12 @@ Error loadMap(const Archive &data, const std::string &path, GameMap &out);
 void readMap(std::shared_ptr<const TextObject> object, GameMap &out);
 
 /**
+ * The maps a map's relocate actions send people to (their New Map Name),
+ * each once, in the order they're found. Loading a map loads these too.
+ */
+std::vector<std::string> linkedMaps(const TextObject &map);
+
+/**
  * A map's waypoints and the lines between them (`<map>.way`, a
  * `CWayPointMap`): where its walkers can go.
  */

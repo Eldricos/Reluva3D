@@ -5221,6 +5221,68 @@ void testStates() {
     CHECK(screen.partState(enemies[4].part).deleted);
 }
 
+void testGoTo() {
+    // A guard patrolling by a CGoToAI to a post, then idling there: its
+    // Starting Action as it sets off, its Done action there.
+    const auto bytesOf = [](const std::string &s) { return std::vector<uint8_t>(s.begin(), s.end()); };
+    const auto lamp = [](const std::string &name) {
+        return "Level Part=CEntityBase\n{\nName=" + name + "\nActive=0\nPosition X=0\nPosition Y=0\n}\n";
+    };
+    const auto activate = [](const std::string &name) { return "CActivateAction\n{\nTarget Name=" + name + "\n}\n"; };
+    const std::string zax =
+        "CLayerSaveData\n{\nWidth=3000\nHeight=3000\nView Position=500.000000,300.000000\nTree List=CSortList2D\n{\n"
+        "Level Part=CEntityWalking\n{\nName=Walker\nActivity=Array\n{\nItem Count=1\nActivity=CBorgAI\n{\n"
+        "Max Distance=400\nVision Cone=360\nCurrent State=Patrol\nPatrol=CBorgStatePatrol\n{\n"
+        "Patrol AI=CSeriesAI\n{\nAIs=Array\n{\nItem Count=2\nAI=CGoToAI\n{\nDestination=Post\n"
+        "Offset=0.000000,0.000000\nStarting Action=" +
+        activate("Set Off") + "Done action=" + activate("Arrived") +
+        "}\nAI=CIdleAI\n{\nIdle Behavior=CEntityBehaviorIdle\n{\nNum Seconds=100\n}\n}\n}\n}\n}\n}\n}\n"
+        "Model=Characters/Guard\nPosition X=2500\nPosition Y=2500\nFacing Angle=0\n}\n"
+        "Level Part=CEntityBase\n{\nName=Post\nPosition X=2500\nPosition Y=2300\n}\n" +
+        lamp("Set Off") + lamp("Arrived") +
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=300\nPosition Y=300\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = bytesOf(zax);
+    data.files["Cache/Models/Characters/Guard.mdl16"] = modelFile("Guard", 1, 1);
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    MapScreen screen(data, rules, map, options, 0, {ann});
+    const auto lit = [&](const char *name) {
+        for (size_t i = 0; i < map.parts.size(); ++i)
+            if (map.parts[i].name == name)
+                return screen.partState(i).active;
+        return false;
+    };
+    uint64_t now = 0;
+    for (int i = 0; i < 4; ++i)
+        screen.update(now += 50);
+    const auto &walker = screen.enemies()[0];
+    CHECK(lit("Set Off") && !lit("Arrived") && walker.y > 2400.0f);
+    for (int i = 0; i < 400 && !lit("Arrived"); ++i)
+        screen.update(now += 50);
+    CHECK(lit("Arrived") && std::abs(walker.y - 2300.0f) < 10.0f && std::abs(walker.x - 2500.0f) < 10.0f);
+}
+
+void testLinkedMaps() {
+    // The maps a map's relocate actions name, however deep, each once.
+    TextObject map;
+    CHECK(!readTextObject(
+        "CLayerSaveData\n{\nTree List=CSortList2D\n{\nLevel Part=CEntityBase\n{\nName=Lift\nAction=CMultipleActionsAction\n"
+        "{\nAction=Array\n{\nItem Count=3\nAction=CStarTrekRelocateTeamAction\n{\nNew Map Name=Mission 15/15 Deck 09.zax\n}\n"
+        "Action=CStarTrekRelocateAction\n{\nNew Map Name=Mission 15/15 Bridge.zax\n}\n"
+        "Action=CStarTrekRelocateGroupAction\n{\nNew Map Name=Mission 15/15 Deck 09.zax\n}\n}\n}\n}\n"
+        "Level Part=CEntityBase\n{\nName=Other\nAction=COtherMapAction\n{\nOther Map Name=Mission 15/15 Start\n}\n}\n}\n}\n",
+        map));
+    CHECK((linkedMaps(map) == std::vector<std::string>{"Mission 15/15 Deck 09.zax", "Mission 15/15 Bridge.zax"}));
+}
+
 void testDoors() {
     // A door that opens for anyone near (its anything-touching trigger,
     // Enemy and Player) and closes half a second after they've gone; a
@@ -6198,6 +6260,8 @@ static const reluva::test::Suite
                {"shot lines", [](const std::filesystem::path &) { testShotLines(); }},
                {"kit", [](const std::filesystem::path &) { testKit(); }},
                {"states", [](const std::filesystem::path &) { testStates(); }},
+               {"go to", [](const std::filesystem::path &) { testGoTo(); }},
+               {"linked maps", [](const std::filesystem::path &) { testLinkedMaps(); }},
                {"doors", [](const std::filesystem::path &) { testDoors(); }},
                {"company", [](const std::filesystem::path &) { testCompany(); }},
                {"lift", [](const std::filesystem::path &) { testLift(); }},

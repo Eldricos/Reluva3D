@@ -788,7 +788,8 @@ without the extension (`0x4f83f0`), and nothing's done if it isn't one.
 Mission 02's Vent Movie fires the Bay's `floor door relay` and `cooling
 terminal relay` this way, the latter giving the cooling terminal the
 Engineering Tech Kit's process that ends the mission. Reluva runs it on
-the map if that's open, after the map's update.
+the map if that's open, after the map's update. As maps are loaded
+ahead (below), Mission 15's Engineering lift reaches Deck 09 so.
 
 Who goes (each action's execute):
 
@@ -1220,6 +1221,13 @@ and `End Action`, and `Current State` the one it starts in (`Patrol`).
   (turning from `Starting Angle` to `Ending Angle`, degrees, at `Turning
   Speed`), `CGoForwardAI`, `CGoHomeAI`, `CRandomWaitAI`, the area
   patrols (below) and others.
+- **A place** (`CGoToAI`, vtable `0x61ce80`): each time it begins
+  (`0x4d7e90`), its `Starting Action` runs on its next update, its own
+  `AI Instigator` and `AI Trigger` or, where they're empty, the enemy
+  as both (`0x4d7ef0`, by `0x410340`). It then walks to its
+  `Destination` and `Offset` as an officer's does (`0x4d8350`), and its
+  `Done action` runs there. Mission 15's borg starter, given a
+  `CBorgAI` from Engineering, plays the Borg's movie on Deck 09 by one.
 - **An area** (`CPatrolAreaAI`, 198 in the maps, vtable `0x627e08`; and
   `CPatrolAnAreaAI`, 64, about its `HomePos`): walking to a point a
   random distance up to its `Radius` from where it stands, at a random
@@ -2344,9 +2352,14 @@ noises as the program draws them: blue arcs either side, at the ring's
 size and 15/16 of it, flattened up and down; the button's held down
 meanwhile *(inferred)*.
 
-A mission's maps (`ui/main_menu.cpp`): each is loaded as the team's
-first sent there, its parts as they start, and kept while the mission
-lasts, those the team isn't on going on meanwhile. A relocation's
+A mission's maps (`ui/main_menu.cpp`): loading a map loads every map
+its relocate actions' `New Map Name`s name, and theirs in turn: the
+relocate actions' load hook (slot 7, `0x573e70`) loads its map if it
+isn't (`0x4f83f0`, `0x4f7d10`, `0x4f7e30`), then calls that map's own.
+So all of a mission's maps are loaded as it starts, its parts as they
+start, and kept while it lasts, those the team isn't on going on
+meanwhile. Reluva loads them as the mission begins, and with a map
+first loaded by a relocation; a saved game's are those it holds. A relocation's
 officers are found as above; Reluva keeps an officer's movement group
 while their process lasts. They leave their maps and arrive one by
 one at their places (`MapScreen::arrivalPlace`), as they were but with

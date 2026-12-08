@@ -286,6 +286,15 @@ measurement could be off, and why.
   and part 431 are near it). Reluva's Borg in the alcove beside that
   corridor walks out at 15 seconds; the original's is still in it at
   20.
+- Mission 15's Deck 09: as the team comes out of Engineering's lift the
+  view pans to the Borg's movie, a Borg beams in and says "You are not
+  part of the collective" (1227.5 in the video). *seen*. Engineering's
+  lift gives Deck 09's borg starter its Borg AI by a `COtherMapAction`,
+  and the AI's first patrol step, a `CGoToAI`, plays the movie by its
+  Starting Action. Reluva hadn't Deck 09 loaded yet, nor ran a
+  `CGoToAI`'s Starting Action, so the line never came; with the maps
+  loaded ahead as the original does, it comes about 4 seconds after
+  the team's there, as the script's pan and delays take.
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

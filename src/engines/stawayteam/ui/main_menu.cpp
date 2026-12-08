@@ -858,6 +858,7 @@ void MainMenu::startMission(std::vector<TeamMember> team) {
     char folder[32];
     std::snprintf(folder, sizeof folder, "Mission %02d", _mission.number);
     _mapScreen = openMap(std::string(folder) + "/" + _mission.mapName, false);
+    openLinkedMaps(_mapScreen);
     if (_mapScreen) {
         _mapScreen->setObjectives(readMissionObjectives(_mission.objectives));
         _mapScreen->setDiscovered(_campaign.discovered);
@@ -929,6 +930,17 @@ MapScreen *MainMenu::openMap(const std::string &name, bool arriving, std::shared
     MapScreen *opened = screen.get();
     _maps.emplace(key, std::move(screen));
     return opened;
+}
+
+void MainMenu::openLinkedMaps(MapScreen *map) {
+    // A map loads every map its relocate actions name, and each of those
+    // its own (0x573e70), so another map's actions can reach them before
+    // anyone goes there.
+    if (!map || !map->map().object)
+        return;
+    for (const std::string &name : linkedMaps(*map->map().object))
+        if (!openedMap(name))
+            openLinkedMaps(openMap(name, true));
 }
 
 void MainMenu::showMap(MapScreen *map) {
@@ -1054,7 +1066,11 @@ void MainMenu::moveOfficers() {
     if (_net && !_net->isHost())
         moves.clear();
     for (auto &[sender, r] : moves) {
-        MapScreen *to = r.map.empty() ? sender : openMap(r.map, true);
+        MapScreen *to = r.map.empty() ? sender : openedMap(r.map);
+        if (!to) {
+            to = openMap(r.map, true);
+            openLinkedMaps(to);
+        }
         if (!to)
             continue;
         // Those on the sender's map first, then the team's on the others.

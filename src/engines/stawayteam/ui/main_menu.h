@@ -157,6 +157,8 @@ private:
     // One of the mission's maps (of Levels/), loaded the first time; the
     // team's on it unless they're `arriving` later.
     MapScreen *openMap(const std::string &name, bool arriving, std::shared_ptr<const TextObject> saved = nullptr);
+    // Opens, not shown, the maps `map`'s relocate actions name, and theirs.
+    void openLinkedMaps(MapScreen *map);
     // One of the mission's maps if it's open, else nullptr.
     MapScreen *openedMap(const std::string &name) const;
     // A map's file under Levels/ for its name as an action gives it.

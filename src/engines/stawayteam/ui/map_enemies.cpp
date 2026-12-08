@@ -527,6 +527,41 @@ bool MapScreen::runAI(Enemy &e, const TextObject *ai, float seconds) {
         runAction(ai->object("Action"), -1, int(e.part));
         return true;
     }
+    if (kind == "CGoToAI") {
+        // Each time it begins, its Starting Action on its next update, the
+        // enemy instigator and trigger where its own AI Instigator and AI
+        // Trigger are empty (0x4d7e90, 0x4d7ef0); then to its Destination
+        // and Offset as an officer's goes (0x4d8350), its Done action there.
+        // Mission 15's borg starter plays the Borg's movie by one.
+        if (!p.begun) {
+            p.begun = true;
+            runAction(ai->object("Starting Action"), kEnemyInstigator - int(&e - _enemies.data()), int(e.part));
+            p.points.clear();
+            const std::vector<size_t> places = partsNamed(readText(ai, "Destination"), int(e.part));
+            if (!places.empty()) {
+                float x = 0.0f;
+                float y = 0.0f;
+                placeOf(places.front(), x, y);
+                if (_enemyOfPart.find(places.front()) == _enemyOfPart.end()) {
+                    const auto middle = partMiddle(places.front());
+                    x = middle.first;
+                    y = middle.second;
+                }
+                int dx = 0;
+                int dy = 0;
+                readPoint(ai, "Offset", dx, dy);
+                p.points = route(e, x + float(dx), y + float(dy));
+            }
+        }
+        if (!p.points.empty()) {
+            if (walkTo(e, p.points[0].first, p.points[0].second, number(ai, "Play Ratio", 1.0f), seconds))
+                p.points.erase(p.points.begin());
+            if (!p.points.empty())
+                return false;
+        }
+        runAction(ai->object("Done action"), kEnemyInstigator - int(&e - _enemies.data()), int(e.part));
+        return true;
+    }
     if (kind == "CPatrolAreaAI" || kind == "CPatrolAnAreaAI") {
         // To a point a random distance within its Radius from where it
         // stands, at a random angle, its up and down by 0.7128 (0x531890);
