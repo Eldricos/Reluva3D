@@ -684,6 +684,14 @@ public:
     };
     /** The actions its actions have sent to other maps since asked last. */
     std::vector<OtherMapAction> takeOtherMapActions() { return std::exchange(_otherMapActions, {}); }
+    /** The screenplay its actions have started since asked last, not yet begun; nullptr for none. */
+    const TextObject *takeScreenPlay() { return std::exchange(_screenPlayNext, nullptr); }
+    /**
+     * Plays `play`, ending what's in the slot, as if one of its own actions
+     * had started it; `finish` runs its Finished Action, on the map that
+     * started it.
+     */
+    void queueScreenPlay(const TextObject *play, std::function<void(const TextObject *)> finish);
     /**
      * The camera script, from a step naming another map ("Mission 02/02
      * Security Deck") as it begins: the steps left, to play there with the
@@ -1381,12 +1389,14 @@ private:
     // goes on, as starting it ends what's in the slot.
     struct ScreenPlay {
         const TextObject *play = nullptr;
-        int line = -1;         // of its Actor Lines
-        float lineTime = 0.0f; // seconds its line has left at least
-        bool holds = false;    // Pause Game When Run: time stopped while it plays
+        int line = -1;                                  // of its Actor Lines
+        float lineTime = 0.0f;                          // seconds its line has left at least
+        bool holds = false;                             // Pause Game When Run: time stopped while it plays
+        std::function<void(const TextObject *)> finish; // its Finished Action's runner, if another map's
     };
     ScreenPlay _screenPlay;
     const TextObject *_screenPlayNext = nullptr;
+    std::function<void(const TextObject *)> _screenPlayNextFinish;
     bool _scriptBegun = false;
     bool _scriptWaiting = false;
     float _panStartX = 0.0f;

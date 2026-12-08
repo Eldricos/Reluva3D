@@ -295,6 +295,13 @@ measurement could be off, and why.
   `CGoToAI`'s Starting Action, so the line never came; with the maps
   loaded ahead as the original does, it comes about 4 seconds after
   the team's there, as the script's pan and delays take.
+- Mission 15's lift from the Start deck: Engineering shows at 1028.5,
+  then about a second later "Pause Time Activated" and Vin's "do you
+  think the Borg would assimilate a tribble?", Sheila answering, the
+  clock held at `00:14:57`. *seen*. The banter is started on the Start
+  deck by the lift's own action, so in Reluva, which played it on that
+  map, it was never seen; it now plays on Engineering, about 1.3
+  seconds after the lift, time stopped.
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

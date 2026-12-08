@@ -748,7 +748,13 @@ mission's maps.
 - **The slot:** a screenplay plays in the slot the camera's scripts play
   in (the game's `+0xe0`, `0x5c3830`). Starting either skips and ends
   what's there, so a banter ends a camera script, and a camera script or
-  another banter ends a banter, running its `Finished Action`.
+  another banter ends a banter, running its `Finished Action`. The slot
+  is the game's, not a map's, so a banter started on a map the team
+  has left plays over the one shown: Mission 15's Start lift starts one
+  1.25 s after it sends the team to Engineering, and the footage shows
+  it there. Reluva moves such a screenplay to the shown map, running its
+  `Finished Action` on the map that started it *(inferred: where the
+  original runs it from wasn't traced)*.
 - **Ending:** the `Finished Action` runs, with no instigator, as the
   last line ends, on a skip, or when it's put out of the slot
   (`0x446a60`). Mission 07's win beams the team out and shows the

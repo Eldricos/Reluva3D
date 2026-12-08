@@ -2343,6 +2343,25 @@ void testScreenPlay() {
     CHECK(now > 7000 && now < 8500 && screen.progress()->time - time < 0.06f);
     drawOnce(screen, now);
     CHECK(screen.missionOver());
+    // Started on a map the team isn't watching, it's taken to the shown
+    // one and plays there, its Finished Action run back on its own.
+    MapScreen hidden(data, rules, map, options, 0, {ann, sheila});
+    MapScreen shown(data, rules, map, options, 0, {ann, sheila});
+    hidden.runAction(&add);
+    const TextObject *taken = hidden.takeScreenPlay();
+    CHECK(taken && !hidden.takeScreenPlay());
+    shown.queueScreenPlay(taken, [&hidden](const TextObject *finished) { hidden.runAction(finished); });
+    now = 100;
+    hidden.update(now);
+    shown.update(now);
+    CHECK(!hidden.screenPlaying() && shown.screenPlaying() && shown.dialogText() == "One.");
+    while (shown.screenPlaying() && now < 20000) {
+        hidden.update(now += 50);
+        shown.update(now);
+    }
+    drawOnce(hidden, now);
+    drawOnce(shown, now);
+    CHECK(hidden.missionOver() && !shown.missionOver());
 }
 
 void testSlotAction() {

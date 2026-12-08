@@ -910,14 +910,14 @@ void MapScreen::runAction(const TextObject *action, int instigator, int trigger)
         // the team; else nothing (0x4474c0). It needs no instigator.
         const TextObject *play = action->object("Screen Play");
         if (play && playable(*play))
-            _screenPlayNext = play;
+            queueScreenPlay(play, nullptr);
     } else if (kind == "CDoRandomBanter") {
         // By its Percent Chance, the next of Rules.txt's banters
         // (0x581e20).
         _random = _random * 1103515245u + 12345u;
         if (float((_random >> 16) % 100) < float(action->number("Percent Chance").value_or(0.0)))
             if (const TextObject *play = nextBanter())
-                _screenPlayNext = play;
+                queueScreenPlay(play, nullptr);
     } else if (kind == "CAddCameraScriptAction") {
         // In the slot a screenplay plays in: one playing ends (0x5c3830).
         if (_screenPlay.play)

@@ -1058,6 +1058,18 @@ void MainMenu::moveOfficers() {
     for (const MapScreen::OtherMapAction &a : sent)
         if (MapScreen *to = openedMap(a.map))
             to->runAction(a.action, a.instigator);
+    // The game has one slot for a screenplay, the shown map's view
+    // (0x5c3830): one started on a map the team isn't watching plays
+    // there, its Finished Action still run on its own map. Mission 15's
+    // lift banter starts on the deck the team's just left.
+    if (_mapScreen)
+        for (auto &[name, map] : _maps)
+            if (map.get() != _mapScreen)
+                if (const TextObject *play = map->takeScreenPlay()) {
+                    MapScreen *from = map.get();
+                    _mapScreen->queueScreenPlay(play,
+                                                [from](const TextObject *finished) { from->runAction(finished); });
+                }
     std::vector<std::pair<MapScreen *, Relocation>> moves;
     for (auto &[name, map] : _maps)
         for (Relocation &r : map->takeRelocations())

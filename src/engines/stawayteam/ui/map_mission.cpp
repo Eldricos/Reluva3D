@@ -624,12 +624,14 @@ void MapScreen::playScreenPlay(float seconds) {
         // as by the skip key, a screenplay with its Finished Action
         // (0x5c3830).
         const TextObject *play = std::exchange(_screenPlayNext, nullptr);
+        auto finish = std::exchange(_screenPlayNextFinish, nullptr);
         if (_screenPlay.play)
             endScreenPlay();
         if (!_scripts.empty())
             skipScript();
         _screenPlay = ScreenPlay{};
         _screenPlay.play = play;
+        _screenPlay.finish = std::move(finish);
         _screenPlay.holds = play->integer("Pause Game When Run").value_or(0) != 0;
         if (!nextScreenPlayLine()) {
             endScreenPlay();
@@ -687,8 +689,17 @@ void MapScreen::endScreenPlay() {
     // Its Finished Action run with no instigator (0x446a60), and the game
     // let go (0x446150).
     const TextObject *finished = _screenPlay.play ? _screenPlay.play->object("Finished Action") : nullptr;
+    auto finish = std::move(_screenPlay.finish);
     _screenPlay = ScreenPlay{};
-    runAction(finished);
+    if (finish)
+        finish(finished);
+    else
+        runAction(finished);
+}
+
+void MapScreen::queueScreenPlay(const TextObject *play, std::function<void(const TextObject *)> finish) {
+    _screenPlayNext = play;
+    _screenPlayNextFinish = std::move(finish);
 }
 
 bool MapScreen::runTeamAction(const TextObject *action, int instigator, int trigger) {
