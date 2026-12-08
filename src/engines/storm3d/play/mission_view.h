@@ -796,6 +796,14 @@ private:
     std::set<std::string> _loopPaths; // the paths flown round and round: their type 2 (Patrol sets it)
     void scriptOrder(size_t unit);    // its order before given up, as a new one is given
     void runScriptOrders();
+    // A special weapon fired at a unit out of its reach: the ship's order
+    // (6) is to close to it and fire then, a beam's tow among them.
+    struct SpecialOrder {
+        std::string weapon;
+        size_t target = 0;
+    };
+    std::map<size_t, SpecialOrder> _specialOrders;
+    void runSpecialOrders();
     std::set<int> _teamsOff;    // computer players whose AI is off (DisableTeam)
     std::set<int> _atWillSides; // players whose ships fire specials unpaced (AllowMultipleSpecialWeaponFire)
     uint64_t _scriptPasses = 0; // the rule engine's passes, for the strengths' every 200th

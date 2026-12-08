@@ -3917,6 +3917,7 @@ void MissionView::handleEvent(const Event &ev) {
                 _chasing[size_t(i)] = false;
                 _searching.erase(size_t(i));
                 _transportTo.erase(size_t(i));
+                _specialOrders.erase(size_t(i));
             }
         if (!_selection.empty() && size_t(_selection.front()) < _ships.size())
             if (auto point =
@@ -4004,6 +4005,7 @@ bool MissionView::attack(int target) {
         if (i != target && size_t(i) < _targets.size() && !_weapons[size_t(i)].empty()) {
             _targets[size_t(i)] = target;
             _searching.erase(size_t(i));
+            _specialOrders.erase(size_t(i));
             _transportTo.erase(size_t(i));
             noteAttack(size_t(i), size_t(target));
             any = true;
@@ -4389,6 +4391,39 @@ bool MissionView::researched(size_t unit, const Combat::Special &special) const 
     return it != _researched.end() && it->second.count(special.research) > 0;
 }
 
+void MissionView::runSpecialOrders() {
+    // Each ship after its target, as it moves, till in reach; then fired.
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    for (auto it = _specialOrders.begin(); it != _specialOrders.end();) {
+        const size_t unit = it->first;
+        const SpecialOrder order = it->second;
+        Combat::Special *special = nullptr;
+        if (unit < _specials.size())
+            for (Combat::Special &sp : _specials[unit])
+                if (sp.weapon == order.weapon)
+                    special = &sp;
+        if (!special || _dead[unit] || order.target >= units.size() || _dead[order.target]) {
+            it = _specialOrders.erase(it);
+            continue;
+        }
+        const float gap = distanceOf(units[unit].middle(), units[order.target].middle()) - units[unit].radius() -
+                          units[order.target].radius();
+        if (gap > special->range) {
+            // Its target moved: the way to where it is now.
+            const gfx::Vec3 to = units[order.target].middle();
+            if (!_ships[unit].goal ||
+                std::hypot((*_ships[unit].goal)[0] - to[0], (*_ships[unit].goal)[2] - to[2]) > special->range)
+                headFor(unit, to);
+            ++it;
+            continue;
+        }
+        it = _specialOrders.erase(it);
+        _ships[unit].goal.reset();
+        _ships[unit].route.clear();
+        fireSpecial(unit, *special, int(order.target));
+    }
+}
+
 void MissionView::useSpecial(const std::string &button, int target) {
     for (int i : obeying(_selection)) {
         if (size_t(i) >= _specials.size() || _scene.units()[size_t(i)].slot != _slot)
@@ -4413,6 +4448,23 @@ void MissionView::fireSpecial(size_t unit, Combat::Special &special, int target,
     const std::vector<MapScene::Unit> &units = _scene.units();
     const double now = double(_last) / 1000;
     const std::string &kind = special.kind;
+    // At a unit out of its reach, the gap between them less their sizes,
+    // it closes first: the program's Special_Attack gives the ship order 6
+    // with its target and weapon, and doesn't fire (0x435359) *(inferred:
+    // the order's steps aren't read)*. A beam on goes off from anywhere.
+    _specialOrders.erase(unit);
+    if (target >= 0 && size_t(target) < units.size() && special.range > 0 && special.wantsTarget() &&
+        std::none_of(_holds.begin(), _holds.end(), [unit](const Hold &h) { return h.unit == unit; }) &&
+        distanceOf(units[unit].middle(), units[size_t(target)].middle()) - units[unit].radius() -
+                units[size_t(target)].radius() >
+            special.range) {
+        if (_moves[unit]) {
+            _specialOrders[unit] = {special.weapon, size_t(target)};
+            _targets[unit] = -1;
+            headFor(unit, units[size_t(target)].middle());
+        }
+        return;
+    }
     special.ready = special.delay;
     if (kind == "cloakingdevice" || kind == "phasecloakdevice") {
         // On for its cost, off for nothing; it can't fire while on. A phase
@@ -4660,6 +4712,7 @@ void MissionView::draw(uint64_t millis) {
         c.bank.crew = grownCrew(c.bank.crew, c.crewCarry, starbasesOf(c.slot), seconds);
     runScripts(seconds, clockSeconds);
     runScriptOrders();
+    runSpecialOrders();
     runSearches();
     // Paused by a script, the world holds still; the scripts and the camera run on.
     if (_paused)

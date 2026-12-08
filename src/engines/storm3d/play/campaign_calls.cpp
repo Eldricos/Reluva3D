@@ -94,6 +94,7 @@ bool MissionView::allied(int slot, int other) const {
 
 void MissionView::scriptOrder(size_t unit) {
     _scriptOrders.erase(unit);
+    _specialOrders.erase(unit);
     _searching.erase(unit);
     _boundFor.erase(unit);
     _ships[unit].goal.reset();
@@ -556,11 +557,15 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
     }
     if (name == "OutOfSpecialAttackMode") {
         // The program's: its order isn't 6, a special attack (0x434f60).
-        // None is held here, so a ship with an order is out of it, an idle
-        // one not *(inferred)*; a station fires on the order or not at all,
+        // Closing on its target it's in it; else a ship with an order is
+        // out of it, an idle one not, but one whose beam holds is, having
+        // fired *(inferred)*; a station fires on the order or not at all,
         // so it's always out: Finale 6's built gate opens its conduit so.
         auto unit = unitOfHandle(args.integer(0));
-        return unit && (!_moves[*unit] || _ships[*unit].goal || _targets[*unit] >= 0) ? 1u : 0u;
+        if (!unit || _specialOrders.count(*unit))
+            return 0u;
+        const bool holding = std::any_of(_holds.begin(), _holds.end(), [&](const Hold &h) { return h.unit == *unit; });
+        return !_moves[*unit] || _ships[*unit].goal || _targets[*unit] >= 0 || holding ? 1u : 0u;
     }
     if (name == "GetDilithiumOnFreighter") {
         auto unit = unitOfHandle(args.integer(0));

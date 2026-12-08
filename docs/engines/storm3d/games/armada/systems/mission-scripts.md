@@ -327,9 +327,10 @@ for what they take from Armada.exe.
     `IsThereARomulanSpyOnShip`; `GetAttackLocation`, the attacker's rim
     towards the target, returned in the place the script passes first;
     `InStopMode` going nowhere and fighting nothing, and
-    `OutOfSpecialAttackMode` a ship having an order, both *(inferred)*:
-    the program reads the unit's current order, which Reluva doesn't
-    keep, the latter true while it isn't 6, a special attack (0x434f60)
+    `OutOfSpecialAttackMode` false while the ship closes on a special
+    weapon's target, else true for one with an order or a beam held,
+    both *(inferred)*: the program reads the unit's current order, the
+    latter true while it isn't 6, a special attack (0x434f60)
     *(from the code)*. A station fires its special on the order or not
     at all here, so it's always out of it: Finale 6 waits so on its
     built transwarp gate, which has opened its conduit;
@@ -338,8 +339,15 @@ for what they take from Armada.exe.
     `StopAllShips` stops those its filters leave; `Patrol` makes the
     path's type 2, so it and any ship sent along it after fly it round
     and round, and sends the unit along it (0x435c20); `Build` puts the item in the unit's
-    queue *(inferred)*; `Special_Attack` fires the unit's last special
-    weapon of that definition, matched on 8 letters, at the target;
+    queue *(inferred)*; `Special_Attack` gives the unit order 6 with its last
+    special weapon of that definition, matched on 8 letters, and the
+    target (0x435359) *(from the code)*; the ship flies to the target
+    and fires when the gap between them, less their sizes, is within
+    the weapon's range *(inferred: the order's steps aren't read; the
+    player's special buttons and the computer players' specials go the
+    same way)*. Reluva had fired at once from anywhere: Call to Power's
+    Cardassian containment vessel, at its rally point, pulled the Omega
+    particle 4,500 across the map in six seconds;
     `Cloak`, `ImmediateCloak` and `Decloak` press its cloak's button;
     `SearchAndDestroy` gives it the player's Search and Destroy
     ([movement.md](movement.md#search-and-destroy)) *(from the code)*;
