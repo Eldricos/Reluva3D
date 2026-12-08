@@ -774,3 +774,13 @@ order that cannot round-trip through inventory enumeration. Eleven synthetic
 assertions cover move, unbind, collisions and unchanged output on failure.
 This helper does not establish completeness or authorize persistence;
 provenance checks and batch rollback remain outstanding. C33 CI queued.
+
+### Batch C35: transactional candidate staging
+
+Release all requested action alternatives in the staged map before assigning
+new keys. Preserve exact per-action expression templates, reject duplicate
+destinations and unchanged-action collisions, verify each requested action
+by reclassification, and publish only the final changed-key map. Single
+replacement delegates to the batch helper. Eleven synthetic assertions
+cover swaps, collisions, unchanged output and empty requests. No persistent
+writes or completeness authorization. C34 CI 48158499742 queued at inspection.

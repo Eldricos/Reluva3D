@@ -86,6 +86,12 @@ bool stageCandidateReplacement(const std::map<std::string, Vm::InputEntry> &entr
                                const std::map<std::string, std::string> &aliases, const std::string &action,
                                const std::vector<std::string> &tokens, std::map<std::string, std::string> &out);
 
+/** Stage coordinated replacements, releasing all changed actions before assigning keys. */
+bool stageCandidateReplacements(const std::map<std::string, Vm::InputEntry> &entries,
+                                const std::map<std::string, std::string> &aliases,
+                                const std::map<std::string, std::vector<std::string>> &requests,
+                                std::map<std::string, std::string> &out);
+
 /** Track native script button ownership independently of binding edits. */
 class NativeButtonOwners {
 public:

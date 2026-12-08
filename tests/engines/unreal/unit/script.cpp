@@ -397,6 +397,22 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(changes.size() == 3);
     CHECK(stageCandidateReplacement(inventory, aliases, "forward", {}, changes));
     CHECK(changes.size() == 2 && changes.at("w").empty() && changes.at("i").empty());
+    auto swapInventory = inventory;
+    swapInventory.emplace("s", Vm::InputEntry{"Axis aBaseY Speed=-300", {}, false});
+    CHECK(stageCandidateReplacements(swapInventory, aliases,
+                                     {{"forward", {"key:S"}}, {"back", {"key:W"}}}, changes));
+    CHECK(changes.size() == 3);
+    CHECK(changes.at("s") == "Axis aBaseY Speed=300");
+    CHECK(changes.at("w") == "Axis aBaseY Speed=-300");
+    CHECK(changes.at("i").empty());
+    const auto previousChanges = changes;
+    CHECK(!stageCandidateReplacements(swapInventory, aliases,
+                                      {{"forward", {"key:Z"}}, {"back", {"key:Z"}}}, changes));
+    CHECK(changes == previousChanges);
+    CHECK(!stageCandidateReplacements(swapInventory, aliases, {{"forward", {"key:S"}}}, changes));
+    CHECK(changes == previousChanges);
+    CHECK(stageCandidateReplacements(swapInventory, aliases, {}, changes));
+    CHECK(changes.empty());
     std::map<std::string, std::vector<std::string>> snapshot{{"sentinel", {"key:A"}}};
     CHECK(!candidateBindingSnapshot(classified, {"forward", "back"}, true, snapshot));
     CHECK(snapshot.count("sentinel") == 1);
