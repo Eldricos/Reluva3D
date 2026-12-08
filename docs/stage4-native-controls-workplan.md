@@ -815,3 +815,14 @@ as before; the primitive can restore original bytes without normalization.
 Existing writer regression fixtures cover the forward path. No rollback
 caller yet, and the compare-to-rename race remains. C37 CI 48162919151
 queued at inspection; build and formatting not locally verified.
+
+### Batch C39: guarded local rollback checkpoint
+
+Capture existing target bytes, input runtime overrides and saved sources,
+then retain the acknowledged post-write inventory and byte observation.
+Rollback requires matching target and effective state, restores exact bytes
+and prior runtime state, and retains the checkpoint on failure. Eleven
+synthetic assertions cover exact LF/comment restoration, nested rejection,
+external edit rejection and checkpoint disposal. Local existing files only;
+no crash recovery, no production adapter caller, and no post-write success
+verification yet. C38 CI 48163680099 queued at inspection.

@@ -706,6 +706,13 @@ public:
      */
     bool compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
                                       const std::map<std::string, std::string> &changes);
+    /** Apply one reversible local transaction; a pending transaction must be committed or rolled back. */
+    bool beginInputTransaction(const std::map<std::string, InputEntry> &expected,
+                               const std::map<std::string, std::string> &changes);
+    /** Restore exact previous bytes and runtime state if the acknowledged state still matches. */
+    bool rollbackInputTransaction();
+    /** Discard the pending rollback checkpoint after successful coordination. */
+    void commitInputTransaction() { _inputTransaction.reset(); }
     /** One setting written to the config file `configName` names ("User", "System"). */
     bool saveSetting(const std::string &configName, const std::string &section, const std::string &key,
                      const std::string &value);
@@ -823,6 +830,16 @@ private:
         bool exists = false;
         std::string bytes;
     };
+    struct InputTransaction {
+        std::filesystem::path file;
+        IniObservation before;
+        IniObservation after;
+        std::map<std::string, InputEntry> acknowledged;
+        std::map<std::string, std::string> live;
+        std::map<std::string, std::filesystem::path> sources;
+        bool hadLive = false;
+    };
+    std::optional<InputTransaction> _inputTransaction;
     std::map<std::string, IniObservation> _iniObservations;
     /** Replace exact bytes only while the expected file observation still matches. */
     bool replaceIniBytes(const std::filesystem::path &file, const IniObservation &expected,

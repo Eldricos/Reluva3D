@@ -701,6 +701,49 @@ bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &e
     return writeSettings(file, settings);
 }
 
+bool Vm::beginInputTransaction(const std::map<std::string, InputEntry> &expected,
+                               const std::map<std::string, std::string> &changes) {
+    if (_inputTransaction || changes.empty())
+        return false;
+    InputTransaction checkpoint;
+    checkpoint.file = configFile("User");
+    checkpoint.before = observeIni(checkpoint.file);
+    if (!checkpoint.before.valid || !checkpoint.before.exists)
+        return false;
+    const auto live = _configSet.find("engine.input");
+    checkpoint.hadLive = live != _configSet.end();
+    if (checkpoint.hadLive)
+        checkpoint.live = live->second;
+    checkpoint.sources = _savedInputSources;
+    if (!compareAndWriteInputSettings(expected, changes))
+        return false;
+    checkpoint.after = _iniObservations.at(checkpoint.file.string());
+    checkpoint.acknowledged = expected;
+    for (const auto &[key, value] : changes)
+        checkpoint.acknowledged.at(key).value = value;
+    _inputTransaction = std::move(checkpoint);
+    return true;
+}
+
+bool Vm::rollbackInputTransaction() {
+    if (!_inputTransaction)
+        return false;
+    const auto &checkpoint = *_inputTransaction;
+    std::map<std::string, InputEntry> current;
+    if (configFile("User") != checkpoint.file || !effectiveInputSettings(current) ||
+        current != checkpoint.acknowledged)
+        return false;
+    if (!replaceIniBytes(checkpoint.file, checkpoint.after, checkpoint.before.bytes))
+        return false;
+    if (checkpoint.hadLive)
+        _configSet["engine.input"] = checkpoint.live;
+    else
+        _configSet.erase("engine.input");
+    _savedInputSources = checkpoint.sources;
+    _inputTransaction.reset();
+    return true;
+}
+
 bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings) {
     if (settings.empty())
         return true;
