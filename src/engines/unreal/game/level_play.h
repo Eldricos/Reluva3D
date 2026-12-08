@@ -30,6 +30,14 @@ namespace reluva::unreal {
 std::vector<std::string> expandInputCommands(const std::string &binding,
                                              const std::map<std::string, std::string> &aliases);
 
+/** Return an action ID only for an explicitly allowed standalone command.
+ * Aliases and compound commands are opaque, even if expansion looks simple.
+ * Command and alias lookup keys must be lowercase.
+ */
+std::string standaloneInputAction(const std::string &binding,
+                                  const std::map<std::string, std::string> &aliases,
+                                  const std::map<std::string, std::string> &commands);
+
 /** A level being played (see the top of this file). */
 class LevelPlay {
 public:

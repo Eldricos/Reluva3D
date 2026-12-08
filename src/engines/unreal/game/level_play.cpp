@@ -153,6 +153,23 @@ std::vector<std::string> expandInputCommands(const std::string &binding,
     return commands;
 }
 
+std::string standaloneInputAction(const std::string &binding,
+                                  const std::map<std::string, std::string> &aliases,
+                                  const std::map<std::string, std::string> &commands) {
+    // Do not expand aliases or discard empty compound segments: rewriting
+    // such a binding would lose its original native meaning or spelling.
+    if (binding.find_first_of("|\r\n\t") != std::string::npos)
+        return {};
+    const auto first = binding.find_first_not_of(' ');
+    if (first == std::string::npos)
+        return {};
+    const auto command = fs::toLower(binding.substr(first, binding.find_last_not_of(' ') - first + 1));
+    if (aliases.count(command) || command == "axis" || command.starts_with("axis "))
+        return {};
+    const auto found = commands.find(command);
+    return found == commands.end() ? std::string{} : found->second;
+}
+
 bool LevelPlay::pressKey(const std::string &key, bool down) {
     // "Jump | Axis aUp Speed=+300": the commands between the bars. A name
     // among the aliases (Aliases[n]=(Command="Button bShowObjectives",Alias=ShowObjectives))

@@ -239,6 +239,15 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(expandInputCommands(" nested | | Unknown ", aliases) == expected);
     CHECK(expandInputCommands(" | ", aliases).empty());
     CHECK(expandInputCommands("loop", aliases) == std::vector<std::string>{"loop"});
+    const std::map<std::string, std::string> commands{
+        {"jump", "jump"}, {"move", "forward"}, {"axis abasey speed=300", "forward"}};
+    CHECK(standaloneInputAction(" Jump ", aliases, commands) == "jump");
+    CHECK(standaloneInputAction("Jump |", aliases, commands).empty());
+    CHECK(standaloneInputAction("MOVE", aliases, commands).empty());
+    CHECK(standaloneInputAction("Axis aBaseY Speed=300", aliases, commands).empty());
+    CHECK(standaloneInputAction("Jump 1", aliases, commands).empty());
+    CHECK(standaloneInputAction("Unknown", aliases, commands).empty());
+    CHECK(standaloneInputAction("", aliases, commands).empty());
 
     const std::filesystem::path folder = tmp / "Config";
     std::filesystem::create_directories(folder);

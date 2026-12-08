@@ -512,3 +512,12 @@ Exercise nested case-insensitive aliases, compound axes/buttons, empty segments,
 unknown commands and cyclic aliases. This is parser groundwork only; action
 translation, runtime ownership and safe adapter integration remain open.
 Compilation and formatting pending.
+
+### Batch C7: conservative standalone classification
+
+Add an allowlist-driven classifier separate from runtime alias expansion.
+Reject aliases, compound syntax (including empty segments), axis commands,
+control whitespace and unlisted commands. Test case normalization and opaque
+bindings with synthetic command mappings; no production action mapping is
+asserted without runtime and shipped-data evidence. No capability enabled.
+Compilation and formatting remain pending.
