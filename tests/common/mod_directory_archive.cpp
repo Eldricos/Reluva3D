@@ -61,6 +61,7 @@ void testDirectory(const std::filesystem::path &tmp) {
     std::filesystem::create_directory_symlink(moved, root / "Data", dirError);
     if (!dirError) {
         CHECK(stack.read("data/asset", bytes));
+        CHECK(stack.readRange("data/asset", 0, 1, 1, bytes));
         std::filesystem::remove(root / "Data");
     }
     std::filesystem::rename(moved, root / "Data");
@@ -70,6 +71,7 @@ void testDirectory(const std::filesystem::path &tmp) {
     std::filesystem::create_hard_link(tmp / "outside", root / "Data" / "Asset", replacementError);
     if (!replacementError) {
         CHECK(stack.read("data/asset", bytes));
+        CHECK(stack.readRange("data/asset", 0, 1, 1, bytes));
         CHECK(std::string(bytes.begin(), bytes.end()) == "mod");
         std::filesystem::remove(root / "Data" / "Asset");
     }
@@ -77,9 +79,48 @@ void testDirectory(const std::filesystem::path &tmp) {
     std::filesystem::create_symlink(tmp / "outside", root / "Data" / "Asset", ec);
     if (!ec) {
         CHECK(stack.read("data/asset", bytes));
+        CHECK(stack.readRange("data/asset", 0, 1, 1, bytes));
         ModDirectoryArchive rejected;
         CHECK(rejected.open(root));
     }
+}
+
+void testRanges(const std::filesystem::path &tmp) {
+    const auto root = tmp / "mod";
+    std::filesystem::create_directories(root);
+    std::ofstream(root / "asset") << "0123456789";
+    {
+        std::ofstream large(root / "large", std::ios::binary);
+        large.seekp(1024 * 1024);
+        large << "end";
+    }
+    auto archive = std::make_unique<ModDirectoryArchive>();
+    CHECK(!archive->open(root, 3));
+    ContentStack stack;
+    CHECK(!stack.add({"mod", ContentKind::kCommunityOverlay, std::move(archive), {}}));
+    std::vector<uint8_t> bytes;
+    CHECK(!stack.readRange("ASSET", 4, 3, 3, bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "456");
+    CHECK(!stack.readRange("large", 1024 * 1024, 3, 3, bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "end");
+    const auto before = bytes;
+    CHECK(stack.read("asset", bytes));
+    CHECK(stack.readRange("asset", 0, 4, 4, bytes));
+    CHECK(stack.readRange("asset", 0, 3, 2, bytes));
+    CHECK(stack.readRange("asset", 9, 2, 3, bytes));
+    CHECK(stack.readRange("asset", UINT64_MAX, 1, 3, bytes));
+    CHECK(stack.readRange("asset", 1, UINT64_MAX, UINT64_MAX, bytes));
+    CHECK(stack.readRange("../asset", 0, 1, 3, bytes));
+    CHECK(bytes == before);
+    CHECK(!stack.readRange("asset", 10, 0, 0, bytes) && bytes.empty());
+    CHECK(stack.readRange("asset", 11, 0, 0, bytes));
+    auto unsupported = std::make_unique<DirectoryArchive>();
+    CHECK(!unsupported->open(root));
+    CHECK(!stack.add({"higher", ContentKind::kCommunityOverlay, std::move(unsupported), {}}));
+    CHECK(stack.readRange("asset", 0, 1, 3, bytes) && bytes.empty());
+    CHECK(stack.source("asset") == "higher");
+    CHECK(!stack.read("asset", bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "0123456789");
 }
 
 void testMetadataNamespace(const std::filesystem::path &tmp) {
@@ -110,5 +151,6 @@ void testMetadataNamespace(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("common.unit.mod_directory_archive",
                                         {
                                             {"read-only resources and metadata", testDirectory},
+                                            {"bounded resource ranges", testRanges},
                                             {"reserved manifest and Unicode resources", testMetadataNamespace},
                                         });

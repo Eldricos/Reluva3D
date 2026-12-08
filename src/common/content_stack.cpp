@@ -119,6 +119,22 @@ Error ContentStack::read(std::string_view name, std::vector<uint8_t> &out) const
     return Error::fail(std::string(name) + " not found");
 }
 
+Error ContentStack::readRange(std::string_view name, uint64_t offset, uint64_t length, uint64_t limit,
+                              std::vector<uint8_t> &out) const {
+    if (length > limit || length > UINT64_MAX - offset)
+        return Error::fail("Content range exceeds resource limit or offset range");
+    if (const auto *layer = find(name)) {
+        std::vector<uint8_t> bytes;
+        if (Error e = layer->content.archive->readRange(normalizeArchiveName(name), offset, length, limit, bytes))
+            return e;
+        if (bytes.size() != length)
+            return Error::fail("Incomplete content range");
+        out = std::move(bytes);
+        return Error::success();
+    }
+    return Error::fail(std::string(name) + " not found");
+}
+
 std::vector<std::string> ContentStack::list() const {
     std::vector<std::string> out;
     out.reserve(_visible.size());

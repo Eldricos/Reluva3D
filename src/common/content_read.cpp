@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <new>
+#include <optional>
 
 #if !defined(_WIN32)
 #include <cerrno>
@@ -72,9 +73,20 @@ Error allocateBytes(uint64_t size, uint64_t limit, std::vector<uint8_t> &bytes) 
     return Error::success();
 }
 
-} // namespace
+struct ReadRange {
+    uint64_t offset;
+    uint64_t length;
+};
 
-Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit, std::vector<uint8_t> &out) {
+Error allocateRange(uint64_t size, const std::optional<ReadRange> &range, uint64_t limit,
+                    std::vector<uint8_t> &bytes) {
+    if (range && (range->offset > size || range->length > size - range->offset))
+        return Error::fail("Content read range outside file");
+    return allocateBytes(range ? range->length : size, limit, bytes);
+}
+
+Error readFile(const std::filesystem::path &absolutePath, const std::optional<ReadRange> &range, uint64_t limit,
+               std::vector<uint8_t> &out) {
     if (!absolutePath.is_absolute() || absolutePath.filename().empty())
         return Error::fail("Content file requires an absolute file path");
     for (const auto &part : absolutePath.relative_path())
@@ -119,8 +131,16 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
         (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) || info.nNumberOfLinks != 1)
         return Error::fail("Unsafe or missing content file: " + absolutePath.string());
     const uint64_t size = (static_cast<uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow;
-    if (Error e = allocateBytes(size, limit, bytes))
+    if (Error e = allocateRange(size, range, limit, bytes))
         return e;
+    if (range) {
+        if (range->offset > INT64_MAX)
+            return Error::fail("Content range offset exceeds platform limit");
+        LARGE_INTEGER position{};
+        position.QuadPart = static_cast<LONGLONG>(range->offset);
+        if (!SetFilePointerEx(file.get(), position, nullptr, FILE_BEGIN))
+            return Error::fail("Cannot seek content file");
+    }
     size_t offset = 0;
     while (offset < bytes.size()) {
         const size_t remaining = bytes.size() - offset;
@@ -132,7 +152,7 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
     }
     uint8_t extra = 0;
     DWORD count = 0;
-    if (!ReadFile(file.get(), &extra, 1, &count, nullptr) || count != 0)
+    if (!range && (!ReadFile(file.get(), &extra, 1, &count, nullptr) || count != 0))
         return Error::fail("Content file changed during read");
 #else
     Descriptor directory(::open(absolutePath.root_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW));
@@ -154,29 +174,44 @@ Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit,
     struct stat status {};
     if (::fstat(file.get(), &status) != 0 || !S_ISREG(status.st_mode) || status.st_nlink != 1 || status.st_size < 0)
         return Error::fail("Unsafe content file: " + absolutePath.string());
-    if (Error e = allocateBytes(static_cast<uint64_t>(status.st_size), limit, bytes))
+    if (Error e = allocateRange(static_cast<uint64_t>(status.st_size), range, limit, bytes))
         return e;
     size_t offset = 0;
     while (offset < bytes.size()) {
         const size_t remaining = bytes.size() - offset;
         const size_t chunk = remaining > 65536 ? 65536 : remaining;
-        const auto count = ::read(file.get(), bytes.data() + offset, chunk);
+        const auto count = range ? ::pread(file.get(), bytes.data() + offset, chunk,
+                                           static_cast<off_t>(range->offset + offset))
+                                 : ::read(file.get(), bytes.data() + offset, chunk);
         if (count < 0 && errno == EINTR)
             continue;
         if (count <= 0)
             return Error::fail("Cannot read complete content file");
         offset += static_cast<size_t>(count);
     }
-    uint8_t extra;
-    ssize_t count;
-    do {
-        count = ::read(file.get(), &extra, 1);
-    } while (count < 0 && errno == EINTR);
-    if (count != 0)
-        return Error::fail("Content file changed during read");
+    if (!range) {
+        uint8_t extra;
+        ssize_t count;
+        do {
+            count = ::read(file.get(), &extra, 1);
+        } while (count < 0 && errno == EINTR);
+        if (count != 0)
+            return Error::fail("Content file changed during read");
+    }
 #endif
     out = std::move(bytes);
     return Error::success();
+}
+
+} // namespace
+
+Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit, std::vector<uint8_t> &out) {
+    return readFile(absolutePath, std::nullopt, limit, out);
+}
+
+Error readContentFileRange(const std::filesystem::path &absolutePath, uint64_t offset, uint64_t length,
+                           uint64_t limit, std::vector<uint8_t> &out) {
+    return readFile(absolutePath, ReadRange{offset, length}, limit, out);
 }
 
 } // namespace reluva

@@ -2451,6 +2451,21 @@ Refusal leaves read output unchanged and never falls back to a lower
 layer. Streaming, base/container budgets and runtime write containment
 remain subsequent work. No engine or launcher is changed.
 
+R5.2 first checkpoint: Archive now offers an opt-in exact-range
+read contract. Unsupported readers refuse without allocating the
+whole resource. ContentStack routes ranges to the same winning layer
+as whole reads and publishes only an exact successful result.
+ModDirectoryArchive implements checked range reads using the existing
+no-follow file-opening path, with the smaller of the mounted policy
+and the caller's request budget. Offset and length are checked against
+the opened file size without addition overflow; zero-length ranges
+are permitted at EOF. Each request reopens and validates the file;
+repeated chunks are bounded but do not promise a stable multi-read
+snapshot. ZIP and other format readers still refuse ranges, and
+persistent streaming handles remain subsequent work. Clean GCC C++20
+focused regression testing passes 94 cases, including oversized
+resources, offset overflow, EOF and linked-path refusal.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

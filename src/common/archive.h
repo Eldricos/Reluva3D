@@ -31,6 +31,13 @@ public:
     virtual bool has(std::string_view name) const = 0;
     virtual Error read(std::string_view name, std::vector<uint8_t> &out) const = 0;
     ///@}
+    /** Read an exact range within a caller-supplied byte budget.
+     * Readers without bounded random access refuse rather than buffer the whole file.
+     * Failure preserves out.
+     */
+    virtual Error readRange(std::string_view, uint64_t, uint64_t, uint64_t, std::vector<uint8_t> &) const {
+        return Error::fail("Archive does not support bounded random access");
+    }
     /** Where the files come from, for messages ("baseEF/pak0.pk3"). */
     virtual std::string describe() const = 0;
 };

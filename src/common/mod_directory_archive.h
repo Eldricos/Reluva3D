@@ -21,6 +21,8 @@ public:
     std::vector<std::string> list() const override;
     bool has(std::string_view name) const override;
     Error read(std::string_view name, std::vector<uint8_t> &out) const override;
+    Error readRange(std::string_view name, uint64_t offset, uint64_t length, uint64_t limit,
+                    std::vector<uint8_t> &out) const override;
     std::string describe() const override { return _root.string(); }
 
 private:

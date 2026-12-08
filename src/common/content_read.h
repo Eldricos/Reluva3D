@@ -18,4 +18,10 @@ namespace reluva {
  */
 Error readContentFile(const std::filesystem::path &absolutePath, uint64_t limit, std::vector<uint8_t> &out);
 
+/** Read an exact byte range from a checked file handle without whole-file allocation.
+ * Limit applies to the requested range, not the file size. Failure preserves out.
+ */
+Error readContentFileRange(const std::filesystem::path &absolutePath, uint64_t offset, uint64_t length,
+                           uint64_t limit, std::vector<uint8_t> &out);
+
 } // namespace reluva

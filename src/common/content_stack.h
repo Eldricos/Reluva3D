@@ -76,6 +76,9 @@ public:
     std::string source(std::string_view name) const;
     /** Reads from the winning layer, without falling back after a read error. */
     Error read(std::string_view name, std::vector<uint8_t> &out) const;
+    /** Read a bounded range from the winner only, with no fallback on refusal. */
+    Error readRange(std::string_view name, uint64_t offset, uint64_t length, uint64_t limit,
+                    std::vector<uint8_t> &out) const;
     /** Visible names once each, sorted by normalized name. */
     std::vector<std::string> list() const;
     /** Find a file or implicit directory by normalized path; empty denotes the root.
