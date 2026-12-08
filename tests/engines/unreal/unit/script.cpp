@@ -619,6 +619,21 @@ void testSettings(const std::filesystem::path &tmp) {
     CandidateNativeBindingAdapter incomplete(adapterVm, adapterActions, {}, false);
     CHECK(incomplete.readBindings().empty());
     CHECK(!incomplete.canApplyBindings(adapterBefore, replacement));
+    const auto aliasFolder = folder / "candidate-alias";
+    std::filesystem::create_directories(aliasFolder);
+    std::ofstream(aliasFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=300\nAliases[0]=\n";
+    Vm aliasVm(set);
+    aliasVm.setConfigFolder(aliasFolder);
+    CandidateNativeBindingAdapter aliasAdapter(aliasVm, adapterActions, {}, true);
+    CHECK(aliasAdapter.readBindings() == adapterBefore);
+    CandidateNativeBindingAdapter suppliedAlias(aliasVm, adapterActions, {{"move", "axis abasey speed=300"}}, true);
+    CHECK(suppliedAlias.readBindings().empty());
+    aliasVm.setConfig("Engine.Input", "Aliases[0]", "(Command=\"Jump\",Alias=Move)");
+    CHECK(aliasAdapter.readBindings().empty());
+    CHECK(!aliasAdapter.storageUnchanged());
+    CHECK(!aliasAdapter.canApplyBindings(adapterBefore, replacement));
+    CandidateNativeBindingAdapter opaqueAlias(aliasVm, adapterActions, {}, true);
+    CHECK(opaqueAlias.readBindings().empty());
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));

@@ -888,3 +888,14 @@ commands or persistent template metadata. Eight synthetic assertions cover
 unbind, commit, reassignment and rejection by a newly created adapter
 without an observed template. Restart persistence and alias provenance
 remain open; no production activation or verified build/style.
+
+### Batch C46: conservative alias provenance gate
+
+Recognize only canonical alias indices 0–63. Reject malformed alias keys
+as opaque. Experimental preflight captures exact effective alias entries
+including source provenance and rejects changed entries, supplied alias
+maps and nonempty definitions until lossless alias parsing is established.
+Six synthetic assertions cover empty metadata, supplied maps, live changes
+and nonempty definitions. This deliberately narrows applicability; retail
+alias parsing, restart-safe templates and production activation remain open.
+C45 CI 48169277336 queued at inspection; build/style not verified.

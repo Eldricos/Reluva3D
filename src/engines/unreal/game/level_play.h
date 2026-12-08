@@ -113,6 +113,9 @@ private:
     std::map<std::string, std::string> _aliases;
     bool _complete;
     std::map<std::string, std::string> _templates;
+    std::map<std::string, Vm::InputEntry> _aliasEntries;
+    bool _aliasesObserved = false;
+    bool aliasesUnchanged(const std::map<std::string, Vm::InputEntry> &entries) const;
 };
 
 /** Experimental adapter for explicitly verified candidate coverage, not a production capability. */

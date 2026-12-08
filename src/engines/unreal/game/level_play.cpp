@@ -235,13 +235,41 @@ std::string buttonInputAction(const std::string &binding, const std::map<std::st
     return exactInputAction(binding, aliases, kExpressions);
 }
 
+namespace {
+bool candidateAliasKey(const std::string &key) {
+    if (!key.starts_with("aliases[") || key.back() != ']')
+        return false;
+    const auto index = key.substr(8, key.size() - 9);
+    if (index.empty() || index.size() > 2 || (index.size() > 1 && index.front() == '0'))
+        return false;
+    int number = 0;
+    for (const char digit : index) {
+        if (digit < '0' || digit > '9')
+            return false;
+        number = number * 10 + digit - '0';
+    }
+    return number < 64;
+}
+
+std::map<std::string, Vm::InputEntry> candidateAliasEntries(const std::map<std::string, Vm::InputEntry> &entries) {
+    std::map<std::string, Vm::InputEntry> result;
+    for (const auto &[key, entry] : entries)
+        if (key.starts_with("aliases["))
+            result.emplace(key, entry);
+    return result;
+}
+} // namespace
+
 CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
                                                const std::map<std::string, std::string> &aliases) {
     CandidateInputInventory result;
     for (const auto &[key, entry] : entries) {
         // Alias definitions are metadata, not physical key alternatives.
-        if (key.starts_with("aliases["))
+        if (key.starts_with("aliases[")) {
+            if (!candidateAliasKey(key))
+                result.opaque.insert(key);
             continue;
+        }
         if (entry.value.empty()) {
             result.empty.insert(key);
             continue;
@@ -291,6 +319,15 @@ CandidateBindingPreflight::CandidateBindingPreflight(Vm &vm, std::set<std::strin
     std::map<std::string, Vm::InputEntry> entries;
     if (!_complete || !_vm.effectiveInputSettings(entries))
         return;
+    _aliasEntries = candidateAliasEntries(entries);
+    // Alias parsing is not yet proven lossless. Reject nonempty definitions
+    // rather than trusting a caller-supplied expansion table.
+    _aliasesObserved = _aliases.empty();
+    for (const auto &[key, entry] : _aliasEntries)
+        if (!candidateAliasKey(key) || !entry.value.empty())
+            _aliasesObserved = false;
+    if (!_aliasesObserved)
+        return;
     const auto inventory = classifyInputInventory(entries, _aliases);
     for (const auto &[action, keys] : inventory.actions) {
         if (keys.empty() || !_actions.count(action))
@@ -304,9 +341,13 @@ CandidateBindingPreflight::CandidateBindingPreflight(Vm &vm, std::set<std::strin
     }
 }
 
+bool CandidateBindingPreflight::aliasesUnchanged(const std::map<std::string, Vm::InputEntry> &entries) const {
+    return _aliasesObserved && candidateAliasEntries(entries) == _aliasEntries;
+}
+
 bool CandidateBindingPreflight::read(std::map<std::string, std::vector<std::string>> &out) const {
     std::map<std::string, Vm::InputEntry> entries;
-    return _vm.effectiveInputSettings(entries) &&
+    return _vm.effectiveInputSettings(entries) && aliasesUnchanged(entries) &&
            candidateBindingSnapshot(classifyInputInventory(entries, _aliases), _actions, _complete, out);
 }
 
@@ -317,7 +358,7 @@ bool CandidateBindingPreflight::stage(const std::map<std::string, std::vector<st
     std::map<std::string, Vm::InputEntry> current;
     std::map<std::string, std::vector<std::string>> snapshot;
     std::map<std::string, std::string> staged;
-    if (!_vm.effectiveInputSettings(current) ||
+    if (!_vm.effectiveInputSettings(current) || !aliasesUnchanged(current) ||
         !candidateBindingSnapshot(classifyInputInventory(current, _aliases), _actions, _complete, snapshot) ||
         snapshot != expected || !stageCandidateReplacements(current, _aliases, changes, staged, _templates))
         return false;
