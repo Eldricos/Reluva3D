@@ -1769,15 +1769,30 @@ Error acceptModCompatibilityReview(const EffectiveGameCompatibility &effective, 
     return Error::success();
 }
 
+namespace {
+
+Error reviewFailure(ReviewFailure *failure, ReviewFailureCode code, const std::string &message,
+                    const std::string &localId = {}, const RegisteredFailure &group = {}) {
+    if (failure)
+        *failure = {code, group, localId};
+    return Error::fail(message);
+}
+
+} // namespace
+
 Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
                                    const std::vector<RegisteredModObservation> &observations,
-                                   const std::vector<std::string> &selected, RegisteredGroupReview &out) {
+                                   const std::vector<std::string> &selected, RegisteredGroupReview &out,
+                                   ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
     std::vector<ContentCompatibilityDiagnostic> checked;
     if (Error e = inspectContentCompatibility(effective, {}, checked))
-        return e;
+        return reviewFailure(failure, ReviewFailureCode::kInvalidCompatibility, e.message);
     const auto resolution = resolveRegisteredModGroup(observations, selected, effective.engine, effective.game);
     if (resolution.state == RegisteredResolutionState::kBlocked)
-        return Error::fail(resolution.diagnostic);
+        return reviewFailure(failure, ReviewFailureCode::kRegisteredGroup, resolution.diagnostic,
+                             resolution.failure.localId, resolution.failure);
     RegisteredGroupReview next;
     next.effective = effective;
     next.requestedOrder = selected;
@@ -1788,11 +1803,11 @@ Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
         const auto row = std::find_if(observations.begin(), observations.end(),
                                       [&](const auto &entry) { return entry.record.id == id; });
         if (row == observations.end())
-            return Error::fail("Missing reviewed registered copy");
+            return reviewFailure(failure, ReviewFailureCode::kChangedEvidence, "Missing reviewed registered copy", id);
         next.selectedEvidence.push_back(*row);
         ModCompatibilityReview review;
         if (Error e = prepareModCompatibilityReview(effective, row->observed, review))
-            return e;
+            return reviewFailure(failure, ReviewFailureCode::kInvalidCompatibility, e.message, id);
         next.compatibility.push_back(std::move(review));
     }
     out = std::move(next);
@@ -1803,18 +1818,23 @@ Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
                                   const std::vector<RegisteredModObservation> &observations,
                                   const std::vector<std::string> &selected,
                                   const std::vector<std::string> &acceptedOrder,
-                                  const RegisteredGroupReview &accepted) {
+                                  const RegisteredGroupReview &accepted, ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
     RegisteredGroupReview current;
-    if (Error e = prepareRegisteredGroupReview(effective, observations, selected, current))
+    if (Error e = prepareRegisteredGroupReview(effective, observations, selected, current, failure))
         return e;
-    if (current != accepted || acceptedOrder != current.proposedOrder)
-        return Error::fail("Registered group review evidence or order changed");
+    if (current != accepted)
+        return reviewFailure(failure, ReviewFailureCode::kChangedEvidence, "Registered review evidence changed");
+    if (acceptedOrder != current.proposedOrder)
+        return reviewFailure(failure, ReviewFailureCode::kOrderNotAccepted, "Proposed order not accepted");
     for (const auto &review : current.compatibility)
         if (Error e = acceptModCompatibilityReview(effective, review.mod, review))
-            return e;
+            return reviewFailure(failure, ReviewFailureCode::kHardCompatibility, e.message, review.mod.id);
     for (const auto &version : current.advice.versions)
         if (version.match == ModVersionMatch::kInvalidConstraint)
-            return Error::fail("Invalid reviewed version constraint");
+            return reviewFailure(failure, ReviewFailureCode::kInvalidCompatibility,
+                                 "Invalid reviewed version constraint");
     return Error::success();
 }
 
@@ -1822,14 +1842,18 @@ Error prepareInstalledGroupReview(const OfficialReleaseGraph &graph, const Offic
                                   const OfficialConfigurationProposal &official,
                                   const EffectiveGameCompatibility &effective,
                                   const std::vector<RegisteredModObservation> &observations,
-                                  const std::vector<std::string> &selected, InstalledGroupReview &out) {
+                                  const std::vector<std::string> &selected, InstalledGroupReview &out,
+                                  ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
     if (Error e = recheckOfficialConfiguration(graph, current, official))
-        return e;
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message);
     if (effective.release != official.configuration.release)
-        return Error::fail("Effective game differs from official proposal");
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration,
+                             "Effective game differs from official proposal");
     InstalledGroupReview next;
     next.official = official;
-    if (Error e = prepareRegisteredGroupReview(effective, observations, selected, next.group))
+    if (Error e = prepareRegisteredGroupReview(effective, observations, selected, next.group, failure))
         return e;
     out = std::move(next);
     return Error::success();
@@ -1838,43 +1862,55 @@ Error prepareInstalledGroupReview(const OfficialReleaseGraph &graph, const Offic
 Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                                  const EffectiveGameCompatibility &effective,
                                  const std::vector<RegisteredModObservation> &observations,
-                                 const ContentProfile &profile, const InstalledGroupReview &accepted) {
+                                 const ContentProfile &profile, const InstalledGroupReview &accepted,
+                                 ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
     if (Error e = validateOfficialConfigurationChoice(graph, current, accepted.official, profile))
-        return e;
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message);
     if (effective.release != accepted.official.configuration.release)
-        return Error::fail("Effective game differs from official proposal");
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration,
+                             "Effective game differs from official proposal");
     if (!profile.nativeMod.empty())
-        return Error::fail("Native selection requires independent authorization");
+        return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
+                             "Native selection requires independent authorization", profile.nativeMod);
     for (const auto &mod : accepted.group.catalog)
         if (mod.kind == ContentKind::kNativeMod)
-            return Error::fail("Native alternatives require independent authorization");
+            return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
+                                 "Native alternatives require independent authorization", mod.id);
     return acceptRegisteredGroupReview(effective, observations, accepted.group.requestedOrder, profile.enabledMods,
-                                       accepted.group);
+                                       accepted.group, failure);
 }
 
 Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                                        const OfficialConfigurationProposal &official,
                                        const EffectiveGameCompatibility &effective,
                                        const std::vector<RegisteredModObservation> &observations,
-                                       const ContentProfile &profile, InstalledNativeCandidates &out) {
+                                       const ContentProfile &profile, InstalledNativeCandidates &out,
+                                       ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
     if (Error e = validateOfficialConfigurationChoice(graph, current, official, profile))
-        return e;
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message);
     if (effective.release != official.configuration.release)
-        return Error::fail("Effective game differs from official proposal");
+        return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration,
+                             "Effective game differs from official proposal");
     std::map<std::string, const RegisteredModObservation *> byId;
     for (const auto &row : observations)
         if (!byId.emplace(row.record.id, &row).second)
-            return Error::fail("Duplicate registered observation");
+            return reviewFailure(failure, ReviewFailureCode::kInvalidInventory,
+                                 "Duplicate registered observation", row.record.id);
     std::vector<std::string> natives;
     for (const auto &id : profile.enabledMods) {
         const auto it = byId.find(id);
         if (it == byId.end())
-            return Error::fail("Missing enabled registered observation: " + id);
+            return reviewFailure(failure, ReviewFailureCode::kInvalidInventory,
+                                 "Missing enabled registered observation: " + id, id);
         if (it->second->observed.kind == ContentKind::kNativeMod)
             natives.push_back(id);
     }
     if (natives.size() > 256 || (natives.size() + 1) * profile.enabledMods.size() > 100000)
-        return Error::fail("Native candidate review budget exceeded");
+        return reviewFailure(failure, ReviewFailureCode::kBudget, "Native candidate review budget exceeded");
     InstalledNativeCandidates next;
     const auto evaluate = [&](const std::string &native) {
         std::vector<std::string> selected;
@@ -1882,14 +1918,18 @@ Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const 
             if (byId.at(id)->observed.kind != ContentKind::kNativeMod || id == native)
                 selected.push_back(id);
         InstalledGroupReview review;
+        ReviewFailure candidateFailure;
         if (Error e =
-                prepareInstalledGroupReview(graph, current, official, effective, observations, selected, review)) {
+                prepareInstalledGroupReview(graph, current, official, effective, observations, selected, review,
+                                            &candidateFailure)) {
             next.failures.emplace(native, e.message);
+            next.failureEvidence.emplace(native, candidateFailure);
             return;
         }
         if (Error e = acceptRegisteredGroupReview(effective, observations, selected, review.group.proposedOrder,
-                                                  review.group)) {
+                                                  review.group, &candidateFailure)) {
             next.failures.emplace(native, e.message);
+            next.failureEvidence.emplace(native, candidateFailure);
             return;
         }
         next.reviews.emplace(native, std::move(review));

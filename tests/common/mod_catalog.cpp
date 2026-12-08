@@ -261,10 +261,13 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     RegisteredGroupReview review;
     CHECK(!prepareRegisteredGroupReview(effective, rows, {patchId, copyId}, review));
     CHECK(!acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {copyId, patchId}, review));
-    CHECK(acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {patchId, copyId}, review));
+    ReviewFailure failure;
+    CHECK(acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {patchId, copyId}, review, &failure));
+    CHECK(failure.code == ReviewFailureCode::kOrderNotAccepted);
     auto altered = review;
     altered.advice.versions.clear();
-    CHECK(acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {copyId, patchId}, altered));
+    CHECK(acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {copyId, patchId}, altered, &failure));
+    CHECK(failure.code == ReviewFailureCode::kChangedEvidence);
     auto changedRows = rows;
     for (auto &row : changedRows)
         if (row.record.id == copyId)
@@ -290,6 +293,11 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
             row.observed.kind = ContentKind::kNativeMod;
     CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, nativeRows, profile, candidates));
     CHECK(candidates.failures.count("") == 1);
+    CHECK(candidates.failureEvidence.count("") == 1);
+    if (candidates.failureEvidence.count("")) {
+        CHECK(candidates.failureEvidence.at("").code == ReviewFailureCode::kRegisteredGroup);
+        CHECK(candidates.failureEvidence.at("").group.code == RegisteredFailureCode::kMissingRequiredPackage);
+    }
     CHECK(candidates.reviews.count(copyId) == 1);
     CHECK(candidates.reviews.count("") == 0);
     auto nativeProfile = profile;
@@ -407,7 +415,8 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     const auto frozen = launch.mountedMods();
     auto stale = evidence;
     stale.installationToken = "changed";
-    CHECK(acceptInstalledGroupReview(graph, stale, effective, rows, profile, installed));
+    CHECK(acceptInstalledGroupReview(graph, stale, effective, rows, profile, installed, &failure));
+    CHECK(failure.code == ReviewFailureCode::kOfficialConfiguration);
     CHECK(resolveInstalledContent(graph, stale, effective, rows, profile, installed, launch));
     CHECK(launch.mountedMods() == frozen);
     profile.enabledMods = {patchId, copyId};

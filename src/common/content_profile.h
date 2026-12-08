@@ -451,9 +451,31 @@ struct RegisteredGroupReview {
     bool operator==(const RegisteredGroupReview &) const = default;
 };
 
+/** Reasons for refusal of an installed or registered review. */
+enum class ReviewFailureCode {
+    kNone,
+    kInvalidCompatibility,
+    kRegisteredGroup,
+    kChangedEvidence,
+    kOrderNotAccepted,
+    kHardCompatibility,
+    kOfficialConfiguration,
+    kNativeAuthorization,
+    kInvalidInventory,
+    kBudget
+};
+
+/** Structured review failure, separate from the human-readable Error. */
+struct ReviewFailure {
+    ReviewFailureCode code = ReviewFailureCode::kNone;
+    RegisteredFailure group;
+    std::string localId;
+};
+
 Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
                                    const std::vector<RegisteredModObservation> &observations,
-                                   const std::vector<std::string> &selected, RegisteredGroupReview &out);
+                                   const std::vector<std::string> &selected, RegisteredGroupReview &out,
+                                   ReviewFailure *failure = nullptr);
 
 /** Recompute exact group evidence and require explicit acceptance of proposed order.
  * Hard failures cannot be accepted. Does not authorize mounting.
@@ -461,7 +483,8 @@ Error prepareRegisteredGroupReview(const EffectiveGameCompatibility &effective,
 Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
                                   const std::vector<RegisteredModObservation> &observations,
                                   const std::vector<std::string> &selected,
-                                  const std::vector<std::string> &acceptedOrder, const RegisteredGroupReview &accepted);
+                                  const std::vector<std::string> &acceptedOrder, const RegisteredGroupReview &accepted,
+                                  ReviewFailure *failure = nullptr);
 
 /** Bind a group review to the exact official installation proposal. */
 struct InstalledGroupReview {
@@ -473,12 +496,14 @@ Error prepareInstalledGroupReview(const OfficialReleaseGraph &graph, const Offic
                                   const OfficialConfigurationProposal &official,
                                   const EffectiveGameCompatibility &effective,
                                   const std::vector<RegisteredModObservation> &observations,
-                                  const std::vector<std::string> &selected, InstalledGroupReview &out);
+                                  const std::vector<std::string> &selected, InstalledGroupReview &out,
+                                  ReviewFailure *failure = nullptr);
 
 Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                                  const EffectiveGameCompatibility &effective,
                                  const std::vector<RegisteredModObservation> &observations,
-                                 const ContentProfile &profile, const InstalledGroupReview &accepted);
+                                 const ContentProfile &profile, const InstalledGroupReview &accepted,
+                                 ReviewFailure *failure = nullptr);
 
 /** Independent candidate reviews; empty key represents the base game.
  * Descriptive only: each successful review still requires explicit acceptance.
@@ -486,13 +511,15 @@ Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const Offici
 struct InstalledNativeCandidates {
     std::map<std::string, InstalledGroupReview> reviews;
     std::map<std::string, std::string> failures;
+    std::map<std::string, ReviewFailure> failureEvidence;
 };
 
 Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                                        const OfficialConfigurationProposal &official,
                                        const EffectiveGameCompatibility &effective,
                                        const std::vector<RegisteredModObservation> &observations,
-                                       const ContentProfile &profile, InstalledNativeCandidates &out);
+                                       const ContentProfile &profile, InstalledNativeCandidates &out,
+                                       ReviewFailure *failure = nullptr);
 
 /** A resolved snapshot. Only the resolver can populate its content choices. */
 class ContentLaunchPlan {

@@ -3232,3 +3232,20 @@ failure evidence on success. The seven focused Linux suites now pass
 pass; normal CI and Clang checks remain pending. Extend the structured
 evidence through installed review and native authorization, then finalize
 warning lifetime and scope; do not interpret this batch as R3 acceptance.
+
+### R3.5.3 installed and candidate review diagnostics
+
+Group review and acceptance now return optional structured failure
+evidence, distinguishing changed review evidence, unaccepted order,
+hard compatibility, invalid compatibility and package resolution
+failures. Installed review identifies official configuration refusal
+and native selection requiring independent authorization. Native
+candidate preparation retains per-candidate structured failures beside
+its existing log messages. No failed review publishes a partial
+configuration. Tests cover changed evidence, wrong accepted order,
+stale official evidence and a native-dependent blocked base candidate.
+
+All 85 focused Linux RMS cases passed; documentation, license,
+comment and whitespace checks passed. Full CI and Clang checks remain
+pending. Next: propagate typed failures into frozen launch selection
+and finalize explicit session warning acceptance and identity scope.
