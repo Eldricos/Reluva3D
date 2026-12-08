@@ -3330,3 +3330,10 @@ checks were skipped under existing dispositions. Refresh the existing
 branch-scoped formatter for all four reported files, verify the
 layout-only diff and require normal CI on the formatted head.
 No runtime behavior or owner acceptance changes in this checkpoint.
+
+Formatter run 47991849081 succeeded and published 6ab6ab4; inspection
+confirmed layout-only edits to the four reported files. Normal CI
+47991849091 checks the preceding unformatted commit and repeats the
+same formatting failure; its clang-tidy, other style checks, docs and
+standalone engines passed. Require a fresh normal CI run on the
+corrected tree before closing verification.
