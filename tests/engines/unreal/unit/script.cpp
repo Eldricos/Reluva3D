@@ -234,6 +234,17 @@ void testVm() {
 // its section, at the section's end, or in a section of their own, the
 // rest of the file kept; and read back before the game's own.
 void testHeldKeys() {
+    NativeButtonOwners buttons;
+    CHECK(!buttons.update("fire", "a", false));
+    CHECK(buttons.update("fire", "a", true));
+    CHECK(buttons.update("fire", "a", true));
+    CHECK(buttons.update("fire", "b", true));
+    CHECK(buttons.update("jump", "a", true));
+    CHECK(buttons.update("fire", "c", false));
+    CHECK(buttons.update("fire", "a", false));
+    CHECK(!buttons.update("fire", "b", false));
+    CHECK(!buttons.update("jump", "a", false));
+
     HeldKeyOwners owners;
     CHECK(!owners.update(1, false));
     CHECK(owners.update(1, true));

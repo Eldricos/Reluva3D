@@ -213,9 +213,11 @@ bool LevelPlay::pressKey(const std::string &key, bool down) {
             continue;
         any = true;
         if (fs::toLower(verb) == "button") {
+            const auto button = rest.substr(0, rest.find(' '));
+            const bool held = _buttonOwners.update(fs::toLower(button), physical, down);
             if (_player && !_player->deleted)
-                if (Value *v = _player->find(*_vm, rest.substr(0, rest.find(' '))))
-                    v->i = down ? 1 : 0;
+                if (Value *v = _player->find(*_vm, button))
+                    v->i = held ? 1 : 0;
             continue;
         }
         if (!down || !_player || _player->deleted)

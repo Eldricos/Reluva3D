@@ -546,3 +546,12 @@ at gameplay input reset, and pair digit/Escape releases with existing presses.
 Button ownership across different native keys and menu mouse transitions
 still require review. No new native action mapping or sync capability.
 C9 CI 47999516796 queued at inspection; tests and formatting pending.
+
+### Batch C11: native script button ownership
+
+Track normalized native button names and physical key owners separately.
+Use the remaining owner state for script Button writes on press and release.
+Test overlapping owners, repeated commands, unrelated releases and independent
+buttons. Existing press snapshots supply release ownership. Menu transitions,
+player replacement and gameplay action translation still need review; no
+synchronization capability enabled. Compilation and formatting pending.

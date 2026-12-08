@@ -16,6 +16,7 @@
 
 #include <array>
 #include <map>
+#include <set>
 #include <memory>
 #include <utility>
 #include <string>
@@ -37,6 +38,29 @@ std::vector<std::string> expandInputCommands(const std::string &binding,
 std::string standaloneInputAction(const std::string &binding,
                                   const std::map<std::string, std::string> &aliases,
                                   const std::map<std::string, std::string> &commands);
+
+/** Track native script button ownership independently of binding edits. */
+class NativeButtonOwners {
+public:
+    /** Update a normalized button/key pair and return the remaining held state. */
+    bool update(const std::string &button, const std::string &key, bool down) {
+        if (down) {
+            _owners[button].insert(key);
+            return true;
+        }
+        const auto found = _owners.find(button);
+        if (found == _owners.end())
+            return false;
+        found->second.erase(key);
+        if (!found->second.empty())
+            return true;
+        _owners.erase(found);
+        return false;
+    }
+
+private:
+    std::map<std::string, std::set<std::string>> _owners;
+};
 
 /** A level being played (see the top of this file). */
 class LevelPlay {
@@ -386,6 +410,7 @@ public:
 private:
     ObjectRef refOf(const Value *v) const;
     std::string inputSetting(const std::string &key) const;
+    NativeButtonOwners _buttonOwners;
     std::map<std::string, std::vector<std::string>> _pressedCommands;
     std::map<std::string, std::string> _aliases; // the input aliases, by name (lower case)
     // Where each property look() reads is in a class's values, found
