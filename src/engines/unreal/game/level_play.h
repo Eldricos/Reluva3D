@@ -73,6 +73,8 @@ public:
      * functions it names, the buttons it holds. False if it's bound to none.
      */
     bool pressKey(const std::string &key, bool down = true);
+    /** Release native commands held by the current input context. */
+    void releaseNativeKeys();
     /**
      * A key going down or up as the engine first hands it on: to the
      * console's KeyEvent (`inputKey` an EInputKey: 13 Enter, 27 Escape, 37
@@ -384,6 +386,7 @@ public:
 private:
     ObjectRef refOf(const Value *v) const;
     std::string inputSetting(const std::string &key) const;
+    std::map<std::string, std::vector<std::string>> _pressedCommands;
     std::map<std::string, std::string> _aliases; // the input aliases, by name (lower case)
     // Where each property look() reads is in a class's values, found
     // once per class (looking properties up by name for every actor every

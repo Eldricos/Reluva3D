@@ -1173,8 +1173,10 @@ void LevelView::releaseGameplayInput(bool preserveHeld) {
     clearHeldKeys();
     _mouseDx = _mouseDy = 0;
     _dragging = false;
-    if (_play)
+    if (_play) {
+        _play->releaseNativeKeys();
         _play->controls() = {};
+    }
 }
 
 void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
@@ -1305,8 +1307,14 @@ void LevelView::handleEvent(const Event &ev) {
         }
     };
     if (ev.type == EventType::kKeyUp) {
-        if (_play && !_freeCam && ev.key >= key::kF1 && ev.key < key::kF1 + 12)
-            _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1), false);
+        if (_play && !_freeCam) {
+            if (ev.key >= key::kF1 && ev.key < key::kF1 + 12)
+                _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1), false);
+            else if (ev.key >= '0' && ev.key <= '9')
+                _play->pressKey(std::string(1, char(ev.key)), false);
+            else if (ev.key == key::kEscape)
+                _play->pressKey("Escape", false);
+        }
         hold(ev.key, false);
     } else if (ev.type == EventType::kKeyDown) {
         if (_play && !ev.repeat && ev.key == 'v' && viewerKeys()) { // the camera let loose, or back to the game's

@@ -537,3 +537,12 @@ Extract the per-action physical owner set into HeldKeyOwners, used directly
 by LevelView. Test repeated presses, overlapping alternatives, unrelated
 releases, last release and reset/rearm. No change to dispatch semantics.
 Compilation and formatting pending; no retail runtime validation.
+
+### Batch C10: native command press/release pairing
+
+Snapshot expanded native commands on press and use that snapshot on release.
+Ignore duplicate presses and unmatched releases; release outstanding commands
+at gameplay input reset, and pair digit/Escape releases with existing presses.
+Button ownership across different native keys and menu mouse transitions
+still require review. No new native action mapping or sync capability.
+C9 CI 47999516796 queued at inspection; tests and formatting pending.

@@ -190,7 +190,20 @@ bool LevelPlay::pressKey(const std::string &key, bool down) {
             if (cEnd != std::string::npos)
                 _aliases[fs::toLower(alias)] = a.substr(c + 9, cEnd - c - 9);
         }
-    const auto commands = expandInputCommands(inputSetting(key), _aliases);
+    const auto physical = fs::toLower(key);
+    std::vector<std::string> commands;
+    if (down) {
+        if (_pressedCommands.count(physical))
+            return true;
+        commands = expandInputCommands(inputSetting(key), _aliases);
+        _pressedCommands.emplace(physical, commands);
+    } else {
+        const auto pressed = _pressedCommands.find(physical);
+        if (pressed == _pressedCommands.end())
+            return false;
+        commands = std::move(pressed->second);
+        _pressedCommands.erase(pressed);
+    }
     bool any = false;
     for (const std::string &command : commands) {
         const size_t space = command.find(' ');
@@ -234,6 +247,13 @@ bool LevelPlay::pressKey(const std::string &key, bool down) {
         _vm->invoke(f, _player, args);
     }
     return any;
+}
+
+void LevelPlay::releaseNativeKeys() {
+    while (!_pressedCommands.empty()) {
+        const auto key = _pressedCommands.begin()->first;
+        pressKey(key, false);
+    }
 }
 
 bool LevelPlay::consoleKey(int inputKey, bool down) {
