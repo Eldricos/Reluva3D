@@ -4,8 +4,8 @@
 
 The US English retail release of Star Trek: Away Team (Reflexive
 Entertainment / Activision, 2001), played from the player's own install:
-the front end (main menu, roster, team selection, briefing and
-debriefing, the computer database, options, key setup, load and save),
+the front end (main menu, team selection, briefing and debriefing,
+options, key setup, load and save),
 all 18 missions with their scripts, AI, dialogue, voice and music, and
 the two-player cooperative LAN game. Rebuilt in C++ from the game's data
 and from reading `Star Trek.exe`; the original program isn't run.
@@ -55,41 +55,43 @@ Each phase ends with something that runs and is committed.
    plays its opening movies (Activision, Paramount, Reflexive, then
    `Intro.bik`), then the main menu's screen with its movies and the
    startup song, without the menu.
-6. **Front end** (under way, [systems/menus.md](systems/menus.md): the
-   main menu's buttons, the credits, the difficulty window and the
-   confirm dialog, the settings; the briefing,
-   [systems/briefing.md](systems/briefing.md); the team selection,
-   [systems/team-selection.md](systems/team-selection.md)): `Interface/Screens` (310 files: buttons, layouts,
-   hover and press sounds) and the menu definitions in `Rules.txt`
-   (`CStarTrekMainMenu`, `CAnimatedMenuInfo`...). Main menu over
-   `Main Screen Background.bik`, then each screen, matched against
-   recordings. Game area 640x480 (`Screen Pos=75,0`,
-   `Screen Size=565,423` in `Rules.txt`).
-7. **Maps** (under way, [systems/maps.md](systems/maps.md): a map's
-   ground, polygons and models drawn and scrolled, the interface around
-   it, the team walking by the waypoints, the triggers, the enemies,
-   fighting, noise; the objectives and a mission's end,
-   [systems/objectives.md](systems/objectives.md); items,
-   [systems/items.md](systems/items.md)): a `.zax` level drawn (layers, placed models, textures,
-   water warp effects, minimap), scrolled with the camera bounds, with
-   its `.way` file (binary, 33 of them, likely the walk grid and
-   waypoints) worked out for movement. First target: Mission 01, Klingon
-   Outpost, walkable with one officer.
-8. **Rules**: the team (attributes Speed, Stealth, Stamina; ranks,
-   fields), orders and pathfinding, stealth and noise (crouch, walk, run
-   modifiers are in `Rules.txt`), line of sight, combat and damage
-   types, inventory and items, the enemy AI, and the missions' triggers
-   and actions (`CCameraScript`, `CInfoDialogAction`,
-   `CMultipleActionsAction`...; the executable holds some 600 class
-   names). Read from the executable, checked
-   against recordings and against the original running.
-9. **Saves**: the original's save files read and written, so saves move
-   between Reluva and the original. The game writes ZIP archives of its
-   own, signed as `DATA.dat` is: likely its saves
-   ([formats/data-dat.md](formats/data-dat.md#behaviour)).
-10. **Multiplayer**: the two-player LAN co-op game. The original uses
-    DirectPlay (TCP/IP or IPX, LAN only); Reluva's uses its own
-    network code (`src/common/net.h`), between copies of Reluva.
+6. **Front end** (done, [systems/menus.md](systems/menus.md),
+   [systems/briefing.md](systems/briefing.md),
+   [systems/team-selection.md](systems/team-selection.md)): the main
+   menu over `Main Screen Background.bik`, the credits, the difficulty
+   window, the confirm dialog, the settings, sound and keyboard screens,
+   the briefing, the team selection, the debriefing, and the load and
+   save screens, from `Interface/Screens` and the menu definitions in
+   `Rules.txt`, matched against a recording of the original.
+7. **Maps** (done, [systems/maps.md](systems/maps.md),
+   [systems/objectives.md](systems/objectives.md),
+   [systems/items.md](systems/items.md),
+   [systems/particles.md](systems/particles.md)): a `.zax` level drawn
+   (layers, placed models, textures, water warp effects, ground blending,
+   the minimap, particles), scrolled and zoomed within the camera's
+   bounds, the interface around it, the team walking by the `.way`
+   waypoints, a mission's other maps, its objectives and its end.
+8. **Rules** (done, the same pages): the team's attributes, orders and
+   paths, stealth and noise, sight, fighting and damage, items and
+   gadgets, the enemies' AI, and the missions' triggers, actions, camera
+   scripts, dialogue and voices, read from the executable. All 18
+   missions play through on the game's data, and each was compared with
+   a recording of the original, the differences fixed
+   ([research/walkthrough-recording.md](research/walkthrough-recording.md)).
+9. **Saves** (done in part, [systems/menus.md](systems/menus.md#the-originals-saves)):
+   Reluva's own saves, with the game's written beside each; the
+   original's saves read (a game's comes back in part) and written. What
+   isn't yet as the original is in
+   [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original),
+   and what's inferred in [UNCONFIRMED.md](UNCONFIRMED.md).
+10. **Multiplayer** (done, [systems/network.md](systems/network.md)):
+    the two-player cooperative game, its screens and lobby, and a mission
+    played with the host running it, over Reluva's own network code
+    (`src/common/net.h`) between copies of Reluva, not the original's
+    DirectPlay.
+
+What's left is in [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) and
+[UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Decisions
 
