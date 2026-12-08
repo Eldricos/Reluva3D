@@ -181,6 +181,50 @@ ContentCopyResult ContentCopyIndex::copy(const ContentStack &stack, const Conten
         return refuse(std::move(e));
     if (bytes.size() != size || !matches(stack, scope) || stack.source(key) != origin)
         return refuse(Error::fail("Writable copy source changed"));
+    return publish(stack, scope, key, origin, paths, temporaryVanilla, sources, bytes, limit, out);
+}
+
+ContentCopyResult ContentCopyIndex::create(const ContentStack &stack, const ContentCopyScope &scope,
+                                           std::string_view name, const ContentStorageRoots &roots,
+                                           std::string_view compatibility, bool temporaryVanilla,
+                                           const std::vector<ProtectedContentRoot> &sources,
+                                           std::span<const uint8_t> bytes, uint64_t limit, ContentCopyRecord &out) {
+    const auto refuse = [](Error error) { return ContentCopyResult{ContentCopyState::kRefused, std::move(error), {}}; };
+    if (!matches(stack, scope) || !validContentName(name) || isContentStageName(name) ||
+        isContentManifestName(normalizeArchiveName(name)) || (temporaryVanilla && !scope.profileId.empty()) ||
+        bytes.size() > limit)
+        return refuse(Error::fail("Invalid virtual create request"));
+    const auto key = normalizeArchiveName(name);
+    const auto visible = visibleEntries(stack);
+    if (_records.count(key) || visible.count(key))
+        return refuse(Error::fail("Virtual create name already exists"));
+    const auto prefix = key + "/";
+    const auto descendant = visible.lower_bound(prefix);
+    if (descendant != visible.end() && descendant->first.starts_with(prefix))
+        return refuse(Error::fail("Virtual create would replace a directory"));
+    for (auto slash = key.find('/'); slash != std::string::npos; slash = key.find('/', slash + 1))
+        if (visible.count(key.substr(0, slash)))
+            return refuse(Error::fail("Virtual create parent is a file"));
+    ContentWritablePaths paths;
+    if (Error e = contentWritablePaths(roots, scope.targetId, scope.profileId, compatibility, scope.sessionId,
+                                       temporaryVanilla, paths))
+        return refuse(std::move(e));
+    return publish(stack, scope, key, {}, paths, temporaryVanilla, sources, bytes, limit, out);
+}
+
+ContentCopyResult ContentCopyIndex::publish(const ContentStack &stack, const ContentCopyScope &scope,
+                                            const std::string &key, const std::string &origin,
+                                            const ContentWritablePaths &paths, bool temporaryVanilla,
+                                            const std::vector<ProtectedContentRoot> &sources,
+                                            std::span<const uint8_t> bytes, uint64_t limit, ContentCopyRecord &out) {
+    const auto refuse = [](Error error) { return ContentCopyResult{ContentCopyState::kRefused, std::move(error), {}}; };
+    for (const auto &[existingName, existing] : _records)
+        if (existing.published && existing.storageRoot != paths.redirected)
+            return refuse(Error::fail("Writable copy storage root changed"));
+    if (sources.empty())
+        return refuse(Error::fail("Missing protected content inventory"));
+    if (Error e = validateContentWritablePaths(paths, temporaryVanilla, sources))
+        return refuse(std::move(e));
     std::string id;
     if (Error e = newContentIdentity(id))
         return refuse(std::move(e));
@@ -202,12 +246,13 @@ ContentCopyResult ContentCopyIndex::copy(const ContentStack &stack, const Conten
     if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kRedirected, storageName,
                                           sources, limit, verified))
         return unpublished(std::move(e));
-    if (verified != bytes || !matches(stack, scope) || stack.source(key) != origin)
+    if (!std::equal(verified.begin(), verified.end(), bytes.begin(), bytes.end()) || !matches(stack, scope) || stack.source(key) != origin)
         return unpublished(Error::fail("Writable copy verification failed"));
     auto view = std::make_shared<const int>(0);
     ContentCopyRecord next{key, origin, id, true, paths.redirected};
     _records.emplace(key, next);
-    _originalBytes.emplace(key, std::move(bytes));
+    if (!origin.empty())
+        _originalBytes.emplace(key, std::vector<uint8_t>(bytes.begin(), bytes.end()));
     _viewGeneration = std::move(view);
     out = std::move(next);
     return {ContentCopyState::kPublished, Error::success(), {}};
@@ -225,36 +270,75 @@ Error ContentCopyIndex::lookup(const ContentStack &stack, const ContentCopyScope
     return Error::success();
 }
 
+std::map<std::string, ContentOverlayEntry> ContentCopyIndex::visibleEntries(const ContentStack &stack) const {
+    std::map<std::string, ContentOverlayEntry> visible;
+    for (const auto &[key, index] : stack._visible) {
+        if (isContentStageName(key))
+            continue;
+        const auto &origin = stack._layers[index].content.id;
+        const auto it = _records.find(key);
+        const bool redirected = it != _records.end() && it->second.published && it->second.origin == origin;
+        visible.emplace(key, ContentOverlayEntry{{key, false, origin}, redirected});
+    }
+    for (const auto &[key, record] : _records)
+        if (record.published && record.origin.empty())
+            visible.emplace(key, ContentOverlayEntry{{key, false, {}}, true});
+    return visible;
+}
+
 Error ContentCopyIndex::attributes(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
                                    ContentOverlayEntry &out) const {
-    if (!matches(stack, scope) || isContentStageName(name))
+    if (!matches(stack, scope) || (!name.empty() && !validContentName(name)) || isContentStageName(name))
         return Error::fail("Invalid or stale writable overlay view");
-    ContentOverlayEntry next;
-    if (Error e = stack.attributes(name, next.entry))
-        return e;
-    const auto it = _records.find(next.entry.name);
-    next.redirected =
-        !next.entry.directory && it != _records.end() && it->second.published && it->second.origin == next.entry.source;
-    out = std::move(next);
-    return Error::success();
+    const auto key = normalizeArchiveName(name);
+    const auto record = _records.find(key);
+    if (record != _records.end() && record->second.published && record->second.origin.empty()) {
+        out = {{key, false, {}}, true};
+        return Error::success();
+    }
+    ContentEntry original;
+    if (!stack.attributes(key, original) && !original.directory) {
+        out = {original, record != _records.end() && record->second.published &&
+                             record->second.origin == original.source};
+        return Error::success();
+    }
+    const auto prefix = key.empty() ? key : key + "/";
+    bool directory = key.empty();
+    for (auto it = stack._visible.lower_bound(prefix); !directory && it != stack._visible.end() &&
+         it->first.starts_with(prefix); ++it)
+        directory = !isContentStageName(it->first);
+    for (auto it = _records.lower_bound(prefix); !directory && it != _records.end() &&
+         it->first.starts_with(prefix); ++it)
+        directory = it->second.published && it->second.origin.empty();
+    if (directory) {
+        out = {{key, true, {}}, false};
+        return Error::success();
+    }
+    return Error::fail("Virtual overlay path not found");
 }
 
 Error ContentCopyIndex::listDirectory(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
                                       std::vector<ContentOverlayEntry> &out) const {
-    if (!matches(stack, scope) || isContentStageName(name))
-        return Error::fail("Invalid or stale writable overlay view");
-    std::vector<ContentEntry> children;
-    if (Error e = stack.listDirectory(name, children))
+    ContentOverlayEntry directory;
+    if (Error e = attributes(stack, scope, name, directory))
         return e;
-    std::vector<ContentOverlayEntry> next;
-    for (const auto &child : children) {
-        if (isContentStageName(child.name))
-            continue;
-        ContentOverlayEntry entry;
-        if (Error e = attributes(stack, scope, child.name, entry))
-            return e;
-        next.push_back(std::move(entry));
+    if (!directory.entry.directory)
+        return Error::fail("Virtual overlay path is not a directory");
+    const auto prefix = directory.entry.name.empty() ? directory.entry.name : directory.entry.name + "/";
+    const auto visible = visibleEntries(stack);
+    std::map<std::string, ContentOverlayEntry> children;
+    for (auto it = visible.lower_bound(prefix); it != visible.end() && it->first.starts_with(prefix); ++it) {
+        const auto slash = it->first.find('/', prefix.size());
+        if (slash == std::string::npos)
+            children.emplace(it->first, it->second);
+        else {
+            const auto child = it->first.substr(0, slash);
+            children.emplace(child, ContentOverlayEntry{{child, true, {}}, false});
+        }
     }
+    std::vector<ContentOverlayEntry> next;
+    for (auto &[key, entry] : children)
+        next.push_back(std::move(entry));
     out = std::move(next);
     return Error::success();
 }
@@ -365,6 +449,8 @@ ContentCreateResult ContentCopyIndex::checkpoint(const ContentStack &stack, cons
     for (const auto &[key, record] : _records) {
         if (!record.published)
             continue;
+        if (record.origin.empty())
+            return refuse(Error::fail("Virtual creates require mutation checkpoint support"));
         const auto *layer = stack.find(key);
         const auto original = _originalBytes.find(key);
         if (!layer || layer->content.id != record.origin || original == _originalBytes.end() ||

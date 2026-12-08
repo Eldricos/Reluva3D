@@ -28,7 +28,7 @@ struct ContentCopyRecord {
     bool operator==(const ContentCopyRecord &) const = default;
 };
 
-/** Logical entry in the merged view; source remains the original layer ID. */
+/** Logical merged entry; source is the original layer ID or empty for a new file. */
 struct ContentOverlayEntry {
     ContentEntry entry;
     bool redirected = false;
@@ -70,6 +70,14 @@ public:
     ContentCopyResult copy(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
                            const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
                            const std::vector<ProtectedContentRoot> &sources, uint64_t limit, ContentCopyRecord &out);
+    /** Exclusively create a new logical file; implicit parents are allowed.
+     * No immutable file/directory may be replaced. New files are session-only
+     * until the mutation checkpoint format is defined.
+     */
+    ContentCopyResult create(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                             const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
+                             const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
+                             uint64_t limit, ContentCopyRecord &out);
     /** Query a record only within its original authorized view and scope. */
     Error lookup(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
                  ContentCopyRecord &out) const;
@@ -106,6 +114,11 @@ public:
                   std::string_view checkpointId, uint64_t limit);
 
 private:
+    ContentCopyResult publish(const ContentStack &stack, const ContentCopyScope &scope, const std::string &key,
+                              const std::string &origin, const ContentWritablePaths &paths, bool temporaryVanilla,
+                              const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
+                              uint64_t limit, ContentCopyRecord &out);
+    std::map<std::string, ContentOverlayEntry> visibleEntries(const ContentStack &stack) const;
     Error recoveryEvidence(const ContentStack &stack, const ContentCopyScope &scope, std::string_view compatibility,
                            uint64_t limit, std::vector<uint8_t> &out) const;
     bool matches(const ContentStack &stack, const ContentCopyScope &scope) const;

@@ -2639,6 +2639,27 @@ Caller serialization and trusted checkpoint selection remain required;
 engine-specific configuration inputs and lifecycle integration remain
 adapter work. R5.5 and consolidated R5.6 verification remain open.
 
+#### R5.5 virtual mutation execution plan
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R5.5.1 | Exclusive virtual creation and merged namespace | Opaque verified storage, logical hierarchy and collision refusal |
+| R5.5.2 | Logical deletion and restoration | File/subtree whiteouts, source preservation and handle revocation |
+| R5.5.3 | Virtual rename | Atomic logical remapping, bounds and origin preservation |
+| R5.5.4 | Writable mapping and transactional mutation contracts | Bounded edits, compare-and-publish and failure isolation |
+| R5.5.5 | Persistent mutation evidence and verification | Exact configuration recovery, refusal matrix and CI |
+
+R5.5.1 checkpoint: exclusive virtual file creation uses the same opaque
+checked publication path as initial copies. The logical name must be absent
+and cannot replace a file, traverse a file parent or replace a directory.
+New implicit parents and children merge into sorted logical enumeration;
+a new file is redirected with no original layer ID. Successful creation
+revokes old overlay readers. Failed creation does not publish a record.
+New files are session-scoped and retained physically after revocation.
+Existing R5.4 checkpoint creation refuses a view containing new files
+until persistent mutation evidence is defined; it cannot silently omit
+those files. No immutable source is changed.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

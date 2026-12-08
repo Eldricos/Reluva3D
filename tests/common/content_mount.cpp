@@ -921,6 +921,67 @@ void testOverlayRecovery(const std::filesystem::path &tmp) {
     CHECK(bytes == test::toBytes("changed"));
 }
 
+void testVirtualCreate(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    std::filesystem::create_directories(base / "nested");
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(base / "nested" / "original") << "original";
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({}, {}, {}, "1", "test", "game", plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    const ContentCopyScope scope{std::string(32, 'a'), std::string(32, 'b'), std::string(32, 'c')};
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, scope.targetId, scope.profileId, "v1", scope.sessionId, false, paths));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    ContentCopyIndex copies;
+    CHECK(!copies.begin(stack, scope));
+    ContentCopyRecord record;
+    const auto payload = test::toBytes("new");
+    const auto create = [&](std::string_view name, uint64_t limit) {
+        return copies.create(stack, scope, name, roots, "v1", false, sources, payload, limit, record);
+    };
+    for (const auto name : {"asset", "ASSET/child", "nested", "../escape", ".rms-stage-test", "reluva.mod.ini"})
+        CHECK(create(name, 3).state == ContentCopyState::kRefused);
+    CHECK(create("newdir/file", 2).state == ContentCopyState::kRefused);
+    CHECK(std::filesystem::is_empty(paths.redirected));
+    std::unique_ptr<ContentReader> original;
+    CHECK(!copies.openReader(stack, scope, "asset", roots, "v1", false, sources, {4, 4}, original));
+    CHECK(create("NewDir/File", 3).state == ContentCopyState::kPublished);
+    CHECK(record.origin.empty() && record.name == "newdir/file" && record.published);
+    const auto first = record;
+    std::vector<uint8_t> bytes;
+    CHECK(original->read(1, bytes));
+    CHECK(!copies.read(stack, scope, "newdir/file", roots, "v1", false, sources, 3, bytes));
+    CHECK(bytes == payload);
+    CHECK(!copies.lookup(stack, scope, "NEWDir/File", record) && record == first);
+    CHECK(create("newdir", 3).state == ContentCopyState::kRefused);
+    CHECK(create("newdir/file/child", 3).state == ContentCopyState::kRefused);
+    CHECK(create("NEWDIR/FILE", 3).state == ContentCopyState::kRefused);
+    CHECK(create("nested/created", 3).state == ContentCopyState::kPublished);
+    ContentOverlayEntry entry;
+    CHECK(!copies.attributes(stack, scope, "newdir", entry) && entry.entry.directory);
+    CHECK(!copies.attributes(stack, scope, "newdir/file", entry) && entry.redirected && entry.entry.source.empty());
+    std::vector<ContentOverlayEntry> children;
+    CHECK(!copies.listDirectory(stack, scope, "nested", children) && children.size() == 2);
+    CHECK(children[0].entry.name == "nested/created" && children[0].redirected);
+    CHECK(children[1].entry.name == "nested/original" && !children[1].redirected);
+    CHECK(!std::filesystem::exists(base / "newdir"));
+    CHECK(!readContentFile(base / "asset", 4, bytes) && bytes == test::toBytes("base"));
+    std::string checkpoint;
+    CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 4096, checkpoint).state ==
+          ContentCreateState::kRefused);
+    CHECK(checkpoint.empty());
+    const auto physical = paths.redirected / ("copy-" + first.storageId);
+    CHECK(std::filesystem::exists(physical));
+    CHECK(!copies.begin(stack, scope));
+    CHECK(copies.attributes(stack, scope, "newdir/file", entry));
+    CHECK(std::filesystem::exists(physical));
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -1007,6 +1068,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"merged writable overlay", testWritableOverlay},
                                             {"writable overlay configuration transitions", testOverlayTransitions},
                                             {"persistent overlay recovery validation", testOverlayRecovery},
+                                            {"virtual file creation", testVirtualCreate},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });
