@@ -7,10 +7,49 @@
 
 namespace reluva {
 
+namespace {
+
+class OverlayReader : public ContentReader {
+public:
+    OverlayReader(std::unique_ptr<ContentReader> reader, std::weak_ptr<const int> stack,
+                  std::weak_ptr<const int> view)
+        : _reader(std::move(reader)), _stack(std::move(stack)), _view(std::move(view)) {}
+    uint64_t size() const override { return authorized() ? _reader->size() : 0; }
+    uint64_t position() const override { return authorized() ? _reader->position() : 0; }
+    uint64_t remainingBudget() const override { return authorized() ? _reader->remainingBudget() : 0; }
+    Error seek(uint64_t position) override {
+        if (!authorized())
+            return Error::fail("Writable overlay reader revoked");
+        return _reader->seek(position);
+    }
+    Error read(uint64_t length, std::vector<uint8_t> &out) override {
+        if (!authorized())
+            return Error::fail("Writable overlay reader revoked");
+        return _reader->read(length, out);
+    }
+
+private:
+    bool authorized() const { return !_stack.expired() && !_view.expired(); }
+    std::unique_ptr<ContentReader> _reader;
+    std::weak_ptr<const int> _stack;
+    std::weak_ptr<const int> _view;
+};
+
+} // namespace
+
+void ContentCopyIndex::revoke() {
+    _viewGeneration.reset();
+    _generation.reset();
+    _records.clear();
+}
+
 Error ContentCopyIndex::begin(const ContentStack &stack, const ContentCopyScope &scope) {
     if (!stack._readerGeneration || !validLocalContentId(scope.targetId) ||
         (!scope.profileId.empty() && !validLocalContentId(scope.profileId)) || !validLocalContentId(scope.sessionId))
         return Error::fail("Invalid writable copy scope or source view");
+    auto view = std::make_shared<const int>(0);
+    revoke();
+    _viewGeneration = std::move(view);
     _scope = scope;
     _generation = stack._readerGeneration;
     _records.clear();
@@ -19,7 +58,7 @@ Error ContentCopyIndex::begin(const ContentStack &stack, const ContentCopyScope 
 
 bool ContentCopyIndex::matches(const ContentStack &stack, const ContentCopyScope &scope) const {
     const auto generation = _generation.lock();
-    return generation && generation == stack._readerGeneration && scope == _scope;
+    return _viewGeneration && generation && generation == stack._readerGeneration && scope == _scope;
 }
 
 Error ContentCopyIndex::record(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
@@ -98,8 +137,10 @@ ContentCopyResult ContentCopyIndex::copy(const ContentStack &stack, const Conten
         return unpublished(std::move(e));
     if (verified != bytes || !matches(stack, scope) || stack.source(key) != origin)
         return unpublished(Error::fail("Writable copy verification failed"));
+    auto view = std::make_shared<const int>(0);
     ContentCopyRecord next{key, origin, id, true, paths.redirected};
     _records.emplace(key, next);
+    _viewGeneration = std::move(view);
     out = std::move(next);
     return {ContentCopyState::kPublished, Error::success(), {}};
 }
@@ -154,12 +195,32 @@ Error ContentCopyIndex::read(const ContentStack &stack, const ContentCopyScope &
                              const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
                              const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
                              std::vector<uint8_t> &out) const {
+    std::unique_ptr<ContentReader> reader;
+    if (Error e = openReader(stack, scope, name, roots, compatibility, temporaryVanilla, sources,
+                             {limit, limit}, reader))
+        return e;
+    const auto size = reader->size();
+    if (size > limit)
+        return Error::fail("Content exceeds overlay byte budget");
+    std::vector<uint8_t> bytes;
+    if (Error e = reader->read(size, bytes))
+        return e;
+    if (bytes.size() != size)
+        return Error::fail("Incomplete overlay resource read");
+    out = std::move(bytes);
+    return Error::success();
+}
+
+Error ContentCopyIndex::openReader(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                                   const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
+                                   const std::vector<ProtectedContentRoot> &sources, ContentReadBudget budget,
+                                   std::unique_ptr<ContentReader> &out) const {
     ContentOverlayEntry entry;
     if (Error e = attributes(stack, scope, name, entry))
         return e;
     if (entry.entry.directory || (temporaryVanilla && !scope.profileId.empty()))
         return Error::fail("Invalid writable overlay read");
-    std::vector<uint8_t> bytes;
+    std::unique_ptr<ContentReader> reader;
     if (entry.redirected) {
         const auto &record = _records.at(entry.entry.name);
         ContentWritablePaths paths;
@@ -168,23 +229,15 @@ Error ContentCopyIndex::read(const ContentStack &stack, const ContentCopyScope &
             return e;
         if (sources.empty() || record.storageRoot != paths.redirected)
             return Error::fail("Writable overlay storage binding mismatch");
-        if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kRedirected,
-                                              "copy-" + record.storageId, sources, limit, bytes))
+        if (Error e = openWritableContentReader(paths, temporaryVanilla, ContentStoragePurpose::kRedirected,
+                                                "copy-" + record.storageId, sources, budget, reader))
             return e;
-    } else {
-        std::unique_ptr<ContentReader> reader;
-        if (Error e = stack.openReader(entry.entry.name, {limit, limit}, reader))
-            return e;
-        if (reader->size() > limit)
-            return Error::fail("Content exceeds overlay byte budget");
-        if (Error e = reader->read(reader->size(), bytes))
-            return e;
-        if (bytes.size() != reader->size())
-            return Error::fail("Incomplete overlay resource read");
+    } else if (Error e = stack.openReader(entry.entry.name, budget, reader)) {
+        return e;
     }
-    if (!matches(stack, scope))
+    if (!reader || !matches(stack, scope))
         return Error::fail("Writable overlay view changed");
-    out = std::move(bytes);
+    out = std::make_unique<OverlayReader>(std::move(reader), _generation, _viewGeneration);
     return Error::success();
 }
 

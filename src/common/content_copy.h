@@ -50,6 +50,11 @@ struct ContentCopyResult {
  */
 class ContentCopyIndex {
 public:
+    ContentCopyIndex() = default;
+    ContentCopyIndex(const ContentCopyIndex &) = delete;
+    ContentCopyIndex &operator=(const ContentCopyIndex &) = delete;
+    /** Revoke the session and all of its handles without removing files. */
+    void revoke();
     /** Start a new empty index, bound to a nonempty resolved stack. */
     Error begin(const ContentStack &stack, const ContentCopyScope &scope);
     /** Capture the current winner, without reading or copying resource bytes.
@@ -80,10 +85,17 @@ public:
                const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
                const std::vector<ProtectedContentRoot> &sources, uint64_t limit, std::vector<uint8_t> &out) const;
 
+    /** Open a bounded merged reader. Stack changes, publication and session reset revoke it. */
+    Error openReader(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                     const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
+                     const std::vector<ProtectedContentRoot> &sources, ContentReadBudget budget,
+                     std::unique_ptr<ContentReader> &out) const;
+
 private:
     bool matches(const ContentStack &stack, const ContentCopyScope &scope) const;
     ContentCopyScope _scope;
     std::weak_ptr<const int> _generation;
+    std::shared_ptr<const int> _viewGeneration;
     std::map<std::string, ContentCopyRecord> _records;
 };
 

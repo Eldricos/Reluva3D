@@ -2609,6 +2609,18 @@ falling back to immutable source bytes. A stale view refuses rather than
 silently switching configurations. This is a shared bounded whole-resource
 interface, not an engine adapter or persistent overlay reader.
 
+R5.4.4 checkpoint: merged persistent readers own checked file handles
+and enforce the caller's per-read and total byte budgets. Both the mounted
+stack generation and the index publication generation authorize every
+operation. Successful publication conservatively revokes all old overlay
+readers; a successful remount, session reset, explicit revocation or index
+destruction also revokes them. A failed mount preserves the current view.
+Configuration transitions require a fresh index; retained bytes never
+automatically reappear, even if the previous origin wins again. Profile
+switches and temporary vanilla use distinct session scopes. The caller
+must serialize transitions and supply the resolved configuration; durable
+recovery and engine lifecycle integration are not yet implemented.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

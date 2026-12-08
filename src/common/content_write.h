@@ -43,6 +43,13 @@ Error readWritableContentFile(const ContentWritablePaths &paths, bool temporaryV
                               std::string_view name, const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
                               std::vector<uint8_t> &out);
 
+/** Open an owned checked reader without buffering the writable file.
+ * The caller must provide complete protected roots and exclude hierarchy mutation during open.
+ */
+Error openWritableContentReader(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
+                                std::string_view name, const std::vector<ProtectedContentRoot> &sources,
+                                ContentReadBudget budget, std::unique_ptr<ContentReader> &out);
+
 /** Replacement state distinguishes a published file from retained staging evidence. */
 enum class ContentReplaceState { kRefused, kStaged, kReplaced };
 

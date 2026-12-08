@@ -346,6 +346,18 @@ Error readWritableContentFile(const ContentWritablePaths &paths, bool temporaryV
     return readContentFile(file, limit, out);
 }
 
+Error openWritableContentReader(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
+                                std::string_view name, const std::vector<ProtectedContentRoot> &sources,
+                                ContentReadBudget budget, std::unique_ptr<ContentReader> &out) {
+    std::filesystem::path file;
+    if (Error e = writableDestination(paths, temporaryVanilla, purpose, name, sources, file))
+        return e;
+    PinnedParent parent;
+    if (Error e = parent.open(file.parent_path(), sources))
+        return e;
+    return openContentReader(file, budget, out);
+}
+
 ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
                                         ContentStoragePurpose purpose, std::string_view name,
                                         const std::vector<ProtectedContentRoot> &sources,
