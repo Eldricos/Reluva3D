@@ -308,10 +308,15 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(nativeLaunch.nativeMod() == copyId);
     CHECK(nativeLaunch.allowsNative(copyId));
     CHECK(!nativeLaunch.allowsNative(""));
-    CHECK(selectNativeContent(nativeLaunch, "", nativeLaunch));
-    CHECK(!selectNativeContent(nativeLaunch, copyId, nativeLaunch));
+    CHECK(selectNativeContent(nativeLaunch, "", nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kRegisteredGroup);
+    CHECK(failure.group.code == RegisteredFailureCode::kMissingRequiredPackage);
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    CHECK(!selectNativeContent(nativeLaunch, copyId, nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kNone);
     CHECK(nativeLaunch.mountedMods().size() == 2);
-    CHECK(resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, {}, nativeLaunch));
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, {}, nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kNativeAuthorization);
     CHECK(nativeLaunch.nativeMod() == copyId);
     // Independent native alternatives with no shared overlay dependency.
     auto alternatives = nativeRows;
@@ -349,7 +354,9 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(
         !resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, partial, nativeLaunch));
     CHECK(!nativeLaunch.allowsNative(patchId));
-    CHECK(selectNativeContent(nativeLaunch, patchId, nativeLaunch));
+    CHECK(selectNativeContent(nativeLaunch, patchId, nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kNativeAuthorization);
+    CHECK(failure.localId == patchId);
     auto disabled = nativeProfile;
     disabled.enabledMods = {copyId};
     CHECK(resolveInstalledNativeContent(graph, evidence, effective, alternatives, disabled, candidates.reviews,

@@ -550,6 +550,8 @@ public:
     const InstalledGroupReview *installedReview() const { return _installedReview ? &*_installedReview : nullptr; }
     /** Reasons why enabled native alternatives (or base) are ineligible. */
     const std::map<std::string, std::string> &nativeEligibilityFailures() const { return _nativeFailures; }
+    /** Structured refusal evidence for registered native alternatives. */
+    const std::map<std::string, ReviewFailure> &nativeFailureEvidence() const { return _nativeFailureEvidence; }
     /** Whether a native selection is authorized, including empty (base). */
     bool allowsNative(std::string_view id) const;
     /** Selected native mod ID, empty for the base game. */
@@ -563,14 +565,14 @@ private:
     friend Error resolveInstalledContent(const OfficialReleaseGraph &, const OfficialInstallationEvidence &,
                                          const EffectiveGameCompatibility &,
                                          const std::vector<RegisteredModObservation> &, const ContentProfile &,
-                                         const InstalledGroupReview &, ContentLaunchPlan &);
+                                         const InstalledGroupReview &, ContentLaunchPlan &, ReviewFailure *);
 
     friend Error resolveInstalledNativeContent(const OfficialReleaseGraph &, const OfficialInstallationEvidence &,
                                                const EffectiveGameCompatibility &,
                                                const std::vector<RegisteredModObservation> &, const ContentProfile &,
                                                const std::map<std::string, InstalledGroupReview> &,
-                                               ContentLaunchPlan &);
-    friend Error selectNativeContent(const ContentLaunchPlan &, std::string_view, ContentLaunchPlan &);
+                                               ContentLaunchPlan &, ReviewFailure *);
+    friend Error selectNativeContent(const ContentLaunchPlan &, std::string_view, ContentLaunchPlan &, ReviewFailure *);
     std::map<std::string, InstalledGroupReview> _nativeReviews;
     std::optional<InstalledGroupReview> _installedReview;
     std::string _baseRelease;
@@ -583,6 +585,7 @@ private:
     std::vector<ModInfo> _mountedMods;
     std::string _nativeMod;
     std::map<std::string, std::string> _nativeFailures;
+    std::map<std::string, ReviewFailure> _nativeFailureEvidence;
 };
 
 /**
@@ -601,7 +604,8 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
 Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                               const EffectiveGameCompatibility &effective,
                               const std::vector<RegisteredModObservation> &observations, const ContentProfile &profile,
-                              const InstalledGroupReview &accepted, ContentLaunchPlan &out);
+                              const InstalledGroupReview &accepted, ContentLaunchPlan &out,
+                              ReviewFailure *failure = nullptr);
 
 /** Authorize explicitly accepted candidate groups against fresh evidence.
  * Each supplied review must match its candidate and the enabled profile.
@@ -612,7 +616,7 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
                                     const std::vector<RegisteredModObservation> &observations,
                                     const ContentProfile &profile,
                                     const std::map<std::string, InstalledGroupReview> &accepted,
-                                    ContentLaunchPlan &out);
+                                    ContentLaunchPlan &out, ReviewFailure *failure = nullptr);
 
 /** Resolve a launch against a rechecked official proposal and explicit profile.
  * The adapter must verify current evidence and exclude installation mutation.
@@ -641,6 +645,7 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
  * The adapter must bind the plan to its running installation and verify
  * resource integrity before switching. On failure, out is unchanged.
  */
-Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out);
+Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out,
+                          ReviewFailure *failure = nullptr);
 
 } // namespace reluva

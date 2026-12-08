@@ -3249,3 +3249,17 @@ All 85 focused Linux RMS cases passed; documentation, license,
 comment and whitespace checks passed. Full CI and Clang checks remain
 pending. Next: propagate typed failures into frozen launch selection
 and finalize explicit session warning acceptance and identity scope.
+
+### R3.5.3 frozen launch diagnostic propagation
+
+Registered launch resolution and frozen native selection now expose
+optional typed refusal evidence. The frozen plan retains independent
+candidate failures and distinguishes unaccepted alternatives from
+blocked groups, including their original package failure. Successful
+selection clears the failure output; refusal preserves the active
+snapshot. Regression assertions cover a blocked base candidate,
+unaccepted native alternative, missing acceptance and successful
+selection after refusal. All 85 focused Linux cases passed, as did
+documentation, license, comment and whitespace checks. CI and Clang
+verification remain pending. Explicit session warning acceptance and
+target/profile identity scope remain the next implementation batch.

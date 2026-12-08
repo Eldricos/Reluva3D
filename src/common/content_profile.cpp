@@ -2021,14 +2021,15 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
 Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                               const EffectiveGameCompatibility &effective,
                               const std::vector<RegisteredModObservation> &observations, const ContentProfile &profile,
-                              const InstalledGroupReview &accepted, ContentLaunchPlan &out) {
-    if (Error e = acceptInstalledGroupReview(graph, current, effective, observations, profile, accepted))
+                              const InstalledGroupReview &accepted, ContentLaunchPlan &out,
+                              ReviewFailure *failure) {
+    if (Error e = acceptInstalledGroupReview(graph, current, effective, observations, profile, accepted, failure))
         return e;
     ContentProfile reviewed = profile;
     reviewed.enabledMods = accepted.group.requestedOrder;
     ContentLaunchPlan next;
     if (Error e =
-            resolveInstalledNativeContent(graph, current, effective, observations, reviewed, {{"", accepted}}, next))
+            resolveInstalledNativeContent(graph, current, effective, observations, reviewed, {{"", accepted}}, next, failure))
         return e;
     out = std::move(next);
     return Error::success();
@@ -2039,13 +2040,16 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
                                     const std::vector<RegisteredModObservation> &observations,
                                     const ContentProfile &profile,
                                     const std::map<std::string, InstalledGroupReview> &accepted,
-                                    ContentLaunchPlan &out) {
+                                    ContentLaunchPlan &out, ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
     const auto selected = accepted.find(profile.nativeMod);
     if (selected == accepted.end())
-        return Error::fail("Selected native group has not been accepted");
+        return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
+                             "Selected native group has not been accepted", profile.nativeMod);
     InstalledNativeCandidates candidates;
     if (Error e = prepareInstalledNativeCandidates(graph, current, selected->second.official, effective, observations,
-                                                   profile, candidates))
+                                                   profile, candidates, failure))
         return e;
     ContentLaunchPlan next;
     next._baseRelease = current.baseRelease;
@@ -2054,24 +2058,30 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
     next._effectiveRelease = effective.release.id;
     next._officialContent = selected->second.official.configuration.layers;
     next._nativeFailures = candidates.failures;
+    next._nativeFailureEvidence = candidates.failureEvidence;
     for (const auto &[id, review] : accepted) {
         const auto candidate = candidates.reviews.find(id);
         if (candidate == candidates.reviews.end() || candidate->second.group != review.group)
-            return Error::fail("Accepted native candidate changed: " + id);
+            return reviewFailure(failure, ReviewFailureCode::kChangedEvidence,
+                                 "Accepted native candidate changed: " + id, id);
         if (Error e = recheckOfficialConfiguration(graph, current, review.official))
-            return e;
+            return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message, id);
         if (review.official.configuration != selected->second.official.configuration)
-            return Error::fail("Accepted native candidate official configuration changed");
+            return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration,
+                                 "Accepted native candidate official configuration changed", id);
         next._nativeReviews.emplace(id, review);
     }
     for (const auto &[id, review] : candidates.reviews)
-        if (!accepted.count(id))
+        if (!accepted.count(id)) {
             next._nativeFailures.emplace(id, "Native candidate has not been accepted");
+            next._nativeFailureEvidence.emplace(id, ReviewFailure{ReviewFailureCode::kNativeAuthorization, {}, id});
+        }
     for (const auto &id : profile.enabledMods) {
         const auto row = std::find_if(observations.begin(), observations.end(),
                                       [&](const auto &entry) { return entry.record.id == id; });
         if (row == observations.end())
-            return Error::fail("Missing enabled registered observation");
+            return reviewFailure(failure, ReviewFailureCode::kInvalidInventory,
+                                 "Missing enabled registered observation", id);
         auto mod = row->observed;
         mod.id = id;
         mod.requireRegisteredAuthorization();
@@ -2086,7 +2096,7 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
         const auto mod =
             std::find_if(catalog.begin(), catalog.end(), [&](const auto &entry) { return entry.id == id; });
         if (mod == catalog.end())
-            return Error::fail("Missing accepted mounted entry");
+            return reviewFailure(failure, ReviewFailureCode::kChangedEvidence, "Missing accepted mounted entry", id);
         next._mountedMods.push_back(*mod);
     }
     out = std::move(next);
@@ -2141,13 +2151,24 @@ Error resolveNativeSelection(const ContentLaunchPlan &current, const ContentProf
     return Error::success();
 }
 
-Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out) {
-    if (!current.allowsNative(requested))
-        return Error::fail("Native selection is not authorized by the running plan");
+Error selectNativeContent(const ContentLaunchPlan &current, std::string_view requested, ContentLaunchPlan &out,
+                          ReviewFailure *failure) {
+    if (failure)
+        *failure = {};
+    if (!current.allowsNative(requested)) {
+        const auto evidence = current._nativeFailureEvidence.find(std::string(requested));
+        if (failure && evidence != current._nativeFailureEvidence.end()) {
+            *failure = evidence->second;
+            return Error::fail("Native selection is not authorized by the running plan");
+        }
+        return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
+                             "Native selection is not authorized by the running plan", std::string(requested));
+    }
     if (!current._nativeReviews.empty()) {
         const auto review = current._nativeReviews.find(std::string(requested));
         if (review == current._nativeReviews.end())
-            return Error::fail("Native group has not been accepted");
+            return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization, "Native group has not been accepted",
+                                 std::string(requested));
         ContentLaunchPlan next = current;
         next._nativeMod = requested;
         next._installedReview = review->second;
@@ -2157,7 +2178,7 @@ Error selectNativeContent(const ContentLaunchPlan &current, std::string_view req
             const auto mod =
                 std::find_if(catalog.begin(), catalog.end(), [&](const auto &entry) { return entry.id == id; });
             if (mod == catalog.end())
-                return Error::fail("Missing frozen mounted entry");
+                return reviewFailure(failure, ReviewFailureCode::kChangedEvidence, "Missing frozen mounted entry", id);
             next._mountedMods.push_back(*mod);
         }
         out = std::move(next);
@@ -2165,7 +2186,8 @@ Error selectNativeContent(const ContentLaunchPlan &current, std::string_view req
     }
     if (current.installedReview()) {
         if (!requested.empty())
-            return Error::fail("Registered native alternative is not authorized");
+            return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
+                                 "Registered native alternative is not authorized", std::string(requested));
         out = current;
         return Error::success();
     }
@@ -2175,8 +2197,10 @@ Error selectNativeContent(const ContentLaunchPlan &current, std::string_view req
     for (const auto &item : current.officialContent())
         profile.officialContent.push_back(item.id);
     profile.nativeMod = requested;
-    return resolveContent(profile, current.officialContent(), current.enabledMods(), current.baseRelease(),
-                          current.engine(), current.game(), out);
+    if (Error e = resolveContent(profile, current.officialContent(), current.enabledMods(), current.baseRelease(),
+                                 current.engine(), current.game(), out))
+        return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization, e.message, std::string(requested));
+    return Error::success();
 }
 
 } // namespace reluva
