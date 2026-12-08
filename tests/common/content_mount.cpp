@@ -467,8 +467,8 @@ void testNestedWrites(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::is_directory(paths.redirected / "maps" / "nested"));
     CHECK(!prepare("maps/nested"));
     const auto bytes = test::toBytes("new");
-    CHECK(createContentFile(paths, true, ContentStoragePurpose::kRedirected, "maps/nested/asset", sources, bytes,
-                            3).state == ContentCreateState::kCreated);
+    CHECK(createContentFile(paths, true, ContentStoragePurpose::kRedirected, "maps/nested/asset", sources, bytes, 3)
+              .state == ContentCreateState::kCreated);
     CHECK(prepare("maps/nested/asset/child"));
     CHECK(prepare("../base"));
     CHECK(prepare("reluva.mod.ini"));

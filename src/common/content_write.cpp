@@ -185,8 +185,8 @@ ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool te
     output.value = INVALID_HANDLE_VALUE;
 #else
     WriteHandle output;
-    output.value =
-        ::openat(parent.descriptor(), file.filename().c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    output.value = ::openat(parent.descriptor(), file.filename().c_str(),
+                            O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
     if (output.value < 0)
         return refused(Error::fail("Cannot exclusively create content file"));
     if (::fchmod(output.value, 0600) != 0)
@@ -210,9 +210,8 @@ ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool te
     return {ContentCreateState::kCreated, Error::success()};
 }
 
-Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryVanilla,
-                              ContentStoragePurpose purpose, std::string_view name,
-                              const std::vector<ProtectedContentRoot> &sources) {
+Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
+                              std::string_view name, const std::vector<ProtectedContentRoot> &sources) {
     std::filesystem::path destination;
     if (Error e = writableDestination(paths, temporaryVanilla, purpose, name, sources, destination))
         return e;

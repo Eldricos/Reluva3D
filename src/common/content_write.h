@@ -33,8 +33,7 @@ ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool te
  * Failure may leave newly created empty directories. Caller excludes concurrent
  * hierarchy mutation and provides the complete protected-source inventory.
  */
-Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryVanilla,
-                              ContentStoragePurpose purpose, std::string_view name,
-                              const std::vector<ProtectedContentRoot> &sources);
+Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
+                              std::string_view name, const std::vector<ProtectedContentRoot> &sources);
 
 } // namespace reluva
