@@ -473,3 +473,13 @@ publish only after replacement. Add a nonregular destination regression.
 This is per-write comparison, not yet VM-session provenance or a cross-file
 transaction; a race remains between comparison and rename. Existing CRLF
 serialization is retained. C2 CI 47992914203 in progress; new tests pending.
+
+### Batch C4: observed INI provenance
+
+Capture exact bytes/existence/validity when an INI is first read and after
+successful writes. Reject saves against a changed or invalid observation;
+retain the original observation across cache invalidation. Use the same
+reader for parsing and comparison. Test external append against both a
+reader VM and a writer VM, preserving bytes and live values. First write
+without a prior read still observes at write time; travel and inherited
+storage provenance require further review. Compilation and formatting pending.

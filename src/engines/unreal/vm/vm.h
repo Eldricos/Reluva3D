@@ -796,6 +796,13 @@ private:
     std::map<std::pair<const Package *, int>, std::unique_ptr<VmStruct>> _structs;
     using IniFile = std::map<std::string, std::map<std::string, std::string>>; // section, key (lower case): value
     std::map<std::string, IniFile> _iniFiles;
+    struct IniObservation {
+        bool valid = false;
+        bool exists = false;
+        std::string bytes;
+    };
+    std::map<std::string, IniObservation> _iniObservations;
+    static IniObservation observeIni(const std::filesystem::path &file);
     IniFile _configSet; // settings changed while running (setConfig)
     std::filesystem::path _configFolder;
     const IniFile &iniFileAt(const std::filesystem::path &file);

@@ -580,31 +580,39 @@ bool Vm::saveSetting(const std::string &configName, const std::string &section, 
 // Settings (section, key, value) into an .ini: each put in place of its
 // key's line in its section, else at the section's end, else in a section
 // of its own; the rest of the file kept as it is.
+Vm::IniObservation Vm::observeIni(const std::filesystem::path &file) {
+    IniObservation result;
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(file, ec);
+    if (status.type() == std::filesystem::file_type::not_found) {
+        result.valid = true;
+        return result;
+    }
+    if (ec || !std::filesystem::is_regular_file(status))
+        return result;
+    result.exists = true;
+    FILE *f = std::fopen(file.string().c_str(), "rb");
+    if (!f)
+        return result;
+    char buf[4096];
+    for (size_t count; (count = std::fread(buf, 1, sizeof buf, f)) > 0;)
+        result.bytes.append(buf, count);
+    const bool ok = !std::ferror(f);
+    result.valid = std::fclose(f) == 0 && ok;
+    return result;
+}
+
 bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings) {
     if (settings.empty())
         return true;
-    auto read = [&](bool &exists, std::string &bytes) {
-        std::error_code ec;
-        const auto status = std::filesystem::symlink_status(file, ec);
-        exists = std::filesystem::exists(status);
-        bytes.clear();
-        if (status.type() == std::filesystem::file_type::not_found)
-            return true;
-        if (ec || !std::filesystem::is_regular_file(status))
-            return false;
-        FILE *f = std::fopen(file.string().c_str(), "rb");
-        if (!f)
-            return false;
-        char buf[4096];
-        for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
-            bytes.append(buf, n);
-        const bool ok = !std::ferror(f);
-        return std::fclose(f) == 0 && ok;
-    };
-    bool existed = false;
-    std::string text;
-    if (!read(existed, text))
+    const auto original = observeIni(file);
+    const auto observed = _iniObservations.find(file.string());
+    if (!original.valid ||
+        (observed != _iniObservations.end() &&
+         (!observed->second.valid || observed->second.exists != original.exists ||
+          observed->second.bytes != original.bytes)))
         return false;
+    const auto &text = original.bytes;
     std::vector<std::string> lines;
     {
         for (size_t at = 0; at < text.size();) {
@@ -674,9 +682,8 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     }
     if (std::fclose(f) != 0)
         written = false;
-    bool stillExists = false;
-    std::string current;
-    if (written && read(stillExists, current) && stillExists == existed && current == text) {
+    const auto current = observeIni(file);
+    if (written && current.valid && current.exists == original.exists && current.bytes == text) {
         std::filesystem::rename(temporary, file, ec);
         written = !ec;
     } else {
@@ -686,6 +693,12 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     if (!written)
         return false;
     _iniFiles.erase(file.string());
+    IniObservation saved;
+    saved.valid = true;
+    saved.exists = true;
+    for (const auto &line : lines)
+        saved.bytes += line + "\r\n";
+    _iniObservations[file.string()] = std::move(saved);
     for (const auto &[section, key, value] : settings)
         setConfig(section, key, value);
     return true;
@@ -699,12 +712,10 @@ const Vm::IniFile &Vm::iniFileAt(const std::filesystem::path &file) {
     if (it != _iniFiles.end())
         return it->second;
     IniFile parsed;
-    if (FILE *f = std::fopen(fileKey.c_str(), "rb")) {
-        std::string text;
-        char buf[4096];
-        for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
-            text.append(buf, n);
-        std::fclose(f);
+    const auto observed = observeIni(file);
+    _iniObservations.try_emplace(fileKey, observed);
+    if (observed.valid && observed.exists) {
+        const auto &text = observed.bytes;
         std::map<std::string, std::string> *current = nullptr;
         size_t at = 0;
         while (at < text.size()) {

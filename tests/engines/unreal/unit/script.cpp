@@ -252,6 +252,15 @@ void testSettings(const std::filesystem::path &tmp) {
     next.setConfigFolder(folder);
     const std::string *crosshair = next.configSetting("Engine.HUD", "Crosshair");
     CHECK(crosshair && *crosshair == "2");
+    in.close();
+    std::ofstream(folder / "User.ini", std::ios::binary | std::ios::app) << "; external edit\r\n";
+    CHECK(!next.saveSetting("User", "Engine.HUD", "Crosshair", "3"));
+    CHECK(!vm.saveSetting("User", "Engine.HUD", "Crosshair", "4"));
+    CHECK(*next.configSetting("Engine.HUD", "Crosshair") == "2");
+    std::ifstream changed(folder / "User.ini", std::ios::binary);
+    const std::string external((std::istreambuf_iterator<char>(changed)), std::istreambuf_iterator<char>());
+    CHECK(external == text + "; external edit\r\n");
+    changed.close();
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));
