@@ -591,3 +591,12 @@ characters. Synthetic tests cover axis and compound matches and rejection.
 The documented gameplay semantics in systems/playing.md guide future tables;
 no retail expression table or runtime dispatch is enabled by this batch.
 C14 CI passed per user confirmation; C15 CI and retail validation pending.
+
+### Batch C16: context-independent fallback releases
+
+Remove physical key ownership from every fallback action on key-up before
+shared reservations or console routing. Do not infer the released action
+from the current menu or free-camera state. Existing HeldKeyOwners tests
+cover unmatched releases and overlapping physical owners; event-level
+retail regression remains pending. C15 CI 48129599596 in progress at
+inspection. No retail mapping or native synchronization enabled.

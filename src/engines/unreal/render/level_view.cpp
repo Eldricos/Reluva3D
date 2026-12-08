@@ -1218,6 +1218,11 @@ void LevelView::handleEvent(const Event &ev) {
         return;
     if (!_renderer || _names.empty())
         return;
+    // Release every fallback owner before context or reservation checks.
+    // The key's current action need not be the action it originally held.
+    if (ev.type == EventType::kKeyUp)
+        for (int action = 0; action < int(sizeof(_held) / sizeof(_held[0])); ++action)
+            holdKey(action, ev.key, false);
     // Release native press snapshots before routing to the current context.
     // A menu command may have closed the menu on its own press.
     if (_play && ev.type == EventType::kMouseUp) {
@@ -1322,9 +1327,7 @@ void LevelView::handleEvent(const Event &ev) {
             return false;
         }
     };
-    if (ev.type == EventType::kKeyUp) {
-        hold(ev.key, false);
-    } else if (ev.type == EventType::kKeyDown) {
+    if (ev.type == EventType::kKeyDown) {
         if (_play && !ev.repeat && ev.key == 'v' && viewerKeys()) { // the camera let loose, or back to the game's
             _freeCam = !_freeCam;
             releaseGameplayInput(true);
