@@ -564,3 +564,12 @@ own context; unmatched releases are harmless because pressKey uses snapshots.
 Keep console mouse release delivery and native menu press precedence intact.
 No new gameplay action mappings. C11 CI 48000012718 queued at inspection;
 compilation, formatting and retail transition regression remain pending.
+
+### Batch C13: level and player transition reset
+
+Release native and fallback input on stopPlay and free-camera transitions
+regardless of shared resolver configuration. Clear native press snapshots
+and alias cache before LevelPlay::start can replace the player. Source audit
+finds player assignment in start (login/resume), not in advance. This does
+not establish retail transition acceptance or native action equivalence.
+C12 CI 48000106724 queued at inspection; compilation and formatting pending.

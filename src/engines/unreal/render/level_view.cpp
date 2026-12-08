@@ -1327,10 +1327,7 @@ void LevelView::handleEvent(const Event &ev) {
     } else if (ev.type == EventType::kKeyDown) {
         if (_play && !ev.repeat && ev.key == 'v' && viewerKeys()) { // the camera let loose, or back to the game's
             _freeCam = !_freeCam;
-            if (_inputConfigured)
-                releaseGameplayInput(true);
-            else
-                clearHeldKeys();
+            releaseGameplayInput(true);
             return;
         }
         if (_play && !_freeCam && !ev.repeat) { // the keys bound to exec functions
@@ -3121,8 +3118,7 @@ void LevelView::startPlay(const std::string &portal, const std::filesystem::path
 }
 
 void LevelView::stopPlay() {
-    if (_inputConfigured)
-        releaseGameplayInput();
+    releaseGameplayInput();
     _shadows.clear(); // keyed by the play's actors
     _freeCam = false;
     if (_renderer)
