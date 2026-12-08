@@ -115,8 +115,14 @@ fields, and there was no saved game of the program's to check one on.
   changed); and Federation 1 played on unsaved to the same win at
   652.61.
 
+- **The program's later saves loaded:** its stations' queues are taken
+  up paid for, the time built so far from the save's `buildDoneTime`;
+  freighters keep their station, cargo and round, ships at a station
+  for repair or docked stay there, and a construction ship building a
+  station goes on with it at its site.
+
 ## Open questions
 
-- Writing saves the program can load; its saves' shots, effects,
-  stations' queues and miners taken up in play.
+- Writing saves the program can load from Reluva's play; its saves'
+  shots and effects, and the camera.
 - Whether the program keeps a voice or a fade going on across a save.

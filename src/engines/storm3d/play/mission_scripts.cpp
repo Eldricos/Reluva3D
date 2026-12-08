@@ -692,26 +692,36 @@ std::optional<uint32_t> MissionScripts::engine(const std::string &decorated, con
     if (name == "out" && _saving) {
         // A hot_int its value; a timer its value and seconds left; an array
         // its bytes, its size given in bytes (4 an int, 12 a point), as one
-        // field: all binary, no names (0x4b0c20, 0x4b0c50, 0x4b0430).
-        auto put = [this](const void *p, size_t n) {
+        // field of its type: all binary, no names (0x4b0c20, 0x4b0c50,
+        // 0x4b0430).
+        auto put = [this](uint8_t type, const void *p, size_t n) {
             const auto *b = static_cast<const uint8_t *>(p);
-            _saving->insert(_saving->end(), b, b + n);
+            _saving->push_back({type, {b, b + n}});
+        };
+        auto typeOf = [&decorated]() -> uint8_t {
+            if (decorated.find("PAVVector3") != std::string::npos)
+                return BznMap::kVector;
+            if (decorated.find("_iobuf@@PAM") != std::string::npos)
+                return BznMap::kFloat;
+            if (decorated.find("_iobuf@@PA_N") != std::string::npos)
+                return BznMap::kBool;
+            return BznMap::kInt;
         };
         x86::Cpu &cpu = _process->cpu();
         const uint32_t at = args.word(1);
         if (decorated.find("PAVhot_int") != std::string::npos || decorated.find("PAVtimer_int") != std::string::npos) {
             auto hot = _hots.find(at);
             const int32_t value = hot == _hots.end() ? 0 : hot->second.value;
-            put(&value, 4);
+            put(BznMap::kInt, &value, 4);
             if (decorated.find("PAVtimer_int") != std::string::npos) {
                 const float left = hot == _hots.end() ? 0.0f : hot->second.remaining;
-                put(&left, 4);
+                put(BznMap::kFloat, &left, 4);
             }
         } else {
-            for (uint32_t k = 0; k + 4 <= args.word(2); k += 4) {
-                const uint32_t w = cpu.read32(at + k);
-                put(&w, 4);
-            }
+            std::vector<uint8_t> bytes(args.word(2) & ~3u); // whole words, as in() reads back
+            for (uint32_t k = 0; k < bytes.size(); ++k)
+                bytes[k] = cpu.read8(at + k);
+            put(typeOf(), bytes.data(), bytes.size());
         }
         return 1u;
     }
@@ -936,9 +946,17 @@ Error MissionScripts::callList(const std::string &list) {
 }
 
 Error MissionScripts::saveValues(std::vector<uint8_t> &data) {
+    std::vector<BznMap::Field> fields;
+    const Error e = saveValues(fields);
+    for (const BznMap::Field &f : fields)
+        data.insert(data.end(), f.data.begin(), f.data.end());
+    return e;
+}
+
+Error MissionScripts::saveValues(std::vector<BznMap::Field> &fields) {
     if (!_cpu)
         return Error::success();
-    _saving = &data;
+    _saving = &fields;
     const Error e = callList("save_scripts");
     _saving = nullptr;
     return e;

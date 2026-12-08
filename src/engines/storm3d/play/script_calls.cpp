@@ -21,7 +21,6 @@ namespace {
 
 // A unit's handle: its place in play, from 1, as 0 is none to the scripts.
 // The map's other objects (its planets) come after, for their names.
-constexpr int32_t kObjectHandles = 0x100000;
 
 // The distance the program gives when there's none to give (0x7149f2ca).
 constexpr float kFar = 1.0e30f;
@@ -33,9 +32,9 @@ uint32_t bitsOf(float f) {
 } // namespace
 
 std::optional<size_t> MissionView::unitOfHandle(int32_t handle) const {
-    if (handle < 1 || handle >= kObjectHandles)
+    if (handle < kUnitHandles || handle >= kObjectHandles)
         return std::nullopt;
-    const size_t unit = size_t(handle - 1);
+    const size_t unit = size_t(handle - kUnitHandles);
     if (unit >= _scene.units().size() || unit >= _dead.size() || _dead[unit])
         return std::nullopt;
     return unit;
@@ -135,7 +134,7 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         for (size_t i = 0; i < units.size(); ++i)
             if (units[i].object && *units[i].object < _mapObjects.size() &&
                 _mapObjects[*units[i].object].first == wanted && !_dead[i])
-                return uint32_t(i + 1);
+                return uint32_t(handleOfUnit(i));
         for (size_t k = 0; k < _mapObjects.size(); ++k) {
             const bool aUnit =
                 std::any_of(units.begin(), units.end(), [k](const MapScene::Unit &u) { return u.object == k; });
@@ -217,7 +216,7 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
             auto target = unitOfHandle(args.integer(1));
             if (!target)
                 return 0u;
-            o.target = int(*target) + 1;
+            o.target = handleOfUnit(*target);
             o.hostile = hostile(units[*unit].slot, units[*target].slot);
             _targets[*unit] = int(*target);
             if (name == "Attack")
@@ -272,7 +271,7 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
                     break;
                 }
         auto unit = addShip(text::toLower(args.text(0)), *at, 0, owner);
-        return unit ? uint32_t(*unit + 1) : 0u;
+        return unit ? uint32_t(handleOfUnit(*unit)) : 0u;
     }
     if (name == "RemoveObject") {
         if (auto unit = unitOfHandle(args.integer(0)); unit && !_dead[*unit]) {
@@ -415,7 +414,7 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
             if (best < 0 || d < bestDistance)
                 best = int(i), bestDistance = d;
         }
-        return best < 0 ? 0u : uint32_t(best + 1);
+        return best < 0 ? 0u : uint32_t(handleOfUnit(size_t(best)));
     }
     if (name == "GetNearestStarbase") {
         // From any object, a map object's too (0x435770 asks only its flag
@@ -435,7 +434,7 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
             if (best < 0 || d < bestDistance)
                 best = int(i), bestDistance = d;
         }
-        return best < 0 ? 0u : uint32_t(best + 1);
+        return best < 0 ? 0u : uint32_t(handleOfUnit(size_t(best)));
     }
     if (name == "InAttackMode") {
         auto unit = unitOfHandle(args.integer(0));
@@ -725,8 +724,10 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         // From the install's files (objtxt.zfs); "null" or none, nothing.
         const std::string file = args.text(0);
         std::vector<uint8_t> data;
-        if (!file.empty() && !text::toLower(file).starts_with("null") && !_files.read(file, data))
+        if (!file.empty() && !text::toLower(file).starts_with("null") && !_files.read(file, data)) {
             _objectives.assign(data.begin(), data.end());
+            _objectivesFile = file;
+        }
         return 0u;
     }
     if (name == "ObjectivesDisplay_Set_Visibility") {

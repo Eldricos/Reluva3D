@@ -162,6 +162,8 @@ public:
     void see(const std::vector<Sight> &sights);
     /** Marks seen each cell of the shroud whose middle `seen` says was: a saved game's. */
     void seeWhere(const std::function<bool(const gfx::Vec3 &)> &seen);
+    /** Whether the player has seen a point of the world: its shroud's cell lifted; any point with no shroud. */
+    bool explored(const gfx::Vec3 &at) const;
     /** Whether a point of the world is under the cover: its cell never seen under a shroud, or not seen now under a fog. */
     bool covered(const gfx::Vec3 &at) const;
     /** Whether a unit is drawn: the player's own always, another's where it isn't covered. */

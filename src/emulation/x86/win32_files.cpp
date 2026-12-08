@@ -94,8 +94,10 @@ std::vector<Win32Process::Found> Win32Process::findFiles(const std::string &wind
             if (!d.empty() && std::find(dirs.begin(), dirs.end(), d) == dirs.end())
                 dirs.push_back(d);
     } else if (mapPath) {
-        if (auto d = mapPath(folder, false))
-            dirs.push_back(*d);
+        // Where the program writes first, as a file it wrote is found there.
+        for (bool writing : {true, false})
+            if (auto d = mapPath(folder, writing); d && std::find(dirs.begin(), dirs.end(), *d) == dirs.end())
+                dirs.push_back(*d);
     }
     std::vector<Found> found;
     std::set<std::string> seen;

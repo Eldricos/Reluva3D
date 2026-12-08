@@ -837,7 +837,8 @@ private:
     };
     std::map<int, OverlayText> _overlayTexts;
     int _nextOverlayText = 0;
-    std::string _objectives; // the objectives box's text
+    std::string _objectives;     // the objectives box's text
+    std::string _objectivesFile; // where it was read from: "F1OB1.txt"
     bool _objectivesShown = false;
     // The scripts' voice messages, by id: until when, by their length.
     struct VoiceMessage {
@@ -884,6 +885,12 @@ private:
     Cineractive::Locate locateForCine();              // where a unit or map object of a handle is, for it
     void runScripts(double seconds, double clockSeconds);
     std::optional<uint32_t> scriptCall(const std::string &name, const MissionScripts::Arguments &args);
+    // The scripts' handles: a unit's kUnitHandles on by its place, a map
+    // object's kObjectHandles on by its; well clear of the counts the
+    // scripts keep, so a saved game can tell a handle among their values.
+    static constexpr int32_t kUnitHandles = 0x40000;
+    static constexpr int32_t kObjectHandles = 0x100000;
+    static int32_t handleOfUnit(size_t unit) { return kUnitHandles + int32_t(unit); }
     std::optional<size_t> unitOfHandle(int32_t handle) const; // a living unit's
     std::optional<gfx::Vec3> placeOfHandle(int32_t handle) const;
     std::optional<double> _settledAt; // the game's seconds when it was settled
@@ -1132,7 +1139,8 @@ private:
         Hud::Resources bank;
         double crewCarry = 0;
         Strategy::Personality personality;
-        std::vector<bool> explored; // by strategic cell, row by row: seen
+        std::string personalityFile; // the last AIP laid over it, as AIP_Name keeps it
+        std::vector<bool> explored;  // by strategic cell, row by row: seen
         Strategy::Scheduler scheduler;
         std::map<size_t, std::pair<float, float>> escortFrom; // where each ship it escorts was when it came
         std::set<size_t> fighting;                            // its ships sent to fight where they are

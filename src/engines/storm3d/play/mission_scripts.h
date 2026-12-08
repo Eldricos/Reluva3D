@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
+#include "engines/storm3d/formats/bzn.h"
 
 #include <array>
 #include <cstdint>
@@ -120,6 +121,8 @@ public:
      * out() (0x4b0c20 on), into `data`.
      */
     Error saveValues(std::vector<uint8_t> &data);
+    /** saveValues, each out() a field of its type, as the program's saved game has them. */
+    Error saveValues(std::vector<BznMap::Field> &fields);
     /**
      * Gives them back, as loading a saved game does: each load function
      * called, reading them with in(), each marked changed so its rules are
@@ -209,7 +212,7 @@ private:
     std::list<uint32_t> _satisfied;                   // to fire, newest first
     std::vector<Script> _scripts;                     // oldest first
     std::map<uint32_t, std::vector<uint32_t>> _lists; // the save and load functions, by list
-    std::vector<uint8_t> *_saving = nullptr;          // where out() writes, while saving
+    std::vector<BznMap::Field> *_saving = nullptr;    // where out() writes, while saving
     const std::vector<uint8_t> *_loading = nullptr;   // and in() reads, while loading
     size_t _loadAt = 0;
     Error callList(const std::string &list); // each function on the program's list, given a stand-in FILE*

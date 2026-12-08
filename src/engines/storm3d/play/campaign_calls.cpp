@@ -19,8 +19,6 @@ namespace reluva::storm3d {
 
 namespace {
 
-constexpr int32_t kObjectHandles = 0x100000;
-
 uint32_t bitsOf(float f) {
     return std::bit_cast<uint32_t>(f);
 }
@@ -212,7 +210,7 @@ void MissionView::runScriptOrders() {
                 ship.goal.reset();
                 done = true;
             } else {
-                o.target = found + 1;
+                o.target = handleOfUnit(size_t(found));
                 o.hostile = true;
                 _targets[unit] = found;
             }
@@ -374,6 +372,7 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
                 // if it has one (0x41c580, 0x41a770).
                 const std::string file = text::toLower(args.text(1));
                 c->personality = Strategy::personalityOf(file, aiLoader(), c->personality);
+                c->personalityFile = file;
                 std::vector<ComputerPlayer::Element> list = ComputerPlayer::buildListOf(file, aiLoader());
                 if (!list.empty())
                     c->list = std::move(list);
@@ -469,7 +468,9 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
     // A unit's state.
     // A unit exploding still exists, but isn't alive (0x436d50, 0x436ce0,
     // 0x436d80); a map object always is.
-    auto exploded = [this](int32_t h) { return h >= 1 && h < kObjectHandles && exploding(size_t(h - 1)); };
+    auto exploded = [this](int32_t h) {
+        return h >= kUnitHandles && h < kObjectHandles && exploding(size_t(h - kUnitHandles));
+    };
     if (name == "IsAlive") {
         const int32_t h = args.integer(0);
         return unitOfHandle(h) || (h >= kObjectHandles && placeOfHandle(h)) ? 1u : 0u;
@@ -615,7 +616,7 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
             if (!_dead[i] && units[i].slot == args.integer(1) && text::equalsIgnoreCase(units[i].odf, odf) &&
                 !_scripted.count(i) && !_ships[i].goal) {
                 _scripted.insert(i);
-                args.cpu.write32(args.word(2), uint32_t(i + 1));
+                args.cpu.write32(args.word(2), uint32_t(handleOfUnit(i)));
                 return 1u;
             }
         return 0u;
@@ -777,7 +778,7 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         const float heading = _ships[*unit].heading;
         remove(*unit);
         auto made = addShip(text::toLower(args.text(1)), at, heading, was);
-        return made ? uint32_t(*made + 1) : 0u;
+        return made ? uint32_t(handleOfUnit(*made)) : 0u;
     }
 
     // Finding and counting.
@@ -846,11 +847,11 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
                 best = handle, bestDistance = d;
         };
         for (size_t i = 0; i < units.size(); ++i) {
-            if (_dead[i] || int32_t(i + 1) == exclude || _vitals[i].derelict() ||
+            if (_dead[i] || handleOfUnit(i) == exclude || _vitals[i].derelict() ||
                 (player >= 0 && (units[i].slot != player || (looks && perceived(i) != player))) ||
                 (!odf.empty() && !text::equalsIgnoreCase(units[i].odf, odf)) || (seer >= 0 && !seenBy(i, seer)))
                 continue;
-            consider(int32_t(i + 1), _ships[i].at);
+            consider(handleOfUnit(i), _ships[i].at);
         }
         if (player < 0)
             for (size_t k = 0; k < _mapObjects.size() && k < _mapObjectOdfs.size(); ++k)
@@ -865,7 +866,7 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         // The conduit's far end, at the point it was opened to; none shut (0x4663c0).
         auto gate = unitOfHandle(args.integer(0));
         auto it = gate ? _conduits.find(*gate) : _conduits.end();
-        return it == _conduits.end() ? 0u : uint32_t(it->second.far + 1);
+        return it == _conduits.end() ? 0u : uint32_t(handleOfUnit(it->second.far));
     }
     if (name == "GetNearestTranswarpGate") {
         // The nearest transwarp gate across the plane, anyone's (0x436600).
@@ -882,7 +883,7 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
                 continue;
             const float d = across(_ships[i].at, _ships[*unit].at);
             if (d < bestDistance)
-                best = int32_t(i + 1), bestDistance = d;
+                best = handleOfUnit(i), bestDistance = d;
         }
         return uint32_t(best);
     }
@@ -937,7 +938,7 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         }
         const bool held = holder >= 0;
         if (name == "GetLocationOfFlag")
-            return held ? uint32_t(holder + 1) : 0u;
+            return held ? uint32_t(handleOfUnit(size_t(holder))) : 0u;
         if (!held)
             return uint32_t(-1);
         return uint32_t(name == "GetRealTeamOfFlag" ? units[size_t(holder)].slot : perceived(size_t(holder)));

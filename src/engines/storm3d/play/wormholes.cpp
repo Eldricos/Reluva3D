@@ -18,7 +18,6 @@ namespace reluva::storm3d {
 namespace {
 
 // The handles scripts give the map's own objects from (script_calls.cpp).
-constexpr int32_t kObjectHandles = 0x100000;
 // How far out a ship joins a wormhole's queue, and how far past its
 // partner it comes out to (0x54dae0, 0x54d3f0).
 constexpr float kQueueReach = 100;
@@ -88,7 +87,7 @@ std::optional<size_t> MissionView::wormholeOfHandle(int32_t handle) const {
         const Wormhole &w = _wormholes[i];
         if (w.gone)
             continue;
-        if ((w.unit && int32_t(*w.unit) + 1 == handle) || (w.object && kObjectHandles + int32_t(*w.object) == handle))
+        if ((w.unit && handleOfUnit(*w.unit) == handle) || (w.object && kObjectHandles + int32_t(*w.object) == handle))
             return i;
     }
     return std::nullopt;

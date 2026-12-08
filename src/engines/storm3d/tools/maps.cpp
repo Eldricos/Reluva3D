@@ -148,7 +148,9 @@ int cmdBznCheck(int argc, char **argv) {
 
 int cmdProgramSave(int argc, char **argv) {
     if (argc < 4) {
-        std::fprintf(stderr, "usage: reluva-tool storm3d program-save <game folder> <file.sav>\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool storm3d program-save <game folder> <file.sav> [-fields | -rewrite <file.sav>]\n");
         return 2;
     }
     GameFiles files;
@@ -166,9 +168,25 @@ int cmdProgramSave(int argc, char **argv) {
         return Error::success();
     };
     reluva::storm3d::ProgramSave save;
-    if (Error err = save.parse(data, loader)) {
+    std::vector<std::string> trace;
+    if (Error err = save.parse(data, loader, trace)) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
+    }
+    // -fields: each field by name; -rewrite <file>: the save written again
+    // from what was read.
+    for (int a = 4; a < argc; ++a) {
+        if (std::string(argv[a]) == "-fields") {
+            for (const std::string &line : trace)
+                std::printf("%s\n", line.c_str());
+            return 0;
+        }
+        if (std::string(argv[a]) == "-rewrite" && a + 1 < argc) {
+            const std::vector<uint8_t> out = save.write(loader);
+            std::ofstream file(argv[a + 1], std::ios::binary);
+            file.write(reinterpret_cast<const char *>(out.data()), std::streamsize(out.size()));
+            return file ? 0 : 1;
+        }
     }
     std::printf("\"%s\": %s, campaign %d mission %d, run %d, at %.2f s; %s, %s\n", save.description.c_str(),
                 save.map.c_str(), save.campaign, save.mission, save.runType, double(save.clock), save.techTree.c_str(),
@@ -185,6 +203,21 @@ int cmdProgramSave(int argc, char **argv) {
             std::printf("  %s \"%s\" team %d: shields %g of %g, crew %g, energy %g%s\n", o.head.odf.c_str(),
                         o.head.label.c_str(), o.head.team, double(o.health), double(o.maxHealth), double(o.crew),
                         double(o.energy), o.specialForces ? ", special forces" : "");
+    for (const reluva::storm3d::ProgramSave::Object &o : save.objects) {
+        if (!o.building.empty() || !o.queued.empty()) {
+            std::string list;
+            for (const std::string &q : o.queued)
+                list += " " + q;
+            std::printf("  %s \"%s\" builds %s, done at %g; list:%s\n", o.head.odf.c_str(), o.head.label.c_str(),
+                        o.building.c_str(), double(o.buildDone), list.c_str());
+        }
+        if (o.classLabel == "freighter")
+            std::printf("  %s \"%s\" carries %g, moon %08x, station %08x\n", o.head.odf.c_str(), o.head.label.c_str(),
+                        double(o.cargo), uint32_t(o.moon), uint32_t(o.station));
+        if (o.classLabel == "constructionrig")
+            std::printf("  %s \"%s\" site (%.1f, %.1f, %.1f)\n", o.head.odf.c_str(), o.head.label.c_str(),
+                        double(o.site[0]), double(o.site[1]), double(o.site[2]));
+    }
     for (size_t p = 0; p < save.players.size(); ++p) {
         std::string stances;
         for (int32_t r : save.players[p].relations)
@@ -205,10 +238,11 @@ int cmdProgramSave(int argc, char **argv) {
         for (const reluva::storm3d::ProgramSave::Object &o : save.objects)
             if (o.address == p.owner)
                 unit = o.head.odf + " \"" + o.head.label + "\"";
-        std::printf(
-            "  process of %s: alert %d, command %d, target %08x, going to %08x, destination (%.1f, %.1f, %.1f)\n",
-            unit.c_str(), p.alert, p.command, uint32_t(p.target), uint32_t(p.gotoObject), double(p.destination[0]),
-            double(p.destination[1]), double(p.destination[2]));
+        std::printf("  process of %s: alert %d, command %d (then %d), target %08x, going to %08x, queued at %08x, "
+                    "building %d, destination (%.1f, %.1f, %.1f)\n",
+                    unit.c_str(), p.alert, p.command, p.returnTo, uint32_t(p.target), uint32_t(p.gotoObject),
+                    uint32_t(p.queueDestination), p.buildingState, double(p.destination[0]), double(p.destination[1]),
+                    double(p.destination[2]));
     }
     size_t seen = 0;
     for (uint32_t w : save.shroud)

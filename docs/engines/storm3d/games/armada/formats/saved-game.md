@@ -139,8 +139,40 @@ kept), the shroud (kept), the scripts' values as written, the ghosts and
 The scripts' values have no count of their own, each mission's DLL
 writing its own: they're what lies between the scripts' count and the
 ghosts, found from the file's end. `reluva-tool storm3d program-save`
-reads one and says what's in it, each process's unit and order too.
-Writing one the program could load isn't made yet.
+reads one and says what's in it, each process's unit and order too;
+`-fields` lists every field by the name the reader gives it, and
+`-rewrite <file>` writes the save again from what was kept.
+
+Writing walks the same fields in the same order, each value from what
+was kept or else from a table of the values the program's own saves
+hold for it *(confirmed)* on the saves read:
+
+- `fOwner` is the unit's own address and `fMission` the mission's; a
+  path's name counts no nul and is written without one.
+- A ship's process is `CraftProcess`, every station's
+  `StarbaseProcess`. `craftSpeedState` is 1 for a station, 2 for a ship
+  at rest and 0 for one under way (a ship at rest keeps a speed near
+  1e-18; above 1e-3 it's under way).
+- A system's `AdjustedHitPercent` is its ODF's `<sys>HitPercent`,
+  `ModifiedRepairTime` its `<sys>RepairTime` over its hit points (at
+  least 1); a system the craft hasn't is written inactive.
+- `warpSpeedMultiplier` is the physics file's `warpSpeed` over
+  `impulseSpeed`; `name` the ODF's `unitName`; `avoidMe` the ODF's, else
+  0 for nebulae, backgrounds and planets and 1 for the rest.
+- An order's two records both give its argument's kind (1 a point, 2 an
+  object, 0 none), the first its command too; `TargetRelation` is 0
+  with a target, else 2. Paths without names are orders' routes: kind 0
+  with one point, kind 4 for planned legs.
+- The freighter's `station` is 0 even while it mines; the station it's
+  docked at is its `QueueDestination`.
+
+Rewritten, the program's two saves read field for field the same but
+for scratch the program makes again (steering, the shot timer, spin and
+acceleration, the computer players' counters, a station's rally point,
+the exploration grid and the title's padding); the second, loaded in
+the hosted original, played the same fight as the save it was made
+from, frame for frame *(confirmed)*. Asteroid belts, shots, explosions
+and effects aren't written yet, nor the camera.
 
 ## Sources and checks
 
@@ -153,7 +185,6 @@ Writing one the program could load isn't made yet.
 
 ## Open questions
 
-- Saves with explosions and effects, more kinds of shots, and stations
-  with queues, to check those records on.
-- The computer players' data the program copies back unread, which
-  writing a save it can load wants; what orders 0x1d, 0x24 and 0x27 are.
+- Saves with explosions and effects and more kinds of shots, to check
+  those records on; asteroid belts.
+- What orders 0x1d, 0x24 and 0x27 are.

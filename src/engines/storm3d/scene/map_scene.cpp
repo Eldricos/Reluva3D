@@ -250,6 +250,18 @@ bool MapScene::covered(const gfx::Vec3 &at) const {
     return !_coverOff && ((_cover.shroud && !_seen[cell]) || (_cover.fog && cell < _now.size() && !_now[cell]));
 }
 
+bool MapScene::explored(const gfx::Vec3 &at) const {
+    const float size = _map.area[1] - _map.area[0];
+    const int cells = int(std::lround(size / kShroudCell));
+    if (_seen.empty() || size <= 0)
+        return true;
+    const int c = int(std::floor((at[0] - _map.area[0]) / kShroudCell));
+    const int r = int(std::floor((at[2] - _map.area[4]) / kShroudCell));
+    if (c < 0 || r < 0 || c >= cells || r >= cells)
+        return false;
+    return _seen[size_t((cells - 1 - r) * cells + c)];
+}
+
 bool MapScene::shown(size_t unit) const {
     if (unit >= _unitModels.size())
         return false;

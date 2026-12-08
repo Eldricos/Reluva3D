@@ -12,7 +12,10 @@
 
 #include "common/text.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <limits>
 #include <tuple>
 #include <type_traits>
 
@@ -22,9 +25,11 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 9;
-// The oldest still read: 6, before an artillery shell's point and blast.
-constexpr uint32_t kOldest = 6;
+constexpr uint32_t kVersion = 10;
+// The oldest still read: 10, the first with the scripts' unit handles
+// from kUnitHandles (before, a unit's place + 1, which the scripts' saved
+// values hold).
+constexpr uint32_t kOldest = 10;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -32,7 +37,6 @@ public:
     Archive(std::vector<uint8_t> &data, bool reading) : _data(data), _reading(reading) {}
     bool reading() const { return _reading; }
     bool failed() const { return _failed; }
-    uint32_t version = kVersion; // the layout's, as read
     void bytes(void *p, size_t n) {
         if (!_reading) {
             const auto *b = static_cast<const uint8_t *>(p);
@@ -175,8 +179,7 @@ struct Saver {
     static void io(Archive &a, Combat::Shot &s) {
         io(a, s.target), io(a, s.at), io(a, s.speed), io(a, s.damage), io(a, s.sprite), io(a, s.from);
         io(a, s.slot), io(a, s.crew), io(a, s.miss), io(a, s.shooter), io(a, s.glow);
-        if (a.version >= 7)
-            io(a, s.point), io(a, s.blast), io(a, s.blastRadius);
+        io(a, s.point), io(a, s.blast), io(a, s.blastRadius);
     }
     static void io(Archive &a, MissionView::Order &o) {
         io(a, o.item), io(a, o.time), io(a, o.elapsed), io(a, o.dilithium), io(a, o.crew), io(a, o.officers),
@@ -227,12 +230,12 @@ struct Saver {
     static void io(Archive &a, Strategy::Bid &b) { io(a, b.squad), io(a, b.goal), io(a, b.utility), io(a, b.ships); }
     static void io(Archive &a, Strategy::Scheduler &s) {
         io(a, s.squads), io(a, s.goals), io(a, s.bids), io(a, s.committed), io(a, s.barred);
-        if (a.version >= 8)
-            io(a, s.squadIds), io(a, s.nextSquad), io(a, s.paired);
+        io(a, s.squadIds), io(a, s.nextSquad), io(a, s.paired);
     }
     static void io(Archive &a, MissionView::Computer &c) {
         io(a, c.slot), io(a, c.race), io(a, c.stances), io(a, c.stance), io(a, c.list), io(a, c.bank);
-        io(a, c.crewCarry), io(a, c.personality), io(a, c.explored), io(a, c.scheduler), io(a, c.escortFrom);
+        io(a, c.crewCarry), io(a, c.personality), io(a, c.personalityFile), io(a, c.explored), io(a, c.scheduler),
+            io(a, c.escortFrom);
         io(a, c.fighting), io(a, c.explorers), io(a, c.specialsIn);
         io(a, c.bases), io(a, c.baseMoons), io(a, c.lastBase), io(a, c.offLimits);
     }
@@ -265,17 +268,14 @@ struct Saver {
         io(a, v._hitAt), io(a, v._explodedAt), io(a, v._scriptOrders), io(a, v._searching), io(a, v._loopPaths),
             io(a, v._teamsOff), io(a, v._scriptPasses), io(a, v._atWillSides);
         io(a, v._paused), io(a, v._cannotDie), io(a, v._missionEnd), io(a, v._overlayTexts);
-        io(a, v._nextOverlayText), io(a, v._objectives), io(a, v._objectivesShown), io(a, v._gridShown);
+        io(a, v._nextOverlayText), io(a, v._objectives), io(a, v._objectivesFile), io(a, v._objectivesShown),
+            io(a, v._gridShown);
         io(a, v._warpSpeeds), io(a, v._roll), io(a, v._conduits), io(a, v._jumps), io(a, v._wormholes);
         io(a, v._waitingWormhole), io(a, v._boundFor), io(a, v._passages), io(a, v._decommissioning);
         io(a, v._billboards), io(a, v._stanceClock), io(a, v._aiTicks), io(a, v._aiCarry), io(a, v._computers),
             io(a, v._mapObjects);
         io(a, v._nextVoice), io(a, v._jukebox), io(a, v._lastTrack), io(a, v._trackRoll);
-        io(a, v._moonsLeft), io(a, v._saidAt);
-        if (a.version >= 8)
-            io(a, v._launching);
-        if (a.version >= 9)
-            io(a, v._specialOrders);
+        io(a, v._moonsLeft), io(a, v._saidAt), io(a, v._launching), io(a, v._specialOrders);
         // The explosions for their shockwaves, which do damage.
         io(a, v._explosions);
     }
@@ -315,7 +315,6 @@ Error MissionView::load(gfx::Renderer3D *renderer, const std::vector<uint8_t> &d
     Saver::io(a, version);
     if (a.failed() || magic != kMagic || version < kOldest || version > kVersion)
         return Error::fail("not a saved game of Reluva's, or one of another version");
-    a.version = version;
     std::string map;
     int slot = 1;
     std::vector<Saver::Made> made;
@@ -476,21 +475,50 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             std::find_if(_computers.begin(), _computers.end(), [&](const Computer &x) { return x.slot == saved.team; });
         if (c == _computers.end())
             continue;
-        if (!saved.personality.empty() && saved.personality != "NO AIP YET!")
+        if (!saved.personality.empty() && saved.personality != "NO AIP YET!") {
             c->personality = Strategy::personalityOf(saved.personality, aiLoader(), c->personality);
+            c->personalityFile = saved.personality;
+        }
         if (saved.enabled)
             _teamsOff.erase(c->slot);
         else
             _teamsOff.insert(c->slot);
     }
+    // What each station was building: the one under way paid for and as
+    // far on as its buildDoneTime says, the rest waiting *(inferred: the
+    // list is the ones after it; no save with a queue has been read)*.
+    std::map<uint32_t, const ProgramSave::Object *> objectAt;
+    for (const ProgramSave::Object &o : save.objects)
+        objectAt[o.address] = &o;
+    for (const ProgramSave::Object &o : save.objects) {
+        auto unit = byAddress.find(o.address);
+        if (unit == byAddress.end() || o.classLabel == "constructionrig" || (o.building.empty() && o.queued.empty()))
+            continue;
+        std::vector<Order> &queue = _queues[unit->second];
+        queue.clear();
+        if (!o.building.empty()) {
+            Order now = orderOf(o.building, odfLoader());
+            now.paid = true;
+            now.elapsed = std::clamp(now.time - (double(o.buildDone) - double(save.clock)), 0.0, now.time);
+            queue.push_back(now);
+        }
+        for (const std::string &item : o.queued)
+            if (queue.size() < kMostQueued)
+                queue.push_back(orderOf(item, odfLoader()));
+    }
     // What each unit was doing, from its AI process (0x424ea0): its alert,
-    // and where it was going or what it was attacking. Its other commands
-    // (mining, building, repair, docking) aren't taken up.
+    // where it was going or what it was attacking, its mining, its station
+    // to build, its repair.
     for (const ProgramSave::Process &p : save.processList) {
         auto unit = byAddress.find(p.owner);
         if (unit == byAddress.end())
             continue;
         const size_t i = unit->second;
+        const ProgramSave::Object *object = objectAt.count(p.owner) ? objectAt[p.owner] : nullptr;
+        auto unitOf = [&](int32_t handle) -> std::optional<size_t> {
+            auto known = byHandle.find(uint32_t(handle));
+            return handle == 0 || known == byHandle.end() ? std::nullopt : std::optional<size_t>(known->second);
+        };
         setAlert(i, p.alert == 0 ? kRedAlert : p.alert == 1 ? kYellowAlert : kGreenAlert);
         if (i >= _ships.size() || !_physics[i])
             continue;
@@ -505,6 +533,48 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
         } else if (p.command == kAttack || p.command == kComputersAttack) {
             if (auto target = byHandle.find(uint32_t(p.target)); target != byHandle.end() && i < _targets.size())
                 _targets[i] = int(target->second);
+        }
+        constexpr int32_t kDock = 8;
+        constexpr int32_t kRepair = 0x13;
+        constexpr int32_t kMine = 0x18;
+        constexpr int32_t kBuild = 0x1c;
+        // Docked or queued at a station: its mining's, or a repair's.
+        const std::optional<size_t> dock = p.command == kDock ? unitOf(p.queueDestination) : std::nullopt;
+        if (_classes[i] == "freighter" && (p.command == kMine || (p.command == kDock && p.returnTo == kMine))) {
+            // Its station: the one it's queued at or was sent to, or else
+            // its side's nearest mining station.
+            std::optional<size_t> station = dock ? dock : object ? unitOf(object->station) : std::nullopt;
+            const bool named = station.has_value();
+            float nearest = std::numeric_limits<float>::max();
+            for (size_t k = 0; k < _scene.units().size() && !named; ++k)
+                if (_classes[k] == "mining" && !_dead[k] && _scene.units()[k].slot == _scene.units()[i].slot) {
+                    const float d = std::hypot(_ships[k].at[0] - _ships[i].at[0], _ships[k].at[2] - _ships[i].at[2]);
+                    if (d < nearest)
+                        nearest = d, station = k;
+                }
+            if (station) {
+                Freighter f{i, *station};
+                f.cargo = object ? object->cargo : 0;
+                if (f.cargo > 0 || dock) {
+                    f.state = Freighter::State::kToStation;
+                    _ships[i].goal = gfx::Vec3{_ships[*station].at[0], _ships[i].at[1], _ships[*station].at[2]};
+                }
+                std::erase_if(_freighters, [i](const Freighter &x) { return x.unit == i; });
+                _freighters.push_back(f);
+            }
+        } else if (p.command == kRepair || (dock && (_classes[*dock] == "shipyard" || _classes[*dock] == "starbase"))) {
+            if (auto station = dock ? dock : repairStationFor(i)) {
+                _repairingAt[i] = *station;
+                _ships[i].goal = _scene.units()[*station].at;
+            }
+        } else if (p.command == kBuild && object && (!object->building.empty() || !object->queued.empty())) {
+            // A construction ship's station: at its dropMat's place.
+            const std::string item = object->building.empty() ? object->queued.front() : object->building;
+            const gfx::Vec3 site{object->site[0], object->site[1], object->site[2]};
+            if (auto footprint = footprintOf(item, site, 0)) {
+                std::erase_if(_sites, [i](const Site &x) { return x.builder == i; });
+                startSite(i, site, item, *footprint);
+            }
         }
     }
     // The cells the player's team has seen (its bit, 0x444120): each of
@@ -525,20 +595,21 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
         });
     }
     setDifficulty(save.difficulty);
-    if (std::vector<uint8_t> text; !save.objectives.empty() && !_files.read(save.objectives, text))
+    if (std::vector<uint8_t> text; !save.objectives.empty() && !_files.read(save.objectives, text)) {
         _objectives.assign(text.begin(), text.end());
+        _objectivesFile = save.objectives;
+    }
     // The scripts' values as their save functions wrote them, field after
     // field; a value that's a saved unit's handle is that unit's here
     // *(inferred: the program's handles have their top bit set, and no
     // other value seen does)*.
     // The map's other objects by theirs: Reluva's handles for them are
     // 0x100000 on, by their place in the map, as the scripts' calls use.
-    constexpr uint32_t kObjectHandles = 0x100000;
     std::map<uint32_t, uint32_t> handles;
     for (const auto &[theirs, unit] : byHandle)
-        handles[theirs] = uint32_t(unit + 1);
+        handles[theirs] = uint32_t(handleOfUnit(unit));
     for (size_t k = 0; k < _scene.map().objects.size(); ++k)
-        handles.try_emplace(_scene.map().objects[k].handle, kObjectHandles + uint32_t(k));
+        handles.try_emplace(_scene.map().objects[k].handle, uint32_t(kObjectHandles) + uint32_t(k));
     std::vector<uint8_t> values;
     for (const BznMap::Field &f : save.scriptValues) {
         std::vector<uint8_t> data = f.data;

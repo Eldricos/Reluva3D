@@ -1626,6 +1626,7 @@ ConfigFile::Loader MissionView::aiLoader() const {
 void MissionView::takeStance(Computer &c, ComputerPlayer::Stance stance) {
     c.stance = stance;
     c.personality = Strategy::personalityOf(ComputerPlayer::personalityFileOf(stance), aiLoader());
+    c.personalityFile = text::toLower(ComputerPlayer::personalityFileOf(stance));
     c.list = ComputerPlayer::buildListOf(ComputerPlayer::buildListFileOf(c.race, stance), aiLoader());
 }
 
@@ -3687,6 +3688,7 @@ void MissionView::stop() {
     _overlayTexts.clear();
     _nextOverlayText = 0;
     _objectives.clear();
+    _objectivesFile.clear();
     _objectivesShown = false;
     stopMusic();
     stopBridgeMovie();
@@ -3868,7 +3870,7 @@ void MissionView::handleEvent(const Event &ev) {
         // Sent to a wormhole, the ships go through it (0x425b7e): a unit's,
         // or one of the map's, its size its model's *(inferred: the
         // original's pointer named Vendetta's, a map object)*.
-        std::optional<size_t> hole = unit >= 0 ? wormholeOfHandle(unit + 1) : std::nullopt;
+        std::optional<size_t> hole = unit >= 0 ? wormholeOfHandle(handleOfUnit(size_t(unit))) : std::nullopt;
         if (!hole)
             hole = wormholeOnScreen(MapScene::viewProjOf(camera(), kRange), ev.mouseX, ev.mouseY);
         if (hole) {

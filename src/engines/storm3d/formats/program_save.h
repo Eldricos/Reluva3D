@@ -34,6 +34,26 @@ struct ProgramSave {
         bool craft = false;
         bool specialForces = false; // a script holds it (SetSpecialForcesFlag): the computer player won't send it
         uint32_t address = 0;       // where it was when saved: what a process's owner names
+        // A producer's: what it's building (empty for none), when it's
+        // done, and the rest of its list.
+        std::string building;
+        float buildDone = 0; // buildDoneTime
+        std::vector<std::string> queued;
+        // A freighter's: its cargo, and the handles of its moon and station.
+        float cargo = 0;
+        int32_t moon = 0;
+        int32_t station = 0;
+        std::array<float, 3> site{}; // a construction ship's: where it builds (dropMat's position)
+        // Written, not read: what the file holds that Reluva keeps apart.
+        uint32_t process = 0; // its AI process's address, 0 for none
+        float maxEnergy = 0;
+        uint32_t visible = 0; // isVisible: a bit a team that sees it now
+        uint32_t seen = 0;    // a bit a team that has seen it
+        std::array<float, 3> velocity{};
+        std::string race;                   // raceString
+        std::array<float, 3> place{};       // pos: where it is now, the header's being where it was put
+        int32_t nameIndex = 0;              // m_nameIndex: its name's in its race's list
+        std::array<float, 3> lightColour{}; // the directional light's
     };
     /**
      * A unit's AI process (0x424ea0): what it's doing. Its command is an
@@ -41,11 +61,22 @@ struct ProgramSave {
      * the points and targets those orders take.
      */
     struct Process {
-        uint32_t owner = 0;                 // its unit's address
-        int32_t alert = 2;                  // AlertStatus: 0 red, 1 yellow, 2 green
-        int32_t command = 0;                // PrimaryCommand
-        int32_t target = 0;                 // CommandedTarget: a handle, 0 none
-        int32_t gotoObject = 0;             // GotoObject: a handle, 0 none
+        std::string kind = "CraftProcess"; // its class: CraftProcess, StarbaseProcess, SalvageProcess
+        uint32_t address = 0;              // its own, what its unit's undefptr names
+        uint32_t owner = 0;                // its unit's address
+        int32_t serial = 0;                // m_this_command: its last order's number, counting all units' orders
+        int32_t alert = 2;                 // AlertStatus: 0 red, 1 yellow, 2 green
+        int32_t command = 0;               // PrimaryCommand
+        int32_t target = 0;                // CommandedTarget: a handle, 0 none
+        int32_t gotoObject = 0;            // GotoObject: a handle, 0 none
+        int32_t returnTo = 0;              // ReturnToCommand: the order taken up again after this one
+        int32_t queueDestination = 0;      // QueueDestination: the station whose queue it's in, a handle
+        int32_t buildingState = 0;         // BuildingState: 0 on its way to its site, 1 there
+        // Written, not read: where its unit is and faces, and its order's
+        // route (an [AiPaths] address, 0 for none).
+        std::array<float, 3> at{};
+        float heading = 0;
+        uint32_t route = 0;
         std::array<float, 3> destination{}; // CurrentCommandInfo's: its route's last point
     };
     /** A player's record (0x446850), slot 0 then 1 to 8. */
@@ -65,11 +96,17 @@ struct ProgramSave {
         int32_t team = 0;
         bool computer = false; // AIControlled
         bool enabled = false;
-        std::string personality; // AIP_Name
+        std::string personality;  // AIP_Name
+        float weaponModifier = 1; // its special weapons' timer's multiplier, by the difficulty
+        float specialTimer = 0;   // SpecialWeaponTimer: seconds to its next special weapon, 0 or less ready
     };
 
     std::string description;
-    std::string map; // msn_filename: "fad1.bzn"
+    std::string map;              // msn_filename: "fad1.bzn"
+    std::string terrain;          // TerrainName
+    std::array<float, 6> area{};  // the map's bounds, as a map's
+    std::array<float, 3> light{}; // AmbientRed, AmbientGreen, AmbientBlue
+    std::string background;       // BackgroundArt
     int campaign = 0;
     int mission = 0;
     int runType = 0;
@@ -78,19 +115,22 @@ struct ProgramSave {
     std::string race;
     std::vector<Object> objects;
     std::vector<Player> players;
-    std::string missionClass; // "EmptyMission" in a campaign
-    std::string scripts;      // "Federation1S.dsl"
-    std::string rules;        // "Federation1R.drl"
-    int processes = 0;        // the AI processes kept
+    std::string missionClass;    // "EmptyMission" in a campaign
+    uint32_t missionAddress = 0; // what its processes' fMission names
+    std::string scripts;         // "Federation1S.dsl"
+    std::string rules;           // "Federation1R.drl"
+    int processes = 0;           // the AI processes kept
     std::vector<Process> processList;
     bool done = false;
     bool failed = false;
     int areas = 0; // areas of interest
     std::vector<BznMap::Path> paths;
+    std::vector<uint32_t> pathAddresses; // each path's old_ptr, what a route names it by
     int shots = 0;
     int explosions = 0;
     int effects = 0;
     std::vector<Computer> computers;
+    std::string title; // missionTitle
     // The shroud (0x4453c0): a word a cell, a bit a team (bit 1 the
     // player's), row 0 along the map's far edge; ScannerResolution cells
     // across its longer side.
@@ -108,6 +148,15 @@ struct ProgramSave {
      * @return a failure where a field isn't what the program would read
      */
     Error parse(const std::vector<uint8_t> &file, const Odf::Loader &loader);
+    /** parse, each field also put in `trace` as "its name: its value". */
+    Error parse(const std::vector<uint8_t> &file, const Odf::Loader &loader, std::vector<std::string> &trace);
+    /**
+     * The file the program would read back as this: each field as parse
+     * reads it, from what's here, else the program's own value for a unit
+     * at rest, else 0. A unit's process is written where its `process`
+     * names one in processList.
+     */
+    std::vector<uint8_t> write(const Odf::Loader &loader) const;
 };
 
 } // namespace reluva::storm3d
