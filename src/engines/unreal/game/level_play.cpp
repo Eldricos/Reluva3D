@@ -285,6 +285,36 @@ bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const st
     return true;
 }
 
+CandidateBindingPreflight::CandidateBindingPreflight(Vm &vm, std::set<std::string> actions,
+                                                     std::map<std::string, std::string> aliases, bool complete)
+    : _vm(vm), _actions(std::move(actions)), _aliases(std::move(aliases)), _complete(complete) {}
+
+bool CandidateBindingPreflight::read(std::map<std::string, std::vector<std::string>> &out) const {
+    std::map<std::string, Vm::InputEntry> entries;
+    return _vm.effectiveInputSettings(entries) &&
+           candidateBindingSnapshot(classifyInputInventory(entries, _aliases), _actions, _complete, out);
+}
+
+bool CandidateBindingPreflight::stage(const std::map<std::string, std::vector<std::string>> &expected,
+                                      const std::map<std::string, std::vector<std::string>> &changes,
+                                      std::map<std::string, Vm::InputEntry> &entries,
+                                      std::map<std::string, std::string> &writes) const {
+    std::map<std::string, Vm::InputEntry> current;
+    std::map<std::string, std::vector<std::string>> snapshot;
+    std::map<std::string, std::string> staged;
+    if (!_vm.effectiveInputSettings(current) ||
+        !candidateBindingSnapshot(classifyInputInventory(current, _aliases), _actions, _complete, snapshot) ||
+        snapshot != expected || !stageCandidateReplacements(current, _aliases, changes, staged))
+        return false;
+    for (const auto &[key, value] : staged) {
+        if (!current.at(key).local)
+            return false;
+    }
+    entries = std::move(current);
+    writes = std::move(staged);
+    return true;
+}
+
 bool stageCandidateReplacement(const std::map<std::string, Vm::InputEntry> &entries,
                                const std::map<std::string, std::string> &aliases, const std::string &action,
                                const std::vector<std::string> &tokens, std::map<std::string, std::string> &out) {

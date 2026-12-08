@@ -837,3 +837,13 @@ state instead of silently discarding recovery information. Extend synthetic
 fixtures with successful acknowledgement/commit and external edit rejection.
 No production caller yet; crash recovery and coordinator integration remain
 open. C39 CI 48164385726 queued at inspection.
+
+### Batch C41: experimental adapter preflight boundary
+
+Combine strict VM inventory, candidate snapshot coverage and coordinated
+replacement staging into a reusable preflight object. Compare the complete
+expected snapshot and reject nonlocal changed keys before publishing staged
+outputs. No persistent write or production activation. Alias coverage is
+caller-supplied and must be validated before actual adapter use. The shared
+adapter interface still needs apply/rollback/recovery wiring and dedicated
+preflight fixtures. Build and formatting not verified.
