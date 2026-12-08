@@ -1759,9 +1759,7 @@ Error acceptModCompatibilityReview(const EffectiveGameCompatibility &effective, 
     ModCompatibilityReview current;
     if (Error e = prepareModCompatibilityReview(effective, mod, current))
         return e;
-    if (effective.engine != accepted.effective.engine || effective.game != accepted.effective.game ||
-        effective.release != accepted.effective.release || effective.capabilities != accepted.effective.capabilities ||
-        mod != accepted.mod || current.diagnostics != accepted.diagnostics)
+    if (current != accepted)
         return Error::fail("Compatibility review evidence changed");
     for (const auto &diagnostic : current.diagnostics)
         if (compatibilitySeverity(diagnostic.dimension) == CompatibilitySeverity::kBlocked)
@@ -1838,6 +1836,37 @@ Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
     return Error::success();
 }
 
+bool InstalledGroupReview::hasWarnings() const {
+    if (!group.advice.softConflicts.empty())
+        return true;
+    for (const auto &version : group.advice.versions)
+        if (version.match == ModVersionMatch::kMismatch || version.match == ModVersionMatch::kUnknown)
+            return true;
+    for (const auto &review : group.compatibility)
+        for (const auto &diagnostic : review.diagnostics)
+            if (compatibilitySeverity(diagnostic.dimension) == CompatibilitySeverity::kWarning)
+                return true;
+    return false;
+}
+
+void InstalledGroupReview::acceptWarnings() {
+    _acceptedWarnings = group;
+    _acceptedOfficial = official;
+}
+
+bool InstalledGroupReview::warningsAccepted() const {
+    return !hasWarnings() || (_acceptedWarnings == group && _acceptedOfficial == official);
+}
+
+namespace {
+
+bool validReviewScope(const ContentReviewScope &scope) {
+    return !scope.targetId.empty() && !scope.profileId.empty() && !scope.profileRevision.empty() &&
+           !scope.sessionToken.empty();
+}
+
+} // namespace
+
 Error prepareInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
                                   const OfficialConfigurationProposal &official,
                                   const EffectiveGameCompatibility &effective,
@@ -1846,6 +1875,8 @@ Error prepareInstalledGroupReview(const OfficialReleaseGraph &graph, const Offic
                                   ReviewFailure *failure) {
     if (failure)
         *failure = {};
+    if (!validReviewScope(effective.scope))
+        return reviewFailure(failure, ReviewFailureCode::kInvalidScope, "Missing target, profile or session identity");
     if (Error e = recheckOfficialConfiguration(graph, current, official))
         return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message);
     if (effective.release != official.configuration.release)
@@ -1866,6 +1897,8 @@ Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const Offici
                                  ReviewFailure *failure) {
     if (failure)
         *failure = {};
+    if (!validReviewScope(effective.scope))
+        return reviewFailure(failure, ReviewFailureCode::kInvalidScope, "Missing target, profile or session identity");
     if (Error e = validateOfficialConfigurationChoice(graph, current, accepted.official, profile))
         return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message);
     if (effective.release != accepted.official.configuration.release)
@@ -1878,8 +1911,12 @@ Error acceptInstalledGroupReview(const OfficialReleaseGraph &graph, const Offici
         if (mod.kind == ContentKind::kNativeMod)
             return reviewFailure(failure, ReviewFailureCode::kNativeAuthorization,
                                  "Native alternatives require independent authorization", mod.id);
-    return acceptRegisteredGroupReview(effective, observations, accepted.group.requestedOrder, profile.enabledMods,
-                                       accepted.group, failure);
+    if (Error e = acceptRegisteredGroupReview(effective, observations, accepted.group.requestedOrder,
+                                              profile.enabledMods, accepted.group, failure))
+        return e;
+    if (!accepted.warningsAccepted())
+        return reviewFailure(failure, ReviewFailureCode::kWarningsNotAccepted, "Installed warnings not accepted");
+    return Error::success();
 }
 
 Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
@@ -1890,6 +1927,8 @@ Error prepareInstalledNativeCandidates(const OfficialReleaseGraph &graph, const 
                                        ReviewFailure *failure) {
     if (failure)
         *failure = {};
+    if (!validReviewScope(effective.scope))
+        return reviewFailure(failure, ReviewFailureCode::kInvalidScope, "Missing target, profile or session identity");
     if (Error e = validateOfficialConfigurationChoice(graph, current, official, profile))
         return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration, e.message);
     if (effective.release != official.configuration.release)
@@ -2069,6 +2108,9 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
         if (review.official.configuration != selected->second.official.configuration)
             return reviewFailure(failure, ReviewFailureCode::kOfficialConfiguration,
                                  "Accepted native candidate official configuration changed", id);
+        if (!review.warningsAccepted())
+            return reviewFailure(failure, ReviewFailureCode::kWarningsNotAccepted,
+                                 "Native candidate warnings not accepted", id);
         next._nativeReviews.emplace(id, review);
     }
     for (const auto &[id, review] : candidates.reviews)

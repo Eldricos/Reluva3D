@@ -257,7 +257,8 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK((proposal.order == std::vector<std::string>{copyId, patchId}));
     CHECK(proposal.advice.versions.size() == 1);
     CHECK(proposal.advice.softConflicts.size() == 1);
-    EffectiveGameCompatibility effective{"test", "game", {"release", "standard", "en", {}}, {}};
+    EffectiveGameCompatibility effective{"test", "game", {"release", "standard", "en", {}}, {},
+                                         {"target", "profile", "revision", "session"}};
     RegisteredGroupReview review;
     CHECK(!prepareRegisteredGroupReview(effective, rows, {patchId, copyId}, review));
     CHECK(!acceptRegisteredGroupReview(effective, rows, {patchId, copyId}, {copyId, patchId}, review));
@@ -282,7 +283,32 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(!prepareInstalledGroupReview(graph, evidence, official, effective, rows, {patchId, copyId}, installed));
     ContentProfile profile;
     profile.enabledMods = {copyId, patchId};
+    CHECK(installed.hasWarnings());
+    CHECK(!installed.warningsAccepted());
+    CHECK(acceptInstalledGroupReview(graph, evidence, effective, rows, profile, installed, &failure));
+    CHECK(failure.code == ReviewFailureCode::kWarningsNotAccepted);
+    installed.acceptWarnings();
+    CHECK(installed.warningsAccepted());
     CHECK(!acceptInstalledGroupReview(graph, evidence, effective, rows, profile, installed));
+    auto otherScope = effective;
+    otherScope.scope.targetId = "another-target";
+    CHECK(acceptInstalledGroupReview(graph, evidence, otherScope, rows, profile, installed, &failure));
+    CHECK(failure.code == ReviewFailureCode::kChangedEvidence);
+    otherScope = effective;
+    otherScope.scope.profileId = "another-profile";
+    CHECK(acceptInstalledGroupReview(graph, evidence, otherScope, rows, profile, installed));
+    otherScope = effective;
+    otherScope.scope.profileRevision = "another-revision";
+    CHECK(acceptInstalledGroupReview(graph, evidence, otherScope, rows, profile, installed));
+    otherScope = effective;
+    otherScope.scope.sessionToken = "another-session";
+    CHECK(acceptInstalledGroupReview(graph, evidence, otherScope, rows, profile, installed));
+    otherScope.scope = {};
+    CHECK(acceptInstalledGroupReview(graph, evidence, otherScope, rows, profile, installed, &failure));
+    CHECK(failure.code == ReviewFailureCode::kInvalidScope);
+    auto editedReview = installed;
+    editedReview.group.effective.scope.sessionToken = "another-session";
+    CHECK(!editedReview.warningsAccepted());
     InstalledNativeCandidates candidates;
     CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, rows, profile, candidates));
     CHECK(candidates.reviews.count("") == 1);
@@ -303,8 +329,19 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     auto nativeProfile = profile;
     nativeProfile.nativeMod = copyId;
     ContentLaunchPlan nativeLaunch;
+    CHECK(resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, candidates.reviews,
+                                        nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kWarningsNotAccepted);
+    CHECK(!nativeLaunch.valid());
+    candidates.reviews.at(copyId).acceptWarnings();
     CHECK(!resolveInstalledNativeContent(graph, evidence, effective, nativeRows, nativeProfile, candidates.reviews,
                                          nativeLaunch));
+    CHECK(nativeLaunch.nativeMod() == copyId);
+    otherScope = effective;
+    otherScope.scope.sessionToken = "new-session";
+    CHECK(resolveInstalledNativeContent(graph, evidence, otherScope, nativeRows, nativeProfile, candidates.reviews,
+                                        nativeLaunch, &failure));
+    CHECK(failure.code == ReviewFailureCode::kChangedEvidence);
     CHECK(nativeLaunch.nativeMod() == copyId);
     CHECK(nativeLaunch.allowsNative(copyId));
     CHECK(!nativeLaunch.allowsNative(""));
@@ -331,7 +368,10 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, alternatives, nativeProfile,
                                             candidates));
     CHECK(candidates.reviews.size() == 3);
+    for (auto &[id, candidate] : candidates.reviews)
+        candidate.acceptWarnings();
     CHECK(candidates.failures.empty());
+    CHECK(!candidates.reviews.at("").hasWarnings());
     CHECK(!resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, candidates.reviews,
                                          nativeLaunch));
     CHECK(nativeLaunch.availableNativeMods().size() == 2);
@@ -363,6 +403,8 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
                                         nativeLaunch));
     CHECK(nativeLaunch.nativeMod() == copyId);
     CHECK(!prepareInstalledNativeCandidates(graph, evidence, official, effective, alternatives, disabled, candidates));
+    for (auto &[id, candidate] : candidates.reviews)
+        candidate.acceptWarnings();
     CHECK(!resolveInstalledNativeContent(graph, evidence, effective, alternatives, disabled, candidates.reviews,
                                          nativeLaunch));
     CHECK(nativeLaunch.enabledMods().size() == 1);

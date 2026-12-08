@@ -359,6 +359,7 @@ struct OfficialInstallationEvidence {
 struct OfficialConfigurationProposal {
     OfficialInstallationEvidence evidence;
     OfficialReleaseConfiguration configuration;
+    bool operator==(const OfficialConfigurationProposal &) const = default;
 };
 
 /** Build a proposal from current trusted adapter evidence. */
@@ -378,12 +379,25 @@ Error validateOfficialConfigurationChoice(const OfficialReleaseGraph &graph,
                                           const OfficialInstallationEvidence &current,
                                           const OfficialConfigurationProposal &proposal, const ContentProfile &profile);
 
+/** Adapter-owned identity for a single launch session, not persisted consent.
+ * The adapter supplies a fresh session token and a revision covering the
+ * target's reviewed choices, including temporary profiles.
+ */
+struct ContentReviewScope {
+    std::string targetId;
+    std::string profileId;
+    std::string profileRevision;
+    std::string sessionToken;
+    bool operator==(const ContentReviewScope &) const = default;
+};
+
 /** Effective game metadata supplied by a trusted adapter. */
 struct EffectiveGameCompatibility {
     std::string engine;
     std::string game;
     OfficialRelease release;
     std::vector<std::string> capabilities;
+    ContentReviewScope scope{};
     bool operator==(const EffectiveGameCompatibility &) const = default;
 };
 
@@ -458,6 +472,8 @@ enum class ReviewFailureCode {
     kRegisteredGroup,
     kChangedEvidence,
     kOrderNotAccepted,
+    kWarningsNotAccepted,
+    kInvalidScope,
     kHardCompatibility,
     kOfficialConfiguration,
     kNativeAuthorization,
@@ -490,6 +506,19 @@ Error acceptRegisteredGroupReview(const EffectiveGameCompatibility &effective,
 struct InstalledGroupReview {
     OfficialConfigurationProposal official;
     RegisteredGroupReview group;
+
+    /** Whether this group contains reviewable compatibility or package warnings. */
+    bool hasWarnings() const;
+    /** Record explicit consent to the current evidence for this session only.
+     * This cannot authorize hard failures or replace fresh evidence checks.
+     */
+    void acceptWarnings();
+    /** Consent cannot survive edits to the reviewed evidence. */
+    bool warningsAccepted() const;
+
+private:
+    std::optional<RegisteredGroupReview> _acceptedWarnings;
+    std::optional<OfficialConfigurationProposal> _acceptedOfficial;
 };
 
 Error prepareInstalledGroupReview(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,
@@ -609,6 +638,7 @@ Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialI
 
 /** Authorize explicitly accepted candidate groups against fresh evidence.
  * Each supplied review must match its candidate and the enabled profile.
+ * Warning-bearing reviews require explicit session consent.
  * Unaccepted alternatives are not selectable. The selected group must be accepted.
  */
 Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const OfficialInstallationEvidence &current,

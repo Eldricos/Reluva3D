@@ -3263,3 +3263,24 @@ selection after refusal. All 85 focused Linux cases passed, as did
 documentation, license, comment and whitespace checks. CI and Clang
 verification remain pending. Explicit session warning acceptance and
 target/profile identity scope remain the next implementation batch.
+
+### R3.5.3 session-scoped warning acceptance
+
+Installed reviews require adapter-supplied target ID, profile ID, profile
+revision and fresh session token. Exact effective-game equality includes
+this scope. Warning-bearing installed reviews now require an explicit
+acceptWarnings decision, retaining private copies of the official and
+group evidence. Compatibility warnings, mismatched or unknown versions,
+and soft conflicts require consent; warning-free groups do not. Native
+candidate preparation remains descriptive, and each accepted candidate
+is checked independently before publication. Hard failures still refuse
+launch regardless of consent. The adapter owns scope issuance and must
+cover temporary choices in its revision; this is not persistent consent,
+a hostile-caller boundary or byte integrity verification.
+
+Tests cover refusal before consent, changed target/profile/revision/session,
+missing scope, edited evidence, native consent, warning-free base and
+failed cross-session selection preserving the active plan. Focused GCC
+C++20 verification passed all 85 cases; documentation, license, comments
+and whitespace checks passed. Full CMake and Clang verification remain
+pending. Next: R3.5.4 native authorization regression audit.
