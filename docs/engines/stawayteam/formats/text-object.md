@@ -121,13 +121,21 @@ In `Star Trek.exe`: `0x40d9f0` reads an object, `0x40d8c0` writes one.
   fields in order, each a `TextField` with its key, its value and, for an
   object, the object. `TextObject` finds a field by key, reads one as a
   number, and gives an array's items without its count. Lines are read as
-  the game reads them, but for objects: Reluva takes a field for an
-  object when a `{` line follows. On the game's files that's the same:
-  of their 1,838,132 fields with a value and a class property, every one
-  the game's property table makes an object, and no other, has a `{`
-  after it (`tools/stawayteam-re/stat_text_kinds.py`); 464,914 more are
-  empty, and 52,468 are keys of classes that read their text themselves.
-  A file edited by hand could still tell the two apart.
+  the game reads them, a field an object as its class's property says
+  (the generated table, `formats/class_table.cpp`, keyed by the name after
+  any `/` group): one holding an object (or objects, or an array) with a
+  class named reads the lines after it as one, its first line taken for
+  the `{` if it is one, else the line after; one held in place always
+  does, its value empty; an array's items go by its property's item kind.
+  Any other `{` is skipped as a line without `=`, the lines after it the
+  owner's. A key the table doesn't know, as for classes that read their
+  text themselves (52,468 fields of the game's files), or an array whose
+  items' kind isn't known, is an object when a `{` line follows. On the
+  game's files the property and the `{` agree: of their 1,838,132 fields
+  with a value and a class property, every one the table makes an
+  object, and no other, has a `{` after it, and so on every field of 292
+  saves in the original's format
+  (`tools/stawayteam-re/stat_text_kinds.py`); 464,914 more are empty.
 - **Writing:** `writeTextObject` writes as the game does: the game's
   files come back byte for byte, but for the 17 without a line end at
   their end.

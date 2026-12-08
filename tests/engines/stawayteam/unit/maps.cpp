@@ -2025,7 +2025,7 @@ void testFoes() {
     data.files["Cache/Models/Characters/Guard.mdl16"] = modelFile("Guard", 1, 1, 100.0f);
     const std::string disruptor =
         "CStarTrekInventoryItemDefinition\n{\n\tWeapon Damage=30\n\tReuse Delay=1\n"
-        "\tItem Range=375\n\tMax Shoot Angle=10\n\tDischarge Action=CShootEnergyWeaponAction\n}\n";
+        "\tItem Range=375\n\tMax Shoot Angle=10\n\tDischarge Action=CShootEnergyWeaponAction\n\t{\n\t}\n}\n";
     data.files["Inventory/Item Definitions/Disruptor.txt"] = std::vector<uint8_t>(disruptor.begin(), disruptor.end());
     GameMap map;
     CHECK(!loadMap(data, "Levels/Test.zax", map));
@@ -2556,7 +2556,7 @@ void testCombat() {
                 "\tMax Shoot Angle=10\n\tDischarge Action=CShootEnergyWeaponAction\n\t{\n\t\tHeight=40\n\t}\n}\n");
     data.files["Inventory/Item Definitions/Phaser.txt"] = bytesOf(
         "CStarTrekInventoryItemDefinition\n{\n\tWeapon Damage=25\n\tReuse Delay=0.5\n\tItem Range=375\n"
-        "\tDischarge Action=CShootEnergyWeaponAction\n\tDefault Inventory Item=CStarTrekEnergyWeaponInventoryItem\n\t{\n\t\tWeapon Setting=Kill\n"
+        "\tDischarge Action=CShootEnergyWeaponAction\n\t{\n\t}\n\tDefault Inventory Item=CStarTrekEnergyWeaponInventoryItem\n\t{\n\t\tWeapon Setting=Kill\n"
         "\t}\n}\n");
     GameMap map;
     CHECK(!loadMap(data, "Levels/Test.zax", map));
@@ -2901,10 +2901,10 @@ void testEnemyAI() {
     const auto bytesOf = [](const std::string &s) { return std::vector<uint8_t>(s.begin(), s.end()); };
     data.files["Inventory/Item Definitions/Enemy Weapons/Borg Gun.txt"] =
         bytesOf("CStarTrekInventoryItemDefinition\n{\n\tWeapon Damage=40\n\tReuse Delay=1\n\tItem Range=375\n"
-                "\tMax Shoot Angle=10\n\tStun Duration=5\n\tDischarge Action=CShootEnergyWeaponAction\n}\n");
+                "\tMax Shoot Angle=10\n\tStun Duration=5\n\tDischarge Action=CShootEnergyWeaponAction\n\t{\n\t}\n}\n");
     data.files["Inventory/Item Definitions/Phaser.txt"] =
         bytesOf("CStarTrekInventoryItemDefinition\n{\n\tWeapon Damage=25\n\tReuse Delay=0.5\n\tItem Range=375\n"
-                "\tDischarge Action=CShootEnergyWeaponAction\n}\n");
+                "\tDischarge Action=CShootEnergyWeaponAction\n\t{\n\t}\n}\n");
     GameMap map;
     CHECK(!loadMap(data, "Levels/Test.zax", map));
     CHECK(map.parts[0].stuns && !map.parts[1].stuns);
@@ -3212,7 +3212,7 @@ void testMeld() {
     data.files["Cache/Models/Characters/Guard.mdl16"] = modelFile("Guard", 1, 1, 100.0f);
     data.files["Inventory/Item Definitions/Disruptor.txt"] =
         bytesOf("CStarTrekInventoryItemDefinition\n{\nWeapon Damage=30\nReuse Delay=1\nItem Range=375\n"
-                "Max Shoot Angle=10\nDischarge Action=CShootEnergyWeaponAction\n}\n");
+                "Max Shoot Angle=10\nDischarge Action=CShootEnergyWeaponAction\n{\n}\n}\n");
     data.files["Inventory/Item Definitions/Psychic Rack.txt"] =
         bytesOf("CStarTrekInventoryItemDefinition\n{\nDisplay In Inventory=1\nItem Range=300\nEnergy Use=3\n"
                 "Energy Recharge=0.03\nDefault Inventory Item=CStarTrekPsycheDisplacementInventoryItem\n{\n"

@@ -55,11 +55,6 @@ None yet.
   takes its joiner's `CBorgAI` off first, as Mission 05 does Data's, or
   the joiner has none
   ([systems/maps.md](systems/maps.md#in-reluva)).
-- **Objects in text files** are told by a `{` line after their field,
-  not by the field's class as the original does. The same on every
-  field of the game's files; a file edited by hand, say with an object
-  field left without its `{`, could be read differently
-  ([formats/text-object.md](formats/text-object.md#in-reluva)).
 
 ## Additions outside the game
 

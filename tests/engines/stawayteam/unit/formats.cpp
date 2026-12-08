@@ -92,6 +92,25 @@ void testObjectLines() {
     CHECK(bool(readTextObject("Key=Value\r\n{\r\n}\r\n", o)));
     CHECK(bool(readTextObject("CThing\r\nName=a\r\n", o)));
     CHECK(bool(readTextObject("CThing\r\n{\r\n\tName=a\r\n", o)));
+
+    // A known class's fields go by its properties, as the game's do, a '{'
+    // or none after them: a name's '{' is skipped, its fields the mission's
+    // and its '}' the mission's end.
+    CHECK(!readTextObject("CMissionDescription\n{\nMission Name=M\n{\nShow Briefing=1\n}\nMap Name=X\n}\n", o));
+    CHECK(o.fields.size() == 2 && !o.object("Mission Name") && *o.value("Show Briefing") == "1" &&
+          !o.value("Map Name"));
+    // An object held in place, its class not named, whose first line isn't
+    // '{': the line after is taken for it, whatever it holds.
+    CHECK(!readTextObject("CMissionDescription\n{\nObjective=\nstray\nX=1\nY=2\n}\nMap Name=X\n}\n", o));
+    CHECK(o.object("Objective") && o.object("Objective")->fields.size() == 1 &&
+          *o.object("Objective")->value("Y") == "2" && *o.value("Map Name") == "X");
+    // An array of names: an item's '{' is skipped too.
+    CHECK(!readTextObject("CMissionDescription\n{\nWho Should Start=Array\n{\nArray Count=1\nArray Item=Ty\n{\n"
+                          "Z=1\n}\nMap Name=X\n}\n",
+                          o));
+    const TextObject *who = o.object("Who Should Start");
+    CHECK(who && !who->object("Array Item") && *who->value("Z") == "1" && !who->value("Map Name") &&
+          *o.value("Map Name") == "X");
 }
 
 void testScript() {

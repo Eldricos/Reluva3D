@@ -5,9 +5,11 @@
 
 Star Trek.exe reads a text field by its class's property (0x40db31): a
 property holding an object reads the lines after it as that object. Reluva
-takes a field for an object when a `{` line follows it. This reads every
-text object under a folder of the game's extracted files and compares the
-two by the property table Reluva is built with (formats/class_table.cpp):
+does the same, and where the table doesn't know a key takes a field for an
+object when a `{` line follows it. This reads every text object under a
+folder of the game's extracted files and compares the two by the property
+table Reluva is built with (formats/class_table.cpp), so that a key the
+table doesn't know is read as the game wrote it:
 
     python3 stat_text_kinds.py <extracted files> \\
         --table ../../src/engines/stawayteam/formats/class_table.cpp

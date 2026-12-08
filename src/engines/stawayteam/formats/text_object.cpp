@@ -4,15 +4,19 @@
 // Read as Star Trek.exe reads it (0x40d9f0): leading tabs, spaces, CR and
 // LF skipped (0x5dfc60, its set at 0x64ab20), a line starting '}' ending
 // the object, one without '=' skipped, key and value split at the first
-// '='. The game knows from each class's properties which fields hold
-// objects (0x40db31); Reluva takes a field for an object when a '{' line
-// follows, which agrees with those properties on every field of the game's
-// files (tools/stawayteam-re/stat_text_kinds.py).
+// '='. A field holds an object as its class's property says (0x40db31);
+// where the class table doesn't know the key, as for classes that read
+// their text themselves, when a '{' line follows, which agrees with the
+// properties on every field of the game's files
+// (tools/stawayteam-re/stat_text_kinds.py).
 
 #include "engines/stawayteam/formats/text_object.h"
 
+#include "engines/stawayteam/formats/object_schema.h"
+
 #include <charconv>
 #include <cstdlib>
+#include <map>
 
 namespace reluva::stawayteam {
 
@@ -59,7 +63,59 @@ private:
     int _number = 0;
 };
 
-Error readBlock(Lines &lines, TextObject &out, int depth) {
+// What a field holds, by its class's property where the table knows it.
+// An object held in place has no class named, and is always there.
+enum class Holds { kUnknown, kValue, kObject, kInline };
+
+Holds holding(Saved saved) {
+    if (saved == Saved::kInline)
+        return Holds::kInline;
+    return saved == Saved::kObject || saved == Saved::kObjects || saved == Saved::kArray ? Holds::kObject
+                                                                                         : Holds::kValue;
+}
+
+// A class's properties by name, its own before its parents'.
+const std::map<std::string_view, const PropertySchema *> *propertiesByName(std::string_view className) {
+    static const auto kTable = [] {
+        std::map<std::string_view, std::map<std::string_view, const PropertySchema *>> table;
+        for (const ClassSchema &cls : allClasses()) {
+            auto &names = table[cls.name];
+            const std::vector<const PropertySchema *> props = propertiesOf(cls);
+            // A name's group before its '/' isn't in the text's key.
+            for (auto it = props.rbegin(); it != props.rend(); ++it) {
+                const std::string_view name = (*it)->name;
+                if (!name.empty())
+                    names.emplace(name.substr(name.rfind('/') + 1), *it);
+            }
+        }
+        return table;
+    }();
+    const auto it = kTable.find(className);
+    return it == kTable.end() ? nullptr : &it->second;
+}
+
+// `arrayOf` is the property an Array object is the value of, for its items.
+Holds holds(const TextObject &object, std::string_view key, const PropertySchema *arrayOf) {
+    if (object.className == "Array") {
+        if (key == "Item Count" || key == "Array Count")
+            return Holds::kValue;
+        if (!arrayOf || arrayOf->element == Saved::kUnknown)
+            return Holds::kUnknown;
+        return holding(arrayOf->element);
+    }
+    const auto *names = propertiesByName(object.className);
+    if (!names)
+        return Holds::kUnknown;
+    const auto it = names->find(key);
+    if (it == names->end() || it->second->saved == Saved::kUnknown)
+        return Holds::kUnknown;
+    return holding(it->second->saved);
+}
+
+// `byClass`: an object its owner's property holds, whose first line the
+// game takes for its '{' if it is one, else the line after, whatever it
+// holds (0x40da65).
+Error readBlock(Lines &lines, TextObject &out, int depth, const PropertySchema *arrayOf, bool byClass) {
     // Deeper than any of the game's files go (49) by far: a guard against a
     // damaged file, not a limit of the format.
     constexpr int kMaxDepth = 256;
@@ -67,8 +123,12 @@ Error readBlock(Lines &lines, TextObject &out, int depth) {
         return Error::fail("line " + std::to_string(lines.number()) + ": objects nested too deep");
     std::optional<std::string_view> line;
     while ((line = lines.next()) && line->empty()) {}
-    if (!line || *line != "{")
+    if (byClass && line && *line != "{")
+        while ((line = lines.next()) && line->empty()) {}
+    else if (!line || *line != "{")
         return Error::fail("line " + std::to_string(lines.number()) + ": no '{' after " + out.className);
+    if (!line)
+        return Error::fail("the text ends inside " + out.className);
     for (;;) {
         line = lines.next();
         if (!line)
@@ -81,10 +141,23 @@ Error readBlock(Lines &lines, TextObject &out, int depth) {
         TextField field;
         field.key = std::string(line->substr(0, equals));
         field.value = std::string(line->substr(equals + 1));
-        if (const auto after = lines.peek(); after && *after == "{") {
+        // A property holding an object reads the lines after it as one;
+        // one with no class named has none, but for one held in place
+        // (0x40e508). Another field's '{', if any, has no '=' and is
+        // skipped, the lines after it the owner's fields.
+        const Holds kind = holds(out, field.key, arrayOf);
+        const PropertySchema *inner = nullptr;
+        const bool held = kind == Holds::kInline || (kind == Holds::kObject && !field.value.empty());
+        if (held && out.className != "Array") {
+            const auto *names = propertiesByName(out.className);
+            const PropertySchema *prop = names->at(field.key);
+            inner = prop->saved == Saved::kArray ? prop : nullptr;
+        }
+        const auto after = kind == Holds::kUnknown ? lines.peek() : std::nullopt;
+        if (held || (after && *after == "{")) {
             field.object = std::make_unique<TextObject>();
             field.object->className = field.value;
-            if (Error err = readBlock(lines, *field.object, depth + 1))
+            if (Error err = readBlock(lines, *field.object, depth + 1, inner, held))
                 return err;
         }
         out.fields.push_back(std::move(field));
@@ -166,7 +239,7 @@ Error readTextObject(std::string_view text, TextObject &out) {
     if (line->find('=') != std::string_view::npos || *line == "{")
         return Error::fail("line " + std::to_string(lines.number()) + ": no class name before the object");
     out.className = std::string(*line);
-    return readBlock(lines, out, 0);
+    return readBlock(lines, out, 0, nullptr, false);
 }
 
 Error readTextObjects(std::string_view text, std::vector<TextObject> &out) {
@@ -180,7 +253,7 @@ Error readTextObjects(std::string_view text, std::vector<TextObject> &out) {
             return Error::fail("line " + std::to_string(lines.number()) + ": no class name before the object");
         TextObject object;
         object.className = std::string(*line);
-        if (Error err = readBlock(lines, object, 0))
+        if (Error err = readBlock(lines, object, 0, nullptr, false))
             return err;
         out.push_back(std::move(object));
     }
