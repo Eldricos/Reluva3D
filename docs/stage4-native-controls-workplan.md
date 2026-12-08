@@ -573,3 +573,11 @@ and alias cache before LevelPlay::start can replace the player. Source audit
 finds player assignment in start (login/resume), not in advance. This does
 not establish retail transition acceptance or native action equivalence.
 C12 CI 48000106724 queued at inspection; compilation and formatting pending.
+
+### Batch C14: CI verification and declaration cleanup
+
+CI 48090504221 passed Linux, Windows, all standalone engines, docs,
+formatting and clang-tidy. The sole failure was the grouped input flags
+in level_view.h; split them without changing initialization or behavior.
+macOS and commit checks skipped. Await CI on the correction before
+claiming green status. Retail mapping validation remains outstanding.
