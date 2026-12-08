@@ -446,6 +446,49 @@ void testExclusiveWrites(const std::filesystem::path &tmp) {
           ContentCreateState::kCreated);
 }
 
+void testNestedWrites(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto mod = tmp / "mod";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(mod);
+    std::ofstream(base / "original") << "base";
+    std::ofstream(mod / "original") << "mod";
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame},
+                                                    {mod, ProtectedContentKind::kRegisteredMod}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), "", "v1", std::string(32, 'b'), true, paths));
+    CHECK(!prepareContentWritablePaths(paths, true, sources));
+    const auto prepare = [&](std::string_view name) {
+        return prepareContentDirectory(paths, true, ContentStoragePurpose::kRedirected, name, sources);
+    };
+    CHECK(!prepare("Maps/Nested"));
+    CHECK(std::filesystem::is_directory(paths.redirected / "maps" / "nested"));
+    CHECK(!prepare("maps/nested"));
+    const auto bytes = test::toBytes("new");
+    CHECK(createContentFile(paths, true, ContentStoragePurpose::kRedirected, "maps/nested/asset", sources, bytes,
+                            3).state == ContentCreateState::kCreated);
+    CHECK(prepare("maps/nested/asset/child"));
+    CHECK(prepare("../base"));
+    CHECK(prepare("reluva.mod.ini"));
+    CHECK(prepareContentDirectory(paths, true, ContentStoragePurpose::kSession, "saves/sub", sources));
+    CHECK(!std::filesystem::exists(paths.saves / "sub"));
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(mod, paths.redirected / "linked", ec);
+    if (!ec) {
+        CHECK(prepare("linked/new"));
+        CHECK(!std::filesystem::exists(mod / "new"));
+    }
+    auto protectedPaths = sources;
+    protectedPaths.push_back({paths.redirected / "future" / "protected", ProtectedContentKind::kRegisteredMod});
+    CHECK(prepareContentDirectory(paths, true, ContentStoragePurpose::kRedirected, "future/other", protectedPaths));
+    CHECK(!std::filesystem::exists(paths.redirected / "future"));
+    std::vector<uint8_t> actual;
+    CHECK(!readContentFile(base / "original", 4, actual) && actual == test::toBytes("base"));
+    CHECK(!readContentFile(mod / "original", 3, actual) && actual == test::toBytes("mod"));
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -524,6 +567,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"authorized archive containers", testContainers},
                                             {"composite resource exclusion", testCompositeResources},
                                             {"operation-level exclusive writes", testExclusiveWrites},
+                                            {"operation-level nested directories", testNestedWrites},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });

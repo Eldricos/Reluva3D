@@ -2521,6 +2521,19 @@ crash-atomic publication protocol. Focused GCC C++20 tests pass 97
 cases, including exclusive creation, protected-root overlap, linked
 entries, category isolation and unchanged original sources.
 
+R5.3 second checkpoint: the writable destination and pinned
+parent checks are shared between exclusive file creation and nested
+directory preparation. The directory operation requires an existing
+category root, validates the full destination before mutation,
+creates missing components one at a time and accepts existing plain
+directories. Parent identities and the category root are rechecked
+before each creation, with pinned ancestors on Windows and
+descriptor-relative mkdir on POSIX. A file or link at any directory
+component is refused. Failure may leave empty intermediate directories;
+no recursive cleanup or file replacement occurs. Focused GCC C++20
+tests pass 98 cases, including nested creation, repeated preparation,
+category isolation, protected missing roots and unchanged sources.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
