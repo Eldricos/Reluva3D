@@ -738,8 +738,8 @@ void testWritableOverlay(const std::filesystem::path &tmp) {
           ContentCopyState::kPublished);
     const auto physical = "copy-" + record.storageId;
     CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kRedirected, physical, sources,
-                             test::toBytes("original"), test::toBytes("changed"), 8).state ==
-          ContentReplaceState::kReplaced);
+                             test::toBytes("original"), test::toBytes("changed"), 8)
+              .state == ContentReplaceState::kReplaced);
     std::ofstream(paths.redirected / "unregistered") << "hidden";
     std::vector<uint8_t> bytes;
     const auto read = [&](std::string_view name, uint64_t limit) {
@@ -751,14 +751,13 @@ void testWritableOverlay(const std::filesystem::path &tmp) {
     CHECK(read("unregistered", 8));
     CHECK(read("nested/asset", 6));
     ContentOverlayEntry entry;
-    CHECK(!copies.attributes(stack, scope, "nested/asset", entry) && entry.redirected &&
-          entry.entry.source == "base");
+    CHECK(!copies.attributes(stack, scope, "nested/asset", entry) && entry.redirected && entry.entry.source == "base");
     CHECK(!copies.attributes(stack, scope, "metadata", entry) && !entry.redirected);
     std::vector<ContentOverlayEntry> children;
     CHECK(!copies.listDirectory(stack, scope, "", children) && children.size() == 2);
     CHECK(children[1].entry.name == "nested" && children[1].entry.directory && !children[1].redirected);
-    CHECK(!copies.listDirectory(stack, scope, "NESTED", children) && children.size() == 1 &&
-          children[0].redirected && children[0].entry.name == "nested/asset");
+    CHECK(!copies.listDirectory(stack, scope, "NESTED", children) && children.size() == 1 && children[0].redirected &&
+          children[0].entry.name == "nested/asset");
     std::filesystem::remove(paths.redirected / physical);
     CHECK(read("nested/asset", 8) && bytes == test::toBytes("base"));
     auto other = scope;

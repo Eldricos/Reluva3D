@@ -124,8 +124,8 @@ Error ContentCopyIndex::attributes(const ContentStack &stack, const ContentCopyS
     if (Error e = stack.attributes(name, next.entry))
         return e;
     const auto it = _records.find(next.entry.name);
-    next.redirected = !next.entry.directory && it != _records.end() && it->second.published &&
-                      it->second.origin == next.entry.source;
+    next.redirected =
+        !next.entry.directory && it != _records.end() && it->second.published && it->second.origin == next.entry.source;
     out = std::move(next);
     return Error::success();
 }
