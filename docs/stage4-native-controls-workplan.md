@@ -521,3 +521,12 @@ control whitespace and unlisted commands. Test case normalization and opaque
 bindings with synthetic command mappings; no production action mapping is
 asserted without runtime and shipped-data evidence. No capability enabled.
 Compilation and formatting remain pending.
+
+### Batch C8: fallback physical key ownership
+
+Track physical owners separately for each hardcoded LevelView held action.
+Releasing one alternative no longer releases another held alternative (fire,
+jump, crouch, fast camera). Clear ownership alongside existing held-state
+resets and camera speed reset. Preserve native dispatch and shared resolver
+precedence. No new native action mappings or capability enabled. C7 CI
+47998756461 queued at inspection. Runtime regression and compilation pending.

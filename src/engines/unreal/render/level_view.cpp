@@ -1153,14 +1153,29 @@ bool LevelView::gameplayInputActive() const {
            !_play->menuShowing() && !_view.letterbox;
 }
 
+void LevelView::clearHeldKeys() {
+    for (auto &keys : _heldKeys)
+        keys.clear();
+    for (bool &held : _held)
+        held = false;
+}
+
+void LevelView::holdKey(int action, uint32_t key, bool down) {
+    auto &keys = _heldKeys[action];
+    if (down)
+        keys.insert(key);
+    else
+        keys.erase(key);
+    _held[action] = !keys.empty();
+}
+
 void LevelView::releaseGameplayInput(bool preserveHeld) {
     if (preserveHeld)
         _gameInput.suspend();
     else
         _gameInput.clear();
     _inputActive = false;
-    for (bool &held : _held)
-        held = false;
+    clearHeldKeys();
     _mouseDx = _mouseDy = 0;
     _dragging = false;
     if (_play)
@@ -1226,8 +1241,7 @@ void LevelView::handleEvent(const Event &ev) {
                 if (_inputConfigured && !gameplayInputActive())
                     releaseGameplayInput(true);
                 else
-                    for (bool &h : _held)
-                        h = false;
+                    clearHeldKeys();
                 return;
             }
         }
@@ -1247,49 +1261,49 @@ void LevelView::handleEvent(const Event &ev) {
         if (_play && !_freeCam) // playing, the arrows turn and look, and Ctrl or F fires
             switch (k) {
             case key::kLeft:
-                _held[kTurnLeft] = down;
+                holdKey(kTurnLeft, k, down);
                 return true;
             case key::kRight:
-                _held[kTurnRight] = down;
+                holdKey(kTurnRight, k, down);
                 return true;
             case key::kUp:
-                _held[kLookUp] = down;
+                holdKey(kLookUp, k, down);
                 return true;
             case key::kDown:
-                _held[kLookDown] = down;
+                holdKey(kLookDown, k, down);
                 return true;
             case key::kLCtrl:
             case key::kRCtrl:
             case 'f':
-                _held[kFire] = down;
+                holdKey(kFire, k, down);
                 return true;
             default:
                 break;
             }
         switch (k) {
         case 'w':
-            _held[kForward] = down;
+            holdKey(kForward, k, down);
             return true;
         case 's':
-            _held[kBack] = down;
+            holdKey(kBack, k, down);
             return true;
         case 'a':
-            _held[kLeft] = down;
+            holdKey(kLeft, k, down);
             return true;
         case 'd':
-            _held[kRight] = down;
+            holdKey(kRight, k, down);
             return true;
         case key::kSpace:
         case 'e':
-            _held[kUp] = down;
+            holdKey(kUp, k, down);
             return true;
         case 'c':
         case 'q':
-            _held[kDown] = down;
+            holdKey(kDown, k, down);
             return true;
         case key::kLShift:
         case key::kRShift:
-            _held[kFast] = down;
+            holdKey(kFast, k, down);
             return true;
         default:
             return false;
@@ -1305,8 +1319,7 @@ void LevelView::handleEvent(const Event &ev) {
             if (_inputConfigured)
                 releaseGameplayInput(true);
             else
-                for (bool &h : _held)
-                    h = false;
+                clearHeldKeys();
             return;
         }
         if (_play && !_freeCam && !ev.repeat) { // the keys bound to exec functions
@@ -1330,8 +1343,7 @@ void LevelView::handleEvent(const Event &ev) {
         if (hold(ev.key, true) || ev.repeat || !viewerKeys())
             return;
         if (ev.key == key::kReturn || ev.key == key::kKpEnter) {
-            for (bool &h : _held)
-                h = false;
+            clearHeldKeys();
             if (_play)
                 stopPlay();
             else
@@ -3092,6 +3104,7 @@ void LevelView::startPlay(const std::string &portal, const std::filesystem::path
     _playError.clear();
     _portal = portal;
     _playClock = 0;
+    _heldKeys[kFast].clear();
     _held[kFast] = false;
     _play = std::move(play);
 }

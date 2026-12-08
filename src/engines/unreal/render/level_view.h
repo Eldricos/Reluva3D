@@ -531,6 +531,9 @@ private:
     float _yaw = 0;
     float _pitch = 0;
     bool _held[12] = {}; // by level_view.cpp's Held
+    std::set<uint32_t> _heldKeys[12]; // physical owners of each fallback action
+    void clearHeldKeys();
+    void holdKey(int action, uint32_t key, bool down);
     bool _dragging = false;
     bool _showInfo = true;
     int _lastX = 0;
