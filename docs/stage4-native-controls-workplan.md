@@ -858,3 +858,14 @@ preflight, apply, rollback and incomplete coverage. The shared void finish
 hook cannot propagate late commit failure to the current coordinator result;
 this remains a blocker before activation. C41 CI 48166143911 queued at
 inspection. No retail coverage or production activation.
+
+### Batch C43: report late coordinator finalization failure
+
+Add a backwards-compatible checked finalization hook that calls the existing
+virtual finishTransaction and checks storage provenance afterwards. Both
+adapters are finalized even if one fails. Since baseline persistence has
+already succeeded and checkpoints may have been released, report recovery
+required rather than attempting partial rollback. Six synthetic assertions
+cover late failure on either side, both hooks running and retained baseline.
+Existing Elite Force/AGE overrides need no signature changes. No crash
+atomicity or production Unreal activation; CI/build/style not verified.

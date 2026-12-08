@@ -28,6 +28,13 @@ public:
     bool storageUnchanged() const override { return !staleStorage; }
     bool failWrite = false;
     bool failBaseline = false;
+    bool failFinish = false;
+    int finishCalls = 0;
+    void finishTransaction() override {
+        ++finishCalls;
+        if (failFinish)
+            staleStorage = true;
+    }
 
     input::BindingSnapshot readBindings() const override { return values; }
     bool canApplyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &) const override {
@@ -275,6 +282,18 @@ void testBindingSyncTransaction() {
     launcher.failBaseline = false;
     CHECK(sync.synchronize(actions, baseline, launcher, native, {}).status == input::BindingSyncStatus::kApplied);
     CHECK(native.values == launcher.values && launcher.saved == launcher.values);
+    for (const bool failNative : {false, true}) {
+        TestSyncStore lateLauncher;
+        TestSyncStore lateNative;
+        lateLauncher.values = oldLauncher;
+        lateNative.values = oldNative;
+        lateLauncher.failFinish = !failNative;
+        lateNative.failFinish = failNative;
+        CHECK(sync.synchronize(actions, baseline, lateLauncher, lateNative, {}).status ==
+              input::BindingSyncStatus::kRecoveryRequired);
+        CHECK(lateLauncher.finishCalls == 1 && lateNative.finishCalls == 1);
+        CHECK(lateLauncher.saved == lateLauncher.values && lateNative.values == lateLauncher.values);
+    }
     auto encoded = input::encodeBindingBaseline(launcher.saved);
     encoded[move] = "key:A";
     std::set<std::string> invalid;

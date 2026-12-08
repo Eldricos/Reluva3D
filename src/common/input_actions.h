@@ -130,6 +130,11 @@ public:
     }
     /** Release any transaction-local recovery state after successful acknowledgement. */
     virtual void finishTransaction() {}
+    /** Finalize and report late storage failure without breaking existing adapters. */
+    virtual bool finishTransactionChecked() {
+        finishTransaction();
+        return storageUnchanged();
+    }
 };
 
 /** Store baseline metadata in the existing target section, never in inherited settings. */

@@ -698,9 +698,12 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
         rollback();
         return result;
     }
-    launcher.finishTransaction();
-    native.finishTransaction();
-    result.status = BindingSyncStatus::kApplied;
+    const bool launcherFinished = launcher.finishTransactionChecked();
+    const bool nativeFinished = native.finishTransactionChecked();
+    // The baseline is already saved and either checkpoint may be released.
+    // Do not attempt a partial rollback or report successful synchronization.
+    result.status = launcherFinished && nativeFinished ? BindingSyncStatus::kApplied
+                                                       : BindingSyncStatus::kRecoveryRequired;
     return result;
 }
 
