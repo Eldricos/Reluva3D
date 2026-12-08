@@ -693,9 +693,15 @@ public:
         std::string value;
         std::filesystem::path source;
         bool local = false;
+        bool operator==(const InputEntry &) const = default;
     };
     /** Read effective entries in legacy precedence order, rejecting ambiguous or stale files. */
     bool effectiveInputSettings(std::map<std::string, InputEntry> &out);
+    /** Compare the complete effective inventory and persist changed local entries in one write.
+     * Inherited and live-only entries cannot be modified by this boundary.
+     */
+    bool compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
+                                      const std::map<std::string, std::string> &changes);
     /** One setting written to the config file `configName` names ("User", "System"). */
     bool saveSetting(const std::string &configName, const std::string &section, const std::string &key,
                      const std::string &value);

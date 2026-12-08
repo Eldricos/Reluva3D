@@ -784,3 +784,14 @@ by reclassification, and publish only the final changed-key map. Single
 replacement delegates to the batch helper. Eleven synthetic assertions
 cover swaps, collisions, unchanged output and empty requests. No persistent
 writes or completeness authorization. C34 CI 48158499742 queued at inspection.
+
+### Batch C36: local-only persistent compare-and-apply boundary
+
+Compare complete effective inventories including source provenance, reject
+missing/inherited/live-only destinations and non-letter keys, and send all
+changed local entries through one staged VM write. Nine synthetic assertions
+cover stale expectations, rejected partial batches, persisted replacements
+and preservation of unrelated entries. This intentionally excludes inherited
+writes until exact rollback of local absence is available. No production
+caller or adapter activation; post-write acknowledgement and rollback remain
+outstanding. Existing live values after save are conservatively nonlocal.

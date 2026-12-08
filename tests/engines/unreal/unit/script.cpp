@@ -514,6 +514,26 @@ void testSettings(const std::filesystem::path &tmp) {
     binary.setConfigFolder(binaryFolder);
     CHECK(!binary.saveSetting("User", "Engine.Input", "W", "Jump"));
     CHECK(std::filesystem::file_size(binaryFolder / "User.ini") == 3);
+    const auto transactionFolder = folder / "transaction";
+    std::filesystem::create_directories(transactionFolder);
+    std::ofstream(transactionFolder / "User.ini") << "[Engine.Input]\nW=Jump\nA=\nF=Other\n";
+    Vm transaction(set);
+    transaction.setConfigFolder(transactionFolder);
+    std::map<std::string, Vm::InputEntry> expected;
+    CHECK(transaction.effectiveInputSettings(expected));
+    auto stale = expected;
+    stale.at("w").value = "Other";
+    CHECK(!transaction.compareAndWriteInputSettings(stale, {{"w", ""}}));
+    CHECK(!transaction.compareAndWriteInputSettings(expected, {{"w", ""}, {"z", "Jump"}}));
+    CHECK(transaction.compareAndWriteInputSettings(expected, {{"w", ""}, {"a", "Jump"}}));
+    Vm transactionReopened(set);
+    transactionReopened.setConfigFolder(transactionFolder);
+    std::map<std::string, std::string> persisted;
+    CHECK(transactionReopened.localInputSettings(persisted));
+    CHECK(persisted.at("w").empty());
+    CHECK(persisted.at("a") == "Jump");
+    CHECK(persisted.at("f") == "Other");
+    CHECK(!transaction.compareAndWriteInputSettings(expected, {{"w", "Jump"}}));
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));

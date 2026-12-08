@@ -675,6 +675,25 @@ bool Vm::effectiveInputSettings(std::map<std::string, InputEntry> &out) {
     return true;
 }
 
+bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
+                                      const std::map<std::string, std::string> &changes) {
+    std::map<std::string, InputEntry> current;
+    if (!effectiveInputSettings(current) || current != expected)
+        return false;
+    const auto file = configFile("User");
+    if (file.empty())
+        return false;
+    std::vector<std::array<std::string, 3>> settings;
+    for (const auto &[key, value] : changes) {
+        const auto entry = current.find(key);
+        if (entry == current.end() || !entry->second.local || entry->second.source != file ||
+            key.size() != 1 || key[0] < 'a' || key[0] > 'z')
+            return false;
+        settings.push_back({"Engine.Input", key, value});
+    }
+    return writeSettings(file, settings);
+}
+
 bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings) {
     if (settings.empty())
         return true;
