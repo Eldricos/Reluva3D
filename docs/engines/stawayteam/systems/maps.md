@@ -1482,6 +1482,41 @@ They tell one another, by actions:
   to them (`CAddEffectAction`, 330): a transporter's (`CStarTrekTransporterEffectBehavior`,
   `Warp Time` 1.75, `Delete When Finished`), beaming them out, with the
   race's `Warp Sound`.
+- **`CDoOnAllTouchingPolygonAction`** (25; the other
+  `CDoOnAllInsideAction`): the same for those standing in its `Target
+  Entity`'s polygon, its middle the place it's about *(inferred)*.
+  Mission 18's lava is one, a `CTouchingPolygonTriggerAI`'s `Repeat
+  Action` each half second: 15 to officers in it, 25 to enemies.
+- **`CExecuteActionOnTeamAction`** (24; `0x57b150`): its `Action` once
+  for each on the team, each its `$Instigator` (passed to the action's
+  execute, slot 20, through `0x410500`); tried, it fails. Mission 18's
+  skill checkers ask each officer, by a `COrAction` of
+  `CCheckForInventoryItemAction`s, for Computer Systems, the serum or a
+  Psychic Rack, and turn off the relay that ends the mission failed
+  ("Your team lost Comp No Serum") if anyone has one; without it, the
+  relay was never turned off, and a camera's nanites ended the mission.
+- **`CExecuteActionOnTarget`** (25; `0x43f450` through `0x410ee0`): its
+  `Action` for each its `Target` names, that one its `$Instigator`, as
+  its uses need: a serum used up by the officer a camera caught
+  *(inferred)*.
+- **`COrAction`** (3; a `CMultipleActionsAction`, `0x4c3b50`): tried,
+  each of its actions in turn, passing if any does; with `Early Exit`,
+  none after the first that does. Run, each of them.
+- **`CSucceedAction`** (48; `0x4c3ea0`): its `Action`, if any; tried, it
+  passes.
+- **`CCloneAction`** (56; a `CCreateLayerPartAction`, `0x4c5050`): a copy
+  of the part its `Source Name` names, named `New Name`, at each place
+  its `New Location` names (`$Instigator`, or parts, through
+  `0x410ee0`), its AIs running as a made part's; a character's copy is
+  an enemy by the same `CBorgAI` (Mission 09's guards at the stairs).
+  Every part copied in the maps is inactive, kept to be copied; the copy
+  is active *(inferred: Mission 18's pod infection area's copy is
+  deleted 12 seconds after, never activated)*. `Random Location Delta`
+  moves it by chance (`0x4c5147`), and `Copy Height` and `Warp Behavior`
+  are read; all are 0 or empty in every use, and Reluva leaves them.
+  Mission 18 copies a burst of `Teleporter Warp Particles` over an
+  officer a camera's nanites catch, and over the temple's nine Vulcans
+  as the mission ends.
 - **`CPainAction`** (`0x4cc4a0`, its execute `0x4cc4d0`): its `Sound`,
   then its `Target` hurt by its `Hit Points` of its `Damage Type`, for
   the instigator, by the character's own hurt (its vtable's `+0x174`).

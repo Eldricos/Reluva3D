@@ -296,6 +296,23 @@ bool MapScreen::checkAction(const TextObject *attempt, int instigator, int trigg
                   instigator, trigger);
         return has;
     }
+    if (kind == "COrAction") {
+        // Each of its actions, true if any is; with Early Exit, none after
+        // the first that is (0x4c3b50).
+        bool any = false;
+        if (const TextObject *actions = attempt->object("Action"))
+            for (const TextField *item : actions->items()) {
+                any = checkAction(item->object.get(), instigator, trigger) || any;
+                if (any && flag(attempt, "Early Exit"))
+                    break;
+            }
+        return any;
+    }
+    if (kind == "CSucceedAction") {
+        // Its Action, if any, and true (0x4c3ea0).
+        runAction(attempt->object("Action"), instigator, trigger);
+        return true;
+    }
     if (kind == "CIsDiscoveredAction") {
         // Its item found in a mission before.
         const std::string item = readText(attempt, "Item to check");

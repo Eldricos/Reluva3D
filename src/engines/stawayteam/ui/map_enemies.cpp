@@ -993,26 +993,53 @@ bool MapScreen::runEnemyAction(const TextObject *action, int instigator, int tri
         // one).
         for (Enemy *e : enemiesNamed("Entity Name"))
             e->validTargets = readText(action, "Valid Targets");
-    } else if (kind == "CDoOnAllWithinRadiusAction") {
+    } else if (kind == "CDoOnAllWithinRadiusAction" || kind == "CDoOnAllTouchingPolygonAction") {
         // Its Touching Action for each active one of Who To Affect's
         // categories (0x5758f2), the dead too, within an oval Radius across
         // and Radius times Y To X Ratio up and down about its Target Entity
         // (0x576750, 0x5767d0), named its Name Filter in full, any case
-        // (0x575800), that isn't Who To Ignore; each its $Instigator.
+        // (0x575800), that isn't Who To Ignore; each its $Instigator. Its
+        // polygon kind, the same for those standing in its Target Entity's
+        // polygon: Mission 18's lava (inferred: both kinds of
+        // CDoOnAllInsideAction).
         const std::string centre = readText(action, "Target Entity");
         float cx = 0.0f;
         float cy = 0.0f;
+        const bool byPolygon = kind == "CDoOnAllTouchingPolygonAction";
+        std::vector<std::pair<float, float>> polygon;
+        if (byPolygon) {
+            for (size_t part : partsNamed(centre, trigger))
+                if (_map.parts[part].polygon.size() >= 3) {
+                    polygon = _map.parts[part].polygon;
+                    break;
+                }
+            if (polygon.empty())
+                return true;
+            for (const auto &[px, py] : polygon) {
+                cx += px / float(polygon.size());
+                cy += py / float(polygon.size());
+            }
+        }
         std::string lowered = centre;
         for (char &c : lowered)
             c = char(std::tolower(static_cast<unsigned char>(c)));
-        if (lowered == "$instigator" && instigator >= 0) {
-            cx = _officers[size_t(instigator)].x;
-            cy = _officers[size_t(instigator)].y;
-        } else if (!placeNamed(lowered == "$instigator" ? "$trigger" : centre, -1, trigger, cx, cy)) {
-            return true;
+        if (!byPolygon) {
+            if (lowered == "$instigator" && instigator >= 0) {
+                cx = _officers[size_t(instigator)].x;
+                cy = _officers[size_t(instigator)].y;
+            } else if (!placeNamed(lowered == "$instigator" ? "$trigger" : centre, -1, trigger, cx, cy)) {
+                return true;
+            }
         }
         const float rx = number(action, "Radius");
         const float ry = rx * number(action, "Y To X Ratio", 1.0f);
+        const auto within = [&](float x, float y) {
+            if (byPolygon)
+                return inside(polygon, x, y);
+            const float dx = (x - cx) / rx;
+            const float dy = (y - cy) / ry;
+            return rx > 0.0f && ry > 0.0f && dx * dx + dy * dy <= 1.0f;
+        };
         std::string filter = readText(action, "Name Filter");
         for (char &c : filter)
             c = char(std::tolower(static_cast<unsigned char>(c)));
@@ -1040,14 +1067,12 @@ bool MapScreen::runEnemyAction(const TextObject *action, int instigator, int tri
         if (inCategory(affects, "Player,Team Member"))
             for (size_t i = 0; i < _officers.size(); ++i) {
                 const Officer &o = _officers[i];
-                const float dx = (o.x - cx) / rx;
-                const float dy = (o.y - cy) / ry;
-                if (o.present && o.alive() && rx > 0.0f && ry > 0.0f && dx * dx + dy * dy <= 1.0f)
+                if (o.present && o.alive() && within(o.x, o.y))
                     touch(int(i), trigger);
             }
         for (size_t k = 0; k < _enemies.size(); ++k) {
             const Enemy &e = _enemies[k];
-            if (!_partStates[e.part].active || _partStates[e.part].deleted || rx <= 0.0f || ry <= 0.0f)
+            if (!_partStates[e.part].active || _partStates[e.part].deleted)
                 continue;
             if (!affects.empty() && !inCategory(_map.parts[e.part].category, affects))
                 continue;
@@ -1057,15 +1082,13 @@ bool MapScreen::runEnemyAction(const TextObject *action, int instigator, int tri
             if ((!filter.empty() && name != filter) ||
                 std::find(ignored.begin(), ignored.end(), e.part) != ignored.end())
                 continue;
-            const float dx = (e.x - cx) / rx;
-            const float dy = (e.y - cy) / ry;
-            if (dx * dx + dy * dy <= 1.0f)
+            if (within(e.x, e.y))
                 touch(kEnemyInstigator - int(k), int(e.part));
         }
         // And every other part of those categories (0x5758f2): the EM
         // pulse's Electronic Equipment that isn't an enemy, each its own
         // $Instigator.
-        if (!affects.empty() && rx > 0.0f && ry > 0.0f)
+        if (!affects.empty())
             for (size_t part = 0; part < _map.parts.size(); ++part) {
                 const MapPart &p = _map.parts[part];
                 std::string partName = p.name;
@@ -1079,9 +1102,7 @@ bool MapScreen::runEnemyAction(const TextObject *action, int instigator, int tri
                 float px = 0.0f;
                 float py = 0.0f;
                 placeOf(part, px, py);
-                const float dx = (px - cx) / rx;
-                const float dy = (py - cy) / ry;
-                if (dx * dx + dy * dy <= 1.0f)
+                if (within(px, py))
                     touch(kNobody, int(part));
             }
         runAction(action->object("Done Action"), instigator, trigger);

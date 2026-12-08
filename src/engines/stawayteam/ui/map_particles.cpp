@@ -166,14 +166,41 @@ size_t MapScreen::spawnEntity(const TextField &entity, float x, float y, int ins
     MapPart p = entity.object ? readPart(entity.value, *entity.object) : MapPart{};
     p.x = x;
     p.y = y;
+    return addPart(std::move(p), instigator);
+}
+
+size_t MapScreen::clonePart(size_t source, const std::string &name, float x, float y, int instigator) {
+    // Active, though every one copied is put down inactive: Mission 18's pod
+    // infection area's copy is deleted again unactivated (inferred).
+    MapPart p = _map.parts[source];
+    p.name = name;
+    p.active = true;
+    p.x = x;
+    p.y = y;
+    const size_t part = addPart(std::move(p), instigator);
+    // A character's copy is one more of them, of its CBorgAI (Mission 09's
+    // guards at the stairs).
+    if (const auto e = _enemyOfPart.find(source); e != _enemyOfPart.end() && !_map.parts[part].model.empty()) {
+        const TextObject *ai = _enemies[e->second].ai;
+        addEnemy(part, ai);
+        armEnemy(_enemies.back());
+        _enemies.back().unheld = !_scripts.empty() && _scripts.front().holdsActors;
+    }
+    return part;
+}
+
+size_t MapScreen::addPart(MapPart made, int instigator) {
     const size_t part = _map.parts.size();
-    _map.parts.push_back(p);
+    _map.parts.push_back(std::move(made));
+    const MapPart &p = _map.parts.back();
     _partStates.push_back({p.active, p.visible, false, p.collideable});
     if (!p.name.empty())
         _byName[lower(p.name)].push_back(part);
     if (p.visible && !p.model.empty())
         _standing.push_back(part);
-    for (const TextObject *ai : p.activities) {
+    // A copy: an action run here can add parts, moving this one.
+    const std::vector<const TextObject *> activities = p.activities;
+    for (const TextObject *ai : activities) {
         addTrigger(part, ai);
         addEmitter(part, ai);
         if (ai->className == "CActionAI")

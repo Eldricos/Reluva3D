@@ -888,6 +888,53 @@ void MapScreen::runAction(const TextObject *action, int instigator, int trigger)
                 _mixer->play(sound, audio::SoundType::kEffects);
         if (voice)
             spoke(name, false);
+    } else if (kind == "COrAction") {
+        if (const TextObject *actions = action->object("Action"))
+            for (const TextField *item : actions->items())
+                runAction(item->object.get(), instigator, trigger);
+    } else if (kind == "CSucceedAction") {
+        runAction(action->object("Action"), instigator, trigger);
+    } else if (kind == "CExecuteActionOnTeamAction") {
+        // Its Action once for each on the team, each its $Instigator
+        // (0x57b150).
+        const bool touched = _hasTouched;
+        _hasTouched = false;
+        for (size_t i = 0; i < _officers.size(); ++i)
+            if (_officers[i].present)
+                runAction(action->object("Action"), int(i), trigger);
+        _hasTouched = touched;
+    } else if (kind == "CExecuteActionOnTarget") {
+        // Its Action for its Target, as its $Instigator (0x43f450, 0x410ee0).
+        const int who = whoNamed(readText(action, "Target"), instigator, trigger);
+        const bool touched = _hasTouched;
+        _hasTouched = false;
+        if (who != kNobody)
+            runAction(action->object("Action"), who, trigger);
+        else
+            for (size_t part : targets("Target"))
+                runAction(action->object("Action"), kNobody, int(part));
+        _hasTouched = touched;
+    } else if (kind == "CCloneAction") {
+        // A copy of its Source Name, named New Name, at each place its New
+        // Location names (0x4c5050, 0x410ee0).
+        const std::vector<size_t> sources = partsNamed(readText(action, "Source Name"), trigger);
+        const std::string where = readText(action, "New Location");
+        std::vector<std::pair<float, float>> places;
+        const std::string whereKey = lower(trim(where));
+        float x = 0.0f;
+        float y = 0.0f;
+        if (whereKey == "$instigator" || whereKey == "$trigger") {
+            if (placeNamed(where, instigator, trigger, x, y))
+                places.emplace_back(x, y);
+        } else {
+            for (size_t part : partsNamed(where, trigger)) {
+                placeOf(part, x, y);
+                places.emplace_back(x, y);
+            }
+        }
+        if (!sources.empty())
+            for (const auto &[px, py] : places)
+                clonePart(sources.front(), readText(action, "New Name"), px, py, instigator);
     } else if (kind == "CConditionalAction") {
         const bool succeeded = checkAction(action->object("Try Action"), instigator, trigger);
         runAction(action->object(succeeded ? "Succeed Action" : "Fail Action"), instigator, trigger);

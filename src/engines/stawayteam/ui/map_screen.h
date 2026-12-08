@@ -1179,6 +1179,11 @@ private:
     std::vector<ParticleDrawn> particlesDrawn();
     // A CCreateCustomEntityAction's entity made a part of the map at (x, y).
     size_t spawnEntity(const TextField &entity, float x, float y, int instigator);
+    // A CCloneAction's copy of part `source`, named `name`, at (x, y).
+    size_t clonePart(size_t source, const std::string &name, float x, float y, int instigator);
+    // A part added to the map, its AIs running, its CActionAIs' actions run
+    // for `instigator`.
+    size_t addPart(MapPart made, int instigator);
     // The mind meld: whether officer `officer` can take enemy `enemy` over
     // now, taking it over, and each frame, its orders carried out and its
     // charge drained, and the meld ended when it's gone.

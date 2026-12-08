@@ -4891,6 +4891,92 @@ void testOwnGoTo() {
     CHECK(std::hypot(screen.enemies()[0].x - 400.0f, screen.enemies()[0].y - 500.0f) < 2.0f);
 }
 
+void testTeamActions() {
+    // Ann carries a psychic rack, Bo two vials; Ann stands in the lava,
+    // Bo beside it. Actions run on each of the team, on a target, any of
+    // several tried, parts copied, and the lava hurting those in it.
+    const std::string zax =
+        "CLayerSaveData\n{\nWidth=1000\nHeight=1000\nView Position=300.000000,300.000000\nTree List=CSortList2D\n{\n"
+        "Level Part=CEntityBase\n{\nName=Lamp\nActive=0\n}\n"
+        "Level Part=CEntityBase\n{\nName=Ender\nActive=0\n}\n"
+        "Level Part=CEntityBase\n{\nName=Spot A\nPosition X=600\nPosition Y=600\n}\n"
+        "Level Part=CEntityBase\n{\nName=Spot B\nPosition X=700\nPosition Y=600\n}\n"
+        "Level Part=CEntityWalking\n{\nName=Guard\nActive=0\nActivity=Array\n{\nItem Count=1\n"
+        "Activity=CBorgAI\n{\nCurrent State=Patrol\n}\n}\nModel=Characters/Guard\n"
+        "Position X=900\nPosition Y=900\n}\n"
+        "Level Part=CFreeRangePoly\n{\nName=Lava\nVisible=0\n"
+        "Polygon=280, 280, 320, 280, 320, 320, 280, 320, 280, 280\n}\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 1\nPosition X=300\nPosition Y=300\n}\n"
+        "Level Part=CEntityBase\n{\nName=Away Team Spawn Point 2\nPosition X=400\nPosition Y=300\n}\n}\n}\n";
+    MemoryArchive data;
+    data.files["Levels/Test.zax"] = std::vector<uint8_t>(zax.begin(), zax.end());
+    data.files["Cache/Models/Characters/Guard.mdl16"] = modelFile("Guard", 1, 1);
+    GameMap map;
+    CHECK(!loadMap(data, "Levels/Test.zax", map));
+    TextObject rules;
+    CHECK(!readTextObject("CRules\n{\n\tCustom Rules=CCustomRules\n\t{\n\t\tScreen Pos=0,0\n"
+                          "\t\tScreen Size=200,200\n\t}\n}\n",
+                          rules));
+    GameOptions options;
+    options.pauseWhenHit = false;
+    TeamMember ann;
+    ann.firstName = "Ann";
+    ann.inventory = {{"Psychic Rack", 1}};
+    TeamMember bo;
+    bo.firstName = "Bo";
+    bo.inventory = {{"Vial", 2}};
+    MapScreen screen(data, rules, map, options, 0, {ann, bo});
+    const auto act = [&](const std::string &text) {
+        TextObject action;
+        CHECK(!readTextObject(text, action));
+        screen.runAction(&action);
+    };
+    const auto partNamed = [&](const std::string &name) {
+        std::vector<size_t> found;
+        for (size_t i = 0; i < screen.map().parts.size(); ++i)
+            if (screen.map().parts[i].name == name)
+                found.push_back(i);
+        return found;
+    };
+    // Any of the team with a rack or a serum lights the lamp; no one has
+    // a phaser or a tricorder, so the ender stays off.
+    const auto onTeam = [](const std::string &first, const std::string &second, const std::string &target) {
+        return "CExecuteActionOnTeamAction\n{\nAction=CConditionalAction\n{\nTry Action=COrAction\n{\n"
+               "Action=Array\n{\nItem Count=2\nAction=CCheckForInventoryItemAction\n{\n"
+               "Inventory Item Definition=" +
+               first + "\nCount=1\n}\nAction=CCheckForInventoryItemAction\n{\nInventory Item Definition=" + second +
+               "\nCount=1\n}\n}\nEarly Exit=0\n}\nSucceed Action=CActivateAction\n{\nTarget Name=" + target +
+               "\n}\n}\n}\n";
+    };
+    act(onTeam("Phaser", "Tricorder", "Ender"));
+    CHECK(!screen.partState(partNamed("Ender")[0]).active);
+    act(onTeam("Vial of Borg Serum", "Psychic Rack", "Lamp"));
+    CHECK(screen.partState(partNamed("Lamp")[0]).active);
+    // A CSucceedAction tried always succeeds.
+    act("CConditionalAction\n{\nTry Action=CSucceedAction\n{\nAction=\n}\n"
+        "Succeed Action=CActivateAction\n{\nTarget Name=Ender\n}\n}\n");
+    CHECK(screen.partState(partNamed("Ender")[0]).active);
+    // Bo uses up one of his vials.
+    act("CExecuteActionOnTarget\n{\nTarget=Bo\nAction=CUseInventoryItemAction\n{\n"
+        "Inventory Item Definition=Vial\nCount=1\n}\n}\n");
+    CHECK(screen.officers()[1].items.size() == 1 && screen.officers()[1].items[0].count == 1);
+    // The lamp copied to both spots, each copy active; the guard copied
+    // is one more enemy.
+    act("CCloneAction\n{\nNew Location=Spot A, Spot B\nSource Name=Lamp\nNew Name=Lamp Copy\n}\n");
+    const std::vector<size_t> copies = partNamed("Lamp Copy");
+    CHECK(copies.size() == 2 && screen.map().parts[copies[0]].x == 600.0f &&
+          screen.map().parts[copies[1]].x == 700.0f && screen.partState(copies[1]).active);
+    const size_t enemies = screen.enemies().size();
+    act("CCloneAction\n{\nNew Location=Spot A\nSource Name=Guard\nNew Name=Guard Copy\n}\n");
+    CHECK(screen.enemies().size() == enemies + 1 && screen.enemies().back().x == 600.0f);
+    // The lava hurts Ann, in it, not Bo.
+    const float annBefore = screen.officers()[0].health;
+    const float boBefore = screen.officers()[1].health;
+    act("CDoOnAllTouchingPolygonAction\n{\nTarget Entity=Lava\nTouching Action=CPainAction\n{\n"
+        "Hit Points=10\nDamage Type=Unavoidable\nTarget=$Instigator\n}\nWho To Affect=Player,Team Member\n}\n");
+    CHECK(screen.officers()[0].health == annBefore - 10.0f && screen.officers()[1].health == boBefore);
+}
+
 void testDoorWays() {
     // A door across the way at 400, 300, its outline 20 by 80, and a way
     // round it by 400, 380. Locked, Ann's way goes round; unlocked and
@@ -6363,6 +6449,7 @@ static const reluva::test::Suite
                {"scripts hold actors", [](const std::filesystem::path &) { testScriptsHoldActors(); }},
                {"scripts hold game", [](const std::filesystem::path &) { testScriptsHoldGame(); }},
                {"own go to", [](const std::filesystem::path &) { testOwnGoTo(); }},
+               {"team actions", [](const std::filesystem::path &) { testTeamActions(); }},
                {"door ways", [](const std::filesystem::path &) { testDoorWays(); }},
                {"shot lines", [](const std::filesystem::path &) { testShotLines(); }},
                {"kit", [](const std::filesystem::path &) { testKit(); }},
