@@ -1306,6 +1306,51 @@ lines (each script carries every empire's) give the orders:
   75 prestige lost. Sent round by the south (`-approach Starbase -via
   -900 -800`), it reached 27 speed, but DN-4 and BB-2 kept pace and it
   was destroyed within 6,000 frames, the starbase not reached. Not won.
+- **Insurrection** (`Uni_X1M1FInsurrection`), Smuggler's Blues' other
+  branch: Smuggler's end reads the outcome and names `Uni_X1M2Trial` for
+  0 or 1, `Uni_X1M1FInsurrection` for anything else (0x10002f30 in
+  `Uni_X1M1ASmuggler.scr`) *(from the code)*. Smuggler's lost by leaving
+  the system (S pressed 35 times from its start, from The Grim Resolve's
+  won save) did it: "Devastating Defeat", 75 prestige lost; after DONE,
+  Insurrection was offered on the second move (to (440, 310), then
+  (365, 355)) *(confirmed)*.
+- Its goals, from its text: get the transport, a freighter full of
+  marines, into transporter range of the space station in System
+  22x.6y, which is in open rebellion; secondary, capture the rebels'
+  flagship, a small destroyer. At the start *(confirmed)*: the
+  battleship at (-900, 200), the Troop Transport (relation 2) at (-706,
+  11), the Science Station at (700, 100), four "Rebel Ship"s (relation
+  5) between (239, 9) and (249, 246), and the Rebel Flagship (relation
+  6) at (216, 100). The transport makes for the station at once, and
+  the rebels come out to meet it, reaching it near (-430, 40) by about
+  frame 77,700, 2,900 after the start.
+- Tried and lost, each "Devastating Defeat", 75 prestige lost, the
+  transport destroyed *(confirmed)*:
+  - Escorting it (`-escort "Troop Transport"`): it runs ahead at 12
+    while the battleship starts from rest, 30 behind; lost at 3:28.
+  - Attacking the rebels (`-attack`), photons offline, NORMAL or
+    OVERLOAD: they turned on the battleship (relation 6), one was
+    destroyed, and the transport lasted to 7:03 or 7:26. The battleship
+    did only some 420 damage to them in that time; the game's
+    `WeaponDamage.txt` listed about 490 seeking weapons spent or shot
+    down, which may be where its phasers went *(inferred)*.
+  - Boarding the flagship (`-board "Rebel Flagship" -unshield 3`): taken
+    at frame 81,001, "Bringing the rebel leader in was the best course
+    of action. Well done.", but the transport lost at 5:26. From just
+    after the capture, attacking the two rebels at the transport,
+    towing one away or escorting it each came too late: it was lost
+    within 1,700 frames.
+- How it was won *(confirmed)*: the pilot capturing the transport and
+  towing it to the station (`-capture "Troop Transport" -deliver
+  "Science Station"`, the tow turned toward the object `-deliver` names;
+  see [battle.md](battle.md)). It had the beam on it by frame 78,482 at
+  (-329, 37), its health 0.65 from the rebels' first fire; towed at
+  about 0.25 a frame, it held at 0.65 to 0.67 the rest of the way. The
+  battle ended at 83,159, the battleship at (590, 87): "Astounding
+  Victory! Good work! The troops arrived safely on the station and
+  brought the rebellion to a peaceful end", 300 prestige at 5:33, no
+  losses on either side, and "How could you let the rebel leader
+  escape?" for the flagship left alone.
 
 The enemies grow with the player's fleet: the mission matcher scores a
 mission by its enemies' BPV against the player's
