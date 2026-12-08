@@ -188,7 +188,12 @@ of the entity's axes in its place (jk2sp.exe 0x470631, jk2mp.exe
 0x480823), so a shadow falls the same way in the world whichever way the
 model faces *(from the code; seen against the original's screenshots in
 kejim_post, December 2026, where reading it unturned had turned the
-player's shadow about half a turn)*. That includes the player's own body in first person, which
+player's shadow about half a turn)*. Side by side with the original
+(December 2026), Jedi Outcast's modes 2 and 3 fall the same way and in
+the same shape in single player's `kejim_post`, and in multiplayer;
+in first person, holding a gun, both games show only mode 1's blob
+under the player, neither a volume nor a flattened body *(seen; why
+the body casts none there isn't traced)*. That includes the player's own body in first person, which
 isn't drawn but whose shadow is: only mode 2 leaves it out (0x474768,
 0x477ebf) *(from the code)*.
 Reluva does it with one matrix before the model's placement rather than
