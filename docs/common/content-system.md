@@ -2368,6 +2368,50 @@ restoration, unreadable winning files, comparison after failed
 reads, hidden resources, disabled registered origins and independent
 container histories.
 
+#### R4.6 consolidated verification and acceptance
+
+The clean GCC C++20 focused build passes 92 cases across seven suites.
+The added composite fixture uses actual synthetic ZIP/PK3 bytes through
+the existing ZIP reader alongside loose content. It verifies enabled
+overrides, disabled archive and loose-resource exclusion, independent
+base fallback, hidden metadata, rejected unauthorized archive origins,
+and unchanged source bytes. No game assets or engine-specific changes
+are required for this test.
+
+| Requirement | Shared-layer verification | Remaining scope |
+| --- | --- | --- |
+| D5 | Disabled composite loose and container contributions absent | Runtime adapters, transformations, writes and caches |
+| E1 | Ordered layers, deterministic winners and restoration | Engine-native adapter ordering |
+| E2 | Exact and subtree whiteouts, boundary matching and restoration | Virtual rename and mutation in R5; community manifest syntax |
+| E3 | Transactional file/directory collision rejection and implicit directories | Engine-specific exceptions and physical attributes |
+| E4 | Independent normalized container member stacks, authorized origins and ZIP fixture | Generated archive writers and engine adapters |
+| E5 | Existing archive readers reused; ordinary SearchSet unchanged | Runtime interface adoption |
+| E6 | Ordered provenance, whiteouts, winners and opt-in byte comparisons | Verified integrity, streaming and advanced conflict choices |
+| G6 | Recognized root metadata excluded; nested ordinary names preserved | Full management namespace and adapter enforcement |
+
+Owner acceptance is requested for the following bounded decisions:
+
+| ID | Proposed acceptance |
+| --- | --- |
+| R4-A | Deterministic layer priority and strict transactional namespace rules |
+| R4-B | Explicit exact/subtree whiteouts and consistent normalized enumeration; implicit directories only |
+| R4-C | Independent member addressing using authorized origins; adapters supply complete inventory and preserve native ordering |
+| R4-D | Ordered resource histories and observational byte comparison; failures never change winners |
+| R4-E | Root manifest isolation and synthetic composite exclusion at the shared layer; no claim of runtime-wide enforcement |
+| R4-F | Shared-layer implementation scope and deferred work above, subject to normal CI on the final checkpoint |
+
+The shared reader does not guarantee detection of duplicates collapsed
+by an underlying format reader. Empty directories, generated archives,
+virtual renames, write containment, engine-defined budgets and verified
+cache identities remain outside this checkpoint. Full engine adapter
+acceptance must enforce disabled-content exclusion across all access
+paths, including derived artifacts.
+
+Normal CI on this checkpoint and explicit owner acceptance remain
+required before R4 is closed. Existing macOS and commit-history check
+deferrals are not new evidence of coverage. R5 is not started here;
+Phase 2 remains gated on completion of Phase 1.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

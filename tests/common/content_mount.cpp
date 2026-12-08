@@ -4,9 +4,12 @@
 #include "common/content_mount.h"
 
 #include "common/mod_directory_archive.h"
+#include "common/zip.h"
 #include "tests/support/test.h"
+#include "tests/support/zip_writer.h"
 
 #include <fstream>
+#include <iterator>
 
 using namespace reluva;
 
@@ -221,6 +224,80 @@ void testContainers(const std::filesystem::path &tmp) {
     CHECK(containers.list().size() == 2);
 }
 
+void testCompositeResources(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto mods = tmp / "mods";
+    const auto composite = mods / "composite";
+    for (const auto &folder : {base, composite})
+        std::filesystem::create_directories(folder);
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(composite / "asset") << "mod";
+    const auto baseZip = base / "base.pk3";
+    const auto modZip = composite / "mod.pk3";
+    const auto baseBytes = test::buildZip({{"maps/asset", test::toBytes("base"), {}}});
+    const auto modBytes = test::buildZip({{"maps/asset", test::toBytes("mod"), {}},
+                                         {"maps/extra", test::toBytes("extra"), {}},
+                                         {"reluva.mod.ini", test::toBytes("metadata"), {}}});
+    test::writeFile(baseZip, baseBytes);
+    test::writeFile(modZip, modBytes);
+    const auto openZip = [](const std::filesystem::path &path) -> std::unique_ptr<Archive> {
+        auto zip = std::make_unique<ZipArchive>();
+        if (zip->open(path))
+            return nullptr;
+        return zip;
+    };
+    std::vector<ModInfo> catalog;
+    CHECK(!discoverMods(mods, catalog));
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({{"folder.composite"}, {}, {}}, {}, catalog, "1", "test", "game", plan));
+    ContentStack loose;
+    CHECK(!mountLooseContent(plan, openBase(base), loose));
+    CHECK(loose.source("asset") == "mod:folder.composite");
+    ContentContainers containers;
+    std::vector<ContainerContribution> rows;
+    rows.push_back({"pak.pk3", "base", openZip(baseZip), {}});
+    rows.push_back({"pak.pk3", "mod:folder.composite", openZip(modZip), {}});
+    CHECK(!mountContentContainers(plan, std::move(rows), containers));
+    const auto *members = containers.find("pak.pk3");
+    CHECK(members);
+    if (members) {
+        CHECK(members->source("maps/asset") == "mod:folder.composite");
+        CHECK(members->source("maps/extra") == "mod:folder.composite");
+        CHECK(members->source("reluva.mod.ini").empty());
+        std::vector<uint8_t> bytes;
+        CHECK(!members->read("maps/asset", bytes) && bytes == test::toBytes("mod"));
+    }
+    CHECK(!resolveContent({}, {}, catalog, "1", "test", "game", plan));
+    CHECK(!mountLooseContent(plan, openBase(base), loose));
+    CHECK(loose.source("asset") == "base");
+    CHECK(loose.source("mod.pk3").empty());
+    rows.clear();
+    rows.push_back({"pak.pk3", "base", openZip(baseZip), {}});
+    CHECK(!mountContentContainers(plan, std::move(rows), containers));
+    members = containers.find("pak.pk3");
+    CHECK(members);
+    if (members) {
+        CHECK(members->source("maps/asset") == "base");
+        CHECK(members->source("maps/extra").empty());
+        std::vector<uint8_t> bytes;
+        CHECK(!members->read("maps/asset", bytes) && bytes == test::toBytes("base"));
+        std::vector<ContentHistoryEntry> history;
+        CHECK(!members->history("maps/asset", true, history) && history.size() == 1);
+        CHECK(!members->history("maps/extra", true, history) && history.empty());
+    }
+    rows.clear();
+    rows.push_back({"pak.pk3", "mod:folder.composite", openZip(modZip), {}});
+    CHECK(mountContentContainers(plan, std::move(rows), containers));
+    const auto readBytes = [](const std::filesystem::path &path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::vector<uint8_t>(std::istreambuf_iterator<char>(input), {});
+    };
+    CHECK(readBytes(baseZip) == baseBytes);
+    CHECK(readBytes(modZip) == modBytes);
+    CHECK(readBytes(base / "asset") == test::toBytes("base"));
+    CHECK(readBytes(composite / "asset") == test::toBytes("mod"));
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -295,6 +372,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"resolved loose content", testMount},
                                             {"registered mount authorization", testRegisteredMount},
                                             {"authorized archive containers", testContainers},
+                                            {"composite resource exclusion", testCompositeResources},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });
