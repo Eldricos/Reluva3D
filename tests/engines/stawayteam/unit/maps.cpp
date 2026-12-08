@@ -4952,6 +4952,18 @@ void testTeamActions() {
     CHECK(!screen.partState(partNamed("Ender")[0]).active);
     act(onTeam("Vial of Borg Serum", "Psychic Rack", "Lamp"));
     CHECK(screen.partState(partNamed("Lamp")[0]).active);
+    // Another map's check passes when that map's open, whatever it finds
+    // there: nothing named Nobody, yet the ender lights.
+    const std::string elsewhere = "CConditionalAction\n{\nTry Action=COtherMapAction\n{\n"
+                                  "Action=CCheckExistenceAction\n{\nName To Check For=Nobody\n"
+                                  "Desired Minimum Count=1\n}\nOther Map Name=Mission 04/Other.zax\n}\n"
+                                  "Succeed Action=CActivateAction\n{\nTarget Name=Ender\n}\n}\n";
+    act(elsewhere);
+    CHECK(!screen.partState(partNamed("Ender")[0]).active);
+    screen.setMapOpen([](const std::string &name) { return name == "Mission 04/Other.zax"; });
+    act(elsewhere);
+    CHECK(screen.partState(partNamed("Ender")[0]).active);
+    act("CDeactivateAction\n{\nTarget Name=Ender\n}\n");
     // A CSucceedAction tried always succeeds.
     act("CConditionalAction\n{\nTry Action=CSucceedAction\n{\nAction=\n}\n"
         "Succeed Action=CActivateAction\n{\nTarget Name=Ender\n}\n}\n");

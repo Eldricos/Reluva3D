@@ -418,6 +418,21 @@ measurement could be off, and why.
   objective as well as the scientists'. The warriors' lines ("Well
   fought!" at 1244.5, "I will toast your honor…" at 1337.5) were not
   played to in Reluva. *not compared*
+- Mission 04's opening: Refelian's intro at 131, the camera's pans
+  starting 3.5, 9, 16.5 and 24.5 seconds after it as its script's waits
+  and pans have them, the team beamed in at about 162 and the banter's
+  "These guards that oppose us are innocents…" 8 seconds after (170).
+  *seen*. Reluva's are the same within a quarter second; its clock
+  stops while the banter's line shows, as the screenplay holds the game.
+- Mission 04's ending: Quay stunned (about 1482), Refelian's
+  "Engineering, commence the transportation…" a quarter second after,
+  "Good work…" 6 seconds after, the team beamed out a second later and
+  MISSION SUCCESSFUL with all five objectives ticked, "Avoid Starfleet
+  surveillance detection" among them. *seen*. Reluva's lines come
+  0.25 and 6 seconds after, but it left the detection objective failed:
+  the Win Action's check on another map counted as failing. It passes
+  now, as the original's does while that map's open
+  ([systems/maps.md](../systems/maps.md#in-reluva)).
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*

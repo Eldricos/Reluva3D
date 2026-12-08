@@ -250,6 +250,11 @@ public:
      */
     void setCommandSink(std::function<void(const Command &)> sink) { _commandSink = std::move(sink); }
     /**
+     * How it learns whether another of the mission's maps is open, by the
+     * name a `COtherMapAction` gives it; without one, none is.
+     */
+    void setMapOpen(std::function<bool(const std::string &)> open) { _mapOpen = std::move(open); }
+    /**
      * The players: `count` of them, each with their own chosen officers,
      * vision cone and sound cones (the program's CStarTrekNetSaveData, one
      * each), `local` the one at this copy, whose are shown and whose input
@@ -855,6 +860,7 @@ private:
     // Carries out a command for the player whose own are in place.
     bool applyHere(const Command &command);
     std::function<void(const Command &)> _commandSink;
+    std::function<bool(const std::string &)> _mapOpen;
     // What a player has of their own on the map, kept here for each
     // player while another's are in place in the fields they're used from.
     struct PlayerView {

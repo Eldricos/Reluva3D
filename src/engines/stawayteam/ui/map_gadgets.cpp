@@ -308,6 +308,13 @@ bool MapScreen::checkAction(const TextObject *attempt, int instigator, int trigg
             }
         return any;
     }
+    if (kind == "COtherMapAction") {
+        // Its Action sent there as ever, but passed if that map's open,
+        // whatever the action finds (0x579f10, read by 0x4114f0): Mission
+        // 04's Win Action ticks "Avoid Starfleet surveillance detection" so.
+        runAction(attempt, instigator, trigger);
+        return attempt->object("Action") && _mapOpen && _mapOpen(readText(attempt, "Other Map Name"));
+    }
     if (kind == "CSucceedAction") {
         // Its Action, if any, and true (0x4c3ea0).
         runAction(attempt->object("Action"), instigator, trigger);

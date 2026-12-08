@@ -909,6 +909,7 @@ MapScreen *MainMenu::openMap(const std::string &name, bool arriving, std::shared
     auto screen = std::make_unique<MapScreen>(_data, _rules, std::move(map), _options, _sys.getMillis(), _missionTeam,
                                               std::move(wayPoints), _mixer, arriving);
     screen->setDifficulty(int(_difficulty));
+    screen->setMapOpen([this](const std::string &other) { return openedMap(other) != nullptr; });
     // A network game's two players, this copy's one of them. The host runs
     // the mission; the other's commands go to it, and are carried out here
     // too till the host's world comes over them.

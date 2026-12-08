@@ -1932,7 +1932,13 @@ Fail Action` run as it decides (`0x419b70`, `0x4190b0`). Mission 11's
 gate is one: once `vision dude`, an unseen enemy at the gate, sights
 the team, `gate tester`'s radius checks each officer within it for the
 isolinear chip, and relays to the gatekeeper either "let you pass" or
-"kill" (`0x575830`, each touched one the instigator, `0x57594b`). The actions run as the gadgets need them
+"kill" (`0x575830`, each touched one the instigator, `0x57594b`). A
+`COtherMapAction` tried passes when the map it names is open, whatever
+its own action finds there: it answers whether it could send it
+(`0x579f10`), and the conditional goes by that answer (`0x4114f0`).
+Mission 04's Win Action checks for `did camera fire` on the academy's
+map that way, so Avoid Starfleet surveillance detection ends ticked, as
+the recording shows. The actions run as the gadgets need them
 ([items.md](items.md#in-reluva)): a radius's action picks by Who To
 Affect, the officers too when it names Player or Team Member, its
 $instigator in its Touching Action the one it's on and the place it's
