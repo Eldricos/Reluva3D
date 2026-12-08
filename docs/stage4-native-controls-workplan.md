@@ -610,3 +610,12 @@ verified inventory of shipped INI bindings. Exclude look, aliases, compound
 commands and other speeds. Tests cover six directions and rejection.
 No runtime behavior or synchronization capability changes. C16 CI
 48129962892 queued at inspection; C17 formatting/build pending.
+
+### Batch C18: live native movement lookup
+
+Extract alias loading into a shared helper for native command execution and
+candidate movement classification. Refresh on new presses/classification so
+menu edits cannot leave a stale alias cache; releases use the captured press
+commands without rereading aliases. Expose a non-executing movement lookup.
+No runtime routing changes or native synchronization enablement. Retail
+bindings, compilation, formatting and live alias-edit tests remain pending.

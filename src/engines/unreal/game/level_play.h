@@ -108,6 +108,8 @@ public:
      * functions it names, the buttons it holds. False if it's bound to none.
      */
     bool pressKey(const std::string &key, bool down = true);
+    /** Classify the current native key binding without executing it. */
+    std::string nativeMovementAction(const std::string &key);
     /** Release native commands held by the current input context. */
     void releaseNativeKeys();
     /**
@@ -421,6 +423,7 @@ public:
 private:
     ObjectRef refOf(const Value *v) const;
     std::string inputSetting(const std::string &key) const;
+    void refreshInputAliases();
     NativeButtonOwners _buttonOwners;
     std::map<std::string, std::vector<std::string>> _pressedCommands;
     std::map<std::string, std::string> _aliases; // the input aliases, by name (lower case)

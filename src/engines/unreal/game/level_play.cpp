@@ -209,6 +209,27 @@ std::string movementInputAction(const std::string &binding, const std::map<std::
     return exactInputAction(binding, aliases, expressions);
 }
 
+void LevelPlay::refreshInputAliases() {
+    _aliases.clear();
+    for (int k = 0; k < 64; ++k) {
+        const std::string a = inputSetting("Aliases[" + std::to_string(k) + "]");
+        const size_t c = a.find("Command=\"");
+        const size_t n = a.find("Alias=");
+        if (c == std::string::npos || n == std::string::npos)
+            continue;
+        const size_t cEnd = a.find('"', c + 9);
+        std::string alias = a.substr(n + 6);
+        alias = alias.substr(0, alias.find_first_of(",)"));
+        if (cEnd != std::string::npos)
+            _aliases[fs::toLower(alias)] = a.substr(c + 9, cEnd - c - 9);
+    }
+}
+
+std::string LevelPlay::nativeMovementAction(const std::string &key) {
+    refreshInputAliases();
+    return movementInputAction(inputSetting(key), _aliases);
+}
+
 bool LevelPlay::pressKey(const std::string &key, bool down) {
     // "Jump | Axis aUp Speed=+300": the commands between the bars. A name
     // among the aliases (Aliases[n]=(Command="Button bShowObjectives",Alias=ShowObjectives))
@@ -216,24 +237,12 @@ bool LevelPlay::pressKey(const std::string &key, bool down) {
     // is down; an exec function is called as the key goes down, with its
     // argument if it has one ("SwitchWeapon 2"); axes are left out (the
     // page's own controls steer).
-    if (_aliases.empty())
-        for (int k = 0; k < 64; ++k) {
-            const std::string a = inputSetting("Aliases[" + std::to_string(k) + "]");
-            const size_t c = a.find("Command=\"");
-            const size_t n = a.find("Alias=");
-            if (c == std::string::npos || n == std::string::npos)
-                continue;
-            const size_t cEnd = a.find('"', c + 9);
-            std::string alias = a.substr(n + 6);
-            alias = alias.substr(0, alias.find_first_of(",)"));
-            if (cEnd != std::string::npos)
-                _aliases[fs::toLower(alias)] = a.substr(c + 9, cEnd - c - 9);
-        }
     const auto physical = fs::toLower(key);
     std::vector<std::string> commands;
     if (down) {
         if (_pressedCommands.count(physical))
             return true;
+        refreshInputAliases();
         commands = expandInputCommands(inputSetting(key), _aliases);
         _pressedCommands.emplace(physical, commands);
     } else {
