@@ -16,6 +16,39 @@ namespace reluva {
  */
 Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> base, ContentStack &out);
 
+/** One adapter-supplied archive contribution to a logical container.
+ * Origin uses base, official:<id> or mod:<id> from the resolved plan.
+ */
+struct ContainerContribution {
+    std::string container;
+    std::string origin;
+    std::unique_ptr<Archive> archive;
+    std::unordered_set<std::string> deletions;
+};
+
+/** Read-only container-scoped member namespaces. Container names are logical, not host paths. */
+class ContentContainers {
+public:
+    /** Container identities in normalized order. */
+    std::vector<std::string> list() const;
+    /** Borrowed member view, valid until this collection is replaced. */
+    const ContentStack *find(std::string_view container) const;
+
+private:
+    friend Error mountContentContainers(const ContentLaunchPlan &, std::vector<ContainerContribution>,
+                                        ContentContainers &);
+    std::map<std::string, ContentStack> _containers;
+};
+
+/** Publish independently addressed member stacks in resolved layer order.
+ * The adapter supplies readers bound to the stated origin and logical container,
+ * including any native ordering within a layer. Origin labels are not proof of
+ * source identity. Reject contributions outside the mounted plan; failure leaves
+ * out unchanged but consumes the supplied readers.
+ */
+Error mountContentContainers(const ContentLaunchPlan &plan, std::vector<ContainerContribution> contributions,
+                             ContentContainers &out);
+
 /**
  * Prepare a target's dedicated profile directory under an existing
  * management root, disjoint from every supplied protected source.

@@ -4,9 +4,12 @@
 #include "common/content_mount.h"
 
 #include "common/mod_directory_archive.h"
+#include "common/zip.h"
 #include "tests/support/test.h"
+#include "tests/support/zip_writer.h"
 
 #include <fstream>
+#include <iterator>
 
 using namespace reluva;
 
@@ -28,7 +31,8 @@ void testMount(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(mods / "enabled");
     std::filesystem::create_directories(mods / "disabled");
     std::ofstream(base / "asset") << "base";
-    std::ofstream(base / "obsolete") << "old";
+    std::filesystem::create_directories(base / "obsolete");
+    std::ofstream(base / "obsolete" / "asset") << "old";
     std::ofstream(patchDir / "asset") << "patch";
     std::ofstream(mods / "enabled" / "asset") << "mod";
     std::ofstream(mods / "disabled" / "asset") << "disabled";
@@ -42,7 +46,7 @@ void testMount(const std::filesystem::path &tmp) {
     patch.folder = patchDir;
     patch.sourceRelease = "1";
     patch.resultRelease = "2";
-    patch.deletions = {"obsolete"};
+    patch.deletions = {"obsolete/"};
     ContentProfile profile{{"folder.enabled"}, {"patch"}, {}};
     ContentLaunchPlan plan;
     CHECK(!resolveContent(profile, {patch}, catalog, "1", "test", "game", plan));
@@ -50,13 +54,13 @@ void testMount(const std::filesystem::path &tmp) {
     CHECK(mountLooseContent(ContentLaunchPlan{}, openBase(base), stack));
     CHECK(!mountLooseContent(plan, openBase(base), stack));
     CHECK(stack.source("asset") == "mod:folder.enabled");
-    CHECK(stack.source("obsolete").empty());
+    CHECK(stack.source("obsolete/asset").empty());
     const auto conflicts = stack.conflicts();
     CHECK(conflicts.size() == 2);
     if (conflicts.size() == 2) {
         CHECK(conflicts[0].name == "asset" && conflicts[0].layers.size() == 3);
         CHECK(conflicts[0].layers.back().id == "mod:folder.enabled");
-        CHECK(conflicts[1].name == "obsolete" && conflicts[1].layers.back().deleted);
+        CHECK(conflicts[1].name == "obsolete/asset" && conflicts[1].layers.back().deleted);
     }
     std::string fingerprint;
     std::string changed;
@@ -75,9 +79,9 @@ void testMount(const std::filesystem::path &tmp) {
     CHECK(!mountLooseContent(plan, openBase(base), stack));
     std::vector<uint8_t> bytes;
     CHECK(!stack.read("asset", bytes) && std::string(bytes.begin(), bytes.end()) == "base");
-    CHECK(stack.source("obsolete") == "base");
+    CHECK(stack.source("obsolete/asset") == "base");
     CHECK(stack.conflicts().empty());
-    CHECK(!stack.read("obsolete", bytes) && std::string(bytes.begin(), bytes.end()) == "old");
+    CHECK(!stack.read("obsolete/asset", bytes) && std::string(bytes.begin(), bytes.end()) == "old");
     CHECK(std::filesystem::is_regular_file(base / "asset"));
     CHECK(std::filesystem::is_regular_file(patchDir / "asset"));
 }
@@ -124,13 +128,174 @@ void testRegisteredMount(const std::filesystem::path &tmp) {
     CHECK(stack.source("asset") == "mod:" + overlayId);
     CHECK(stack.source("native-only").empty());
     CHECK(stack.source("disabled-only").empty());
+    ContentEntry entry;
+    CHECK(stack.attributes("native-only", entry));
+    CHECK(stack.attributes("disabled-only", entry));
+    std::vector<ContentHistoryEntry> history;
+    CHECK(!stack.history("disabled-only", true, history) && history.empty());
+    CHECK(!stack.history("native-only", true, history) && history.empty());
+    std::vector<ContentEntry> children;
+    CHECK(!stack.listDirectory("", children) && children.size() == 1);
+    if (children.size() == 1)
+        CHECK(children[0].name == "asset" && children[0].source == "mod:" + overlayId);
+    ContentContainers containers;
+    std::vector<ContainerContribution> archiveRows;
+    archiveRows.push_back({"pak/base.pk3", "base", openBase(base), {}});
+    CHECK(!mountContentContainers(plan, std::move(archiveRows), containers));
+    archiveRows.clear();
+    archiveRows.push_back({"pak/native.pk3", "mod:" + nativeId, openBase(native), {}});
+    CHECK(mountContentContainers(plan, std::move(archiveRows), containers));
+    CHECK(!containers.find("pak/native.pk3"));
+    archiveRows.clear();
+    archiveRows.push_back({"pak/disabled.pk3", "mod:" + disabledId, openBase(disabled), {}});
+    CHECK(mountContentContainers(plan, std::move(archiveRows), containers));
+    CHECK(!containers.find("pak/disabled.pk3"));
     CHECK(!selectNativeContent(plan, nativeId, plan));
+    archiveRows.clear();
+    archiveRows.push_back({"pak/native.pk3", "mod:" + nativeId, openBase(native), {}});
+    CHECK(!mountContentContainers(plan, std::move(archiveRows), containers));
+    const auto *active = containers.find("pak/native.pk3");
+    CHECK(active && active->source("native-only") == "mod:" + nativeId);
+    CHECK(!containers.find("pak/base.pk3"));
     CHECK(mountLooseContent(plan, openBase(base), stack));
     CHECK(stack.source("asset") == "mod:" + overlayId);
     CHECK(stack.source("native-only").empty());
     CHECK(!selectNativeContent(plan, "", plan));
     CHECK(!mountLooseContent(plan, openBase(base), stack));
     CHECK(stack.source("disabled-only").empty());
+}
+
+void testContainers(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto mods = tmp / "mods";
+    const auto overlay = mods / "overlay";
+    const auto disabled = mods / "disabled";
+    for (const auto &folder : {base, overlay, disabled})
+        std::filesystem::create_directories(folder);
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(base / "old") << "old";
+    std::ofstream(overlay / "asset") << "overlay";
+    std::ofstream(disabled / "secret") << "disabled";
+    std::vector<ModInfo> catalog;
+    CHECK(!discoverMods(mods, catalog));
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({{"folder.overlay"}, {}, {}}, {}, catalog, "1", "test", "game", plan));
+    ContentContainers containers;
+    std::vector<ContainerContribution> rows;
+    rows.push_back({"PAK/ONE.PK3", "mod:folder.overlay", openBase(overlay), {"old"}});
+    rows.push_back({"pak/one.pk3", "base", openBase(base), {}});
+    rows.push_back({"pak/two.pk3", "base", openBase(base), {}});
+    CHECK(!mountContentContainers(plan, std::move(rows), containers));
+    CHECK((containers.list() == std::vector<std::string>{"pak/one.pk3", "pak/two.pk3"}));
+    const auto *one = containers.find("PAK\\ONE.PK3");
+    const auto *two = containers.find("pak/two.pk3");
+    CHECK(one && two);
+    if (one && two) {
+        CHECK(one->source("asset") == "mod:folder.overlay");
+        CHECK(one->source("old").empty());
+        CHECK(two->source("asset") == "base");
+        CHECK(two->source("old") == "base");
+        std::vector<ContentHistoryEntry> history;
+        CHECK(!one->history("asset", true, history) && history.size() == 2);
+        if (history.size() == 2)
+            CHECK(history.back().winning && history.back().comparison == ContentComparison::kDifferent);
+        CHECK(!two->history("asset", true, history) && history.size() == 1);
+        std::vector<uint8_t> bytes;
+        CHECK(!one->read("asset", bytes));
+        CHECK(std::string(bytes.begin(), bytes.end()) == "overlay");
+        CHECK(one->read("old", bytes));
+        CHECK(std::string(bytes.begin(), bytes.end()) == "overlay");
+    }
+    CHECK(!containers.find("../pak/one.pk3"));
+    CHECK(!containers.find("pak/three.pk3"));
+    rows.clear();
+    rows.push_back({"pak/three.pk3", "mod:folder.disabled", openBase(disabled), {}});
+    CHECK(mountContentContainers(plan, std::move(rows), containers));
+    CHECK(containers.list().size() == 2);
+    CHECK(!containers.find("pak/three.pk3"));
+    rows.clear();
+    rows.push_back({"pak/one.pk3", "base", openBase(base), {}});
+    rows.push_back({"PAK/ONE.PK3", "base", openBase(base), {}});
+    CHECK(mountContentContainers(plan, std::move(rows), containers));
+    CHECK(containers.list().size() == 2);
+    rows.clear();
+    rows.push_back({"../bad", "base", openBase(base), {}});
+    CHECK(mountContentContainers(plan, std::move(rows), containers));
+    CHECK(containers.list().size() == 2);
+}
+
+void testCompositeResources(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto mods = tmp / "mods";
+    const auto composite = mods / "composite";
+    for (const auto &folder : {base, composite})
+        std::filesystem::create_directories(folder);
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(composite / "asset") << "mod";
+    const auto baseZip = base / "base.pk3";
+    const auto modZip = composite / "mod.pk3";
+    const auto baseBytes = test::buildZip({{"maps/asset", test::toBytes("base"), {}}});
+    const auto modBytes = test::buildZip({{"maps/asset", test::toBytes("mod"), {}},
+                                          {"maps/extra", test::toBytes("extra"), {}},
+                                          {"reluva.mod.ini", test::toBytes("metadata"), {}}});
+    test::writeFile(baseZip, baseBytes);
+    test::writeFile(modZip, modBytes);
+    const auto openZip = [](const std::filesystem::path &path) -> std::unique_ptr<Archive> {
+        auto zip = std::make_unique<ZipArchive>();
+        if (zip->open(path))
+            return nullptr;
+        return zip;
+    };
+    std::vector<ModInfo> catalog;
+    CHECK(!discoverMods(mods, catalog));
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({{"folder.composite"}, {}, {}}, {}, catalog, "1", "test", "game", plan));
+    ContentStack loose;
+    CHECK(!mountLooseContent(plan, openBase(base), loose));
+    CHECK(loose.source("asset") == "mod:folder.composite");
+    ContentContainers containers;
+    std::vector<ContainerContribution> rows;
+    rows.push_back({"pak.pk3", "base", openZip(baseZip), {}});
+    rows.push_back({"pak.pk3", "mod:folder.composite", openZip(modZip), {}});
+    CHECK(!mountContentContainers(plan, std::move(rows), containers));
+    const auto *members = containers.find("pak.pk3");
+    CHECK(members);
+    if (members) {
+        CHECK(members->source("maps/asset") == "mod:folder.composite");
+        CHECK(members->source("maps/extra") == "mod:folder.composite");
+        CHECK(members->source("reluva.mod.ini").empty());
+        std::vector<uint8_t> bytes;
+        CHECK(!members->read("maps/asset", bytes) && bytes == test::toBytes("mod"));
+    }
+    CHECK(!resolveContent({}, {}, catalog, "1", "test", "game", plan));
+    CHECK(!mountLooseContent(plan, openBase(base), loose));
+    CHECK(loose.source("asset") == "base");
+    CHECK(loose.source("mod.pk3").empty());
+    rows.clear();
+    rows.push_back({"pak.pk3", "base", openZip(baseZip), {}});
+    CHECK(!mountContentContainers(plan, std::move(rows), containers));
+    members = containers.find("pak.pk3");
+    CHECK(members);
+    if (members) {
+        CHECK(members->source("maps/asset") == "base");
+        CHECK(members->source("maps/extra").empty());
+        std::vector<uint8_t> bytes;
+        CHECK(!members->read("maps/asset", bytes) && bytes == test::toBytes("base"));
+        std::vector<ContentHistoryEntry> history;
+        CHECK(!members->history("maps/asset", true, history) && history.size() == 1);
+        CHECK(!members->history("maps/extra", true, history) && history.empty());
+    }
+    rows.clear();
+    rows.push_back({"pak.pk3", "mod:folder.composite", openZip(modZip), {}});
+    CHECK(mountContentContainers(plan, std::move(rows), containers));
+    const auto readBytes = [](const std::filesystem::path &path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::vector<uint8_t>(std::istreambuf_iterator<char>(input), {});
+    };
+    CHECK(readBytes(baseZip) == baseBytes);
+    CHECK(readBytes(modZip) == modBytes);
+    CHECK(readBytes(base / "asset") == test::toBytes("base"));
+    CHECK(readBytes(composite / "asset") == test::toBytes("mod"));
 }
 
 void testPaths(const std::filesystem::path &tmp) {
@@ -206,6 +371,8 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                         {
                                             {"resolved loose content", testMount},
                                             {"registered mount authorization", testRegisteredMount},
+                                            {"authorized archive containers", testContainers},
+                                            {"composite resource exclusion", testCompositeResources},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });

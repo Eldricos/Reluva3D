@@ -2086,7 +2086,7 @@ Windows process exception cause is not established.
 
 #### R2 preparation and execution plan
 
-R2 is complete and accepted. R3 is active following owner authorization.
+R2 and R3 are complete and accepted. R4 is active following owner authorization.
 The accepted R1 source baseline remains 1980c8f. Use the existing
 mod_catalog, LocalModRegistry, bounded content reader and protected
 inventory contracts rather than creating parallel identity systems.
@@ -2172,7 +2172,7 @@ conditions; do not expand native execution authority or resource access.
 
 #### R3 preparation and execution plan
 
-R3 is active on the accepted R2 baseline 40ff1e8. Original requirements
+R3 was implemented on the accepted R2 baseline 40ff1e8. Original requirements
 C1-C6 and D1-D4/D6 govern this stage, not the similarly numbered R1
 review decisions.
 
@@ -2232,26 +2232,190 @@ execution; it is not a native execution adapter. R2-A through R2-H
 remain applicable. R4 resource handling, R5 operation containment
 and R6 byte-level integrity are not claimed by R3.
 
-Owner review is prepared but not recorded. Recommended decisions:
+Owner accepted R3-A through R3-F on 2026-12-08:
 
-- [ ] Accept exact registered copy selection and stable order proposals;
+- [x] R3-A: Accept exact registered copy selection and stable order proposals;
   no automatic enabling or reordering.
-- [ ] Accept trusted graph reconstruction and adapter evidence contract.
-- [ ] Accept provisional warning/hard-failure policy and session-scoped
+- [x] R3-B: Accept trusted graph reconstruction and adapter evidence contract.
+- [x] R3-C: Accept provisional warning/hard-failure policy and session-scoped
   consent; no persisted or cross-profile override.
-- [ ] Accept independently authorized frozen candidates and transactional
+- [x] R3-D: Accept independently authorized frozen candidates and transactional
   common-layer rollback, subject to engine adapter integration.
-- [ ] Retain the R2 residual boundaries and existing macOS/commit-history
+- [x] R3-E: Retain the R2 residual boundaries and existing macOS/commit-history
   dispositions; require current normal CI evidence before R3 closure.
-- [ ] Keep Phase 2 gated until all Phase 1 prerequisites are accepted.
+- [x] R3-F: Keep Phase 2 gated until all Phase 1 prerequisites are accepted.
 
 R3.6.1 verification is complete on 7ce96c881ff613a7de3a095456c0886b44c85dec:
 [CI 47994004763](https://github.com/Eldricos/Reluva3D/actions/runs/47994004763)
 passed all 21 executed jobs, including Windows, Linux, all 15 standalone
 engines, documentation, engine list, template and code style. macOS
 and commit checks were skipped under the existing owner dispositions.
-The focused common-layer suite passed 86 cases. R3.6.2 still requires
-explicit owner acceptance; no Phase 2 authorization is recorded.
+The focused common-layer suite passed 86 cases. R3.6.2 owner acceptance
+is recorded above; R3 is closed. No Phase 2 authorization is recorded.
+
+#### R4 preparation and execution plan
+
+R4 is authorized on the verified R3 baseline 7ce96c8. The original
+D5, E1-E6 and G6 requirements govern this package.
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R4.1 | Resource contract audit and metadata isolation | Shared stack rejects exposure of reserved root metadata across archive implementations |
+| R4.2 | Directory whiteouts and explicit replacement | Boundary-safe subtree removal, restoration, collision rejection and consistent provenance |
+| R4.3 | Unified visible namespace | Lookup, enumeration and attributes agree; stable ordered source evidence |
+| R4.4 | Archive-member addressing | Container-scoped normalized identities and authorized member resolution, preserving adapter ordering |
+| R4.5 | Overlap and conflict reporting | Winning source, deletions, byte equality and disabled composite exclusion |
+| R4.6 | Consolidated verification | Synthetic regression matrix, normal CI and explicit owner acceptance |
+
+Starting audit: Archive exposes list, has, read and describe; SearchSet orders
+archives by priority without RMS deletion policy. ContentStack snapshots
+normalized names, handles exact-file whiteouts and last-layer wins,
+rejects file/directory collisions and does not fall back on failed
+reads. It lacks directory whiteouts, directory attributes, container
+member addressing and byte-equivalence reporting. The loose mount
+consumes only selected R3 layers and refuses native execution; no engine
+adopts the new stack. Keep SearchSet and ordinary archive behavior
+unchanged for disabled RMS. Extend the shared stack rather than duplicating
+archive readers; preserve transactional publication.
+
+R4.1 first checkpoint: exclude the recognized root reluva.mod.ini from
+generic stack indexing and whiteout evidence, not only loose-directory
+archives. Nested ordinary files with the same name remain visible.
+Full management namespace, native adapters, source mutation containment,
+verified transformations and cache publication remain later work.
+The focused GCC C++20 harness passed 87 cases, including the new generic
+archive metadata fixture. Full normal CI is pending.
+
+R4.2 checkpoint: a deletion name ending in a slash (or backslash)
+is an explicit subtree whiteout, matched at a normalized component
+boundary. It hides lower descendants but not a file at the exact
+directory spelling; that requires an exact-file whiteout. Same-layer
+resources can replace a removed subtree or restore selected descendants.
+An exact-file whiteout and same-layer file remain ambiguous and are
+refused. Higher layers may restore hidden files. Lookup, enumeration
+and conflict evidence use the same whiteout rule; a same-layer
+restoration records the deletion before its replacement. Invalid and
+duplicate normalized whiteouts fail without publishing a partial stack.
+Official catalog validation accepts the same syntax and the existing
+cache identity includes the whiteout spelling. No source mutation,
+manifest syntax for community whiteouts, or virtual rename API is
+introduced here. The focused suite passes 88 cases, including an
+official loose-mount subtree deletion and restoration by vanilla.
+
+R4.3 checkpoint: ContentStack maintains one normalized visible-file
+index, selecting the winning layer by stable index. Publication follows
+collision validation, so a failed addition preserves the previous view.
+Read, source, flat list, attributes and immediate directory enumeration
+consume that same index. Directories are implicit from visible
+descendants, have no single supplying layer, and disappear when their
+last visible descendant is hidden. Empty path denotes the virtual
+root; invalid paths and file-as-directory requests fail without
+changing output. New attributes expose normalized path, entry kind
+and winning file-layer ID, without opening resources. They are
+namespace attributes, not physical sizes, timestamps, access
+permissions or integrity evidence. Those require archive-specific
+metadata or R5/R6 policy. The flat list retains original winning
+spelling for existing callers. Explicit empty directory records are
+not supported by Archive. No engine is switched to the new API.
+
+Focused GCC C++20 regressions pass 89 cases, including root and
+nested enumeration, case matching, subtree deletion and restoration,
+file/directory replacement, failed publication, and disabled registered
+content exclusion through both attributes and enumeration. Full CI
+remains pending.
+
+R4.4 checkpoint: ContentContainers exposes independent member stacks
+keyed by normalized logical container path, not host file path.
+Mount contributions name base, official:<id> or mod:<id>; membership
+and precedence derive from the resolved plan's mounted group, not
+the enabled inventory or input row ordering. Duplicate contributions
+to one container from one origin, invalid container names, unauthorized
+origins and invalid member stacks refuse the entire publication.
+Member lookup, whiteouts, replacement, attributes and enumeration use
+ContentStack, preserving independent container identities.
+The adapter must supply readers from the correct authorized physical
+sources, map logical container identities and preserve native archive
+ordering within each origin. A row label is not source verification;
+omitted rows are not proof of a complete inventory. The common view
+does not open containers, flatten native search paths or grant code
+execution. Format-specific readers, archive writers, generated output
+integrity and runtime adoption remain later work. Existing Archive
+implementations and disabled-RMS behavior are unchanged.
+
+Focused GCC C++20 tests pass 90 cases. Synthetic reader fixtures prove
+container independence, plan ordering, whiteouts, invalid-name and
+duplicate refusal, disabled and inactive native origin exclusion,
+active native membership and transactional replacement. Full normal
+CI and real-format adapter verification remain pending.
+
+R4.5 checkpoint: query a normalized file's complete ordered history
+through ContentStack, including exact and subtree whiteouts, layer
+kind, and winning file identity. Container-scoped diagnostics reuse
+the same API on the selected member stack. Histories include applicable
+whiteouts even when no file has yet been supplied; the existing
+conflicts summary remains a list of known overlaps. Byte comparison
+is explicit opt-in and compares each file with its preceding file
+contribution, including across intervening whiteouts. Identical,
+different, first, not compared and unavailable are distinct results.
+Read failures retain their diagnostic and never alter the winner
+or fall back. The comparison uses existing whole-resource reader
+contracts and is observational rather than verified integrity;
+engine budgets and streaming remain R5, fingerprints R6.
+Metadata-only queries perform no reads.
+
+Focused GCC C++20 regression testing passes 91 cases, including
+restoration, unreadable winning files, comparison after failed
+reads, hidden resources, disabled registered origins and independent
+container histories.
+
+#### R4.6 consolidated verification and acceptance
+
+The clean GCC C++20 focused build passes 92 cases across seven suites.
+The added composite fixture uses actual synthetic ZIP/PK3 bytes through
+the existing ZIP reader alongside loose content. It verifies enabled
+overrides, disabled archive and loose-resource exclusion, independent
+base fallback, hidden metadata, rejected unauthorized archive origins,
+and unchanged source bytes. No game assets or engine-specific changes
+are required for this test.
+
+| Requirement | Shared-layer verification | Remaining scope |
+| --- | --- | --- |
+| D5 | Disabled composite loose and container contributions absent | Runtime adapters, transformations, writes and caches |
+| E1 | Ordered layers, deterministic winners and restoration | Engine-native adapter ordering |
+| E2 | Exact and subtree whiteouts, boundary matching and restoration | Virtual rename and mutation in R5; community manifest syntax |
+| E3 | Transactional file/directory collision rejection and implicit directories | Engine-specific exceptions and physical attributes |
+| E4 | Independent normalized container member stacks, authorized origins and ZIP fixture | Generated archive writers and engine adapters |
+| E5 | Existing archive readers reused; ordinary SearchSet unchanged | Runtime interface adoption |
+| E6 | Ordered provenance, whiteouts, winners and opt-in byte comparisons | Verified integrity, streaming and advanced conflict choices |
+| G6 | Recognized root metadata excluded; nested ordinary names preserved | Full management namespace and adapter enforcement |
+
+Owner acceptance is requested for the following bounded decisions:
+
+| ID | Proposed acceptance |
+| --- | --- |
+| R4-A | Deterministic layer priority and strict transactional namespace rules |
+| R4-B | Explicit exact/subtree whiteouts and consistent normalized enumeration; implicit directories only |
+| R4-C | Independent member addressing using authorized origins; adapters supply complete inventory and preserve native ordering |
+| R4-D | Ordered resource histories and observational byte comparison; failures never change winners |
+| R4-E | Root manifest isolation and synthetic composite exclusion at the shared layer; no claim of runtime-wide enforcement |
+| R4-F | Shared-layer implementation scope and deferred work above, subject to normal CI on the final checkpoint |
+
+The shared reader does not guarantee detection of duplicates collapsed
+by an underlying format reader. Empty directories, generated archives,
+virtual renames, write containment, engine-defined budgets and verified
+cache identities remain outside this checkpoint. Full engine adapter
+acceptance must enforce disabled-content exclusion across all access
+paths, including derived artifacts.
+
+Normal CI 3129 and 3134 passed Windows and Linux builds/tests, all
+standalone engine jobs, documentation, engine list and template checks.
+Both failed only the formatting check on their pre-format revisions.
+RMS formatting run 14 passed the repository-wide clang-format 18
+check and layout-only verification, publishing d122f94. Normal CI
+on the corrected checkpoint and explicit owner acceptance remain
+required before R4 is closed. Existing macOS and commit-history check
+deferrals are not new evidence of coverage. R5 is not started here;
+Phase 2 remains gated on completion of Phase 1.
 
 ### Phase 2: integrated manager
 

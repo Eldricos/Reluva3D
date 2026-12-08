@@ -26,7 +26,8 @@ enum class ContentKind {
     kEnhancement
 };
 
-/** A read-only archive and the names it hides in lower layers. */
+/** A read-only archive and the names it hides in lower layers.
+ * A trailing slash marks a subtree whiteout; same-layer files may restore descendants. */
 struct ContentLayer {
     std::string id;
     ContentKind kind = ContentKind::kCommunityOverlay;
@@ -46,6 +47,26 @@ struct ContentConflict {
     std::vector<ContentContribution> layers;
 };
 
+/** Observed relationship to the preceding file contribution, even across a whiteout. */
+enum class ContentComparison { kNotCompared, kFirst, kIdentical, kDifferent, kUnavailable };
+
+/** One event in a resource's ordered history. */
+struct ContentHistoryEntry {
+    std::string id;
+    ContentKind kind = ContentKind::kBase;
+    bool deleted = false;
+    bool winning = false;
+    ContentComparison comparison = ContentComparison::kNotCompared;
+    std::string readError;
+};
+
+/** A visible virtual entry. Directories are implicit and have no single supplier. */
+struct ContentEntry {
+    std::string name;
+    bool directory = false;
+    std::string source;
+};
+
 /** Ordered resource layers, independent of a game's runtime or writable data. */
 class ContentStack {
 public:
@@ -57,8 +78,22 @@ public:
     Error read(std::string_view name, std::vector<uint8_t> &out) const;
     /** Visible names once each, sorted by normalized name. */
     std::vector<std::string> list() const;
+    /** Find a file or implicit directory by normalized path; empty denotes the root.
+     * Failure leaves out unchanged. No resource bytes are read.
+     */
+    Error attributes(std::string_view name, ContentEntry &out) const;
+    /** Immediate children of a virtual directory, sorted by normalized name.
+     * Empty denotes the root. Returned paths are normalized and relative to the root.
+     */
+    Error listDirectory(std::string_view name, std::vector<ContentEntry> &out) const;
     /** Names affected by two or more layers, including virtual deletions. */
     std::vector<ContentConflict> conflicts() const;
+    /** Describe all contributions to one file, including applicable whiteouts.
+     * Byte comparison is opt-in and uses whole-resource archive reads. It is
+     * observational, not integrity verification. Failed reads are reported in
+     * the history without changing the winner. Invalid paths leave out unchanged.
+     */
+    Error history(std::string_view name, bool compareBytes, std::vector<ContentHistoryEntry> &out) const;
     /** Cache identity of every ordered layer, resource byte and deletion.
      * Not an authenticity or security check; context includes release and adapter version.
      */
@@ -72,6 +107,7 @@ private:
 
     const IndexedLayer *find(std::string_view name) const;
     std::vector<IndexedLayer> _layers;
+    std::map<std::string, size_t> _visible;
 };
 
 } // namespace reluva

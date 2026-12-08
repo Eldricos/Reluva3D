@@ -29,6 +29,17 @@ void hashText(Md5 &hash, std::string_view text) {
         hash.update(text.data(), text.size());
 }
 
+bool hides(const std::unordered_set<std::string> &deletions, std::string_view key) {
+    if (deletions.empty())
+        return false;
+    if (deletions.count(std::string(key)))
+        return true;
+    for (auto slash = key.find('/'); slash != std::string_view::npos; slash = key.find('/', slash + 1))
+        if (deletions.count(std::string(key.substr(0, slash + 1))))
+            return true;
+    return false;
+}
+
 } // namespace
 
 Error ContentStack::add(ContentLayer layer) {
@@ -40,9 +51,12 @@ Error ContentStack::add(ContentLayer layer) {
 
     std::unordered_set<std::string> deletions;
     for (const auto &name : layer.deletions) {
-        if (!validContentName(name))
+        if (!validContentDeletion(name))
             return Error::fail("Invalid deletion name: " + name);
-        if (!deletions.insert(normalizeArchiveName(name)).second)
+        const auto key = normalizeArchiveName(name);
+        if (isContentManifestName(key))
+            continue;
+        if (!deletions.insert(key).second)
             return Error::fail("Duplicate normalized deletion: " + name);
     }
 
@@ -51,21 +65,24 @@ Error ContentStack::add(ContentLayer layer) {
         if (!validContentName(name))
             return Error::fail("Invalid content name: " + name);
         const auto key = normalizeArchiveName(name);
+        if (isContentManifestName(key))
+            continue;
         if (!layer.archive->has(key))
             return Error::fail("Archive lists an inaccessible resource: " + name);
         if (!names.emplace(key, name).second || deletions.count(key))
             return Error::fail("Ambiguous content name: " + name);
     }
-    // A visible file cannot also be an implicit directory. Exact whiteouts
-    // may remove the conflicting file(s) before a replacement is mounted.
-    std::set<std::string> visible;
-    for (const auto &name : list())
-        visible.insert(normalizeArchiveName(name));
-    for (const auto &name : deletions)
-        visible.erase(name);
+    // Explicit whiteouts permit replacement without ambiguous file/directory names.
+    auto visible = _visible;
+    for (auto it = visible.begin(); it != visible.end();) {
+        if (hides(deletions, it->first))
+            it = visible.erase(it);
+        else
+            ++it;
+    }
     for (const auto &[key, name] : names)
-        visible.insert(key);
-    for (const auto &name : visible) {
+        visible[key] = _layers.size();
+    for (const auto &[name, index] : visible) {
         for (auto slash = name.find('/'); slash != std::string::npos; slash = name.find('/', slash + 1)) {
             const auto parent = name.substr(0, slash);
             if (visible.count(parent))
@@ -74,20 +91,15 @@ Error ContentStack::add(ContentLayer layer) {
     }
     layer.deletions = std::move(deletions);
     _layers.push_back({std::move(layer), std::move(names)});
+    _visible = std::move(visible);
     return Error::success();
 }
 
 const ContentStack::IndexedLayer *ContentStack::find(std::string_view name) const {
     if (!validContentName(name))
         return nullptr;
-    const auto key = normalizeArchiveName(name);
-    for (auto it = _layers.rbegin(); it != _layers.rend(); ++it) {
-        if (it->content.deletions.count(key))
-            return nullptr;
-        if (it->names.count(key))
-            return &*it;
-    }
-    return nullptr;
+    const auto it = _visible.find(normalizeArchiveName(name));
+    return it == _visible.end() ? nullptr : &_layers[it->second];
 }
 
 std::string ContentStack::source(std::string_view name) const {
@@ -108,33 +120,116 @@ Error ContentStack::read(std::string_view name, std::vector<uint8_t> &out) const
 }
 
 std::vector<std::string> ContentStack::list() const {
-    std::map<std::string, std::string> names;
-    for (const auto &layer : _layers) {
-        for (const auto &name : layer.content.deletions)
-            names.erase(name);
-        for (const auto &[key, name] : layer.names)
-            names[key] = name;
-    }
     std::vector<std::string> out;
-    out.reserve(names.size());
-    for (auto &[key, name] : names)
-        out.push_back(std::move(name));
+    out.reserve(_visible.size());
+    for (const auto &[key, index] : _visible)
+        out.push_back(_layers[index].names.at(key));
     return out;
+}
+
+Error ContentStack::attributes(std::string_view name, ContentEntry &out) const {
+    if (!name.empty() && !validContentName(name))
+        return Error::fail("Invalid virtual path");
+    const auto key = normalizeArchiveName(name);
+    if (const auto it = _visible.find(key); it != _visible.end()) {
+        out = {key, false, _layers[it->second].content.id};
+        return Error::success();
+    }
+    const auto prefix = key.empty() ? key : key + "/";
+    const auto it = _visible.lower_bound(prefix);
+    if (key.empty() || (it != _visible.end() && it->first.starts_with(prefix))) {
+        out = {key, true, {}};
+        return Error::success();
+    }
+    return Error::fail("Virtual path not found");
+}
+
+Error ContentStack::listDirectory(std::string_view name, std::vector<ContentEntry> &out) const {
+    ContentEntry directory;
+    if (Error e = attributes(name, directory))
+        return e;
+    if (!directory.directory)
+        return Error::fail("Virtual path is not a directory");
+    const auto prefix = directory.name.empty() ? directory.name : directory.name + "/";
+    std::map<std::string, ContentEntry> children;
+    for (auto it = _visible.lower_bound(prefix); it != _visible.end() && it->first.starts_with(prefix); ++it) {
+        const auto slash = it->first.find('/', prefix.size());
+        const auto child = it->first.substr(0, slash);
+        if (slash == std::string::npos)
+            children.emplace(child, ContentEntry{child, false, _layers[it->second].content.id});
+        else
+            children.emplace(child, ContentEntry{child, true, {}});
+    }
+    std::vector<ContentEntry> next;
+    next.reserve(children.size());
+    for (auto &[key, entry] : children)
+        next.push_back(std::move(entry));
+    out = std::move(next);
+    return Error::success();
 }
 
 std::vector<ContentConflict> ContentStack::conflicts() const {
     std::map<std::string, std::vector<ContentContribution>> entries;
     for (const auto &layer : _layers) {
+        for (auto &[key, contributions] : entries)
+            if (hides(layer.content.deletions, key))
+                contributions.push_back({layer.content.id, true});
+        for (const auto &name : layer.content.deletions)
+            if (!name.ends_with('/') && !entries.count(name))
+                entries[name].push_back({layer.content.id, true});
         for (const auto &[key, name] : layer.names)
             entries[key].push_back({layer.content.id, false});
-        for (const auto &name : layer.content.deletions)
-            entries[name].push_back({layer.content.id, true});
     }
     std::vector<ContentConflict> out;
     for (auto &[name, layers] : entries)
         if (layers.size() > 1)
             out.push_back({name, std::move(layers)});
     return out;
+}
+
+Error ContentStack::history(std::string_view name, bool compareBytes, std::vector<ContentHistoryEntry> &out) const {
+    if (!validContentName(name))
+        return Error::fail("Invalid virtual resource name");
+    const auto key = normalizeArchiveName(name);
+    std::vector<ContentHistoryEntry> next;
+    if (isContentManifestName(key)) {
+        out = std::move(next);
+        return Error::success();
+    }
+    const auto *winner = find(key);
+    std::vector<uint8_t> previous;
+    bool hadFile = false;
+    bool previousReadable = false;
+    for (const auto &layer : _layers) {
+        if (hides(layer.content.deletions, key))
+            next.push_back({layer.content.id, layer.content.kind, true, false, ContentComparison::kNotCompared, {}});
+        if (!layer.names.count(key))
+            continue;
+        ContentHistoryEntry entry;
+        entry.id = layer.content.id;
+        entry.kind = layer.content.kind;
+        entry.winning = &layer == winner;
+        if (compareBytes) {
+            std::vector<uint8_t> bytes;
+            const Error error = layer.content.archive->read(key, bytes);
+            if (error) {
+                entry.comparison = ContentComparison::kUnavailable;
+                entry.readError = error.message;
+            } else if (!hadFile) {
+                entry.comparison = ContentComparison::kFirst;
+            } else if (!previousReadable) {
+                entry.comparison = ContentComparison::kUnavailable;
+            } else {
+                entry.comparison = bytes == previous ? ContentComparison::kIdentical : ContentComparison::kDifferent;
+            }
+            previous = std::move(bytes);
+            previousReadable = !error;
+            hadFile = true;
+        }
+        next.push_back(std::move(entry));
+    }
+    out = std::move(next);
+    return Error::success();
 }
 
 Error ContentStack::fingerprint(std::string_view context, std::string &out) const {

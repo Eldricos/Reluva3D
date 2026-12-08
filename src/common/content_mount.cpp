@@ -10,6 +10,7 @@
 #include "common/content_names.h"
 #include "common/fs.h"
 
+#include <algorithm>
 #include <utility>
 
 #if !defined(_WIN32)
@@ -122,6 +123,54 @@ Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> 
             return e;
     }
     out = std::move(stack);
+    return Error::success();
+}
+
+std::vector<std::string> ContentContainers::list() const {
+    std::vector<std::string> names;
+    names.reserve(_containers.size());
+    for (const auto &[name, stack] : _containers)
+        names.push_back(name);
+    return names;
+}
+
+const ContentStack *ContentContainers::find(std::string_view container) const {
+    if (!validContentName(container))
+        return nullptr;
+    const auto it = _containers.find(normalizeArchiveName(container));
+    return it == _containers.end() ? nullptr : &it->second;
+}
+
+Error mountContentContainers(const ContentLaunchPlan &plan, std::vector<ContainerContribution> contributions,
+                             ContentContainers &out) {
+    if (!plan.valid())
+        return Error::fail("Content plan has not been resolved");
+    std::map<std::string, std::pair<size_t, ContentKind>> origins;
+    origins.emplace("base", std::make_pair(0, ContentKind::kBase));
+    for (const auto &item : plan.officialContent())
+        origins.emplace("official:" + item.id, std::make_pair(origins.size(), item.kind));
+    for (const auto &mod : plan.mountedMods())
+        origins.emplace("mod:" + mod.id, std::make_pair(origins.size(), mod.kind));
+    for (auto &entry : contributions) {
+        if (!validContentName(entry.container) || isContentManifestName(normalizeArchiveName(entry.container)))
+            return Error::fail("Invalid logical container: " + entry.container);
+        if (!origins.count(entry.origin))
+            return Error::fail("Unauthorized container origin: " + entry.origin);
+        if (entry.origin == "base" && !entry.deletions.empty())
+            return Error::fail("Base container cannot declare whiteouts");
+        entry.container = normalizeArchiveName(entry.container);
+    }
+    std::stable_sort(contributions.begin(), contributions.end(), [&](const auto &a, const auto &b) {
+        return origins.at(a.origin).first < origins.at(b.origin).first;
+    });
+    ContentContainers next;
+    for (auto &entry : contributions) {
+        const auto kind = origins.at(entry.origin).second;
+        if (Error e = next._containers[entry.container].add(
+                {entry.origin, kind, std::move(entry.archive), std::move(entry.deletions)}))
+            return Error::fail(entry.container + ": " + e.message);
+    }
+    out = std::move(next);
     return Error::success();
 }
 
