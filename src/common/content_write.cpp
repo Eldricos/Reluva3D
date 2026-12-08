@@ -55,15 +55,11 @@ Error writableDestination(const ContentWritablePaths &paths, bool temporaryVanil
     if (sources.empty() || !validContentName(name))
         return Error::fail("Invalid content write name or protected inventory");
     const auto key = normalizeArchiveName(name);
-    std::string_view components = key;
-    while (!components.empty()) {
-        const auto slash = components.find('/');
-        if (components.substr(0, slash).starts_with(".rms-stage-") && (!allowStage || slash != std::string_view::npos))
-            return Error::fail("Reserved content staging name");
-        if (slash == std::string_view::npos)
-            break;
-        components.remove_prefix(slash + 1);
-    }
+    const auto slash = key.find_last_of('/');
+    const auto reserved = allowStage && slash != std::string::npos ? std::string_view(key).substr(0, slash)
+                          : allowStage ? std::string_view{} : std::string_view(key);
+    if (isContentStageName(reserved))
+        return Error::fail("Reserved content staging name");
     if (isContentManifestName(key))
         return Error::fail("Reserved content management name");
     if (temporaryVanilla && purpose == ContentStoragePurpose::kSession) {
@@ -76,7 +72,26 @@ Error writableDestination(const ContentWritablePaths &paths, bool temporaryVanil
     const auto root = writableRoot(paths, purpose);
     if (root.empty())
         return Error::fail("Unknown writable content category");
-    out = root / std::filesystem::path(std::u8string(key.begin(), key.end()));
+    const auto relative = std::filesystem::path(std::u8string(key.begin(), key.end()));
+#if defined(_WIN32)
+    // Reject short-name aliases to existing entries, including retained stages.
+    auto current = root;
+    for (const auto &part : relative) {
+        current /= part;
+        WIN32_FIND_DATAW data{};
+        const HANDLE found = FindFirstFileW(contentWindowsPath(current).c_str(), &data);
+        if (found == INVALID_HANDLE_VALUE) {
+            const auto error = GetLastError();
+            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
+                break;
+            return Error::fail("Cannot verify writable path spelling");
+        }
+        FindClose(found);
+        if (CompareStringOrdinal(part.c_str(), -1, data.cFileName, -1, TRUE) != CSTR_EQUAL)
+            return Error::fail("Writable path uses an alias");
+    }
+#endif
+    out = root / relative;
     return Error::success();
 }
 
@@ -316,6 +331,19 @@ Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryV
     if (actual != rootIdentity)
         return Error::fail("Writable category root changed");
     return Error::success();
+}
+
+Error readWritableContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+                              ContentStoragePurpose purpose, std::string_view name,
+                              const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+                              std::vector<uint8_t> &out) {
+    std::filesystem::path file;
+    if (Error e = writableDestination(paths, temporaryVanilla, purpose, name, sources, file))
+        return e;
+    PinnedParent parent;
+    if (Error e = parent.open(file.parent_path(), sources))
+        return e;
+    return readContentFile(file, limit, out);
 }
 
 ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,

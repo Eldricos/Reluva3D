@@ -546,6 +546,63 @@ void testReplacement(const std::filesystem::path &tmp) {
     CHECK(!readContentFile(base / "asset", 4, actual) && actual == test::toBytes("base"));
 }
 
+void testWritableVisibility(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    std::filesystem::create_directories(base);
+    std::ofstream(base / "asset") << "base";
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), "", "v1", std::string(32, 'b'), true, paths));
+    CHECK(!prepareContentWritablePaths(paths, true, sources));
+    const auto bytes = test::toBytes("data");
+    CHECK(!prepareContentDirectory(paths, true, ContentStoragePurpose::kRedirected, "nested", sources));
+    CHECK(createContentFile(paths, true, ContentStoragePurpose::kRedirected, "nested/asset", sources, bytes, 4).state ==
+          ContentCreateState::kCreated);
+    std::vector<uint8_t> out;
+    const auto read = [&](std::string_view name, uint64_t limit) {
+        return readWritableContentFile(paths, true, ContentStoragePurpose::kRedirected, name, sources, limit, out);
+    };
+    CHECK(!read("NESTED/ASSET", 4) && out == bytes);
+    CHECK(read("nested/asset", 3) && out == bytes);
+    const auto replacement = test::toBytes("new");
+    const auto retained = replaceContentFile(paths, true, ContentStoragePurpose::kRedirected, "nested/asset", sources,
+                                             bytes, replacement, 4, [] { return true; });
+    CHECK(retained.state == ContentReplaceState::kStaged);
+    const auto relative = retained.stage.lexically_relative(paths.redirected).generic_string();
+    CHECK(isContentStageName(relative));
+    CHECK(isContentStageName("nested/\\.RMS-STAGE-test/file"));
+    CHECK(!isContentStageName("nested/ordinary.rms-stage-test"));
+    CHECK(read(relative, 4) && out == bytes);
+#if defined(_WIN32)
+    wchar_t shortPath[32768]{};
+    const auto length = GetShortPathNameW(contentWindowsPath(retained.stage).c_str(), shortPath, 32768);
+    if (length > 0 && length < 32768) {
+        const auto shortLeaf = std::filesystem::path(shortPath).filename().generic_u8string();
+        const std::string alias(shortLeaf.begin(), shortLeaf.end());
+        if (!isContentStageName(alias))
+            CHECK(read("nested/" + alias, 4) && out == bytes);
+    }
+#endif
+    CHECK(prepareContentDirectory(paths, true, ContentStoragePurpose::kRedirected, "nested/.RMS-STAGE-test/sub",
+                                  sources));
+    CHECK(createContentFile(paths, true, ContentStoragePurpose::kRedirected, "nested/.rms-stage-test/sub", sources,
+                            bytes, 4).state == ContentCreateState::kRefused);
+    CHECK(replaceContentFile(paths, true, ContentStoragePurpose::kRedirected, relative, sources, replacement, bytes,
+                             4).state == ContentReplaceState::kRefused);
+    CHECK(read("../asset", 4) && out == bytes);
+    CHECK(readWritableContentFile(paths, true, ContentStoragePurpose::kSession, "redirected/nested/asset", sources,
+                                  4, out));
+    CHECK(out == bytes);
+    auto unsafe = paths;
+    unsafe.redirected = base;
+    CHECK(readWritableContentFile(unsafe, true, ContentStoragePurpose::kRedirected, "asset", sources, 4, out));
+    CHECK(out == bytes);
+    CHECK(!readContentFile(retained.stage, 4, out) && out == replacement);
+    CHECK(!readContentFile(base / "asset", 4, out) && out == test::toBytes("base"));
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -626,6 +683,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"operation-level exclusive writes", testExclusiveWrites},
                                             {"operation-level nested directories", testNestedWrites},
                                             {"checked replacement publication", testReplacement},
+                                            {"writable resource staging isolation", testWritableVisibility},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });

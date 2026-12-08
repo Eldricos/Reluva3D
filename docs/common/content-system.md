@@ -2550,6 +2550,20 @@ destination bytes, linked destinations and unchanged base resources.
 Normal CI 3161 on R5.3.2 passed all build/test jobs and failed only
 formatting; formatting run 17 published 964adf5.
 
+R5.3 fourth checkpoint: shared staging-name recognition rejects
+reserved components case-insensitively at any depth. Checked writable
+reads now use the same category, protected-root, parent and name
+authorization as file creation and replacement. Windows checks the
+actual spelling of existing relative components to refuse short-name
+aliases. Ordinary archive readers are unchanged; R5.4 must use
+explicit published entries and the checked writable read interface,
+not unrestricted directory scans. Recovery remains a separate
+management operation. The focused suite passes 100 cases, including
+stage reads, reserved directory components, category bypass and
+protected-root refusal. R5.3 shared implementation is ready for
+normal CI; R5.4 follows. Runtime integration, concurrent hostile
+mutation and durable crash recovery remain outside this checkpoint.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
