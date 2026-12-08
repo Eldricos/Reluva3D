@@ -453,3 +453,13 @@ command name or collapse left/right modifiers. Establish exact action/key
 mapping from allowed shipped data and runtime dispatch; reject ambiguous
 ownership. Add fixtures for persistence failure, duplicate keys, stale bytes,
 explicit unbind, inherited defaults and rollback before capability exposure.
+
+### Batch C2: acknowledge native input persistence
+
+Return success from VM saveSetting/writeSettings and publish live settings
+only after checked writes and close. SET Input no longer publishes before
+saving and returns an error string on failure. Cover successful save, absent
+config folder and a regular file used as config directory. Effective lookup
+order is live, target User, target System, installed User, DefUser, game INI.
+Direct truncating writes still need staged replacement, provenance checks and
+readback; this is not yet a transaction-safe adapter. No capability enabled.

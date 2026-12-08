@@ -569,18 +569,19 @@ void Vm::saveConfig(const VmClass &cls, const std::vector<Value> &values) {
     writeSettings(file, settings);
 }
 
-void Vm::saveSetting(const std::string &configName, const std::string &section, const std::string &key,
+bool Vm::saveSetting(const std::string &configName, const std::string &section, const std::string &key,
                      const std::string &value) {
     if (const std::filesystem::path file = configFile(configName); !file.empty())
-        writeSettings(file, {{section, key, value}});
+        return writeSettings(file, {{section, key, value}});
+    return false;
 }
 
 // Settings (section, key, value) into an .ini: each put in place of its
 // key's line in its section, else at the section's end, else in a section
 // of its own; the rest of the file kept as it is.
-void Vm::writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings) {
+bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings) {
     if (settings.empty())
-        return;
+        return true;
     std::vector<std::string> lines;
     if (FILE *f = std::fopen(file.string().c_str(), "rb")) {
         std::string text;
@@ -604,7 +605,6 @@ void Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
         return l.size() >= 2 && l.front() == '[' && l.back() == ']' ? lower(l.substr(1, l.size() - 2)) : std::string();
     };
     for (const auto &[section, key, value] : settings) {
-        _configSet[lower(section)][lower(key)] = value;
         const std::string line = key + "=" + value;
         size_t i = 0;
         while (i < lines.size() && sectionAt(i) != lower(section))
@@ -634,14 +634,26 @@ void Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     }
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
-    if (FILE *f = std::fopen(file.string().c_str(), "wb")) {
-        for (const std::string &l : lines) {
-            std::fputs(l.c_str(), f);
-            std::fputs("\r\n", f);
+    if (ec)
+        return false;
+    FILE *f = std::fopen(file.string().c_str(), "wb");
+    if (!f)
+        return false;
+    bool written = true;
+    for (const std::string &l : lines) {
+        if (std::fputs(l.c_str(), f) == EOF || std::fputs("\r\n", f) == EOF) {
+            written = false;
+            break;
         }
-        std::fclose(f);
     }
+    if (std::fclose(f) != 0)
+        written = false;
     _iniFiles.erase(file.string());
+    if (!written)
+        return false;
+    for (const auto &[section, key, value] : settings)
+        setConfig(section, key, value);
+    return true;
 }
 
 // A text file of [Section] and Key=Value lines (an .ini, an .int), sections

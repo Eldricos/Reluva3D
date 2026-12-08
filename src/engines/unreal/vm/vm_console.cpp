@@ -108,8 +108,8 @@ std::string command(NativeCall &c, const std::string &text) {
     // (The bindings are User.ini's, as DefUser.ini ships them.)
     if (verb == "set" && w.size() >= 3 && fs::toLower(w[1]) == "input") {
         const std::string binding = w.size() > 3 ? w[3] : std::string();
-        c.vm.setConfig("Engine.Input", w[2], binding);
-        c.vm.saveSetting("User", "Engine.Input", w[2], binding);
+        if (!c.vm.saveSetting("User", "Engine.Input", w[2], binding))
+            return "Unable to save input binding";
         return {};
     }
     // "set Section Key Value": the setting from now on, and the class's

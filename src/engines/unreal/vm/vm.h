@@ -685,7 +685,7 @@ public:
      */
     void saveConfig(const VmClass &cls, const std::vector<Value> &values);
     /** One setting written to the config file `configName` names ("User", "System"). */
-    void saveSetting(const std::string &configName, const std::string &section, const std::string &key,
+    bool saveSetting(const std::string &configName, const std::string &section, const std::string &key,
                      const std::string &value);
     /**
      * A property's value from its text as the .ini files and console
@@ -801,7 +801,7 @@ private:
     const IniFile &iniFileAt(const std::filesystem::path &file);
     std::filesystem::path configFile(const std::string &configName) const;
     std::string configText(const VmProperty &prop, const Value &v) const;
-    void writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings);
+    bool writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings);
     std::map<std::pair<const Package *, int>, VmProperty *> _properties;
     std::deque<VmProperty> _propertyStore;
     std::deque<std::vector<NameId>> _enumStore;

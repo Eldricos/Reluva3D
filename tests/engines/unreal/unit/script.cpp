@@ -241,7 +241,7 @@ void testSettings(const std::filesystem::path &tmp) {
     vm.setConfigFolder(folder);
     vm.saveSetting("User", "Engine.HUD", "Crosshair", "2");
     vm.saveSetting("User", "engine.hud", "bDisplaySubtitles", "True");
-    vm.saveSetting("User", "Engine.Input", "F6", "QuickSave");
+    CHECK(vm.saveSetting("User", "Engine.Input", "F6", "QuickSave"));
     vm.saveSetting("User", "Engine.PlayerPawn", "MouseSensitivity", "5.000000");
     std::ifstream in(folder / "User.ini", std::ios::binary);
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -253,8 +253,11 @@ void testSettings(const std::filesystem::path &tmp) {
     const std::string *crosshair = next.configSetting("Engine.HUD", "Crosshair");
     CHECK(crosshair && *crosshair == "2");
     Vm nowhere(set);
-    nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3"); // no folder: nothing written
+    CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));
+    nowhere.setConfigFolder(folder / "User.ini"); // A file cannot be a config directory.
+    CHECK(!nowhere.saveSetting("User", "Engine.Input", "F6", "Other"));
+    CHECK(!nowhere.configSetting("Engine.Input", "F6"));
 }
 void testResumeDiscovery(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(tmp);
