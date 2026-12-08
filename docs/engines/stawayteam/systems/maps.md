@@ -2388,7 +2388,13 @@ relocate actions' load hook (slot 7, `0x573e70`) loads its map if it
 isn't (`0x4f83f0`, `0x4f7d10`, `0x4f7e30`), then calls that map's own.
 So all of a mission's maps are loaded as it starts, its parts as they
 start, and kept while it lasts, those the team isn't on going on
-meanwhile. Reluva loads them as the mission begins, and with a map
+meanwhile. The mission's time is the game's, counted once a step
+(`+0x36c`): Reluva counts it on the map shown only, each other map's
+going on without it: Mission 18's temple is loaded with the wardens'
+map, and counted on both the clock would run twice as fast. The
+footage's intro lines come 8 and 20 seconds after the first, as
+Reluva's do.
+Reluva loads them as the mission begins, and with a map
 first loaded by a relocation; a saved game's are those it holds. A relocation's
 officers are found as above; Reluva keeps an officer's movement group
 while their process lasts. They leave their maps and arrive one by

@@ -924,9 +924,13 @@ MapScreen *MainMenu::openMap(const std::string &name, bool arriving, std::shared
             });
         }
     }
-    // The mission's progress is the same on all its maps.
-    if (!_maps.empty())
+    // The mission's progress is the same on all its maps; only the one shown
+    // counts its time, else each map opened beside it, as Mission 18's
+    // temple is, would count it again.
+    if (!_maps.empty()) {
         screen->shareProgress(_maps.begin()->second->progress());
+        screen->setActive(false);
+    }
     MapScreen *opened = screen.get();
     _maps.emplace(key, std::move(screen));
     return opened;
