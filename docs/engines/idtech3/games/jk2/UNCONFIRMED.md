@@ -7,8 +7,13 @@ What Reluva does that hasn't been checked against the running original.
 - Curved surfaces collide as `jk2sp.exe` builds and traces them. Boxes
   dropped onto every up-facing patch of the 41 maps in `assets0.pk3`
   land on them as before, a little lower on bumps, where its grid is
-  coarser; none of it compared with the original running
-  ([bsp.md](../../formats/bsp.md)).
+  coarser. Against the original running (December 2026), the player
+  dropped onto two curves came to rest where it did, to the unit: on a
+  pipe in `kejim_post` (`setviewpos 1347 2507 -560 0`, sliding off to
+  `viewpos 1342 2498 -547`) and on a ship's hull in `ns_starpad`
+  (`setviewpos 628 451 -580 0`, `viewpos 628 451 -568`). Multiplayer's
+  hasn't been: the three drops tried over `ffa_bespin`'s dome never
+  fell, in either game ([bsp.md](../../formats/bsp.md)).
 - The replacing Ghoul2 angle override (0x4) follows the GPL renderer;
   no 1.02a multiplayer screen shows it ([ghoul2.md](../../formats/ghoul2.md)).
 - Surface sprites, light styles and the one-shot animMaps are drawn as
