@@ -605,7 +605,16 @@ From the same run's frames and draws:
 - **Chasing:** a ship whose target is out of its weapons' reach flies
   to the point on its way at 0.95 of that reach from the target, set
   afresh as the target moves, and stops there; within reach it holds
-  where it is, as the original's destroyer did. An order to go
+  where it is, as the original's destroyer did. Further than twice its
+  reach it goes by the path planner's way, as a move does
+  ([movement](movement.md#the-path-planner)), planned again once the
+  target is its reach off the way's end *(inferred: when the program
+  plans again isn't read)*. The original's two Jem'Hadar sent from
+  Federation 1's north-west at its base, from its second save, flew
+  round the Metreon gas on an 11-point way 5,260 long, as its save 56
+  seconds on had it; Reluva's flew straight into the gas and died in
+  it. Planned, they came to the base where the original's had, 100
+  behind them. An order to go
   somewhere ends the chase as well as the attack *(inferred: the
   ship goes where it's sent)*: without this, Sela sent home from the
   Borg base dropped her new goal with the chase and sat on its

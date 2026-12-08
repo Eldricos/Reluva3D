@@ -4102,11 +4102,27 @@ void MissionView::pursue() {
         // as within twice its reach *(inferred: further it goes as any
         // move)*; in reach, stopped, facing it (0x42b240).
         if (point) {
-            ship.goal = point;
-            ship.route.clear();
             const gfx::Vec3 a = units[i].middle();
             const gfx::Vec3 b = units[size_t(t)].middle();
-            ship.most = std::hypot(a[0] - b[0], a[2] - b[2]) <= 2 * reach ? _physics[i]->cornerSpeed : 0;
+            const bool near = std::hypot(a[0] - b[0], a[2] - b[2]) <= 2 * reach;
+            // Further, by the path planner's way, as a move goes, planned
+            // again once the target has moved its reach off the way's end:
+            // the original's two Jem'Hadar sent at Federation 1's base flew
+            // round the Metreon gas on an 11-point way, as its save has it,
+            // where straight at it they died in the gas *(inferred: when
+            // the program plans again isn't read)*.
+            if (near) {
+                ship.goal = point;
+                ship.route.clear();
+            } else if (!_chasing[i] || !ship.goal ||
+                       std::hypot((*ship.goal)[0] - (*point)[0], (*ship.goal)[2] - (*point)[2]) > reach) {
+                std::vector<gfx::Vec3> way = Movement::plan(_terrain, ship.at, *point);
+                ship.goal = way.empty() ? *point : way.back();
+                if (!way.empty())
+                    way.pop_back();
+                ship.route = std::move(way);
+            }
+            ship.most = near ? _physics[i]->cornerSpeed : 0;
             _chasing[i] = true;
         } else if (_chasing[i]) {
             ship.goal.reset();

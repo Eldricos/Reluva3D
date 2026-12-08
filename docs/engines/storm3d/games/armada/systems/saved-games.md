@@ -130,9 +130,35 @@ fields, and there was no saved game of the program's to check one on.
   program's own save; loaded back in Reluva, at 242.9 seconds of its
   clock, too.
 
+- **Both games run on from one save:** the program's second save of
+  Federation 1 (237.9 seconds) loaded in the hosted original and in
+  Reluva, each saved again in the program's form 56 and 116 seconds on,
+  the two set side by side unit by unit (by handle, else by kind and
+  nearest place). At 294 seconds the stations, the construction ship
+  and the Federation's ships stood where each other's did, and their
+  crews, systems and shields matched but for the fight's; the two
+  Jem'Hadar sent at the base were there in both, once Reluva's chase
+  went by the path planner ([combat](combat.md#in-reluva)).
+  Left different:
+  - The original's other four Jem'Hadar (Dom3 to Dom6), sent each to a
+    point 400 to 650 away, were still on their way 56 seconds on,
+    further from it than they'd started, each on a short planned way;
+    Reluva's were there in 10 seconds. Nothing marks the terrain at
+    those points. By 354 seconds both games had them attacking.
+  - Reluva's Jem'Hadar fired a polaron torpedo at the Enterprise, which
+    took its life support out and 254 of its crew over 20 seconds; the
+    original's had their special energy whole at 294 seconds and the
+    Enterprise lost 3 crew in all. Which system a torpedo takes is
+    rolled, so this may be chance.
+  - The freighter's round, and so the dilithium: 3200 against 3278 at
+    354 seconds.
+
 ## Open questions
 
 - Its saves' shots, explosions and effects, read into play and written:
   their records are the program's projectiles', which Reluva's shots
   aren't made as ([the format](../formats/saved-game.md)).
 - Whether the program keeps a voice or a fade going on across a save.
+- Why the original's Jem'Hadar, loaded from its save on their way
+  somewhere, took a minute over 400 to 650: whether loading drops their
+  way, or its planner sends them round.
