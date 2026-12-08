@@ -278,7 +278,13 @@ these phases start from, is in [formats/install.md](formats/install.md).
    them, went through the band's gap, took its three turrets, the
    south-eastern base and yard, the mining stations and the
    south-western base, and hunted down the ships left. The win's
-   scene (`first_win`) played and the mission ended won.
+   scene (`first_win`) played and the mission ended won. On medium
+   (the player's units taking full damage, not half) not won in four
+   tries: the strike group's Warbird, idle at 5530,4607, took 34 Birds
+   of Prey sent at it; the second construction ship was lost on its
+   way west; and Vor'cha with a Weapons Center and an Imperial yard
+   came too slowly, the mining station, freighters and the yard taken
+   by raids while the fleet stayed home.
    Cloak and Dagger won in Reluva at 2270 seconds: Oldan freed by the
    spy on a cloaked Shrike and flown home disguised, then a shipyard
    and five more warships, which took the prison's six facilities from
@@ -399,7 +405,18 @@ these phases start from, is in [formats/install.md](formats/install.md).
    ships were sent at the Avenger: Worf died at 2466, the Enterprise
    escaped at about 2488, and hunting the 76 units left took to 3520.
    The win's scene removed every craft, put the Borg fleet over Earth
-   and ended the mission won.
+   and ended the mission won. On medium not won yet. The waves (5,
+   5 and 7 ships at about 570, 930 and 1170 seconds) go for the
+   player's starbase nearest them, and to their defence areas when
+   there's none (0x1000749d in the scripts' DLL); on medium the three
+   took a base with four turrets, so the second try built nothing till
+   1180, kept everything in the north-east corner, and built as on
+   easy after. By 4400 seconds it had 5 Cubes and 57 Assimilators and
+   the northern moons were dry, the freighters going south to the
+   Federation's; Worf died at 4469 and the Enterprise escaped, but the
+   fleet was worn out against the Federation's ten Sovereigns and its
+   turrets with 41 of its 100 units left, hunting ship by ship or all
+   together.
    Once and Again (finale4.bzn, the finale's first) won in Reluva at
    808 seconds, by the way its script lays out: the fleet sent west
    along the south into the wormhole at 400, 393, which the script
