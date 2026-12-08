@@ -163,7 +163,8 @@ std::vector<Combat::Special> Combat::specialsOf(const Odf &unit, const Odf::Load
                                             "boardingInterval",
                                             "boardingDelay",
                                             "detectClass",
-                                            "omegaTurn"};
+                                            "omegaTurn",
+                                            "omegaType"};
         for (const char *key : kKeys) {
             if (shot && ordnance.find(key))
                 s.values[key] = float(ordnance.number(key));

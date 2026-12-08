@@ -506,7 +506,15 @@ set, `BUILD` 0 and the vessel dead, and its step (0x10009e90) sets
 seconds later. `BUILD` starts at 1 (0x10007470), as the original's
 memory showed at 58 and 199 seconds. A player's run of the original
 (footage) has the vessel at the starbase at about 27 minutes into the
-video, and the mission won by play.
+video, and the mission won by play. The goal is met when the particle
+and the vessel are both within 200 of the starbase (0x10002d50 in the
+rules' DLL) and no Cardassian (player 6), nor Ferengi (player 5) unless
+they were bought off, is within 700 of the particle (0x1000a2c0)
+*(from the code)*. The particle is a ship on no team (`Momega`, its
+class `wingman`, no engines): Reluva makes such an object a unit,
+neutral, so the beam can take it; the map's other objects on no team
+with a ship's or station's class, Ferengi scavengers and a Jem'Hadar
+yard, are left as scenery *(guessed)*.
 
 ## Sources and checks
 

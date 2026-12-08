@@ -1897,7 +1897,7 @@ void MissionView::fight(double seconds) {
             return true;
         if (h.kind == "assimilate" && held.derelict())
             return true;
-        if (h.kind == "tow" && held.systems[Combat::kEngines].working() && !held.derelict() &&
+        if (h.kind == "tow" && _moves[h.target] && held.systems[Combat::kEngines].working() && !held.derelict() &&
             !_effects[h.target].slowed())
             return true;
         holder.energy -= cost;
@@ -2737,12 +2737,22 @@ Error MissionView::start(gfx::Renderer3D *renderer, const std::string &map, int 
     if (Error err = parsed.parse(data))
         return Error::fail(map + ": " + err.message);
     // The map's objects on a team are its units, in play, where the map
-    // has them; the player's are team `slot`'s.
+    // has them; the player's are team `slot`'s. Of those on none, a ship
+    // is one too, neutral: Call to Power's Omega particle, which its
+    // tractor beam tows and its goal measures (0x4e1c20). Its Ferengi
+    // scavengers and a Jem'Hadar yard elsewhere, on none too, stay scenery
+    // *(guessed)*.
     std::vector<MapScene::StartUnit> units;
+    const Odf::Loader loader = odfLoader();
     for (size_t i = 0; i < parsed.objects.size(); ++i) {
         const BznMap::Object &o = parsed.objects[i];
-        if (o.team < 1)
+        if (o.team < 0)
             continue;
+        if (o.team == 0) {
+            Odf def;
+            if (def.load(o.odf + ".odf", loader) || def.string("classLabel") != "wingman")
+                continue;
+        }
         MapScene::StartUnit u;
         u.odf = o.odf;
         u.at = o.position;

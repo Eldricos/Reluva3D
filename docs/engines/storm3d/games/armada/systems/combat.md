@@ -442,8 +442,13 @@ From the same run's frames and draws:
     second, holds a unit of another's with its engines out, breaks past
     1.33 times its range, and sends `boardingSize` crew every
     `boardingInterval` after `boardingDelay`; the tractor beam takes only
-    a ship, not a starbase, whose engines are out, derelict or slowed,
-    and pulls it to its `targetRange` (60) from the holder (0x4e1c20);
+    a ship, not a starbase, held by no other tractor, with no engines or
+    with them out, derelict or slowed, and pulls it to its `targetRange`
+    (60) from the holder (0x4e1c20). One whose ordnance has `omegaType`
+    (the containment vessel's, `tracbmo`, 25) takes only the unit
+    defined as `momega`, the Omega particle, and no other takes that
+    (the name compared at 0x4e1cb8, the flag at +0x130 of the
+    ordnance's class, read at 0x4e1837) *(from the code)*;
     shield inversion takes `drainRate` (50) shields a second to the
     holder, at its cost a second, to 1.5 times its range; the energy
     converter gives the holder's special energy as shields one for one;
@@ -503,8 +508,7 @@ From the same run's frames and draws:
     ([wormholes.md](wormholes.md)); fired again it shuts for nothing,
     and it shuts too when its time's out or its gate is gone (0x504e20,
     0x505200) *(from the code)*. Not
-    made: those the files mark unfinished ("THIS IS A BUG", "WRITE ME")
-    and the Omega particle's tractor beam, a mission's.
+    made: those the files mark unfinished ("THIS IS A BUG", "WRITE ME").
 
   A pod built gives its player its weapon instead of a ship; one for a ship
   whose yard can't be built yet is dark, as the original's Corbomite

@@ -30,7 +30,7 @@ double lastingOf(const Combat::Special &special, double fallback) {
 
 bool MissionView::madeKind(const Combat::Special &special) {
     // Left out: those the files mark unfinished ("THIS IS A BUG", "WRITE
-    // ME"), and the Omega particle's tractor beam, a mission's.
+    // ME").
     static const char *const kOrdnance[] = {
         "blackholecreator", "borgbore",       "chainpulsar",      "deathchant",          "esconverter",
         "fedrepairteam",    "gravmine",       "holoemitter",      "klingoncommandoteam", "manheimeffect",
@@ -39,7 +39,7 @@ bool MissionView::madeKind(const Combat::Special &special) {
         "temporal",         "utribeam",       "warpcoreoverload", "ionstorm_tp",         "transwarpdrive"};
     if (special.kind == "wormholegen" || special.kind == "reflectweapon" || special.kind == "pointdefenselaser")
         return true;
-    if (special.weapon == "gtracbm")
+    if (special.weapon == "gtracbm" || special.weapon == "gtracbmo")
         return true;
     for (const char *o : kOrdnance)
         if (special.ordnance == o)
@@ -125,11 +125,17 @@ bool MissionView::fireMore(size_t unit, Combat::Special &special, int target, co
             if (h.boardSize > 0)
                 h.boardAt = now + special.value("boardingDelay", 0);
         } else if (shot == "tractor_bm") {
-            // A ship, not a starbase, whose engines are out, that's derelict
-            // or slowed, pulled to its targetRange from the holder (0x4e1c20).
-            const Combat::Vitals &v = _vitals[size_t(target)];
-            if (!_moves[size_t(target)] || _classes[size_t(target)] == "starbase" ||
-                (v.systems[Combat::kEngines].working() && !v.derelict() && !_effects[size_t(target)].slowed()))
+            // A ship, not a starbase, held by no other tractor, with no
+            // engines or with them out, derelict or slowed, pulled to its
+            // targetRange from the holder (0x4e1c20). One with omegaType
+            // holds only the Omega particle, and no other holds that.
+            const size_t t = size_t(target);
+            const Combat::Vitals &v = _vitals[t];
+            const bool omega = text::equalsIgnoreCase(units[t].odf, "momega");
+            const bool taken = std::any_of(_holds.begin(), _holds.end(),
+                                           [t](const Hold &x) { return x.kind == "tow" && x.target == t; });
+            if (taken || omega != (special.value("omegaType", 0) != 0) || _classes[t] == "starbase" ||
+                (_moves[t] && v.systems[Combat::kEngines].working() && !v.derelict() && !_effects[t].slowed()))
                 return true;
             h.kind = "tow";
             h.pull = special.value("targetRange", 60);
