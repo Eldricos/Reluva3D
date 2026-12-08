@@ -385,6 +385,18 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(classified.opaque.size() == 2);
     CHECK(classified.empty.count("z") == 1);
     CHECK(classified.actions.count("back") == 0);
+    std::map<std::string, std::string> changes;
+    CHECK(stageCandidateReplacement(inventory, aliases, "forward", {"key:Z"}, changes));
+    CHECK(changes.size() == 3);
+    CHECK(changes.at("i").empty() && changes.at("w").empty());
+    CHECK(changes.at("z") == "Axis aBaseY Speed=300");
+    CHECK(!stageCandidateReplacement(inventory, aliases, "forward", {"key:X"}, changes));
+    CHECK(!stageCandidateReplacement(inventory, aliases, "forward", {"key:F"}, changes));
+    CHECK(!stageCandidateReplacement(inventory, aliases, "forward", {"key:B"}, changes));
+    CHECK(!stageCandidateReplacement(inventory, aliases, "forward", {"key:W", "key:I"}, changes));
+    CHECK(changes.size() == 3);
+    CHECK(stageCandidateReplacement(inventory, aliases, "forward", {}, changes));
+    CHECK(changes.size() == 2 && changes.at("w").empty() && changes.at("i").empty());
     std::map<std::string, std::vector<std::string>> snapshot{{"sentinel", {"key:A"}}};
     CHECK(!candidateBindingSnapshot(classified, {"forward", "back"}, true, snapshot));
     CHECK(snapshot.count("sentinel") == 1);

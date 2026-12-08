@@ -79,6 +79,13 @@ CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::I
 bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const std::set<std::string> &actions,
                               bool complete, std::map<std::string, std::vector<std::string>> &out);
 
+/** Stage a candidate replacement using an existing exact expression as the template.
+ * No storage is modified; output contains only changed physical keys.
+ */
+bool stageCandidateReplacement(const std::map<std::string, Vm::InputEntry> &entries,
+                               const std::map<std::string, std::string> &aliases, const std::string &action,
+                               const std::vector<std::string> &tokens, std::map<std::string, std::string> &out);
+
 /** Track native script button ownership independently of binding edits. */
 class NativeButtonOwners {
 public:

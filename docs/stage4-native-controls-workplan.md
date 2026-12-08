@@ -764,3 +764,13 @@ file size preservation. This affects the general VM writer; trailing spaces
 are rejected because the reader strips them. C32 CI 48158165817 in progress
 at inspection; formatting and new tests remain unverified. Adapter staging
 and rollback are still outstanding.
+
+### Batch C34: stage candidate physical key replacements
+
+Prepare a changed-key map without touching storage. Reuse an existing exact
+expression rather than generating retail syntax. Reject reserved, missing,
+occupied or opaque destinations, mixed expression templates and alternative
+order that cannot round-trip through inventory enumeration. Eleven synthetic
+assertions cover move, unbind, collisions and unchanged output on failure.
+This helper does not establish completeness or authorize persistence;
+provenance checks and batch rollback remain outstanding. C33 CI queued.

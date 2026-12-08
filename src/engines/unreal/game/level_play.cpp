@@ -285,6 +285,55 @@ bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const st
     return true;
 }
 
+bool stageCandidateReplacement(const std::map<std::string, Vm::InputEntry> &entries,
+                               const std::map<std::string, std::string> &aliases, const std::string &action,
+                               const std::vector<std::string> &tokens, std::map<std::string, std::string> &out) {
+    const auto inventory = classifyInputInventory(entries, aliases);
+    const auto existing = inventory.actions.find(action);
+    if (existing == inventory.actions.end() || existing->second.empty() || !input::validBindingList(tokens))
+        return false;
+    const auto &expression = entries.at(existing->second.front()).value;
+    std::map<std::string, std::string> changes;
+    for (const auto &key : existing->second) {
+        // Do not collapse distinct expressions into a guessed equivalent.
+        if (entries.at(key).value != expression)
+            return false;
+        changes.emplace(key, "");
+    }
+    std::vector<std::string> requested;
+    for (const auto &token : tokens) {
+        if (token.size() != 5 || !token.starts_with("key:") || token[4] < 'A' || token[4] > 'Z')
+            return false;
+        const std::string key(1, char(token[4] - 'A' + 'a'));
+        if (key == "v" || key == "f" || key == "e" || key == "c" || key == "q")
+            return false;
+        const auto entry = entries.find(key);
+        // Missing keys are not proven available; only explicit empties or
+        // existing alternatives of this action can be reused.
+        if (entry == entries.end() || (!entry->second.value.empty() && !changes.count(key)))
+            return false;
+        changes[key] = expression;
+        requested.push_back(key);
+    }
+    auto staged = entries;
+    for (const auto &[key, value] : changes)
+        staged.at(key).value = value;
+    const auto readback = classifyInputInventory(staged, aliases);
+    const auto found = readback.actions.find(action);
+    const std::vector<std::string> actual =
+        found == readback.actions.end() ? std::vector<std::string>{} : found->second;
+    if (actual != requested)
+        return false;
+    for (auto it = changes.begin(); it != changes.end();) {
+        if (entries.at(it->first).value == it->second)
+            it = changes.erase(it);
+        else
+            ++it;
+    }
+    out = std::move(changes);
+    return true;
+}
+
 void LevelPlay::refreshInputAliases() {
     _aliases.clear();
     for (int k = 0; k < 64; ++k) {
