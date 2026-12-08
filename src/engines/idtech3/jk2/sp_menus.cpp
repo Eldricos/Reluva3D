@@ -1006,6 +1006,12 @@ Error SpMenus::keyEvent(int32_t key) {
     }
     if (!menu || (key & q3key::kCharFlag))
         return {};
+    // The key bound to the datapad shuts it as Esc does, on any of its four
+    // pages (0x4a553a).
+    if (bindings && same(bindings->get(key), "datapad") &&
+        (same(menu->name, "datapadMissionMenu") || same(menu->name, "datapadWeaponsMenu") ||
+         same(menu->name, "datapadForcePowersMenu") || same(menu->name, "datapadInventoryMenu")))
+        key = q3key::kEscape;
     if (key == q3key::kEscape) {
         runScript(*menu, menu->onEsc);
         return {};

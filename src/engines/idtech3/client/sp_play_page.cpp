@@ -1419,8 +1419,16 @@ void SpPlayPage::handleEvent(const Event &ev) {
         break;
     }
     case EventType::kMouseWheel:
-        if (ev.wheelY && menusHaveKeys())
-            menuKey(ev.wheelY > 0 ? q3key::kWheelUp : q3key::kWheelDown);
+        if (ev.wheelY) {
+            // A turn of the wheel is its key pressed and let go at once.
+            const int32_t k = ev.wheelY > 0 ? q3key::kWheelUp : q3key::kWheelDown;
+            if (menusHaveKeys()) {
+                menuKey(k);
+            } else {
+                runBinding(_ctx.bindings.get(k), k, true);
+                runBinding(_ctx.bindings.get(k), k, false);
+            }
+        }
         break;
     case EventType::kMouseMove:
         if (menusHaveKeys()) {
