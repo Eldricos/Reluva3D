@@ -11,8 +11,7 @@ namespace {
 
 class OverlayReader : public ContentReader {
 public:
-    OverlayReader(std::unique_ptr<ContentReader> reader, std::weak_ptr<const int> stack,
-                  std::weak_ptr<const int> view)
+    OverlayReader(std::unique_ptr<ContentReader> reader, std::weak_ptr<const int> stack, std::weak_ptr<const int> view)
         : _reader(std::move(reader)), _stack(std::move(stack)), _view(std::move(view)) {}
     uint64_t size() const override { return authorized() ? _reader->size() : 0; }
     uint64_t position() const override { return authorized() ? _reader->position() : 0; }
@@ -196,8 +195,8 @@ Error ContentCopyIndex::read(const ContentStack &stack, const ContentCopyScope &
                              const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
                              std::vector<uint8_t> &out) const {
     std::unique_ptr<ContentReader> reader;
-    if (Error e = openReader(stack, scope, name, roots, compatibility, temporaryVanilla, sources,
-                             {limit, limit}, reader))
+    if (Error e =
+            openReader(stack, scope, name, roots, compatibility, temporaryVanilla, sources, {limit, limit}, reader))
         return e;
     const auto size = reader->size();
     if (size > limit)
@@ -212,9 +211,9 @@ Error ContentCopyIndex::read(const ContentStack &stack, const ContentCopyScope &
 }
 
 Error ContentCopyIndex::openReader(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
-                                   const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
-                                   const std::vector<ProtectedContentRoot> &sources, ContentReadBudget budget,
-                                   std::unique_ptr<ContentReader> &out) const {
+                                   const ContentStorageRoots &roots, std::string_view compatibility,
+                                   bool temporaryVanilla, const std::vector<ProtectedContentRoot> &sources,
+                                   ContentReadBudget budget, std::unique_ptr<ContentReader> &out) const {
     ContentOverlayEntry entry;
     if (Error e = attributes(stack, scope, name, entry))
         return e;
