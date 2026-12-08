@@ -198,9 +198,9 @@ Error verifyFile(const std::filesystem::path &file, std::span<const uint8_t> exp
 } // namespace
 
 static ContentCreateResult createContentFileImpl(const ContentWritablePaths &paths, bool temporaryVanilla,
-                                      ContentStoragePurpose purpose, std::string_view name,
-                                      const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
-                                      uint64_t limit, bool allowStage) {
+                                                 ContentStoragePurpose purpose, std::string_view name,
+                                                 const std::vector<ProtectedContentRoot> &sources,
+                                                 std::span<const uint8_t> bytes, uint64_t limit, bool allowStage) {
     if (bytes.size() > limit)
         return refused(Error::fail("Content write exceeds byte budget"));
     std::filesystem::path file;
@@ -349,7 +349,8 @@ ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool 
     const auto stage = file.parent_path() / stageLeaf;
     const auto relative = stage.lexically_relative(writableRoot(paths, purpose)).generic_u8string();
     const std::string stageName(relative.begin(), relative.end());
-    const auto created = createContentFileImpl(paths, temporaryVanilla, purpose, stageName, sources, bytes, limit, true);
+    const auto created =
+        createContentFileImpl(paths, temporaryVanilla, purpose, stageName, sources, bytes, limit, true);
     if (created.state == ContentCreateState::kRefused)
         return refuse(created.error);
     const auto staged = [&stage](Error error) {

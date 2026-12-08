@@ -516,8 +516,9 @@ void testReplacement(const std::filesystem::path &tmp) {
     std::vector<uint8_t> actual;
     CHECK(!readContentFile(file, 4, actual) && actual == old);
     CHECK(!readContentFile(interrupted.stage, 4, actual) && actual == next);
-    CHECK(createContentFile(paths, true, ContentStoragePurpose::kRedirected, ".rms-stage-user", sources, old, 3).state ==
-          ContentCreateState::kRefused);
+    CHECK(
+        createContentFile(paths, true, ContentStoragePurpose::kRedirected, ".rms-stage-user", sources, old, 3).state ==
+        ContentCreateState::kRefused);
     const auto changed = replace(old, 4, [&] {
         std::ofstream(file, std::ios::binary | std::ios::trunc) << "edit";
         return false;
