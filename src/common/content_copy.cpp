@@ -246,7 +246,8 @@ ContentCopyResult ContentCopyIndex::publish(const ContentStack &stack, const Con
     if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kRedirected, storageName,
                                           sources, limit, verified))
         return unpublished(std::move(e));
-    if (!std::equal(verified.begin(), verified.end(), bytes.begin(), bytes.end()) || !matches(stack, scope) || stack.source(key) != origin)
+    if (!std::equal(verified.begin(), verified.end(), bytes.begin(), bytes.end()) || !matches(stack, scope) ||
+        stack.source(key) != origin)
         return unpublished(Error::fail("Writable copy verification failed"));
     auto view = std::make_shared<const int>(0);
     ContentCopyRecord next{key, origin, id, true, paths.redirected};
@@ -298,17 +299,17 @@ Error ContentCopyIndex::attributes(const ContentStack &stack, const ContentCopyS
     }
     ContentEntry original;
     if (!stack.attributes(key, original) && !original.directory) {
-        out = {original, record != _records.end() && record->second.published &&
-                             record->second.origin == original.source};
+        out = {original,
+               record != _records.end() && record->second.published && record->second.origin == original.source};
         return Error::success();
     }
     const auto prefix = key.empty() ? key : key + "/";
     bool directory = key.empty();
-    for (auto it = stack._visible.lower_bound(prefix); !directory && it != stack._visible.end() &&
-         it->first.starts_with(prefix); ++it)
+    for (auto it = stack._visible.lower_bound(prefix);
+         !directory && it != stack._visible.end() && it->first.starts_with(prefix); ++it)
         directory = !isContentStageName(it->first);
-    for (auto it = _records.lower_bound(prefix); !directory && it != _records.end() &&
-         it->first.starts_with(prefix); ++it)
+    for (auto it = _records.lower_bound(prefix); !directory && it != _records.end() && it->first.starts_with(prefix);
+         ++it)
         directory = it->second.published && it->second.origin.empty();
     if (directory) {
         out = {{key, true, {}}, false};
