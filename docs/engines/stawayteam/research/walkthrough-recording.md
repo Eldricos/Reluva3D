@@ -302,6 +302,11 @@ measurement could be off, and why.
   deck by the lift's own action, so in Reluva, which played it on that
   map, it was never seen; it now plays on Engineering, about 1.3
   seconds after the lift, time stopped.
+- Mission 15's checkups on Deck 09: Sheila's tricorder on a downed
+  officer gives "The officer's vitals are not showing any signs of the
+  nanites…" as she gets there (1478, 1630, 1670 in the video). *seen*.
+  Reluva says it there too, the Starfleet Officers count going up 2
+  seconds after, as the map's actions have it.
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
