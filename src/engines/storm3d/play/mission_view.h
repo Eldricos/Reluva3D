@@ -265,7 +265,8 @@ public:
     static gfx::Vec3 standOffOf(const gfx::Vec3 &site, const gfx::Vec3 &from, float distance);
     /** A freighter's round: to the moon, mining, back to its station, unloading. */
     struct Freighter {
-        enum class State { kToMoon, kMining, kToStation, kUnloading };
+        // kIdle: sent elsewhere by its player, its load kept, out of its rounds.
+        enum class State { kToMoon, kMining, kToStation, kUnloading, kIdle };
         size_t unit = 0;
         size_t station = 0;
         State state = State::kToMoon;
@@ -1007,6 +1008,8 @@ private:
         double left = -1;          // seconds to its end; less than 0 till it's begun
     };
     void decommission(size_t unit);
+    /// The freighters among `units` out of their rounds, as an order to go elsewhere takes them.
+    void stopWorking(const std::vector<int> &units);
     void runDecommissions(double seconds);
     void forget(size_t unit);    // gone from play: orders, targets and work of it dropped
     void freeCells(size_t unit); // a station's, gone, off the grid

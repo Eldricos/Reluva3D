@@ -541,6 +541,14 @@ void testFreighter() {
         const double period = (deliveries.back() - deliveries[1]) / double(deliveries.size() - 2);
         CHECK(std::abs(period - 44.3) < 1.5);
     }
+    // Sent elsewhere, it keeps its load and unloads nowhere.
+    freighter.state = MissionView::Freighter::State::kIdle;
+    freighter.cargo = 150;
+    ship.goal.reset();
+    const int before = dilithium;
+    for (int i = 0; i < 1000; ++i)
+        MissionView::work(freighter, ship, moon, station, dilithium, 0.01);
+    CHECK(freighter.cargo == 150 && dilithium == before && !ship.goal);
 }
 
 // The starbase's eight pulses at a construction ship, as the original's:

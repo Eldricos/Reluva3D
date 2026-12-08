@@ -722,9 +722,14 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
         // A freighter: to work for its player's nearest mining station
         // *(inferred: the target moon isn't kept apart)*.
         auto unit = ordered(0);
-        if (!unit || _classes[*unit] != "freighter" ||
-            std::any_of(_freighters.begin(), _freighters.end(), [&](const Freighter &f) { return f.unit == *unit; }))
+        if (!unit || _classes[*unit] != "freighter")
             return 0u;
+        for (Freighter &f : _freighters)
+            if (f.unit == *unit) {
+                if (f.state == Freighter::State::kIdle)
+                    f.state = Freighter::State::kToMoon;
+                return 0u;
+            }
         int best = -1;
         float bestDistance = std::numeric_limits<float>::max();
         for (size_t i = 0; i < units.size(); ++i)

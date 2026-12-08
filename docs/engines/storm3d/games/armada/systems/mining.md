@@ -67,7 +67,13 @@ left it idle by its starbase, Finale 6's Klingon one among them, till
 ordered. One sent anew works for the player's mining
 station it's right-clicked onto; without a crew it waits (Dark Omens'
 freighters are wrecks till crewed) *(inferred: the original's
-freighter takes its cargo to the station it was sent to, 0x4d9b20)*. Not made: the moon's being
+freighter takes its cargo to the station it was sent to, 0x4d9b20)*.
+Sent anywhere else, it leaves its rounds and keeps what it carries,
+till it's right-clicked onto a station again, where it unloads first,
+or a script's Mine sets it back to work *(inferred: Call to Power's
+Ferengi count the dilithium aboard the freighters brought to them,
+Romulan4R.drl's 0x1000ad9a; Reluva's had unloaded it where they
+stopped, and the deal was never made)*. Not made: the moon's being
 seen, and the computer's freighters passing moons with three ships
 near. Its beam isn't drawn
 yet.

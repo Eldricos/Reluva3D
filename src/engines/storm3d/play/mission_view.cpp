@@ -690,7 +690,20 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
         }
         break;
     }
+    case State::kIdle:
+        break;
     }
+}
+
+void MissionView::stopWorking(const std::vector<int> &units) {
+    // Call to Power's Ferengi count the dilithium aboard freighters brought
+    // to them (Romulan4R.drl, 0x1000ad9a), so one sent off keeps its load
+    // and doesn't unload where it stops *(inferred)*.
+    for (Freighter &f : _freighters)
+        if (std::find(units.begin(), units.end(), int(f.unit)) != units.end()) {
+            f.state = Freighter::State::kIdle;
+            f.timer = 0;
+        }
 }
 
 int MissionView::grownCrew(int crew, double &carry, int starbases, double seconds) {
@@ -3851,8 +3864,20 @@ void MissionView::handleEvent(const Event &ev) {
             for (int i : obeying(_selection)) {
                 if (_classes[size_t(i)] != "freighter")
                     continue;
+                // What it carries it brings in first.
+                float cargo = 0;
+                for (const Freighter &f : _freighters)
+                    if (f.unit == size_t(i))
+                        cargo = f.cargo;
                 std::erase_if(_freighters, [i](const Freighter &f) { return f.unit == size_t(i); });
-                _freighters.push_back({size_t(i), size_t(unit)});
+                Freighter f{size_t(i), size_t(unit)};
+                f.cargo = cargo;
+                if (cargo > 0) {
+                    f.state = Freighter::State::kToStation;
+                    _ships[size_t(i)].goal =
+                        gfx::Vec3{_ships[size_t(unit)].at[0], _ships[size_t(i)].at[1], _ships[size_t(unit)].at[2]};
+                }
+                _freighters.push_back(f);
                 sent = true;
             }
             if (sent) {
@@ -3878,6 +3903,7 @@ void MissionView::handleEvent(const Event &ev) {
                     _transportTo.erase(size_t(i));
                     sendThrough(size_t(i), *hole);
                 }
+            stopWorking(obeying(_selection));
             return;
         }
         // Sent to the point under the pointer, on the plane the selected
@@ -3900,6 +3926,7 @@ void MissionView::handleEvent(const Event &ev) {
                     warps[i] = _physics[i] ? _physics[i]->topSpeed : 0;
                 sendTo(_ships, _scene.units(), obeying(_selection), _moves, *point, _terrain, warps,
                        (ev.mods & keymod::kCtrl) != 0);
+                stopWorking(obeying(_selection));
                 voice(obeying(_selection), kVoiceMove);
             }
         return;
