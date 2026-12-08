@@ -24,7 +24,8 @@ struct PackageVersionConstraint {
 };
 
 /** Metadata for a discovered community mod, not an official release. */
-struct ModInfo {
+class ModInfo {
+public:
     std::string id;
     std::string name;
     std::filesystem::path folder;
@@ -46,9 +47,14 @@ struct ModInfo {
     std::vector<std::string> languages;
     std::vector<std::string> components;
     std::vector<std::string> capabilities;
-    // Descriptive translated package references are not legacy launch authority.
-    bool registeredTranslation = false;
+    /** Registered metadata cannot be used as a legacy launch catalog. */
+    bool requiresRegisteredAuthorization() const { return _registeredAuthorization; }
+    /** Preserve the restriction on copies and derived metadata. */
+    void requireRegisteredAuthorization() { _registeredAuthorization = true; }
     bool operator==(const ModInfo &) const = default;
+
+private:
+    bool _registeredAuthorization = false;
 };
 
 /** Limits for one complete discovery scan, including immediate root entries. */

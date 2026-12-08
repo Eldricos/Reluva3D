@@ -3185,3 +3185,30 @@ R3.5.3 typed diagnostics and override scope, R3.5.4 native authorization
 regression audit, R3.6.1 consolidated verification and R3.6.2 owner
 review and closure. Keep R4 resource work and R6 integrity mechanisms
 out of this batch. Phase 2 remains gated.
+
+### R3.5.2 registered authorization contract
+
+The corrected baseline checkpoint 11e7057 triggered CI 47954033328.
+The registered metadata guard is now private and can only be set, not
+cleared through a public field. Registered discovery marks raw usable
+observations as well as translated proposals and launch inventories.
+Legacy resolution rejects a marked catalog even when its marked
+entries are not mounted. This prevents accidental reuse, not deliberate
+reconstruction of arbitrary catalog data by a trusted caller.
+
+Both registered launch entry points now retain the reviewed request
+order and original package references in their enabled inventory.
+Only mountedMods supplies accepted resource precedence and translated
+local dependency IDs. The descriptive native inventory remains stable
+when the active candidate changes. Regression assertions cover both
+entry points, order and reference distinction, snapshot stability and
+refusal of raw, translated, enabled, mounted and native inventory
+metadata by the legacy resolver.
+
+The focused GCC C++20 common library and RMS test run passed all
+84 cases. Documentation, license headers, comment and whitespace
+checks passed. Full CMake/CI and clang-format/tidy/member verification
+are pending; those programs and the compile database are unavailable
+locally. Next: typed diagnostics, explicit acceptance scope and
+candidate-specific authorization regressions. No engine or launcher
+integration has been enabled.

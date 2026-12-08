@@ -322,7 +322,14 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(!resolveInstalledNativeContent(graph, evidence, effective, alternatives, nativeProfile, candidates.reviews,
                                          nativeLaunch));
     CHECK(nativeLaunch.availableNativeMods().size() == 2);
+    const auto enabledInventory = nativeLaunch.enabledMods();
+    const auto nativeInventory = nativeLaunch.availableNativeMods();
+    ContentLaunchPlan rejected;
+    CHECK(resolveContent(nativeProfile, {}, nativeInventory, "release", "test", "game", rejected));
+    CHECK(!rejected.valid());
     CHECK(!selectNativeContent(nativeLaunch, patchId, nativeLaunch));
+    CHECK(nativeLaunch.enabledMods() == enabledInventory);
+    CHECK(nativeLaunch.availableNativeMods() == nativeInventory);
     CHECK(nativeLaunch.nativeMod() == patchId);
     CHECK(nativeLaunch.mountedMods().size() == 1);
     CHECK(!selectNativeContent(nativeLaunch, "", nativeLaunch));
@@ -357,7 +364,13 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(!resolveInstalledContent(graph, evidence, effective, rows, profile, installed, launch));
     CHECK(launch.valid());
     CHECK(launch.mountedMods().size() == 2);
-    CHECK(launch.enabledMods() == launch.mountedMods());
+    CHECK(launch.enabledMods().size() == 2);
+    if (launch.enabledMods().size() == 2 && launch.mountedMods().size() == 2) {
+        CHECK(launch.enabledMods()[0].id == patchId);
+        CHECK(launch.mountedMods()[0].id == copyId);
+        CHECK(launch.enabledMods()[0].required == std::vector<std::string>{"base"});
+        CHECK(launch.mountedMods()[1].required == std::vector<std::string>{copyId});
+    }
     CHECK(launch.availableNativeMods().empty());
     ContentLaunchPlan unified;
     auto reviewedProfile = profile;
@@ -365,12 +378,25 @@ void testRegisteredOrder(const std::filesystem::path &tmp) {
     CHECK(
         !resolveInstalledNativeContent(graph, evidence, effective, rows, reviewedProfile, {{"", installed}}, unified));
     CHECK(unified.mountedMods() == launch.mountedMods());
+    CHECK(unified.enabledMods() == launch.enabledMods());
     CHECK(unified.allowsNative("") == launch.allowsNative(""));
     CHECK(launch.installedReview() != nullptr);
     if (launch.installedReview())
         CHECK(launch.installedReview()->group == installed.group);
     ContentLaunchPlan legacy;
     CHECK(resolveContent(profile, {}, installed.group.catalog, "release", "test", "game", legacy));
+    CHECK(!legacy.valid());
+    // Copies of raw observation, inventory and mounted metadata remain restricted.
+    ContentProfile single;
+    single.enabledMods = {copyId};
+    for (const auto &row : rows)
+        if (row.record.id == copyId) {
+            CHECK(row.observed.requiresRegisteredAuthorization());
+            CHECK(resolveContent(single, {}, {row.observed}, "release", "test", "game", legacy));
+        }
+    CHECK(resolveContent(profile, {}, launch.enabledMods(), "release", "test", "game", legacy));
+    CHECK(resolveContent(profile, {}, launch.mountedMods(), "release", "test", "game", legacy));
+    CHECK(resolveContent({}, {}, launch.enabledMods(), "release", "test", "game", legacy));
     CHECK(!legacy.valid());
     ContentLaunchPlan same;
     CHECK(!selectNativeContent(launch, "", same));

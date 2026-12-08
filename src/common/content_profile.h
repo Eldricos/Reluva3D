@@ -503,7 +503,9 @@ public:
     const std::string &effectiveRelease() const { return _effectiveRelease; }
     /** Official layers in increasing priority. */
     const std::vector<OfficialContent> &officialContent() const { return _officialContent; }
-    /** All enabled community entries in original profile order. */
+    /** Descriptive enabled inventory in reviewed request order.
+     * Registered entries retain package references, not mounted precedence.
+     */
     const std::vector<ModInfo> &enabledMods() const { return _enabledMods; }
     /** Base release used to resolve the plan. */
     const std::string &baseRelease() const { return _baseRelease; }
@@ -511,9 +513,11 @@ public:
     const std::string &engine() const { return _engine; }
     /** Game identity used during resolution. */
     const std::string &game() const { return _game; }
-    /** Native alternatives authorized by the profile, not all mounted. */
+    /** Descriptive inventory of independently authorized native alternatives. */
     const std::vector<ModInfo> &availableNativeMods() const { return _availableNativeMods; }
-    /** Selected native mod and overlays in increasing priority. */
+    /** Selected native mod and overlays in accepted increasing resource priority.
+     * Registered package dependencies are translated to local copy IDs here.
+     */
     const std::vector<ModInfo> &mountedMods() const { return _mountedMods; }
     /** Exact accepted registered evidence, absent for legacy plans. */
     const InstalledGroupReview *installedReview() const { return _installedReview ? &*_installedReview : nullptr; }

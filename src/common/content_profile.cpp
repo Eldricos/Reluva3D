@@ -1918,6 +1918,8 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
 
     std::map<std::string, const ModInfo *> byId;
     for (const auto &mod : modCatalog) {
+        if (mod.requiresRegisteredAuthorization())
+            return Error::fail("Mod requires registered group authorization: " + mod.id);
         if (!validContentId(mod.id) || !byId.emplace(mod.id, &mod).second)
             return Error::fail("Invalid or duplicate mod ID: " + mod.id);
     }
@@ -1947,8 +1949,8 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
                 return Error::fail("Mod incompatible with effective release: " + mod.id);
             if (!mod.editions.empty() || !mod.languages.empty() || !mod.components.empty() || !mod.capabilities.empty())
                 return Error::fail("Mod requires structured compatibility authorization: " + mod.id);
-            if (mod.registeredTranslation || !mod.versions.empty() || !mod.softConflicts.empty() ||
-                !mod.optional.empty() || !mod.before.empty() || !mod.after.empty())
+            if (!mod.versions.empty() || !mod.softConflicts.empty() || !mod.optional.empty() ||
+                !mod.before.empty() || !mod.after.empty())
                 return Error::fail("Mod requires registered group authorization: " + mod.id);
             mounted.push_back(mod.id);
             group.push_back(mod);
@@ -1988,7 +1990,6 @@ Error resolveInstalledContent(const OfficialReleaseGraph &graph, const OfficialI
     if (Error e =
             resolveInstalledNativeContent(graph, current, effective, observations, reviewed, {{"", accepted}}, next))
         return e;
-    next._enabledMods = next._mountedMods;
     out = std::move(next);
     return Error::success();
 }
@@ -2033,12 +2034,7 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
             return Error::fail("Missing enabled registered observation");
         auto mod = row->observed;
         mod.id = id;
-        mod.registeredTranslation = true;
-        const auto &catalog = selected->second.group.catalog;
-        const auto mounted =
-            std::find_if(catalog.begin(), catalog.end(), [&](const auto &entry) { return entry.id == id; });
-        if (mounted != catalog.end())
-            mod = *mounted;
+        mod.requireRegisteredAuthorization();
         next._enabledMods.push_back(mod);
         if (mod.kind == ContentKind::kNativeMod && accepted.count(id))
             next._availableNativeMods.push_back(mod);

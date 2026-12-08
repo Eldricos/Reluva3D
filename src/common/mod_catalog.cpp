@@ -372,6 +372,7 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
                 row.packageId = observed.id;
                 row.packageMismatch = row.packageId != record.packageId;
                 observed.id = record.id;
+                observed.requireRegisteredAuthorization();
                 row.observed = std::move(observed);
                 row.metadataUsable = true;
                 if (!row.manifestPresent && classify) {
@@ -662,7 +663,7 @@ Error suggestRegisteredModOrder(const std::vector<RegisteredModObservation> &obs
             if (it != packages.end())
                 addEdge(it->second, i);
         }
-        mod.registeredTranslation = true;
+        mod.requireRegisteredAuthorization();
         mod.conflicts.clear();
         mod.softConflicts.clear();
         mod.versions.clear();
