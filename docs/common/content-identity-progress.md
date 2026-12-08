@@ -3304,3 +3304,17 @@ and resource integrity. Focused GCC C++20 tests passed all 85 cases;
 documentation, header, comment and whitespace checks passed. Full
 CMake/Clang and platform CI remain outstanding. Next: R3.6.1 consolidated
 verification and owner review, without enabling Phase 2.
+
+### R3.6.1 consolidated verification preparation
+
+Rebuilt all common C++20 sources and seven RMS suites from clean
+objects with GCC on Linux; all 85 existing cases passed. Added a
+registered loose-mount authorization fixture, then reran all 86 cases
+successfully. It proves that inactive native and disabled resources
+are not exposed by the loose stack, and a refused native mount leaves
+the existing stack unchanged. The source call-site audit found no
+engine or launcher adoption of the registered resolver. The requirement
+matrix and owner checklist in content-system.md separate common-layer
+evidence from deferred runtime enforcement. Corrected baseline CI
+47954033328 was cancelled; subsequent runs remain queued/in progress.
+Full normal CI remains a closure gate; no owner acceptance is recorded.

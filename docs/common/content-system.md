@@ -2202,6 +2202,55 @@ independent eligibility diagnostics and installation integrity binding.
 Preserve these existing interfaces until replacement contracts are
 tested. No engine or launcher integration is authorized by R3.1.
 
+#### R3 consolidated verification and owner review preparation
+
+The common-layer implementation checkpoint is a7229e9. A clean Linux
+GCC C++20 rebuild of all common sources and seven RMS suites passed.
+The added registered mount authorization case verifies the consumer
+boundary: only authorized mounted overlays are exposed, inactive and
+disabled native data are excluded, and a loose mount refuses native
+execution without replacing the previous stack. The resulting focused
+suite passes 86 cases.
+
+| Requirement | Common-layer evidence | Remaining runtime boundary |
+| --- | --- | --- |
+| C1 | Registered package order and resolution failures: dependency cycles, hard/soft conflicts, optional ordering and explicit proposed order | Phase 2 confirmation UI |
+| C2 | Version matching, registered package order: comparable versions, unknown labels, exact copy selection and explicit warning consent | Phase 2 warning presentation |
+| C3 | Official release graph: incremental, cumulative and branching paths, trusted metadata | Phase 4 verified engine graphs |
+| C4 | Official release graph: reconstructable choices, ordered layers, stale installation refusal | Engine/importer supplies verified evidence |
+| C5 | Structured compatibility and registered package order: typed dimensions, hard refusal, session-scoped exact consent | Phase 2 review and adapter scope issuance |
+| C6 | Checked profile activation, registered package order and registered mount authorization: failed resolution preserves prior snapshot | Phase 2 pending/saved/active UI; engine lifecycle rollback |
+| D1 | Registered mount authorization: inactive and disabled resources excluded from loose stack | R4/R6 all-engine discovery and resource enforcement |
+| D2 | Registered package order and official/native selection: enabled inventory distinct from eligible and mounted groups | Engine-specific simultaneous native limits |
+| D3 | Registered package order: independent candidate failure, hard conflict, explicit consent and budget refusal | Engine-specific verification |
+| D4 | Official/native selection and registered mount authorization: frozen selection, transactional mount refusal | Engine restart and safe launcher fallback; remember UI |
+| D6 | Registered package order: missing acceptance, swapped review, stale scope and legacy catalog refusal | Phase 2/4 route every engine activation through authorized adapter |
+
+No existing engine or launcher calls the new registered resolvers.
+The loose mount consumes only the mounted group and refuses native
+execution; it is not a native execution adapter. R2-A through R2-H
+remain applicable. R4 resource handling, R5 operation containment
+and R6 byte-level integrity are not claimed by R3.
+
+Owner review is prepared but not recorded. Recommended decisions:
+
+- [ ] Accept exact registered copy selection and stable order proposals;
+  no automatic enabling or reordering.
+- [ ] Accept trusted graph reconstruction and adapter evidence contract.
+- [ ] Accept provisional warning/hard-failure policy and session-scoped
+  consent; no persisted or cross-profile override.
+- [ ] Accept independently authorized frozen candidates and transactional
+  common-layer rollback, subject to engine adapter integration.
+- [ ] Retain the R2 residual boundaries and existing macOS/commit-history
+  dispositions; require current normal CI evidence before R3 closure.
+- [ ] Keep Phase 2 gated until all Phase 1 prerequisites are accepted.
+
+The corrected baseline CI 47954033328 was cancelled; R3.5.3 CI
+47958860140 and R3.5.4 CI 47959899332 were queued when checked.
+No full current CI pass is claimed. R3.6.1 remains open for the
+Windows/Linux, standalone-engine and Clang checks, and R3.6.2 requires
+explicit owner acceptance.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
