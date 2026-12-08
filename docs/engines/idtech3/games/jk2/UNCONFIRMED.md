@@ -85,7 +85,8 @@ What Reluva does that hasn't been checked against the running original.
   the original's screenshots in `kejim_post` (December 2026, both modes,
   third person) the player's shadow fell about half a turn the wrong
   way: the light wasn't turned into the model's space. Fixed from the
-  code, not yet seen again against the original. The player's own
+  code, and seen again (December 2026): both modes now fall as the
+  original's, in the same shape. The player's own
   projected shadow in first person, which both executables draw,
   hasn't been compared either
   ([formats/shader.md](../../formats/shader.md)).
