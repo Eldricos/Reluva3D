@@ -228,6 +228,7 @@ bool MainMenu::run() {
         return true;
     };
     for (;;) {
+        syncTextInput();
         Event ev;
         while (next(ev)) {
             if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
@@ -257,20 +258,17 @@ bool MainMenu::run() {
                 if (choice == SaveGameScreen::Choice::kLoad) {
                     const SaveGame save = _saveScreen->chosen();
                     _saveScreen.reset();
-                    _sys.setTextInput(false);
                     loadGame(save);
                 } else if (choice != SaveGameScreen::Choice::kNone) {
                     if (choice == SaveGameScreen::Choice::kSaved)
                         writeOriginal(_saveScreen->chosen());
                     _saveScreen.reset();
-                    _sys.setTextInput(false);
                 }
                 continue;
             }
             if (_netLobby) {
                 if (_netLobby->handleEvent(ev, _mixer) == NetLobbyScreen::Choice::kExit) {
                     _netLobby.reset();
-                    _sys.setTextInput(false);
                 }
                 continue;
             }
@@ -280,7 +278,6 @@ bool MainMenu::run() {
                     _options.netPlayerName = _chooseNetGame->name();
                     _options.save();
                     _chooseNetGame.reset();
-                    _sys.setTextInput(false);
                 }
                 continue;
             }
@@ -531,7 +528,6 @@ void MainMenu::openSaveScreen(SaveGameScreen::Mode mode) {
     // Games" is only the list's name, 0x501a49), to load too.
     if (mode == SaveGameScreen::Mode::kLoad && !_install.empty())
         _saveScreen->addOriginals(_install / "Save Game");
-    _sys.setTextInput(mode == SaveGameScreen::Mode::kSave);
 }
 
 void MainMenu::loadGame(const SaveGame &save) {
@@ -868,6 +864,16 @@ void MainMenu::startMission(std::vector<TeamMember> team) {
     // As the maps start, the mission's Primary Song is queued (0x5c3258).
     if (!_mission.primarySong.empty())
         _music.queue(_mission.primarySong, kMapsFadeMs, _sys.getMillis());
+}
+
+void MainMenu::syncTextInput() {
+    // A save's name and the network screens' names and talk are typed; the
+    // map's number keys go by the characters typed too (0x5c8800).
+    const bool want = (_saveScreen && _saveScreen->wantsText()) || _chooseNetGame || _netLobby || _mapScreen;
+    if (want != _textInput) {
+        _textInput = want;
+        _sys.setTextInput(want);
+    }
 }
 
 void MainMenu::endMaps() {
@@ -1341,7 +1347,6 @@ void MainMenu::openNetGame() {
     network.askAt.push_back({0x7f000001u, netplay::kDefaultPort});
     _chooseNetGame = std::make_unique<ChooseNetGameScreen>(_data, _rules, std::move(network), _options.netPlayerName,
                                                            _screen.w, _screen.h);
-    _sys.setTextInput(true);
 }
 
 void MainMenu::updateNetScreens(uint64_t now) {
@@ -1357,13 +1362,11 @@ void MainMenu::updateNetScreens(uint64_t now) {
     const NetLobbyScreen::Choice choice = _netLobby->update(now);
     if (choice == NetLobbyScreen::Choice::kExit) {
         _netLobby.reset();
-        _sys.setTextInput(false);
     } else if (choice == NetLobbyScreen::Choice::kStart) {
         // The countdown run out: both begin the lobby's mission, from its
         // briefing (0x5161f7).
         _net = _netLobby->takeSession();
         _netLobby.reset();
-        _sys.setTextInput(false);
         if (!_net)
             return;
         _campaign = Campaign{};

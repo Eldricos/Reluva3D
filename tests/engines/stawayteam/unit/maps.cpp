@@ -1816,25 +1816,52 @@ void testNumberKeys() {
     const auto &o = screen.officers();
     screen.moveCamera(500.0f, 500.0f);
     const float start = screen.cameraX();
-    const auto press = [](MapScreen &on, uint32_t key, uint16_t mods) {
+    // The characters typed choose and call back; Ctrl goes by the key's
+    // place, the top row's 1 at 0x1e, whatever it types.
+    const auto type = [](MapScreen &on, char c) {
+        Event ev;
+        ev.type = EventType::kTextInput;
+        ev.text[0] = c;
+        on.handleEvent(ev, nullptr, 0);
+    };
+    const auto ctrl = [](MapScreen &on, int digit, uint32_t key) {
         Event ev;
         ev.type = EventType::kKeyDown;
         ev.key = key;
-        ev.mods = mods;
+        ev.place = uint16_t(0x1e + digit - 1);
+        ev.mods = keymod::kCtrl;
+        on.handleEvent(ev, nullptr, 0);
+        ev.type = EventType::kKeyUp;
+        ev.mods = 0;
         on.handleEvent(ev, nullptr, 0);
     };
     CHECK(o[0].chosen && !o[1].chosen);
-    press(screen, '2', 0);
+    type(screen, '2');
     CHECK(!o[0].chosen && o[1].chosen && screen.cameraX() == start);
-    press(screen, '2', 0);
+    type(screen, '2');
     CHECK(o[1].chosen && screen.cameraX() != start);
     screen.apply(Command::choose(0, true));
-    press(screen, '1', keymod::kCtrl);
+    // A French layout's top-row 1 types &; with Ctrl it keeps group 1.
+    ctrl(screen, 1, '&');
     screen.apply(Command::choose(0));
-    press(screen, '2', keymod::kShift);
+    type(screen, '@');
     CHECK(o[0].chosen && !o[1].chosen);
-    press(screen, '1', keymod::kShift);
+    type(screen, '!');
     CHECK(o[0].chosen && o[1].chosen);
+    // The & itself, and a 1 typed with Ctrl still held, do nothing more.
+    screen.apply(Command::choose(1));
+    type(screen, '&');
+    CHECK(!o[0].chosen && o[1].chosen);
+    Event held;
+    held.type = EventType::kKeyDown;
+    held.key = key::kLCtrl;
+    held.mods = keymod::kCtrl;
+    screen.handleEvent(held, nullptr, 0);
+    type(screen, '1');
+    CHECK(!o[0].chosen && o[1].chosen);
+    held.type = EventType::kKeyUp;
+    held.mods = 0;
+    screen.handleEvent(held, nullptr, 0);
 
     StateIo saved;
     screen.stateRoots("Test|", saved);
@@ -1846,7 +1873,7 @@ void testNumberKeys() {
     back.state(in);
     CHECK(!in.failed());
     back.apply(Command::choose(1));
-    press(back, '1', keymod::kShift);
+    type(back, '!');
     CHECK(back.officers()[0].chosen && back.officers()[1].chosen);
 
     // A camera script playing.
@@ -1858,8 +1885,8 @@ void testNumberKeys() {
                           "\t\t\tTime To Pan=5\n\t\t\tTime To Wait=1\n\t\t}\n\t}\n\t}\n}\n",
                           script));
     screen.runAction(&script);
-    press(screen, '1', keymod::kShift);
-    press(screen, '2', 0);
+    type(screen, '!');
+    type(screen, '2');
     CHECK(o[0].chosen && !o[1].chosen);
     Event ctrlS;
     ctrlS.type = EventType::kKeyDown;
@@ -1875,7 +1902,7 @@ void testNumberKeys() {
     theirs.player = 1;
     screen.apply(theirs);
     CHECK(!screen.apply(Command::numberKey(1)) && !o[1].chosen);
-    press(screen, '1', keymod::kShift);
+    type(screen, '!');
     CHECK(o[0].chosen && !o[1].chosen);
 }
 
@@ -2233,8 +2260,8 @@ void testReplaceTeam() {
     // Ann. The number keys go by the bar: 1 is Bo.
     CHECK((screen.barOrder() == std::vector<int>{1, 0}));
     Event one;
-    one.type = EventType::kKeyDown;
-    one.key = '1';
+    one.type = EventType::kTextInput;
+    one.text[0] = '1';
     screen.handleEvent(one, nullptr, 0);
     CHECK(officers[1].chosen && !officers[0].chosen);
     screen.runAction(&add);

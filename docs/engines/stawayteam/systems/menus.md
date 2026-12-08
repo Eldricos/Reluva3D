@@ -258,8 +258,8 @@ program's own number for it (`0x5fa470`, a switch on the Windows key code,
 its table at `0x5fa768`) and a typed character into its character code
 (`0x5fa948`): Tab 9, Home 5, Up 6, Page Up 7, Down 10, Left 11, Right 12,
 End 14, Page Down 15, Insert 16, Delete 17, F1 19, F4 20, F7 21, F8 23,
-F10 25, F11 26, F6 28, F9 29, F12 30, and the digits their characters;
-others none. Enter (13), Esc (27), Space (32) and the letters come as
+F10 25, F11 26, F6 28, F9 29, F12 30, and the digits their characters,
+these and Tab only with Ctrl held (`0x5fa4b2`, `0x5fa4e5`); others none. Enter (13), Esc (27), Space (32) and the letters come as
 typed characters. The scan code is kept too (`0x4e8ec0`).
 
 - **The focus:** a window hands a key to the child that has its focus

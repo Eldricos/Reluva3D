@@ -171,6 +171,8 @@ private:
     void showMap(MapScreen *map);
     // The LOADING screen, shown at once as a map loads.
     void showLoading();
+    /** Turns the system's typed text on while a screen takes it, off otherwise. */
+    void syncTextInput();
     void endMaps();
     // Officers sent between the maps, the map shown for one chosen, and a
     // camera script gone on to another map.
@@ -225,6 +227,7 @@ private:
     std::unique_ptr<ChooseNetGameScreen> _chooseNetGame;
     std::unique_ptr<NetLobbyScreen> _netLobby;
     std::unique_ptr<netplay::Session> _net; // a network game's, from the lobby's countdown on
+    bool _textInput = false;                // as last given to System::setTextInput
     bool _netWaiting = false;               // the other player, waiting for the host's go-ahead or next round
     uint32_t _netRound = 0;                 // the other player's: the host's round it's begun
     uint32_t _netStartedRound = ~0u;        // and the round whose mission it's started

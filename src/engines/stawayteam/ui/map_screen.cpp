@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstring>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 namespace reluva::stawayteam {
@@ -36,6 +37,8 @@ constexpr int kEdge = 4;
 // The middle mouse button in a binding's mouse buttons: the third, after the
 // left and right (0x484f00).
 constexpr int kMiddleButtonBit = 4;
+// Where a US keyboard has 1, as a USB HID usage (Event::place); 2 to 6 follow.
+constexpr int kPlaceOne = 0x1e;
 // An officer's model's directions, 0 facing left and turning anticlockwise
 // on the screen: 3 towards the viewer, 6 right, 9 away (seen in the
 // frames).
@@ -1666,6 +1669,26 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
     // The clicks are taken while the camera's scripts play, as the scroll
     // is (0x5bfe00); not before the team's beamed in, there to click.
     const bool playing = _teamShown;
+    const bool numbersTaken = playing && _scripts.empty() && !_screenPlay.play;
+    // The typed characters 1 to 6, the keypad's too, an officer by their
+    // place on the bar (0x5c88d3); ! @ # $ % ^, Shift and 1 to 6 on a US
+    // layout, the group called back (0x5c891e). One typed with Ctrl held
+    // is left alone: the key has kept the group (0x5c8899).
+    if (ev.type == EventType::kTextInput && numbersTaken && ev.text[0] != '\0' && ev.text[1] == '\0') {
+        constexpr std::string_view kRecall = "!@#$%^";
+        const char c = ev.text[0];
+        if (c >= '1' && c <= '6' && !_ctrlHeld) {
+            const std::vector<int> bar = barOrder();
+            const size_t n = size_t(c - '1');
+            const int officer = n < bar.size() ? bar[n] : -1;
+            if (officer >= 0 && !_officers[size_t(officer)].present)
+                _switchTo = officer;
+            else
+                issue(Command::numberKey(officer));
+        } else if (const size_t group = kRecall.find(c); group != std::string_view::npos) {
+            issue(Command::recallGroup(int(group)));
+        }
+    }
     if (!hud.used && playing && inView && ev.type == EventType::kMouseMove && !_pressed)
         hoverAt(toMapX(ev.mouseX), toMapY(ev.mouseY));
     if (!hud.used && playing && inView && ev.type == EventType::kMouseDown &&
@@ -1749,27 +1772,16 @@ MapScreen::Choice MapScreen::handleEvent(const Event &ev, audio::Mixer *mixer, u
             issue(Command::setMove(1));
         if (down && bound("Crouch"))
             issue(Command::setMove(2));
-        // The keys 1 to 6, as the program's typed characters (0x5c8800),
-        // though not while a camera script plays (0x5c8862): an officer by
-        // their place on the team; with Ctrl, the chosen kept as that
-        // group; shifted, the US layout's ! @ # $ % ^, the group called
-        // back (0x5c891e). Here the keys whose own character is the digit,
-        // the top row's on a US layout; not the keypad's.
-        if (down && !joystick && !middle && ev.key >= '1' && ev.key <= '6' && playing && _scripts.empty() &&
-            !_screenPlay.play && !(ev.mods & keymod::kAlt)) {
-            const int n = int(ev.key - '1');
-            // The officer in that place on the bar (0x5c88d3).
-            const std::vector<int> bar = barOrder();
-            const int officer = size_t(n) < bar.size() ? bar[size_t(n)] : -1;
-            if (ev.mods & keymod::kCtrl)
-                issue(Command::storeGroup(n));
-            else if (ev.mods & keymod::kShift)
-                issue(Command::recallGroup(n));
-            else if (officer >= 0 && !_officers[size_t(officer)].present)
-                _switchTo = officer;
-            else
-                issue(Command::numberKey(officer));
-        }
+        if (!joystick && !middle)
+            _ctrlHeld = (ev.mods & keymod::kCtrl) != 0;
+        // Ctrl and the key in the top row's place for 1 to 6, whatever the
+        // layout types there: the program has a digit for the Windows key
+        // only with Ctrl held (0x5fa4e5), the chosen kept as that group
+        // (0x5c8899). Not while a camera script plays (0x5c8862).
+        const int digit = int(ev.place) - kPlaceOne;
+        if (down && !joystick && !middle && (ev.mods & keymod::kCtrl) && !(ev.mods & keymod::kAlt) && digit >= 0 &&
+            digit < 6 && numbersTaken)
+            issue(Command::storeGroup(digit));
         if (down && bound("Select Entire Team") && playing)
             issue(Command::chooseAll());
         // Pause stops time or starts it again; Cancel Orders presses its

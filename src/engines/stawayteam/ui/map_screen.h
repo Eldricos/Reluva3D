@@ -1695,6 +1695,7 @@ private:
     std::vector<OtherMapAction> _otherMapActions;
     bool _detonation = false;
     int _switchTo = -1;
+    bool _ctrlHeld = false; // by the last key, for the typed characters after it
     std::unique_ptr<EndGameWindow> _endGame;
     std::unique_ptr<ObjectivesWindow> _objectivesWindow;
     std::vector<Noise> _noises; // the newest first

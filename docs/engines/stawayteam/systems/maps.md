@@ -359,9 +359,12 @@ Around the view, each at its place in Rules.txt's Custom Rules (a
 The map's typed characters go to their own handler (`0x5c8800`), which
 takes them only while the input isn't locked (`+0x60c`), no window over
 the map takes them (`+0x350`, its `+0x68`) and no camera script or
-screenplay plays (the slot both play in, the game's `+0xe0`, `0x5c8862`). By the character, US-layout:
+screenplay plays (the slot both play in, the game's `+0xe0`, `0x5c8862`). By the character
+(its table at `0x5c8f7c`), so by what the player's layout types; a
+digit also comes from the Windows key `1` to `6` with Ctrl held, and
+only then ([the program's keys](menus.md#the-programs-keys)):
 
-- **`1` to `6`:** the officer at that place on the team (`0x50f8f0`). One
+- **`1` to `6`**, the keypad's too, as typed with Num Lock on: the officer at that place on the team (`0x50f8f0`). One
   fallen, or chosen by another player, isn't taken (`0x5c67a1`,
   `0x5c67c1`). Already the one the player has chosen, the player's view
   goes to them, to their map if it's another (`0x5c67e5`, `0x4fd4d0`,
@@ -370,11 +373,13 @@ screenplay plays (the slot both play in, the game's `+0xe0`, `0x5c8862`). By the
   (`0x5c6866`, `0x5c64b9`). It goes to the host as a message
   (`0x482940`, `0x4829e0`), its byte the place and four flags: the
   line, Shift, Ctrl and the view (`0x482976`).
-- **Ctrl and `1` to `6`:** the officers the player has chosen kept, in
+- **Ctrl and the Windows key `1` to `6`**, the top row's, whatever it
+  types (on a French layout, `&` `é` `"` `'` `(` `-`): the officers the player has chosen kept, in
   the team's order, as that group of the player's (`0x5c8899`,
   `0x4827d0`, `0x5b7900`).
-- **`!` `@` `#` `$` `%` `^`** (Shift and `1` to `6` on a US layout):
-  that group chosen again (`0x5c891e`, `0x482850`, `0x5b7a70`). One
+- **`!` `@` `#` `$` `%` `^`**, however they're typed (Shift and `1` to
+  `6` on a US layout; `!` its own key on a French one): that group
+  chosen again (`!` the first, by the table) (`0x5c891e`, `0x482850`, `0x5b7a70`). One
   never kept does nothing; else the player's choice is cleared and each
   of the group added, saying nothing, leaving out those fallen, chosen
   by another player or on another map (`0x5c68a0`, `0x5c6853`).
@@ -391,10 +396,12 @@ every window over the map
 game's controls changed (`+0x300`, `0x4eaa20`) *(inferred)*. Reluva
 does the same.
 
-In Reluva the keys whose own character is `1` to `6` do so, with Ctrl
-keeping a group and with Shift calling it back, whatever character
-Shift makes with them on the keyboard's layout; not the keypad's. The
-groups are kept in Reluva's saves.
+Reluva does the same: the characters typed, as the system's layout
+types them, choose and call back, and Ctrl with the key in the top
+row's place for `1` to `6` keeps a group. A digit typed while Ctrl's
+held is left alone, the key having kept the group already, as some
+systems type one with Ctrl and Windows doesn't. The groups are kept in
+Reluva's saves.
 
 The keys press the box's buttons (`0x476b90`): Cancel Orders
 (Backspace) CANCEL ORDERS, Toggle Vision Cones (V) the vision button,
