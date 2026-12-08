@@ -1701,9 +1701,12 @@ has it ([directx.md](../../../../../common/x86/directx.md))
   `-frame`, `-watch` and the others that trace, which run that request
   traced; `-limit` counts from the start, looked at each frame), save
   the pilot and its orders (`-pilot`, `-hold`, `-via`, `-board` and the
-  rest), which are the request's alone: given for the battle that led
-  to the snapshot, carried on, a hold kept the pilot's hands off the
-  next mission's, and a place to pass steered it there. The output goes
+  rest) and `-target` and `-follow`, which are the request's alone:
+  given for the battle that led to the snapshot, carried on, a hold
+  kept the pilot's hands off the next mission's, and a place to pass
+  steered it there; a target never reached (Promises to Keep's DefSat)
+  had T pressed every 8 frames in every battle after, Temple In The
+  Sky's target changing under the transporter. The output goes
   to `<name>.out`, and `<name>.done` follows; `quit` ends it.
   The save folder is copied for each, so a campaign's saves stay apart.
   Without `-limit`, the run has none. The menus' 13,000 frames into

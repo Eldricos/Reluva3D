@@ -509,6 +509,9 @@ int cmdHost(int argc, char **argv) {
             // The pilot and its orders are the request's own: those given for
             // the battle that led to the snapshot would otherwise fly the next.
             pilot.emplace(cpu);
+            // So too the targets: one the next battle lacks is sought for good,
+            // T pressed every few frames.
+            targets.clear();
             pilotFrom = 0;
             holds.clear();
             escort.clear();
