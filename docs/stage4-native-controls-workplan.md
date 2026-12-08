@@ -658,3 +658,12 @@ Reject incomplete or extra effects and alias shadowing. Jump and duck need
 aUp magnitude evidence; look needs speed evidence. No retail binding
 inventory or runtime dispatch changes. Eight synthetic assertions added;
 CI and retail validation pending.
+
+### Batch C23: remaining candidate axis and button effects
+
+Trace vm/vm_level.cpp: look uses 300 * kHeld; jump and duck use signed
+300 * kHeld on aUp and bExtra1/bDuck. Extend candidate tables with signed
+look and complete jump/duck expressions. These are runtime-derived
+synthetic expressions, not verified retail command spelling or order.
+Six assertions cover accepted effects and incorrect signs/speeds.
+No new routing or capability enabled; build/style and retail tests pending.

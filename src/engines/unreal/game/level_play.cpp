@@ -199,21 +199,26 @@ std::string exactInputAction(const std::string &binding, const std::map<std::str
 
 std::string movementInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
     // The documented held-key scales are 20 times these axis speeds.
-    // Do not infer look speeds or button/exec combinations from them.
+    // vm_level.cpp also applies a signed look speed of 300.
     static const std::map<std::string, std::string> expressions{
         {"axis abasey speed=300", "forward"}, {"axis abasey speed=+300", "forward"},
         {"axis abasey speed=-300", "back"},   {"axis astrafe speed=300", "right"},
         {"axis astrafe speed=+300", "right"}, {"axis astrafe speed=-300", "left"},
         {"axis abasex speed=150", "turn_right"}, {"axis abasex speed=+150", "turn_right"},
-        {"axis abasex speed=-150", "turn_left"}};
+        {"axis abasex speed=-150", "turn_left"},
+        {"axis alookup speed=300", "look_up"}, {"axis alookup speed=+300", "look_up"},
+        {"axis alookup speed=-300", "look_down"}};
     return exactInputAction(binding, aliases, expressions);
 }
 
 std::string buttonInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
     // Fire requires both the held script button and the press-time exec.
-    // Jump and duck also need aUp; do not guess their axis magnitudes.
+    // vm_level.cpp applies aUp at +/-300 for jump and duck.
     static const std::map<std::string, std::string> expressions{{"button bfire|fire", "fire"},
-                                                               {"fire|button bfire", "fire"}};
+                                                               {"fire|button bfire", "fire"},
+                                                               {"button bextra1|axis aup speed=300|jump", "jump"},
+                                                               {"button bextra1|axis aup speed=+300|jump", "jump"},
+                                                               {"button bduck|axis aup speed=-300", "duck"}};
     return exactInputAction(binding, aliases, expressions);
 }
 

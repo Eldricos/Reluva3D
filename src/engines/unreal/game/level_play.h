@@ -51,7 +51,7 @@ std::string exactInputAction(const std::string &binding, const std::map<std::str
 std::string movementInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases);
 
 /** Classify candidate button/exec expressions with complete documented effects.
- * Jump and duck axis magnitudes are not established by this table.
+ * Candidate magnitudes follow the existing ScriptLevel runtime, not retail INI evidence.
  */
 std::string buttonInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases);
 

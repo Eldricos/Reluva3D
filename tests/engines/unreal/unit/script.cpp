@@ -337,6 +337,12 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(buttonInputAction("Jump | Button bExtra1", aliases).empty());
     CHECK(buttonInputAction("Button bDuck", aliases).empty());
     CHECK(buttonInputAction("Button bFire | Fire", {{"fire", "Unknown"}}).empty());
+    CHECK(movementInputAction("Axis aLookUp Speed=300", aliases) == "look_up");
+    CHECK(movementInputAction("Axis aLookUp Speed=-300", aliases) == "look_down");
+    CHECK(buttonInputAction("Button bExtra1 | Axis aUp Speed=+300 | Jump", aliases) == "jump");
+    CHECK(buttonInputAction("Button bDuck | Axis aUp Speed=-300", aliases) == "duck");
+    CHECK(buttonInputAction("Button bDuck | Axis aUp Speed=300", aliases).empty());
+    CHECK(buttonInputAction("Button bExtra1 | Axis aUp Speed=150 | Jump", aliases).empty());
 
     const std::filesystem::path folder = tmp / "Config";
     std::filesystem::create_directories(folder);
