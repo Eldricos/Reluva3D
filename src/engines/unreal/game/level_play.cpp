@@ -209,6 +209,14 @@ std::string movementInputAction(const std::string &binding, const std::map<std::
     return exactInputAction(binding, aliases, expressions);
 }
 
+std::string buttonInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
+    // Fire requires both the held script button and the press-time exec.
+    // Jump and duck also need aUp; do not guess their axis magnitudes.
+    static const std::map<std::string, std::string> expressions{{"button bfire|fire", "fire"},
+                                                               {"fire|button bfire", "fire"}};
+    return exactInputAction(binding, aliases, expressions);
+}
+
 void LevelPlay::refreshInputAliases() {
     _aliases.clear();
     for (int k = 0; k < 64; ++k) {

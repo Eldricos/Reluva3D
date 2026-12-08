@@ -648,3 +648,13 @@ movement without an override, suppresses it on explicit unbind, and leaves
 other actions unaffected. These are helper-level tests, not event-level
 retail acceptance. C20 CI 48133143481 queued at inspection. No capability
 or default routing change.
+
+### Batch C22: candidate button/exec classification
+
+The documented Fire effects are bFire held and Fire exec on press. Add
+candidate complete-expression classification for those two commands,
+including both candidate orders (runtime equivalence of order unverified).
+Reject incomplete or extra effects and alias shadowing. Jump and duck need
+aUp magnitude evidence; look needs speed evidence. No retail binding
+inventory or runtime dispatch changes. Eight synthetic assertions added;
+CI and retail validation pending.
