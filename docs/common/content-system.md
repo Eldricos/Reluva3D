@@ -2534,6 +2534,22 @@ no recursive cleanup or file replacement occurs. Focused GCC C++20
 tests pass 98 cases, including nested creation, repeated preparation,
 category isolation, protected missing roots and unchanged sources.
 
+R5.3 third checkpoint: checked replacement requires an existing
+plain single-link writable file and caller-supplied expected bytes,
+bounded alongside replacement bytes. It stages a private new file
+beside the destination using exclusive creation, verifies stage
+identity and bytes, then rechecks the destination identity and
+expected bytes and the parent before rename publication. Reserved
+.rms-stage- names cannot be created using public writable operations;
+retained stages must be excluded from future virtual resource views.
+Refusal before stage creation is distinct from a retained stage after
+an interruption. No automatic cleanup, durable crash recovery or
+concurrent-writer compare-and-swap guarantee is claimed. Focused GCC
+C++20 testing passes 99 cases, including interruption, changed
+destination bytes, linked destinations and unchanged base resources.
+Normal CI 3161 on R5.3.2 passed all build/test jobs and failed only
+formatting; formatting run 17 published 964adf5.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

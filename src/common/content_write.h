@@ -36,4 +36,25 @@ ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool te
 Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
                               std::string_view name, const std::vector<ProtectedContentRoot> &sources);
 
+/** Replacement state distinguishes a published file from retained staging evidence. */
+enum class ContentReplaceState { kRefused, kStaged, kReplaced };
+
+struct ContentReplaceResult {
+    ContentReplaceState state;
+    Error error;
+    std::filesystem::path stage;
+};
+
+/** Replace an existing plain writable file only if its bytes match expected.
+ * Stage in the same directory, verify both files and publish by rename.
+ * Failure after staging retains the named stage; no automatic cleanup.
+ * Caller excludes concurrent hierarchy and file mutation and supplies all
+ * protected roots. This is not a crash-recovery transaction.
+ */
+ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                        ContentStoragePurpose purpose, std::string_view name,
+                                        const std::vector<ProtectedContentRoot> &sources,
+                                        std::span<const uint8_t> expected, std::span<const uint8_t> bytes,
+                                        uint64_t limit, const std::function<bool()> &beforePublish = {});
+
 } // namespace reluva

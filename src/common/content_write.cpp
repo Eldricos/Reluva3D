@@ -51,10 +51,19 @@ struct WriteHandle {
 
 Error writableDestination(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
                           std::string_view name, const std::vector<ProtectedContentRoot> &sources,
-                          std::filesystem::path &out) {
+                          std::filesystem::path &out, bool allowStage = false) {
     if (sources.empty() || !validContentName(name))
         return Error::fail("Invalid content write name or protected inventory");
     const auto key = normalizeArchiveName(name);
+    std::string_view components = key;
+    while (!components.empty()) {
+        const auto slash = components.find('/');
+        if (components.substr(0, slash).starts_with(".rms-stage-") && (!allowStage || slash != std::string_view::npos))
+            return Error::fail("Reserved content staging name");
+        if (slash == std::string_view::npos)
+            break;
+        components.remove_prefix(slash + 1);
+    }
     if (isContentManifestName(key))
         return Error::fail("Reserved content management name");
     if (temporaryVanilla && purpose == ContentStoragePurpose::kSession) {
@@ -146,16 +155,56 @@ private:
 #endif
 };
 
+Error observeFile(const std::filesystem::path &file, std::pair<uint64_t, uint64_t> &identity) {
+#if defined(_WIN32)
+    WriteHandle handle;
+    handle.value = CreateFileW(contentWindowsPath(file).c_str(), FILE_READ_ATTRIBUTES,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                               FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (handle.value == INVALID_HANDLE_VALUE || GetFileType(handle.value) != FILE_TYPE_DISK ||
+        !GetFileInformationByHandle(handle.value, &info) || info.nNumberOfLinks != 1 ||
+        (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+        return Error::fail("Unsafe writable replacement file");
+    identity = {info.dwVolumeSerialNumber, (static_cast<uint64_t>(info.nFileIndexHigh) << 32) | info.nFileIndexLow};
+#else
+    struct stat info {};
+    if (::lstat(file.c_str(), &info) != 0 || !S_ISREG(info.st_mode) || info.st_nlink != 1)
+        return Error::fail("Unsafe writable replacement file");
+    identity = {static_cast<uint64_t>(info.st_dev), static_cast<uint64_t>(info.st_ino)};
+#endif
+    return Error::success();
+}
+
+Error verifyFile(const std::filesystem::path &file, std::span<const uint8_t> expected,
+                 const std::pair<uint64_t, uint64_t> &identity) {
+    std::pair<uint64_t, uint64_t> actual;
+    if (Error e = observeFile(file, actual))
+        return e;
+    if (actual != identity)
+        return Error::fail("Writable replacement identity changed");
+    std::vector<uint8_t> bytes;
+    if (Error e = readContentFile(file, expected.size(), bytes))
+        return e;
+    if (!std::equal(bytes.begin(), bytes.end(), expected.begin(), expected.end()))
+        return Error::fail("Writable replacement bytes changed");
+    if (Error e = observeFile(file, actual))
+        return e;
+    if (actual != identity)
+        return Error::fail("Writable replacement identity changed");
+    return Error::success();
+}
+
 } // namespace
 
-ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+static ContentCreateResult createContentFileImpl(const ContentWritablePaths &paths, bool temporaryVanilla,
                                       ContentStoragePurpose purpose, std::string_view name,
                                       const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
-                                      uint64_t limit) {
+                                      uint64_t limit, bool allowStage) {
     if (bytes.size() > limit)
         return refused(Error::fail("Content write exceeds byte budget"));
     std::filesystem::path file;
-    if (Error e = writableDestination(paths, temporaryVanilla, purpose, name, sources, file))
+    if (Error e = writableDestination(paths, temporaryVanilla, purpose, name, sources, file, allowStage))
         return refused(std::move(e));
     PinnedParent parent;
     if (Error e = parent.open(file.parent_path(), sources))
@@ -210,6 +259,13 @@ ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool te
     return {ContentCreateState::kCreated, Error::success()};
 }
 
+ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                      ContentStoragePurpose purpose, std::string_view name,
+                                      const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
+                                      uint64_t limit) {
+    return createContentFileImpl(paths, temporaryVanilla, purpose, name, sources, bytes, limit, false);
+}
+
 Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
                               std::string_view name, const std::vector<ProtectedContentRoot> &sources) {
     std::filesystem::path destination;
@@ -260,6 +316,75 @@ Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryV
     if (actual != rootIdentity)
         return Error::fail("Writable category root changed");
     return Error::success();
+}
+
+ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                        ContentStoragePurpose purpose, std::string_view name,
+                                        const std::vector<ProtectedContentRoot> &sources,
+                                        std::span<const uint8_t> expected, std::span<const uint8_t> bytes,
+                                        uint64_t limit, const std::function<bool()> &beforePublish) {
+    const auto refuse = [](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kRefused, std::move(error), {}};
+    };
+    if (expected.size() > limit || bytes.size() > limit)
+        return refuse(Error::fail("Content replacement exceeds byte budget"));
+    std::filesystem::path file;
+    if (Error e = writableDestination(paths, temporaryVanilla, purpose, name, sources, file))
+        return refuse(std::move(e));
+    PinnedParent parent;
+    if (Error e = parent.open(file.parent_path(), sources))
+        return refuse(std::move(e));
+    std::pair<uint64_t, uint64_t> parentIdentity;
+    if (Error e = content_storage_detail::directoryIdentity(file.parent_path(), parentIdentity))
+        return refuse(std::move(e));
+    std::pair<uint64_t, uint64_t> oldIdentity;
+    if (Error e = observeFile(file, oldIdentity))
+        return refuse(std::move(e));
+    if (Error e = verifyFile(file, expected, oldIdentity))
+        return refuse(std::move(e));
+    std::string id;
+    if (Error e = newContentIdentity(id))
+        return refuse(std::move(e));
+    const auto stageLeaf = ".rms-stage-" + id;
+    const auto stage = file.parent_path() / stageLeaf;
+    const auto relative = stage.lexically_relative(writableRoot(paths, purpose)).generic_u8string();
+    const std::string stageName(relative.begin(), relative.end());
+    const auto created = createContentFileImpl(paths, temporaryVanilla, purpose, stageName, sources, bytes, limit, true);
+    if (created.state == ContentCreateState::kRefused)
+        return refuse(created.error);
+    const auto staged = [&stage](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kStaged, std::move(error), stage};
+    };
+    if (created.error)
+        return staged(created.error);
+    std::pair<uint64_t, uint64_t> stageIdentity;
+    if (Error e = observeFile(stage, stageIdentity))
+        return staged(std::move(e));
+    if (Error e = verifyFile(stage, bytes, stageIdentity))
+        return staged(std::move(e));
+    if (beforePublish && beforePublish())
+        return staged(Error::fail("Content replacement interrupted before publication"));
+    PinnedParent checked;
+    if (Error e = checked.open(file.parent_path(), sources))
+        return staged(std::move(e));
+    std::pair<uint64_t, uint64_t> actualParent;
+    if (Error e = content_storage_detail::directoryIdentity(file.parent_path(), actualParent))
+        return staged(std::move(e));
+    if (actualParent != parentIdentity)
+        return staged(Error::fail("Writable replacement parent changed"));
+    if (Error e = verifyFile(file, expected, oldIdentity))
+        return staged(std::move(e));
+    if (Error e = verifyFile(stage, bytes, stageIdentity))
+        return staged(std::move(e));
+#if defined(_WIN32)
+    if (!MoveFileExW(contentWindowsPath(stage).c_str(), contentWindowsPath(file).c_str(),
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        return staged(Error::fail("Cannot publish checked content replacement"));
+#else
+    if (::renameat(checked.descriptor(), stage.filename().c_str(), checked.descriptor(), file.filename().c_str()) != 0)
+        return staged(Error::fail("Cannot publish checked content replacement"));
+#endif
+    return {ContentReplaceState::kReplaced, Error::success(), {}};
 }
 
 } // namespace reluva

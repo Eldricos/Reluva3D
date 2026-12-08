@@ -489,6 +489,62 @@ void testNestedWrites(const std::filesystem::path &tmp) {
     CHECK(!readContentFile(mod / "original", 3, actual) && actual == test::toBytes("mod"));
 }
 
+void testReplacement(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    std::filesystem::create_directories(base);
+    std::ofstream(base / "asset") << "base";
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), "", "v1", std::string(32, 'b'), true, paths));
+    CHECK(!prepareContentWritablePaths(paths, true, sources));
+    const auto old = test::toBytes("old");
+    const auto next = test::toBytes("next");
+    const auto file = paths.redirected / "asset";
+    CHECK(createContentFile(paths, true, ContentStoragePurpose::kRedirected, "asset", sources, old, 3).state ==
+          ContentCreateState::kCreated);
+    const auto replace = [&](std::span<const uint8_t> expected, uint64_t limit,
+                             const std::function<bool()> &fault = {}) {
+        return replaceContentFile(paths, true, ContentStoragePurpose::kRedirected, "asset", sources, expected, next,
+                                  limit, fault);
+    };
+    CHECK(replace(next, 4).state == ContentReplaceState::kRefused);
+    CHECK(replace(old, 3).state == ContentReplaceState::kRefused);
+    const auto interrupted = replace(old, 4, [] { return true; });
+    CHECK(interrupted.state == ContentReplaceState::kStaged && interrupted.error);
+    std::vector<uint8_t> actual;
+    CHECK(!readContentFile(file, 4, actual) && actual == old);
+    CHECK(!readContentFile(interrupted.stage, 4, actual) && actual == next);
+    CHECK(createContentFile(paths, true, ContentStoragePurpose::kRedirected, ".rms-stage-user", sources, old, 3).state ==
+          ContentCreateState::kRefused);
+    const auto changed = replace(old, 4, [&] {
+        std::ofstream(file, std::ios::binary | std::ios::trunc) << "edit";
+        return false;
+    });
+    CHECK(changed.state == ContentReplaceState::kStaged && changed.error);
+    CHECK(!readContentFile(file, 4, actual) && actual == test::toBytes("edit"));
+    CHECK(!readContentFile(changed.stage, 4, actual) && actual == next);
+    CHECK(replace(test::toBytes("edit"), 4).state == ContentReplaceState::kReplaced);
+    CHECK(!readContentFile(file, 4, actual) && actual == next);
+    CHECK(replace(old, 4).state == ContentReplaceState::kRefused);
+    std::filesystem::remove(file);
+    std::error_code ec;
+    std::filesystem::create_hard_link(base / "asset", file, ec);
+    if (!ec) {
+        CHECK(replace(test::toBytes("base"), 4).state == ContentReplaceState::kRefused);
+        std::filesystem::remove(file);
+    }
+    ec.clear();
+    std::filesystem::create_symlink(base / "asset", file, ec);
+    if (!ec) {
+        CHECK(replace(test::toBytes("base"), 4).state == ContentReplaceState::kRefused);
+        std::filesystem::remove(file);
+    }
+    CHECK(replace(old, 4).state == ContentReplaceState::kRefused);
+    CHECK(!readContentFile(base / "asset", 4, actual) && actual == test::toBytes("base"));
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -568,6 +624,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"composite resource exclusion", testCompositeResources},
                                             {"operation-level exclusive writes", testExclusiveWrites},
                                             {"operation-level nested directories", testNestedWrites},
+                                            {"checked replacement publication", testReplacement},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });
