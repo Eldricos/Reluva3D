@@ -392,3 +392,12 @@ lowercase filename and place AGE synchronization notes under Open questions.
 Changed-file tidy, member, header and Doxygen checks reported zero findings.
 B15 individual engine jobs passed; full Linux and Windows jobs still running
 at inspection. Formatting remains outstanding; no checks weakened.
+
+### Batch B19: session storage provenance
+
+B17 CI 47944690634 completed: Linux, Windows, all thirteen standalone
+engines, documentation and engine list passed; style failed, macOS and
+commit checks skipped. At menu commit and exit use currentOptions provenance
+rather than reloading external bytes as authoritative. Reject noncanonical
+or externally changed options and block session reconciliation. Keep runtime
+override ownership unchanged pending semantic acceptance. New change awaits CI.

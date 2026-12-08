@@ -103,9 +103,18 @@ public:
             }
             input::BindingConflictResolution review;
             const bool reviewed = entering && config->takeBindingConflictReview(_target.target, review);
-            GameOptions options;
-            if (Error err = options.load(_target.savePath)) {
-                config->setBindingSyncOutcome(_target.target, err.message);
+            // At menu commit and exit, retain the provenance of the options
+            // actually used by the session rather than adopting external edits.
+            GameOptions options = entering ? GameOptions{} : currentOptions();
+            if (entering) {
+                if (Error err = options.load(_target.savePath)) {
+                    config->setBindingSyncOutcome(_target.target, err.message);
+                    blocked = true;
+                    return;
+                }
+            }
+            if (!options.bindingStorageSafe(_target.savePath)) {
+                config->setBindingSyncOutcome(_target.target, "AGE options changed externally or are not canonical.");
                 blocked = true;
                 return;
             }
