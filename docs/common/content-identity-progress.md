@@ -3165,3 +3165,23 @@ review request order. Its enabled list retains the accepted mounted order.
 Registered snapshot metadata uses local copy identity and accepted translated
 metadata where mounted. Added equivalence coverage for the two entry points.
 CI 47903792691 was still pending when this batch began; new changes are unverified.
+
+### R3.5.1 corrected baseline and continuation
+
+Normal CI 47905116935 and 47936452042 passed Windows build/tests,
+Linux Vulkan, all fifteen standalone engine jobs, documentation and
+engine template/list checks. Code style failed only formatting; tidy,
+member declarations, comments and license checks passed. macOS and
+commit checks were skipped. Formatting run 47936452164 passed and
+published 2482b05; its bot push has no normal CI run.
+
+Independent Linux GCC C++20 compilation of the common library and
+seven RMS suites at 2482b05 passed all 84 cases. This is focused
+verification, not the full CMake/platform matrix. The documentation
+checkpoint triggers full normal CI without changing runtime sources.
+
+The remaining sequence is R3.5.2 authorization contract hardening,
+R3.5.3 typed diagnostics and override scope, R3.5.4 native authorization
+regression audit, R3.6.1 consolidated verification and R3.6.2 owner
+review and closure. Keep R4 resource work and R6 integrity mechanisms
+out of this batch. Phase 2 remains gated.
