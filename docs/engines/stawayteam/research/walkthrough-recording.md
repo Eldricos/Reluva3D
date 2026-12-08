@@ -381,6 +381,26 @@ measurement could be off, and why.
   come as the footage's: the first 6.5 seconds after Retrieve Data, the
   rest 19.5, 24.5 and 32 seconds after it, the beam-out 5 after the last
   ([systems/maps.md](../systems/maps.md#the-enemies)).
+- Mission 18's opening: Data's three lines at 74.5, 82 and 94 in the
+  video, 8 and 19.5 seconds apart as the camera script's pans and waits
+  have them; the banter's first line at 111.5, the script's 37.5 seconds
+  in; the Master's "Attention Warden brothers…" at 136, after the
+  banter's lines, not at the script's 45 seconds. *seen*. Reluva's lines
+  came 11.8 and 34.8 seconds apart by its clock, which the temple's map,
+  loaded with the wardens', counted a second time; counted on the map
+  shown only, they come at 8.2 and 19.8, the banter at 37.8
+  ([systems/maps.md](../systems/maps.md#in-reluva)).
+- Mission 18's ending: the computer in the temple used, the view on it,
+  the domes' lights coming on, then a pan to the Master's chamber and
+  his "What's happened? I feel emotions again!…" (1781.5); the
+  Acolyte's line 46.3 seconds after it, Slovaak's answer 21.2 after
+  that, the Acolyte's last 4.5 after, "Away team to Incursion…" 13.5
+  after, and MISSION SUCCESSFUL (Time Taken 00:26:50). *seen*. Reluva's
+  are 46.5, 21.0, 5.1 and 13.0 seconds apart, as the script's waits.
+  The script's first step copies a burst of particles over nine Vulcans
+  by a `CCloneAction`, and the wardens' map's skill checkers run on the
+  team by `CExecuteActionOnTeamAction` and `COrAction`: none of these
+  were run before ([systems/maps.md](../systems/maps.md#the-enemies)).
 - The remote mine's panel: "Remote Mine", "Number of Mines: N" counting
   those put down (0 while she carries them, back to 0 as they go off),
   and a red DETONATE (Mission 17 at 713–881). *seen*
