@@ -1006,8 +1006,8 @@ void testVirtualDeletion(const std::filesystem::path &tmp) {
     CHECK(copies.copy(stack, scope, "dir/first", roots, "v1", false, sources, 5, record).state ==
           ContentCopyState::kPublished);
     const auto copied = paths.redirected / ("copy-" + record.storageId);
-    CHECK(copies.create(stack, scope, "dir/generated", roots, "v1", false, sources, test::toBytes("new"), 3,
-                        record).state == ContentCopyState::kPublished);
+    CHECK(copies.create(stack, scope, "dir/generated", roots, "v1", false, sources, test::toBytes("new"), 3, record)
+              .state == ContentCopyState::kPublished);
     const auto generated = paths.redirected / ("copy-" + record.storageId);
     std::unique_ptr<ContentReader> reader;
     CHECK(!copies.openReader(stack, scope, "dir/first", roots, "v1", false, sources, {5, 5}, reader));
@@ -1026,8 +1026,8 @@ void testVirtualDeletion(const std::filesystem::path &tmp) {
     CHECK(copies.attributes(stack, scope, "dir", entry));
     CHECK(copies.attributes(stack, scope, "dir/generated", entry));
     CHECK(!copies.attributes(stack, scope, "dir2/asset", entry));
-    CHECK(copies.create(stack, scope, "dir/new", roots, "v1", false, sources, test::toBytes("new"), 3,
-                        record).state == ContentCopyState::kRefused);
+    CHECK(copies.create(stack, scope, "dir/new", roots, "v1", false, sources, test::toBytes("new"), 3, record).state ==
+          ContentCopyState::kRefused);
     CHECK(copies.create(stack, scope, "dir", roots, "v1", false, sources, {}, 0, record).state ==
           ContentCopyState::kRefused);
     std::vector<ContentOverlayEntry> children;
