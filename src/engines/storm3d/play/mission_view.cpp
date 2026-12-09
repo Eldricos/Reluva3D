@@ -1428,10 +1428,11 @@ void MissionView::fireSpecials(Computer &c, double seconds) {
         // AI_Attack, or its scheduler's fighting where it is; or one with
         // no order, standing *(inferred: 0x42f9a0, which looks for its
         // alert's target, is taken for the idle ship's)*. With a target
-        // given it, it looks round at nothing (0x4280fb).
+        // given it, it looks round at nothing (0x4280fb). An idle ship
+        // the scripts hold fires nothing (0x426e90, 0x42769d).
         auto order = _scriptOrders.find(i);
         const bool hunting = order != _scriptOrders.end() && order->second.kind == ScriptOrder::Kind::kHunt;
-        const bool idle = order == _scriptOrders.end() && i < _ships.size() && !_ships[i].goal;
+        const bool idle = order == _scriptOrders.end() && i < _ships.size() && !_ships[i].goal && !_scripted.count(i);
         if (!hunting && !idle && !c.fighting.count(i))
             continue;
         const bool commanded = hunting && order->second.target > 0;
@@ -4713,8 +4714,11 @@ void MissionView::draw(uint64_t millis) {
     if (_objectivesShown && _missionScripts)
         seconds = 0;
     // The game's speed scales the world's step, not the clock the scripts'
-    // GetTime reads, and not in a cut scene (0x5442e0).
-    const double clockSeconds = seconds;
+    // GetTime reads, and not in a cut scene (0x5442e0). Paused by a script,
+    // that clock stops, though its timers run on: Vendetta's first save,
+    // made after a minute of its opening's bridge movies, reads 54.8
+    // seconds *(inferred)*.
+    const double clockSeconds = _paused ? 0 : seconds;
     if (!_cine.on())
         seconds = seconds * _gameSpeed / 3;
     // Each player's crew, by the starbases it has standing.
