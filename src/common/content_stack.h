@@ -67,6 +67,29 @@ struct ContentEntry {
     std::string source;
 };
 
+/** Observed dependency identity; order is significant to the transformation. */
+struct ContentCacheDependency {
+    std::string role;
+    std::string identity;
+};
+
+/** Exact transformation configuration. Options are canonical caller-supplied bytes. */
+struct ContentCacheDescriptor {
+    std::string target;
+    std::string release;
+    std::string adapterVersion;
+    std::string transformation;
+    std::string transformationVersion;
+    std::string outputRole;
+    std::string options;
+    std::vector<ContentCacheDependency> dependencies;
+};
+
+/** Derive a versioned SHA-256 key from observed evidence, not an access grant.
+ * Invalid descriptors preserve out. Dependency authorization is separate.
+ */
+Error contentCacheKey(const ContentCacheDescriptor &descriptor, std::string &out);
+
 /** Ordered resource layers, independent of a game's runtime or writable data. */
 class ContentStack {
 public:
