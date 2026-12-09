@@ -1146,6 +1146,97 @@ void testVirtualRename(const std::filesystem::path &tmp) {
     CHECK(copies.attributes(stack, scope, "final", entry));
 }
 
+void testWritableMapping(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    std::filesystem::create_directories(base);
+    std::ofstream(base / "asset") << "base";
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({}, {}, {}, "1", "test", "game", plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    const ContentCopyScope scope{std::string(32, 'a'), std::string(32, 'b'), std::string(32, 'c')};
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, scope.targetId, scope.profileId, "v1", scope.sessionId, false, paths));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    ContentCopyIndex copies;
+    CHECK(!copies.begin(stack, scope));
+    ContentWriteMapping mapping;
+    ContentWriteMapping competing;
+    const auto open = [&](std::string_view name, uint64_t limit, ContentWriteMapping &out) {
+        return copies.mapWrite(stack, scope, name, roots, "v1", false, sources, limit, out);
+    };
+    ContentCopyRecord record;
+    const auto commit = [&](const ContentWriteMapping &edit) {
+        return copies.commitMapping(stack, scope, roots, "v1", false, sources, edit, record).state;
+    };
+    CHECK(commit(mapping) == ContentCopyState::kRefused);
+    CHECK(open("asset", 3, mapping));
+    CHECK(!open("ASSET", 4, mapping));
+    CHECK(!open("asset", 4, competing));
+    CHECK(mapping.bytes().size() == 4);
+    mapping.bytes()[0] = 'B';
+    std::vector<uint8_t> bytes;
+    CHECK(!copies.read(stack, scope, "asset", roots, "v1", false, sources, 4, bytes));
+    CHECK(bytes == test::toBytes("base"));
+    std::unique_ptr<ContentReader> reader;
+    CHECK(!copies.openReader(stack, scope, "asset", roots, "v1", false, sources, {4, 4}, reader));
+    CHECK(commit(mapping) == ContentCopyState::kPublished);
+    CHECK(reader->read(1, bytes));
+    CHECK(commit(competing) == ContentCopyState::kRefused);
+    CHECK(commit(mapping) == ContentCopyState::kRefused);
+    CHECK(!copies.read(stack, scope, "asset", roots, "v1", false, sources, 4, bytes));
+    CHECK(bytes == test::toBytes("Base"));
+    const auto first = record;
+    CHECK(!open("asset", 4, mapping));
+    mapping.bytes()[1] = 'A';
+    CHECK(!copies.openReader(stack, scope, "asset", roots, "v1", false, sources, {4, 4}, reader));
+    CHECK(commit(mapping) == ContentCopyState::kPublished);
+    CHECK(reader->read(1, bytes));
+    CHECK(record.storageId != first.storageId && record.originName == first.originName);
+    CHECK(!readContentFile(paths.redirected / ("copy-" + first.storageId), 4, bytes));
+    CHECK(bytes == test::toBytes("Base"));
+    CHECK(!readContentFile(base / "asset", 4, bytes) && bytes == test::toBytes("base"));
+    std::string checkpoint;
+    CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 4096, checkpoint).state ==
+          ContentCreateState::kCreated);
+    reader.reset();
+    const auto current = record;
+    CHECK(!open("asset", 4, mapping));
+    CHECK(copies.commitMapping(stack, scope, roots, "v2", false, sources, mapping, record).state ==
+          ContentCopyState::kRefused);
+    CHECK(record == current);
+    const auto physical = "copy-" + record.storageId;
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kRedirected, physical, sources, test::toBytes("BAse"),
+                             test::toBytes("edit"), 4)
+              .state == ContentReplaceState::kReplaced);
+    CHECK(commit(mapping) == ContentCopyState::kRefused);
+    CHECK(record == current);
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kRedirected, physical, sources, test::toBytes("edit"),
+                             test::toBytes("BAse"), 4)
+              .state == ContentReplaceState::kReplaced);
+    CHECK(!open("asset", 4, mapping));
+    CHECK(!copies.remove(stack, scope, "asset", false));
+    CHECK(commit(mapping) == ContentCopyState::kRefused);
+    CHECK(!copies.restore(stack, scope, "asset", false));
+    CHECK(commit(mapping) == ContentCopyState::kRefused);
+    CHECK(copies.rename(stack, scope, "asset", "renamed", roots, "v1", false, sources, 4, record).state ==
+          ContentCopyState::kPublished);
+    CHECK(!open("renamed", 4, mapping));
+    mapping.bytes()[2] = 'S';
+    CHECK(commit(mapping) == ContentCopyState::kPublished);
+    CHECK(record.originName == "asset");
+    CHECK(!copies.read(stack, scope, "renamed", roots, "v1", false, sources, 4, bytes));
+    CHECK(bytes == test::toBytes("BASe"));
+    CHECK(copies.create(stack, scope, "empty", roots, "v1", false, sources, {}, 0, record).state ==
+          ContentCopyState::kPublished);
+    CHECK(!open("empty", 0, mapping));
+    CHECK(commit(mapping) == ContentCopyState::kPublished);
+    CHECK(record.origin.empty() && record.originName.empty());
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -1235,6 +1326,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"virtual file creation", testVirtualCreate},
                                             {"virtual file and subtree deletion", testVirtualDeletion},
                                             {"virtual file rename", testVirtualRename},
+                                            {"writable mapping transactions", testWritableMapping},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });

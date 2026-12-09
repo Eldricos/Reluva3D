@@ -2693,6 +2693,23 @@ refused operations preserve the view and output record. No physical
 source is renamed or removed. The caller serializes mutations, and
 rename evidence remains session-only until R5.5.5.
 
+R5.5.4 checkpoint: CI 3195 and RMS formatting run 28 passed for
+R5.5.3. Writable mappings are private fixed-size byte snapshots, not
+host memory mappings or writable source handles. Opening validates the
+scope, protected inventory, storage binding and byte budget without
+publishing any copy. Commit compares the current bytes with the
+snapshot, then exclusively creates and verifies a fresh opaque object.
+Only successful publication changes the logical view and revokes other
+snapshots and readers. Previous physical objects remain retained for
+management recovery; this also avoids replacing files held open on
+Windows. Original source evidence and renamed provenance survive
+successive edits. Dropping a mapping discards its edits; stale mappings,
+wrong bindings, metadata-only records and over-budget reads are refused.
+The caller serializes mutations and supplies complete protected roots.
+The budget is per resource, with expected and edited buffers held in
+memory. This is not a crash-durable transaction or arbitrary concurrent
+writer protection. Persistent namespace mutation evidence remains R5.5.5.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

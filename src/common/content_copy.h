@@ -44,6 +44,24 @@ struct ContentCopyResult {
     std::filesystem::path retainedFile;
 };
 
+/** Bounded private edit snapshot, not an operating-system file mapping.
+ * Uncommitted edits never affect the merged view. The span cannot resize.
+ */
+class ContentWriteMapping {
+public:
+    /** Mutable bytes owned by this snapshot. */
+    std::span<uint8_t> bytes() { return _edited; }
+
+private:
+    friend class ContentCopyIndex;
+    std::weak_ptr<const int> _view;
+    std::string _name;
+    std::filesystem::path _root;
+    uint64_t _limit = 0;
+    std::vector<uint8_t> _expected;
+    std::vector<uint8_t> _edited;
+};
+
 /** In-memory provenance index for one exact authorized resource view.
  * Records alone do not authorize disk reads or prove copied bytes.
  * Any successful stack change invalidates the complete index, including
@@ -113,6 +131,19 @@ public:
                      const std::vector<ProtectedContentRoot> &sources, ContentReadBudget budget,
                      std::unique_ptr<ContentReader> &out) const;
 
+    /** Open a private fixed-size edit snapshot within the supplied byte budget. */
+    Error mapWrite(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                   const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
+                   const std::vector<ProtectedContentRoot> &sources, uint64_t limit, ContentWriteMapping &out) const;
+    /** Compare the current winner to the captured bytes and publish an exclusive new object.
+     * Successful commits revoke all snapshots and readers; failures preserve the current view.
+     * The caller serializes mutations and supplies complete protected roots.
+     */
+    ContentCopyResult commitMapping(const ContentStack &stack, const ContentCopyScope &scope,
+                                    const ContentStorageRoots &roots, std::string_view compatibility,
+                                    bool temporaryVanilla, const std::vector<ProtectedContentRoot> &sources,
+                                    const ContentWriteMapping &mapping, ContentCopyRecord &out);
+
     /** Explicit immutable recovery checkpoint, not automatic discovery.
      * Caller serializes changes and supplies a trusted local checkpoint ID on recovery.
      * Temporary vanilla sessions cannot be checkpointed or recovered.
@@ -131,7 +162,8 @@ private:
     ContentCopyResult publish(const ContentStack &stack, const ContentCopyScope &scope, const std::string &key,
                               const std::string &origin, const ContentWritablePaths &paths, bool temporaryVanilla,
                               const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
-                              uint64_t limit, ContentCopyRecord &out);
+                              uint64_t limit, ContentCopyRecord &out, const ContentCopyRecord *prior = nullptr,
+                              const std::vector<uint8_t> *original = nullptr);
     Error availableName(const ContentStack &stack, const std::string &key) const;
     bool hidden(std::string_view key) const;
     std::map<std::string, ContentOverlayEntry> visibleEntries(const ContentStack &stack) const;

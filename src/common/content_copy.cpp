@@ -281,7 +281,8 @@ ContentCopyResult ContentCopyIndex::publish(const ContentStack &stack, const Con
                                             const std::string &key, const std::string &origin,
                                             const ContentWritablePaths &paths, bool temporaryVanilla,
                                             const std::vector<ProtectedContentRoot> &sources,
-                                            std::span<const uint8_t> bytes, uint64_t limit, ContentCopyRecord &out) {
+                                            std::span<const uint8_t> bytes, uint64_t limit, ContentCopyRecord &out,
+                                            const ContentCopyRecord *prior, const std::vector<uint8_t> *original) {
     const auto refuse = [](Error error) { return ContentCopyResult{ContentCopyState::kRefused, std::move(error), {}}; };
     for (const auto &[existingName, existing] : _records)
         if (existing.published && existing.storageRoot != paths.redirected)
@@ -312,13 +313,16 @@ ContentCopyResult ContentCopyIndex::publish(const ContentStack &stack, const Con
                                           sources, limit, verified))
         return unpublished(std::move(e));
     if (!std::equal(verified.begin(), verified.end(), bytes.begin(), bytes.end()) || !matches(stack, scope) ||
-        stack.source(key) != origin)
+        stack.source(prior ? prior->originName : key) != origin)
         return unpublished(Error::fail("Writable copy verification failed"));
     auto view = std::make_shared<const int>(0);
-    ContentCopyRecord next{key, origin, id, true, paths.redirected, origin.empty() ? std::string{} : key};
-    _records.emplace(key, next);
-    if (!origin.empty())
-        _originalBytes.emplace(key, std::vector<uint8_t>(bytes.begin(), bytes.end()));
+    std::string originName = origin.empty() ? std::string{} : key;
+    if (prior)
+        originName = prior->originName;
+    ContentCopyRecord next{key, origin, id, true, paths.redirected, std::move(originName)};
+    _records.insert_or_assign(key, next);
+    if (!origin.empty() && !prior)
+        _originalBytes.emplace(key, original ? *original : std::vector<uint8_t>(bytes.begin(), bytes.end()));
     _viewGeneration = std::move(view);
     out = std::move(next);
     return {ContentCopyState::kPublished, Error::success(), {}};
@@ -499,6 +503,68 @@ Error ContentCopyIndex::openReader(const ContentStack &stack, const ContentCopyS
         return Error::fail("Writable overlay view changed");
     out = std::make_unique<OverlayReader>(std::move(reader), _generation, _viewGeneration);
     return Error::success();
+}
+
+Error ContentCopyIndex::mapWrite(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
+                                 const ContentStorageRoots &roots, std::string_view compatibility,
+                                 bool temporaryVanilla, const std::vector<ProtectedContentRoot> &sources,
+                                 uint64_t limit, ContentWriteMapping &out) const {
+    ContentOverlayEntry entry;
+    if (Error e = attributes(stack, scope, name, entry))
+        return e;
+    if (entry.entry.directory || isContentManifestName(entry.entry.name) || sources.empty() ||
+        (!entry.redirected && _records.count(entry.entry.name)))
+        return Error::fail("Invalid writable mapping source");
+    ContentWritablePaths paths;
+    if (Error e = contentWritablePaths(roots, scope.targetId, scope.profileId, compatibility, scope.sessionId,
+                                       temporaryVanilla, paths))
+        return e;
+    if (Error e = validateContentWritablePaths(paths, temporaryVanilla, sources))
+        return e;
+    for (const auto &[key, record] : _records)
+        if (record.published && record.storageRoot != paths.redirected)
+            return Error::fail("Writable mapping storage root changed");
+    ContentWriteMapping next;
+    if (Error e = read(stack, scope, name, roots, compatibility, temporaryVanilla, sources, limit, next._expected))
+        return e;
+    next._edited = next._expected;
+    next._view = _viewGeneration;
+    next._name = entry.entry.name;
+    next._root = paths.redirected;
+    next._limit = limit;
+    out = std::move(next);
+    return Error::success();
+}
+
+ContentCopyResult ContentCopyIndex::commitMapping(const ContentStack &stack, const ContentCopyScope &scope,
+                                                  const ContentStorageRoots &roots, std::string_view compatibility,
+                                                  bool temporaryVanilla,
+                                                  const std::vector<ProtectedContentRoot> &sources,
+                                                  const ContentWriteMapping &mapping, ContentCopyRecord &out) {
+    const auto refuse = [](Error error) { return ContentCopyResult{ContentCopyState::kRefused, std::move(error), {}}; };
+    if (!matches(stack, scope) || mapping._view.lock() != _viewGeneration || sources.empty())
+        return refuse(Error::fail("Stale writable mapping"));
+    ContentWritablePaths paths;
+    if (Error e = contentWritablePaths(roots, scope.targetId, scope.profileId, compatibility, scope.sessionId,
+                                       temporaryVanilla, paths))
+        return refuse(std::move(e));
+    if (paths.redirected != mapping._root)
+        return refuse(Error::fail("Writable mapping storage binding changed"));
+    ContentOverlayEntry entry;
+    if (Error e = attributes(stack, scope, mapping._name, entry))
+        return refuse(std::move(e));
+    const auto it = _records.find(mapping._name);
+    if (it != _records.end() && !it->second.published)
+        return refuse(Error::fail("Writable mapping source is metadata only"));
+    std::vector<uint8_t> current;
+    if (Error e =
+            read(stack, scope, mapping._name, roots, compatibility, temporaryVanilla, sources, mapping._limit, current))
+        return refuse(std::move(e));
+    if (current != mapping._expected)
+        return refuse(Error::fail("Writable mapping source bytes changed"));
+    // A fresh object avoids replacing a file still held open by a reader on Windows.
+    return publish(stack, scope, mapping._name, entry.entry.source, paths, temporaryVanilla, sources, mapping._edited,
+                   mapping._limit, out, it == _records.end() ? nullptr : &it->second, &mapping._expected);
 }
 
 Error ContentCopyIndex::recoveryEvidence(const ContentStack &stack, const ContentCopyScope &scope,
