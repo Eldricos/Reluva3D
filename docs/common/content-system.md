@@ -2783,6 +2783,35 @@ empty, abc and million-byte SHA-256 vectors, chunk-size independence,
 budget refusal, context and changed-input invalidation. Full CI and
 further R6.1 identity tests remain open. No engine adapter is enabled.
 
+R6.1 extended coverage: ordered layers, whiteouts, disabled content,
+cumulative budgets, hidden lower inputs and independent member identities
+are covered by additional regression cases. Member identities bind purpose,
+layer ID and kind, normalized name and bounded bytes in a separate domain.
+Explicit layer selection is observational, not an authorization grant.
+Ten SHA-256 padding and block boundary reference digests were independently
+checked against Python hashlib. C++ execution and cross-platform acceptance
+remain pending (CI run 48218752798, commit 617dd978).
+
+R6.2 implementation sequence (pending R6.1 verification):
+
+1. Define a versioned, length-framed dependency descriptor and cache key
+   binding target, release, adapter and transformation versions, options,
+   output role and exact ordered input identities. Reject incomplete
+   descriptors; preserve existing native checksums.
+2. Resolve dependencies against the active content stack. Refuse missing
+   or disabled origins, and distinguish visible winners from explicitly
+   authorized lower-layer inputs. Use bounded reads and fail closed.
+3. Integrate keys with existing writable cache paths and publication
+   primitives. Verify output bytes and dependency evidence before
+   publication; failed generation must preserve any existing valid entry.
+4. Validate cache hits against current dependencies and output integrity.
+   Do not expose stale or disabled-origin artifacts. Document serialization
+   requirements and distinguish atomic visibility from crash durability.
+5. Add synthetic regression coverage for deterministic keys, dependency
+   changes, unrelated inputs, order, options, version changes, tampered
+   output, publication failures and disabled origins. Record CI evidence
+   before accepting R6.2.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
@@ -2856,9 +2885,3 @@ Full game compatibility and patch dependencies remain to be checked.
 
 Planned for all game engines. No engine adapter is enabled by Phase 1.
 
-R6.1 member identity checkpoint: `ContentStack::memberIntegrity` binds a
-purpose, indexed layer ID and kind, normalized member name and bounded
-resource bytes in a separate SHA-256 domain. Explicit layer selection can
-inspect hidden inputs without changing the visible winner. It is not an
-authorization grant or stable filesystem snapshot. Regression coverage is
-added; compilation and CI acceptance remain pending.
