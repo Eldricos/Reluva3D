@@ -40,6 +40,7 @@ constexpr uint32_t kFacings = 0x5c;
 constexpr uint32_t kFirstMount = 52;
 constexpr uint32_t kMounts = 25;
 constexpr int kPhoton = 0;
+constexpr int kHellbore = 9;
 
 } // namespace
 
@@ -123,9 +124,16 @@ Battle::Object Battle::object(int id) const {
                     o.weapons.push_back(static_cast<int>(_cpu.read32(mount + 0xc)));
                     // A tube fires once what it holds (+0x3c) reaches what the
                     // shot takes (+0x38): 4, or 8 overloaded (0x4cf64d, 0x4cf776).
+                    // A hellbore by the same test (0x4cd0d4).
                     const float needs = readFloat(mount + 0x38);
-                    if (o.weapons.back() == kPhoton && needs > 0 && readFloat(mount + 0x3c) >= needs)
+                    const bool armed = needs > 0 && readFloat(mount + 0x3c) >= needs;
+                    if (armed && o.weapons.back() == kPhoton)
                         ++o.photonsArmed;
+                    if (o.weapons.back() == kHellbore) {
+                        ++o.hellbores;
+                        if (armed)
+                            ++o.hellboresArmed;
+                    }
                 }
         }
     }
@@ -157,6 +165,8 @@ float Battle::weaponRange(int weapon) {
     switch (weapon) {
     case 0: // Phot
         return 31.0f;
+    case 9: // HB, its brackets 0x7c5564 (set at 0x4ccbb2)
+        return 41.0f;
     case 33: // Ph1
         return 76.0f;
     case 34: // Ph2

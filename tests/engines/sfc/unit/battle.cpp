@@ -212,6 +212,46 @@ void testPhotonArmed() {
     CHECK(pressed(fly(armed, 20), 'z'));
 }
 
+// Armed hellbores hold the phasers' fire until the enemy is within 9,
+// where their hits are heaviest; charging, they hold nothing.
+void testHellboreHeld() {
+    CHECK(sfc::Battle::weaponRange(9) == 41.0f);
+    const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
+    const auto at = [&](float x, bool armed) {
+        Fixture f;
+        f.arm(whole, {9, 33}, armed);
+        CHECK(sfc::Battle(f.cpu).object(1024).hellboresArmed == (armed ? 1 : 0));
+        const uint32_t enemy = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+        writeFloat(f.cpu, enemy + 0x34, x);
+        writeFloat(f.cpu, enemy + 0x38, 0.0f);
+        sfc::Pilot pilot(f.cpu);
+        return pressed(fly(pilot, 20), 'z');
+    };
+    CHECK(!at(300.0f, true));
+    CHECK(at(50.0f, true));
+    CHECK(at(300.0f, false));
+}
+
+// A ship whose hellbores are charging keeps to a quarter of its speed;
+// armed, it goes as fast as it can.
+void testHellboreArming() {
+    const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
+    const auto keys = [&](bool armed) {
+        Fixture f;
+        f.arm(whole, {9}, armed);
+        CHECK(sfc::Battle(f.cpu).object(1024).hellbores == 1);
+        const uint32_t enemy = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+        writeFloat(f.cpu, enemy + 0x34, 400.0f);
+        writeFloat(f.cpu, enemy + 0x38, 0.0f);
+        sfc::Pilot pilot(f.cpu);
+        return fly(pilot, 20);
+    };
+    const auto charging = keys(false);
+    CHECK(pressed(charging, 'a') && !pressed(charging, 's'));
+    const auto armed = keys(true);
+    CHECK(pressed(armed, 's') && !pressed(armed, 'a'));
+}
+
 // An enemy close astern: the aft shield reinforced, the speed lowered to
 // turn tighter, and no photon fired, its tubes bearing forward.
 void testAstern() {
@@ -586,6 +626,8 @@ static const reluva::test::Suite
                                   {"weaker shield", [](const std::filesystem::path &) { testWeakerShield(); }},
                                   {"reach", [](const std::filesystem::path &) { testReach(); }},
                                   {"photon armed", [](const std::filesystem::path &) { testPhotonArmed(); }},
+                                  {"hellbore held", [](const std::filesystem::path &) { testHellboreHeld(); }},
+                                  {"hellbore arming", [](const std::filesystem::path &) { testHellboreArming(); }},
                                   {"astern", [](const std::filesystem::path &) { testAstern(); }},
                                   {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                                   {"capture", [](const std::filesystem::path &) { testCapture(); }},

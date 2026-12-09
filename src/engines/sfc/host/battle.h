@@ -66,6 +66,9 @@ public:
         std::vector<int> weapons;
         /** Its photon tubes holding the energy their next shot takes. */
         int photonsArmed = 0;
+        /** Its hellbore mounts, and those holding the energy their next shot takes. */
+        int hellbores = 0;
+        int hellboresArmed = 0;
         /**
          * How its team stands to the player's, as the game reckons it
          * (0x424fbf): 1 the player's own, 2 allied, 5 neutral (a peace

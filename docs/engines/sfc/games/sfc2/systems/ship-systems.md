@@ -285,6 +285,11 @@ own test (0x4cf31f), on the distance to its target and the way it's
 fired (+0x100): as they come, within 310 (50 for a tube whose +0xfc is
 12); overloaded (1), within 90; proximity (3), from 90 to 560.
 
+A hellbore is armed by the photon tube's test: what it holds (+0x3c)
+reaching what its shot takes (+0x38), 6 seen in a Dragoon's
+(`tHellbore` slot 126, 0x4cd0d4, which its readiness test at 0x4ccbd7
+asks where the tube's compares the two itself) *(from the code)*.
+
 The hellbore's table is given it by its class's own code (`tHellbore`'s
 vtable at 0x72b81c, slot 140: 0x4ccbb2, the 7 edges handed to 0x4c5b65)
 *(from the code)*. Its damage by bracket is slot 110 (0x4ccb47): 20,

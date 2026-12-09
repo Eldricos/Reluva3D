@@ -115,6 +115,14 @@ frame left the speed at 1):
   (76 for Ph-1), wherever it bears, since the game fires only the
   mounts whose arcs hold it. Weapons whose reach isn't known are fired
   at any range.
+- Hellbores ([ship-systems.md](ship-systems.md#the-weapons-reach)):
+  while any is short of its charge the ship keeps to a quarter of its
+  speed, and while any is armed it doesn't fire at all beyond range 9,
+  since Z fires every armed weapon and a hellbore's hits there are its
+  heaviest (13 to 20 against 4 to 10 farther out). At full speed a
+  Dragoon's hellbores never armed: the charge rose to 2.5 of the 6 a
+  shot takes, then drained *(seen, not traced: power taken by the
+  engines, inferred)*.
 - Told to escort a ship (`-escort`), it keeps 4 from it instead,
   targeting it by T and following it, its speed that ship's and 2 more
   for each unit of range beyond. Once it or that ship has been hurt, it
@@ -282,6 +290,7 @@ What it did, played, as it was changed:
 | The same, not stopping to fight, the tow turned by ROTATE | Not tried | Won, "Victory" at 6:57 (225 prestige, no losses): held at frame 21,400, turned east by 23,800 and out of the east side by 27,000, the cruisers left behind; 123 damage taken, all on the shields. The fleet's run, played again the same way, won as before |
 | The same, ROTATE held right or left from frame 20,400 | Not tried | The two went round in circles about 150 across, right or left as held, the beam holding |
 | The same, the helm put to maneuvering to steer by clicks | Not tried | The beam let go at once, engaged before the change or after, the beam's strength full or at 60%; with nothing targeted (DeSelect) it let go too |
+| A skirmish, a Hydran Dragoon (4 hellbores) against a Mirak Z-DF+ at COMMODORE, its one fighter launched | Lost, left still and firing every 90 frames ("Defeat" at 3:00) | At full speed, the hellbores never armed: lost twice. Holding the hellbores to range 9 changed no press in that fight. Kept to a half of its speed while they charged: lost; a third: lost, the Mirak's health at 0.46; two fifths: the battle ended with the Dragoon at 0.56, not seen to the debriefing; a quarter: won at 3:44, every hellbore shot from range 5 in ("You are the winner!", 184 damage done, 214 taken) |
 
 Towing, the clicks went wrong in two ways besides: with a target held
 the camera looks along the ship's line to it, and the freighter beside

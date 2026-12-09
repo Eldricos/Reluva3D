@@ -117,6 +117,16 @@ constexpr float kLeastVolley = 0.4f;
 constexpr uint64_t kChargeStalled = 120;
 // Phasers fired eagerly need this much: a hit of any size counts.
 constexpr float kEagerVolley = 0.05f;
+// Z fires every armed weapon, so armed hellbores hold it until the
+// target is within kHellboreClose: a hit does 13 to 20 there, 4 to 10
+// from 9 to 41 (0x7c554c).
+constexpr float kHellboreClose = 9.0f;
+// While a hellbore is short of its charge the ship goes no faster than
+// kArmingSpeed of its most. At full speed a Dragoon's rose to 2.5 of the
+// 6 a shot takes, then drained, and it lost to a Mirak cruiser; capped at
+// a quarter it won, its hellbores fired from range 5 in. Capped at a third
+// and at a half it lost.
+constexpr float kArmingSpeed = 0.25f;
 // How long after the ship it fired on dies the orbit fires on the body:
 // Orion Moon's base is open for half a script time unit after a ship it
 // launched dies (0x10001b67, the timer 0xfa0); a unit was some 800 to 1,000
@@ -295,7 +305,10 @@ void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Obj
     const bool full = (eager && charge >= kEagerVolley) || charge >= kVolley ||
                       (charge >= kLeastVolley && frame >= _peakSince + kChargeStalled);
     const bool phasers = (r.unknown || range <= r.phasers) && full;
-    if (frame >= _nextFire && (photons || phasers)) {
+    const bool hellbores = player.hellboresArmed > 0;
+    if (hellbores && range > kHellboreClose)
+        return;
+    if (frame >= _nextFire && (photons || phasers || hellbores)) {
         _nextFire = frame + kFireSettle;
         out.push_back(press(kFire));
         if (phasers)
@@ -698,8 +711,8 @@ std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &pl
         _nextFollow = frame + kFollowSettle;
         out.push_back(press(body ? kOrbit : kFollow));
     }
-    const float wanted =
-        range < kCloseIn && std::fabs(bearing) > kTurnArc ? kTurnSpeed * player.maxSpeed : player.maxSpeed;
+    const float most = player.hellboresArmed < player.hellbores ? kArmingSpeed * player.maxSpeed : player.maxSpeed;
+    const float wanted = range < kCloseIn && std::fabs(bearing) > kTurnArc ? kTurnSpeed * most : most;
     if (std::fabs(player.speed - wanted) > 0.5f && frame >= _nextSpeed) {
         _nextSpeed = frame + kSpeedSettle;
         out.push_back(press(player.speed < wanted ? kFaster : kSlower));

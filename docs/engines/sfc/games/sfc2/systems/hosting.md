@@ -1737,13 +1737,15 @@ them: the line fell to "0-20 (19)" and yellow bursts spread over the
 Mirak's shield, the line back at 0-40 some 240 frames later. Their reach
 is 41 ([ship-systems.md](ship-systems.md#the-weapons-reach)).
 
-The DG lost each time. Left still, firing Z every 90 frames, it was
-destroyed at 3:00 ("Defeat", 63 damage scored, 262 taken). Flown by the
-pilot it lost twice, the Mirak hardly hurt: the pilot presses Z when
-its phasers are charged and the target is within their reach (51.5 for
-phaser-2s), which fires the hellbores too as soon as they're armed, out
-where they do 4 to 8 a shot *(inferred)*; at range 1.1 their line
-still read 0-0, the icons filling again.
+Left still, firing Z every 90 frames, the DG was destroyed at 3:00
+("Defeat", 63 damage scored, 262 taken). Flown by the pilot at full
+speed it lost twice, the Mirak hardly hurt: its hellbores never armed,
+their charge rising to 2.5 of the 6 a shot takes and draining again.
+Once the pilot kept to a quarter of the ship's speed while they charged
+and held them to range 9, the DG won at 3:44, its hellbores fired from
+range 5 in: "You are the winner!", 184 damage scored (101 internal),
+214 taken, the losses 9 (its fighter) against 80
+([battle.md](battle.md#the-pilot)).
 
 It draws its own pointer, from `Assets/mouse/cursors.txt` and the `.cur`
 files it names, over its frame each time it shows one: it keeps what's
