@@ -619,7 +619,7 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(!incomplete.canApplyBindings(adapterBefore, replacement));
     const auto aliasFolder = folder / "candidate-alias";
     std::filesystem::create_directories(aliasFolder);
-    std::ofstream(aliasFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=300\nAliases[0]=\n";
+    std::ofstream(aliasFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=300\nA=\nAliases[0]=\n";
     Vm aliasVm(set);
     aliasVm.setConfigFolder(aliasFolder);
     CandidateNativeBindingAdapter aliasAdapter(aliasVm, adapterActions, {}, true);
@@ -630,8 +630,43 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(aliasAdapter.readBindings().empty());
     CHECK(!aliasAdapter.storageUnchanged());
     CHECK(!aliasAdapter.canApplyBindings(adapterBefore, replacement));
-    CandidateNativeBindingAdapter opaqueAlias(aliasVm, adapterActions, {}, true);
-    CHECK(opaqueAlias.readBindings().empty());
+    CandidateNativeBindingAdapter observedAlias(aliasVm, adapterActions, {}, true);
+    CHECK(observedAlias.readBindings() == adapterBefore);
+    CHECK(observedAlias.canApplyBindings(adapterBefore, replacement));
+    CandidateNativeBindingAdapter matchingAlias(aliasVm, adapterActions, {{"move", "Jump"}}, true);
+    CHECK(matchingAlias.readBindings() == adapterBefore);
+    aliasVm.setConfig("Engine.Input", "W", "Move");
+    CHECK(observedAlias.readBindings().empty()); // Alias references remain opaque.
+    aliasVm.setConfig("Engine.Input", "W", "axis abasey speed=300");
+    aliasVm.setConfig("Engine.Input", "Aliases[63]", "(Command=\"Other\",Alias=MOVE)");
+    CandidateNativeBindingAdapter duplicateAlias(aliasVm, adapterActions, {}, true);
+    CHECK(duplicateAlias.readBindings().empty());
+    aliasVm.setConfig("Engine.Input", "Aliases[63]", "");
+    for (const char *malformed : {"(Command=\"Jump\",Alias=Move,Extra=1)", "(Command=\"Alias=Other\",Alias=Move)",
+                                  "(Command=\"Jump\",Alias=Move) trailing", "(Command=\"Jump\",Alias=Move Name)",
+                                  "(Command=\"Jump,Alias=Move)", "(Alias=Move,Command=\"Jump\")"}) {
+        aliasVm.setConfig("Engine.Input", "Aliases[0]", malformed);
+        CandidateNativeBindingAdapter opaqueAlias(aliasVm, adapterActions, {}, true);
+        CHECK(opaqueAlias.readBindings().empty());
+    }
+    const auto aliasWriteFolder = folder / "candidate-alias-write";
+    std::filesystem::create_directories(aliasWriteFolder);
+    const std::string aliasDefinition = "(Command=\"Button bRun | Jump\",Alias=Move)";
+    std::ofstream(aliasWriteFolder / "User.ini")
+        << "[Engine.Input]\nW=axis abasey speed=300\nA=\nAliases[63]=" << aliasDefinition << '\n';
+    Vm aliasWriteVm(set);
+    aliasWriteVm.setConfigFolder(aliasWriteFolder);
+    CandidateNativeBindingAdapter aliasWrite(aliasWriteVm, adapterActions, {}, true);
+    CHECK(aliasWrite.readBindings() == adapterBefore);
+    CHECK(aliasWrite.applyBindings(adapterBefore, replacement));
+    aliasWrite.finishTransaction();
+    CHECK(aliasWrite.storageUnchanged());
+    Vm aliasReopened(set);
+    aliasReopened.setConfigFolder(aliasWriteFolder);
+    const auto *savedAlias = aliasReopened.configSetting("Engine.Input", "Aliases[63]");
+    CHECK(savedAlias && *savedAlias == aliasDefinition);
+    CandidateNativeBindingAdapter aliasReopenedAdapter(aliasReopened, adapterActions, {}, true);
+    CHECK(aliasReopenedAdapter.readBindings() == replacement);
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));

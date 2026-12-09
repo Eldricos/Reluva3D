@@ -909,3 +909,23 @@ its input inventory variable without changing assertions. Apply clang-format
 verification passed locally. Linux console configuration succeeded; full
 build and test verification remains pending. No production activation or
 functional change. Resume candidate alias work only after a green checkpoint.
+
+C47 CI 48199245890 passed 19 jobs, zero failures, with macOS and commit
+policy skipped. The recovery checkpoint is verified.
+
+### Batch C48: strict observed alias inventory
+
+Derive an expansion table from effective canonical alias entries rather
+than accepting an unverified caller table. Accept only the command-first
+form already recognized by LevelPlay::refreshInputAliases; preserve raw
+entry values and provenance. Reject duplicate names ignoring case,
+ambiguous fields, unsupported escapes and malformed definitions. Alias
+references in physical bindings remain opaque, even when the expansion
+looks representable. No runtime parser or production capability changes.
+Synthetic fixtures cover accepted definitions, mismatched supplied maps,
+stale definitions, duplicates, malformed fields, and persisted alias
+preservation through a physical key reassignment and restart.
+Linux reluva-tests rebuilt; all 117 non-gamedata tests passed. The 89
+gamedata tests were not run because their tool and retail data were not
+available in this build. Formatting, comments, headers and docs checks
+passed; full CI pending. Retail alias coverage remains unverified.

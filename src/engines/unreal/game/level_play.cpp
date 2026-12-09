@@ -257,6 +257,44 @@ std::map<std::string, Vm::InputEntry> candidateAliasEntries(const std::map<std::
             result.emplace(key, entry);
     return result;
 }
+// Accept only the documented command-first form that refreshInputAliases
+// reads identically. Preserve original entries separately for provenance.
+bool parseCandidateAliases(const std::map<std::string, Vm::InputEntry> &entries,
+                           std::map<std::string, std::string> &out) {
+    std::map<std::string, std::string> parsed;
+    const std::string prefix = "(Command=\"";
+    const std::string separator = "\",Alias=";
+    for (const auto &[key, entry] : entries) {
+        if (!candidateAliasKey(key))
+            return false;
+        const auto &value = entry.value;
+        if (value.empty())
+            continue;
+        if (!value.starts_with(prefix) || value.back() != ')')
+            return false;
+        const auto end = value.find('"', prefix.size());
+        if (end == std::string::npos || value.compare(end, separator.size(), separator) != 0)
+            return false;
+        const auto command = value.substr(prefix.size(), end - prefix.size());
+        const auto aliasStart = end + separator.size();
+        if (aliasStart >= value.size() - 1 || command.empty() || command.find("Alias=") != std::string::npos)
+            return false;
+        for (unsigned char ch : command)
+            if (ch < 32 || ch > 126 || ch == '\\')
+                return false;
+        const auto name = value.substr(aliasStart, value.size() - aliasStart - 1);
+        for (size_t i = 0; i < name.size(); ++i) {
+            const char ch = name[i];
+            if (!(ch >= 'a' && ch <= 'z') && !(ch >= 'A' && ch <= 'Z') && ch != '_' &&
+                !(i > 0 && ch >= '0' && ch <= '9'))
+                return false;
+        }
+        if (!parsed.emplace(fs::toLower(name), command).second)
+            return false;
+    }
+    out = std::move(parsed);
+    return true;
+}
 } // namespace
 
 CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
@@ -319,14 +357,12 @@ CandidateBindingPreflight::CandidateBindingPreflight(Vm &vm, std::set<std::strin
     if (!_complete || !_vm.effectiveInputSettings(entries))
         return;
     _aliasEntries = candidateAliasEntries(entries);
-    // Alias parsing is not yet proven lossless. Reject nonempty definitions
-    // rather than trusting a caller-supplied expansion table.
-    _aliasesObserved = _aliases.empty();
-    for (const auto &[key, entry] : _aliasEntries)
-        if (!candidateAliasKey(key) || !entry.value.empty())
-            _aliasesObserved = false;
-    if (!_aliasesObserved)
+    std::map<std::string, std::string> observed;
+    // A supplied table is not evidence of the effective native definitions.
+    if (!parseCandidateAliases(_aliasEntries, observed) || (!_aliases.empty() && _aliases != observed))
         return;
+    _aliases = std::move(observed);
+    _aliasesObserved = true;
     const auto inventory = classifyInputInventory(entries, _aliases);
     for (const auto &[action, keys] : inventory.actions) {
         if (keys.empty() || !_actions.count(action))
