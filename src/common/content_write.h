@@ -105,4 +105,34 @@ Error readDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &
                        const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
                        std::string_view expectedDigest, std::vector<uint8_t> &out);
 
+/** Canonical persistent receipt, not an authenticity or authorization proof. */
+struct ContentCacheReceipt {
+    std::string key;
+    std::string digest;
+    uint64_t size = 0;
+};
+
+/** Encode/decode strict versioned evidence. Failure preserves output. */
+Error encodeContentCacheReceipt(const ContentCacheReceipt &receipt, std::vector<uint8_t> &out);
+Error decodeContentCacheReceipt(std::span<const uint8_t> bytes, ContentCacheReceipt &out);
+
+/** Publish a receipt only after verifying the artifact against trusted evidence.
+ * Existing receipts are never overwritten. Missing receipts can be recovered
+ * by repeating verification with independently trusted evidence.
+ */
+ContentReplaceResult publishCacheReceipt(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                                         const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                                         const ContentCacheReceipt &trusted);
+
+/** Require the stored receipt to match independent trusted evidence and verify
+ * current dependencies and artifact bytes. Failure preserves out.
+ */
+Error readReceiptedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                         const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                         const ContentCacheReceipt &trusted, std::vector<uint8_t> &out);
+
 } // namespace reluva

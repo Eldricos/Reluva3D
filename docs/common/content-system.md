@@ -2829,6 +2829,15 @@ of the cache file; persistent trusted receipt management is not yet
 implemented. Each dependency verification pass has its own input budget.
 Regression coverage is added; execution and CI acceptance remain pending.
 
+R6.2 persistent receipt checkpoint: canonical RMS-cache-1 receipts bind
+the cache key, output SHA-256 and little-endian 64-bit output length.
+Receipts are published separately and exclusively after artifact verification.
+An artifact without a receipt is refused by the receipted read API; recovery
+requires independent trusted evidence and repeats verification. Receipts
+are not self-authenticating, and the caller remains responsible for retaining
+trusted evidence across sessions. No automatic recovery or multi-file
+crash-durable transaction is claimed. Regression execution is pending.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

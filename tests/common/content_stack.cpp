@@ -77,6 +77,37 @@ void testCachePublication(const std::filesystem::path &dir) {
     CHECK(key == "unchanged");
     CHECK(publish(digest).state == ContentReplaceState::kReplaced);
     const auto published = key;
+    const ContentCacheReceipt receipt{key, digest, 3};
+    std::vector<uint8_t> encoded;
+    CHECK(!encodeContentCacheReceipt(receipt, encoded));
+    ContentCacheReceipt decoded;
+    CHECK(!decodeContentCacheReceipt(encoded, decoded));
+    CHECK(decoded.key == key && decoded.digest == digest && decoded.size == 3);
+    auto malformed = encoded;
+    malformed.push_back(0);
+    CHECK(decodeContentCacheReceipt(malformed, decoded));
+    CHECK(decoded.key == key);
+    std::vector<uint8_t> verified{42};
+    const auto readReceipt = [&](const ContentCacheReceipt &trusted) {
+        return readReceiptedCache(stack, descriptor, inputs, {3, 3}, paths, false, sources, 3, trusted, verified);
+    };
+    CHECK(readReceipt(receipt));
+    CHECK(verified == std::vector<uint8_t>{42});
+    CHECK(publishCacheReceipt(stack, descriptor, inputs, {3, 3}, paths, false, sources, 3,
+                              receipt).state == ContentReplaceState::kReplaced);
+    CHECK(!readReceipt(receipt));
+    CHECK(verified == bytes);
+    auto wrongReceipt = receipt;
+    wrongReceipt.digest = std::string(64, '0');
+    CHECK(readReceipt(wrongReceipt));
+    CHECK(verified == bytes);
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "receipt-" + key,
+                             sources, encoded, malformed, malformed.size()).state == ContentReplaceState::kReplaced);
+    CHECK(readReceipt(receipt));
+    CHECK(verified == bytes);
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "receipt-" + key,
+                             sources, malformed, encoded, malformed.size()).state == ContentReplaceState::kReplaced);
+    CHECK(!readReceipt(receipt));
     CHECK(published.size() == 64);
     CHECK(publish(digest).state != ContentReplaceState::kReplaced);
     CHECK(key == published);

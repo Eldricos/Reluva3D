@@ -565,4 +565,98 @@ Error readDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &
     return Error::success();
 }
 
+namespace {
+constexpr std::string_view kCacheReceiptMagic = "RMS-cache-1";
+constexpr size_t kCacheReceiptSize = kCacheReceiptMagic.size() + 128 + 8;
+
+bool cacheDigestValid(std::string_view value) {
+    return value.size() == 64 && value.find_first_not_of("0123456789abcdef") == std::string_view::npos;
+}
+} // namespace
+
+Error encodeContentCacheReceipt(const ContentCacheReceipt &receipt, std::vector<uint8_t> &out) {
+    if (!cacheDigestValid(receipt.key) || !cacheDigestValid(receipt.digest))
+        return Error::fail("Invalid cache receipt identity");
+    std::vector<uint8_t> next;
+    next.reserve(kCacheReceiptSize);
+    next.insert(next.end(), kCacheReceiptMagic.begin(), kCacheReceiptMagic.end());
+    next.insert(next.end(), receipt.key.begin(), receipt.key.end());
+    next.insert(next.end(), receipt.digest.begin(), receipt.digest.end());
+    for (unsigned i = 0; i < 8; ++i)
+        next.push_back(static_cast<uint8_t>(receipt.size >> (8 * i)));
+    out = std::move(next);
+    return Error::success();
+}
+
+Error decodeContentCacheReceipt(std::span<const uint8_t> bytes, ContentCacheReceipt &out) {
+    if (bytes.size() != kCacheReceiptSize ||
+        !std::equal(kCacheReceiptMagic.begin(), kCacheReceiptMagic.end(), bytes.begin()))
+        return Error::fail("Invalid cache receipt format");
+    const auto *data = reinterpret_cast<const char *>(bytes.data()) + kCacheReceiptMagic.size();
+    ContentCacheReceipt next{std::string(data, 64), std::string(data + 64, 64), 0};
+    if (!cacheDigestValid(next.key) || !cacheDigestValid(next.digest))
+        return Error::fail("Invalid cache receipt identity");
+    for (unsigned i = 0; i < 8; ++i)
+        next.size |= static_cast<uint64_t>(bytes[kCacheReceiptMagic.size() + 128 + i]) << (8 * i);
+    out = std::move(next);
+    return Error::success();
+}
+
+ContentReplaceResult publishCacheReceipt(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                                         const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                                         const ContentCacheReceipt &trusted) {
+    const auto refuse = [](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kRefused, std::move(error), {}};
+    };
+    std::vector<uint8_t> receipt;
+    if (Error e = encodeContentCacheReceipt(trusted, receipt))
+        return refuse(std::move(e));
+    std::string key;
+    if (Error e = contentCacheKey(descriptor, key))
+        return refuse(std::move(e));
+    if (key != trusted.key || trusted.size > outputLimit)
+        return refuse(Error::fail("Cache receipt scope or size mismatch"));
+    const auto invalid = [&]() {
+        std::vector<uint8_t> bytes;
+        return static_cast<bool>(readDerivedCache(stack, descriptor, inputs, inputBudget, paths, temporaryVanilla,
+                                                  sources, trusted.size, trusted.digest, bytes)) ||
+               bytes.size() != trusted.size;
+    };
+    if (invalid())
+        return refuse(Error::fail("Cannot verify cache artifact for receipt"));
+    return publishNewContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache, "receipt-" + key,
+                                 sources, receipt, kCacheReceiptSize, invalid);
+}
+
+Error readReceiptedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                         const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                         const ContentCacheReceipt &trusted, std::vector<uint8_t> &out) {
+    std::vector<uint8_t> expected;
+    if (Error e = encodeContentCacheReceipt(trusted, expected))
+        return e;
+    std::string key;
+    if (Error e = contentCacheKey(descriptor, key))
+        return e;
+    if (sources.empty() || key != trusted.key || trusted.size > outputLimit)
+        return Error::fail("Cache receipt scope or size mismatch");
+    std::vector<uint8_t> stored;
+    if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache,
+                                          "receipt-" + key, sources, kCacheReceiptSize, stored))
+        return e;
+    if (stored != expected)
+        return Error::fail("Cache receipt differs from trusted evidence");
+    std::vector<uint8_t> bytes;
+    if (Error e = readDerivedCache(stack, descriptor, inputs, inputBudget, paths, temporaryVanilla,
+                                   sources, trusted.size, trusted.digest, bytes))
+        return e;
+    if (bytes.size() != trusted.size)
+        return Error::fail("Cache receipt output size mismatch");
+    out = std::move(bytes);
+    return Error::success();
+}
+
 } // namespace reluva
