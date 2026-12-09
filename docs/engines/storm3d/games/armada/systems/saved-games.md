@@ -185,8 +185,9 @@ fields, and there was no saved game of the program's to check one on.
   a save every 12.6 seconds; Reluva from the same saves. From each
   save the fights matched: from 99.1 seconds the same Son'a left at
   153 seconds. The hidden six of the second half didn't: in the
-  program they roamed their paths at full shields for three minutes,
-  more than 110 from every Metreon gas cloud's middle, where Reluva's
+  program they roamed their paths for three minutes mostly clear of
+  the Metreon gas, at worst grazing it (82 from a cloud's middle at
+  382 seconds; none below 103 of 120 shields), where Reluva's
   path planner sent them through the gas, which burnt them (25 a
   second) to nothing by 545 seconds. The planner now takes a dear part
   only as dear, as the program's search does

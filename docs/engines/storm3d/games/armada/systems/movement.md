@@ -305,8 +305,9 @@ A destination in an impassable part fails the search at once
 (0x40a30c), and the ship stops. A start or a destination in a dear part
 is only a dear cell: out of it, or into it, by the cheapest way
 *(from the code)*. Federation 2 shows it: the hidden Son'a, sent along
-paths whose points lie in the Metreon gas's margin, keep more than 110
-from every cloud's middle in the program's saves, as Reluva's now do
+paths whose points lie in the Metreon gas's margin, keep mostly
+clear of the gas in the program's saves, at worst grazing its edge
+(82 from a cloud's middle, a few shields lost), as Reluva's now do
 from the same save; with no way into a dear part from outside, and a
 ship in one let only through such parts, Reluva's flew through the gas
 and died in it *(confirmed)*.
