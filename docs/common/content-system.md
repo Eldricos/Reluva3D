@@ -2838,6 +2838,16 @@ are not self-authenticating, and the caller remains responsible for retaining
 trusted evidence across sessions. No automatic recovery or multi-file
 crash-durable transaction is claimed. Regression execution is pending.
 
+R6.2 consolidated verification checkpoint: the regression matrix now
+includes fresh-stack reuse of persistent receipts, unrelated input changes,
+cumulative dependency budget refusal, transformation option and version
+changes, visible-origin override, incorrect receipt length, malformed
+receipts, tampered artifacts and interrupted publication. These are added
+test cases, not executed acceptance evidence. R6.1 and R6.2 remain open
+pending compilation, platform CI and review. Independent trusted evidence
+retention and explicit lower-layer authorization remain caller/adapter
+responsibilities; no implicit authorization is granted by cache receipts.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

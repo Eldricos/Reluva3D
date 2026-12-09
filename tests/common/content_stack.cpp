@@ -55,6 +55,7 @@ void testCachePublication(const std::filesystem::path &dir) {
     std::filesystem::create_directories(base);
     std::filesystem::create_directories(data);
     std::ofstream(base / "asset", std::ios::binary) << "abc";
+    std::ofstream(base / "unrelated", std::ios::binary) << "old";
     auto archive = std::make_unique<DirectoryArchive>();
     CHECK(!archive->open(base));
     ContentStack stack;
@@ -108,6 +109,31 @@ void testCachePublication(const std::filesystem::path &dir) {
     CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "receipt-" + key,
                              sources, malformed, encoded, malformed.size()).state == ContentReplaceState::kReplaced);
     CHECK(!readReceipt(receipt));
+    // A fresh stack must independently resolve the same persistent evidence.
+    ContentStack reopened;
+    auto reopenedArchive = std::make_unique<DirectoryArchive>();
+    CHECK(!reopenedArchive->open(base));
+    CHECK(!reopened.add({"base", ContentKind::kBase, std::move(reopenedArchive), {}}));
+    CHECK(!readReceiptedCache(reopened, descriptor, inputs, {1, 3}, paths, false, sources, 3, receipt, verified));
+    CHECK(verified == bytes);
+    std::ofstream(base / "unrelated", std::ios::binary) << "new";
+    CHECK(!readReceiptedCache(reopened, descriptor, inputs, {3, 3}, paths, false, sources, 3, receipt, verified));
+    CHECK(verified == bytes);
+    CHECK(readReceiptedCache(reopened, descriptor, inputs, {3, 2}, paths, false, sources, 3, receipt, verified));
+    CHECK(verified == bytes);
+    auto changedDescriptor = descriptor;
+    changedDescriptor.options = "changed";
+    CHECK(readReceiptedCache(reopened, changedDescriptor, inputs, {3, 3}, paths, false, sources, 3, receipt, verified));
+    changedDescriptor = descriptor;
+    changedDescriptor.transformationVersion = "2";
+    CHECK(readReceiptedCache(reopened, changedDescriptor, inputs, {3, 3}, paths, false, sources, 3, receipt, verified));
+    CHECK(!reopened.add(layer("override", {{"asset", "abc"}})));
+    CHECK(readReceiptedCache(reopened, descriptor, inputs, {3, 3}, paths, false, sources, 3, receipt, verified));
+    CHECK(verified == bytes);
+    auto wrongSize = receipt;
+    wrongSize.size = 2;
+    CHECK(readReceipt(wrongSize));
+    CHECK(verified == bytes);
     CHECK(published.size() == 64);
     CHECK(publish(digest).state != ContentReplaceState::kReplaced);
     CHECK(key == published);
