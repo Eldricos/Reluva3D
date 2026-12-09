@@ -354,6 +354,21 @@ void testIntegrityLayers(const std::filesystem::path &dir) {
     CHECK(dependencies.size() == 2);
     CHECK(dependencies[0].role == "source");
     const auto resolved = dependencies[0].identity;
+    std::vector<ContentTransformInput> snapshots;
+    CHECK(!enabled.snapshotTransformInputs(inputs, {1, 5}, snapshots));
+    CHECK(snapshots.size() == 2);
+    if (snapshots.size() == 2 && dependencies.size() == 2) {
+        CHECK(snapshots[0].dependency.identity == dependencies[0].identity);
+        CHECK(snapshots[1].dependency.identity == dependencies[1].identity);
+        CHECK((snapshots[0].bytes == std::vector<uint8_t>{'u', 'v', 'w'}));
+        CHECK((snapshots[1].bytes == std::vector<uint8_t>{'d', 'e'}));
+    }
+    CHECK(enabled.snapshotTransformInputs(inputs, {2, 4}, snapshots));
+    CHECK(vanilla.snapshotTransformInputs(inputs, {2, 5}, snapshots));
+    CHECK(hidden.snapshotTransformInputs(inputs, {2, 5}, snapshots));
+    CHECK(snapshots.size() == 2);
+    if (snapshots.size() == 2)
+        CHECK(snapshots[0].dependency.identity == resolved);
     CHECK(enabled.resolveCacheDependencies(inputs, {2, 4}, dependencies));
     CHECK(dependencies.size() == 2 && dependencies[0].identity == resolved);
     CHECK(vanilla.resolveCacheDependencies(inputs, {2, 5}, dependencies));

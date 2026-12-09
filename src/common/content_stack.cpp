@@ -67,7 +67,8 @@ bool hides(const std::unordered_set<std::string> &deletions, std::string_view ke
     return false;
 }
 
-Error hashMemberBytes(Sha256 &hash, const Archive &archive, std::string_view key, ContentReadBudget &budget) {
+Error hashMemberBytes(Sha256 &hash, const Archive &archive, std::string_view key, ContentReadBudget &budget,
+                      std::vector<uint8_t> *snapshot = nullptr) {
     std::unique_ptr<ContentReader> reader;
     if (Error e = archive.openReader(key, budget, reader))
         return e;
@@ -86,6 +87,8 @@ Error hashMemberBytes(Sha256 &hash, const Archive &archive, std::string_view key
         if (bytes.size() != count || reader->position() != size - remaining + count)
             return Error::fail("Invalid integrity reader result");
         hash.update(bytes.data(), bytes.size());
+        if (snapshot)
+            snapshot->insert(snapshot->end(), bytes.begin(), bytes.end());
         remaining -= count;
         budget.total -= count;
     }
@@ -445,6 +448,35 @@ Error ContentStack::resolveCacheDependencies(const std::vector<ContentCacheInput
                                              dependency.identity))
             return e;
         next.push_back(std::move(dependency));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
+Error ContentStack::snapshotTransformInputs(const std::vector<ContentCacheInput> &inputs, ContentReadBudget budget,
+                                            std::vector<ContentTransformInput> &out) const {
+    if (inputs.empty())
+        return Error::fail("No transformation inputs");
+    std::vector<ContentTransformInput> next;
+    next.reserve(inputs.size());
+    for (const auto &input : inputs) {
+        if (input.role.empty() || input.origin.empty() || !validContentName(input.name))
+            return Error::fail("Invalid transformation input");
+        const auto key = normalizeArchiveName(input.name);
+        const auto *layer = find(key);
+        if (!layer || layer->content.id != input.origin)
+            return Error::fail("Transformation input has no authorized visible origin");
+        ContentTransformInput captured{{input.role, {}}, {}};
+        Sha256 hash;
+        hashText(hash, "reluva-content-member-1");
+        hashText(hash, "derived-cache-input-1");
+        hashText(hash, layer->content.id);
+        hashSize(hash, static_cast<uint64_t>(layer->content.kind));
+        hashText(hash, key);
+        if (Error e = hashMemberBytes(hash, *layer->content.archive, key, budget, &captured.bytes))
+            return e;
+        captured.dependency.identity = hash.hexDigest();
+        next.push_back(std::move(captured));
     }
     out = std::move(next);
     return Error::success();

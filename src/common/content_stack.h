@@ -80,6 +80,12 @@ struct ContentCacheInput {
     std::string origin;
 };
 
+/** Owned input snapshot; identity is computed from these exact bytes. */
+struct ContentTransformInput {
+    ContentCacheDependency dependency;
+    std::vector<uint8_t> bytes;
+};
+
 /** Exact transformation configuration. Options are canonical caller-supplied bytes. */
 struct ContentCacheDescriptor {
     std::string target;
@@ -153,6 +159,13 @@ public:
      */
     Error resolveCacheDependencies(const std::vector<ContentCacheInput> &inputs, ContentReadBudget budget,
                                    std::vector<ContentCacheDependency> &out) const;
+
+    /** Capture visible inputs under one cumulative byte budget.
+     * Identities use the same framing as resolveCacheDependencies.
+     * Failure preserves out. Caller serializes source and stack mutations.
+     */
+    Error snapshotTransformInputs(const std::vector<ContentCacheInput> &inputs, ContentReadBudget budget,
+                                  std::vector<ContentTransformInput> &out) const;
 
 private:
     friend class ContentCopyIndex;

@@ -2848,6 +2848,15 @@ pending compilation, platform CI and review. Independent trusted evidence
 retention and explicit lower-layer authorization remain caller/adapter
 responsibilities; no implicit authorization is granted by cache receipts.
 
+R6.3 execution sequence: (1) bounded owned input snapshots with identities
+computed from captured bytes; (2) explicit transformation descriptor and
+bounded output contract; (3) verified execution and cache publication;
+(4) failure isolation and consolidated regression verification.
+The first checkpoint adds visible-input snapshots under one cumulative
+read budget, using the same identity framing as the cache resolver.
+No executable authorization or sandbox is implied. Callers serialize
+source mutations. Regression execution and CI acceptance are pending.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
