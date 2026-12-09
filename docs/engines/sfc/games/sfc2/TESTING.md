@@ -199,8 +199,10 @@ note the release, the screen or mission, and what each does.
    Mirak): launched from the Shuttlecraft panel (`,`), on ATTACK beside
    the pilot until "You are the winner!", and one sent back with RETURN
    docked again ([hosting.md](systems/hosting.md#its-mouse-and-keys)).
-   The pilot doesn't use the shuttle bay itself. Hellbores are still
-   untried: the H-LC carries none.
+   The pilot doesn't use the shuttle bay itself. Hellbores, in a DG
+   against the same Mirak, armed at red alert and fired with Z, hitting
+   at range 1.7, but the DG lost each time: the pilot fires them as its
+   phasers come round, far out of their best range.
 
 ### Multiplayer
 
@@ -240,6 +242,7 @@ speed, and every 60 frames the backquote, the keypad's * and Z; DONE
 | 7 December 2026 | English retail 1.0 | Linux | The War Criminals won with the battleship alone, headless with `-fixed-clock` and snapshots, from Operation Tyr's save: the first move offered it; flown round the ISC fleet by the south while the allies held it, Organia hailed with the neutrino pulse from range 13: "Congratulations on your success in Organia", 300 prestige, no damage taken; after it the campaign's closing picture (Return or Esc), the stardate stopped |
 | 9 December 2026 | English retail 1.0 | Linux | Hydran vs Mirak begun, headless with `-fixed-clock`: its Auto Save written at the start, ships bought, Desecration lost to the Mirak, Dilithium Dance offered next in the same run and played from a snapshot: cargo scanned, beamed aboard and to a cruiser, the anomaly's pulse ending it at 2:24; Hot Keys' pages read for the fighters' keys |
 | 9 December 2026 | English retail 1.0 | Linux | Hydran fighters in a skirmish, headless with `-fixed-clock` from a snapshot: an H-LC against one Mirak Z-DF+ at COMMODORE; three fighters launched from the Shuttlecraft panel on ATTACK, the pilot flying the ship; the Mirak destroyed at 5:26, "You are the winner!" (256 damage scored, 1 taken), the same frame on a second run; one fighter sent back with RETURN, seen docking |
+| 9 December 2026 | English retail 1.0 | Linux | Hydran hellbores in a skirmish, headless with `-fixed-clock` from a snapshot: a DG chosen on Choose Vessel against one Mirak Z-DF+; the hellbores armed at red alert and fired with Z at range 1.7, hitting the Mirak's shield; the DG lost left still ("Defeat" at 3:00) and twice flown by the pilot, which spends the hellbores at its phasers' range; their reach, 41, read from the program |
 | 9 December 2026 | English retail 1.0 | Linux | Every mission script's spec read (`reluva-tool sfc missions`): all 104 of 1.0's scripts loaded on their own and `MissionSpecEntry` called, 2.8 s in all; the hosted game seen calling it 103 times as a campaign loads. Every story mission's location is any hex; Interceptor's player side can't be the Federation; the Federation's story order from the scripts each names, matching the campaign played |
 | 8 December 2026 | English retail 1.0 | Linux | A story mission jumped to by editing the save (`reluva-tool sfc campaign -mission`): from the battleship's save at Promises to Keep, Nor Iron Bars A Cage, J'Accuse and The Grim Resolve each offered on the second move with FORFEIT and ACCEPT; Temple In The Sky and Thief not offered on the moves tried; Interceptor, not in the Federation campaign, a Patrol. All 400 databases from the campaigns played read, one player each |
 | 8 December 2026 | English retail 1.0 | Linux | Where You're Not Welcome reached: Dropping The Hammer lost by leaving the system ("Devastating Defeat"); Monster, which then blocked every move, won by the allies, but its DONE ended the program (0xC0000005: the game gives a ship to a character with no ID and reads the first of no characters found), so its auto-save was loaded; Welcome offered on the third move. Lost twice with the battleship at health 0.39 |

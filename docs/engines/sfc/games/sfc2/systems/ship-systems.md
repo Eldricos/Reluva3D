@@ -278,14 +278,21 @@ code)*:
 | Ph-3, Ph-G (35, 36) | 0x7c571c, 6 | 160 | 16 |
 | Ph-4 (37) | 0x7c5784, 13 | 1010 | 101 |
 | Photons (0) | 0x7c5a10, 7 | 310 fired as they come | 31 |
+| Hellbore (9) | 0x7c5564, 7 | 410 | 41 |
 
 The phasers' table is chosen by weapon at 0x4cdae4. The photon tube's
 own test (0x4cf31f), on the distance to its target and the way it's
 fired (+0x100): as they come, within 310 (50 for a tube whose +0xfc is
-12); overloaded (1), within 90; proximity (3), from 90 to 560. The
-other weapons have tables of their own (0x7c5460 and 0x7c5564 among
-the disruptor and plasma code, 0x7c4e78, 0x7c5d4c) whose weapons
-aren't tied to them yet.
+12); overloaded (1), within 90; proximity (3), from 90 to 560.
+
+The hellbore's table is given it by its class's own code (`tHellbore`'s
+vtable at 0x72b81c, slot 140: 0x4ccbb2, the 7 edges handed to 0x4c5b65)
+*(from the code)*. Its damage by bracket is slot 110 (0x4ccb47): 20,
+17, 15, 13, 10, 8, 4 and then 0 (0x7c554c) fired normally; 30, 25, 22,
+19 overloaded, within the fourth bracket's edge of 90 (0x7c555c). The
+other weapons' tables (0x7c4e78, 0x7c5460, 0x7c5d4c) are used by code
+of `tDisruptorTube`, `tFusionCannon` and `tPPD` *(seen, not traced)*:
+edges of 410, 250 and 410.
 
 ### Arming photons
 

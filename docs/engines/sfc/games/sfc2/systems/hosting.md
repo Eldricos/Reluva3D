@@ -1721,9 +1721,29 @@ snapshot with the same input, it ended on the same frame. RETURN
 (Return to Mother Ship) is dimmed until a fighter in ACTIVE is chosen.
 Chosen and sent back, it flew to the ship at about 0.065 a frame,
 vanished from the survey within 9 of it, and later showed in DOCKED
-again; the others, left on ATTACK, were lost. The H-LC has no
-hellbores (4 fusion beams, 6 phaser-2s, 2 phaser-Gs), so they're
-untried.
+again; the others, left on ATTACK, were lost.
+
+The H-LC has no hellbores, so they were tried in a DG (Dragoon Cruiser:
+4 hellbores, 6 phaser-2s, 2 phaser-Gs; its bay one fighter and three
+shuttles), the third ship on Choose Vessel's right arrow (about 350,395)
+from the RN the Hydrans start with, against the same Mirak. Below the
+target's range, the battle lists each weapon with two numbers and one in
+brackets: the damage it could do from there, which reads 0-0 while it
+isn't armed *(inferred)*. With red alert and no other input, the
+hellbores' icons filled as they armed; their line read "4X Hellbore
+0-0 (0)" with the Mirak at 6.9, "0-26 (18)" at 5.1 and "3X Hellbore
+0-40 (38)" at 1.7, one lost by then to the Mirak's fire. Z at 1.7 fired
+them: the line fell to "0-20 (19)" and yellow bursts spread over the
+Mirak's shield, the line back at 0-40 some 240 frames later. Their reach
+is 41 ([ship-systems.md](ship-systems.md#the-weapons-reach)).
+
+The DG lost each time. Left still, firing Z every 90 frames, it was
+destroyed at 3:00 ("Defeat", 63 damage scored, 262 taken). Flown by the
+pilot it lost twice, the Mirak hardly hurt: the pilot presses Z when
+its phasers are charged and the target is within their reach (51.5 for
+phaser-2s), which fires the hellbores too as soon as they're armed, out
+where they do 4 to 8 a shot *(inferred)*; at range 1.1 their line
+still read 0-0, the icons filling again.
 
 It draws its own pointer, from `Assets/mouse/cursors.txt` and the `.cur`
 files it names, over its frame each time it shows one: it keeps what's
