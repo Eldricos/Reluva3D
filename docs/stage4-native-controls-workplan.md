@@ -1029,3 +1029,14 @@ explicit native authority. Inject baseline-save rejection and check exact
 CRLF rollback, template removal, baseline preservation and successful
 retry. Local compilation was unavailable; CI validation remains pending.
 No retail acceptance or production activation is claimed.
+
+### Batch C51.1: consistent candidate action and letter validation
+
+Commits 011da4c and 5264ee9 centralize the candidate letter restriction
+and eleven supported action IDs across inventory, snapshot, adapter
+and staging boundaries. Reject unsupported empty action requests and
+reserved letters even in manually constructed snapshots. Synthetic
+regressions exercise all 26 letters and unchanged output on rejection.
+V, F, E, C and Q remain reserved. Special keys and runtime routing
+verification remain outstanding. Local compilation was unavailable;
+CI acceptance is pending. Production synchronization remains disabled.
