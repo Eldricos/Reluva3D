@@ -360,6 +360,19 @@ void Combat::repairSystems(Vitals &vitals, double seconds, float faster) {
     }
 }
 
+void Combat::destroySystem(Vitals &vitals, System system) {
+    // Sent as a hit of 100000 on the system (0x4389a0): its points gone,
+    // its crewLoss percent of the crew and one more with them.
+    SystemState &s = vitals.systems[system];
+    if (s.maxHitPoints <= 0)
+        return;
+    s.hitPoints = 0;
+    s.down = true;
+    vitals.crew -= vitals.crew * s.crewLoss / 100 + 1;
+    if (vitals.crew < 1)
+        vitals.crew = 0;
+}
+
 void Combat::disable(Vitals &vitals, System system, float seconds, bool dropShields) {
     SystemState &s = vitals.systems[system];
     s.offline = std::max(s.offline, seconds);

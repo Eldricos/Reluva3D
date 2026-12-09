@@ -153,6 +153,33 @@ fields, and there was no saved game of the program's to check one on.
   - The freighter's round, and so the dilithium: 3200 against 3278 at
     354 seconds.
 
+- **Federation 1 to its end, in both games:** the program played from
+  the start with its four saves (237.9, 279.2, 343.8, 488.5 seconds),
+  Reluva the same clicks, each save set beside Reluva's nearest. To
+  344 seconds the stations, ships, crews, systems and dilithium matched
+  but for the Jem'Hadar's wander and a freighter's round. The
+  program's saves showed its orders as Reluva didn't write them: a
+  freighter that has docked once stays docking (8), and the Borg sent
+  by `AI_Attack` are on the computer's attack (7); Reluva writes and
+  reads both now ([the format](../formats/saved-game.md)). From 344
+  seconds both games, the player giving no orders, had the script
+  turn the Premonition's weapons off and destroy them, its life
+  support too: in both its weapons stayed at nothing (the program's
+  `RepairTimeLeft` never moved), its sensors mended at 4.5 seconds a
+  point ([combat](combat.md)), the Borg cruisers were never hurt, and
+  the Premonition was destroyed and the mission lost, at about 623
+  seconds in the program and 620.6 in Reluva. Its crew came to 221 at
+  579 seconds in the program and 238 in Reluva. Reluva had mended
+  every system 2.25 times too fast and the switched-off weapons too,
+  and so won.
+- **The program's own load isn't play:** loaded from its save at
+  488.5 seconds, the program's Premonition had its weapons whole 24
+  seconds later (not by its repair, which would have taken 90) and won
+  by about 561 seconds; the save holds nothing of a script's switching
+  a system off, and loading drops it. Reluva's load has nothing to turn
+  off either, so runs to compare start before such a call. What mends
+  the weapons so fast after the program's load isn't known.
+
 ## Open questions
 
 - Its saves' shots, explosions and effects, read into play and written:

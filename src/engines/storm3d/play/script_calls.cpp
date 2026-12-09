@@ -302,7 +302,7 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
     }
     if (name == "DestroyWeapons" || name == "DestroyLifeSupport") {
         if (auto unit = unitOfHandle(args.integer(0)))
-            _vitals[*unit].systems[name == "DestroyWeapons" ? Combat::kWeapons : Combat::kLifeSupport].hitPoints = 0;
+            Combat::destroySystem(_vitals[*unit], name == "DestroyWeapons" ? Combat::kWeapons : Combat::kLifeSupport);
         return 0u;
     }
     if (name == "DestroyCritical") {

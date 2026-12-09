@@ -218,8 +218,11 @@ for what they take from Armada.exe.
     away without an explosion *(inferred)*;
   - **the unit's state:** `CraftCannotDie` keeps it from being
     destroyed; `DisableWeapons`, `DisableEngines` and
-    `DisableShieldGenerator` put the system out until turned on again;
-    `DestroyWeapons` and `DestroyLifeSupport` take its hit points;
+    `DisableShieldGenerator` put the system out until turned on again,
+    unrepaired meanwhile (its byte 0x30, 0x464950);
+    `DestroyWeapons` and `DestroyLifeSupport` send it a hit of 100000
+    on that system, which takes its hit points and its `crewLoss` of
+    the crew, and leaves it off until whole (0x4389a0);
     `DestroyCritical` destroys it *(inferred)*; `SetShieldPercent` takes a
     share from 0 to 1, whatever its name; `SetDilithium` sets the
     player's; `DisableAllAITeams` stops the computer players;

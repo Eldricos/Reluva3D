@@ -248,6 +248,12 @@ public:
      */
     static void repairSystems(Vitals &vitals, double seconds, float faster = 1);
     /**
+     * A system brought to nothing as a hit does it, its crewLoss lost, off
+     * until it's whole again: a script's DestroyWeapons or
+     * DestroyLifeSupport (0x4389a0).
+     */
+    static void destroySystem(Vitals &vitals, System system);
+    /**
      * A system knocked out for `seconds`, or longer if it already is, as
      * the program's TimedDisable (0x556e80); `dropShields` with the shield
      * generator also takes the shields, given back as it comes on unless
