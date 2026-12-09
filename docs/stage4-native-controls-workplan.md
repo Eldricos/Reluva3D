@@ -1011,3 +1011,21 @@ activation or retail coverage claim. Linux reluva-tests rebuilt; all
 117 non-gamedata tests passed. Formatting, comments, headers, docs and
 diff checks passed. C50 CI 48209459537 remains in progress (18 successful,
 one running, two skipped); C50.1 through C50.3 are retained locally.
+
+### Batch C50.3.1: portable byte-exact fixture
+
+C50.1 through C50.3 were published at 25f3243. CI 48215925978 passed
+205 of 206 Windows tests; the rollback fixture compared binary bytes
+against a text-mode write. Commit 98b080a writes the fixture in binary
+mode. Validation run 48220065035 is pending.
+
+### Batch C50.4: coordinator integration regressions
+
+Reconstructed the unpublished coordinator coverage in 4caa1ba, 6992619
+and d49d97e. Exercise the real target Config adapter, experimental Unreal
+adapter and shared coordinator with synthetic files: launcher unbinding,
+restart and rebinding, native-originated changes, divergent changes and
+explicit native authority. Inject baseline-save rejection and check exact
+CRLF rollback, template removal, baseline preservation and successful
+retry. Local compilation was unavailable; CI validation remains pending.
+No retail acceptance or production activation is claimed.
