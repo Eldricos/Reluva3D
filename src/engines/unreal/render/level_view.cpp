@@ -1153,9 +1153,13 @@ void LevelView::enableNativeMovementForTesting(bool enabled) {
     _nativeMovementEnabled = enabled;
 }
 
+bool LevelView::fallbackGameplayAllowed() const {
+    return _inputFocused && _play && !_freeCam && !_play->paused() && !_play->windowsOpen() && !_play->menuShowing() &&
+           !_view.letterbox;
+}
+
 bool LevelView::gameplayInputActive() const {
-    return _inputConfigured && _inputFocused && _play && !_freeCam && !_play->paused() && !_play->windowsOpen() &&
-           !_play->menuShowing() && !_view.letterbox;
+    return _inputConfigured && fallbackGameplayAllowed();
 }
 
 void LevelView::clearHeldKeys() {
@@ -1363,17 +1367,20 @@ void LevelView::handleEvent(const Event &ev) {
         }
     };
     if (ev.type == EventType::kKeyDown) {
-        if (_play && !ev.repeat && ev.key == 'v' && viewerKeys()) { // the camera let loose, or back to the game's
+        // A repeat cannot establish a new fallback owner after suspension.
+        if (ev.repeat)
+            return;
+        if (_play && ev.key == 'v' && viewerKeys()) { // the camera let loose, or back to the game's
             _freeCam = !_freeCam;
             releaseGameplayInput(true);
             return;
         }
-        if (_play && !_freeCam && !ev.repeat) { // the keys bound to exec functions
+        if (_play && !_freeCam) { // the keys bound to exec functions
             if (ev.key == key::kSpace) {
-                if (!gameplayInputActive() || !_gameInput.overrides("jump"))
+                if (fallbackGameplayAllowed() && !_gameInput.overrides("jump") && !_heldKeys[kUp].contains(ev.key))
                     _play->press("Jump");
             } else if (ev.key == key::kLCtrl || ev.key == key::kRCtrl || ev.key == 'f') {
-                if (!gameplayInputActive() || !_gameInput.overrides("fire"))
+                if (fallbackGameplayAllowed() && !_gameInput.overrides("fire") && !_heldKeys[kFire].contains(ev.key))
                     _play->press("Fire");
             } else if (ev.key >= '0' && ev.key <= '9') // the weapons, as the game binds them
                 _play->pressKey(std::string(1, char(ev.key)));
@@ -1386,7 +1393,9 @@ void LevelView::handleEvent(const Event &ev) {
                 return;
             }
         }
-        if (hold(ev.key, true) || ev.repeat || !viewerKeys())
+        if (_play && !_freeCam && !fallbackGameplayAllowed())
+            return;
+        if (hold(ev.key, true) || !viewerKeys())
             return;
         if (ev.key == key::kReturn || ev.key == key::kKpEnter) {
             clearHeldKeys();
@@ -3175,6 +3184,8 @@ void LevelView::updatePlay(float dt) {
     ScriptLevel::Controls &c = _play->controls();
     if (_inputConfigured && !gameplayInputActive() && _inputActive)
         releaseGameplayInput(true);
+    if (!_freeCam && !fallbackGameplayAllowed())
+        clearHeldKeys();
     if (_freeCam) { // the keys fly the camera: the player stands
         c = {};
         _play->advance(dt);
@@ -3195,8 +3206,7 @@ void LevelView::updatePlay(float dt) {
         applyGameplayInput(c);
     } else {
         _nativeMovement.consumePulses();
-        if (_inputConfigured &&
-            (!_inputFocused || _view.letterbox || _play->paused() || _play->windowsOpen() || _play->menuShowing()))
+        if (!fallbackGameplayAllowed())
             c = {};
     }
 

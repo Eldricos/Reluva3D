@@ -249,7 +249,9 @@ void testHeldKeys() {
 
     HeldKeyOwners owners;
     CHECK(!owners.update(1, false));
+    CHECK(!owners.contains(1));
     CHECK(owners.update(1, true));
+    CHECK(owners.contains(1));
     CHECK(owners.update(1, true));
     CHECK(owners.update(2, true));
     CHECK(owners.update(3, false));
@@ -257,6 +259,7 @@ void testHeldKeys() {
     CHECK(!owners.update(2, false));
     CHECK(owners.update(1, true));
     owners.clear();
+    CHECK(!owners.contains(1));
     CHECK(!owners.update(2, false));
     CHECK(owners.update(2, true));
     CHECK(!owners.update(2, false));

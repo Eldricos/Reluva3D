@@ -27,6 +27,9 @@ public:
         return !_keys.empty();
     }
 
+    /** Whether this physical key already owns the action. */
+    bool contains(uint32_t key) const { return _keys.count(key) != 0; }
+
     /** Release all physical owners at an input context boundary. */
     void clear() { _keys.clear(); }
 
@@ -547,6 +550,7 @@ private:
     bool _nativeMovementEnabled = false;
     bool _inputFocused = true;
     bool _inputActive = false;
+    bool fallbackGameplayAllowed() const;
     bool gameplayInputActive() const;
     void releaseGameplayInput(bool preserveHeld = false);
     void applyGameplayInput(ScriptLevel::Controls &controls);

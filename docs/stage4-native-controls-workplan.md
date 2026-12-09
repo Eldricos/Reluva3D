@@ -1125,3 +1125,23 @@ and gameplay acceptance remains outstanding.
 Linux reluva-tests rebuilt; all 117 non-gamedata tests passed. Formatting,
 comments, license, documentation and diff checks passed. Local clang-tidy
 and split-member checks were unavailable; CI validation remains pending.
+
+### Batch C51.2e: fallback press and context boundary
+
+Separate gameplay context eligibility from shared binding configuration so
+standalone fallback input also respects pause, windows, menus and letterbox.
+Ignore repeat key-down events on fallback routes: a repeat must not restore
+an owner cleared at a context boundary. Space and Ctrl/F issue their
+press-time commands only in gameplay, with no explicit shared override
+and no existing physical owner. Arrow repeats cannot fall through from
+console handling to establish a new fallback movement owner. Clear held
+fallback state when gameplay is suspended, including standalone play.
+Existing script-specific digit, function and Escape paths are unchanged.
+Extend the ownership fixture to check presence and cleanup; this is not
+an end-to-end retail event test. C51.2d CI 48359743649 passed.
+The candidate allowlist still excludes special
+keys and production sync remains disabled. Actual retail menu and
+press/release behavior still needs acceptance.
+Linux reluva-tests rebuilt and all 117 non-gamedata tests passed.
+Formatting, comments, license, documentation and diff checks passed.
+Local clang-tidy and split-member checks were unavailable; CI pending.
