@@ -103,6 +103,12 @@ public:
      * Not an authenticity or security check; context includes release and adapter version.
      */
     Error fingerprint(std::string_view context, std::string &out) const;
+    /** SHA-256 identity over ordered mounted inputs, including hidden lower bytes.
+     * Budget applies to resource bytes across all layers; unsupported readers refuse.
+     * Context identifies the intended use and adapter version. Failure preserves out.
+     * The caller must serialize changes; this does not prove a stable disk snapshot.
+     */
+    Error integrityFingerprint(std::string_view context, ContentReadBudget budget, std::string &out) const;
 
 private:
     friend class ContentCopyIndex;

@@ -2,8 +2,10 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_stack.h"
+#include "common/sha256.h"
 #include "tests/support/test.h"
 
+#include <fstream>
 #include <map>
 
 using namespace reluva;
@@ -44,6 +46,38 @@ ContentLayer layer(std::string id, std::map<std::string, std::string> files,
                    std::unordered_set<std::string> deletions = {}) {
     return {std::move(id), ContentKind::kCommunityOverlay, std::make_unique<MemoryArchive>(std::move(files)),
             std::move(deletions)};
+}
+
+void testIntegrity(const std::filesystem::path &dir) {
+    Sha256 hash;
+    CHECK(hash.hexDigest() == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    hash.update("a", 1);
+    hash.update("bc", 2);
+    CHECK(hash.hexDigest() == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    Sha256 longHash;
+    const std::string input(1000000, 'a');
+    longHash.update(input.data(), input.size());
+    CHECK(longHash.hexDigest() == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+    const auto path = std::filesystem::absolute(dir);
+    std::ofstream(path / "asset", std::ios::binary) << "abc";
+    auto archive = std::make_unique<DirectoryArchive>();
+    CHECK(!archive->open(path));
+    ContentStack stack;
+    CHECK(!stack.add({"base", ContentKind::kBase, std::move(archive), {}}));
+    std::string first;
+    CHECK(!stack.integrityFingerprint("cache", {1, 3}, first));
+    std::string second;
+    CHECK(!stack.integrityFingerprint("cache", {3, 3}, second));
+    CHECK(first == second && first.size() == 64);
+    CHECK(stack.integrityFingerprint("cache", {3, 2}, second));
+    CHECK(first == second);
+    CHECK(!stack.integrityFingerprint("other", {3, 3}, second));
+    CHECK(first != second);
+    std::ofstream(path / "asset", std::ios::binary) << "abd";
+    CHECK(!stack.integrityFingerprint("cache", {3, 3}, second));
+    CHECK(first != second);
+    CHECK(!stack.add(layer("unsupported", {{"asset", "x"}})));
+    CHECK(stack.integrityFingerprint("cache", {3, 100}, second));
 }
 
 void testLayers() {
@@ -249,6 +283,7 @@ void testNamespace() {
 static const reluva::test::Suite
     kSuite("common.unit.content_stack",
            {
+               {"SHA-256 bounded integrity", testIntegrity},
                {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
                {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
                {"reserved root metadata", [](const std::filesystem::path &) { testMetadata(); }},

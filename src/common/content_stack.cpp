@@ -5,7 +5,9 @@
 
 #include "common/content_names.h"
 #include "common/md5.h"
+#include "common/sha256.h"
 
+#include <algorithm>
 #include <array>
 #include <map>
 #include <set>
@@ -37,7 +39,8 @@ private:
     std::weak_ptr<const int> _generation;
 };
 
-void hashSize(Md5 &hash, uint64_t size) {
+template<typename Hash>
+void hashSize(Hash &hash, uint64_t size) {
     std::array<uint8_t, 8> bytes{};
     for (auto &byte : bytes) {
         byte = static_cast<uint8_t>(size);
@@ -46,7 +49,8 @@ void hashSize(Md5 &hash, uint64_t size) {
     hash.update(bytes.data(), bytes.size());
 }
 
-void hashText(Md5 &hash, std::string_view text) {
+template<typename Hash>
+void hashText(Hash &hash, std::string_view text) {
     hashSize(hash, text.size());
     if (!text.empty())
         hash.update(text.data(), text.size());
@@ -309,6 +313,49 @@ Error ContentStack::fingerprint(std::string_view context, std::string &out) cons
             hashSize(hash, bytes.size());
             if (!bytes.empty())
                 hash.update(bytes.data(), bytes.size());
+        }
+    }
+    out = hash.hexDigest();
+    return Error::success();
+}
+
+Error ContentStack::integrityFingerprint(std::string_view context, ContentReadBudget budget, std::string &out) const {
+    Sha256 hash;
+    hashText(hash, "reluva-content-integrity-1");
+    hashText(hash, context);
+    hashSize(hash, _layers.size());
+    for (const auto &layer : _layers) {
+        hashText(hash, layer.content.id);
+        hashSize(hash, static_cast<uint64_t>(layer.content.kind));
+        const std::set<std::string> deletions(layer.content.deletions.begin(), layer.content.deletions.end());
+        hashSize(hash, deletions.size());
+        for (const auto &name : deletions)
+            hashText(hash, name);
+        hashSize(hash, layer.names.size());
+        for (const auto &[key, name] : layer.names) {
+            hashText(hash, key);
+            hashText(hash, name);
+            std::unique_ptr<ContentReader> reader;
+            if (Error e = layer.content.archive->openReader(key, budget, reader))
+                return Error::fail(layer.content.id + ": " + e.message);
+            if (!reader || reader->position() != 0)
+                return Error::fail("Invalid integrity reader");
+            const uint64_t size = reader->size();
+            if (size > budget.total || (size != 0 && budget.perRead == 0))
+                return Error::fail("Content integrity byte budget exceeded");
+            hashSize(hash, size);
+            uint64_t remaining = size;
+            while (remaining != 0) {
+                const uint64_t count = std::min({remaining, budget.perRead, uint64_t{65536}});
+                std::vector<uint8_t> bytes;
+                if (Error e = reader->read(count, bytes))
+                    return e;
+                if (bytes.size() != count || reader->position() != size - remaining + count)
+                    return Error::fail("Invalid integrity reader result");
+                hash.update(bytes.data(), bytes.size());
+                remaining -= count;
+                budget.total -= count;
+            }
         }
     }
     out = hash.hexDigest();

@@ -31,6 +31,7 @@ add_library(reluva_common STATIC
     crypto.cpp
     meeting.cpp
     md5.cpp
+    sha256.cpp
     net.cpp
     pe.cpp
     portmap.cpp

@@ -2753,8 +2753,8 @@ Phase 2 remains gated by R6, R7 and R8.
 
 #### R6 integrity and capabilities — execution plan
 
-R6 begins from the accepted R5 baseline. The following batches are
-planned, not yet implemented:
+R6 begins from the accepted R5 baseline f4324ce. The following batches
+track implementation and verification; R6.1 is in progress.
 
 | Batch | Scope | Exit evidence |
 | --- | --- | --- |
@@ -2765,9 +2765,23 @@ planned, not yet implemented:
 | R6.5 | Metadata isolation and session policy | Mandatory/optional classification, disabled content exclusion, native checksum preservation |
 | R6.6 | Consolidated verification | Regression matrix, CI and owner acceptance |
 
-First audit existing hashing and cache interfaces before implementing
-R6.1; preserve existing native checksum behavior and R5 resource budgets.
-No engine adapter is enabled by this plan.
+R6.1 starting audit: ContentStack::fingerprint uses MD5 and whole-file
+reads; existing cache paths take a caller-supplied identity. Native
+checksums and game detection remain unchanged. The new incremental
+SHA-256 helper and integrityFingerprint use a separate versioned
+domain and length-framed ordered layer metadata, whiteouts and bytes.
+Persistent readers enforce the supplied total resource budget across
+layers; individual chunks are bounded by the smaller of the caller
+limit and 64 KiB. Unsupported readers refuse without whole-file
+fallback. Hidden lower inputs are included conservatively; disabled
+layers are absent. Context identifies purpose and adapter version.
+This is an observation of bytes under caller serialization, not
+authentication or an immutable multi-file snapshot.
+
+The focused GCC C++20 regression suite passes 111 cases, including
+empty, abc and million-byte SHA-256 vectors, chunk-size independence,
+budget refusal, context and changed-input invalidation. Full CI and
+further R6.1 identity tests remain open. No engine adapter is enabled.
 
 ### Phase 2: integrated manager
 
