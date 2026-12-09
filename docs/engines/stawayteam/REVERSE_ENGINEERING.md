@@ -72,6 +72,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool stawayteam frame-png` | Writes `.frm16` pictures out as PNG files |
 | `reluva-tool stawayteam object-check` | Reads every model, sequence and waypoint map in `DATA.dat` |
 | `reluva-tool stawayteam object-show` | Prints a model's, sequence's or waypoint map's object as Reluva reads it |
+| `reluva-tool stawayteam net-play` | Plays a network game's start with two copies on this machine, to check it ([TESTING.md](TESTING.md#the-game-files-test)) |
+| `reluva-tool stawayteam mission-play` | Plays the game by a script, logging the map and writing screenshots, to compare a mission with a recording ([TESTING.md](TESTING.md#playing-a-mission-by-a-script)) |
 
 Research scripts, not part of Reluva, in `tools/stawayteam-re/`
 (its README says how to run them):

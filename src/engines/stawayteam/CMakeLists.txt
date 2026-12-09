@@ -87,6 +87,7 @@ reluva_add_engine_tools(stawayteam
         tools/files.cpp
         tools/images.cpp
         tools/netplay.cpp
+        tools/play.cpp
         tools/objects.cpp
         tools/text.cpp)
 

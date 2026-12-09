@@ -58,6 +58,63 @@ The records are in `tests/engines/stawayteam/data/gamedata/en/`, made on
 Linux with the US English retail release. The screens' places the check
 clicks are the retail `Rules.txt`'s.
 
+### Playing a mission by a script
+
+`reluva-tool stawayteam mission-play <game folder> <script> <output
+folder>` plays the game with no window or sound, by a script, to compare
+a mission with a recording of the original
+(`src/engines/stawayteam/tools/play.cpp`). The game's own saves go in
+the output folder's `saves`, with its screenshots and nothing else.
+
+The script has a command a line, `#` starting a comment. They run one
+after another as fast as they can; only `wait` lets time pass, at the
+game's own speed. The screen's places are the retail `Rules.txt`'s, 640
+by 480; the map's are the map's own.
+
+| Command | What it does |
+|---|---|
+| `mission <n>` | A new game starts at Mission n (the developer setting); read before the game starts, wherever it is |
+| `no-pause` | The game doesn't pause as an officer's first hit, as the option says; read before the game starts |
+| `wait <ms>` | Lets the game run that long |
+| `key <name> [alt] [ctrl] [shift]` | A key pressed and let go, typing its character if it has one and neither Alt nor Ctrl is held: a letter, a digit, `space`, `return`, `escape`, `backspace` or `tab` |
+| `click <x> <y>` | The left button clicked at a place on the screen |
+| `type <text>` | Text typed |
+| `log <ms>` or `log off` | Every that many milliseconds of waiting, a line: the mission's clock, the view, whether paused, the dialog line shown, and each officer's place, health and whether chosen; and each objective as its status changes |
+| `follow on` or `off` | While waiting, the game kept from pausing and the view on the first officer, but while a camera script plays |
+| `report` | The officers with their items, the objectives with their counts, and the enemies with their parts, states, health and places |
+| `shot <name>` | The screen written to `<name>.png` in the output folder |
+| `camera <x> <y>` | The view moved to a place on the map |
+| `walk <x> <y> [officer]` | The team, or one officer by their place on the team from 0, sent running there |
+| `act <x> <y>` | The Action Button let go there, for the team as chosen |
+| `use <officer or all> <x> <y> <item>` | That officer chosen (or all, the first's item), their item chosen by its name, and the Action Button let go there |
+| `attack [stun]` | The team chosen, set to stun if asked, shooting the live enemy nearest the first officer |
+| `stun <part> <seconds>` | The enemy that is that part of the map stunned |
+| `run <file> [officer]` | An action in the game's text, from a file beside the script, run on the map, the officer its instigator |
+| `objective <status> <name>` | The objective set Complete, Failed, Incomplete or Disabled, by the game's own action |
+| `relay <name>`, `activate <name>` | The game's relay or activate action on what's named |
+| `win` | The mission's Win Action run |
+| `freeze-enemies [name, name...]` | Every enemy held still, as the game's `CPauseActorAction` holds one, but those named |
+
+The bridge opening of Mission 06, which has no team selection; a
+mission with one has its screen's clicks after the briefing:
+
+```text
+mission 6
+no-pause
+wait 1500
+key s alt        # NEW GAME
+wait 1500
+key return       # the difficulty window's OK
+wait 4000
+key e alt        # END BRIEFING
+wait 4000
+log 1000
+follow on
+wait 40000
+shot bridge
+report
+```
+
 ### What the automated checks don't cover
 
 That the real release is recognised: its signatures need the real
