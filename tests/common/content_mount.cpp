@@ -990,8 +990,8 @@ void testVirtualCreate(const std::filesystem::path &tmp) {
     CHECK(!readContentFile(base / "asset", 4, bytes) && bytes == test::toBytes("base"));
     std::string checkpoint;
     CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 4096, checkpoint).state ==
-          ContentCreateState::kRefused);
-    CHECK(checkpoint.empty());
+          ContentCreateState::kCreated);
+    CHECK(validLocalContentId(checkpoint));
     const auto physical = paths.redirected / ("copy-" + first.storageId);
     CHECK(std::filesystem::exists(nativeTestPath(physical)));
     CHECK(!copies.begin(stack, scope));
@@ -1065,15 +1065,24 @@ void testVirtualDeletion(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::exists(nativeTestPath(copied)) && std::filesystem::exists(nativeTestPath(generated)));
     CHECK(!readContentFile(base / "dir" / "first", 5, bytes) && bytes == test::toBytes("first"));
     CHECK(!copies.remove(stack, scope, "dir2/asset", false));
+    CHECK(!copies.remove(stack, scope, "dir/first", false));
+    CHECK(!copies.remove(stack, scope, "dir", true));
     std::string checkpoint;
     CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 4096, checkpoint).state ==
-          ContentCreateState::kRefused);
+          ContentCreateState::kCreated);
     CHECK(!copies.begin(stack, scope));
     CHECK(!copies.attributes(stack, scope, "dir2/asset", entry));
     CHECK(copies.attributes(stack, scope, "dir/generated", entry));
-    CHECK(!copies.remove(stack, scope, "dir2/asset", false));
+    CHECK(!copies.recover(stack, scope, roots, "v1", sources, checkpoint, 4096));
+    CHECK(copies.attributes(stack, scope, "dir2/asset", entry));
+    CHECK(copies.attributes(stack, scope, "dir", entry));
+    CHECK(!copies.restore(stack, scope, "dir", true));
+    CHECK(copies.attributes(stack, scope, "dir/first", entry));
+    CHECK(!copies.restore(stack, scope, "dir/first", false));
+    CHECK(!copies.read(stack, scope, "dir/generated", roots, "v1", false, sources, 3, bytes));
+    CHECK(bytes == test::toBytes("new"));
     CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 4096, checkpoint).state ==
-          ContentCreateState::kRefused);
+          ContentCreateState::kCreated);
 }
 
 void testVirtualRename(const std::filesystem::path &tmp) {
@@ -1139,11 +1148,22 @@ void testVirtualRename(const std::filesystem::path &tmp) {
     CHECK(!readContentFile(base / "dir" / "first", 5, bytes) && bytes == test::toBytes("first"));
     std::string checkpoint;
     CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 4096, checkpoint).state ==
-          ContentCreateState::kRefused);
+          ContentCreateState::kCreated);
     CHECK(!copies.begin(stack, scope));
     ContentOverlayEntry entry;
     CHECK(!copies.attributes(stack, scope, "dir/first", entry));
     CHECK(copies.attributes(stack, scope, "final", entry));
+    auto session = scope;
+    session.sessionId = std::string(32, 'd');
+    CHECK(!copies.recover(stack, session, roots, "v1", sources, checkpoint, 4096));
+    CHECK(copies.attributes(stack, session, "dir/first", entry));
+    CHECK(copies.restore(stack, session, "dir/first", false));
+    CHECK(!copies.read(stack, session, "final", roots, "v1", false, sources, 5, bytes));
+    CHECK(bytes == test::toBytes("first"));
+    CHECK(!copies.read(stack, session, "created", roots, "v1", false, sources, 3, bytes));
+    CHECK(bytes == test::toBytes("new"));
+    CHECK(copies.recover(stack, session, roots, "v1", sources, checkpoint, 8));
+    CHECK(!copies.read(stack, session, "final", roots, "v1", false, sources, 5, bytes));
 }
 
 void testWritableMapping(const std::filesystem::path &tmp) {

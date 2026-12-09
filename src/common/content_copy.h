@@ -90,8 +90,7 @@ public:
                            const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
                            const std::vector<ProtectedContentRoot> &sources, uint64_t limit, ContentCopyRecord &out);
     /** Exclusively create a new logical file; implicit parents are allowed.
-     * No immutable file/directory may be replaced. New files are session-only
-     * until the mutation checkpoint format is defined.
+     * No immutable file/directory may be replaced. Persistent recovery requires an explicit checkpoint.
      */
     ContentCopyResult create(const ContentStack &stack, const ContentCopyScope &scope, std::string_view name,
                              const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,

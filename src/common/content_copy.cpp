@@ -604,7 +604,7 @@ ContentCreateResult ContentCopyIndex::checkpoint(const ContentStack &stack, cons
                                                  const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
                                                  std::string &checkpointId) const {
     const auto refuse = [](Error e) { return ContentCreateResult{ContentCreateState::kRefused, std::move(e)}; };
-    if (!matches(stack, scope) || scope.profileId.empty() || sources.empty() || !_whiteouts.empty())
+    if (!matches(stack, scope) || scope.profileId.empty() || sources.empty())
         return refuse(Error::fail("Invalid persistent overlay scope"));
     ContentWritablePaths paths;
     if (Error e =
@@ -618,24 +618,26 @@ ContentCreateResult ContentCopyIndex::checkpoint(const ContentStack &stack, cons
         return refuse(std::move(e));
     std::vector<uint8_t> receipt;
     EvidenceWriter writer(receipt, limit);
-    if (!writer.text(id) || !writer.field(evidence))
+    if (!writer.text(id) || !writer.field(evidence) || !writer.text("RMS-mutations-2"))
         return refuse(Error::fail("Overlay checkpoint exceeds budget"));
     for (const auto &[key, record] : _records) {
         if (!record.published)
             continue;
-        if (record.origin.empty())
-            return refuse(Error::fail("Virtual creates require mutation checkpoint support"));
-        const auto *layer = stack.find(key);
-        const auto original = _originalBytes.find(key);
-        if (!layer || layer->content.id != record.origin || original == _originalBytes.end() ||
-            record.storageRoot != paths.redirected)
+        if (record.storageRoot != paths.redirected)
             return refuse(Error::fail("Overlay checkpoint binding mismatch"));
         std::vector<uint8_t> source;
-        if (Error e = readEvidence(*layer->content.archive, key, writer.remaining(), source))
-            return refuse(std::move(e));
-        if (source != original->second)
-            return refuse(Error::fail("Original source changed since copy"));
-        if (!writer.text(key) || !writer.text(record.origin) || !writer.text(record.storageId) || !writer.field(source))
+        if (!record.origin.empty()) {
+            const auto *layer = stack.find(record.originName);
+            const auto original = _originalBytes.find(key);
+            if (!layer || layer->content.id != record.origin || original == _originalBytes.end())
+                return refuse(Error::fail("Overlay checkpoint binding mismatch"));
+            if (Error e = readEvidence(*layer->content.archive, record.originName, writer.remaining(), source))
+                return refuse(std::move(e));
+            if (source != original->second)
+                return refuse(Error::fail("Original source changed since copy"));
+        }
+        if (!writer.text(key) || !writer.text(record.origin) || !writer.text(record.originName) ||
+            !writer.text(record.storageId) || !writer.field(source))
             return refuse(Error::fail("Overlay checkpoint exceeds budget"));
         std::vector<uint8_t> redirected;
         if (Error e = readWritableContentFile(paths, false, ContentStoragePurpose::kRedirected,
@@ -644,6 +646,12 @@ ContentCreateResult ContentCopyIndex::checkpoint(const ContentStack &stack, cons
         if (!writer.field(redirected))
             return refuse(Error::fail("Overlay checkpoint exceeds budget"));
     }
+    if (!writer.text(""))
+        return refuse(Error::fail("Overlay checkpoint exceeds budget"));
+    const std::set<std::string> markers(_whiteouts.begin(), _whiteouts.end());
+    for (const auto &marker : markers)
+        if (!writer.text(marker) || !writer.text(_renameSources.count(marker) ? "rename" : "delete"))
+            return refuse(Error::fail("Overlay checkpoint exceeds budget"));
     if (!writer.text(""))
         return refuse(Error::fail("Overlay checkpoint exceeds budget"));
     if (!matches(stack, scope))
@@ -686,45 +694,106 @@ Error ContentCopyIndex::recover(const ContentStack &stack, const ContentCopyScop
         return e;
     if (!std::equal(saved.begin(), saved.end(), evidence.begin(), evidence.end()))
         return Error::fail("Overlay configuration or source evidence changed");
+    std::string version;
+    if (!reader.text(version) || version != "RMS-mutations-2")
+        return Error::fail("Unsupported overlay mutation checkpoint version");
     std::map<std::string, ContentCopyRecord> records;
     std::map<std::string, std::vector<uint8_t>> originals;
     std::set<std::string> ids;
     while (true) {
         std::string key;
         std::string origin;
+        std::string originName;
         std::string id;
         if (!reader.text(key))
             return Error::fail("Incomplete overlay checkpoint");
-        if (key.empty()) {
-            if (!reader.empty())
-                return Error::fail("Unexpected trailing overlay evidence");
+        if (key.empty())
             break;
-        }
         std::span<const uint8_t> original;
         std::span<const uint8_t> redirected;
-        if (!reader.text(origin) || !reader.text(id) || !reader.field(original) || !reader.field(redirected) ||
-            !validContentName(key) || normalizeArchiveName(key) != key || isContentStageName(key) ||
-            !validLocalContentId(id) || !ids.insert(id).second || records.count(key))
+        if (!reader.text(origin) || !reader.text(originName) || !reader.text(id) || !reader.field(original) ||
+            !reader.field(redirected) || !validContentName(key) || normalizeArchiveName(key) != key ||
+            isContentStageName(key) || !validLocalContentId(id) || !ids.insert(id).second || records.count(key))
             return Error::fail("Invalid overlay checkpoint record");
-        const auto *layer = stack.find(key);
-        if (!layer || layer->content.id != origin)
-            return Error::fail("Overlay checkpoint origin changed");
         std::vector<uint8_t> bytes;
-        if (Error e = readEvidence(*layer->content.archive, key, original.size(), bytes))
-            return e;
-        if (!std::equal(original.begin(), original.end(), bytes.begin(), bytes.end()))
-            return Error::fail("Overlay original bytes changed");
+        if (origin.empty()) {
+            if (!originName.empty() || !original.empty())
+                return Error::fail("Invalid generated overlay provenance");
+        } else {
+            const auto *layer = stack.find(originName);
+            if (!validContentName(originName) || normalizeArchiveName(originName) != originName ||
+                isContentStageName(originName) || !layer || layer->content.id != origin)
+                return Error::fail("Overlay checkpoint origin changed");
+            if (Error e = readEvidence(*layer->content.archive, originName, original.size(), bytes))
+                return e;
+            if (!std::equal(original.begin(), original.end(), bytes.begin(), bytes.end()))
+                return Error::fail("Overlay original bytes changed");
+        }
         if (Error e = readWritableContentFile(paths, false, ContentStoragePurpose::kRedirected, "copy-" + id, sources,
                                               redirected.size(), bytes))
             return e;
         if (!std::equal(redirected.begin(), redirected.end(), bytes.begin(), bytes.end()))
             return Error::fail("Overlay redirected bytes changed");
-        records.emplace(key, ContentCopyRecord{key, origin, id, true, paths.redirected, key});
-        originals.emplace(key, std::vector<uint8_t>(original.begin(), original.end()));
+        records.emplace(key, ContentCopyRecord{key, origin, id, true, paths.redirected, originName});
+        if (!origin.empty())
+            originals.emplace(key, std::vector<uint8_t>(original.begin(), original.end()));
+    }
+    std::unordered_set<std::string> whiteouts;
+    std::unordered_set<std::string> retired;
+    while (true) {
+        std::string marker;
+        std::string kind;
+        if (!reader.text(marker))
+            return Error::fail("Incomplete overlay whiteout evidence");
+        if (marker.empty())
+            break;
+        if (!validContentDeletion(marker) || normalizeArchiveName(marker) != marker || isContentStageName(marker) ||
+            !reader.text(kind) || (kind != "delete" && kind != "rename") || !whiteouts.insert(marker).second)
+            return Error::fail("Invalid overlay whiteout evidence");
+        if (kind == "rename") {
+            if (marker.ends_with('/') || records.count(marker))
+                return Error::fail("Invalid retired overlay name");
+            retired.insert(marker);
+        }
+    }
+    if (!reader.empty())
+        return Error::fail("Unexpected trailing overlay evidence");
+    std::set<std::string> names;
+    for (const auto &[key, index] : stack._visible)
+        names.insert(key);
+    names.insert(retired.begin(), retired.end());
+    std::set<std::string> origins;
+    for (const auto &[key, record] : records) {
+        if (record.originName != key) {
+            if (names.count(key) || isContentManifestName(key) ||
+                (!record.origin.empty() && !retired.count(record.originName)))
+                return Error::fail("Invalid overlay destination");
+        }
+        if (!record.origin.empty() && !origins.insert(record.originName).second)
+            return Error::fail("Duplicate overlay origin");
+        names.insert(key);
+    }
+    for (const auto &name : retired)
+        if (stack._visible.count(name) && !origins.count(name))
+            return Error::fail("Retired immutable name has no redirected origin");
+    for (const auto &name : names)
+        for (auto slash = name.find('/'); slash != std::string::npos; slash = name.find('/', slash + 1))
+            if (names.count(name.substr(0, slash)))
+                return Error::fail("Overlay namespace collision");
+    for (const auto &marker : whiteouts) {
+        if (marker.ends_with('/')) {
+            const auto it = names.lower_bound(marker);
+            if (it == names.end() || !it->starts_with(marker))
+                return Error::fail("Unknown overlay directory whiteout");
+        } else if (!names.count(marker)) {
+            return Error::fail("Unknown overlay file whiteout");
+        }
     }
     if (Error e = begin(stack, scope))
         return e;
     _records = std::move(records);
+    _whiteouts = std::move(whiteouts);
+    _renameSources = std::move(retired);
     _originalBytes = std::move(originals);
     return Error::success();
 }

@@ -2710,6 +2710,20 @@ The budget is per resource, with expected and edited buffers held in
 memory. This is not a crash-durable transaction or arbitrary concurrent
 writer protection. Persistent namespace mutation evidence remains R5.5.5.
 
+R5.5.5 checkpoint: persistent mutation receipts use the explicit
+RMS-mutations-2 format. They carry generated and redirected records,
+original logical names, current object bytes, and sorted file/subtree
+whiteouts with distinct retired-rename markers. Recovery verifies exact
+stack evidence and physical bytes, refuses malformed or duplicate
+records, unknown whiteouts, namespace collisions and unauthorized
+origins, then installs the complete state only after validation.
+Recovery preserves nested deletions and retired-name restrictions.
+Earlier development receipts are explicitly refused rather than
+interpreted with the new grammar. Checkpoint selection remains explicit,
+profile-bound, bounded and caller-serialized. This is not an
+authenticated journal or automatic crash recovery. R5.6 consolidated
+validation remains open.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
