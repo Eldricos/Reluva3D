@@ -194,7 +194,7 @@ note the release, the screen or mission, and what each does.
    | Dilithium Dance (`Uni_2Dance`), the first move after | Not won: the cargo scanned, the dilithium beamed aboard and over to Ally Ship #3, which repaired and moved off; the anomaly's pulse at 2:24 destroyed every ship |
    | Tug of War (`Uni_3Tug`), named in a save with 1,000, the first move | Won with a bought H-MNV battleship: the four guards destroyed first, then the freighter towed out, "Victory!" at 4:23, 225 prestige; not scanned, no logs |
    | Massacre (`Uni_8Massacre`), the same way | Not won: the Mirak reach the Science Station about 600 frames in and destroy it about 600 frames later, "Devastating Defeat" at 0:47 to 1:09, with the heavy cruiser or the battleship, the pilot fighting or held off |
-   | The Battle of Claw's Edge (`Uni_9Edge`), the same way | Not won: beside five allies, ten Mirak wore the battleship from 0.99 to 0.08 in about 3,000 frames, the battle over at frame 19,890 |
+   | The Battle of Claw's Edge (`Uni_9Edge`), the same way | Not won: beside five allies, ten Mirak wore the battleship from 0.99 to 0.08 in about 1,000 frames, the battle over at frame 19,890 |
 
    The campaign didn't reach a battle with fighters, so they were tried
    in a skirmish (Advanced Custom Skirmish, the Hydrans against one
