@@ -370,13 +370,12 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(buttonInputAction("Button bDuck | Axis aUp Speed=300", aliases).empty());
     CHECK(buttonInputAction("Button bExtra1 | Axis aUp Speed=150 | Jump", aliases).empty());
 
-    const std::map<std::string, Vm::InputEntry> inventory{
-        {"w", {"Axis aBaseY Speed=300", {}, false}},
-        {"i", {"Axis aBaseY Speed=300", {}, false}},
-        {"f", {"Button bFire | Fire", {}, false}},
-        {"x", {"Unknown", {}, false}},
-        {"z", {"", {}, false}},
-        {"aliases[0]", {"Alias=Move", {}, false}}};
+    const std::map<std::string, Vm::InputEntry> inventory{{"w", {"Axis aBaseY Speed=300", {}, false}},
+                                                          {"i", {"Axis aBaseY Speed=300", {}, false}},
+                                                          {"f", {"Button bFire | Fire", {}, false}},
+                                                          {"x", {"Unknown", {}, false}},
+                                                          {"z", {"", {}, false}},
+                                                          {"aliases[0]", {"Alias=Move", {}, false}}};
     const auto classified = classifyInputInventory(inventory, aliases);
     CHECK(classified.actions.size() == 1);
     CHECK(classified.actions.at("forward") == (std::vector<std::string>{"i", "w"}));
@@ -399,15 +398,13 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(changes.size() == 2 && changes.at("w").empty() && changes.at("i").empty());
     auto swapInventory = inventory;
     swapInventory.emplace("s", Vm::InputEntry{"Axis aBaseY Speed=-300", {}, false});
-    CHECK(stageCandidateReplacements(swapInventory, aliases,
-                                     {{"forward", {"key:S"}}, {"back", {"key:W"}}}, changes));
+    CHECK(stageCandidateReplacements(swapInventory, aliases, {{"forward", {"key:S"}}, {"back", {"key:W"}}}, changes));
     CHECK(changes.size() == 3);
     CHECK(changes.at("s") == "Axis aBaseY Speed=300");
     CHECK(changes.at("w") == "Axis aBaseY Speed=-300");
     CHECK(changes.at("i").empty());
     const auto previousChanges = changes;
-    CHECK(!stageCandidateReplacements(swapInventory, aliases,
-                                      {{"forward", {"key:Z"}}, {"back", {"key:Z"}}}, changes));
+    CHECK(!stageCandidateReplacements(swapInventory, aliases, {{"forward", {"key:Z"}}, {"back", {"key:Z"}}}, changes));
     CHECK(changes == previousChanges);
     CHECK(!stageCandidateReplacements(swapInventory, aliases, {{"forward", {"key:S"}}}, changes));
     CHECK(changes == previousChanges);
@@ -489,7 +486,8 @@ void testSettings(const std::filesystem::path &tmp) {
     duplicate.setConfigFolder(emptyFolder);
     CHECK(!duplicate.localInputSettings(local));
     CHECK(local.size() == 1 && local.at("w").empty());
-    std::ofstream(emptyFolder / "User.ini", std::ios::binary) << "[Engine.Input]\r\nW=\r\n[engine.input]\r\nA=Other\r\n";
+    std::ofstream(emptyFolder / "User.ini", std::ios::binary)
+        << "[Engine.Input]\r\nW=\r\n[engine.input]\r\nA=Other\r\n";
     Vm duplicateSection(set);
     duplicateSection.setConfigFolder(emptyFolder);
     CHECK(!duplicateSection.localInputSettings(local));

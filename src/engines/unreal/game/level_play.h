@@ -97,15 +97,14 @@ bool stageCandidateReplacements(const std::map<std::string, Vm::InputEntry> &ent
 /** Experimental native adapter preflight; coverage must be established by the caller. */
 class CandidateBindingPreflight {
 public:
-    CandidateBindingPreflight(Vm &vm, std::set<std::string> actions,
-                              std::map<std::string, std::string> aliases, bool complete);
+    CandidateBindingPreflight(Vm &vm, std::set<std::string> actions, std::map<std::string, std::string> aliases,
+                              bool complete);
     /** Read a complete candidate snapshot, or leave output unchanged on rejection. */
     bool read(std::map<std::string, std::vector<std::string>> &out) const;
     /** Compare the expected snapshot and stage only target-local replacements. */
     bool stage(const std::map<std::string, std::vector<std::string>> &expected,
                const std::map<std::string, std::vector<std::string>> &changes,
-               std::map<std::string, Vm::InputEntry> &entries,
-               std::map<std::string, std::string> &writes) const;
+               std::map<std::string, Vm::InputEntry> &entries, std::map<std::string, std::string> &writes) const;
 
 private:
     Vm &_vm;

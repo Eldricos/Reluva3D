@@ -1210,12 +1210,9 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
     c.turn = amount("turn_right", _held[kTurnRight]) - amount("turn_left", _held[kTurnLeft]);
     c.lookUp = amount("look_up", _held[kLookUp]) - amount("look_down", _held[kLookDown]);
     _gameInput.capture([&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); });
-    c.jump = _gameInput.digital("jump", _held[kUp] ||
-                                         (_nativeMovementEnabled && _nativeMovement.digital("jump")));
-    c.duck = _gameInput.digital("duck", _held[kDown] ||
-                                         (_nativeMovementEnabled && _nativeMovement.digital("duck")));
-    c.fire = _gameInput.digital("fire", _held[kFire] ||
-                                         (_nativeMovementEnabled && _nativeMovement.digital("fire")));
+    c.jump = _gameInput.digital("jump", _held[kUp] || (_nativeMovementEnabled && _nativeMovement.digital("jump")));
+    c.duck = _gameInput.digital("duck", _held[kDown] || (_nativeMovementEnabled && _nativeMovement.digital("duck")));
+    c.fire = _gameInput.digital("fire", _held[kFire] || (_nativeMovementEnabled && _nativeMovement.digital("fire")));
     _gameInput.beginFrame();
 }
 

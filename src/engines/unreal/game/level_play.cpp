@@ -214,13 +214,12 @@ std::string movementInputAction(const std::string &binding, const std::map<std::
     // The documented held-key scales are 20 times these axis speeds.
     // vm_level.cpp also applies a signed look speed of 300.
     static const std::map<std::string, std::string> kExpressions{
-        {"axis abasey speed=300", "forward"}, {"axis abasey speed=+300", "forward"},
-        {"axis abasey speed=-300", "back"},   {"axis astrafe speed=300", "right"},
-        {"axis astrafe speed=+300", "right"}, {"axis astrafe speed=-300", "left"},
+        {"axis abasey speed=300", "forward"},    {"axis abasey speed=+300", "forward"},
+        {"axis abasey speed=-300", "back"},      {"axis astrafe speed=300", "right"},
+        {"axis astrafe speed=+300", "right"},    {"axis astrafe speed=-300", "left"},
         {"axis abasex speed=150", "turn_right"}, {"axis abasex speed=+150", "turn_right"},
-        {"axis abasex speed=-150", "turn_left"},
-        {"axis alookup speed=300", "look_up"}, {"axis alookup speed=+300", "look_up"},
-        {"axis alookup speed=-300", "look_down"}};
+        {"axis abasex speed=-150", "turn_left"}, {"axis alookup speed=300", "look_up"},
+        {"axis alookup speed=+300", "look_up"},  {"axis alookup speed=-300", "look_down"}};
     return exactInputAction(binding, aliases, kExpressions);
 }
 
@@ -228,10 +227,10 @@ std::string buttonInputAction(const std::string &binding, const std::map<std::st
     // Fire requires both the held script button and the press-time exec.
     // vm_level.cpp applies aUp at +/-300 for jump and duck.
     static const std::map<std::string, std::string> kExpressions{{"button bfire|fire", "fire"},
-                                                               {"fire|button bfire", "fire"},
-                                                               {"button bextra1|axis aup speed=300|jump", "jump"},
-                                                               {"button bextra1|axis aup speed=+300|jump", "jump"},
-                                                               {"button bduck|axis aup speed=-300", "duck"}};
+                                                                 {"fire|button bfire", "fire"},
+                                                                 {"button bextra1|axis aup speed=300|jump", "jump"},
+                                                                 {"button bextra1|axis aup speed=+300|jump", "jump"},
+                                                                 {"button bduck|axis aup speed=-300", "duck"}};
     return exactInputAction(binding, aliases, kExpressions);
 }
 
@@ -278,8 +277,8 @@ CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::I
         if (action.empty())
             action = buttonInputAction(entry.value, aliases);
         // Only the experimental letter routing currently supports these keys.
-        if (action.empty() || key.size() != 1 || key[0] < 'a' || key[0] > 'z' ||
-            key == "v" || key == "f" || key == "e" || key == "c" || key == "q") {
+        if (action.empty() || key.size() != 1 || key[0] < 'a' || key[0] > 'z' || key == "v" || key == "f" ||
+            key == "e" || key == "c" || key == "q") {
             result.opaque.insert(key);
             continue;
         }
@@ -373,12 +372,15 @@ bool CandidateBindingPreflight::stage(const std::map<std::string, std::vector<st
 
 CandidateNativeBindingAdapter::CandidateNativeBindingAdapter(Vm &vm, std::vector<input::Action> actions,
                                                              std::map<std::string, std::string> aliases, bool complete)
-    : _vm(vm), _preflight(vm, [&actions] {
-          std::set<std::string> ids;
-          for (const auto &action : actions)
-              ids.insert(action.id);
-          return ids;
-      }(), std::move(aliases), complete) {
+    : _vm(vm), _preflight(
+                   vm,
+                   [&actions] {
+                       std::set<std::string> ids;
+                       for (const auto &action : actions)
+                           ids.insert(action.id);
+                       return ids;
+                   }(),
+                   std::move(aliases), complete) {
     std::set<std::string> ids;
     for (const auto &action : actions) {
         if (action.id.empty() || action.context.empty() || !ids.insert(action.id).second ||
@@ -389,7 +391,7 @@ CandidateNativeBindingAdapter::CandidateNativeBindingAdapter(Vm &vm, std::vector
 }
 
 bool CandidateNativeBindingAdapter::translate(const input::BindingSnapshot &qualified,
-                                               input::BindingSnapshot &bare) const {
+                                              input::BindingSnapshot &bare) const {
     if (!_validActions)
         return false;
     input::BindingSnapshot translated;
@@ -453,8 +455,7 @@ bool CandidateNativeBindingAdapter::rollbackBindings(const input::BindingSnapsho
     auto restored = expected;
     for (const auto &[action, tokens] : previous)
         restored[action] = tokens;
-    if (_recoveryRequired || restored != _before || readBindings() != expected ||
-        !_vm.rollbackInputTransaction()) {
+    if (_recoveryRequired || restored != _before || readBindings() != expected || !_vm.rollbackInputTransaction()) {
         _recoveryRequired = true;
         return false;
     }

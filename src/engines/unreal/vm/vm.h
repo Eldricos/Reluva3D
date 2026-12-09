@@ -846,8 +846,7 @@ private:
     std::optional<InputTransaction> _inputTransaction;
     std::map<std::string, IniObservation> _iniObservations;
     /** Replace exact bytes only while the expected file observation still matches. */
-    bool replaceIniBytes(const std::filesystem::path &file, const IniObservation &expected,
-                         const std::string &bytes);
+    bool replaceIniBytes(const std::filesystem::path &file, const IniObservation &expected, const std::string &bytes);
     static IniObservation observeIni(const std::filesystem::path &file);
     bool inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out);
     std::map<std::string, std::filesystem::path> _savedInputSources;

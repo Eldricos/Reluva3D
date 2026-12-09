@@ -615,7 +615,7 @@ bool Vm::inputSettingsAt(const std::filesystem::path &file, std::map<std::string
     const auto observed = _iniObservations.find(file.string());
     if (!current.valid ||
         (observed != _iniObservations.end() && (!observed->second.valid || observed->second.exists != current.exists ||
-                                               observed->second.bytes != current.bytes)))
+                                                observed->second.bytes != current.bytes)))
         return false;
     std::map<std::string, std::string> entries;
     bool input = false;
@@ -693,8 +693,8 @@ bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &e
     std::vector<std::array<std::string, 3>> settings;
     for (const auto &[key, value] : changes) {
         const auto entry = current.find(key);
-        if (entry == current.end() || !entry->second.local || entry->second.source != file ||
-            key.size() != 1 || key[0] < 'a' || key[0] > 'z')
+        if (entry == current.end() || !entry->second.local || entry->second.source != file || key.size() != 1 ||
+            key[0] < 'a' || key[0] > 'z')
             return false;
         settings.push_back({"Engine.Input", key, value});
     }
@@ -751,8 +751,7 @@ bool Vm::rollbackInputTransaction() {
         return false;
     const auto &checkpoint = *_inputTransaction;
     std::map<std::string, InputEntry> current;
-    if (configFile("User") != checkpoint.file || !effectiveInputSettings(current) ||
-        current != checkpoint.acknowledged)
+    if (configFile("User") != checkpoint.file || !effectiveInputSettings(current) || current != checkpoint.acknowledged)
         return false;
     if (!replaceIniBytes(checkpoint.file, checkpoint.after, checkpoint.before.bytes))
         return false;
@@ -846,8 +845,7 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     return true;
 }
 
-bool Vm::replaceIniBytes(const std::filesystem::path &file, const IniObservation &expected,
-                         const std::string &bytes) {
+bool Vm::replaceIniBytes(const std::filesystem::path &file, const IniObservation &expected, const std::string &bytes) {
     if (!expected.valid)
         return false;
     std::error_code ec;

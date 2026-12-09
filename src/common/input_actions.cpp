@@ -702,8 +702,8 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
     const bool nativeFinished = native.finishTransactionChecked();
     // The baseline is already saved and either checkpoint may be released.
     // Do not attempt a partial rollback or report successful synchronization.
-    result.status = launcherFinished && nativeFinished ? BindingSyncStatus::kApplied
-                                                       : BindingSyncStatus::kRecoveryRequired;
+    result.status =
+        launcherFinished && nativeFinished ? BindingSyncStatus::kApplied : BindingSyncStatus::kRecoveryRequired;
     return result;
 }
 
