@@ -2820,6 +2820,15 @@ output evidence, active-session writable paths and complete protected roots,
 and serializes mutations. Cache-hit verification and persistent evidence
 remain separate work. Regression cases are added; CI acceptance is pending.
 
+R6.2 cache retrieval checkpoint: `readDerivedCache` checks the current
+ordered dependency identities before and after a bounded cache read,
+then returns bytes only if the trusted expected SHA-256 digest matches.
+Missing, stale, tampered and disabled-origin entries are refused without
+changing the caller's output. The digest must be retained independently
+of the cache file; persistent trusted receipt management is not yet
+implemented. Each dependency verification pass has its own input budget.
+Regression coverage is added; execution and CI acceptance remain pending.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

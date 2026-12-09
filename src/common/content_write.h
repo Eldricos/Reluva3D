@@ -94,4 +94,15 @@ ContentReplaceResult publishDerivedCache(const ContentStack &stack, const Conten
                                          std::span<const uint8_t> bytes, uint64_t outputLimit,
                                          std::string_view expectedDigest, std::string &outKey);
 
+/** Read a cache hit only with current dependencies and trusted output evidence.
+ * The output digest must be retained independently of the untrusted cache file.
+ * Input budget applies to each verification pass. Failure preserves out.
+ * Caller supplies active-session paths and serializes mutations.
+ */
+Error readDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                       const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                       const ContentWritablePaths &paths, bool temporaryVanilla,
+                       const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                       std::string_view expectedDigest, std::vector<uint8_t> &out);
+
 } // namespace reluva

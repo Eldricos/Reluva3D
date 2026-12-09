@@ -526,4 +526,43 @@ ContentReplaceResult publishDerivedCache(const ContentStack &stack, const Conten
     return result;
 }
 
+Error readDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                       const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                       const ContentWritablePaths &paths, bool temporaryVanilla,
+                       const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                       std::string_view expectedDigest, std::vector<uint8_t> &out) {
+    if (sources.empty() || expectedDigest.size() != 64 ||
+        expectedDigest.find_first_not_of("0123456789abcdef") != std::string_view::npos)
+        return Error::fail("Invalid derived cache read evidence");
+    std::string key;
+    if (Error e = contentCacheKey(descriptor, key))
+        return e;
+    const auto verifyDependencies = [&]() -> Error {
+        auto current = descriptor;
+        if (Error e = stack.resolveCacheDependencies(inputs, inputBudget, current.dependencies))
+            return e;
+        std::string currentKey;
+        if (Error e = contentCacheKey(current, currentKey))
+            return e;
+        if (currentKey != key)
+            return Error::fail("Derived cache dependencies changed");
+        return Error::success();
+    };
+    if (Error e = verifyDependencies())
+        return e;
+    std::vector<uint8_t> bytes;
+    if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache,
+                                          "derived-" + key, sources, outputLimit, bytes))
+        return e;
+    Sha256 hash;
+    if (!bytes.empty())
+        hash.update(bytes.data(), bytes.size());
+    if (hash.hexDigest() != expectedDigest)
+        return Error::fail("Derived cache output digest mismatch");
+    if (Error e = verifyDependencies())
+        return e;
+    out = std::move(bytes);
+    return Error::success();
+}
+
 } // namespace reluva

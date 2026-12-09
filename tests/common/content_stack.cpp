@@ -83,7 +83,30 @@ void testCachePublication(const std::filesystem::path &dir) {
     std::vector<uint8_t> actual;
     CHECK(!readWritableContentFile(paths, false, ContentStoragePurpose::kCache, "derived-" + key, sources, 3, actual));
     CHECK(actual == bytes);
+    const auto read = [&](const ContentStack &view, uint64_t limit, std::string_view expected) {
+        return readDerivedCache(view, descriptor, inputs, {3, 3}, paths, false, sources, limit, expected, actual);
+    };
+    actual.clear();
+    CHECK(!read(stack, 3, digest));
+    CHECK(actual == bytes);
+    CHECK(read(stack, 2, digest));
+    CHECK(actual == bytes);
+    CHECK(read(stack, 3, std::string(64, '0')));
+    CHECK(actual == bytes);
+    ContentStack disabled;
+    CHECK(read(disabled, 3, digest));
+    CHECK(actual == bytes);
+    const std::vector<uint8_t> tampered{'x', 'y', 'z'};
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "derived-" + key,
+                             sources, bytes, tampered, 3).state == ContentReplaceState::kReplaced);
+    CHECK(read(stack, 3, digest));
+    CHECK(actual == bytes);
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "derived-" + key,
+                             sources, tampered, bytes, 3).state == ContentReplaceState::kReplaced);
+    CHECK(!read(stack, 3, digest));
     std::ofstream(base / "asset", std::ios::binary) << "xyz";
+    CHECK(read(stack, 3, digest));
+    CHECK(actual == bytes);
     CHECK(publish(digest).state == ContentReplaceState::kRefused);
     CHECK(key == published);
     const auto interrupted = publishNewContentFile(paths, false, ContentStoragePurpose::kCache, "interrupted",
