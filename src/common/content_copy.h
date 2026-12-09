@@ -25,6 +25,7 @@ struct ContentCopyRecord {
     std::string storageId;
     bool published = false;
     std::filesystem::path storageRoot;
+    std::string originName;
     bool operator==(const ContentCopyRecord &) const = default;
 };
 
@@ -78,6 +79,13 @@ public:
                              const ContentStorageRoots &roots, std::string_view compatibility, bool temporaryVanilla,
                              const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
                              uint64_t limit, ContentCopyRecord &out);
+    /** Rename a visible file without changing its immutable source or storage identity.
+     * Destination must be unoccupied; retired names cannot be restored as deletions.
+     */
+    ContentCopyResult rename(const ContentStack &stack, const ContentCopyScope &scope, std::string_view from,
+                             std::string_view to, const ContentStorageRoots &roots, std::string_view compatibility,
+                             bool temporaryVanilla, const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+                             ContentCopyRecord &out);
     /** Hide one visible file or directory subtree without modifying physical bytes.
      * A subtree deletion uses an explicit directory flag; root deletion is refused.
      */
@@ -124,6 +132,7 @@ private:
                               const std::string &origin, const ContentWritablePaths &paths, bool temporaryVanilla,
                               const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
                               uint64_t limit, ContentCopyRecord &out);
+    Error availableName(const ContentStack &stack, const std::string &key) const;
     bool hidden(std::string_view key) const;
     std::map<std::string, ContentOverlayEntry> visibleEntries(const ContentStack &stack) const;
     Error recoveryEvidence(const ContentStack &stack, const ContentCopyScope &scope, std::string_view compatibility,
@@ -134,6 +143,7 @@ private:
     std::shared_ptr<const int> _viewGeneration;
     std::map<std::string, ContentCopyRecord> _records;
     std::unordered_set<std::string> _whiteouts;
+    std::unordered_set<std::string> _renameSources;
     std::map<std::string, std::vector<uint8_t>> _originalBytes;
 };
 

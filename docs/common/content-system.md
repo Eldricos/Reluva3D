@@ -2680,6 +2680,19 @@ bytes. The recovery parser also uses separate declarations for the
 clang-tidy check. The focused suite passes 107 cases locally; Windows
 and full code-style verification require the follow-up CI run.
 
+R5.5.3 checkpoint: the corrected R5.5.2 CI passed (operator
+confirmation). Virtual file rename now publishes a bounded copy of an
+immutable winner or reuses an existing verified redirected object.
+The logical destination retains the original layer and resource name
+across chained renames; generated files retain their empty origin.
+The old name is retired for this session and cannot be restored using
+the deletion API. Destination collisions, hidden paths, reserved names,
+directory renames, case-only renames and metadata-only copy records
+are refused. Successful renames revoke existing overlay readers;
+refused operations preserve the view and output record. No physical
+source is renamed or removed. The caller serializes mutations, and
+rename evidence remains session-only until R5.5.5.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

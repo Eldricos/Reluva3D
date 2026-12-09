@@ -108,6 +108,7 @@ void ContentCopyIndex::revoke() {
     _generation.reset();
     _records.clear();
     _whiteouts.clear();
+    _renameSources.clear();
     _originalBytes.clear();
 }
 
@@ -141,7 +142,7 @@ Error ContentCopyIndex::record(const ContentStack &stack, const ContentCopyScope
     for (const auto &[existingName, existing] : _records)
         if (existing.storageId == storageId)
             return Error::fail("Duplicate writable copy storage identity");
-    ContentCopyRecord next{key, origin, std::string(storageId), false, {}};
+    ContentCopyRecord next{key, origin, std::string(storageId), false, {}, key};
     _records.emplace(key, next);
     out = std::move(next);
     return Error::success();
@@ -196,27 +197,84 @@ ContentCopyResult ContentCopyIndex::create(const ContentStack &stack, const Cont
         bytes.size() > limit)
         return refuse(Error::fail("Invalid virtual create request"));
     const auto key = normalizeArchiveName(name);
-    const auto visible = visibleEntries(stack);
-    if (hidden(key) || _records.count(key) || visible.count(key))
-        return refuse(Error::fail("Virtual create name already exists"));
-    const auto prefix = key + "/";
-    const auto original = stack._visible.lower_bound(prefix);
-    const auto retained = _records.lower_bound(prefix);
-    if (stack._visible.count(key) || (original != stack._visible.end() && original->first.starts_with(prefix)) ||
-        (retained != _records.end() && retained->first.starts_with(prefix)))
-        return refuse(Error::fail("Virtual create conflicts with retained namespace"));
-    const auto descendant = visible.lower_bound(prefix);
-    if (descendant != visible.end() && descendant->first.starts_with(prefix))
-        return refuse(Error::fail("Virtual create would replace a directory"));
-    for (auto slash = key.find('/'); slash != std::string::npos; slash = key.find('/', slash + 1))
-        if (visible.count(key.substr(0, slash)) || stack._visible.count(key.substr(0, slash)) ||
-            _records.count(key.substr(0, slash)))
-            return refuse(Error::fail("Virtual create parent is a file"));
+    if (Error e = availableName(stack, key))
+        return refuse(std::move(e));
     ContentWritablePaths paths;
     if (Error e = contentWritablePaths(roots, scope.targetId, scope.profileId, compatibility, scope.sessionId,
                                        temporaryVanilla, paths))
         return refuse(std::move(e));
     return publish(stack, scope, key, {}, paths, temporaryVanilla, sources, bytes, limit, out);
+}
+
+Error ContentCopyIndex::availableName(const ContentStack &stack, const std::string &key) const {
+    const auto visible = visibleEntries(stack);
+    if (hidden(key) || _records.count(key) || visible.count(key))
+        return Error::fail("Virtual destination name already exists");
+    const auto prefix = key + "/";
+    const auto original = stack._visible.lower_bound(prefix);
+    const auto retained = _records.lower_bound(prefix);
+    if (stack._visible.count(key) || (original != stack._visible.end() && original->first.starts_with(prefix)) ||
+        (retained != _records.end() && retained->first.starts_with(prefix)))
+        return Error::fail("Virtual destination conflicts with retained namespace");
+    const auto descendant = visible.lower_bound(prefix);
+    if (descendant != visible.end() && descendant->first.starts_with(prefix))
+        return Error::fail("Virtual destination would replace a directory");
+    for (auto slash = key.find('/'); slash != std::string::npos; slash = key.find('/', slash + 1))
+        if (visible.count(key.substr(0, slash)) || stack._visible.count(key.substr(0, slash)) ||
+            _records.count(key.substr(0, slash)) || hidden(key.substr(0, slash)))
+            return Error::fail("Virtual destination parent is a file");
+    for (const auto &marker : _renameSources)
+        if (marker.starts_with(prefix))
+            return Error::fail("Virtual destination conflicts with a retired name");
+    return Error::success();
+}
+
+ContentCopyResult ContentCopyIndex::rename(const ContentStack &stack, const ContentCopyScope &scope,
+                                           std::string_view from, std::string_view to, const ContentStorageRoots &roots,
+                                           std::string_view compatibility, bool temporaryVanilla,
+                                           const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+                                           ContentCopyRecord &out) {
+    const auto refuse = [](Error error) { return ContentCopyResult{ContentCopyState::kRefused, std::move(error), {}}; };
+    if (!matches(stack, scope) || !validContentName(from) || !validContentName(to) || isContentStageName(from) ||
+        isContentStageName(to) || isContentManifestName(normalizeArchiveName(from)) ||
+        isContentManifestName(normalizeArchiveName(to)) || (temporaryVanilla && !scope.profileId.empty()))
+        return refuse(Error::fail("Invalid virtual rename request"));
+    const auto oldKey = normalizeArchiveName(from);
+    const auto newKey = normalizeArchiveName(to);
+    ContentOverlayEntry entry;
+    if (Error e = attributes(stack, scope, oldKey, entry))
+        return refuse(std::move(e));
+    if (entry.entry.directory)
+        return refuse(Error::fail("Virtual rename requires a file"));
+    if (Error e = availableName(stack, newKey))
+        return refuse(std::move(e));
+    ContentCopyRecord next;
+    if (entry.redirected) {
+        std::vector<uint8_t> bytes;
+        if (Error e = read(stack, scope, oldKey, roots, compatibility, temporaryVanilla, sources, limit, bytes))
+            return refuse(std::move(e));
+        next = _records.at(oldKey);
+    } else {
+        const auto result = copy(stack, scope, oldKey, roots, compatibility, temporaryVanilla, sources, limit, next);
+        if (result.state != ContentCopyState::kPublished || result.error)
+            return result;
+    }
+    // Mutations are serialized by the caller. No fallible filesystem operation follows publication.
+    auto record = _records.extract(oldKey);
+    record.key() = newKey;
+    record.mapped().name = newKey;
+    next.name = newKey;
+    _records.insert(std::move(record));
+    auto original = _originalBytes.extract(oldKey);
+    if (!original.empty()) {
+        original.key() = newKey;
+        _originalBytes.insert(std::move(original));
+    }
+    _whiteouts.insert(oldKey);
+    _renameSources.insert(oldKey);
+    _viewGeneration = std::make_shared<const int>(0);
+    out = std::move(next);
+    return {ContentCopyState::kPublished, Error::success(), {}};
 }
 
 ContentCopyResult ContentCopyIndex::publish(const ContentStack &stack, const ContentCopyScope &scope,
@@ -257,7 +315,7 @@ ContentCopyResult ContentCopyIndex::publish(const ContentStack &stack, const Con
         stack.source(key) != origin)
         return unpublished(Error::fail("Writable copy verification failed"));
     auto view = std::make_shared<const int>(0);
-    ContentCopyRecord next{key, origin, id, true, paths.redirected};
+    ContentCopyRecord next{key, origin, id, true, paths.redirected, origin.empty() ? std::string{} : key};
     _records.emplace(key, next);
     if (!origin.empty())
         _originalBytes.emplace(key, std::vector<uint8_t>(bytes.begin(), bytes.end()));
@@ -295,7 +353,7 @@ Error ContentCopyIndex::restore(const ContentStack &stack, const ContentCopyScop
     if (!matches(stack, scope) || !validContentName(name) || isContentStageName(name))
         return Error::fail("Invalid virtual restoration request");
     const auto marker = normalizeArchiveName(name) + (directory ? "/" : "");
-    if (!_whiteouts.count(marker))
+    if (!_whiteouts.count(marker) || _renameSources.count(marker))
         return Error::fail("Virtual deletion not found");
     auto view = std::make_shared<const int>(0);
     _whiteouts.erase(marker);
@@ -309,7 +367,7 @@ Error ContentCopyIndex::lookup(const ContentStack &stack, const ContentCopyScope
         return Error::fail("Invalid or stale writable copy provenance");
     const auto key = normalizeArchiveName(name);
     const auto it = _records.find(key);
-    if (it == _records.end() || hidden(key) || stack.source(key) != it->second.origin)
+    if (it == _records.end() || hidden(key) || stack.source(it->second.originName) != it->second.origin)
         return Error::fail("Writable copy source is not authorized");
     out = it->second;
     return Error::success();
@@ -326,8 +384,8 @@ std::map<std::string, ContentOverlayEntry> ContentCopyIndex::visibleEntries(cons
         visible.emplace(key, ContentOverlayEntry{{key, false, origin}, redirected});
     }
     for (const auto &[key, record] : _records)
-        if (record.published && record.origin.empty() && !hidden(key))
-            visible.emplace(key, ContentOverlayEntry{{key, false, {}}, true});
+        if (record.published && stack.source(record.originName) == record.origin && !hidden(key))
+            visible.emplace(key, ContentOverlayEntry{{key, false, record.origin}, true});
     return visible;
 }
 
@@ -339,8 +397,10 @@ Error ContentCopyIndex::attributes(const ContentStack &stack, const ContentCopyS
     if (hidden(key))
         return Error::fail("Virtual overlay path hidden");
     const auto record = _records.find(key);
-    if (record != _records.end() && record->second.published && record->second.origin.empty()) {
-        out = {{key, false, {}}, true};
+    if (record != _records.end() && record->second.published) {
+        if (stack.source(record->second.originName) != record->second.origin)
+            return Error::fail("Writable copy source is not authorized");
+        out = {{key, false, record->second.origin}, true};
         return Error::success();
     }
     ContentEntry original;
@@ -356,7 +416,8 @@ Error ContentCopyIndex::attributes(const ContentStack &stack, const ContentCopyS
         directory = !isContentStageName(it->first) && !hidden(it->first);
     for (auto it = _records.lower_bound(prefix); !directory && it != _records.end() && it->first.starts_with(prefix);
          ++it)
-        directory = it->second.published && it->second.origin.empty() && !hidden(it->first);
+        directory =
+            it->second.published && stack.source(it->second.originName) == it->second.origin && !hidden(it->first);
     if (directory) {
         out = {{key, true, {}}, false};
         return Error::success();
@@ -592,7 +653,7 @@ Error ContentCopyIndex::recover(const ContentStack &stack, const ContentCopyScop
             return e;
         if (!std::equal(redirected.begin(), redirected.end(), bytes.begin(), bytes.end()))
             return Error::fail("Overlay redirected bytes changed");
-        records.emplace(key, ContentCopyRecord{key, origin, id, true, paths.redirected});
+        records.emplace(key, ContentCopyRecord{key, origin, id, true, paths.redirected, key});
         originals.emplace(key, std::vector<uint8_t>(original.begin(), original.end()));
     }
     if (Error e = begin(stack, scope))
