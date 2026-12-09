@@ -519,13 +519,13 @@ void testSettings(const std::filesystem::path &tmp) {
     std::ofstream(transactionFolder / "User.ini") << "[Engine.Input]\nW=Jump\nA=\nF=Other\n";
     Vm transaction(set);
     transaction.setConfigFolder(transactionFolder);
-    std::map<std::string, Vm::InputEntry> expected;
-    CHECK(transaction.effectiveInputSettings(expected));
-    auto stale = expected;
+    std::map<std::string, Vm::InputEntry> expectedInput;
+    CHECK(transaction.effectiveInputSettings(expectedInput));
+    auto stale = expectedInput;
     stale.at("w").value = "Other";
     CHECK(!transaction.compareAndWriteInputSettings(stale, {{"w", ""}}));
-    CHECK(!transaction.compareAndWriteInputSettings(expected, {{"w", ""}, {"z", "Jump"}}));
-    CHECK(transaction.compareAndWriteInputSettings(expected, {{"w", ""}, {"a", "Jump"}}));
+    CHECK(!transaction.compareAndWriteInputSettings(expectedInput, {{"w", ""}, {"z", "Jump"}}));
+    CHECK(transaction.compareAndWriteInputSettings(expectedInput, {{"w", ""}, {"a", "Jump"}}));
     Vm transactionReopened(set);
     transactionReopened.setConfigFolder(transactionFolder);
     std::map<std::string, std::string> persisted;
@@ -533,7 +533,7 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(persisted.at("w").empty());
     CHECK(persisted.at("a") == "Jump");
     CHECK(persisted.at("f") == "Other");
-    CHECK(!transaction.compareAndWriteInputSettings(expected, {{"w", "Jump"}}));
+    CHECK(!transaction.compareAndWriteInputSettings(expectedInput, {{"w", "Jump"}}));
     std::map<std::string, Vm::InputEntry> acknowledged;
     CHECK(transaction.effectiveInputSettings(acknowledged));
     CHECK(acknowledged.at("w").local && acknowledged.at("w").value.empty());
