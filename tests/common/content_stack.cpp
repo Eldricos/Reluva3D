@@ -80,6 +80,57 @@ void testIntegrity(const std::filesystem::path &dir) {
     CHECK(stack.integrityFingerprint("cache", {3, 100}, second));
 }
 
+void testIntegrityLayers(const std::filesystem::path &dir) {
+    const auto base = std::filesystem::absolute(dir) / "base";
+    const auto mod = std::filesystem::absolute(dir) / "mod";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(mod);
+    std::ofstream(base / "asset", std::ios::binary) << "abc";
+    std::ofstream(base / "other", std::ios::binary) << "de";
+    std::ofstream(mod / "asset", std::ios::binary) << "xyz";
+    const auto mount = [](ContentStack &stack, const std::filesystem::path &path, std::string id,
+                          std::unordered_set<std::string> deletions = {}) {
+        auto archive = std::make_unique<DirectoryArchive>();
+        CHECK(!archive->open(path));
+        CHECK(!stack.add({std::move(id), ContentKind::kCommunityOverlay, std::move(archive),
+                          std::move(deletions)}));
+    };
+    ContentStack vanilla;
+    mount(vanilla, base, "base");
+    std::string original;
+    CHECK(!vanilla.integrityFingerprint("cache", {2, 5}, original));
+    std::string result = original;
+    CHECK(vanilla.integrityFingerprint("cache", {2, 4}, result));
+    CHECK(result == original);
+    ContentStack enabled;
+    mount(enabled, base, "base");
+    mount(enabled, mod, "mod");
+    std::string active;
+    CHECK(!enabled.integrityFingerprint("cache", {2, 8}, active));
+    CHECK(active != original);
+    CHECK(enabled.integrityFingerprint("cache", {2, 7}, result));
+    CHECK(result == original);
+    ContentStack reversed;
+    mount(reversed, mod, "mod");
+    mount(reversed, base, "base");
+    CHECK(!reversed.integrityFingerprint("cache", {2, 8}, result));
+    CHECK(result != active);
+    ContentStack hidden;
+    mount(hidden, base, "base");
+    mount(hidden, mod, "mod", {"other"});
+    CHECK(!hidden.integrityFingerprint("cache", {2, 8}, result));
+    CHECK(result != active);
+    std::ofstream(mod / "asset", std::ios::binary) << "uvw";
+    CHECK(!vanilla.integrityFingerprint("cache", {2, 5}, result));
+    CHECK(result == original);
+    CHECK(!enabled.integrityFingerprint("cache", {2, 8}, result));
+    CHECK(result != active);
+    const auto changed = result;
+    std::ofstream(base / "asset", std::ios::binary) << "def";
+    CHECK(!enabled.integrityFingerprint("cache", {2, 8}, result));
+    CHECK(result != changed);
+}
+
 void testLayers() {
     ContentStack stack;
     CHECK(!stack.add(layer("base", {{"data/a", "a"}, {"data/b", "b"}})));
@@ -284,6 +335,7 @@ static const reluva::test::Suite
     kSuite("common.unit.content_stack",
            {
                {"SHA-256 bounded integrity", testIntegrity},
+                {"SHA-256 ordered layer integrity", testIntegrityLayers},
                {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
                {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
                {"reserved root metadata", [](const std::filesystem::path &) { testMetadata(); }},
