@@ -9,7 +9,10 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <map>
+#include <new>
+#include <stdexcept>
 #include <set>
 
 namespace reluva {
@@ -120,6 +123,63 @@ Error contentCacheKey(const ContentCacheDescriptor &descriptor, std::string &out
         hashText(hash, dependency.identity);
     }
     out = hash.hexDigest();
+    return Error::success();
+}
+
+Error validateContentTransformRequest(const ContentTransformRequest &request) {
+    std::string key;
+    if (Error e = contentCacheKey(request.descriptor, key))
+        return e;
+    if (request.inputs.size() != request.descriptor.dependencies.size() || request.inputBudget.perRead == 0 ||
+        request.expectedSize > request.outputLimit || request.outputLimit > UINT64_MAX / 8 ||
+        request.expectedDigest.size() != 64 ||
+        request.expectedDigest.find_first_not_of("0123456789abcdef") != std::string::npos)
+        return Error::fail("Invalid transformation bounds or output evidence");
+    for (size_t i = 0; i < request.inputs.size(); ++i) {
+        const auto &input = request.inputs[i];
+        if (input.role != request.descriptor.dependencies[i].role || input.origin.empty() ||
+            !validContentName(input.name))
+            return Error::fail("Invalid transformation input declaration");
+    }
+    return Error::success();
+}
+
+Error ContentTransformOutput::append(std::span<const uint8_t> bytes) {
+    if (_failed)
+        return Error::fail("Transformation output already refused");
+    if (bytes.size() > _limit - _bytes.size() || bytes.size() > _bytes.max_size() - _bytes.size()) {
+        _failed = true;
+        return Error::fail("Transformation output exceeds byte limit");
+    }
+    if (bytes.empty())
+        return Error::success();
+    const std::less<const uint8_t *> before;
+    if (!_bytes.empty() && before(bytes.data(), _bytes.data() + _bytes.size()) &&
+        before(_bytes.data(), bytes.data() + bytes.size())) {
+        _failed = true;
+        return Error::fail("Transformation output cannot append its own view");
+    }
+    try {
+        _bytes.insert(_bytes.end(), bytes.begin(), bytes.end());
+    } catch (const std::bad_alloc &) {
+        _failed = true;
+        return Error::fail("Transformation output allocation failed");
+    } catch (const std::length_error &) {
+        _failed = true;
+        return Error::fail("Transformation output allocation exceeds capacity");
+    }
+    return Error::success();
+}
+
+Error ContentTransformOutput::verify(const ContentTransformRequest &request) const {
+    if (Error e = validateContentTransformRequest(request))
+        return e;
+    if (_failed || _limit != request.outputLimit || _bytes.size() != request.expectedSize)
+        return Error::fail("Transformation output does not satisfy bounds");
+    Sha256 hash;
+    hash.update(_bytes.data(), _bytes.size());
+    if (hash.hexDigest() != request.expectedDigest)
+        return Error::fail("Transformation output digest mismatch");
     return Error::success();
 }
 

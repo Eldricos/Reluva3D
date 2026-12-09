@@ -2754,7 +2754,7 @@ Phase 2 remains gated by R6, R7 and R8.
 #### R6 integrity and capabilities — execution plan
 
 R6 begins from the accepted R5 baseline f4324ce. The following batches
-track implementation and verification; R6.1 is in progress.
+track implementation and verification; R6.3 is in progress.
 
 | Batch | Scope | Exit evidence |
 | --- | --- | --- |
@@ -2863,6 +2863,17 @@ now uses valid IDs without weakening path validation. All 115 local
 RMS cases pass, including the cache and snapshot regressions; formatting
 and documentation checks are corrected. Platform CI and formal R6
 acceptance remain pending.
+
+Repair commit 912b023 passed platform CI run 48341333890. R6.3.2
+introduces a trusted transformation request binding the existing cache
+descriptor to ordered visible input declarations, input read limits,
+output size limit, exact expected size and independent SHA-256 evidence.
+The append-only output sink refuses overflow permanently, preserves
+accepted bytes on refusal, and checks exact size and digest before
+verification. Empty output is permitted with matching evidence.
+This is an in-process adapter contract, not a sandbox or authorization
+to run arbitrary code. Execution and cache publication follow in R6.3.3.
+The local GCC C++20 RMS suite passes 116 cases; platform CI is pending.
 
 ### Phase 2: integrated manager
 

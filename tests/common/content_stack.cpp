@@ -6,6 +6,7 @@
 #include "common/sha256.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <fstream>
 #include <map>
 
@@ -214,6 +215,71 @@ void testCacheKey() {
     changed.dependencies.clear();
     CHECK(contentCacheKey(changed, result));
     CHECK(result == original);
+}
+
+void testTransformContract() {
+    const std::vector<uint8_t> bytes{'a', 'b', 'c'};
+    ContentTransformRequest request{
+        {"target", "release", "adapter", "convert", "1", "image", "", {{"source", std::string(64, 'a')}}},
+        {{"source", "asset", "base"}},
+        {2, 3},
+        3,
+        3,
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"};
+    CHECK(!validateContentTransformRequest(request));
+    auto invalid = request;
+    invalid.inputs[0].role = "other";
+    CHECK(validateContentTransformRequest(invalid));
+    invalid = request;
+    invalid.inputs[0].name = "../asset";
+    CHECK(validateContentTransformRequest(invalid));
+    invalid = request;
+    invalid.inputs.clear();
+    CHECK(validateContentTransformRequest(invalid));
+    invalid = request;
+    invalid.inputBudget.perRead = 0;
+    CHECK(validateContentTransformRequest(invalid));
+    invalid = request;
+    invalid.outputLimit = 2;
+    CHECK(validateContentTransformRequest(invalid));
+    invalid = request;
+    invalid.expectedDigest = std::string(64, 'A');
+    CHECK(validateContentTransformRequest(invalid));
+
+    ContentTransformOutput output(3);
+    CHECK(output.verify(request));
+    CHECK(!output.append(std::span(bytes).first(1)));
+    CHECK(!output.append(std::span(bytes).subspan(1)));
+    CHECK(!output.verify(request));
+    CHECK(std::equal(output.bytes().begin(), output.bytes().end(), bytes.begin(), bytes.end()));
+    invalid = request;
+    invalid.expectedDigest = std::string(64, '0');
+    CHECK(output.verify(invalid));
+    CHECK(output.append(std::span(bytes).first(1)));
+    CHECK(output.append({}));
+    CHECK(output.verify(request));
+    CHECK(output.bytes().size() == 3);
+
+    ContentTransformOutput oversized(3);
+    CHECK(!oversized.append(std::span(bytes).first(1)));
+    CHECK(oversized.append(bytes));
+    CHECK(oversized.append(std::span(bytes).subspan(1)));
+    CHECK(oversized.bytes().size() == 1);
+
+    ContentTransformOutput alias(6);
+    CHECK(!alias.append(bytes));
+    CHECK(alias.append(alias.bytes()));
+    CHECK(alias.bytes().size() == 3);
+
+    auto empty = request;
+    empty.outputLimit = 0;
+    empty.expectedSize = 0;
+    empty.expectedDigest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    ContentTransformOutput zero(0);
+    CHECK(!zero.append({}));
+    CHECK(!zero.verify(empty));
+    CHECK(zero.append(bytes));
+    CHECK(zero.verify(empty));
 }
 
 void testShaBoundaries() {
@@ -589,6 +655,7 @@ static const reluva::test::Suite
     kSuite("common.unit.content_stack",
            {
                {"verified cache publication", testCachePublication},
+               {"bounded transformation contract", [](const std::filesystem::path &) { testTransformContract(); }},
                {"dependency cache keys", [](const std::filesystem::path &) { testCacheKey(); }},
                {"SHA-256 padding boundaries", [](const std::filesystem::path &) { testShaBoundaries(); }},
                {"SHA-256 bounded integrity", testIntegrity},
