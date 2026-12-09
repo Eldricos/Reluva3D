@@ -161,6 +161,30 @@ note the release, the screen or mission, and what each does.
    from it; SAVED GAMES on the map, a save by name made and deleted.
 5. **The map's other screens:** SHIPYARD at a base (a ship bought),
    SUPPLY and MEDALS.
+6. **What's left, by what it would test:** every mission above was
+   played as the Federation, so no other empire's weapons or systems
+   have been in the player's hands. Twelve campaigns share the 104
+   scripts; the Uni_ story missions the Federation won are the same
+   scripts for the other ISC-war empires, each with its own briefing
+   (`reluva-tool sfc missions` lists them). Rather than play them all,
+   these are chosen for what nothing so far has tested, in this order:
+
+   | Campaign (first mission) | Missions to play | What they'd test |
+   |---|---|---|
+   | Hydran vs Mirak (`Uni_1Desecration`) | Dilithium Dance, Tug of War, Massacre, The Battle of Claw's Edge | Fighters launched and recovered, hellbores; Mirak drones against the player; a pulsing anomaly, a freighter towed, a station held beside allies, a planet taken with a strike force |
+   | Klingon vs the ISC (`Uni_1Peace`) | Interceptor, Reclamation, Bleeding the Apes (the X2 chain, not offered to the Federation) | Disruptors; a black hole and couriers stopped, a station boarded to take a commander back, an escort cut off |
+   | ISC War of Pacification (`ISC_1Peace`) | The Firm Hand Of Diplomacy, Homeworld Bound I to III, Bomber Men, Foxtrot | PPDs; the ISC's own story: a diplomat taken to an enemy capital, a freighter's stops at two hidden bases, defectors stopped |
+   | Mirak Campaign (`Mir_1Desecration`) | Desecration, Massacre | Drones in the player's hands, and the defence against them |
+   | Romulan vs the ISC (`Uni_1Peace`) | Peace In Our Times, Dropping The Hammer | The cloak and plasma torpedoes, in two missions already won another way |
+   | Any campaign, on the map | Base Assault, Shipyard Assault, Planetary Assault, Homeworld Assault, Ambush the Enemy!, Data Recovery, Deep Space Encounter, Starbase Construction | The generic missions not yet played: bases and planets attacked, an ambush both ways, data held, a starbase built |
+
+   Lyran ESGs and Gorn plasma are left to skirmishes: each campaign
+   they're in is one of the above with another empire's ships. A story
+   mission is reached by naming it in the save
+   ([sds.md](formats/sds.md#changing-it)), as long as the player's
+   empire is one its first side takes; a generic one by moving to a hex
+   that holds what its *where* line asks
+   ([scr.md](formats/scr.md#where-it-may-be-played)).
 
 ### Multiplayer
 
