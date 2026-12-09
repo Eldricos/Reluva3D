@@ -46,8 +46,9 @@ number) *(seen, not traced)*, in order:
 - more words and a `JE\` marker *(seen, not traced)*;
 - the commander's name again, two zero words;
 - **the next story mission:** the script's name without `.scr`
-  (`Uni_2Promises`), then a word, 350 or 450 seen. The story scripts
-  keep a name and 350 side by side to hand over when won *(seen, not
+  (`Uni_2Promises`), then a word, 350, 400 or 450 seen. The story
+  scripts keep a name and 350 side by side to hand over when won *(seen,
+  not traced)*; Desecration, lost, left `Uni_2Dance` and 400 *(seen, not
   traced)*. Forfeiting the mission empties it: length 0, then 0.
 
 The player's record is the one character whose next-mission field

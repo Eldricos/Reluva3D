@@ -92,7 +92,8 @@ on winning writes one into the player's record with a number
 ([sds.md](sds.md)). The main line's scripts write 350 (0x15e), the
 branches' (`Uni_X...`) 450 (0x1c2), whichever they name, by the word
 they store beside the name (+0x170, the name at +0x174; in all 24 of the
-ISC war's that name one) *(from the code)*. The Federation's (the scripts each
+ISC war's that name one) *(from the code)*. Desecration, lost, left
+Dilithium Dance named with 400 *(seen, not traced)*. The Federation's (the scripts each
 names, by `reluva-tool sfc missions`):
 
 | Mission | Script | Names |

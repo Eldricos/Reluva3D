@@ -1471,6 +1471,59 @@ the best of the shipyard. Live to fight another day"). A campaign starts
 its ship away from a base: SUPPLY and SHIPYARD are dimmed from the start,
 for the Klingons as for the Federation.
 
+The Hydrans' war with the Mirak, Hydran vs Mirak (ninth on the list),
+begun at CAPTAIN in the middle era, its prestige set to 30,000 and
+`Uni_2Dance` named in the save:
+
+- **Starting:** the campaign writes its Auto Save as it begins, before
+  any mission. The player has HMS Palace, an H-GEN frigate (two
+  fighters, a hellbore), on a hex whose SHIPYARD is open; its top
+  class bought (H-DG+, then H-GEN+ as the list moved under the click)
+  joined as wingmen, the frigate still the player's ship. The first
+  move offered Desecration (`Uni_1Desecration`) though Dance was named:
+  the campaign's first mission comes first.
+- **Desecration:** scan the asteroids for what the Mirak are after. The
+  Mirak ships and their coffins start at relation 5, neutral, so the
+  pilot had nothing to fight. Followed at full speed (the keypad's *),
+  the frigate struck Asteroid 4 and was lost. Sent there by the pilot
+  (`-approach`), the Mirak were enemies (relation 6) by the time it
+  arrived, and three Mirak ships destroyed all three of the player's in
+  2:44: "Your forces were destroyed", -75 prestige. A new ship was
+  given (HMS Hurtle, a heavy cruiser) and the rank went from Lt.
+  Commander to Lieutenant. What turned the Mirak isn't known.
+- **The story after a loss:** the save after Desecration's defeat named
+  `Uni_2Dance` with 400, not the 350 the main line's wins write
+  ([sds.md](../formats/sds.md)), and the first move in the same run
+  offered Dilithium Dance. Loaded from that auto-save, the moves
+  offered Base Assault, then Patrol and Convoy Raid, as Temple In The
+  Sky wasn't offered from a save *(seen, not traced)*.
+- **Dilithium Dance** (`Uni_2Dance`): three disabled Hydran cruisers
+  (Ally Ship #1 to #3, relation 2) need dilithium from ten cargo
+  containers before a pulsing anomaly ("Pulsar", relation 6) goes off.
+  The containers' sides tell them apart: the four in slot 4 hold
+  dilithium, the six in slot 5 explosives. With the deep scanners on
+  (I) and one targeted within about 10, "This cargo box contains
+  dilithium" (or "explosive ordinance"), and the box is named
+  "Dilithium" or "Explosives". Then the transporters' panel (N) holds
+  the cargo under BEAM IN (148, 428); clicked, and ENERGIZE (62, 380),
+  within range 4, it moved to BEAM OUT (51, 430). ENERGIZE clicked again
+  with nothing chosen sent it back. Beamed out within range 4 of Ally
+  Ship #3: "they're making repairs and preparing to leave the system",
+  and it went off at speed 20. At 2:18 of mission time "the readings
+  on the anomaly just spiked", and by 2:24 the pulse destroyed every
+  ship in the system, the player's too, even left at its start 76 from
+  the anomaly: "Devastating Defeat. None? You couldn't rescue a single
+  ship?" Cargo picked up and delivered at the best speed, one cruiser
+  was supplied 75 seconds in; three, and leaving, in 2:18 wasn't
+  managed. Not won.
+- **After Dance:** DONE, the first move offered Deep Space Encounter
+  and Convoy Escort, then blank buttons: MISSIONS was clicked 900 frames
+  after the move, and the match had ended (the race above). Eight more
+  moves offered Patrols, Convoy Raid and Base Assault, not Tug of War.
+  FORFEIT on an offer says "In forfeiting, you have lost your most
+  powerful ship and suffered a loss of prestige", and the player's
+  ship had become a destroyer.
+
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
 time it finds no DirectPlay object, and goes on. As it starts it calls
@@ -1643,6 +1696,13 @@ Running a Z press for the first time runs the game's code from 0x49b7f9
 through 0x4cf62b *(seen, not traced)*. The keypad's +, -, * and / came
 through only once Reluva mapped them to Windows' keys. Pause, which the
 game binds to pausing, has no key in Reluva yet.
+
+The game takes one press of a key a frame: S typed 20 times in 20
+frames raised the speed to 7, while S every 25 frames took a heavy
+cruiser to 24. Hot Keys' Weapons page lists Launch Fighters, Launch
+General Shuttles and Launch Suicide Shuttles (Q) and Scatter Shuttles
+(E); Launch Fighters has no key unless one is given, and the Systems
+page binds the Shuttle Bay Panel to `,`.
 
 It draws its own pointer, from `Assets/mouse/cursors.txt` and the `.cur`
 files it names, over its frame each time it shows one: it keeps what's
