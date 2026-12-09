@@ -6,6 +6,7 @@
 //   reluva-tests unreal.unit.script
 
 #include "tests/engines/unreal/support.h"
+#include "common/config.h"
 #include "engines/unreal/game/level_play.h"
 #include "engines/unreal/render/level_view.h"
 #include "engines/unreal/vm/vm_level.h"
@@ -635,6 +636,40 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(movedAdapter.rollbackBindings(unbound, replacement));
     CHECK(movedAdapter.readBindings() == replacement);
     CHECK(movedAdapter.storageUnchanged());
+    const auto syncFolder = folder / "candidate-sync";
+    std::filesystem::create_directories(syncFolder);
+    std::ofstream(syncFolder / "User.ini", std::ios::binary) << "[Engine.Input]\nW=axis abasey speed=300\nA=\n";
+    Config syncConfig;
+    CHECK(!syncConfig.load(syncFolder / "reluva.ini"));
+    syncConfig.set("target", "engine", "unreal");
+    syncConfig.set("target", forwardKey, "");
+    CHECK(!syncConfig.save());
+    input::ConfigBindingAdapter syncLauncher(syncConfig, "target", adapterActions);
+    Vm syncVm(set);
+    syncVm.setConfigFolder(syncFolder);
+    CandidateNativeBindingAdapter syncNative(syncVm, adapterActions, {}, true);
+    input::BindingSyncCoordinator coordinator;
+    CHECK(coordinator.synchronize(adapterActions, adapterBefore, syncLauncher, syncNative, {}).status ==
+          input::BindingSyncStatus::kApplied);
+    CHECK(syncNative.readBindings() == unbound);
+    CHECK(syncLauncher.readBindings() == unbound);
+    std::set<std::string> invalidBaseline;
+    CHECK(syncLauncher.readBaseline(invalidBaseline) == unbound);
+    CHECK(invalidBaseline.empty());
+    Config syncReopenedConfig;
+    CHECK(!syncReopenedConfig.load(syncFolder / "reluva.ini"));
+    input::ConfigBindingAdapter syncReopenedLauncher(syncReopenedConfig, "target", adapterActions);
+    Vm syncReopenedVm(set);
+    syncReopenedVm.setConfigFolder(syncFolder);
+    CandidateNativeBindingAdapter syncReopenedNative(syncReopenedVm, adapterActions, {}, true);
+    CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == unbound);
+    CHECK(syncReopenedNative.readBindings() == unbound);
+    syncReopenedConfig.set("target", forwardKey, "key:A");
+    CHECK(!syncReopenedConfig.save());
+    CHECK(coordinator.synchronize(adapterActions, unbound, syncReopenedLauncher, syncReopenedNative, {}).status ==
+          input::BindingSyncStatus::kApplied);
+    CHECK(syncReopenedNative.readBindings() == replacement);
+    CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == replacement);
     const auto unboundFolder = folder / "candidate-unbound";
     std::filesystem::create_directories(unboundFolder);
     std::ofstream(unboundFolder / "User.ini") << "[Engine.Input]\nW=\nA=\n";
