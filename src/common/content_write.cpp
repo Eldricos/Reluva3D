@@ -428,4 +428,66 @@ ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool 
     return {ContentReplaceState::kReplaced, Error::success(), {}};
 }
 
+ContentReplaceResult publishNewContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                           ContentStoragePurpose purpose, std::string_view name,
+                                           const std::vector<ProtectedContentRoot> &sources,
+                                           std::span<const uint8_t> bytes, uint64_t limit,
+                                           const std::function<bool()> &beforePublish) {
+    const auto refuse = [](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kRefused, std::move(error), {}};
+    };
+    if (bytes.size() > limit || sources.empty())
+        return refuse(Error::fail("Invalid new content publication budget or inventory"));
+    std::filesystem::path file;
+    if (Error e = writableDestination(paths, temporaryVanilla, purpose, name, sources, file))
+        return refuse(std::move(e));
+    PinnedParent parent;
+    if (Error e = parent.open(file.parent_path(), sources))
+        return refuse(std::move(e));
+    std::pair<uint64_t, uint64_t> parentIdentity;
+    if (Error e = content_storage_detail::directoryIdentity(file.parent_path(), parentIdentity))
+        return refuse(std::move(e));
+    std::string id;
+    if (Error e = newContentIdentity(id))
+        return refuse(std::move(e));
+    const auto stage = file.parent_path() / (".rms-stage-" + id);
+    const auto relative = stage.lexically_relative(writableRoot(paths, purpose)).generic_u8string();
+    const std::string stageName(relative.begin(), relative.end());
+    const auto created = createContentFileImpl(paths, temporaryVanilla, purpose, stageName, sources, bytes, limit, true);
+    if (created.state == ContentCreateState::kRefused)
+        return refuse(created.error);
+    const auto staged = [&stage](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kStaged, std::move(error), stage};
+    };
+    if (created.error)
+        return staged(created.error);
+    std::pair<uint64_t, uint64_t> stageIdentity;
+    if (Error e = observeFile(stage, stageIdentity))
+        return staged(std::move(e));
+    if (Error e = verifyFile(stage, bytes, stageIdentity))
+        return staged(std::move(e));
+    if (beforePublish && beforePublish())
+        return staged(Error::fail("New content publication interrupted"));
+    PinnedParent checked;
+    if (Error e = checked.open(file.parent_path(), sources))
+        return staged(std::move(e));
+    std::pair<uint64_t, uint64_t> actualParent;
+    if (Error e = content_storage_detail::directoryIdentity(file.parent_path(), actualParent))
+        return staged(std::move(e));
+    if (actualParent != parentIdentity)
+        return staged(Error::fail("New content publication parent changed"));
+    if (Error e = verifyFile(stage, bytes, stageIdentity))
+        return staged(std::move(e));
+#if defined(_WIN32)
+    if (!MoveFileExW(contentWindowsPath(stage).c_str(), contentWindowsPath(file).c_str(), MOVEFILE_WRITE_THROUGH))
+        return staged(Error::fail("Cannot publish new content file"));
+#else
+    if (::linkat(checked.descriptor(), stage.filename().c_str(), checked.descriptor(), file.filename().c_str(), 0) != 0)
+        return staged(Error::fail("Cannot publish new content file"));
+    if (::unlinkat(checked.descriptor(), stage.filename().c_str(), 0) != 0)
+        return {ContentReplaceState::kReplaced, Error::fail("Published content retains staging link"), stage};
+#endif
+    return {ContentReplaceState::kReplaced, Error::success(), {}};
+}
+
 } // namespace reluva

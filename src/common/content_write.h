@@ -71,4 +71,14 @@ ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool 
                                         std::span<const uint8_t> expected, std::span<const uint8_t> bytes,
                                         uint64_t limit, const std::function<bool()> &beforePublish = {});
 
+/** Atomically publish a new verified file without replacing an existing entry.
+ * Uses the replacement result states; kReplaced means publication succeeded.
+ * Caller excludes concurrent hierarchy mutation. Stages are retained on failure.
+ */
+ContentReplaceResult publishNewContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                           ContentStoragePurpose purpose, std::string_view name,
+                                           const std::vector<ProtectedContentRoot> &sources,
+                                           std::span<const uint8_t> bytes, uint64_t limit,
+                                           const std::function<bool()> &beforePublish = {});
+
 } // namespace reluva
