@@ -421,7 +421,27 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
     invalid[40] = "TestDown";
     CHECK(!codec.configure(invalid));
     CHECK(codec.name(key::kDown) == "testdown");
+    vm.setConfig("Engine.Input", "TestSpace", "Button bExtra1 | Axis aUp Speed=+300 | Jump");
+    vm.setConfig("Engine.Input", "TestLeft", "Axis aBaseX Speed=-150");
+    ObservedSpecialInventory diagnostic;
+    CHECK(classifyObservedSpecialInventory(vm, &console, {}, diagnostic));
+    CHECK(diagnostic.actions.size() == 2);
+    CHECK(diagnostic.actions.at("key:Space") == "jump");
+    CHECK(diagnostic.actions.at("key:LeftArrow") == "turn_left");
+    CHECK(diagnostic.empty.count("key:DownArrow") == 1);
+    CHECK(diagnostic.opaque.count("testcontrol") == 1);
+    CHECK(diagnostic.opaque.count("testup") == 1);
+    std::map<std::string, Vm::InputEntry> specialEntries;
+    CHECK(vm.effectiveInputSettings(specialEntries));
+    const auto writable = classifyInputInventory(specialEntries, {});
+    CHECK(writable.actions.empty());
+    CHECK(writable.opaque.count("testspace") == 1);
+    std::map<std::string, std::string> staged{{"sentinel", "unchanged"}};
+    CHECK(!stageCandidateReplacement(specialEntries, {}, "jump", {"key:Space"}, staged));
+    CHECK((staged == std::map<std::string, std::string>{{"sentinel", "unchanged"}}));
     names[18] = names[17];
+    CHECK(!classifyObservedSpecialInventory(vm, &console, {}, diagnostic));
+    CHECK(diagnostic.actions.size() == 2);
     CHECK(!observedSpecialInputKeys(vm, &console, observed));
     CHECK(observed == complete);
     names[18] = vm.name("None");
@@ -442,9 +462,17 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
     console.functions.emplace(persisted.name("KeyEvent"), &event);
     CHECK(observedSpecialInputKeys(persisted, &console, observed));
     CHECK(observed == complete);
+    ObservedSpecialInventory persistedDiagnostic;
+    CHECK(classifyObservedSpecialInventory(persisted, &console, {}, persistedDiagnostic));
+    CHECK(persistedDiagnostic.empty.count("key:Space") == 1);
+    CHECK(persistedDiagnostic.actions.empty());
+    CHECK(!persisted.inputTransactionPending());
     std::ofstream(file, std::ios::app) << "TestDown=duplicate\n";
     CHECK(!observedSpecialInputKeys(persisted, &console, observed));
     CHECK(observed == complete);
+    CHECK(!classifyObservedSpecialInventory(persisted, &console, {}, persistedDiagnostic));
+    CHECK(persistedDiagnostic.empty.count("key:Space") == 1);
+    CHECK(!persisted.inputTransactionPending());
 }
 
 void testSettings(const std::filesystem::path &tmp) {

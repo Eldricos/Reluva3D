@@ -1176,3 +1176,19 @@ C51.2f CI 48370586302 passed; retail acceptance remains outstanding.
 Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
 Formatting, comments, license, documentation and diff checks passed.
 Local static analysis and split-member checks remain unavailable.
+
+### Batch C51.2h: read-only special-key inventory
+
+Re-observe console names and effective INI settings before classifying
+special keys. Report recognized exact action expressions by shared token,
+explicit empty entries by token and opaque entries by normalized native
+name (including Ctrl). Reject incomplete or stale evidence without
+replacing the diagnostic output. Keep this result separate from the
+writable candidate inventory and snapshot APIs. Fixtures cover recognized
+Space and arrow expressions, opaque expressions, explicit empties,
+ambiguous Ctrl, stale files and unchanged staging output on rejection.
+No transaction is opened by diagnostics. C51.2g CI 48403951937 passed.
+The production allowlist and synchronization remain unchanged.
+Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
+Formatting, comments, license, documentation and diff checks passed.
+Local static analysis and split-member checks remain unavailable.

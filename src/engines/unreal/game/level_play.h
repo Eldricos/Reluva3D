@@ -74,6 +74,17 @@ struct CandidateInputInventory {
 CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
                                                const std::map<std::string, std::string> &aliases);
 
+/** Diagnostic special-key observations, never a writable candidate inventory. */
+struct ObservedSpecialInventory {
+    std::map<std::string, std::string> actions;
+    std::set<std::string> opaque;
+    std::set<std::string> empty;
+};
+
+/** Recheck native evidence and classify the five unambiguous shared tokens. */
+bool classifyObservedSpecialInventory(Vm &vm, const VmClass *console, const std::map<std::string, std::string> &aliases,
+                                      ObservedSpecialInventory &out);
+
 /** Convert a candidate inventory only when the caller has verified complete key coverage.
  * Opaque entries, invalid alternatives or unknown actions reject the entire snapshot.
  */

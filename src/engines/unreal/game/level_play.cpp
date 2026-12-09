@@ -331,6 +331,41 @@ CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::I
     return result;
 }
 
+bool classifyObservedSpecialInventory(Vm &vm, const VmClass *console, const std::map<std::string, std::string> &aliases,
+                                      ObservedSpecialInventory &out) {
+    std::map<int, std::string> observed;
+    std::map<std::string, Vm::InputEntry> entries;
+    ObservedSpecialKeyCodec codec;
+    if (!observedSpecialInputKeys(vm, console, observed) || !codec.configure(observed) ||
+        !vm.effectiveInputSettings(entries))
+        return false;
+    ObservedSpecialInventory result;
+    for (const auto &observation : observed) {
+        const auto &name = observation.second;
+        const auto entry = entries.find(name);
+        if (entry == entries.end())
+            return false;
+        const auto token = codec.token(name);
+        if (token.empty()) {
+            result.opaque.insert(name);
+            continue;
+        }
+        if (entry->second.value.empty()) {
+            result.empty.insert(token);
+            continue;
+        }
+        auto action = movementInputAction(entry->second.value, aliases);
+        if (action.empty())
+            action = buttonInputAction(entry->second.value, aliases);
+        if (action.empty())
+            result.opaque.insert(name);
+        else
+            result.actions.emplace(token, action);
+    }
+    out = std::move(result);
+    return true;
+}
+
 bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const std::set<std::string> &actions,
                               bool complete, std::map<std::string, std::vector<std::string>> &out) {
     if (!complete || !inventory.opaque.empty())
