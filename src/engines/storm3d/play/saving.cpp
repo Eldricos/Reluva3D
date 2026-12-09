@@ -873,6 +873,10 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
             // hunting on once its target's gone.
             if (hunting && (p.command == kGo || p.command == kIdle))
                 p.command = kComputersAttack;
+            // A ship without a crew has no order in the program's saves,
+            // its freighters' mining too (Dark Omens' crewless fleet).
+            if (disabled(i) && !station)
+                p.command = 0;
             // Its route, which every process has, even one standing (the
             // program's keeps it where its route ends, 0x428db4): an
             // unnamed path of the one point.

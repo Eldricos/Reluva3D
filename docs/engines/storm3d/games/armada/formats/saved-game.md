@@ -70,7 +70,8 @@ The program's, *(from the code)* with no save there to check it on:
   `ReturnToCommand` and its station its `QueueDestination`, through
   every round after, as Premonitions' saves show *(confirmed)*; a script's
   `AI_Attack` is 7 (0x425f2e), as Premonitions' Borg cruisers sent at
-  the Premonition are), its `CommandedTarget` and `GotoObject` (handles, 0 none), and its
+  the Premonition are; a ship with no crew is 0, none, freighters too,
+  as Dark Omens' crewless fleet is *(confirmed)*), its `CommandedTarget` and `GotoObject` (handles, 0 none), and its
   `CurrentCommandInfo`: the order's kind, code and target, then the last
   point of its way, its destination, at byte 12 (0x4255f0). The process
   names its unit by the address the unit's header saved. The unit's own
