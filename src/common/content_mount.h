@@ -16,6 +16,13 @@ namespace reluva {
  */
 Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> base, ContentStack &out);
 
+/** Engine-supplied whole-file budget for official and mod loose readers.
+ * Zero permits only empty files. The supplied base reader has its own policy.
+ * The legacy overload retains the provisional 256 MiB limit.
+ */
+Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> base, uint64_t maxResourceBytes,
+                        ContentStack &out);
+
 /** One adapter-supplied archive contribution to a logical container.
  * Origin uses base, official:<id> or mod:<id> from the resolved plan.
  */

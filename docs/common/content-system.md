@@ -2389,9 +2389,9 @@ are required for this test.
 | E6 | Ordered provenance, whiteouts, winners and opt-in byte comparisons | Verified integrity, streaming and advanced conflict choices |
 | G6 | Recognized root metadata excluded; nested ordinary names preserved | Full management namespace and adapter enforcement |
 
-Owner acceptance is requested for the following bounded decisions:
+Owner accepted all six bounded decisions on 2026-12-08:
 
-| ID | Proposed acceptance |
+| ID | Accepted decision |
 | --- | --- |
 | R4-A | Deterministic layer priority and strict transactional namespace rules |
 | R4-B | Explicit exact/subtree whiteouts and consistent normalized enumeration; implicit directories only |
@@ -2411,11 +2411,363 @@ Normal CI 3129 and 3134 passed Windows and Linux builds/tests, all
 standalone engine jobs, documentation, engine list and template checks.
 Both failed only the formatting check on their pre-format revisions.
 RMS formatting run 14 passed the repository-wide clang-format 18
-check and layout-only verification, publishing d122f94. Normal CI
-on the corrected checkpoint and explicit owner acceptance remain
-required before R4 is closed. Existing macOS and commit-history check
-deferrals are not new evidence of coverage. R5 is not started here;
-Phase 2 remains gated on completion of Phase 1.
+check and layout-only verification, publishing d122f94.
+[CI 48129730152](https://github.com/Eldricos/Reluva3D/actions/runs/48129730152)
+passed all 21 executed jobs on bf5f8d5, including code style.
+macOS and commit checks remain skipped under the existing dispositions.
+R4-A through R4-F are accepted and R4 is closed. Phase 2 remains
+gated on completion of Phase 1.
+
+#### R5 preparation and execution plan
+
+R5 is authorized on the verified R4 baseline bf5f8d5. A5 and F1-F7
+govern the shared writable access and resource budgets work.
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R5.1 | Read budget audit and explicit reader policy | Exact limit, zero limit, failed read preserves output and winner |
+| R5.2 | Bounded streaming and random access | Checked offsets, bounded allocations and unsupported-reader refusal |
+| R5.3 | Writable category and protected boundary audit | Isolated destinations and operation-time checks for links and aliases |
+| R5.4 | Copy-on-write namespace and provenance | Redirected bytes tied to authorized source/configuration; stale copies excluded |
+| R5.5 | Virtual create, delete, rename and mapping contracts | Transactional mutations, consistent namespace and immutable sources |
+| R5.6 | Consolidated verification and acceptance | Synthetic regressions, normal CI and owner acceptance |
+
+Starting audit: ModDirectoryArchive already enforces a per-reader
+whole-resource limit through readContentFile, with no-follow handle
+checks. The loose mount previously selected the provisional default
+for every official/mod reader. General Archive and SearchSet expose
+whole-resource reads only; caller-owned base and container readers
+need their own bounded contracts. ContentWritablePaths already
+separates saves, settings, redirects, caches and sessions, with
+protected-root validation; management logs are separate. Preparation
+alone does not authorize subsequent operations. Existing engine and
+guest filesystem interfaces are not yet RMS adapters.
+
+R5.1 checkpoint: the shared loose mount accepts an explicit engine
+whole-file budget for official and mod readers. The legacy overload
+retains the provisional default for compatibility. Zero permits
+empty files only; the base remains governed by its supplied reader.
+Refusal leaves read output unchanged and never falls back to a lower
+layer. Streaming, base/container budgets and runtime write containment
+remain subsequent work. No engine or launcher is changed.
+
+R5.2 first checkpoint: Archive now offers an opt-in exact-range
+read contract. Unsupported readers refuse without allocating the
+whole resource. ContentStack routes ranges to the same winning layer
+as whole reads and publishes only an exact successful result.
+ModDirectoryArchive implements checked range reads using the existing
+no-follow file-opening path, with the smaller of the mounted policy
+and the caller's request budget. Offset and length are checked against
+the opened file size without addition overflow; zero-length ranges
+are permitted at EOF. Each request reopens and validates the file;
+repeated chunks are bounded but do not promise a stable multi-read
+snapshot. ZIP and other format readers still refuse ranges, and
+persistent streaming handles remain subsequent work. Clean GCC C++20
+focused regression testing passes 94 cases, including oversized
+resources, offset overflow, EOF and linked-path refusal.
+
+R5.2 second checkpoint: persistent single-threaded ContentReader
+handles support size queries, absolute seeking and exact sequential
+reads with per-operation and cumulative byte budgets. Failed reads
+preserve the cursor and output; attempted data I/O consumes budget
+even on failure. Loose readers pin the checked file handle and
+recheck size and link count before and after reads. The same
+opening path serves existing whole-file and range reads. A changed
+ContentStack generation revokes previously opened readers; failed
+mounts do not revoke current readers. Engine adapters must still
+close retained handles on restart and coordinate concurrent access.
+A pinned handle prevents path substitution but does not establish
+immutable content bytes, especially on a mutable POSIX filesystem.
+Archive formats without native streaming support explicitly refuse;
+no universal decompression or engine integration is claimed.
+Focused GCC C++20 regression testing passes 95 cases, including
+budget exhaustion, failed publication preserving readers, and
+successful stack changes revoking retained readers.
+
+R5.2 third checkpoint: DirectoryArchive now opts into bounded
+range and persistent reader access for absolute indexed file paths,
+using the same checked handle implementation as mod readers.
+Legacy whole-file directory and SearchSet behavior is unchanged.
+The mount tests exercise the enabled overlay reader, its revocation
+on vanilla replacement, the base reader, linked-path refusal and
+independent container member views. Failed container replacement
+preserves existing readers; successful replacement revokes them.
+Actual synthetic ZIP/PK3 readers still refuse bounded access; their
+existing whole-file CRC contract must not be weakened by partial
+unverified reads. Format-specific bounded decoding is an adapter
+follow-up. The common bounded-access contract is now implemented
+for suitable loose readers; no engine runtime has opted in yet.
+Clean GCC C++20 focused regression testing passes 96 cases.
+R5.2 shared implementation is ready for normal CI; R5.3 follows.
+
+R5.3 first checkpoint: content storage already distinguishes
+persistent saves, settings and redirected writes, rebuildable cache
+and per-session storage; management logs are separate. Reuse the
+existing protected-root inventory and path derivation instead of
+introducing another layout. The new createContentFile operation
+selects an explicit prepared storage category and checks the complete
+inventory, directory aliases, normalized names, reserved metadata,
+existing parents and byte budget before opening a new file.
+POSIX uses no-follow directory descriptors and exclusive creation;
+Windows pins plain ancestor handles without delete sharing and uses
+exclusive creation with private access security. Existing files,
+including linked entries, are never opened for writing. Temporary
+session paths cannot bypass their separate child categories.
+The result distinguishes refusal, incomplete creation and successful
+creation. No overwrite, rename, deletion or automatic cleanup is
+introduced. Callers must exclude concurrent hierarchy mutation and
+supply all protected roots; this is not a hostile-host sandbox or
+crash-atomic publication protocol. Focused GCC C++20 tests pass 97
+cases, including exclusive creation, protected-root overlap, linked
+entries, category isolation and unchanged original sources.
+
+R5.3 second checkpoint: the writable destination and pinned
+parent checks are shared between exclusive file creation and nested
+directory preparation. The directory operation requires an existing
+category root, validates the full destination before mutation,
+creates missing components one at a time and accepts existing plain
+directories. Parent identities and the category root are rechecked
+before each creation, with pinned ancestors on Windows and
+descriptor-relative mkdir on POSIX. A file or link at any directory
+component is refused. Failure may leave empty intermediate directories;
+no recursive cleanup or file replacement occurs. Focused GCC C++20
+tests pass 98 cases, including nested creation, repeated preparation,
+category isolation, protected missing roots and unchanged sources.
+
+R5.3 third checkpoint: checked replacement requires an existing
+plain single-link writable file and caller-supplied expected bytes,
+bounded alongside replacement bytes. It stages a private new file
+beside the destination using exclusive creation, verifies stage
+identity and bytes, then rechecks the destination identity and
+expected bytes and the parent before rename publication. Reserved
+.rms-stage- names cannot be created using public writable operations;
+retained stages must be excluded from future virtual resource views.
+Refusal before stage creation is distinct from a retained stage after
+an interruption. No automatic cleanup, durable crash recovery or
+concurrent-writer compare-and-swap guarantee is claimed. Focused GCC
+C++20 testing passes 99 cases, including interruption, changed
+destination bytes, linked destinations and unchanged base resources.
+Normal CI 3161 on R5.3.2 passed all build/test jobs and failed only
+formatting; formatting run 17 published 964adf5.
+
+R5.3 fourth checkpoint: shared staging-name recognition rejects
+reserved components case-insensitively at any depth. Checked writable
+reads now use the same category, protected-root, parent and name
+authorization as file creation and replacement. Windows checks the
+actual spelling of existing relative components to refuse short-name
+aliases. Ordinary archive readers are unchanged; R5.4 must use
+explicit published entries and the checked writable read interface,
+not unrestricted directory scans. Recovery remains a separate
+management operation. The focused suite passes 100 cases, including
+stage reads, reserved directory components, category bypass and
+protected-root refusal. R5.3 shared implementation is ready for
+normal CI; R5.4 follows. Runtime integration, concurrent hostile
+mutation and durable crash recovery remain outside this checkpoint.
+
+#### R5.4 copy-on-write execution plan
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R5.4.1 | Provenance records and exact session view | Normalized source and storage identities, scope and generation refusal |
+| R5.4.2 | Authorized initial copy | Bounded source bytes and checked exclusive publication |
+| R5.4.3 | Writable overlay resolution and enumeration | Explicit published records only, consistent read and namespace |
+| R5.4.4 | Configuration changes and disabled origins | Stale copies and handles cannot resurface |
+| R5.4.5 | Persistent overlay validation and verification | Session recovery boundary, regression matrix and CI |
+
+R5.4.1 checkpoint: ContentCopyIndex captures the current winning
+origin for a normalized resource name, with a separate opaque storage
+identity. The index is bound to the caller's target/profile/session
+scope and the exact in-memory ContentStack generation. Any successful
+stack replacement or addition invalidates every record, including
+base-derived records; a failed mount preserves the previous view.
+Duplicate logical names and storage identities, missing sources,
+invalid paths and reserved stage components are refused. No bytes
+are copied and no disk reads are authorized merely by these records.
+Cross-session reuse requires persistent validated configuration and
+source evidence, not merely a matching origin label. Focused GCC
+C++20 tests pass 101 cases, including mod-to-vanilla replacement,
+scope mismatch and failed-mount preservation.
+
+R5.4.2 checkpoint: authorized initial copy reads the current winner through
+a bounded reader, derives the target/profile/session writable paths and
+validates the supplied protected-root inventory. It exclusively creates an
+opaque redirected file and verifies its bytes before publishing the in-memory
+provenance record. A failure after creation retains the unpublished file for
+management recovery; metadata-only records do not confer publication.
+A changed generation or scope cannot authorize a stale copy. The caller
+must serialize filesystem mutations; unsupported source readers refuse
+without fallback. Merged resource resolution, engine integration and durable
+cross-session binding remain later work.
+
+R5.4.3 checkpoint: the explicit merged view resolves logical attributes
+and directory children against the authorized stack, marking only published
+copies as redirected while retaining the original layer identity. Metadata-only
+records leave the original winner unchanged. Unregistered physical objects
+and reserved stages never enter enumeration. Bounded reads rederive and check
+the published storage binding; missing or inaccessible copies fail without
+falling back to immutable source bytes. A stale view refuses rather than
+silently switching configurations. This is a shared bounded whole-resource
+interface, not an engine adapter or persistent overlay reader.
+
+R5.4.4 checkpoint: merged persistent readers own checked file handles
+and enforce the caller's per-read and total byte budgets. Both the mounted
+stack generation and the index publication generation authorize every
+operation. Successful publication conservatively revokes all old overlay
+readers; a successful remount, session reset, explicit revocation or index
+destruction also revokes them. A failed mount preserves the current view.
+Configuration transitions require a fresh index; retained bytes never
+automatically reappear, even if the previous origin wins again. Profile
+switches and temporary vanilla use distinct session scopes. The caller
+must serialize transitions and supply the resolved configuration; durable
+recovery and engine lifecycle integration are not yet implemented.
+
+R5.4.5 checkpoint: explicit checkpoint creation exclusively publishes a
+bounded, versioned local receipt with exact ordered layer identities, kinds,
+deletions, normalized names and source bytes, plus each published copy's
+original and redirected bytes. Capture refuses changed original bytes,
+unsupported readers and insufficient evidence budgets. Recovery requires
+a trusted checkpoint ID, matching target/profile/compatibility and freshly
+resolved stack, complete receipt and identical source and redirected bytes.
+Only a completely verified receipt replaces the index and revokes old
+handles; failed recovery changes no live authorization. No physical
+directory scan or automatic old-copy reuse occurs. The receipt contains
+local resource bytes and can be large; the explicit budget bounds its
+size. This is exact local evidence, not authenticity protection against
+a hostile writer or a general crash transaction. Vanilla (including
+temporary vanilla) is conservatively excluded from persistent recovery.
+Caller serialization and trusted checkpoint selection remain required;
+engine-specific configuration inputs and lifecycle integration remain
+adapter work. R5.5 and consolidated R5.6 verification remain open.
+
+#### R5.5 virtual mutation execution plan
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R5.5.1 | Exclusive virtual creation and merged namespace | Opaque verified storage, logical hierarchy and collision refusal |
+| R5.5.2 | Logical deletion and restoration | File/subtree whiteouts, source preservation and handle revocation |
+| R5.5.3 | Virtual rename | Atomic logical remapping, bounds and origin preservation |
+| R5.5.4 | Writable mapping and transactional mutation contracts | Bounded edits, compare-and-publish and failure isolation |
+| R5.5.5 | Persistent mutation evidence and verification | Exact configuration recovery, refusal matrix and CI |
+
+R5.5.1 checkpoint: exclusive virtual file creation uses the same opaque
+checked publication path as initial copies. The logical name must be absent
+and cannot replace a file, traverse a file parent or replace a directory.
+New implicit parents and children merge into sorted logical enumeration;
+a new file is redirected with no original layer ID. Successful creation
+revokes old overlay readers. Failed creation does not publish a record.
+New files are session-scoped and retained physically after revocation.
+Existing R5.4 checkpoint creation refuses a view containing new files
+until persistent mutation evidence is defined; it cannot silently omit
+those files. No immutable source is changed.
+
+R5.5.2 checkpoint: explicit file and subtree whiteouts hide both
+immutable winners and redirected files without deleting any physical
+object. All reads, attributes, enumeration and provenance lookup observe
+the same whiteout rules. Subtree matching is component-boundary aware;
+restoration removes exactly one marker, leaving independent nested
+whiteouts intact. Creating or copying through hidden paths is refused,
+as are collisions with retained entries, so restoration cannot introduce
+file/directory ambiguity. Successful deletion or restoration revokes open
+overlay handles; refused operations preserve them. Whiteouts are
+session-scoped and checkpoint creation refuses them until persistent
+mutation evidence is implemented in R5.5.5.
+
+CI 3189 built on Windows but reported two overlay test failures:
+the retained-file existence check and checkpoint truncation used raw
+filesystem paths exceeding the Windows path limit. The corrected
+fixtures use native long-path spelling and verify retained and modified
+bytes. The recovery parser also uses separate declarations for the
+clang-tidy check. The focused suite passes 107 cases locally; Windows
+and full code-style verification require the follow-up CI run.
+
+R5.5.3 checkpoint: the corrected R5.5.2 CI passed (operator
+confirmation). Virtual file rename now publishes a bounded copy of an
+immutable winner or reuses an existing verified redirected object.
+The logical destination retains the original layer and resource name
+across chained renames; generated files retain their empty origin.
+The old name is retired for this session and cannot be restored using
+the deletion API. Destination collisions, hidden paths, reserved names,
+directory renames, case-only renames and metadata-only copy records
+are refused. Successful renames revoke existing overlay readers;
+refused operations preserve the view and output record. No physical
+source is renamed or removed. The caller serializes mutations, and
+rename evidence remains session-only until R5.5.5.
+
+R5.5.4 checkpoint: CI 3195 and RMS formatting run 28 passed for
+R5.5.3. Writable mappings are private fixed-size byte snapshots, not
+host memory mappings or writable source handles. Opening validates the
+scope, protected inventory, storage binding and byte budget without
+publishing any copy. Commit compares the current bytes with the
+snapshot, then exclusively creates and verifies a fresh opaque object.
+Only successful publication changes the logical view and revokes other
+snapshots and readers. Previous physical objects remain retained for
+management recovery; this also avoids replacing files held open on
+Windows. Original source evidence and renamed provenance survive
+successive edits. Dropping a mapping discards its edits; stale mappings,
+wrong bindings, metadata-only records and over-budget reads are refused.
+The caller serializes mutations and supplies complete protected roots.
+The budget is per resource, with expected and edited buffers held in
+memory. This is not a crash-durable transaction or arbitrary concurrent
+writer protection. Persistent namespace mutation evidence remains R5.5.5.
+
+R5.5.5 checkpoint: persistent mutation receipts use the explicit
+RMS-mutations-2 format. They carry generated and redirected records,
+original logical names, current object bytes, and sorted file/subtree
+whiteouts with distinct retired-rename markers. Recovery verifies exact
+stack evidence and physical bytes, refuses malformed or duplicate
+records, unknown whiteouts, namespace collisions and unauthorized
+origins, then installs the complete state only after validation.
+Recovery preserves nested deletions and retired-name restrictions.
+Earlier development receipts are explicitly refused rather than
+interpreted with the new grammar. Checkpoint selection remains explicit,
+profile-bound, bounded and caller-serialized. This is not an
+authenticated journal or automatic crash recovery. R5.6 consolidated
+validation remains open.
+
+#### R5.6 consolidated acceptance evidence
+
+CI 3198 and RMS formatting 30 passed for mutation receipt implementation
+721b0b7. The unified lifecycle regression exercises mod winner mapping,
+bounded refusal, rename, generated creation, nested whiteouts, explicit
+checkpoint recovery in a new session, independent restoration, and
+disabled-mod remount with reader revocation and base fallback.
+
+| Batch | Shared implementation evidence | Acceptance status |
+| --- | --- | --- |
+| R5.1 | Explicit whole-resource budgets, zero and exact bounds | Accepted |
+| R5.2 | Bounded persistent readers, random access and refusal paths | Accepted |
+| R5.3 | Isolated categories, checked create/replace and protected roots | Accepted |
+| R5.4 | Exact source provenance, merged reads and generation revocation | Accepted |
+| R5.5 | Virtual mutations, mappings and versioned recovery receipts | Accepted |
+| R5.6 | Integrated lifecycle regression and focused suite | Accepted |
+
+The shared contract deliberately does not implement guest interception,
+engine adapters, directory rename, arbitrary concurrent writers, automatic
+crash recovery, or garbage collection of retained objects. Adapter-specific
+budgets and complete protected inventories remain integration obligations.
+Final consolidated CI 3200 (run 48211700040) and RMS formatting 31
+(run 48211699930) passed on f4324ce949b95789b02d29011415bcf742e8ffd5.
+The focused regression suite passed 110/110 cases. Owner acceptance
+was given on 2026-12-08. R5.1 through R5.6 are accepted and R5 is closed.
+Phase 2 remains gated by R6, R7 and R8.
+
+#### R6 integrity and capabilities — execution plan
+
+R6 begins from the accepted R5 baseline. The following batches are
+planned, not yet implemented:
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R6.1 | Bounded SHA-256 content identities | Known vectors, deterministic identities, changed input invalidation |
+| R6.2 | Dependency-bound cache keys and publication | Exact input/configuration binding, verified atomic publication, disabled origin refusal |
+| R6.3 | Transformation contracts | Bounded verified inputs and outputs, failure preserves existing state |
+| R6.4 | Capability and executable authorization | Explicit permissions bound to executable identity, default refusal |
+| R6.5 | Metadata isolation and session policy | Mandatory/optional classification, disabled content exclusion, native checksum preservation |
+| R6.6 | Consolidated verification | Regression matrix, CI and owner acceptance |
+
+First audit existing hashing and cache interfaces before implementing
+R6.1; preserve existing native checksum behavior and R5 resource budgets.
+No engine adapter is enabled by this plan.
 
 ### Phase 2: integrated manager
 

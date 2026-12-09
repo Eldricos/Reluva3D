@@ -15,6 +15,27 @@
 
 namespace reluva {
 
+/** Per-handle limits on requested bytes, independent of the resource size. */
+struct ContentReadBudget {
+    uint64_t perRead;
+    uint64_t total;
+};
+
+/** An owned, single-threaded, read-only resource handle.
+ * Size is observed at open; no guarantee of immutable bytes on a mutable host filesystem.
+ */
+class ContentReader {
+public:
+    virtual ~ContentReader() = default;
+    virtual uint64_t size() const = 0;
+    virtual uint64_t position() const = 0;
+    virtual uint64_t remainingBudget() const = 0;
+    /** Absolute position; failure leaves the cursor unchanged. */
+    virtual Error seek(uint64_t position) = 0;
+    /** Exact read; failure preserves output and cursor. I/O attempts consume budget. */
+    virtual Error read(uint64_t length, std::vector<uint8_t> &out) = 0;
+};
+
 /**
  * A collection of named files: a folder on disk, a .zip/.pk3, or an engine's
  * own container format. Names use '/' separators and are matched ignoring
@@ -31,6 +52,17 @@ public:
     virtual bool has(std::string_view name) const = 0;
     virtual Error read(std::string_view name, std::vector<uint8_t> &out) const = 0;
     ///@}
+    /** Read an exact range within a caller-supplied byte budget.
+     * Readers without bounded random access refuse rather than buffer the whole file.
+     * Failure preserves out.
+     */
+    virtual Error readRange(std::string_view, uint64_t, uint64_t, uint64_t, std::vector<uint8_t> &) const {
+        return Error::fail("Archive does not support bounded random access");
+    }
+    /** Open an independently owned reader; unsupported formats refuse. */
+    virtual Error openReader(std::string_view, ContentReadBudget, std::unique_ptr<ContentReader> &) const {
+        return Error::fail("Archive does not support persistent resource reads");
+    }
     /** Where the files come from, for messages ("baseEF/pak0.pk3"). */
     virtual std::string describe() const = 0;
 };
@@ -58,6 +90,11 @@ public:
     std::vector<std::string> list() const override;
     bool has(std::string_view name) const override;
     Error read(std::string_view name, std::vector<uint8_t> &out) const override;
+    /** Bounded reads require an absolute indexed path and reject linked entries. */
+    Error readRange(std::string_view name, uint64_t offset, uint64_t length, uint64_t limit,
+                    std::vector<uint8_t> &out) const override;
+    Error openReader(std::string_view name, ContentReadBudget budget,
+                     std::unique_ptr<ContentReader> &out) const override;
     std::string describe() const override { return _dir.string(); }
 
 private:

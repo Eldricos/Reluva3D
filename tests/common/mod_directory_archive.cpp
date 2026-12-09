@@ -4,7 +4,9 @@
 #include "common/mod_directory_archive.h"
 
 #include "common/content_stack.h"
+#include "common/zip.h"
 #include "tests/support/test.h"
+#include "tests/support/zip_writer.h"
 
 #include <fstream>
 
@@ -61,6 +63,7 @@ void testDirectory(const std::filesystem::path &tmp) {
     std::filesystem::create_directory_symlink(moved, root / "Data", dirError);
     if (!dirError) {
         CHECK(stack.read("data/asset", bytes));
+        CHECK(stack.readRange("data/asset", 0, 1, 1, bytes));
         std::filesystem::remove(root / "Data");
     }
     std::filesystem::rename(moved, root / "Data");
@@ -70,6 +73,7 @@ void testDirectory(const std::filesystem::path &tmp) {
     std::filesystem::create_hard_link(tmp / "outside", root / "Data" / "Asset", replacementError);
     if (!replacementError) {
         CHECK(stack.read("data/asset", bytes));
+        CHECK(stack.readRange("data/asset", 0, 1, 1, bytes));
         CHECK(std::string(bytes.begin(), bytes.end()) == "mod");
         std::filesystem::remove(root / "Data" / "Asset");
     }
@@ -77,8 +81,106 @@ void testDirectory(const std::filesystem::path &tmp) {
     std::filesystem::create_symlink(tmp / "outside", root / "Data" / "Asset", ec);
     if (!ec) {
         CHECK(stack.read("data/asset", bytes));
+        CHECK(stack.readRange("data/asset", 0, 1, 1, bytes));
         ModDirectoryArchive rejected;
         CHECK(rejected.open(root));
+    }
+}
+
+void testRanges(const std::filesystem::path &tmp) {
+    const auto root = tmp / "mod";
+    std::filesystem::create_directories(root);
+    std::ofstream(root / "asset") << "0123456789";
+    {
+        std::ofstream large(root / "large", std::ios::binary);
+        large.seekp(1024 * 1024);
+        large << "end";
+    }
+    auto archive = std::make_unique<ModDirectoryArchive>();
+    CHECK(!archive->open(root, 3));
+    ContentStack stack;
+    CHECK(!stack.add({"mod", ContentKind::kCommunityOverlay, std::move(archive), {}}));
+    std::vector<uint8_t> bytes;
+    CHECK(!stack.readRange("ASSET", 4, 3, 3, bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "456");
+    CHECK(!stack.readRange("large", 1024 * 1024, 3, 3, bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "end");
+    const auto before = bytes;
+    CHECK(stack.read("asset", bytes));
+    CHECK(stack.readRange("asset", 0, 4, 4, bytes));
+    CHECK(stack.readRange("asset", 0, 3, 2, bytes));
+    CHECK(stack.readRange("asset", 9, 2, 3, bytes));
+    CHECK(stack.readRange("asset", UINT64_MAX, 1, 3, bytes));
+    CHECK(stack.readRange("asset", 1, UINT64_MAX, UINT64_MAX, bytes));
+    CHECK(stack.readRange("../asset", 0, 1, 3, bytes));
+    CHECK(bytes == before);
+    CHECK(!stack.readRange("asset", 10, 0, 0, bytes) && bytes.empty());
+    CHECK(stack.readRange("asset", 11, 0, 0, bytes));
+    const auto zipPath = tmp / "unsupported.pk3";
+    test::writeFile(zipPath, test::buildZip({{"asset", test::toBytes("0123456789"), {}}}));
+    auto unsupported = std::make_unique<ZipArchive>();
+    CHECK(!unsupported->open(zipPath));
+    CHECK(!stack.add({"higher", ContentKind::kCommunityOverlay, std::move(unsupported), {}}));
+    CHECK(stack.readRange("asset", 0, 1, 3, bytes) && bytes.empty());
+    CHECK(stack.source("asset") == "higher");
+    CHECK(!stack.read("asset", bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "0123456789");
+}
+
+void testReader(const std::filesystem::path &tmp) {
+    const auto root = tmp / "mod";
+    std::filesystem::create_directories(root);
+    std::ofstream(root / "asset") << "0123456789";
+    auto archive = std::make_unique<ModDirectoryArchive>();
+    CHECK(!archive->open(root, 4));
+    ContentStack stack;
+    CHECK(!stack.add({"mod", ContentKind::kCommunityOverlay, std::move(archive), {}}));
+    std::unique_ptr<ContentReader> reader;
+    CHECK(!stack.openReader("ASSET", {8, 7}, reader));
+    if (!reader)
+        return;
+    CHECK(reader->size() == 10 && reader->position() == 0 && reader->remainingBudget() == 7);
+    std::vector<uint8_t> bytes;
+    CHECK(!reader->read(3, bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "012");
+    CHECK(reader->position() == 3 && reader->remainingBudget() == 4);
+    CHECK(reader->read(5, bytes));
+    CHECK(reader->seek(11));
+    CHECK(reader->position() == 3 && reader->remainingBudget() == 4);
+    CHECK(std::string(bytes.begin(), bytes.end()) == "012");
+    auto duplicate = std::make_unique<DirectoryArchive>();
+    CHECK(!duplicate->open(root));
+    CHECK(stack.add({"mod", ContentKind::kCommunityOverlay, std::move(duplicate), {}}));
+    CHECK(!reader->seek(6));
+    CHECK(!reader->read(4, bytes));
+    CHECK(std::string(bytes.begin(), bytes.end()) == "6789");
+    CHECK(reader->position() == 10 && reader->remainingBudget() == 0);
+    CHECK(!reader->read(0, bytes) && bytes.empty());
+    CHECK(!reader->seek(0));
+    CHECK(reader->read(1, bytes) && bytes.empty());
+    CHECK(stack.openReader("../asset", {4, 4}, reader));
+    CHECK(reader->size() == 10);
+    const auto zipPath = tmp / "unsupported.pk3";
+    test::writeFile(zipPath, test::buildZip({{"asset", test::toBytes("0123456789"), {}}}));
+    auto unsupported = std::make_unique<ZipArchive>();
+    CHECK(!unsupported->open(zipPath));
+    CHECK(!stack.add({"higher", ContentKind::kCommunityOverlay, std::move(unsupported), {}}));
+    CHECK(stack.openReader("asset", {4, 4}, reader));
+    CHECK(reader->remainingBudget() == 0);
+    CHECK(reader->size() == 0);
+    CHECK(reader->read(0, bytes));
+    CHECK(reader->seek(0));
+    reader.reset();
+    ContentStack replacement;
+    auto latest = std::make_unique<ModDirectoryArchive>();
+    CHECK(!latest->open(root, 4));
+    CHECK(!replacement.add({"mod", ContentKind::kCommunityOverlay, std::move(latest), {}}));
+    CHECK(!replacement.openReader("asset", {4, 4}, reader));
+    CHECK(reader);
+    if (reader) {
+        replacement = ContentStack{};
+        CHECK(reader->read(1, bytes));
+        CHECK(bytes.empty());
     }
 }
 
@@ -110,5 +212,7 @@ void testMetadataNamespace(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("common.unit.mod_directory_archive",
                                         {
                                             {"read-only resources and metadata", testDirectory},
+                                            {"bounded resource ranges", testRanges},
+                                            {"persistent bounded reader", testReader},
                                             {"reserved manifest and Unicode resources", testMetadataNamespace},
                                         });

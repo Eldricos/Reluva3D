@@ -76,6 +76,11 @@ public:
     std::string source(std::string_view name) const;
     /** Reads from the winning layer, without falling back after a read error. */
     Error read(std::string_view name, std::vector<uint8_t> &out) const;
+    /** Read a bounded range from the winner only, with no fallback on refusal. */
+    Error readRange(std::string_view name, uint64_t offset, uint64_t length, uint64_t limit,
+                    std::vector<uint8_t> &out) const;
+    /** Open the winning resource only. Successful stack changes revoke prior readers. */
+    Error openReader(std::string_view name, ContentReadBudget budget, std::unique_ptr<ContentReader> &out) const;
     /** Visible names once each, sorted by normalized name. */
     std::vector<std::string> list() const;
     /** Find a file or implicit directory by normalized path; empty denotes the root.
@@ -100,6 +105,7 @@ public:
     Error fingerprint(std::string_view context, std::string &out) const;
 
 private:
+    friend class ContentCopyIndex;
     struct IndexedLayer {
         ContentLayer content;
         std::map<std::string, std::string> names;
@@ -108,6 +114,7 @@ private:
     const IndexedLayer *find(std::string_view name) const;
     std::vector<IndexedLayer> _layers;
     std::map<std::string, size_t> _visible;
+    std::shared_ptr<const int> _readerGeneration;
 };
 
 } // namespace reluva

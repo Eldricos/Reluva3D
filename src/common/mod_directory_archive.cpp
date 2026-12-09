@@ -7,6 +7,7 @@
 #include "common/content_path_checks.h"
 #include "common/content_read.h"
 
+#include <algorithm>
 #include <set>
 
 namespace reluva {
@@ -101,6 +102,27 @@ Error ModDirectoryArchive::read(std::string_view name, std::vector<uint8_t> &out
     if (it == _files.end())
         return Error::fail("Missing mod resource: " + std::string(name));
     return readContentFile(_root / it->second, _maxResourceBytes, out);
+}
+
+Error ModDirectoryArchive::readRange(std::string_view name, uint64_t offset, uint64_t length, uint64_t limit,
+                                     std::vector<uint8_t> &out) const {
+    if (!validContentName(name))
+        return Error::fail("Invalid mod resource name");
+    const auto it = _files.find(normalizeArchiveName(name));
+    if (it == _files.end())
+        return Error::fail("Missing mod resource: " + std::string(name));
+    return readContentFileRange(_root / it->second, offset, length, std::min(limit, _maxResourceBytes), out);
+}
+
+Error ModDirectoryArchive::openReader(std::string_view name, ContentReadBudget budget,
+                                      std::unique_ptr<ContentReader> &out) const {
+    if (!validContentName(name))
+        return Error::fail("Invalid mod resource name");
+    const auto it = _files.find(normalizeArchiveName(name));
+    if (it == _files.end())
+        return Error::fail("Missing mod resource: " + std::string(name));
+    budget.perRead = std::min(budget.perRead, _maxResourceBytes);
+    return openContentReader(_root / it->second, budget, out);
 }
 
 } // namespace reluva

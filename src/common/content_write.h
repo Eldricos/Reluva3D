@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/content_storage.h"
+
+#include <span>
+
+namespace reluva {
+
+/** Distinguish refusal before creation from an incomplete newly created file. */
+enum class ContentCreateState { kRefused, kIncomplete, kCreated };
+
+struct ContentCreateResult {
+    ContentCreateState state;
+    Error error;
+};
+
+/** Exclusively create a bounded file in a prepared writable category.
+ * Existing files are never opened for writing; parents must already exist.
+ * Caller supplies all protected roots and excludes concurrent hierarchy
+ * mutation. Incomplete creations are retained for explicit recovery.
+ * This is not a transactional replacement or a persistence guarantee.
+ */
+ContentCreateResult createContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                      ContentStoragePurpose purpose, std::string_view name,
+                                      const std::vector<ProtectedContentRoot> &sources, std::span<const uint8_t> bytes,
+                                      uint64_t limit);
+
+/** Prepare nested directories beneath an existing writable category.
+ * Existing plain directories are accepted; links and non-directories are refused.
+ * Failure may leave newly created empty directories. Caller excludes concurrent
+ * hierarchy mutation and provides the complete protected-source inventory.
+ */
+Error prepareContentDirectory(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
+                              std::string_view name, const std::vector<ProtectedContentRoot> &sources);
+
+/** Read a published writable file within the same category and boundary policy.
+ * Staging files are inaccessible through this interface. Failure preserves out.
+ */
+Error readWritableContentFile(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
+                              std::string_view name, const std::vector<ProtectedContentRoot> &sources, uint64_t limit,
+                              std::vector<uint8_t> &out);
+
+/** Open an owned checked reader without buffering the writable file.
+ * The caller must provide complete protected roots and exclude hierarchy mutation during open.
+ */
+Error openWritableContentReader(const ContentWritablePaths &paths, bool temporaryVanilla, ContentStoragePurpose purpose,
+                                std::string_view name, const std::vector<ProtectedContentRoot> &sources,
+                                ContentReadBudget budget, std::unique_ptr<ContentReader> &out);
+
+/** Replacement state distinguishes a published file from retained staging evidence. */
+enum class ContentReplaceState { kRefused, kStaged, kReplaced };
+
+struct ContentReplaceResult {
+    ContentReplaceState state;
+    Error error;
+    std::filesystem::path stage;
+};
+
+/** Replace an existing plain writable file only if its bytes match expected.
+ * Stage in the same directory, verify both files and publish by rename.
+ * Failure after staging retains the named stage; no automatic cleanup.
+ * Caller excludes concurrent hierarchy and file mutation and supplies all
+ * protected roots. This is not a crash-recovery transaction.
+ */
+ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                        ContentStoragePurpose purpose, std::string_view name,
+                                        const std::vector<ProtectedContentRoot> &sources,
+                                        std::span<const uint8_t> expected, std::span<const uint8_t> bytes,
+                                        uint64_t limit, const std::function<bool()> &beforePublish = {});
+
+} // namespace reluva

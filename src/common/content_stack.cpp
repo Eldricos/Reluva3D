@@ -14,6 +14,29 @@ namespace reluva {
 
 namespace {
 
+class AuthorizedReader : public ContentReader {
+public:
+    AuthorizedReader(std::unique_ptr<ContentReader> reader, std::weak_ptr<const int> generation)
+        : _reader(std::move(reader)), _generation(std::move(generation)) {}
+    uint64_t size() const override { return _generation.expired() ? 0 : _reader->size(); }
+    uint64_t position() const override { return _generation.expired() ? 0 : _reader->position(); }
+    uint64_t remainingBudget() const override { return _generation.expired() ? 0 : _reader->remainingBudget(); }
+    Error seek(uint64_t position) override {
+        if (_generation.expired())
+            return Error::fail("Content reader authorization expired");
+        return _reader->seek(position);
+    }
+    Error read(uint64_t length, std::vector<uint8_t> &out) override {
+        if (_generation.expired())
+            return Error::fail("Content reader authorization expired");
+        return _reader->read(length, out);
+    }
+
+private:
+    std::unique_ptr<ContentReader> _reader;
+    std::weak_ptr<const int> _generation;
+};
+
 void hashSize(Md5 &hash, uint64_t size) {
     std::array<uint8_t, 8> bytes{};
     for (auto &byte : bytes) {
@@ -89,9 +112,11 @@ Error ContentStack::add(ContentLayer layer) {
                 return Error::fail("File/directory content collision: " + parent + " and " + name);
         }
     }
+    auto generation = std::make_shared<const int>(0);
     layer.deletions = std::move(deletions);
     _layers.push_back({std::move(layer), std::move(names)});
     _visible = std::move(visible);
+    _readerGeneration = std::move(generation);
     return Error::success();
 }
 
@@ -114,6 +139,36 @@ Error ContentStack::read(std::string_view name, std::vector<uint8_t> &out) const
         if (Error e = layer->content.archive->read(normalizeArchiveName(name), bytes))
             return e;
         out = std::move(bytes);
+        return Error::success();
+    }
+    return Error::fail(std::string(name) + " not found");
+}
+
+Error ContentStack::readRange(std::string_view name, uint64_t offset, uint64_t length, uint64_t limit,
+                              std::vector<uint8_t> &out) const {
+    if (length > limit || length > UINT64_MAX - offset)
+        return Error::fail("Content range exceeds resource limit or offset range");
+    if (const auto *layer = find(name)) {
+        std::vector<uint8_t> bytes;
+        if (Error e = layer->content.archive->readRange(normalizeArchiveName(name), offset, length, limit, bytes))
+            return e;
+        if (bytes.size() != length)
+            return Error::fail("Incomplete content range");
+        out = std::move(bytes);
+        return Error::success();
+    }
+    return Error::fail(std::string(name) + " not found");
+}
+
+Error ContentStack::openReader(std::string_view name, ContentReadBudget budget,
+                               std::unique_ptr<ContentReader> &out) const {
+    if (const auto *layer = find(name)) {
+        std::unique_ptr<ContentReader> reader;
+        if (Error e = layer->content.archive->openReader(normalizeArchiveName(name), budget, reader))
+            return e;
+        if (!reader)
+            return Error::fail("Archive returned no content reader");
+        out = std::make_unique<AuthorizedReader>(std::move(reader), _readerGeneration);
         return Error::success();
     }
     return Error::fail(std::string(name) + " not found");
