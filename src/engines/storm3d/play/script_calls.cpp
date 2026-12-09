@@ -208,10 +208,11 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         ScriptOrder o;
         o.kind = name == "Attack" ? ScriptOrder::Kind::kAttack : ScriptOrder::Kind::kHunt;
         if (args.kinds == "iv") {
+            // By the planner's way: Federation 2's Son'a, sent at the base
+            // at the end, come round the Metreon gas, not through it.
             o.point = args.point(1);
-            Movement::Ship &ship = _ships[*unit];
-            ship.goal = *o.point;
-            ship.waiting = Movement::kSetOff;
+            headFor(*unit, *o.point);
+            _ships[*unit].waiting = Movement::kSetOff;
         } else if (args.kinds != "i") {
             auto target = unitOfHandle(args.integer(1));
             if (!target)

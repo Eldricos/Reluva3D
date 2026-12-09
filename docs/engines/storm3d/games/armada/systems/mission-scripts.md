@@ -209,7 +209,9 @@ for what they take from Armada.exe.
     second wave to a "Moonspot" its map hasn't; `Stop`; `Attack` (order 5) and `AI_Attack` (the
     computer's, 7) keep their target while it's a living unit as hostile
     as it was and chase it anywhere, or go to a point, within their
-    reach less 50 of it (0x425f2e, 0x42e160); then `Attack` stops,
+    reach less 50 of it (0x425f2e, 0x42e160), by the path planner's
+    way, as Federation 2's Son'a come round the Metreon gas to the base
+    in the program's saves *(confirmed)*; then `Attack` stops,
     fighting where it is, and `AI_Attack` hunts on, for the first unit
     it's at war with in the square of its `rangeScan` about it, till
     there's none (0x4278c0, 0x427f10) *(from the code)*. `SetPosition` puts

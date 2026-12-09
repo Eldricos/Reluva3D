@@ -73,8 +73,9 @@ public:
         static constexpr float kCell = 50;
         static constexpr int kDefault = 100;
         static constexpr int kImpassable = -1;
-        static constexpr int kCannotEnter = 200; // CANNOT_PATH_INTO_COST: dearer, no path goes in
-        static constexpr int kOffMap = 90000;    // OFF_MAP_PATHING_COST
+        static constexpr int kCannotEnter =
+            200;                              // CANNOT_PATH_INTO_COST: only a nebula's cost without its own, less one
+        static constexpr int kOffMap = 90000; // OFF_MAP_PATHING_COST
         float x0 = 0;
         float z0 = 0;
         int across = 0;
@@ -90,11 +91,11 @@ public:
     /**
      * The way across `terrain` from `from` to `to`: an A* search over its
      * cells, a step its length times the cell's cost over the default, into
-     * no cell dearer than kCannotEnter; then the corners cut where the
+     * any but an impassable one; then the corners cut where the
      * straight line costs no more (PERFORM_RUBBER_BANDING).
      * @return the points it passes, `from` left out, its end last: `to`,
-     *         straight on from the reachable cell nearest it if the cells
-     *         can't reach it; for an impassable `to`, that cell's middle
+     *         straight on from the reachable cell nearest it if impassable
+     *         cells wall it off; for an impassable `to`, that cell's middle
      */
     static std::vector<gfx::Vec3> plan(const Terrain &terrain, const gfx::Vec3 &from, const gfx::Vec3 &to);
     /** Another unit a ship may keep clear of. */

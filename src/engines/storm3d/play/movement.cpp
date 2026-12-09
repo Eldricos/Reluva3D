@@ -372,16 +372,15 @@ std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &f
         const int z = std::clamp(int(std::floor((p[2] - terrain.z0) / cell)), 0, terrain.down - 1);
         return z * terrain.across + x;
     };
-    auto enterable = [&](int c) {
-        const int price = terrain.cost[size_t(c)];
-        return price != Terrain::kImpassable && price <= Terrain::kCannotEnter;
-    };
+    // A dear part only costs more: nothing in the search compares a cost
+    // with CANNOT_PATH_INTO_COST, which the program only stores (0x408d2d).
+    auto enterable = [&](int c) { return terrain.cost[size_t(c)] != Terrain::kImpassable; };
     auto middleOf = [&](int c) {
         return gfx::Vec3{terrain.x0 + (float(c % terrain.across) + 0.5f) * cell, from[1],
                          terrain.z0 + (float(c / terrain.across) + 0.5f) * cell};
     };
     // The cost of the straight line between two points, by the cells it
-    // crosses, a step a quarter cell; infinite through one not entered.
+    // crosses, a step a quarter cell; infinite through an impassable one.
     auto lineCost = [&](const gfx::Vec3 &a, const gfx::Vec3 &b) {
         const float length = std::hypot(b[0] - a[0], b[2] - a[2]);
         const int steps = std::max(1, int(std::ceil(length / (cell / 4))));
@@ -437,12 +436,7 @@ std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &f
                 if (nx < 0 || nz < 0 || nx >= terrain.across || nz >= terrain.down)
                     continue;
                 const int next = nz * terrain.across + nx;
-                // From a part too dear to path into, out through such parts,
-                // but never into one from outside: Assimilation's
-                // Interceptor, stopped beside its Metreon gas after the
-                // opening, went round it, not through.
-                const bool escaping = !enterable(c) && terrain.cost[size_t(next)] != Terrain::kImpassable;
-                if (!enterable(next) && !escaping)
+                if (!enterable(next))
                     continue;
                 const double step =
                     (dx && dz ? std::numbers::sqrt2 : 1.0) * cell * terrain.cost[size_t(next)] / Terrain::kDefault;
@@ -485,12 +479,9 @@ std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &f
         at = points[far];
         i = far + 1;
     }
-    // Where it was sent can't be reached by the cells, but isn't
-    // impassable, which fails the program's search (0x40a30c): on from the
-    // nearest straight to it. The original's Worf, sent into Vendetta's
-    // Cerulean Nebula (pathing_cost 800), went round a patch of it and on
-    // into the field, his order's point still where he was sent
-    // *(inferred)*.
+    // Where it was sent is walled off by impassable parts: on from the
+    // nearest straight to it *(guessed: the program's search finds no way
+    // then, and what the ship does isn't read)*.
     if (nearest != goal && terrain.cost[size_t(goal)] != Terrain::kImpassable)
         way.push_back(to);
     return way;

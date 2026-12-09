@@ -289,36 +289,35 @@ map and 500 past each edge (0x408d38), split down to
 | A black hole | its size × `BLACKHOLE_PATHING_SAFETY_COEFFICIENT` (1.5) (0x44dd25) | `BLACKHOLE_PATHING_COST`, impassable |
 | A wormhole | its size and 80 (0x451415) | 500 |
 
-Off the map costs `OFF_MAP_PATHING_COST` (90,000), and no way goes into
-a part dearer than `CANNOT_PATH_INTO_COST` (200) or impassable. So the
-radioactive nebulae (`pathing_cost` 2000), and those at 400 and 800, are
-gone round; the Metaphasic Nebula's 2 is cheaper than open space; a plain
-nebula, 199, is gone through if going round costs more. The settings'
-`NEBULAE_PATHING_COST` (198) is read but never used. The search is an A*
-(`A_Star_Search`), and its way is then smoothed
+Off the map costs `OFF_MAP_PATHING_COST` (90,000). A dear part only
+costs more: the search shuts out nothing but wormhole links it isn't
+allowed (0x4079ba), and `CANNOT_PATH_INTO_COST` (200) is only stored
+(0x408d2d) and gives a nebula with no `pathing_cost` its 199 *(from the
+code)*. So the radioactive nebulae (`pathing_cost` 2000), and those at
+400 and 800, are gone round where going round is cheaper; the
+Metaphasic Nebula's 2 is cheaper than open space; a plain nebula, 199,
+is gone through if going round costs more. The settings'
+`NEBULAE_PATHING_COST` (198) is read but never used. The search is an
+A* (`A_Star_Search`), and its way is then smoothed
 (`PERFORM_RUBBER_BANDING`).
 
 A destination in an impassable part fails the search at once
-(0x40a30c), and the ship stops; one in a part only too dear to path
-into doesn't. The original's Worf, sent to Vendetta's first wormhole
-inside its Cerulean Nebula (`pathing_cost` 800), flew round a patch of
-it, as a save made on the way showed, and on into the field to where
-he was sent: Reluva's way goes to the reachable cell nearest it and
-then straight there *(inferred: how the program's search gets in isn't
-read)*.
-
-A ship that starts in a part too dear to path into, as Assimilation's
-Interceptor does beside its Metreon gas once the opening's done, is let
-out through such parts by the cheapest way, but never back into one;
-without that the search can't leave its cell, and Reluva flew it
-straight on through the gas, where its damage destroyed it *(inferred:
-how the program's search starts there isn't read)*.
+(0x40a30c), and the ship stops. A start or a destination in a dear part
+is only a dear cell: out of it, or into it, by the cheapest way
+*(from the code)*. Federation 2 shows it: the hidden Son'a, sent along
+paths whose points lie in the Metreon gas's margin, keep more than 110
+from every cloud's middle in the program's saves, as Reluva's now do
+from the same save; with no way into a dear part from outside, and a
+ship in one let only through such parts, Reluva's flew through the gas
+and died in it *(confirmed)*.
 
 What a step costs in the search isn't read from the code yet; Reluva
 takes its length times its cell's cost over the default *(inferred)*,
 and smooths the way by going straight on from each point to the
 furthest the straight line reaches for no more than the way there
-costs *(inferred)*. That the black hole's and wormhole's sizes are
+costs *(inferred)*. A destination walled off by impassable parts finds
+no way in the program's search; Reluva goes to the reachable cell
+nearest it and on straight *(guessed)*. That the black hole's and wormhole's sizes are
 their models' is *(guessed)*: the program's fields for them aren't
 named. These squares are the grid's that stations are placed by, too
 ([building](building.md)).

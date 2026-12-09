@@ -666,7 +666,7 @@ void testPlan() {
         }
         at = p;
     }
-    // A nebula costing 2 is flown through; one dearer than 200 isn't.
+    // A nebula costing 2 is flown through; a dear one gone round.
     Terrain cheap = open;
     cheap.mark({1000, 0, 1000}, 300, 2);
     CHECK(Movement::plan(cheap, from, to).size() == 1);
@@ -677,12 +677,31 @@ void testPlan() {
     const auto near = Movement::plan(hole, from, {1000, 0, 1000});
     CHECK(!near.empty() && hole.at(near.back()[0], near.back()[2]) != Terrain::kImpassable);
     CHECK(std::hypot(near.back()[0] - 1000, near.back()[2] - 1000) < 400);
-    // One inside a field too dear to path into: round, then on into it.
+    // One inside a dear field: there, by the cheapest way in.
     Terrain field = open;
     field.mark({1000, 0, 1000}, 300, 800);
     const auto into = Movement::plan(field, from, {1000, 0, 1000});
-    CHECK(into.size() >= 2 && into.back()[0] == 1000 && into.back()[2] == 1000 &&
-          field.at(into[into.size() - 2][0], into[into.size() - 2][2]) <= Terrain::kCannotEnter);
+    CHECK(!into.empty() && into.back()[0] == 1000 && into.back()[2] == 1000);
+    // From inside one, out by the cheapest way, not on through it to a
+    // goal in it: Federation 2's Son'a, sent along paths whose points lie
+    // in the Metreon gas's margin, keep clear of the gas.
+    Terrain gas = open;
+    gas.mark({1000, 0, 1000}, 180, 2000);
+    const reluva::gfx::Vec3 inA{1150, 0, 1000};
+    const reluva::gfx::Vec3 inB{850, 0, 1000};
+    const auto round = Movement::plan(gas, inA, inB);
+    float inGas = 0; // the length of the way in it
+    at = inA;
+    for (const reluva::gfx::Vec3 &p : round) {
+        const float step = std::hypot(p[0] - at[0], p[2] - at[2]) / 100;
+        for (int k = 0; k < 100; ++k) {
+            const float t = (float(k) + 0.5f) / 100;
+            if (gas.at(at[0] + (p[0] - at[0]) * t, at[2] + (p[2] - at[2]) * t) == 2000)
+                inGas += step;
+        }
+        at = p;
+    }
+    CHECK(round.size() >= 2 && inGas < 150);
     // Off the map costs OFF_MAP_PATHING_COST.
     CHECK(open.at(-200, 1000) == Terrain::kOffMap && open.at(10, 10) == Terrain::kDefault);
 }

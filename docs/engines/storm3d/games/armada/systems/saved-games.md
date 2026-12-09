@@ -179,8 +179,38 @@ fields, and there was no saved game of the program's to check one on.
   a system off, and loading drops it. Reluva's load has nothing to turn
   off either, so runs to compare start before such a call. What mends
   the weapons so fast after the program's load isn't known.
+- **Federation 2 to its end, in both games:** the program played from
+  the start, the player giving no orders, with eleven saves (99.1 to
+  644.4 seconds), and again from its 317-second save with eight more,
+  a save every 12.6 seconds; Reluva from the same saves. From each
+  save the fights matched: from 99.1 seconds the same Son'a left at
+  153 seconds. The hidden six of the second half didn't: in the
+  program they roamed their paths at full shields for three minutes,
+  more than 110 from every Metreon gas cloud's middle, where Reluva's
+  path planner sent them through the gas, which burnt them (25 a
+  second) to nothing by 545 seconds. The planner now takes a dear part
+  only as dear, as the program's search does
+  ([movement](movement.md#the-path-planner)), and a script's `Attack`
+  on a point goes by its way: from the 317-second save Reluva's six
+  follow the program's tracks (its Son'a battleship at 3977, 6073 at
+  369.6 seconds, Reluva's at 3940, 6021 at 371.2) at full shields to
+  their last attack. From the start, the program's last Son'a was
+  still alive at 644.4 seconds and its win's scene had begun by about
+  700; Reluva's last died at 617.6 seconds, where it had been about
+  545 before, the gap left in the first wave and the last battleship
+  (below).
 
 ## Open questions
+
+- Why Federation 2's first wave sets off about 5 seconds later in the
+  program than in Reluva (its `Attack` at 92.1 seconds in Reluva; in
+  the program's save at 99.1 seconds the ships had only just set off):
+  the opening's shots or voices may run longer.
+- Why the program's last Son'a battleship in Federation 2 stops about
+  600 from the base, short of its point, and is worn down slowly (98
+  shields, 146 of 400 crew, its shield generator and sensors at 4 of
+  10 at 644 seconds), where Reluva's closes to within its reach of the
+  base and dies in seconds.
 
 - Its saves' shots, explosions and effects, read into play and written:
   their records are the program's projectiles', which Reluva's shots
