@@ -331,9 +331,11 @@ at Promises, each named in turn, Nor Iron Bars A Cage, J'Accuse and The
 Grim Resolve were offered on the second move, as Promises was, with
 FORFEIT and ACCEPT *(confirmed)*. Temple In The Sky was offered on none
 of seven moves there, nor Thief on the second, though Temple came on
-the fourth move from its own place in the story: the matcher still has
-to find the mission a hex it suits *(inferred)*. A script not in the
-campaign's `.mct` (Interceptor, not a Federation mission) gave a Patrol.
+the fourth move from its own place in the story. Its spec asks for no
+particular hex, as no story mission's does, so why it wasn't offered
+isn't known ([scr.md](../formats/scr.md)). Interceptor, not in the
+campaign's `.mct` and with a player's side that can't be the
+Federation, gave a Patrol.
 
 ## In Reluva
 

@@ -66,14 +66,16 @@ into it. The game loaded every save changed this way.
 The name is honoured only for scripts in the campaign's `.mct`: the
 Federation's (`ISC-Fed.mct`) lists 22 story missions, `Uni_1Peace` to
 `Uni_X5M2Sake`; Interceptor (`Uni_X2M1Interceptor`), only in the
-Gorn's, Klingons', Lyrans' and Mirak's, gave a Patrol in its place. And
-it is offered only where the mission matcher would place it: from the
+Gorn's, Klingons', Lyrans' and Mirak's, gave a Patrol in its place (its
+player's side can't be the Federation: [scr.md](scr.md#its-sides)). And
+it is offered only when the mission matcher chooses it: from the
 battleship's save at Promises to Keep, Nor Iron Bars A Cage, J'Accuse
 and The Grim Resolve were offered on the second move, as Promises was,
 but Temple In The Sky and Thief were offered on none of the moves
 tried; Temple was offered from the save in its own story place, on the
 fourth move ([battle.md](../systems/battle.md#a-stronger-ship-before-the-story)).
-Those later missions seem to want hexes of their own *(inferred)*.
+Their specs ask for no particular hex, as no story mission's does
+([scr.md](scr.md#where-it-may-be-played)), so why isn't known.
 
 ## In Reluva
 
@@ -107,4 +109,4 @@ Those later missions seem to want hexes of their own *(inferred)*.
 - The file's header words, each record's first word, and the rest of a
   character's fields.
 - What the number after the mission name does.
-- What makes the matcher offer a later story mission in a hex.
+- Why the matcher didn't offer Temple In The Sky or Thief when named.

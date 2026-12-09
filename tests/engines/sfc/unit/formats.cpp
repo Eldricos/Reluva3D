@@ -12,6 +12,7 @@
 #include "engines/sfc/formats/sprite_archive.h"
 #include "engines/sfc/formats/ship_list.h"
 #include "engines/sfc/formats/text_tables.h"
+#include "engines/sfc/host/mission_spec.h"
 
 #include "tests/support/test.h"
 
@@ -638,6 +639,35 @@ void testCampaignDatabase() {
     CHECK(db.read({1, 2, 3}));
 }
 
+// A mission script's text as the report reads it: its characters' lines,
+// the scripts it names, and the spec's bits in words.
+void testMissionScriptText() {
+    using namespace reluva::sfc;
+    const std::string text = std::string("MZ\0\0", 4) + "Uni_X3M1ATemple" + std::string(1, '\0') +
+                             "Science Officer: Primary mission objective accomplished." + std::string(2, '\0') +
+                             "Uni_3IronCage" + std::string(1, '\0') + "Uni_Unknown" + std::string(1, '\0') +
+                             "runtime error: R6002 floating point not loaded" + std::string(1, '\0') +
+                             "Dr. Sevrin: Just leave me in peace." + std::string(1, '\0') + "Uni_3IronCage";
+    const std::vector<uint8_t> file(text.begin(), text.end());
+    const std::vector<std::string> lines = scriptLines(file);
+    CHECK(lines.size() == 2);
+    CHECK(lines[0] == "Science Officer: Primary mission objective accomplished.");
+    CHECK(lines[1] == "Dr. Sevrin: Just leave me in peace.");
+    const std::vector<std::string> named =
+        namedScripts(file, "Uni_X3M1ATemple", {"Uni_X3M1ATemple", "Uni_3IronCage", "Uni_4Resolve"});
+    CHECK(named == std::vector<std::string>{"Uni_3IronCage"});
+    CHECK(raceNames(0x33) == "Federation, Klingon, Hydran, Gorn");
+    CHECK(raceNames(0x40) == "ISC");
+    CHECK(raceNames(0xff) == "any empire");
+    CHECK(raceNames(0x3dff) == "any empire and others");
+    CHECK(raceNames(0) == "none");
+    CHECK(hexNames(0x3f) == "no planet or base asked; any terrain");
+    CHECK(hexNames(0x83f) == "homeworld; any terrain");
+    CHECK(hexNames(0x39) == "no planet or base asked; terrain kinds 1 4 5 6");
+    MissionSpec spec;
+    CHECK(readMissionSpec("bad.scr", file, spec));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -658,4 +688,5 @@ static const reluva::test::Suite
                {"settings", [](const std::filesystem::path &) { testSettings(); }},
                {"map", [](const std::filesystem::path &) { testMap(); }},
                {"campaign database", [](const std::filesystem::path &) { testCampaignDatabase(); }},
+               {"mission script text", [](const std::filesystem::path &) { testMissionScriptText(); }},
            });

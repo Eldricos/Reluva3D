@@ -17,6 +17,7 @@ reluva_add_engine(sfc
         formats/settings.cpp
         host/battle.cpp
         host/game_process.cpp
+        host/mission_spec.cpp
         host/patcher.cpp
         host/pilot.cpp
         host/player.cpp

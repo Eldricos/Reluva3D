@@ -1,0 +1,165 @@
+# Star Trek: Starfleet Command II: mission scripts (`.scr`)
+
+> **Status:** partial · **Code:** `src/engines/sfc/host/mission_spec.cpp` · **Checked on:** English retail 1.0 (104 scripts) · **Confidence:** confirmed unless marked
+
+## Overview
+
+Every mission is a script, `Assets/Scripts/<name>.scr`: a Win32 DLL built
+with Visual C++, exporting `ScriptEntry`, which runs the mission, and
+`MissionSpecEntry`, which describes it ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md)).
+The names say what they're for: `Met_` the Dynaverse's own missions,
+`Uni_`, `ISC_` and `Mir_` a campaign's story, `Tut_` the tutorials, `Ski_`
+skirmish, `Mul_` multiplayer, `Gen_Playback` the Film Room.
+
+When a campaign starts the game loads every script and calls its
+`MissionSpecEntry` with its version, 22.0 as a float, and keeps a copy of
+the spec it returns (0x55dc62 calls it, 0x50e27a copies it; 103 calls seen
+in a hosted run). The mission matcher chooses from those copies. The
+script itself is only run when the mission is played.
+
+## Layout
+
+`MissionSpecEntry(float version)` returns a spec of 0x130 bytes, null for
+another version. Its strings are a pointer, a length and a capacity.
+
+| Offset | Field |
+|---|---|
+| +0x0 | the version, 22.0 |
+| +0x18 | the script's name for itself (`Uni_X3M1ATemple`) |
+| +0x28 | a summary of the briefing; a multiplayer mission's rules |
+| +0x44 | its kind: 0 the Dynaverse's (`Met_`), 1 a story's, 2 a tutorial, 4 a skirmish, 5 multiplayer, 8 the playback, as the scripts that give each are *(inferred)* |
+| +0x4c | its location, a `tMetaLocationSpec`, three words at +0x58, +0x5c, +0x60 (below) |
+| +0xd8 | pointers to its sides, `tTeamSpec`s, as many as +0x128 says |
+
+### Where it may be played
+
+The matcher scores each mission against the hex the player is in, by the
+location's words (0x55a3xx–0x55b3ea, its weights in `MissionMatching.gf`'s
+`[TerrainScoring]` and `[PoliticsScoring]`):
+
+- **+0x58**: 0 or 1. Its use isn't traced. 1 in the ISC war's main line
+  and all but two `Met_` missions; 0 in the Mirak war's story and in three
+  of the ISC war's branches (Smuggler's Blues', Orion Moon's, and
+  Bleeding the Apes).
+- **+0x5c**: whose hex it may be in, by bits. 0x1, 0x2 and 0x4 are scored
+  apart, the bits from 0x8 to 0x800 together *(from the code)*; which side
+  each is isn't traced. Every story mission gives 0xfff, all of them.
+- **+0x60**: what the hex may hold, by bits *(from the code: each bit as
+  0x55b5ef, 0x55b672 and 0x55b6db pair it with the hex's own)*:
+  - **terrain**, 0x1 to 0x20, six kinds, each paired with a group of the
+    hex's terrain bits; which kind is which isn't traced;
+  - **bases**, 0x40 base station, 0x80 battle station, 0x100 starbase,
+    0x200 weapons platform, 0x400 listening post;
+  - **planets**, 0x800 homeworld, 0x1000 core world, 0x2000 asteroid
+    base, 0x4000 colony.
+
+  The names are the maps' lists ([mvm.md](mvm.md)) in their order, each
+  bit paired with a hex's base or planet of that index *(inferred)*. The
+  `Met_` missions bear them out: Homeworld Assault gives 0x800 alone,
+  Planetary Assault the other three planets, Base Assault the five bases,
+  Shipyard Assault every base and planet, Starbase Construction none. A
+  mission that asks for a planet or base the hex hasn't is scored down;
+  one that asks for none isn't *(from the code)*.
+
+Every story mission (`Uni_`, `ISC_`, `Mir_`) gives the same location:
+0xfff and 0x3f, any hex. Where a story mission is offered isn't decided
+by its spec's location.
+
+### Its sides
+
+Each `tTeamSpec` (0x10c bytes) is one side: its name (+0x8: "Player
+Team", "Enemy Team", "Transport Team"), its number (+0x14), the empires
+it may be (+0x50, a bit an empire in the ship list's order, bit 0 the
+Federation to bit 7 the Mirak, higher bits the Orions and the rest:
+[shiplist.md](shiplist.md)), the mission's title as that side sees it
+(+0x58; "Mystery?" for a side no one plays), and a briefing for each
+empire (+0x68, 16 bytes each, bit order). The first side is the
+player's.
+
+The player's empires decide who can be given it. Interceptor's player
+side is Klingon, Lyran, Gorn or Mirak, so it can't be the Federation's
+mission, which is why naming it in a Federation save gave a Patrol
+([sds.md](sds.md)). Temple In The Sky and A Thief In The Night take the
+Federation, Klingons, Hydrans or Gorn, with an ISC enemy, as Promises to
+Keep takes any empire but the ISC with an ISC enemy.
+
+## Behaviour
+
+### The story's order
+
+A story script names the scripts that may follow it, in its text, and
+on winning writes one into the player's record with a number
+([sds.md](sds.md)). The main line's scripts write 350 (0x15e), the
+branches' (`Uni_X...`) 450 (0x1c2), whichever they name, by the word
+they store beside the name (+0x170, the name at +0x174; in all 24 of the
+ISC war's that name one) *(from the code)*. The Federation's (the scripts each
+names, by `reluva-tool sfc missions`):
+
+| Mission | Script | Names |
+|---|---|---|
+| Peace In Our Times | `Uni_1Peace` | Promises |
+| Promises to Keep | `Uni_2Promises` | Iron Cage, Temple |
+| Nor Iron Bars A Cage | `Uni_3IronCage` | Resolve, Thief |
+| The Grim Resolve | `Uni_4Resolve` | J'Accuse, Smuggler, Interceptor |
+| J'Accuse | `Uni_5Accuse` | Immunity, Interceptor |
+| Diplomatic Immunity | `Uni_6Immunity` | Battle Grave, Interceptor, Moon |
+| Battle At The Grave Of Thoughts | `Uni_7BattleGrave` | Hammer |
+| Dropping The Hammer | `Uni_8Hammer` | Tyr, Welcome |
+| Operation Tyr, Where You're Not Welcome | `Uni_9A1Tyr`, `Uni_9C1Welcome` | Criminals |
+| The War Criminals | `Uni_10Criminals` | none: the end |
+| Temple In The Sky | `Uni_X3M1ATemple` | Iron Cage |
+| A Thief In The Night, Cuckoo's Egg, All Doors Must Open | `Uni_X4M...` | each the next, then Resolve |
+| Smuggler's Blues, Insurrection, Trial Run, Poison | `Uni_X1M...` | Trial or Insurrection, then Poison, then J'Accuse |
+| Interceptor, Reclamation, Bleeding the Apes | `Uni_X2M...` | each the next, then J'Accuse, Immunity or Battle Grave |
+| Orion Moon, The Pyre, For Enyl's Sake | `Uni_X5M...` | each the next, then Battle Grave |
+
+Between two, the script decides as it ends: Promises names Iron Cage for
+a draw or defeat, and otherwise Temple on a roll of 1 to 5 in 20
+([hosting.md](../systems/hosting.md#its-missions)); the others' choices
+aren't traced.
+
+### Its characters' lines
+
+A script's lines are text in its file, each starting with who says it
+("Science Officer: All ISC ships have been defeated. Secondary mission
+objective accomplished."). Those that end a mission say so: "Primary
+mission objective accomplished", "Mission complete", "Mission aborted",
+"We have failed". They are the quickest way to see what a mission wants
+won without playing it; when each is said is the script's code, read
+mission by mission ([hosting.md](../systems/hosting.md#its-missions)).
+
+## In Reluva
+
+- **Reading it:** `readMissionSpec` (`src/engines/sfc/host/mission_spec.h`)
+  loads a script into an emulated process of its own, starts its C
+  runtime, calls `MissionSpecEntry` with 22.0 and reads the spec;
+  `scriptLines` and `namedScripts` read its text.
+- **Commands:** `reluva-tool sfc missions <game folder> [script]...`
+  shows each script's title and kind, where it may be played, its sides
+  and their empires, its summary, the scripts it names, and its
+  characters' lines.
+
+## Sources and checks
+
+- **Where the facts come from:** the spec as the scripts return it, run in
+  the emulator; the game's code that loads, copies and scores it, at the
+  addresses given; the RTTI names in the scripts (`tMetaLocationSpec`,
+  `tTeamSpec`); the ship list's empires.
+- **How it was checked:** all 104 scripts of 1.0 read, each spec at
+  version 22.0; the hosted game seen calling `MissionSpecEntry` 103 times
+  as a campaign loaded; the Federation's story order compared with the
+  missions offered in the campaign played ([battle.md](../systems/battle.md)).
+- **Unit test:** `sfc.unit.formats` (mission script text): lines, named
+  scripts and the bits in words from a file built in the test; a file
+  that isn't a DLL refused.
+- **Engine test with the game's files:** the `formats` step reads every
+  script's spec (`missions` in its record).
+
+## Open questions
+
+- What the location's first word does, and which side each of the
+  second's bits is.
+- Which terrain each of the six terrain bits is.
+- Why Temple In The Sky and A Thief In The Night weren't offered when
+  named in the save, when their specs ask for no particular hex.
+- What the number written with the next mission does.

@@ -13,6 +13,7 @@
 #include "emulation/x86/snapshot.h"
 #include "engines/sfc/host/battle.h"
 #include "engines/sfc/host/game_process.h"
+#include "engines/sfc/host/mission_spec.h"
 #include "engines/sfc/host/pilot.h"
 #include "engines/sfc/host/patcher.h"
 #include "common/stream.h"
@@ -929,6 +930,67 @@ int cmdDisasm(int argc, char **argv) {
     return 1;
 }
 
+// Each mission script's spec, as the game's matcher sees it, with the lines
+// its characters say and the scripts it names: what a mission needs, and
+// what winning or losing it sounds like, without playing it.
+int cmdMissions(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool sfc missions <game folder> [script]...\n");
+        return 2;
+    }
+    const auto folder = reluva::fs::findDirectory(argv[2], "Assets/Scripts");
+    if (!folder) {
+        std::fprintf(stderr, "No Assets/Scripts in %s\n", argv[2]);
+        return 1;
+    }
+    std::vector<std::filesystem::path> files;
+    std::vector<std::string> known;
+    std::error_code ec;
+    for (const auto &e : std::filesystem::directory_iterator(*folder, ec))
+        if (reluva::fs::toLower(e.path().extension().string()) == ".scr") {
+            files.push_back(e.path());
+            known.push_back(e.path().stem().string());
+        }
+    std::sort(files.begin(), files.end());
+    std::vector<std::string> only(argv + 3, argv + argc);
+    int failed = 0;
+    size_t shown = 0;
+    for (const auto &path : files) {
+        const std::string stem = path.stem().string();
+        if (!only.empty() && std::find(only.begin(), only.end(), stem) == only.end())
+            continue;
+        std::vector<uint8_t> data;
+        reluva::sfc::MissionSpec spec;
+        Error err = reluva::readFile(path, data) ? reluva::sfc::readMissionSpec(path.filename().string(), data, spec)
+                                                 : Error::fail("can't read it");
+        if (err) {
+            std::printf("%s: %s\n", stem.c_str(), err.message.c_str());
+            ++failed;
+            continue;
+        }
+        ++shown;
+        const std::string title = spec.teams.empty() ? std::string() : spec.teams.front().title;
+        std::printf("%s: \"%s\", kind %u\n", stem.c_str(), title.c_str(), spec.kind);
+        std::printf("  where: %s; sides 0x%x; first word %u\n", reluva::sfc::hexNames(spec.hex).c_str(), spec.politics,
+                    spec.location);
+        for (const auto &team : spec.teams)
+            std::printf("  team \"%s\": %s%s\n", team.name.c_str(), reluva::sfc::raceNames(team.races).c_str(),
+                        team.briefings ? (", briefed: " + reluva::sfc::raceNames(team.briefings)).c_str() : "");
+        if (!spec.summary.empty()) {
+            std::string summary = spec.summary.substr(0, 300);
+            std::replace(summary.begin(), summary.end(), '\n', ' ');
+            std::replace(summary.begin(), summary.end(), '\r', ' ');
+            std::printf("  summary: %s\n", summary.c_str());
+        }
+        for (const std::string &next : reluva::sfc::namedScripts(data, stem, known))
+            std::printf("  names: %s\n", next.c_str());
+        for (const std::string &line : reluva::sfc::scriptLines(data))
+            std::printf("  says: %s\n", line.c_str());
+    }
+    std::printf("%zu scripts, %zu specs read\n", shown + size_t(failed), shown);
+    return failed ? 1 : 0;
+}
+
 // sfc patch: copies an install and applies the 2.0.3.6 patch to the copy.
 int cmdPatch(int argc, char **argv) {
     if (argc < 5) {
@@ -990,6 +1052,10 @@ const Commands kCommands(
          cmdHost},
         {"disasm", "<game folder or program> <start> <end>",
          "disassemble StarFleet2.exe (or another program) from one address to another", cmdDisasm},
+        {"missions", "<game folder> [script]...",
+         "show each mission script's spec, as the mission matcher sees it (its sides, the hexes it may be "
+         "played in), the scripts it names and its characters' lines",
+         cmdMissions},
         {"patch", "<game folder> <sfc2patch20022036.exe or its files> <out folder> [-calls]",
          "copy an install and apply the 2.0.3.6 patch to the copy, running its Patch.exe", cmdPatch},
     });

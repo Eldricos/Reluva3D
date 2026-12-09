@@ -5,3 +5,4 @@ sounds: 25ed381423f5705c | 0 failed
 settings: 9e09c5b426190a96 | 40 settings files, 1896 keys, 0 failed
 maps: 3b1ce664999f7c0b | 4 maps, 0 failed
 ships: cbe9af03bc0a2230 | 1.0: 1333 ships kept, 957 rows left out
+missions: 2b58f47a144032df | 104 scripts, 104 specs read
