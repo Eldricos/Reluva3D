@@ -670,6 +670,40 @@ void testSettings(const std::filesystem::path &tmp) {
           input::BindingSyncStatus::kApplied);
     CHECK(syncReopenedNative.readBindings() == replacement);
     CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == replacement);
+    std::ofstream(syncFolder / "User.ini", std::ios::binary) << "[Engine.Input]\nW=axis abasey speed=300\nA=\n"
+                                                               "[Reluva.InputTemplates]\nforward=axis abasey speed=300\n";
+    Vm syncEditedVm(set);
+    syncEditedVm.setConfigFolder(syncFolder);
+    CandidateNativeBindingAdapter syncEditedNative(syncEditedVm, adapterActions, {}, true);
+    CHECK(syncEditedNative.readBindings() == adapterBefore);
+    CHECK(coordinator.synchronize(adapterActions, replacement, syncReopenedLauncher, syncEditedNative, {}).status ==
+          input::BindingSyncStatus::kApplied);
+    CHECK(syncReopenedLauncher.readBindings() == adapterBefore);
+    CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == adapterBefore);
+    syncReopenedConfig.set("target", forwardKey, "");
+    CHECK(!syncReopenedConfig.save());
+    std::ofstream(syncFolder / "User.ini", std::ios::binary) << "[Engine.Input]\nW=\nA=axis abasey speed=300\n"
+                                                               "[Reluva.InputTemplates]\nforward=axis abasey speed=300\n";
+    Vm syncConflictVm(set);
+    syncConflictVm.setConfigFolder(syncFolder);
+    CandidateNativeBindingAdapter syncConflictNative(syncConflictVm, adapterActions, {}, true);
+    const auto conflict = coordinator.synchronize(adapterActions, adapterBefore, syncReopenedLauncher,
+                                                  syncConflictNative, {});
+    CHECK(conflict.status == input::BindingSyncStatus::kConflict);
+    CHECK(conflict.plan.conflicts.count(forwardKey) == 1);
+    CHECK(syncReopenedLauncher.readBindings() == unbound);
+    CHECK(syncConflictNative.readBindings() == replacement);
+    CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == adapterBefore);
+    input::BindingConflictResolution resolution{adapterBefore, unbound, replacement,
+                                                {{forwardKey, input::BindingSyncAuthority::kNative}}, true};
+    input::BindingSnapshot comparison;
+    CHECK(input::bindingResolutionBaseline(adapterActions, adapterBefore, unbound, replacement, resolution,
+                                           comparison));
+    CHECK(coordinator.synchronize(adapterActions, comparison, syncReopenedLauncher, syncConflictNative, {}, true)
+              .status == input::BindingSyncStatus::kApplied);
+    CHECK(syncReopenedLauncher.readBindings() == replacement);
+    CHECK(syncConflictNative.readBindings() == replacement);
+    CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == replacement);
     const auto unboundFolder = folder / "candidate-unbound";
     std::filesystem::create_directories(unboundFolder);
     std::ofstream(unboundFolder / "User.ini") << "[Engine.Input]\nW=\nA=\n";
