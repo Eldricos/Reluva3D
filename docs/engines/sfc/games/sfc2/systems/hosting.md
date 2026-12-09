@@ -1523,6 +1523,54 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   FORFEIT on an offer says "In forfeiting, you have lost your most
   powerful ship and suffered a loss of prestige", and the player's
   ship had become a destroyer.
+- **Later story missions from a save:** with `Uni_3Tug` or
+  `Uni_8Massacre` written into the save after Dance, with 350 or 400,
+  the first move after loading offered Base Assault, as from the
+  Federation's saves. Only a neighbouring hex moves the ship: a click
+  two hexes away did nothing, MISSIONS staying dimmed. A move can offer
+  nothing, which leaves the next move free. A move that offers a
+  mission is blocked until it is played or forfeited. Forfeiting it
+  from the Esc menu brings on the race above. A chain of four such
+  forfeits ended in an access violation at 0x55518a, reading address 0.
+  So the first move's mission was won instead. A Patrol won with
+  HMS Hurtle (one Mirak, 300 prestige) and a second move offered
+  Massacre *(confirmed)*. The same two moves in another run, after a
+  won Shipyard Defense, offered a Patrol. Near the matcher, a loop at
+  0x559146 keeps each entry of a list only if the value of 0x6c4f1b
+  times a constant isn't above the entry's +0x18 *(from the code)*. If
+  that is a random draw against a chance, and the list holds the
+  missions to offer, a story mission comes by chance rather than on a
+  fixed move *(inferred)*.
+- **Tug of War** (`Uni_3Tug`) wasn't offered on any move tried: four
+  from its save, besides the nine after Dance. It is the only Hydran
+  story mission with a side that must be Gorn ("Klingon Team"), beside
+  the Mirak. Dance, Massacre and Claw's Edge ask only for the Mirak.
+  Whether the Gorn side is what keeps it from being matched isn't
+  known.
+- **Massacre** (`Uni_8Massacre`): defend the Science Station (relation
+  2, at (200, 0), launching fighters) from the Mirak "???" and Rapier
+  (relation 6, from about (600, -370)). A ship at (200, 400) with
+  flags 0xb is probably the transport the script evacuates staff on
+  *(inferred)*. The Mirak reached the station about 600 frames after
+  the start, and it was destroyed about 600 frames later. That ended
+  the mission at 0:47 to 0:49 as a "Devastating Defeat" (-75, allied
+  losses 200). It ended the same way with the pilot fighting from the
+  station, with it held off, and with it sent at the Rapier first
+  (`-attack`), which met it only at the station. HMS Hurtle wore the
+  Rapier to 0.81, and its health rose from 0.85 to 0.97 between
+  surveys *(seen, not traced)*. Not won.
+- **A battleship bought:** the hex at (375, 400) from the start has a
+  shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
+  prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,
+  H-DWL and more. BUY clicked three times bought the H-MNV (HMS
+  Zenith) and, as the list moved, an H-NEC+ (HMS Dependable).
+  HMS Hurtle was traded in from SUPPLY (728), leaving 19,686 prestige.
+  The hex's Shipyard Defense was then won by the pilot: the Klingons
+  (IKV, relation 6) against Federation allies and three Spacedocks,
+  "Congratulations. You successfully defended the shipyard", 1:45,
+  450 prestige. Dependable was lost. The Patrol offered next brought
+  six hostiles at once, and the battleship went from 0.88 to
+  destroyed in about 1,500 frames.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
