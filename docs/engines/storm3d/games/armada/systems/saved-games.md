@@ -159,7 +159,7 @@ fields, and there was no saved game of the program's to check one on.
   344 seconds the stations, ships, crews, systems and dilithium matched
   but for the Jem'Hadar's wander and a freighter's round. The
   program's saves showed its orders as Reluva didn't write them: a
-  freighter that has docked once stays docking (8), and the Borg sent
+  freighter docking (8) near its station, and the Borg sent
   by `AI_Attack` are on the computer's attack (7); Reluva writes and
   reads both now ([the format](../formats/saved-game.md)). From 344
   seconds both games, the player giving no orders, had the script
@@ -224,6 +224,20 @@ fields, and there was no saved game of the program's to check one on.
   Borg cruisers was left the program's wreck, crew gone, where Reluva's
   was destroyed. The Enterprise and the base were never in danger in
   either.
+- **To the Gates of Sto'Vo'Kor, in both games:** played from the start
+  with no orders, saved each 55 seconds in the program to 451.9 and
+  each 30 in Reluva. The crew grows 4.37 a second in both, the base's
+  planet's ([play](play.md#the-crew)); the miner's order turns from
+  mining to docking near its station and back
+  ([the format](../formats/saved-game.md)). The Borg's first raids
+  wear on a disruptor cannon by the mining station in both; the wave
+  of four cruisers at about 285 seconds differs. In the program two
+  die, and the two left, waiting south of the station 351 from the
+  nearest cannons, out of their 300, destroy a cannon, the mining
+  station and the miner by 342.7. In Reluva they chase the miner to
+  the station's north, 177 and 213 from two cannons, which wear them
+  all down, and the station lives. That's from where each game's chase
+  ends, which saves 55 seconds apart don't show.
 
 ## Open questions
 

@@ -686,7 +686,6 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             freighter.carry = 0;
             freighter.cargo = 0;
             freighter.state = State::kToMoon;
-            freighter.docked = true;
             ship.undocking = true;
         }
         break;

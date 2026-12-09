@@ -577,11 +577,9 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             if (station) {
                 Freighter f{i, *station};
                 f.cargo = object ? object->cargo : 0;
-                // Once docked, the original's order stays its docking's
-                // through every round after, so where it is in its round
-                // is by its load: full, or near its station with some, it's
-                // going back; with some, mining; empty, off to its moon.
-                f.docked = p.command == kDock;
+                // Where it is in its round is by its load: full, or near
+                // its station with some, it's going back; with some,
+                // mining; empty, off to its moon.
                 constexpr float kHold = 150; // freight.odf's maxScrap
                 const float near =
                     std::hypot(_ships[*station].at[0] - _ships[i].at[0], _ships[*station].at[2] - _ships[i].at[2]);
@@ -848,10 +846,17 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
             const auto order = _scriptOrders.find(i);
             const bool hunting = order != _scriptOrders.end() && order->second.kind == ScriptOrder::Kind::kHunt;
             if (freighter != _freighters.end() && freighter->state != Freighter::State::kIdle) {
-                // Docked once, the original's order is docking's, mining
-                // after (seen in its Premonitions saves).
-                p.command = freighter->docked ? kDock : kMine;
-                if (freighter->docked) {
+                // Mining, the original's order, turns docking's near its
+                // station with its load and back after unloading: in its
+                // Premonitions saves 97 away was docking, 298 still mining;
+                // 150 between is a guess.
+                constexpr float kDocking = 150;
+                const gfx::Vec3 &home = placeOf(freighter->station);
+                const bool docking = freighter->state == Freighter::State::kUnloading ||
+                                     (freighter->state == Freighter::State::kToStation &&
+                                      std::hypot(o.place[0] - home[0], o.place[2] - home[2]) < kDocking);
+                p.command = docking ? kDock : kMine;
+                if (docking) {
                     p.returnTo = kMine;
                     p.queueDestination = handleOf(freighter->station);
                 }

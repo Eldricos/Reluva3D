@@ -67,9 +67,13 @@ The program's, *(from the code)* with no save there to check it on:
   `AlertStatus` (0 red, 1 yellow, 2 green), its `PrimaryCommand` (the
   orders' codes: 2 stop, 3 go, 5 attack, 7 the computer's attack, 0x18
   mine, 0x1c build, and the rest; a wormhole's legs, 0x26 and 0x27, go as
-  3; a freighter that has docked once stays 8, docking, with 0x18 its
-  `ReturnToCommand` and its station its `QueueDestination`, through
-  every round after, as Premonitions' saves show *(confirmed)*; a script's
+  3; a freighter is 0x18, mining, through its round but near its
+  station with its load, then 8, docking, with 0x18 its
+  `ReturnToCommand` and its station its `QueueDestination`: in a
+  Premonitions run saved every 7.5 seconds it was 8 at its station and
+  97 from it, coming back, but 0x18 at 298, coming back too, and at its
+  moon and on the way there; Sto'Vo'Kor's the same *(confirmed)*. Where
+  between it turns, Reluva's 150, is *(guessed)*; a script's
   `AI_Attack` is 7 (0x425f2e), as Premonitions' Borg cruisers sent at
   the Premonition are; a ship with no crew is 0, none, freighters too,
   as Dark Omens' crewless fleet is *(confirmed)*), its `CommandedTarget` and `GotoObject` (handles, 0 none), and its
