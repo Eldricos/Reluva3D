@@ -837,6 +837,7 @@ private:
         std::optional<gfx::Vec3> point; // an attack's point
         bool atPoint = false;
         bool byComputer = false; // given by its computer player, not a script
+        bool found = false;      // a hunt's target it looked for itself, not one given
     };
     std::map<size_t, ScriptOrder> _scriptOrders;
     // Search and Destroy (order 0x19, run by 0x42a550): a ship's point on

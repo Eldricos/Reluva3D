@@ -25,9 +25,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 12;
-// The oldest still read: 12, the first with a freighter's docking kept.
-constexpr uint32_t kOldest = 12;
+constexpr uint32_t kVersion = 13;
+// The oldest still read: 13, the first with a hunt's target found kept.
+constexpr uint32_t kOldest = 13;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -224,7 +224,7 @@ struct Saver {
     }
     static void io(Archive &a, MissionView::ScriptOrder &o) {
         io(a, o.kind), io(a, o.path), io(a, o.next), io(a, o.target), io(a, o.hostile), io(a, o.point);
-        io(a, o.atPoint), io(a, o.byComputer);
+        io(a, o.atPoint), io(a, o.byComputer), io(a, o.found);
     }
     static void io(Archive &a, MissionView::SpecialOrder &o) { io(a, o.weapon), io(a, o.target); }
     static void io(Archive &a, MissionView::Search &s) { io(a, s.point), io(a, s.lastAt), io(a, s.stillSince); }
@@ -871,7 +871,9 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
                 p.destination = {there[0], there[1], there[2]};
             } else if (target >= 0 && size_t(target) < _scene.units().size() && alive(size_t(target))) {
                 p.command = hunting ? kComputersAttack : kAttack;
-                p.target = handleOf(size_t(target));
+                // A hunt's own find is no commanded target (0 in the program's).
+                if (!hunting || !order->second.found)
+                    p.target = handleOf(size_t(target));
                 const gfx::Vec3 there = placeOf(size_t(target));
                 p.destination = {there[0], there[1], there[2]};
             } else if (i < _ships.size() && _ships[i].goal) {

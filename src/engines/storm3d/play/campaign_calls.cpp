@@ -181,6 +181,19 @@ void MissionView::runScriptOrders() {
             // 50 of it. Then the attack stops, fighting where it is; the
             // computer's hunts on, for the first unit it's at war with in
             // its sensors' square (0x4278c0, 0x427f10).
+            // One it looked for itself is no commanded target (the
+            // program's saves have its CommandedTarget 0): what its alert
+            // holds in reach is fought first, and kept while it's there
+            // (0x42e160, 0x42e540), as Sto'Vo'Kor's Borg cruisers shot
+            // the cannons firing at them and not the miner they'd seen.
+            if (o.kind == ScriptOrder::Kind::kHunt && o.found) {
+                auto held = unitOfHandle(o.target);
+                if (!held || _dead[*held] || apart(unit, *held) > reachOf(unit)) {
+                    const int near = nearestInReach(unit, [this](int slot, size_t j) { return seenBy(j, slot); });
+                    if (near >= 0)
+                        o.target = handleOfUnit(size_t(near)), o.hostile = true;
+                }
+            }
             if (o.target > 0) {
                 auto target = unitOfHandle(o.target);
                 if (target && hostile(units[unit].slot, units[*target].slot) == o.hostile)
@@ -212,6 +225,7 @@ void MissionView::runScriptOrders() {
             } else {
                 o.target = handleOfUnit(size_t(found));
                 o.hostile = true;
+                o.found = true;
                 _targets[unit] = found;
             }
             break;

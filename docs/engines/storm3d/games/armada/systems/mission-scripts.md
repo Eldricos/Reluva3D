@@ -214,7 +214,13 @@ for what they take from Armada.exe.
     in the program's saves *(confirmed)*; then `Attack` stops,
     fighting where it is, and `AI_Attack` hunts on, for the first unit
     it's at war with in the square of its `rangeScan` about it, till
-    there's none (0x4278c0, 0x427f10) *(from the code)*. `SetPosition` puts
+    there's none (0x4278c0, 0x427f10) *(from the code)*. That one isn't
+    a commanded target: the program's saves have the hunters'
+    `CommandedTarget` 0, and what their alert holds in reach is fought
+    first, and kept while it's there (0x42e160, 0x42e540). In
+    Sto'Vo'Kor two Borg cruisers so stood by the mining station, their
+    guns on the cannons firing at them and their assimilators on the
+    station's crew, saved every 7.6 seconds *(confirmed)*. `SetPosition` puts
     a unit at a path's first point, `PointAt` turns it, `BuildObject`
     makes one at a path's point for a player, `RemoveObject` takes one
     away without an explosion *(inferred)*;
