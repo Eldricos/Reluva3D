@@ -330,14 +330,20 @@ have, as the GPL Jedi Outcast renderer reads and draws them:
   whose frames play once and then hold the last, or are clamped as
   `clampMap`'s. In single player an entity can pick any animMap's frame
   itself: with render flag 0x20000 its skin number is the frame (a
-  one-shot's held at its last), not the time (jk2sp.exe 0x47667e)
-  *(confirmed)*. The client game sets it on kejim_post's coolant pipes
-  (`*43`, a `func_usable` with `endframe 1`; `textures/kejim/pipe3`,
-  `animMap 2` between the coolant and black), which stay lit on their
-  first frame in a recording of the original where the time would blink
-  them.
+  one-shot's held at its last), not the time (jk2sp.exe 0x4781f3 in
+  1.02a, 0x476683 in 1.03) *(confirmed)*. The test reads the entity
+  being drawn, whatever its model. The client game sets it on
+  kejim_post's coolant pipes (`*43`, a `func_usable` with `endframe 1`;
+  `textures/kejim/pipe3`, `animMap 2` between the coolant and black),
+  which stay lit on their first frame in a recording of the original
+  where the time would blink them. It sets it too on the ammo and shield
+  floor units' MD3s (ns_starpad by -478 -718 -657): their glows
+  (`models/items/a_pwr_converter`, `a_shield`: `animMap 2` between the
+  glow and black, under an `rgbGen wave`) blink at the wave's own rate
+  in a recording of the original, 0.5 s for the ammo unit and 0.67 s
+  for the shield's, with no black half second.
   Multiplayer's renderer has no such flag (jk2mp.exe 0x48c1e5); Reluva
-  reads it on brush entities, the only ones seen to use it; surface sprites (`surfaceSprites` and its `ss*` options,
+  reads it on brush entities, MD3s and Ghoul2 models; surface sprites (`surfaceSprites` and its `ss*` options,
   41 shaders; next section); `videoMap` (13), a stage showing a RoQ video
   (`video/<name>.roq`, [roq.md](../../../common/video/roq.md)) on a loop,
   silent, from when it's first drawn. Without its video, the stage and

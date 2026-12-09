@@ -181,6 +181,9 @@ private:
     void drawViewQuad(const gfx::DrawState &state, const std::array<float, 4> &color);
     std::array<float, 4> entityColor(const std::vector<uint8_t> &entity) const;
     float shaderTime(const std::vector<uint8_t> &entity, float time) const;
+    // The animMap frame the entity's skin number picks where it's flagged
+    // so, for any model it's drawn with (0x4781f3), or -1 to go by the time.
+    int animFrame(const std::vector<uint8_t> &entity) const;
     int modelId(int32_t handle);
     // The level of detail to draw `model` at, where it is in the view.
     int lodLevel(int model, int frame, const gfx::Vec3 &origin) const;
@@ -227,6 +230,7 @@ private:
         std::string shader; // in place of the model's own, if set
         std::array<float, 4> color{1, 1, 1, 1};
         float shaderTime = 0;   // seconds: when its shader animations start
+        int animFrame = -1;     // as ShaderCache::draw's
         bool depthHack = false; // kept in front (the player's weapon)
         // only through mirrors; not through them
         bool thirdPerson = false;

@@ -574,7 +574,7 @@ void ModelCache::addSorts(int id, const Skin *skin, const std::string &shader, s
 void ModelCache::draw(int id, int frame, const gfx::Mat4 &transform, const PointLight &light, float time,
                       const Skin *skin, float sortMin, float sortMax, const std::string &shader,
                       const std::array<float, 4> *entity, int oldFrame, float backLerp, const Ghoul2Pose *pose,
-                      const ShaderCache::Fog *fog, const gfx::Mat4 *shadow, bool shown) {
+                      const ShaderCache::Fog *fog, const gfx::Mat4 *shadow, bool shown, int animFrame) {
     if (id < 0 || (!shown && (!shadow || fog)))
         return;
     const Loaded &m = _models[size_t(id)];
@@ -639,7 +639,7 @@ void ModelCache::draw(int id, int frame, const gfx::Mat4 &transform, const Point
             call.lightDirection[size_t(c)] = light.direction[size_t(c)];
         }
         if (shown) {
-            _shaders.draw(material, call, 0, time, false, entity);
+            _shaders.draw(material, call, 0, time, false, entity, nullptr, animFrame);
             if (fog)
                 _shaders.drawFog(material, call, *fog, time);
         }

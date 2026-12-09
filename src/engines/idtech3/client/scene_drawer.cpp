@@ -363,7 +363,7 @@ void SceneDrawer::drawLayers(float time, WorldRenderer *world, bool throughPorta
             _r.setDepthRange(p.depthHack && !throughPortal ? refent::kDepthHackRange : 1);
             _models.draw(p.model, p.frame, p.transform, p.light, time - p.shaderTime, p.skin, sortMin, sortMax,
                          p.shader, &p.color, p.oldFrame, p.backLerp, p.pose.get(), fogFor(p),
-                         p.castsShadow ? &p.shadowTransform : nullptr, shown(p));
+                         p.castsShadow ? &p.shadowTransform : nullptr, shown(p), p.animFrame);
         }
         _r.setDepthRange(1);
     };
@@ -798,6 +798,13 @@ float SceneDrawer::shaderTime(const std::vector<uint8_t> &e, float time) const {
     // has come is taken.
     const float t = readFloat(e, _layout.shaderTime);
     return t > 0 && t <= time + 1 ? t : 0;
+}
+
+int SceneDrawer::animFrame(const std::vector<uint8_t> &e) const {
+    if (!_layout.setAnimIndex || !(readInt(e, _layout.flags) & _layout.setAnimIndex))
+        return -1;
+    // A frame below 0 isn't one the original can pick: taken as 0.
+    return std::max(0, readInt(e, _layout.skinNum));
 }
 
 void SceneDrawer::addRavenBolt(const std::vector<uint8_t> &e, const gfx::Vec3 &origin) {
@@ -1370,10 +1377,7 @@ void SceneDrawer::placeEntities(const Scene &scene, const View &view, const Ligh
                                           readVec(e, _layout.axes + 24)};
             if (axes[0] == gfx::Vec3{} && axes[1] == gfx::Vec3{} && axes[2] == gfx::Vec3{})
                 axes = {gfx::Vec3{1, 0, 0}, gfx::Vec3{0, 1, 0}, gfx::Vec3{0, 0, 1}}; // left cleared: unturned
-            // A frame below 0 isn't one the original can pick: taken as 0.
-            const int animFrame =
-                _layout.setAnimIndex && (flags & _layout.setAnimIndex) ? std::max(0, readInt(e, _layout.skinNum)) : -1;
-            _brushes.push_back({std::atoi(n.c_str() + 1), placement(readVec(e, _layout.origin), axes), animFrame});
+            _brushes.push_back({std::atoi(n.c_str() + 1), placement(readVec(e, _layout.origin), axes), animFrame(e)});
             continue;
         }
         // A Ghoul2 instance with models (single player's client game points
@@ -1426,6 +1430,7 @@ void SceneDrawer::placeEntities(const Scene &scene, const View &view, const Ligh
             p.shader = name(_handles.shaders, shader);
         p.color = entityColor(e);
         p.shaderTime = shaderTime(e, time);
+        p.animFrame = animFrame(e);
         p.depthHack = flags & refent::kDepthHack;
         p.thirdPerson = flags & refent::kThirdPerson;
         p.firstPerson = flags & refent::kFirstPerson;
@@ -1493,6 +1498,7 @@ bool SceneDrawer::placeGhoul2(const std::vector<uint8_t> &e, int32_t viewTime, c
             p.shader = name(_handles.shaders, shader);
         p.color = entityColor(e);
         p.shaderTime = shaderTime(e, time);
+        p.animFrame = animFrame(e);
         p.depthHack = flags & refent::kDepthHack;
         p.thirdPerson = flags & refent::kThirdPerson;
         p.firstPerson = flags & refent::kFirstPerson;

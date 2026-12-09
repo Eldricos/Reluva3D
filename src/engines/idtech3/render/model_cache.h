@@ -95,12 +95,13 @@ public:
     // so translucent ones can be drawn after the rest of a scene.
     // `shadow`: shadow mode 3's flattening, its shadow drawn unless the
     // model is fogged; with `shown` false only that shadow is drawn (the
-    // player's own body in first person).
+    // player's own body in first person). `animFrame`: as
+    // ShaderCache::draw's.
     void draw(int id, int frame, const gfx::Mat4 &transform, const PointLight &light, float time,
               const Skin *skin = nullptr, float sortMin = 0, float sortMax = 1e9f, const std::string &shader = {},
               const std::array<float, 4> *entity = nullptr, int oldFrame = 0, float backLerp = 0,
               const Ghoul2Pose *pose = nullptr, const ShaderCache::Fog *fog = nullptr,
-              const gfx::Mat4 *shadow = nullptr, bool shown = true);
+              const gfx::Mat4 *shadow = nullptr, bool shown = true, int animFrame = -1);
     // Shadow mode 2: the volume of each surface draw() would draw opaque
     // (sort 3) and under 500 points, as the original adds them
     // (0x4747a6, 0x467592, 0x482e88): `toEntity` takes the model's points to
