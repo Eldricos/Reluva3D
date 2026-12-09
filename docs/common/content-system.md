@@ -2734,18 +2734,40 @@ disabled-mod remount with reader revocation and base fallback.
 
 | Batch | Shared implementation evidence | Acceptance status |
 | --- | --- | --- |
-| R5.1 | Explicit whole-resource budgets, zero and exact bounds | Ready for owner review |
-| R5.2 | Bounded persistent readers, random access and refusal paths | Ready for owner review |
-| R5.3 | Isolated categories, checked create/replace and protected roots | Ready for owner review |
-| R5.4 | Exact source provenance, merged reads and generation revocation | Ready for owner review |
-| R5.5 | Virtual mutations, mappings and versioned recovery receipts | CI 3198 passed |
-| R5.6 | Integrated lifecycle regression and focused suite | Pending normal CI and owner acceptance |
+| R5.1 | Explicit whole-resource budgets, zero and exact bounds | Accepted |
+| R5.2 | Bounded persistent readers, random access and refusal paths | Accepted |
+| R5.3 | Isolated categories, checked create/replace and protected roots | Accepted |
+| R5.4 | Exact source provenance, merged reads and generation revocation | Accepted |
+| R5.5 | Virtual mutations, mappings and versioned recovery receipts | Accepted |
+| R5.6 | Integrated lifecycle regression and focused suite | Accepted |
 
 The shared contract deliberately does not implement guest interception,
 engine adapters, directory rename, arbitrary concurrent writers, automatic
 crash recovery, or garbage collection of retained objects. Adapter-specific
 budgets and complete protected inventories remain integration obligations.
-Formal R5 closure requires successful consolidated CI and owner acceptance.
+Final consolidated CI 3200 (run 48211700040) and RMS formatting 31
+(run 48211699930) passed on f4324ce949b95789b02d29011415bcf742e8ffd5.
+The focused regression suite passed 110/110 cases. Owner acceptance
+was given on 2026-12-08. R5.1 through R5.6 are accepted and R5 is closed.
+Phase 2 remains gated by R6, R7 and R8.
+
+#### R6 integrity and capabilities — execution plan
+
+R6 begins from the accepted R5 baseline. The following batches are
+planned, not yet implemented:
+
+| Batch | Scope | Exit evidence |
+| --- | --- | --- |
+| R6.1 | Bounded SHA-256 content identities | Known vectors, deterministic identities, changed input invalidation |
+| R6.2 | Dependency-bound cache keys and publication | Exact input/configuration binding, verified atomic publication, disabled origin refusal |
+| R6.3 | Transformation contracts | Bounded verified inputs and outputs, failure preserves existing state |
+| R6.4 | Capability and executable authorization | Explicit permissions bound to executable identity, default refusal |
+| R6.5 | Metadata isolation and session policy | Mandatory/optional classification, disabled content exclusion, native checksum preservation |
+| R6.6 | Consolidated verification | Regression matrix, CI and owner acceptance |
+
+First audit existing hashing and cache interfaces before implementing
+R6.1; preserve existing native checksum behavior and R5 resource budgets.
+No engine adapter is enabled by this plan.
 
 ### Phase 2: integrated manager
 
