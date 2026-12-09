@@ -1091,3 +1091,21 @@ verify menu precedence and shared Ctrl ownership.
 Linux reluva-tests rebuilt and all 117 non-gamedata tests passed.
 Formatting, comments, license, documentation and diff checks passed;
 full static analysis and Windows CI remain pending.
+
+### Batch C51.2c: corroborate observed names against effective settings
+
+Require the six console indices for Ctrl, Space and arrows to resolve
+to distinct, normalized input names present in the effective inventory.
+Reject absent entries, invalid names and collisions with other byte
+enum indices; preserve output on rejection. Explicit empty entries are
+observations, not inferred missing bindings. Live and inherited values
+can provide naming evidence but do not authorize local writes.
+Synthetic fixtures exercise missing and empty entries, duplicate names,
+local INI observations and stale-file rejection. Ctrl remains a single
+console index, not proof of two independent native bindings.
+No allowlist or production activation change. C51.2b CI 48348713994
+was queued at inspection.
+
+Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
+Formatting, comments, headers, documentation and diff checks passed.
+Full static analysis and Windows validation remain pending.

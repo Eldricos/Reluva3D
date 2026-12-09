@@ -189,6 +189,28 @@ std::string consoleInputKeyName(Vm &vm, const VmClass *console, int key) {
     return fs::toLower(name.substr(0, 3)) == "ik_" ? name.substr(3) : name;
 }
 
+bool observedSpecialInputKeys(Vm &vm, const VmClass *console, std::map<int, std::string> &out) {
+    std::map<std::string, Vm::InputEntry> entries;
+    if (!vm.effectiveInputSettings(entries))
+        return false;
+    std::map<int, std::string> observed;
+    std::set<std::string> used;
+    for (const int key : {17, 32, 37, 38, 39, 40}) {
+        const auto name = fs::toLower(consoleInputKeyName(vm, console, key));
+        if (name.size() < 2 || name == "none" ||
+            name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos ||
+            !entries.count(name) || !used.insert(name).second)
+            return false;
+        observed.emplace(key, name);
+    }
+    // A shared name at another enum index cannot represent independent controls.
+    for (int key = 1; key < 256; ++key)
+        if (!observed.count(key) && used.count(fs::toLower(consoleInputKeyName(vm, console, key))))
+            return false;
+    out = std::move(observed);
+    return true;
+}
+
 void registerConsoleNatives(Vm &vm) {
     auto reg = [&](const char *name, NativeFn fn) { vm.registerNative(name, std::move(fn)); };
     // ConsoleCommand(string Command): a command's answer ("get"s), else "".

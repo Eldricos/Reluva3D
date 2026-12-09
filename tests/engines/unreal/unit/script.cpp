@@ -262,7 +262,7 @@ void testHeldKeys() {
     CHECK(!owners.update(2, false));
 }
 
-void testConsoleKeyNames() {
+void testConsoleKeyNames(const std::filesystem::path &tmp) {
     PackageSet packages;
     Vm vm(packages);
     VmClass console;
@@ -291,11 +291,49 @@ void testConsoleKeyNames() {
     CHECK(consoleInputKeyName(vm, &console, 0).empty());
     CHECK(consoleInputKeyName(vm, &console, -1).empty());
     CHECK(consoleInputKeyName(vm, &console, 41).empty());
+    std::map<int, std::string> observed{{1, "sentinel"}};
+    const auto sentinel = observed;
+    CHECK(!observedSpecialInputKeys(vm, &console, observed));
+    CHECK(observed == sentinel);
+    for (const auto &name : {"TestControl", "TestSpace", "TestLeft", "TestUp", "TestRight"})
+        vm.setConfig("Engine.Input", name, "opaque");
+    CHECK(!observedSpecialInputKeys(vm, &console, observed));
+    CHECK(observed == sentinel);
+    vm.setConfig("Engine.Input", "TestDown", "");
+    CHECK(observedSpecialInputKeys(vm, &console, observed));
+    CHECK(observed.size() == 6);
+    CHECK(observed.at(17) == "testcontrol");
+    CHECK(observed.at(40) == "testdown");
+    const auto complete = observed;
+    names[18] = names[17];
+    CHECK(!observedSpecialInputKeys(vm, &console, observed));
+    CHECK(observed == complete);
+    names[18] = vm.name("None");
+    names[40] = names[39];
+    CHECK(!observedSpecialInputKeys(vm, &console, observed));
+    CHECK(observed == complete);
+    names[40] = vm.name("IK_TestDown");
+    const auto folder = tmp / "special-key-evidence";
+    std::filesystem::create_directories(folder);
+    const auto file = folder / "User.ini";
+    std::ofstream(file) << "[Engine.Input]\nTestControl=opaque\nTestSpace=\nTestLeft=opaque\n"
+                           "TestUp=opaque\nTestRight=opaque\nTestDown=\n";
+    Vm persisted(packages);
+    persisted.setConfigFolder(folder);
+    for (auto &name : names)
+        name = persisted.name(vm.nameText(name));
+    console.functions.clear();
+    console.functions.emplace(persisted.name("KeyEvent"), &event);
+    CHECK(observedSpecialInputKeys(persisted, &console, observed));
+    CHECK(observed == complete);
+    std::ofstream(file, std::ios::app) << "TestDown=duplicate\n";
+    CHECK(!observedSpecialInputKeys(persisted, &console, observed));
+    CHECK(observed == complete);
 }
 
 void testSettings(const std::filesystem::path &tmp) {
     testHeldKeys();
-    testConsoleKeyNames();
+    testConsoleKeyNames(tmp);
     for (uint32_t key = 'a'; key <= 'z'; ++key)
         CHECK(nativeMovementKey(key) == (key != 'v' && key != 'f' && key != 'e' && key != 'c' && key != 'q'));
     CHECK(!nativeMovementKey('0'));

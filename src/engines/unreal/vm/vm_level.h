@@ -1650,6 +1650,10 @@ void registerDocumentNatives(Vm &vm);
 void registerCanvasNatives(Vm &vm);
 /** Resolve a console key's observed enum name, without guessing INI spellings. */
 std::string consoleInputKeyName(Vm &vm, const VmClass *console, int key);
+/** Match the six special console indices to distinct effective INI names.
+ * Missing or ambiguous evidence leaves output unchanged; this does not authorize writes.
+ */
+bool observedSpecialInputKeys(Vm &vm, const VmClass *console, std::map<int, std::string> &out);
 /** The console's commands, keys and travel (vm_console.cpp). */
 void registerConsoleNatives(Vm &vm);
 /** The HUD's saved games list (vm_save.cpp). */
