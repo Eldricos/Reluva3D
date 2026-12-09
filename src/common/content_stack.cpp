@@ -67,6 +67,31 @@ bool hides(const std::unordered_set<std::string> &deletions, std::string_view ke
     return false;
 }
 
+Error hashMemberBytes(Sha256 &hash, const Archive &archive, std::string_view key, ContentReadBudget &budget) {
+    std::unique_ptr<ContentReader> reader;
+    if (Error e = archive.openReader(key, budget, reader))
+        return e;
+    if (!reader || reader->position() != 0)
+        return Error::fail("Invalid integrity reader");
+    const uint64_t size = reader->size();
+    if (size > budget.total || (size != 0 && budget.perRead == 0))
+        return Error::fail("Content integrity byte budget exceeded");
+    hashSize(hash, size);
+    uint64_t remaining = size;
+    while (remaining != 0) {
+        const uint64_t count = std::min({remaining, budget.perRead, uint64_t{65536}});
+        std::vector<uint8_t> bytes;
+        if (Error e = reader->read(count, bytes))
+            return e;
+        if (bytes.size() != count || reader->position() != size - remaining + count)
+            return Error::fail("Invalid integrity reader result");
+        hash.update(bytes.data(), bytes.size());
+        remaining -= count;
+        budget.total -= count;
+    }
+    return Error::success();
+}
+
 } // namespace
 
 Error ContentStack::add(ContentLayer layer) {
@@ -335,29 +360,39 @@ Error ContentStack::integrityFingerprint(std::string_view context, ContentReadBu
         for (const auto &[key, name] : layer.names) {
             hashText(hash, key);
             hashText(hash, name);
-            std::unique_ptr<ContentReader> reader;
-            if (Error e = layer.content.archive->openReader(key, budget, reader))
+            if (Error e = hashMemberBytes(hash, *layer.content.archive, key, budget))
                 return Error::fail(layer.content.id + ": " + e.message);
-            if (!reader || reader->position() != 0)
-                return Error::fail("Invalid integrity reader");
-            const uint64_t size = reader->size();
-            if (size > budget.total || (size != 0 && budget.perRead == 0))
-                return Error::fail("Content integrity byte budget exceeded");
-            hashSize(hash, size);
-            uint64_t remaining = size;
-            while (remaining != 0) {
-                const uint64_t count = std::min({remaining, budget.perRead, uint64_t{65536}});
-                std::vector<uint8_t> bytes;
-                if (Error e = reader->read(count, bytes))
-                    return e;
-                if (bytes.size() != count || reader->position() != size - remaining + count)
-                    return Error::fail("Invalid integrity reader result");
-                hash.update(bytes.data(), bytes.size());
-                remaining -= count;
-                budget.total -= count;
-            }
         }
     }
+    out = hash.hexDigest();
+    return Error::success();
+}
+
+Error ContentStack::memberIntegrity(std::string_view layerId, std::string_view name, std::string_view context,
+                                    ContentReadBudget budget, std::string &out) const {
+    if (!validContentName(name) || context.empty())
+        return Error::fail("Invalid member integrity request");
+    const auto key = normalizeArchiveName(name);
+    const IndexedLayer *layer = nullptr;
+    if (layerId.empty()) {
+        layer = find(key);
+    } else {
+        for (const auto &candidate : _layers)
+            if (candidate.content.id == layerId) {
+                layer = &candidate;
+                break;
+            }
+    }
+    if (!layer || !layer->names.count(key))
+        return Error::fail("Indexed content member not found");
+    Sha256 hash;
+    hashText(hash, "reluva-content-member-1");
+    hashText(hash, context);
+    hashText(hash, layer->content.id);
+    hashSize(hash, static_cast<uint64_t>(layer->content.kind));
+    hashText(hash, key);
+    if (Error e = hashMemberBytes(hash, *layer->content.archive, key, budget))
+        return e;
     out = hash.hexDigest();
     return Error::success();
 }
