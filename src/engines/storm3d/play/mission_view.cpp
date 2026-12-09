@@ -707,15 +707,43 @@ void MissionView::stopWorking(const std::vector<int> &units) {
         }
 }
 
-int MissionView::grownCrew(int crew, double &carry, int starbases, double seconds) {
-    // 3.5 a second with one starbase: the original's counter went from
-    // 3502 to 3607 in 30 seconds, steadily; per starbase is a guess.
-    constexpr double kPerSecond = 3.5;
+int MissionView::grownCrew(int crew, double &carry, double perSecond, double seconds) {
     constexpr int kMaxCrew = 99999; // RTS_CFG.h's cfgMaxCrew
-    carry += kPerSecond * starbases * seconds;
+    carry += perSecond * seconds;
     const double whole = std::floor(carry);
     carry -= whole;
     return int(std::min<double>(kMaxCrew, crew + whole));
+}
+
+double MissionView::starbaseCrewRate(size_t unit) {
+    const std::string &odf = _scene.units()[unit].odf;
+    auto known = _raceCrew.find(odf);
+    if (known == _raceCrew.end()) {
+        // Its race's (fed.odf...), as the unit's race record holds them.
+        double rate = 3.5;
+        double planetFactor = 1.25;
+        Odf def;
+        Odf race;
+        if (!def.load(odf + ".odf", odfLoader())) {
+            const std::string raceFile = Combat::raceFileOf(def.string("race"));
+            if (!raceFile.empty() && !race.load(raceFile + ".odf", odfLoader())) {
+                rate = race.number("crewAccumulationRate", rate);
+                planetFactor = race.number("planetCrewAccumulationModifier", planetFactor);
+            }
+        }
+        known = _raceCrew.emplace(odf, std::pair{rate, planetFactor}).first;
+    }
+    // The planet whose edge is nearest in the ground plane, if within 300
+    // (0x44fdc0, from 0x45c3dd), scales it by its crewModifier (0x45c8c0).
+    const gfx::Vec3 &at = _scene.units()[unit].at;
+    const Planet *near = nullptr;
+    float best = 300;
+    for (const Planet &p : _planets) {
+        const float gap = std::hypot(at[0] - p.x, at[2] - p.z) - p.radius;
+        if (gap <= best)
+            best = gap, near = &p;
+    }
+    return known->second.first * (near ? known->second.second * near->crewModifier : 1.0);
 }
 
 void MissionView::pressControl(int slot) {
@@ -3048,6 +3076,7 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
             if (auto f = footprintOf(_scene.units()[i].odf, _scene.units()[i].at, 0))
                 _footprints.push_back(*f);
     _moons.clear();
+    _planets.clear();
     _moonsLeft.clear();
     _saidAt.clear();
     if (std::vector<uint8_t> text; !_files.read("events.odf", text))
@@ -3081,6 +3110,8 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
             mark(o.position[0], o.position[2], float(def.number("effectRadius", 100)));
         else if (kind == "blackhole_obj")
             mark(o.position[0], o.position[2], 1.5f * float(def.number("effectRadius", 100)));
+        if (kind == "planet_obj")
+            _planets.push_back({o.position[0], o.position[2], radius, float(def.number("crewModifier", 1.2))});
         if (kind != "planet_obj" && kind != "background_obj" && radius > 0 && !unitObjects.count(index))
             _siteBlockers.push_back({o.position[0], o.position[2], radius});
         // The dilithium moons are the map's scrap (mdmoon's classLabel).
@@ -3611,6 +3642,7 @@ void MissionView::stop() {
     _sites.clear();
     _footprints.clear();
     _moons.clear();
+    _planets.clear();
     _moonsLeft.clear();
     _freighters.clear();
     _moves.clear();
@@ -4740,16 +4772,17 @@ void MissionView::draw(uint64_t millis) {
     if (!_cine.on())
         seconds = seconds * _gameSpeed / 3;
     // Each player's crew, by the starbases it has standing.
-    auto starbasesOf = [this](int slot) {
-        int n = 0;
+    auto crewRateOf = [this](int slot) {
+        double rate = 0;
         for (size_t i = 0; i < _scene.units().size() && i < _dead.size(); ++i)
-            n += _scene.units()[i].slot == slot && !_dead[i] && _classes[i] == "starbase";
-        return n;
+            if (_scene.units()[i].slot == slot && !_dead[i] && _classes[i] == "starbase")
+                rate += starbaseCrewRate(i);
+        return rate;
     };
     if (_resources)
-        _resources->crew = grownCrew(_resources->crew, _crewCarry, starbasesOf(_slot), seconds);
+        _resources->crew = grownCrew(_resources->crew, _crewCarry, crewRateOf(_slot), seconds);
     for (Computer &c : _computers)
-        c.bank.crew = grownCrew(c.bank.crew, c.crewCarry, starbasesOf(c.slot), seconds);
+        c.bank.crew = grownCrew(c.bank.crew, c.crewCarry, crewRateOf(c.slot), seconds);
     runScripts(seconds, clockSeconds);
     runScriptOrders();
     runSpecialOrders();

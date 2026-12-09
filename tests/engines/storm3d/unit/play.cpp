@@ -315,17 +315,17 @@ void testSendGroup() {
     CHECK(ships[0].waiting == Movement::kSetOff);
 }
 
-// The crew as the original's counter grew with one starbase: 3502 to
-// 3607 in 30 seconds; none without one; never past cfgMaxCrew.
+// The crew as the original's counter grew with one starbase, 3.5 a
+// second: 3502 to 3607 in 30 seconds; never past cfgMaxCrew.
 void testCrew() {
     double carry = 0;
     int crew = 3502;
     for (int i = 0; i < 300; ++i)
-        crew = MissionView::grownCrew(crew, carry, 1, 0.1);
+        crew = MissionView::grownCrew(crew, carry, 3.5, 0.1);
     CHECK(crew == 3607);
     carry = 0;
     CHECK(MissionView::grownCrew(3500, carry, 0, 10) == 3500);
-    CHECK(MissionView::grownCrew(99990, carry, 2, 10) == 99999);
+    CHECK(MissionView::grownCrew(99990, carry, 7, 10) == 99999);
 }
 
 // The minimap's marks and view: a unit in its player's colour, white

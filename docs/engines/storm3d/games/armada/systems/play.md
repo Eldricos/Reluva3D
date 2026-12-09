@@ -280,9 +280,24 @@ original's frames every second of a skirmish's first minute, with the
 player's one starbase: 3502 at 21.0 seconds of its clock, then 3 or 4
 more each second, steadily, to 3607 at 51.0: 3.5 a second. The
 starbase's own crew stayed 800 of 1500. `RTS_CFG.h` gives the most,
-`cfgMaxCrew` (99999), but no rate. That it's the starbase's, a "Command
-Center for additional personnel" as its tooltip says, and so 3.5 for
-each, is *(guessed)*.
+`cfgMaxCrew` (99999).
+
+The rate is each starbase's, a second (0x45c8c0): its race's
+`crewAccumulationRate` (3.5 in `fed.odf` and `kling.odf`), from the
+starbase's own race, not the player's. A starbase near a planet gets
+more: the rate times its race's `planetCrewAccumulationModifier`
+(1.25) times the planet's `crewModifier` (1.2 where its definition
+gives none, 0x44a0c1). The planet is the one whose edge, its middle
+less its radius, is nearest the starbase in the ground plane, if 300
+or nearer (0x44fdc0); the starbase finds it when built or loaded
+(0x45c3dd, 0x45c72a). The whole adds up in the player's counter, as a
+fraction, up to the player's most *(from the code)*; Reluva stops it
+at `cfgMaxCrew`, not keeping the player's own most. In To the Gates
+of Sto'Vo'Kor the Klingon base, 452 from Krios IV's middle, grew the
+counter 4.37 a second (4305 to 4543 in 54.6 seconds): 3.5 × 1.25 ×
+1.0 *(confirmed)*. Reluva's radius for the planet is half its model's
+box's diagonal, as for other objects; the program's, at the object's
++0x60, may differ *(guessed)*.
 
 ### The menu, surrendering and the debriefing
 
@@ -487,7 +502,8 @@ return 0, so they go on as well.
   the player's units after another, chosen at random, each for 2 to 6
   seconds *(inferred)*, from the frames above; its wider shots, and the
   fight's, aren't made. In a skirmish the crew
-  grows by 3.5 a second for each of the player's starbases.
+  grows by each of the player's starbases' race's rate, more near a
+  planet ([The crew](#the-crew)).
 - **Selecting:** a click picks the unit whose middle is nearest the
   pointer, of those whose box reaches it on the screen (the game's own
   choice isn't known); a click where there's none clears it, and clicks
@@ -627,8 +643,6 @@ return 0, so they go on as well.
   own shot. It's the program's `ShotDirector` (its methods 0x476bd0 to
   0x479520); its timings aren't constants there (its only ones are 0,
   1, 1.5, 50 and 1/√2) but globals set elsewhere, not yet traced.
-- What makes the crew grow: one starbase gave 3.5 a second; more, or
-  none, haven't been seen.
 - Which point of a unit the box has to hold, and how a group's orders
   are lit when its ships can do different things.
 - How the info panel shows more than eight ships.

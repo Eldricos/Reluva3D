@@ -129,11 +129,10 @@ public:
     static Hud::Resources resourcesOf(const Hud::Resources &start, const std::vector<std::string> &units,
                                       const SearchSet &files);
     /**
-     * The crew after `seconds` more of play: each of the player's
-     * starbases adds 3.5 a second, whole ones to the counter, the rest
-     * kept in `carry`, up to RTS_CFG.h's cfgMaxCrew.
+     * The crew after `seconds` more of play at `perSecond`, whole ones to
+     * the counter, the rest kept in `carry`, up to RTS_CFG.h's cfgMaxCrew.
      */
-    static int grownCrew(int crew, double &carry, int starbases, double seconds);
+    static int grownCrew(int crew, double &carry, double perSecond, double seconds);
     /**
      * What the minimap shows: each unit in its player's colour, a station
      * (one that doesn't move) bigger, and where the camera's view falls on
@@ -461,6 +460,19 @@ private:
     // backgrounds), each its middle and its model's radius.
     std::vector<std::array<float, 3>> _siteBlockers;
     std::vector<gfx::Vec3> _moons; // the dilithium moons
+    // The map's planets: middle, model's radius and crewModifier.
+    struct Planet {
+        float x = 0;
+        float z = 0;
+        float radius = 0;
+        float crewModifier = 1.2f;
+    };
+    std::vector<Planet> _planets;
+    // By starbase definition: its race's crewAccumulationRate and
+    // planetCrewAccumulationModifier.
+    std::map<std::string, std::pair<double, double>> _raceCrew;
+    // The crew a second a starbase adds: its race's rate, more by a planet.
+    double starbaseCrewRate(size_t unit);
     // The map's black holes, in its order, and each one's GravityRadius.
     struct BlackHole {
         gfx::Vec3 at{};
