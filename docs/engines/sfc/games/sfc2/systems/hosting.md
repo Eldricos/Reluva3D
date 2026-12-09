@@ -1704,6 +1704,27 @@ General Shuttles and Launch Suicide Shuttles (Q) and Scatter Shuttles
 (E); Launch Fighters has no key unless one is given, and the Systems
 page binds the Shuttle Bay Panel to `,`.
 
+Fighters launched, fought and came back, in a skirmish as the Hydrans
+(an H-LC with three fighters) against one Mirak Z-DF+ at COMMODORE,
+headless from a snapshot. `,` opens the Shuttlecraft panel: DOCKED
+shows the bay's fighters and shuttles, ACTIVE those out. A fighter
+leaves when its icon in DOCKED is chosen and then the pill under the
+panel's name, Launch Selected Shuttle or Fighter (about 63,384); the
+pill alone launches nothing. It goes with whichever of ATTACK, HARASS,
+DEFEND or DEFEND ME is lit, DEFEND ME unless another was chosen, and
+the survey lists it as a ship of its own, "Fighter", relation 1. Three
+launched on ATTACK, with the pilot flying the H-LC, closed on the Mirak
+beside it; one was lost by 2:10 of the mission's clock, and at 5:26 the
+Mirak was destroyed: "You are the winner!", 256 damage scored (106 of
+it internal), 1 taken, the losses 18 against 80. Run twice from the
+snapshot with the same input, it ended on the same frame. RETURN
+(Return to Mother Ship) is dimmed until a fighter in ACTIVE is chosen.
+Chosen and sent back, it flew to the ship at about 0.065 a frame,
+vanished from the survey within 9 of it, and later showed in DOCKED
+again; the others, left on ATTACK, were lost. The H-LC has no
+hellbores (4 fusion beams, 6 phaser-2s, 2 phaser-Gs), so they're
+untried.
+
 It draws its own pointer, from `Assets/mouse/cursors.txt` and the `.cur`
 files it names, over its frame each time it shows one: it keeps what's
 under the pointer, then copies the pointer on with a blit keyed by the
