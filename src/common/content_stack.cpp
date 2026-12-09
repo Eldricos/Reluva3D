@@ -396,6 +396,12 @@ Error ContentStack::integrityFingerprint(std::string_view context, ContentReadBu
 
 Error ContentStack::memberIntegrity(std::string_view layerId, std::string_view name, std::string_view context,
                                     ContentReadBudget budget, std::string &out) const {
+    return memberIntegrityBounded(layerId, name, context, budget, out);
+}
+
+Error ContentStack::memberIntegrityBounded(std::string_view layerId, std::string_view name,
+                                           std::string_view context, ContentReadBudget &budget,
+                                           std::string &out) const {
     if (!validContentName(name) || context.empty())
         return Error::fail("Invalid member integrity request");
     const auto key = normalizeArchiveName(name);
@@ -420,6 +426,27 @@ Error ContentStack::memberIntegrity(std::string_view layerId, std::string_view n
     if (Error e = hashMemberBytes(hash, *layer->content.archive, key, budget))
         return e;
     out = hash.hexDigest();
+    return Error::success();
+}
+
+Error ContentStack::resolveCacheDependencies(const std::vector<ContentCacheInput> &inputs,
+                                             ContentReadBudget budget,
+                                             std::vector<ContentCacheDependency> &out) const {
+    if (inputs.empty())
+        return Error::fail("No content cache inputs");
+    std::vector<ContentCacheDependency> next;
+    next.reserve(inputs.size());
+    for (const auto &input : inputs) {
+        if (input.role.empty() || input.origin.empty() || !validContentName(input.name) ||
+            source(input.name) != input.origin)
+            return Error::fail("Cache input has no authorized visible origin");
+        ContentCacheDependency dependency{input.role, {}};
+        if (Error e = memberIntegrityBounded(input.origin, input.name, "derived-cache-input-1", budget,
+                                             dependency.identity))
+            return e;
+        next.push_back(std::move(dependency));
+    }
+    out = std::move(next);
     return Error::success();
 }
 
