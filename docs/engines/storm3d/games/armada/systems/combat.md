@@ -539,15 +539,28 @@ From the same run's frames and draws:
   time *(inferred)*: Assimilation's Locutus, sent on after taking a
   battleship, kept following it to crew it, and turned back once it was
   full.
-- **Repair:** systems mend by themselves faster by the race's
-  `repairStrength` and slower by `repairYellow` or `repairRed` with the
-  crew below those shares *(inferred)*: the keys' names say so. Repair
-  and Recrew, lit for a ship short of hull, systems or crew with a
-  shipyard or starbase of its player's *(inferred)*, as the original's
-  whole construction ship had it dark: the ship goes there, and is
-  mended over half a minute by its `repairStrength` and recrewed from the
-  pool, 20 a second *(guessed)*. A station's Recrew takes crew from the
-  pool the same way, to its most.
+- **Repair** *(from the code)*: a system mends a point at a time, each
+  its `<system>RepairTime` over its hit points, times its race's
+  `repairStrength` (so the Federation's 1.5 makes it *slower*), times
+  `repairYellow` or `repairRed` while its crew is at or below
+  `crewYellowStatus` or `crewRedStatus` of its most (0x4645e0,
+  0x464950); unset, the program's own 0.5, 0.25, 2 and 4 (0x441b73).
+  That time is a save's `ModifiedRepairTime`, the seconds to the next
+  point its `RepairTimeLeft`; the Premonition's weapons, 60 seconds and
+  20 points with its crew at 65%, took 4.5 a point, and a Borg
+  cruiser's engines and life support came back at their 0.625 and 1.25
+  in Premonitions' saves *(confirmed)*. The step is the frame's seconds
+  times the game speed's share (0x46d520). A system knocked out for a
+  time, or turned off by a script (`DisableWeapons` and the rest, the
+  system's byte 0x30), isn't repaired meanwhile; a `TimedHyper` effect
+  divides the time by its repair modifier, which Reluva has none of.
+  Repair and Recrew, lit for a ship short of hull, systems or crew with
+  a shipyard or starbase of its player's *(inferred)*, as the original's
+  whole construction ship had it dark: the ship goes there, its effects
+  are taken off, its systems mend 15 times as fast (0x464b10), crew
+  comes from the pool at 20 a second; Reluva mends its hull and shields
+  over half a minute by its `repairStrength` *(guessed)*. A station's
+  Recrew takes crew from the pool the same way, to its most.
 - **Hit chance:** each shot hits by its weapon's `hitChance` with the
   modifiers for how it and its target move, a roll of Reluva's own;
   one that misses flies past. A unit is stopped below half a unit a
@@ -734,7 +747,7 @@ From the same run's frames and draws:
   in a fight.
 - Which pod node the original takes first (its Antimatter Mines went
   to an arm, not known which), and the pod growing as it's built.
-- How fast a yard repairs and recrews, and whether a starbase repairs
+- How fast a yard mends a hull and recrews, and whether a starbase repairs
   too.
 - When ships circle their centre of combat
   ([movement.md](movement.md#height-and-moving-in-a-fight)): neither the

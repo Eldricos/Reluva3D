@@ -335,18 +335,26 @@ void Combat::regenerate(Vitals &vitals, double seconds) {
     vitals.energy = std::min(vitals.maxEnergy, vitals.energy + float(vitals.energyRate * seconds));
     if (!vitals.systems[kLifeSupport].working())
         vitals.crew = std::max(0.0f, vitals.crew - vitals.crew * vitals.lifeSupportLoss / 100 * float(seconds));
-    // Repairs, by its crew: faster by its race's repairStrength, slower by
-    // repairYellow or repairRed with its crew below those shares, none
-    // without crew *(inferred: the keys' names)*.
+    repairSystems(vitals, seconds);
+}
+
+void Combat::repairSystems(Vitals &vitals, double seconds, float faster) {
+    // A point each RepairTime over its hit points, times repairStrength
+    // (Federation's 1.5 makes it slower), times repairYellow or repairRed
+    // at or below those shares of its crew (0x4645e0, 0x464950); the
+    // saves' ModifiedRepairTime. None without crew *(inferred)*.
     const float share = vitals.maxCrew > 0 ? vitals.crew / vitals.maxCrew : 1;
-    const float slower = share < vitals.crewRed      ? vitals.repairRed
-                         : share < vitals.crewYellow ? vitals.repairYellow
-                                                     : 1;
-    const float pace = vitals.crew > 0 || vitals.maxCrew <= 0 ? vitals.repairStrength / std::max(0.01f, slower) : 0;
+    const float slower = share <= vitals.crewRed      ? vitals.repairRed
+                         : share <= vitals.crewYellow ? vitals.repairYellow
+                                                      : 1;
+    const bool crewed = vitals.crew > 0 || vitals.maxCrew <= 0;
     // A system out comes back on only once it's whole (0x463cc0).
     for (SystemState &s : vitals.systems) {
-        if (s.maxHitPoints > 0 && s.repairTime > 0)
-            s.hitPoints = std::min(s.maxHitPoints, s.hitPoints + s.maxHitPoints / s.repairTime * pace * float(seconds));
+        // Nor while knocked out, or turned off by a script (0x464950).
+        if (crewed && s.maxHitPoints > 0 && s.repairTime > 0 && s.offline <= 0) {
+            const float perPoint = s.repairTime / s.maxHitPoints * vitals.repairStrength * slower;
+            s.hitPoints = std::min(s.maxHitPoints, s.hitPoints + faster * float(seconds) / std::max(1e-3f, perPoint));
+        }
         if (s.hitPoints >= s.maxHitPoints)
             s.down = false;
     }

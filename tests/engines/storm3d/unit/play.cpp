@@ -1137,9 +1137,9 @@ void testScriptSignatures() {
 
 // A boarding party against a crew, each times its race's strength (the
 // Klingons' 1.5, the Federation's 1): the bigger side keeps the
-// difference, in its own crew. Repairs go by the crew: faster by the
-// race's repairStrength, slower by repairRed with the crew below its
-// share, none with no crew.
+// difference, in its own crew. Repairs go by the crew: a point each
+// repair time over the hit points, times the race's repairStrength,
+// times repairRed with the crew at or below its share, none with no crew.
 void testBoardingAndRepair() {
     using reluva::storm3d::Combat;
     const Combat::Boarding took = Combat::board(100, 1.5f, 120, 1);
@@ -1158,12 +1158,15 @@ void testBoardingAndRepair() {
     Combat::SystemState &engines = v.systems[Combat::kEngines];
     engines.maxHitPoints = 10;
     engines.repairTime = 10;
-    Combat::regenerate(v, 2); // a full crew, 1.5 times as fast: 3 of 10
-    CHECK(std::fabs(engines.hitPoints - 3) < 1e-3f);
-    v.crew = 10; // below its red share: half again slower than that
+    Combat::regenerate(v, 2); // a full crew: a point each 1.5 seconds
+    CHECK(std::fabs(engines.hitPoints - 2 / 1.5f) < 1e-3f);
+    v.crew = 10; // below its red share: twice as long again
     engines.hitPoints = 0;
     Combat::regenerate(v, 2);
-    CHECK(std::fabs(engines.hitPoints - 1.5f) < 1e-3f);
+    CHECK(std::fabs(engines.hitPoints - 2 / 3.0f) < 1e-3f);
+    engines.hitPoints = 0; // docked for repair, 15 times as fast
+    Combat::repairSystems(v, 2, 15);
+    CHECK(std::fabs(engines.hitPoints - 10) < 1e-3f);
     v.crew = 0; // none: no repairs
     engines.hitPoints = 0;
     Combat::regenerate(v, 2);

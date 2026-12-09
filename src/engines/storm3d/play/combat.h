@@ -32,7 +32,7 @@ public:
         float hitPercent = 0;   // of the hits past the shields, which land on it
         float repairTime = 0;   // seconds from none to whole
         float crewLoss = 0;     // of its crew, in percent, as it's hit
-        float offline = 0;      // seconds it's knocked out for, by a special weapon (TimedDisable)
+        float offline = 0;      // seconds it's knocked out for (TimedDisable), the most for a script's Disable
         bool down = false;      // brought to nothing, and not yet whole again
         bool out() const { return maxHitPoints > 0 && hitPoints <= 0; }
         /** On: not brought to nothing since it was last whole, nor knocked out (0x463fa0). */
@@ -60,14 +60,16 @@ public:
         // destroying it, whatever criticalHitPercent says.
         float hullHitPercent = 0;
         // Its race's (fed.odf, kling.odf...) or its own: how its crew
-        // boards and repairs, and the shares of its crew below which its
-        // repairs take repairYellow and repairRed times as long.
+        // boards, how many times as long its repairs take, and the shares
+        // of its crew at or below which they take repairYellow and
+        // repairRed times as long again; unset, the program's own
+        // (0x441b73).
         float boarding = 1;
         float repairStrength = 1;
-        float crewYellow = 0;
-        float crewRed = 0;
-        float repairYellow = 1;
-        float repairRed = 1;
+        float crewYellow = 0.5f;
+        float crewRed = 0.25f;
+        float repairYellow = 2;
+        float repairRed = 4;
         float crewRetreat = 0; // crewRetreatRatio: the share of its crew its transporters keep aboard
         std::array<SystemState, kSystems> systems{};
         bool alive() const { return !destroyed; }
@@ -238,6 +240,13 @@ public:
      * and crew lost while its life support is out.
      */
     static void regenerate(Vitals &vitals, double seconds);
+    /**
+     * Its systems repaired over `seconds`, `faster` times as fast as by
+     * themselves (15 docked for repair): a point each `<system>RepairTime`
+     * over its hit points, times its race's `repairStrength`, times
+     * `repairYellow` or `repairRed` while its crew's down to those shares.
+     */
+    static void repairSystems(Vitals &vitals, double seconds, float faster = 1);
     /**
      * A system knocked out for `seconds`, or longer if it already is, as
      * the program's TimedDisable (0x556e80); `dropShields` with the shield

@@ -178,10 +178,10 @@ void MissionView::runCrew(double seconds) {
         }
         _parties.erase(_parties.begin() + std::ptrdiff_t(p));
     }
-    // Repair and Recrew: to the nearest station that repairs, then hull,
-    // systems and shields back over half a minute by the crew's
-    // repairStrength, and crew from the pool, 20 a second, to its
-    // crewCost *(guessed)*.
+    // Repair and Recrew: to the nearest station that repairs, then hull
+    // and shields back over half a minute by the crew's repairStrength
+    // *(guessed)*, its systems 15 times as fast as by themselves, and crew
+    // from the pool, 20 a second, to its crewCost (0x464b10).
     for (auto it = _repairingAt.begin(); it != _repairingAt.end();) {
         const size_t ship = it->first;
         const size_t station = it->second;
@@ -203,8 +203,8 @@ void MissionView::runCrew(double seconds) {
             _effects[ship].slowedTo = 1;
         const float pace = float(seconds) / 30 * v.repairStrength;
         v.shields = std::min(v.maxShields, v.shields + v.maxShields * pace);
-        for (Combat::SystemState &s : v.systems)
-            s.hitPoints = std::min(s.maxHitPoints, s.hitPoints + s.maxHitPoints * pace);
+        // Its systems 15 times as fast as by themselves (0x464cd8).
+        Combat::repairSystems(v, seconds, 15);
         if (Hud::Resources *bank = bankOf(units[ship].slot))
             fromPool(ship, *bank, seconds);
         const bool whole = v.shields >= v.maxShields && v.crew >= v.maxCrew && !v.damaged();
