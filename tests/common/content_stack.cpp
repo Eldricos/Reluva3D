@@ -48,6 +48,46 @@ ContentLayer layer(std::string id, std::map<std::string, std::string> files,
             std::move(deletions)};
 }
 
+void testCacheKey() {
+    ContentCacheDescriptor descriptor{"target", "release", "adapter", "convert", "1", "image", "",
+                                      {{"source", std::string(64, 'a')}, {"palette", std::string(64, 'b')}}};
+    std::string original;
+    CHECK(!contentCacheKey(descriptor, original));
+    CHECK(original.size() == 64);
+    std::string result;
+    CHECK(!contentCacheKey(descriptor, result));
+    CHECK(result == original);
+    auto changed = descriptor;
+    changed.options = "option";
+    CHECK(!contentCacheKey(changed, result));
+    CHECK(result != original);
+    changed = descriptor;
+    changed.transformationVersion = "2";
+    CHECK(!contentCacheKey(changed, result));
+    CHECK(result != original);
+    changed = descriptor;
+    changed.dependencies = {descriptor.dependencies[1], descriptor.dependencies[0]};
+    CHECK(!contentCacheKey(changed, result));
+    CHECK(result != original);
+    changed = descriptor;
+    changed.dependencies[0].identity = std::string(64, 'c');
+    CHECK(!contentCacheKey(changed, result));
+    CHECK(result != original);
+    changed = descriptor;
+    changed.dependencies[0].identity = "invalid";
+    result = original;
+    CHECK(contentCacheKey(changed, result));
+    CHECK(result == original);
+    changed = descriptor;
+    changed.target.clear();
+    CHECK(contentCacheKey(changed, result));
+    CHECK(result == original);
+    changed = descriptor;
+    changed.dependencies.clear();
+    CHECK(contentCacheKey(changed, result));
+    CHECK(result == original);
+}
+
 void testShaBoundaries() {
     const std::map<size_t, std::string> vectors{
         {55, "463eb28e72f82e0a96c0a4cc53690c571281131f672aa229e0d45ae59b598b59"},
@@ -393,7 +433,8 @@ void testNamespace() {
 static const reluva::test::Suite
     kSuite("common.unit.content_stack",
            {
-               {"SHA-256 padding boundaries", [](const std::filesystem::path &) { testShaBoundaries(); }},
+               {"dependency cache keys", [](const std::filesystem::path &) { testCacheKey(); }},
+                {"SHA-256 padding boundaries", [](const std::filesystem::path &) { testShaBoundaries(); }},
                 {"SHA-256 bounded integrity", testIntegrity},
                 {"SHA-256 ordered layer integrity", testIntegrityLayers},
                {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
