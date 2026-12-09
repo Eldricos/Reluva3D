@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_write.h"
+#include "common/sha256.h"
 
 namespace reluva {
 
@@ -488,6 +489,41 @@ ContentReplaceResult publishNewContentFile(const ContentWritablePaths &paths, bo
         return {ContentReplaceState::kReplaced, Error::fail("Published content retains staging link"), stage};
 #endif
     return {ContentReplaceState::kReplaced, Error::success(), {}};
+}
+
+ContentReplaceResult publishDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                                         const std::vector<ProtectedContentRoot> &sources,
+                                         std::span<const uint8_t> bytes, uint64_t outputLimit,
+                                         std::string_view expectedDigest, std::string &outKey) {
+    const auto refuse = [](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kRefused, std::move(error), {}};
+    };
+    if (bytes.size() > outputLimit || sources.empty())
+        return refuse(Error::fail("Invalid derived cache publication budget or inventory"));
+    Sha256 hash;
+    if (!bytes.empty())
+        hash.update(bytes.data(), bytes.size());
+    if (hash.hexDigest() != expectedDigest)
+        return refuse(Error::fail("Derived output digest mismatch"));
+    std::string key;
+    if (Error e = contentCacheKey(descriptor, key))
+        return refuse(std::move(e));
+    const auto changed = [&]() {
+        auto current = descriptor;
+        if (stack.resolveCacheDependencies(inputs, inputBudget, current.dependencies))
+            return true;
+        std::string currentKey;
+        return contentCacheKey(current, currentKey) || currentKey != key;
+    };
+    if (changed())
+        return refuse(Error::fail("Derived cache dependencies changed"));
+    const auto result = publishNewContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache,
+                                              "derived-" + key, sources, bytes, outputLimit, changed);
+    if (result.state == ContentReplaceState::kReplaced)
+        outKey = key;
+    return result;
 }
 
 } // namespace reluva

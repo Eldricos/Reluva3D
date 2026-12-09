@@ -2792,7 +2792,7 @@ Ten SHA-256 padding and block boundary reference digests were independently
 checked against Python hashlib. C++ execution and cross-platform acceptance
 remain pending (CI run 48218752798, commit 617dd978).
 
-R6.2 implementation sequence (pending R6.1 verification):
+R6.2 implementation sequence (R6.1 acceptance pending):
 
 1. Define a versioned, length-framed dependency descriptor and cache key
    binding target, release, adapter and transformation versions, options,
@@ -2811,6 +2811,14 @@ R6.2 implementation sequence (pending R6.1 verification):
    changes, unrelated inputs, order, options, version changes, tampered
    output, publication failures and disabled origins. Record CI evidence
    before accepting R6.2.
+
+R6.2 publication checkpoint: `publishDerivedCache` verifies the supplied
+output digest, derives the destination from the observed descriptor, and
+resolves current visible dependencies both before staging and before atomic
+publication. Existing entries are not replaced. The caller supplies trusted
+output evidence, active-session writable paths and complete protected roots,
+and serializes mutations. Cache-hit verification and persistent evidence
+remain separate work. Regression cases are added; CI acceptance is pending.
 
 ### Phase 2: integrated manager
 

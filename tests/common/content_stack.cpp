@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_stack.h"
+#include "common/content_write.h"
 #include "common/sha256.h"
 #include "tests/support/test.h"
 
@@ -46,6 +47,50 @@ ContentLayer layer(std::string id, std::map<std::string, std::string> files,
                    std::unordered_set<std::string> deletions = {}) {
     return {std::move(id), ContentKind::kCommunityOverlay, std::make_unique<MemoryArchive>(std::move(files)),
             std::move(deletions)};
+}
+
+void testCachePublication(const std::filesystem::path &dir) {
+    const auto base = std::filesystem::absolute(dir) / "base";
+    const auto data = std::filesystem::absolute(dir) / "data";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(data);
+    std::ofstream(base / "asset", std::ios::binary) << "abc";
+    auto archive = std::make_unique<DirectoryArchive>();
+    CHECK(!archive->open(base));
+    ContentStack stack;
+    CHECK(!stack.add({"base", ContentKind::kBase, std::move(archive), {}}));
+    const std::vector<ContentCacheInput> inputs{{"source", "asset", "base"}};
+    ContentCacheDescriptor descriptor{"target", "release", "adapter", "convert", "1", "image", "", {}};
+    CHECK(!stack.resolveCacheDependencies(inputs, {3, 3}, descriptor.dependencies));
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, "target", "", "compat", "session", false, paths));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    const std::vector<uint8_t> bytes{'a', 'b', 'c'};
+    const std::string digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    std::string key = "unchanged";
+    const auto publish = [&](std::string_view expected) {
+        return publishDerivedCache(stack, descriptor, inputs, {3, 3}, paths, false, sources, bytes, 3, expected, key);
+    };
+    CHECK(publish("invalid").state == ContentReplaceState::kRefused);
+    CHECK(key == "unchanged");
+    CHECK(publish(digest).state == ContentReplaceState::kReplaced);
+    const auto published = key;
+    CHECK(published.size() == 64);
+    CHECK(publish(digest).state != ContentReplaceState::kReplaced);
+    CHECK(key == published);
+    std::vector<uint8_t> actual;
+    CHECK(!readWritableContentFile(paths, false, ContentStoragePurpose::kCache, "derived-" + key, sources, 3, actual));
+    CHECK(actual == bytes);
+    std::ofstream(base / "asset", std::ios::binary) << "xyz";
+    CHECK(publish(digest).state == ContentReplaceState::kRefused);
+    CHECK(key == published);
+    const auto interrupted = publishNewContentFile(paths, false, ContentStoragePurpose::kCache, "interrupted",
+                                                   sources, bytes, 3, [] { return true; });
+    CHECK(interrupted.state == ContentReplaceState::kStaged);
+    CHECK(readWritableContentFile(paths, false, ContentStoragePurpose::kCache, "interrupted", sources, 3, actual));
+    CHECK(actual == bytes);
 }
 
 void testCacheKey() {
@@ -446,6 +491,7 @@ void testNamespace() {
 static const reluva::test::Suite
     kSuite("common.unit.content_stack",
            {
+               {"verified cache publication", testCachePublication},
                {"dependency cache keys", [](const std::filesystem::path &) { testCacheKey(); }},
                 {"SHA-256 padding boundaries", [](const std::filesystem::path &) { testShaBoundaries(); }},
                 {"SHA-256 bounded integrity", testIntegrity},

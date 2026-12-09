@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_storage.h"
+#include "common/content_stack.h"
 
 #include <span>
 
@@ -80,5 +81,17 @@ ContentReplaceResult publishNewContentFile(const ContentWritablePaths &paths, bo
                                            const std::vector<ProtectedContentRoot> &sources,
                                            std::span<const uint8_t> bytes, uint64_t limit,
                                            const std::function<bool()> &beforePublish = {});
+
+/** Publish verified output for the exact previously observed dependencies.
+ * Paths must belong to the active session. Caller serializes all mutations.
+ * The expected digest must come from trusted transformation evidence.
+ * Existing entries are never replaced; output key is set only on publication.
+ */
+ContentReplaceResult publishDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                                         const std::vector<ProtectedContentRoot> &sources,
+                                         std::span<const uint8_t> bytes, uint64_t outputLimit,
+                                         std::string_view expectedDigest, std::string &outKey);
 
 } // namespace reluva
