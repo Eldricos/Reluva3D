@@ -8,6 +8,7 @@
 #include "tests/engines/unreal/support.h"
 #include "common/config.h"
 #include "engines/unreal/game/level_play.h"
+#include "engines/unreal/game/candidate_input_keys.h"
 #include "engines/unreal/render/level_view.h"
 #include "engines/unreal/vm/vm_level.h"
 #include <chrono>
@@ -428,6 +429,11 @@ void testSettings(const std::filesystem::path &tmp) {
         const std::string key(1, letter);
         const std::string token = "key:" + std::string(1, char(letter - 'a' + 'A'));
         const bool allowed = reservedLetters.find(letter) == std::string::npos;
+        CHECK(nativeMovementKey(letter) == allowed);
+        CHECK(candidateKeyCode(key) == (allowed ? uint32_t(letter) : 0));
+        CHECK(candidateKeyName(letter) == (allowed ? key : ""));
+        CHECK(candidateKeyToken(letter) == (allowed ? token : ""));
+        CHECK(candidateTokenKey(token) == (allowed ? uint32_t(letter) : 0));
         const std::map<std::string, Vm::InputEntry> single{{key, {"Axis aBaseY Speed=300", {}, true}}};
         const auto classifiedLetter = classifyInputInventory(single, {});
         CHECK((classifiedLetter.opaque.count(key) == 0) == allowed);
@@ -447,8 +453,53 @@ void testSettings(const std::filesystem::path &tmp) {
         if (!allowed)
             CHECK(letterChanges == previousChanges);
     }
-    const std::set<std::string> supportedActions{"forward", "back", "left", "right", "turn_left", "turn_right",
-                                                 "look_up", "look_down", "jump", "duck", "fire"};
+    for (const uint32_t physical : {key::kLeft, key::kRight, key::kUp, key::kDown, key::kSpace, key::kLCtrl,
+                                    key::kRCtrl, key::kLShift, key::kRShift, key::kLAlt, key::kRAlt, key::kEscape,
+                                    key::kReturn, key::kKpEnter, key::kF1, key::kF1 + 11, uint32_t('1')}) {
+        CHECK(!nativeMovementKey(physical));
+        CHECK(candidateKeyName(physical).empty());
+        CHECK(candidateKeyToken(physical).empty());
+    }
+    const std::vector<std::pair<std::string, std::string>> specialKeys{{"left", "key:LeftArrow"},
+                                                                       {"leftarrow", "key:LeftArrow"},
+                                                                       {"right", "key:RightArrow"},
+                                                                       {"up", "key:UpArrow"},
+                                                                       {"down", "key:DownArrow"},
+                                                                       {"space", "key:Space"},
+                                                                       {"ctrl", "key:LeftCtrl"},
+                                                                       {"leftctrl", "key:LeftCtrl"},
+                                                                       {"rightctrl", "key:RightCtrl"},
+                                                                       {"shift", "key:LeftShift"},
+                                                                       {"alt", "key:LeftAlt"},
+                                                                       {"enter", "key:Enter"},
+                                                                       {"escape", "key:Escape"},
+                                                                       {"f1", "key:F1"},
+                                                                       {"1", "key:1"},
+                                                                       {"ctrl+w", "key:Ctrl+W"},
+                                                                       {"shift+w", "key:Shift+W"},
+                                                                       {"alt+w", "key:Alt+W"}};
+    for (const auto &[name, token] : specialKeys) {
+        CHECK(input::validBindingList({token}));
+        CHECK(!candidateKeyCode(name));
+        CHECK(!candidateTokenKey(token));
+        const std::map<std::string, Vm::InputEntry> single{{name, {"Axis aBaseY Speed=300", {}, true}}};
+        const auto observed = classifyInputInventory(single, {});
+        CHECK(observed.opaque.count(name) == 1);
+        CHECK(observed.actions.empty());
+        auto rejectedSnapshot = snapshot;
+        CHECK(!candidateBindingSnapshot(observed, {"forward"}, true, rejectedSnapshot));
+        CandidateInputInventory manual;
+        manual.actions["forward"] = {name};
+        CHECK(!candidateBindingSnapshot(manual, {"forward"}, true, rejectedSnapshot));
+        CHECK(rejectedSnapshot == snapshot);
+        const std::map<std::string, Vm::InputEntry> available{{"w", {"Axis aBaseY Speed=300", {}, true}},
+                                                              {name, {"", {}, true}}};
+        auto rejectedChanges = previousChanges;
+        CHECK(!stageCandidateReplacement(available, {}, "forward", {token}, rejectedChanges));
+        CHECK(rejectedChanges == previousChanges);
+    }
+    const std::set<std::string> supportedActions{"forward", "back",      "left", "right", "turn_left", "turn_right",
+                                                 "look_up", "look_down", "jump", "duck",  "fire"};
     auto catalogueSnapshot = snapshot;
     CHECK(candidateBindingSnapshot({}, supportedActions, true, catalogueSnapshot));
     CHECK(catalogueSnapshot.size() == supportedActions.size());
@@ -620,7 +671,7 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(!committed.rollbackInputTransaction());
     const auto adapterFolder = folder / "candidate-adapter";
     std::filesystem::create_directories(adapterFolder);
-    std::ofstream(adapterFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=300\nA=\n";
+    std::ofstream(adapterFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=300\nA=\nLeft=\nSpace=\nCtrl=\n";
     Vm adapterVm(set);
     adapterVm.setConfigFolder(adapterFolder);
     const std::vector<input::Action> adapterActions = {{"forward", "Forward", "game", {"key:W"}, false}};
@@ -628,6 +679,33 @@ void testSettings(const std::filesystem::path &tmp) {
     CandidateNativeBindingAdapter adapter(adapterVm, adapterActions, {}, true);
     const auto adapterBefore = adapter.readBindings();
     CHECK(adapterBefore == (input::BindingSnapshot{{forwardKey, {"key:W"}}}));
+    for (const auto &token : {"key:LeftArrow", "key:Space", "key:LeftCtrl", "key:RightCtrl", "key:Ctrl+W"}) {
+        const input::BindingSnapshot unsupported{{forwardKey, {token}}};
+        CHECK(!adapter.canApplyBindings(adapterBefore, unsupported));
+        CHECK(!adapter.applyBindings(adapterBefore, unsupported));
+        CHECK(!adapterVm.inputTransactionPending());
+        CHECK(adapter.readBindings() == adapterBefore);
+        CHECK(adapter.storageUnchanged());
+    }
+    std::map<std::string, Vm::InputEntry> adapterEntries;
+    CHECK(adapterVm.effectiveInputSettings(adapterEntries));
+    for (const auto &name : {"left", "space", "ctrl"}) {
+        CHECK(!adapterVm.beginInputTransaction(adapterEntries, {{name, "Axis aBaseY Speed=300"}}));
+        CHECK(!adapterVm.inputTransactionPending());
+        CHECK(adapter.storageUnchanged());
+    }
+    const auto opaqueFolder = folder / "candidate-special-key";
+    std::filesystem::create_directories(opaqueFolder);
+    std::ofstream(opaqueFolder / "User.ini")
+        << "[Engine.Input]\nW=axis abasey speed=300\nSpace=axis abasey speed=300\n";
+    Vm opaqueVm(set);
+    opaqueVm.setConfigFolder(opaqueFolder);
+    CandidateNativeBindingAdapter opaqueAdapter(opaqueVm, adapterActions, {}, true);
+    CHECK(opaqueAdapter.readBindings().empty());
+    CHECK(!opaqueAdapter.storageUnchanged());
+    CHECK(!opaqueAdapter.canApplyBindings(adapterBefore, {{forwardKey, {}}}));
+    CHECK(!opaqueAdapter.applyBindings(adapterBefore, {{forwardKey, {}}}));
+    CHECK(!opaqueVm.inputTransactionPending());
     const input::BindingSnapshot replacement{{forwardKey, {"key:A"}}};
     CHECK(!adapter.canApplyBindings(adapterBefore, {{"forward", {"key:A"}}}));
     CHECK(adapter.canApplyBindings(adapterBefore, replacement));
@@ -704,8 +782,9 @@ void testSettings(const std::filesystem::path &tmp) {
           input::BindingSyncStatus::kApplied);
     CHECK(syncReopenedNative.readBindings() == replacement);
     CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == replacement);
-    std::ofstream(syncFolder / "User.ini", std::ios::binary) << "[Engine.Input]\nW=axis abasey speed=300\nA=\n"
-                                                               "[Reluva.InputTemplates]\nforward=axis abasey speed=300\n";
+    std::ofstream(syncFolder / "User.ini", std::ios::binary)
+        << "[Engine.Input]\nW=axis abasey speed=300\nA=\n"
+           "[Reluva.InputTemplates]\nforward=axis abasey speed=300\n";
     Vm syncEditedVm(set);
     syncEditedVm.setConfigFolder(syncFolder);
     CandidateNativeBindingAdapter syncEditedNative(syncEditedVm, adapterActions, {}, true);
@@ -716,23 +795,24 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == adapterBefore);
     syncReopenedConfig.set("target", forwardKey, "");
     CHECK(!syncReopenedConfig.save());
-    std::ofstream(syncFolder / "User.ini", std::ios::binary) << "[Engine.Input]\nW=\nA=axis abasey speed=300\n"
-                                                               "[Reluva.InputTemplates]\nforward=axis abasey speed=300\n";
+    std::ofstream(syncFolder / "User.ini", std::ios::binary)
+        << "[Engine.Input]\nW=\nA=axis abasey speed=300\n"
+           "[Reluva.InputTemplates]\nforward=axis abasey speed=300\n";
     Vm syncConflictVm(set);
     syncConflictVm.setConfigFolder(syncFolder);
     CandidateNativeBindingAdapter syncConflictNative(syncConflictVm, adapterActions, {}, true);
-    const auto conflict = coordinator.synchronize(adapterActions, adapterBefore, syncReopenedLauncher,
-                                                  syncConflictNative, {});
+    const auto conflict =
+        coordinator.synchronize(adapterActions, adapterBefore, syncReopenedLauncher, syncConflictNative, {});
     CHECK(conflict.status == input::BindingSyncStatus::kConflict);
     CHECK(conflict.plan.conflicts.count(forwardKey) == 1);
     CHECK(syncReopenedLauncher.readBindings() == unbound);
     CHECK(syncConflictNative.readBindings() == replacement);
     CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == adapterBefore);
-    input::BindingConflictResolution resolution{adapterBefore, unbound, replacement,
-                                                {{forwardKey, input::BindingSyncAuthority::kNative}}, true};
+    input::BindingConflictResolution resolution{
+        adapterBefore, unbound, replacement, {{forwardKey, input::BindingSyncAuthority::kNative}}, true};
     input::BindingSnapshot comparison;
-    CHECK(input::bindingResolutionBaseline(adapterActions, adapterBefore, unbound, replacement, resolution,
-                                           comparison));
+    CHECK(
+        input::bindingResolutionBaseline(adapterActions, adapterBefore, unbound, replacement, resolution, comparison));
     CHECK(coordinator.synchronize(adapterActions, comparison, syncReopenedLauncher, syncConflictNative, {}, true)
               .status == input::BindingSyncStatus::kApplied);
     CHECK(syncReopenedLauncher.readBindings() == replacement);

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/unreal/game/level_play.h"
+#include "engines/unreal/game/candidate_input_keys.h"
 #include "common/input_actions.h"
 
 #include "common/fs.h"
@@ -235,14 +236,9 @@ std::string buttonInputAction(const std::string &binding, const std::map<std::st
 }
 
 namespace {
-bool candidateLetterKey(const std::string &key) {
-    return key.size() == 1 && key[0] >= 'a' && key[0] <= 'z' && key != "v" && key != "f" && key != "e" &&
-           key != "c" && key != "q";
-}
-
 bool candidateAction(const std::string &action) {
-    static const std::set<std::string> kActions{"forward", "back", "left", "right", "turn_left", "turn_right",
-                                                "look_up", "look_down", "jump", "duck", "fire"};
+    static const std::set<std::string> kActions{"forward", "back",      "left", "right", "turn_left", "turn_right",
+                                                "look_up", "look_down", "jump", "duck",  "fire"};
     return kActions.count(action) != 0;
 }
 
@@ -326,7 +322,7 @@ CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::I
         if (action.empty())
             action = buttonInputAction(entry.value, aliases);
         // Only the experimental letter routing currently supports these keys.
-        if (action.empty() || !candidateLetterKey(key)) {
+        if (action.empty() || !candidateKeyCode(key)) {
             result.opaque.insert(key);
             continue;
         }
@@ -351,9 +347,10 @@ bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const st
         if (found == snapshot.end())
             return false;
         for (const auto &key : keys) {
-            if (!candidateLetterKey(key) || inventory.empty.count(key) || !used.insert(key).second)
+            const auto physical = candidateKeyCode(key);
+            if (!physical || inventory.empty.count(key) || !used.insert(key).second)
                 return false;
-            found->second.push_back("key:" + std::string(1, char(key[0] - 'a' + 'A')));
+            found->second.push_back(candidateKeyToken(physical));
         }
         if (!input::validBindingList(found->second))
             return false;
@@ -605,10 +602,8 @@ bool stageCandidateReplacements(const std::map<std::string, Vm::InputEntry> &ent
     for (const auto &[action, tokens] : requests) {
         auto &keys = requested[action];
         for (const auto &token : tokens) {
-            if (token.size() != 5 || !token.starts_with("key:") || token[4] < 'A' || token[4] > 'Z')
-                return false;
-            const std::string key(1, char(token[4] - 'A' + 'a'));
-            if (!candidateLetterKey(key))
+            const auto key = candidateKeyName(candidateTokenKey(token));
+            if (key.empty())
                 return false;
             const auto entry = entries.find(key);
             if (entry == entries.end() || (!entry->second.value.empty() && !changes.count(key)) ||

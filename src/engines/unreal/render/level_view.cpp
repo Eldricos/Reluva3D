@@ -1290,7 +1290,7 @@ void LevelView::handleEvent(const Event &ev) {
     if (_nativeMovementEnabled && gameplayInputActive() && ev.type == EventType::kKeyDown &&
         nativeMovementKey(ev.key)) {
         if (!ev.repeat && !_nativeMovement.contains(ev.key)) {
-            const std::string keyName(1, char(ev.key - 'a' + 'A'));
+            const auto keyName = candidateKeyName(ev.key);
             const auto action = _nativeMovement.press(ev.key, _play->nativeMovementAction(keyName));
             if (!_gameInput.overrides(action)) {
                 _nativeMovement.pulse(action);

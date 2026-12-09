@@ -3,15 +3,11 @@
 #pragma once
 
 #include "common/input_actions.h"
+#include "engines/unreal/game/candidate_input_keys.h"
 #include <algorithm>
 #include <cmath>
 
 namespace reluva::unreal {
-
-/** Candidate movement keys that do not overlap existing script/view controls. */
-inline bool nativeMovementKey(uint32_t key) {
-    return key >= 'a' && key <= 'z' && key != 'v' && key != 'f' && key != 'e' && key != 'c' && key != 'q';
-}
 
 /** Explicit gameplay overrides; native defaults remain owned by the view. */
 class GameplayInput {

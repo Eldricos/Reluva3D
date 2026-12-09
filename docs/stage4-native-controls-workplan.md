@@ -1014,10 +1014,10 @@ one running, two skipped); C50.1 through C50.3 are retained locally.
 
 ### Batch C50.3.1: portable byte-exact fixture
 
-C50.1 through C50.3 were published at 25f3243. CI 48215925978 passed
-205 of 206 Windows tests; the rollback fixture compared binary bytes
-against a text-mode write. Commit 98b080a writes the fixture in binary
-mode. Validation run 48220065035 is pending.
+C50.1 through C50.3 were published at 25f3243. CI 48215925978 reported
+116 passed, one failed and 89 skipped Windows tests; the rollback fixture
+compared binary bytes against a text-mode write. Commit 98b080a writes
+the fixture in binary mode. Validation run 48220065035 passed.
 
 ### Batch C50.4: coordinator integration regressions
 
@@ -1040,3 +1040,36 @@ regressions exercise all 26 letters and unchanged output on rejection.
 V, F, E, C and Q remain reserved. Special keys and runtime routing
 verification remain outstanding. Local compilation was unavailable;
 CI acceptance is pending. Production synchronization remains disabled.
+
+### Batch C51.2a: shared key codec and special-key boundary
+
+Use a single candidate key policy for physical event routing, normalized
+INI names, shared binding tokens, inventory classification and staged
+replacements. The allowlist remains the 21 unreserved letter keys;
+the VM's lower-level local write boundary still accepts only letters.
+
+The existing view sends arrows to the game's console before gameplay,
+and suppresses gameplay while the menu is visible. Space has both a
+held fallback and a press-time Jump path. Both physical Ctrl keys map
+to the same console code and hold Fire, with separate release ownership.
+Shift modifies viewer speed; Enter, Escape, digits and function keys
+have distinct viewer or script paths. Shared binding names and modifier
+chords do not establish the native INI spelling or equivalence of
+these keys. Keep nonempty special entries opaque and empty destinations
+ineligible. Do not extend routing until the relevant native key names,
+ownership and press/release behavior have been verified.
+
+Synthetic regressions cover the letter round trip, special physical
+keys, candidate snapshot and stage rejection, valid shared chords,
+real adapter rejection without a pending write, and VM transaction
+rejection. A nonempty unsupported native entry blocks enrollment even
+when its expression is otherwise recognized.
+
+Full Linux build succeeded; all 117 non-gamedata tests passed, including
+the published C50.4/C51.1 regressions. Formatting, comments, split-member,
+license, documentation and diff checks passed. Direct clang-tidy 18 on
+the changed translation units found no warnings in changed files (one
+existing warning in common/system.h); the run-clang-tidy wrapper was
+unavailable. The intermediate CI runs after 98b080a were cancelled and
+48223307317 was queued at the start of this batch. Windows and retail
+validation remain outstanding. Production synchronization stays disabled.
