@@ -101,7 +101,13 @@ Read from the GPL Quake III Arena renderer (`tr_shader.c`,
   if the first stage blends and some stage does, 5 when that stage writes
   depth or 9 when it doesn't; everything else 3.
 - **Sky:** the far box is drawn on a box around the camera, the images
-  `<name>_rt _bk _lf _ft _up _dn` on its sides. The sky shader's stages
+  `<name>_rt _bk _lf _ft _up _dn` on its sides. Jedi Outcast's engines
+  load them in the order rt, lf, bk, ft, up, dn, and an image that can't
+  be found is the one before it, the first the missing-image box
+  (jk2sp.exe 0x47f09e, jk2mp.exe 0x48f26e) *(confirmed)*:
+  `textures/skies/stars` has only `_rt`, so ffa_ns_streets' sky is its
+  stars on every side, dark in a recording of the original where the
+  grey box showed in Reluva's. The sky shader's stages
   are the cloud layers, drawn over every side but the bottom. Their
   texture coordinates come from where each direction meets a dome
   `cloudHeight` (default 512) above the camera on a world of radius 4096:

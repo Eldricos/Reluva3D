@@ -97,6 +97,8 @@ public:
     void addImage(const std::string &name, const image::Image &image, bool clamp, bool nearest);
     // `picmip`: the texture detail setting may make it smaller.
     gfx::TextureId image(const std::string &name, bool clamp, bool mipmaps, bool picmip = false);
+    // The grey checks image() gives for an image that can't be found.
+    gfx::TextureId missingImage() const { return _missingTexture; }
     // The video settings for textures loaded from now on: each halved
     // `picmip` times (unless its shader says nopicmip), and how mipmapped
     // ones are filtered (r_texturemode).

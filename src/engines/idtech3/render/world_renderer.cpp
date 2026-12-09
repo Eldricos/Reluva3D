@@ -15,6 +15,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <string_view>
 #include <tuple>
 
 namespace reluva::idtech3 {
@@ -219,10 +220,23 @@ void WorldRenderer::buildSky(const ShaderDef &sky) {
     _cloudCount = _skySideCount * 5; // every side but the bottom
     if (_r.createMesh(verts, indices, _skyMesh))
         return;
-    if (!sky.skyFarBox.empty())
-        for (int side = 0; side < 6; ++side)
-            _skySides[size_t(side)] =
-                _shaders.image(sky.skyFarBox + "_" + kSuffix[kImageForSide[side]], true, !sky.noMipmaps, !sky.noPicmip);
+    if (sky.skyFarBox.empty())
+        return;
+    // Loaded in the original's order (rt, lf, bk, ft, up, dn): an image
+    // that can't be found is the one before it, the first the grey checks
+    // (jk2sp.exe 0x47f09e, jk2mp.exe 0x48f26e). ffa_ns_streets' stars have
+    // only _rt, so it's on every side.
+    static const char *const kLoadOrder[6] = {"rt", "lf", "bk", "ft", "up", "dn"};
+    std::array<gfx::TextureId, 6> loaded{};
+    for (size_t i = 0; i < 6; ++i) {
+        loaded[i] = _shaders.image(sky.skyFarBox + "_" + kLoadOrder[i], true, !sky.noMipmaps, !sky.noPicmip);
+        if (i > 0 && loaded[i] == _shaders.missingImage())
+            loaded[i] = loaded[i - 1];
+    }
+    for (int side = 0; side < 6; ++side)
+        for (size_t i = 0; i < 6; ++i)
+            if (std::string_view(kLoadOrder[i]) == kSuffix[kImageForSide[side]])
+                _skySides[size_t(side)] = loaded[i];
 }
 
 Error WorldRenderer::load(const Bsp &bsp, const ShaderLibrary &library) {
