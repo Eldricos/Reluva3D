@@ -899,3 +899,13 @@ Six synthetic assertions cover empty metadata, supplied maps, live changes
 and nonempty definitions. This deliberately narrows applicability; retail
 alias parsing, restart-safe templates and production activation remain open.
 C45 CI 48169277336 queued at inspection; build/style not verified.
+
+### Batch C47: compilation and formatting recovery
+
+CI 48170342493 failed Windows, Linux, standalone Unreal and style checks.
+The Unreal fixture redeclared expected with an incompatible type. Rename
+its input inventory variable without changing assertions. Apply clang-format
+18 to all seven reported files; the full formatting check and layout-only
+verification passed locally. Linux console configuration succeeded; full
+build and test verification remains pending. No production activation or
+functional change. Resume candidate alias work only after a green checkpoint.
