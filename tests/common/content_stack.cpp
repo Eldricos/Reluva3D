@@ -48,6 +48,39 @@ ContentLayer layer(std::string id, std::map<std::string, std::string> files,
             std::move(deletions)};
 }
 
+void testShaBoundaries() {
+    const std::map<size_t, std::string> vectors{
+        {55, "463eb28e72f82e0a96c0a4cc53690c571281131f672aa229e0d45ae59b598b59"},
+        {56, "da2ae4d6b36748f2a318f23e7ab1dfdf45acdc9d049bd80e59de82a60895f562"},
+        {63, "29af2686fd53374a36b0846694cc342177e428d1647515f078784d69cdb9e488"},
+        {64, "fdeab9acf3710362bd2658cdc9a29e8f9c757fcf9811603a8c447cd1d9151108"},
+        {65, "4bfd2c8b6f1eec7a2afeb48b934ee4b2694182027e6d0fc075074f2fabb31781"},
+        {119, "da18797ed7c3a777f0847f429724a2d8cd5138e6ed2895c3fa1a6d39d18f7ec6"},
+        {120, "f52b23db1fbb6ded89ef42a23ce0c8922c45f25c50b568a93bf1c075420bbb7c"},
+        {127, "92ca0fa6651ee2f97b884b7246a562fa71250fedefe5ebf270d31c546bfea976"},
+        {128, "471fb943aa23c511f6f72f8d1652d9c880cfa392ad80503120547703e56a2be5"},
+        {129, "5099c6a56203f9687f7d33f4bfdf576d31dc91f6b695ecea38b2770c87631135"},
+    };
+    for (const auto &[length, expected] : vectors) {
+        std::vector<uint8_t> bytes(length);
+        for (size_t i = 0; i < length; ++i)
+            bytes[i] = static_cast<uint8_t>(i);
+        Sha256 whole;
+        whole.update(bytes.data(), bytes.size());
+        CHECK(whole.hexDigest() == expected);
+        Sha256 incremental;
+        for (const auto byte : bytes) {
+            incremental.update(&byte, 1);
+            static_cast<void>(incremental.hexDigest());
+        }
+        CHECK(incremental.hexDigest() == expected);
+        Sha256 split;
+        split.update(bytes.data(), length / 2);
+        split.update(bytes.data() + length / 2, length - length / 2);
+        CHECK(split.hexDigest() == expected);
+    }
+}
+
 void testIntegrity(const std::filesystem::path &dir) {
     Sha256 hash;
     CHECK(hash.hexDigest() == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
@@ -134,6 +167,10 @@ void testIntegrityLayers(const std::filesystem::path &dir) {
     mount(hidden, mod, "mod", {"other"});
     CHECK(!hidden.integrityFingerprint("cache", {2, 8}, result));
     CHECK(result != active);
+    CHECK(hidden.memberIntegrity("", "other", "cache", {2, 2}, explicitMember));
+    CHECK(!hidden.memberIntegrity("base", "other", "cache", {2, 2}, explicitMember));
+    CHECK(!enabled.memberIntegrity("base", "other", "cache", {2, 2}, result));
+    CHECK(result == explicitMember);
     std::ofstream(mod / "asset", std::ios::binary) << "uvw";
     CHECK(!vanilla.integrityFingerprint("cache", {2, 5}, result));
     CHECK(result == original);
@@ -143,6 +180,14 @@ void testIntegrityLayers(const std::filesystem::path &dir) {
     std::ofstream(base / "asset", std::ios::binary) << "def";
     CHECK(!enabled.integrityFingerprint("cache", {2, 8}, result));
     CHECK(result != changed);
+    CHECK(!enabled.memberIntegrity("mod", "asset", "cache", {3, 3}, result));
+    CHECK(result != member);
+    const auto changedMember = result;
+    std::ofstream(base / "other", std::ios::binary) << "fg";
+    CHECK(!enabled.memberIntegrity("mod", "asset", "cache", {3, 3}, result));
+    CHECK(result == changedMember);
+    CHECK(enabled.memberIntegrity("mod", "asset", "", {3, 3}, result));
+    CHECK(result == changedMember);
 }
 
 void testLayers() {
@@ -348,7 +393,8 @@ void testNamespace() {
 static const reluva::test::Suite
     kSuite("common.unit.content_stack",
            {
-               {"SHA-256 bounded integrity", testIntegrity},
+               {"SHA-256 padding boundaries", [](const std::filesystem::path &) { testShaBoundaries(); }},
+                {"SHA-256 bounded integrity", testIntegrity},
                 {"SHA-256 ordered layer integrity", testIntegrityLayers},
                {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
                {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
