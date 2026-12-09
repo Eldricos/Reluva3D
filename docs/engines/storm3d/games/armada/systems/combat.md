@@ -660,6 +660,16 @@ From the same run's frames and draws:
   *(guessed)*.
   Search and Destroy sets red. Not made: a ship's helping an ally hit
   near it, and its manoeuvres about the place it stopped.
+  A ship whose attack target is out of its reach turns its guns on the
+  nearest enemy in it, as its alert would pick, while it flies on at its
+  target and its order stays on it: the attack (0x427f10) asks 0x42e160
+  for what to aim at, which gives the target only while it's in reach
+  and otherwise the alert's search (0x42e540), and hands that to the
+  weapons (0x4280db) and the target's place to the steering (0x42caa0)
+  *(from the code)*. A computer's ships so shoot derelicts they pass:
+  Dark Omens' first Borg, sent at the Enterprise, destroyed a crewless
+  scout near their way between 352.7 and 384.9 seconds in the original,
+  their order on the Enterprise throughout *(confirmed)*.
   A target a ship took up of itself on its way somewhere it was sent,
   once out of reach, is let go rather than chased *(guessed)*: the
   script's Borg, passing the Premonition on their way into a wormhole,

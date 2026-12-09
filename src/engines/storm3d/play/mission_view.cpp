@@ -1540,6 +1540,50 @@ void MissionView::runExplorers(Computer &c) {
     }
 }
 
+float MissionView::reachOf(size_t i) const {
+    // The distance between middles less both radii (0x42e591, 0x42e7e8).
+    float range = 0;
+    for (const Combat::Weapon &w : _weapons[i])
+        range = std::max(range, w.range);
+    return range - 25;
+}
+
+float MissionView::apart(size_t i, size_t j) const {
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    const gfx::Vec3 a = units[i].middle();
+    const gfx::Vec3 b = units[j].middle();
+    return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) - units[i].radius() - units[j].radius();
+}
+
+int MissionView::nearestInReach(size_t i, const std::function<bool(int, size_t)> &sees) const {
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    // Green picks none; yellow only one firing at it (0x42e540).
+    const int alert = alertOf(i);
+    if (_dead[i] || disabled(i) || _weapons[i].empty() || alert == kGreenAlert)
+        return -1;
+    const bool computer =
+        std::any_of(_computers.begin(), _computers.end(), [&](const Computer &c) { return c.slot == units[i].slot; });
+    int best = -1;
+    float bestDistance = reachOf(i);
+    for (size_t j = 0; j < units.size(); ++j) {
+        // A cloaked unit not seen by a detector isn't taken.
+        // Nor a wormhole: it isn't fought *(inferred: the program's
+        // wormhole_obj isn't a craft or a building)*. Nor a derelict,
+        // but by a player whose flag 0x434b70 sets, taken for the
+        // computer's (0x42e127).
+        if (_dead[j] || !hostileTo(i, j) || (_cloaked[j] && !revealed(j, units[i].slot)) || !notVeiled(i, j) ||
+            _classes[j] == "wormhole_obj" || (alert == kYellowAlert && _targets[j] != int(i)) ||
+            (!computer && disabled(j)))
+            continue;
+        const float d = apart(i, j);
+        if (d <= bestDistance && sees(units[i].slot, j)) {
+            best = int(j);
+            bestDistance = d;
+        }
+    }
+    return best;
+}
+
 void MissionView::engage() {
     // An armed unit with nothing to attack takes the nearest enemy its
     // player sees in its weapons' reach (0x42e660, 0x42e070). Not
@@ -1559,19 +1603,6 @@ void MissionView::engage() {
         }
         return bool(it->second[j]);
     };
-    // Its longest weapon's range less 25, hull to hull: the distance
-    // between middles less both radii (0x42e591, 0x42e7e8).
-    auto reachOf = [&](size_t i) {
-        float range = 0;
-        for (const Combat::Weapon &w : _weapons[i])
-            range = std::max(range, w.range);
-        return range - 25;
-    };
-    auto apart = [&](size_t i, size_t j) {
-        const gfx::Vec3 a = units[i].middle();
-        const gfx::Vec3 b = units[j].middle();
-        return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) - units[i].radius() - units[j].radius();
-    };
     for (size_t i = 0; i < units.size() && i < _targets.size(); ++i) {
         // One it took up itself, no longer an enemy, no longer seen or
         // out of reach, is let go and another looked for, as the alert
@@ -1585,30 +1616,7 @@ void MissionView::engage() {
             _targets[i] = -1;
             _picked.erase(picked);
         }
-        // Green picks none; yellow only one firing at it (0x42e540).
-        const int alert = alertOf(i);
-        if (_dead[i] || disabled(i) || _weapons[i].empty() || alert == kGreenAlert)
-            continue;
-        const bool computer = std::any_of(_computers.begin(), _computers.end(),
-                                          [&](const Computer &c) { return c.slot == units[i].slot; });
-        int best = -1;
-        float bestDistance = reachOf(i);
-        for (size_t j = 0; j < units.size(); ++j) {
-            // A cloaked unit not seen by a detector isn't taken.
-            // Nor a wormhole: it isn't fought *(inferred: the program's
-            // wormhole_obj isn't a craft or a building)*. Nor a derelict,
-            // but by a player whose flag 0x434b70 sets, taken for the
-            // computer's (0x42e127).
-            if (_dead[j] || !hostileTo(i, j) || (_cloaked[j] && !revealed(j, units[i].slot)) || !notVeiled(i, j) ||
-                _classes[j] == "wormhole_obj" || (alert == kYellowAlert && _targets[j] != int(i)) ||
-                (!computer && disabled(j)))
-                continue;
-            const float d = apart(i, j);
-            if (d <= bestDistance && sees(units[i].slot, j)) {
-                best = int(j);
-                bestDistance = d;
-            }
-        }
+        const int best = nearestInReach(i, sees);
         _targets[i] = best;
         if (best >= 0)
             _picked[i] = best;
@@ -1948,8 +1956,15 @@ void MissionView::fight(double seconds) {
         // went on after Vendetta's Worf in a Mutara Nebula.
         if (!notVeiled(i, size_t(t)))
             continue;
+        // Its target out of reach, its guns take the nearest enemy in it
+        // while it flies on at its target (0x42e160, 0x4280db): Dark Omens'
+        // Borg, sent at the Enterprise, shot a crewless scout on the way.
+        size_t aim = size_t(t);
+        if (apart(i, aim) > reachOf(i))
+            if (const int near = nearestInReach(i, [this](int slot, size_t j) { return seenBy(j, slot); }); near >= 0)
+                aim = size_t(near);
         const gfx::Vec3 from = units[i].middle();
-        const gfx::Vec3 to = units[size_t(t)].middle();
+        const gfx::Vec3 to = units[aim].middle();
         const float distance = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
         // One that can't go after it lets it go once it's past all its
         // weapons' reach, to take the nearest in it again *(inferred)*:
@@ -1958,7 +1973,7 @@ void MissionView::fight(double seconds) {
         float reach = 0;
         for (const Combat::Weapon &w : _weapons[i])
             reach = std::max(reach, w.range);
-        if (!(i < _moves.size() && _moves[i]) && distance > reach) {
+        if (!(i < _moves.size() && _moves[i]) && aim == size_t(t) && distance > reach) {
             _targets[i] = -1;
             continue;
         }
@@ -1977,9 +1992,8 @@ void MissionView::fight(double seconds) {
             // Another roll for whether it hits, by its hit chance for how
             // it and its target move.
             _roll = _roll * 1664525u + 1013904223u;
-            const bool miss =
-                float(_roll >> 8) / float(1u << 24) >= Combat::hitChanceOf(w, paceOf(i), paceOf(size_t(t)));
-            _shots.push_back({size_t(t),
+            const bool miss = float(_roll >> 8) / float(1u << 24) >= Combat::hitChanceOf(w, paceOf(i), paceOf(aim));
+            _shots.push_back({aim,
                               from,
                               w.speed,
                               Combat::damageOf(w, roll),

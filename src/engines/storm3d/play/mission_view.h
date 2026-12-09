@@ -1211,14 +1211,19 @@ private:
     uint32_t _aiTicks = 0;               // the computer players' updates so far
     double _aiCarry = 0;                 // and the part of one to come
     void engage();                       // armed units take the nearest enemy in reach
-    std::vector<float> _scans;           // by unit: how far it sees (rangeScan)
-    std::vector<float> _damagedScans;    // and with its sensors out (damagedScan)
-    std::vector<int> _avoidanceClasses;  // by unit: its avoidanceClass, which smaller ships give way to
-    std::vector<bool> _avoidMe;          // by unit: whether ships steer round it
-    std::vector<float> _attackPowers;    // by unit: attackPower, its maxHealth's share a computer player fears
-    std::vector<float> _intrinsicValues; // and intrinsicValue, what it's worth to attack
-    std::vector<bool> _scouts;           // by unit: a scout (its definition's scout)
-    std::vector<bool> _atWill;           // by unit: fires its special weapons unpaced (alwaysUseSpecialWeapons)
+    /// The enemy nearest unit @p i in its weapons' reach that its alert
+    /// would take (0x42e540), -1 for none; @p sees says what its player sees.
+    int nearestInReach(size_t i, const std::function<bool(int, size_t)> &sees) const;
+    float reachOf(size_t i) const;         // its longest weapon's range less 25, hull to hull
+    float apart(size_t i, size_t j) const; // between two units' hulls
+    std::vector<float> _scans;             // by unit: how far it sees (rangeScan)
+    std::vector<float> _damagedScans;      // and with its sensors out (damagedScan)
+    std::vector<int> _avoidanceClasses;    // by unit: its avoidanceClass, which smaller ships give way to
+    std::vector<bool> _avoidMe;            // by unit: whether ships steer round it
+    std::vector<float> _attackPowers;      // by unit: attackPower, its maxHealth's share a computer player fears
+    std::vector<float> _intrinsicValues;   // and intrinsicValue, what it's worth to attack
+    std::vector<bool> _scouts;             // by unit: a scout (its definition's scout)
+    std::vector<bool> _atWill;             // by unit: fires its special weapons unpaced (alwaysUseSpecialWeapons)
     std::vector<Computer> _computers;
     std::vector<std::string> _classes; // by unit: its classLabel, lower case
     void drawPlacement(const MapScene::Camera &view);
