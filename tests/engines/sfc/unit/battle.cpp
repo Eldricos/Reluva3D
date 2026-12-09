@@ -488,6 +488,32 @@ void testAttackFirst() {
     CHECK(std::none_of(got.begin(), got.end(), [](const auto &a) { return a.key == 0; }));
 }
 
+// The ship to capture waits while a ship to attack is left whole: no
+// tractor beam engaged beside it.
+void testAttackBeforeCapture() {
+    Fixture f;
+    const uint32_t guard = f.cpu.read32(kWorld + 0x30 + 4 * 1025);
+    for (uint32_t i = 0; i < 7; ++i)
+        f.cpu.write8(guard + 0x13c + i, uint8_t("Rapier"[i]));
+    const uint32_t prize = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    for (uint32_t i = 0; i < 9; ++i)
+        f.cpu.write8(prize + 0x13c + i, uint8_t("FSPh-126"[i]));
+    writeFloat(f.cpu, prize + 0x34, 20.0f);
+    writeFloat(f.cpu, prize + 0x38, -10.0f);
+    const auto engaged = [](const std::vector<sfc::Pilot::Action> &actions) {
+        return std::any_of(actions.begin(), actions.end(), [](const auto &a) { return a.key == 'j'; });
+    };
+    sfc::Pilot guarded(f.cpu);
+    guarded.attack("Rapier");
+    guarded.capture("FSPh-126");
+    CHECK(!engaged(fly(guarded, 200)));
+    f.cpu.write32(kWorld + 0x30 + 4 * 1025, 0);
+    sfc::Pilot free(f.cpu);
+    free.attack("Rapier");
+    free.capture("FSPh-126");
+    CHECK(engaged(fly(free, 200)));
+}
+
 // A body to orbit is picked with T and orbited (the keypad's .), and the
 // enemy fought from there; once that enemy dies the body is fired on at
 // any charge, as Orion Moon's base is open just after.
@@ -620,24 +646,26 @@ void testNoBattle() {
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("sfc.unit.battle", {
-                                  {"objects", [](const std::filesystem::path &) { testObjects(); }},
-                                  {"pilot", [](const std::filesystem::path &) { testPilot(); }},
-                                  {"weaker shield", [](const std::filesystem::path &) { testWeakerShield(); }},
-                                  {"reach", [](const std::filesystem::path &) { testReach(); }},
-                                  {"photon armed", [](const std::filesystem::path &) { testPhotonArmed(); }},
-                                  {"hellbore held", [](const std::filesystem::path &) { testHellboreHeld(); }},
-                                  {"hellbore arming", [](const std::filesystem::path &) { testHellboreArming(); }},
-                                  {"astern", [](const std::filesystem::path &) { testAstern(); }},
-                                  {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
-                                  {"capture", [](const std::filesystem::path &) { testCapture(); }},
-                                  {"tow", [](const std::filesystem::path &) { testTow(); }},
-                                  {"board", [](const std::filesystem::path &) { testBoard(); }},
-                                  {"bombard", [](const std::filesystem::path &) { testBombard(); }},
-                                  {"attack", [](const std::filesystem::path &) { testAttack(); }},
-                                  {"attack first", [](const std::filesystem::path &) { testAttackFirst(); }},
-                                  {"orbit", [](const std::filesystem::path &) { testOrbit(); }},
-                                  {"turn astern", [](const std::filesystem::path &) { testTurnAstern(); }},
-                                  {"red alert again", [](const std::filesystem::path &) { testRedAlertAgain(); }},
-                                  {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
-                              });
+    kSuite("sfc.unit.battle",
+           {
+               {"objects", [](const std::filesystem::path &) { testObjects(); }},
+               {"pilot", [](const std::filesystem::path &) { testPilot(); }},
+               {"weaker shield", [](const std::filesystem::path &) { testWeakerShield(); }},
+               {"reach", [](const std::filesystem::path &) { testReach(); }},
+               {"photon armed", [](const std::filesystem::path &) { testPhotonArmed(); }},
+               {"hellbore held", [](const std::filesystem::path &) { testHellboreHeld(); }},
+               {"hellbore arming", [](const std::filesystem::path &) { testHellboreArming(); }},
+               {"astern", [](const std::filesystem::path &) { testAstern(); }},
+               {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
+               {"capture", [](const std::filesystem::path &) { testCapture(); }},
+               {"tow", [](const std::filesystem::path &) { testTow(); }},
+               {"board", [](const std::filesystem::path &) { testBoard(); }},
+               {"bombard", [](const std::filesystem::path &) { testBombard(); }},
+               {"attack", [](const std::filesystem::path &) { testAttack(); }},
+               {"attack first", [](const std::filesystem::path &) { testAttackFirst(); }},
+               {"attack before capture", [](const std::filesystem::path &) { testAttackBeforeCapture(); }},
+               {"orbit", [](const std::filesystem::path &) { testOrbit(); }},
+               {"turn astern", [](const std::filesystem::path &) { testTurnAstern(); }},
+               {"red alert again", [](const std::filesystem::path &) { testRedAlertAgain(); }},
+               {"no battle", [](const std::filesystem::path &) { testNoBattle(); }},
+           });

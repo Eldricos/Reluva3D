@@ -847,7 +847,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     });
     if (!_approach.empty() && !_arrived && !attacking)
         return approaching(frame, *player, ships, asteroids);
-    if (!_capture.empty())
+    if (!_capture.empty() && !attacking)
         return capturing(frame, *player, ships, edges);
     if (!_orbit.empty())
         if (const Battle::Object *body = named(ships, _orbit))

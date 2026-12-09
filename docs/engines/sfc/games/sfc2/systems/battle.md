@@ -184,7 +184,9 @@ frame left the speed at 1):
   It doesn't stop to fight the ship's guards: Nor Iron Bars A Cage's
   two cruisers wore a battleship down every time it did, and they're
   slower than its tow (about 0.13 a frame, in the world's units, to
-  0.2). Once the beam holds it tows at its most speed, the helm still
+  0.2). Ships named with `-attack` are fought before it closes: Tug of
+  War's four guards wore the battleship down while it towed, and were
+  destroyed first when named. Once the beam holds it tows at its most speed, the helm still
   following, which pushes the ship ahead of it: at the ship's own speed
   the two hardly moved. It doesn't board: on
   Nor Iron Bars A Cage the prison freighter was destroyed every time it

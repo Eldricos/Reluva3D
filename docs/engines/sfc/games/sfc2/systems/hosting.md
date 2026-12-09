@@ -1535,18 +1535,30 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   So the first move's mission was won instead. A Patrol won with
   HMS Hurtle (one Mirak, 300 prestige) and a second move offered
   Massacre *(confirmed)*. The same two moves in another run, after a
-  won Shipyard Defense, offered a Patrol. Near the matcher, a loop at
-  0x559146 keeps each entry of a list only if the value of 0x6c4f1b
-  times a constant isn't above the entry's +0x18 *(from the code)*. If
-  that is a random draw against a chance, and the list holds the
-  missions to offer, a story mission comes by chance rather than on a
-  fixed move *(inferred)*.
-- **Tug of War** (`Uni_3Tug`) wasn't offered on any move tried: four
-  from its save, besides the nine after Dance. It is the only Hydran
-  story mission with a side that must be Gorn ("Klingon Team"), beside
-  the Mirak. Dance, Massacre and Claw's Edge ask only for the Mirak.
-  Whether the Gorn side is what keeps it from being matched isn't
-  known.
+  won Shipyard Defense, offered a Patrol. The number written with the
+  name is a chance in 1,000 of the named mission each move
+  ([scr.md](../formats/scr.md#how-a-story-mission-is-offered)): with
+  1,000 written instead, Tug of War, Massacre and The Battle of Claw's
+  Edge were each offered on the first move *(confirmed)*.
+- **Tug of War** (`Uni_3Tug`): wasn't offered on thirteen moves at 350
+  or 400, by chance, as above; at 1,000 it came on the first. Tow the
+  Tiburon Freighter (relation 3, at (100, 100)) back; scan it and take
+  its logs as well. Two Mirak and two Gorn ships (relation 6) start
+  about (-650, -100) to (-700, 300), and against the heavy cruiser
+  alone, one of each. The player starts at (1,200, 1,200).
+  - HMS Hurtle alone, the pilot capturing (`-capture`): held the
+    freighter at frame 16,230 and was destroyed by 16,980.
+  - The H-MNV and H-NEC+ bought at the shipyard hex (the move there
+    offered Tug of War), capturing at once: towed east, the beam
+    holding, to x 1,412, and "Your forces were destroyed" at 2:43
+    (-75).
+  - The same, the four guards attacked first (`-attack` by name, which
+    the pilot now does before a capture): all four destroyed by frame
+    22,700, the battleship at 0.62; then the freighter held, towed west
+    and out of the system at 4:23: "Victory! Well you did manage to
+    bring the freighter back, but it would have been nice if you had
+    scanned the ship or got a copy of its logs", 225 prestige
+    *(confirmed)*.
 - **Massacre** (`Uni_8Massacre`): defend the Science Station (relation
   2, at (200, 0), launching fighters) from the Mirak "???" and Rapier
   (relation 6, from about (600, -370)). A ship at (200, 400) with
@@ -1558,7 +1570,22 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   station, with it held off, and with it sent at the Rapier first
   (`-attack`), which met it only at the station. HMS Hurtle wore the
   Rapier to 0.81, and its health rose from 0.85 to 0.97 between
-  surveys *(seen, not traced)*. Not won.
+  surveys *(seen, not traced)*. With the H-MNV and H-NEC+, three Mirak
+  came (Frenzy, Ripping Spear and Rapier). The pilot destroyed the
+  Rapier, but the station was gone by frame 17,900, "Devastating
+  Defeat" at 1:09. The station lasted the same 600 frames whether the
+  player fired or not, and the transport never came into play. Not won.
+- **The Battle of Claw's Edge** (`Uni_9Edge`), offered at 1,000 on the
+  shipyard move: take the fortified planet Claw's Edge (at (1,500,
+  1,300)) with a strike force; a second task force can be called by
+  hailing through a relay on a nearby moon, as the briefing says. The
+  player starts at (-800, 400) beside five allied Hydran ships (HMS
+  Royalty, Majesty, Vengeance, Torture, Torment); six Mirak start about
+  (1,100, 1,200), four more about (200, -1,230), and two Mirak
+  Listening Posts are neutral (relation 5). Left to the pilot, the
+  battleship met them all, ten hostile, and went from 0.99 to 0.08 in
+  about 1,000 frames; the battle ended at frame 19,890 *(seen, the
+  debriefing not looked at)*. Not won.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,

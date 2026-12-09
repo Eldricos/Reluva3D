@@ -49,7 +49,9 @@ number) *(seen, not traced)*, in order:
   (`Uni_2Promises`), then a word, 350, 400 or 450 seen. The story
   scripts keep a name and 350 side by side to hand over when won *(seen,
   not traced)*; Desecration, lost, left `Uni_2Dance` and 400 *(seen, not
-  traced)*. Forfeiting the mission empties it: length 0, then 0.
+  traced)*. The word is the chance in 1,000 that a move offers that
+  mission ([scr.md](scr.md#how-a-story-mission-is-offered)) *(from the
+  code)*. Forfeiting the mission empties it: length 0, then 0.
 
 The player's record is the one character whose next-mission field
 holds a name or is empty; the computer's captains have none there, as

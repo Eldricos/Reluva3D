@@ -119,6 +119,36 @@ a draw or defeat, and otherwise Temple on a roll of 1 to 5 in 20
 ([hosting.md](../systems/hosting.md#its-missions)); the others' choices
 aren't traced.
 
+### How a story mission is offered
+
+Each move the matcher (0x558f55) takes every mission of the campaign's
+list (31 in Hydran vs Mirak) and looks for one to offer alone, in this
+order *(from the code)*:
+
+1. **Starbase Construction**, when a flag of the character's
+   (0x52e844) is set and a value of its (+0xe8) matches one the matcher
+   holds (0x518222) (0x5594eb). With the flag set and the values
+   different, the move offers nothing at all; what the two values are
+   isn't traced.
+2. **The campaign's first mission**, while the character's record says
+   the story hasn't begun (bit 8 of +0xec) and its prestige (+0x110) is
+   at least the `.mct`'s `TriggerPrestige` (0x55937d). The mission's
+   name is its `TriggerMission`.
+3. **The mission named in the player's record** (0x559235). The number
+   written beside the name (+0x80) is a chance in 1,000: the C library's
+   `rand()` (0x6c4f1b) modulo a total of 1,000 (+0x118 of a server
+   object) at or below the number picks the named mission
+   *(confirmed: 0x2cc6, 11,462, drew 462 against 350 and nothing was
+   picked)*. So 350 gives a 351 in 1,000 chance each move, 400 a 401 and
+   450 a 451.
+
+A mission picked by one of these is offered alone if it can be set up
+for the hex (0x559703); if none is picked, the move offers a random
+count of the generic missions instead. Written with 1,000 by `reluva-tool
+sfc campaign -mission <script> 1000`, the named mission is picked on
+every move: Tug of War, Massacre and The Battle of Claw's Edge were each
+offered on the first move from such a save *(confirmed)*.
+
 ### Its characters' lines
 
 A script's lines are text in its file, each starting with who says it
@@ -161,6 +191,8 @@ mission by mission ([hosting.md](../systems/hosting.md#its-missions)).
 - What the location's first word does, and which side each of the
   second's bits is.
 - Which terrain each of the six terrain bits is.
-- Why Temple In The Sky and A Thief In The Night weren't offered when
-  named in the save, when their specs ask for no particular hex.
-- What the number written with the next mission does.
+- Whether Temple In The Sky and A Thief In The Night, not offered on the
+  moves tried when named in the save, were only the chance above, or
+  failed to be set up for the hex (0x559703).
+- What the check for Starbase Construction compares (0x52e844, 0x52e9fe
+  and the hex's +0x30).

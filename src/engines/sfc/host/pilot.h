@@ -80,7 +80,8 @@ public:
     /**
      * Approaches the ship of this name and holds it with the tractor beam,
      * then tows it toward the map's nearest side, or to the object named
-     * by deliver().
+     * by deliver(). Ships named by attack() are fought first: Tug of War's
+     * guards wore a battleship down while it towed.
      */
     void capture(const std::string &ship) {
         _approach = ship;
