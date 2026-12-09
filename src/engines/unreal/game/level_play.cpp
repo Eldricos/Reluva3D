@@ -362,18 +362,41 @@ CandidateBindingPreflight::CandidateBindingPreflight(Vm &vm, std::set<std::strin
     if (!parseCandidateAliases(_aliasEntries, observed) || (!_aliases.empty() && _aliases != observed))
         return;
     _aliases = std::move(observed);
+    if (!_vm.localInputTemplates(_templates) || !templatesUnchanged(entries))
+        return;
     _aliasesObserved = true;
+}
+
+bool CandidateBindingPreflight::templatesUnchanged(const std::map<std::string, Vm::InputEntry> &entries) const {
+    std::map<std::string, std::string> stored;
+    auto expected = _templates;
+    expected.insert(_pendingTemplates.begin(), _pendingTemplates.end());
+    if (!_vm.localInputTemplates(stored) || stored != expected)
+        return false;
     const auto inventory = classifyInputInventory(entries, _aliases);
-    for (const auto &[action, keys] : inventory.actions) {
-        if (keys.empty() || !_actions.count(action))
-            continue;
-        const auto &expression = entries.at(keys.front()).value;
-        bool uniform = true;
-        for (const auto &key : keys)
-            uniform = uniform && entries.at(key).local && entries.at(key).value == expression;
-        if (uniform)
-            _templates.emplace(action, expression);
+    for (const auto &[action, expression] : stored) {
+        auto classified = movementInputAction(expression, _aliases);
+        if (classified.empty())
+            classified = buttonInputAction(expression, _aliases);
+        if (!_actions.count(action) || classified != action)
+            return false;
+        const auto found = inventory.actions.find(action);
+        if (found != inventory.actions.end())
+            for (const auto &key : found->second)
+                if (!entries.at(key).local || entries.at(key).value != expression)
+                    return false;
     }
+    return true;
+}
+
+void CandidateBindingPreflight::setPendingTemplates(std::map<std::string, std::string> templates) {
+    _pendingTemplates = std::move(templates);
+}
+
+void CandidateBindingPreflight::finishTemplates(bool committed) {
+    if (committed)
+        _templates.insert(_pendingTemplates.begin(), _pendingTemplates.end());
+    _pendingTemplates.clear();
 }
 
 bool CandidateBindingPreflight::aliasesUnchanged(const std::map<std::string, Vm::InputEntry> &entries) const {
@@ -382,26 +405,31 @@ bool CandidateBindingPreflight::aliasesUnchanged(const std::map<std::string, Vm:
 
 bool CandidateBindingPreflight::read(std::map<std::string, std::vector<std::string>> &out) const {
     std::map<std::string, Vm::InputEntry> entries;
-    return _vm.effectiveInputSettings(entries) && aliasesUnchanged(entries) &&
+    return _vm.effectiveInputSettings(entries) && aliasesUnchanged(entries) && templatesUnchanged(entries) &&
            candidateBindingSnapshot(classifyInputInventory(entries, _aliases), _actions, _complete, out);
 }
 
 bool CandidateBindingPreflight::stage(const std::map<std::string, std::vector<std::string>> &expected,
                                       const std::map<std::string, std::vector<std::string>> &changes,
                                       std::map<std::string, Vm::InputEntry> &entries,
-                                      std::map<std::string, std::string> &writes) const {
+                                      std::map<std::string, std::string> &writes,
+                                      std::map<std::string, std::string> &templates) const {
     std::map<std::string, Vm::InputEntry> current;
     std::map<std::string, std::vector<std::string>> snapshot;
     std::map<std::string, std::string> staged;
-    if (!_vm.effectiveInputSettings(current) || !aliasesUnchanged(current) ||
+    if (!_vm.effectiveInputSettings(current) || !aliasesUnchanged(current) || !templatesUnchanged(current) ||
         !candidateBindingSnapshot(classifyInputInventory(current, _aliases), _actions, _complete, snapshot) ||
         snapshot != expected || !stageCandidateReplacements(current, _aliases, changes, staged, _templates))
         return false;
-    // Clearing the last key would discard the only restart-visible command template.
+    std::map<std::string, std::string> additions;
+    const auto inventory = classifyInputInventory(current, _aliases);
     for (const auto &[action, tokens] : changes) {
-        const auto previous = snapshot.find(action);
-        if (tokens.empty() && previous != snapshot.end() && !previous->second.empty())
-            return false;
+        const auto previous = inventory.actions.find(action);
+        if (!tokens.empty() || previous == inventory.actions.end() || previous->second.empty() ||
+            _templates.count(action))
+            continue;
+        const auto &expression = current.at(previous->second.front()).value;
+        additions.emplace(action, expression);
     }
     for (const auto &[key, value] : staged) {
         if (!current.at(key).local)
@@ -409,6 +437,7 @@ bool CandidateBindingPreflight::stage(const std::map<std::string, std::vector<st
     }
     entries = std::move(current);
     writes = std::move(staged);
+    templates = std::move(additions);
     return true;
 }
 
@@ -467,26 +496,30 @@ bool CandidateNativeBindingAdapter::canApplyBindings(const input::BindingSnapsho
                                                      const input::BindingSnapshot &changes) const {
     std::map<std::string, Vm::InputEntry> entries;
     std::map<std::string, std::string> writes;
+    std::map<std::string, std::string> templates;
     input::BindingSnapshot bareExpected;
     input::BindingSnapshot bareChanges;
     return !_recoveryRequired && !_vm.inputTransactionPending() && translate(expected, bareExpected) &&
-           translate(changes, bareChanges) && _preflight.stage(bareExpected, bareChanges, entries, writes);
+           translate(changes, bareChanges) && _preflight.stage(bareExpected, bareChanges, entries, writes, templates);
 }
 
 bool CandidateNativeBindingAdapter::applyBindings(const input::BindingSnapshot &expected,
                                                   const input::BindingSnapshot &changes) {
     std::map<std::string, Vm::InputEntry> entries;
     std::map<std::string, std::string> writes;
+    std::map<std::string, std::string> templates;
     input::BindingSnapshot bareExpected;
     input::BindingSnapshot bareChanges;
     if (_recoveryRequired || _vm.inputTransactionPending() || !translate(expected, bareExpected) ||
-        !translate(changes, bareChanges) || !_preflight.stage(bareExpected, bareChanges, entries, writes))
+        !translate(changes, bareChanges) || !_preflight.stage(bareExpected, bareChanges, entries, writes, templates))
         return false;
     if (writes.empty())
         return true;
     _before = expected;
-    if (_vm.beginInputTransaction(entries, writes))
+    if (_vm.beginInputTransaction(entries, writes, templates)) {
+        _preflight.setPendingTemplates(std::move(templates));
         return true;
+    }
     if (_vm.inputTransactionPending() && !_vm.rollbackInputTransaction())
         _recoveryRequired = true;
     return false;
@@ -501,6 +534,7 @@ bool CandidateNativeBindingAdapter::rollbackBindings(const input::BindingSnapsho
         _recoveryRequired = true;
         return false;
     }
+    _preflight.finishTemplates(false);
     _before.clear();
     return true;
 }
@@ -508,8 +542,10 @@ bool CandidateNativeBindingAdapter::rollbackBindings(const input::BindingSnapsho
 void CandidateNativeBindingAdapter::finishTransaction() {
     if (_vm.inputTransactionPending() && !_vm.commitInputTransaction())
         _recoveryRequired = true;
-    else
+    else {
+        _preflight.finishTemplates(true);
         _before.clear();
+    }
 }
 
 bool stageCandidateReplacement(const std::map<std::string, Vm::InputEntry> &entries,

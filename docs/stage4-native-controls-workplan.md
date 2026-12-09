@@ -963,3 +963,51 @@ against observed expressions, and restart re-enrollment remain open.
 Linux reluva-tests rebuilt, all 117 non-gamedata tests passed, and
 formatting, comments, headers, docs and diff checks passed. Retail data
 and Windows verification are outstanding.
+
+C48 CI 48204029784 passed all 19 applicable jobs (two skipped).
+C49 through C50 were published together at c52c472.
+
+### Batch C50.1: atomic local template persistence
+
+Extend the VM input transaction to accept observed command expressions
+alongside physical key changes. Require a matching expression in a changed
+local key, canonical action identifiers, and no conflicting stored
+expression. Stage both sections in one file replacement, keeping metadata
+out of the live script configuration overrides. Verify the persisted
+template inventory along with the native inventory before acknowledgement;
+the existing byte-exact rollback restores both sections. The VM boundary
+does not establish action classification or authorize adapter unbinding.
+Fixtures cover rejection, rollback to exact original bytes, commit and
+reopen. Adapter enrollment and full restart-safe unbinding remain open.
+Linux reluva-tests rebuilt and 117 non-gamedata tests passed. Formatting,
+comments, headers, documentation and diff checks passed. C50 CI
+48209459537 is in progress; C50.1 is held locally until it is verified.
+
+### Batch C50.2: validate stored expressions at adapter enrollment
+
+Capture local template inventory with the observed alias entries. Require
+every stored action to belong to the candidate action set and its expression
+to classify exactly against observed aliases. Reject disagreement with any
+currently bound local expression, even when both classify to the same action.
+Recheck inventory and classification during read and preflight. Reassignment
+from an already unbound action may use the validated persisted expression;
+the final-unbind guard remains active until adapter writes and rollback
+are integrated. Stored metadata is not independent proof of retail origin.
+Fixtures cover restart reassignment, stale metadata, wrong actions,
+conflicting expressions and alias-dependent expressions.
+Linux reluva-tests rebuilt; 117 non-gamedata tests passed. Formatting,
+comments, headers, docs and diff checks passed. C50 CI remains in progress;
+C50.1 and C50.2 are retained locally.
+
+### Batch C50.3: preserve templates during final-key removal
+
+Stage the exact observed expression when the last physical binding is
+removed, alongside the key changes in a single VM transaction. Keep
+pending template additions separate from the enrolled inventory until
+commit. Discard additions on rollback, preserving existing metadata.
+Synthetic fixtures cover initial unbind, rollback, commit, restart,
+reassignment and rollback with an existing template. No production
+activation or retail coverage claim. Linux reluva-tests rebuilt; all
+117 non-gamedata tests passed. Formatting, comments, headers, docs and
+diff checks passed. C50 CI 48209459537 remains in progress (18 successful,
+one running, two skipped); C50.1 through C50.3 are retained locally.

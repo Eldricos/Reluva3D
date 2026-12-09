@@ -688,7 +688,8 @@ bool Vm::effectiveInputSettings(std::map<std::string, InputEntry> &out) {
 }
 
 bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
-                                      const std::map<std::string, std::string> &changes) {
+                                      const std::map<std::string, std::string> &changes,
+                                      const std::map<std::string, std::string> &templates) {
     std::map<std::string, InputEntry> current;
     if (!effectiveInputSettings(current) || current != expected)
         return false;
@@ -703,11 +704,29 @@ bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &e
             return false;
         settings.push_back({"Engine.Input", key, value});
     }
+    std::map<std::string, std::string> stored;
+    if (!localInputTemplates(stored))
+        return false;
+    for (const auto &[action, expression] : templates) {
+        if (action.empty() || action.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos ||
+            expression.empty())
+            return false;
+        const auto prior = stored.find(action);
+        if (prior != stored.end() && prior->second != expression)
+            return false;
+        bool observed = false;
+        for (const auto &[key, value] : changes)
+            observed = observed || (current.at(key).value == expression && value != expression);
+        if (!observed)
+            return false;
+        settings.push_back({"Reluva.InputTemplates", action, expression});
+    }
     return writeSettings(file, settings);
 }
 
 bool Vm::beginInputTransaction(const std::map<std::string, InputEntry> &expected,
-                               const std::map<std::string, std::string> &changes) {
+                               const std::map<std::string, std::string> &changes,
+                               const std::map<std::string, std::string> &templates) {
     if (_inputTransaction || changes.empty())
         return false;
     InputTransaction checkpoint;
@@ -720,9 +739,10 @@ bool Vm::beginInputTransaction(const std::map<std::string, InputEntry> &expected
     if (checkpoint.hadLive)
         checkpoint.live = live->second;
     checkpoint.sources = _savedInputSources;
-    if (!compareAndWriteInputSettings(expected, changes))
+    if (!localInputTemplates(checkpoint.templates) || !compareAndWriteInputSettings(expected, changes, templates))
         return false;
     checkpoint.after = _iniObservations.at(checkpoint.file.string());
+    checkpoint.templates.insert(templates.begin(), templates.end());
     checkpoint.acknowledged = expected;
     for (const auto &[key, value] : changes)
         checkpoint.acknowledged.at(key).value = value;
@@ -741,7 +761,9 @@ bool Vm::verifyInputTransaction() {
         currentFile.bytes != checkpoint.after.bytes)
         return false;
     std::map<std::string, InputEntry> current;
-    return effectiveInputSettings(current) && current == checkpoint.acknowledged;
+    std::map<std::string, std::string> templates;
+    return effectiveInputSettings(current) && current == checkpoint.acknowledged && localInputTemplates(templates) &&
+           templates == checkpoint.templates;
 }
 
 bool Vm::commitInputTransaction() {
@@ -843,7 +865,8 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     if (!replaceIniBytes(file, original, bytes))
         return false;
     for (const auto &[section, key, value] : settings) {
-        setConfig(section, key, value);
+        if (lower(section) != "reluva.inputtemplates")
+            setConfig(section, key, value);
         if (lower(section) == "engine.input" && file == configFile("User"))
             _savedInputSources[lower(key)] = file;
     }

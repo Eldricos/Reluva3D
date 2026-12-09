@@ -709,10 +709,12 @@ public:
      * Inherited and live-only entries cannot be modified by this boundary.
      */
     bool compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
-                                      const std::map<std::string, std::string> &changes);
+                                      const std::map<std::string, std::string> &changes,
+                                      const std::map<std::string, std::string> &templates = {});
     /** Apply one reversible local transaction; a pending transaction must be committed or rolled back. */
     bool beginInputTransaction(const std::map<std::string, InputEntry> &expected,
-                               const std::map<std::string, std::string> &changes);
+                               const std::map<std::string, std::string> &changes,
+                               const std::map<std::string, std::string> &templates = {});
     /** Restore exact previous bytes and runtime state if the acknowledged state still matches. */
     bool rollbackInputTransaction();
     /** Discard the pending rollback checkpoint after successful coordination. */
@@ -843,6 +845,7 @@ private:
         IniObservation before;
         IniObservation after;
         std::map<std::string, InputEntry> acknowledged;
+        std::map<std::string, std::string> templates;
         std::map<std::string, std::string> live;
         std::map<std::string, std::filesystem::path> sources;
         bool hadLive = false;

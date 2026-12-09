@@ -104,7 +104,12 @@ public:
     /** Compare the expected snapshot and stage only target-local replacements. */
     bool stage(const std::map<std::string, std::vector<std::string>> &expected,
                const std::map<std::string, std::vector<std::string>> &changes,
-               std::map<std::string, Vm::InputEntry> &entries, std::map<std::string, std::string> &writes) const;
+               std::map<std::string, Vm::InputEntry> &entries, std::map<std::string, std::string> &writes,
+               std::map<std::string, std::string> &templates) const;
+    /** Track only metadata added by the acknowledged native transaction. */
+    void setPendingTemplates(std::map<std::string, std::string> templates);
+    /** Adopt committed metadata or discard rolled-back additions. */
+    void finishTemplates(bool committed);
 
 private:
     Vm &_vm;
@@ -112,6 +117,8 @@ private:
     std::map<std::string, std::string> _aliases;
     bool _complete;
     std::map<std::string, std::string> _templates;
+    std::map<std::string, std::string> _pendingTemplates;
+    bool templatesUnchanged(const std::map<std::string, Vm::InputEntry> &entries) const;
     std::map<std::string, Vm::InputEntry> _aliasEntries;
     bool _aliasesObserved = false;
     bool aliasesUnchanged(const std::map<std::string, Vm::InputEntry> &entries) const;
