@@ -1176,6 +1176,11 @@ void LevelView::releaseGameplayInput(bool preserveHeld) {
     else
         _gameInput.clear();
     _inputActive = false;
+    if (!preserveHeld)
+        _consoleKeys.clear([&](int code, bool down) {
+            if (_play)
+                _play->consoleKey(code, down);
+        });
     clearHeldKeys();
     _mouseDx = _mouseDy = 0;
     _dragging = false;
@@ -1259,18 +1264,21 @@ void LevelView::handleEvent(const Event &ev) {
     // Playing with the game's view, each key goes to the game's console
     // first, as the engine hands them on: while its menus show, it takes
     // the arrows and Enter, and the page leaves them be.
-    if (_play && !_freeCam && (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) && !ev.repeat &&
-        !(ev.type == EventType::kKeyDown && ev.key == 'v'))
+    if (_play && !ev.repeat && (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp))
         if (const int k = inputKey(ev.key)) {
-            // The menu's keys (Enter, the arrows) are the game's whatever
-            // KeyEvent answers: the HUD's says false having acted on Enter.
-            const bool menuKey = _play->menuShowing() && (k == 13 || (k >= 37 && k <= 40));
-            if ((_play->consoleKey(k, ev.type == EventType::kKeyDown) || menuKey) && ev.type == EventType::kKeyDown) {
-                if (_inputConfigured && !gameplayInputActive())
-                    releaseGameplayInput(true);
-                else
-                    clearHeldKeys();
-                return;
+            auto dispatch = [&](int code, bool down) { return _play->consoleKey(code, down); };
+            if (ev.type == EventType::kKeyUp)
+                _consoleKeys.release(ev.key, k, dispatch);
+            else if (!_freeCam && ev.key != 'v') {
+                // The HUD can return false after acting on a menu arrow or Enter.
+                const bool menuKey = _play->menuShowing() && (k == 13 || (k >= 37 && k <= 40));
+                if (_consoleKeys.press(ev.key, k, dispatch) || menuKey) {
+                    if (_inputConfigured && !gameplayInputActive())
+                        releaseGameplayInput(true);
+                    else
+                        clearHeldKeys();
+                    return;
+                }
             }
         }
     if (gameplayInputActive()) {

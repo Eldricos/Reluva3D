@@ -262,6 +262,38 @@ void testHeldKeys() {
     CHECK(!owners.update(2, false));
 }
 
+void testConsoleKeyOwners() {
+    ConsoleKeyOwners owners;
+    std::vector<std::pair<int, bool>> events;
+    auto dispatch = [&](int code, bool down) {
+        events.emplace_back(code, down);
+        return code == 37;
+    };
+    CHECK(!owners.press(key::kLCtrl, 17, dispatch));
+    CHECK(!owners.press(key::kRCtrl, 17, dispatch));
+    CHECK(events.size() == 1);
+    owners.release(key::kLCtrl, 17, dispatch);
+    CHECK(events.size() == 1);
+    owners.release(key::kRCtrl, 17, dispatch);
+    CHECK(events.size() == 2);
+    CHECK(events.back() == std::make_pair(17, false));
+    CHECK(owners.press(key::kLeft, 37, dispatch));
+    CHECK(owners.press(key::kLeft, 37, dispatch));
+    CHECK(events.size() == 3);
+    owners.release(key::kLeft, 37, dispatch);
+    CHECK(events.size() == 4);
+    CHECK(!owners.press(key::kSpace, 32, dispatch));
+    CHECK(!owners.press(key::kLCtrl, 17, dispatch));
+    owners.clear(dispatch);
+    CHECK(events.size() == 8);
+    owners.release(key::kSpace, 32, dispatch);
+    owners.release(key::kLCtrl, 17, dispatch);
+    CHECK(events.size() == 8);
+    CHECK(!owners.press(key::kSpace, 32, dispatch));
+    CHECK(events.size() == 9);
+    owners.clear(dispatch);
+}
+
 void testConsoleKeyNames(const std::filesystem::path &tmp) {
     PackageSet packages;
     Vm vm(packages);
@@ -333,6 +365,7 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
 
 void testSettings(const std::filesystem::path &tmp) {
     testHeldKeys();
+    testConsoleKeyOwners();
     testConsoleKeyNames(tmp);
     for (uint32_t key = 'a'; key <= 'z'; ++key)
         CHECK(nativeMovementKey(key) == (key != 'v' && key != 'f' && key != 'e' && key != 'c' && key != 'q'));

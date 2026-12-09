@@ -34,6 +34,45 @@ private:
     std::set<uint32_t> _keys;
 };
 
+/** Several physical keys may share a single native console key code. */
+class ConsoleKeyOwners {
+public:
+    /** Dispatch only the first press and retain its consumption decision. */
+    template<class Dispatch>
+    bool press(uint32_t physical, int code, Dispatch dispatch) {
+        auto &owner = _owners[code];
+        if (owner.keys.insert(physical).second && owner.keys.size() == 1)
+            owner.consumed = dispatch(code, true);
+        return owner.consumed;
+    }
+
+    /** Dispatch release only when the last physical owner lets go. */
+    template<class Dispatch>
+    void release(uint32_t physical, int code, Dispatch dispatch) {
+        const auto found = _owners.find(code);
+        if (found == _owners.end() || !found->second.keys.erase(physical) || !found->second.keys.empty())
+            return;
+        _owners.erase(found);
+        dispatch(code, false);
+    }
+
+    /** Release every logical console key on loss of physical input. */
+    template<class Dispatch>
+    void clear(Dispatch dispatch) {
+        auto owners = std::move(_owners);
+        _owners.clear();
+        for (const auto &entry : owners)
+            dispatch(entry.first, false);
+    }
+
+private:
+    struct Owner {
+        std::set<uint32_t> keys;
+        bool consumed = false;
+    };
+    std::map<int, Owner> _owners;
+};
+
 /** Capture movement ownership at physical key-down, including unmapped keys. */
 class NativeMovementOwners {
 public:
@@ -504,6 +543,7 @@ private:
     GameplayInput _gameInput;
     bool _inputConfigured = false;
     NativeMovementOwners _nativeMovement;
+    ConsoleKeyOwners _consoleKeys;
     bool _nativeMovementEnabled = false;
     bool _inputFocused = true;
     bool _inputActive = false;

@@ -1109,3 +1109,19 @@ was queued at inspection.
 Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
 Formatting, comments, headers, documentation and diff checks passed.
 Full static analysis and Windows validation remain pending.
+
+### Batch C51.2d: physical console key ownership
+
+Keep one logical console key pressed until its last physical owner releases.
+This covers paired modifiers and Enter variants that map to the same
+console index. Preserve ownership across menus and free camera transitions;
+release on physical key-up even in the free camera, and flush all owners
+on focus loss or stopping play. Keep the first press's consumption result
+for subsequent owners. Synthetic regressions cover overlapping Ctrl keys,
+consumed arrows, duplicate presses, focus cleanup and stale releases.
+C51.2c CI 48349969676 completed successfully. The special-key candidate
+allowlist and production synchronization remain unchanged; retail menu
+and gameplay acceptance remains outstanding.
+Linux reluva-tests rebuilt; all 117 non-gamedata tests passed. Formatting,
+comments, license, documentation and diff checks passed. Local clang-tidy
+and split-member checks were unavailable; CI validation remains pending.
