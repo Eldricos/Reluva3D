@@ -62,7 +62,8 @@ The program's, *(from the code)* with no save there to check it on:
   shipyard, `fyard` with no `repairFacility` line, has them *(confirmed)*.
 - **Not saved:** the computer players' goals, squads and paths, made
   again after a load *(inferred)*; the fog, rebuilt within a second.
-- **What a unit is doing** *(from the code)* is its AI process's: its
+- **What a unit is doing** *(from the code)* is its AI process's, which
+  every craft has, a Borg turret without a crew too *(confirmed)*: its
   `AlertStatus` (0 red, 1 yellow, 2 green), its `PrimaryCommand` (the
   orders' codes: 2 stop, 3 go, 5 attack, 7 the computer's attack, 0x18
   mine, 0x1c build, and the rest; a wormhole's legs, 0x26 and 0x27, go as

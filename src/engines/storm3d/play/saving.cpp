@@ -705,7 +705,12 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
         return int32_t(object && *object < map.objects.size() ? map.objects[*object].handle : made[unit]);
     };
     auto alive = [&](size_t unit) { return unit < _dead.size() && !_dead[unit]; };
-    auto craft = [&](size_t unit) { return unit < _vitals.size() && _vitals[unit].maxCrew > 0; };
+    // A craft, with its AI process: one with a crew, or a sensor's class,
+    // which a Borg turret is with none (To the Gates of Sto'Vo'Kor's).
+    auto craft = [&](size_t unit) {
+        return unit < _vitals.size() &&
+               (_vitals[unit].maxCrew > 0 || (unit < _classes.size() && _classes[unit] == "sensor"));
+    };
     auto placeOf = [&](size_t unit) { return unit < _ships.size() ? _ships[unit].at : _scene.units()[unit].at; };
     auto headingOf = [&](size_t unit) {
         return unit < _ships.size() ? _ships[unit].heading : _scene.units()[unit].heading;
