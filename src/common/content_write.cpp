@@ -527,6 +527,38 @@ ContentReplaceResult publishDerivedCache(const ContentStack &stack, const Conten
     return result;
 }
 
+ContentReplaceResult executeContentTransform(const ContentStack &stack, const ContentTransformRequest &request,
+                                              const ContentWritablePaths &paths, bool temporaryVanilla,
+                                              const std::vector<ProtectedContentRoot> &sources,
+                                              const ContentTransformAdapter &adapter, std::string &outKey) {
+    const auto refuse = [](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kRefused, std::move(error), {}};
+    };
+    if (!adapter || sources.empty())
+        return refuse(Error::fail("Missing trusted transformation adapter or protected inventory"));
+    if (Error e = validateContentTransformRequest(request))
+        return refuse(std::move(e));
+    std::vector<ContentTransformInput> snapshots;
+    if (Error e = stack.snapshotTransformInputs(request.inputs, request.inputBudget, snapshots))
+        return refuse(std::move(e));
+    if (snapshots.size() != request.descriptor.dependencies.size())
+        return refuse(Error::fail("Transformation input count mismatch"));
+    for (size_t i = 0; i < snapshots.size(); ++i) {
+        const auto &actual = snapshots[i].dependency;
+        const auto &expected = request.descriptor.dependencies[i];
+        if (actual.role != expected.role || actual.identity != expected.identity)
+            return refuse(Error::fail("Transformation input identity mismatch"));
+    }
+    ContentTransformOutput output(request.outputLimit);
+    if (Error e = adapter(snapshots, output))
+        return refuse(std::move(e));
+    if (Error e = output.verify(request))
+        return refuse(std::move(e));
+    return publishDerivedCache(stack, request.descriptor, request.inputs, request.inputBudget, paths,
+                               temporaryVanilla, sources, output.bytes(), request.outputLimit,
+                               request.expectedDigest, outKey);
+}
+
 Error readDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
                        const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
                        const ContentWritablePaths &paths, bool temporaryVanilla,

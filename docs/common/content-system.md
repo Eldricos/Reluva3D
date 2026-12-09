@@ -2875,6 +2875,15 @@ This is an in-process adapter contract, not a sandbox or authorization
 to run arbitrary code. Execution and cache publication follow in R6.3.3.
 The local GCC C++20 RMS suite passes 116 cases; platform CI is pending.
 
+R6.3.3 execution checkpoint: the trusted adapter receives owned, read-only
+input snapshots only after their ordered identities match the request.
+Adapter errors and invalid output prevent publication. Verified output
+uses the existing exclusive derived-cache publication path, including
+dependency revalidation. The caller serializes mutations and supplies
+trusted adapter code and protected roots; this is not a sandbox.
+Receipt publication remains a separate operation. Regression execution
+and platform CI are pending.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

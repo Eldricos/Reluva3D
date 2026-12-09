@@ -94,6 +94,17 @@ ContentReplaceResult publishDerivedCache(const ContentStack &stack, const Conten
                                          std::span<const uint8_t> bytes, uint64_t outputLimit,
                                          std::string_view expectedDigest, std::string &outKey);
 
+/** Execute a trusted in-process adapter using verified owned input snapshots.
+ * No filesystem paths are passed to the adapter. Caller serializes mutations;
+ * this is not a sandbox. Failure before publication preserves outKey.
+ */
+using ContentTransformAdapter =
+    std::function<Error(std::span<const ContentTransformInput>, ContentTransformOutput &)>;
+ContentReplaceResult executeContentTransform(const ContentStack &stack, const ContentTransformRequest &request,
+                                              const ContentWritablePaths &paths, bool temporaryVanilla,
+                                              const std::vector<ProtectedContentRoot> &sources,
+                                              const ContentTransformAdapter &adapter, std::string &outKey);
+
 /** Read a cache hit only with current dependencies and trusted output evidence.
  * The output digest must be retained independently of the untrusted cache file.
  * Input budget applies to each verification pass. Failure preserves out.

@@ -1322,6 +1322,63 @@ void testOverlayLifecycle(const std::filesystem::path &tmp) {
     CHECK(!readContentFile(mods / "first" / "asset", 3, bytes) && bytes == test::toBytes("mod"));
 }
 
+void testTransformExecution(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    std::filesystem::create_directories(base);
+    std::ofstream(base / "asset") << "abc";
+    ContentStack stack;
+    CHECK(!stack.add({"base", ContentKind::kBase, openBase(base), {}}));
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'), "v1",
+                                std::string(32, 'c'), false, paths));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    ContentTransformRequest request;
+    request.descriptor = {"target", "1", "1", "copy", "1", "output", "", {}};
+    request.inputs = {{"source", "asset", "base"}};
+    request.inputBudget = {2, 3};
+    request.outputLimit = 3;
+    request.expectedSize = 3;
+    request.expectedDigest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    CHECK(!stack.resolveCacheDependencies(request.inputs, request.inputBudget, request.descriptor.dependencies));
+    bool called = false;
+    const ContentTransformAdapter copy = [&](std::span<const ContentTransformInput> inputs,
+                                             ContentTransformOutput &output) {
+        called = true;
+        return output.append(inputs.front().bytes);
+    };
+    std::string key = "unchanged";
+    const auto run = [&](const ContentTransformAdapter &adapter) {
+        return executeContentTransform(stack, request, paths, false, sources, adapter, key);
+    };
+    auto invalid = request;
+    invalid.descriptor.dependencies.front().identity = std::string(64, 'a');
+    CHECK(executeContentTransform(stack, invalid, paths, false, sources, copy, key).error);
+    CHECK(!called && key == "unchanged");
+    CHECK(run([](auto, auto &) { return Error::fail("adapter failure"); }).error);
+    CHECK(key == "unchanged");
+    CHECK(run([](auto, auto &output) { return output.append(test::toBytes("bad")); }).error);
+    CHECK(key == "unchanged");
+    CHECK(run(copy).state == ContentReplaceState::kReplaced);
+    CHECK(called && key.size() == 64);
+    const auto published = key;
+    CHECK(run(copy).error);
+    CHECK(key == published);
+    std::vector<uint8_t> bytes;
+    CHECK(!readDerivedCache(stack, request.descriptor, request.inputs, request.inputBudget, paths, false, sources,
+                            request.outputLimit, request.expectedDigest, bytes));
+    CHECK(bytes == test::toBytes("abc"));
+    request.descriptor.options = "changed";
+    CHECK(run([&](auto inputs, auto &output) {
+        std::ofstream(base / "asset") << "xyz";
+        return output.append(inputs.front().bytes);
+    }).error);
+    CHECK(key == published);
+    CHECK(!readContentFile(base / "asset", 3, bytes) && bytes == test::toBytes("xyz"));
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -1413,6 +1470,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"virtual file rename", testVirtualRename},
                                             {"writable mapping transactions", testWritableMapping},
                                             {"overlay mutation lifecycle", testOverlayLifecycle},
+                                            {"verified transformation execution", testTransformExecution},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });
