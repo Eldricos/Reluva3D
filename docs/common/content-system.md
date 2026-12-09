@@ -2855,3 +2855,10 @@ Full game compatibility and patch dependencies remain to be checked.
 ## Used by
 
 Planned for all game engines. No engine adapter is enabled by Phase 1.
+
+R6.1 member identity checkpoint: `ContentStack::memberIntegrity` binds a
+purpose, indexed layer ID and kind, normalized member name and bounded
+resource bytes in a separate SHA-256 domain. Explicit layer selection can
+inspect hidden inputs without changing the visible winner. It is not an
+authorization grant or stable filesystem snapshot. Regression coverage is
+added; compilation and CI acceptance remain pending.
