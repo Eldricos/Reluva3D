@@ -1161,3 +1161,18 @@ C51.2e CI 48369150757 was still running during inspection.
 Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
 Formatting, comments, license, documentation and diff checks passed.
 Local static analysis and split-member checks remain unavailable.
+
+### Batch C51.2g: observation-gated special-key codec
+
+Add a read-only translation between corroborated native INI names,
+physical Space and arrow keys and exact shared tokens. Require all six
+observations, reject malformed or duplicate names, and retain the last
+accepted mapping on rejection. The console's single Ctrl index cannot
+represent two independent shared Ctrl bindings, so it remains evidence
+only. Chords and guessed native spellings are excluded. Synthetic tests
+exercise the five round trips and unchanged production letter policy.
+The codec is not connected to runtime routing or configuration writes.
+C51.2f CI 48370586302 passed; retail acceptance remains outstanding.
+Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
+Formatting, comments, license, documentation and diff checks passed.
+Local static analysis and split-member checks remain unavailable.

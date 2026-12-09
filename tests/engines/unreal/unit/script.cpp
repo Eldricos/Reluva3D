@@ -392,6 +392,35 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
     CHECK(observed.at(17) == "testcontrol");
     CHECK(observed.at(40) == "testdown");
     const auto complete = observed;
+    ObservedSpecialKeyCodec codec;
+    CHECK(codec.name(key::kSpace).empty());
+    CHECK(codec.physical("key:Space") == 0);
+    CHECK(codec.configure(complete));
+    for (const auto &[physical, token] : std::map<uint32_t, std::string>{{key::kSpace, "key:Space"},
+                                                                         {key::kLeft, "key:LeftArrow"},
+                                                                         {key::kUp, "key:UpArrow"},
+                                                                         {key::kRight, "key:RightArrow"},
+                                                                         {key::kDown, "key:DownArrow"}}) {
+        CHECK(!codec.name(physical).empty());
+        CHECK(codec.token(codec.name(physical)) == token);
+        CHECK(codec.physical(token) == physical);
+        CHECK(candidateTokenKey(token) == 0);
+    }
+    CHECK(codec.name(key::kSpace) == "testspace");
+    CHECK(codec.token("testcontrol").empty());
+    CHECK(codec.physical("key:LeftCtrl") == 0);
+    CHECK(codec.physical("key:RightCtrl") == 0);
+    CHECK(codec.physical("key:Ctrl+Space") == 0);
+    CHECK(codec.token("space").empty());
+    auto invalid = complete;
+    invalid.erase(40);
+    CHECK(!codec.configure(invalid));
+    invalid = complete;
+    invalid[40] = invalid[32];
+    CHECK(!codec.configure(invalid));
+    invalid[40] = "TestDown";
+    CHECK(!codec.configure(invalid));
+    CHECK(codec.name(key::kDown) == "testdown");
     names[18] = names[17];
     CHECK(!observedSpecialInputKeys(vm, &console, observed));
     CHECK(observed == complete);
