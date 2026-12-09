@@ -2724,6 +2724,29 @@ profile-bound, bounded and caller-serialized. This is not an
 authenticated journal or automatic crash recovery. R5.6 consolidated
 validation remains open.
 
+#### R5.6 consolidated acceptance evidence
+
+CI 3198 and RMS formatting 30 passed for mutation receipt implementation
+721b0b7. The unified lifecycle regression exercises mod winner mapping,
+bounded refusal, rename, generated creation, nested whiteouts, explicit
+checkpoint recovery in a new session, independent restoration, and
+disabled-mod remount with reader revocation and base fallback.
+
+| Batch | Shared implementation evidence | Acceptance status |
+| --- | --- | --- |
+| R5.1 | Explicit whole-resource budgets, zero and exact bounds | Ready for owner review |
+| R5.2 | Bounded persistent readers, random access and refusal paths | Ready for owner review |
+| R5.3 | Isolated categories, checked create/replace and protected roots | Ready for owner review |
+| R5.4 | Exact source provenance, merged reads and generation revocation | Ready for owner review |
+| R5.5 | Virtual mutations, mappings and versioned recovery receipts | CI 3198 passed |
+| R5.6 | Integrated lifecycle regression and focused suite | Pending normal CI and owner acceptance |
+
+The shared contract deliberately does not implement guest interception,
+engine adapters, directory rename, arbitrary concurrent writers, automatic
+crash recovery, or garbage collection of retained objects. Adapter-specific
+budgets and complete protected inventories remain integration obligations.
+Formal R5 closure requires successful consolidated CI and owner acceptance.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

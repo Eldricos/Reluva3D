@@ -1257,6 +1257,71 @@ void testWritableMapping(const std::filesystem::path &tmp) {
     CHECK(record.origin.empty() && record.originName.empty());
 }
 
+void testOverlayLifecycle(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto mods = tmp / "mods";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(mods / "first");
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(mods / "first" / "asset") << "mod";
+    std::vector<ModInfo> catalog;
+    CHECK(!discoverMods(mods, catalog));
+    ContentLaunchPlan plan;
+    CHECK(!resolveContent({{"folder.first"}, {}, {}}, {}, catalog, "1", "test", "game", plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    const ContentCopyScope scope{std::string(32, 'a'), std::string(32, 'b'), std::string(32, 'c')};
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame},
+                                                    {mods, ProtectedContentKind::kRegisteredMod}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, scope.targetId, scope.profileId, "v1", scope.sessionId, false, paths));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+    ContentCopyIndex copies;
+    CHECK(!copies.begin(stack, scope));
+    ContentWriteMapping mapping;
+    CHECK(copies.mapWrite(stack, scope, "asset", roots, "v1", false, sources, 2, mapping));
+    CHECK(!copies.mapWrite(stack, scope, "asset", roots, "v1", false, sources, 3, mapping));
+    mapping.bytes()[0] = 'M';
+    ContentCopyRecord record;
+    CHECK(copies.commitMapping(stack, scope, roots, "v1", false, sources, mapping, record).state ==
+          ContentCopyState::kPublished);
+    CHECK(record.origin == stack.source("asset"));
+    CHECK(copies.rename(stack, scope, "asset", "moved/asset", roots, "v1", false, sources, 3, record).state ==
+          ContentCopyState::kPublished);
+    CHECK(
+        copies.create(stack, scope, "moved/new", roots, "v1", false, sources, test::toBytes("new"), 3, record).state ==
+        ContentCopyState::kPublished);
+    CHECK(!copies.remove(stack, scope, "moved/new", false));
+    CHECK(!copies.remove(stack, scope, "moved", true));
+    std::string checkpoint;
+    CHECK(copies.checkpoint(stack, scope, roots, "v1", sources, 4096, checkpoint).state ==
+          ContentCreateState::kCreated);
+    auto session = scope;
+    session.sessionId = std::string(32, 'd');
+    CHECK(!copies.recover(stack, session, roots, "v1", sources, checkpoint, 4096));
+    CHECK(!copies.restore(stack, session, "moved", true));
+    std::vector<uint8_t> bytes;
+    CHECK(!copies.read(stack, session, "moved/asset", roots, "v1", false, sources, 3, bytes));
+    CHECK(bytes == test::toBytes("Mod"));
+    CHECK(copies.read(stack, session, "moved/new", roots, "v1", false, sources, 3, bytes));
+    CHECK(!copies.restore(stack, session, "moved/new", false));
+    CHECK(!copies.read(stack, session, "moved/new", roots, "v1", false, sources, 3, bytes));
+    CHECK(bytes == test::toBytes("new"));
+    std::unique_ptr<ContentReader> reader;
+    CHECK(!copies.openReader(stack, session, "moved/asset", roots, "v1", false, sources, {3, 3}, reader));
+    CHECK(!resolveContent({}, {}, catalog, "1", "test", "game", plan));
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    CHECK(reader->read(1, bytes));
+    CHECK(copies.recover(stack, session, roots, "v1", sources, checkpoint, 4096));
+    CHECK(!copies.begin(stack, session));
+    CHECK(copies.read(stack, session, "moved/asset", roots, "v1", false, sources, 3, bytes));
+    CHECK(!copies.read(stack, session, "asset", roots, "v1", false, sources, 4, bytes));
+    CHECK(bytes == test::toBytes("base"));
+    CHECK(!readContentFile(mods / "first" / "asset", 3, bytes) && bytes == test::toBytes("mod"));
+}
+
 void testPaths(const std::filesystem::path &tmp) {
     ContentPaths first;
     ContentPaths second;
@@ -1347,6 +1412,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"virtual file and subtree deletion", testVirtualDeletion},
                                             {"virtual file rename", testVirtualRename},
                                             {"writable mapping transactions", testWritableMapping},
+                                            {"overlay mutation lifecycle", testOverlayLifecycle},
                                             {"isolated path identities", testPaths},
                                             {"writable directory preparation", testPreparation},
                                         });

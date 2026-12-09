@@ -5,7 +5,7 @@ name: RMS formatting
 
 on:
   workflow_dispatch:
-  # R5.5.5 formatting refresh: persistent mutation receipts.
+  # R5.6 formatting refresh: consolidated lifecycle verification.
   # Bootstrap the workflow on the development branch without requiring
   # the workflow to be present on the repository's default branch.
   push:
