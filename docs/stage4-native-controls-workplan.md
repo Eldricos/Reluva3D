@@ -929,3 +929,37 @@ Linux reluva-tests rebuilt; all 117 non-gamedata tests passed. The 89
 gamedata tests were not run because their tool and retail data were not
 available in this build. Formatting, comments, headers and docs checks
 passed; full CI pending. Retail alias coverage remains unverified.
+
+### Batch C49: guard against irreversible loss of command templates
+
+Reject clearing the final observed physical binding at the experimental
+adapter boundary. The current transient template cache cannot restore an
+action after reopening the VM, so allowing this write would misrepresent
+restart-safe editing. No-op requests and nonempty replacements remain
+supported. Keep the lower-level staging primitive unchanged for future
+transactional durable provenance. Fixtures verify rejection before a
+transaction starts, unchanged state on reopening and successful reassignment
+with the exact expression retained across another restart. Full unbinding
+requires durable, verified command provenance and remains open.
+Linux reluva-tests rebuilt; 117 of 117 non-gamedata tests passed.
+Full formatting, changed comments, license and documentation checks passed.
+C48 CI 48204029784 remains in progress; this batch is held locally until
+the previous checkpoint is verified.
+Additional fixtures confirm a pre-existing unbound action permits no-op
+requests without starting a transaction and rejects reassignment without
+an observed expression. Rebuild, all 117 non-gamedata tests and formatting
+passed again.
+
+### Batch C50: local durable template inventory foundation
+
+Reserve a Reluva-owned INI section, Reluva.InputTemplates, in the local
+User.ini so future template updates can share the native write transaction
+and its byte-exact rollback. Read stored expressions separately from
+Engine.Input, normalize keys, reject duplicate keys and sections, and
+reuse stale-file detection. An absent section yields an empty inventory.
+This reader does not establish expression provenance or authorize writes;
+C49's final-unbind guard remains active. Atomic metadata writes, validation
+against observed expressions, and restart re-enrollment remain open.
+Linux reluva-tests rebuilt, all 117 non-gamedata tests passed, and
+formatting, comments, headers, docs and diff checks passed. Retail data
+and Windows verification are outstanding.

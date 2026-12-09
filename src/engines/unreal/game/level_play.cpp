@@ -397,6 +397,12 @@ bool CandidateBindingPreflight::stage(const std::map<std::string, std::vector<st
         !candidateBindingSnapshot(classifyInputInventory(current, _aliases), _actions, _complete, snapshot) ||
         snapshot != expected || !stageCandidateReplacements(current, _aliases, changes, staged, _templates))
         return false;
+    // Clearing the last key would discard the only restart-visible command template.
+    for (const auto &[action, tokens] : changes) {
+        const auto previous = snapshot.find(action);
+        if (tokens.empty() && previous != snapshot.end() && !previous->second.empty())
+            return false;
+    }
     for (const auto &[key, value] : staged) {
         if (!current.at(key).local)
             return false;

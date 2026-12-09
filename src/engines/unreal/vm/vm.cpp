@@ -608,7 +608,12 @@ bool Vm::localInputSettings(std::map<std::string, std::string> &out) {
     return inputSettingsAt(configFile("User"), out);
 }
 
-bool Vm::inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out) {
+bool Vm::localInputTemplates(std::map<std::string, std::string> &out) {
+    return inputSettingsAt(configFile("User"), out, "reluva.inputtemplates");
+}
+
+bool Vm::inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out,
+                         const std::string &section) {
     if (file.empty())
         return false;
     const auto current = observeIni(file);
@@ -632,7 +637,7 @@ bool Vm::inputSettingsAt(const std::filesystem::path &file, std::map<std::string
         while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
             line.pop_back();
         if (line.size() >= 2 && line.front() == '[' && line.back() == ']') {
-            input = lower(line.substr(1, line.size() - 2)) == "engine.input";
+            input = lower(line.substr(1, line.size() - 2)) == section;
             if (input && seen)
                 return false;
             seen = seen || input;

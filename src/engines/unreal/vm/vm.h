@@ -692,6 +692,10 @@ public:
      * Returns false for stale, unreadable or ambiguous storage; output is unchanged on failure.
      */
     bool localInputSettings(std::map<std::string, std::string> &out);
+    /** Read Reluva-owned command template metadata from the same local file as native bindings.
+     * This reports stored expressions only, not verified action classifications.
+     */
+    bool localInputTemplates(std::map<std::string, std::string> &out);
     /** Effective input entries with their winning source; live values have no file path. */
     struct InputEntry {
         std::string value;
@@ -848,7 +852,8 @@ private:
     /** Replace exact bytes only while the expected file observation still matches. */
     bool replaceIniBytes(const std::filesystem::path &file, const IniObservation &expected, const std::string &bytes);
     static IniObservation observeIni(const std::filesystem::path &file);
-    bool inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out);
+    bool inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out,
+                         const std::string &section = "engine.input");
     std::map<std::string, std::filesystem::path> _savedInputSources;
     IniFile _configSet; // settings changed while running (setConfig)
     std::filesystem::path _configFolder;
