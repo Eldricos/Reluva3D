@@ -1145,3 +1145,19 @@ press/release behavior still needs acceptance.
 Linux reluva-tests rebuilt and all 117 non-gamedata tests passed.
 Formatting, comments, license, documentation and diff checks passed.
 Local clang-tidy and split-member checks were unavailable; CI pending.
+
+### Batch C51.2f: console precedence and shared event sequences
+
+Route console key presses before offering them to the shared gameplay
+resolver, and exclude consumed presses and auto-repeat from its key
+state. Keep release observation independent of console consumption.
+Retain menu arrow and Enter consumption even when the HUD returns false.
+Synthetic event sequences exercise Space taps and pulses, overlapping
+Ctrl alternatives, consumed arrow presses, explicit shared overrides,
+suspension, repeat rejection and rearming after physical release.
+These fixtures test the shared resolver and console ownership, not the
+retail HUD. No key allowlist expansion or production sync activation.
+C51.2e CI 48369150757 was still running during inspection.
+Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
+Formatting, comments, license, documentation and diff checks passed.
+Local static analysis and split-member checks remain unavailable.

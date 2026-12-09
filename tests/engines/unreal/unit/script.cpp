@@ -297,6 +297,58 @@ void testConsoleKeyOwners() {
     owners.clear(dispatch);
 }
 
+void testSpecialGameplayEvents() {
+    GameplayInput input;
+    input.configure(LevelView::inputActions(), {{"binding.gameplay.jump", "key:Space"},
+                                                {"binding.gameplay.fire", "key:LeftCtrl;key:RightCtrl"},
+                                                {"binding.gameplay.turn_left", "key:LeftArrow"}});
+    input.rearm();
+    std::vector<std::string> commands;
+    auto capture = [&] { input.capture([&](const std::string &id) { commands.push_back(id); }); };
+    auto event = [&](uint32_t key, bool down, bool consumed = false, bool repeat = false) {
+        Event ev{};
+        ev.type = down ? EventType::kKeyDown : EventType::kKeyUp;
+        ev.key = key;
+        ev.repeat = repeat;
+        input.event(ev, consumed);
+        capture();
+    };
+    CHECK(input.reservesKey(key::kSpace));
+    event(key::kSpace, true, true);
+    event(key::kSpace, true, false, true);
+    CHECK(commands.empty());
+    CHECK(!input.digital("jump", true));
+    event(key::kSpace, false);
+    event(key::kSpace, true);
+    event(key::kSpace, false);
+    CHECK(commands == std::vector<std::string>{"jump"});
+    CHECK(input.digital("jump", false));
+    input.beginFrame();
+    CHECK(!input.digital("jump", false));
+    event(key::kLCtrl, true);
+    event(key::kRCtrl, true);
+    CHECK(commands.size() == 2);
+    event(key::kLCtrl, false);
+    CHECK(input.digital("fire", false));
+    input.beginFrame();
+    event(key::kRCtrl, false);
+    CHECK(!input.digital("fire", false));
+    event(key::kLeft, true, true);
+    CHECK(input.amount("turn_left", true) == 0);
+    event(key::kLeft, false);
+    event(key::kLeft, true);
+    CHECK(input.amount("turn_left", false) == 1);
+    input.suspend();
+    input.rearm();
+    CHECK(input.amount("turn_left", false) == 0);
+    event(key::kLeft, true, false, true);
+    event(key::kLeft, false);
+    input.rearm();
+    CHECK(input.amount("turn_left", false) == 0);
+    event(key::kLeft, true);
+    CHECK(input.amount("turn_left", false) == 1);
+}
+
 void testConsoleKeyNames(const std::filesystem::path &tmp) {
     PackageSet packages;
     Vm vm(packages);
@@ -369,6 +421,7 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
 void testSettings(const std::filesystem::path &tmp) {
     testHeldKeys();
     testConsoleKeyOwners();
+    testSpecialGameplayEvents();
     testConsoleKeyNames(tmp);
     for (uint32_t key = 'a'; key <= 'z'; ++key)
         CHECK(nativeMovementKey(key) == (key != 'v' && key != 'f' && key != 'e' && key != 'c' && key != 'q'));

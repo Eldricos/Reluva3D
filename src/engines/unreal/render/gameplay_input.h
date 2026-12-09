@@ -43,7 +43,10 @@ public:
         _pulses.clear();
         _armed = false;
     }
-    void event(const Event &ev) {
+    /** Console-owned presses and repeats must not seed a gameplay binding. */
+    void event(const Event &ev, bool consoleConsumed = false) {
+        if (ev.type == EventType::kKeyDown && (consoleConsumed || ev.repeat))
+            return;
         _resolver.event(ev);
         if (ev.type == EventType::kFocusLost || ev.type == EventType::kJoyRemoved)
             suspend();

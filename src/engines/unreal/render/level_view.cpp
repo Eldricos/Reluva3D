@@ -1260,11 +1260,8 @@ void LevelView::handleEvent(const Event &ev) {
     }
     // Observe physical input even outside gameplay, but never dispatch
     // mapped actions in menus, during cutscenes or in the free camera.
-    if (_inputConfigured) {
-        if (!gameplayInputActive() && _inputActive)
-            releaseGameplayInput(true);
-        _gameInput.event(ev);
-    }
+    if (_inputConfigured && !gameplayInputActive() && _inputActive)
+        releaseGameplayInput(true);
     // Playing with the game's view, each key goes to the game's console
     // first, as the engine hands them on: while its menus show, it takes
     // the arrows and Enter, and the page leaves them be.
@@ -1276,7 +1273,11 @@ void LevelView::handleEvent(const Event &ev) {
             else if (!_freeCam && ev.key != 'v') {
                 // The HUD can return false after acting on a menu arrow or Enter.
                 const bool menuKey = _play->menuShowing() && (k == 13 || (k >= 37 && k <= 40));
-                if (_consoleKeys.press(ev.key, k, dispatch) || menuKey) {
+                if (_consoleKeys.press(ev.key, k,
+                                       [&](int code, bool down) { return dispatch(code, down) || menuKey; }) ||
+                    menuKey) {
+                    if (_inputConfigured)
+                        _gameInput.event(ev, true);
                     if (_inputConfigured && !gameplayInputActive())
                         releaseGameplayInput(true);
                     else
@@ -1285,6 +1286,8 @@ void LevelView::handleEvent(const Event &ev) {
                 }
             }
         }
+    if (_inputConfigured)
+        _gameInput.event(ev);
     if (gameplayInputActive()) {
         _inputActive = true;
         auto press = [&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); };
