@@ -1192,3 +1192,20 @@ The production allowlist and synchronization remain unchanged.
 Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
 Formatting, comments, license, documentation and diff checks passed.
 Local static analysis and split-member checks remain unavailable.
+
+### Batch C51.2i: reversible special-key dry-run move
+
+Stage a single recognized exact expression from one observed special key
+to another explicitly empty special key. Require fresh matching console
+names and complete effective inventory, two local entries sharing a
+source, and no pending transaction. Reject occupied destinations, opaque
+expressions, unsupported tokens and ambiguous Ctrl. Preserve output on
+rejection. Return forward and inverse value maps without writing files.
+Synthetic local fixtures verify the plan and unchanged file bytes when
+the existing VM letter-only transaction boundary refuses the plan.
+This is value-level reversal only; actual special-key transaction rollback
+and runtime routing remain outstanding. C51.2h CI 48413109240 passed.
+Production synchronization remains disabled.
+Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
+Formatting, comments, license, documentation and diff checks passed.
+Local static analysis and split-member checks remain unavailable.

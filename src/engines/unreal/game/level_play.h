@@ -85,6 +85,17 @@ struct ObservedSpecialInventory {
 bool classifyObservedSpecialInventory(Vm &vm, const VmClass *console, const std::map<std::string, std::string> &aliases,
                                       ObservedSpecialInventory &out);
 
+/** Reversible dry-run changes, not authorization to write native settings. */
+struct ObservedSpecialMove {
+    std::map<std::string, std::string> changes;
+    std::map<std::string, std::string> restore;
+};
+
+/** Stage one exact local expression onto an observed, explicitly empty special key. */
+bool stageObservedSpecialMove(Vm &vm, const VmClass *console, const std::map<int, std::string> &expectedNames,
+                              const std::map<std::string, Vm::InputEntry> &expected, std::string_view source,
+                              std::string_view destination, ObservedSpecialMove &out);
+
 /** Convert a candidate inventory only when the caller has verified complete key coverage.
  * Opaque entries, invalid alternatives or unknown actions reject the entire snapshot.
  */

@@ -467,6 +467,44 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
     CHECK(persistedDiagnostic.empty.count("key:Space") == 1);
     CHECK(persistedDiagnostic.actions.empty());
     CHECK(!persisted.inputTransactionPending());
+    const auto moveFolder = tmp / "special-key-move";
+    std::filesystem::create_directories(moveFolder);
+    const auto moveFile = moveFolder / "User.ini";
+    const std::string moveBefore = "[Engine.Input]\nTestControl=opaque\nTestSpace=\n"
+                                   "TestLeft=Axis aBaseX Speed=-150\nTestUp=opaque\n"
+                                   "TestRight=\nTestDown=\n";
+    std::ofstream(moveFile, std::ios::binary) << moveBefore;
+    Vm moveVm(packages);
+    moveVm.setConfigFolder(moveFolder);
+    for (auto &name : names)
+        name = moveVm.name(persisted.nameText(name));
+    console.functions.clear();
+    console.functions.emplace(moveVm.name("KeyEvent"), &event);
+    std::map<std::string, Vm::InputEntry> moveEntries;
+    CHECK(moveVm.effectiveInputSettings(moveEntries));
+    ObservedSpecialMove plan;
+    CHECK(stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:LeftArrow", "key:RightArrow", plan));
+    CHECK(plan.changes.at("testleft").empty());
+    CHECK(plan.changes.at("testright") == "Axis aBaseX Speed=-150");
+    CHECK(plan.restore.at("testleft") == plan.changes.at("testright"));
+    CHECK(plan.restore.at("testright").empty());
+    const auto accepted = plan.changes;
+    CHECK(!stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:LeftArrow", "key:UpArrow", plan));
+    CHECK(!stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:LeftCtrl", "key:Space", plan));
+    CHECK(!stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:UpArrow", "key:Space", plan));
+    CHECK(plan.changes == accepted);
+    CHECK(!moveVm.beginInputTransaction(moveEntries, plan.changes));
+    CHECK(!moveVm.inputTransactionPending());
+    std::ifstream unmoved(moveFile, std::ios::binary);
+    CHECK(std::string((std::istreambuf_iterator<char>(unmoved)), std::istreambuf_iterator<char>()) == moveBefore);
+    unmoved.close();
+    std::ofstream(moveFile, std::ios::app) << "TestDown=duplicate\n";
+    CHECK(!stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:LeftArrow", "key:RightArrow", plan));
+    CHECK(plan.changes == accepted);
+    for (auto &name : names)
+        name = persisted.name(moveVm.nameText(name));
+    console.functions.clear();
+    console.functions.emplace(persisted.name("KeyEvent"), &event);
     std::ofstream(file, std::ios::app) << "TestDown=duplicate\n";
     CHECK(!observedSpecialInputKeys(persisted, &console, observed));
     CHECK(observed == complete);

@@ -366,6 +366,35 @@ bool classifyObservedSpecialInventory(Vm &vm, const VmClass *console, const std:
     return true;
 }
 
+bool stageObservedSpecialMove(Vm &vm, const VmClass *console, const std::map<int, std::string> &expectedNames,
+                              const std::map<std::string, Vm::InputEntry> &expected, std::string_view source,
+                              std::string_view destination, ObservedSpecialMove &out) {
+    std::map<int, std::string> names;
+    std::map<std::string, Vm::InputEntry> entries;
+    ObservedSpecialKeyCodec codec;
+    if (vm.inputTransactionPending() || !observedSpecialInputKeys(vm, console, names) || names != expectedNames ||
+        !codec.configure(names) || !vm.effectiveInputSettings(entries) || entries != expected)
+        return false;
+    const auto from = codec.name(codec.physical(source));
+    const auto to = codec.name(codec.physical(destination));
+    if (from.empty() || to.empty() || from == to)
+        return false;
+    const auto original = entries.find(from);
+    const auto target = entries.find(to);
+    if (original == entries.end() || target == entries.end() || !original->second.local || !target->second.local ||
+        original->second.source.empty() || original->second.source != target->second.source ||
+        !target->second.value.empty())
+        return false;
+    const auto &expression = original->second.value;
+    if (movementInputAction(expression, {}).empty() && buttonInputAction(expression, {}).empty())
+        return false;
+    ObservedSpecialMove plan;
+    plan.changes = {{from, ""}, {to, expression}};
+    plan.restore = {{from, expression}, {to, ""}};
+    out = std::move(plan);
+    return true;
+}
+
 bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const std::set<std::string> &actions,
                               bool complete, std::map<std::string, std::vector<std::string>> &out) {
     if (!complete || !inventory.opaque.empty())
