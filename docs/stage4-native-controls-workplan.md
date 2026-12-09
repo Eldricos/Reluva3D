@@ -1073,3 +1073,21 @@ existing warning in common/system.h); the run-clang-tidy wrapper was
 unavailable. The intermediate CI runs after 98b080a were cancelled and
 48223307317 was queued at the start of this batch. Windows and retail
 validation remain outstanding. Production synchronization stays disabled.
+
+C51.2a CI 48224264264 passed all 19 applicable jobs, including Windows,
+Linux and standalone Unreal; macOS and commit checks were skipped.
+
+### Batch C51.2b: observed console key names
+
+The existing KEYNAME console command resolves the first KeyEvent parameter's
+enum from Engine.Console, stripping the optional IK_ prefix. Extract that
+lookup so candidate coverage can use the same observed names rather than
+guessing INI spelling. Synthetic metadata exercises indices 17, 32 and
+37–40, prefix handling, absent metadata and invalid indices. The fixture
+names are deliberately invented and are not retail evidence. No codec,
+storage allowlist or runtime routing expansion is enabled. The next step
+is to compare observed names and effective INI entries, and separately
+verify menu precedence and shared Ctrl ownership.
+Linux reluva-tests rebuilt and all 117 non-gamedata tests passed.
+Formatting, comments, license, documentation and diff checks passed;
+full static analysis and Windows CI remain pending.

@@ -1648,6 +1648,8 @@ void registerDialogNatives(Vm &vm);
 void registerDocumentNatives(Vm &vm);
 /** The HUD's canvas (vm_canvas.cpp). */
 void registerCanvasNatives(Vm &vm);
+/** Resolve a console key's observed enum name, without guessing INI spellings. */
+std::string consoleInputKeyName(Vm &vm, const VmClass *console, int key);
 /** The console's commands, keys and travel (vm_console.cpp). */
 void registerConsoleNatives(Vm &vm);
 /** The HUD's saved games list (vm_save.cpp). */

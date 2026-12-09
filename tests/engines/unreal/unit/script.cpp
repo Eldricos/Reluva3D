@@ -262,8 +262,40 @@ void testHeldKeys() {
     CHECK(!owners.update(2, false));
 }
 
+void testConsoleKeyNames() {
+    PackageSet packages;
+    Vm vm(packages);
+    VmClass console;
+    VmFunction event;
+    VmProperty param;
+    CHECK(consoleInputKeyName(vm, nullptr, 32).empty());
+    CHECK(consoleInputKeyName(vm, &console, 32).empty());
+    console.functions.emplace(vm.name("KeyEvent"), &event);
+    CHECK(consoleInputKeyName(vm, &console, 32).empty());
+    event.params.push_back(&param);
+    CHECK(consoleInputKeyName(vm, &console, 32).empty());
+    std::vector<NameId> names(41, vm.name("None"));
+    names[17] = vm.name("IK_TestControl");
+    names[32] = vm.name("IK_TestSpace");
+    names[37] = vm.name("ik_TestLeft");
+    names[38] = vm.name("TestUp");
+    names[39] = vm.name("IK_TestRight");
+    names[40] = vm.name("IK_TestDown");
+    param.enumNames = &names;
+    CHECK(consoleInputKeyName(vm, &console, 17) == "TestControl");
+    CHECK(consoleInputKeyName(vm, &console, 32) == "TestSpace");
+    CHECK(consoleInputKeyName(vm, &console, 37) == "TestLeft");
+    CHECK(consoleInputKeyName(vm, &console, 38) == "TestUp");
+    CHECK(consoleInputKeyName(vm, &console, 39) == "TestRight");
+    CHECK(consoleInputKeyName(vm, &console, 40) == "TestDown");
+    CHECK(consoleInputKeyName(vm, &console, 0).empty());
+    CHECK(consoleInputKeyName(vm, &console, -1).empty());
+    CHECK(consoleInputKeyName(vm, &console, 41).empty());
+}
+
 void testSettings(const std::filesystem::path &tmp) {
     testHeldKeys();
+    testConsoleKeyNames();
     for (uint32_t key = 'a'; key <= 'z'; ++key)
         CHECK(nativeMovementKey(key) == (key != 'v' && key != 'f' && key != 'e' && key != 'c' && key != 'q'));
     CHECK(!nativeMovementKey('0'));
