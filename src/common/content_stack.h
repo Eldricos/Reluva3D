@@ -73,6 +73,13 @@ struct ContentCacheDependency {
     std::string identity;
 };
 
+/** A required visible input and its expected active origin. */
+struct ContentCacheInput {
+    std::string role;
+    std::string name;
+    std::string origin;
+};
+
 /** Exact transformation configuration. Options are canonical caller-supplied bytes. */
 struct ContentCacheDescriptor {
     std::string target;
@@ -140,8 +147,17 @@ public:
     Error memberIntegrity(std::string_view layerId, std::string_view name, std::string_view context,
                           ContentReadBudget budget, std::string &out) const;
 
+    /** Resolve ordered visible inputs with one cumulative byte budget.
+     * Every input must name its expected winning origin. Failure preserves out.
+     * Caller serializes stack and filesystem changes; evidence is not a read grant.
+     */
+    Error resolveCacheDependencies(const std::vector<ContentCacheInput> &inputs, ContentReadBudget budget,
+                                   std::vector<ContentCacheDependency> &out) const;
+
 private:
     friend class ContentCopyIndex;
+    Error memberIntegrityBounded(std::string_view layerId, std::string_view name, std::string_view context,
+                                 ContentReadBudget &budget, std::string &out) const;
     struct IndexedLayer {
         ContentLayer content;
         std::map<std::string, std::string> names;
