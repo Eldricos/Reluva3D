@@ -402,9 +402,8 @@ Error ContentStack::memberIntegrity(std::string_view layerId, std::string_view n
     return memberIntegrityBounded(layerId, name, context, budget, out);
 }
 
-Error ContentStack::memberIntegrityBounded(std::string_view layerId, std::string_view name,
-                                           std::string_view context, ContentReadBudget &budget,
-                                           std::string &out) const {
+Error ContentStack::memberIntegrityBounded(std::string_view layerId, std::string_view name, std::string_view context,
+                                           ContentReadBudget &budget, std::string &out) const {
     if (!validContentName(name) || context.empty())
         return Error::fail("Invalid member integrity request");
     const auto key = normalizeArchiveName(name);
@@ -432,8 +431,7 @@ Error ContentStack::memberIntegrityBounded(std::string_view layerId, std::string
     return Error::success();
 }
 
-Error ContentStack::resolveCacheDependencies(const std::vector<ContentCacheInput> &inputs,
-                                             ContentReadBudget budget,
+Error ContentStack::resolveCacheDependencies(const std::vector<ContentCacheInput> &inputs, ContentReadBudget budget,
                                              std::vector<ContentCacheDependency> &out) const {
     if (inputs.empty())
         return Error::fail("No content cache inputs");
@@ -444,8 +442,8 @@ Error ContentStack::resolveCacheDependencies(const std::vector<ContentCacheInput
             source(input.name) != input.origin)
             return Error::fail("Cache input has no authorized visible origin");
         ContentCacheDependency dependency{input.role, {}};
-        if (Error e = memberIntegrityBounded(input.origin, input.name, "derived-cache-input-1", budget,
-                                             dependency.identity))
+        if (Error e =
+                memberIntegrityBounded(input.origin, input.name, "derived-cache-input-1", budget, dependency.identity))
             return e;
         next.push_back(std::move(dependency));
     }

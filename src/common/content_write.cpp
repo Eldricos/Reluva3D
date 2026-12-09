@@ -454,7 +454,8 @@ ContentReplaceResult publishNewContentFile(const ContentWritablePaths &paths, bo
     const auto stage = file.parent_path() / (".rms-stage-" + id);
     const auto relative = stage.lexically_relative(writableRoot(paths, purpose)).generic_u8string();
     const std::string stageName(relative.begin(), relative.end());
-    const auto created = createContentFileImpl(paths, temporaryVanilla, purpose, stageName, sources, bytes, limit, true);
+    const auto created =
+        createContentFileImpl(paths, temporaryVanilla, purpose, stageName, sources, bytes, limit, true);
     if (created.state == ContentCreateState::kRefused)
         return refuse(created.error);
     const auto staged = [&stage](Error error) {
@@ -519,8 +520,8 @@ ContentReplaceResult publishDerivedCache(const ContentStack &stack, const Conten
     };
     if (changed())
         return refuse(Error::fail("Derived cache dependencies changed"));
-    const auto result = publishNewContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache,
-                                              "derived-" + key, sources, bytes, outputLimit, changed);
+    const auto result = publishNewContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache, "derived-" + key,
+                                              sources, bytes, outputLimit, changed);
     if (result.state == ContentReplaceState::kReplaced)
         outKey = key;
     return result;
@@ -551,8 +552,8 @@ Error readDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &
     if (Error e = verifyDependencies())
         return e;
     std::vector<uint8_t> bytes;
-    if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache,
-                                          "derived-" + key, sources, outputLimit, bytes))
+    if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache, "derived-" + key,
+                                          sources, outputLimit, bytes))
         return e;
     Sha256 hash;
     if (!bytes.empty())
@@ -626,8 +627,8 @@ ContentReplaceResult publishCacheReceipt(const ContentStack &stack, const Conten
     };
     if (invalid())
         return refuse(Error::fail("Cannot verify cache artifact for receipt"));
-    return publishNewContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache, "receipt-" + key,
-                                 sources, receipt, kCacheReceiptSize, invalid);
+    return publishNewContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache, "receipt-" + key, sources,
+                                 receipt, kCacheReceiptSize, invalid);
 }
 
 Error readReceiptedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
@@ -644,14 +645,14 @@ Error readReceiptedCache(const ContentStack &stack, const ContentCacheDescriptor
     if (sources.empty() || key != trusted.key || trusted.size > outputLimit)
         return Error::fail("Cache receipt scope or size mismatch");
     std::vector<uint8_t> stored;
-    if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache,
-                                          "receipt-" + key, sources, kCacheReceiptSize, stored))
+    if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache, "receipt-" + key,
+                                          sources, kCacheReceiptSize, stored))
         return e;
     if (stored != expected)
         return Error::fail("Cache receipt differs from trusted evidence");
     std::vector<uint8_t> bytes;
-    if (Error e = readDerivedCache(stack, descriptor, inputs, inputBudget, paths, temporaryVanilla,
-                                   sources, trusted.size, trusted.digest, bytes))
+    if (Error e = readDerivedCache(stack, descriptor, inputs, inputBudget, paths, temporaryVanilla, sources,
+                                   trusted.size, trusted.digest, bytes))
         return e;
     if (bytes.size() != trusted.size)
         return Error::fail("Cache receipt output size mismatch");

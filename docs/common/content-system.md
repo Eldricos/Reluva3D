@@ -2857,6 +2857,13 @@ read budget, using the same identity framing as the cache resolver.
 No executable authorization or sandbox is implied. Callers serialize
 source mutations. Regression execution and CI acceptance are pending.
 
+CI run 48223357786 failed the shared cache lifecycle fixture because
+its target and session IDs were not canonical local IDs. The fixture
+now uses valid IDs without weakening path validation. All 115 local
+RMS cases pass, including the cache and snapshot regressions; formatting
+and documentation checks are corrected. Platform CI and formal R6
+acceptance remain pending.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide
@@ -2929,4 +2936,3 @@ Full game compatibility and patch dependencies remain to be checked.
 ## Used by
 
 Planned for all game engines. No engine adapter is enabled by Phase 1.
-

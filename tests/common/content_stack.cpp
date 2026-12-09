@@ -66,7 +66,7 @@ void testCachePublication(const std::filesystem::path &dir) {
     const ContentStorageRoots roots{data, data, data, data};
     const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame}};
     ContentWritablePaths paths;
-    CHECK(!contentWritablePaths(roots, "target", "", "compat", "session", false, paths));
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), "", "compat", std::string(32, 'b'), false, paths));
     CHECK(!prepareContentWritablePaths(paths, false, sources));
     const std::vector<uint8_t> bytes{'a', 'b', 'c'};
     const std::string digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
@@ -94,20 +94,22 @@ void testCachePublication(const std::filesystem::path &dir) {
     };
     CHECK(readReceipt(receipt));
     CHECK(verified == std::vector<uint8_t>{42});
-    CHECK(publishCacheReceipt(stack, descriptor, inputs, {3, 3}, paths, false, sources, 3,
-                              receipt).state == ContentReplaceState::kReplaced);
+    CHECK(publishCacheReceipt(stack, descriptor, inputs, {3, 3}, paths, false, sources, 3, receipt).state ==
+          ContentReplaceState::kReplaced);
     CHECK(!readReceipt(receipt));
     CHECK(verified == bytes);
     auto wrongReceipt = receipt;
     wrongReceipt.digest = std::string(64, '0');
     CHECK(readReceipt(wrongReceipt));
     CHECK(verified == bytes);
-    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "receipt-" + key,
-                             sources, encoded, malformed, malformed.size()).state == ContentReplaceState::kReplaced);
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "receipt-" + key, sources, encoded, malformed,
+                             malformed.size())
+              .state == ContentReplaceState::kReplaced);
     CHECK(readReceipt(receipt));
     CHECK(verified == bytes);
-    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "receipt-" + key,
-                             sources, malformed, encoded, malformed.size()).state == ContentReplaceState::kReplaced);
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "receipt-" + key, sources, malformed, encoded,
+                             malformed.size())
+              .state == ContentReplaceState::kReplaced);
     CHECK(!readReceipt(receipt));
     // A fresh stack must independently resolve the same persistent evidence.
     ContentStack reopened;
@@ -154,28 +156,29 @@ void testCachePublication(const std::filesystem::path &dir) {
     CHECK(read(disabled, 3, digest));
     CHECK(actual == bytes);
     const std::vector<uint8_t> tampered{'x', 'y', 'z'};
-    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "derived-" + key,
-                             sources, bytes, tampered, 3).state == ContentReplaceState::kReplaced);
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "derived-" + key, sources, bytes, tampered, 3)
+              .state == ContentReplaceState::kReplaced);
     CHECK(read(stack, 3, digest));
     CHECK(actual == bytes);
-    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "derived-" + key,
-                             sources, tampered, bytes, 3).state == ContentReplaceState::kReplaced);
+    CHECK(replaceContentFile(paths, false, ContentStoragePurpose::kCache, "derived-" + key, sources, tampered, bytes, 3)
+              .state == ContentReplaceState::kReplaced);
     CHECK(!read(stack, 3, digest));
     std::ofstream(base / "asset", std::ios::binary) << "xyz";
     CHECK(read(stack, 3, digest));
     CHECK(actual == bytes);
     CHECK(publish(digest).state == ContentReplaceState::kRefused);
     CHECK(key == published);
-    const auto interrupted = publishNewContentFile(paths, false, ContentStoragePurpose::kCache, "interrupted",
-                                                   sources, bytes, 3, [] { return true; });
+    const auto interrupted = publishNewContentFile(paths, false, ContentStoragePurpose::kCache, "interrupted", sources,
+                                                   bytes, 3, [] { return true; });
     CHECK(interrupted.state == ContentReplaceState::kStaged);
     CHECK(readWritableContentFile(paths, false, ContentStoragePurpose::kCache, "interrupted", sources, 3, actual));
     CHECK(actual == bytes);
 }
 
 void testCacheKey() {
-    ContentCacheDescriptor descriptor{"target", "release", "adapter", "convert", "1", "image", "",
-                                      {{"source", std::string(64, 'a')}, {"palette", std::string(64, 'b')}}};
+    ContentCacheDescriptor descriptor{
+        "target", "release", "adapter", "convert",
+        "1",      "image",   "",        {{"source", std::string(64, 'a')}, {"palette", std::string(64, 'b')}}};
     std::string original;
     CHECK(!contentCacheKey(descriptor, original));
     CHECK(original.size() == 64);
@@ -290,8 +293,7 @@ void testIntegrityLayers(const std::filesystem::path &dir) {
                           std::unordered_set<std::string> deletions = {}) {
         auto archive = std::make_unique<DirectoryArchive>();
         CHECK(!archive->open(path));
-        CHECK(!stack.add({std::move(id), ContentKind::kCommunityOverlay, std::move(archive),
-                          std::move(deletions)}));
+        CHECK(!stack.add({std::move(id), ContentKind::kCommunityOverlay, std::move(archive), std::move(deletions)}));
     };
     ContentStack vanilla;
     mount(vanilla, base, "base");
@@ -588,9 +590,9 @@ static const reluva::test::Suite
            {
                {"verified cache publication", testCachePublication},
                {"dependency cache keys", [](const std::filesystem::path &) { testCacheKey(); }},
-                {"SHA-256 padding boundaries", [](const std::filesystem::path &) { testShaBoundaries(); }},
-                {"SHA-256 bounded integrity", testIntegrity},
-                {"SHA-256 ordered layer integrity", testIntegrityLayers},
+               {"SHA-256 padding boundaries", [](const std::filesystem::path &) { testShaBoundaries(); }},
+               {"SHA-256 bounded integrity", testIntegrity},
+               {"SHA-256 ordered layer integrity", testIntegrityLayers},
                {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
                {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
                {"reserved root metadata", [](const std::filesystem::path &) { testMetadata(); }},

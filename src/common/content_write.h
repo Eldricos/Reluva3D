@@ -82,7 +82,7 @@ ContentReplaceResult publishNewContentFile(const ContentWritablePaths &paths, bo
                                            std::span<const uint8_t> bytes, uint64_t limit,
                                            const std::function<bool()> &beforePublish = {});
 
-/** Publish verified output for the exact previously observed dependencies.
+/** Publish verified output for the exact declared dependencies.
  * Paths must belong to the active session. Caller serializes all mutations.
  * The expected digest must come from trusted transformation evidence.
  * Existing entries are never replaced; output key is set only on publication.
