@@ -94,6 +94,32 @@ Error hashMemberBytes(Sha256 &hash, const Archive &archive, std::string_view key
 
 } // namespace
 
+Error contentCacheKey(const ContentCacheDescriptor &descriptor, std::string &out) {
+    if (descriptor.target.empty() || descriptor.release.empty() || descriptor.adapterVersion.empty() ||
+        descriptor.transformation.empty() || descriptor.transformationVersion.empty() ||
+        descriptor.outputRole.empty() || descriptor.dependencies.empty())
+        return Error::fail("Incomplete content cache descriptor");
+    Sha256 hash;
+    hashText(hash, "reluva-derived-cache-1");
+    hashText(hash, descriptor.target);
+    hashText(hash, descriptor.release);
+    hashText(hash, descriptor.adapterVersion);
+    hashText(hash, descriptor.transformation);
+    hashText(hash, descriptor.transformationVersion);
+    hashText(hash, descriptor.outputRole);
+    hashText(hash, descriptor.options);
+    hashSize(hash, descriptor.dependencies.size());
+    for (const auto &dependency : descriptor.dependencies) {
+        if (dependency.role.empty() || dependency.identity.size() != 64 ||
+            dependency.identity.find_first_not_of("0123456789abcdef") != std::string::npos)
+            return Error::fail("Invalid content cache dependency");
+        hashText(hash, dependency.role);
+        hashText(hash, dependency.identity);
+    }
+    out = hash.hexDigest();
+    return Error::success();
+}
+
 Error ContentStack::add(ContentLayer layer) {
     if (layer.id.empty() || !layer.archive)
         return Error::fail("Content layer needs an ID and an archive");
