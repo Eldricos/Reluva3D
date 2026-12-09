@@ -704,6 +704,50 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(syncReopenedLauncher.readBindings() == replacement);
     CHECK(syncConflictNative.readBindings() == replacement);
     CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == replacement);
+    const auto failureFolder = folder / "candidate-sync-failure";
+    std::filesystem::create_directories(failureFolder);
+    const std::string failureBefore = "[Engine.Input]\r\nW=axis abasey speed=300\r\nA=\r\n";
+    std::ofstream(failureFolder / "User.ini", std::ios::binary) << failureBefore;
+    Config failureConfig;
+    CHECK(!failureConfig.load(failureFolder / "reluva.ini"));
+    failureConfig.set("target", "engine", "unreal");
+    failureConfig.set("target", forwardKey, "");
+    CHECK(!failureConfig.save());
+    struct FailingBaselineAdapter : input::ConfigBindingAdapter {
+        using input::ConfigBindingAdapter::ConfigBindingAdapter;
+        bool rejectBaseline = true;
+        bool saveBaseline(const input::BindingSnapshot &baseline) override {
+            return !rejectBaseline && input::ConfigBindingAdapter::saveBaseline(baseline);
+        }
+    };
+    FailingBaselineAdapter failureLauncher(failureConfig, "target", adapterActions);
+    CHECK(failureLauncher.saveBaseline(adapterBefore) == false);
+    failureLauncher.rejectBaseline = false;
+    CHECK(failureLauncher.saveBaseline(adapterBefore));
+    failureLauncher.rejectBaseline = true;
+    Vm failureVm(set);
+    failureVm.setConfigFolder(failureFolder);
+    CandidateNativeBindingAdapter failureNative(failureVm, adapterActions, {}, true);
+    CHECK(coordinator.synchronize(adapterActions, adapterBefore, failureLauncher, failureNative, {}).status ==
+          input::BindingSyncStatus::kFailed);
+    CHECK(failureNative.readBindings() == adapterBefore);
+    CHECK(failureNative.storageUnchanged());
+    CHECK(failureLauncher.readBindings() == unbound);
+    CHECK(failureLauncher.readBaseline(invalidBaseline) == adapterBefore);
+    std::ifstream failureRestored(failureFolder / "User.ini", std::ios::binary);
+    CHECK(std::string((std::istreambuf_iterator<char>(failureRestored)), std::istreambuf_iterator<char>()) ==
+          failureBefore);
+    failureRestored.close();
+    std::map<std::string, std::string> failureTemplates;
+    CHECK(failureVm.localInputTemplates(failureTemplates));
+    CHECK(failureTemplates.empty());
+    failureLauncher.rejectBaseline = false;
+    CHECK(coordinator.synchronize(adapterActions, adapterBefore, failureLauncher, failureNative, {}).status ==
+          input::BindingSyncStatus::kApplied);
+    CHECK(failureNative.readBindings() == unbound);
+    CHECK(failureLauncher.readBaseline(invalidBaseline) == unbound);
+    CHECK(failureVm.localInputTemplates(failureTemplates));
+    CHECK(failureTemplates == (std::map<std::string, std::string>{{"forward", "axis abasey speed=300"}}));
     const auto unboundFolder = folder / "candidate-unbound";
     std::filesystem::create_directories(unboundFolder);
     std::ofstream(unboundFolder / "User.ini") << "[Engine.Input]\nW=\nA=\n";
