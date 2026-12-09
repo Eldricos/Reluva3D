@@ -235,6 +235,17 @@ std::string buttonInputAction(const std::string &binding, const std::map<std::st
 }
 
 namespace {
+bool candidateLetterKey(const std::string &key) {
+    return key.size() == 1 && key[0] >= 'a' && key[0] <= 'z' && key != "v" && key != "f" && key != "e" &&
+           key != "c" && key != "q";
+}
+
+bool candidateAction(const std::string &action) {
+    static const std::set<std::string> kActions{"forward", "back", "left", "right", "turn_left", "turn_right",
+                                                "look_up", "look_down", "jump", "duck", "fire"};
+    return kActions.count(action) != 0;
+}
+
 bool candidateAliasKey(const std::string &key) {
     if (!key.starts_with("aliases[") || key.back() != ']')
         return false;
@@ -315,8 +326,7 @@ CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::I
         if (action.empty())
             action = buttonInputAction(entry.value, aliases);
         // Only the experimental letter routing currently supports these keys.
-        if (action.empty() || key.size() != 1 || key[0] < 'a' || key[0] > 'z' || key == "v" || key == "f" ||
-            key == "e" || key == "c" || key == "q") {
+        if (action.empty() || !candidateLetterKey(key)) {
             result.opaque.insert(key);
             continue;
         }
@@ -331,15 +341,17 @@ bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const st
         return false;
     std::map<std::string, std::vector<std::string>> snapshot;
     std::set<std::string> used;
-    for (const auto &action : actions)
+    for (const auto &action : actions) {
+        if (!candidateAction(action))
+            return false;
         snapshot.emplace(action, std::vector<std::string>{});
+    }
     for (const auto &[action, keys] : inventory.actions) {
         const auto found = snapshot.find(action);
         if (found == snapshot.end())
             return false;
         for (const auto &key : keys) {
-            if (key.size() != 1 || key[0] < 'a' || key[0] > 'z' || inventory.empty.count(key) ||
-                !used.insert(key).second)
+            if (!candidateLetterKey(key) || inventory.empty.count(key) || !used.insert(key).second)
                 return false;
             found->second.push_back("key:" + std::string(1, char(key[0] - 'a' + 'A')));
         }
@@ -454,7 +466,7 @@ CandidateNativeBindingAdapter::CandidateNativeBindingAdapter(Vm &vm, std::vector
                    std::move(aliases), complete) {
     std::set<std::string> ids;
     for (const auto &action : actions) {
-        if (action.id.empty() || action.context.empty() || !ids.insert(action.id).second ||
+        if (!candidateAction(action.id) || action.context.empty() || !ids.insert(action.id).second ||
             !_actionKeys.emplace(input::bindingKey(action), action.id).second)
             _validActions = false;
     }
@@ -564,7 +576,7 @@ bool stageCandidateReplacements(const std::map<std::string, Vm::InputEntry> &ent
     std::map<std::string, std::string> expressions;
     for (const auto &[action, tokens] : requests) {
         const auto existing = inventory.actions.find(action);
-        if (!input::validBindingList(tokens))
+        if (!candidateAction(action) || !input::validBindingList(tokens))
             return false;
         if (existing == inventory.actions.end() || existing->second.empty()) {
             if (tokens.empty())
@@ -596,7 +608,7 @@ bool stageCandidateReplacements(const std::map<std::string, Vm::InputEntry> &ent
             if (token.size() != 5 || !token.starts_with("key:") || token[4] < 'A' || token[4] > 'Z')
                 return false;
             const std::string key(1, char(token[4] - 'A' + 'a'));
-            if (key == "v" || key == "f" || key == "e" || key == "c" || key == "q")
+            if (!candidateLetterKey(key))
                 return false;
             const auto entry = entries.find(key);
             if (entry == entries.end() || (!entry->second.value.empty() && !changes.count(key)) ||
