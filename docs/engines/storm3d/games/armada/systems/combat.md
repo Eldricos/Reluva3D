@@ -683,7 +683,12 @@ From the same run's frames and draws:
   when it's hunting (`AI_Attack`), fighting where it is, or standing
   with no order *(inferred: the idle routine 0x42f9a0, which looks for
   its alert's target, runs the same pass for a computer's ships)*.
-  *(from the code)* A ship whose side the script lets
+  A standing ship the script holds (`SetSpecialForcesFlag`) doesn't
+  bid: the two standing passes skip it (0x426e90, 0x42769d), where an
+  attack's doesn't (0x427f10). *(from the code)* Vendetta shows it:
+  Toral, held and stopped for the opening's talk, fired his launcher
+  at Worf before the fight in Reluva (481 of Worf's 700 shields), and
+  not in the program. *(confirmed)* A ship whose side the script lets
   (`AllowMultipleSpecialWeaponFire`, the player's flag, 0x435580) or
   whose class has `alwaysUseSpecialWeapons` (Species 9341's entities)
   doesn't bid: it fires its own best at once, whenever one scores, with

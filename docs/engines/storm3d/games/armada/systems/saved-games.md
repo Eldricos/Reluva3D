@@ -200,6 +200,16 @@ fields, and there was no saved game of the program's to check one on.
   700; Reluva's last died at 617.6 seconds, where it had been about
   545 before, the gap left in the first wave and the last battleship
   (below).
+- **Vendetta, in both games:** the program played from the start, the
+  player giving no orders, with saves at 54.8 and 79.4 seconds;
+  Reluva the same, saving every 5 seconds after the opening. The
+  game's clock stood still through the bridge talk (`PauseSimulation`
+  skips its step, 0x43db04) in both, and the opening ended at 46.4
+  seconds in Reluva. At 54.8 seconds the program's Worf had 403 of 700
+  shields and 92 crew, Reluva's 324 and 95 at 54.6; with its shields
+  gone Worf was down to 16 crew at 79.4 seconds in the program, 11 at
+  74.9 in Reluva, and lost. Before, Toral fired his launcher at Worf
+  in the talk ([combat](combat.md)), which the program doesn't.
 
 ## Open questions
 

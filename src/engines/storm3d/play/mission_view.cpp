@@ -4715,9 +4715,7 @@ void MissionView::draw(uint64_t millis) {
         seconds = 0;
     // The game's speed scales the world's step, not the clock the scripts'
     // GetTime reads, and not in a cut scene (0x5442e0). Paused by a script,
-    // that clock stops, though its timers run on: Vendetta's first save,
-    // made after a minute of its opening's bridge movies, reads 54.8
-    // seconds *(inferred)*.
+    // that clock stops, though its timers run on (0x43db04).
     const double clockSeconds = _paused ? 0 : seconds;
     if (!_cine.on())
         seconds = seconds * _gameSpeed / 3;
