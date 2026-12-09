@@ -66,7 +66,11 @@ The program's, *(from the code)* with no save there to check it on:
   `AlertStatus` (0 red, 1 yellow, 2 green), its `PrimaryCommand` (the
   orders' codes: 2 stop, 3 go, 5 attack, 7 the computer's attack, 0x18
   mine, 0x1c build, and the rest; a wormhole's legs, 0x26 and 0x27, go as
-  3), its `CommandedTarget` and `GotoObject` (handles, 0 none), and its
+  3; a freighter that has docked once stays 8, docking, with 0x18 its
+  `ReturnToCommand` and its station its `QueueDestination`, through
+  every round after, as Premonitions' saves show *(confirmed)*; a script's
+  `AI_Attack` is 7 (0x425f2e), as Premonitions' Borg cruisers sent at
+  the Premonition are), its `CommandedTarget` and `GotoObject` (handles, 0 none), and its
   `CurrentCommandInfo`: the order's kind, code and target, then the last
   point of its way, its destination, at byte 12 (0x4255f0). The process
   names its unit by the address the unit's header saved. The unit's own

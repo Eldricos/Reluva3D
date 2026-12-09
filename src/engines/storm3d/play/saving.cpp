@@ -25,9 +25,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 11;
-// The oldest still read: 11, the first with the asteroid belts' times.
-constexpr uint32_t kOldest = 11;
+constexpr uint32_t kVersion = 12;
+// The oldest still read: 12, the first with a freighter's docking kept.
+constexpr uint32_t kOldest = 12;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -541,8 +541,20 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             _ships[i].goal = gfx::Vec3{p.destination[0], p.destination[1], p.destination[2]};
             _ships[i].route.clear();
         } else if (p.command == kAttack || p.command == kComputersAttack) {
-            if (auto target = byHandle.find(uint32_t(p.target)); target != byHandle.end() && i < _targets.size())
+            auto target = byHandle.find(uint32_t(p.target));
+            if (target != byHandle.end() && i < _targets.size())
                 _targets[i] = int(target->second);
+            // The computer's attack hunts on once its target's gone, and
+            // bids for its side's special weapon: Reluva's AI_Attack.
+            if (p.command == kComputersAttack) {
+                ScriptOrder o;
+                o.kind = ScriptOrder::Kind::kHunt;
+                if (target != byHandle.end()) {
+                    o.target = p.target;
+                    o.hostile = hostile(_scene.units()[i].slot, _scene.units()[target->second].slot);
+                }
+                _scriptOrders[i] = o;
+            }
         }
         constexpr int32_t kDock = 8;
         constexpr int32_t kRepair = 0x13;
@@ -565,9 +577,19 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             if (station) {
                 Freighter f{i, *station};
                 f.cargo = object ? object->cargo : 0;
-                if (f.cargo > 0 || dock) {
+                // Once docked, the original's order stays its docking's
+                // through every round after, so where it is in its round
+                // is by its load: full, or near its station with some, it's
+                // going back; with some, mining; empty, off to its moon.
+                f.docked = p.command == kDock;
+                constexpr float kHold = 150; // freight.odf's maxScrap
+                const float near =
+                    std::hypot(_ships[*station].at[0] - _ships[i].at[0], _ships[*station].at[2] - _ships[i].at[2]);
+                if (f.cargo >= kHold || (f.cargo > 0 && near < 100)) {
                     f.state = Freighter::State::kToStation;
                     _ships[i].goal = gfx::Vec3{_ships[*station].at[0], _ships[i].at[1], _ships[*station].at[2]};
+                } else if (f.cargo > 0) {
+                    f.state = Freighter::State::kMining;
                 }
                 std::erase_if(_freighters, [i](const Freighter &x) { return x.unit == i; });
                 _freighters.push_back(f);
@@ -811,13 +833,23 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
             constexpr int32_t kIdle = 2;
             constexpr int32_t kGo = 3;
             constexpr int32_t kAttack = 5;
+            constexpr int32_t kComputersAttack = 7;
+            constexpr int32_t kDock = 8;
             constexpr int32_t kRepair = 0x13;
             constexpr int32_t kMine = 0x18;
             constexpr int32_t kBuild = 0x1c;
             p.command = kIdle;
             const int target = i < _targets.size() ? _targets[i] : -1;
+            const auto order = _scriptOrders.find(i);
+            const bool hunting = order != _scriptOrders.end() && order->second.kind == ScriptOrder::Kind::kHunt;
             if (freighter != _freighters.end() && freighter->state != Freighter::State::kIdle) {
-                p.command = kMine;
+                // Docked once, the original's order is docking's, mining
+                // after (seen in its Premonitions saves).
+                p.command = freighter->docked ? kDock : kMine;
+                if (freighter->docked) {
+                    p.returnTo = kMine;
+                    p.queueDestination = handleOf(freighter->station);
+                }
             } else if (site != _sites.end()) {
                 p.command = kBuild;
                 p.buildingState = site->started ? 1 : 0;
@@ -828,7 +860,7 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
                 const gfx::Vec3 there = placeOf(station->second);
                 p.destination = {there[0], there[1], there[2]};
             } else if (target >= 0 && size_t(target) < _scene.units().size() && alive(size_t(target))) {
-                p.command = kAttack;
+                p.command = hunting ? kComputersAttack : kAttack;
                 p.target = handleOf(size_t(target));
                 const gfx::Vec3 there = placeOf(size_t(target));
                 p.destination = {there[0], there[1], there[2]};
@@ -837,6 +869,10 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
                 const gfx::Vec3 &goal = *_ships[i].goal;
                 p.destination = {goal[0], goal[1], goal[2]};
             }
+            // The computer's attack stays its order going to its point and
+            // hunting on once its target's gone.
+            if (hunting && (p.command == kGo || p.command == kIdle))
+                p.command = kComputersAttack;
             // Its route, which every process has, even one standing (the
             // program's keeps it where its route ends, 0x428db4): an
             // unnamed path of the one point.
