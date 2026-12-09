@@ -680,7 +680,7 @@ void testSettings(const std::filesystem::path &tmp) {
     const auto durableFolder = folder / "candidate-durable";
     std::filesystem::create_directories(durableFolder);
     const std::string durableBefore = "[Engine.Input]\nW=axis abasey speed=300\nA=\n";
-    std::ofstream(durableFolder / "User.ini") << durableBefore;
+    std::ofstream(durableFolder / "User.ini", std::ios::binary) << durableBefore;
     Vm durableVm(set);
     durableVm.setConfigFolder(durableFolder);
     std::map<std::string, Vm::InputEntry> durableEntries;
