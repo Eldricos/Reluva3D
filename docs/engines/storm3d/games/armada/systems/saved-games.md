@@ -210,6 +210,20 @@ fields, and there was no saved game of the program's to check one on.
   gone Worf was down to 16 crew at 79.4 seconds in the program, 11 at
   74.9 in Reluva, and lost. Before, Toral fired his launcher at Worf
   in the talk ([combat](combat.md)), which the program doesn't.
+- **Dark Omens, in both games:** played from the start with no orders,
+  saved each 55 seconds in the program to 1125.6 and each 30 in Reluva.
+  Its starbase starts at the map's 2875 shields
+  ([bzn](../formats/bzn.md)) and both have it 3546 to 3567 at 135
+  seconds; the crewless fleet has no order in both saves. The first
+  wave's two Borg, sent at the Enterprise, shoot a crewless scout on
+  their way in both ([combat](combat.md)) and die near the base about
+  394 seconds; the third, three cruisers, reaches the base about 735 and
+  is beaten; the five captured ships, after 760, fall with the derelicts
+  they pass. At the end the program had 17 of its 23 and Reluva 15, a
+  crewless cruiser and destroyer more lost, and one of the third wave's
+  Borg cruisers was left the program's wreck, crew gone, where Reluva's
+  was destroyed. The Enterprise and the base were never in danger in
+  either.
 
 ## Open questions
 
