@@ -894,9 +894,10 @@ Error MissionView::saveProgram(ProgramSave &save, int campaign, int mission) {
 
     // The computer players: one for each slot, the player's not the
     // computer's, each's special weapons' timer as the program's runs
-    // from 5 seconds by the difficulty's multiplier *(inferred: its saves
-    // at medium hold 5 less the clock)*.
-    const float multiplier = _difficulty == 1 ? 2.0f : _difficulty == 3 ? 0.25f : 1.0f;
+    // from 5 seconds by the difficulty's multiplier, RTS_CFG.h's
+    // EASY_, DEFAULT_ and HARD_SPECIAL_WEAPON_FIRE_MODIFIER *(inferred: its
+    // saves at medium hold 5 less the clock)*.
+    const float multiplier = _difficulty == 1 ? 2.0f : _difficulty == 3 ? 0.2f : 1.0f;
     for (int slot = 0; slot < 9; ++slot) {
         ProgramSave::Computer c;
         c.team = slot;

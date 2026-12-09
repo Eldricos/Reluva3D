@@ -558,7 +558,14 @@ these phases start from, is in [formats/install.md](formats/install.md).
    to their ends and set beside the original's, each wanting a script;
    the saves' shots and effects, read and written (the asteroid belts
    are, and the view isn't in a save); runs set beside each other from
-   the same save.
+   the same save. Footage of the original played through Federation 1
+   to 4 and Klingon 1 to 4, on hard, guides each mission's run: the
+   order its objectives come in, what the player builds and sends
+   where, how long it takes and how it ends. The numbers set side by
+   side still come from the hosted original's saves. Difficulty halves
+   or doubles the damage the player's units take and paces the
+   computer players' special weapons, and nothing else (combat.md), so
+   the runs needn't be at the footage's.
 9. **Network play:** on a local network, through `src/common/net.h`.
 10. **Other releases and Armada II:** the patches and other languages
     hashed and added; then Armada II's files on the shared code.
