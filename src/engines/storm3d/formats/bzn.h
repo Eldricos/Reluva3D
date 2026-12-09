@@ -108,6 +108,13 @@ struct BznMap {
      * that isn't a craft.
      */
     std::optional<float> crewOf(const Object &o) const;
+    /**
+     * The shields a ship or station is placed with: the second of three
+     * floats (their share of the most, curHealth, maxHealth) 14 fields on
+     * from its craft record's start. Dark Omens' starbase has 2875 of
+     * 6000. None for an object that isn't a craft.
+     */
+    std::optional<float> healthOf(const Object &o) const;
 
 private:
     Error readMap(); // the map's settings, objects, scripts and paths, from the fields

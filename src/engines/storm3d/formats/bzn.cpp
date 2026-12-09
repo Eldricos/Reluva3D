@@ -140,6 +140,22 @@ std::optional<float> BznMap::crewOf(const Object &o) const {
     return std::nullopt;
 }
 
+std::optional<float> BznMap::healthOf(const Object &o) const {
+    static constexpr uint8_t kCraft[] = {kFloat, kFloat, kInt, kVector};
+    static constexpr uint8_t kHealth[] = {kFloat, kFloat, kFloat};
+    constexpr size_t kHealthAt = 14;
+    const size_t from = o.firstField + std::size(kObjectStart);
+    const size_t end = std::min(fields.size(), o.firstField + o.fieldCount);
+    for (size_t i = from; i + std::size(kCraft) <= end; ++i)
+        if (startsWith(fields, i, kCraft, std::size(kCraft))) {
+            if (i + kHealthAt + std::size(kHealth) > end ||
+                !startsWith(fields, i + kHealthAt, kHealth, std::size(kHealth)))
+                return std::nullopt;
+            return real(fields[i + kHealthAt + 1]);
+        }
+    return std::nullopt;
+}
+
 std::vector<BznMap::Object> BznMap::objectsIn(const std::vector<Field> &fields, size_t from) {
     std::vector<Object> objects;
     for (size_t i = from; i < fields.size(); ++i) {

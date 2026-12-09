@@ -95,9 +95,15 @@ int cmdBzn(int argc, char **argv) {
                     s.dilithium, s.maxDilithium, s.crew, s.maxCrew, s.officerLimit, s.teamColour, s.mapColour);
     }
     std::printf("%zu objects:\n", map.objects.size());
-    for (const BznMap::Object &o : map.objects)
-        std::printf("  %-10s team %d at %9.1f %8.1f %9.1f  %s (%zu fields)\n", o.odf.c_str(), o.team, o.position[0],
+    for (const BznMap::Object &o : map.objects) {
+        std::printf("  %-10s team %d at %9.1f %8.1f %9.1f  %s (%zu fields)", o.odf.c_str(), o.team, o.position[0],
                     o.position[1], o.position[2], o.label.c_str(), o.fieldCount);
+        if (const auto crew = map.crewOf(o))
+            std::printf(" crew %g", *crew);
+        if (const auto health = map.healthOf(o))
+            std::printf(" shields %g", *health);
+        std::printf("\n");
+    }
     std::printf("%zu paths:\n", map.paths.size());
     for (const BznMap::Path &p : map.paths)
         std::printf("  %-16s %zu points, from %.1f %.1f %.1f (kind %u)\n", p.name.c_str(), p.points.size(),

@@ -140,8 +140,8 @@ void testParse() {
           map.paths[1].points.size() == 2 && map.paths[1].points[1][2] == 2231.3f && map.paths[1].kind == 2);
 }
 
-// The crew a unit is placed with, from its craft record: a starbase's
-// after its producer's fields, a ship's at once, a wreck's none.
+// The crew and shields a unit is placed with, from its craft record: a
+// starbase's after its producer's fields, a ship's at once, a wreck's none.
 void testCrew() {
     Writer w("Paradise Revisited");
     w.settings(4);
@@ -155,10 +155,18 @@ void testCrew() {
         w.field(BznMap::kPointer, &pointer, 4);
         w.field(BznMap::kMatrix, std::vector<float>{1, 0, 0, 0, 1, 0, 0, 0, 1, x, 38.5f, 0}.data(), 48);
     };
-    auto craft = [&w](float crew) { w.real(0), w.real(crew), w.integer(49), w.vector({0, 0, 0}); };
+    // The craft record, then ten fields to its shields' three.
+    auto craft = [&w](float crew, float health = -1) {
+        w.real(0), w.real(crew), w.integer(49), w.vector({0, 0, 0});
+        if (health < 0)
+            return;
+        w.real(0), w.real(1e30f), w.vector({0, 0, 0}), w.vector({0, 0, 0}), w.vector({0, 0, 0});
+        w.flag(false), w.flag(false), w.integer(0), w.integer(0), w.flag(false);
+        w.real(health / 6000), w.real(health), w.real(6000);
+    };
     opening("fbase", 100);
     w.text("fconst", 8, BznMap::kClass), w.real(-4.3e8f), w.flag(false);
-    craft(1500);
+    craft(1500, 2875);
     opening("fcruise1", 200);
     craft(200);
     opening("fdestroy", 300);
@@ -169,6 +177,7 @@ void testCrew() {
     CHECK(!map.parse(w.out) && map.objects.size() == 4);
     CHECK(map.crewOf(map.objects[0]) == 1500.0f && map.crewOf(map.objects[1]) == 200.0f);
     CHECK(map.crewOf(map.objects[2]) == 0.0f && !map.crewOf(map.objects[3]));
+    CHECK(map.healthOf(map.objects[0]) == 2875.0f && !map.healthOf(map.objects[1]) && !map.healthOf(map.objects[3]));
 }
 
 // What isn't a map, or isn't whole, fails.

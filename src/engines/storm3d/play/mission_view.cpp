@@ -3005,9 +3005,15 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
         addFighter(u.odf);
         // Placed with the map's crew, not its crewCost: Federation 2's
         // starbase with 1500, its maximumCrew, as the original showed.
-        if (u.object && *u.object < parsed.objects.size())
-            if (const auto crew = parsed.crewOf(parsed.objects[*u.object]))
+        // Its shields the map's too: Dark Omens' starbase starts at 2875
+        // of 6000, and the original's save had it 3546 at 134 seconds.
+        if (u.object && *u.object < parsed.objects.size()) {
+            const BznMap::Object &object = parsed.objects[*u.object];
+            if (const auto crew = parsed.crewOf(object))
                 _vitals.back().crew = *crew;
+            if (const auto health = parsed.healthOf(object))
+                _vitals.back().shields = std::min(*health, _vitals.back().maxShields);
+        }
         Movement::Ship ship;
         ship.at = u.at;
         ship.heading = u.heading;

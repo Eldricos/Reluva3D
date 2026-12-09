@@ -117,6 +117,16 @@ construction ship. It's the crew the unit is placed with:
 In all 49 maps, the run sits the same way in every kind of ship and
 station, four fields before that 1e30 *(inferred)*.
 
+Its shields are three floats 14 fields from the run's start: their
+share of the most, `curHealth`, then `maxHealth` *(inferred: the
+second divided by the third gives the first in every map)*. Every
+craft in the 49 maps has them, most at their class's `maxHealth`. Those
+that aren't: the wrecks, at 0; Dark Omens' starbase, at 2875 of 6000;
+the Borg's first map's flagship and three Jem'Hadar battleships, at
+2000 of 3000 and 500 of 750. The original places a unit with them:
+Dark Omens' starbase had 3546 at 134 seconds in its save, 2875 and 5 a
+second since *(confirmed)*.
+
 The objects are found by those seven fields, which no other run of
 fields matches: in every map they come to the number the settings give.
 
