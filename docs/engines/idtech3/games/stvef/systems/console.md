@@ -50,6 +50,10 @@ Every value below was found in the programs' own code.
   `scr_conspeed` is 3, as Jedi Outcast's.
 - **The console key** (`` ` `` or `~`) opens and shuts it alone, in
   both engines; no Shift is needed.
+- **Enter** in Holomatch puts `\` before a line typed without `\` or
+  `/` out of a match, so it runs as a command (`stvoyHM.exe` 0x40b503);
+  in a match such a line is said. Nothing is completed, as Jedi
+  Outcast's console does. *(confirmed)*
 
 Printing, wrapping, colours, scrolling back and the line being typed
 are as Jedi Outcast's.

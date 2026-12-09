@@ -139,7 +139,7 @@ private:
     // (chat, kills, joins) shown at the top for a few seconds, as the
     // original's console does with its last lines.
     void addPrint(const std::string &text, bool notify);
-    ConsoleState _console;
+    ConsoleState &_console = _ctx.console;
     // Typing: the console (~) or a chat line (messagemode, T).
     enum class Typing { kNone, kConsole, kSay, kSayTeam, kTell };
     Typing _typing = Typing::kNone;
@@ -154,6 +154,9 @@ private:
     void closeTyping();
     void typingEvent(const Event &ev);
     void submitTyping();
+    // A console line as the game's console makes it on Enter.
+    std::string completeLine(const std::string &line);
+    uint8_t _genericCommand = 0; // for the next command (use_sentry...)
     void drawColoured(int x, int y, const std::string &line);
 
     std::vector<std::string> _names; // maps

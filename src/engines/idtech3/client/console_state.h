@@ -86,8 +86,9 @@ public:
     /**
      * The line typed taken, and in the console kept: in its history and
      * printed after a "]".
+     * @param rewrite what the console makes of a line before it's kept
      */
-    std::string submit(bool console);
+    std::string submit(bool console, const std::function<std::string(const std::string &)> &rewrite = {});
 
     /** How far it's dropped down (0 shut, 0.5 open), moved `speed` screens a second towards `open`. */
     float slide(uint64_t nowMs, bool open, float speed);

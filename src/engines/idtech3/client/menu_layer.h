@@ -43,6 +43,10 @@ public:
     void reset();
     bool running() const { return _ui != nullptr; }
     MenuHost *ui() { return _ui.get(); }
+    // What their pictures are drawn with while attached, for the page's
+    // own over them (the console).
+    ShaderCache *shaders() { return _shaders.get(); }
+    SceneDrawer *scene() { return _scene.get(); }
     // Whether they're taking the keys (shown, not closed by the player).
     bool open() const { return _ui && (_ui->catcher() & kCatchUi); }
 

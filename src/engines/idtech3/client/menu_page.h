@@ -5,6 +5,7 @@
 
 #include "engines/idtech3/audio/sound_system.h"
 #include "engines/idtech3/audio/sounds.h"
+#include "engines/idtech3/client/console_drawer.h"
 #include "engines/idtech3/client/page.h"
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/menu_layer.h"
@@ -32,6 +33,15 @@ public:
 private:
     void start();
     void checkCommands();
+    // One command of the menus' or the console's; false if it isn't one
+    // the page runs.
+    bool runCommand(const std::string &command);
+    // The console over the menus, as the original's: what it's typed
+    // runs as a command.
+    void consoleEvent(const Event &ev);
+    void consoleCommand(const std::string &text);
+    void drawConsole(uint64_t nowMs);
+    void print(const std::string &text);
     // The menus' music, from the start of `intro`, then `loop` (both
     // empty: none).
     void playMusic(const std::string &intro, const std::string &loop);
@@ -54,6 +64,9 @@ private:
     std::string _musicIntro;             // what the menus asked for last, to pick up again
     std::string _musicLoop;
     uint64_t _shownMs = 0;
+    bool _consoleOpen = false;
+    ConsoleShaders _consoleShaders;
+    bool _consoleShadersLoaded = false; // from the menus' shaders, since they were attached
 };
 
 } // namespace reluva::idtech3

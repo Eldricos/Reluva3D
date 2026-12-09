@@ -111,6 +111,54 @@ but alone it does nothing: it's never bound or sent to the menus
 (0x409cc2, 0x409cd2; [syscalls.md](syscalls.md), Patches). Typing,
 `` ` `` and `~` are never typed into the line (0x409a00).
 
+### Enter
+
+Multiplayer's console (jk2mp.exe 0x408e3f on) makes the line typed into
+a command or chat as Enter is pressed, then keeps it in the history as
+it was made:
+
+- **Out of a match** (the client's state isn't active: the menus, a
+  level loading), a line without `\` or `/` first gets `\` put before
+  it, so it's always a command. *(confirmed)*
+- **In a match**, the line's first word, less a `\` or `/`, is matched
+  against every command and setting by its start, ignoring case
+  (0x408960; commands 0x427aa0, then settings 0x42a840, each name
+  through 0x408ad0). One match: the line becomes `\`, the name, and
+  the rest of the line as typed (a space after the name if it's alone).
+  More: `\` and as much as they all start with, the rest after it; that
+  line is printed after `]`, then each name, four spaces in (0x408b80).
+  None: the line stays as it is. *(confirmed)*
+- The line is printed after `]` (0x408e97); one starting `\` or `/`
+  runs as a command, without it; anything else is said
+  (`cmd say <line>`, 0x408ebe). *(confirmed)*
+
+So `use_sentry` typed in a match runs the command, `devmap ffa_bespin`
+typed in the menus loads the level, and `hello` in a match is said. A
+word that starts several names runs what they share (`use_s` runs
+`use_se`, an unknown command). The engine's own commands are the ones
+its `cmdlist` gives (180 in 1.02a), with its renderer's (`screenshot`,
+`r_we`, `imagelist`... added 0x47f77c on) and the client game's; a
+name added twice is the first's (`Cmd_AddCommand: %s already defined`).
+Elite Force's engine puts the `\` before a line out of a match the same
+way (stvoyHM.exe 0x40b503) but completes nothing
+([../../stvef/systems/console.md](../../stvef/systems/console.md)).
+
+### Generic commands
+
+Twenty of the engine's commands do nothing themselves but mark the
+player's next command with their number, the command's byte 0x17, for
+the server game (each handler sets 0x8f0184 and 0x8f0188, as use_sentry's
+at 0x406b10; the command taken once at 0x4076de): `sv_saberswitch` 1,
+`engage_duel` 2, `force_heal` 3, `force_speed` 4, `force_throw` 5,
+`force_pull` 6, `force_distract` 7, `force_rage` 8, `force_protect` 9,
+`force_absorb` 10, `force_healother` 11, `force_forcepowerother` 12,
+`force_seeing` 13, `use_seeker` 14, `use_field` 15, `use_bacta` 16,
+`use_electrobinoculars` 17, `zoom` 18, `use_sentry` 19,
+`saberAttackCycle` 20 (added 0x408343 to 0x40847f). 1.04's numbers are
+the same (use_sentry's handler at 0x406ff0). *(confirmed)* The default
+config binds some (`KP_5 use_sentry`, `b use_bacta`). Sent to the server
+game instead, as `unknown cmd use_sentry` shows, they do nothing.
+
 ### Single player
 
 `jk2sp.exe` draws its console the same way, with the same character
@@ -162,8 +210,17 @@ colours. Scrolling counts the rows each line wraps to at the console's
 width.
 
 The multiplayer Play page opens the console with Shift and the console
-key, as above; Elite Force's opens it with the key alone, as its
-engine does.
+key, as above, over the in-game menu too; Elite Force's opens it with
+the key alone, as its engine does. The Menu page has the same console
+(`PageContext::console`, one for both pages, as the original has one)
+over the menus: each line is a command there, run as the menus' own are
+(`map`, `devmap`, `connect`, `demo`, `quit`...), with settings, `bind`
+and `clear`; anything else is an `Unknown command`, as the original
+says with no server to pass it to (0x40a7a6).
+
+Enter makes the line as above (`jk2::completeCommand`, with the engine's
+names in `jk2::engineCommands`). The generic commands set the next
+command's `genericCommand` (`jk2::genericCommand`), sent once.
 
 Pasting reads the system's clipboard (`System::clipboardText`) as
 above.
@@ -191,4 +248,9 @@ paste would paste again within itself, without end.
   and reset, the field's scroll, Ctrl+A and typing over; in the Play page the
   console, notify lines and chat line were seen drawn this way and kept
   in screenshots (November 2026). Not yet compared with the original's
-  screens.
+  screens. Another ("console completion") checks the generic commands'
+  numbers and the completion's three cases. In Reluva's window (December
+  2026): the console dropped over the main menu and the in-game menu,
+  `devmap ffa_bespin` typed there without `/` loading the level, and
+  `use_sentry` typed in the match after `give all` putting a sentry
+  down (its `startup.wav` heard, the gun seen).

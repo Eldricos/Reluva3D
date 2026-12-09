@@ -317,7 +317,7 @@ ConsoleState::Action ConsoleState::handle(const Event &ev, bool console) {
     }
 }
 
-std::string ConsoleState::submit(bool console) {
+std::string ConsoleState::submit(bool console, const std::function<std::string(const std::string &)> &rewrite) {
     Typed typed{_field, _cursor, _fieldScroll};
     std::string text = std::move(_field);
     clearField();
@@ -325,6 +325,12 @@ std::string ConsoleState::submit(bool console) {
         return text;
     // Quotes would end the line early: they become apostrophes.
     std::replace(text.begin(), text.end(), '"', '\'');
+    if (rewrite) {
+        std::string made = rewrite(text);
+        if (made != text)
+            typed.cursor = made.size();
+        text = std::move(made);
+    }
     typed.text = text;
     if (_history.empty() || _history.back().text != typed.text)
         _history.push_back(typed);

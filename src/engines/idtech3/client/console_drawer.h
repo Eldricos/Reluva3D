@@ -3,7 +3,10 @@
 
 #pragma once
 
+#include "engines/idtech3/client/console_state.h"
 #include "engines/idtech3/client/scene.h"
+#include "engines/idtech3/cvars.h"
+#include "engines/idtech3/games.h"
 
 #include <array>
 #include <cstddef>
@@ -81,6 +84,14 @@ struct ConsoleShaders {
  * Picture::shader one of `shaders`.
  */
 std::vector<Picture> consolePictures(const ConsoleFrame &frame, const ConsoleShaders &shaders);
+
+/**
+ * The console as it stands, sliding open while `typing`, in `game`'s
+ * style with the scr_conspeed and conAlpha settings; the notify lines
+ * and chat are the caller's.
+ */
+ConsoleFrame consoleFrame(ConsoleState &console, const CvarStore &cvars, const GameInfo &game, int screenW, int screenH,
+                          uint64_t nowMs, bool typing);
 
 /**
  * A printed line as the console wraps it, `width` characters across:

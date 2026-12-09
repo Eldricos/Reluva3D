@@ -25,6 +25,7 @@
 //           line. Starting a level from the menus (Engage) comes here.
 
 #include "engines/idtech3/client/bindings.h"
+#include "engines/idtech3/client/console_state.h"
 #include "engines/idtech3/cvars.h"
 #include "engines/idtech3/games.h"
 #include "engines/idtech3/formats/shader.h"
@@ -93,6 +94,9 @@ struct PageContext {
     // vid_restart run: the engine starts the game's files again if fs_game
     // changed (the menus' Mods screens), as Elite Force's engines do.
     bool requestRestart = false;
+    // Multiplayer's console, the menus' and the match's both, as the
+    // original has one.
+    ConsoleState console;
 };
 
 /**

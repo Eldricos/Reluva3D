@@ -82,7 +82,9 @@ Error Session::run() {
                     {},
                     singlePlayerDir(_target.path, _game, expansion),
                     mod,
-                    _target.savePath};
+                    _target.savePath,
+                    false,
+                    {}};
     // A pak just downloaded: in the search path at once, above the
     // rest, and the shader scripts read again (it may bring its own).
     int added = 0;

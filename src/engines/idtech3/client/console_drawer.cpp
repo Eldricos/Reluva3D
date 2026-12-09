@@ -260,4 +260,28 @@ std::vector<Picture> consolePictures(const ConsoleFrame &f, const ConsoleShaders
     return out;
 }
 
+ConsoleFrame consoleFrame(ConsoleState &console, const CvarStore &cvars, const GameInfo &game, int screenW, int screenH,
+                          uint64_t nowMs, bool typing) {
+    // Sliding at scr_conspeed screens a second towards half open or shut.
+    const float speed = cvars.find("scr_conspeed") ? cvars.value("scr_conspeed") : 3.0f;
+    ConsoleFrame f;
+    f.frac = console.slide(nowMs, typing, speed);
+    f.screenW = screenW;
+    f.screenH = screenH;
+    f.style = game.code == GameCode::kJediOutcast ? kJediOutcastConsole : kEliteForceConsole;
+    f.conAlpha = cvars.find("conAlpha") ? cvars.value("conAlpha") : f.style.conAlpha;
+    f.version = game.consoleVersion;
+    f.lines = &console.lines();
+    f.scroll = console.scroll();
+    f.typing = typing;
+    f.input = console.field();
+    f.cursor = console.cursor();
+    f.fieldScroll = console.fieldScroll();
+    f.fieldWidth = console.fieldWidth();
+    f.overstrike = console.overstrike();
+    f.cursorOn = ((nowMs >> 8) & 1) == 0;
+    console.setWrapWidth(consoleLineWidth(f.style, screenW));
+    return f;
+}
+
 } // namespace reluva::idtech3

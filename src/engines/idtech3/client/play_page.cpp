@@ -15,6 +15,7 @@
 #include "engines/idtech3/formats/entities.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/info_string.h"
+#include "engines/idtech3/jk2/console_commands.h"
 #include "engines/idtech3/pure.h"
 #include "engines/idtech3/raven/strings.h"
 #include "engines/idtech3/client/scene_drawer.h"
@@ -34,6 +35,7 @@
 #include <cstdio>
 #include <cstring>
 #include <sstream>
+#include <utility>
 #include <set>
 #include <filesystem>
 #include <fstream>
@@ -887,6 +889,13 @@ void PlayPage::consoleCommand(const std::string &text) {
     if (w.empty() || !_cgame)
         return;
     const std::string verb = fs::toLower(w[0]);
+    if (_ctx.game.code == GameCode::kJediOutcast) {
+        if (const uint8_t generic = jk2::genericCommand(verb)) {
+            // For the server game in the player's next command.
+            _genericCommand = generic;
+            return;
+        }
+    }
     if (verb == "r_we" && _ctx.game.code == GameCode::kJediOutcast) {
         // The renderer's weather command (0x49c880): the rest of the line.
         std::string rest;
@@ -1204,7 +1213,8 @@ void PlayPage::closeTyping() {
 
 void PlayPage::submitTyping() {
     const Typing t = _typing;
-    std::string text = _console.submit(t == Typing::kConsole);
+    std::string text =
+        _console.submit(t == Typing::kConsole, [this](const std::string &line) { return completeLine(line); });
     if (t == Typing::kConsole) {
         // Lines starting / or \ are commands; others are said, as the
         // original's console does once connected.
@@ -1227,6 +1237,31 @@ void PlayPage::submitTyping() {
         consoleCommand("say_team \"" + text + "\"");
     else if (t == Typing::kTell)
         consoleCommand("tell " + std::to_string(_tellClient) + " \"" + text + "\"");
+}
+
+std::string PlayPage::completeLine(const std::string &line) {
+    // Before the match runs, a line is always a command (jk2mp.exe
+    // 0x408e3f, stvoyHM.exe 0x40b503); in it, Jedi Outcast completes one
+    // naming a command or setting (0x408960), and the rest are said.
+    const bool slashed = !line.empty() && (line[0] == '\\' || line[0] == '/');
+    const bool active = _cgame && (!_client || _client->hasSnapshot());
+    if (!active && !slashed)
+        return "\\" + line;
+    if (_ctx.game.code != GameCode::kJediOutcast)
+        return line;
+    std::vector<std::string> names(jk2::engineCommands().begin(), jk2::engineCommands().end());
+    if (_cgame)
+        names.insert(names.end(), _cgame->commands().begin(), _cgame->commands().end());
+    for (const CvarStore::Cvar &cv : _cvars.all())
+        names.push_back(cv.name);
+    jk2::Completion c = jk2::completeCommand(line, names);
+    if (c.matches.size() > 1) {
+        // Each one it could be, under the line as far as it goes.
+        addPrint("]" + c.line + "\n", false);
+        for (const std::string &name : c.matches)
+            addPrint("    " + name + "\n", false);
+    }
+    return c.line;
 }
 
 void PlayPage::typingEvent(const Event &ev) {
@@ -1258,6 +1293,15 @@ void PlayPage::handleEvent(const Event &ev) {
         }
         return;
     }
+    if (ev.type == EventType::kKeyDown && (ev.key == '`' || ev.consoleKey) && !(ev.mods & keymod::kCtrl) && _renderer &&
+        (_ctx.game.code != GameCode::kJediOutcast || (ev.mods & keymod::kShift))) {
+        // The console key, whatever it's bound to and over the menus too,
+        // as in the original. Jedi Outcast's opens it only with Shift
+        // held; alone, 1.02a's goes on to its binding (0x4099dc), 1.03's
+        // and 1.04's to nothing (0x409cc2, 0x409cd2).
+        openTyping(Typing::kConsole, -1, '`');
+        return;
+    }
     if (_menuOpen) {
         // Menus that never took the keys (their key catcher) can't close
         // themselves: Esc does.
@@ -1280,19 +1324,9 @@ void PlayPage::handleEvent(const Event &ev) {
     }
     if (!_renderer || _names.empty())
         return;
-    if (ev.type == EventType::kKeyDown && (ev.key == '`' || ev.consoleKey) && !(ev.mods & keymod::kCtrl)) {
-        // The console key, whatever it's bound to, as in the original.
-        // Jedi Outcast's opens it only with Shift held; alone, 1.02a's
-        // goes on to its binding (0x4099dc), 1.03's and 1.04's to nothing
-        // (0x409cc2, 0x409cd2).
-        const bool jedi = _ctx.game.code == GameCode::kJediOutcast;
-        if (!jedi || (ev.mods & keymod::kShift)) {
-            openTyping(Typing::kConsole, -1, '`');
-            return;
-        }
-        if (_ctx.game.jediRelease != JediRelease::k102a)
-            return;
-    }
+    if (ev.type == EventType::kKeyDown && (ev.key == '`' || ev.consoleKey) && !(ev.mods & keymod::kCtrl) &&
+        _ctx.game.jediRelease != JediRelease::k102a)
+        return;
     if (ev.type == EventType::kKeyUp && (ev.key == '`' || ev.consoleKey) && _ctx.game.code == GameCode::kJediOutcast &&
         _ctx.game.jediRelease != JediRelease::k102a)
         return; // (its release too)
@@ -1436,6 +1470,7 @@ eliteforce::GameHost::UserCommand PlayPage::buildCommand() {
     cmd.weapon = uint8_t(_cgame ? _cgame->weaponSelect() : 0);
     cmd.forceSelect = uint8_t(_cgame ? _cgame->forceSelect() : 0);
     cmd.inventorySelect = uint8_t(_cgame ? _cgame->inventorySelect() : 0);
+    cmd.genericCommand = std::exchange(_genericCommand, uint8_t(0));
     cmd.forward = c.forward;
     cmd.right = c.right;
     cmd.up = c.up;
@@ -1765,32 +1800,13 @@ void PlayPage::drawColoured(int x, int y, const std::string &line) {
 }
 
 void PlayPage::drawConsole(uint64_t nowMs, float time) {
-    // Sliding at scr_conspeed screens a second towards half open or shut.
-    const float speed = _cvars.find("scr_conspeed") ? _cvars.value("scr_conspeed") : 3.0f;
-    const float frac = _console.slide(nowMs, _typing == Typing::kConsole, speed);
     if (!_consoleShadersLoaded) {
         _consoleShaders.charSet = _shaders->material("gfx/2d/charsgrid_med", Lighting::kTwoD);
         _consoleShaders.console = _shaders->material("console", Lighting::kTwoD);
         _consoleShaders.white = _shaders->material("white", Lighting::kTwoD);
         _consoleShadersLoaded = true;
     }
-    ConsoleFrame f;
-    f.screenW = _frameW;
-    f.screenH = _frameH;
-    f.frac = frac;
-    f.style = _ctx.game.code == GameCode::kJediOutcast ? kJediOutcastConsole : kEliteForceConsole;
-    f.conAlpha = _cvars.find("conAlpha") ? _cvars.value("conAlpha") : f.style.conAlpha;
-    f.version = _ctx.game.consoleVersion;
-    f.lines = &_console.lines();
-    f.scroll = _console.scroll();
-    f.typing = _typing == Typing::kConsole;
-    f.input = _console.field();
-    f.cursor = _console.cursor();
-    f.fieldScroll = _console.fieldScroll();
-    f.fieldWidth = _console.fieldWidth();
-    f.overstrike = _console.overstrike();
-    f.cursorOn = ((nowMs >> 8) & 1) == 0;
-    _console.setWrapWidth(consoleLineWidth(f.style, _frameW));
+    ConsoleFrame f = consoleFrame(_console, _cvars, _ctx.game, _frameW, _frameH, nowMs, _typing == Typing::kConsole);
     // Over the game; in Jedi Outcast only while no menu (the game's or
     // the client game's) has the keys, where Elite Force draws them over
     // its menus (0x41231a).

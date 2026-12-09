@@ -10,6 +10,7 @@
 #include "engines/idtech3/render/world_effects.h"
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/player_input.h"
+#include "engines/idtech3/jk2/console_commands.h"
 #include "engines/idtech3/botlib/aas.h"
 #include "engines/idtech3/botlib/bot_library.h"
 #include "engines/idtech3/botlib/bot_script.h"
@@ -204,6 +205,31 @@ void testKeyBindings() {
     for (int32_t k = 1; k < q3key::kCount; ++k)
         if (const int32_t p = toPatchedKey(k); p != 0)
             CHECK(fromPatchedKey(p) == k || p == k - q3key::kCharacters || (k >= 'A' && k <= 'Z'));
+}
+
+void testConsoleCompletion() {
+    // Jedi Outcast's console: generic commands by number, and a line's
+    // first word completed on Enter.
+    using namespace reluva::idtech3::jk2;
+    CHECK(genericCommand("use_sentry") == 19 && genericCommand("USE_SENTRY") == 19);
+    CHECK(genericCommand("sv_saberswitch") == 1 && genericCommand("saberAttackCycle") == 20);
+    CHECK(genericCommand("use_sentr") == 0 && genericCommand("say") == 0);
+    const std::vector<std::string> names = {"devmap",     "devmapall",  "use_sentry",
+                                            "use_seeker", "g_gametype", "USE_SENTRY"};
+    // One match: \ and the name, a space after it alone, the rest kept.
+    Completion c = completeCommand("use_sent", names);
+    CHECK(c.line == "\\use_sentry " && c.matches.empty());
+    c = completeCommand("/G_GAME 3", names);
+    CHECK(c.line == "\\g_gametype 3" && c.matches.empty());
+    // Several: as far as they agree, each listed.
+    c = completeCommand("use", names);
+    CHECK(c.line == "\\use_se" && c.matches.size() == 2);
+    c = completeCommand("devmap ffa_bespin", names);
+    CHECK(c.line == "\\devmap ffa_bespin" && c.matches.size() == 2);
+    // None: as typed, to be said.
+    c = completeCommand("hello there", names);
+    CHECK(c.line == "hello there" && c.matches.empty());
+    CHECK(completeCommand("", names).line.empty());
 }
 
 void testVideoSettings() {
@@ -555,12 +581,14 @@ static void testWorldEffects() {
 }
 
 static const reluva::test::Suite
-    kSuite("idtech3.unit.input", {
-                                     {"console", [](const std::filesystem::path &) { testConsole(); }},
-                                     {"console state", [](const std::filesystem::path &) { testConsoleState(); }},
-                                     {"world effects", [](const std::filesystem::path &) { testWorldEffects(); }},
-                                     {"random", [](const std::filesystem::path &) { testRandom(); }},
-                                     {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
-                                     {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
-                                     {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},
-                                 });
+    kSuite("idtech3.unit.input",
+           {
+               {"console", [](const std::filesystem::path &) { testConsole(); }},
+               {"console state", [](const std::filesystem::path &) { testConsoleState(); }},
+               {"world effects", [](const std::filesystem::path &) { testWorldEffects(); }},
+               {"random", [](const std::filesystem::path &) { testRandom(); }},
+               {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
+               {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
+               {"console completion", [](const std::filesystem::path &) { testConsoleCompletion(); }},
+               {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},
+           });
