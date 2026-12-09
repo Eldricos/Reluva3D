@@ -423,6 +423,40 @@ void testSettings(const std::filesystem::path &tmp) {
     verified.actions["back"] = {"w"};
     CHECK(!candidateBindingSnapshot(verified, {"forward", "back"}, true, snapshot));
     CHECK(snapshot.at("back").empty());
+    const std::string reservedLetters = "vfecq";
+    for (char letter = 'a'; letter <= 'z'; ++letter) {
+        const std::string key(1, letter);
+        const std::string token = "key:" + std::string(1, char(letter - 'a' + 'A'));
+        const bool allowed = reservedLetters.find(letter) == std::string::npos;
+        const std::map<std::string, Vm::InputEntry> single{{key, {"Axis aBaseY Speed=300", {}, true}}};
+        const auto classifiedLetter = classifyInputInventory(single, {});
+        CHECK((classifiedLetter.opaque.count(key) == 0) == allowed);
+        CandidateInputInventory manual;
+        manual.actions["forward"] = {key};
+        auto letterSnapshot = snapshot;
+        CHECK(candidateBindingSnapshot(manual, {"forward"}, true, letterSnapshot) == allowed);
+        if (allowed)
+            CHECK(letterSnapshot.at("forward") == std::vector<std::string>{token});
+        else
+            CHECK(letterSnapshot == snapshot);
+        std::map<std::string, Vm::InputEntry> available{{"w", {"Axis aBaseY Speed=300", {}, true}}};
+        if (key != "w")
+            available.emplace(key, Vm::InputEntry{"", {}, true});
+        auto letterChanges = previousChanges;
+        CHECK(stageCandidateReplacement(available, {}, "forward", {token}, letterChanges) == allowed);
+        if (!allowed)
+            CHECK(letterChanges == previousChanges);
+    }
+    const std::set<std::string> supportedActions{"forward", "back", "left", "right", "turn_left", "turn_right",
+                                                 "look_up", "look_down", "jump", "duck", "fire"};
+    auto catalogueSnapshot = snapshot;
+    CHECK(candidateBindingSnapshot({}, supportedActions, true, catalogueSnapshot));
+    CHECK(catalogueSnapshot.size() == supportedActions.size());
+    CHECK(!candidateBindingSnapshot({}, {"unsupported"}, true, catalogueSnapshot));
+    CHECK(catalogueSnapshot.size() == supportedActions.size());
+    auto unsupportedChanges = previousChanges;
+    CHECK(!stageCandidateReplacement({}, {}, "unsupported", {}, unsupportedChanges));
+    CHECK(unsupportedChanges == previousChanges);
     const std::filesystem::path folder = tmp / "Config";
     std::filesystem::create_directories(folder);
     std::ofstream(folder / "User.ini", std::ios::binary) << "[Engine.HUD]\r\nHudMode=1\r\nCrosshair=0\r\n\r\n"
