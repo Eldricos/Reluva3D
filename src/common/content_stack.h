@@ -110,6 +110,13 @@ public:
      */
     Error integrityFingerprint(std::string_view context, ContentReadBudget budget, std::string &out) const;
 
+    /** Identify one indexed member, including a hidden lower-layer member.
+     * Empty layerId selects the visible winner. Context must identify the purpose.
+     * Failure preserves out; no fallback to another layer or unbounded read.
+     */
+    Error memberIntegrity(std::string_view layerId, std::string_view name, std::string_view context,
+                          ContentReadBudget budget, std::string &out) const;
+
 private:
     friend class ContentCopyIndex;
     struct IndexedLayer {
