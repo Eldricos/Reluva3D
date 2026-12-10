@@ -87,7 +87,7 @@ do not claim cross-file crash atomicity.
 ### Phase 2: Unreal (The Fallen)
 
 1. Done: gamedata step `bindings` compares the defaults with DefUser.ini;
-   all keyboard defaults match (record pending the maintainer's run).
+   all keyboard defaults match, 11 of 11 recorded (en).
 2. Done: one default list, the game's, drives play's fallback keys.
 2a. Command actions: every other alias the game binds (AltFire,
    LookAround, Strafe, Walking, Sneaking, CenterView, the inventory and
