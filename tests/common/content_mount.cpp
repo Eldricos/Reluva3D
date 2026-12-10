@@ -1332,8 +1332,8 @@ void testTransformExecution(const std::filesystem::path &tmp) {
     const ContentStorageRoots roots{data, data, data, data};
     const std::vector<ProtectedContentRoot> sources{{base, ProtectedContentKind::kBaseGame}};
     ContentWritablePaths paths;
-    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'), "v1",
-                                std::string(32, 'c'), false, paths));
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'), "v1", std::string(32, 'c'), false,
+                                paths));
     CHECK(!prepareContentWritablePaths(paths, false, sources));
     ContentTransformRequest request;
     request.descriptor = {"target", "1", "1", "copy", "1", "output", "", {}};
@@ -1369,12 +1369,12 @@ void testTransformExecution(const std::filesystem::path &tmp) {
     CHECK(executeContentTransform(disabled, request, paths, false, sources, copy, key).error);
     CHECK(!called && key == "unchanged");
     CHECK(run([](auto inputs, auto &output) {
-        if (Error e = output.append(inputs.front().bytes))
-            return e;
-        if (!output.append(test::toBytes("x")))
-            return Error::fail("Expected overflow refusal");
-        return Error::success();
-    }).error);
+              if (Error e = output.append(inputs.front().bytes))
+                  return e;
+              if (!output.append(test::toBytes("x")))
+                  return Error::fail("Expected overflow refusal");
+              return Error::success();
+          }).error);
     CHECK(key == "unchanged");
     CHECK(run(copy).state == ContentReplaceState::kReplaced);
     CHECK(called && key.size() == 64);
@@ -1391,12 +1391,12 @@ void testTransformExecution(const std::filesystem::path &tmp) {
     empty.expectedSize = 0;
     empty.expectedDigest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
     std::string emptyKey;
-    CHECK(executeContentTransform(stack, empty, paths, false, sources,
-                                  [](auto, auto &) { return Error::success(); }, emptyKey)
+    CHECK(executeContentTransform(
+              stack, empty, paths, false, sources, [](auto, auto &) { return Error::success(); }, emptyKey)
               .state == ContentReplaceState::kReplaced);
     CHECK(emptyKey != published && emptyKey.size() == 64);
-    CHECK(!readDerivedCache(stack, empty.descriptor, empty.inputs, empty.inputBudget, paths, false, sources,
-                            0, empty.expectedDigest, bytes));
+    CHECK(!readDerivedCache(stack, empty.descriptor, empty.inputs, empty.inputBudget, paths, false, sources, 0,
+                            empty.expectedDigest, bytes));
     CHECK(bytes.empty());
     CHECK(run([](auto, auto &) { return Error::fail("adapter failure"); }).error);
     CHECK(key == published);
@@ -1405,9 +1405,9 @@ void testTransformExecution(const std::filesystem::path &tmp) {
     CHECK(bytes == test::toBytes("abc"));
     request.descriptor.options = "changed";
     CHECK(run([&](auto inputs, auto &output) {
-        std::ofstream(base / "asset") << "xyz";
-        return output.append(inputs.front().bytes);
-    }).error);
+              std::ofstream(base / "asset") << "xyz";
+              return output.append(inputs.front().bytes);
+          }).error);
     CHECK(key == published);
     CHECK(!readContentFile(base / "asset", 3, bytes) && bytes == test::toBytes("xyz"));
 }

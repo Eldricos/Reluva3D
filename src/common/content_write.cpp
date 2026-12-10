@@ -528,9 +528,9 @@ ContentReplaceResult publishDerivedCache(const ContentStack &stack, const Conten
 }
 
 ContentReplaceResult executeContentTransform(const ContentStack &stack, const ContentTransformRequest &request,
-                                              const ContentWritablePaths &paths, bool temporaryVanilla,
-                                              const std::vector<ProtectedContentRoot> &sources,
-                                              const ContentTransformAdapter &adapter, std::string &outKey) {
+                                             const ContentWritablePaths &paths, bool temporaryVanilla,
+                                             const std::vector<ProtectedContentRoot> &sources,
+                                             const ContentTransformAdapter &adapter, std::string &outKey) {
     const auto refuse = [](Error error) {
         return ContentReplaceResult{ContentReplaceState::kRefused, std::move(error), {}};
     };
@@ -554,9 +554,8 @@ ContentReplaceResult executeContentTransform(const ContentStack &stack, const Co
         return refuse(std::move(e));
     if (Error e = output.verify(request))
         return refuse(std::move(e));
-    return publishDerivedCache(stack, request.descriptor, request.inputs, request.inputBudget, paths,
-                               temporaryVanilla, sources, output.bytes(), request.outputLimit,
-                               request.expectedDigest, outKey);
+    return publishDerivedCache(stack, request.descriptor, request.inputs, request.inputBudget, paths, temporaryVanilla,
+                               sources, output.bytes(), request.outputLimit, request.expectedDigest, outKey);
 }
 
 Error readDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,

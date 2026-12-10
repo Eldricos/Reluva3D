@@ -98,12 +98,11 @@ ContentReplaceResult publishDerivedCache(const ContentStack &stack, const Conten
  * No filesystem paths are passed to the adapter. Caller serializes mutations;
  * this is not a sandbox. Failure before publication preserves outKey.
  */
-using ContentTransformAdapter =
-    std::function<Error(std::span<const ContentTransformInput>, ContentTransformOutput &)>;
+using ContentTransformAdapter = std::function<Error(std::span<const ContentTransformInput>, ContentTransformOutput &)>;
 ContentReplaceResult executeContentTransform(const ContentStack &stack, const ContentTransformRequest &request,
-                                              const ContentWritablePaths &paths, bool temporaryVanilla,
-                                              const std::vector<ProtectedContentRoot> &sources,
-                                              const ContentTransformAdapter &adapter, std::string &outKey);
+                                             const ContentWritablePaths &paths, bool temporaryVanilla,
+                                             const std::vector<ProtectedContentRoot> &sources,
+                                             const ContentTransformAdapter &adapter, std::string &outKey);
 
 /** Read a cache hit only with current dependencies and trusted output evidence.
  * The output digest must be retained independently of the untrusted cache file.
