@@ -488,6 +488,10 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
         if (!saved.personality.empty() && saved.personality != "NO AIP YET!") {
             c->personality = Strategy::personalityOf(saved.personality, aiLoader(), c->personality);
             c->personalityFile = saved.personality;
+            // Its build list too, as AI_Team_Load_AIP takes it.
+            std::vector<ComputerPlayer::Element> list = ComputerPlayer::buildListOf(saved.personality, aiLoader());
+            if (!list.empty())
+                c->list = std::move(list);
         }
         if (saved.enabled)
             _teamsOff.erase(c->slot);

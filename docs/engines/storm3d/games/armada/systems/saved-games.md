@@ -77,7 +77,8 @@ fields, and there was no saved game of the program's to check one on.
   made since, made
   again; the map's craft not in the save, gone. Then the players'
   dilithium, crew and officers' limits, the computer players' files and
-  whether they're on, the difficulty and the objectives, and the
+  whether they're on (a file's build list too, if it has one, as
+  `AI_Team_Load_AIP` takes it *(inferred)*), the difficulty and the objectives, and the
   scripts' values given to their load functions, each the program's
   handle of a unit or object made Reluva's *(inferred: a value with the
   top bit set that's a saved handle)*. Each unit's AI process gives its
@@ -391,6 +392,18 @@ fields, and there was no saved game of the program's to check one on.
   where the opening leaves them, in the same places in both, one ship
   about 20 apart. The player's six Borg units stay whole, and the
   mission doesn't end *(confirmed)*.
+- **The Twilight Hour (`borg5`), in both games:** played from the
+  start with no orders, saved each 55 seconds in the program to 1117.5
+  and each 30 in Reluva to 1109.4. No unit is lost: the Federation's
+  three waves are built and sent to the defence areas as the script
+  says, and the fleets match at each save.
+  The Federation's computer builds its construction ship, then the
+  research pods on `b5feda.aip`'s list: the program had `fedpod1` by
+  298.5 and `fedpod2` by 407.7, Reluva its first two by 340. The
+  program's saves count the pods as units, Reluva's leave them out.
+  Loaded from one of Reluva's saves, its computer had no build list,
+  the saved file's not taken, and built nothing more; now it takes it.
+  Without orders the mission doesn't end *(confirmed)*.
 
 ## Open questions
 
