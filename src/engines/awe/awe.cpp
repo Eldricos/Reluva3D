@@ -74,6 +74,9 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "motoe";
+        // Both games' registry settings hold no keys; their shortcuts are fixed.
+        if (gameId == "motoe" || gameId == "attwn")
+            caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resume = gameId == "motoe";
         caps.manualPause = caps.resume;
         caps.minimumSafeFps = 30;

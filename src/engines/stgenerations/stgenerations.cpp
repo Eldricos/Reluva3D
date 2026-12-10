@@ -221,6 +221,12 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == kGameId;
+        // Its Controls screen's away and starship key maps aren't launcher actions yet.
+        if (caps.actionBindings) {
+            caps.nativeControls = NativeControls::kLimited;
+            caps.nativeControlsNotice = "Away team and starship keys are set on the game's own Controls screen; "
+                                        "the pointer and interface actions here work alongside them.";
+        }
         caps.resume = caps.actionBindings;
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)

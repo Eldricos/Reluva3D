@@ -70,7 +70,7 @@ do not claim cross-file crash atomicity.
 | B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised | Retail acceptance (Phase 1) |
 | C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Phase 4 record |
 | D: hosted (JK, MotS, NFS II SE, NFS III) | Not started | Phase 3 research |
-| E: applicability review | Not started | Phase 3: assign each title its group |
+| E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher | Generations: declare its 31 actions, then sync |
 | F: shared safety | Per-adapter fixtures exist | Phase 4 cross-adapter matrix |
 | G: acceptance | Not started | Phase 4 |
 
@@ -107,7 +107,7 @@ do not claim cross-file crash atomicity.
    change an action the launcher has moved; a line lists them while the
    options are open, and the launcher's editor says so. The script-drawn
    page itself can't grey entries out.
-5. Done: capability advertised (`GameplayCapabilities::nativeBindingSync`,
+5. Done: capability advertised (`NativeControls::kSynced`,
    which also gates Elite Force's launcher section), and the maintainer's
    retail acceptance checklist passed.
 
@@ -121,8 +121,23 @@ do not claim cross-file crash atomicity.
   each setup menu stores, ownership and safe write boundaries. Distinguish
   Reluva's virtual device mapping from guest action bindings; where
   lossless sync is impossible the title is Limited with a notice.
-- Shared: a per-game native-controls group reported by the engine and shown
-  by the launcher, with the notice text.
+- Shared: done. `GameplayCapabilities::nativeControls` reports the group
+  (it replaces the nativeBindingSync flag) and the launcher's controls
+  editor shows the note or notice; a test pins each title's group.
+- E, from the code and the engines' docs:
+  - Launcher only: Clue/Cluedo (Prefs.ini holds switches and volumes; the
+    arrows and Shift are fixed), Orient Express and And Then There Were
+    None (registry settings hold no keys; shortcuts fixed), LEGO Alpha Team
+    (Options sets mouse speed only), Harbinger (mouse-driven; M is its one
+    key). BOTF too, though less surely: its code is encrypted, and the
+    manual's Options and Stbof.ini hold no keys, but strategy play's
+    hotkeys are unreviewed.
+  - Limited, for now: Generations. Its Controls screen (two VK-indexed key
+    maps, kept in Reluva's settings.ini rather than SGENS.CFG) translates
+    cleanly, but its 14 away and 17 starship actions aren't launcher
+    actions yet. Once they are, it can be Synced for the keyboard and mouse
+    (function keys and Escape stay out; the screen shows two keys an
+    action).
 
 ### Phase 4: consolidation and acceptance (F, G)
 

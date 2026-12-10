@@ -133,6 +133,10 @@ normalized mappings) still require device-specific conflict validation. F11/F12,
 For native menu synchronization, engines must define a single authoritative
 binding representation, import supported native mappings and translate
 changes in both directions without overwriting unknown native commands.
+Each engine reports what a title's own key configuration is to these
+bindings (`GameplayCapabilities::nativeControls`): Launcher only (it has
+none), Synced (opt-in two-way synchronization) or Limited (it has one that
+can't follow, with a notice the launcher shows in its controls editor).
 Clue and Cluedo expose the initial board-camera action adapter. Its four
 camera actions accept keyboard, mouse, joystick events and polled controller
 bindings; native arrow repeat and Shift acceleration are retained. Note entry

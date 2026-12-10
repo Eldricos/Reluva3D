@@ -293,6 +293,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == kGameId;
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kLauncherOnly; // M, the deck map, is its one key
         caps.resume = gameId == kGameId;
         caps.manualPause = caps.resume;
         caps.minimumSafeFps = 50;

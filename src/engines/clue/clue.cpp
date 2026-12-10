@@ -126,6 +126,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "clue" || gameId == "clue-uk";
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kLauncherOnly; // its arrows and Shift are fixed
         caps.resume = caps.actionBindings;
         caps.manualPause = caps.actionBindings;
         caps.minimumSafeFps = 30;

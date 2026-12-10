@@ -217,6 +217,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "legoalphateam";
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kLauncherOnly; // Options sets mouse speed, not keys
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;

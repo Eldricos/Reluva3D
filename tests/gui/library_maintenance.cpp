@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/save_replace.h"
+#include "engines/registry.h"
 #include "engines/testbed/diagnostics.h"
 #include "gui/library_maintenance.h"
 #include "gui/library_layout.h"
@@ -262,6 +263,38 @@ void testMetadata(const fs::path &) {
     CHECK(metadata::parse("[game]\ninvalid line\n").empty());
     CHECK(metadata::parse("[game]\n[other]\ntitle=a\n").empty());
     CHECK(!metadata::valid(metadata::parse("[game]\ntitle=a\n")));
+}
+
+// The group each title's own key configuration is in, as the desk review of
+// docs/stage4-native-controls-workplan.md (Phase 3) found it.
+void testNativeControlsGroups(const fs::path &) {
+    using Group = NativeControls;
+    const struct {
+        const char *engine;
+        const char *game;
+        Group group;
+    } titles[] = {
+        {"idtech3", "stvef", Group::kSynced},
+        {"age", "mm2", Group::kSynced},
+        {"unreal", "ds9fallen", Group::kSynced},
+        {"clue", "clue", Group::kLauncherOnly},
+        {"clue", "clue-uk", Group::kLauncherOnly},
+        {"awe", "motoe", Group::kLauncherOnly},
+        {"awe", "attwn", Group::kLauncherOnly},
+        {"botf", "botf", Group::kLauncherOnly},
+        {"netimmerse", "legoalphateam", Group::kLauncherOnly},
+        {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
+        {"stgenerations", "stgenerations", Group::kLimited},
+    };
+    for (const auto &title : titles) {
+        const auto *meta = findEngine(title.engine);
+        CHECK(meta);
+        if (!meta)
+            continue;
+        const auto caps = meta->gameplayCapabilities(title.game);
+        CHECK(caps.nativeControls == title.group);
+        CHECK(caps.nativeControlsNotice.empty() == (title.group != Group::kLimited));
+    }
 }
 
 void testLayoutSweep(const fs::path &) {
@@ -1088,6 +1121,7 @@ static const reluva::test::Suite
                {"frame pacing and supported ranges", testFramePacer},
                {"frame pacing sweep", testPacingSweep},
                {"compiled game metadata", testMetadata},
+               {"native controls groups", testNativeControlsGroups},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
                {"Testbed frame interval history", testFrameHistory},

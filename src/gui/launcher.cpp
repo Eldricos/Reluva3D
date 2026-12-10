@@ -3101,6 +3101,11 @@ void Launcher::drawInputBindings() {
     if (ImGui::Begin("Game controls", &_inputBindingsOpen)) {
         ImGui::TextWrapped(
             "Add alternative bindings with a key or controller button, or choose an input from the list. Escape cancels capture.");
+        if (capabilities.nativeControls == NativeControls::kLauncherOnly)
+            ImGui::TextWrapped("The game has no key settings of its own: its controls are the ones set here.");
+        else if (capabilities.nativeControls == NativeControls::kLimited)
+            ImGui::TextWrapped("The game's own key settings can't follow these. %s",
+                               capabilities.nativeControlsNotice.c_str());
         const bool captureFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
         if (!_bindingCapture.empty() && (!captureFocused || ImGui::IsKeyPressed(ImGuiKey_Escape, false))) {
             cancelCapture();
@@ -3432,7 +3437,7 @@ void Launcher::drawInputBindings() {
             }
             ImGui::PopID();
         }
-        if (capabilities.nativeBindingSync) {
+        if (capabilities.nativeControls == NativeControls::kSynced) {
             ImGui::SeparatorText("Native controls (experimental)");
             const auto engine = _config.get(_bindingsTarget, "engine");
             const char *scope =
@@ -3559,7 +3564,8 @@ void Launcher::drawInputBindings() {
                 }
             }
         }
-        if (_config.get(_bindingsTarget, "engine") == "unreal" && capabilities.nativeBindingSync &&
+        if (_config.get(_bindingsTarget, "engine") == "unreal" &&
+            capabilities.nativeControls == NativeControls::kSynced &&
             _config.get(_bindingsTarget, "native_binding_sync") != "1") {
             ImGui::SeparatorText("The game's own controls");
             ImGui::TextWrapped("Actions set here can't be changed on the game's Controls page, which lists them while "

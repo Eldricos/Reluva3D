@@ -81,11 +81,19 @@ using InputAction = input::Action;
 /** Engine opt-in for features whose safety depends on simulation or input handling. */
 enum class JoystickEventMode { kUnspecified, kRaw, kNormalized };
 
+/** What a game's own key configuration is to the launcher's bindings. */
+enum class NativeControls {
+    kUnreviewed,   ///< Not yet decided; the launcher says nothing.
+    kLauncherOnly, ///< The game has no key configuration: the launcher's bindings are its controls.
+    kSynced,       ///< Kept in step with the launcher's bindings, opted into per target.
+    kLimited,      ///< Has one that can't be kept in step; nativeControlsNotice says how it behaves.
+};
+
 struct GameplayCapabilities {
     bool resume = false;
     bool actionBindings = false;
-    /** Two-way synchronization with the game's own key configuration, opted into per target. */
-    bool nativeBindingSync = false;
+    NativeControls nativeControls = NativeControls::kUnreviewed;
+    std::string nativeControlsNotice; ///< kLimited: what the game's own controls still change.
     bool manualPause = false;
     int maximumSafeFps = 0;  ///< Zero: do not expose a shared FPS override yet.
     int minimumSafeFps = 30; ///< Minimum supported explicit limit; zero remains engine default.
