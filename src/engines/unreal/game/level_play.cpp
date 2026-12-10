@@ -302,6 +302,13 @@ bool parseCandidateAliases(const std::map<std::string, Vm::InputEntry> &entries,
     out = std::move(parsed);
     return true;
 }
+
+// pressKey expands a defined alias in place of the command, so "Jump" or
+// "Fire" segments match only when no alias of that name is defined.
+std::string specialExpressionAction(const std::string &expression, const std::map<std::string, std::string> &aliases) {
+    const auto movement = movementInputAction(expression, aliases);
+    return movement.empty() ? buttonInputAction(expression, aliases) : movement;
+}
 } // namespace
 
 CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
@@ -335,9 +342,13 @@ bool classifyObservedSpecialInventory(Vm &vm, const VmClass *console, const std:
                                       ObservedSpecialInventory &out) {
     std::map<int, std::string> observed;
     std::map<std::string, Vm::InputEntry> entries;
+    std::map<std::string, std::string> observedAliases;
     ObservedSpecialKeyCodec codec;
+    // A supplied table is not evidence of the effective native definitions.
     if (!observedSpecialInputKeys(vm, console, observed) || !codec.configure(observed) ||
-        !vm.effectiveInputSettings(entries))
+        !vm.effectiveInputSettings(entries) ||
+        !parseCandidateAliases(candidateAliasEntries(entries), observedAliases) ||
+        (!aliases.empty() && aliases != observedAliases))
         return false;
     ObservedSpecialInventory result;
     for (const auto &observation : observed) {
@@ -354,9 +365,7 @@ bool classifyObservedSpecialInventory(Vm &vm, const VmClass *console, const std:
             result.empty.insert(token);
             continue;
         }
-        auto action = movementInputAction(entry->second.value, aliases);
-        if (action.empty())
-            action = buttonInputAction(entry->second.value, aliases);
+        const auto action = specialExpressionAction(entry->second.value, observedAliases);
         if (action.empty())
             result.opaque.insert(name);
         else
@@ -370,7 +379,9 @@ std::optional<std::string> observedSpecialAction(Vm &vm, const VmClass *console,
     std::map<int, std::string> names;
     ObservedSpecialKeyCodec codec;
     std::map<std::string, Vm::InputEntry> entries;
-    if (!observedSpecialInputKeys(vm, console, names) || !codec.configure(names) || !vm.effectiveInputSettings(entries))
+    std::map<std::string, std::string> aliases;
+    if (!observedSpecialInputKeys(vm, console, names) || !codec.configure(names) ||
+        !vm.effectiveInputSettings(entries) || !parseCandidateAliases(candidateAliasEntries(entries), aliases))
         return std::nullopt;
     const auto name = codec.name(key);
     const auto entry = entries.find(name);
@@ -379,9 +390,7 @@ std::optional<std::string> observedSpecialAction(Vm &vm, const VmClass *console,
     const auto &expression = entry->second.value;
     if (expression.empty())
         return std::string{};
-    auto action = movementInputAction(expression, {});
-    if (action.empty())
-        action = buttonInputAction(expression, {});
+    auto action = specialExpressionAction(expression, aliases);
     if (action.empty())
         return std::nullopt;
     return action;
@@ -392,9 +401,11 @@ bool stageObservedSpecialMove(Vm &vm, const VmClass *console, const std::map<int
                               std::string_view destination, ObservedSpecialMove &out) {
     std::map<int, std::string> names;
     std::map<std::string, Vm::InputEntry> entries;
+    std::map<std::string, std::string> aliases;
     ObservedSpecialKeyCodec codec;
     if (vm.inputTransactionPending() || !observedSpecialInputKeys(vm, console, names) || names != expectedNames ||
-        !codec.configure(names) || !vm.effectiveInputSettings(entries) || entries != expected)
+        !codec.configure(names) || !vm.effectiveInputSettings(entries) || entries != expected ||
+        !parseCandidateAliases(candidateAliasEntries(entries), aliases))
         return false;
     const auto from = codec.name(codec.physical(source));
     const auto to = codec.name(codec.physical(destination));
@@ -407,7 +418,7 @@ bool stageObservedSpecialMove(Vm &vm, const VmClass *console, const std::map<int
         !target->second.value.empty())
         return false;
     const auto &expression = original->second.value;
-    if (movementInputAction(expression, {}).empty() && buttonInputAction(expression, {}).empty())
+    if (specialExpressionAction(expression, aliases).empty())
         return false;
     ObservedSpecialMove plan;
     plan.changes = {{from, ""}, {to, expression}};

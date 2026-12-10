@@ -1246,3 +1246,22 @@ C51.2j CI 48444192014 was still running during inspection.
 Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
 Formatting, comments, license, documentation and diff checks passed.
 Local static analysis and split-member checks remain unavailable.
+
+### Batch C51.2l: alias-aware special-key classification
+
+Review of C51.2k: press-time routing and move staging classified special
+keys with an empty alias table, while letter routing, the candidate
+inventory and pressKey use the effective definitions. A defined Jump or
+Fire alias replaces that exec segment when pressKey expands the binding,
+so routing could report jump for a binding the game dispatches otherwise.
+Routing, staging and the diagnostic inventory now read the alias entries
+back with the effective settings, reject unparseable definitions and
+reject a supplied table that disagrees. Extract LevelView's gameplay
+press routing into NativeMovementOwners::routePress and drive it in the
+fixtures: execution and pulses, repeats, explicit empty capture, opaque
+fallthrough, shared override precedence, aliased Jump and the move and
+rollback sequence. The new alias checks fail against C51.2k. C51.2k CI
+48445026513 passed. Linux build and all non-gamedata tests passed;
+formatting, comments and changed-file clang-tidy report nothing new.
+Production synchronization remains disabled; retail acceptance and the
+hardcoded E, C/Q and Ctrl/F fallbacks after a move remain open.

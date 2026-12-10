@@ -431,6 +431,51 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
     CHECK(diagnostic.empty.count("key:DownArrow") == 1);
     CHECK(diagnostic.opaque.count("testcontrol") == 1);
     CHECK(diagnostic.opaque.count("testup") == 1);
+    std::vector<std::string> executed;
+    const auto record = [&](const std::string &action) { executed.push_back(action); };
+    const auto special = [&](uint32_t k) { return observedSpecialAction(vm, &console, k); };
+    const auto noOverride = [](const std::string &) { return false; };
+    NativeMovementOwners events;
+    CHECK(events.routePress(key::kSpace, false, special, noOverride, record));
+    CHECK((executed == std::vector<std::string>{"jump"}));
+    CHECK(events.digital("jump"));
+    CHECK(events.routePress(key::kSpace, true, special, noOverride, record));
+    CHECK(executed.size() == 1);
+    CHECK(events.release(key::kSpace) == "jump");
+    CHECK(events.consumePulses());
+    CHECK(!events.routePress(key::kUp, false, special, noOverride, record));
+    CHECK(!events.contains(key::kUp));
+    CHECK(events.routePress(key::kDown, false, special, noOverride, record));
+    CHECK(events.contains(key::kDown));
+    CHECK(!events.digital("duck"));
+    CHECK(!events.consumePulses());
+    CHECK(events.release(key::kDown).empty());
+    CHECK(!events.routePress(key::kLeft, true, special, noOverride, record));
+    CHECK(!events.contains(key::kLeft));
+    CHECK(events.routePress(
+        key::kSpace, false, special, [](const std::string &action) { return action == "jump"; }, record));
+    CHECK(executed.size() == 1);
+    CHECK(events.held("jump"));
+    CHECK(!events.consumePulses());
+    events.clear();
+    // With a Jump alias defined, pressKey runs the alias for the "Jump" segment.
+    vm.setConfig("Engine.Input", "Aliases[0]", "(Command=\"Jump | Axis aUp Speed=+300\",Alias=Jump)");
+    CHECK(!observedSpecialAction(vm, &console, key::kSpace));
+    CHECK(!events.routePress(key::kSpace, false, special, noOverride, record));
+    CHECK(executed.size() == 1);
+    CHECK(observedSpecialAction(vm, &console, key::kLeft) == "turn_left");
+    ObservedSpecialInventory aliased;
+    CHECK(classifyObservedSpecialInventory(vm, &console, {}, aliased));
+    CHECK(aliased.opaque.count("testspace") == 1);
+    CHECK(aliased.actions.count("key:Space") == 0);
+    CHECK(aliased.actions.at("key:LeftArrow") == "turn_left");
+    CHECK(!classifyObservedSpecialInventory(vm, &console, {{"jump", "Fire"}}, aliased));
+    CHECK(aliased.opaque.count("testspace") == 1);
+    vm.setConfig("Engine.Input", "Aliases[0]", "unparsed");
+    CHECK(!observedSpecialAction(vm, &console, key::kLeft));
+    CHECK(!classifyObservedSpecialInventory(vm, &console, {}, aliased));
+    vm.setConfig("Engine.Input", "Aliases[0]", "");
+    CHECK(observedSpecialAction(vm, &console, key::kSpace) == "jump");
     std::map<std::string, Vm::InputEntry> specialEntries;
     CHECK(vm.effectiveInputSettings(specialEntries));
     const auto writable = classifyInputInventory(specialEntries, {});
@@ -509,11 +554,9 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
     CHECK(movedEntries.at("testleft").value.empty());
     CHECK(movedEntries.at("testright").value == plan.changes.at("testright"));
     NativeMovementOwners routed;
-    auto route = [&](uint32_t key) {
-        const auto action = observedSpecialAction(moveVm, &console, key);
-        CHECK(action.has_value());
-        if (action)
-            routed.press(key, *action);
+    const auto route = [&](uint32_t key) {
+        const auto classify = [&](uint32_t k) { return observedSpecialAction(moveVm, &console, k); };
+        CHECK(routed.routePress(key, false, classify, noOverride, record));
     };
     route(key::kLeft);
     CHECK(routed.contains(key::kLeft));

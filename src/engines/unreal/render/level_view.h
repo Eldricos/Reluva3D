@@ -9,7 +9,9 @@
 #include "common/input_actions.h"
 #include "engines/unreal/render/gameplay_input.h"
 #include <map>
+#include <optional>
 #include <set>
+#include <string>
 
 #include <unordered_set>
 
@@ -84,6 +86,31 @@ public:
 
     /** Whether a physical key already has a captured press. */
     bool contains(uint32_t key) const { return _pressed.count(key) != 0; }
+
+    /**
+     * Route one gameplay key-down. A captured key stays captured through its
+     * repeats; a fresh press is captured whenever the classifier answers, an
+     * explicitly empty binding included, so it cannot reach the fallback keys.
+     * An explicit shared mapping of the action keeps its pulse and command.
+     * @return Whether the key is captured.
+     */
+    template<class Classify, class Overrides, class Execute>
+    bool routePress(uint32_t key, bool repeat, Classify classify, Overrides overrides, Execute execute) {
+        if (contains(key))
+            return true;
+        if (repeat)
+            return false;
+        const std::optional<std::string> native = classify(key);
+        if (!native)
+            return false;
+        const auto action = press(key, *native);
+        if (!overrides(action)) {
+            pulse(action);
+            if (action == "jump" || action == "fire")
+                execute(action);
+        }
+        return true;
+    }
 
     /** Release the captured action, if any. */
     std::string release(uint32_t key) {

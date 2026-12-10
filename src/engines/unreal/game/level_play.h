@@ -81,11 +81,15 @@ struct ObservedSpecialInventory {
     std::set<std::string> empty;
 };
 
-/** Recheck native evidence and classify the five unambiguous shared tokens. */
+/** Recheck native evidence and classify the five unambiguous shared tokens.
+ * @param aliases Empty, or the caller's view of the effective alias definitions;
+ *                classification always uses the definitions read back now.
+ */
 bool classifyObservedSpecialInventory(Vm &vm, const VmClass *console, const std::map<std::string, std::string> &aliases,
                                       ObservedSpecialInventory &out);
 
-/** Resolve an observed physical key; explicit empty is distinct from unsupported. */
+/** Resolve an observed physical key with the effective aliases; explicit empty is
+ * distinct from unsupported, and unreadable alias definitions reject the key. */
 std::optional<std::string> observedSpecialAction(Vm &vm, const VmClass *console, uint32_t key);
 
 /** Reversible dry-run changes, not authorization to write native settings. */

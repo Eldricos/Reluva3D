@@ -1312,27 +1312,18 @@ void LevelView::handleEvent(const Event &ev) {
     // Candidate routing is deliberately opt-in for validation. Keep reserved
     // script, viewer and non-movement controls on their existing paths.
     if (gameplayInputActive() && ev.type == EventType::kKeyDown) {
-        if (_nativeMovement.contains(ev.key))
+        const auto classify = [&](uint32_t k) -> std::optional<std::string> {
+            if (_nativeMovementEnabled && nativeMovementKey(k))
+                return _play->nativeMovementAction(candidateKeyName(k));
+            if (_nativeSpecialEnabled &&
+                (k == key::kSpace || k == key::kLeft || k == key::kRight || k == key::kUp || k == key::kDown))
+                return _play->nativeSpecialActionForTesting(k);
+            return std::nullopt;
+        };
+        if (_nativeMovement.routePress(
+                ev.key, ev.repeat, classify, [&](const std::string &action) { return _gameInput.overrides(action); },
+                [&](const std::string &action) { _play->press(action == "jump" ? "Jump" : "Fire"); }))
             return;
-        if (!ev.repeat) {
-            std::optional<std::string> native;
-            if (_nativeMovementEnabled && nativeMovementKey(ev.key))
-                native = _play->nativeMovementAction(candidateKeyName(ev.key));
-            else if (_nativeSpecialEnabled && (ev.key == key::kSpace || ev.key == key::kLeft || ev.key == key::kRight ||
-                                               ev.key == key::kUp || ev.key == key::kDown))
-                native = _play->nativeSpecialActionForTesting(ev.key);
-            if (native) {
-                const auto action = _nativeMovement.press(ev.key, *native);
-                if (!_gameInput.overrides(action)) {
-                    _nativeMovement.pulse(action);
-                    if (action == "jump")
-                        _play->press("Jump");
-                    else if (action == "fire")
-                        _play->press("Fire");
-                }
-                return;
-            }
-        }
     }
     auto hold = [&](uint32_t k, bool down) {
         if (_play && !_freeCam) // playing, the arrows turn and look, and Ctrl or F fires
