@@ -1551,6 +1551,11 @@ int cmdUeBindings(int argc, char **argv) {
             }
     }
     std::printf("defaults: %d of %zu actions as the game binds them\n", agree, actions.size());
+    // Every other non-empty binding: exec commands (weapons, tools) and
+    // compounds that no action covers yet.
+    for (const auto &[key, value] : input)
+        if (!key.starts_with("aliases[") && !value.empty() && !aliases.count(reluva::fs::toLower(value)))
+            std::printf("binding %s = %s\n", key.c_str(), value.c_str());
     // Each alias the game defines, and the keys bound to it alone.
     for (const auto &[alias, command] : aliases) {
         std::string keys;
