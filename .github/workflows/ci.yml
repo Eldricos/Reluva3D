@@ -113,11 +113,82 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Configure
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DRELUVA_BUILD_TESTS=ON
       - name: Build
         run: cmake --build build --config Release --parallel
+      - name: Test inventory
+        run: |
+          ctest --test-dir build -C Release --show-only=json-v1 > inventory.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error --output-junit "${{ github.workspace }}/results.xml"
+      - name: Benchmark records
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-msbuild-benchmark
+          path: |
+            inventory.json
+            results.xml
+
+  windows-ninja:
+    name: Windows (Ninja benchmark)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure, build and test
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio 2022 x64 tools not found" }
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          Get-Command cl.exe, ninja.exe, cmake.exe
+          $timer = [Diagnostics.Stopwatch]::StartNew()
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "Configure: $($timer.Elapsed.TotalSeconds) seconds" | Tee-Object -FilePath timings.txt
+          $timer.Restart()
+          cmake --build build --parallel -- -d stats
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "Build: $($timer.Elapsed.TotalSeconds) seconds" | Tee-Object -FilePath timings.txt -Append
+          ctest --test-dir build --show-only=json-v1 > inventory.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $timer.Restart()
+          ctest --test-dir build --output-on-failure --no-tests=error --output-junit "${{ github.workspace }}/results.xml"
+          $result = $LASTEXITCODE
+          "Tests: $($timer.Elapsed.TotalSeconds) seconds" | Tee-Object -FilePath timings.txt -Append
+          Get-Content timings.txt >> $env:GITHUB_STEP_SUMMARY
+          exit $result
+      - name: Benchmark records
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-ninja-benchmark
+          path: |
+            inventory.json
+            results.xml
+            timings.txt
+            build/.ninja_log
+          include-hidden-files: true
+
+  windows-parity:
+    name: Windows generator test parity
+    needs: [windows, windows-ninja]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-msbuild-benchmark
+          path: msbuild
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-ninja-benchmark
+          path: ninja
+      - name: Compare test inventories and results
+        run: python3 tools/ci/compare-windows-tests.py msbuild ninja
 
   engines:
     name: Engine list
