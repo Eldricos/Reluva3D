@@ -310,6 +310,23 @@ fields, and there was no saved game of the program's to check one on.
   where they started, with the same shields and crew, in both; the
   script waits on a spy pod the player builds, so without orders the
   mission doesn't go on *(confirmed)*.
+- **Call to Power (`rom3`), in both games:** played from the start
+  with no orders, saved each 55 seconds in the program to 1070.1 and
+  each 30 in Reluva to 1199.5. The crew grows 3.5 a second in both;
+  the Cardassians' first three destroyers are out by 305.6 seconds in
+  both, and their and the Ferengi's fleets grow alike (three
+  battleships, five to seven destroyers, eight to ten Ferengi ships).
+  Both raid the player's base from about 500 seconds, a few ships at a
+  time under the computer's own attacks, and in both the Suqqa is lost
+  by about 520, both cannons by about 750, and the base holds. The
+  losses differ in detail: the program's raiders picked off the
+  Vor'cha (by 851.7) and three of the four scouts, its mining station
+  falling between 961 and 1070; Reluva's kept a Cardassian battleship
+  on the mining station, which fell by about 690 and its freighter by
+  790, while its Vor'cha and scouts lived *(confirmed)*. Which ship
+  each raid goes for is the computer player's goals' and each craft's
+  own choice ([computer player](computer-player.md)), and isn't
+  followed here unit by unit.
 
 ## Open questions
 
