@@ -58,7 +58,13 @@ game.
 ### The player's input
 
 `ScriptLevel::controls` (forward, strafe, turn, look up, each −1 to 1)
-is what the keys would say. Each tick it sets the input axes the way the
+is what the keys would say. The keys are the launcher's default bindings
+(`LevelView::inputActions`): during play an action without a launcher
+override is held by its default keys, and Jump and Fire's defaults also
+call their exec functions on the press. The free camera flies with its
+own keys. Whether those defaults are DefUser.ini's own is checked by the
+`bindings` gamedata step ([TESTING.md](../TESTING.md)); E and Q (jump,
+crouch) and F (fire) may be Reluva's, not the game's. Each tick it sets the input axes the way the
 engine does from DefUser.ini's bindings, 20 times their speeds as UE1's
 input scales a held key: `aBaseY` ±6000 for `MoveForward` (Speed 300),
 `aStrafe` ±6000, `aBaseX` ±3000 for `TurnLeft`/`TurnRight` (150),

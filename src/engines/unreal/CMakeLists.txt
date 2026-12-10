@@ -93,4 +93,4 @@ reluva_add_gamedata_test(unreal
     GAME ds9fallen
     ENV RELUVA_DS9FALLEN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release packages points scripts levels play)
+    STEPS release packages points scripts levels play bindings)

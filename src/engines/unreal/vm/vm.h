@@ -703,6 +703,8 @@ public:
         bool local = false;
         bool operator==(const InputEntry &) const = default;
     };
+    /** The game's shipped [Engine.Input] (DefUser.ini beside the game's .ini), without the player's changes. */
+    bool defaultInputSettings(std::map<std::string, std::string> &out);
     /** Read effective entries in legacy precedence order, rejecting ambiguous or stale files. */
     bool effectiveInputSettings(std::map<std::string, InputEntry> &out);
     /** Compare the complete effective inventory and persist changed local entries in one write.

@@ -24,6 +24,8 @@
 #            draws the rifle, saves, loads the save back and carries on;
 #            and the settings a console command sets, written and read on
 #            the next level (play)
+#   bindings DefUser.ini's bindings for each gameplay action beside the
+#            launcher's defaults (bindings)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/unreal/data/gamedata/<release>/<step>.txt. The step passes
@@ -86,6 +88,8 @@ elseif(STEP STREQUAL "play")
     record_run(settings "prop DS9" unreal play "${game_dir}" M04_KiraL1 config "${dir}"
         play wait 1 console "set Engine.PlayerPawn MouseSensitivity 5" travel M01_SiskoL1A wait 1
         prop DS9_SiskoEVA0 MouseSensitivity)
+elseif(STEP STREQUAL "bindings")
+    record_run(bindings "defaults:" unreal bindings "${game_dir}")
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

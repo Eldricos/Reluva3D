@@ -74,6 +74,10 @@ struct CandidateInputInventory {
 CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
                                                const std::map<std::string, std::string> &aliases);
 
+/** Read Aliases[n] definitions from one [Engine.Input] section, by lowercase name.
+ * Rejects malformed definitions rather than skipping them. */
+bool parseInputAliases(const std::map<std::string, std::string> &settings, std::map<std::string, std::string> &out);
+
 /** Diagnostic special-key observations, never a writable candidate inventory. */
 struct ObservedSpecialInventory {
     std::map<std::string, std::string> actions;

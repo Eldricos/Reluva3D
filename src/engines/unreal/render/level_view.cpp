@@ -59,6 +59,18 @@ enum Held {
     kHeldCount
 };
 
+// Where a default gameplay action's fallback keys hold. Jump and duck
+// share the free camera's up and down.
+int heldSlot(const std::string &action) {
+    static const std::map<std::string, int> kSlots{
+        {"forward", kForward}, {"back", kBack},          {"left", kLeft},
+        {"right", kRight},     {"turn_left", kTurnLeft}, {"turn_right", kTurnRight},
+        {"look_up", kLookUp},  {"look_down", kLookDown}, {"jump", kUp},
+        {"duck", kDown},       {"fire", kFire}};
+    const auto found = kSlots.find(action);
+    return found == kSlots.end() ? -1 : found->second;
+}
+
 // Unreal's axes are left-handed (X forward, Y right, Z up); the renderer's
 // are right-handed, so Y is negated on the way in.
 gfx::Vec3 toWorld(const Vec3f &v) {
@@ -1142,6 +1154,14 @@ std::vector<input::Action> LevelView::inputActions() {
             {"fire", "Fire", "gameplay", {"key:LeftCtrl", "key:RightCtrl", "key:F"}, false}};
 }
 
+std::string LevelView::defaultGameplayAction(uint32_t key) {
+    static const auto kActions = inputActions();
+    for (const auto &action : kActions)
+        if (input::reservesNativeKey(action.defaultBindings, key))
+            return action.id;
+    return {};
+}
+
 void LevelView::configureInput(const std::map<std::string, std::string> &settings) {
     releaseGameplayInput();
     _gameInput.configure(inputActions(), settings);
@@ -1326,27 +1346,12 @@ void LevelView::handleEvent(const Event &ev) {
             return;
     }
     auto hold = [&](uint32_t k, bool down) {
-        if (_play && !_freeCam) // playing, the arrows turn and look, and Ctrl or F fires
-            switch (k) {
-            case key::kLeft:
-                holdKey(kTurnLeft, k, down);
+        // Playing, a key holds the action it is a default of, as the
+        // launcher lists them; the free camera and viewer fly with their own.
+        if (_play && !_freeCam)
+            if (const int slot = heldSlot(defaultGameplayAction(k)); slot >= 0) {
+                holdKey(slot, k, down);
                 return true;
-            case key::kRight:
-                holdKey(kTurnRight, k, down);
-                return true;
-            case key::kUp:
-                holdKey(kLookUp, k, down);
-                return true;
-            case key::kDown:
-                holdKey(kLookDown, k, down);
-                return true;
-            case key::kLCtrl:
-            case key::kRCtrl:
-            case 'f':
-                holdKey(kFire, k, down);
-                return true;
-            default:
-                break;
             }
         switch (k) {
         case 'w':
@@ -1387,12 +1392,10 @@ void LevelView::handleEvent(const Event &ev) {
             return;
         }
         if (_play && !_freeCam) { // the keys bound to exec functions
-            if (ev.key == key::kSpace) {
-                if (fallbackGameplayAllowed() && !_gameInput.overrides("jump") && !_heldKeys[kUp].contains(ev.key))
-                    _play->press("Jump");
-            } else if (ev.key == key::kLCtrl || ev.key == key::kRCtrl || ev.key == 'f') {
-                if (fallbackGameplayAllowed() && !_gameInput.overrides("fire") && !_heldKeys[kFire].contains(ev.key))
-                    _play->press("Fire");
+            if (const auto action = defaultGameplayAction(ev.key); action == "jump" || action == "fire") {
+                if (fallbackGameplayAllowed() && !_gameInput.overrides(action) &&
+                    !_heldKeys[heldSlot(action)].contains(ev.key))
+                    _play->press(action == "jump" ? "Jump" : "Fire");
             } else if (ev.key >= '0' && ev.key <= '9') // the weapons, as the game binds them
                 _play->pressKey(std::string(1, char(ev.key)));
             else if (ev.key >= key::kF1 && ev.key < key::kF1 + 12) // the communicator, the tricorder...

@@ -236,6 +236,9 @@ public:
     ~LevelView() override;
     /** Shared gameplay actions; absent overrides retain the existing input path. */
     static std::vector<input::Action> inputActions();
+    /** The action whose default bindings include this physical key, or empty: the
+     * keys gameplay falls back to while an action has no launcher override. */
+    static std::string defaultGameplayAction(uint32_t key);
     /** Set per-target overrides before starting the game. */
     void configureInput(const std::map<std::string, std::string> &settings);
     /** Enable candidate native movement routing for controlled validation only. */

@@ -47,6 +47,7 @@ either the steps are skipped.
 | `scripts` | Every class's compiled UnrealScript written as text (`unreal script -all`), with a checksum of all of it |
 | `levels` | Every map's scripts run for 20 seconds, the player logged in (`unreal run -all`) |
 | `play` | M04_KiraL1 played: the rifle drawn, the game saved and loaded back; a console `set` written and read again on M01_SiskoL1A (`unreal play`) |
+| `bindings` | DefUser.ini's bindings for each gameplay action beside the launcher's defaults (`unreal bindings`). No record is committed yet: the first run with the game prints it, to check and keep |
 
 Each command's output, with the game's folder and the timings taken out,
 is checksummed, with a summary line, into a record in
@@ -94,6 +95,10 @@ often added fields).
 - **`unreal play <game folder> <map> <steps...>`** plays a level without
   a window, driven by steps, and takes shots (`shot <file.ppm>`) to look
   at ([playing.md](systems/playing.md)).
+- **`unreal bindings <game folder>`** lists, for each gameplay action,
+  the keys DefUser.ini binds to it and the launcher's default keys, with
+  `DIFFERS` and what the game binds Reluva's keys to where they disagree.
+  Key names come from the game's `Console.KeyEvent` enum, not guessed.
 
 ### What the automated checks don't cover
 

@@ -263,6 +263,32 @@ void testHeldKeys() {
     CHECK(!owners.update(2, false));
     CHECK(owners.update(2, true));
     CHECK(!owners.update(2, false));
+
+    // Playing falls back to exactly the launcher's defaults.
+    const std::map<uint32_t, std::string> defaults{{'w', "forward"},
+                                                   {'s', "back"},
+                                                   {'a', "left"},
+                                                   {'d', "right"},
+                                                   {key::kLeft, "turn_left"},
+                                                   {key::kRight, "turn_right"},
+                                                   {key::kUp, "look_up"},
+                                                   {key::kDown, "look_down"},
+                                                   {key::kSpace, "jump"},
+                                                   {'e', "jump"},
+                                                   {'c', "duck"},
+                                                   {'q', "duck"},
+                                                   {key::kLCtrl, "fire"},
+                                                   {key::kRCtrl, "fire"},
+                                                   {'f', "fire"}};
+    for (const auto &[physical, action] : defaults)
+        CHECK(LevelView::defaultGameplayAction(physical) == action);
+    for (const uint32_t other : {uint32_t('v'), uint32_t('r'), uint32_t('1'), uint32_t(key::kLShift),
+                                 uint32_t(key::kEscape), uint32_t(key::kF1), uint32_t(key::kReturn)})
+        CHECK(LevelView::defaultGameplayAction(other).empty());
+    size_t listed = 0;
+    for (const auto &action : LevelView::inputActions())
+        listed += action.defaultBindings.size();
+    CHECK(listed == defaults.size());
 }
 
 void testConsoleKeyOwners() {
@@ -347,6 +373,33 @@ void testSpecialGameplayEvents() {
     CHECK(input.amount("turn_left", false) == 0);
     event(key::kLeft, true);
     CHECK(input.amount("turn_left", false) == 1);
+}
+
+// The shipped defaults, not the player's own User.ini beside them.
+void testDefaultInputSettings(const std::filesystem::path &tmp) {
+    const auto system = tmp / "default-input" / "System";
+    std::filesystem::create_directories(system);
+    std::ofstream(system / "DS9.ini") << "[Core.System]\nPaths=../System/*.u\n";
+    std::ofstream(system / "DefUser.ini") << "[Engine.Input]\nW=Axis aBaseY Speed=+300\nE=\n"
+                                             "Aliases[0]=(Command=\"Button bFire | Fire\",Alias=Fire)\n";
+    std::ofstream(system / "User.ini") << "[Engine.Input]\nW=Jump\nX=Fire\n";
+    std::ofstream(system / "Engine.u") << "x"; // listed, never read
+    PackageSet packages;
+    CHECK(!packages.open(tmp / "default-input", "DS9.ini"));
+    Vm vm(packages);
+    std::map<std::string, std::string> defaults;
+    CHECK(vm.defaultInputSettings(defaults));
+    CHECK(defaults.size() == 3);
+    CHECK(defaults.at("w") == "Axis aBaseY Speed=+300");
+    CHECK(defaults.at("e").empty());
+    CHECK(movementInputAction(defaults.at("w"), {}) == "forward");
+    std::map<std::string, std::string> aliases;
+    CHECK(parseInputAliases(defaults, aliases));
+    CHECK(aliases.at("fire") == "Button bFire | Fire");
+    CHECK(buttonInputAction("Button bFire | Fire", aliases).empty());
+    defaults["aliases[1]"] = "Alias=Broken";
+    CHECK(!parseInputAliases(defaults, aliases));
+    CHECK(aliases.size() == 1);
 }
 
 void testConsoleKeyNames(const std::filesystem::path &tmp) {
@@ -612,6 +665,7 @@ void testSettings(const std::filesystem::path &tmp) {
     testHeldKeys();
     testConsoleKeyOwners();
     testSpecialGameplayEvents();
+    testDefaultInputSettings(tmp);
     testConsoleKeyNames(tmp);
     for (uint32_t key = 'a'; key <= 'z'; ++key)
         CHECK(nativeMovementKey(key) == (key != 'v' && key != 'f' && key != 'e' && key != 'c' && key != 'q'));

@@ -311,6 +311,13 @@ std::string specialExpressionAction(const std::string &expression, const std::ma
 }
 } // namespace
 
+bool parseInputAliases(const std::map<std::string, std::string> &settings, std::map<std::string, std::string> &out) {
+    std::map<std::string, Vm::InputEntry> entries;
+    for (const auto &[key, value] : settings)
+        entries.emplace(key, Vm::InputEntry{value, {}, false});
+    return parseCandidateAliases(candidateAliasEntries(entries), out);
+}
+
 CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
                                                const std::map<std::string, std::string> &aliases) {
     CandidateInputInventory result;

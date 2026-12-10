@@ -655,6 +655,11 @@ bool Vm::inputSettingsAt(const std::filesystem::path &file, std::map<std::string
     return true;
 }
 
+bool Vm::defaultInputSettings(std::map<std::string, std::string> &out) {
+    const auto installed = _packages.iniFile();
+    return !installed.empty() && inputSettingsAt(installed.parent_path() / "DefUser.ini", out);
+}
+
 bool Vm::effectiveInputSettings(std::map<std::string, InputEntry> &out) {
     std::map<std::string, InputEntry> entries;
     if (const auto live = _configSet.find("engine.input"); live != _configSet.end())

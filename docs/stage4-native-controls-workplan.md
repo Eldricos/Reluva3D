@@ -128,3 +128,8 @@ do not claim cross-file crash atomicity.
 - C51.2l (f1a14a7): special-key routing, staging and inventory use the
   effective aliases; LevelView's press routing extracted into
   NativeMovementOwners::routePress and driven by fixtures.
+- P2.1/P2.2: LevelView's play fallback keys and press-time Jump/Fire come
+  from `LevelView::inputActions()` defaults (E now also calls Jump, as
+  Space does). `reluva-tool unreal bindings` and gamedata step `bindings`
+  compare them with DefUser.ini; awaiting the maintainer's first retail run
+  to record it and settle E, Q and F.
