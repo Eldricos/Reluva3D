@@ -261,6 +261,7 @@ void testExecutableReview(const std::filesystem::path &tmp) {
     for (const auto &folder : {base, overlay, disabled})
         std::filesystem::create_directories(folder);
     std::ofstream(base / "code") << "base";
+    std::ofstream(base / "game") << "exe";
     std::ofstream(overlay / "code") << "abc";
     std::ofstream(disabled / "code") << "abc";
     std::ofstream(overlay / "reluva.mod.ini") << "[mod]\nschema=1\nversion=1\n";
@@ -296,7 +297,7 @@ void testExecutableReview(const std::filesystem::path &tmp) {
     CHECK(!resolve(effective, plan));
     ContentStack stack;
     CHECK(!mountLooseContent(plan, openBase(base), stack));
-    ContentExecutableRequest request{ContentExecutableOperation::kGuestLoad, overlayId, "CODE"};
+    ContentExecutableRequest request{ContentExecutableOperation::kGuestLoad, overlayId, "CODE", {}, {}};
     ContentExecutableReview review;
     std::vector<uint8_t> bytes{'x'};
     CHECK(review.confirm(plan, stack, request.operation, {1, 3}, bytes));
@@ -319,6 +320,12 @@ void testExecutableReview(const std::filesystem::path &tmp) {
     other = request;
     other.name = "reluva.mod.ini";
     CHECK(ContentExecutableReview::inspect(plan, stack, other, {1, 100}, review));
+    other = request;
+    other.target = "game";
+    CHECK(ContentExecutableReview::inspect(plan, stack, other, {1, 6}, review));
+    other = request;
+    other.container = "pak/code.pk3";
+    CHECK(ContentExecutableReview::inspect(plan, stack, other, {1, 3}, review));
     auto changed = effective;
     changed.scope.sessionToken = std::string(32, 'e');
     ContentLaunchPlan changedPlan;
@@ -343,9 +350,26 @@ void testExecutableReview(const std::filesystem::path &tmp) {
     CHECK(!resolve(changed, changedPlan));
     other = request;
     other.operation = ContentExecutableOperation::kGuestModify;
-    CHECK(!ContentExecutableReview::inspect(changedPlan, stack, other, {1, 3}, review));
-    CHECK(review.confirm(changedPlan, stack, request.operation, {1, 3}, bytes));
-    CHECK(!review.confirm(changedPlan, stack, other.operation, {1, 3}, bytes));
+    CHECK(ContentExecutableReview::inspect(changedPlan, stack, other, {1, 6}, review));
+    other.target = "CODE";
+    CHECK(ContentExecutableReview::inspect(changedPlan, stack, other, {1, 6}, review));
+    other.target = "missing";
+    CHECK(ContentExecutableReview::inspect(changedPlan, stack, other, {1, 6}, review));
+    other.target = "game";
+    CHECK(ContentExecutableReview::inspect(changedPlan, stack, other, {1, 5}, review));
+    CHECK(!ContentExecutableReview::inspect(changedPlan, stack, other, {1, 6}, review));
+    CHECK(review.targetOrigin() == "base");
+    CHECK(review.targetDigest() == "9095bdb859308b62acf04036ffd4adfe366d7f737d276eb6c46ae434f3816c9b");
+    CHECK(review.confirm(changedPlan, stack, request.operation, {1, 6}, bytes));
+    CHECK(review.confirm(changedPlan, stack, other.operation, {1, 6}, bytes));
+    CHECK(bytes == test::toBytes("abc"));
+    ContentExecutableModification modification;
+    CHECK(!review.confirmModification(changedPlan, stack, {1, 6}, modification));
+    CHECK(modification.snapshots.size() == 2);
+    if (modification.snapshots.size() == 2)
+        CHECK(modification.snapshots[0].bytes == test::toBytes("exe") &&
+              modification.snapshots[1].bytes == test::toBytes("abc"));
+    CHECK(review.confirmModification(changedPlan, stack, {1, 6}, modification));
     CHECK(!ContentExecutableReview::inspect(plan, stack, request, {1, 3}, review));
     std::ofstream(overlay / "reluva.mod.ini") << "[mod]\nschema=1\nversion=2\n";
     CHECK(!inspectRegisteredMods(registry, rows));
@@ -353,6 +377,186 @@ void testExecutableReview(const std::filesystem::path &tmp) {
     CHECK(review.confirm(changedPlan, stack, request.operation, {1, 3}, bytes));
     CHECK(!ContentExecutableReview::inspect(changedPlan, stack, request, {1, 3}, review));
     CHECK(review.version() == "2");
+}
+
+struct ExecutableFixture {
+    std::filesystem::path base;
+    std::filesystem::path overlay;
+    std::string overlayId;
+    LocalModRegistry registry;
+    std::vector<RegisteredModObservation> rows;
+    EffectiveGameCompatibility effective{
+        "test",
+        "game",
+        {"release", "standard", "en", {}},
+        {"guest-code-load", "guest-code-modify"},
+        {std::string(32, 'a'), std::string(32, 'b'), std::string(32, 'c'), std::string(32, 'd')}};
+    OfficialReleaseGraph graph;
+    OfficialInstallationEvidence evidence{"release", "installation", {}};
+    OfficialConfigurationProposal official;
+
+    explicit ExecutableFixture(const std::filesystem::path &tmp) : base(tmp / "base"), overlay(tmp / "overlay") {
+        std::filesystem::create_directories(base);
+        std::filesystem::create_directories(overlay);
+        std::ofstream(base / "game") << "exe";
+        std::ofstream(overlay / "patch") << "abc";
+        std::ofstream(overlay / "reluva.mod.ini") << "[mod]\nschema=1\nversion=1\n";
+        CHECK(!registry.load(tmp / "registry.ini"));
+        CHECK(!registry.registerFolder("game", overlay, "", overlayId));
+        CHECK(!inspectRegisteredMods(registry, rows));
+        graph.releases = {effective.release};
+        CHECK(!proposeOfficialConfiguration(graph, evidence, "release", official));
+    }
+
+    Error resolve(const EffectiveGameCompatibility &compatibility, ContentLaunchPlan &out) {
+        const ContentProfile profile{{overlayId}, {}, {}};
+        InstalledGroupReview review;
+        if (Error e = prepareInstalledGroupReview(graph, evidence, official, compatibility, rows, profile.enabledMods,
+                                                  review))
+            return e;
+        return resolveInstalledContent(graph, evidence, compatibility, rows, profile, review, out);
+    }
+};
+
+void testExecutableModification(const std::filesystem::path &tmp) {
+    ExecutableFixture fixture(tmp);
+    ContentLaunchPlan plan;
+    CHECK(!fixture.resolve(fixture.effective, plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(fixture.base), stack));
+    const auto data = tmp / "data";
+    const ContentStorageRoots roots{data, data, data, data};
+    const std::vector<ProtectedContentRoot> sources{{fixture.base, ProtectedContentKind::kBaseGame},
+                                                    {fixture.overlay, ProtectedContentKind::kRegisteredMod}};
+    ContentWritablePaths paths;
+    CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'), "v1", std::string(32, 'c'), false,
+                                paths));
+    CHECK(!prepareContentWritablePaths(paths, false, sources));
+
+    const ContentExecutableRequest request{
+        ContentExecutableOperation::kGuestModify, fixture.overlayId, "patch", "game", {}};
+    const auto confirmed = [&](ContentExecutableModification &out) {
+        ContentExecutableReview review;
+        if (Error e = ContentExecutableReview::inspect(plan, stack, request, {2, 6}, review))
+            return e;
+        return review.confirmModification(plan, stack, {2, 6}, out);
+    };
+    ContentExecutableModification modification;
+    CHECK(!confirmed(modification));
+    CHECK(modification.inputs.size() == 2 && modification.snapshots.size() == 2);
+    if (modification.inputs.size() != 2 || modification.snapshots.size() != 2)
+        return;
+    CHECK(modification.inputs[0].origin == "base" && modification.inputs[1].origin == "mod:" + fixture.overlayId);
+
+    ContentTransformRequest transform;
+    transform.descriptor = {"target", "release", "1", "guest-patch", "1", "code", "", {}};
+    for (const auto &snapshot : modification.snapshots)
+        transform.descriptor.dependencies.push_back(snapshot.dependency);
+    transform.inputs = modification.inputs;
+    transform.inputBudget = {2, 6};
+    transform.outputLimit = 6;
+    transform.expectedSize = 6;
+    transform.expectedDigest = "a4d841f4035856db2a06868af15f67fb0511085c8414fbacb0a77014b81cd785";
+    bool called = false;
+    const ContentTransformAdapter patch = [&](std::span<const ContentTransformInput> inputs,
+                                              ContentTransformOutput &output) {
+        called = true;
+        for (const auto &input : inputs)
+            if (Error e = output.append(input.bytes))
+                return e;
+        return Error::success();
+    };
+    std::string key = "unchanged";
+    const auto run = [&](const ContentExecutableModification &grant, const ContentTransformRequest &request) {
+        return executeContentModification(stack, grant, request, paths, false, sources, patch, key);
+    };
+
+    auto swapped = transform;
+    std::swap(swapped.inputs[0], swapped.inputs[1]);
+    std::swap(swapped.descriptor.dependencies[0], swapped.descriptor.dependencies[1]);
+    CHECK(run(modification, swapped).error);
+    auto extra = transform;
+    extra.inputs.push_back({"extra", "game", "base"});
+    extra.descriptor.dependencies.push_back(transform.descriptor.dependencies.front());
+    CHECK(run(modification, extra).error);
+    auto forged = transform;
+    forged.descriptor.dependencies[1].identity = std::string(64, 'a');
+    CHECK(run(modification, forged).error);
+    CHECK(run({}, transform).error);
+    auto untrusted = transform;
+    untrusted.expectedDigest = std::string(64, 'a');
+    CHECK(run(modification, untrusted).error);
+    CHECK(called && key == "unchanged");
+    called = false;
+
+    std::ofstream(fixture.base / "game") << "new";
+    CHECK(run(modification, transform).error);
+    CHECK(!called && key == "unchanged");
+    std::ofstream(fixture.base / "game") << "exe";
+    CHECK(run(modification, transform).state == ContentReplaceState::kReplaced);
+    CHECK(called && key.size() == 64);
+    std::vector<uint8_t> bytes;
+    CHECK(!readDerivedCache(stack, transform.descriptor, transform.inputs, transform.inputBudget, paths, false, sources,
+                            transform.outputLimit, transform.expectedDigest, bytes));
+    CHECK(bytes == test::toBytes("exeabc"));
+    CHECK(!readContentFile(fixture.base / "game", 3, bytes) && bytes == test::toBytes("exe"));
+    CHECK(!readContentFile(fixture.overlay / "patch", 3, bytes) && bytes == test::toBytes("abc"));
+
+    ContentExecutableReview review;
+    CHECK(!ContentExecutableReview::inspect(plan, stack, request, {2, 6}, review));
+    review.revoke();
+    CHECK(review.confirmModification(plan, stack, {2, 6}, modification));
+    CHECK(!ContentExecutableReview::inspect(plan, stack, request, {2, 6}, review));
+    auto ended = fixture.effective;
+    ended.scope.sessionToken = std::string(32, 'e');
+    ContentLaunchPlan endedPlan;
+    CHECK(!fixture.resolve(ended, endedPlan));
+    CHECK(review.confirmModification(endedPlan, stack, {2, 6}, modification));
+    std::ofstream(fixture.overlay / "patch") << "xyz";
+    CHECK(review.confirmModification(plan, stack, {2, 6}, modification));
+    std::ofstream(fixture.overlay / "patch") << "abc";
+    CHECK(!review.confirmModification(plan, stack, {2, 6}, modification));
+}
+
+void testContainerExecutable(const std::filesystem::path &tmp) {
+    ExecutableFixture fixture(tmp);
+    const auto member = tmp / "member";
+    std::filesystem::create_directories(member);
+    std::ofstream(member / "code") << "abc";
+    std::ofstream(fixture.base / "code") << "base";
+    ContentLaunchPlan plan;
+    CHECK(!fixture.resolve(fixture.effective, plan));
+    const auto mount = [&](ContentContainers &out) {
+        std::vector<ContainerContribution> rows;
+        rows.push_back({"pak/code.pk3", "base", openBase(fixture.base), {}});
+        rows.push_back({"pak/code.pk3", "mod:" + fixture.overlayId, openBase(member), {}});
+        return mountContentContainers(plan, std::move(rows), out);
+    };
+    ContentContainers containers;
+    CHECK(!mount(containers));
+    ContentExecutableRequest request{
+        ContentExecutableOperation::kGuestLoad, fixture.overlayId, "code", {}, "PAK/CODE.PK3"};
+    ContentExecutableReview review;
+    auto other = request;
+    other.container = "pak/other.pk3";
+    CHECK(ContentExecutableReview::inspect(plan, containers, other, {1, 3}, review));
+    other.container.clear();
+    CHECK(ContentExecutableReview::inspect(plan, containers, other, {1, 3}, review));
+    CHECK(!ContentExecutableReview::inspect(plan, containers, request, {1, 3}, review));
+    CHECK(review.digest() == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    ContentStack loose;
+    CHECK(!mountLooseContent(plan, openBase(fixture.base), loose));
+    std::vector<uint8_t> bytes;
+    CHECK(review.confirm(plan, loose, request.operation, {1, 3}, bytes));
+    CHECK(!review.confirm(plan, containers, request.operation, {1, 3}, bytes));
+    CHECK(bytes == test::toBytes("abc"));
+    CHECK(!ContentExecutableReview::inspect(plan, containers, request, {1, 3}, review));
+    CHECK(!mount(containers));
+    CHECK(review.confirm(plan, containers, request.operation, {1, 3}, bytes));
+    CHECK(!ContentExecutableReview::inspect(plan, containers, request, {1, 3}, review));
+    std::ofstream(member / "code") << "xyz";
+    CHECK(review.confirm(plan, containers, request.operation, {1, 3}, bytes));
+    CHECK(bytes == test::toBytes("abc"));
 }
 
 void testContainers(const std::filesystem::path &tmp) {
@@ -1590,6 +1794,8 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"bounded base and mod readers", testBaseReader},
                                             {"registered mount authorization", testRegisteredMount},
                                             {"registered executable authorization", testExecutableReview},
+                                            {"authorized guest code modification", testExecutableModification},
+                                            {"container executable authorization", testContainerExecutable},
                                             {"authorized archive containers", testContainers},
                                             {"composite resource exclusion", testCompositeResources},
                                             {"operation-level exclusive writes", testExclusiveWrites},
