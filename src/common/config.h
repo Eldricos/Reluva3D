@@ -241,7 +241,7 @@ public:
     Error loadBackup(const std::filesystem::path &primary, uint64_t limit = kMainIniLimit,
                      IniValueEncoding encoding = IniValueEncoding::kPlain);
     /**
-     * Explicitly restore a previously loaded and domain-validated backup.
+     * Explicitly restore a backup already loaded and domain-validated.
      * Both the backup and observed primary must still match. Keep the backup.
      */
     Error restoreBackup(const std::filesystem::path &primary);
