@@ -9,6 +9,7 @@ add_library(reluva_common STATIC
     archive.cpp
     config.cpp
     content_stack.cpp
+    content_authorization.cpp
     content_profile.cpp
     content_identity.cpp
     content_transfer.cpp
@@ -31,6 +32,7 @@ add_library(reluva_common STATIC
     crypto.cpp
     meeting.cpp
     md5.cpp
+    sha256.cpp
     net.cpp
     pe.cpp
     portmap.cpp

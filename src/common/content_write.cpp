@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_write.h"
+#include "common/sha256.h"
 
 namespace reluva {
 
@@ -426,6 +427,268 @@ ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool 
         return staged(Error::fail("Cannot publish checked content replacement"));
 #endif
     return {ContentReplaceState::kReplaced, Error::success(), {}};
+}
+
+ContentReplaceResult publishNewContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                           ContentStoragePurpose purpose, std::string_view name,
+                                           const std::vector<ProtectedContentRoot> &sources,
+                                           std::span<const uint8_t> bytes, uint64_t limit,
+                                           const std::function<bool()> &beforePublish) {
+    const auto refuse = [](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kRefused, std::move(error), {}};
+    };
+    if (bytes.size() > limit || sources.empty())
+        return refuse(Error::fail("Invalid new content publication budget or inventory"));
+    std::filesystem::path file;
+    if (Error e = writableDestination(paths, temporaryVanilla, purpose, name, sources, file))
+        return refuse(std::move(e));
+    PinnedParent parent;
+    if (Error e = parent.open(file.parent_path(), sources))
+        return refuse(std::move(e));
+    std::pair<uint64_t, uint64_t> parentIdentity;
+    if (Error e = content_storage_detail::directoryIdentity(file.parent_path(), parentIdentity))
+        return refuse(std::move(e));
+    std::string id;
+    if (Error e = newContentIdentity(id))
+        return refuse(std::move(e));
+    const auto stage = file.parent_path() / (".rms-stage-" + id);
+    const auto relative = stage.lexically_relative(writableRoot(paths, purpose)).generic_u8string();
+    const std::string stageName(relative.begin(), relative.end());
+    const auto created =
+        createContentFileImpl(paths, temporaryVanilla, purpose, stageName, sources, bytes, limit, true);
+    if (created.state == ContentCreateState::kRefused)
+        return refuse(created.error);
+    const auto staged = [&stage](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kStaged, std::move(error), stage};
+    };
+    if (created.error)
+        return staged(created.error);
+    std::pair<uint64_t, uint64_t> stageIdentity;
+    if (Error e = observeFile(stage, stageIdentity))
+        return staged(std::move(e));
+    if (Error e = verifyFile(stage, bytes, stageIdentity))
+        return staged(std::move(e));
+    if (beforePublish && beforePublish())
+        return staged(Error::fail("New content publication interrupted"));
+    PinnedParent checked;
+    if (Error e = checked.open(file.parent_path(), sources))
+        return staged(std::move(e));
+    std::pair<uint64_t, uint64_t> actualParent;
+    if (Error e = content_storage_detail::directoryIdentity(file.parent_path(), actualParent))
+        return staged(std::move(e));
+    if (actualParent != parentIdentity)
+        return staged(Error::fail("New content publication parent changed"));
+    if (Error e = verifyFile(stage, bytes, stageIdentity))
+        return staged(std::move(e));
+#if defined(_WIN32)
+    if (!MoveFileExW(contentWindowsPath(stage).c_str(), contentWindowsPath(file).c_str(), MOVEFILE_WRITE_THROUGH))
+        return staged(Error::fail("Cannot publish new content file"));
+#else
+    if (::linkat(checked.descriptor(), stage.filename().c_str(), checked.descriptor(), file.filename().c_str(), 0) != 0)
+        return staged(Error::fail("Cannot publish new content file"));
+    if (::unlinkat(checked.descriptor(), stage.filename().c_str(), 0) != 0)
+        return {ContentReplaceState::kReplaced, Error::fail("Published content retains staging link"), stage};
+#endif
+    return {ContentReplaceState::kReplaced, Error::success(), {}};
+}
+
+ContentReplaceResult publishDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                                         const std::vector<ProtectedContentRoot> &sources,
+                                         std::span<const uint8_t> bytes, uint64_t outputLimit,
+                                         std::string_view expectedDigest, std::string &outKey) {
+    const auto refuse = [](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kRefused, std::move(error), {}};
+    };
+    if (bytes.size() > outputLimit || sources.empty())
+        return refuse(Error::fail("Invalid derived cache publication budget or inventory"));
+    Sha256 hash;
+    if (!bytes.empty())
+        hash.update(bytes.data(), bytes.size());
+    if (hash.hexDigest() != expectedDigest)
+        return refuse(Error::fail("Derived output digest mismatch"));
+    std::string key;
+    if (Error e = contentCacheKey(descriptor, key))
+        return refuse(std::move(e));
+    const auto changed = [&]() {
+        auto current = descriptor;
+        if (stack.resolveCacheDependencies(inputs, inputBudget, current.dependencies))
+            return true;
+        std::string currentKey;
+        return contentCacheKey(current, currentKey) || currentKey != key;
+    };
+    if (changed())
+        return refuse(Error::fail("Derived cache dependencies changed"));
+    const auto result = publishNewContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache, "derived-" + key,
+                                              sources, bytes, outputLimit, changed);
+    if (result.state == ContentReplaceState::kReplaced)
+        outKey = key;
+    return result;
+}
+
+ContentReplaceResult executeContentTransform(const ContentStack &stack, const ContentTransformRequest &request,
+                                             const ContentWritablePaths &paths, bool temporaryVanilla,
+                                             const std::vector<ProtectedContentRoot> &sources,
+                                             const ContentTransformAdapter &adapter, std::string &outKey) {
+    const auto refuse = [](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kRefused, std::move(error), {}};
+    };
+    if (!adapter || sources.empty())
+        return refuse(Error::fail("Missing trusted transformation adapter or protected inventory"));
+    if (Error e = validateContentTransformRequest(request))
+        return refuse(std::move(e));
+    std::vector<ContentTransformInput> snapshots;
+    if (Error e = stack.snapshotTransformInputs(request.inputs, request.inputBudget, snapshots))
+        return refuse(std::move(e));
+    if (snapshots.size() != request.descriptor.dependencies.size())
+        return refuse(Error::fail("Transformation input count mismatch"));
+    for (size_t i = 0; i < snapshots.size(); ++i) {
+        const auto &actual = snapshots[i].dependency;
+        const auto &expected = request.descriptor.dependencies[i];
+        if (actual.role != expected.role || actual.identity != expected.identity)
+            return refuse(Error::fail("Transformation input identity mismatch"));
+    }
+    ContentTransformOutput output(request.outputLimit);
+    if (Error e = adapter(snapshots, output))
+        return refuse(std::move(e));
+    if (Error e = output.verify(request))
+        return refuse(std::move(e));
+    return publishDerivedCache(stack, request.descriptor, request.inputs, request.inputBudget, paths, temporaryVanilla,
+                               sources, output.bytes(), request.outputLimit, request.expectedDigest, outKey);
+}
+
+Error readDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                       const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                       const ContentWritablePaths &paths, bool temporaryVanilla,
+                       const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                       std::string_view expectedDigest, std::vector<uint8_t> &out) {
+    if (sources.empty() || expectedDigest.size() != 64 ||
+        expectedDigest.find_first_not_of("0123456789abcdef") != std::string_view::npos)
+        return Error::fail("Invalid derived cache read evidence");
+    std::string key;
+    if (Error e = contentCacheKey(descriptor, key))
+        return e;
+    const auto verifyDependencies = [&]() -> Error {
+        auto current = descriptor;
+        if (Error e = stack.resolveCacheDependencies(inputs, inputBudget, current.dependencies))
+            return e;
+        std::string currentKey;
+        if (Error e = contentCacheKey(current, currentKey))
+            return e;
+        if (currentKey != key)
+            return Error::fail("Derived cache dependencies changed");
+        return Error::success();
+    };
+    if (Error e = verifyDependencies())
+        return e;
+    std::vector<uint8_t> bytes;
+    if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache, "derived-" + key,
+                                          sources, outputLimit, bytes))
+        return e;
+    Sha256 hash;
+    if (!bytes.empty())
+        hash.update(bytes.data(), bytes.size());
+    if (hash.hexDigest() != expectedDigest)
+        return Error::fail("Derived cache output digest mismatch");
+    if (Error e = verifyDependencies())
+        return e;
+    out = std::move(bytes);
+    return Error::success();
+}
+
+namespace {
+constexpr std::string_view kCacheReceiptMagic = "RMS-cache-1";
+constexpr size_t kCacheReceiptSize = kCacheReceiptMagic.size() + 128 + 8;
+
+bool cacheDigestValid(std::string_view value) {
+    return value.size() == 64 && value.find_first_not_of("0123456789abcdef") == std::string_view::npos;
+}
+} // namespace
+
+Error encodeContentCacheReceipt(const ContentCacheReceipt &receipt, std::vector<uint8_t> &out) {
+    if (!cacheDigestValid(receipt.key) || !cacheDigestValid(receipt.digest))
+        return Error::fail("Invalid cache receipt identity");
+    std::vector<uint8_t> next;
+    next.reserve(kCacheReceiptSize);
+    next.insert(next.end(), kCacheReceiptMagic.begin(), kCacheReceiptMagic.end());
+    next.insert(next.end(), receipt.key.begin(), receipt.key.end());
+    next.insert(next.end(), receipt.digest.begin(), receipt.digest.end());
+    for (unsigned i = 0; i < 8; ++i)
+        next.push_back(static_cast<uint8_t>(receipt.size >> (8 * i)));
+    out = std::move(next);
+    return Error::success();
+}
+
+Error decodeContentCacheReceipt(std::span<const uint8_t> bytes, ContentCacheReceipt &out) {
+    if (bytes.size() != kCacheReceiptSize ||
+        !std::equal(kCacheReceiptMagic.begin(), kCacheReceiptMagic.end(), bytes.begin()))
+        return Error::fail("Invalid cache receipt format");
+    const auto *data = reinterpret_cast<const char *>(bytes.data()) + kCacheReceiptMagic.size();
+    ContentCacheReceipt next{std::string(data, 64), std::string(data + 64, 64), 0};
+    if (!cacheDigestValid(next.key) || !cacheDigestValid(next.digest))
+        return Error::fail("Invalid cache receipt identity");
+    for (unsigned i = 0; i < 8; ++i)
+        next.size |= static_cast<uint64_t>(bytes[kCacheReceiptMagic.size() + 128 + i]) << (8 * i);
+    out = std::move(next);
+    return Error::success();
+}
+
+ContentReplaceResult publishCacheReceipt(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                                         const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                                         const ContentCacheReceipt &trusted) {
+    const auto refuse = [](Error error) {
+        return ContentReplaceResult{ContentReplaceState::kRefused, std::move(error), {}};
+    };
+    std::vector<uint8_t> receipt;
+    if (Error e = encodeContentCacheReceipt(trusted, receipt))
+        return refuse(std::move(e));
+    std::string key;
+    if (Error e = contentCacheKey(descriptor, key))
+        return refuse(std::move(e));
+    if (key != trusted.key || trusted.size > outputLimit)
+        return refuse(Error::fail("Cache receipt scope or size mismatch"));
+    const auto invalid = [&]() {
+        std::vector<uint8_t> bytes;
+        return static_cast<bool>(readDerivedCache(stack, descriptor, inputs, inputBudget, paths, temporaryVanilla,
+                                                  sources, trusted.size, trusted.digest, bytes)) ||
+               bytes.size() != trusted.size;
+    };
+    if (invalid())
+        return refuse(Error::fail("Cannot verify cache artifact for receipt"));
+    return publishNewContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache, "receipt-" + key, sources,
+                                 receipt, kCacheReceiptSize, invalid);
+}
+
+Error readReceiptedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                         const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                         const ContentCacheReceipt &trusted, std::vector<uint8_t> &out) {
+    std::vector<uint8_t> expected;
+    if (Error e = encodeContentCacheReceipt(trusted, expected))
+        return e;
+    std::string key;
+    if (Error e = contentCacheKey(descriptor, key))
+        return e;
+    if (sources.empty() || key != trusted.key || trusted.size > outputLimit)
+        return Error::fail("Cache receipt scope or size mismatch");
+    std::vector<uint8_t> stored;
+    if (Error e = readWritableContentFile(paths, temporaryVanilla, ContentStoragePurpose::kCache, "receipt-" + key,
+                                          sources, kCacheReceiptSize, stored))
+        return e;
+    if (stored != expected)
+        return Error::fail("Cache receipt differs from trusted evidence");
+    std::vector<uint8_t> bytes;
+    if (Error e = readDerivedCache(stack, descriptor, inputs, inputBudget, paths, temporaryVanilla, sources,
+                                   trusted.size, trusted.digest, bytes))
+        return e;
+    if (bytes.size() != trusted.size)
+        return Error::fail("Cache receipt output size mismatch");
+    out = std::move(bytes);
+    return Error::success();
 }
 
 } // namespace reluva

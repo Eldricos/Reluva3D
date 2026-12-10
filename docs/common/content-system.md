@@ -2753,8 +2753,9 @@ Phase 2 remains gated by R6, R7 and R8.
 
 #### R6 integrity and capabilities — execution plan
 
-R6 begins from the accepted R5 baseline. The following batches are
-planned, not yet implemented:
+R6 begins from the accepted R5 baseline f4324ce. The following batches
+track implementation and verification; R6.3 awaits final CI and R6.4
+is in progress.
 
 | Batch | Scope | Exit evidence |
 | --- | --- | --- |
@@ -2765,9 +2766,179 @@ planned, not yet implemented:
 | R6.5 | Metadata isolation and session policy | Mandatory/optional classification, disabled content exclusion, native checksum preservation |
 | R6.6 | Consolidated verification | Regression matrix, CI and owner acceptance |
 
-First audit existing hashing and cache interfaces before implementing
-R6.1; preserve existing native checksum behavior and R5 resource budgets.
-No engine adapter is enabled by this plan.
+R6.1 starting audit: ContentStack::fingerprint uses MD5 and whole-file
+reads; existing cache paths take a caller-supplied identity. Native
+checksums and game detection remain unchanged. The new incremental
+SHA-256 helper and integrityFingerprint use a separate versioned
+domain and length-framed ordered layer metadata, whiteouts and bytes.
+Persistent readers enforce the supplied total resource budget across
+layers; individual chunks are bounded by the smaller of the caller
+limit and 64 KiB. Unsupported readers refuse without whole-file
+fallback. Hidden lower inputs are included conservatively; disabled
+layers are absent. Context identifies purpose and adapter version.
+This is an observation of bytes under caller serialization, not
+authentication or an immutable multi-file snapshot.
+
+The focused GCC C++20 regression suite passes 111 cases, including
+empty, abc and million-byte SHA-256 vectors, chunk-size independence,
+budget refusal, context and changed-input invalidation. Full CI and
+further R6.1 identity tests remain open. No engine adapter is enabled.
+
+R6.1 extended coverage: ordered layers, whiteouts, disabled content,
+cumulative budgets, hidden lower inputs and independent member identities
+are covered by additional regression cases. Member identities bind purpose,
+layer ID and kind, normalized name and bounded bytes in a separate domain.
+Explicit layer selection is observational, not an authorization grant.
+Ten SHA-256 padding and block boundary reference digests were independently
+checked against Python hashlib. C++ execution and cross-platform acceptance
+remain pending (CI run 48218752798, commit 617dd978).
+
+R6.2 implementation sequence (R6.1 acceptance pending):
+
+1. Define a versioned, length-framed dependency descriptor and cache key
+   binding target, release, adapter and transformation versions, options,
+   output role and exact ordered input identities. Reject incomplete
+   descriptors; preserve existing native checksums.
+2. Resolve dependencies against the active content stack. Refuse missing
+   or disabled origins, and distinguish visible winners from explicitly
+   authorized lower-layer inputs. Use bounded reads and fail closed.
+3. Integrate keys with existing writable cache paths and publication
+   primitives. Verify output bytes and dependency evidence before
+   publication; failed generation must preserve any existing valid entry.
+4. Validate cache hits against current dependencies and output integrity.
+   Do not expose stale or disabled-origin artifacts. Document serialization
+   requirements and distinguish atomic visibility from crash durability.
+5. Add synthetic regression coverage for deterministic keys, dependency
+   changes, unrelated inputs, order, options, version changes, tampered
+   output, publication failures and disabled origins. Record CI evidence
+   before accepting R6.2.
+
+R6.2 publication checkpoint: `publishDerivedCache` verifies the supplied
+output digest, derives the destination from the observed descriptor, and
+resolves current visible dependencies both before staging and before atomic
+publication. Existing entries are not replaced. The caller supplies trusted
+output evidence, active-session writable paths and complete protected roots,
+and serializes mutations. Cache-hit verification and persistent evidence
+remain separate work. Regression cases are added; CI acceptance is pending.
+
+R6.2 cache retrieval checkpoint: `readDerivedCache` checks the current
+ordered dependency identities before and after a bounded cache read,
+then returns bytes only if the trusted expected SHA-256 digest matches.
+Missing, stale, tampered and disabled-origin entries are refused without
+changing the caller's output. The digest must be retained independently
+of the cache file; persistent trusted receipt management is not yet
+implemented. Each dependency verification pass has its own input budget.
+Regression coverage is added; execution and CI acceptance remain pending.
+
+R6.2 persistent receipt checkpoint: canonical RMS-cache-1 receipts bind
+the cache key, output SHA-256 and little-endian 64-bit output length.
+Receipts are published separately and exclusively after artifact verification.
+An artifact without a receipt is refused by the receipted read API; recovery
+requires independent trusted evidence and repeats verification. Receipts
+are not self-authenticating, and the caller remains responsible for retaining
+trusted evidence across sessions. No automatic recovery or multi-file
+crash-durable transaction is claimed. Regression execution is pending.
+
+R6.2 consolidated verification checkpoint: the regression matrix now
+includes fresh-stack reuse of persistent receipts, unrelated input changes,
+cumulative dependency budget refusal, transformation option and version
+changes, visible-origin override, incorrect receipt length, malformed
+receipts, tampered artifacts and interrupted publication. These are added
+test cases, not executed acceptance evidence. R6.1 and R6.2 remain open
+pending compilation, platform CI and review. Independent trusted evidence
+retention and explicit lower-layer authorization remain caller/adapter
+responsibilities; no implicit authorization is granted by cache receipts.
+
+R6.3 execution sequence: (1) bounded owned input snapshots with identities
+computed from captured bytes; (2) explicit transformation descriptor and
+bounded output contract; (3) verified execution and cache publication;
+(4) failure isolation and consolidated regression verification.
+The first checkpoint adds visible-input snapshots under one cumulative
+read budget, using the same identity framing as the cache resolver.
+No executable authorization or sandbox is implied. Callers serialize
+source mutations. Regression execution and CI acceptance are pending.
+
+CI run 48223357786 failed the shared cache lifecycle fixture because
+its target and session IDs were not canonical local IDs. The fixture
+now uses valid IDs without weakening path validation. All 115 local
+RMS cases pass, including the cache and snapshot regressions; formatting
+and documentation checks are corrected. Platform CI and formal R6
+acceptance remain pending.
+
+Repair commit 912b023 passed platform CI run 48341333890. R6.3.2
+introduces a trusted transformation request binding the existing cache
+descriptor to ordered visible input declarations, input read limits,
+output size limit, exact expected size and independent SHA-256 evidence.
+The append-only output sink refuses overflow permanently, preserves
+accepted bytes on refusal, and checks exact size and digest before
+verification. Empty output is permitted with matching evidence.
+This is an in-process adapter contract, not a sandbox or authorization
+to run arbitrary code. Execution and cache publication follow in R6.3.3.
+The local GCC C++20 RMS suite passes 116 cases; platform CI is pending.
+
+R6.3.3 execution checkpoint: the trusted adapter receives owned, read-only
+input snapshots only after their ordered identities match the request.
+Adapter errors and invalid output prevent publication. Verified output
+uses the existing exclusive derived-cache publication path, including
+dependency revalidation. The caller serializes mutations and supplies
+trusted adapter code and protected roots; this is not a sandbox.
+Receipt publication remains a separate operation. Regression execution
+and platform CI are pending.
+
+CI run 48392230891 verified R6.3.3 on Windows and Linux, including
+individual engine builds, documentation and clang-tidy. Formatting alone
+failed. R6.3.4 extends execution coverage to disabled origins, exhausted
+input budgets, ignored output overflow, empty output and preservation of
+an existing artifact after adapter failure. New cases require CI evidence.
+The existing RMS formatting workflow is refreshed to repair layout.
+Formatting run 48443927899 passed and published layout-only commit
+0e3bee0. Full CI run 48443927791 was still in progress at the next
+checkpoint; R6.3 is not accepted.
+
+R6.4 implementation sequence:
+
+1. Define typed guest load, guest modification and host-native operation
+   classes. Bind an executable review to the active registered copy,
+   observed installed version, exact visible resource bytes, reviewed
+   configuration and session. Require trusted adapter support.
+2. Recheck explicit consent against the current plan, operation and
+   bounded byte snapshot. Refuse absent, stale or changed evidence.
+   Keep host-native execution disabled; no manifest or imported profile
+   can grant consent.
+3. Extend the policy to engine-defined executable targets and logical
+   containers, including independently authorized modification inputs
+   and outputs. Define session revocation and mandatory refusal rules.
+4. Consolidate capability and permission regression coverage, document
+   integration obligations and record platform CI before acceptance.
+
+R6.4.1–2 initial checkpoint: ContentExecutableReview inspects a visible
+loose resource from a selected registered mod with a nonempty observed
+version. The adapter's effective capabilities must explicitly support
+the requested guest operation (guest-code-load or guest-code-modify).
+Capabilities describe support, not permission. The noncopyable review
+binds the entire registered group, official installation proposal,
+native choice, normalized name, source member identity, raw SHA-256
+digest and active stack generation. Four canonical local identities
+bind the target, profile, revision and session. Explicit confirmation
+rechecks all evidence and the operation, then consumes the review and
+returns the exact owned bytes; failures preserve both the review and
+caller output. Stack replacement invalidates outstanding reviews.
+
+This is an adapter-facing, one-shot consent contract for mod-supplied
+loose executable resources only. The trusted caller obtains informed
+consent, supplies a freshly resolved plan and corresponding stack,
+serializes filesystem changes and uses the returned bytes for the
+reviewed operation rather than reopening a path. It is not execution,
+a sandbox, a grant to change base executables, a persistent permission
+store or a substitute for guest execution enforcement. Host-native
+operations and unsupported capability requests are refused. Container
+and transformation-output authorization, lifecycle integration and
+broader regression coverage remain open. The focused GCC C++20 suite
+passes all 118 cases, including disabled copies, unsupported operations,
+bounded read refusal, exact byte and version changes, session changes,
+operation mismatch, one-shot confirmation and remount revocation.
+Formatting, comments, documentation and license header checks pass.
+Full platform CI and clang-tidy remain pending.
 
 ### Phase 2: integrated manager
 

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_storage.h"
+#include "common/content_stack.h"
 
 #include <span>
 
@@ -70,5 +71,78 @@ ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool 
                                         const std::vector<ProtectedContentRoot> &sources,
                                         std::span<const uint8_t> expected, std::span<const uint8_t> bytes,
                                         uint64_t limit, const std::function<bool()> &beforePublish = {});
+
+/** Atomically publish a new verified file without replacing an existing entry.
+ * Uses the replacement result states; kReplaced means publication succeeded.
+ * Caller excludes concurrent hierarchy mutation. Stages are retained on failure.
+ */
+ContentReplaceResult publishNewContentFile(const ContentWritablePaths &paths, bool temporaryVanilla,
+                                           ContentStoragePurpose purpose, std::string_view name,
+                                           const std::vector<ProtectedContentRoot> &sources,
+                                           std::span<const uint8_t> bytes, uint64_t limit,
+                                           const std::function<bool()> &beforePublish = {});
+
+/** Publish verified output for the exact declared dependencies.
+ * Paths must belong to the active session. Caller serializes all mutations.
+ * The expected digest must come from trusted transformation evidence.
+ * Existing entries are never replaced; output key is set only on publication.
+ */
+ContentReplaceResult publishDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                                         const std::vector<ProtectedContentRoot> &sources,
+                                         std::span<const uint8_t> bytes, uint64_t outputLimit,
+                                         std::string_view expectedDigest, std::string &outKey);
+
+/** Execute a trusted in-process adapter using verified owned input snapshots.
+ * No filesystem paths are passed to the adapter. Caller serializes mutations;
+ * this is not a sandbox. Failure before publication preserves outKey.
+ */
+using ContentTransformAdapter = std::function<Error(std::span<const ContentTransformInput>, ContentTransformOutput &)>;
+ContentReplaceResult executeContentTransform(const ContentStack &stack, const ContentTransformRequest &request,
+                                             const ContentWritablePaths &paths, bool temporaryVanilla,
+                                             const std::vector<ProtectedContentRoot> &sources,
+                                             const ContentTransformAdapter &adapter, std::string &outKey);
+
+/** Read a cache hit only with current dependencies and trusted output evidence.
+ * The output digest must be retained independently of the untrusted cache file.
+ * Input budget applies to each verification pass. Failure preserves out.
+ * Caller supplies active-session paths and serializes mutations.
+ */
+Error readDerivedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                       const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                       const ContentWritablePaths &paths, bool temporaryVanilla,
+                       const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                       std::string_view expectedDigest, std::vector<uint8_t> &out);
+
+/** Canonical persistent receipt, not an authenticity or authorization proof. */
+struct ContentCacheReceipt {
+    std::string key;
+    std::string digest;
+    uint64_t size = 0;
+};
+
+/** Encode/decode strict versioned evidence. Failure preserves output. */
+Error encodeContentCacheReceipt(const ContentCacheReceipt &receipt, std::vector<uint8_t> &out);
+Error decodeContentCacheReceipt(std::span<const uint8_t> bytes, ContentCacheReceipt &out);
+
+/** Publish a receipt only after verifying the artifact against trusted evidence.
+ * Existing receipts are never overwritten. Missing receipts can be recovered
+ * by repeating verification with independently trusted evidence.
+ */
+ContentReplaceResult publishCacheReceipt(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                                         const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                                         const ContentCacheReceipt &trusted);
+
+/** Require the stored receipt to match independent trusted evidence and verify
+ * current dependencies and artifact bytes. Failure preserves out.
+ */
+Error readReceiptedCache(const ContentStack &stack, const ContentCacheDescriptor &descriptor,
+                         const std::vector<ContentCacheInput> &inputs, ContentReadBudget inputBudget,
+                         const ContentWritablePaths &paths, bool temporaryVanilla,
+                         const std::vector<ProtectedContentRoot> &sources, uint64_t outputLimit,
+                         const ContentCacheReceipt &trusted, std::vector<uint8_t> &out);
 
 } // namespace reluva
