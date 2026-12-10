@@ -344,6 +344,21 @@ fields, and there was no saved game of the program's to check one on.
   hull is whole in both by the end (its shields 235 in the program,
   341 in Reluva, from the last wave's timing). Without orders the
   mission doesn't end *(confirmed)*.
+- **Unholy Alliances (`rom5`), in both games:** played from the start
+  with no orders, saved each 55 seconds in the program and each 30 in
+  Reluva. The Klingons and the Borg fight each other from the start in
+  both, with like losses (the Klingons' cruisers down from ten to six
+  or seven by about 236 seconds in both) and the Klingons' crew alike
+  (7754 at 72.7 in the program, 7984 at 78.4 in Reluva). The script's
+  timer, started as the opening ends, sends five Klingon cruisers and
+  two destroyers for Sela's warbird 300 seconds on; in both they are
+  on it by about 495 seconds (1218 of 1500 shields left at 492.4 in
+  the program, 802 at 496.0 in Reluva), the warbird is destroyed, the
+  script shows "SELA'S WARBIRD HAS BEEN DESTROYED" and the mission is
+  lost, at about 525 seconds in Reluva *(confirmed)*. Before that the
+  program's player cruisers and the warbird had moved a little and one
+  cruiser had lost half its shields by 454.9, while Reluva's stayed
+  where they started, whole; what they answered isn't followed here.
 
 ## Open questions
 
