@@ -381,7 +381,9 @@ void testDefaultInputSettings(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(system);
     std::ofstream(system / "DS9.ini") << "[Core.System]\nPaths=../System/*.u\n";
     std::ofstream(system / "DefUser.ini") << "[Engine.Input]\nW=Axis aBaseY Speed=+300\nE=\n"
-                                             "Aliases[0]=(Command=\"Button bFire | Fire\",Alias=Fire)\n";
+                                             "Aliases[0]=(Command=\"Button bFire | Fire\",Alias=Fire)\n"
+                                             "Aliases[1]=(Command=\"\",Alias=None)\n"
+                                             "Aliases[2]=(Command=\"\",Alias=None)\n";
     std::ofstream(system / "User.ini") << "[Engine.Input]\nW=Jump\nX=Fire\n";
     std::ofstream(system / "Engine.u") << "x"; // listed, never read
     PackageSet packages;
@@ -389,7 +391,7 @@ void testDefaultInputSettings(const std::filesystem::path &tmp) {
     Vm vm(packages);
     std::map<std::string, std::string> defaults;
     CHECK(vm.defaultInputSettings(defaults));
-    CHECK(defaults.size() == 3);
+    CHECK(defaults.size() == 5);
     CHECK(defaults.at("w") == "Axis aBaseY Speed=+300");
     CHECK(defaults.at("e").empty());
     CHECK(movementInputAction(defaults.at("w"), {}) == "forward");
@@ -397,7 +399,10 @@ void testDefaultInputSettings(const std::filesystem::path &tmp) {
     CHECK(parseInputAliases(defaults, aliases));
     CHECK(aliases.at("fire") == "Button bFire | Fire");
     CHECK(buttonInputAction("Button bFire | Fire", aliases).empty());
-    defaults["aliases[1]"] = "Alias=Broken";
+    CHECK(aliases.size() == 1);
+    defaults["aliases[3]"] = "(Command=\"\",Alias=Spare)";
+    CHECK(!parseInputAliases(defaults, aliases));
+    defaults["aliases[3]"] = "Alias=Broken";
     CHECK(!parseInputAliases(defaults, aliases));
     CHECK(aliases.size() == 1);
 }

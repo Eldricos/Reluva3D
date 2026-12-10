@@ -275,7 +275,8 @@ bool parseCandidateAliases(const std::map<std::string, Vm::InputEntry> &entries,
         if (!candidateAliasKey(key))
             return false;
         const auto &value = entry.value;
-        if (value.empty())
+        // The Fallen's DefUser.ini fills unused slots (31-39) this way.
+        if (value.empty() || value == "(Command=\"\",Alias=None)")
             continue;
         if (!value.starts_with(prefix) || value.back() != ')')
             return false;

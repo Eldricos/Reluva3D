@@ -1531,6 +1531,15 @@ int cmdUeBindings(int argc, char **argv) {
             }
     }
     std::printf("defaults: %d of %zu actions as the game binds them\n", agree, actions.size());
+    // Each alias the game defines, and the keys bound to it alone.
+    for (const auto &[alias, command] : aliases) {
+        std::string keys;
+        for (const auto &[key, value] : input)
+            if (!key.starts_with("aliases[") && reluva::fs::toLower(value) == alias)
+                keys += " " + key;
+        std::printf("alias %s = %s | keys%s\n", alias.c_str(), command.c_str(),
+                    keys.empty() ? " (none)" : keys.c_str());
+    }
     return 0;
 }
 

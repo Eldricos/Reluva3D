@@ -131,5 +131,12 @@ do not claim cross-file crash atomicity.
 - P2.1/P2.2: LevelView's play fallback keys and press-time Jump/Fire come
   from `LevelView::inputActions()` defaults (E now also calls Jump, as
   Space does). `reluva-tool unreal bindings` and gamedata step `bindings`
-  compare them with DefUser.ini; awaiting the maintainer's first retail run
-  to record it and settle E, Q and F.
+  compare them with DefUser.ini.
+- P2.1 first retail run: 0 of 11 defaults matched. Every DefUser key is
+  bound to an alias (W=MoveForward), but the exact-expression classifier
+  treats alias references as opaque, so no retail binding was enrollable;
+  the empty alias slots (31-39) also rejected the whole alias table.
+  Accept the empty slot form; record the alias commands next. Then
+  classify through one alias level (as pressKey expands it, preserving the
+  reference on writes) and set the defaults to the game's: Up/Down move,
+  E, Q and F not defaults.
