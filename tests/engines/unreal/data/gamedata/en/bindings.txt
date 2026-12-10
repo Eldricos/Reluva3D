@@ -1,1 +1,1 @@
-bindings: 30a70017fa86dac6 | defaults: 30 of 30 actions as the game binds them
+bindings: 57e8d6a1433ad0b1 | defaults: 56 of 56 actions as the game binds them

@@ -162,6 +162,6 @@ do not claim cross-file crash atomicity.
   ownership). `bindings` covers them: 30 of 30 recorded (en).
 - 2a second batch: the 23 exec commands on the digits, F-keys, H, T,
   Backspace and Tab (and three unbound weapon commands) are launcher
-  actions too; `bindings` should report 56 of 56 (to re-record, en).
+  actions too. `bindings`: 56 of 56 recorded (en).
   Still open: mouse/joystick/keypad tokens, an in-play test of each
   action.
