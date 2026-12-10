@@ -1209,3 +1209,20 @@ Production synchronization remains disabled.
 Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
 Formatting, comments, license, documentation and diff checks passed.
 Local static analysis and split-member checks remain unavailable.
+
+### Batch C51.2j: experimental special-key transaction
+
+Exercise an actual single observed special-key move through the VM's
+existing transaction checkpoint, using a test-only entry point that
+revalidates console evidence and the effective inventory before writing.
+The normal public transaction and compare-and-write methods retain the
+letter-only boundary. The experimental path accepts only the internally
+staged move, not arbitrary changes or template writes. Synthetic tests
+verify pending readback, exact byte restoration on rollback, commit and
+reopen persistence, and rejection of occupied targets, pending moves
+and stale inventory or file evidence. C51.2i CI 48417728483 passed.
+Production routing and synchronization remain unchanged; retail
+acceptance and ambiguous Ctrl remain outstanding.
+Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
+Formatting, comments, license, documentation and diff checks passed.
+Local static analysis and split-member checks remain unavailable.

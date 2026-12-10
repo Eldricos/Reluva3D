@@ -498,8 +498,35 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
     std::ifstream unmoved(moveFile, std::ios::binary);
     CHECK(std::string((std::istreambuf_iterator<char>(unmoved)), std::istreambuf_iterator<char>()) == moveBefore);
     unmoved.close();
+    CHECK(!moveVm.beginObservedSpecialMoveForTesting(&console, complete, moveEntries, "key:LeftArrow", "key:UpArrow"));
+    CHECK(
+        moveVm.beginObservedSpecialMoveForTesting(&console, complete, moveEntries, "key:LeftArrow", "key:RightArrow"));
+    CHECK(moveVm.inputTransactionPending());
+    CHECK(moveVm.verifyInputTransaction());
+    CHECK(!moveVm.beginObservedSpecialMoveForTesting(&console, complete, moveEntries, "key:LeftArrow", "key:Space"));
+    std::map<std::string, Vm::InputEntry> movedEntries;
+    CHECK(moveVm.effectiveInputSettings(movedEntries));
+    CHECK(movedEntries.at("testleft").value.empty());
+    CHECK(movedEntries.at("testright").value == plan.changes.at("testright"));
+    CHECK(moveVm.rollbackInputTransaction());
+    CHECK(!moveVm.inputTransactionPending());
+    std::ifstream restored(moveFile, std::ios::binary);
+    CHECK(std::string((std::istreambuf_iterator<char>(restored)), std::istreambuf_iterator<char>()) == moveBefore);
+    restored.close();
+    CHECK(
+        moveVm.beginObservedSpecialMoveForTesting(&console, complete, moveEntries, "key:LeftArrow", "key:RightArrow"));
+    CHECK(moveVm.commitInputTransaction());
+    Vm reopenedMove(packages);
+    reopenedMove.setConfigFolder(moveFolder);
+    std::map<std::string, Vm::InputEntry> reopenedEntries;
+    CHECK(reopenedMove.effectiveInputSettings(reopenedEntries));
+    CHECK(reopenedEntries == movedEntries);
+    CHECK(!moveVm.beginObservedSpecialMoveForTesting(&console, complete, moveEntries, "key:LeftArrow", "key:Space"));
     std::ofstream(moveFile, std::ios::app) << "TestDown=duplicate\n";
     CHECK(!stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:LeftArrow", "key:RightArrow", plan));
+    CHECK(!moveVm.beginObservedSpecialMoveForTesting(&console, complete, movedEntries, "key:RightArrow",
+                                                     "key:LeftArrow"));
+    CHECK(!moveVm.inputTransactionPending());
     CHECK(plan.changes == accepted);
     for (auto &name : names)
         name = persisted.name(moveVm.nameText(name));

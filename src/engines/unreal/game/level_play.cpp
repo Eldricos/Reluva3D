@@ -395,6 +395,14 @@ bool stageObservedSpecialMove(Vm &vm, const VmClass *console, const std::map<int
     return true;
 }
 
+bool Vm::beginObservedSpecialMoveForTesting(const VmClass *console, const std::map<int, std::string> &expectedNames,
+                                            const std::map<std::string, InputEntry> &expected, std::string_view source,
+                                            std::string_view destination) {
+    ObservedSpecialMove plan;
+    return stageObservedSpecialMove(*this, console, expectedNames, expected, source, destination, plan) &&
+           beginInputTransactionImpl(expected, plan.changes, {}, true);
+}
+
 bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const std::set<std::string> &actions,
                               bool complete, std::map<std::string, std::vector<std::string>> &out) {
     if (!complete || !inventory.opaque.empty())

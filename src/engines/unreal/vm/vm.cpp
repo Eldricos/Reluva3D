@@ -690,6 +690,12 @@ bool Vm::effectiveInputSettings(std::map<std::string, InputEntry> &out) {
 bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
                                       const std::map<std::string, std::string> &changes,
                                       const std::map<std::string, std::string> &templates) {
+    return compareAndWriteInputSettingsImpl(expected, changes, templates, false);
+}
+
+bool Vm::compareAndWriteInputSettingsImpl(const std::map<std::string, InputEntry> &expected,
+                                          const std::map<std::string, std::string> &changes,
+                                          const std::map<std::string, std::string> &templates, bool special) {
     std::map<std::string, InputEntry> current;
     if (!effectiveInputSettings(current) || current != expected)
         return false;
@@ -699,8 +705,8 @@ bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &e
     std::vector<std::array<std::string, 3>> settings;
     for (const auto &[key, value] : changes) {
         const auto entry = current.find(key);
-        if (entry == current.end() || !entry->second.local || entry->second.source != file || key.size() != 1 ||
-            key[0] < 'a' || key[0] > 'z')
+        if (entry == current.end() || !entry->second.local || entry->second.source != file ||
+            (!special && (key.size() != 1 || key[0] < 'a' || key[0] > 'z')))
             return false;
         settings.push_back({"Engine.Input", key, value});
     }
@@ -727,6 +733,12 @@ bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &e
 bool Vm::beginInputTransaction(const std::map<std::string, InputEntry> &expected,
                                const std::map<std::string, std::string> &changes,
                                const std::map<std::string, std::string> &templates) {
+    return beginInputTransactionImpl(expected, changes, templates, false);
+}
+
+bool Vm::beginInputTransactionImpl(const std::map<std::string, InputEntry> &expected,
+                                   const std::map<std::string, std::string> &changes,
+                                   const std::map<std::string, std::string> &templates, bool special) {
     if (_inputTransaction || changes.empty())
         return false;
     InputTransaction checkpoint;
@@ -739,7 +751,8 @@ bool Vm::beginInputTransaction(const std::map<std::string, InputEntry> &expected
     if (checkpoint.hadLive)
         checkpoint.live = live->second;
     checkpoint.sources = _savedInputSources;
-    if (!localInputTemplates(checkpoint.templates) || !compareAndWriteInputSettings(expected, changes, templates))
+    if (!localInputTemplates(checkpoint.templates) ||
+        !compareAndWriteInputSettingsImpl(expected, changes, templates, special))
         return false;
     checkpoint.after = _iniObservations.at(checkpoint.file.string());
     checkpoint.templates.insert(templates.begin(), templates.end());

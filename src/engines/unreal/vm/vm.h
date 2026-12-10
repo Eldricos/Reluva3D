@@ -715,6 +715,10 @@ public:
     bool beginInputTransaction(const std::map<std::string, InputEntry> &expected,
                                const std::map<std::string, std::string> &changes,
                                const std::map<std::string, std::string> &templates = {});
+    /** Experimental single special-key move, revalidated against current console evidence. */
+    bool beginObservedSpecialMoveForTesting(const VmClass *console, const std::map<int, std::string> &expectedNames,
+                                            const std::map<std::string, InputEntry> &expected, std::string_view source,
+                                            std::string_view destination);
     /** Restore exact previous bytes and runtime state if the acknowledged state still matches. */
     bool rollbackInputTransaction();
     /** Discard the pending rollback checkpoint after successful coordination. */
@@ -786,6 +790,13 @@ public:
     std::map<const VmClass *, int> &nameCounts() { return _nameCounts; }
 
 private:
+    bool compareAndWriteInputSettingsImpl(const std::map<std::string, InputEntry> &expected,
+                                          const std::map<std::string, std::string> &changes,
+                                          const std::map<std::string, std::string> &templates, bool special);
+    bool beginInputTransactionImpl(const std::map<std::string, InputEntry> &expected,
+                                   const std::map<std::string, std::string> &changes,
+                                   const std::map<std::string, std::string> &templates, bool special);
+
     friend class Interpreter;
     void loadStruct(VmStruct &s, const ScriptObject &so);
     VmFunction *loadFunction(const Package &package, int exportIndex, VmStruct *outer);
