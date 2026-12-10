@@ -95,6 +95,13 @@ inline bool isContentStageName(std::string_view name) {
     return false;
 }
 
+/** RMS's own names: the root manifest and staging names at any depth.
+ * They are never game resources, whichever layer or container lists them.
+ */
+inline bool isContentManagementName(std::string_view normalized) {
+    return isContentManifestName(normalized) || isContentStageName(normalized);
+}
+
 /** Validates a list of canonical IDs, including duplicate detection. */
 inline bool validContentIds(const std::vector<std::string> &ids) {
     std::set<std::string_view> seen;

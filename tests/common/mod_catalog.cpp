@@ -59,6 +59,9 @@ void testCatalog(const std::filesystem::path &tmp) {
     CHECK(mods.size() == 2);
     std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\ntype=official_patch\n";
     CHECK(discoverMods(root, mods));
+    // Optional enhancements are Reluva's own; a community manifest cannot claim the class.
+    std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\ntype=enhancement\n";
+    CHECK(discoverMods(root, mods));
     std::ofstream(root / "Patch" / "Reluva.Mod.INI") << "[mod]\nschema=1\nid=same\n";
     std::ofstream(root / "My Mod" / "reluva.mod.ini") << "[mod]\nschema=1\nid=SAME\n";
     CHECK(discoverMods(root, mods));
