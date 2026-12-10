@@ -1283,6 +1283,22 @@ bool LevelView::playGameBinding(uint32_t key, const std::string &binding) {
     return true;
 }
 
+std::map<std::string, std::string> LevelView::nativeExpressions() {
+    // DefUser.ini's aliases for them (playing.md).
+    static const std::map<std::string, std::string> kMovement{
+        {"forward", "MoveForward"}, {"back", "MoveBackward"},  {"left", "StrafeLeft"},
+        {"right", "StrafeRight"},   {"turn_left", "TurnLeft"}, {"turn_right", "TurnRight"},
+        {"look_up", "LookUp"},      {"look_down", "LookDown"}, {"jump", "Jump"},
+        {"duck", "Duck"},           {"fire", "Fire"}};
+    std::map<std::string, std::string> expressions;
+    for (const auto &action : inputActions()) {
+        const auto movement = kMovement.find(action.id);
+        expressions.emplace(input::bindingKey(action),
+                            movement != kMovement.end() ? movement->second : actionCommand(action.id));
+    }
+    return expressions;
+}
+
 std::string LevelView::bindingCommandAction(std::string binding) {
     binding.erase(0, binding.find_first_not_of(' '));
     binding.erase(binding.find_last_not_of(' ') + 1);

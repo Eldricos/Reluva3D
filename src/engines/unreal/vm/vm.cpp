@@ -695,12 +695,12 @@ bool Vm::effectiveInputSettings(std::map<std::string, InputEntry> &out) {
 bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
                                       const std::map<std::string, std::string> &changes,
                                       const std::map<std::string, std::string> &templates) {
-    return compareAndWriteInputSettingsImpl(expected, changes, templates, false);
+    return compareAndWriteInputSettingsImpl(expected, changes, templates, InputWriteScope::kLetters);
 }
 
 bool Vm::compareAndWriteInputSettingsImpl(const std::map<std::string, InputEntry> &expected,
                                           const std::map<std::string, std::string> &changes,
-                                          const std::map<std::string, std::string> &templates, bool special) {
+                                          const std::map<std::string, std::string> &templates, InputWriteScope scope) {
     std::map<std::string, InputEntry> current;
     if (!effectiveInputSettings(current) || current != expected)
         return false;
@@ -710,8 +710,12 @@ bool Vm::compareAndWriteInputSettingsImpl(const std::map<std::string, InputEntry
     std::vector<std::array<std::string, 3>> settings;
     for (const auto &[key, value] : changes) {
         const auto entry = current.find(key);
-        if (entry == current.end() || !entry->second.local || entry->second.source != file ||
-            (!special && (key.size() != 1 || key[0] < 'a' || key[0] > 'z')))
+        if (entry == current.end())
+            return false;
+        if (scope == InputWriteScope::kAnyKey
+                ? key.starts_with("aliases[")
+                : !entry->second.local || entry->second.source != file ||
+                      (scope == InputWriteScope::kLetters && (key.size() != 1 || key[0] < 'a' || key[0] > 'z')))
             return false;
         settings.push_back({"Engine.Input", key, value});
     }
@@ -738,18 +742,24 @@ bool Vm::compareAndWriteInputSettingsImpl(const std::map<std::string, InputEntry
 bool Vm::beginInputTransaction(const std::map<std::string, InputEntry> &expected,
                                const std::map<std::string, std::string> &changes,
                                const std::map<std::string, std::string> &templates) {
-    return beginInputTransactionImpl(expected, changes, templates, false);
+    return beginInputTransactionImpl(expected, changes, templates, InputWriteScope::kLetters);
+}
+
+bool Vm::beginInputOverride(const std::map<std::string, InputEntry> &expected,
+                            const std::map<std::string, std::string> &changes) {
+    return beginInputTransactionImpl(expected, changes, {}, InputWriteScope::kAnyKey);
 }
 
 bool Vm::beginInputTransactionImpl(const std::map<std::string, InputEntry> &expected,
                                    const std::map<std::string, std::string> &changes,
-                                   const std::map<std::string, std::string> &templates, bool special) {
+                                   const std::map<std::string, std::string> &templates, InputWriteScope scope) {
     if (_inputTransaction || changes.empty())
         return false;
     InputTransaction checkpoint;
     checkpoint.file = configFile("User");
     checkpoint.before = observeIni(checkpoint.file);
-    if (!checkpoint.before.valid || !checkpoint.before.exists)
+    // Rolled back, a file made here is left empty: it adds no entries.
+    if (!checkpoint.before.valid || (!checkpoint.before.exists && scope != InputWriteScope::kAnyKey))
         return false;
     const auto live = _configSet.find("engine.input");
     checkpoint.hadLive = live != _configSet.end();
@@ -757,13 +767,13 @@ bool Vm::beginInputTransactionImpl(const std::map<std::string, InputEntry> &expe
         checkpoint.live = live->second;
     checkpoint.sources = _savedInputSources;
     if (!localInputTemplates(checkpoint.templates) ||
-        !compareAndWriteInputSettingsImpl(expected, changes, templates, special))
+        !compareAndWriteInputSettingsImpl(expected, changes, templates, scope))
         return false;
     checkpoint.after = _iniObservations.at(checkpoint.file.string());
     checkpoint.templates.insert(templates.begin(), templates.end());
     checkpoint.acknowledged = expected;
     for (const auto &[key, value] : changes)
-        checkpoint.acknowledged.at(key).value = value;
+        checkpoint.acknowledged.at(key) = InputEntry{value, checkpoint.file, true};
     _inputTransaction = std::move(checkpoint);
     return verifyInputTransaction();
 }

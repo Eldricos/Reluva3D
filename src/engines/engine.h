@@ -84,6 +84,8 @@ enum class JoystickEventMode { kUnspecified, kRaw, kNormalized };
 struct GameplayCapabilities {
     bool resume = false;
     bool actionBindings = false;
+    /** Two-way synchronization with the game's own key configuration, opted into per target. */
+    bool nativeBindingSync = false;
     bool manualPause = false;
     int maximumSafeFps = 0;  ///< Zero: do not expose a shared FPS override yet.
     int minimumSafeFps = 30; ///< Minimum supported explicit limit; zero remains engine default.

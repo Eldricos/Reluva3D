@@ -241,6 +241,12 @@ public:
     static std::string defaultGameplayAction(uint32_t key);
     /** The game's alias or exec command a command action runs; empty for movement. */
     static std::string actionCommand(const std::string &action);
+    /**
+     * What a key is bound to in [Engine.Input] for each action, by binding
+     * key: the game's own aliases for movement ("MoveForward"), the command
+     * actions' commands.
+     */
+    static std::map<std::string, std::string> nativeExpressions();
     /** The command action a key's binding names ("Rifle"), case and outer spaces aside; else empty. */
     static std::string bindingCommandAction(std::string binding);
     /** Set per-target overrides before starting the game. */

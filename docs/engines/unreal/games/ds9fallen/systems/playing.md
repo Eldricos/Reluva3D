@@ -117,6 +117,26 @@ held while down, exec functions on the press). In play these keys take
 precedence over the Maps page's viewer keys, except that with developer
 keys V still lets the camera loose and Enter still ends play.
 
+With native synchronization turned on for the target in the launcher
+(`FallenBindingAdapter`, `game/native_bindings.cpp`), the launcher's
+bindings and the game's own [Engine.Input] are kept in step as play
+starts and after it ends, through the shared coordinator. A key's
+binding is an action's when it is that action's expression (the
+movement aliases, the command actions' commands; case and outer spaces
+aside) or, for movement, jump, duck and fire, when it does what the
+action does. Keys are named by the game's Console from their EInputKey
+codes: letters, digits, F1-F12, the arrows, Space, Enter, Tab,
+Backspace, Insert, Delete, Home, End, Page Up and Down, comma, period,
+minus, equals, slash and the brackets. The game's one Shift, Ctrl and
+Alt are both of the launcher's, so a launcher list must hold both or
+neither to be written. The mouse, joystick and keypad bindings are kept
+as the game has them, and a key bound to anything no action is (Escape,
+Pause, Delete) can't be given one. Writes go to the player's own
+User.ini in Reluva's settings folder, a key the game's files give its
+binding getting an entry of its own there, as one checked transaction
+(`Vm::beginInputOverride`). The actions both sides then agree on are
+left to the game's bindings in play.
+
 Jump and Fire name themselves: inside their own alias they are the exec
 functions. Alias slots 31-39 hold `(Command="",Alias=None)`. The look
 action drives `aLookUp` at the look aliases' speed, 100.

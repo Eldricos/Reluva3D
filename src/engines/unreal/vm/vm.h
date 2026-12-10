@@ -717,6 +717,12 @@ public:
     bool beginInputTransaction(const std::map<std::string, InputEntry> &expected,
                                const std::map<std::string, std::string> &changes,
                                const std::map<std::string, std::string> &templates = {});
+    /**
+     * As beginInputTransaction, for any key but an alias: one inherited from
+     * the game's own files gets a local entry, the local file made if need be.
+     */
+    bool beginInputOverride(const std::map<std::string, InputEntry> &expected,
+                            const std::map<std::string, std::string> &changes);
     /** Experimental single special-key move, revalidated against current console evidence. */
     bool beginObservedSpecialMoveForTesting(const VmClass *console, const std::map<int, std::string> &expectedNames,
                                             const std::map<std::string, InputEntry> &expected, std::string_view source,
@@ -802,13 +808,20 @@ public:
      */
     std::map<const VmClass *, int> &nameCounts() { return _nameCounts; }
 
+    /** Which [Engine.Input] keys a transaction may write. */
+    enum class InputWriteScope {
+        kLetters, ///< local single letters only
+        kSpecial, ///< any local key
+        kAnyKey,  ///< any key but an alias, a local entry over an inherited one included
+    };
+
 private:
     bool compareAndWriteInputSettingsImpl(const std::map<std::string, InputEntry> &expected,
                                           const std::map<std::string, std::string> &changes,
-                                          const std::map<std::string, std::string> &templates, bool special);
+                                          const std::map<std::string, std::string> &templates, InputWriteScope scope);
     bool beginInputTransactionImpl(const std::map<std::string, InputEntry> &expected,
                                    const std::map<std::string, std::string> &changes,
-                                   const std::map<std::string, std::string> &templates, bool special);
+                                   const std::map<std::string, std::string> &templates, InputWriteScope scope);
 
     friend class Interpreter;
     void loadStruct(VmStruct &s, const ScriptObject &so);

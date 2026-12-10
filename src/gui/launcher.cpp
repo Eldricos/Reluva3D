@@ -3432,10 +3432,16 @@ void Launcher::drawInputBindings() {
             }
             ImGui::PopID();
         }
-        if (_config.get(_bindingsTarget, "engine") == "idtech3" && gameId == "stvef") {
+        if (capabilities.nativeBindingSync) {
             ImGui::SeparatorText("Native controls (experimental)");
-            ImGui::TextWrapped("Synchronize supported base-game controls on launch and return. Mods and opaque native "
-                               "commands are excluded. Save pending binding edits before choosing an authority.");
+            ImGui::TextWrapped(
+                "%s Save pending binding edits before choosing an authority.",
+                _config.get(_bindingsTarget, "engine") == "unreal"
+                    ? "Synchronize keyboard controls with the game's own Controls page on launch and return. The "
+                      "mouse, joystick and keypad keep the game's bindings, and keys bound to anything else stay "
+                      "taken."
+                    : "Synchronize supported base-game controls on launch and return. Mods and opaque native "
+                      "commands are excluded.");
             const bool enabled = _config.get(_bindingsTarget, "native_binding_sync") == "1";
             const auto request = _config.bindingAuthority(_bindingsTarget);
             if (!request.empty())
@@ -3548,7 +3554,7 @@ void Launcher::drawInputBindings() {
                 }
             }
         }
-        if (_config.get(_bindingsTarget, "engine") == "unreal" && gameId == "ds9fallen" &&
+        if (_config.get(_bindingsTarget, "engine") == "unreal" && capabilities.nativeBindingSync &&
             _config.get(_bindingsTarget, "native_binding_sync") != "1") {
             ImGui::SeparatorText("The game's own controls");
             ImGui::TextWrapped("Actions set here can't be changed on the game's Controls page, which lists them while "

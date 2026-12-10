@@ -496,7 +496,7 @@ bool Vm::beginObservedSpecialMoveForTesting(const VmClass *console, const std::m
                                             std::string_view destination) {
     ObservedSpecialMove plan;
     return stageObservedSpecialMove(*this, console, expectedNames, expected, source, destination, plan) &&
-           beginInputTransactionImpl(expected, plan.changes, {}, true);
+           beginInputTransactionImpl(expected, plan.changes, {}, InputWriteScope::kSpecial);
 }
 
 bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const std::set<std::string> &actions,

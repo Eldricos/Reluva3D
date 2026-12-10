@@ -306,6 +306,7 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "stvef";
+        caps.nativeBindingSync = caps.actionBindings;
         caps.resume = caps.actionBindings;
         caps.manualPause = caps.actionBindings;
         caps.minimumSafeFps = 60;

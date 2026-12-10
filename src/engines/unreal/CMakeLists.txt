@@ -24,6 +24,7 @@ reluva_add_engine(unreal
         formats/texture.cpp
         game/collision.cpp
         game/level_play.cpp
+        game/native_bindings.cpp
         game/zones.cpp
         games.cpp
         render/level_view.cpp

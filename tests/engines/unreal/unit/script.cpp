@@ -7,8 +7,10 @@
 
 #include "tests/engines/unreal/support.h"
 #include "common/config.h"
+#include "common/fs.h"
 #include "engines/unreal/game/level_play.h"
 #include "engines/unreal/game/candidate_input_keys.h"
+#include "engines/unreal/game/native_bindings.h"
 #include "engines/unreal/render/level_view.h"
 #include "engines/unreal/vm/vm_level.h"
 #include <chrono>
@@ -338,6 +340,13 @@ void testHeldKeys() {
     }
     CHECK(listed == defaults.size());
     CHECK(ids.size() == 11 + 19 + 26);
+    const auto expressions = LevelView::nativeExpressions();
+    CHECK(expressions.size() == ids.size());
+    CHECK(expressions.at("binding.gameplay.forward") == "MoveForward");
+    CHECK(expressions.at("binding.gameplay.weapon_rifle") == "Rifle");
+    std::set<std::string> distinct;
+    for (const auto &[key, expression] : expressions)
+        CHECK(!expression.empty() && distinct.insert(reluva::fs::toLower(expression)).second);
 }
 
 void testConsoleKeyOwners() {
@@ -422,6 +431,112 @@ void testSpecialGameplayEvents() {
     CHECK(input.amount("turn_left", false) == 0);
     event(key::kLeft, true);
     CHECK(input.amount("turn_left", false) == 1);
+}
+
+// The Fallen's keys both ways: read by action, and written back to the
+// player's own User.ini over the game's shipped ones.
+void testFallenBindings(const std::filesystem::path &tmp) {
+    const auto nameOf = [](int code) -> std::string {
+        if ((code >= 'A' && code <= 'Z') || (code >= '0' && code <= '9'))
+            return std::string(1, char(code));
+        if (code >= 0x70 && code < 0x7c)
+            return "F" + std::to_string(code - 0x6f);
+        static const std::map<int, std::string> kNamed{{32, "Space"},    {8, "Backspace"},      {9, "Tab"},
+                                                       {13, "Enter"},    {16, "Shift"},         {17, "Ctrl"},
+                                                       {18, "Alt"},      {0x21, "PageUp"},      {0x22, "PageDown"},
+                                                       {0x23, "End"},    {0x24, "Home"},        {37, "Left"},
+                                                       {38, "Up"},       {39, "Right"},         {40, "Down"},
+                                                       {0x2d, "Insert"}, {0x2e, "Delete"},      {0xbb, "Equals"},
+                                                       {0xbc, "Comma"},  {0xbd, "Minus"},       {0xbe, "Period"},
+                                                       {0xbf, "Slash"},  {0xdb, "LeftBracket"}, {0xdd, "RightBracket"}};
+        const auto found = kNamed.find(code);
+        return found == kNamed.end() ? std::string() : found->second;
+    };
+    InputKeyCodec codec;
+    CHECK(codec.configure(nameOf));
+    CHECK((codec.tokens("ctrl") == std::vector<std::string>{"key:LeftCtrl", "key:RightCtrl"}));
+    CHECK(codec.name("key:Comma") == "comma");
+    CHECK(codec.name("key:Escape").empty());
+    CHECK(codec.tokens("leftmouse").empty());
+    InputKeyCodec shared;
+    CHECK(!shared.configure([](int) { return std::string("Same"); }));
+    CHECK(shared.tokens("same").empty());
+
+    const auto system = tmp / "fallen-bindings" / "System";
+    std::filesystem::create_directories(system);
+    std::ofstream(system / "DS9.ini") << "[Core.System]\nPaths=../System/*.u\n";
+    std::ofstream(system / "Engine.u") << "x"; // listed, never read
+    std::ofstream(system / "DefUser.ini") << "[Engine.Input]\nW=MoveForward\nUp=MoveForward\nS=MoveBackward\n"
+                                             "Ctrl=Fire\nLeftMouse=Fire\nQ=Strafe\n2=Rifle\n"
+                                             "Delete=DeleteFile | LookUp\nE=\nI=\nJ=\n"
+                                             "Aliases[0]=(Command=\"Axis aBaseY Speed=+300.0\",Alias=MoveForward)\n"
+                                             "Aliases[1]=(Command=\"Axis aBaseY Speed=-300.0\",Alias=MoveBackward)\n"
+                                             "Aliases[2]=(Command=\"Button bFire | Fire\",Alias=Fire)\n"
+                                             "Aliases[3]=(Command=\"Button bStrafe\",Alias=Strafe)\n";
+    PackageSet packages;
+    CHECK(!packages.open(tmp / "fallen-bindings", "DS9.ini"));
+    const auto config = tmp / "fallen-bindings" / "Config"; // none yet: every key inherited
+    const std::string forward = "binding.gameplay.forward";
+    const std::string back = "binding.gameplay.back";
+    const std::string fire = "binding.gameplay.fire";
+    const std::string strafe = "binding.gameplay.strafe";
+    const std::string rifle = "binding.gameplay.weapon_rifle";
+    const std::map<std::string, std::string> expressions{
+        {forward, "MoveForward"}, {back, "MoveBackward"}, {fire, "Fire"}, {strafe, "Strafe"}, {rifle, "Rifle"}};
+    using Keys = std::vector<std::string>;
+    Vm vm(packages);
+    vm.setConfigFolder(config);
+    FallenBindingAdapter adapter(vm, nameOf, expressions);
+    auto read = adapter.readBindings();
+    CHECK(read.size() == 5);
+    CHECK((read.at(forward) == Keys{"key:W", "key:UpArrow"}));
+    CHECK((read.at(fire) == Keys{"key:LeftCtrl", "key:RightCtrl"})); // the mouse's kept apart
+    CHECK((read.at(strafe) == Keys{"key:Q"}));
+    CHECK((read.at(rifle) == Keys{"key:2"}));
+    adapter.preferOrder({{forward, {"key:UpArrow", "key:W"}}});
+    read = adapter.readBindings();
+    CHECK((read.at(forward) == Keys{"key:UpArrow", "key:W"}));
+    // Refused: a key taken by another binding, one Ctrl alone, a key the
+    // section doesn't have, a key still an unchanged action's.
+    CHECK(!adapter.canApplyBindings(read, {{forward, {"key:Delete"}}}));
+    CHECK(!adapter.canApplyBindings(read, {{fire, {"key:LeftCtrl"}}}));
+    CHECK(!adapter.canApplyBindings(read, {{forward, {"key:K"}}}));
+    CHECK(!adapter.canApplyBindings(read, {{forward, {"key:Q"}}}));
+    CHECK(!adapter.canApplyBindings({}, {{forward, {"key:I"}}}));
+    CHECK(adapter.canApplyBindings(read, {{forward, {"key:I"}}}));
+    // Strafe moves to E and gives Q up to Fire, with J.
+    const std::map<std::string, Keys> changes{{forward, {"key:I"}}, {fire, {"key:Q", "key:J"}}, {strafe, {"key:E"}}};
+    CHECK(adapter.applyBindings(read, changes));
+    adapter.finishTransaction();
+    CHECK(!vm.inputTransactionPending());
+    auto after = adapter.readBindings();
+    CHECK((after.at(forward) == Keys{"key:I"}));
+    CHECK((after.at(fire) == Keys{"key:Q", "key:J"}));
+    CHECK((after.at(strafe) == Keys{"key:E"}));
+    CHECK((after.at(back) == Keys{"key:S"}));
+    std::map<std::string, std::string> local;
+    CHECK(vm.localInputSettings(local));
+    CHECK(local.at("w").empty() && local.at("up").empty() && local.at("ctrl").empty());
+    CHECK(local.at("i") == "MoveForward" && local.at("q") == "Fire" && local.at("e") == "Strafe");
+    CHECK(!local.count("leftmouse") && !local.count("delete") && !local.count("s"));
+    Vm reopened(packages);
+    reopened.setConfigFolder(config);
+    FallenBindingAdapter again(reopened, nameOf, expressions);
+    auto reread = again.readBindings();
+    CHECK((reread.at(fire) == Keys{"key:J", "key:Q"})); // the codec's order without a preference
+    again.preferOrder(after);
+    CHECK(again.readBindings() == after);
+    // Undone, it reads as it did before.
+    CHECK(again.applyBindings(after, {{rifle, {"key:J"}}}) == false); // J is Fire's
+    CHECK(again.applyBindings(after, {{rifle, {"key:3"}}}) == false); // no 3 in the section
+    CHECK(again.applyBindings(after, {{back, {}}, {rifle, {"key:S"}}}));
+    auto moved = after;
+    moved[back] = {};
+    moved[rifle] = {"key:S"};
+    CHECK(again.readBindings() == moved);
+    CHECK(again.rollbackBindings(moved, {{back, after.at(back)}, {rifle, after.at(rifle)}}));
+    CHECK(!reopened.inputTransactionPending());
+    CHECK(again.readBindings() == after);
 }
 
 // The shipped defaults, not the player's own User.ini beside them.
@@ -725,6 +840,7 @@ void testSettings(const std::filesystem::path &tmp) {
     testConsoleKeyOwners();
     testSpecialGameplayEvents();
     testDefaultInputSettings(tmp);
+    testFallenBindings(tmp);
     testConsoleKeyNames(tmp);
     for (uint32_t key = 'a'; key <= 'z'; ++key)
         CHECK(nativeMovementKey(key) == (key != 'v' && key != 'f' && key != 'e' && key != 'c' && key != 'q'));

@@ -9,9 +9,12 @@
 // with every level and the game's files, is in pages/viewer.cpp.
 
 #include "audio/mixer.h"
+#include "common/config.h"
+#include "common/native_binding_sync.h"
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/unreal/formats/package_set.h"
+#include "engines/unreal/game/native_bindings.h"
 #include "engines/unreal/games.h"
 #include "engines/unreal/render/level_view.h"
 #include "engines/unreal/ui/movie.h"
@@ -99,10 +102,23 @@ public:
                 return err;
         }
 
+        auto settings = _target.settings;
+        if (synchronizing())
+            synchronize(true, ctx.configFolder, settings);
+        struct SyncOnExit { // after the level, however play ends
+            UnrealEngine &engine;
+            const std::filesystem::path &folder;
+            ~SyncOnExit() {
+                if (engine.synchronizing()) {
+                    BindingSettings unused;
+                    engine.synchronize(false, folder, unused);
+                }
+            }
+        } syncOnExit{*this, ctx.configFolder};
         LevelView level(ctx);
         level.setGame(true);
         if (_target.gameId == "ds9fallen")
-            level.configureInput(_target.settings);
+            level.configureInput(settings);
         if (level.count() == 0)
             return Error::fail("No maps are available");
         level.activate();
@@ -126,8 +142,41 @@ public:
     }
 
 private:
+    using BindingSettings = input::BindingSettings;
+
+    // Two-way synchronization with The Fallen's own controls, opted into
+    // per target, with a folder of its own settings to write.
+    bool synchronizing() const {
+        return !_synchronizationBlocked && _target.gameId == "ds9fallen" && _target.bindingConfig &&
+               !_target.savePath.empty() && _target.bindingConfig->get(_target.target, "native_binding_sync") == "1";
+    }
+
+    // One synchronization as play starts (`entering`) or ends. A fresh VM
+    // reads the settings each time, as the level's own wrote them. Starting,
+    // `settings` loses the bindings the game's own now holds.
+    void synchronize(bool entering, const std::filesystem::path &configFolder, BindingSettings &settings) {
+        Vm vm(_packages);
+        vm.setConfigFolder(configFolder);
+        const VmClass *console = vm.findClass("Console");
+        FallenBindingAdapter native(
+            vm, [&](int code) { return console ? consoleInputKeyName(vm, console, code) : std::string(); },
+            LevelView::nativeExpressions());
+        const auto actions = LevelView::inputActions();
+        Config &config = *_target.bindingConfig;
+        input::ConfigBindingAdapter launcher(config, _target.target, actions);
+        native.preferOrder(launcher.readBindings());
+        if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering,
+                                              _synchronizationBlocked) ||
+            !entering)
+            return;
+        settings = config.settingsFor(_target.target);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(settings, launcher.readBaseline(invalid), native.readBindings());
+    }
+
     System &_sys;
     GameTarget _target;
+    bool _synchronizationBlocked = false;
     const GameInfo &_game;
     PackageSet _packages;
     Surface _screen;
@@ -145,6 +194,7 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "ds9fallen";
+        caps.nativeBindingSync = caps.actionBindings;
         caps.resume = caps.actionBindings;
         caps.manualPause = caps.actionBindings;
         caps.minimumSafeFps = 60;
