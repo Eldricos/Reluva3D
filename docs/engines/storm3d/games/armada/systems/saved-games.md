@@ -289,6 +289,16 @@ fields, and there was no saved game of the program's to check one on.
   ships whose goal was done, which, as new squads, are paired with
   every goal (0x413710 calls 0x4146d0 for them as for a new ship's);
   why the program's ships made no such squad isn't known.
+- **Gray Eminence, in both games:** played from the start with no
+  orders, saved each 55 seconds in the program to 1113.9 and each 30
+  in Reluva to 1309.7. The player has no starbase, so the crew stays
+  at 4000 in both. The Romulans build to the same list in the same
+  order: four scouts by about 300 seconds, destroyers and cruisers by
+  350 to 370, a battleship by 450, the special ship by 520 in Reluva
+  and by 568 in the program, their crew back at its 10000 after each;
+  the program counts its research pods as units, Reluva its research
+  only. Nothing attacks the player's ships in either by the end, and
+  without orders the mission doesn't end *(confirmed)*.
 
 ## Open questions
 
