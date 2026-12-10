@@ -467,6 +467,38 @@ void testAttack() {
     CHECK(!pressed(onward, 't') && pressed(onward, 'z'));
 }
 
+// The object to hail: in reach and targeted, the communications icon
+// clicked, then the hail and its offer in their place, three clicks in
+// all and no nearest enemy chosen till then; out of reach, flown to.
+void testHail() {
+    Fixture f;
+    f.cpu.write32(f.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 1025);
+    sfc::Pilot pilot(f.cpu);
+    pilot.hail("#1025");
+    const auto got = fly(pilot, 400);
+    std::vector<std::pair<int, int>> clicks;
+    for (const auto &a : got) {
+        if (clicks.size() < 3)
+            CHECK(a.key != '`');
+        if (a.key == 0)
+            clicks.emplace_back(a.x, a.y);
+    }
+    CHECK(clicks.size() == 3);
+    if (clicks.size() == 3) {
+        CHECK(clicks[0] == std::make_pair(183, 114));
+        CHECK(clicks[1] == std::make_pair(85, 212) && clicks[2] == clicks[1]);
+    }
+
+    Fixture g;
+    writeFloat(g.cpu, g.cpu.read32(kWorld + 0x30 + 4 * 1025) + 0x34, 3000.0f);
+    g.cpu.write32(g.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 0xffffffff);
+    sfc::Pilot far(g.cpu);
+    far.hail("#1025");
+    const auto flown = fly(far, 100);
+    CHECK(pressed(flown, 's'));
+    CHECK(!pressed(flown, '`'));
+}
+
 // The ship to approach waits while a ship to attack is left whole: picked
 // with T near, not flown to.
 void testAttackFirst() {
@@ -662,6 +694,7 @@ static const reluva::test::Suite
                {"board", [](const std::filesystem::path &) { testBoard(); }},
                {"bombard", [](const std::filesystem::path &) { testBombard(); }},
                {"attack", [](const std::filesystem::path &) { testAttack(); }},
+               {"hail", [](const std::filesystem::path &) { testHail(); }},
                {"attack first", [](const std::filesystem::path &) { testAttackFirst(); }},
                {"attack before capture", [](const std::filesystem::path &) { testAttackBeforeCapture(); }},
                {"orbit", [](const std::filesystem::path &) { testOrbit(); }},

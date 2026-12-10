@@ -1603,11 +1603,29 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   showed a REINFORCEMENTS button in the same place. Clicked with the
   relay not targeted, it called the script's hail handler with option
   8 but no hailed object, and nothing came (0xcc2f50, the script
-  loaded at 0xcc0000) *(confirmed)*. Targeting the relay meant holding
-  the pilot, and the battleship, held near the moon, ran into it each
-  time. Targeting from further out threw the pilot's approach off
-  course, since it steers by clicks on a view that follows the
-  target *(inferred)*. Not won.
+  loaded at 0xcc0000) *(confirmed)*. Held near the moon to target the
+  relay, the battleship ran into it, and targeting from further out
+  threw the pilot's approach off course, since it steers by clicks on
+  a view that follows the target *(inferred)*. So the pilot was given
+  a hail (`-hail '#1043'`, [battle.md](battle.md)): it slowed from
+  130 out, was at range 43 and speed 2 by frame 19,600, held the relay
+  with U (Select Ally; T went round the Mirak instead), and clicked
+  the icon, HAIL and REINFORCEMENTS. The handler was called with the
+  relay and option 8, and still nothing came *(confirmed)*: its first
+  argument, the ship that hailed, was null, and it returns at once
+  without one (0x10002f50 in the script).
+  That is how the game sends a hail *(from the code)*. The player's
+  communications panel (0x435e6e) sends kind 0x40 with the option and
+  the object hailed through 0x510cc0, which always writes the sender
+  as none: ship -1, side 20 (0x14). Messages with a sender go through
+  0x510bc3 instead, which takes the ship and its side. The script's
+  router (0x10020ce0) looks the sender up only for sides below 20, so
+  a hail from the panel reaches the handler with no ship. The message
+  went through the game's own DirectPlay loop unchanged: watched where
+  it was received (0x42d182, 0x50f986), it still read ship -1, side
+  20. So REINFORCEMENTS can't bring the second task force here, and
+  probably not in the original either *(inferred: nothing on the way
+  fills the sender in)*. Not won.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,

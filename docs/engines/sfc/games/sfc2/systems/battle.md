@@ -153,6 +153,19 @@ frame left the speed at 1):
   (`\`, `bindings.ini`) and clicks once nothing is targeted. Told a place
   to pass (`-via x y`, in the world's units), it flies there first, to
   within 30.
+- Told to hail an object (`-hail`), it does that before anything
+  else, and presses no nearest enemy at the start. It flies to the
+  object straight, not round it (the clear way led round the moon it
+  was making for), slowing to speed 3 from range 130. Within 50 it
+  stops steering and slows, then targets the object, with U (Select
+  Ally) if it's friendly: T went round The Battle of Claw's Edge's
+  Mirak and never reached the allied relay, and U took longer than 8
+  frames to show, so it waits 40 frames and an empty queue between
+  presses. Then it clicks the communications icon (183, 114) and twice
+  more at (85, 212), 60 frames apart: HAIL, then the first offer,
+  which shows in the same place *(confirmed)*. Held at speed beside
+  the relay's moon, the battleship ran into it; slowed from 80 out it
+  reached the moon at 13, from 130 it was at speed 3 by range 44.
 - Told to attack ships (`-attack`, each name in turn), it fights those
   first, whichever side the game counts them on, picking each with T
   until it's the target: J'Accuse's jamming platforms are neutral

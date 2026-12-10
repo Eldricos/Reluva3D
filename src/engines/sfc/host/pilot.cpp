@@ -26,6 +26,8 @@ constexpr uint32_t kSlower = 'a';
 constexpr uint32_t kFire = 'z';
 constexpr uint32_t kNearestEnemy = '`';
 constexpr uint32_t kNextTarget = 't';
+// T went round Claw's Edge's Mirak and never came to the allied relay by them.
+constexpr uint32_t kNextAlly = 'u';
 constexpr uint32_t kDeselect = '\\'; // DeSelect in the game's bindings.ini
 constexpr uint32_t kTransporters = 'n';
 constexpr uint32_t kTractor = 'j';
@@ -75,6 +77,25 @@ constexpr float kObstacle = 50.0f;
 constexpr float kLookAhead = 250.0f;
 constexpr float kCourseStep = 15.0f;
 constexpr float kArrived = 30.0f;
+
+// A hail (The Battle of Claw's Edge's relay, which answers "Target out of
+// range!" from 230): flown to at full speed, slowed to kHailSpeed within
+// kHailSlow, and within kHailReach the helm let be, the object targeted,
+// and the communications icon, HAIL and the first offer clicked
+// kHailSettle apart, all three in one place on the panel
+// (docs/engines/sfc/games/sfc2/systems/hosting.md). Held at speed beside
+// the relay's moon, a battleship ran into it; a step of speed a
+// kSpeedSettle, slowed from 80 out, it came to the moon at 13, and from
+// 130 it was down to kHailSpeed by 44.
+constexpr float kHailSlow = 130.0f;
+constexpr float kHailReach = 50.0f;
+constexpr float kHailSpeed = 3.0f;
+constexpr uint64_t kHailSettle = 60;
+constexpr int kCommsX = 183;
+constexpr int kCommsY = 114;
+constexpr int kHailX = 85;
+constexpr int kHailY = 212;
+constexpr int kHailClicks = 3;
 
 // A capture (Nor Iron Bars A Cage): the ship to capture targeted and
 // followed, closed to kTractorReach as an escort closes (at its speed and
@@ -204,6 +225,7 @@ constexpr float kStation = 4.0f;
 constexpr float kDefend = 12.0f;
 constexpr float kCatchUp = 2.0f;
 constexpr uint64_t kAimSettle = 8;
+constexpr uint64_t kAllySettle = 40;
 // A delivery is run when the escort is on the inside of the ship escorted,
 // kInside nearer the destination than it, and that ship is within
 // kNearDestination of it (Promises to Keep's freighter circles the colony
@@ -316,13 +338,16 @@ void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Obj
     }
 }
 
-bool Pilot::aim(uint64_t frame, const Battle::Object &player, const Battle::Object &object, std::vector<Action> &out) {
+bool Pilot::aim(uint64_t frame, const Battle::Object &player, const Battle::Object &object, std::vector<Action> &out,
+                bool ally) {
     // The order T goes through what's near isn't fixed: pressed until it's there.
     if (player.target == object.id)
         return false;
-    if (frame >= _nextSelect) {
-        _nextSelect = frame + kAimSettle;
-        out.push_back(press(kNextTarget));
+    // A press still on its way would pass the object once the one before
+    // reached it: U, at Claw's Edge, took longer than kAimSettle to show.
+    if (frame >= _nextSelect && (!ally || _queue.empty())) {
+        _nextSelect = frame + (ally ? kAllySettle : kAimSettle);
+        out.push_back(press(ally ? kNextAlly : kNextTarget));
     }
     return true;
 }
@@ -485,7 +510,9 @@ void Pilot::head(uint64_t frame, float bearing, std::vector<Action> &out) {
 }
 
 float Pilot::travel(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &asteroids,
-                    float bearing, std::vector<Action> &out) {
+                    float bearing, std::vector<Action> &out, float wanted) {
+    if (wanted < 0)
+        wanted = player.maxSpeed;
     const float course = clearCourse(player, asteroids, bearing);
     // A target held turns the camera toward it, and the clicks would be reckoned from the wrong view.
     if (player.target >= 0) {
@@ -496,9 +523,9 @@ float Pilot::travel(uint64_t frame, const Battle::Object &player, const std::vec
         return course;
     }
     head(frame, course, out);
-    if (std::fabs(player.speed - player.maxSpeed) > 0.5f && frame >= _nextSpeed) {
+    if (std::fabs(player.speed - wanted) > 0.5f && frame >= _nextSpeed) {
         _nextSpeed = frame + kSpeedSettle;
-        out.push_back(press(player.speed < player.maxSpeed ? kFaster : kSlower));
+        out.push_back(press(player.speed < wanted ? kFaster : kSlower));
     }
     return course;
 }
@@ -586,6 +613,44 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
                   "pilot: health %.2f, capturing %d (health %.2f) at range %.1f, %s, at %.0f %.0f, turning %d",
                   double(player.health), prize->id, double(prize->health), double(range),
                   _tractored ? "tractored" : "closing", double(player.x), double(player.y), _turning);
+    if (_lastNote != line)
+        _note = _lastNote = line;
+    return out;
+}
+
+std::vector<Pilot::Action> Pilot::hailing(uint64_t frame, const Battle::Object &player,
+                                          const std::vector<Battle::Object> &ships,
+                                          const std::vector<Battle::Object> &asteroids) {
+    std::vector<Action> out;
+    const Battle::Object *to = named(ships, _hail);
+    if (!to) {
+        _hailed = kHailClicks;
+        return out;
+    }
+    if (passing(frame, player, asteroids, out))
+        return out;
+    const float range = Battle::range(player, *to);
+    if (range > kHailReach && _hailed == 0) {
+        // Not the clear way: that leads round the body being flown to.
+        const float bearing = bearingOf(player, *to);
+        travel(frame, player, {}, bearing, out, range > kHailSlow ? player.maxSpeed : kHailSpeed);
+    } else {
+        if (player.speed > kHailSpeed + 0.5f && frame >= _nextSpeed) {
+            _nextSpeed = frame + kSpeedSettle;
+            out.push_back(press(kSlower));
+        }
+        if (!aim(frame, player, *to, out, to->friendly()) && frame >= _nextHail) {
+            _nextHail = frame + kHailSettle;
+            out.push_back(_hailed == 0 ? click(kCommsX, kCommsY) : click(kHailX, kHailY));
+            ++_hailed;
+        }
+    }
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "pilot: health %.2f, hailing %d (radius %.0f) at range %.1f bearing %.0f, speed %.1f, target %d, %d "
+                  "clicked",
+                  double(player.health), to->id, double(to->radius), double(range), double(bearingOf(player, *to)),
+                  double(player.speed), player.target, _hailed);
     if (_lastNote != line)
         _note = _lastNote = line;
     return out;
@@ -819,7 +884,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _alertCheck = frame + kAlertCheck;
         _alertCharge = player->phaserCharge;
         _alertFirst = true;
-        if (!_escort.empty() || !_approach.empty() || !_board.empty())
+        if (!_escort.empty() || !_approach.empty() || !_board.empty() || !_hail.empty())
             return {press(kRedAlert)};
         return {press(kRedAlert), press(kNearestEnemy)};
     }
@@ -845,6 +910,8 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         const Battle::Object *o = named(ships, name);
         return o && standing(*o);
     });
+    if (!_hail.empty() && _hailed < kHailClicks)
+        return hailing(frame, *player, ships, asteroids);
     if (!_approach.empty() && !_arrived && !attacking)
         return approaching(frame, *player, ships, asteroids);
     if (!_capture.empty() && !attacking)

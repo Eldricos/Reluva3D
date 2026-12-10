@@ -75,6 +75,13 @@ public:
      * base is open to harm just after a ship it launched dies.
      */
     void orbit(const std::string &body) { _orbit = body; }
+    /**
+     * Before all else, flies to the object of this name, slowing as it
+     * nears, and hails it: targets it, then clicks the communications
+     * icon, HAIL and the first offer (The Battle of Claw's Edge's relay
+     * offers REINFORCEMENTS); then goes on as asked otherwise.
+     */
+    void hail(const std::string &object) { _hail = object; }
     /** Flies by this place, in the world's units, on the way to the ship to approach, board or attack. */
     void via(float x, float y) { _via = {x, y}; }
     /**
@@ -132,14 +139,24 @@ private:
      */
     void fire(uint64_t frame, const Battle::Object &player, const Battle::Object &target, std::vector<Action> &out,
               bool eager = false);
-    /** T, until the player's target is this object; false once it is. */
-    bool aim(uint64_t frame, const Battle::Object &player, const Battle::Object &object, std::vector<Action> &out);
-    /** Full speed along the clear way nearest this bearing, steering by clicks on the view; that way's bearing. */
+    /**
+     * T, until the player's target is this object; false once it is.
+     * @param ally press the game's Select Ally (U) instead, which goes round the player's side only
+     */
+    bool aim(uint64_t frame, const Battle::Object &player, const Battle::Object &object, std::vector<Action> &out,
+             bool ally = false);
+    /**
+     * Along the clear way nearest this bearing, steering by clicks on the view; that way's bearing.
+     * @param wanted the speed to go at; below 0, its most
+     */
     float travel(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &asteroids,
-                 float bearing, std::vector<Action> &out);
+                 float bearing, std::vector<Action> &out, float wanted = -1);
     /** On the way to the place to pass first; false once it's passed, or when there's none. */
     bool passing(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &asteroids,
                  std::vector<Action> &out);
+    /** What to do now to hail the object named: going to it, targeting it, clicking. */
+    std::vector<Action> hailing(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &ships,
+                                const std::vector<Battle::Object> &asteroids);
     /** What to do now on the way to the ship to approach. */
     std::vector<Action> approaching(uint64_t frame, const Battle::Object &player,
                                     const std::vector<Battle::Object> &ships,
@@ -192,6 +209,9 @@ private:
     uint64_t _nextHelm = 0;
     int _helmSide = 0; ///< the side a turn from astern was begun: 1 right, -1 left, 0 none
     std::string _approach;
+    std::string _hail;                           ///< the object to hail first
+    int _hailed = 0;                             ///< the hail's clicks given
+    uint64_t _nextHail = 0;                      ///< the frame the next may be
     std::optional<std::pair<float, float>> _via; ///< the place to pass first, till passed
     bool _arrived = false;                       ///< it has come up to the ship to approach
     std::vector<std::string> _attack;            ///< the ships to fight first, whatever their side
