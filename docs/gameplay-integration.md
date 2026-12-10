@@ -191,7 +191,9 @@ from either assigned controller may be bound, subject to the native
 Keyboard Only option. Resolved values use the existing PadDrive, driving
 bits and shift fields so replay recording needs no format change. Shared
 actions are gated by driving context, focus, menus, chat and replay playback.
-The native control menu still edits options.txt, not launcher overrides.
+The native control menu edits options.txt; with native synchronization
+turned on in the launcher, its keyboard slots and the launcher's bindings
+are kept in step at launch, at DONE and at exit.
 Direct H-pattern selection, neutral and analogue clutch require simulation
 and replay changes and are not advertised. Unreal's The Fallen exposes eleven gameplay overrides for movement, turning,
 looking, jump, crouch and fire. Directional axes feed the existing scripted

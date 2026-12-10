@@ -236,6 +236,7 @@ public:
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "mm2";
         caps.manualPause = caps.actionBindings;
+        caps.nativeBindingSync = caps.actionBindings;
         caps.minimumSafeFps = 60;
         caps.maximumSafeFps = caps.actionBindings ? 120 : 0;
         if (caps.actionBindings)

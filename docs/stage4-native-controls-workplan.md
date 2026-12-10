@@ -67,7 +67,7 @@ do not claim cross-file crash atomicity.
 | Package | State | Next |
 |---|---|---|
 | A: id Tech 3 (Elite Force) | Code complete: opt-in sync, per-action review, one-shot authority, file guards, failure reporting | Retail acceptance (Phase 1) |
-| B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability not advertised | Enable opt-in, then acceptance (Phase 1) |
+| B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised | Retail acceptance (Phase 1) |
 | C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Phase 4 record |
 | D: hosted (JK, MotS, NFS II SE, NFS III) | Not started | Phase 3 research |
 | E: applicability review | Not started | Phase 3: assign each title its group |
@@ -81,7 +81,7 @@ do not claim cross-file crash atomicity.
 - One acceptance checklist per title: first enrollment, launcher to native,
   native to launcher, unbind, reset, restart, divergent edits and choice,
   failed write, stale snapshot. Elite Force: single player and Holomatch.
-- MM2: advertise the opt-in capability, then run the same checklist,
+- MM2: the opt-in capability is advertised; run the same checklist,
   including Keyboard Only and controller modes.
 
 ### Phase 2: Unreal (The Fallen)

@@ -3434,14 +3434,19 @@ void Launcher::drawInputBindings() {
         }
         if (capabilities.nativeBindingSync) {
             ImGui::SeparatorText("Native controls (experimental)");
-            ImGui::TextWrapped(
-                "%s Save pending binding edits before choosing an authority.",
-                _config.get(_bindingsTarget, "engine") == "unreal"
+            const auto engine = _config.get(_bindingsTarget, "engine");
+            const char *scope =
+                engine == "unreal"
                     ? "Synchronize keyboard controls with the game's own Controls page on launch and return. The "
                       "mouse, joystick and keypad keep the game's bindings, and keys bound to anything else stay "
                       "taken."
+                : engine == "age"
+                    ? "Synchronize keyboard controls with the game's own Controls options on launch, when its "
+                      "options are saved, and on return. Each control holds at most two keys; controller choice, "
+                      "calibration and replay keys stay the game's."
                     : "Synchronize supported base-game controls on launch and return. Mods and opaque native "
-                      "commands are excluded.");
+                      "commands are excluded.";
+            ImGui::TextWrapped("%s Save pending binding edits before choosing an authority.", scope);
             const bool enabled = _config.get(_bindingsTarget, "native_binding_sync") == "1";
             const auto request = _config.bindingAuthority(_bindingsTarget);
             if (!request.empty())

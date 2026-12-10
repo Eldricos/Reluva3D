@@ -193,8 +193,9 @@ DONE saves before publishing, stays on the edit screen on failure and
 logs the error. Load distinguishes missing from unreadable or nonregular
 files; save stages replacement and checks observed bytes and existence.
 These optimistic checks do not lock other processes. Ordinary serialization
-still normalizes known fields; unknown-line preservation or strict rejection
-is required before synchronization is enabled.
+still normalizes known fields; synchronization instead refuses a file that
+doesn't read back byte for byte (GameOptions::bindingStorageSafe), so an
+unknown line or a lossy parse stops it rather than being dropped.
 
 RaceScreen::inputActions derives stable driving IDs from kDriveActions;
 reuse that mapping rather than localized labels or a parallel ID table.
@@ -205,12 +206,14 @@ catalogue. Replay shortcuts, controller selection, calibration, analogue
 axes and transmission profiles are not keyboard slots. Keyboard Only must
 continue to disable controller input. Do not infer native gamepad bindings
 from the fixed PadInput layout. Acknowledged native keyboard actions must
-not also run as shared overrides; verify controller fallback and explicit
-unbind behavior before enabling that suppression.
+not also run as shared overrides. So far only a control both sides leave
+empty, in Keyboard Only, drops its shared override
+(RaceScreen::nativeRuntimeSettings): controller fallback and modifier
+handling differ between the two keyboard paths otherwise.
 
-Before live integration: distinguish absent from unreadable options, stage
-and compare file replacement, preserve unknown lines or reject unsupported
-file content, and acknowledge only persisted menu edits. Test cancellation,
-defaults, duplicate-key handling, failed writes, external edits, two-slot
-ordering and unrelated settings preservation. This is source-derived
-Reluva implementation evidence, not new original-game behavioral evidence.
+Synchronization is opt-in from the launcher's controls editor and runs at
+launch, after DONE has saved the options, and at exit. What remains open is
+the maintainer's retail run of the acceptance checklist (cancellation,
+defaults, duplicate keys, failed writes, external edits, two-slot order,
+Keyboard Only and controller modes). This is source-derived Reluva
+implementation evidence, not new original-game behavioral evidence.
