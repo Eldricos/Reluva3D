@@ -270,13 +270,11 @@ std::string exactInputAction(const std::string &binding, const std::map<std::str
 std::string movementInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
     // The Fallen's own aliases (DefUser.ini, English Windows release), as
     // normalizedCommand spells them. The documented held-key scales are 20
-    // times these axis speeds; vm_level.cpp drives look at 300, not the
-    // aliases' 100, and both are read as look.
+    // times these axis speeds, as vm_level.cpp drives them.
     static const std::map<std::string, std::string> kExpressions{
         {"axis abasey speed=300", "forward"},    {"axis abasey speed=-300", "back"},
         {"axis astrafe speed=300", "right"},     {"axis astrafe speed=-300", "left"},
         {"axis abasex speed=150", "turn_right"}, {"axis abasex speed=-150", "turn_left"},
-        {"axis alookup speed=300", "look_up"},   {"axis alookup speed=-300", "look_down"},
         {"axis alookup speed=100", "look_up"},   {"axis alookup speed=-100", "look_down"}};
     return exactInputAction(binding, aliases, kExpressions);
 }

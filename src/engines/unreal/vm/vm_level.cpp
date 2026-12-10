@@ -734,7 +734,7 @@ bool ScriptLevel::tickActor(VmObject *a, float seconds, bool stopped, std::vecto
             {"aBaseY", on * controls.forward * 300 * kHeld},
             {"aStrafe", on * controls.strafe * 300 * kHeld},
             {"aBaseX", on * controls.turn * 150 * kHeld},
-            {"aLookUp", on * controls.lookUp * 300 * kHeld},
+            {"aLookUp", on * controls.lookUp * 100 * kHeld}, // LookUp/LookDown's Speed in DefUser.ini
             {"aMouseX", on * controls.mouseX},
             {"aMouseY", on * controls.mouseY},
             {"aUp", on * ((controls.jump ? 300.0f : 0.0f) - (controls.duck ? 300.0f : 0.0f)) * kHeld},

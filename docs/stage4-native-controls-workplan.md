@@ -45,8 +45,11 @@ do not claim cross-file crash atomicity.
   changing a few keys leaves the rest as the game had them.
 - Default lists must match the game's own defaults; check them against
   the retail files with a gamedata step before relying on them.
-- Viewer keys (V, Enter, the Maps page's keys) and the game's own menu,
-  tool and weapon keys (Escape, F1-F12, digits) are not gameplay bindings.
+- Every command a game lets the player rebind belongs in Reluva's binding
+  system in the end, not only movement: weapons, tools, inventory and the
+  like. Only Reluva's own viewer keys (the Maps page's, V's free camera
+  with developer keys) and the key that opens the game's menu stay out.
+- The Fallen's look speed is its aliases' 100 (was 300).
 
 ## Working practice
 
@@ -83,17 +86,20 @@ do not claim cross-file crash atomicity.
 
 ### Phase 2: Unreal (The Fallen)
 
-1. Gamedata step `bindings`: The Fallen's DefUser.ini bindings for the
-   eleven gameplay actions beside Reluva's defaults. Resolve any
-   difference (for example E, Q or F as Reluva-only alternatives) by
-   matching the game.
-2. One default list: the fallback keys LevelView handles during play come
-   from `LevelView::inputActions()` defaults, not a separate switch, so
-   defaults, routing and the launcher can't drift apart. The free camera
-   keeps its own flying keys.
+1. Done: gamedata step `bindings` compares the defaults with DefUser.ini;
+   all keyboard defaults match (record pending the maintainer's run).
+2. Done: one default list, the game's, drives play's fallback keys.
+2a. Command actions: every other alias the game binds (AltFire,
+   LookAround, Strafe, Walking, Sneaking, CenterView, the inventory and
+   phaser-frequency keys, NextWeapon, ShowObjectives) and the weapon and
+   tool commands on the digits and F-keys become launcher actions. Their
+   defaults come from DefUser.ini and pressing a bound key runs the game's
+   own alias, with the existing press/release and button ownership; ids
+   are stable and named after the alias. Mouse, joystick and keypad
+   bindings need key tokens first.
 3. Gameplay keys follow the game's bindings: route every key whose native
    expression is recognized through one shared check, retiring the
-   per-group allowlists. Escape, F1-F12, digits and V stay native-only.
+   per-group allowlists. Escape stays native-only.
    Decide whether the single native Ctrl key syncs as either Ctrl or stays
    a documented limitation.
 4. With sync off, native menu changes to the eleven actions are ignored in
@@ -146,3 +152,7 @@ do not claim cross-file crash atomicity.
   Comma and Period (ImGui's spelling). Next: rerun `bindings` to confirm
   11 of 11 (look_up has no key), record it; then 2.3 retires the letter
   allowlist and its reserved E/F/Q.
+- Retail runs 2 and 3: classifier reads through aliases; defaults are the
+  game's (8 keyboard actions same; jump, duck and fire differ only by
+  native-only joystick, mouse and keypad bindings, now listed apart).
+  Look speed lowered to 100 at the maintainer's request.

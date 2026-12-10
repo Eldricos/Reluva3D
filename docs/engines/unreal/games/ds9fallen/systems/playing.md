@@ -17,12 +17,13 @@ frame: when the scripts can't keep up, the game slows down rather than
 falling further behind. The Maps page plays one with Enter:
 
 - **Controls** are the player's input axes and buttons, set each tick
-  as the engine sets them from the keys (below). W/S move, A/D step
-  aside, Left/Right turn, Up/Down look, and dragging the mouse turns
+  as the engine sets them from the keys (below). W/S and Up/Down move,
+  A/D and comma/period step aside, Left/Right turn, PageDown looks
+  down, and dragging the mouse turns
   and looks (`aMouseX`/`aMouseY`, used up by one tick). Space jumps
   (`bExtra1` and `aUp` held, and the `Jump` exec function called once).
   C crouches, as the game binds it to `Duck` (`bDuck` held and `aUp`
-  down). Ctrl or F fires (`bFire` and `Fire`). The number keys call the exec
+  down). Ctrl fires (`bFire` and `Fire`). The number keys call the exec
   functions the game binds them to (`[Engine.Input]` in User.ini, else
   DefUser.ini: 2 is `Rifle`, 0 `HolsterWeapon`).
 - **The camera** is where the game puts it: the page calls the player's
@@ -90,13 +91,12 @@ places, speeds as `+300.0`):
 
 Jump and Fire name themselves: inside their own alias they are the exec
 functions. Alias slots 31-39 hold `(Command="",Alias=None)`. The look
-aliases' speed is 100, but vm_level.cpp drives `aLookUp` at 300 for the
-look action; which the game's look speed is stays unconfirmed until
-compared in play. Each tick it sets the input axes the way the
-engine does from DefUser.ini's bindings, 20 times their speeds as UE1's
+action drives `aLookUp` at the look aliases' speed, 100.
+
+Each tick `ScriptLevel` sets the input axes the way the engine does from DefUser.ini's bindings, 20 times their speeds as UE1's
 input scales a held key: `aBaseY` ±6000 for `MoveForward` (Speed 300),
 `aStrafe` ±6000, `aBaseX` ±3000 for `TurnLeft`/`TurnRight` (150),
-`aLookUp`, and the rest 0. Walking caps its acceleration, so only
+`aLookUp` ±2000 (100), and the rest 0. Walking caps its acceleration, so only
 turning and the scripts' own factors (climbing) feel the scale; at 1x
 the keys turned 20 times too slowly and ladders climbed at 6 a second. Then come `PlayerInput` and `PlayerTick`. The
 Fallen's scripts work out the rest:
