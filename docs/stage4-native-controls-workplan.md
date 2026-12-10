@@ -1226,3 +1226,23 @@ acceptance and ambiguous Ctrl remain outstanding.
 Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
 Formatting, comments, license, documentation and diff checks passed.
 Local static analysis and split-member checks remain unavailable.
+
+### Batch C51.2k: experimental special-key runtime routing
+
+Add an independent, default-off view routing switch. On a fresh gameplay
+press after console and explicit shared-binding reservation checks,
+revalidate console observations and the effective settings and classify
+the exact expression without aliases. An explicit empty key is captured
+without an action, so a moved-from key cannot trigger its hardcoded
+fallback. Opaque or uncorroborated keys retain fallback handling.
+Use the existing physical owner, release, context reset and digital
+pulse machinery; explicit shared action overrides retain precedence.
+Synthetic transaction fixtures exercise routing the moved action to
+the destination, suppressing the vacated key, releasing both owners
+and restoring the original routing on rollback. Ctrl and opaque
+expressions remain outside experimental routing. No production
+activation or retail event-loop acceptance is claimed.
+C51.2j CI 48444192014 was still running during inspection.
+Linux reluva-tests rebuilt; all 117 non-gamedata tests passed.
+Formatting, comments, license, documentation and diff checks passed.
+Local static analysis and split-member checks remain unavailable.

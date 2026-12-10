@@ -213,6 +213,8 @@ public:
     void configureInput(const std::map<std::string, std::string> &settings);
     /** Enable candidate native movement routing for controlled validation only. */
     void enableNativeMovementForTesting(bool enabled);
+    /** Enable observation-gated special-key routing independently of letter routing. */
+    void enableNativeSpecialForTesting(bool enabled);
     const char *name() const override { return "Maps"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
@@ -548,6 +550,7 @@ private:
     NativeMovementOwners _nativeMovement;
     ConsoleKeyOwners _consoleKeys;
     bool _nativeMovementEnabled = false;
+    bool _nativeSpecialEnabled = false;
     bool _inputFocused = true;
     bool _inputActive = false;
     bool fallbackGameplayAllowed() const;

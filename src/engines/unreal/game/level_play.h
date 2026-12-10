@@ -85,6 +85,9 @@ struct ObservedSpecialInventory {
 bool classifyObservedSpecialInventory(Vm &vm, const VmClass *console, const std::map<std::string, std::string> &aliases,
                                       ObservedSpecialInventory &out);
 
+/** Resolve an observed physical key; explicit empty is distinct from unsupported. */
+std::optional<std::string> observedSpecialAction(Vm &vm, const VmClass *console, uint32_t key);
+
 /** Reversible dry-run changes, not authorization to write native settings. */
 struct ObservedSpecialMove {
     std::map<std::string, std::string> changes;
@@ -228,6 +231,8 @@ public:
     bool pressKey(const std::string &key, bool down = true);
     /** Classify the current native key binding without executing it. */
     std::string nativeMovementAction(const std::string &key);
+    /** Revalidate special-key evidence at press time for experimental routing. */
+    std::optional<std::string> nativeSpecialActionForTesting(uint32_t key);
     /** Release native commands held by the current input context. */
     void releaseNativeKeys();
     /**

@@ -508,8 +508,33 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
     CHECK(moveVm.effectiveInputSettings(movedEntries));
     CHECK(movedEntries.at("testleft").value.empty());
     CHECK(movedEntries.at("testright").value == plan.changes.at("testright"));
+    NativeMovementOwners routed;
+    auto route = [&](uint32_t key) {
+        const auto action = observedSpecialAction(moveVm, &console, key);
+        CHECK(action.has_value());
+        if (action)
+            routed.press(key, *action);
+    };
+    route(key::kLeft);
+    CHECK(routed.contains(key::kLeft));
+    CHECK(!routed.held("turn_left"));
+    route(key::kRight);
+    CHECK(routed.held("turn_left"));
+    CHECK(!routed.held("turn_right"));
+    CHECK(!observedSpecialAction(moveVm, &console, key::kLCtrl));
+    CHECK(!observedSpecialAction(moveVm, &console, key::kUp));
+    CHECK(routed.release(key::kLeft).empty());
+    CHECK(routed.held("turn_left"));
+    CHECK(routed.release(key::kRight) == "turn_left");
+    CHECK(!routed.held("turn_left"));
     CHECK(moveVm.rollbackInputTransaction());
     CHECK(!moveVm.inputTransactionPending());
+    route(key::kRight);
+    CHECK(!routed.held("turn_left"));
+    route(key::kLeft);
+    CHECK(routed.held("turn_left"));
+    routed.clear();
+    CHECK(!routed.held("turn_left"));
     std::ifstream restored(moveFile, std::ios::binary);
     CHECK(std::string((std::istreambuf_iterator<char>(restored)), std::istreambuf_iterator<char>()) == moveBefore);
     restored.close();

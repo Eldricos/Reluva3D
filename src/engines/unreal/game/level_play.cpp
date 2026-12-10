@@ -366,6 +366,27 @@ bool classifyObservedSpecialInventory(Vm &vm, const VmClass *console, const std:
     return true;
 }
 
+std::optional<std::string> observedSpecialAction(Vm &vm, const VmClass *console, uint32_t key) {
+    std::map<int, std::string> names;
+    ObservedSpecialKeyCodec codec;
+    std::map<std::string, Vm::InputEntry> entries;
+    if (!observedSpecialInputKeys(vm, console, names) || !codec.configure(names) || !vm.effectiveInputSettings(entries))
+        return std::nullopt;
+    const auto name = codec.name(key);
+    const auto entry = entries.find(name);
+    if (name.empty() || entry == entries.end())
+        return std::nullopt;
+    const auto &expression = entry->second.value;
+    if (expression.empty())
+        return std::string{};
+    auto action = movementInputAction(expression, {});
+    if (action.empty())
+        action = buttonInputAction(expression, {});
+    if (action.empty())
+        return std::nullopt;
+    return action;
+}
+
 bool stageObservedSpecialMove(Vm &vm, const VmClass *console, const std::map<int, std::string> &expectedNames,
                               const std::map<std::string, Vm::InputEntry> &expected, std::string_view source,
                               std::string_view destination, ObservedSpecialMove &out) {
@@ -727,6 +748,11 @@ std::string LevelPlay::nativeMovementAction(const std::string &key) {
     const auto binding = inputSetting(key);
     const auto movement = movementInputAction(binding, _aliases);
     return movement.empty() ? buttonInputAction(binding, _aliases) : movement;
+}
+
+std::optional<std::string> LevelPlay::nativeSpecialActionForTesting(uint32_t key) {
+    auto *console = _level->console();
+    return observedSpecialAction(*_vm, console ? console->cls : nullptr, key);
 }
 
 bool LevelPlay::pressKey(const std::string &key, bool down) {
