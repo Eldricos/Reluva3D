@@ -250,6 +250,25 @@ fields, and there was no saved game of the program's to check one on.
   counts its four pods as units, Reluva its research only. Neither
   side's base is in danger, and without the player's orders the Borg
   are never all destroyed, so the mission doesn't end.
+- **Enemy Within, in both games:** played from the start with no
+  orders, saved each 55 seconds in the program to 838.3 and each 30 in
+  Reluva. The two clocks agree: the program's save at 131.1 seconds
+  has the rebels' ships where Reluva's script clock puts them at
+  131.3. The crew grows 3.5 a second in both; the rebels' raids take
+  the same sensors (16 to 15 to 8, then none by 350 seconds),
+  and the Avenger comes 650 seconds after the opening, at about 731 in
+  both. The third wave, sent at Martok's base, lost a battleship and
+  two cruisers in the program, a battleship and one in Reluva; the
+  program's fired on the base (6000 to 4367 shields by 567.9), Reluva's on a construction
+  ship beside it. From where Reluva's battleship took its target the
+  ship's edge was 182 away and the base's 188, both measured with
+  half their models' boxes' diagonals; the program's radius, its
+  +0x60, isn't known, and a larger one for the base would have it
+  taken *(inferred)*. Five destroyers then wear the
+  Avenger down by Martok's base while two battleships fire on the
+  base; the Avenger's crew is gone by about 841 seconds and the
+  mission is lost with it, at about 854 seconds, in both
+  *(confirmed)*.
 
 ## Open questions
 
