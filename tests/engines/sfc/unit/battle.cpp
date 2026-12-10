@@ -353,6 +353,17 @@ void testBoard() {
     near.board("ISC Tr #1");
     near.board("ISC Tr #2");
     CHECK(sent(fly(near, 200)) == std::make_pair(1, 1));
+    // The panel given time to open between its clicks: in one go, CAPTURE
+    // and ALL MARINES fell on the helm's panel.
+    sfc::Pilot settled(f.cpu);
+    settled.board("ISC Tr #1");
+    std::vector<uint64_t> clicked;
+    for (uint64_t frame = 1; frame < 200; ++frame)
+        if (auto a = settled.step(frame);
+            a && a->key == 0 &&
+            ((a->x == 183 && a->y == 75) || (a->x == 45 && a->y == 43) || (a->x == 88 && a->y == 217)))
+            clicked.push_back(frame);
+    CHECK(clicked.size() == 3 && clicked[1] >= clicked[0] + 10 && clicked[2] >= clicked[1] + 10);
     // With a place to pass first, it steers for that by clicks, nothing
     // targeted: a target held is let go first (DeSelect, \), no click till then.
     sfc::Pilot round(f.cpu);

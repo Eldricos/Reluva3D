@@ -241,12 +241,16 @@ constexpr uint64_t kEnergizeEvery = 20;
 
 // A boarding: the ship closed to kBoardReach as an escort closes, and
 // marines sent across from the security officer's panel (the officers'
-// strip at kSecurity), CAPTURE then ALL MARINES; again kBoardRetry later
-// if the ship is still the enemy's. A Thief In The Night's crewless
+// strip at kSecurity), CAPTURE then ALL MARINES, kBoardSettle apart; again
+// kBoardRetry later if the ship is still the enemy's. Given in one frame,
+// the two later clicks fell on the panel still shown, the helm's, and the
+// security panel opened in HIT & RUN: Interceptor's courier, marines sent
+// so, lost half its health and was not taken. A Thief In The Night's crewless
 // freighters were taken so, at red alert, by the transporters' count of
 // marines; the transporters' own BEAM OUT and ENERGIZE beamed none.
 constexpr float kBoardReach = 4.0f;
 constexpr uint64_t kBoardRetry = 600;
+constexpr uint64_t kBoardSettle = 20;
 constexpr int kSecurityX = 183;
 constexpr int kSecurityY = 75;
 constexpr int kCaptureX = 45;
@@ -667,6 +671,7 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
         _board.pop_front();
         _beamAgain = 0;
         _shieldDown = false;
+        _boardClicks = 0;
         return out;
     }
     // Round by the place to pass before anything's targeted: the clicks
@@ -687,7 +692,13 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
     // 1,150 frames, was still at 5.2.
     const float station = unshielding ? _unshieldFrom : _shieldDown ? kBoardInside : kBoardReach;
     steer(frame, player, *prize, prize->speed + kCatchUp * (range - station), out);
-    if (unshielding) {
+    if (_boardClicks > 0) {
+        if (frame >= _nextBoardClick) {
+            out.push_back(_boardClicks == 1 ? click(kCaptureX, kCaptureY) : click(kAllMarinesX, kAllMarinesY));
+            _boardClicks = _boardClicks == 1 ? 2 : 0;
+            _nextBoardClick = frame + kBoardSettle;
+        }
+    } else if (unshielding) {
         // Not from closer, nor while marines sent are at work: they take
         // only a ship that lives.
         if (std::fabs(range - station) <= kStandOff && frame >= _beamAgain)
@@ -696,8 +707,8 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
         _beamAgain = frame + kBoardRetry;
         _shieldDown = false;
         out.push_back(click(kSecurityX, kSecurityY));
-        out.push_back(click(kCaptureX, kCaptureY));
-        out.push_back(click(kAllMarinesX, kAllMarinesY));
+        _boardClicks = 1;
+        _nextBoardClick = frame + kBoardSettle;
     }
     char line[200];
     std::snprintf(line, sizeof line,

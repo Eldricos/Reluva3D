@@ -1639,6 +1639,63 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   six hostiles at once, and the battleship went from 0.88 to
   destroyed in about 1,500 frames.
 
+The X2 chain of the ISC war (Interceptor, Reclamation, Bleeding the
+Apes) takes Gorn or Mirak players, not the Klingons the plan named, so
+it was played in Gorn vs the ISC, whose SHIPYARD and SUPPLY are open
+from the start (the Klingon, Lyran and Mirak campaigns against the ISC
+have them dimmed). Begun with 30,000 prestige and `Uni_X2M1Interceptor`
+named; the 800 stored with Peace's trigger ([sds.md](../formats/sds.md))
+was raised as well, so Peace In Our Times, the first mission, didn't
+come first *(seen, not traced)*:
+
+- **Interceptor:** board the ISC courier, take its battle plans, then
+  push it into the black hole at (0, 0). Bought at the start, a G-CA+
+  heavy cruiser (the top row, G-BATS+, is a battle station that
+  doesn't move). Flown by the pilot with `-unshield 8 -board '#1026'`
+  ([battle.md](battle.md)), the courier was captured ("Objective
+  complete. Target Captured", then "We have the data. We can now
+  safely push the freighter into the black hole") and drifted into the
+  hole itself. The debriefing at 2:36: "Congratulations. You've
+  successfully retrieved the battle plans and disposed of the
+  evidence", 300 prestige. The first move after offered Reclamation,
+  named with 450; the player's ship was then a light cruiser, GCS Horn
+  *(confirmed)*. An earlier run lost the courier: the pilot's clicks
+  sent the marines as a hit and run, fixed since.
+- **Reclamation** (`Uni_X2M2Reclamation`): get a science team aboard an
+  ISC base to take a commander back. GCS Horn starts at (-1201, 342)
+  with three Gorn cruisers (GCS Iron Will, Ultimate Wrath, Spine); the
+  Base Station is at (600, 100), a Listening Post (relation 4) at
+  (-600, 400). Flown straight in by the pilot, the ship was seen by a
+  cruiser sweep; the pilot destroyed two cruisers and the base
+  destroyed it ("Devastating Defeat"). The quiet way, as the script
+  reads *(from the code; the script loaded at 0xcc0000, addresses as
+  in its file)*, each step seen to bring its line *(confirmed)*:
+  DEEP SCAN (the science officer at (183, 52), then (87, 117)) reaches
+  the script's scan handler (event 0x100, 0x10015830 sending it on),
+  which sets a flag; a timer then shows "All intruders..." and, once
+  the relay is targeted within range 10, adds a science team (0x15) to
+  the cargo (0x1001a680). Beamed to the relay (the transporters, `n`,
+  their second BEAM OUT icon and ENERGIZE), "science team arrived";
+  within range 5 came the relay's chatter, then the base's access code.
+  With the Base Station targeted, the communications officer and
+  Trasmit Code (option 0xc): "Affirmative... proceed to the base to
+  make your delivery"; a later hail (0xa): "Proceed with your
+  delivery. Then leave the system." The line that wins it, the
+  commander's, comes either when the base is captured or when a
+  transport of type 0x12 reaches the player from the base. None of
+  these gave it *(confirmed)*: men and spare parts (type 2) beamed to
+  the base, stopped by its shield of 10; marines on CAPTURE, not sent
+  through it; BEAM IN from the base; a transporter mine. A volley to
+  bring the shield down so marines could cross (`-unshield 1`) broke
+  the deal, and the ship was destroyed some 150 frames later. Hailing
+  after the commander's line (0xb) would bring war, then the victory
+  on a timer. Not won.
+- **Bleeding the Apes** (`Uni_X2M3Apes`), named in a copy of the save
+  after Interceptor: the light cruiser was destroyed near frame 14,760
+  by CA-9 Demolition; a G-CA+ bought first (GCS Firedrake, the light
+  cruiser traded in) by about 17,000 against the I-CC; sent at the
+  Invasion Ship with `-attack`, chased down before it got there. Lost.
+
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
 time it finds no DirectPlay object, and goes on. As it starts it calls

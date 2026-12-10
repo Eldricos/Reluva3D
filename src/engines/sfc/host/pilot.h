@@ -230,6 +230,8 @@ private:
     std::deque<std::string> _board; ///< the ships still to board, the first now
     float _unshieldFrom = 0;        ///< the range to bring down a boarded ship's shield from; 0 not to
     bool _shieldDown = false;       ///< the first's shield facing the player was seen down since marines last went
+    int _boardClicks = 0;           ///< the security panel's clicks given of three, 0 when none are owed
+    uint64_t _nextBoardClick = 0;   ///< the frame the next of them is given
     uint64_t _beamAgain = 0;        ///< the frame marines may be sent to the first again; 0 before they first are
     std::string _bombard;           ///< the ship to fire on from afar
     float _bombardFrom = 0;         ///< the range it's fired on from

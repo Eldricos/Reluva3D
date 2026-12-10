@@ -257,9 +257,13 @@ frame left the speed at 1):
   5, sent 1,240 frames after the first (after another volley,
   "Transporters not ready" between), brought the change to 1,850 to
   2,050 frames after the first *(confirmed)*. A Thief In The Night's gauge, 8 against 0 after
-  its capture, fits the same reading *(inferred)*. Some of the pilot's
-  sends went as kind 1, with "Hit and Run Target Destroyed!" shown,
-  though CAPTURE was clicked first *(seen, not traced)*.
+  its capture, fits the same reading *(inferred)*. The pilot gives the
+  security panel's three clicks 20 frames apart: given in one frame,
+  CAPTURE and ALL MARINES fell on the panel still shown, the helm's,
+  and the security panel opened in HIT & RUN, so the marines went as
+  kind 1 ("Hit and Run Target Destroyed!"). Interceptor's courier, sent
+  so, lost half its health and wasn't taken; with the clicks spaced it
+  was captured *(confirmed)*.
 - The fire key fires the weapons chosen on the ship panel, all of them
   (MULTIPLE) unless some are clicked, and the battleship's drone racks
   with them: after volleys with all chosen, Cuckoo's Egg's freighter
