@@ -206,6 +206,7 @@ public:
 
 private:
     friend class ContentCopyIndex;
+    friend class ContentExecutableReview;
     Error memberIntegrityBounded(std::string_view layerId, std::string_view name, std::string_view context,
                                  ContentReadBudget &budget, std::string &out) const;
     struct IndexedLayer {

@@ -2754,7 +2754,8 @@ Phase 2 remains gated by R6, R7 and R8.
 #### R6 integrity and capabilities — execution plan
 
 R6 begins from the accepted R5 baseline f4324ce. The following batches
-track implementation and verification; R6.3 is in progress.
+track implementation and verification; R6.3 awaits final CI and R6.4
+is in progress.
 
 | Batch | Scope | Exit evidence |
 | --- | --- | --- |
@@ -2890,6 +2891,54 @@ failed. R6.3.4 extends execution coverage to disabled origins, exhausted
 input budgets, ignored output overflow, empty output and preservation of
 an existing artifact after adapter failure. New cases require CI evidence.
 The existing RMS formatting workflow is refreshed to repair layout.
+Formatting run 48443927899 passed and published layout-only commit
+0e3bee0. Full CI run 48443927791 was still in progress at the next
+checkpoint; R6.3 is not accepted.
+
+R6.4 implementation sequence:
+
+1. Define typed guest load, guest modification and host-native operation
+   classes. Bind an executable review to the active registered copy,
+   observed installed version, exact visible resource bytes, reviewed
+   configuration and session. Require trusted adapter support.
+2. Recheck explicit consent against the current plan, operation and
+   bounded byte snapshot. Refuse absent, stale or changed evidence.
+   Keep host-native execution disabled; no manifest or imported profile
+   can grant consent.
+3. Extend the policy to engine-defined executable targets and logical
+   containers, including independently authorized modification inputs
+   and outputs. Define session revocation and mandatory refusal rules.
+4. Consolidate capability and permission regression coverage, document
+   integration obligations and record platform CI before acceptance.
+
+R6.4.1–2 initial checkpoint: ContentExecutableReview inspects a visible
+loose resource from a selected registered mod with a nonempty observed
+version. The adapter's effective capabilities must explicitly support
+the requested guest operation (guest-code-load or guest-code-modify).
+Capabilities describe support, not permission. The noncopyable review
+binds the entire registered group, official installation proposal,
+native choice, normalized name, source member identity, raw SHA-256
+digest and active stack generation. Four canonical local identities
+bind the target, profile, revision and session. Explicit confirmation
+rechecks all evidence and the operation, then consumes the review and
+returns the exact owned bytes; failures preserve both the review and
+caller output. Stack replacement invalidates outstanding reviews.
+
+This is an adapter-facing, one-shot consent contract for mod-supplied
+loose executable resources only. The trusted caller obtains informed
+consent, supplies a freshly resolved plan and corresponding stack,
+serializes filesystem changes and uses the returned bytes for the
+reviewed operation rather than reopening a path. It is not execution,
+a sandbox, a grant to change base executables, a persistent permission
+store or a substitute for guest execution enforcement. Host-native
+operations and unsupported capability requests are refused. Container
+and transformation-output authorization, lifecycle integration and
+broader regression coverage remain open. The focused GCC C++20 suite
+passes all 118 cases, including disabled copies, unsupported operations,
+bounded read refusal, exact byte and version changes, session changes,
+operation mismatch, one-shot confirmation and remount revocation.
+Formatting, comments, documentation and license header checks pass.
+Full platform CI and clang-tidy remain pending.
 
 ### Phase 2: integrated manager
 

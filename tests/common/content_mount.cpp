@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_mount.h"
+#include "common/content_authorization.h"
 #include "common/content_copy.h"
 #include "common/content_path_checks.h"
 #include "common/content_write.h"
@@ -251,6 +252,107 @@ void testRegisteredMount(const std::filesystem::path &tmp) {
     CHECK(!selectNativeContent(plan, "", plan));
     CHECK(!mountLooseContent(plan, openBase(base), stack));
     CHECK(stack.source("disabled-only").empty());
+}
+
+void testExecutableReview(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto overlay = tmp / "overlay";
+    const auto disabled = tmp / "disabled";
+    for (const auto &folder : {base, overlay, disabled})
+        std::filesystem::create_directories(folder);
+    std::ofstream(base / "code") << "base";
+    std::ofstream(overlay / "code") << "abc";
+    std::ofstream(disabled / "code") << "abc";
+    std::ofstream(overlay / "reluva.mod.ini") << "[mod]\nschema=1\nversion=1\n";
+    std::ofstream(disabled / "reluva.mod.ini") << "[mod]\nschema=1\nversion=1\n";
+    LocalModRegistry registry;
+    CHECK(!registry.load(tmp / "registry.ini"));
+    std::string overlayId;
+    std::string disabledId;
+    CHECK(!registry.registerFolder("game", overlay, "", overlayId));
+    CHECK(!registry.registerFolder("game", disabled, "", disabledId));
+    std::vector<RegisteredModObservation> rows;
+    CHECK(!inspectRegisteredMods(registry, rows));
+    EffectiveGameCompatibility effective{
+        "test",
+        "game",
+        {"release", "standard", "en", {}},
+        {"guest-code-load"},
+        {std::string(32, 'a'), std::string(32, 'b'), std::string(32, 'c'), std::string(32, 'd')}};
+    OfficialReleaseGraph graph;
+    graph.releases = {effective.release};
+    OfficialInstallationEvidence evidence{"release", "installation", {}};
+    OfficialConfigurationProposal official;
+    CHECK(!proposeOfficialConfiguration(graph, evidence, "release", official));
+    ContentProfile profile{{overlayId}, {}, {}};
+    const auto resolve = [&](const EffectiveGameCompatibility &compatibility, ContentLaunchPlan &out) {
+        InstalledGroupReview review;
+        if (Error e = prepareInstalledGroupReview(graph, evidence, official, compatibility, rows, profile.enabledMods,
+                                                  review))
+            return e;
+        return resolveInstalledContent(graph, evidence, compatibility, rows, profile, review, out);
+    };
+    ContentLaunchPlan plan;
+    CHECK(!resolve(effective, plan));
+    ContentStack stack;
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    ContentExecutableRequest request{ContentExecutableOperation::kGuestLoad, overlayId, "CODE"};
+    ContentExecutableReview review;
+    std::vector<uint8_t> bytes{'x'};
+    CHECK(review.confirm(plan, stack, request.operation, {1, 3}, bytes));
+    CHECK(bytes == test::toBytes("x"));
+    CHECK(ContentExecutableReview::inspect(ContentLaunchPlan{}, stack, request, {1, 3}, review));
+    CHECK(ContentExecutableReview::inspect(plan, stack, request, {1, 2}, review));
+    CHECK(!ContentExecutableReview::inspect(plan, stack, request, {1, 3}, review));
+    CHECK(review.request().name == "code" && review.version() == "1");
+    CHECK(review.digest() == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(review.scope() == effective.scope);
+    CHECK(review.confirm(plan, stack, ContentExecutableOperation::kGuestModify, {1, 3}, bytes));
+    auto other = request;
+    other.localId = disabledId;
+    CHECK(ContentExecutableReview::inspect(plan, stack, other, {1, 3}, review));
+    other = request;
+    other.operation = ContentExecutableOperation::kHostNative;
+    CHECK(ContentExecutableReview::inspect(plan, stack, other, {1, 3}, review));
+    other.operation = ContentExecutableOperation::kGuestModify;
+    CHECK(ContentExecutableReview::inspect(plan, stack, other, {1, 3}, review));
+    other = request;
+    other.name = "reluva.mod.ini";
+    CHECK(ContentExecutableReview::inspect(plan, stack, other, {1, 100}, review));
+    auto changed = effective;
+    changed.scope.sessionToken = std::string(32, 'e');
+    ContentLaunchPlan changedPlan;
+    CHECK(!resolve(changed, changedPlan));
+    CHECK(review.confirm(changedPlan, stack, request.operation, {1, 3}, bytes));
+    CHECK(bytes == test::toBytes("x"));
+    std::ofstream(overlay / "code") << "xyz";
+    CHECK(review.confirm(plan, stack, request.operation, {1, 3}, bytes));
+    CHECK(bytes == test::toBytes("x"));
+    std::ofstream(overlay / "code") << "abc";
+    CHECK(!review.confirm(plan, stack, request.operation, {1, 3}, bytes));
+    CHECK(bytes == test::toBytes("abc"));
+    CHECK(review.confirm(plan, stack, request.operation, {1, 3}, bytes));
+    CHECK(!ContentExecutableReview::inspect(plan, stack, request, {1, 3}, review));
+    CHECK(!mountLooseContent(plan, openBase(base), stack));
+    CHECK(review.confirm(plan, stack, request.operation, {1, 3}, bytes));
+    changed = effective;
+    changed.capabilities.clear();
+    CHECK(!resolve(changed, changedPlan));
+    CHECK(ContentExecutableReview::inspect(changedPlan, stack, request, {1, 3}, review));
+    changed.capabilities = {"guest-code-load", "guest-code-modify"};
+    CHECK(!resolve(changed, changedPlan));
+    other = request;
+    other.operation = ContentExecutableOperation::kGuestModify;
+    CHECK(!ContentExecutableReview::inspect(changedPlan, stack, other, {1, 3}, review));
+    CHECK(review.confirm(changedPlan, stack, request.operation, {1, 3}, bytes));
+    CHECK(!review.confirm(changedPlan, stack, other.operation, {1, 3}, bytes));
+    CHECK(!ContentExecutableReview::inspect(plan, stack, request, {1, 3}, review));
+    std::ofstream(overlay / "reluva.mod.ini") << "[mod]\nschema=1\nversion=2\n";
+    CHECK(!inspectRegisteredMods(registry, rows));
+    CHECK(!resolve(effective, changedPlan));
+    CHECK(review.confirm(changedPlan, stack, request.operation, {1, 3}, bytes));
+    CHECK(!ContentExecutableReview::inspect(changedPlan, stack, request, {1, 3}, review));
+    CHECK(review.version() == "2");
 }
 
 void testContainers(const std::filesystem::path &tmp) {
@@ -1487,6 +1589,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"engine loose resource budget", testLooseBudget},
                                             {"bounded base and mod readers", testBaseReader},
                                             {"registered mount authorization", testRegisteredMount},
+                                            {"registered executable authorization", testExecutableReview},
                                             {"authorized archive containers", testContainers},
                                             {"composite resource exclusion", testCompositeResources},
                                             {"operation-level exclusive writes", testExclusiveWrites},
