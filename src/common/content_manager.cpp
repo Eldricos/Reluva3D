@@ -176,6 +176,20 @@ Error ContentManager::relocateMod(std::string_view localId, const std::filesyste
     return refresh();
 }
 
+Error ContentManager::removeMod(std::string_view localId) {
+    const auto *mod = findMod(localId);
+    if (!mod)
+        return Error::fail("Mod is not registered for this game");
+    // The reference scan needs the profile folder even before any profile.
+    std::error_code ec;
+    std::filesystem::create_directories(_profileRoot, ec);
+    if (ec)
+        return Error::fail("Cannot create the profile folder: " + ec.message());
+    if (Error e = removeUnreferencedLocalMod(_registryPath, _mainIni, _profileRoot, mod->record).error)
+        return e;
+    return refresh();
+}
+
 Error ContentManager::createProfile(std::string_view name, std::string &profileId) {
     Config main;
     if (Error e = loadMain(main))

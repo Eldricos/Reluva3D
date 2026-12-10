@@ -109,6 +109,20 @@ void testProfiles(const std::filesystem::path &tmp) {
     CHECK(!manager.findProfile(profile));
     CHECK(manager.profiles().size() == 2);
 
+    // A mod a profile names, even a retired one or a profile's kept
+    // previous version, stays registered.
+    CHECK(manager.removeMod(alpha));
+    CHECK(manager.removeMod(campaign));
+    CHECK(manager.findMod(alpha) && manager.findMod(campaign));
+    std::filesystem::create_directories(fixture.mods / "unused");
+    std::string unused;
+    CHECK(!manager.addModFolder(fixture.mods / "unused", unused));
+    CHECK(manager.mods().size() == 3);
+    CHECK(!manager.removeMod(unused));
+    CHECK(!manager.findMod(unused) && manager.mods().size() == 2);
+    CHECK(std::filesystem::exists(fixture.mods / "unused"));
+    CHECK(manager.removeMod(unused));
+
     // The mod sources are never written.
     std::ifstream in(fixture.mods / "alpha" / "asset");
     std::string bytes;

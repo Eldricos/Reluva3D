@@ -167,6 +167,7 @@ private:
     std::vector<ContentConflict> _modsConflicts;
     RegisteredModResolution _modsReview;
     std::string _modsRelocating; // the local ID a Find... dialog is for
+    std::string _modsDetail;     // the mod whose details are shown
     std::string _modsExporting;  // the profile an Export... dialog is for
     std::optional<ContentProfileImport> _profileImport;
     std::vector<std::string> _importChoice; // the copy confirmed for each slot
@@ -181,6 +182,7 @@ private:
     void drawModsOrder(const StoredContentProfile &editing);
     void drawNamePrompt();
     void drawProfileImport();
+    void drawModDetails(const RegisteredModObservation &mod);
     // Shows what happened in the status bar; after a change, takes its keys.
     void modsChanged(const Error &error, const std::string &done);
     // Changes refresh the lists the window is drawing from, so each waits

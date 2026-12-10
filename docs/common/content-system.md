@@ -495,6 +495,13 @@ edits through `ContentManager`:
   every slot still needs the **Import** button, and a mod without a
   package ID can be matched to any of the game's mods. The result is a
   new profile, selected once made.
+- Clicking a mod's name shows its details: author, description,
+  requirements and conflicts by name, package, folder (with **Open
+  Folder**), and why it can't be read. **Remove from List** forgets the
+  registered copy without touching its folder, through
+  `removeUnreferencedLocalMod`: refused while any profile of any game,
+  an unfinished import, or the previous version a profile keeps still
+  names it.
 - A mod whose folder is missing shows **Find...**. `relocateMod` points
   the same local ID at the folder chosen, so profiles keep naming it,
   and refuses a folder that holds a different package.
@@ -503,8 +510,7 @@ edits through `ContentManager`:
   start plays the game as it is. Official content and enhancements
   are shown apart and empty until Phases 4 and 6.
 
-Still to do in Phase 2: per-mod details beyond the tooltip, a
-one-session vanilla start, keeping an import with mods not yet
+Still to do in Phase 2: a one-session vanilla start, keeping an import with mods not yet
 installed as a draft to finish later, and the official release
 compatibility review (which needs Phase 4's release graph).
 

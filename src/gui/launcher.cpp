@@ -1062,11 +1062,13 @@ void Launcher::drawModsProfiles() {
 void Launcher::drawModsList(const StoredContentProfile *editing) {
     if (!editing)
         ImGui::TextDisabled("Select or create a profile to choose mods.");
-    const float scale = ImGui::GetStyle().FontScaleDpi;
     const ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY;
+    // Rows for every mod up to eight, then it scrolls; one more for the header.
+    const float rows = static_cast<float>(std::min<size_t>(_mods.mods().size(), 8) + 1);
+    const float tableHeight = rows * ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().CellPadding.y * 2;
     if (_mods.mods().empty()) {
         ImGui::TextDisabled("No mods added for this game yet.");
-    } else if (ImGui::BeginTable("mods", 5, flags, ImVec2(0, 180 * scale))) {
+    } else if (ImGui::BeginTable("mods", 5, flags, ImVec2(0, tableHeight))) {
         ImGui::TableSetupColumn("On", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed);
@@ -1087,19 +1089,10 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
                           (on ? "Enabled " : "Disabled ") + label);
             ImGui::EndDisabled();
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(label.c_str());
-            if (ImGui::IsItemHovered()) {
-                std::string tip = mod.record.folder.string();
-                if (!mod.observed.author.empty())
-                    tip += "\nBy " + mod.observed.author;
-                if (!mod.observed.description.empty())
-                    tip += "\n" + mod.observed.description;
-                if (!mod.packageId.empty())
-                    tip += "\nPackage: " + mod.packageId;
-                if (!mod.diagnostic.empty())
-                    tip += "\n" + mod.diagnostic;
-                ImGui::SetTooltip("%s", tip.c_str());
-            }
+            if (ImGui::Selectable(label.c_str(), _modsDetail == id))
+                _modsDetail = _modsDetail == id ? std::string() : id;
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("%s", mod.record.folder.string().c_str());
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(mod.metadataUsable ? mod.observed.version.c_str()
                                                       : mod.record.metadata.version.c_str());
@@ -1128,6 +1121,8 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
         }
         ImGui::EndTable();
     }
+    if (const RegisteredModObservation *detail = _modsDetail.empty() ? nullptr : _mods.findMod(_modsDetail))
+        drawModDetails(*detail);
     ImGui::BeginDisabled(_pickInProgress);
     if (ImGui::Button("Add Mod Folder...")) {
         _pickInProgress = true;
@@ -1140,6 +1135,63 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
     ImGui::SameLine();
     if (ImGui::Button("Refresh"))
         modsLater([this] { return _mods.refresh(); }, "Mods checked again");
+}
+
+void Launcher::drawModDetails(const RegisteredModObservation &mod) {
+    const ModInfo &info = mod.observed;
+    const auto name = [this](const std::string &package) {
+        for (const RegisteredModObservation &other : _mods.mods())
+            if (other.packageId == package)
+                return modLabel(other);
+        return package;
+    };
+    const auto list = [&](const std::vector<std::string> &packages) {
+        std::string text;
+        for (const std::string &package : packages)
+            text += (text.empty() ? "" : ", ") + name(package);
+        return text;
+    };
+    ImGui::BeginChild("details", ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
+    const std::string version = mod.metadataUsable ? info.version : mod.record.metadata.version;
+    ImGui::Text("%s%s%s", modLabel(mod).c_str(), version.empty() ? "" : " ", version.c_str());
+    if (mod.metadataUsable) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", contentKindLabel(info.kind));
+    }
+    if (!info.author.empty())
+        ImGui::Text("By %s", info.author.c_str());
+    if (!info.description.empty())
+        ImGui::TextWrapped("%s", info.description.c_str());
+    if (!info.required.empty())
+        ImGui::TextWrapped("Needs: %s", list(info.required).c_str());
+    if (!info.conflicts.empty())
+        ImGui::TextWrapped("Can't be used with: %s", list(info.conflicts).c_str());
+    if (!info.softConflicts.empty())
+        ImGui::TextWrapped("May not work well with: %s", list(info.softConflicts).c_str());
+    if (!mod.packageId.empty())
+        ImGui::TextDisabled("Package %s", mod.packageId.c_str());
+    if (!mod.manifestPresent && mod.metadataUsable)
+        ImGui::TextDisabled("No reluva.mod.ini: named after its folder, with no requirements known.");
+    if (!mod.diagnostic.empty())
+        ImGui::TextWrapped("%s", mod.diagnostic.c_str());
+    ImGui::TextDisabled("%s", mod.record.folder.string().c_str());
+
+    ImGui::BeginDisabled(mod.folderState != LocalModFolderState::kAvailable);
+    if (ImGui::SmallButton("Open Folder")) {
+        const std::string url = "file://" + mod.record.folder.generic_string();
+        if (!SDL_OpenURL(url.c_str()))
+            _status = std::string("Can't open the folder: ") + SDL_GetError();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Remove from List")) {
+        modsLater([this, id = mod.record.id] { return _mods.removeMod(id); }, "Removed " + modLabel(mod));
+        _modsDetail.clear();
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Forget this mod; its folder isn't touched. Only once no profile uses it,\n"
+                          "including the copy each profile keeps of its last version.");
+    ImGui::EndChild();
 }
 
 void Launcher::drawModsOrder(const StoredContentProfile &editing) {

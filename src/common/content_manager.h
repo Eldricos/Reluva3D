@@ -56,6 +56,11 @@ public:
     Error relocateMod(std::string_view localId, const std::filesystem::path &folder);
     /** Register an existing folder for this game; reuses an existing record. */
     Error addModFolder(const std::filesystem::path &folder, std::string &localId);
+    /**
+     * Forget a registered copy, leaving its folder untouched. Refused while
+     * any profile or unfinished import, of any game, still names it.
+     */
+    Error removeMod(std::string_view localId);
     /** Create an inactive empty profile. */
     Error createProfile(std::string_view name, std::string &profileId);
     Error renameProfile(std::string_view profileId, std::string_view name);
