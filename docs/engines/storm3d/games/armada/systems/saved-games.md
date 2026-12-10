@@ -299,6 +299,17 @@ fields, and there was no saved game of the program's to check one on.
   the program counts its research pods as units, Reluva its research
   only. Nothing attacks the player's ships in either by the end, and
   without orders the mission doesn't end *(confirmed)*.
+- **Cloak and Dagger (`rom2`), in both games:** played from the start
+  with no orders, saved each 55 seconds in the program to 983.2, where
+  its run's time ran out, and each 30 in Reluva to 1285.5. The
+  Klingons' crew grows 3.5 a second in both (2692 at 55.0 in the
+  program, 2725 at 50.1 in Reluva); they build the same list, two
+  Vor'cha between 549 and 653 seconds and the special ship by 710 in
+  the program and by 754 in Reluva, the program counting its research
+  pods as units, Reluva its research only. The player's ships stay
+  where they started, with the same shields and crew, in both; the
+  script waits on a spy pod the player builds, so without orders the
+  mission doesn't go on *(confirmed)*.
 
 ## Open questions
 
