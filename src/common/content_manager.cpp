@@ -342,6 +342,75 @@ Error ContentManager::applyOrder(std::string_view profileId, const std::vector<s
     });
 }
 
+std::vector<PortableModCandidate> ContentManager::portableCatalog() const {
+    std::vector<PortableModCandidate> catalog;
+    // Registered for this game, so a manifest that names no engine or game
+    // vouches for this one.
+    for (const auto &mod : _mods)
+        if (mod.metadataUsable && mod.folderState == LocalModFolderState::kAvailable && !mod.packageMismatch &&
+            (mod.observed.engine.empty() || mod.observed.engine == _engine) &&
+            (mod.observed.game.empty() || mod.observed.game == _gameId))
+            catalog.push_back(
+                {mod.record.id, mod.packageId, mod.observed.version, mod.observed.name, _engine, _gameId});
+    return catalog;
+}
+
+Error ContentManager::exportProfile(std::string_view profileId, const std::filesystem::path &destination) const {
+    const auto *profile = findProfile(profileId);
+    if (!profile)
+        return Error::fail("Profile not found");
+    PortableContentProfile portable;
+    if (Error e = exportContentProfileWithRegistry(*profile, _engine, _gameId, portableCatalog(), _registry, portable))
+        return e;
+    // The managed writer leaves lock and backup files beside its output,
+    // so it writes inside RMS storage and only the finished file is copied.
+    std::error_code ec;
+    const auto staging = _registryPath.parent_path() / "export";
+    std::filesystem::remove_all(staging, ec);
+    std::filesystem::create_directories(staging, ec);
+    if (ec)
+        return Error::fail("Cannot prepare the export: " + ec.message());
+    const auto staged = staging / "profile.ini";
+    Error result = writePortableContentProfile(staged, portable);
+    if (!result) {
+        std::filesystem::copy_file(staged, destination, std::filesystem::copy_options::overwrite_existing, ec);
+        if (ec)
+            result = Error::fail("Cannot write " + destination.filename().string() + ": " + ec.message());
+    }
+    std::filesystem::remove_all(staging, ec);
+    return result;
+}
+
+Error ContentManager::readProfileImport(const std::filesystem::path &source, ContentProfileImport &out) const {
+    ContentProfileImport next;
+    if (Error e = readPortableContentProfile(source, next.portable))
+        return e;
+    if (next.portable.engine != _engine || next.portable.game != _gameId)
+        return Error::fail("That profile is for another game (" + next.portable.game + ")");
+    if (Error e = proposePortableMatches(next.portable, portableCatalog(), next.matches))
+        return e;
+    out = std::move(next);
+    return Error::success();
+}
+
+Error ContentManager::importProfile(const ContentProfileImport &import, const std::vector<std::string> &selected,
+                                    std::string &profileId) {
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    if (Error e = prepareTarget(main))
+        return e;
+    StoredContentProfile imported;
+    if (Error e =
+            importContentProfile(import.portable, _engine, _gameId, _targetId, portableCatalog(), selected, imported))
+        return e;
+    StoredContentProfile created;
+    if (Error e = createTargetContentProfile(main, _target, _profileRoot, imported.name, imported.choices, created))
+        return e;
+    profileId = created.profileId;
+    return refresh();
+}
+
 Error ContentManager::conflicts(std::string_view profileId, std::vector<ContentConflict> &out) const {
     const auto *profile = findProfile(profileId);
     if (!profile)

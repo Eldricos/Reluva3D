@@ -120,7 +120,9 @@ private:
         kPatchForImport,
         kPatchForGame,
         kModFolder,
-        kMovedModFolder
+        kMovedModFolder,
+        kExportProfile,
+        kImportProfile
     } _pickFor = Pick::kAddGame;
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
@@ -165,6 +167,9 @@ private:
     std::vector<ContentConflict> _modsConflicts;
     RegisteredModResolution _modsReview;
     std::string _modsRelocating; // the local ID a Find... dialog is for
+    std::string _modsExporting;  // the profile an Export... dialog is for
+    std::optional<ContentProfileImport> _profileImport;
+    std::vector<std::string> _importChoice; // the copy confirmed for each slot
     enum class NamePrompt { kNone, kCreate, kRename, kDuplicate } _namePrompt = NamePrompt::kNone;
     std::array<char, 64> _nameBuffer{};
     void openMods();
@@ -175,6 +180,7 @@ private:
     void drawModsList(const StoredContentProfile *editing);
     void drawModsOrder(const StoredContentProfile &editing);
     void drawNamePrompt();
+    void drawProfileImport();
     // Shows what happened in the status bar; after a change, takes its keys.
     void modsChanged(const Error &error, const std::string &done);
     // Changes refresh the lists the window is drawing from, so each waits

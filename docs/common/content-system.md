@@ -486,6 +486,15 @@ edits through `ContentManager`:
   order their dependencies suggest, which **Use this order** saves.
   Native mods run one at a time, so they are left out of it and keep
   their places.
+- **Export...** writes the profile as a portable INI that names
+  packages, versions and display names, never folders or local IDs. The
+  managed writer leaves lock and backup files beside its output, so it
+  writes inside RMS storage and only the finished file is copied out.
+  **Import...** reads one for the same engine and game and asks for the
+  player's copy of each mod; a single exact match is filled in, but
+  every slot still needs the **Import** button, and a mod without a
+  package ID can be matched to any of the game's mods. The result is a
+  new profile, selected once made.
 - A mod whose folder is missing shows **Find...**. `relocateMod` points
   the same local ID at the folder chosen, so profiles keep naming it,
   and refuses a folder that holds a different package.
@@ -495,8 +504,9 @@ edits through `ContentManager`:
   are shown apart and empty until Phases 4 and 6.
 
 Still to do in Phase 2: per-mod details beyond the tooltip, a
-one-session vanilla start, profile export and import, and the official
-release compatibility review (which needs Phase 4's release graph).
+one-session vanilla start, keeping an import with mods not yet
+installed as a draft to finish later, and the official release
+compatibility review (which needs Phase 4's release graph).
 
 ### Later phases
 
@@ -535,10 +545,11 @@ until its runtime adapter is tested.
 - **How it was checked:** the suites `common.unit.content_stack`,
   `content_profile`, `content_identity`, `content_transfer`,
   `content_mount`, `mod_catalog` and `mod_directory_archive` (122
-  cases) and `content_manager` (3 cases) pass locally with GCC 13 on
+  cases) and `content_manager` (4 cases) pass locally with GCC 13 on
   Linux. The Mods window was drawn headlessly (SDL's offscreen driver)
   with conflicting mods, a version mismatch, a suggested order and a
-  missing folder, checking layout and that it raises no ImGui
+  missing folder, and the import dialog with one mod not installed,
+  checking layout and that it raises no ImGui
   assertion. CI runs them on Linux and
   Windows; the last full pass was
   [run 48483708760](https://github.com/Eldricos/Reluva3D/actions/runs/48483708760)

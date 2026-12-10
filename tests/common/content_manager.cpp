@@ -216,6 +216,69 @@ void testReviewAndRelocate(const std::filesystem::path &tmp) {
     CHECK(manager.review(profile).state == RegisteredResolutionState::kReviewRequired);
 }
 
+void testProfileTransfer(const std::filesystem::path &tmp) {
+    Fixture fixture(tmp);
+    const auto pack = fixture.mods / "pack";
+    std::filesystem::create_directories(pack);
+    std::ofstream(pack / "reluva.mod.ini") << "[mod]\nschema=1\nid=pack\nname=Pack\nversion=3\n";
+    ContentManager manager;
+    CHECK(!fixture.open(manager));
+    std::string alpha;
+    std::string packId;
+    std::string campaign;
+    CHECK(!manager.addModFolder(fixture.mods / "alpha", alpha));
+    CHECK(!manager.addModFolder(pack, packId));
+    CHECK(!manager.addModFolder(fixture.mods / "campaign", campaign));
+    std::string profile;
+    CHECK(!manager.createProfile("Shared", profile));
+    CHECK(!manager.setEnabled(profile, packId, true));
+    CHECK(!manager.setEnabled(profile, alpha, true));
+    CHECK(!manager.setEnabled(profile, campaign, true));
+    CHECK(!manager.setNative(profile, campaign));
+
+    const auto out = tmp / "out";
+    std::filesystem::create_directories(out);
+    const auto file = out / "shared.ini";
+    std::ofstream(file) << "replaced";
+    CHECK(!manager.exportProfile(profile, file));
+    CHECK(manager.exportProfile("0123456789abcdef0123456789abcdef", out / "none.ini"));
+    // Only the file asked for, and no local paths in it.
+    size_t files = 0;
+    for ([[maybe_unused]] const auto &entry : std::filesystem::directory_iterator(out))
+        ++files;
+    CHECK(files == 1);
+    std::ifstream in(file);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(text.find("pack") != std::string::npos);
+    CHECK(text.find(fixture.mods.string()) == std::string::npos && text.find(alpha) == std::string::npos);
+
+    ContentProfileImport import;
+    CHECK(!manager.readProfileImport(file, import));
+    CHECK(import.portable.name == "Shared" && import.matches.size() == 3);
+    if (import.matches.size() == 3) {
+        CHECK(import.matches[0].state == PortableMatchState::kUnique);
+        CHECK((import.matches[0].candidates == std::vector<std::string>{packId}));
+        CHECK(import.matches[1].state == PortableMatchState::kManifestless);
+    }
+    std::string copy;
+    CHECK(manager.importProfile(import, {packId, alpha}, copy));
+    CHECK(manager.importProfile(import, {alpha, packId, campaign}, copy));
+    CHECK(!manager.importProfile(import, {packId, alpha, campaign}, copy));
+    const auto *imported = manager.findProfile(copy);
+    CHECK(imported && copy != profile);
+    if (imported) {
+        CHECK(imported->choices.enabledMods == manager.findProfile(profile)->choices.enabledMods);
+        CHECK(imported->choices.nativeMod == campaign);
+    }
+
+    // A profile for another game is refused before anything is matched.
+    ContentProfileImport foreign;
+    ContentManager second;
+    CHECK(!second.open(fixture.roots, fixture.main, "Elite Force", "stvef2", fixture.game));
+    const Error refused = second.readProfileImport(file, foreign);
+    CHECK(refused && refused.message.find("another game") != std::string::npos);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_manager",
@@ -223,4 +286,5 @@ static const reluva::test::Suite kSuite("common.unit.content_manager",
                                             {"launcher profile editing", testProfiles},
                                             {"launcher configuration sync", testLauncherConfig},
                                             {"launcher review and relocation", testReviewAndRelocate},
+                                            {"launcher profile transfer", testProfileTransfer},
                                         });

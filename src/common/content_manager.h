@@ -5,9 +5,16 @@
 
 #include "common/content_profile.h"
 #include "common/content_storage.h"
+#include "common/content_transfer.h"
 #include "common/mod_catalog.h"
 
 namespace reluva {
+
+/** A portable profile read for import, with each slot's installed candidates. */
+struct ContentProfileImport {
+    PortableContentProfile portable;
+    std::vector<PortableMatchProposal> matches; // one per portable.mods slot
+};
 
 /**
  * One game target's mods and profiles, as the launcher edits them.
@@ -56,6 +63,19 @@ public:
     Error duplicateProfile(std::string_view profileId, std::string_view name, std::string &copyId);
     /** Retire an inactive profile; its file and saves are kept. */
     Error retireProfile(std::string_view profileId);
+    /**
+     * Write the profile's choices as a portable profile at `destination`,
+     * replacing what is there. It names packages, never local paths.
+     */
+    Error exportProfile(std::string_view profileId, const std::filesystem::path &destination) const;
+    /** Read a portable profile for this game and propose copies for each slot. */
+    Error readProfileImport(const std::filesystem::path &source, ContentProfileImport &out) const;
+    /**
+     * Create an inactive profile from `import`, with `selected` the copy the
+     * player confirmed for each slot.
+     */
+    Error importProfile(const ContentProfileImport &import, const std::vector<std::string> &selected,
+                        std::string &profileId);
     /** Select the profile for later launches; empty selects vanilla explicitly. */
     Error select(std::string_view profileId);
 
@@ -90,6 +110,7 @@ public:
     void syncTo(Config &config) const;
 
 private:
+    std::vector<PortableModCandidate> portableCatalog() const;
     Error loadMain(Config &out) const;
     Error prepareTarget(Config &main);
     Error editProfile(std::string_view profileId, const std::function<Error(ContentProfile &)> &edit);

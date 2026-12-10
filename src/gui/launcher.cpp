@@ -398,6 +398,24 @@ void Launcher::handlePickedFolder() {
     if (!folder)
         return;
 
+    if (_pickFor == Pick::kExportProfile) {
+        modsChanged(_mods.exportProfile(_modsExporting, *folder), "Exported to " + *folder);
+        return;
+    }
+    if (_pickFor == Pick::kImportProfile) {
+        ContentProfileImport import;
+        if (Error err = _mods.readProfileImport(*folder, import)) {
+            _status = std::filesystem::path(*folder).filename().string() + ": " + err.message;
+            return;
+        }
+        // Only a single match is filled in; the player still confirms it.
+        _importChoice.assign(import.matches.size(), {});
+        for (size_t i = 0; i < import.matches.size(); ++i)
+            if (import.matches[i].state == PortableMatchState::kUnique)
+                _importChoice[i] = import.matches[i].candidates.front();
+        _profileImport = std::move(import);
+        return;
+    }
     if (_pickFor == Pick::kMovedModFolder) {
         const RegisteredModObservation *mod = _mods.findMod(_modsRelocating);
         const std::string label = mod ? modLabel(*mod) : _modsRelocating;
@@ -944,6 +962,7 @@ void Launcher::drawModsWindow() {
     ImGui::TextDisabled("None for this game.");
     ImGui::End();
     drawNamePrompt();
+    drawProfileImport();
     if (_modsAction) {
         const auto action = std::exchange(_modsAction, nullptr);
         modsChanged(action(), _modsActionDone);
@@ -993,6 +1012,29 @@ void Launcher::drawModsProfiles() {
     ImGui::SameLine();
     if (ImGui::Button("Duplicate..."))
         prompt(NamePrompt::kDuplicate, selection.profile.name + " copy");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(_pickInProgress);
+    if (ImGui::Button("Export...")) {
+        static const SDL_DialogFileFilter kFilters[] = {{"Reluva profiles", "ini"}};
+        _modsExporting = selection.profile.profileId;
+        _pickInProgress = true;
+        _pickFor = Pick::kExportProfile;
+        SDL_ShowSaveFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 1, nullptr);
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Save this profile's mods and order to share; it names mods, not folders");
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(_pickInProgress);
+    if (ImGui::Button("Import...")) {
+        static const SDL_DialogFileFilter kFilters[] = {{"Reluva profiles", "ini"}, {"All files", "*"}};
+        _pickInProgress = true;
+        _pickFor = Pick::kImportProfile;
+        SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Make a new profile from one someone exported, using your copies of its mods");
     ImGui::EndDisabled();
 
     // Only a profile not in use can be retired; its file and saves are kept.
@@ -1164,8 +1206,32 @@ void Launcher::drawModsAdvice(const StoredContentProfile &editing) {
         return mod ? modLabel(*mod) : id;
     };
     if (review.state == RegisteredResolutionState::kBlocked) {
-        ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.4f, 1.0f), "These mods can't be used together: %s",
-                           review.diagnostic.c_str());
+        const RegisteredFailure &failure = review.failure;
+        std::string why;
+        switch (failure.code) {
+        case RegisteredFailureCode::kMissingCopy:
+        case RegisteredFailureCode::kUnusableCopy:
+            why = name(failure.localId) + "'s folder is missing, can't be read, or now holds another mod.";
+            break;
+        case RegisteredFailureCode::kMissingRequiredPackage:
+            why = name(failure.localId) + " needs " + failure.packageId + ", which isn't enabled.";
+            break;
+        case RegisteredFailureCode::kHardConflict:
+            why = name(failure.localId) + " can't be used with " +
+                  (failure.relatedLocalId.empty() ? failure.packageId : name(failure.relatedLocalId)) + ".";
+            break;
+        case RegisteredFailureCode::kDependencyCycle:
+            why = "The mods' requirements go round in a loop.";
+            break;
+        case RegisteredFailureCode::kAmbiguousPackage:
+            why = "Two enabled copies are the same mod (" + failure.packageId + "); enable only one.";
+            break;
+        default:
+            why = review.diagnostic;
+        }
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+        ImGui::TextWrapped("These mods can't be used together. %s", why.c_str());
+        ImGui::PopStyleColor();
         return;
     }
     for (const ModVersionDiagnostic &version : review.advice.versions) {
@@ -1190,6 +1256,81 @@ void Launcher::drawModsAdvice(const StoredContentProfile &editing) {
         modsLater(
             [this, profile = editing.profileId, order = review.order] { return _mods.applyOrder(profile, order); },
             "Reordered the mods");
+}
+
+void Launcher::drawProfileImport() {
+    if (!_profileImport)
+        return;
+    const char *title = "Import profile";
+    ImGui::OpenPopup(title);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const ContentProfileImport &import = *_profileImport;
+    ImGui::Text("\"%s\": choose your copy of each mod, highest priority first.", import.portable.name.c_str());
+    bool complete = true;
+    const float width = 260 * ImGui::GetStyle().FontScaleDpi;
+    for (size_t i = import.portable.mods.size(); i-- > 0;) {
+        const PortableModReference &wanted = import.portable.mods[i];
+        const PortableMatchProposal &match = import.matches[i];
+        ImGui::PushID(static_cast<int>(i));
+        std::string label = wanted.name.empty() ? wanted.packageId : wanted.name;
+        if (!wanted.version.empty())
+            label += " " + wanted.version;
+        // Without a package ID, any of this game's mods may be the one meant.
+        std::vector<std::string> choices = match.candidates;
+        if (match.state == PortableMatchState::kManifestless)
+            for (const RegisteredModObservation &mod : _mods.mods())
+                if (mod.folderState == LocalModFolderState::kAvailable && !contains(choices, mod.record.id))
+                    choices.push_back(mod.record.id);
+        std::string &chosen = _importChoice[i];
+        complete = complete && !chosen.empty();
+        const RegisteredModObservation *current = chosen.empty() ? nullptr : _mods.findMod(chosen);
+        ImGui::SetNextItemWidth(width);
+        if (choices.empty()) {
+            ImGui::BeginDisabled();
+            ImGui::Button("Not installed", ImVec2(width, 0));
+            ImGui::EndDisabled();
+        } else if (ImGui::BeginCombo("##copy", current ? modLabel(*current).c_str() : "Choose...")) {
+            for (const std::string &id : choices) {
+                const RegisteredModObservation *mod = _mods.findMod(id);
+                const std::string name = (mod ? modLabel(*mod) : id) + "##" + id;
+                if (ImGui::Selectable(name.c_str(), chosen == id))
+                    chosen = id;
+                if (mod && ImGui::IsItemHovered())
+                    ImGui::SetTooltip("%s", mod->record.folder.string().c_str());
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine();
+        ImGui::TextUnformatted(label.c_str());
+        if (import.portable.nativeIndex == i) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("(runs as the game)");
+        }
+        ImGui::PopID();
+    }
+    if (import.portable.mods.empty())
+        ImGui::TextDisabled("It uses no mods.");
+    if (!complete)
+        ImGui::TextDisabled("Add any mod not installed with Add Mod Folder... first.");
+    ImGui::BeginDisabled(!complete);
+    const bool ok = ImGui::Button("Import");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool cancel = ImGui::Button("Cancel");
+    if (ok) {
+        const std::string name = import.portable.name;
+        std::string id;
+        modsChanged(_mods.importProfile(import, _importChoice, id), "Imported " + name);
+        if (!id.empty())
+            modsChanged(_mods.select(id), "Imported and selected " + name);
+    }
+    if (ok || cancel) {
+        _profileImport.reset();
+        _importChoice.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 void Launcher::drawNamePrompt() {
