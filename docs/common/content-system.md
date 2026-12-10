@@ -2884,6 +2884,13 @@ trusted adapter code and protected roots; this is not a sandbox.
 Receipt publication remains a separate operation. Regression execution
 and platform CI are pending.
 
+CI run 48392230891 verified R6.3.3 on Windows and Linux, including
+individual engine builds, documentation and clang-tidy. Formatting alone
+failed. R6.3.4 extends execution coverage to disabled origins, exhausted
+input budgets, ignored output overflow, empty output and preservation of
+an existing artifact after adapter failure. New cases require CI evidence.
+The existing RMS formatting workflow is refreshed to repair layout.
+
 ### Phase 2: integrated manager
 
 Add a Mods button to the launcher, using the selected target. Provide

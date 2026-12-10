@@ -1361,12 +1361,45 @@ void testTransformExecution(const std::filesystem::path &tmp) {
     CHECK(key == "unchanged");
     CHECK(run([](auto, auto &output) { return output.append(test::toBytes("bad")); }).error);
     CHECK(key == "unchanged");
+    auto limited = request;
+    limited.inputBudget.total = 2;
+    CHECK(executeContentTransform(stack, limited, paths, false, sources, copy, key).error);
+    CHECK(!called && key == "unchanged");
+    ContentStack disabled;
+    CHECK(executeContentTransform(disabled, request, paths, false, sources, copy, key).error);
+    CHECK(!called && key == "unchanged");
+    CHECK(run([](auto inputs, auto &output) {
+        if (Error e = output.append(inputs.front().bytes))
+            return e;
+        if (!output.append(test::toBytes("x")))
+            return Error::fail("Expected overflow refusal");
+        return Error::success();
+    }).error);
+    CHECK(key == "unchanged");
     CHECK(run(copy).state == ContentReplaceState::kReplaced);
     CHECK(called && key.size() == 64);
     const auto published = key;
     CHECK(run(copy).error);
     CHECK(key == published);
     std::vector<uint8_t> bytes;
+    CHECK(!readDerivedCache(stack, request.descriptor, request.inputs, request.inputBudget, paths, false, sources,
+                            request.outputLimit, request.expectedDigest, bytes));
+    CHECK(bytes == test::toBytes("abc"));
+    auto empty = request;
+    empty.descriptor.outputRole = "empty";
+    empty.outputLimit = 0;
+    empty.expectedSize = 0;
+    empty.expectedDigest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    std::string emptyKey;
+    CHECK(executeContentTransform(stack, empty, paths, false, sources,
+                                  [](auto, auto &) { return Error::success(); }, emptyKey)
+              .state == ContentReplaceState::kReplaced);
+    CHECK(emptyKey != published && emptyKey.size() == 64);
+    CHECK(!readDerivedCache(stack, empty.descriptor, empty.inputs, empty.inputBudget, paths, false, sources,
+                            0, empty.expectedDigest, bytes));
+    CHECK(bytes.empty());
+    CHECK(run([](auto, auto &) { return Error::fail("adapter failure"); }).error);
+    CHECK(key == published);
     CHECK(!readDerivedCache(stack, request.descriptor, request.inputs, request.inputBudget, paths, false, sources,
                             request.outputLimit, request.expectedDigest, bytes));
     CHECK(bytes == test::toBytes("abc"));
