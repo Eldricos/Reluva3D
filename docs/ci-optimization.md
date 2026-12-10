@@ -73,7 +73,17 @@ Record cache statistics and timings. Cold and warm runs must both
 pass full tests and Windows parity, and warm runs must show cache hits.
 The isolation matrix remains unchanged until the next phase.
 
+[Cold-cache run 48666140419](https://github.com/Eldricos/Reluva3D/actions/runs/48666140419):
+Windows and Linux each recorded 781 cache misses and saved a snapshot.
+Windows Ninja build took 23:54 (including cache population); Linux
+build took 10:40. Windows cache occupied 82 MiB. Both Windows generators
+registered 255 tests, passed 128 and skipped 127, with no failures.
+All engine isolation jobs passed. The only failing job was Markdown
+lint, due to a missing blank line in this plan. The documentation-only
+correction also provides a warm-cache comparison without source changes.
+
 ### Remaining phases
+
 4. Cache pinned dependency sources where useful, not build trees.
    Verify invalidation after compiler, dependency and header changes.
 5. Separate standard pushes and comprehensive PRs. Retain full enabled
