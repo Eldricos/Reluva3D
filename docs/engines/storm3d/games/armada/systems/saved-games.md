@@ -383,6 +383,14 @@ fields, and there was no saved game of the program's to check one on.
   cost the program's fleet nothing until a cruiser near 940. Reluva's
   lost the construction ship, the destroyer and a cruiser between 510
   and 617. Without orders the mission doesn't end *(confirmed)*.
+- **Extermination (`borg4`), in both games:** played from the start
+  with no orders, saved each 55 seconds in the program to 836.3 and
+  each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
+  player having a starbase (`bbase`), and without orders it builds
+  none, so nothing attacks. Its twenty ships and four mothers stay
+  where the opening leaves them, in the same places in both, one ship
+  about 20 apart. The player's six Borg units stay whole, and the
+  mission doesn't end *(confirmed)*.
 
 ## Open questions
 
