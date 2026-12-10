@@ -86,7 +86,7 @@ public:
      * Create an inactive profile from `import`, with `selected` the copy the
      * player confirmed for each slot. With `leaveOutEmpty`, slots left empty
      * are dropped from the profile instead of refusing it. A draft the
-     * import continued is then discarded.
+     * import continued is then deleted.
      */
     Error importProfile(const ContentProfileImport &import, const std::vector<std::string> &selected,
                         std::string &profileId, bool leaveOutEmpty = false);
@@ -98,7 +98,7 @@ public:
     /** Reopen a saved draft; slots whose copy can't be used now come back empty. */
     Error openImportDraft(std::string_view draftId, ContentProfileImport &out,
                           std::vector<std::string> &selected) const;
-    /** Discard a saved draft. It stays on disk, and its mods stay in use. */
+    /** Discard a saved draft and delete it, so its mods are no longer in use. */
     Error discardImportDraft(std::string_view draftId);
     /** Select the profile for later launches; empty selects vanilla explicitly. */
     Error select(std::string_view profileId);
@@ -152,6 +152,7 @@ private:
     std::vector<RegisteredModObservation> _mods;
     std::vector<ContentProfileInventoryEntry> _profiles;
     std::vector<ContentImportDraft> _drafts;
+    std::vector<ContentImportDraft> _finishedDrafts;
     ContentSelection _selection;
     std::map<std::string, std::string> _contentKeys;
 };

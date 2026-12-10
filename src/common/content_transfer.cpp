@@ -795,6 +795,42 @@ ConfigSaveResult abandonEmptyContentImportDraft(const std::filesystem::path &roo
     return changeDraftDisposition(root, expected, ContentDraftDisposition::kAbandoned, out, fault);
 }
 
+Error deleteContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected) {
+    ConfigOperationLock lifecycle;
+    if (Error e = acquireContentTargetLock(root, expected.targetId, lifecycle))
+        return e;
+    std::filesystem::path path;
+    if (Error e = draftPath(root, expected.targetId, expected.draftId, path))
+        return e;
+    if (Error e = Config::checkNoPendingTransaction(path))
+        return e;
+    ContentImportDraft current;
+    if (Error e = readContentImportDraft(root, expected.targetId, expected.draftId, current))
+        return e;
+    if (current != expected)
+        return Error::fail("Current draft observation required");
+    const bool completed = !current.completedProfileRevision.empty();
+    if (!completed && current.disposition != ContentDraftDisposition::kAbandoned)
+        return Error::fail("Only a finished or discarded draft can be deleted");
+    if (!completed)
+        if (Error e = checkEmptyDraftReservation(root, current))
+            return e;
+    if (Error e = lifecycle.check())
+        return e;
+    // The previous generation goes first: if only it is removed, the draft
+    // is still whole and deleting it again finishes the job.
+    std::error_code ec;
+    auto previous = path;
+    previous += ".previous";
+    std::filesystem::remove(previous, ec);
+    if (ec)
+        return Error::fail("Cannot delete the draft's previous version: " + ec.message());
+    std::filesystem::remove(path, ec);
+    if (ec)
+        return Error::fail("Cannot delete the draft: " + ec.message());
+    return Error::success();
+}
+
 ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
                                                   std::string_view draftId) {
     std::filesystem::path path;

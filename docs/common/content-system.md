@@ -253,7 +253,10 @@ keys migrate explicitly, keeping the old keys for rollback.
 choices and the native slot, never local paths, target IDs, saves or
 permissions. Import builds a persistent draft; every reference must be
 mapped to an explicit local copy before the draft becomes a profile
-with a fresh ID or updates an existing one.
+with a fresh ID or updates an existing one. A finished or discarded
+draft is deleted with `deleteContentImportDraft`, previous generation
+first, so the mods it named are no longer in use; an open or retained
+draft, or one with an unreconciled save, can't be deleted.
 
 ### Resolution and launch plans
 
@@ -510,10 +513,10 @@ edits through `ContentManager`:
   unfinished import to continue or discard; a reopened draft forgets
   copies that can no longer be used. **Import Without Them...** makes
   the profile without the missing mods after a confirmation naming
-  them and what may go wrong. Finishing or importing without them
-  discards the draft. Discarded drafts stay on disk, and the transfer
-  code still counts their mods as in use, so those can't be removed
-  from the list.
+  them and what may go wrong. Finishing, importing without them or
+  discarding deletes the draft, so its mods can be removed from the
+  list again. A finished or discarded draft left behind, by an
+  interrupted discard say, is deleted the next time the window opens.
 - Choosing a profile whose enabled mods can't be found asks first,
   naming them; while such a profile is selected, a warning names them.
 - Clicking a mod's name shows its details: author, description,

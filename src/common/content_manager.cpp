@@ -38,6 +38,13 @@ Error ContentManager::open(const ContentStorageRoots &roots, const std::filesyst
     _target = target;
     _gameId = gameId;
     _targetId.clear();
+    if (Error e = refresh())
+        return e;
+    // Left by an interrupted discard or an earlier version that kept them.
+    if (_finishedDrafts.empty())
+        return Error::success();
+    for (const auto &draft : _finishedDrafts)
+        (void)deleteContentImportDraft(_profileRoot, draft);
     return refresh();
 }
 
@@ -71,14 +78,21 @@ Error ContentManager::refresh() {
         if (Error e = inspectContentTargetInventory(main, _target, _profileRoot, inventory))
             return e;
     std::vector<ContentImportDraft> drafts;
-    for (auto &entry : inventory.drafts)
-        if (entry.primaryUsable && entry.draft.disposition == ContentDraftDisposition::kOpen &&
-            (entry.state == ContentDraftLifecycle::kUnresolved || entry.state == ContentDraftLifecycle::kReady))
+    std::vector<ContentImportDraft> finished;
+    for (auto &entry : inventory.drafts) {
+        if (!entry.primaryUsable)
+            continue;
+        if (entry.state == ContentDraftLifecycle::kCompleted || entry.state == ContentDraftLifecycle::kAbandoned)
+            finished.push_back(std::move(entry.draft));
+        else if (entry.draft.disposition == ContentDraftDisposition::kOpen &&
+                 (entry.state == ContentDraftLifecycle::kUnresolved || entry.state == ContentDraftLifecycle::kReady))
             drafts.push_back(std::move(entry.draft));
+    }
     _registry = std::move(registry);
     _mods = std::move(mods);
     _profiles = std::move(inventory.profiles);
     _drafts = std::move(drafts);
+    _finishedDrafts = std::move(finished);
     _selection = inspectContentSelection(main, _target, _profileRoot);
     _targetId = targetId;
     _engine = main.get(_target, "engine");
@@ -507,6 +521,8 @@ Error ContentManager::discardImportDraft(std::string_view draftId) {
         return e;
     ContentImportDraft discarded;
     if (Error e = abandonEmptyContentImportDraft(_profileRoot, draft, discarded).error)
+        return e;
+    if (Error e = deleteContentImportDraft(_profileRoot, discarded))
         return e;
     return refresh();
 }

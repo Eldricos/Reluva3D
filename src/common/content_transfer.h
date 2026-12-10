@@ -172,6 +172,12 @@ ConfigSaveResult reopenContentImportDraft(const std::filesystem::path &root, con
 ConfigSaveResult abandonEmptyContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected,
                                                 ContentImportDraft &out, const ConfigSaveFault &fault = {});
 
+/** Delete a finished or discarded draft's files, so its mods are no longer
+ * referenced. Refused for a draft still open or retained, one whose reserved
+ * profile has artifacts, or one with an unreconciled save.
+ */
+Error deleteContentImportDraft(const std::filesystem::path &root, const ContentImportDraft &expected);
+
 /** Reconcile an interrupted draft save without activating or materializing it. */
 ConfigReconcileResult reconcileContentImportDraft(const std::filesystem::path &root, std::string_view targetId,
                                                   std::string_view draftId);

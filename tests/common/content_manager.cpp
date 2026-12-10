@@ -309,6 +309,17 @@ void testProfileTransfer(const std::filesystem::path &tmp) {
     CHECK(refused && refused.message.find("another game") != std::string::npos);
 }
 
+// Draft files of every target, current and previous generations.
+size_t draftFiles(const std::filesystem::path &data) {
+    size_t count = 0;
+    for (const auto &entry : std::filesystem::recursive_directory_iterator(data)) {
+        const auto name = entry.path().filename().string();
+        if (name.starts_with("draft-") && (name.ends_with(".ini") || name.ends_with(".ini.previous")))
+            ++count;
+    }
+    return count;
+}
+
 void testImportDrafts(const std::filesystem::path &tmp) {
     Fixture fixture(tmp);
     const auto pack = fixture.mods / "pack";
@@ -365,7 +376,7 @@ void testImportDrafts(const std::filesystem::path &tmp) {
     CHECK(reopened.matches[0].state == PortableMatchState::kUnique);
     selected[0] = reopened.matches[0].candidates.front();
     CHECK(ok(manager.importProfile(reopened, selected, copy)));
-    CHECK(manager.drafts().empty());
+    CHECK(manager.drafts().empty() && draftFiles(fixture.data) == 0);
     const auto *imported = manager.findProfile(copy);
     CHECK(imported && imported->choices.enabledMods == manager.findProfile(profile)->choices.enabledMods);
 
@@ -384,13 +395,33 @@ void testImportDrafts(const std::filesystem::path &tmp) {
     }
     CHECK(manager.drafts().empty());
 
-    // A discarded draft no longer lists.
+    // A mod only a draft names is in use until the draft is discarded,
+    // which deletes it; an open draft can't be deleted directly.
+    std::filesystem::create_directories(fixture.mods / "unused");
+    std::string unused;
+    CHECK(ok(manager.addModFolder(fixture.mods / "unused", unused)));
     ContentProfileImport third;
     CHECK(ok(manager.readProfileImport(file, third)));
-    CHECK(ok(manager.saveImportDraft(third, {"", "", ""})));
-    CHECK(manager.drafts().size() == 1);
+    CHECK(ok(manager.saveImportDraft(third, {"", "", unused})));
+    CHECK(manager.drafts().size() == 1 && draftFiles(fixture.data) > 0);
+    CHECK(manager.removeMod(unused));
+    CHECK(deleteContentImportDraft(fixture.data / "rms" / "profiles", manager.drafts().front()));
     CHECK(ok(manager.discardImportDraft(third.draftId)));
-    CHECK(manager.drafts().empty());
+    CHECK(manager.drafts().empty() && draftFiles(fixture.data) == 0);
+    CHECK(ok(manager.removeMod(unused)));
+
+    // A discarded draft left on disk is deleted when the manager opens.
+    ContentProfileImport fourth;
+    CHECK(ok(manager.readProfileImport(file, fourth)));
+    CHECK(ok(manager.saveImportDraft(fourth, {"", "", ""})));
+    const auto root = fixture.data / "rms" / "profiles";
+    ContentImportDraft saved = manager.drafts().front();
+    ContentImportDraft abandoned;
+    CHECK(ok(abandonEmptyContentImportDraft(root, saved, abandoned).error));
+    CHECK(ok(manager.refresh()));
+    CHECK(manager.drafts().empty() && draftFiles(fixture.data) > 0);
+    CHECK(ok(fixture.open(manager)));
+    CHECK(draftFiles(fixture.data) == 0);
 }
 
 } // namespace
