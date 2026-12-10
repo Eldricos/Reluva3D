@@ -310,7 +310,7 @@ fields, and there was no saved game of the program's to check one on.
   where they started, with the same shields and crew, in both; the
   script waits on a spy pod the player builds, so without orders the
   mission doesn't go on *(confirmed)*.
-- **Call to Power (`rom3`), in both games:** played from the start
+- **Call to Power (`rom4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1070.1 and
   each 30 in Reluva to 1199.5. The crew grows 3.5 a second in both;
   the Cardassians' first three destroyers are out by 305.6 seconds in
@@ -327,6 +327,23 @@ fields, and there was no saved game of the program's to check one on.
   each raid goes for is the computer player's goals' and each craft's
   own choice ([computer player](computer-player.md)), and isn't
   followed here unit by unit.
+- **The Gauntlet (`rom3`), in both games:** played from the start
+  with no orders, saved each 55 seconds in the program to 1050.8,
+  where its run's time ran out, and each 30 in Reluva to 1300.0. The
+  script sends Borg ships from one point east of the player's fleet,
+  three destroyers first and then a wave each 230 to 300 seconds; each
+  goes for the Omega ship and the player's ships around it destroy it.
+  The first three were out by 68.0 seconds in the program and by 75.3
+  in Reluva, the third wave's cruisers at 559.4 in the program and by
+  563.3 in Reluva, and Reluva's fifth, a battleship, by 1069.8; between
+  waves no Borg ship lives to the next save in either. The script puts
+  every ship it builds on the path's one point, and the program's
+  three were apart by about 60 at 68.0 while Reluva's were still on
+  top of each other at 75.3. Nobody else attacks: the Klingons build
+  and research only, the player loses no ship, and the Omega ship's
+  hull is whole in both by the end (its shields 235 in the program,
+  341 in Reluva, from the last wave's timing). Without orders the
+  mission doesn't end *(confirmed)*.
 
 ## Open questions
 
