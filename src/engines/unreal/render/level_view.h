@@ -239,6 +239,8 @@ public:
     /** The action whose default bindings include this physical key, or empty: the
      * keys gameplay falls back to while an action has no launcher override. */
     static std::string defaultGameplayAction(uint32_t key);
+    /** The game's alias a command action runs, or empty for the movement actions. */
+    static std::string commandAlias(const std::string &action);
     /** Set per-target overrides before starting the game. */
     void configureInput(const std::map<std::string, std::string> &settings);
     /** Enable candidate native movement routing for controlled validation only. */
@@ -581,6 +583,8 @@ private:
     ConsoleKeyOwners _consoleKeys;
     bool _nativeMovementEnabled = false;
     bool _nativeSpecialEnabled = false;
+    std::set<std::string> _commandsHeld; // overridden command actions now down
+    void captureCommands();
     bool _inputFocused = true;
     bool _inputActive = false;
     bool fallbackGameplayAllowed() const;

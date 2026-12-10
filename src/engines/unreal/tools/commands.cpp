@@ -1484,9 +1484,12 @@ int cmdUeBindings(int argc, char **argv) {
     // A launcher token's virtual-key code; zero for tokens it doesn't name.
     auto code = [](const std::string &token) {
         static const std::map<std::string, int> kSpecial{
-            {"key:Space", 32},     {"key:LeftArrow", 37}, {"key:UpArrow", 38},   {"key:RightArrow", 39},
-            {"key:DownArrow", 40}, {"key:LeftCtrl", 17},  {"key:RightCtrl", 17}, {"key:PageDown", 34},
-            {"key:Comma", 188},    {"key:Period", 190}};
+            {"key:Space", 32},        {"key:LeftArrow", 37}, {"key:UpArrow", 38},   {"key:RightArrow", 39},
+            {"key:DownArrow", 40},    {"key:LeftCtrl", 17},  {"key:RightCtrl", 17}, {"key:PageDown", 34},
+            {"key:Comma", 188},       {"key:Period", 190},   {"key:LeftAlt", 18},   {"key:RightAlt", 18},
+            {"key:End", 35},          {"key:Enter", 13},     {"key:LeftShift", 16}, {"key:RightShift", 16},
+            {"key:Minus", 189},       {"key:Equal", 187},    {"key:Slash", 191},    {"key:LeftBracket", 219},
+            {"key:RightBracket", 221}};
         if (token.size() == 5 && token.starts_with("key:") && token[4] >= 'A' && token[4] <= 'Z')
             return int(token[4]);
         const auto found = kSpecial.find(token);
@@ -1506,6 +1509,11 @@ int cmdUeBindings(int argc, char **argv) {
     int agree = 0;
     const auto actions = LevelView::inputActions();
     for (const auto &action : actions) {
+        // A command action's keys are those bound to its alias alone.
+        if (const auto alias = reluva::fs::toLower(LevelView::commandAlias(action.id)); !alias.empty())
+            for (const auto &[key, value] : input)
+                if (!key.starts_with("aliases[") && reluva::fs::toLower(value) == alias)
+                    game[action.id].insert(key);
         std::set<std::string> reluva;
         std::string tokens;
         for (const auto &token : action.defaultBindings) {
@@ -1519,7 +1527,8 @@ int cmdUeBindings(int argc, char **argv) {
         std::string nativeOnly;
         std::set<std::string> keys;
         for (const auto &key : game[action.id])
-            if (key.starts_with("joy") || key.ends_with("mouse") || key.starts_with("numpad"))
+            if (key.starts_with("joy") || key.ends_with("mouse") || key.starts_with("numpad") ||
+                key.starts_with("grey"))
                 nativeOnly += " " + key;
             else {
                 native += " " + key;

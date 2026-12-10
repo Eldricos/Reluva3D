@@ -837,13 +837,17 @@ bool LevelPlay::pressKey(const std::string &key, bool down) {
     // is down; an exec function is called as the key goes down, with its
     // argument if it has one ("SwitchWeapon 2"); axes are left out (the
     // page's own controls steer).
-    const auto physical = fs::toLower(key);
+    return pressCommand(key, down ? inputSetting(key) : std::string{}, down);
+}
+
+bool LevelPlay::pressCommand(const std::string &owner, const std::string &binding, bool down) {
+    const auto physical = fs::toLower(owner);
     std::vector<std::string> commands;
     if (down) {
         if (_pressedCommands.count(physical))
             return true;
         refreshInputAliases();
-        commands = expandInputCommands(inputSetting(key), _aliases);
+        commands = expandInputCommands(binding, _aliases);
         _pressedCommands.emplace(physical, commands);
     } else {
         const auto pressed = _pressedCommands.find(physical);

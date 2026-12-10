@@ -89,6 +89,16 @@ places, speeds as `+300.0`):
 | AltFire | `Button bAltFire \| AltFire` |
 | LookAround / Strafe / Walking / Sneaking | `Button bLookKey` / `bStrafe` / `bRun` / `bSneak` |
 
+Each alias besides the movement ones is a launcher action of its own
+(`look_around`, `strafe`, `walking`, `sneaking`, `alt_fire`, `center_view`,
+`next_weapon`, the inventory and phaser-frequency keys, `show_objectives`,
+and the unbound `activate_hint`, `activate_translator`, `free_look`,
+`look`, `look_toggle` and `view_team`), with the keys above as defaults.
+Pressing one runs the game's alias as a key bound to it would (`Button`s
+held while down, exec functions on the press). In play these keys take
+precedence over the Maps page's viewer keys, except that with developer
+keys V still lets the camera loose and Enter still ends play.
+
 Jump and Fire name themselves: inside their own alias they are the exec
 functions. Alias slots 31-39 hold `(Command="",Alias=None)`. The look
 action drives `aLookUp` at the look aliases' speed, 100.

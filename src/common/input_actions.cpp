@@ -45,8 +45,14 @@ uint32_t keyCode(const std::string &s) {
                                                    {"RightCtrl", key::kRCtrl},
                                                    {"LeftAlt", key::kLAlt},
                                                    {"RightAlt", key::kRAlt},
+                                                   // As the launcher's key capture names them.
                                                    {"Comma", ','},
-                                                   {"Period", '.'}}; // as the launcher's key capture names them
+                                                   {"Period", '.'},
+                                                   {"Minus", '-'},
+                                                   {"Equal", '='},
+                                                   {"Slash", '/'},
+                                                   {"LeftBracket", '['},
+                                                   {"RightBracket", ']'}};
     auto it = names.find(s);
     return it == names.end() ? 0 : it->second;
 }

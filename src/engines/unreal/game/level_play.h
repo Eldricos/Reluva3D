@@ -237,6 +237,13 @@ public:
      * functions it names, the buttons it holds. False if it's bound to none.
      */
     bool pressKey(const std::string &key, bool down = true);
+    /**
+     * Run a binding as pressKey runs a key's, for a launcher action: on the
+     * press `binding` (an alias name, say) is expanded and kept under `owner`;
+     * the release replays that snapshot. Owners share pressKey's namespace,
+     * so name them apart from keys ("action:strafe").
+     */
+    bool pressCommand(const std::string &owner, const std::string &binding, bool down);
     /** Classify the current native key binding without executing it. */
     std::string nativeMovementAction(const std::string &key);
     /** Revalidate special-key evidence at press time for experimental routing. */

@@ -89,7 +89,7 @@ do not claim cross-file crash atomicity.
 1. Done: gamedata step `bindings` compares the defaults with DefUser.ini;
    all keyboard defaults match, 11 of 11 recorded (en).
 2. Done: one default list, the game's, drives play's fallback keys.
-2a. Command actions: every other alias the game binds (AltFire,
+2a. In progress (first batch done, see Batches). Command actions: every other alias the game binds (AltFire,
    LookAround, Strafe, Walking, Sneaking, CenterView, the inventory and
    phaser-frequency keys, NextWeapon, ShowObjectives) and the weapon and
    tool commands on the digits and F-keys become launcher actions. Their
@@ -156,3 +156,9 @@ do not claim cross-file crash atomicity.
   game's (8 keyboard actions same; jump, duck and fire differ only by
   native-only joystick, mouse and keypad bindings, now listed apart).
   Look speed lowered to 100 at the maintainer's request.
+- 2a first batch: the 19 other aliases are launcher actions with the
+  game's keys as defaults; a default or overridden key runs the alias
+  through LevelPlay::pressCommand (pressKey's snapshot and button
+  ownership). `bindings` covers them; its record needs re-recording.
+  Still open: digit and F-key weapon/tool commands (need their DefUser
+  values), mouse/joystick/keypad tokens, an in-play test of each alias.

@@ -1140,7 +1140,13 @@ bool LevelView::viewerKeys() const {
     return !_game || kDeveloperKeys;
 }
 
-std::vector<input::Action> LevelView::inputActions() {
+namespace {
+// A default key's pressCommand owner, apart from pressKey's key names.
+std::string commandOwner(uint32_t key) {
+    return "key:" + std::to_string(key);
+}
+
+std::vector<input::Action> movementActions() {
     // The Fallen's own keyboard defaults (DefUser.ini, English Windows
     // release; playing.md). Its single Ctrl is both Ctrls here. NumPadPeriod
     // (Duck), the mouse and joystick buttons have no key token and stay native.
@@ -1155,6 +1161,69 @@ std::vector<input::Action> LevelView::inputActions() {
             {"jump", "Jump", "gameplay", {"key:Space"}, false},
             {"duck", "Crouch", "gameplay", {"key:C"}, false},
             {"fire", "Fire", "gameplay", {"key:LeftCtrl", "key:RightCtrl"}, false}};
+}
+
+// The Fallen's other aliases, each a launcher action that runs it. Keys as
+// DefUser.ini binds them (English Windows release, playing.md); the keypad,
+// mouse and joystick ones have no key token and stay native.
+struct CommandAction {
+    const char *id;
+    const char *label;
+    const char *alias;
+    std::vector<std::string> keys;
+};
+const std::vector<CommandAction> &commandActions() {
+    static const std::vector<CommandAction> kActions{
+        {"alt_fire", "Alternate fire", "AltFire", {"key:LeftAlt", "key:RightAlt"}},
+        {"look_around", "Look around", "LookAround", {"key:E"}},
+        {"strafe", "Strafe (hold)", "Strafe", {"key:Q"}},
+        {"walking", "Walk (hold)", "Walking", {"key:V"}},
+        {"sneaking", "Sneak (hold)", "Sneaking", {"key:LeftShift", "key:RightShift"}},
+        {"center_view", "Centre view", "CenterView", {"key:End"}},
+        {"next_weapon", "Next weapon", "NextWeapon", {"key:Slash"}},
+        {"inventory_activate", "Use item", "InventoryActivate", {"key:Enter"}},
+        {"inventory_next", "Next item", "InventoryNext", {"key:RightBracket"}},
+        {"inventory_previous", "Previous item", "InventoryPrevious", {"key:LeftBracket"}},
+        {"show_objectives", "Objectives", "ShowObjectives", {"key:O"}},
+        {"increase_phaser_frequency", "Phaser frequency up", "IncreasePhaserFrequency", {"key:Equal"}},
+        {"decrease_phaser_frequency", "Phaser frequency down", "DecreasePhaserFrequency", {"key:Minus"}},
+        {"activate_hint", "Hint", "ActivateHint", {}},
+        {"activate_translator", "Translator", "ActivateTranslator", {}},
+        {"free_look", "Free look (hold)", "FreeLook", {}},
+        {"look", "Look (hold)", "Look", {}},
+        {"look_toggle", "Look (toggle)", "LookToggle", {}},
+        {"view_team", "View team", "ViewTeam", {}}};
+    return kActions;
+}
+} // namespace
+
+std::vector<input::Action> LevelView::inputActions() {
+    auto actions = movementActions();
+    for (const auto &command : commandActions())
+        actions.push_back({command.id, command.label, "gameplay", command.keys, false});
+    return actions;
+}
+
+// Launcher overrides of command actions run their alias on each change of
+// the resolved state, under an owner apart from the physical keys.
+void LevelView::captureCommands() {
+    for (const auto &command : commandActions()) {
+        if (!_gameInput.overrides(command.id))
+            continue;
+        const bool down = _gameInput.amount(command.id, false) != 0;
+        const auto owner = std::string("action:") + command.id;
+        if (down && _commandsHeld.insert(command.id).second)
+            _play->pressCommand(owner, command.alias, true);
+        else if (!down && _commandsHeld.erase(command.id))
+            _play->pressCommand(owner, {}, false);
+    }
+}
+
+std::string LevelView::commandAlias(const std::string &action) {
+    for (const auto &command : commandActions())
+        if (action == command.id)
+            return command.alias;
+    return {};
 }
 
 std::string LevelView::defaultGameplayAction(uint32_t key) {
@@ -1203,6 +1272,7 @@ void LevelView::holdKey(int action, uint32_t key, bool down) {
 }
 
 void LevelView::releaseGameplayInput(bool preserveHeld) {
+    _commandsHeld.clear(); // their snapshots go with releaseNativeKeys below
     if (preserveHeld)
         _gameInput.suspend();
     else
@@ -1248,6 +1318,7 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
     c.turn = amount("turn_right", _held[kTurnRight]) - amount("turn_left", _held[kTurnLeft]);
     c.lookUp = amount("look_up", _held[kLookUp]) - amount("look_down", _held[kLookDown]);
     _gameInput.capture([&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); });
+    captureCommands();
     c.jump = _gameInput.digital(
         "jump", _held[kUp] || ((_nativeMovementEnabled || _nativeSpecialEnabled) && _nativeMovement.digital("jump")));
     c.duck = _gameInput.digital(
@@ -1283,6 +1354,7 @@ void LevelView::handleEvent(const Event &ev) {
             _play->pressKey("RightMouse", false);
     }
     if (_play && ev.type == EventType::kKeyUp) {
+        _play->pressCommand(commandOwner(ev.key), {}, false);
         if (ev.key >= key::kF1 && ev.key < key::kF1 + 12)
             _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1), false);
         else if (ev.key >= '0' && ev.key <= '9')
@@ -1324,6 +1396,7 @@ void LevelView::handleEvent(const Event &ev) {
         _inputActive = true;
         auto press = [&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); };
         _gameInput.capture(press);
+        captureCommands();
         if (ev.type == EventType::kMouseWheel)
             _gameInput.consumeWheel(press);
         // Native gameplay keys have no modifier distinction. Reserve the
@@ -1397,11 +1470,19 @@ void LevelView::handleEvent(const Event &ev) {
             releaseGameplayInput(true);
             return;
         }
+        const auto action = defaultGameplayAction(ev.key);
+        const auto alias = commandAlias(action);
         if (_play && !_freeCam) { // the keys bound to exec functions
-            if (const auto action = defaultGameplayAction(ev.key); action == "jump" || action == "fire") {
+            if (action == "jump" || action == "fire") {
                 if (fallbackGameplayAllowed() && !_gameInput.overrides(action) &&
                     !_heldKeys[heldSlot(action)].contains(ev.key))
                     _play->press(action == "jump" ? "Jump" : "Fire");
+            } else if (!alias.empty() && !(ev.key == key::kReturn && viewerKeys())) {
+                // A command action's default key runs the game's alias, over
+                // the viewer's keys; Enter still ends play with developer keys.
+                if (fallbackGameplayAllowed() && !_gameInput.overrides(action))
+                    _play->pressCommand(commandOwner(ev.key), alias, true);
+                return;
             } else if (ev.key >= '0' && ev.key <= '9') // the weapons, as the game binds them
                 _play->pressKey(std::string(1, char(ev.key)));
             else if (ev.key >= key::kF1 && ev.key < key::kF1 + 12) // the communicator, the tricorder...

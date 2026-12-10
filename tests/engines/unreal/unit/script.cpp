@@ -282,14 +282,43 @@ void testHeldKeys() {
                                                    {key::kRCtrl, "fire"}};
     for (const auto &[physical, action] : defaults)
         CHECK(LevelView::defaultGameplayAction(physical) == action);
-    for (const uint32_t other :
-         {uint32_t('e'), uint32_t('q'), uint32_t('f'), uint32_t(key::kPageUp), uint32_t('v'), uint32_t('r'),
-          uint32_t('1'), uint32_t(key::kLShift), uint32_t(key::kEscape), uint32_t(key::kF1), uint32_t(key::kReturn)})
+    for (const uint32_t other : {uint32_t('f'), uint32_t(key::kPageUp), uint32_t('r'), uint32_t('1'),
+                                 uint32_t(key::kEscape), uint32_t(key::kF1)})
         CHECK(LevelView::defaultGameplayAction(other).empty());
+    // The game's other aliases are actions too, each running its alias.
+    const std::map<uint32_t, std::string> commands{{'e', "look_around"},
+                                                   {'q', "strafe"},
+                                                   {'v', "walking"},
+                                                   {'o', "show_objectives"},
+                                                   {key::kLShift, "sneaking"},
+                                                   {key::kRAlt, "alt_fire"},
+                                                   {key::kEnd, "center_view"},
+                                                   {'/', "next_weapon"},
+                                                   {key::kReturn, "inventory_activate"},
+                                                   {']', "inventory_next"},
+                                                   {'[', "inventory_previous"},
+                                                   {'=', "increase_phaser_frequency"},
+                                                   {'-', "decrease_phaser_frequency"}};
+    for (const auto &[physical, action] : commands) {
+        CHECK(LevelView::defaultGameplayAction(physical) == action);
+        CHECK(!LevelView::commandAlias(action).empty());
+    }
+    CHECK(LevelView::commandAlias("strafe") == "Strafe");
+    CHECK(LevelView::commandAlias("forward").empty());
+    CHECK(LevelView::commandAlias("view_team") == "ViewTeam");
     size_t listed = 0;
-    for (const auto &action : LevelView::inputActions())
-        listed += action.defaultBindings.size();
+    std::set<std::string> ids;
+    std::set<std::string> tokens;
+    for (const auto &action : LevelView::inputActions()) {
+        CHECK(ids.insert(action.id).second);
+        CHECK(input::validBindingList(action.defaultBindings));
+        if (LevelView::commandAlias(action.id).empty())
+            listed += action.defaultBindings.size();
+        for (const auto &token : action.defaultBindings)
+            CHECK(tokens.insert(token).second);
+    }
     CHECK(listed == defaults.size());
+    CHECK(ids.size() == 11 + 19);
 }
 
 void testConsoleKeyOwners() {
