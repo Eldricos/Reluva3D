@@ -1,6 +1,6 @@
 # Reluva: integrated mod and content system
 
-Status: shared foundation in progress (Phase 1, round R6). No engine
+Status: shared foundation implemented to round R6 (Phase 1). No engine
 or launcher uses it yet. Code: `src/common/content_*`,
 `src/common/mod_*`, `src/common/sha256.*` and the managed save paths
 in `src/common/config.*`.
@@ -66,7 +66,7 @@ acceptance checks in [Adapter obligations](#adapter-obligations).
 
 Not done: any engine adapter, the launcher's Mods screen, official
 release importers, guest filesystem interception, generated archive
-writers, scripting, and the R6.5 to R8 rounds in
+writers, scripting, and the R7 and R8 rounds in
 [Phase 1 status](#phase-1-status).
 
 ## How it works
@@ -213,7 +213,15 @@ unsafe), so one bad copy does not hide the others. `reluva.mod.ini`
 schema 1 has `id`, `name`, `version`, `author`, `description`, `type`
 and optional compatibility, dependency, conflict and order sections.
 Unknown ordinary keys are ignored; a nonempty `required_features`
-fails closed. The root manifest is never a game resource.
+fails closed.
+
+RMS keeps two kinds of name for itself (`isContentManagementName`):
+the root `reluva.mod.ini` and any path component starting
+`.rms-stage-`. Whichever layer or container lists them, they are absent
+from lookup, enumeration, histories, conflicts and identities, cannot be
+whited out, written or reviewed as code, and cannot name a container. A
+nested `reluva.mod.ini` is an ordinary resource. A game's own file in
+those names would be hidden too; none is known.
 `selectRegisteredModCopies`, `inspectRegisteredModVersions`,
 `inspectRegisteredModAdvice` and `suggestRegisteredModOrder` choose
 exact copies and report version mismatches, conflicts and a stable
@@ -368,6 +376,21 @@ Ending a session is done by issuing a new session token: every review
 from the old scope then fails. No manifest, imported profile or cache
 receipt can grant consent, and consent is not stored between sessions.
 
+### Enhancements and session policy
+
+Mandatory engine fixes are engine code: they are never a content layer
+and cannot be switched off. Optional enhancements are a content kind
+(`kEnhancement`) that only Reluva supplies: a community manifest
+cannot declare it, and the generic loose mount refuses it, as it does
+native mods, so each needs its engine's adapter.
+
+Everything a user agrees to during a launch lasts for that session
+only: compatibility warning consent, executable consent and native
+selections all carry the scope's session token. Native switches use
+the plan's frozen choices and never change the saved profile. Nothing
+from a network session changes a profile without an explicit RMS
+action.
+
 ### Adapter obligations
 
 These belong to each engine's adapter, not to the shared layer:
@@ -398,7 +421,7 @@ and the owner's acceptance.
 | R3 | Versions, order, official graph, compatibility, native eligibility | Accepted 2026-12-08 |
 | R4 | Layered resources, whiteouts, containers, provenance | Accepted 2026-12-08 |
 | R5 | Budgets, streaming, writable categories, copy-on-write | Accepted 2026-12-08 |
-| R6 | Integrity and capabilities | In progress (below) |
+| R6 | Integrity and capabilities | Implemented; awaiting acceptance (below) |
 | R7 | Compliance: style tools, docs, commit history | Not started |
 | R8 | Full platform verification and owner acceptance | Not started |
 
@@ -408,8 +431,8 @@ and the owner's acceptance.
 | R6.2 | Dependency-bound cache keys, publication, receipts | Implemented and tested; awaiting acceptance |
 | R6.3 | Transformation contracts | Implemented and tested; awaiting acceptance |
 | R6.4 | Executable consent | Implemented and tested; awaiting acceptance |
-| R6.5 | Metadata isolation, mandatory/optional classification, session policy | Not started |
-| R6.6 | Consolidated verification and owner acceptance | Not started |
+| R6.5 | Metadata isolation, mandatory/optional classification, session policy | Implemented and tested; awaiting acceptance |
+| R6.6 | Consolidated verification and owner acceptance | CI below; awaiting acceptance |
 
 R6.3's exit checks are covered by the `verified transformation
 execution`, `bounded transformation contract` and `verified cache
@@ -417,7 +440,9 @@ publication` cases: inputs over budget, disabled origins, adapter
 failure, output overflow, wrong size or digest, empty output, and an
 existing entry kept after a failure. R6.4's are covered by
 `registered executable authorization`, `authorized guest code
-modification` and `container executable authorization`.
+modification` and `container executable authorization`; R6.5's by
+`reserved root metadata`, `reserved management names`, `authorized
+archive containers` and `adapter-only content kinds`.
 
 Open boundaries carried forward: macOS has not been run (no runner);
 privileged Windows SACL preservation is unverified; commit-history
@@ -464,7 +489,7 @@ until its runtime adapter is tested.
   block-boundary vectors were checked against Python's `hashlib`.
 - **How it was checked:** the suites `common.unit.content_stack`,
   `content_profile`, `content_identity`, `content_transfer`,
-  `content_mount`, `mod_catalog` and `mod_directory_archive` (120
+  `content_mount`, `mod_catalog` and `mod_directory_archive` (122
   cases) pass locally with GCC 13 on Linux. CI runs them on Linux and
   Windows; the last full pass was
   [run 48470075687](https://github.com/Eldricos/Reluva3D/actions/runs/48470075687)
