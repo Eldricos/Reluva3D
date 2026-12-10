@@ -198,6 +198,13 @@ overwritten. Durability is bounded: interruption of this process is
 covered, power loss in general is not. Legacy `Config::load` and
 `save` are unchanged.
 
+A replaced file keeps its access rules. On Windows, `ReplaceFileW`
+keeps the private stage's explicit rules and adds the folder's
+inherited ones, so a file that only inherited its access, as
+`reluva.ini` does after the launcher's ordinary `save`, is set back to
+inherit only before the rules are compared. Any other difference still
+requires recovery (the `managed save of a plain file` case).
+
 Saves move into the new layout only by explicit migration: the source
 is inventoried, copied with private permissions and checked again
 before publication. An optional completion receipt keeps the exact
