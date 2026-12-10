@@ -1125,16 +1125,25 @@ void MissionView::walk(Computer &c) {
         }
         // To the cell's middle: those further than twice their sensors'
         // reach, or than it and not fighting, together; nearer, each fights
-        // where it is (0x4107e0).
+        // where it is, on the computer's attack order with no target, the
+        // hunt a script's AI_Attack gives (0x4107e0, 0x4108da): Assimilation's
+        // Romulan raiders, sent at the Borg fleet, flew in among it.
         const gfx::Vec3 point{map.area[0] + goal.px, Movement::kPlane, map.area[4] + goal.pz};
         std::vector<int> group;
         for (size_t unit : sent) {
             const float reach = unit < _scans.size() ? _scans[unit] : 500;
             const gfx::Vec3 at = units[unit].middle();
             const float d = std::hypot(point[0] - at[0], point[1] - at[1], point[2] - at[2]);
+            // One still on that order is left to it (0x4108ce); its hunt
+            // over, it's ordered again.
             auto order = _scriptOrders.find(unit);
-            if (order != _scriptOrders.end() && order->second.byComputer)
-                _scriptOrders.erase(order);
+            const bool hunting = order != _scriptOrders.end() && order->second.byComputer &&
+                                 order->second.kind == ScriptOrder::Kind::kHunt && d <= 2 * reach;
+            if (!hunting) {
+                c.fighting.erase(unit);
+                if (order != _scriptOrders.end() && order->second.byComputer)
+                    _scriptOrders.erase(order);
+            }
             if (d > 2 * reach || (d > reach && !c.fighting.count(unit))) {
                 c.fighting.erase(unit);
                 // Already on its way there: left be, a choice of Reluva's
@@ -1148,6 +1157,10 @@ void MissionView::walk(Computer &c) {
                 c.fighting.insert(unit);
                 _ships[unit].goal.reset();
                 _ships[unit].route.clear();
+                ScriptOrder hunt;
+                hunt.kind = ScriptOrder::Kind::kHunt;
+                hunt.byComputer = true;
+                _scriptOrders[unit] = hunt;
             }
         }
         // A computer's moves are always in formation (0x47c5f0).

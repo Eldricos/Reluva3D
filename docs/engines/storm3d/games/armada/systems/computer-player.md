@@ -324,8 +324,12 @@ all (0x4142e0).
 - **Orders** (0x4107e0): no goal names a target. Those further from
   the cell's middle than twice their `rangeScan`, or than once it and
   not already fighting, go there together in formation; nearer, each
-  fights where it is (AI_Attack without a target). Escorts follow their
-  ship (0x40f1b0).
+  fights where it is: order 7 with no target (0x4108da), as AI_Attack
+  without one gives, a hunt for the first enemy in its sensors' square.
+  One still on order 7 within twice its `rangeScan` is left to it
+  (0x4108ce). In Assimilation the Romulan raiders sent at the player's
+  Borg fleet flew in among it and died *(confirmed)*. Escorts follow
+  their ship (0x40f1b0).
 - **Exploring scouts:** in a skirmish, a scout of its standing idle is
   given the explore order and is out of the scheduler's hands for good
   (0x428bd5): from 500 round where it began, the cell not seen nearest
