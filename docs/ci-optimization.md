@@ -34,7 +34,7 @@ around 14:30, the tool at 19:11 and the test executable at 22:49.
 These are cumulative completion times, not exclusive target durations.
 Compilation and linking together consumed 93% of that job.
 
-### 2. Windows generator comparison (in progress)
+### 2. Windows generator comparison (complete)
 
 Run the existing Visual Studio 2022 and Ninja/MSVC generators on fresh
 Windows 2022 runners, with Release, x64 and tests enabled. No caches.
@@ -44,10 +44,36 @@ Keep the Ninja log and Ninja statistics for per-edge timing analysis.
 Measure configure, build, test and total duration. Accept only when both
 builds pass, with equal test coverage and outcomes.
 
-### Remaining phases
+`48660586544` [passed](https://github.com/Eldricos/Reluva3D/actions/runs/48660586544)
+with matching registrations, labels and outcomes: 255 registered,
+128 passed, 127 skipped and no failures. All 15 isolation jobs passed.
 
-3. Add compiler caches: sccache for MSVC, ccache for Linux. Measure cold
-   and warm runs and cache statistics; never cache test results.
+| Measurement | MSBuild | Ninja |
+|---|---:|---:|
+| Configure | 51.4 s | 28.5 s |
+| Build | 25:09 | 19:13 |
+| Tests | 45.9 s | 47.7 s |
+| Total job | 27:02 | 20:44 |
+
+Ninja reduced compilation and linking time by 23.6%. This is one
+same-revision comparison, not a guarantee of future run times.
+
+### 3. Persistent compiler caching (in progress)
+
+Use sccache 0.21.0 with MSVC and ccache with the Linux compiler in the
+full Ninja Release builds. Keep MSBuild uncached for test parity.
+Restore only compiler-result directories, not build trees or test
+results. Keys distinguish platform, configuration, runner image and
+CMake inputs; the compilers' own cache keys cover compiler binaries,
+flags, sources and included headers. Each successful non-PR run saves
+an updated snapshot using its run ID and attempt; restore the newest
+matching snapshot on subsequent runs. PRs restore but do not save.
+Keep the Windows cache bounded at 1 GiB and Linux at 512 MiB.
+Record cache statistics and timings. Cold and warm runs must both
+pass full tests and Windows parity, and warm runs must show cache hits.
+The isolation matrix remains unchanged until the next phase.
+
+### Remaining phases
 4. Cache pinned dependency sources where useful, not build trees.
    Verify invalidation after compiler, dependency and header changes.
 5. Separate standard pushes and comprehensive PRs. Retain full enabled
