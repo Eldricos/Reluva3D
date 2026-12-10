@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/content_manager.h"
+
+#include "tests/support/test.h"
+
+#include <fstream>
+
+using namespace reluva;
+
+namespace {
+
+struct Fixture {
+    std::filesystem::path data;
+    std::filesystem::path main;
+    std::filesystem::path game;
+    std::filesystem::path mods;
+    ContentStorageRoots roots;
+
+    explicit Fixture(const std::filesystem::path &tmp)
+        : data(tmp / "data"), main(tmp / "data" / "reluva.ini"), game(tmp / "game"), mods(tmp / "mods"),
+          roots{data, data, data, data} {
+        std::filesystem::create_directories(data);
+        std::filesystem::create_directories(game);
+        std::filesystem::create_directories(mods / "alpha");
+        std::filesystem::create_directories(mods / "campaign");
+        std::ofstream(mods / "alpha" / "asset") << "alpha";
+        std::ofstream(mods / "alpha" / "reluva.mod.ini") << "[mod]\nschema=1\nname=Alpha\nversion=1\n";
+        std::ofstream(mods / "campaign" / "reluva.mod.ini") << "[mod]\nschema=1\nname=Campaign\ntype=native\n";
+        // The launcher writes reluva.ini the ordinary way.
+        Config config;
+        CHECK(!config.load(main));
+        config.set("Elite Force", "engine", "idtech3");
+        config.set("Elite Force", "gameid", "stvef");
+        config.set("Elite Force", "path", game.string());
+        CHECK(!config.save());
+    }
+
+    Error open(ContentManager &manager) const { return manager.open(roots, main, "Elite Force", "stvef", game); }
+};
+
+void testProfiles(const std::filesystem::path &tmp) {
+    Fixture fixture(tmp);
+    ContentManager manager;
+    CHECK(manager.open(fixture.roots, fixture.main, "Missing", "stvef", fixture.game));
+    CHECK(manager.open(fixture.roots, fixture.main, "Elite Force", "Bad Id", fixture.game));
+    CHECK(!fixture.open(manager));
+    CHECK(manager.mods().empty() && manager.profiles().empty());
+    CHECK(manager.selection().state == ContentSelectionState::kFirstRun);
+
+    std::string alpha;
+    std::string campaign;
+    CHECK(!manager.addModFolder(fixture.mods / "alpha", alpha));
+    CHECK(!manager.addModFolder(fixture.mods / "campaign", campaign));
+    std::string again;
+    CHECK(!manager.addModFolder(fixture.mods / "alpha", again) && again == alpha);
+    CHECK(manager.mods().size() == 2);
+    const auto *mod = manager.findMod(alpha);
+    CHECK(mod && mod->metadataUsable && mod->observed.name == "Alpha" && mod->observed.version == "1");
+    mod = manager.findMod(campaign);
+    CHECK(mod && mod->observed.kind == ContentKind::kNativeMod);
+
+    std::string profile;
+    CHECK(!manager.createProfile("Main", profile));
+    CHECK(manager.profiles().size() == 1 && manager.findProfile(profile));
+    CHECK(!manager.setEnabled(profile, alpha, true));
+    CHECK(!manager.setEnabled(profile, campaign, true));
+    CHECK(manager.setEnabled(profile, "0123456789abcdef0123456789abcdef", true));
+    auto choices = manager.findProfile(profile)->choices;
+    CHECK((choices.enabledMods == std::vector<std::string>{alpha, campaign}));
+    CHECK(!manager.move(profile, alpha, 5));
+    CHECK((manager.findProfile(profile)->choices.enabledMods == std::vector<std::string>{campaign, alpha}));
+    CHECK(!manager.move(profile, alpha, -1));
+    CHECK((manager.findProfile(profile)->choices.enabledMods == std::vector<std::string>{alpha, campaign}));
+    CHECK(manager.setNative(profile, alpha));
+    CHECK(!manager.setNative(profile, campaign));
+    CHECK(manager.findProfile(profile)->choices.nativeMod == campaign);
+    CHECK(!manager.setEnabled(profile, campaign, false));
+    choices = manager.findProfile(profile)->choices;
+    CHECK(choices.nativeMod.empty() && (choices.enabledMods == std::vector<std::string>{alpha}));
+    CHECK(manager.setNative(profile, campaign));
+    CHECK(manager.move(profile, campaign, 1));
+
+    std::ofstream(fixture.mods / "campaign" / "asset") << "campaign";
+    std::ofstream(fixture.mods / "campaign" / "only") << "campaign";
+    CHECK(!manager.setEnabled(profile, campaign, true));
+    std::vector<ContentConflict> conflicts;
+    CHECK(!manager.conflicts(profile, conflicts));
+    CHECK(conflicts.size() == 1);
+    if (conflicts.size() == 1)
+        CHECK(conflicts[0].name == "asset" && conflicts[0].layers.size() == 2 &&
+              conflicts[0].layers[1].id == "mod:" + campaign);
+    CHECK(!manager.setEnabled(profile, campaign, false));
+    CHECK(!manager.conflicts(profile, conflicts) && conflicts.empty());
+
+    CHECK(!manager.select(profile));
+    CHECK(manager.selection().state == ContentSelectionState::kSelected);
+    CHECK(manager.selection().profile.profileId == profile);
+    CHECK(manager.retireProfile(profile));
+    std::string copy;
+    CHECK(!manager.duplicateProfile(profile, "Copy", copy));
+    CHECK(!manager.renameProfile(copy, "Renamed"));
+    CHECK(manager.findProfile(copy) && manager.findProfile(copy)->name == "Renamed");
+    CHECK(manager.findProfile(copy)->choices.enabledMods == manager.findProfile(profile)->choices.enabledMods);
+    CHECK(!manager.select(""));
+    CHECK(manager.selection().state == ContentSelectionState::kExplicitVanilla);
+    CHECK(!manager.retireProfile(profile));
+    CHECK(!manager.findProfile(profile));
+    CHECK(manager.profiles().size() == 2);
+
+    // The mod sources are never written.
+    std::ifstream in(fixture.mods / "alpha" / "asset");
+    std::string bytes;
+    in >> bytes;
+    CHECK(bytes == "alpha");
+}
+
+void testLauncherConfig(const std::filesystem::path &tmp) {
+    Fixture fixture(tmp);
+    // The launcher's own copy, loaded before any managed change.
+    Config launcher;
+    CHECK(!launcher.load(fixture.main));
+    ContentManager manager;
+    CHECK(!fixture.open(manager));
+    std::string profile;
+    CHECK(!manager.createProfile("Main", profile));
+    CHECK(!manager.select(profile));
+    manager.syncTo(launcher);
+    CHECK(!launcher.get("Elite Force", "content.target_id").empty());
+    CHECK(launcher.get("Elite Force", "content.active_profile") == profile);
+    launcher.set(Config::kGlobalSection, "last_target", "Elite Force");
+    CHECK(!launcher.save());
+
+    // A later managed change still works after the ordinary save.
+    CHECK(!manager.refresh());
+    CHECK(manager.selection().profile.profileId == profile);
+    CHECK(!manager.select(""));
+    manager.syncTo(launcher);
+    CHECK(launcher.has("Elite Force", "content.active_profile"));
+    CHECK(launcher.get("Elite Force", "content.active_profile").empty());
+    CHECK(!launcher.save());
+    CHECK(!manager.refresh());
+    CHECK(manager.selection().state == ContentSelectionState::kExplicitVanilla);
+    Config reloaded;
+    CHECK(!reloaded.load(fixture.main));
+    CHECK(reloaded.get(Config::kGlobalSection, "last_target") == "Elite Force");
+
+    // Without the sync, the ordinary save would undo the selection.
+    Config stale;
+    CHECK(!stale.load(fixture.main));
+    CHECK(!manager.select(profile));
+    CHECK(!stale.save());
+    CHECK(!manager.refresh());
+    CHECK(manager.selection().state == ContentSelectionState::kExplicitVanilla);
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("common.unit.content_manager",
+                                        {
+                                            {"launcher profile editing", testProfiles},
+                                            {"launcher configuration sync", testLauncherConfig},
+                                        });

@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "common/content_manager.h"
+
+#include "common/content_mount.h"
+#include "common/mod_directory_archive.h"
+
+#include <algorithm>
+
+namespace reluva {
+
+namespace {
+
+bool isContentKey(const std::string &key) {
+    return key.starts_with("content.");
+}
+
+} // namespace
+
+Error ContentManager::open(const ContentStorageRoots &roots, const std::filesystem::path &mainIni,
+                           const std::string &target, const std::string &gameId,
+                           const std::filesystem::path &gamePath) {
+    ContentManagementPaths paths;
+    if (Error e = contentManagementPaths(roots, paths))
+        return e;
+    if (target.empty() || !validContentId(gameId) || mainIni.empty() || gamePath.empty())
+        return Error::fail("Invalid content target");
+    _roots = roots;
+    _mainIni = mainIni;
+    _registryPath = paths.registry;
+    _profileRoot = paths.profiles;
+    _gamePath = gamePath;
+    _target = target;
+    _gameId = gameId;
+    _targetId.clear();
+    return refresh();
+}
+
+Error ContentManager::loadMain(Config &out) const {
+    if (Error e = out.loadStrict(_mainIni, true))
+        return e;
+    if (!out.hasSection(_target))
+        return Error::fail("Game target is not configured: " + _target);
+    return Error::success();
+}
+
+Error ContentManager::refresh() {
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    // Until a mod is added there is no management folder, and no registry.
+    LocalModRegistry registry;
+    if (std::filesystem::exists(_registryPath.parent_path()))
+        if (Error e = registry.load(_registryPath))
+            return e;
+    std::vector<RegisteredModObservation> all;
+    std::vector<RegisteredModObservation> mods;
+    if (Error e = inspectRegisteredMods(registry, all))
+        return e;
+    if (Error e = registeredModsForGame(all, _gameId, mods))
+        return e;
+    const auto targetId = main.get(_target, "content.target_id");
+    std::vector<ContentProfileInventoryEntry> profiles;
+    // A target that never had a profile has no folder to inspect yet.
+    if (!targetId.empty() && std::filesystem::exists(_profileRoot))
+        if (Error e = inspectContentProfileInventory(main, _target, _profileRoot, profiles))
+            return e;
+    _registry = std::move(registry);
+    _mods = std::move(mods);
+    _profiles = std::move(profiles);
+    _selection = inspectContentSelection(main, _target, _profileRoot);
+    _targetId = targetId;
+    _contentKeys.clear();
+    for (const auto &[key, value] : main.values(_target))
+        if (isContentKey(key))
+            _contentKeys.emplace(key, value);
+    return Error::success();
+}
+
+const RegisteredModObservation *ContentManager::findMod(std::string_view localId) const {
+    const auto it = std::find_if(_mods.begin(), _mods.end(), [&](const auto &row) { return row.record.id == localId; });
+    return it == _mods.end() ? nullptr : &*it;
+}
+
+const StoredContentProfile *ContentManager::findProfile(std::string_view profileId) const {
+    for (const auto &entry : _profiles)
+        if (entry.primaryUsable && entry.profile.profileId == profileId &&
+            (entry.state == ContentProfileLifecycle::kInactive || entry.state == ContentProfileLifecycle::kSelected))
+            return &entry.profile;
+    return nullptr;
+}
+
+Error ContentManager::prepareTarget(Config &main) {
+    std::string targetId;
+    const bool assigned = !main.get(_target, "content.target_id").empty();
+    if (Error e = ensureContentTargetIdentity(main, _target, targetId))
+        return e;
+    if (!assigned)
+        if (Error e = main.saveRecoverable())
+            return e;
+    std::error_code ec;
+    std::filesystem::create_directories(_profileRoot, ec);
+    if (ec)
+        return Error::fail("Cannot create the profile folder: " + ec.message());
+    std::filesystem::path directory;
+    if (Error e = prepareRegisteredProfileDirectory(_profileRoot, targetId, _registry, {_gamePath}, directory))
+        return e;
+    _targetId = targetId;
+    return Error::success();
+}
+
+Error ContentManager::addModFolder(const std::filesystem::path &folder, std::string &localId) {
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(folder, ec);
+    if (ec)
+        return Error::fail("Invalid mod folder");
+    std::filesystem::create_directories(_registryPath.parent_path(), ec);
+    if (ec)
+        return Error::fail("Cannot create the registry folder: " + ec.message());
+    LocalModRegistry registry;
+    if (Error e = registry.load(_registryPath))
+        return e;
+    std::string id;
+    if (Error e = registry.registerFolder(_gameId, absolute, "", id))
+        return e;
+    if (Error e = registry.save())
+        return e;
+    // Take the manifest's package ID and metadata now, so the list shows
+    // the mod's own name rather than its folder's.
+    std::vector<RegisteredModObservation> rows;
+    if (Error e = inspectRegisteredMods(registry, rows))
+        return e;
+    const auto row = std::find_if(rows.begin(), rows.end(), [&](const auto &item) { return item.record.id == id; });
+    if (row != rows.end() && row->metadataUsable) {
+        if (Error e = refreshRegisteredModMetadata(registry, *row, true))
+            return e;
+        if (Error e = registry.save())
+            return e;
+    }
+    localId = std::move(id);
+    return refresh();
+}
+
+Error ContentManager::createProfile(std::string_view name, std::string &profileId) {
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    if (Error e = prepareTarget(main))
+        return e;
+    StoredContentProfile created;
+    if (Error e = createTargetContentProfile(main, _target, _profileRoot, name, {}, created))
+        return e;
+    profileId = created.profileId;
+    return refresh();
+}
+
+Error ContentManager::renameProfile(std::string_view profileId, std::string_view name) {
+    const auto *profile = findProfile(profileId);
+    if (!profile)
+        return Error::fail("Profile not found");
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    StoredContentProfile renamed;
+    if (Error e = renameTargetContentProfile(main, _target, _profileRoot, *profile, name, renamed).error)
+        return e;
+    return refresh();
+}
+
+Error ContentManager::duplicateProfile(std::string_view profileId, std::string_view name, std::string &copyId) {
+    const auto *profile = findProfile(profileId);
+    if (!profile)
+        return Error::fail("Profile not found");
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    StoredContentProfile copy;
+    if (Error e = duplicateTargetContentProfile(main, _target, _profileRoot, *profile, name, copy))
+        return e;
+    copyId = copy.profileId;
+    return refresh();
+}
+
+Error ContentManager::retireProfile(std::string_view profileId) {
+    const auto *profile = findProfile(profileId);
+    if (!profile)
+        return Error::fail("Profile not found");
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    if (Error e = retireTargetContentProfile(main, _target, _profileRoot, *profile).error)
+        return e;
+    return refresh();
+}
+
+Error ContentManager::select(std::string_view profileId) {
+    std::string revision;
+    if (!profileId.empty()) {
+        const auto *profile = findProfile(profileId);
+        if (!profile)
+            return Error::fail("Profile not found");
+        revision = profile->revision;
+    }
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    if (Error e = activateStoredContentProfile(main, _target, _profileRoot, profileId, revision))
+        return e;
+    return refresh();
+}
+
+Error ContentManager::editProfile(std::string_view profileId, const std::function<Error(ContentProfile &)> &edit) {
+    const auto *found = findProfile(profileId);
+    if (!found)
+        return Error::fail("Profile not found");
+    auto profile = *found;
+    if (Error e = edit(profile.choices))
+        return e;
+    if (Error e = writeStoredContentProfile(_profileRoot, profile))
+        return e;
+    return refresh();
+}
+
+Error ContentManager::setEnabled(std::string_view profileId, std::string_view localId, bool enabled) {
+    if (enabled && !findMod(localId))
+        return Error::fail("Mod is not registered for this game");
+    return editProfile(profileId, [&](ContentProfile &choices) {
+        auto &mods = choices.enabledMods;
+        const auto it = std::find(mods.begin(), mods.end(), localId);
+        if (enabled == (it != mods.end()))
+            return Error::success();
+        if (enabled) {
+            mods.emplace_back(localId);
+        } else {
+            mods.erase(it);
+            if (choices.nativeMod == localId)
+                choices.nativeMod.clear();
+        }
+        return Error::success();
+    });
+}
+
+Error ContentManager::move(std::string_view profileId, std::string_view localId, int delta) {
+    return editProfile(profileId, [&](ContentProfile &choices) {
+        auto &mods = choices.enabledMods;
+        const auto it = std::find(mods.begin(), mods.end(), localId);
+        if (it == mods.end())
+            return Error::fail("Mod is not enabled in this profile");
+        const auto from = static_cast<std::ptrdiff_t>(it - mods.begin());
+        const auto last = static_cast<std::ptrdiff_t>(mods.size()) - 1;
+        const auto to = std::clamp<std::ptrdiff_t>(from + delta, 0, last);
+        if (to > from)
+            std::rotate(mods.begin() + from, mods.begin() + from + 1, mods.begin() + to + 1);
+        else if (to < from)
+            std::rotate(mods.begin() + to, mods.begin() + from, mods.begin() + from + 1);
+        return Error::success();
+    });
+}
+
+Error ContentManager::setNative(std::string_view profileId, std::string_view localId) {
+    if (!localId.empty()) {
+        const auto *mod = findMod(localId);
+        if (!mod || !mod->metadataUsable || mod->observed.kind != ContentKind::kNativeMod)
+            return Error::fail("Only a native mod can be the native selection");
+    }
+    return editProfile(profileId, [&](ContentProfile &choices) {
+        if (!localId.empty() &&
+            std::find(choices.enabledMods.begin(), choices.enabledMods.end(), localId) == choices.enabledMods.end())
+            return Error::fail("Enable the native mod before selecting it");
+        choices.nativeMod = localId;
+        return Error::success();
+    });
+}
+
+Error ContentManager::conflicts(std::string_view profileId, std::vector<ContentConflict> &out) const {
+    const auto *profile = findProfile(profileId);
+    if (!profile)
+        return Error::fail("Profile not found");
+    ContentStack stack;
+    for (const auto &id : profile->choices.enabledMods) {
+        const auto *mod = findMod(id);
+        if (!mod || mod->folderState != LocalModFolderState::kAvailable)
+            continue;
+        auto archive = std::make_unique<ModDirectoryArchive>();
+        if (Error e = archive->open(mod->record.folder))
+            return Error::fail(mod->record.folder.filename().string() + ": " + e.message);
+        const auto kind = mod->metadataUsable ? mod->observed.kind : ContentKind::kCommunityOverlay;
+        if (Error e = stack.add({"mod:" + id, kind, std::move(archive), {}}))
+            return e;
+    }
+    out = stack.conflicts();
+    return Error::success();
+}
+
+void ContentManager::syncTo(Config &config) const {
+    if (!config.hasSection(_target))
+        return;
+    for (const auto &[key, value] : config.values(_target))
+        if (isContentKey(key) && !_contentKeys.contains(key))
+            config.unset(_target, key);
+    for (const auto &[key, value] : _contentKeys)
+        config.set(_target, key, value);
+}
+
+} // namespace reluva

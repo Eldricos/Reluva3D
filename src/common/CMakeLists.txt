@@ -17,6 +17,7 @@ add_library(reluva_common STATIC
     content_read.cpp
     content_write.cpp
     content_copy.cpp
+    content_manager.cpp
     mod_catalog.cpp
     mod_directory_archive.cpp
     cue.cpp
