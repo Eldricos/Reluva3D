@@ -201,7 +201,7 @@ As Quake III 1.32's:
   "CHEATS ARE ENABLED" (`INGAMETEXT` `CHEATSAREENABLED`) when it starts
   with 1. *(confirmed)* It shows the server's name and "Pure Server"
   only while `sv_running` is 0 (seen with Reluva running that
-  `cgame.qvm`) *(seen not traced)*; the engine sets it to 1 as its own
+  `cgame.qvm`) *(seen, not traced)*; the engine sets it to 1 as its own
   server starts (0x44d596) and to 0 as it stops (0x44d8d6).
 - **A refused download** is block 0 with the size −1, then a string saying
   why.
