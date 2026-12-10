@@ -48,6 +48,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -1425,9 +1426,59 @@ int cmdUeBindings(int argc, char **argv) {
     Vm vm(set);
     std::map<std::string, std::string> input;
     std::map<std::string, std::string> aliases;
-    if (!vm.defaultInputSettings(input) || !parseInputAliases(input, aliases)) {
-        std::fprintf(stderr, "DefUser.ini's [Engine.Input] can't be read\n");
+    const auto defUser = set.iniFile().parent_path() / "DefUser.ini";
+    if (!std::filesystem::exists(defUser)) {
+        std::fprintf(stderr, "No %s\n", defUser.string().c_str());
         return 1;
+    }
+    if (!vm.defaultInputSettings(input)) {
+        // The strict reader gives no reason: find what it refuses.
+        std::ifstream in(defUser, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::fprintf(stderr, "%s's [Engine.Input] can't be read:\n", defUser.string().c_str());
+        if (text.find('\0') != std::string::npos)
+            std::fprintf(stderr, "  the file holds NUL bytes\n");
+        int sections = 0;
+        bool inInput = false;
+        std::set<std::string> keys;
+        std::istringstream lines(text);
+        for (std::string line; std::getline(lines, line);) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+                line.pop_back();
+            if (line.size() >= 2 && line.front() == '[' && line.back() == ']') {
+                inInput = reluva::fs::toLower(line) == "[engine.input]";
+                sections += inInput;
+                continue;
+            }
+            if (!inInput || line.empty() || line.front() == ';')
+                continue;
+            const auto eq = line.find('=');
+            if (eq == std::string::npos || eq == 0)
+                std::fprintf(stderr, "  not key=value: %s\n", line.c_str());
+            else if (!keys.insert(reluva::fs::toLower(line.substr(0, eq))).second)
+                std::fprintf(stderr, "  set twice: %s\n", line.c_str());
+        }
+        if (sections > 1)
+            std::fprintf(stderr, "  [Engine.Input] appears %d times\n", sections);
+        return 1;
+    }
+    if (!parseInputAliases(input, aliases)) {
+        // Name each definition the strict alias parser refuses, then go on
+        // without aliases: Jump and Fire may then match where the game
+        // would expand an alias instead.
+        std::printf("aliases refused; classified without them:\n");
+        std::map<std::string, std::string> names;
+        for (const auto &[key, value] : input) {
+            if (!key.starts_with("aliases["))
+                continue;
+            std::map<std::string, std::string> one;
+            if (!parseInputAliases({{key, value}}, one))
+                std::printf("  %s=%s\n", key.c_str(), value.c_str());
+            else if (!one.empty() && !names.emplace(one.begin()->first, key).second)
+                std::printf("  %s=%s (alias %s also defined by %s)\n", key.c_str(), value.c_str(),
+                            one.begin()->first.c_str(), names[one.begin()->first].c_str());
+        }
+        aliases.clear();
     }
     const VmClass *console = vm.findClass("Console");
     // A launcher token's virtual-key code; zero for tokens it doesn't name.
