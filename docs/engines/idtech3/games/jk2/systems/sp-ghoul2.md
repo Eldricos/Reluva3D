@@ -84,8 +84,11 @@ from the same heap.
   first unused (bone -1) or a new one, zeroed but for its bone.
 - **`SetBoneAngles`** (0x452a10, 0x456280): the override found or added,
   its three angle flags replaced, the angle blend's length kept and its
-  start the Ghoul2 clock's time (below), the matrix made as multiplayer's (the angles moved onto the axes
-  the bone turns about, in the bone's own frame); the model's cached
+  start the Ghoul2 clock's time (below), the matrix made as multiplayer's (0x455de0: turning
+  before or after, the angles moved onto the axes the bone turns about,
+  in the bone's own frame; replacing, from 0x455f46, the angles' own
+  rotation with its axes sent to those named,
+  [ghoul2.md](../../../formats/ghoul2.md)); the model's cached
   skeleton frame made stale (148 set to 0).
 - **`SetSurfaceOnOff`** (0x45a7b0): the surface's override (a generated
   surface's, numbered 10000 and up, left alone) takes the off (0x2) and

@@ -366,7 +366,7 @@ bool SpGameHost::ghoul2SetAngles(x86::Cpu &c, uint32_t info, int32_t record, int
     const int32_t flags = int32_t(c.arg(first + 1));
     const Vec3 a{asFloat(_cpu->read32(angles)), asFloat(_cpu->read32(angles + 4)), asFloat(_cpu->read32(angles + 8))};
     const Bone34 m = jk2::Ghoul2Instances::angleOverride(
-        files->skeleton.bones[size_t(bone)], a, jk2::Ghoul2Instances::Axis(c.arg(first + 2)),
+        files->skeleton.bones[size_t(bone)], a, flags, jk2::Ghoul2Instances::Axis(c.arg(first + 2)),
         jk2::Ghoul2Instances::Axis(c.arg(first + 3)), jk2::Ghoul2Instances::Axis(c.arg(first + 4)));
     _cpu->write32(r + kBoneFlags, uint32_t((int32_t(_cpu->read32(r + kBoneFlags)) & ~kAngleFlags) | flags));
     _cpu->write32(r + kBoneAngleBlendTime, c.arg(first + 6));

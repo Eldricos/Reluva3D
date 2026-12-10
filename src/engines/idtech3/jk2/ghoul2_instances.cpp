@@ -375,7 +375,40 @@ void Ghoul2Instances::animationFrames(int32_t startFrame, int32_t endFrame, int3
     next = std::clamp(next, 0, frames - 1);
 }
 
-Bone34 Ghoul2Instances::angleOverride(const GlaBone &gb, const Vec3 &angles, Axis up, Axis right, Axis forward) {
+Bone34 Ghoul2Instances::angleOverride(const GlaBone &gb, const Vec3 &angles, int32_t flags, Axis up, Axis right,
+                                      Axis forward) {
+    if (!(flags & (kAnglesPreMult | kAnglesPostMult))) {
+        // The rotation's forward, left and up columns each sent to the axis
+        // named for it, by a matrix of ones (jk2mp.exe 0x4aacc1, jk2sp.exe
+        // 0x455f46, its tables at 0x456144 on): not in the bone's own
+        // frame. Pitch is turned half round when "right" is +Y.
+        Vec3 a = angles;
+        if (right == kPositiveY)
+            a[0] += 180;
+        Bone34 axes{};
+        const auto put = [&axes](Axis axis, size_t column) {
+            switch (axis) {
+            case kPositiveX:
+            case kNegativeX:
+                axes[column] = axis == kPositiveX ? 1.0f : -1.0f;
+                break;
+            case kPositiveY:
+            case kNegativeY:
+                axes[4 + column] = axis == kPositiveY ? 1.0f : -1.0f;
+                break;
+            case kPositiveZ:
+            case kNegativeZ:
+                axes[8 + column] = axis == kPositiveZ ? 1.0f : -1.0f;
+                break;
+            default:
+                break;
+            }
+        };
+        put(forward, 0);
+        put(right, 1);
+        put(up, 2);
+        return mul(anglesMatrix(a), axes);
+    }
     // The angles moved onto the axes the bone turns about, as the
     // original's: yaw about `up`, pitch about `right`, roll about `forward`.
     Vec3 a{};
@@ -456,7 +489,7 @@ bool Ghoul2Instances::setAngles(int32_t handle, int32_t modelIndex, const std::s
         return true;
     }
     const GlaBone &gb = m->skeleton->bones[size_t(b)];
-    m->angles[b] = angleOverride(gb, angles, up, right, forward);
+    m->angles[b] = angleOverride(gb, angles, flags, up, right, forward);
     m->angleFlags[b] = flags;
     m->posedTime = -1;
     return true;

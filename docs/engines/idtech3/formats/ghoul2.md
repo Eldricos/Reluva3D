@@ -155,15 +155,28 @@ it for its modules (`jk2/ghoul2_instances.cpp`):
   flag is dropped. Bones without an animation of their own blend with
   their parent.
 - **Angle overrides** (`SetBoneAngles`: angles, flags, then which of the
-  bone's axes each angle turns about) make a rotation from the angles
-  (pitch about the "right" axis, yaw about "up", roll about "forward",
-  some 180 degrees round), taken into the bone's own frame (its base
-  pose, the rotation, the base pose's inverse). Turning after (0x2) puts
-  it after the bone's placement; turning before (0x1) puts it in place of
-  the frame's. Replacing (0x4) keeps only where the bone would be (and its
-  scale): its axes are the rotation's alone, in the model's frame, with
-  nothing above it (not even the root's quarter turn), as the GPL Jedi
-  Outcast renderer does; 1.02a's own code for it hasn't been traced.
+  bone's axes each angle turns about: up, right, forward). Turning
+  before or after (flags 0x1 or 0x2) makes a rotation from the angles
+  moved onto those axes (pitch about "right", yaw about "up", roll about
+  "forward", some 180 degrees round), taken into the bone's own frame
+  (its base pose, the rotation, the base pose's inverse). Turning after
+  (0x2) puts it after the bone's placement; turning before (0x1) puts it
+  in place of the frame's. *(confirmed)*
+- **Replacing** (0x4, neither of those) makes the matrix another way
+  (jk2mp.exe 0x4aacc1, after the flags' test at 0x4aab69; jk2sp.exe
+  0x455f46): the rotation of the angles as they are (pitch 180 more when
+  "right" is +Y), times a matrix of ones and zeros that sends its
+  forward column to the axis named for forward, its left column to
+  right's and its up column to up's (±X to row 0, ±Y to row 1, ±Z to row
+  2, minus for the negative ones; tables at jk2sp.exe 0x456144 on). It
+  isn't taken into the bone's frame. *(from the code)* The bone keeps
+  only where it would be (and its scale): its axes are that matrix's
+  alone, in the model's frame, with nothing above it (not even the
+  root's quarter turn), as the GPL Jedi Outcast renderer does; 1.02a's
+  own code for that part hasn't been traced. The sentry gun's hinge is
+  set so (pitch 90, its aim's yaw, about −Y, −Z, −X): made in the bone's
+  frame, the gun stood on end; made so, it lies level, as in a recording
+  of the original (December 2026). *(confirmed)*
 - **A bone's placement** is its parent's times its frame's (blended); a
   vertex is placed by its bones' placements, weighted. The root bone's
   "parent" is the original's root matrix, which its renderer calls the
