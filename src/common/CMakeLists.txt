@@ -7,6 +7,7 @@
 # ("common/fs.h"), for everything that links it.
 add_library(reluva_common STATIC
     input_actions.cpp
+    native_binding_sync.cpp
     archive.cpp
     config.cpp
     cue.cpp

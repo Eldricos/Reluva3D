@@ -6,6 +6,7 @@
 #include "audio/mixer.h"
 #include "common/log.h"
 #include "common/config.h"
+#include "common/native_binding_sync.h"
 #include "engines/idtech3/client/player_input.h"
 #include "common/settings.h"
 #include "common/zip.h"
@@ -110,28 +111,6 @@ Error Session::run() {
             _target.bindingConfig->get(_target.target, "native_binding_sync") != "1" || !ctx.gameDir.empty() ||
             _target.gameId != "stvef" || ctx.savePath.empty())
             return;
-        auto report = [&](const std::string &message) {
-            _target.bindingConfig->setBindingSyncOutcome(_target.target, message);
-        };
-        // Consume explicit authority before validation, including malformed baselines.
-        const auto request = entering ? _target.bindingConfig->takeBindingAuthority(_target.target) : std::string();
-        input::BindingConflictResolution resolution;
-        const bool reviewed = entering && _target.bindingConfig->takeBindingConflictReview(_target.target, resolution);
-        input::ConfigBindingAdapter launcher(*_target.bindingConfig, _target.target, PlayerInput::inputActions());
-        std::set<std::string> invalid;
-        const auto baseline = launcher.readBaseline(invalid);
-        if (!invalid.empty()) {
-            synchronizationBlocked = true;
-            report("Malformed synchronization baseline; inspect settings before retrying.");
-            log::warning("Native binding synchronization: malformed baseline");
-            return;
-        }
-        // Only synchronize already enrolled actions. Initial enrollment
-        // requires explicit user selection of native or launcher authority.
-        std::vector<input::Action> enrolled;
-        for (const auto &action : PlayerInput::inputActions())
-            if (baseline.count(input::bindingKey(action)))
-                enrolled.push_back(action);
         class SavedNativeAdapter : public input::NativeBindingAdapter {
         public:
             explicit SavedNativeAdapter(PageContext &context) : _context(context) {}
@@ -159,104 +138,14 @@ Error Session::run() {
         private:
             PageContext &_context;
         } native(ctx);
-        auto comparison = baseline;
-        const bool explicitNative = entering && request == "native";
-        const bool explicitLauncher = entering && request == "launcher";
-        auto &reviews = _target.bindingConfig->bindingConflictReviews;
-        bool explicitResolution = false;
-        if (reviewed) {
-            if (!explicitNative && !explicitLauncher) {
-                if (!input::bindingResolutionBaseline(enrolled, baseline, launcher.readBindings(),
-                                                      native.readBindings(), resolution, comparison)) {
-                    synchronizationBlocked = true;
-                    report("Reviewed controls changed or choices were incomplete; review conflicts again.");
-                    return;
-                }
-                explicitResolution = true;
-            }
-        }
-        if (explicitNative || explicitLauncher) {
-            const auto actions = PlayerInput::inputActions();
-            const auto launcherValues = launcher.readBindings();
-            const auto nativeValues = native.readBindings();
-            // Only explicit launcher bindings are eligible when choosing
-            // launcher authority; missing keys mean native defaults.
-            enrolled.clear();
-            for (const auto &action : actions) {
-                const auto key = input::bindingKey(action);
-                if (nativeValues.count(key) && launcherValues.count(key) &&
-                    (explicitNative || _target.bindingConfig->has(_target.target, key)))
-                    enrolled.push_back(action);
-            }
-            const auto selected = input::bindingAuthorityBaseline(
-                enrolled, launcherValues, nativeValues,
-                explicitNative ? input::BindingSyncAuthority::kNative : input::BindingSyncAuthority::kLauncher);
-            for (const auto &[key, tokens] : selected)
-                comparison[key] = tokens;
-        }
-        if (enrolled.empty()) {
-            if (explicitNative || explicitLauncher)
-                report("No eligible native controls were found for the requested operation.");
+        const auto actions = PlayerInput::inputActions();
+        if (!input::synchronizeNativeBindings(*_target.bindingConfig, _target.target, actions, native, entering,
+                                              synchronizationBlocked))
             return;
-        }
-        input::BindingSyncCoordinator coordinator;
-        const auto launcherBefore = launcher.readBindings();
-        const auto nativeBefore = native.readBindings();
-        const auto result = coordinator.synchronize(enrolled, comparison, launcher, native, {},
-                                                    explicitNative || explicitLauncher || explicitResolution);
-        reviews.erase(_target.target);
-        if (result.status == input::BindingSyncStatus::kConflict &&
-            !input::reconcileBindings(enrolled, baseline, launcherBefore, nativeBefore).conflicts.empty())
-            reviews[_target.target] = {baseline, launcherBefore, nativeBefore, {}};
-        if (result.status != input::BindingSyncStatus::kApplied) {
-            std::string message;
-            switch (result.status) {
-            case input::BindingSyncStatus::kBusy:
-                message = "Synchronization is already running.";
-                log::warning("Native binding synchronization is already running");
-                break;
-            case input::BindingSyncStatus::kConflict:
-                message = "Conflicting controls; review bindings before choosing authority.";
-                log::warning("Native binding synchronization conflict: choose authority in the launcher");
-                break;
-            case input::BindingSyncStatus::kRejected:
-                message = "Synchronization rejected; check unsupported or overlapping controls.";
-                log::warning("Native binding synchronization rejected: check unsupported or overlapping controls");
-                break;
-            case input::BindingSyncStatus::kFailed:
-                message = "Synchronization failed; changes were not acknowledged.";
-                log::warning("Native binding synchronization failed: changes were not acknowledged");
-                break;
-            case input::BindingSyncStatus::kRecoveryRequired:
-                synchronizationBlocked = true;
-                message = "Recovery required; inspect both configurations before retrying.";
-                log::warning(
-                    "Native binding synchronization requires recovery: inspect both configurations before retrying");
-                break;
-            case input::BindingSyncStatus::kApplied:
-                break;
-            }
-            for (const auto &key : result.plan.conflicts)
-                log::warning("Native binding conflict: %s", key.c_str());
-            for (const auto &key : result.plan.unavailable)
-                log::warning("Native binding unavailable: %s", key.c_str());
-            for (const auto &key : result.plan.conflicts)
-                message += "\nConflict: " + key;
-            for (const auto &key : result.plan.unavailable)
-                message += "\nUnavailable: " + key;
-            report(message);
-            return;
-        }
-        if (explicitNative || explicitLauncher || explicitResolution || !result.plan.toNative.empty() ||
-            !result.plan.toLauncher.empty() || !result.plan.unavailable.empty()) {
-            std::string message = "Supported controls synchronized.";
-            for (const auto &key : result.plan.unavailable)
-                message += "\nUnavailable: " + key;
-            report(message);
-        }
         ctx.actionSettings = _target.bindingConfig->settingsFor(_target.target);
-        const auto acknowledged = launcher.readBaseline(invalid);
-        useAcknowledgedNativeBindings(ctx.actionSettings, acknowledged, native.readBindings());
+        input::ConfigBindingAdapter launcher(*_target.bindingConfig, _target.target, actions);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(ctx.actionSettings, launcher.readBaseline(invalid), native.readBindings());
     };
     synchronize(true);
     struct SaveConfig { // keeps settings changed while running, however it ends

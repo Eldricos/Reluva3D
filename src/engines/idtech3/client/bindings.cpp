@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/idtech3/client/bindings.h"
+#include "common/native_binding_sync.h"
 
 #include "common/fs.h"
 #include "engines/idtech3/client/player_input.h"
@@ -430,13 +431,7 @@ input::BindingSnapshot nativeSnapshot(const KeyBindings &keys) {
 
 void useAcknowledgedNativeBindings(input::BindingSettings &settings, const input::BindingSnapshot &baseline,
                                    const input::BindingSnapshot &native) {
-    for (const auto &[key, tokens] : baseline) {
-        const auto n = native.find(key);
-        const auto l = settings.find(key);
-        if (n != native.end() && n->second == tokens && l != settings.end() &&
-            l->second == input::encodeBindings(tokens))
-            settings.erase(l);
-    }
+    input::useAcknowledgedNativeBindings(settings, baseline, native);
 }
 
 input::BindingSnapshot NativeKeyBindingAdapter::readBindings() const {
