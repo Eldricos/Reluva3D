@@ -1709,6 +1709,17 @@ come first *(seen, not traced)*:
   by CA-9 Demolition; a G-CA+ bought first (GCS Firedrake, the light
   cruiser traded in) by about 17,000 against the I-CC; sent at the
   Invasion Ship with `-attack`, chased down before it got there. Lost.
+  Then with the G-BB battleship (8,294 prestige). The shipyard's list
+  can't be scrolled by its track or the arrow keys, but entered again
+  after a trade-in it began at G-CM, with the G-BB on its sixth row
+  *(seen, not traced)*. The player flies the fleet's first ship: with
+  the G-CA+ ahead of the battleship, the G-CA+ was destroyed by 19,000
+  and the battle ended. With the G-CA+ and frigate traded in, the G-BB
+  led, and was lost three ways, fighting (2:19), with
+  `-bombard "Invasion Ship" 6` (2:43; it closed to range 3, and an
+  invasion ship reached the planet) and with `-attack` (2:55). Each time
+  "Your forces have been destroyed", the battleship taking only 857 to
+  1,221 damage while the enemy lost 58,066 to 76,947 BPV. Not won.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
