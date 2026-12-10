@@ -254,6 +254,30 @@ void testRegisteredMount(const std::filesystem::path &tmp) {
     CHECK(stack.source("disabled-only").empty());
 }
 
+// Enhancements and native mods need an engine adapter; the generic mount refuses
+// them rather than treating them as ordinary overlays.
+void testAdapterOnlyKinds(const std::filesystem::path &tmp) {
+    const auto base = tmp / "base";
+    const auto extra = tmp / "extra";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(extra);
+    std::ofstream(base / "asset") << "base";
+    std::ofstream(extra / "asset") << "extra";
+    for (const auto kind : {ContentKind::kEnhancement, ContentKind::kNativeMod}) {
+        ModInfo mod;
+        mod.id = "extra";
+        mod.folder = extra;
+        mod.kind = kind;
+        ContentLaunchPlan plan;
+        CHECK(!resolveContent({{"extra"}, {}, kind == ContentKind::kNativeMod ? "extra" : ""}, {}, {mod}, "1", "test",
+                              "game", plan));
+        ContentStack stack;
+        CHECK(!stack.add({"previous", ContentKind::kBase, openBase(base), {}}));
+        CHECK(mountLooseContent(plan, openBase(base), stack));
+        CHECK(stack.source("asset") == "previous");
+    }
+}
+
 void testExecutableReview(const std::filesystem::path &tmp) {
     const auto base = tmp / "base";
     const auto overlay = tmp / "overlay";
@@ -620,6 +644,12 @@ void testContainers(const std::filesystem::path &tmp) {
     rows.push_back({"../bad", "base", openBase(base), {}});
     CHECK(mountContentContainers(plan, std::move(rows), containers));
     CHECK(containers.list().size() == 2);
+    for (const auto *reserved : {"reluva.mod.ini", "pak/.rms-stage-one.pk3"}) {
+        rows.clear();
+        rows.push_back({reserved, "base", openBase(base), {}});
+        CHECK(mountContentContainers(plan, std::move(rows), containers));
+        CHECK(containers.list().size() == 2);
+    }
     if (memberReader) {
         std::vector<uint8_t> bytes;
         CHECK(!memberReader->read(2, bytes) && bytes == test::toBytes("ov"));
@@ -1793,6 +1823,7 @@ static const reluva::test::Suite kSuite("common.unit.content_mount",
                                             {"engine loose resource budget", testLooseBudget},
                                             {"bounded base and mod readers", testBaseReader},
                                             {"registered mount authorization", testRegisteredMount},
+                                            {"adapter-only content kinds", testAdapterOnlyKinds},
                                             {"registered executable authorization", testExecutableReview},
                                             {"authorized guest code modification", testExecutableModification},
                                             {"container executable authorization", testContainerExecutable},

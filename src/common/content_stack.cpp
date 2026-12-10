@@ -195,7 +195,7 @@ Error ContentStack::add(ContentLayer layer) {
         if (!validContentDeletion(name))
             return Error::fail("Invalid deletion name: " + name);
         const auto key = normalizeArchiveName(name);
-        if (isContentManifestName(key))
+        if (isContentManagementName(key))
             continue;
         if (!deletions.insert(key).second)
             return Error::fail("Duplicate normalized deletion: " + name);
@@ -206,7 +206,7 @@ Error ContentStack::add(ContentLayer layer) {
         if (!validContentName(name))
             return Error::fail("Invalid content name: " + name);
         const auto key = normalizeArchiveName(name);
-        if (isContentManifestName(key))
+        if (isContentManagementName(key))
             continue;
         if (!layer.archive->has(key))
             return Error::fail("Archive lists an inaccessible resource: " + name);
@@ -365,7 +365,7 @@ Error ContentStack::history(std::string_view name, bool compareBytes, std::vecto
         return Error::fail("Invalid virtual resource name");
     const auto key = normalizeArchiveName(name);
     std::vector<ContentHistoryEntry> next;
-    if (isContentManifestName(key)) {
+    if (isContentManagementName(key)) {
         out = std::move(next);
         return Error::success();
     }

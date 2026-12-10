@@ -516,6 +516,30 @@ void testMetadata() {
     CHECK(std::string(bytes.begin(), bytes.end()) == "resource");
 }
 
+void testManagementNames() {
+    ContentStack stack;
+    CHECK(!stack.add(layer("base", {{"asset", "base"}, {".rms-stage-a", "stage"}})));
+    CHECK(!stack.add(layer("mod",
+                           {{"maps/.RMS-STAGE-b/file", "hidden"}, {"maps/one", "mod"}, {".rms-stagex", "ordinary"}},
+                           {".rms-stage-c", ".rms-stage-d/"})));
+    CHECK((stack.list() == std::vector<std::string>{".rms-stagex", "asset", "maps/one"}));
+    CHECK(stack.source(".rms-stage-a").empty() && stack.source("maps/.rms-stage-b/file").empty());
+    CHECK(stack.conflicts().empty());
+    ContentEntry entry;
+    CHECK(stack.attributes(".rms-stage-a", entry));
+    CHECK(stack.attributes("maps/.rms-stage-b", entry));
+    std::vector<ContentEntry> children;
+    CHECK(!stack.listDirectory("maps", children) && children.size() == 1);
+    std::vector<ContentHistoryEntry> history;
+    CHECK(!stack.history(".rms-stage-a", true, history) && history.empty());
+    std::vector<uint8_t> bytes{'x'};
+    CHECK(stack.read("maps/.rms-stage-b/file", bytes));
+    CHECK(bytes == std::vector<uint8_t>{'x'});
+    std::string identity;
+    CHECK(stack.memberIntegrity("base", ".rms-stage-a", "test", {4, 16}, identity));
+    CHECK(identity.empty());
+}
+
 void testDirectoryWhiteouts() {
     ContentStack stack;
     CHECK(!stack.add(layer("base", {{"maps/one", "a"}, {"maps/sub/two", "b"}, {"maps2/one", "c"}})));
@@ -663,6 +687,7 @@ static const reluva::test::Suite
                {"ordered layers and deletions", [](const std::filesystem::path &) { testLayers(); }},
                {"stable indexed namespace", [](const std::filesystem::path &) { testSnapshot(); }},
                {"reserved root metadata", [](const std::filesystem::path &) { testMetadata(); }},
+               {"reserved management names", [](const std::filesystem::path &) { testManagementNames(); }},
                {"directory whiteouts", [](const std::filesystem::path &) { testDirectoryWhiteouts(); }},
                {"virtual directory attributes", [](const std::filesystem::path &) { testVirtualDirectory(); }},
                {"resource contribution history", [](const std::filesystem::path &) { testHistory(); }},

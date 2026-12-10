@@ -158,7 +158,7 @@ Error mountContentContainers(const ContentLaunchPlan &plan, std::vector<Containe
     for (const auto &mod : plan.mountedMods())
         origins.emplace("mod:" + mod.id, std::make_pair(origins.size(), mod.kind));
     for (auto &entry : contributions) {
-        if (!validContentName(entry.container) || isContentManifestName(normalizeArchiveName(entry.container)))
+        if (!validContentName(entry.container) || isContentManagementName(normalizeArchiveName(entry.container)))
             return Error::fail("Invalid logical container: " + entry.container);
         if (!origins.count(entry.origin))
             return Error::fail("Unauthorized container origin: " + entry.origin);
