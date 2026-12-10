@@ -151,7 +151,9 @@ Error GameHost::startLevel(const std::string &mapName, std::shared_ptr<const Bsp
     _cvars.create("sv_maxclients", "8", CvarStore::kServerInfo | CvarStore::kLatch | CvarStore::kArchive);
     _cvars.create("g_gametype", "0", CvarStore::kServerInfo | CvarStore::kLatch);
     _cvars.create("dedicated", "0", CvarStore::kLatch);
-    _cvars.create("sv_cheats", "0", CvarStore::kServerInfo | CvarStore::kReadOnly);
+    // In the system info, where the client game looks for it to say cheats
+    // are on (jk2mp.exe 0x44dec0, stvoyHM.exe 0x41dba0).
+    _cvars.create("sv_cheats", "0", CvarStore::kSystemInfo | CvarStore::kReadOnly);
     // What the original's server adds for clients over the network
     // (docs/engines/idtech3/games/stvef/systems/network.md): its protocol and name in the server info,
     // and in the system info the level's id (changing with every level,
@@ -292,7 +294,7 @@ Error GameHost::restartLevel() {
 
 bool GameHost::applyMapCommand(CvarStore &cvars, std::string_view verb) {
     cvars.create("g_gametype", "0", CvarStore::kServerInfo | CvarStore::kLatch);
-    cvars.create("sv_cheats", "0", CvarStore::kServerInfo | CvarStore::kReadOnly);
+    cvars.create("sv_cheats", "0", CvarStore::kSystemInfo | CvarStore::kReadOnly);
     cvars.set("sv_cheats", verb.ends_with("devmap") ? "1" : "0", true);
     if (verb.substr(0, 2) == "sp") {
         cvars.set("g_gametype", "2", true);

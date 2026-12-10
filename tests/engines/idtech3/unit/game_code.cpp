@@ -205,6 +205,9 @@ static void testMapCommands() {
     using eliteforce::GameHost;
     CvarStore cvars;
     CHECK(GameHost::applyMapCommand(cvars, "devmap") && cvars.integer("sv_cheats") == 1);
+    // In the system info, where the client game reads it for its loading
+    // screen's "CHEATS ARE ENABLED".
+    CHECK(cvars.find("sv_cheats") && (cvars.find("sv_cheats")->flags & CvarStore::kSystemInfo));
     CHECK(!GameHost::applyMapCommand(cvars, "map") && cvars.integer("sv_cheats") == 0);
     GameHost::applyMapCommand(cvars, "spdevmap");
     CHECK(cvars.integer("sv_cheats") == 1 && cvars.integer("g_gametype") == 2);

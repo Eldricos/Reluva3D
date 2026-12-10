@@ -212,6 +212,7 @@ void PlayPage::deactivate() {
     _server.reset();
     _cgame.reset();
     _game.reset();
+    setServerRunning(false);
     stopSounds();
     _scene.reset();
     _models.reset();
@@ -229,6 +230,7 @@ void PlayPage::reset() {
     _server.reset();
     _cgame.reset();
     _game.reset();
+    setServerRunning(false);
     stopSounds();
     if (_scene)
         _scene->reset();
@@ -325,6 +327,7 @@ void PlayPage::start(int index) {
     // intro, which holds new players in place, is off until there's a
     // way to watch it.
     _cvars.set("g_holoIntro", "0");
+    setServerRunning(true);
     _game = std::make_unique<eliteforce::GameHost>(_ctx.files, _cvars, _ctx.game.code, _ctx.game.jediRelease);
     _game->print = [this](const std::string &text) { addPrint(text, false); };
     _console.dropPartial(0);
@@ -623,6 +626,15 @@ void PlayPage::connect(const std::string &address) {
     _lastMs = 0;
 }
 
+void PlayPage::setServerRunning(bool running) {
+    // Whether this machine runs the match's server, set as the original's
+    // server starts and stops (jk2mp.exe 0x44d596, 0x44d8d6): the client
+    // game's loading screen leaves out the server's name for its own, the
+    // in-game menu offers the server's items (adding bots, restarting).
+    _cvars.create("sv_running", "0", CvarStore::kReadOnly);
+    _cvars.set("sv_running", running ? "1" : "0", true);
+}
+
 void PlayPage::playDemo(const std::string &name) {
     reset();
     std::string path = normalizeArchiveName("demos/" + name);
@@ -837,6 +849,7 @@ void PlayPage::stop(const std::string &why) {
     _server.reset();
     _cgame.reset();
     _game.reset();
+    setServerRunning(false);
     stopSounds();
 }
 
@@ -1104,10 +1117,6 @@ void PlayPage::openMenu(int32_t menu) {
     closeTyping();
     // The menus see a connected player and the match's configstrings
     // (its game type decides what they offer).
-    // Whether this machine runs the match's server: the in-game menu
-    // offers the server's items (adding bots, restarting) by it.
-    _cvars.create("sv_running", "0", CvarStore::kReadOnly);
-    _cvars.set("sv_running", _game && !_client ? "1" : "0", true);
     _menus.remapped = [this](const MenuHost::ShaderRemap &r) {
         if (_shaders)
             _shaders->remap(r.from, r.to, r.timeOffset);
