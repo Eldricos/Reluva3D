@@ -159,6 +159,6 @@ do not claim cross-file crash atomicity.
 - 2a first batch: the 19 other aliases are launcher actions with the
   game's keys as defaults; a default or overridden key runs the alias
   through LevelPlay::pressCommand (pressKey's snapshot and button
-  ownership). `bindings` covers them; its record needs re-recording.
+  ownership). `bindings` covers them: 30 of 30 recorded (en).
   Still open: digit and F-key weapon/tool commands (need their DefUser
   values), mouse/joystick/keypad tokens, an in-play test of each alias.
