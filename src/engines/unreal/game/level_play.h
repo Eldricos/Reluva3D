@@ -563,9 +563,11 @@ public:
     /** The name of the state the player's pawn is in ("none" if none). */
     std::string playerState();
 
+    /** A key's binding in [Engine.Input] by its name ("W", "Ctrl"); empty if it has none. */
+    std::string inputSetting(const std::string &key) const;
+
 private:
     ObjectRef refOf(const Value *v) const;
-    std::string inputSetting(const std::string &key) const;
     void refreshInputAliases();
     NativeButtonOwners _buttonOwners;
     std::map<std::string, std::vector<std::string>> _pressedCommands;

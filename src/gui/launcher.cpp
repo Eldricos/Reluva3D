@@ -3548,6 +3548,12 @@ void Launcher::drawInputBindings() {
                 }
             }
         }
+        if (_config.get(_bindingsTarget, "engine") == "unreal" && gameId == "ds9fallen" &&
+            _config.get(_bindingsTarget, "native_binding_sync") != "1") {
+            ImGui::SeparatorText("The game's own controls");
+            ImGui::TextWrapped("Actions set here can't be changed on the game's Controls page, which lists them while "
+                               "it's open. The rest keep the keys the game's own settings give them.");
+        }
         if (ImGui::Button("Reset all defaults")) {
             _pendingBindings.clear();
             cancelCapture();

@@ -1780,8 +1780,10 @@ void LevelView::update(uint64_t nowMs) {
     if (_play && !_freeCam)
         drawGameHud();
     drawOverlay(nowMs);
-    if (_play)
+    if (_play) {
         drawPlayHud();
+        drawBindingNotice();
+    }
     const auto endFrom = std::chrono::steady_clock::now();
     _renderer->endFrame(&_overlay);
     _frameTimes.endFrame =
@@ -3310,6 +3312,43 @@ void LevelView::startPlay(const std::string &portal, const std::filesystem::path
     _heldKeys[kFast].clear();
     _held[kFast] = false;
     _play = std::move(play);
+    // The game's controls page can't bind keys to, or away from, an action
+    // the launcher has moved: play wouldn't follow them.
+    _play->vm().lockInputBindings([this](const std::string &key, const std::string &binding) {
+        return !lockedAction(binding).empty() || !lockedAction(_play->inputSetting(key)).empty();
+    });
+}
+
+std::string LevelView::lockedAction(const std::string &binding) {
+    if (!_play || binding.empty())
+        return {};
+    auto action = _play->bindingAction(binding);
+    if (action.empty())
+        action = bindingCommandAction(binding);
+    return !action.empty() && _gameInput.overrides(action) ? action : std::string();
+}
+
+void LevelView::drawBindingNotice() {
+    if (!_play->windowsOpen())
+        return;
+    std::string line;
+    for (const auto &action : inputActions())
+        if (_gameInput.overrides(action.id))
+            line += (line.empty() ? "Set in Reluva, not here: " : ", ") + action.label;
+    if (line.empty())
+        return;
+    const size_t columns = size_t(kFrameW - 8) / size_t(font::kAdvance);
+    if (line.size() > columns)
+        line = line.substr(0, columns - 3) + "...";
+    const int y = kFrameH - 2 * font::kLineHeight - 10;
+    const int width = std::min(kFrameW, int(font::length(line)) * font::kAdvance + 8);
+    _overlayBottom = std::min(_overlayBottom, std::max(0, y - 2));
+    for (int yy = y - 2; yy < y + font::kLineHeight + 2; ++yy) {
+        uint8_t *p = _overlay.row(yy);
+        for (int x = 0; x < width; ++x)
+            p[x * 4 + 3] = std::max<uint8_t>(p[x * 4 + 3], 150);
+    }
+    font::drawText(_overlay, 4, y, line, Color{255, 240, 160});
 }
 
 void LevelView::stopPlay() {

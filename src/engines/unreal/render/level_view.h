@@ -559,6 +559,11 @@ private:
     void updatePlay(float dt);
     void drawLiveActors(const gfx::Vec3 &forward, const gfx::Vec3 &right);
     void drawPlayHud();
+    // While the game's options are open: the actions the launcher has moved,
+    // which its controls page can't change.
+    void drawBindingNotice();
+    // The launcher-moved action a binding is, else empty.
+    std::string lockedAction(const std::string &binding);
     void drawSubtitles(int bottom);
     void drawGameHud();
     void drawLiveActor(VmObject *actor, std::vector<SpriteDraw> &sprites, const ScriptLevel::HudActor *hud = nullptr);

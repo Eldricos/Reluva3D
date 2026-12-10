@@ -729,6 +729,17 @@ public:
     bool inputTransactionPending() const { return _inputTransaction.has_value(); }
     /** Verify persisted bytes and effective values before acknowledging a transaction. */
     bool verifyInputTransaction();
+    /**
+     * Which bindings the game's controls page may not change: given a key
+     * and the binding it would get, true to refuse ("SET Input"). None by default.
+     */
+    void lockInputBindings(std::function<bool(const std::string &key, const std::string &binding)> locked) {
+        _inputLocked = std::move(locked);
+    }
+    /** Whether lockInputBindings refuses binding `key` to `binding`. */
+    bool inputBindingLocked(const std::string &key, const std::string &binding) const {
+        return _inputLocked && _inputLocked(key, binding);
+    }
     /** One setting written to the config file `configName` names ("User", "System"). */
     bool saveSetting(const std::string &configName, const std::string &section, const std::string &key,
                      const std::string &value);
@@ -864,6 +875,7 @@ private:
         bool hadLive = false;
     };
     std::optional<InputTransaction> _inputTransaction;
+    std::function<bool(const std::string &, const std::string &)> _inputLocked;
     std::map<std::string, IniObservation> _iniObservations;
     /** Replace exact bytes only while the expected file observation still matches. */
     bool replaceIniBytes(const std::filesystem::path &file, const IniObservation &expected, const std::string &bytes);

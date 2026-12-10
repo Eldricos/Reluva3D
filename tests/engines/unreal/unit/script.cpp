@@ -443,6 +443,11 @@ void testDefaultInputSettings(const std::filesystem::path &tmp) {
     CHECK(defaults.size() == 5);
     CHECK(defaults.at("w") == "Axis aBaseY Speed=+300");
     CHECK(defaults.at("e").empty());
+    // The controls page's writes, refused only where the launcher says.
+    CHECK(!vm.inputBindingLocked("w", "Fire"));
+    vm.lockInputBindings([](const std::string &, const std::string &binding) { return binding == "Fire"; });
+    CHECK(vm.inputBindingLocked("w", "Fire"));
+    CHECK(!vm.inputBindingLocked("w", "Jump"));
     CHECK(movementInputAction(defaults.at("w"), {}) == "forward");
     std::map<std::string, std::string> aliases;
     CHECK(parseInputAliases(defaults, aliases));

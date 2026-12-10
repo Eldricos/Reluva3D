@@ -103,8 +103,10 @@ do not claim cross-file crash atomicity.
    Ctrl in play. Still for 2.5: the sync writer's keys (the letters
    allowlist without E/F/Q/V/C, and the observed specials), and whether a
    launcher list with one Ctrl only can be written.
-4. With sync off, native menu changes to the eleven actions are ignored in
-   play: show the Limited notice and grey out those entries in the menu.
+4. Done (see Batches): with sync off, the game's Controls page can't
+   change an action the launcher has moved; a line lists them while the
+   options are open, and the launcher's editor says so. The script-drawn
+   page itself can't grey entries out.
 5. Enable the opt-in capability; run the acceptance checklist.
 
 ### Phase 3: titles without a decision (E, then D)
@@ -172,3 +174,5 @@ do not claim cross-file crash atomicity.
   rest run as the game's own. The letter and special-key test switches
   (enableNative*ForTesting) are gone; defaults only for keys the game
   can't name.
+- 2.4: console `SET Input` refuses bindings to or from launcher-moved
+  actions; notice line in play's options and in the launcher editor.

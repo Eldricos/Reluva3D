@@ -98,6 +98,9 @@ std::string command(NativeCall &c, const std::string &text) {
     // (The bindings are User.ini's, as DefUser.ini ships them.)
     if (verb == "set" && w.size() >= 3 && fs::toLower(w[1]) == "input") {
         const std::string binding = w.size() > 3 ? w[3] : std::string();
+        // The page reads the binding back, so a refused one stays as it was.
+        if (c.vm.inputBindingLocked(w[2], binding))
+            return {};
         if (!c.vm.saveSetting("User", "Engine.Input", w[2], binding))
             return "Unable to save input binding";
         return {};
