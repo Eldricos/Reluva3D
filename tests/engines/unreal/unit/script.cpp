@@ -318,6 +318,13 @@ void testHeldKeys() {
     CHECK(LevelView::actionCommand("view_team") == "ViewTeam");
     CHECK(LevelView::actionCommand("weapon_rifle") == "Rifle");
     CHECK(LevelView::actionCommand("select_next_weapon") == "SelectNextWeapon");
+    // A key's own binding finds the action the launcher can move it to.
+    CHECK(LevelView::bindingCommandAction("Rifle") == "weapon_rifle");
+    CHECK(LevelView::bindingCommandAction(" strafe ") == "strafe");
+    CHECK(LevelView::bindingCommandAction("SShot") == "screenshot");
+    CHECK(LevelView::bindingCommandAction("DeleteFile | LookUp").empty());
+    CHECK(LevelView::bindingCommandAction("MoveForward").empty());
+    CHECK(LevelView::bindingCommandAction("").empty());
     size_t listed = 0;
     std::set<std::string> ids;
     std::set<std::string> tokens;

@@ -78,7 +78,7 @@ private:
     std::map<int, Owner> _owners;
 };
 
-/** Capture movement ownership at physical key-down, including unmapped keys. */
+/** The movement, jump, duck and fire actions keys hold by the game's own bindings, from key-down to key-up. */
 class NativeMovementOwners {
 public:
     /** Return the original action on repeated presses until release. */
@@ -241,12 +241,10 @@ public:
     static std::string defaultGameplayAction(uint32_t key);
     /** The game's alias or exec command a command action runs; empty for movement. */
     static std::string actionCommand(const std::string &action);
+    /** The command action a key's binding names ("Rifle"), case and outer spaces aside; else empty. */
+    static std::string bindingCommandAction(std::string binding);
     /** Set per-target overrides before starting the game. */
     void configureInput(const std::map<std::string, std::string> &settings);
-    /** Enable candidate native movement routing for controlled validation only. */
-    void enableNativeMovementForTesting(bool enabled);
-    /** Enable observation-gated special-key routing independently of letter routing. */
-    void enableNativeSpecialForTesting(bool enabled);
     const char *name() const override { return "Maps"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
@@ -581,10 +579,10 @@ private:
     bool _inputConfigured = false;
     NativeMovementOwners _nativeMovement;
     ConsoleKeyOwners _consoleKeys;
-    bool _nativeMovementEnabled = false;
-    bool _nativeSpecialEnabled = false;
     std::set<std::string> _commandsHeld; // overridden command actions now down
     void captureCommands();
+    // Plays a key's binding in the game; false for an unbound key.
+    bool playGameBinding(uint32_t key, const std::string &binding);
     bool _inputFocused = true;
     bool _inputActive = false;
     bool fallbackGameplayAllowed() const;

@@ -97,11 +97,12 @@ do not claim cross-file crash atomicity.
    own alias, with the existing press/release and button ownership; ids
    are stable and named after the alias. Mouse, joystick and keypad
    bindings need key tokens first.
-3. Gameplay keys follow the game's bindings: route every key whose native
-   expression is recognized through one shared check, retiring the
-   per-group allowlists. Escape stays native-only.
-   Decide whether the single native Ctrl key syncs as either Ctrl or stays
-   a documented limitation.
+3. Done for play (see Batches): gameplay keys follow the game's bindings
+   through one check (LevelView::playGameBinding), with no per-key
+   allowlists. Escape stays native-only. Both Ctrls are the game's one
+   Ctrl in play. Still for 2.5: the sync writer's keys (the letters
+   allowlist without E/F/Q/V/C, and the observed specials), and whether a
+   launcher list with one Ctrl only can be written.
 4. With sync off, native menu changes to the eleven actions are ignored in
    play: show the Limited notice and grey out those entries in the menu.
 5. Enable the opt-in capability; run the acceptance checklist.
@@ -165,3 +166,9 @@ do not claim cross-file crash atomicity.
   actions too. `bindings`: 56 of 56 recorded (en).
   Still open: mouse/joystick/keypad tokens, an in-play test of each
   action.
+- 2.3: play reads each key's binding from the game at the press, named
+  by the game's Console (punctuation keys added to the names it gets);
+  movement, jump, duck and fire hold through NativeMovementOwners, the
+  rest run as the game's own. The letter and special-key test switches
+  (enableNative*ForTesting) are gone; defaults only for keys the game
+  can't name.

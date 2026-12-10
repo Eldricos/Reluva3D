@@ -818,16 +818,18 @@ void LevelPlay::refreshInputAliases() {
     }
 }
 
-std::string LevelPlay::nativeMovementAction(const std::string &key) {
-    refreshInputAliases();
-    const auto binding = inputSetting(key);
-    const auto movement = movementInputAction(binding, _aliases);
-    return movement.empty() ? buttonInputAction(binding, _aliases) : movement;
+std::optional<std::string> LevelPlay::keyBinding(int inputKey) {
+    const VmObject *console = _level->console();
+    const auto name = consoleInputKeyName(*_vm, console ? console->cls : nullptr, inputKey);
+    if (name.empty() || fs::toLower(name) == "none")
+        return std::nullopt;
+    return inputSetting(name);
 }
 
-std::optional<std::string> LevelPlay::nativeSpecialActionForTesting(uint32_t key) {
-    auto *console = _level->console();
-    return observedSpecialAction(*_vm, console ? console->cls : nullptr, key);
+std::string LevelPlay::bindingAction(const std::string &binding) {
+    refreshInputAliases();
+    const auto movement = movementInputAction(binding, _aliases);
+    return movement.empty() ? buttonInputAction(binding, _aliases) : movement;
 }
 
 bool LevelPlay::pressKey(const std::string &key, bool down) {

@@ -59,11 +59,18 @@ game.
 ### The player's input
 
 `ScriptLevel::controls` (forward, strafe, turn, look up, each −1 to 1)
-is what the keys would say. The keys are the launcher's default bindings
-(`LevelView::inputActions`): during play an action without a launcher
-override is held by its default keys, and Jump and Fire's defaults also
-call their exec functions on the press. The free camera flies with its
-own keys. Whether those defaults are DefUser.ini's own is checked by the
+is what the keys would say. During play a key does what the game's own
+[Engine.Input] binds it to, read at the press: the key is named as the
+game's Console names it (its `KeyEvent`'s EInputKey enum, `IK_` taken
+off), a movement, jump, duck or fire binding (read through the aliases)
+holds that action until the key comes up, with Jump and Fire's exec
+functions called on the press, and any other binding runs as the engine
+would run it (`Button`s held, exec functions called; `Axis` commands
+other than the movement ones do nothing). A key whose action the
+launcher has moved does nothing; an unbound key is left to the developer
+viewer's keys. Escape always opens the game's menu. The launcher's
+default bindings (`LevelView::inputActions`) stand in only for a key
+the game doesn't name. The free camera flies with its own keys. Whether those defaults are DefUser.ini's own is checked by the
 `bindings` gamedata step ([TESTING.md](../TESTING.md)). The English
 Windows release's DefUser.ini binds keys to aliases, not to commands:
 W `MoveForward`, S `MoveBackward`, A `StrafeLeft`, D `StrafeRight`,

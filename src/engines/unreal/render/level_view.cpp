@@ -1129,6 +1129,26 @@ int inputKey(uint32_t k) {
         return 0x2d;
     case key::kDelete:
         return 0x2e;
+    case ';':
+        return 0xba;
+    case '=':
+        return 0xbb;
+    case ',':
+        return 0xbc;
+    case '-':
+        return 0xbd;
+    case '.':
+        return 0xbe;
+    case '/':
+        return 0xbf;
+    case '[':
+        return 0xdb;
+    case '\\':
+        return 0xdc;
+    case ']':
+        return 0xdd;
+    case '\'':
+        return 0xde;
     default:
         return 0;
     }
@@ -1246,6 +1266,32 @@ void LevelView::captureCommands() {
     }
 }
 
+bool LevelView::playGameBinding(uint32_t key, const std::string &binding) {
+    if (binding.empty())
+        return false;
+    const auto overrides = [&](const std::string &action) { return _gameInput.overrides(action); };
+    if (const auto action = _play->bindingAction(binding); heldSlot(action) >= 0) {
+        _nativeMovement.routePress(
+            key, false, [&](uint32_t) { return std::optional(action); }, overrides,
+            [&](const std::string &held) { _play->press(held == "jump" ? "Jump" : "Fire"); });
+        return true;
+    }
+    // Anything else runs as the game would run it: aliases, exec commands
+    // and compounds no action matches (Delete's "DeleteFile | LookUp").
+    if (const auto action = bindingCommandAction(binding); action.empty() || !overrides(action))
+        _play->pressCommand(commandOwner(key), binding, true);
+    return true;
+}
+
+std::string LevelView::bindingCommandAction(std::string binding) {
+    binding.erase(0, binding.find_first_not_of(' '));
+    binding.erase(binding.find_last_not_of(' ') + 1);
+    for (const auto &command : commandActions())
+        if (fs::toLower(binding) == fs::toLower(command.command))
+            return command.id;
+    return {};
+}
+
 std::string LevelView::actionCommand(const std::string &action) {
     for (const auto &command : commandActions())
         if (action == command.id)
@@ -1265,16 +1311,6 @@ void LevelView::configureInput(const std::map<std::string, std::string> &setting
     releaseGameplayInput();
     _gameInput.configure(inputActions(), settings);
     _inputConfigured = true;
-}
-
-void LevelView::enableNativeMovementForTesting(bool enabled) {
-    releaseGameplayInput();
-    _nativeMovementEnabled = enabled;
-}
-
-void LevelView::enableNativeSpecialForTesting(bool enabled) {
-    releaseGameplayInput();
-    _nativeSpecialEnabled = enabled;
 }
 
 bool LevelView::fallbackGameplayAllowed() const {
@@ -1337,8 +1373,7 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
     }
     _gameInput.rearm();
     auto amount = [&](const char *id, bool native) {
-        return _gameInput.amount(
-            id, native || ((_nativeMovementEnabled || _nativeSpecialEnabled) && _nativeMovement.held(id)));
+        return _gameInput.amount(id, native || _nativeMovement.held(id));
     };
     c.forward = amount("forward", _held[kForward]) - amount("back", _held[kBack]);
     c.strafe = amount("right", _held[kRight]) - amount("left", _held[kLeft]);
@@ -1346,12 +1381,9 @@ void LevelView::applyGameplayInput(ScriptLevel::Controls &c) {
     c.lookUp = amount("look_up", _held[kLookUp]) - amount("look_down", _held[kLookDown]);
     _gameInput.capture([&](const std::string &id) { _play->press(id == "jump" ? "Jump" : "Fire"); });
     captureCommands();
-    c.jump = _gameInput.digital(
-        "jump", _held[kUp] || ((_nativeMovementEnabled || _nativeSpecialEnabled) && _nativeMovement.digital("jump")));
-    c.duck = _gameInput.digital(
-        "duck", _held[kDown] || ((_nativeMovementEnabled || _nativeSpecialEnabled) && _nativeMovement.digital("duck")));
-    c.fire = _gameInput.digital(
-        "fire", _held[kFire] || ((_nativeMovementEnabled || _nativeSpecialEnabled) && _nativeMovement.digital("fire")));
+    c.jump = _gameInput.digital("jump", _held[kUp] || _nativeMovement.digital("jump"));
+    c.duck = _gameInput.digital("duck", _held[kDown] || _nativeMovement.digital("duck"));
+    c.fire = _gameInput.digital("fire", _held[kFire] || _nativeMovement.digital("fire"));
     _gameInput.beginFrame();
 }
 
@@ -1382,9 +1414,7 @@ void LevelView::handleEvent(const Event &ev) {
     }
     if (_play && ev.type == EventType::kKeyUp) {
         _play->pressCommand(commandOwner(ev.key), {}, false);
-        if (ev.key >= key::kF1 && ev.key < key::kF1 + 12)
-            _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1), false);
-        else if (ev.key == key::kEscape)
+        if (ev.key == key::kEscape)
             _play->pressKey("Escape", false);
     }
     // Observe physical input even outside gameplay, but never dispatch
@@ -1428,22 +1458,6 @@ void LevelView::handleEvent(const Event &ev) {
         // physical key for explicit mappings, but keep menu and viewer keys.
         if ((ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp) && ev.key != key::kEscape &&
             _gameInput.reservesKey(ev.key))
-            return;
-    }
-    // Candidate routing is deliberately opt-in for validation. Keep reserved
-    // script, viewer and non-movement controls on their existing paths.
-    if (gameplayInputActive() && ev.type == EventType::kKeyDown) {
-        const auto classify = [&](uint32_t k) -> std::optional<std::string> {
-            if (_nativeMovementEnabled && nativeMovementKey(k))
-                return _play->nativeMovementAction(candidateKeyName(k));
-            if (_nativeSpecialEnabled &&
-                (k == key::kSpace || k == key::kLeft || k == key::kRight || k == key::kUp || k == key::kDown))
-                return _play->nativeSpecialActionForTesting(k);
-            return std::nullopt;
-        };
-        if (_nativeMovement.routePress(
-                ev.key, ev.repeat, classify, [&](const std::string &action) { return _gameInput.overrides(action); },
-                [&](const std::string &action) { _play->press(action == "jump" ? "Jump" : "Fire"); }))
             return;
     }
     auto hold = [&](uint32_t k, bool down) {
@@ -1495,7 +1509,18 @@ void LevelView::handleEvent(const Event &ev) {
             releaseGameplayInput(true);
             return;
         }
-        const auto action = defaultGameplayAction(ev.key);
+        // Playing, a key does what the game binds it to, unless the launcher
+        // has moved that action; its defaults stand in for a key the game
+        // can't name. Unbound ones are left to the viewer's keys.
+        bool gameNamed = false;
+        if (_play && !_freeCam && ev.key != key::kEscape && !(ev.key == key::kReturn && viewerKeys()) &&
+            fallbackGameplayAllowed())
+            if (const auto binding = _play->keyBinding(inputKey(ev.key))) {
+                if (playGameBinding(ev.key, *binding) || !viewerKeys())
+                    return;
+                gameNamed = true;
+            }
+        const auto action = gameNamed ? std::string() : defaultGameplayAction(ev.key);
         const auto command = actionCommand(action);
         if (_play && !_freeCam) { // the keys bound to exec functions
             if (action == "jump" || action == "fire") {
@@ -1509,9 +1534,7 @@ void LevelView::handleEvent(const Event &ev) {
                 if (fallbackGameplayAllowed() && !_gameInput.overrides(action))
                     _play->pressCommand(commandOwner(ev.key), command, true);
                 return;
-            } else if (ev.key >= key::kF1 && ev.key < key::kF1 + 12) // those no action has (F7)
-                _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1));
-            else if (ev.key == key::kEscape) { // the game's menu (ShowMenu)
+            } else if (ev.key == key::kEscape) { // the game's menu (ShowMenu)
                 _play->pressKey("Escape");
                 if (_inputConfigured)
                     releaseGameplayInput(true);
@@ -1520,7 +1543,7 @@ void LevelView::handleEvent(const Event &ev) {
         }
         if (_play && !_freeCam && !fallbackGameplayAllowed())
             return;
-        if (hold(ev.key, true) || !viewerKeys())
+        if ((!gameNamed && hold(ev.key, true)) || !viewerKeys())
             return;
         if (ev.key == key::kReturn || ev.key == key::kKpEnter) {
             clearHeldKeys();
@@ -3318,15 +3341,16 @@ void LevelView::updatePlay(float dt) {
         _view = _play->view();
         return;
     }
-    c.forward = float(_held[kForward] - _held[kBack]);
-    c.strafe = float(_held[kRight] - _held[kLeft]);
-    c.turn = float(_held[kTurnRight] - _held[kTurnLeft]);
-    c.lookUp = float(_held[kLookUp] - _held[kLookDown]);
+    const auto on = [&](int slot, const char *action) { return _held[slot] || _nativeMovement.held(action); };
+    c.forward = float(on(kForward, "forward") - on(kBack, "back"));
+    c.strafe = float(on(kRight, "right") - on(kLeft, "left"));
+    c.turn = float(on(kTurnRight, "turn_right") - on(kTurnLeft, "turn_left"));
+    c.lookUp = float(on(kLookUp, "look_up") - on(kLookDown, "look_down"));
     c.mouseX += _mouseDx;
     c.mouseY += _mouseDy;
-    c.jump = _held[kUp];
-    c.duck = _held[kDown]; // C, as the game binds it (Duck)
-    c.fire = _held[kFire];
+    c.jump = _held[kUp] || _nativeMovement.digital("jump");
+    c.duck = _held[kDown] || _nativeMovement.digital("duck");
+    c.fire = _held[kFire] || _nativeMovement.digital("fire");
     if (gameplayInputActive()) {
         applyGameplayInput(c);
     } else {

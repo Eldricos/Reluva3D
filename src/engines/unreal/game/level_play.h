@@ -244,10 +244,15 @@ public:
      * so name them apart from keys ("action:strafe").
      */
     bool pressCommand(const std::string &owner, const std::string &binding, bool down);
-    /** Classify the current native key binding without executing it. */
-    std::string nativeMovementAction(const std::string &key);
-    /** Revalidate special-key evidence at press time for experimental routing. */
-    std::optional<std::string> nativeSpecialActionForTesting(uint32_t key);
+    /**
+     * The game's binding of a key, read now from [Engine.Input].
+     * @param inputKey An EInputKey, named by the game's own Console.
+     * @return Empty for a key the game names but leaves unbound; nullopt for
+     *         one it doesn't name (no Console, or not in its enum).
+     */
+    std::optional<std::string> keyBinding(int inputKey);
+    /** The movement, jump, duck or fire action a binding is, read through the game's aliases; else empty. */
+    std::string bindingAction(const std::string &binding);
     /** Release native commands held by the current input context. */
     void releaseNativeKeys();
     /**
