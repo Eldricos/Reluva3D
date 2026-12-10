@@ -1163,13 +1163,14 @@ std::vector<input::Action> movementActions() {
             {"fire", "Fire", "gameplay", {"key:LeftCtrl", "key:RightCtrl"}, false}};
 }
 
-// The Fallen's other aliases, each a launcher action that runs it. Keys as
-// DefUser.ini binds them (English Windows release, playing.md); the keypad,
-// mouse and joystick ones have no key token and stay native.
+// The Fallen's other aliases and exec commands, each a launcher action that
+// runs it. Keys as DefUser.ini binds them (English Windows release,
+// playing.md); the keypad, mouse and joystick ones have no key token and
+// stay native, as do Escape (ShowMenu), Pause and Delete's compound.
 struct CommandAction {
     const char *id;
     const char *label;
-    const char *alias;
+    const char *command;
     std::vector<std::string> keys;
 };
 const std::vector<CommandAction> &commandActions() {
@@ -1192,7 +1193,33 @@ const std::vector<CommandAction> &commandActions() {
         {"free_look", "Free look (hold)", "FreeLook", {}},
         {"look", "Look (hold)", "Look", {}},
         {"look_toggle", "Look (toggle)", "LookToggle", {}},
-        {"view_team", "View team", "ViewTeam", {}}};
+        {"view_team", "View team", "ViewTeam", {}},
+        {"holster_weapon", "Holster weapon", "HolsterWeapon", {"key:0"}},
+        {"weapon_phaser", "Phaser or bat'leth", "PhaserOrBatleth", {"key:1"}},
+        {"weapon_rifle", "Phaser rifle", "Rifle", {"key:2"}},
+        {"weapon_mines", "Mines", "Mines", {"key:3"}},
+        {"weapon_grenade_launcher", "Grenade launcher", "GrenadeLauncher", {"key:4"}},
+        {"weapon_cardassian_disruptor", "Cardassian disruptor", "CardassianDisruptor", {"key:5"}},
+        {"weapon_m4_rifle", "M4 rifle", "M4Rifle", {"key:6"}},
+        {"weapon_shockblade", "Shockblade", "Shockblade", {"key:7"}},
+        {"weapon_plasma_thrower", "Plasma thrower", "PlasmaThrower", {"key:8"}},
+        {"weapon_em_pulse_rifle", "EM pulse rifle", "EMPulseRifle", {"key:9"}},
+        {"previous_weapon", "Previous weapon", "PrevWeapon", {}},
+        {"select_next_weapon", "Select next weapon", "SelectNextWeapon", {}},
+        {"select_previous_weapon", "Select previous weapon", "SelectPrevWeapon", {}},
+        {"use_health_item", "Use health item", "UseHealthItem", {"key:H"}},
+        {"communicator", "Communicator", "Communicator", {"key:F1"}},
+        {"tricorder", "Tricorder", "Tricorder", {"key:F2", "key:T"}},
+        {"flashlight", "Flashlight", "FlashLight", {"key:F3"}},
+        {"breather", "Breather", "Breather", {"key:F4"}},
+        {"quick_load", "Quick load", "QuickLoad", {"key:F5"}},
+        {"quick_save", "Quick save", "QuickSave", {"key:F6"}},
+        {"skip_level", "Skip level", "SkipLevel", {"key:F8"}},
+        {"screenshot", "Screenshot (game's)", "SShot", {"key:F9"}},
+        {"toggle_hidden", "Toggle hidden", "ToggleHidden", {"key:F10"}},
+        {"brightness", "Brightness", "Brightness", {"key:F11"}},
+        {"restart_level", "Restart level", "RestartLevel", {"key:Backspace"}},
+        {"type", "Type a message", "Type", {"key:Tab"}}};
     return kActions;
 }
 } // namespace
@@ -1204,7 +1231,7 @@ std::vector<input::Action> LevelView::inputActions() {
     return actions;
 }
 
-// Launcher overrides of command actions run their alias on each change of
+// Launcher overrides of command actions run their command on each change of
 // the resolved state, under an owner apart from the physical keys.
 void LevelView::captureCommands() {
     for (const auto &command : commandActions()) {
@@ -1213,16 +1240,16 @@ void LevelView::captureCommands() {
         const bool down = _gameInput.amount(command.id, false) != 0;
         const auto owner = std::string("action:") + command.id;
         if (down && _commandsHeld.insert(command.id).second)
-            _play->pressCommand(owner, command.alias, true);
+            _play->pressCommand(owner, command.command, true);
         else if (!down && _commandsHeld.erase(command.id))
             _play->pressCommand(owner, {}, false);
     }
 }
 
-std::string LevelView::commandAlias(const std::string &action) {
+std::string LevelView::actionCommand(const std::string &action) {
     for (const auto &command : commandActions())
         if (action == command.id)
-            return command.alias;
+            return command.command;
     return {};
 }
 
@@ -1357,8 +1384,6 @@ void LevelView::handleEvent(const Event &ev) {
         _play->pressCommand(commandOwner(ev.key), {}, false);
         if (ev.key >= key::kF1 && ev.key < key::kF1 + 12)
             _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1), false);
-        else if (ev.key >= '0' && ev.key <= '9')
-            _play->pressKey(std::string(1, char(ev.key)), false);
         else if (ev.key == key::kEscape)
             _play->pressKey("Escape", false);
     }
@@ -1471,21 +1496,20 @@ void LevelView::handleEvent(const Event &ev) {
             return;
         }
         const auto action = defaultGameplayAction(ev.key);
-        const auto alias = commandAlias(action);
+        const auto command = actionCommand(action);
         if (_play && !_freeCam) { // the keys bound to exec functions
             if (action == "jump" || action == "fire") {
                 if (fallbackGameplayAllowed() && !_gameInput.overrides(action) &&
                     !_heldKeys[heldSlot(action)].contains(ev.key))
                     _play->press(action == "jump" ? "Jump" : "Fire");
-            } else if (!alias.empty() && !(ev.key == key::kReturn && viewerKeys())) {
-                // A command action's default key runs the game's alias, over
-                // the viewer's keys; Enter still ends play with developer keys.
+            } else if (!command.empty() && !(ev.key == key::kReturn && viewerKeys())) {
+                // A command action's default key runs the game's command (the
+                // weapons on the digits, the tools on F1-F4...), over the
+                // viewer's keys; Enter still ends play with developer keys.
                 if (fallbackGameplayAllowed() && !_gameInput.overrides(action))
-                    _play->pressCommand(commandOwner(ev.key), alias, true);
+                    _play->pressCommand(commandOwner(ev.key), command, true);
                 return;
-            } else if (ev.key >= '0' && ev.key <= '9') // the weapons, as the game binds them
-                _play->pressKey(std::string(1, char(ev.key)));
-            else if (ev.key >= key::kF1 && ev.key < key::kF1 + 12) // the communicator, the tricorder...
+            } else if (ev.key >= key::kF1 && ev.key < key::kF1 + 12) // those no action has (F7)
                 _play->pressKey("F" + std::to_string(ev.key - key::kF1 + 1));
             else if (ev.key == key::kEscape) { // the game's menu (ShowMenu)
                 _play->pressKey("Escape");

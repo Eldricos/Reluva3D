@@ -282,8 +282,8 @@ void testHeldKeys() {
                                                    {key::kRCtrl, "fire"}};
     for (const auto &[physical, action] : defaults)
         CHECK(LevelView::defaultGameplayAction(physical) == action);
-    for (const uint32_t other : {uint32_t('f'), uint32_t(key::kPageUp), uint32_t('r'), uint32_t('1'),
-                                 uint32_t(key::kEscape), uint32_t(key::kF1)})
+    for (const uint32_t other : {uint32_t('f'), uint32_t(key::kPageUp), uint32_t('r'), uint32_t(key::kEscape),
+                                 uint32_t(key::kF1 + 6), uint32_t(key::kF1 + 11)})
         CHECK(LevelView::defaultGameplayAction(other).empty());
     // The game's other aliases are actions too, each running its alias.
     const std::map<uint32_t, std::string> commands{{'e', "look_around"},
@@ -298,27 +298,39 @@ void testHeldKeys() {
                                                    {']', "inventory_next"},
                                                    {'[', "inventory_previous"},
                                                    {'=', "increase_phaser_frequency"},
-                                                   {'-', "decrease_phaser_frequency"}};
+                                                   {'-', "decrease_phaser_frequency"},
+                                                   {'0', "holster_weapon"},
+                                                   {'2', "weapon_rifle"},
+                                                   {'9', "weapon_em_pulse_rifle"},
+                                                   {'h', "use_health_item"},
+                                                   {key::kF1, "communicator"},
+                                                   {key::kF1 + 1, "tricorder"},
+                                                   {'t', "tricorder"},
+                                                   {key::kF1 + 10, "brightness"},
+                                                   {key::kBackspace, "restart_level"},
+                                                   {key::kTab, "type"}};
     for (const auto &[physical, action] : commands) {
         CHECK(LevelView::defaultGameplayAction(physical) == action);
-        CHECK(!LevelView::commandAlias(action).empty());
+        CHECK(!LevelView::actionCommand(action).empty());
     }
-    CHECK(LevelView::commandAlias("strafe") == "Strafe");
-    CHECK(LevelView::commandAlias("forward").empty());
-    CHECK(LevelView::commandAlias("view_team") == "ViewTeam");
+    CHECK(LevelView::actionCommand("strafe") == "Strafe");
+    CHECK(LevelView::actionCommand("forward").empty());
+    CHECK(LevelView::actionCommand("view_team") == "ViewTeam");
+    CHECK(LevelView::actionCommand("weapon_rifle") == "Rifle");
+    CHECK(LevelView::actionCommand("select_next_weapon") == "SelectNextWeapon");
     size_t listed = 0;
     std::set<std::string> ids;
     std::set<std::string> tokens;
     for (const auto &action : LevelView::inputActions()) {
         CHECK(ids.insert(action.id).second);
         CHECK(input::validBindingList(action.defaultBindings));
-        if (LevelView::commandAlias(action.id).empty())
+        if (LevelView::actionCommand(action.id).empty())
             listed += action.defaultBindings.size();
         for (const auto &token : action.defaultBindings)
             CHECK(tokens.insert(token).second);
     }
     CHECK(listed == defaults.size());
-    CHECK(ids.size() == 11 + 19);
+    CHECK(ids.size() == 11 + 19 + 26);
 }
 
 void testConsoleKeyOwners() {

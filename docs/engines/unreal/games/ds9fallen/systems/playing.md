@@ -94,7 +94,18 @@ Each alias besides the movement ones is a launcher action of its own
 `next_weapon`, the inventory and phaser-frequency keys, `show_objectives`,
 and the unbound `activate_hint`, `activate_translator`, `free_look`,
 `look`, `look_toggle` and `view_team`), with the keys above as defaults.
-Pressing one runs the game's alias as a key bound to it would (`Button`s
+So is each exec command bound straight to a key (seen December 2026):
+the digits 0-9 holster and pick the weapons (`HolsterWeapon`,
+`PhaserOrBatleth`, `Rifle`, `Mines`, `GrenadeLauncher`,
+`CardassianDisruptor`, `M4Rifle`, `Shockblade`, `PlasmaThrower`,
+`EMPulseRifle`), H `UseHealthItem`, F1 `Communicator`, F2 and T
+`Tricorder`, F3 `FlashLight`, F4 `Breather`, F5 `QuickLoad`, F6
+`QuickSave`, F8 `SkipLevel`, F9 `SShot`, F10 `ToggleHidden`, F11
+`Brightness`, Backspace `RestartLevel` and Tab `Type`; `PrevWeapon`,
+`SelectNextWeapon` and `SelectPrevWeapon` are actions with no key.
+Escape (`ShowMenu`), Pause and Delete (`DeleteFile | LookUp`, a compound
+no action matches) stay native.
+Pressing one runs the game's alias or command as a key bound to it would (`Button`s
 held while down, exec functions on the press). In play these keys take
 precedence over the Maps page's viewer keys, except that with developer
 keys V still lets the camera loose and Enter still ends play.

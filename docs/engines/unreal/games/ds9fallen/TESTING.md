@@ -47,7 +47,7 @@ either the steps are skipped.
 | `scripts` | Every class's compiled UnrealScript written as text (`unreal script -all`), with a checksum of all of it |
 | `levels` | Every map's scripts run for 20 seconds, the player logged in (`unreal run -all`) |
 | `play` | M04_KiraL1 played: the rifle drawn, the game saved and loaded back; a console `set` written and read again on M01_SiskoL1A (`unreal play`) |
-| `bindings` | DefUser.ini's bindings for each gameplay action beside the launcher's defaults (`unreal bindings`), movement and command actions: 30 of 30 |
+| `bindings` | DefUser.ini's bindings for each gameplay action beside the launcher's defaults (`unreal bindings`), movement and command actions: 56 of 56 |
 
 Each command's output, with the game's folder and the timings taken out,
 is checksummed, with a summary line, into a record in

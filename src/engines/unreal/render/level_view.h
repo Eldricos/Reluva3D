@@ -239,8 +239,8 @@ public:
     /** The action whose default bindings include this physical key, or empty: the
      * keys gameplay falls back to while an action has no launcher override. */
     static std::string defaultGameplayAction(uint32_t key);
-    /** The game's alias a command action runs, or empty for the movement actions. */
-    static std::string commandAlias(const std::string &action);
+    /** The game's alias or exec command a command action runs; empty for movement. */
+    static std::string actionCommand(const std::string &action);
     /** Set per-target overrides before starting the game. */
     void configureInput(const std::map<std::string, std::string> &settings);
     /** Enable candidate native movement routing for controlled validation only. */

@@ -1484,14 +1484,18 @@ int cmdUeBindings(int argc, char **argv) {
     // A launcher token's virtual-key code; zero for tokens it doesn't name.
     auto code = [](const std::string &token) {
         static const std::map<std::string, int> kSpecial{
-            {"key:Space", 32},        {"key:LeftArrow", 37}, {"key:UpArrow", 38},   {"key:RightArrow", 39},
-            {"key:DownArrow", 40},    {"key:LeftCtrl", 17},  {"key:RightCtrl", 17}, {"key:PageDown", 34},
-            {"key:Comma", 188},       {"key:Period", 190},   {"key:LeftAlt", 18},   {"key:RightAlt", 18},
-            {"key:End", 35},          {"key:Enter", 13},     {"key:LeftShift", 16}, {"key:RightShift", 16},
-            {"key:Minus", 189},       {"key:Equal", 187},    {"key:Slash", 191},    {"key:LeftBracket", 219},
-            {"key:RightBracket", 221}};
-        if (token.size() == 5 && token.starts_with("key:") && token[4] >= 'A' && token[4] <= 'Z')
+            {"key:Space", 32},         {"key:LeftArrow", 37}, {"key:UpArrow", 38},   {"key:RightArrow", 39},
+            {"key:DownArrow", 40},     {"key:LeftCtrl", 17},  {"key:RightCtrl", 17}, {"key:PageDown", 34},
+            {"key:Comma", 188},        {"key:Period", 190},   {"key:LeftAlt", 18},   {"key:RightAlt", 18},
+            {"key:End", 35},           {"key:Enter", 13},     {"key:LeftShift", 16}, {"key:RightShift", 16},
+            {"key:Minus", 189},        {"key:Equal", 187},    {"key:Slash", 191},    {"key:LeftBracket", 219},
+            {"key:RightBracket", 221}, {"key:Backspace", 8},  {"key:Tab", 9}};
+        if (token.size() == 5 && token.starts_with("key:") &&
+            ((token[4] >= 'A' && token[4] <= 'Z') || (token[4] >= '0' && token[4] <= '9')))
             return int(token[4]);
+        if (token.size() > 5 && token.starts_with("key:F") &&
+            token.find_first_not_of("0123456789", 5) == std::string::npos)
+            return 111 + std::stoi(token.substr(5)); // VK_F1 is 112
         const auto found = kSpecial.find(token);
         return found == kSpecial.end() ? 0 : found->second;
     };
@@ -1510,9 +1514,9 @@ int cmdUeBindings(int argc, char **argv) {
     const auto actions = LevelView::inputActions();
     for (const auto &action : actions) {
         // A command action's keys are those bound to its alias alone.
-        if (const auto alias = reluva::fs::toLower(LevelView::commandAlias(action.id)); !alias.empty())
+        if (const auto command = reluva::fs::toLower(LevelView::actionCommand(action.id)); !command.empty())
             for (const auto &[key, value] : input)
-                if (!key.starts_with("aliases[") && reluva::fs::toLower(value) == alias)
+                if (!key.starts_with("aliases[") && reluva::fs::toLower(value) == command)
                     game[action.id].insert(key);
         std::set<std::string> reluva;
         std::string tokens;
@@ -1527,8 +1531,8 @@ int cmdUeBindings(int argc, char **argv) {
         std::string nativeOnly;
         std::set<std::string> keys;
         for (const auto &key : game[action.id])
-            if (key.starts_with("joy") || key.ends_with("mouse") || key.starts_with("numpad") ||
-                key.starts_with("grey"))
+            if (key.starts_with("joy") || key.starts_with("mouse") || key.ends_with("mouse") ||
+                key.starts_with("numpad") || key.starts_with("grey"))
                 nativeOnly += " " + key;
             else {
                 native += " " + key;
@@ -1551,11 +1555,16 @@ int cmdUeBindings(int argc, char **argv) {
             }
     }
     std::printf("defaults: %d of %zu actions as the game binds them\n", agree, actions.size());
-    // Every other non-empty binding: exec commands (weapons, tools) and
-    // compounds that no action covers yet.
-    for (const auto &[key, value] : input)
-        if (!key.starts_with("aliases[") && !value.empty() && !aliases.count(reluva::fs::toLower(value)))
+    // Every other non-empty binding no action covers: compounds, axes,
+    // the menu key and the like.
+    std::set<std::string> covered;
+    for (const auto &action : actions)
+        covered.insert(reluva::fs::toLower(LevelView::actionCommand(action.id)));
+    for (const auto &[key, value] : input) {
+        const auto lower = reluva::fs::toLower(value);
+        if (!key.starts_with("aliases[") && !value.empty() && !aliases.count(lower) && !covered.count(lower))
             std::printf("binding %s = %s\n", key.c_str(), value.c_str());
+    }
     // Each alias the game defines, and the keys bound to it alone.
     for (const auto &[alias, command] : aliases) {
         std::string keys;
