@@ -370,6 +370,19 @@ fields, and there was no saved game of the program's to check one on.
   a destroyer or two near 550 seconds and build them again by about
   600. Nothing attacks the player's Borg ships, which stay as they
   started, and without orders the mission doesn't end *(confirmed)*.
+- **Assimilation (`borg3`), in both games:** played from the start
+  with no orders, saved each 55 seconds in the program to 1104.5 and
+  each 30 in Reluva to 1299.8. The Romulans build up alike. Their
+  first raid, three cruisers and four destroyers by about 230 seconds,
+  is sent at the player's Borg fleet. In the program it flew in among
+  the fleet and was down to a cruiser and two destroyers by 340, at the
+  cost of a Borg cruiser. In Reluva it stopped out of reach until the
+  computer's attack order with no target was given as a hunt, as
+  [the computer player](computer-player.md) says. It then lost the same
+  ships by 306, with no Borg loss. The second raid, from about 510,
+  cost the program's fleet nothing until a cruiser near 940. Reluva's
+  lost the construction ship, the destroyer and a cruiser between 510
+  and 617. Without orders the mission doesn't end *(confirmed)*.
 
 ## Open questions
 
