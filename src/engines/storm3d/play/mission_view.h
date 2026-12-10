@@ -130,9 +130,9 @@ public:
                                       const SearchSet &files);
     /**
      * The crew after `seconds` more of play at `perSecond`, whole ones to
-     * the counter, the rest kept in `carry`, up to RTS_CFG.h's cfgMaxCrew.
+     * the counter, the rest kept in `carry`, up to `most`, the player's.
      */
-    static int grownCrew(int crew, double &carry, double perSecond, double seconds);
+    static int grownCrew(int crew, double &carry, double perSecond, double seconds, int most = 99999);
     /**
      * What the minimap shows: each unit in its player's colour, a station
      * (one that doesn't move) bigger, and where the camera's view falls on

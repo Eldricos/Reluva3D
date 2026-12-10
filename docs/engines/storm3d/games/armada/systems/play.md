@@ -291,8 +291,9 @@ gives none, 0x44a0c1). The planet is the one whose edge, its middle
 less its radius, is nearest the starbase in the ground plane, if 300
 or nearer (0x44fdc0); the starbase finds it when built or loaded
 (0x45c3dd, 0x45c72a). The whole adds up in the player's counter, as a
-fraction, up to the player's most *(from the code)*; Reluva stops it
-at `cfgMaxCrew`, not keeping the player's own most. In To the Gates
+fraction, up to the player's most, the map's (the Klingons' 10000 in
+Sto'Vo'Kor), each second taking the less of the two (0x45c90b) *(from
+the code)*; with none, Reluva takes `cfgMaxCrew`. In To the Gates
 of Sto'Vo'Kor the Klingon base, 452 from Krios IV's middle, grew the
 counter 4.37 a second (4305 to 4543 in 54.6 seconds): 3.5 × 1.25 ×
 1.0 *(confirmed)*. Reluva's radius for the planet is half its model's

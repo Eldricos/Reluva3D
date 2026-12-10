@@ -326,6 +326,8 @@ void testCrew() {
     carry = 0;
     CHECK(MissionView::grownCrew(3500, carry, 0, 10) == 3500);
     CHECK(MissionView::grownCrew(99990, carry, 7, 10) == 99999);
+    CHECK(MissionView::grownCrew(9990, carry, 7, 10, 10000) == 10000);
+    CHECK(MissionView::grownCrew(10500, carry, 7, 10, 10000) == 10000);
 }
 
 // The minimap's marks and view: a unit in its player's colour, white

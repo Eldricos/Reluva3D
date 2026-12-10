@@ -706,12 +706,12 @@ void MissionView::stopWorking(const std::vector<int> &units) {
         }
 }
 
-int MissionView::grownCrew(int crew, double &carry, double perSecond, double seconds) {
-    constexpr int kMaxCrew = 99999; // RTS_CFG.h's cfgMaxCrew
+int MissionView::grownCrew(int crew, double &carry, double perSecond, double seconds, int most) {
     carry += perSecond * seconds;
     const double whole = std::floor(carry);
     carry -= whole;
-    return int(std::min<double>(kMaxCrew, crew + whole));
+    // The less of the two, even from more than the most (0x45c90b).
+    return int(std::min<double>(most, crew + whole));
 }
 
 double MissionView::starbaseCrewRate(size_t unit) {
@@ -4796,10 +4796,17 @@ void MissionView::draw(uint64_t millis) {
                 rate += starbaseCrewRate(i);
         return rate;
     };
+    // Up to the player's most, the map's (Sto'Vo'Kor's Klingons' 10000),
+    // else RTS_CFG.h's cfgMaxCrew.
+    auto mostCrewOf = [this](int slot) {
+        const std::vector<BznMap::PlayerStart> &players = _scene.map().players;
+        return size_t(slot) < players.size() && players[size_t(slot)].maxCrew >= 1 ? int(players[size_t(slot)].maxCrew)
+                                                                                   : 99999;
+    };
     if (_resources)
-        _resources->crew = grownCrew(_resources->crew, _crewCarry, crewRateOf(_slot), seconds);
+        _resources->crew = grownCrew(_resources->crew, _crewCarry, crewRateOf(_slot), seconds, mostCrewOf(_slot));
     for (Computer &c : _computers)
-        c.bank.crew = grownCrew(c.bank.crew, c.crewCarry, crewRateOf(c.slot), seconds);
+        c.bank.crew = grownCrew(c.bank.crew, c.crewCarry, crewRateOf(c.slot), seconds, mostCrewOf(c.slot));
     runScripts(seconds, clockSeconds);
     runScriptOrders();
     runSpecialOrders();
