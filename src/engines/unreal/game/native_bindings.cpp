@@ -251,7 +251,7 @@ bool FallenBindingAdapter::applyBindings(const input::BindingSnapshot &expected,
     if (writes.empty())
         return true;
     _before = expected;
-    if (_vm.beginInputOverride(entries, writes))
+    if (_vm.beginInputTransaction(entries, writes))
         return true;
     if (_vm.inputTransactionPending() && !_vm.rollbackInputTransaction())
         _recoveryRequired = true;

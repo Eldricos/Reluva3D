@@ -35,13 +35,6 @@ namespace reluva::unreal {
 std::vector<std::string> expandInputCommands(const std::string &binding,
                                              const std::map<std::string, std::string> &aliases);
 
-/** Return an action ID only for an explicitly allowed standalone command.
- * Aliases and compound commands are opaque, even if expansion looks simple.
- * Command and alias lookup keys must be lowercase.
- */
-std::string standaloneInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
-                                  const std::map<std::string, std::string> &commands);
-
 /** Match a complete native expression against an explicitly approved action table.
  * Lookup keys are lowercase, with outer spaces removed from each command.
  * Reject aliases, empty segments and control characters.
@@ -49,13 +42,13 @@ std::string standaloneInputAction(const std::string &binding, const std::map<std
 std::string exactInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
                              const std::map<std::string, std::string> &expressions);
 
-/** Classify candidate movement expressions with documented axis magnitudes.
- * This is not a retail binding inventory or a runtime dispatcher.
+/** Name the movement or look action a binding drives, by its axis and speed.
+ * Empty for any other speed, so a binding the game changed isn't taken for one it knows.
  */
 std::string movementInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases);
 
-/** Classify candidate button/exec expressions with complete documented effects.
- * Candidate magnitudes follow the existing ScriptLevel runtime, not retail INI evidence.
+/** Name the button action (jump, duck, fire, ...) a binding drives.
+ * Its parts must give the whole effect, in any order, and nothing more.
  */
 std::string buttonInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases);
 
@@ -64,120 +57,9 @@ std::string buttonInputAction(const std::string &binding, const std::map<std::st
  */
 std::optional<std::string> nativeInputSetting(Vm &vm, const std::string &key);
 
-/** Candidate inventory only; opaque keys prevent complete action snapshots. */
-struct CandidateInputInventory {
-    std::map<std::string, std::vector<std::string>> actions;
-    std::set<std::string> opaque;
-    std::set<std::string> empty;
-};
-/** Classify effective entries without inferring an unbound action from absence. */
-CandidateInputInventory classifyInputInventory(const std::map<std::string, Vm::InputEntry> &entries,
-                                               const std::map<std::string, std::string> &aliases);
-
 /** Read Aliases[n] definitions from one [Engine.Input] section, by lowercase name.
  * Rejects malformed definitions rather than skipping them. */
 bool parseInputAliases(const std::map<std::string, std::string> &settings, std::map<std::string, std::string> &out);
-
-/** Diagnostic special-key observations, never a writable candidate inventory. */
-struct ObservedSpecialInventory {
-    std::map<std::string, std::string> actions;
-    std::set<std::string> opaque;
-    std::set<std::string> empty;
-};
-
-/** Recheck native evidence and classify the five unambiguous shared tokens.
- * @param aliases Empty, or the caller's view of the effective alias definitions;
- *                classification always uses the definitions read back now.
- */
-bool classifyObservedSpecialInventory(Vm &vm, const VmClass *console, const std::map<std::string, std::string> &aliases,
-                                      ObservedSpecialInventory &out);
-
-/** Resolve an observed physical key with the effective aliases; explicit empty is
- * distinct from unsupported, and unreadable alias definitions reject the key. */
-std::optional<std::string> observedSpecialAction(Vm &vm, const VmClass *console, uint32_t key);
-
-/** Reversible dry-run changes, not authorization to write native settings. */
-struct ObservedSpecialMove {
-    std::map<std::string, std::string> changes;
-    std::map<std::string, std::string> restore;
-};
-
-/** Stage one exact local expression onto an observed, explicitly empty special key. */
-bool stageObservedSpecialMove(Vm &vm, const VmClass *console, const std::map<int, std::string> &expectedNames,
-                              const std::map<std::string, Vm::InputEntry> &expected, std::string_view source,
-                              std::string_view destination, ObservedSpecialMove &out);
-
-/** Convert a candidate inventory only when the caller has verified complete key coverage.
- * Opaque entries, invalid alternatives or unknown actions reject the entire snapshot.
- */
-bool candidateBindingSnapshot(const CandidateInputInventory &inventory, const std::set<std::string> &actions,
-                              bool complete, std::map<std::string, std::vector<std::string>> &out);
-
-/** Stage a candidate replacement using an existing exact expression as the template.
- * No storage is modified; output contains only changed physical keys.
- */
-bool stageCandidateReplacement(const std::map<std::string, Vm::InputEntry> &entries,
-                               const std::map<std::string, std::string> &aliases, const std::string &action,
-                               const std::vector<std::string> &tokens, std::map<std::string, std::string> &out);
-
-/** Stage coordinated replacements, releasing all changed actions before assigning keys. */
-bool stageCandidateReplacements(const std::map<std::string, Vm::InputEntry> &entries,
-                                const std::map<std::string, std::string> &aliases,
-                                const std::map<std::string, std::vector<std::string>> &requests,
-                                std::map<std::string, std::string> &out,
-                                const std::map<std::string, std::string> &templates = {});
-
-/** Experimental native adapter preflight; coverage must be established by the caller. */
-class CandidateBindingPreflight {
-public:
-    CandidateBindingPreflight(Vm &vm, std::set<std::string> actions, std::map<std::string, std::string> aliases,
-                              bool complete);
-    /** Read a complete candidate snapshot, or leave output unchanged on rejection. */
-    bool read(std::map<std::string, std::vector<std::string>> &out) const;
-    /** Compare the expected snapshot and stage only target-local replacements. */
-    bool stage(const std::map<std::string, std::vector<std::string>> &expected,
-               const std::map<std::string, std::vector<std::string>> &changes,
-               std::map<std::string, Vm::InputEntry> &entries, std::map<std::string, std::string> &writes,
-               std::map<std::string, std::string> &templates) const;
-    /** Track only metadata added by the acknowledged native transaction. */
-    void setPendingTemplates(std::map<std::string, std::string> templates);
-    /** Adopt committed metadata or discard rolled-back additions. */
-    void finishTemplates(bool committed);
-
-private:
-    Vm &_vm;
-    std::set<std::string> _actions;
-    std::map<std::string, std::string> _aliases;
-    bool _complete;
-    std::map<std::string, std::string> _templates;
-    std::map<std::string, std::string> _pendingTemplates;
-    bool templatesUnchanged(const std::map<std::string, Vm::InputEntry> &entries) const;
-    std::map<std::string, Vm::InputEntry> _aliasEntries;
-    bool _aliasesObserved = false;
-    bool aliasesUnchanged(const std::map<std::string, Vm::InputEntry> &entries) const;
-};
-
-/** Experimental adapter for explicitly verified candidate coverage, not a production capability. */
-class CandidateNativeBindingAdapter : public input::NativeBindingAdapter {
-public:
-    CandidateNativeBindingAdapter(Vm &vm, std::vector<input::Action> actions,
-                                  std::map<std::string, std::string> aliases, bool complete);
-    input::BindingSnapshot readBindings() const override;
-    bool storageUnchanged() const override;
-    bool canApplyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) const override;
-    bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override;
-    bool rollbackBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &previous) override;
-    void finishTransaction() override;
-
-private:
-    Vm &_vm;
-    CandidateBindingPreflight _preflight;
-    std::map<std::string, std::string> _actionKeys;
-    bool _validActions = true;
-    bool translate(const input::BindingSnapshot &qualified, input::BindingSnapshot &bare) const;
-    input::BindingSnapshot _before;
-    bool _recoveryRequired = false;
-};
 
 /** Track native script button ownership independently of binding edits. */
 class NativeButtonOwners {

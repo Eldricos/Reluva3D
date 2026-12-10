@@ -692,10 +692,6 @@ public:
      * Returns false for stale, unreadable or ambiguous storage; output is unchanged on failure.
      */
     bool localInputSettings(std::map<std::string, std::string> &out);
-    /** Read Reluva-owned command template metadata from the same local file as native bindings.
-     * This reports stored expressions only, not verified action classifications.
-     */
-    bool localInputTemplates(std::map<std::string, std::string> &out);
     /** Effective input entries with their winning source; live values have no file path. */
     struct InputEntry {
         std::string value;
@@ -707,26 +703,17 @@ public:
     bool defaultInputSettings(std::map<std::string, std::string> &out);
     /** Read effective entries in legacy precedence order, rejecting ambiguous or stale files. */
     bool effectiveInputSettings(std::map<std::string, InputEntry> &out);
-    /** Compare the complete effective inventory and persist changed local entries in one write.
-     * Inherited and live-only entries cannot be modified by this boundary.
+    /**
+     * Compares the complete effective inventory, then writes the changed keys
+     * to the player's own User.ini in one write. Any key but an alias: one
+     * inherited from the game's own files gets a local entry, the file made
+     * if need be.
      */
     bool compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
-                                      const std::map<std::string, std::string> &changes,
-                                      const std::map<std::string, std::string> &templates = {});
-    /** Apply one reversible local transaction; a pending transaction must be committed or rolled back. */
+                                      const std::map<std::string, std::string> &changes);
+    /** As compareAndWriteInputSettings, reversibly: a pending transaction must be committed or rolled back. */
     bool beginInputTransaction(const std::map<std::string, InputEntry> &expected,
-                               const std::map<std::string, std::string> &changes,
-                               const std::map<std::string, std::string> &templates = {});
-    /**
-     * As beginInputTransaction, for any key but an alias: one inherited from
-     * the game's own files gets a local entry, the local file made if need be.
-     */
-    bool beginInputOverride(const std::map<std::string, InputEntry> &expected,
-                            const std::map<std::string, std::string> &changes);
-    /** Experimental single special-key move, revalidated against current console evidence. */
-    bool beginObservedSpecialMoveForTesting(const VmClass *console, const std::map<int, std::string> &expectedNames,
-                                            const std::map<std::string, InputEntry> &expected, std::string_view source,
-                                            std::string_view destination);
+                               const std::map<std::string, std::string> &changes);
     /** Restore exact previous bytes and runtime state if the acknowledged state still matches. */
     bool rollbackInputTransaction();
     /** Discard the pending rollback checkpoint after successful coordination. */
@@ -808,21 +795,7 @@ public:
      */
     std::map<const VmClass *, int> &nameCounts() { return _nameCounts; }
 
-    /** Which [Engine.Input] keys a transaction may write. */
-    enum class InputWriteScope {
-        kLetters, ///< local single letters only
-        kSpecial, ///< any local key
-        kAnyKey,  ///< any key but an alias, a local entry over an inherited one included
-    };
-
 private:
-    bool compareAndWriteInputSettingsImpl(const std::map<std::string, InputEntry> &expected,
-                                          const std::map<std::string, std::string> &changes,
-                                          const std::map<std::string, std::string> &templates, InputWriteScope scope);
-    bool beginInputTransactionImpl(const std::map<std::string, InputEntry> &expected,
-                                   const std::map<std::string, std::string> &changes,
-                                   const std::map<std::string, std::string> &templates, InputWriteScope scope);
-
     friend class Interpreter;
     void loadStruct(VmStruct &s, const ScriptObject &so);
     VmFunction *loadFunction(const Package &package, int exportIndex, VmStruct *outer);
@@ -882,7 +855,6 @@ private:
         IniObservation before;
         IniObservation after;
         std::map<std::string, InputEntry> acknowledged;
-        std::map<std::string, std::string> templates;
         std::map<std::string, std::string> live;
         std::map<std::string, std::filesystem::path> sources;
         bool hadLive = false;

@@ -9,7 +9,6 @@
 #include "common/config.h"
 #include "common/fs.h"
 #include "engines/unreal/game/level_play.h"
-#include "engines/unreal/game/candidate_input_keys.h"
 #include "engines/unreal/game/native_bindings.h"
 #include "engines/unreal/render/level_view.h"
 #include "engines/unreal/vm/vm_level.h"
@@ -576,7 +575,7 @@ void testDefaultInputSettings(const std::filesystem::path &tmp) {
     CHECK(aliases.size() == 1);
 }
 
-void testConsoleKeyNames(const std::filesystem::path &tmp) {
+void testConsoleKeyNames() {
     PackageSet packages;
     Vm vm(packages);
     VmClass console;
@@ -605,234 +604,46 @@ void testConsoleKeyNames(const std::filesystem::path &tmp) {
     CHECK(consoleInputKeyName(vm, &console, 0).empty());
     CHECK(consoleInputKeyName(vm, &console, -1).empty());
     CHECK(consoleInputKeyName(vm, &console, 41).empty());
-    std::map<int, std::string> observed{{1, "sentinel"}};
-    const auto sentinel = observed;
-    CHECK(!observedSpecialInputKeys(vm, &console, observed));
-    CHECK(observed == sentinel);
-    for (const auto &name : {"TestControl", "TestSpace", "TestLeft", "TestUp", "TestRight"})
-        vm.setConfig("Engine.Input", name, "opaque");
-    CHECK(!observedSpecialInputKeys(vm, &console, observed));
-    CHECK(observed == sentinel);
-    vm.setConfig("Engine.Input", "TestDown", "");
-    CHECK(observedSpecialInputKeys(vm, &console, observed));
-    CHECK(observed.size() == 6);
-    CHECK(observed.at(17) == "testcontrol");
-    CHECK(observed.at(40) == "testdown");
-    const auto complete = observed;
-    ObservedSpecialKeyCodec codec;
-    CHECK(codec.name(key::kSpace).empty());
-    CHECK(codec.physical("key:Space") == 0);
-    CHECK(codec.configure(complete));
-    for (const auto &[physical, token] : std::map<uint32_t, std::string>{{key::kSpace, "key:Space"},
-                                                                         {key::kLeft, "key:LeftArrow"},
-                                                                         {key::kUp, "key:UpArrow"},
-                                                                         {key::kRight, "key:RightArrow"},
-                                                                         {key::kDown, "key:DownArrow"}}) {
-        CHECK(!codec.name(physical).empty());
-        CHECK(codec.token(codec.name(physical)) == token);
-        CHECK(codec.physical(token) == physical);
-        CHECK(candidateTokenKey(token) == 0);
-    }
-    CHECK(codec.name(key::kSpace) == "testspace");
-    CHECK(codec.token("testcontrol").empty());
-    CHECK(codec.physical("key:LeftCtrl") == 0);
-    CHECK(codec.physical("key:RightCtrl") == 0);
-    CHECK(codec.physical("key:Ctrl+Space") == 0);
-    CHECK(codec.token("space").empty());
-    auto invalid = complete;
-    invalid.erase(40);
-    CHECK(!codec.configure(invalid));
-    invalid = complete;
-    invalid[40] = invalid[32];
-    CHECK(!codec.configure(invalid));
-    invalid[40] = "TestDown";
-    CHECK(!codec.configure(invalid));
-    CHECK(codec.name(key::kDown) == "testdown");
-    vm.setConfig("Engine.Input", "TestSpace", "Button bExtra1 | Axis aUp Speed=+300 | Jump");
-    vm.setConfig("Engine.Input", "TestLeft", "Axis aBaseX Speed=-150");
-    ObservedSpecialInventory diagnostic;
-    CHECK(classifyObservedSpecialInventory(vm, &console, {}, diagnostic));
-    CHECK(diagnostic.actions.size() == 2);
-    CHECK(diagnostic.actions.at("key:Space") == "jump");
-    CHECK(diagnostic.actions.at("key:LeftArrow") == "turn_left");
-    CHECK(diagnostic.empty.count("key:DownArrow") == 1);
-    CHECK(diagnostic.opaque.count("testcontrol") == 1);
-    CHECK(diagnostic.opaque.count("testup") == 1);
+}
+
+// A key keeps the action it went down with until it comes up.
+void testNativeMovementRouting() {
+    std::map<uint32_t, std::string> bound{{key::kSpace, "jump"}, {key::kDown, ""}, {key::kLeft, "turn_left"}};
+    const auto classify = [&](uint32_t k) -> std::optional<std::string> {
+        const auto found = bound.find(k);
+        return found == bound.end() ? std::nullopt : std::optional(found->second);
+    };
     std::vector<std::string> executed;
     const auto record = [&](const std::string &action) { executed.push_back(action); };
-    const auto special = [&](uint32_t k) { return observedSpecialAction(vm, &console, k); };
     const auto noOverride = [](const std::string &) { return false; };
     NativeMovementOwners events;
-    CHECK(events.routePress(key::kSpace, false, special, noOverride, record));
+    CHECK(events.routePress(key::kSpace, false, classify, noOverride, record));
     CHECK((executed == std::vector<std::string>{"jump"}));
     CHECK(events.digital("jump"));
-    CHECK(events.routePress(key::kSpace, true, special, noOverride, record));
+    CHECK(events.routePress(key::kSpace, true, classify, noOverride, record));
     CHECK(executed.size() == 1);
     CHECK(events.release(key::kSpace) == "jump");
     CHECK(events.consumePulses());
-    CHECK(!events.routePress(key::kUp, false, special, noOverride, record));
+    CHECK(!events.routePress(key::kUp, false, classify, noOverride, record));
     CHECK(!events.contains(key::kUp));
-    CHECK(events.routePress(key::kDown, false, special, noOverride, record));
+    // Explicitly unbound: captured, so it can't fall back to another action.
+    CHECK(events.routePress(key::kDown, false, classify, noOverride, record));
     CHECK(events.contains(key::kDown));
     CHECK(!events.digital("duck"));
-    CHECK(!events.consumePulses());
     CHECK(events.release(key::kDown).empty());
-    CHECK(!events.routePress(key::kLeft, true, special, noOverride, record));
+    CHECK(!events.routePress(key::kLeft, true, classify, noOverride, record));
     CHECK(!events.contains(key::kLeft));
+    // An action the launcher has moved holds the key but does nothing.
     CHECK(events.routePress(
-        key::kSpace, false, special, [](const std::string &action) { return action == "jump"; }, record));
+        key::kSpace, false, classify, [](const std::string &action) { return action == "jump"; }, record));
     CHECK(executed.size() == 1);
     CHECK(events.held("jump"));
     CHECK(!events.consumePulses());
     events.clear();
-    // With a Jump alias defined, pressKey runs the alias for the "Jump" segment.
-    vm.setConfig("Engine.Input", "Aliases[0]", "(Command=\"Jump | Axis aUp Speed=+300\",Alias=Jump)");
-    CHECK(!observedSpecialAction(vm, &console, key::kSpace));
-    CHECK(!events.routePress(key::kSpace, false, special, noOverride, record));
-    CHECK(executed.size() == 1);
-    CHECK(observedSpecialAction(vm, &console, key::kLeft) == "turn_left");
-    ObservedSpecialInventory aliased;
-    CHECK(classifyObservedSpecialInventory(vm, &console, {}, aliased));
-    CHECK(aliased.opaque.count("testspace") == 1);
-    CHECK(aliased.actions.count("key:Space") == 0);
-    CHECK(aliased.actions.at("key:LeftArrow") == "turn_left");
-    CHECK(!classifyObservedSpecialInventory(vm, &console, {{"jump", "Fire"}}, aliased));
-    CHECK(aliased.opaque.count("testspace") == 1);
-    vm.setConfig("Engine.Input", "Aliases[0]", "unparsed");
-    CHECK(!observedSpecialAction(vm, &console, key::kLeft));
-    CHECK(!classifyObservedSpecialInventory(vm, &console, {}, aliased));
-    vm.setConfig("Engine.Input", "Aliases[0]", "");
-    CHECK(observedSpecialAction(vm, &console, key::kSpace) == "jump");
-    std::map<std::string, Vm::InputEntry> specialEntries;
-    CHECK(vm.effectiveInputSettings(specialEntries));
-    const auto writable = classifyInputInventory(specialEntries, {});
-    CHECK(writable.actions.empty());
-    CHECK(writable.opaque.count("testspace") == 1);
-    std::map<std::string, std::string> staged{{"sentinel", "unchanged"}};
-    CHECK(!stageCandidateReplacement(specialEntries, {}, "jump", {"key:Space"}, staged));
-    CHECK((staged == std::map<std::string, std::string>{{"sentinel", "unchanged"}}));
-    names[18] = names[17];
-    CHECK(!classifyObservedSpecialInventory(vm, &console, {}, diagnostic));
-    CHECK(diagnostic.actions.size() == 2);
-    CHECK(!observedSpecialInputKeys(vm, &console, observed));
-    CHECK(observed == complete);
-    names[18] = vm.name("None");
-    names[40] = names[39];
-    CHECK(!observedSpecialInputKeys(vm, &console, observed));
-    CHECK(observed == complete);
-    names[40] = vm.name("IK_TestDown");
-    const auto folder = tmp / "special-key-evidence";
-    std::filesystem::create_directories(folder);
-    const auto file = folder / "User.ini";
-    std::ofstream(file) << "[Engine.Input]\nTestControl=opaque\nTestSpace=\nTestLeft=opaque\n"
-                           "TestUp=opaque\nTestRight=opaque\nTestDown=\n";
-    Vm persisted(packages);
-    persisted.setConfigFolder(folder);
-    for (auto &name : names)
-        name = persisted.name(vm.nameText(name));
-    console.functions.clear();
-    console.functions.emplace(persisted.name("KeyEvent"), &event);
-    CHECK(observedSpecialInputKeys(persisted, &console, observed));
-    CHECK(observed == complete);
-    ObservedSpecialInventory persistedDiagnostic;
-    CHECK(classifyObservedSpecialInventory(persisted, &console, {}, persistedDiagnostic));
-    CHECK(persistedDiagnostic.empty.count("key:Space") == 1);
-    CHECK(persistedDiagnostic.actions.empty());
-    CHECK(!persisted.inputTransactionPending());
-    const auto moveFolder = tmp / "special-key-move";
-    std::filesystem::create_directories(moveFolder);
-    const auto moveFile = moveFolder / "User.ini";
-    const std::string moveBefore = "[Engine.Input]\nTestControl=opaque\nTestSpace=\n"
-                                   "TestLeft=Axis aBaseX Speed=-150\nTestUp=opaque\n"
-                                   "TestRight=\nTestDown=\n";
-    std::ofstream(moveFile, std::ios::binary) << moveBefore;
-    Vm moveVm(packages);
-    moveVm.setConfigFolder(moveFolder);
-    for (auto &name : names)
-        name = moveVm.name(persisted.nameText(name));
-    console.functions.clear();
-    console.functions.emplace(moveVm.name("KeyEvent"), &event);
-    std::map<std::string, Vm::InputEntry> moveEntries;
-    CHECK(moveVm.effectiveInputSettings(moveEntries));
-    ObservedSpecialMove plan;
-    CHECK(stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:LeftArrow", "key:RightArrow", plan));
-    CHECK(plan.changes.at("testleft").empty());
-    CHECK(plan.changes.at("testright") == "Axis aBaseX Speed=-150");
-    CHECK(plan.restore.at("testleft") == plan.changes.at("testright"));
-    CHECK(plan.restore.at("testright").empty());
-    const auto accepted = plan.changes;
-    CHECK(!stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:LeftArrow", "key:UpArrow", plan));
-    CHECK(!stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:LeftCtrl", "key:Space", plan));
-    CHECK(!stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:UpArrow", "key:Space", plan));
-    CHECK(plan.changes == accepted);
-    CHECK(!moveVm.beginInputTransaction(moveEntries, plan.changes));
-    CHECK(!moveVm.inputTransactionPending());
-    std::ifstream unmoved(moveFile, std::ios::binary);
-    CHECK(std::string((std::istreambuf_iterator<char>(unmoved)), std::istreambuf_iterator<char>()) == moveBefore);
-    unmoved.close();
-    CHECK(!moveVm.beginObservedSpecialMoveForTesting(&console, complete, moveEntries, "key:LeftArrow", "key:UpArrow"));
-    CHECK(
-        moveVm.beginObservedSpecialMoveForTesting(&console, complete, moveEntries, "key:LeftArrow", "key:RightArrow"));
-    CHECK(moveVm.inputTransactionPending());
-    CHECK(moveVm.verifyInputTransaction());
-    CHECK(!moveVm.beginObservedSpecialMoveForTesting(&console, complete, moveEntries, "key:LeftArrow", "key:Space"));
-    std::map<std::string, Vm::InputEntry> movedEntries;
-    CHECK(moveVm.effectiveInputSettings(movedEntries));
-    CHECK(movedEntries.at("testleft").value.empty());
-    CHECK(movedEntries.at("testright").value == plan.changes.at("testright"));
-    NativeMovementOwners routed;
-    const auto route = [&](uint32_t key) {
-        const auto classify = [&](uint32_t k) { return observedSpecialAction(moveVm, &console, k); };
-        CHECK(routed.routePress(key, false, classify, noOverride, record));
-    };
-    route(key::kLeft);
-    CHECK(routed.contains(key::kLeft));
-    CHECK(!routed.held("turn_left"));
-    route(key::kRight);
-    CHECK(routed.held("turn_left"));
-    CHECK(!routed.held("turn_right"));
-    CHECK(!observedSpecialAction(moveVm, &console, key::kLCtrl));
-    CHECK(!observedSpecialAction(moveVm, &console, key::kUp));
-    CHECK(routed.release(key::kLeft).empty());
-    CHECK(routed.held("turn_left"));
-    CHECK(routed.release(key::kRight) == "turn_left");
-    CHECK(!routed.held("turn_left"));
-    CHECK(moveVm.rollbackInputTransaction());
-    CHECK(!moveVm.inputTransactionPending());
-    route(key::kRight);
-    CHECK(!routed.held("turn_left"));
-    route(key::kLeft);
-    CHECK(routed.held("turn_left"));
-    routed.clear();
-    CHECK(!routed.held("turn_left"));
-    std::ifstream restored(moveFile, std::ios::binary);
-    CHECK(std::string((std::istreambuf_iterator<char>(restored)), std::istreambuf_iterator<char>()) == moveBefore);
-    restored.close();
-    CHECK(
-        moveVm.beginObservedSpecialMoveForTesting(&console, complete, moveEntries, "key:LeftArrow", "key:RightArrow"));
-    CHECK(moveVm.commitInputTransaction());
-    Vm reopenedMove(packages);
-    reopenedMove.setConfigFolder(moveFolder);
-    std::map<std::string, Vm::InputEntry> reopenedEntries;
-    CHECK(reopenedMove.effectiveInputSettings(reopenedEntries));
-    CHECK(reopenedEntries == movedEntries);
-    CHECK(!moveVm.beginObservedSpecialMoveForTesting(&console, complete, moveEntries, "key:LeftArrow", "key:Space"));
-    std::ofstream(moveFile, std::ios::app) << "TestDown=duplicate\n";
-    CHECK(!stageObservedSpecialMove(moveVm, &console, complete, moveEntries, "key:LeftArrow", "key:RightArrow", plan));
-    CHECK(!moveVm.beginObservedSpecialMoveForTesting(&console, complete, movedEntries, "key:RightArrow",
-                                                     "key:LeftArrow"));
-    CHECK(!moveVm.inputTransactionPending());
-    CHECK(plan.changes == accepted);
-    for (auto &name : names)
-        name = persisted.name(moveVm.nameText(name));
-    console.functions.clear();
-    console.functions.emplace(persisted.name("KeyEvent"), &event);
-    std::ofstream(file, std::ios::app) << "TestDown=duplicate\n";
-    CHECK(!observedSpecialInputKeys(persisted, &console, observed));
-    CHECK(observed == complete);
-    CHECK(!classifyObservedSpecialInventory(persisted, &console, {}, persistedDiagnostic));
-    CHECK(persistedDiagnostic.empty.count("key:Space") == 1);
-    CHECK(!persisted.inputTransactionPending());
+    CHECK(events.routePress(key::kLeft, false, classify, noOverride, record));
+    bound[key::kLeft] = "turn_right";
+    CHECK(events.held("turn_left"));
+    CHECK(events.release(key::kLeft) == "turn_left");
 }
 
 void testSettings(const std::filesystem::path &tmp) {
@@ -841,12 +652,8 @@ void testSettings(const std::filesystem::path &tmp) {
     testSpecialGameplayEvents();
     testDefaultInputSettings(tmp);
     testFallenBindings(tmp);
-    testConsoleKeyNames(tmp);
-    for (uint32_t key = 'a'; key <= 'z'; ++key)
-        CHECK(nativeMovementKey(key) == (key != 'v' && key != 'f' && key != 'e' && key != 'c' && key != 'q'));
-    CHECK(!nativeMovementKey('0'));
-    CHECK(!nativeMovementKey(' '));
-    CHECK(!nativeMovementKey(0));
+    testConsoleKeyNames();
+    testNativeMovementRouting();
     GameplayInput movementInput;
     movementInput.configure(LevelView::inputActions(), {});
     CHECK(movementInput.amount("forward", true) == 1.0f);
@@ -905,15 +712,6 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(expandInputCommands(" nested | | Unknown ", aliases) == expected);
     CHECK(expandInputCommands(" | ", aliases).empty());
     CHECK(expandInputCommands("loop", aliases) == std::vector<std::string>{"loop"});
-    const std::map<std::string, std::string> commands{
-        {"jump", "jump"}, {"move", "forward"}, {"axis abasey speed=300", "forward"}};
-    CHECK(standaloneInputAction(" Jump ", aliases, commands) == "jump");
-    CHECK(standaloneInputAction("Jump |", aliases, commands).empty());
-    CHECK(standaloneInputAction("MOVE", aliases, commands).empty());
-    CHECK(standaloneInputAction("Axis aBaseY Speed=300", aliases, commands).empty());
-    CHECK(standaloneInputAction("Jump 1", aliases, commands).empty());
-    CHECK(standaloneInputAction("Unknown", aliases, commands).empty());
-    CHECK(standaloneInputAction("", aliases, commands).empty());
     // Synthetic approved expressions: matching must preserve order and speed.
     const std::map<std::string, std::string> expressions{
         {"axis abasey speed=300", "forward"}, {"jump|axis aup speed=300", "jump"}, {"move", "forward"}};
@@ -967,142 +765,6 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(buttonInputAction("Button bDuck | Axis aUp Speed=300", aliases).empty());
     CHECK(buttonInputAction("Button bExtra1 | Axis aUp Speed=150 | Jump", aliases).empty());
 
-    const std::map<std::string, Vm::InputEntry> inventory{{"w", {"Axis aBaseY Speed=300", {}, false}},
-                                                          {"i", {"Axis aBaseY Speed=300", {}, false}},
-                                                          {"f", {"Button bFire | Fire", {}, false}},
-                                                          {"x", {"Unknown", {}, false}},
-                                                          {"z", {"", {}, false}},
-                                                          {"aliases[0]", {"Alias=Move", {}, false}}};
-    const auto classified = classifyInputInventory(inventory, aliases);
-    CHECK(classified.actions.size() == 1);
-    CHECK(classified.actions.at("forward") == (std::vector<std::string>{"i", "w"}));
-    CHECK(classified.opaque.count("f") == 1);
-    CHECK(classified.opaque.count("x") == 1);
-    CHECK(classified.opaque.size() == 2);
-    CHECK(classified.empty.count("z") == 1);
-    CHECK(classified.actions.count("back") == 0);
-    std::map<std::string, std::string> changes;
-    CHECK(stageCandidateReplacement(inventory, aliases, "forward", {"key:Z"}, changes));
-    CHECK(changes.size() == 3);
-    CHECK(changes.at("i").empty() && changes.at("w").empty());
-    CHECK(changes.at("z") == "Axis aBaseY Speed=300");
-    CHECK(!stageCandidateReplacement(inventory, aliases, "forward", {"key:X"}, changes));
-    CHECK(!stageCandidateReplacement(inventory, aliases, "forward", {"key:F"}, changes));
-    CHECK(!stageCandidateReplacement(inventory, aliases, "forward", {"key:B"}, changes));
-    CHECK(!stageCandidateReplacement(inventory, aliases, "forward", {"key:W", "key:I"}, changes));
-    CHECK(changes.size() == 3);
-    CHECK(stageCandidateReplacement(inventory, aliases, "forward", {}, changes));
-    CHECK(changes.size() == 2 && changes.at("w").empty() && changes.at("i").empty());
-    auto swapInventory = inventory;
-    swapInventory.emplace("s", Vm::InputEntry{"Axis aBaseY Speed=-300", {}, false});
-    CHECK(stageCandidateReplacements(swapInventory, aliases, {{"forward", {"key:S"}}, {"back", {"key:W"}}}, changes));
-    CHECK(changes.size() == 3);
-    CHECK(changes.at("s") == "Axis aBaseY Speed=300");
-    CHECK(changes.at("w") == "Axis aBaseY Speed=-300");
-    CHECK(changes.at("i").empty());
-    const auto previousChanges = changes;
-    CHECK(!stageCandidateReplacements(swapInventory, aliases, {{"forward", {"key:Z"}}, {"back", {"key:Z"}}}, changes));
-    CHECK(changes == previousChanges);
-    CHECK(!stageCandidateReplacements(swapInventory, aliases, {{"forward", {"key:S"}}}, changes));
-    CHECK(changes == previousChanges);
-    CHECK(stageCandidateReplacements(swapInventory, aliases, {}, changes));
-    CHECK(changes.empty());
-    std::map<std::string, std::vector<std::string>> snapshot{{"sentinel", {"key:A"}}};
-    CHECK(!candidateBindingSnapshot(classified, {"forward", "back"}, true, snapshot));
-    CHECK(snapshot.count("sentinel") == 1);
-    auto verified = classified;
-    verified.opaque.clear();
-    CHECK(!candidateBindingSnapshot(verified, {"forward", "back"}, false, snapshot));
-    CHECK(candidateBindingSnapshot(verified, {"forward", "back"}, true, snapshot));
-    CHECK(snapshot.at("forward") == (std::vector<std::string>{"key:I", "key:W"}));
-    CHECK(snapshot.at("back").empty());
-    verified.actions["back"] = {"w"};
-    CHECK(!candidateBindingSnapshot(verified, {"forward", "back"}, true, snapshot));
-    CHECK(snapshot.at("back").empty());
-    const std::string reservedLetters = "vfecq";
-    for (char letter = 'a'; letter <= 'z'; ++letter) {
-        const std::string key(1, letter);
-        const std::string token = "key:" + std::string(1, char(letter - 'a' + 'A'));
-        const bool allowed = reservedLetters.find(letter) == std::string::npos;
-        CHECK(nativeMovementKey(letter) == allowed);
-        CHECK(candidateKeyCode(key) == (allowed ? uint32_t(letter) : 0));
-        CHECK(candidateKeyName(letter) == (allowed ? key : ""));
-        CHECK(candidateKeyToken(letter) == (allowed ? token : ""));
-        CHECK(candidateTokenKey(token) == (allowed ? uint32_t(letter) : 0));
-        const std::map<std::string, Vm::InputEntry> single{{key, {"Axis aBaseY Speed=300", {}, true}}};
-        const auto classifiedLetter = classifyInputInventory(single, {});
-        CHECK((classifiedLetter.opaque.count(key) == 0) == allowed);
-        CandidateInputInventory manual;
-        manual.actions["forward"] = {key};
-        auto letterSnapshot = snapshot;
-        CHECK(candidateBindingSnapshot(manual, {"forward"}, true, letterSnapshot) == allowed);
-        if (allowed)
-            CHECK(letterSnapshot.at("forward") == std::vector<std::string>{token});
-        else
-            CHECK(letterSnapshot == snapshot);
-        std::map<std::string, Vm::InputEntry> available{{"w", {"Axis aBaseY Speed=300", {}, true}}};
-        if (key != "w")
-            available.emplace(key, Vm::InputEntry{"", {}, true});
-        auto letterChanges = previousChanges;
-        CHECK(stageCandidateReplacement(available, {}, "forward", {token}, letterChanges) == allowed);
-        if (!allowed)
-            CHECK(letterChanges == previousChanges);
-    }
-    for (const uint32_t physical : {key::kLeft, key::kRight, key::kUp, key::kDown, key::kSpace, key::kLCtrl,
-                                    key::kRCtrl, key::kLShift, key::kRShift, key::kLAlt, key::kRAlt, key::kEscape,
-                                    key::kReturn, key::kKpEnter, key::kF1, key::kF1 + 11, uint32_t('1')}) {
-        CHECK(!nativeMovementKey(physical));
-        CHECK(candidateKeyName(physical).empty());
-        CHECK(candidateKeyToken(physical).empty());
-    }
-    const std::vector<std::pair<std::string, std::string>> specialKeys{{"left", "key:LeftArrow"},
-                                                                       {"leftarrow", "key:LeftArrow"},
-                                                                       {"right", "key:RightArrow"},
-                                                                       {"up", "key:UpArrow"},
-                                                                       {"down", "key:DownArrow"},
-                                                                       {"space", "key:Space"},
-                                                                       {"ctrl", "key:LeftCtrl"},
-                                                                       {"leftctrl", "key:LeftCtrl"},
-                                                                       {"rightctrl", "key:RightCtrl"},
-                                                                       {"shift", "key:LeftShift"},
-                                                                       {"alt", "key:LeftAlt"},
-                                                                       {"enter", "key:Enter"},
-                                                                       {"escape", "key:Escape"},
-                                                                       {"f1", "key:F1"},
-                                                                       {"1", "key:1"},
-                                                                       {"ctrl+w", "key:Ctrl+W"},
-                                                                       {"shift+w", "key:Shift+W"},
-                                                                       {"alt+w", "key:Alt+W"}};
-    for (const auto &[name, token] : specialKeys) {
-        CHECK(input::validBindingList({token}));
-        CHECK(!candidateKeyCode(name));
-        CHECK(!candidateTokenKey(token));
-        const std::map<std::string, Vm::InputEntry> single{{name, {"Axis aBaseY Speed=300", {}, true}}};
-        const auto observed = classifyInputInventory(single, {});
-        CHECK(observed.opaque.count(name) == 1);
-        CHECK(observed.actions.empty());
-        auto rejectedSnapshot = snapshot;
-        CHECK(!candidateBindingSnapshot(observed, {"forward"}, true, rejectedSnapshot));
-        CandidateInputInventory manual;
-        manual.actions["forward"] = {name};
-        CHECK(!candidateBindingSnapshot(manual, {"forward"}, true, rejectedSnapshot));
-        CHECK(rejectedSnapshot == snapshot);
-        const std::map<std::string, Vm::InputEntry> available{{"w", {"Axis aBaseY Speed=300", {}, true}},
-                                                              {name, {"", {}, true}}};
-        auto rejectedChanges = previousChanges;
-        CHECK(!stageCandidateReplacement(available, {}, "forward", {token}, rejectedChanges));
-        CHECK(rejectedChanges == previousChanges);
-    }
-    const std::set<std::string> supportedActions{"forward", "back",      "left", "right", "turn_left", "turn_right",
-                                                 "look_up", "look_down", "jump", "duck",  "fire"};
-    auto catalogueSnapshot = snapshot;
-    CHECK(candidateBindingSnapshot({}, supportedActions, true, catalogueSnapshot));
-    CHECK(catalogueSnapshot.size() == supportedActions.size());
-    CHECK(!candidateBindingSnapshot({}, {"unsupported"}, true, catalogueSnapshot));
-    CHECK(catalogueSnapshot.size() == supportedActions.size());
-    auto unsupportedChanges = previousChanges;
-    CHECK(!stageCandidateReplacement({}, {}, "unsupported", {}, unsupportedChanges));
-    CHECK(unsupportedChanges == previousChanges);
     const std::filesystem::path folder = tmp / "Config";
     std::filesystem::create_directories(folder);
     std::ofstream(folder / "User.ini", std::ios::binary) << "[Engine.HUD]\r\nHudMode=1\r\nCrosshair=0\r\n\r\n"
@@ -1195,7 +857,8 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::file_size(binaryFolder / "User.ini") == 3);
     const auto transactionFolder = folder / "transaction";
     std::filesystem::create_directories(transactionFolder);
-    std::ofstream(transactionFolder / "User.ini") << "[Engine.Input]\nW=Jump\nA=\nF=Other\n";
+    std::ofstream(transactionFolder / "User.ini")
+        << "[Engine.Input]\nW=Jump\nA=\nF=Other\nAliases[0]=(Command=\"Jump\",Alias=Hop)\n";
     Vm transaction(set);
     transaction.setConfigFolder(transactionFolder);
     std::map<std::string, Vm::InputEntry> expectedInput;
@@ -1220,10 +883,14 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(transaction.compareAndWriteInputSettings(acknowledged, {{"w", "Jump"}, {"a", ""}}));
     CHECK(transaction.effectiveInputSettings(acknowledged));
     CHECK(acknowledged.at("w").local && acknowledged.at("w").value == "Jump");
+    // A value the running game set is written over too, and then is the file's.
     transaction.setConfig("Engine.Input", "W", "Jump");
     CHECK(transaction.effectiveInputSettings(acknowledged));
     CHECK(!acknowledged.at("w").local);
-    CHECK(!transaction.compareAndWriteInputSettings(acknowledged, {{"w", ""}}));
+    CHECK(!transaction.compareAndWriteInputSettings(acknowledged, {{"aliases[0]", "Hop"}}));
+    CHECK(transaction.compareAndWriteInputSettings(acknowledged, {{"w", ""}}));
+    CHECK(transaction.effectiveInputSettings(acknowledged));
+    CHECK(acknowledged.at("w").local && acknowledged.at("w").value.empty());
     const auto rollbackFolder = folder / "rollback";
     std::filesystem::create_directories(rollbackFolder);
     const std::string originalBytes = "; retained comment\n[Engine.Input]\nW=Jump\nA=\n";
@@ -1264,356 +931,6 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(committed.commitInputTransaction());
     CHECK(!committed.inputTransactionPending());
     CHECK(!committed.rollbackInputTransaction());
-    const auto adapterFolder = folder / "candidate-adapter";
-    std::filesystem::create_directories(adapterFolder);
-    std::ofstream(adapterFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=300\nA=\nLeft=\nSpace=\nCtrl=\n";
-    Vm adapterVm(set);
-    adapterVm.setConfigFolder(adapterFolder);
-    const std::vector<input::Action> adapterActions = {{"forward", "Forward", "game", {"key:W"}, false}};
-    const auto forwardKey = input::bindingKey(adapterActions.front());
-    CandidateNativeBindingAdapter adapter(adapterVm, adapterActions, {}, true);
-    const auto adapterBefore = adapter.readBindings();
-    CHECK(adapterBefore == (input::BindingSnapshot{{forwardKey, {"key:W"}}}));
-    for (const auto &token : {"key:LeftArrow", "key:Space", "key:LeftCtrl", "key:RightCtrl", "key:Ctrl+W"}) {
-        const input::BindingSnapshot unsupported{{forwardKey, {token}}};
-        CHECK(!adapter.canApplyBindings(adapterBefore, unsupported));
-        CHECK(!adapter.applyBindings(adapterBefore, unsupported));
-        CHECK(!adapterVm.inputTransactionPending());
-        CHECK(adapter.readBindings() == adapterBefore);
-        CHECK(adapter.storageUnchanged());
-    }
-    std::map<std::string, Vm::InputEntry> adapterEntries;
-    CHECK(adapterVm.effectiveInputSettings(adapterEntries));
-    for (const auto &name : {"left", "space", "ctrl"}) {
-        CHECK(!adapterVm.beginInputTransaction(adapterEntries, {{name, "Axis aBaseY Speed=300"}}));
-        CHECK(!adapterVm.inputTransactionPending());
-        CHECK(adapter.storageUnchanged());
-    }
-    const auto opaqueFolder = folder / "candidate-special-key";
-    std::filesystem::create_directories(opaqueFolder);
-    std::ofstream(opaqueFolder / "User.ini")
-        << "[Engine.Input]\nW=axis abasey speed=300\nSpace=axis abasey speed=300\n";
-    Vm opaqueVm(set);
-    opaqueVm.setConfigFolder(opaqueFolder);
-    CandidateNativeBindingAdapter opaqueAdapter(opaqueVm, adapterActions, {}, true);
-    CHECK(opaqueAdapter.readBindings().empty());
-    CHECK(!opaqueAdapter.storageUnchanged());
-    CHECK(!opaqueAdapter.canApplyBindings(adapterBefore, {{forwardKey, {}}}));
-    CHECK(!opaqueAdapter.applyBindings(adapterBefore, {{forwardKey, {}}}));
-    CHECK(!opaqueVm.inputTransactionPending());
-    const input::BindingSnapshot replacement{{forwardKey, {"key:A"}}};
-    CHECK(!adapter.canApplyBindings(adapterBefore, {{"forward", {"key:A"}}}));
-    CHECK(adapter.canApplyBindings(adapterBefore, replacement));
-    CHECK(adapter.readBindings() == adapterBefore);
-    CHECK(adapter.applyBindings(adapterBefore, replacement));
-    CHECK(adapter.storageUnchanged());
-    CHECK(adapter.readBindings() == replacement);
-    CHECK(adapter.rollbackBindings(replacement, adapterBefore));
-    CHECK(adapter.readBindings() == adapterBefore);
-    const input::BindingSnapshot unbound{{forwardKey, {}}};
-    CHECK(adapter.canApplyBindings(adapterBefore, unbound));
-    CHECK(adapter.applyBindings(adapterBefore, unbound));
-    CHECK(adapter.storageUnchanged());
-    CHECK(adapter.readBindings() == unbound);
-    CHECK(adapter.rollbackBindings(unbound, adapterBefore));
-    std::map<std::string, std::string> rolledBackTemplates;
-    CHECK(adapterVm.localInputTemplates(rolledBackTemplates));
-    CHECK(rolledBackTemplates.empty());
-    CHECK(adapter.readBindings() == adapterBefore);
-    CHECK(adapter.storageUnchanged());
-    CHECK(adapter.applyBindings(adapterBefore, unbound));
-    adapter.finishTransaction();
-    CHECK(adapter.storageUnchanged());
-    CHECK(adapter.readBindings() == unbound);
-    Vm adapterReopened(set);
-    adapterReopened.setConfigFolder(adapterFolder);
-    CandidateNativeBindingAdapter reopenedAdapter(adapterReopened, adapterActions, {}, true);
-    CHECK(reopenedAdapter.readBindings() == unbound);
-    CHECK(reopenedAdapter.canApplyBindings(unbound, replacement));
-    CHECK(reopenedAdapter.applyBindings(unbound, replacement));
-    CHECK(reopenedAdapter.readBindings() == replacement);
-    reopenedAdapter.finishTransaction();
-    CHECK(reopenedAdapter.storageUnchanged());
-    Vm movedVm(set);
-    movedVm.setConfigFolder(adapterFolder);
-    CandidateNativeBindingAdapter movedAdapter(movedVm, adapterActions, {}, true);
-    CHECK(movedAdapter.readBindings() == replacement);
-    CHECK(movedAdapter.canApplyBindings(replacement, adapterBefore));
-    CHECK(movedAdapter.applyBindings(replacement, unbound));
-    CHECK(movedAdapter.rollbackBindings(unbound, replacement));
-    CHECK(movedAdapter.readBindings() == replacement);
-    CHECK(movedAdapter.storageUnchanged());
-    const auto syncFolder = folder / "candidate-sync";
-    std::filesystem::create_directories(syncFolder);
-    std::ofstream(syncFolder / "User.ini", std::ios::binary) << "[Engine.Input]\nW=axis abasey speed=300\nA=\n";
-    Config syncConfig;
-    CHECK(!syncConfig.load(syncFolder / "reluva.ini"));
-    syncConfig.set("target", "engine", "unreal");
-    syncConfig.set("target", forwardKey, "");
-    CHECK(!syncConfig.save());
-    input::ConfigBindingAdapter syncLauncher(syncConfig, "target", adapterActions);
-    Vm syncVm(set);
-    syncVm.setConfigFolder(syncFolder);
-    CandidateNativeBindingAdapter syncNative(syncVm, adapterActions, {}, true);
-    input::BindingSyncCoordinator coordinator;
-    CHECK(coordinator.synchronize(adapterActions, adapterBefore, syncLauncher, syncNative, {}).status ==
-          input::BindingSyncStatus::kApplied);
-    CHECK(syncNative.readBindings() == unbound);
-    CHECK(syncLauncher.readBindings() == unbound);
-    std::set<std::string> invalidBaseline;
-    CHECK(syncLauncher.readBaseline(invalidBaseline) == unbound);
-    CHECK(invalidBaseline.empty());
-    Config syncReopenedConfig;
-    CHECK(!syncReopenedConfig.load(syncFolder / "reluva.ini"));
-    input::ConfigBindingAdapter syncReopenedLauncher(syncReopenedConfig, "target", adapterActions);
-    Vm syncReopenedVm(set);
-    syncReopenedVm.setConfigFolder(syncFolder);
-    CandidateNativeBindingAdapter syncReopenedNative(syncReopenedVm, adapterActions, {}, true);
-    CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == unbound);
-    CHECK(syncReopenedNative.readBindings() == unbound);
-    syncReopenedConfig.set("target", forwardKey, "key:A");
-    CHECK(!syncReopenedConfig.save());
-    CHECK(coordinator.synchronize(adapterActions, unbound, syncReopenedLauncher, syncReopenedNative, {}).status ==
-          input::BindingSyncStatus::kApplied);
-    CHECK(syncReopenedNative.readBindings() == replacement);
-    CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == replacement);
-    std::ofstream(syncFolder / "User.ini", std::ios::binary)
-        << "[Engine.Input]\nW=axis abasey speed=300\nA=\n"
-           "[Reluva.InputTemplates]\nforward=axis abasey speed=300\n";
-    Vm syncEditedVm(set);
-    syncEditedVm.setConfigFolder(syncFolder);
-    CandidateNativeBindingAdapter syncEditedNative(syncEditedVm, adapterActions, {}, true);
-    CHECK(syncEditedNative.readBindings() == adapterBefore);
-    CHECK(coordinator.synchronize(adapterActions, replacement, syncReopenedLauncher, syncEditedNative, {}).status ==
-          input::BindingSyncStatus::kApplied);
-    CHECK(syncReopenedLauncher.readBindings() == adapterBefore);
-    CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == adapterBefore);
-    syncReopenedConfig.set("target", forwardKey, "");
-    CHECK(!syncReopenedConfig.save());
-    std::ofstream(syncFolder / "User.ini", std::ios::binary)
-        << "[Engine.Input]\nW=\nA=axis abasey speed=300\n"
-           "[Reluva.InputTemplates]\nforward=axis abasey speed=300\n";
-    Vm syncConflictVm(set);
-    syncConflictVm.setConfigFolder(syncFolder);
-    CandidateNativeBindingAdapter syncConflictNative(syncConflictVm, adapterActions, {}, true);
-    const auto conflict =
-        coordinator.synchronize(adapterActions, adapterBefore, syncReopenedLauncher, syncConflictNative, {});
-    CHECK(conflict.status == input::BindingSyncStatus::kConflict);
-    CHECK(conflict.plan.conflicts.count(forwardKey) == 1);
-    CHECK(syncReopenedLauncher.readBindings() == unbound);
-    CHECK(syncConflictNative.readBindings() == replacement);
-    CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == adapterBefore);
-    input::BindingConflictResolution resolution{
-        adapterBefore, unbound, replacement, {{forwardKey, input::BindingSyncAuthority::kNative}}, true};
-    input::BindingSnapshot comparison;
-    CHECK(
-        input::bindingResolutionBaseline(adapterActions, adapterBefore, unbound, replacement, resolution, comparison));
-    CHECK(coordinator.synchronize(adapterActions, comparison, syncReopenedLauncher, syncConflictNative, {}, true)
-              .status == input::BindingSyncStatus::kApplied);
-    CHECK(syncReopenedLauncher.readBindings() == replacement);
-    CHECK(syncConflictNative.readBindings() == replacement);
-    CHECK(syncReopenedLauncher.readBaseline(invalidBaseline) == replacement);
-    const auto failureFolder = folder / "candidate-sync-failure";
-    std::filesystem::create_directories(failureFolder);
-    const std::string failureBefore = "[Engine.Input]\r\nW=axis abasey speed=300\r\nA=\r\n";
-    std::ofstream(failureFolder / "User.ini", std::ios::binary) << failureBefore;
-    Config failureConfig;
-    CHECK(!failureConfig.load(failureFolder / "reluva.ini"));
-    failureConfig.set("target", "engine", "unreal");
-    failureConfig.set("target", forwardKey, "");
-    CHECK(!failureConfig.save());
-    struct FailingBaselineAdapter : input::ConfigBindingAdapter {
-        using input::ConfigBindingAdapter::ConfigBindingAdapter;
-        bool rejectBaseline = true;
-        bool saveBaseline(const input::BindingSnapshot &baseline) override {
-            return !rejectBaseline && input::ConfigBindingAdapter::saveBaseline(baseline);
-        }
-    };
-    FailingBaselineAdapter failureLauncher(failureConfig, "target", adapterActions);
-    CHECK(failureLauncher.saveBaseline(adapterBefore) == false);
-    failureLauncher.rejectBaseline = false;
-    CHECK(failureLauncher.saveBaseline(adapterBefore));
-    failureLauncher.rejectBaseline = true;
-    Vm failureVm(set);
-    failureVm.setConfigFolder(failureFolder);
-    CandidateNativeBindingAdapter failureNative(failureVm, adapterActions, {}, true);
-    CHECK(coordinator.synchronize(adapterActions, adapterBefore, failureLauncher, failureNative, {}).status ==
-          input::BindingSyncStatus::kFailed);
-    CHECK(failureNative.readBindings() == adapterBefore);
-    CHECK(failureNative.storageUnchanged());
-    CHECK(failureLauncher.readBindings() == unbound);
-    CHECK(failureLauncher.readBaseline(invalidBaseline) == adapterBefore);
-    std::ifstream failureRestored(failureFolder / "User.ini", std::ios::binary);
-    CHECK(std::string((std::istreambuf_iterator<char>(failureRestored)), std::istreambuf_iterator<char>()) ==
-          failureBefore);
-    failureRestored.close();
-    std::map<std::string, std::string> failureTemplates;
-    CHECK(failureVm.localInputTemplates(failureTemplates));
-    CHECK(failureTemplates.empty());
-    failureLauncher.rejectBaseline = false;
-    CHECK(coordinator.synchronize(adapterActions, adapterBefore, failureLauncher, failureNative, {}).status ==
-          input::BindingSyncStatus::kApplied);
-    CHECK(failureNative.readBindings() == unbound);
-    CHECK(failureLauncher.readBaseline(invalidBaseline) == unbound);
-    CHECK(failureVm.localInputTemplates(failureTemplates));
-    CHECK(failureTemplates == (std::map<std::string, std::string>{{"forward", "axis abasey speed=300"}}));
-    const auto unboundFolder = folder / "candidate-unbound";
-    std::filesystem::create_directories(unboundFolder);
-    std::ofstream(unboundFolder / "User.ini") << "[Engine.Input]\nW=\nA=\n";
-    Vm unboundVm(set);
-    unboundVm.setConfigFolder(unboundFolder);
-    CandidateNativeBindingAdapter unboundAdapter(unboundVm, adapterActions, {}, true);
-    CHECK(unboundAdapter.readBindings() == unbound);
-    CHECK(unboundAdapter.canApplyBindings(unbound, unbound));
-    CHECK(unboundAdapter.applyBindings(unbound, unbound));
-    CHECK(!unboundVm.inputTransactionPending());
-    CHECK(!unboundAdapter.canApplyBindings(unbound, replacement));
-    CHECK(!unboundAdapter.applyBindings(unbound, replacement));
-    CHECK(unboundAdapter.readBindings() == unbound);
-    CandidateNativeBindingAdapter incomplete(adapterVm, adapterActions, {}, false);
-    CHECK(incomplete.readBindings().empty());
-    CHECK(!incomplete.canApplyBindings(adapterBefore, replacement));
-    const auto templateFolder = folder / "candidate-templates";
-    std::filesystem::create_directories(templateFolder);
-    std::ofstream(templateFolder / "User.ini") << "[Engine.Input]\nW=\nA=\n"
-                                                  "[Reluva.InputTemplates]\nForward=axis abasey speed=300\n";
-    Vm templateVm(set);
-    templateVm.setConfigFolder(templateFolder);
-    std::map<std::string, std::string> templates;
-    CHECK(templateVm.localInputTemplates(templates));
-    CHECK(templates == (std::map<std::string, std::string>{{"forward", "axis abasey speed=300"}}));
-    std::map<std::string, std::string> physical;
-    CHECK(templateVm.localInputSettings(physical));
-    CHECK(physical == (std::map<std::string, std::string>{{"a", ""}, {"w", ""}}));
-    std::ofstream(templateFolder / "User.ini", std::ios::app) << "FORWARD=Jump\n";
-    CHECK(!templateVm.localInputTemplates(templates));
-    Vm duplicateTemplates(set);
-    duplicateTemplates.setConfigFolder(templateFolder);
-    CHECK(!duplicateTemplates.localInputTemplates(templates));
-    CHECK(templates == (std::map<std::string, std::string>{{"forward", "axis abasey speed=300"}}));
-    std::ofstream(templateFolder / "User.ini") << "[Reluva.InputTemplates]\nForward=axis abasey speed=300\n"
-                                                  "[reluva.inputtemplates]\nBack=axis abasey speed=-300\n";
-    Vm duplicateTemplateSection(set);
-    duplicateTemplateSection.setConfigFolder(templateFolder);
-    CHECK(!duplicateTemplateSection.localInputTemplates(templates));
-    CHECK(templates == (std::map<std::string, std::string>{{"forward", "axis abasey speed=300"}}));
-    CHECK(movedVm.localInputTemplates(templates));
-    CHECK(templates == (std::map<std::string, std::string>{{"forward", "axis abasey speed=300"}}));
-    const auto durableFolder = folder / "candidate-durable";
-    std::filesystem::create_directories(durableFolder);
-    const std::string durableBefore = "[Engine.Input]\nW=axis abasey speed=300\nA=\n";
-    std::ofstream(durableFolder / "User.ini", std::ios::binary) << durableBefore;
-    Vm durableVm(set);
-    durableVm.setConfigFolder(durableFolder);
-    std::map<std::string, Vm::InputEntry> durableEntries;
-    CHECK(durableVm.effectiveInputSettings(durableEntries));
-    const std::map<std::string, std::string> savedTemplate{{"forward", "axis abasey speed=300"}};
-    CHECK(!durableVm.beginInputTransaction(durableEntries, {{"w", ""}}, {{"forward", "Jump"}}));
-    CHECK(!durableVm.inputTransactionPending());
-    CHECK(durableVm.beginInputTransaction(durableEntries, {{"w", ""}}, savedTemplate));
-    CHECK(durableVm.verifyInputTransaction());
-    CHECK(durableVm.localInputTemplates(templates));
-    CHECK(templates == savedTemplate);
-    CHECK(durableVm.rollbackInputTransaction());
-    std::ifstream durableRestored(durableFolder / "User.ini", std::ios::binary);
-    CHECK(std::string((std::istreambuf_iterator<char>(durableRestored)), std::istreambuf_iterator<char>()) ==
-          durableBefore);
-    durableRestored.close();
-    CHECK(durableVm.localInputTemplates(templates));
-    CHECK(templates.empty());
-    CHECK(durableVm.beginInputTransaction(durableEntries, {{"w", ""}}, savedTemplate));
-    CHECK(durableVm.commitInputTransaction());
-    Vm durableReopened(set);
-    durableReopened.setConfigFolder(durableFolder);
-    CHECK(durableReopened.localInputTemplates(templates));
-    CHECK(templates == savedTemplate);
-    CHECK(durableReopened.localInputSettings(physical));
-    CHECK(physical.at("w").empty());
-    CandidateNativeBindingAdapter durableAdapter(durableReopened, adapterActions, {}, true);
-    CHECK(durableAdapter.readBindings() == unbound);
-    CHECK(durableAdapter.canApplyBindings(unbound, replacement));
-    CHECK(durableAdapter.applyBindings(unbound, replacement));
-    durableAdapter.finishTransaction();
-    CHECK(durableAdapter.storageUnchanged());
-    CHECK(durableAdapter.readBindings() == replacement);
-    Vm durableMoved(set);
-    durableMoved.setConfigFolder(durableFolder);
-    CandidateNativeBindingAdapter durableMovedAdapter(durableMoved, adapterActions, {}, true);
-    CHECK(durableMovedAdapter.readBindings() == replacement);
-    CHECK(durableMovedAdapter.canApplyBindings(replacement, unbound));
-    std::ofstream(durableFolder / "User.ini") << "[Engine.Input]\nW=\nA=\n"
-                                                 "[Reluva.InputTemplates]\nForward=Jump\n";
-    CHECK(durableMovedAdapter.readBindings().empty());
-    Vm wrongTemplate(set);
-    wrongTemplate.setConfigFolder(durableFolder);
-    CandidateNativeBindingAdapter wrongTemplateAdapter(wrongTemplate, adapterActions, {}, true);
-    CHECK(wrongTemplateAdapter.readBindings().empty());
-    CHECK(!wrongTemplateAdapter.canApplyBindings(unbound, replacement));
-    std::ofstream(durableFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=+300\nA=\n"
-                                                 "[Reluva.InputTemplates]\nForward=axis abasey speed=300\n";
-    Vm conflictingTemplate(set);
-    conflictingTemplate.setConfigFolder(durableFolder);
-    CandidateNativeBindingAdapter conflictingTemplateAdapter(conflictingTemplate, adapterActions, {}, true);
-    CHECK(conflictingTemplateAdapter.readBindings().empty());
-    CHECK(!conflictingTemplateAdapter.canApplyBindings(adapterBefore, replacement));
-    std::ofstream(durableFolder / "User.ini") << "[Engine.Input]\nW=\nA=\n"
-                                                 "Aliases[0]=(Command=\"axis abasey speed=300\",Alias=Move)\n"
-                                                 "[Reluva.InputTemplates]\nForward=Move\n";
-    Vm aliasTemplate(set);
-    aliasTemplate.setConfigFolder(durableFolder);
-    CandidateNativeBindingAdapter aliasTemplateAdapter(aliasTemplate, adapterActions, {}, true);
-    // The Fallen binds through aliases, so a template may name one.
-    CHECK(aliasTemplateAdapter.readBindings() == unbound);
-    const auto aliasFolder = folder / "candidate-alias";
-    std::filesystem::create_directories(aliasFolder);
-    std::ofstream(aliasFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=300\nA=\nAliases[0]=\n";
-    Vm aliasVm(set);
-    aliasVm.setConfigFolder(aliasFolder);
-    CandidateNativeBindingAdapter aliasAdapter(aliasVm, adapterActions, {}, true);
-    CHECK(aliasAdapter.readBindings() == adapterBefore);
-    CandidateNativeBindingAdapter suppliedAlias(aliasVm, adapterActions, {{"move", "axis abasey speed=300"}}, true);
-    CHECK(suppliedAlias.readBindings().empty());
-    aliasVm.setConfig("Engine.Input", "Aliases[0]", "(Command=\"Jump\",Alias=Move)");
-    CHECK(aliasAdapter.readBindings().empty());
-    CHECK(!aliasAdapter.storageUnchanged());
-    CHECK(!aliasAdapter.canApplyBindings(adapterBefore, replacement));
-    CandidateNativeBindingAdapter observedAlias(aliasVm, adapterActions, {}, true);
-    CHECK(observedAlias.readBindings() == adapterBefore);
-    CHECK(observedAlias.canApplyBindings(adapterBefore, replacement));
-    CandidateNativeBindingAdapter matchingAlias(aliasVm, adapterActions, {{"move", "Jump"}}, true);
-    CHECK(matchingAlias.readBindings() == adapterBefore);
-    aliasVm.setConfig("Engine.Input", "W", "Move");
-    CHECK(observedAlias.readBindings().empty()); // Alias references remain opaque.
-    aliasVm.setConfig("Engine.Input", "W", "axis abasey speed=300");
-    aliasVm.setConfig("Engine.Input", "Aliases[63]", "(Command=\"Other\",Alias=MOVE)");
-    CandidateNativeBindingAdapter duplicateAlias(aliasVm, adapterActions, {}, true);
-    CHECK(duplicateAlias.readBindings().empty());
-    aliasVm.setConfig("Engine.Input", "Aliases[63]", "");
-    for (const char *malformed : {"(Command=\"Jump\",Alias=Move,Extra=1)", "(Command=\"Alias=Other\",Alias=Move)",
-                                  "(Command=\"Jump\",Alias=Move) trailing", "(Command=\"Jump\",Alias=Move Name)",
-                                  "(Command=\"Jump,Alias=Move)", "(Alias=Move,Command=\"Jump\")"}) {
-        aliasVm.setConfig("Engine.Input", "Aliases[0]", malformed);
-        CandidateNativeBindingAdapter opaqueAlias(aliasVm, adapterActions, {}, true);
-        CHECK(opaqueAlias.readBindings().empty());
-    }
-    const auto aliasWriteFolder = folder / "candidate-alias-write";
-    std::filesystem::create_directories(aliasWriteFolder);
-    const std::string aliasDefinition = "(Command=\"Button bRun | Jump\",Alias=Move)";
-    std::ofstream(aliasWriteFolder / "User.ini")
-        << "[Engine.Input]\nW=axis abasey speed=300\nA=\nAliases[63]=" << aliasDefinition << '\n';
-    Vm aliasWriteVm(set);
-    aliasWriteVm.setConfigFolder(aliasWriteFolder);
-    CandidateNativeBindingAdapter aliasWrite(aliasWriteVm, adapterActions, {}, true);
-    CHECK(aliasWrite.readBindings() == adapterBefore);
-    CHECK(aliasWrite.applyBindings(adapterBefore, replacement));
-    aliasWrite.finishTransaction();
-    CHECK(aliasWrite.storageUnchanged());
-    Vm aliasReopened(set);
-    aliasReopened.setConfigFolder(aliasWriteFolder);
-    const auto *savedAlias = aliasReopened.configSetting("Engine.Input", "Aliases[63]");
-    CHECK(savedAlias && *savedAlias == aliasDefinition);
-    CandidateNativeBindingAdapter aliasReopenedAdapter(aliasReopened, adapterActions, {}, true);
-    CHECK(aliasReopenedAdapter.readBindings() == replacement);
     Vm nowhere(set);
     CHECK(!nowhere.saveSetting("User", "Engine.HUD", "Crosshair", "3")); // no folder: nothing written
     CHECK(!nowhere.configSetting("Engine.HUD", "Crosshair"));

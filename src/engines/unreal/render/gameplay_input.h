@@ -3,7 +3,6 @@
 #pragma once
 
 #include "common/input_actions.h"
-#include "engines/unreal/game/candidate_input_keys.h"
 #include <algorithm>
 #include <cmath>
 

@@ -72,7 +72,7 @@ bool nativeKeyInventory(const std::map<std::string, Vm::InputEntry> &entries, co
  * the launcher can name take part; a key bound to anything else is kept
  * and can't be given an action, and the mouse, joystick and keypad
  * bindings are kept as they are. Writes go to the player's own User.ini
- * as one reversible transaction (Vm::beginInputOverride).
+ * as one reversible transaction (Vm::beginInputTransaction).
  */
 class FallenBindingAdapter : public input::NativeBindingAdapter {
 public:

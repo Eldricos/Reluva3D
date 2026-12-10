@@ -134,7 +134,7 @@ as the game has them, and a key bound to anything no action is (Escape,
 Pause, Delete) can't be given one. Writes go to the player's own
 User.ini in Reluva's settings folder, a key the game's files give its
 binding getting an entry of its own there, as one checked transaction
-(`Vm::beginInputOverride`). The actions both sides then agree on are
+(`Vm::beginInputTransaction`). The actions both sides then agree on are
 left to the game's bindings in play.
 
 Jump and Fire name themselves: inside their own alias they are the exec

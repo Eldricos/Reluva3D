@@ -608,10 +608,6 @@ bool Vm::localInputSettings(std::map<std::string, std::string> &out) {
     return inputSettingsAt(configFile("User"), out);
 }
 
-bool Vm::localInputTemplates(std::map<std::string, std::string> &out) {
-    return inputSettingsAt(configFile("User"), out, "reluva.inputtemplates");
-}
-
 bool Vm::inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out,
                          const std::string &section) {
     if (file.empty())
@@ -693,14 +689,7 @@ bool Vm::effectiveInputSettings(std::map<std::string, InputEntry> &out) {
 }
 
 bool Vm::compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
-                                      const std::map<std::string, std::string> &changes,
-                                      const std::map<std::string, std::string> &templates) {
-    return compareAndWriteInputSettingsImpl(expected, changes, templates, InputWriteScope::kLetters);
-}
-
-bool Vm::compareAndWriteInputSettingsImpl(const std::map<std::string, InputEntry> &expected,
-                                          const std::map<std::string, std::string> &changes,
-                                          const std::map<std::string, std::string> &templates, InputWriteScope scope) {
+                                      const std::map<std::string, std::string> &changes) {
     std::map<std::string, InputEntry> current;
     if (!effectiveInputSettings(current) || current != expected)
         return false;
@@ -709,68 +698,31 @@ bool Vm::compareAndWriteInputSettingsImpl(const std::map<std::string, InputEntry
         return false;
     std::vector<std::array<std::string, 3>> settings;
     for (const auto &[key, value] : changes) {
-        const auto entry = current.find(key);
-        if (entry == current.end())
-            return false;
-        if (scope == InputWriteScope::kAnyKey
-                ? key.starts_with("aliases[")
-                : !entry->second.local || entry->second.source != file ||
-                      (scope == InputWriteScope::kLetters && (key.size() != 1 || key[0] < 'a' || key[0] > 'z')))
+        if (!current.count(key) || key.starts_with("aliases["))
             return false;
         settings.push_back({"Engine.Input", key, value});
-    }
-    std::map<std::string, std::string> stored;
-    if (!localInputTemplates(stored))
-        return false;
-    for (const auto &[action, expression] : templates) {
-        if (action.empty() || action.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos ||
-            expression.empty())
-            return false;
-        const auto prior = stored.find(action);
-        if (prior != stored.end() && prior->second != expression)
-            return false;
-        bool observed = false;
-        for (const auto &[key, value] : changes)
-            observed = observed || (current.at(key).value == expression && value != expression);
-        if (!observed)
-            return false;
-        settings.push_back({"Reluva.InputTemplates", action, expression});
     }
     return writeSettings(file, settings);
 }
 
 bool Vm::beginInputTransaction(const std::map<std::string, InputEntry> &expected,
-                               const std::map<std::string, std::string> &changes,
-                               const std::map<std::string, std::string> &templates) {
-    return beginInputTransactionImpl(expected, changes, templates, InputWriteScope::kLetters);
-}
-
-bool Vm::beginInputOverride(const std::map<std::string, InputEntry> &expected,
-                            const std::map<std::string, std::string> &changes) {
-    return beginInputTransactionImpl(expected, changes, {}, InputWriteScope::kAnyKey);
-}
-
-bool Vm::beginInputTransactionImpl(const std::map<std::string, InputEntry> &expected,
-                                   const std::map<std::string, std::string> &changes,
-                                   const std::map<std::string, std::string> &templates, InputWriteScope scope) {
+                               const std::map<std::string, std::string> &changes) {
     if (_inputTransaction || changes.empty())
         return false;
     InputTransaction checkpoint;
     checkpoint.file = configFile("User");
-    checkpoint.before = observeIni(checkpoint.file);
     // Rolled back, a file made here is left empty: it adds no entries.
-    if (!checkpoint.before.valid || (!checkpoint.before.exists && scope != InputWriteScope::kAnyKey))
+    checkpoint.before = observeIni(checkpoint.file);
+    if (!checkpoint.before.valid)
         return false;
     const auto live = _configSet.find("engine.input");
     checkpoint.hadLive = live != _configSet.end();
     if (checkpoint.hadLive)
         checkpoint.live = live->second;
     checkpoint.sources = _savedInputSources;
-    if (!localInputTemplates(checkpoint.templates) ||
-        !compareAndWriteInputSettingsImpl(expected, changes, templates, scope))
+    if (!compareAndWriteInputSettings(expected, changes))
         return false;
     checkpoint.after = _iniObservations.at(checkpoint.file.string());
-    checkpoint.templates.insert(templates.begin(), templates.end());
     checkpoint.acknowledged = expected;
     for (const auto &[key, value] : changes)
         checkpoint.acknowledged.at(key) = InputEntry{value, checkpoint.file, true};
@@ -789,9 +741,7 @@ bool Vm::verifyInputTransaction() {
         currentFile.bytes != checkpoint.after.bytes)
         return false;
     std::map<std::string, InputEntry> current;
-    std::map<std::string, std::string> templates;
-    return effectiveInputSettings(current) && current == checkpoint.acknowledged && localInputTemplates(templates) &&
-           templates == checkpoint.templates;
+    return effectiveInputSettings(current) && current == checkpoint.acknowledged;
 }
 
 bool Vm::commitInputTransaction() {
@@ -893,8 +843,7 @@ bool Vm::writeSettings(const std::filesystem::path &file, const std::vector<std:
     if (!replaceIniBytes(file, original, bytes))
         return false;
     for (const auto &[section, key, value] : settings) {
-        if (lower(section) != "reluva.inputtemplates")
-            setConfig(section, key, value);
+        setConfig(section, key, value);
         if (lower(section) == "engine.input" && file == configFile("User"))
             _savedInputSources[lower(key)] = file;
     }

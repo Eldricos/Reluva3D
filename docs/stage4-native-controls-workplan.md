@@ -68,7 +68,7 @@ do not claim cross-file crash atomicity.
 |---|---|---|
 | A: id Tech 3 (Elite Force) | Code complete: opt-in sync, per-action review, one-shot authority, file guards, failure reporting | Retail acceptance (Phase 1) |
 | B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability not advertised | Enable opt-in, then acceptance (Phase 1) |
-| C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised | Retail acceptance (2.5) |
+| C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Phase 4 record |
 | D: hosted (JK, MotS, NFS II SE, NFS III) | Not started | Phase 3 research |
 | E: applicability review | Not started | Phase 3: assign each title its group |
 | F: shared safety | Per-adapter fixtures exist | Phase 4 cross-adapter matrix |
@@ -100,16 +100,16 @@ do not claim cross-file crash atomicity.
 3. Done for play (see Batches): gameplay keys follow the game's bindings
    through one check (LevelView::playGameBinding), with no per-key
    allowlists. Escape stays native-only. Both Ctrls are the game's one
-   Ctrl in play. Still for 2.5: the sync writer's keys (the letters
-   allowlist without E/F/Q/V/C, and the observed specials), and whether a
-   launcher list with one Ctrl only can be written.
+   Ctrl in play. Sync covers every key both sides can name (2.5); a
+   launcher list with one Ctrl but not the other is rejected, with the
+   message to check unsupported controls.
 4. Done (see Batches): with sync off, the game's Controls page can't
    change an action the launcher has moved; a line lists them while the
    options are open, and the launcher's editor says so. The script-drawn
    page itself can't grey entries out.
-5. Capability advertised (`GameplayCapabilities::nativeBindingSync`, which
-   now also gates Elite Force's launcher section). Remaining: the
-   maintainer's retail acceptance checklist (Phase 1's list).
+5. Done: capability advertised (`GameplayCapabilities::nativeBindingSync`,
+   which also gates Elite Force's launcher section), and the maintainer's
+   retail acceptance checklist passed.
 
 ### Phase 3: titles without a decision (E, then D)
 
@@ -180,8 +180,10 @@ do not claim cross-file crash atomicity.
   actions; notice line in play's options and in the launcher editor.
 - 2.5: FallenBindingAdapter over every key the launcher and the game can
   both name (Shift/Ctrl/Alt pairs), native-only and opaque keys kept;
-  Vm::beginInputOverride writes local entries over inherited ones. The
+  Vm::beginInputTransaction writes local entries over inherited ones. The
   session policy moved from idtech3's session into
   common/native_binding_sync (synchronizeNativeBindings), used by both.
-  The old candidate adapter and letter allowlist are now unused by play
-  and sync; retire them after acceptance.
+  The maintainer's retail acceptance passed.
+- 2.6: the experimental candidate adapter, letter allowlist, observed
+  specials and per-key input templates are retired; the VM's one writer is
+  beginInputTransaction, which refuses aliases and keys the game lacks.
