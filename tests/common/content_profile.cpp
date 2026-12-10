@@ -1586,6 +1586,48 @@ void testExtendedMetadataRefusal(const std::filesystem::path &tmp) {
 #endif
 }
 
+// The launcher writes reluva.ini with Config::save before any managed save
+// takes it over, so the first managed save replaces an ordinary file.
+void testManagedSaveOfPlainFile(const std::filesystem::path &tmp) {
+    const auto path = tmp / "plain.ini";
+    std::ofstream(path) << "[test]\nvalue=old\n";
+#if defined(_WIN32)
+    const auto sddl = [](const std::filesystem::path &file) {
+        PSECURITY_DESCRIPTOR descriptor = nullptr;
+        constexpr SECURITY_INFORMATION information =
+            OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION;
+        std::wstring out;
+        if (GetNamedSecurityInfoW(file.c_str(), SE_FILE_OBJECT, information, nullptr, nullptr, nullptr, nullptr,
+                                  &descriptor) == ERROR_SUCCESS) {
+            LPWSTR text = nullptr;
+            if (ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, SDDL_REVISION_1, information, &text,
+                                                                     nullptr))
+                out = text;
+            if (text)
+                LocalFree(text);
+            LocalFree(descriptor);
+        }
+        return out;
+    };
+    const std::wstring before = sddl(path);
+#endif
+    Config file;
+    CHECK(!file.loadStrict(path, true));
+    CHECK(file.get("test", "value") == "old");
+    file.set("test", "value", "new");
+    const auto result = file.saveRecoverableDetailed();
+    CHECK(!result.error);
+    if (result.error) {
+        std::cerr << "  error: " << result.error.message << "\n";
+#if defined(_WIN32)
+        std::wcerr << L"  plain file security: " << before << L"\n"
+                   << L"  after replacement:   " << sddl(path) << L"\n";
+#endif
+    }
+    CHECK(!file.loadStrict(path));
+    CHECK(file.get("test", "value") == "new");
+}
+
 void testWindowsManagedAccessSecurity(const std::filesystem::path &tmp) {
 #if defined(_WIN32)
     const auto snapshot = [](const std::filesystem::path &path, std::wstring &out, bool &protectedDacl) {
@@ -3368,6 +3410,7 @@ static const reluva::test::Suite
                {"published security boundary", testPublishedSecurityBoundary},
                {"extended metadata refusal", testExtendedMetadataRefusal},
                {"Windows managed access security", testWindowsManagedAccessSecurity},
+               {"managed save of a plain file", testManagedSaveOfPlainFile},
                {"persistence audit regressions", testPersistenceAudit},
                {"unexpected transaction changes", testUnexpectedTransactionChanges},
                {"late publication destination changes", testLatePublicationChanges},
