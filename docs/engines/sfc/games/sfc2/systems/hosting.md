@@ -1661,8 +1661,9 @@ come first *(seen, not traced)*:
   named with 450; the player's ship was then a light cruiser, GCS Horn
   *(confirmed)*. An earlier run lost the courier: the pilot's clicks
   sent the marines as a hit and run, fixed since.
-- **Reclamation** (`Uni_X2M2Reclamation`): get a science team aboard an
-  ISC base to take a commander back. GCS Horn starts at (-1201, 342)
+- **Reclamation** (`Uni_X2M2Reclamation`): board a space station held
+  by a rogue Gorn faction and take back the ground commander it holds
+  prisoner, "or a better way". GCS Horn starts at (-1201, 342)
   with three Gorn cruisers (GCS Iron Will, Ultimate Wrath, Spine); the
   Base Station is at (600, 100), a Listening Post (relation 4) at
   (-600, 400). Flown straight in by the pilot, the ship was seen by a
@@ -1680,16 +1681,29 @@ come first *(seen, not traced)*:
   With the Base Station targeted, the communications officer and
   Trasmit Code (option 0xc): "Affirmative... proceed to the base to
   make your delivery"; a later hail (0xa): "Proceed with your
-  delivery. Then leave the system." The line that wins it, the
-  commander's, comes either when the base is captured or when a
-  transport of type 0x12 reaches the player from the base. None of
-  these gave it *(confirmed)*: men and spare parts (type 2) beamed to
-  the base, stopped by its shield of 10; marines on CAPTURE, not sent
-  through it; BEAM IN from the base; a transporter mine. A volley to
-  bring the shield down so marines could cross (`-unshield 1`) broke
-  the deal, and the ship was destroyed some 150 frames later. Hailing
-  after the commander's line (0xb) would bring war, then the victory
-  on a timer. Not won.
+  delivery. Then leave the system." The code turns the base and the
+  cruisers neutral (relation 5; the script's slot 2 is the base, slot 3
+  the relay, read with `-survey`). The line that wins it, the
+  commander's, comes when the base is captured, or when cargo of type
+  0x12 is beamed from the base to the player. A beam fails while the
+  far ship's shield facing is up, whatever the player's own shields:
+  the transporters' check (0x44fa65) gives -1 then, and only ships of
+  one team are let through anyway *(from the code; confirmed with
+  `-watch`, -1 on every try under the base)*. The base's hold has one
+  kind of cargo, type 2 (BEAM IN's item read as 0x82, 0x80 marking a
+  beam in), so no beam brings the commander *(confirmed)*. From a
+  snapshot under the base after the code, none of these moved
+  anything: spare parts or men beamed out, BEAM IN, marines on CAPTURE
+  or HIT & RUN, the ship's own shields lowered first (K opens the
+  shields panel, LOWER at (133, 391)). At normal alert the weapons
+  aren't charged and Z fired nothing. At red alert, a volley and
+  marines: "TRAITOR! You shall die the death of a coward!", and the
+  light cruiser was destroyed within 500 frames, 41 damage scored, the
+  base's shield taking all of it. An earlier volley from the pilot
+  (`-unshield 1`) went the same way in about 150 frames. Hailing after
+  the commander's line (0xb) would bring war, then the victory on a
+  timer. Not won: taking the base, with its 12 marines, wants more
+  than the light cruiser.
 - **Bleeding the Apes** (`Uni_X2M3Apes`), named in a copy of the save
   after Interceptor: the light cruiser was destroyed near frame 14,760
   by CA-9 Demolition; a G-CA+ bought first (GCS Firedrake, the light
