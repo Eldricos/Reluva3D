@@ -407,7 +407,7 @@ and the owner's acceptance.
 | R6.1 | SHA-256 content identities | Implemented and tested; awaiting acceptance |
 | R6.2 | Dependency-bound cache keys, publication, receipts | Implemented and tested; awaiting acceptance |
 | R6.3 | Transformation contracts | Implemented and tested; awaiting acceptance |
-| R6.4 | Executable consent | Implemented and tested; awaiting platform CI and acceptance |
+| R6.4 | Executable consent | Implemented and tested; awaiting acceptance |
 | R6.5 | Metadata isolation, mandatory/optional classification, session policy | Not started |
 | R6.6 | Consolidated verification and owner acceptance | Not started |
 
@@ -466,9 +466,9 @@ until its runtime adapter is tested.
   `content_profile`, `content_identity`, `content_transfer`,
   `content_mount`, `mod_catalog` and `mod_directory_archive` (120
   cases) pass locally with GCC 13 on Linux. CI runs them on Linux and
-  Windows; the last full pass before R6.4 step 3 was
-  [run 48445441476](https://github.com/Eldricos/Reluva3D/actions/runs/48445441476)
-  on `1cb1bae`. Run `ctest -L common` or
+  Windows; the last full pass was
+  [run 48470075687](https://github.com/Eldricos/Reluva3D/actions/runs/48470075687)
+  on `42b8a90`. Run `ctest -L common` or
   `reluva-tests common.unit.content_mount`.
 - **Confidence:** from the code, for the behaviour described. Tests run
   on Linux and Windows; macOS has not been run.
