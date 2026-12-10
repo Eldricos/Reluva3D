@@ -82,6 +82,17 @@ All engine isolation jobs passed. The only failing job was Markdown
 lint, due to a missing blank line in this plan. The documentation-only
 correction also provides a warm-cache comparison without source changes.
 
+[Warm-cache run 48670915165](https://github.com/Eldricos/Reluva3D/actions/runs/48670915165):
+all checks passed, with unchanged Windows test parity. Linux restored
+its snapshot and hit all 781 cacheable compilations; its build took
+31 seconds (cold: 10:40), and the job took 2:15. Windows was allocated
+a different runner image, so its image-specific key missed. It saved
+a second snapshot after a 24:00 build. Allow a Windows fallback across
+runner images within the same cache-tool version, OS, architecture and
+configuration; sccache still hashes the actual compiler and inputs.
+An exact image and CMake match remains the preferred restore key.
+Windows warm-cache performance remains to be verified.
+
 ### Remaining phases
 
 4. Cache pinned dependency sources where useful, not build trees.

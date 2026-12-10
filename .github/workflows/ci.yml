@@ -201,6 +201,7 @@ jobs:
           key: reluva-sccache-v1-windows-x64-msvc-release-0.21.0-${{ steps.cache-id.outputs.image }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             reluva-sccache-v1-windows-x64-msvc-release-0.21.0-${{ steps.cache-id.outputs.image }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-
+            reluva-sccache-v1-windows-x64-msvc-release-0.21.0-
       - name: Configure, build and test
         shell: pwsh
         run: |
