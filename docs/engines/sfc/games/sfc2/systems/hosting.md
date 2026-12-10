@@ -1574,7 +1574,14 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   came (Frenzy, Ripping Spear and Rapier). The pilot destroyed the
   Rapier, but the station was gone by frame 17,900, "Devastating
   Defeat" at 1:09. The station lasted the same 600 frames whether the
-  player fired or not, and the transport never came into play. Not won.
+  player fired or not, and the transport never came into play. The
+  script wins at once if all three Mirak are destroyed before its
+  evacuation starts, and loses when the station goes
+  ([scr.md](../formats/scr.md#how-a-script-decides-the-end)). So the
+  three were attacked in three orders (Frenzy first, Ripping Spear
+  first, Rapier first). Each time the battle ended near frame 18,000
+  with the station gone, the battleship still at 0.97. At most one
+  Mirak was destroyed, the Rapier, when it came first. Not won.
 - **The Battle of Claw's Edge** (`Uni_9Edge`), offered at 1,000 on the
   shipyard move: take the fortified planet Claw's Edge (at (1,500,
   1,300)) with a strike force; a second task force can be called by
@@ -1585,7 +1592,22 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   Listening Posts are neutral (relation 5). Left to the pilot, the
   battleship met them all, ten hostile, and went from 0.99 to 0.08 in
   about 1,000 frames; the battle ended at frame 19,890 *(seen, the
-  debriefing not looked at)*. Not won.
+  debriefing not looked at)*. The script wants both Mirak groups
+  destroyed ([scr.md](../formats/scr.md#how-a-script-decides-the-end)).
+  The relay is object 1043, unnamed, at (1,700, -1,200) on a large
+  moon (side 6, relation 2, flags 0xb); `-target '#1043'` finds it,
+  and the HUD names it Claw's Edge. Hailed from the start (range
+  230), the communications icon (183, 114) answered "Target out of
+  range!" The pilot reached it (`-approach '#1043'`) by frame 19,127
+  *(confirmed)*. There, the communications icon and HAIL (85, 212)
+  showed a REINFORCEMENTS button in the same place. Clicked with the
+  relay not targeted, it called the script's hail handler with option
+  8 but no hailed object, and nothing came (0xcc2f50, the script
+  loaded at 0xcc0000) *(confirmed)*. Targeting the relay meant holding
+  the pilot, and the battleship, held near the moon, ran into it each
+  time. Targeting from further out threw the pilot's approach off
+  course, since it steers by clicks on a view that follows the
+  target *(inferred)*. Not won.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,

@@ -149,6 +149,41 @@ sfc campaign -mission <script> 1000`, the named mission is picked on
 every move: Tug of War, Massacre and The Battle of Claw's Edge were each
 offered on the first move from such a save *(confirmed)*.
 
+### How a script decides the end
+
+A script is told of what happens to the battle's objects by a number,
+which it reads from what it's given (0x1001ba30 in Massacre, 0x10020340
+in Claw's Edge). The numbers come in hundreds, one hundred to a side:
+100 to 102 for the player's (side 0), 200 for side 1, 300 for side 2
+and so on, the last two digits what happened *(from the code; which
+happening each low number is, inferred)*. In Massacre, 300 is the
+Science Station (side 2) destroyed and 500 the transport (side 4); in
+Claw's Edge 200 and 300 are a ship of the strike force or the second
+task force lost. On each, a script asks the side how many of its ships
+are left (0x1001d4b0, 0x1001bfa0), and ends the mission when a side it
+cares about has none. It keeps what happened in flags of its own
+(+0x104c0 on), and when asked for the outcome returns 0 for a win, 4
+for a loss and -1 for neither *(from the code; the meanings inferred
+from the debriefings)*:
+
+- **Massacre** (`Uni_8Massacre`): every Mirak ship of side 1 gone
+  before the evacuation starts (its timer, 0x3eb, at 11 units) is a
+  win at once: "The Mirak forces have been stopped", and both
+  reinforcement timers (0x3ec, 0x3ed) are set to come now
+  (0x100024a8). The station destroyed (300) ends the mission as a
+  loss unless the evacuation has begun. The other win is a number
+  about the transport (500) with the station standing; by the
+  debriefings, its getting away *(inferred)*. The player's ships all
+  lost ends it as a loss *(from the code)*.
+- **The Battle of Claw's Edge** (`Uni_9Edge`): the win is sides 3 and
+  4 both empty, the six Mirak by the planet and the four to the south,
+  checked on each loss of theirs (400 to 405, 500 to 505): "We've done
+  it, [PLAYER_RANK]. Claw's Edge is ours!" (0x10001d4d). The number
+  800 wins as well; what it stands for isn't traced. A hail of the
+  relay (side 6), answered as hail 8, sends the second task force
+  (side 2, 0x10002f50, 0x10003da0): "Strike Force Two Commander:
+  Message received; we're on our way" *(from the code)*.
+
 ### Its characters' lines
 
 A script's lines are text in its file, each starting with who says it
@@ -194,5 +229,7 @@ mission by mission ([hosting.md](../systems/hosting.md#its-missions)).
 - Whether Temple In The Sky and A Thief In The Night, not offered on the
   moves tried when named in the save, were only the chance above, or
   failed to be set up for the hex (0x559703).
+- What each low number of a script's event stands for (100, 101,
+  102, up to 207 in Massacre), and the 800 that wins Claw's Edge.
 - What the check for Starbase Construction compares (0x52e844, 0x52e9fe
   and the hex's +0x30).
