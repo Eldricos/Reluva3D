@@ -359,6 +359,17 @@ fields, and there was no saved game of the program's to check one on.
   program's player cruisers and the warbird had moved a little and one
   cruiser had lost half its shields by 454.9, while Reluva's stayed
   where they started, whole; what they answered isn't followed here.
+- **Resurrection (`borg1`), in both games:** played from the start
+  with no orders, saved each 55 seconds in the program to 898.8, where
+  its run's time ran out, and each 30 in Reluva to 1308.3. The
+  Dominion has twelve destroyers out by about 135 seconds in both and
+  three more battleships, six in all, between 462 and 517 in the
+  program and between 466 and 496 in Reluva. Its crew grows 3.5 to 3.6
+  a second in both to the 99999 it can hold, by 407 in the program and
+  by 345 in Reluva, which had about 250 more at 135 seconds. Both lose
+  a destroyer or two near 550 seconds and build them again by about
+  600. Nothing attacks the player's Borg ships, which stay as they
+  started, and without orders the mission doesn't end *(confirmed)*.
 
 ## Open questions
 
