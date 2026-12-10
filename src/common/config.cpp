@@ -362,7 +362,8 @@ bool privateConfigFileMatches(const std::filesystem::path &path) {
 
 // Snapshot the existing discretionary access rules rather than assuming
 // a successful ReplaceFileW call proves that they were preserved.
-Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string &out) {
+// inheritedOnly: the file has only rules inherited from its folder.
+Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string &out, bool *inheritedOnly = nullptr) {
     const auto native = contentWindowsPath(path);
     const HANDLE file = CreateFileW(native.c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES,
                                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
@@ -399,17 +400,39 @@ Error observeConfigAccessSecurity(const std::filesystem::path &path, std::string
         next.append(static_cast<const char *>(owner), GetLengthSid(owner));
         next.append(static_cast<const char *>(group), GetLengthSid(group));
         next += (control & SE_DACL_PROTECTED) ? 'P' : 'I';
+        bool inherited = !(control & SE_DACL_PROTECTED);
         for (DWORD i = 0; ok && i < acl->AceCount; ++i) {
             void *ace = nullptr;
             ok = GetAce(acl, i, &ace) != 0;
-            if (ok)
-                next.append(static_cast<const char *>(ace), static_cast<const ACE_HEADER *>(ace)->AceSize);
+            if (ok) {
+                const auto *header = static_cast<const ACE_HEADER *>(ace);
+                next.append(static_cast<const char *>(ace), header->AceSize);
+                inherited = inherited && (header->AceFlags & INHERITED_ACE);
+            }
         }
+        if (inheritedOnly)
+            *inheritedOnly = inherited;
     }
     LocalFree(descriptor);
     if (!ok)
         return Error::fail("Unsupported or unreadable configuration access security");
     out = std::move(next);
+    return Error::success();
+}
+
+// ReplaceFileW keeps the private staging file's explicit rules and adds the
+// folder's inherited ones, so a file that only inherited (one written by
+// Config::save, say) would gain rules. Drop the explicit ones again; the
+// caller compares the result with the original.
+Error restoreInheritedConfigAccess(const std::filesystem::path &path) {
+    ACL empty{};
+    if (!InitializeAcl(&empty, sizeof(empty), ACL_REVISION))
+        return Error::fail("Cannot prepare inherited configuration access");
+    auto native = contentWindowsPath(path);
+    if (SetNamedSecurityInfoW(native.data(), SE_FILE_OBJECT,
+                              DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr,
+                              &empty, nullptr) != ERROR_SUCCESS)
+        return Error::fail("Cannot restore inherited configuration access; recovery required");
     return Error::success();
 }
 
@@ -930,6 +953,7 @@ struct PreparedAtomicFile {
     bool owned = false;
 #if defined(_WIN32)
     std::string originalAccessSecurity;
+    bool originalInheritedOnly = false;
 #else
     struct stat original {};
 #endif
@@ -1037,7 +1061,8 @@ Error prepareAtomicBytes(const std::filesystem::path &path, std::string_view tex
         return Error::fail("Injected temporary creation failure");
 #if defined(_WIN32)
     if (strict && replacing)
-        if (Error e = observeConfigAccessSecurity(destination, prepared.originalAccessSecurity))
+        if (Error e = observeConfigAccessSecurity(destination, prepared.originalAccessSecurity,
+                                                  &prepared.originalInheritedOnly))
             return e;
     std::filesystem::path temporary;
     HANDLE file = INVALID_HANDLE_VALUE;
@@ -1281,6 +1306,12 @@ Error publishAtomicBytes(PreparedAtomicFile &prepared, const ConfigSaveFault &fa
         std::string current;
         if (Error e = observeConfigAccessSecurity(destination, current))
             return e;
+        if (current != prepared.originalAccessSecurity && prepared.originalInheritedOnly) {
+            if (Error e = restoreInheritedConfigAccess(destination))
+                return e;
+            if (Error e = observeConfigAccessSecurity(destination, current))
+                return e;
+        }
         if (current != prepared.originalAccessSecurity)
             return Error::fail("Published configuration access security differs; recovery required");
         const HANDLE published = CreateFileW(destination.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
