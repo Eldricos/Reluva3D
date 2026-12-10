@@ -1,7 +1,7 @@
 # Reluva: integrated mod and content system
 
-Status: shared foundation implemented to round R6 (Phase 1). No engine
-or launcher uses it yet. Code: `src/common/content_*`,
+Status: Phase 1 (rounds R1 to R8) accepted; Phase 2, the launcher's
+Mods window, in progress. No engine loads mods yet. Code: `src/common/content_*`,
 `src/common/mod_*`, `src/common/sha256.*` and the managed save paths
 in `src/common/config.*`.
 
@@ -27,6 +27,7 @@ writes apart from its read-only sources.
 | `content_read.h` | Bounded, link-refusing reads of source files |
 | `content_write.h`, `content_copy.h` | Checked writes, copy-on-write overlay, derived cache and transformations |
 | `content_authorization.h` | Consent for mod-supplied guest code: `ContentExecutableReview` |
+| `content_manager.h` | `ContentManager`: one target's mods and profiles as the launcher edits them |
 | `sha256.h` | SHA-256 for content identities |
 
 ## What Reluva supports
@@ -64,10 +65,14 @@ acceptance checks in [Adapter obligations](#adapter-obligations).
   loads and guest code modifications; host-native code is always
   refused.
 
-Not done: any engine adapter, the launcher's Mods screen, official
-release importers, guest filesystem interception, generated archive
-writers, scripting, and the owner acceptance that closes R6 to R8 in
-[Phase 1 status](#phase-1-status).
+- **Launcher Mods window (Phase 2, in progress):** add mod folders,
+  create, rename, duplicate, retire and select profiles, enable,
+  reorder and pick a native mod, and see which files several enabled
+  mods supply. See [Phase 2 status](#phase-2-status).
+
+Not done: any engine adapter (so every start still plays the game as
+it is), official release importers, guest filesystem interception,
+generated archive writers and scripting.
 
 ## How it works
 
@@ -411,8 +416,8 @@ review.
 
 ### Phase 1 status
 
-Phase 1 is split into rounds R1 to R8. Phase 2 starts only after R8
-and the owner's acceptance.
+Phase 1 was split into rounds R1 to R8, each closed by the owner's
+acceptance.
 
 | Round | Scope | State |
 |---|---|---|
@@ -421,18 +426,18 @@ and the owner's acceptance.
 | R3 | Versions, order, official graph, compatibility, native eligibility | Accepted 2026-12-08 |
 | R4 | Layered resources, whiteouts, containers, provenance | Accepted 2026-12-08 |
 | R5 | Budgets, streaming, writable categories, copy-on-write | Accepted 2026-12-08 |
-| R6 | Integrity and capabilities | Implemented; awaiting acceptance (below) |
-| R7 | Compliance: style tools, docs, commit history | Done; awaiting acceptance |
-| R8 | Full platform verification and owner acceptance | CI passed; awaiting acceptance |
+| R6 | Integrity and capabilities | Accepted 2026-12-10 |
+| R7 | Compliance: style tools, docs, commit history | Accepted 2026-12-10 |
+| R8 | Full platform verification and owner acceptance | Accepted 2026-12-10 |
 
 | R6 batch | Scope | State |
 |---|---|---|
-| R6.1 | SHA-256 content identities | Implemented and tested; awaiting acceptance |
-| R6.2 | Dependency-bound cache keys, publication, receipts | Implemented and tested; awaiting acceptance |
-| R6.3 | Transformation contracts | Implemented and tested; awaiting acceptance |
-| R6.4 | Executable consent | Implemented and tested; awaiting acceptance |
-| R6.5 | Metadata isolation, mandatory/optional classification, session policy | Implemented and tested; awaiting acceptance |
-| R6.6 | Consolidated verification and owner acceptance | CI below; awaiting acceptance |
+| R6.1 | SHA-256 content identities | Accepted 2026-12-10 |
+| R6.2 | Dependency-bound cache keys, publication, receipts | Accepted 2026-12-10 |
+| R6.3 | Transformation contracts | Accepted 2026-12-10 |
+| R6.4 | Executable consent | Accepted 2026-12-10 |
+| R6.5 | Metadata isolation, mandatory/optional classification, session policy | Accepted 2026-12-10 |
+| R6.6 | Consolidated verification and owner acceptance | Accepted 2026-12-10 |
 
 R6.3's exit checks are covered by the `verified transformation
 execution`, `bounded transformation contract` and `verified cache
@@ -453,13 +458,39 @@ R8's full CI run passed on it (see [Sources and checks](#sources-and-checks)).
 Open boundaries carried forward: macOS has not been run (no runner);
 privileged Windows SACL preservation is unverified.
 
+### Phase 2 status
+
+The launcher shows a **Mods...** button for the selected game once
+`main.cpp` gives it the storage roots (the data viewer doesn't, so it
+has none). The window it opens is drawn by `src/gui/launcher.cpp` and
+edits through `ContentManager`:
+
+- Each change reloads `reluva.ini` strictly, applies one checked
+  operation and saves it recoverably. The launcher's own `Config` is
+  saved the old way, rewriting the whole file, so after each change it
+  takes the target's `content.*` keys with `syncTo`; without that its
+  next save would drop them (the `launcher configuration sync` case).
+- Changes wait until the window has been drawn, because each one
+  re-reads the lists being drawn.
+- The profile shown is the selected one; "Vanilla (no mods)" selects
+  vanilla explicitly. New profiles start empty and inactive and are
+  selected once made. Only an inactive profile can be retired.
+- A newly enabled mod goes to the top of the order. The order is shown
+  highest priority first. A native mod can be chosen only among the
+  enabled mods of the native kind.
+- Conflicts list each file that more than one available enabled mod
+  supplies, with the mod whose copy is used. Only names are read.
+- Engines say what they load with `MetaEngine::contentSupport()`. None
+  does yet, so the window says choices are kept for later and every
+  start plays the game as it is. Official content and enhancements
+  are shown apart and empty until Phases 4 and 6.
+
+Still to do in Phase 2: per-mod details beyond the tooltip, relocating
+a moved mod folder, a one-session vanilla start, profile export and
+import, and showing compatibility and version advice in the list.
+
 ### Later phases
 
-- **Phase 2, integrated manager:** a Mods button in the launcher for
-  the selected target: import, open, refresh, enable, reorder, details,
-  conflict provenance, profiles and a vanilla launch. Official content,
-  community mods and enhancements are shown apart, and only engine
-  capabilities that exist are offered.
 - **Phase 3, native mods:** start with Elite Force. Bridge the native
   mod catalog, `fs_game` and native restarts to the authorized plan;
   keep PK3 order, expansion filtering, isolated native saves and
@@ -495,7 +526,10 @@ until its runtime adapter is tested.
 - **How it was checked:** the suites `common.unit.content_stack`,
   `content_profile`, `content_identity`, `content_transfer`,
   `content_mount`, `mod_catalog` and `mod_directory_archive` (122
-  cases) pass locally with GCC 13 on Linux. CI runs them on Linux and
+  cases) and `content_manager` (2 cases) pass locally with GCC 13 on
+  Linux. The Mods window was drawn headlessly (SDL's offscreen driver)
+  with two conflicting mods, checking layout and that it raises no
+  ImGui assertion. CI runs them on Linux and
   Windows; the last full pass was
   [run 48483708760](https://github.com/Eldricos/Reluva3D/actions/runs/48483708760)
   on the integration branch.
@@ -507,4 +541,5 @@ until its runtime adapter is tested.
 ## Used by
 
 No engine yet. `src/base/main.cpp` uses `contentStorageRootsFromPreference`
-for its storage folders.
+for its storage folders and passes them to the launcher, whose Mods
+window (`src/gui/launcher.cpp`) edits profiles through `ContentManager`.

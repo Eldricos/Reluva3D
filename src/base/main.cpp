@@ -113,6 +113,7 @@ int main(int argc, char **argv) {
 
     Launcher launcher(system, config);
     launcher.setLibraryDir(storage.data / "library");
+    launcher.setContentStorage(storage, storage.config / "reluva.ini");
     while (auto target = direct ? direct : launcher.run()) {
         const MetaEngine *meta = findEngine(target->engineId);
         if (!meta) {

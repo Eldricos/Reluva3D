@@ -5,6 +5,7 @@
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/settings.h"
+#include "common/content_names.h"
 #include "engines/registry.h"
 
 #include <imgui.h>
@@ -89,6 +90,45 @@ std::string shownValue(const GameOption &o, const std::string &value) {
         if (v == value)
             return text;
     return value;
+}
+
+const char *contentKindLabel(ContentKind kind) {
+    switch (kind) {
+    case ContentKind::kNativeMod:
+        return "Native mod";
+    case ContentKind::kCompatibilityPatch:
+        return "Patch";
+    case ContentKind::kEnhancement:
+        return "Enhancement";
+    default:
+        return "Overlay";
+    }
+}
+
+// A mod as the list shows it: its own name where its metadata could be read.
+std::string modLabel(const RegisteredModObservation &mod) {
+    if (mod.metadataUsable && !mod.observed.name.empty())
+        return mod.observed.name;
+    if (!mod.record.metadata.displayName.empty())
+        return mod.record.metadata.displayName;
+    return mod.record.folder.filename().string();
+}
+
+const char *folderStateLabel(LocalModFolderState state) {
+    switch (state) {
+    case LocalModFolderState::kAvailable:
+        return "Ready";
+    case LocalModFolderState::kMissing:
+        return "Folder missing";
+    case LocalModFolderState::kUnsafe:
+        return "Unsafe folder";
+    default:
+        return "Unknown";
+    }
+}
+
+bool contains(const std::vector<std::string> &list, const std::string &value) {
+    return std::find(list.begin(), list.end(), value) != list.end();
 }
 
 } // namespace
@@ -243,6 +283,15 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         ImGui::SetTooltip("Add an expansion to the selected game from its CD\n(or a folder it was installed to)");
     ImGui::EndDisabled();
 
+    if (!_contentMainIni.empty()) {
+        ImGui::BeginDisabled(!haveSelection || _importRunning);
+        if (ImGui::Button("Mods...", bsize))
+            openMods();
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("The selected game's mods and mod profiles");
+        ImGui::EndDisabled();
+    }
+
     ImGui::BeginDisabled(!haveSelection || _importRunning);
     if (ImGui::Button("Remove", bsize)) {
         _config.removeSection(_selected);
@@ -279,6 +328,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     drawImport();
     drawSettingsWindow();
+    drawModsWindow();
     if (_extension)
         _extension->drawWindows();
 
@@ -333,6 +383,11 @@ void Launcher::handlePickedFolder() {
     if (!folder)
         return;
 
+    if (_pickFor == Pick::kModFolder) {
+        std::string id;
+        modsChanged(_mods.addModFolder(*folder, id), "Added " + std::filesystem::path(*folder).filename().string());
+        return;
+    }
     if (_pickFor == Pick::kPatchForImport || _pickFor == Pick::kPatchForGame) {
         // A patch for the import shown, or for the selected game (a plan
         // of the patch's files alone, into its folder).
@@ -790,6 +845,314 @@ void Launcher::finishImport() {
             return;
         }
     _status = "Imported to " + _importDest.string() + ", but the game isn't found there";
+}
+
+void Launcher::openMods() {
+    _modsOpen = true;
+    _modsConflicts.clear();
+    _modsError.clear();
+    _namePrompt = NamePrompt::kNone;
+    if (Error err = _mods.open(_contentRoots, _contentMainIni, _selected, _config.get(_selected, "gameid"),
+                               _config.get(_selected, "path"))) {
+        _modsError = err.message;
+        return;
+    }
+    const ContentSelection &selection = _mods.selection();
+    if (selection.state == ContentSelectionState::kSelected)
+        (void)_mods.conflicts(selection.profile.profileId, _modsConflicts);
+}
+
+void Launcher::modsChanged(const Error &error, const std::string &done) {
+    if (error) {
+        _status = error.message;
+        return;
+    }
+    _status = done;
+    _mods.syncTo(_config);
+    _modsConflicts.clear();
+    const ContentSelection &selection = _mods.selection();
+    if (selection.state == ContentSelectionState::kSelected)
+        (void)_mods.conflicts(selection.profile.profileId, _modsConflicts);
+}
+
+void Launcher::drawModsWindow() {
+    if (!_modsOpen)
+        return;
+    // The game may have been removed or another one selected meanwhile.
+    if (_mods.target() != _selected && _modsError.empty()) {
+        _modsOpen = false;
+        return;
+    }
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(560 * scale, 600 * scale), ImGuiCond_FirstUseEver);
+    const std::string title = "Mods: " + _config.get(_selected, "description") + "###mods";
+    if (!ImGui::Begin(title.c_str(), &_modsOpen)) {
+        ImGui::End();
+        return;
+    }
+    if (!_modsError.empty()) {
+        ImGui::TextWrapped("This game's mods can't be shown: %s", _modsError.c_str());
+        ImGui::End();
+        return;
+    }
+    const MetaEngine *meta = findEngine(_config.get(_selected, "engine"));
+    const ContentSupport support = meta ? meta->contentSupport() : ContentSupport{};
+    if (!support.overlays && !support.nativeMods)
+        ImGui::TextWrapped("This game's engine doesn't load mods yet; choices are saved for when it does, "
+                           "and every start plays the game as it is.");
+
+    drawModsProfiles();
+    const ContentSelection &selection = _mods.selection();
+    const StoredContentProfile *editing =
+        selection.state == ContentSelectionState::kSelected ? _mods.findProfile(selection.profile.profileId) : nullptr;
+
+    ImGui::SeparatorText("Official content");
+    ImGui::TextDisabled("The game as added, with its patches and expansions.");
+
+    ImGui::SeparatorText("Community mods");
+    drawModsList(editing);
+    if (editing && !editing->choices.enabledMods.empty())
+        drawModsOrder(*editing);
+
+    ImGui::SeparatorText("Enhancements");
+    ImGui::TextDisabled("None for this game.");
+    ImGui::End();
+    drawNamePrompt();
+    if (_modsAction) {
+        const auto action = std::exchange(_modsAction, nullptr);
+        modsChanged(action(), _modsActionDone);
+    }
+}
+
+void Launcher::modsLater(std::function<Error()> action, std::string done) {
+    _modsAction = std::move(action);
+    _modsActionDone = std::move(done);
+}
+
+void Launcher::drawModsProfiles() {
+    const ContentSelection &selection = _mods.selection();
+    const bool selected = selection.state == ContentSelectionState::kSelected;
+    const std::string current = selected ? selection.profile.name : "Vanilla (no mods)";
+    ImGui::TextUnformatted("Profile");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginCombo("##profile", current.c_str())) {
+        if (ImGui::Selectable("Vanilla (no mods)", !selected))
+            modsLater([this] { return _mods.select(""); }, "Playing without mods");
+        for (const ContentProfileInventoryEntry &entry : _mods.profiles()) {
+            if (!_mods.findProfile(entry.profile.profileId))
+                continue;
+            const std::string label = entry.profile.name + "##" + entry.profile.profileId;
+            const bool current = selected && selection.profile.profileId == entry.profile.profileId;
+            if (ImGui::Selectable(label.c_str(), current) && !current)
+                modsLater([this, id = entry.profile.profileId] { return _mods.select(id); },
+                          "Selected " + entry.profile.name);
+        }
+        ImGui::EndCombo();
+    }
+    if (selection.state == ContentSelectionState::kUnavailable && !selection.diagnostic.empty())
+        ImGui::TextWrapped("The saved choice can't be used: %s", selection.diagnostic.c_str());
+
+    const auto prompt = [this](NamePrompt kind, const std::string &initial) {
+        _namePrompt = kind;
+        _nameBuffer.fill('\0');
+        initial.copy(_nameBuffer.data(), _nameBuffer.size() - 1);
+    };
+    if (ImGui::Button("New..."))
+        prompt(NamePrompt::kCreate, "");
+    ImGui::BeginDisabled(!selected);
+    ImGui::SameLine();
+    if (ImGui::Button("Rename..."))
+        prompt(NamePrompt::kRename, selection.profile.name);
+    ImGui::SameLine();
+    if (ImGui::Button("Duplicate..."))
+        prompt(NamePrompt::kDuplicate, selection.profile.name + " copy");
+    ImGui::EndDisabled();
+
+    // Only a profile not in use can be retired; its file and saves are kept.
+    std::vector<const ContentProfileInventoryEntry *> inactive;
+    for (const ContentProfileInventoryEntry &entry : _mods.profiles())
+        if (entry.state == ContentProfileLifecycle::kInactive && entry.primaryUsable)
+            inactive.push_back(&entry);
+    if (!inactive.empty()) {
+        ImGui::SameLine();
+        if (ImGui::Button("Retire..."))
+            ImGui::OpenPopup("retire");
+        if (ImGui::BeginPopup("retire")) {
+            ImGui::TextDisabled("Hide a profile not in use (its saves are kept)");
+            for (const ContentProfileInventoryEntry *entry : inactive) {
+                const std::string label = entry->profile.name + "##" + entry->profile.profileId;
+                if (ImGui::Selectable(label.c_str()))
+                    modsLater([this, id = entry->profile.profileId] { return _mods.retireProfile(id); },
+                              "Retired " + entry->profile.name);
+            }
+            ImGui::EndPopup();
+        }
+    }
+}
+
+void Launcher::drawModsList(const StoredContentProfile *editing) {
+    if (!editing)
+        ImGui::TextDisabled("Select or create a profile to choose mods.");
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    const ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY;
+    if (_mods.mods().empty()) {
+        ImGui::TextDisabled("No mods added for this game yet.");
+    } else if (ImGui::BeginTable("mods", 5, flags, ImVec2(0, 180 * scale))) {
+        ImGui::TableSetupColumn("On", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableHeadersRow();
+        for (const RegisteredModObservation &mod : _mods.mods()) {
+            const std::string &id = mod.record.id;
+            const std::string label = modLabel(mod);
+            ImGui::PushID(id.c_str());
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            bool on = editing && contains(editing->choices.enabledMods, id);
+            ImGui::BeginDisabled(!editing);
+            if (ImGui::Checkbox("##on", &on) && editing)
+                modsLater([this, profile = editing->profileId, id, on] { return _mods.setEnabled(profile, id, on); },
+                          (on ? "Enabled " : "Disabled ") + label);
+            ImGui::EndDisabled();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(label.c_str());
+            if (ImGui::IsItemHovered()) {
+                std::string tip = mod.record.folder.string();
+                if (!mod.observed.author.empty())
+                    tip += "\nBy " + mod.observed.author;
+                if (!mod.observed.description.empty())
+                    tip += "\n" + mod.observed.description;
+                if (!mod.packageId.empty())
+                    tip += "\nPackage: " + mod.packageId;
+                if (!mod.diagnostic.empty())
+                    tip += "\n" + mod.diagnostic;
+                ImGui::SetTooltip("%s", tip.c_str());
+            }
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(mod.metadataUsable ? mod.observed.version.c_str()
+                                                      : mod.record.metadata.version.c_str());
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(mod.metadataUsable ? contentKindLabel(mod.observed.kind) : "");
+            ImGui::TableNextColumn();
+            const bool ready = mod.folderState == LocalModFolderState::kAvailable && mod.metadataUsable;
+            ImGui::TextUnformatted(ready || mod.folderState != LocalModFolderState::kAvailable
+                                       ? folderStateLabel(mod.folderState)
+                                       : "Unreadable");
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    ImGui::BeginDisabled(_pickInProgress);
+    if (ImGui::Button("Add Mod Folder...")) {
+        _pickInProgress = true;
+        _pickFor = Pick::kModFolder;
+        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Use a mod from the folder it's in; nothing is copied or changed");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Refresh"))
+        modsLater([this] { return _mods.refresh(); }, "Mods checked again");
+}
+
+void Launcher::drawModsOrder(const StoredContentProfile &editing) {
+    ImGui::TextUnformatted("Load order (a mod's files replace those of the mods below it)");
+    const std::vector<std::string> &order = editing.choices.enabledMods;
+    bool anyNative = false;
+    // Highest priority first, as players read a load order.
+    for (size_t i = order.size(); i-- > 0;) {
+        const std::string &id = order[i];
+        const RegisteredModObservation *mod = _mods.findMod(id);
+        const std::string label = mod ? modLabel(*mod) : id;
+        ImGui::PushID(id.c_str());
+        ImGui::BeginDisabled(i + 1 == order.size());
+        if (ImGui::ArrowButton("##up", ImGuiDir_Up))
+            modsLater([this, profile = editing.profileId, id] { return _mods.move(profile, id, 1); },
+                      "Moved " + label + " up");
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(i == 0);
+        if (ImGui::ArrowButton("##down", ImGuiDir_Down))
+            modsLater([this, profile = editing.profileId, id] { return _mods.move(profile, id, -1); },
+                      "Moved " + label + " down");
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::TextUnformatted(label.c_str());
+        if (mod && mod->metadataUsable && mod->observed.kind == ContentKind::kNativeMod) {
+            anyNative = true;
+            ImGui::SameLine();
+            if (ImGui::RadioButton("Runs as the game", editing.choices.nativeMod == id))
+                modsLater([this, profile = editing.profileId, id] { return _mods.setNative(profile, id); },
+                          label + " runs as the game");
+        }
+        ImGui::PopID();
+    }
+    if (anyNative && !editing.choices.nativeMod.empty() && ImGui::SmallButton("Run the base game instead"))
+        modsLater([this, profile = editing.profileId] { return _mods.setNative(profile, ""); }, "The base game runs");
+
+    const std::string header = "Conflicts (" + std::to_string(_modsConflicts.size()) + ")###conflicts";
+    if (_modsConflicts.empty() || !ImGui::CollapsingHeader(header.c_str()))
+        return;
+    const auto name = [this](const std::string &layer) {
+        const std::string id = layer.rfind("mod:", 0) == 0 ? layer.substr(4) : layer;
+        const RegisteredModObservation *mod = _mods.findMod(id);
+        return mod ? modLabel(*mod) : id;
+    };
+    for (const ContentConflict &conflict : _modsConflicts) {
+        if (conflict.layers.empty())
+            continue;
+        const ContentContribution &winner = conflict.layers.back();
+        std::string others;
+        for (size_t i = 0; i + 1 < conflict.layers.size(); ++i)
+            others += (others.empty() ? "" : ", ") + name(conflict.layers[i].id);
+        ImGui::BulletText(winner.deleted ? "%s: %s removes it, over %s" : "%s: %s's copy is used, over %s",
+                          conflict.name.c_str(), name(winner.id).c_str(), others.c_str());
+    }
+}
+
+void Launcher::drawNamePrompt() {
+    if (_namePrompt == NamePrompt::kNone)
+        return;
+    const char *title = _namePrompt == NamePrompt::kCreate   ? "New profile"
+                        : _namePrompt == NamePrompt::kRename ? "Rename profile"
+                                                             : "Duplicate profile";
+    ImGui::OpenPopup(title);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::TextUnformatted("Name");
+    if (ImGui::IsWindowAppearing())
+        ImGui::SetKeyboardFocusHere();
+    const bool entered =
+        ImGui::InputText("##name", _nameBuffer.data(), _nameBuffer.size(), ImGuiInputTextFlags_EnterReturnsTrue);
+    const std::string name = _nameBuffer.data();
+    ImGui::BeginDisabled(name.empty());
+    const bool ok = ImGui::Button("OK") || (entered && !name.empty());
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    const bool cancel = ImGui::Button("Cancel");
+    if (ok) {
+        const std::string current = _mods.selection().profile.profileId;
+        std::string id;
+        if (_namePrompt == NamePrompt::kCreate)
+            modsChanged(_mods.createProfile(name, id), "Created " + name);
+        else if (_namePrompt == NamePrompt::kRename)
+            modsChanged(_mods.renameProfile(current, name), "Renamed to " + name);
+        else
+            modsChanged(_mods.duplicateProfile(current, name, id), "Created " + name);
+        // A new profile is what the player meant to edit next.
+        if (!id.empty())
+            modsChanged(_mods.select(id), "Selected " + name);
+    }
+    if (ok || cancel) {
+        _namePrompt = NamePrompt::kNone;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 GameTarget Launcher::targetFromConfig(const std::string &name) const {

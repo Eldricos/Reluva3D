@@ -4,9 +4,12 @@
 #pragma once
 
 #include "common/config.h"
+#include "common/content_manager.h"
 #include "common/detection.h"
 #include "engines/engine.h"
 
+#include <array>
+#include <functional>
 #include <atomic>
 #include <filesystem>
 #include <map>
@@ -66,6 +69,14 @@ public:
     void setStatus(std::string message) { _status = std::move(message); }
     /** Where imported games go by default (a folder each). */
     void setLibraryDir(std::filesystem::path dir) { _libraryDir = std::move(dir); }
+    /**
+     * Where mod profiles and the mod registry are kept, and reluva.ini's
+     * path; the Mods button shows only once these are set.
+     */
+    void setContentStorage(ContentStorageRoots roots, std::filesystem::path mainIni) {
+        _contentRoots = std::move(roots);
+        _contentMainIni = std::move(mainIni);
+    }
     /** Adds `extension`'s buttons and windows; it must outlive the launcher's use of it. */
     void setExtension(LauncherExtension *extension) { _extension = extension; }
 
@@ -107,7 +118,8 @@ private:
         kImportSource,
         kImportDestination,
         kPatchForImport,
-        kPatchForGame
+        kPatchForGame,
+        kModFolder
     } _pickFor = Pick::kAddGame;
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
@@ -140,6 +152,31 @@ private:
     // Every game's options, for the list (found once per game).
     std::map<std::string, std::vector<GameOption>> _listOptions;
     std::string listLabel(const std::string &name);
+
+    // The Mods window: the selected game's mods and profiles. Each change is
+    // saved at once by ContentManager, whose content keys are then copied
+    // into _config so the launcher's own saves keep them.
+    ContentStorageRoots _contentRoots;
+    std::filesystem::path _contentMainIni;
+    bool _modsOpen = false;
+    ContentManager _mods;
+    std::string _modsError; // why the game's mods can't be shown
+    std::vector<ContentConflict> _modsConflicts;
+    enum class NamePrompt { kNone, kCreate, kRename, kDuplicate } _namePrompt = NamePrompt::kNone;
+    std::array<char, 64> _nameBuffer{};
+    void openMods();
+    void drawModsWindow();
+    void drawModsProfiles();
+    void drawModsList(const StoredContentProfile *editing);
+    void drawModsOrder(const StoredContentProfile &editing);
+    void drawNamePrompt();
+    // Shows what happened in the status bar; after a change, takes its keys.
+    void modsChanged(const Error &error, const std::string &done);
+    // Changes refresh the lists the window is drawing from, so each waits
+    // until the window is drawn.
+    std::function<Error()> _modsAction;
+    std::string _modsActionDone;
+    void modsLater(std::function<Error()> action, std::string done);
 
     // Settings at three levels (common/settings.h): for every game, for an
     // engine's games, and with each game. The Settings window edits the

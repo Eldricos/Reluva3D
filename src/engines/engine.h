@@ -34,6 +34,16 @@ struct GameTarget {
 };
 
 /**
+ * What an engine applies from a game's mod profile when it starts it
+ * (docs/common/content-system.md). Nothing until its content adapter has
+ * passed the adapter acceptance checks; the launcher says so.
+ */
+struct ContentSupport {
+    bool overlays = false;   ///< community overlays and compatibility patches
+    bool nativeMods = false; ///< the game's own mod mechanism, one at a time
+};
+
+/**
  * A choice the launcher offers for a game, stored with it as `key` = "1"
  * or "0".
  */
@@ -103,6 +113,8 @@ public:
         message = "not a file Reluva can use for this game";
         return false;
     }
+    /** The mod profile choices it applies at launch (none by default). */
+    virtual ContentSupport contentSupport() const { return {}; }
     /** The game in `target`, ready to run; `system` must outlive it. */
     virtual std::unique_ptr<Engine> create(System &system, const GameTarget &target) const = 0;
 };
