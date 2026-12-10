@@ -66,7 +66,7 @@ acceptance checks in [Adapter obligations](#adapter-obligations).
 
 Not done: any engine adapter, the launcher's Mods screen, official
 release importers, guest filesystem interception, generated archive
-writers, scripting, and the R7 and R8 rounds in
+writers, scripting, and the owner acceptance that closes R6 to R8 in
 [Phase 1 status](#phase-1-status).
 
 ## How it works
@@ -422,8 +422,8 @@ and the owner's acceptance.
 | R4 | Layered resources, whiteouts, containers, provenance | Accepted 2026-12-08 |
 | R5 | Budgets, streaming, writable categories, copy-on-write | Accepted 2026-12-08 |
 | R6 | Integrity and capabilities | Implemented; awaiting acceptance (below) |
-| R7 | Compliance: style tools, docs, commit history | Not started |
-| R8 | Full platform verification and owner acceptance | Not started |
+| R7 | Compliance: style tools, docs, commit history | Done; awaiting acceptance |
+| R8 | Full platform verification and owner acceptance | CI passed; awaiting acceptance |
 
 | R6 batch | Scope | State |
 |---|---|---|
@@ -444,9 +444,14 @@ modification` and `container executable authorization`; R6.5's by
 `reserved root metadata`, `reserved management names`, `authorized
 archive containers` and `adapter-only content kinds`.
 
+R7 is the `common/content-mod-system-integration` branch: the work
+squashed into one commit per round, each holding exactly the tree that
+round closed with, every commit signed off, and `tools/check-commits.py`
+clean against `main`. Every style tool passes on the whole branch.
+R8's full CI run passed on it (see [Sources and checks](#sources-and-checks)).
+
 Open boundaries carried forward: macOS has not been run (no runner);
-privileged Windows SACL preservation is unverified; commit-history
-compliance (sign-off, line length, scopes) belongs to R7.
+privileged Windows SACL preservation is unverified.
 
 ### Later phases
 
@@ -492,8 +497,9 @@ until its runtime adapter is tested.
   `content_mount`, `mod_catalog` and `mod_directory_archive` (122
   cases) pass locally with GCC 13 on Linux. CI runs them on Linux and
   Windows; the last full pass was
-  [run 48470075687](https://github.com/Eldricos/Reluva3D/actions/runs/48470075687)
-  on `42b8a90`. Run `ctest -L common` or
+  [run 48483708760](https://github.com/Eldricos/Reluva3D/actions/runs/48483708760)
+  on the integration branch.
+  Run `ctest -L common` or
   `reluva-tests common.unit.content_mount`.
 - **Confidence:** from the code, for the behaviour described. Tests run
   on Linux and Windows; macOS has not been run.
