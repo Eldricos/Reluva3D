@@ -79,11 +79,11 @@ std::string Sha256::hexDigest() const {
         const auto byte = static_cast<uint8_t>(bits >> shift);
         copy.update(&byte, 1);
     }
-    constexpr char hex[] = "0123456789abcdef";
+    constexpr char kHex[] = "0123456789abcdef";
     std::string result;
     for (auto word : copy._state)
         for (int shift = 28; shift >= 0; shift -= 4)
-            result += hex[(word >> shift) & 15];
+            result += kHex[(word >> shift) & 15];
     return result;
 }
 

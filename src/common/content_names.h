@@ -74,15 +74,15 @@ inline bool isContentManifestName(std::string_view name) {
 
 /** Internal writable staging names, reserved at every path depth. */
 inline bool isContentStageName(std::string_view name) {
-    constexpr std::string_view prefix = ".rms-stage-";
+    constexpr std::string_view kPrefix = ".rms-stage-";
     while (!name.empty()) {
         const auto end = name.find_first_of("/\\");
         const auto part = name.substr(0, end);
-        if (part.size() >= prefix.size()) {
+        if (part.size() >= kPrefix.size()) {
             bool matches = true;
-            for (size_t i = 0; i < prefix.size(); ++i) {
+            for (size_t i = 0; i < kPrefix.size(); ++i) {
                 const char c = part[i];
-                if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) != prefix[i])
+                if ((c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c) != kPrefix[i])
                     matches = false;
             }
             if (matches)
