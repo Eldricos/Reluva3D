@@ -470,6 +470,8 @@ private:
     // By starbase definition: its race's crewAccumulationRate and
     // planetCrewAccumulationModifier.
     std::map<std::string, std::pair<double, double>> _raceCrew;
+    // By build list item: the research a pod gives, empty for all else.
+    std::map<std::string, std::string> _podKeys;
     // The crew a second a starbase adds: its race's rate, more by a planet.
     double starbaseCrewRate(size_t unit);
     // The map's black holes, in its order, and each one's GravityRadius.

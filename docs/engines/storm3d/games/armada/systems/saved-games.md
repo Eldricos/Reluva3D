@@ -230,14 +230,18 @@ fields, and there was no saved game of the program's to check one on.
   planet's ([play](play.md#the-crew)); the miner's order turns from
   mining to docking near its station and back
   ([the format](../formats/saved-game.md)). The Borg's first raids
-  wear on a disruptor cannon by the mining station in both; the wave
-  of four cruisers at about 285 seconds differs. In the program two
-  die, and the two left, waiting south of the station 351 from the
-  nearest cannons, out of their 300, destroy a cannon, the mining
-  station and the miner by 342.7. In Reluva they chase the miner to
-  the station's north, 177 and 213 from two cannons, which wear them
-  all down, and the station lives. That's from where each game's chase
-  ends, which saves 55 seconds apart don't show.
+  wear on a disruptor cannon by the mining station in both. Played on
+  from the program's save at 288.1 seconds, saved each 7.6, the wave
+  of four cruisers lost its two `bcruise1` to the cannons; the
+  two others stood by the station, guns on the cannons firing at them
+  and assimilators on its crew, 218 to none by 312.8, when it fell
+  derelict, shields gone, and was shot apart by 335.6. Reluva's hunters
+  chased the miner past the cannons and never assimilated, the pod
+  that gives it never built; with the hunt fighting what's in reach
+  ([mission scripts](mission-scripts.md)) and the pods built
+  ([computer player](computer-player.md)) they take on the cannons and
+  drain the station's crew too, but only one cruiser lived to, and the
+  cannons destroyed it with the station's crew at 112.
 
 ## Open questions
 

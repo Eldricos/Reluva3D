@@ -34,6 +34,16 @@ for stations"):
 
 Its counts add up by type: the second `fmining` asks for two in all.
 
+A research station's pod (`borpod1`, its `classLabel` `pod`) is ordered
+from the station as a ship is from a yard, and counts as had once
+researched. In To the Gates of Sto'Vo'Kor the Borg's list
+(`k3borgo.aip`) asks for `borpod1`, `borpod2` and `borpod5` after the
+battleship; the program's saves have them by 178.9, 397.3 and 451.9
+seconds, and the first gives the cruisers' Auto-Assimilator
+(`gborgbor`, by `kling3.tt`), which they turned on the Klingon mining
+station *(confirmed)*. The Borg's dilithium, spent on them, kept
+within 200 of the program's to 286 seconds after.
+
 ### Where it builds a station
 
 A computer player keeps up to ten bases, each a middle where its

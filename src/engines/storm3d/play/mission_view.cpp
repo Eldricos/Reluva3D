@@ -1462,7 +1462,9 @@ void MissionView::fireSpecials(Computer &c, double seconds) {
         const bool idle = order == _scriptOrders.end() && i < _ships.size() && !_ships[i].goal && !_scripted.count(i);
         if (!hunting && !idle && !c.fighting.count(i))
             continue;
-        const bool commanded = hunting && order->second.target > 0;
+        // A hunt's own find isn't commanded: Sto'Vo'Kor's Borg cruisers
+        // assimilated the mining station's crew, guns on a cannon.
+        const bool commanded = hunting && order->second.target > 0 && !order->second.found;
         float own = 0;
         Combat::Special *ownChosen = nullptr;
         int ownAim = -1;
@@ -1749,6 +1751,20 @@ void MissionView::think(double seconds) {
         for (const Site &s : _sites)
             if (s.builder < units.size() && units[s.builder].slot == c.slot)
                 ++owned[text::toLower(s.order.item)];
+        // A pod researched counts as had: here it's no unit, as the
+        // original's is.
+        for (const ComputerPlayer::Element &e : c.list) {
+            auto key = _podKeys.find(e.type);
+            if (key == _podKeys.end()) {
+                Odf def;
+                const bool pod =
+                    !def.load(e.type + ".odf", loader) && text::equalsIgnoreCase(def.string("classLabel"), "pod");
+                key = _podKeys.emplace(e.type, pod ? Combat::researchKeyOf(def.string("tooltip")) : "").first;
+            }
+            auto done = _researched.find(c.slot);
+            if (!key->second.empty() && done != _researched.end() && done->second.count(key->second))
+                owned[e.type] = std::max(owned[e.type], 1);
+        }
         const auto next = ComputerPlayer::nextOf(c.list, owned);
         if (!next)
             continue;
@@ -1756,8 +1772,10 @@ void MissionView::think(double seconds) {
         Odf def;
         if (def.load(e.type + ".odf", loader))
             continue;
-        if (def.number("enginesHitPoints") > 0) {
-            // A ship: from a crewed builder of its with nothing on order.
+        if (def.number("enginesHitPoints") > 0 || text::equalsIgnoreCase(def.string("classLabel"), "pod")) {
+            // A ship, or a research station's pod: from a crewed builder
+            // of its with nothing on order. Sto'Vo'Kor's Borg had their
+            // first pod by 178.9 seconds, its assimilators with it.
             for (size_t i = 0; i < units.size(); ++i) {
                 if (units[i].slot != c.slot || _dead[i] || disabled(i) || !_queues[i].empty())
                     continue;
