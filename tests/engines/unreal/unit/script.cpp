@@ -264,26 +264,27 @@ void testHeldKeys() {
     CHECK(owners.update(2, true));
     CHECK(!owners.update(2, false));
 
-    // Playing falls back to exactly the launcher's defaults.
+    // Playing falls back to exactly the launcher's defaults, The Fallen's own.
     const std::map<uint32_t, std::string> defaults{{'w', "forward"},
+                                                   {key::kUp, "forward"},
                                                    {'s', "back"},
+                                                   {key::kDown, "back"},
                                                    {'a', "left"},
+                                                   {',', "left"},
                                                    {'d', "right"},
+                                                   {'.', "right"},
                                                    {key::kLeft, "turn_left"},
                                                    {key::kRight, "turn_right"},
-                                                   {key::kUp, "look_up"},
-                                                   {key::kDown, "look_down"},
+                                                   {key::kPageDown, "look_down"},
                                                    {key::kSpace, "jump"},
-                                                   {'e', "jump"},
                                                    {'c', "duck"},
-                                                   {'q', "duck"},
                                                    {key::kLCtrl, "fire"},
-                                                   {key::kRCtrl, "fire"},
-                                                   {'f', "fire"}};
+                                                   {key::kRCtrl, "fire"}};
     for (const auto &[physical, action] : defaults)
         CHECK(LevelView::defaultGameplayAction(physical) == action);
-    for (const uint32_t other : {uint32_t('v'), uint32_t('r'), uint32_t('1'), uint32_t(key::kLShift),
-                                 uint32_t(key::kEscape), uint32_t(key::kF1), uint32_t(key::kReturn)})
+    for (const uint32_t other :
+         {uint32_t('e'), uint32_t('q'), uint32_t('f'), uint32_t(key::kPageUp), uint32_t('v'), uint32_t('r'),
+          uint32_t('1'), uint32_t(key::kLShift), uint32_t(key::kEscape), uint32_t(key::kF1), uint32_t(key::kReturn)})
         CHECK(LevelView::defaultGameplayAction(other).empty());
     size_t listed = 0;
     for (const auto &action : LevelView::inputActions())
@@ -746,10 +747,26 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(standaloneInputAction("", aliases, commands).empty());
     // Synthetic approved expressions: matching must preserve order and speed.
     const std::map<std::string, std::string> expressions{
-        {"axis abasey speed=300", "forward"}, {"jump|axis aup speed=+300", "jump"}, {"move", "forward"}};
+        {"axis abasey speed=300", "forward"}, {"jump|axis aup speed=300", "jump"}, {"move", "forward"}};
     CHECK(exactInputAction(" Axis aBaseY Speed=300 ", aliases, expressions) == "forward");
     CHECK(exactInputAction("Jump | Axis aUp Speed=+300", aliases, expressions) == "jump");
     CHECK(exactInputAction("Axis aBaseY Speed=150", aliases, expressions).empty());
+    // Spaces and the spelling of a Speed don't matter, as DefUser.ini writes them.
+    CHECK(exactInputAction("Axis aBaseY  Speed=+300.0", aliases, expressions) == "forward");
+    CHECK(exactInputAction("Axis aBaseY Speed=300.5", aliases, expressions).empty());
+    CHECK(exactInputAction("Axis aBaseY Speed=3e2x", aliases, expressions).empty());
+    // A lone alias is read through one level; it may name itself as an exec.
+    const std::map<std::string, std::string> retail{{"moveforward", "Axis aBaseY  Speed=+300.0"},
+                                                    {"jump", "Button bExtra1 | Jump | Axis aUp Speed=+300.0"},
+                                                    {"fire", "Button bFire | Fire"},
+                                                    {"wrapped", "MoveForward"}};
+    CHECK(movementInputAction("MoveForward", retail) == "forward");
+    CHECK(buttonInputAction("Jump", retail) == "jump");
+    CHECK(buttonInputAction(" fire ", retail) == "fire");
+    CHECK(movementInputAction("Wrapped", retail).empty());
+    CHECK(movementInputAction("MoveForward | Jump", retail).empty());
+    CHECK(buttonInputAction("Button bFire | Fire", retail).empty());
+    CHECK(movementInputAction("Axis aLookUp Speed=-100.0", retail) == "look_down");
     CHECK(exactInputAction("Axis aUp Speed=+300 | Jump", aliases, expressions).empty());
     CHECK(exactInputAction("Jump | Axis aUp Speed=+300 |", aliases, expressions).empty());
     CHECK(exactInputAction("MOVE", aliases, expressions).empty());
@@ -1375,7 +1392,8 @@ void testSettings(const std::filesystem::path &tmp) {
     Vm aliasTemplate(set);
     aliasTemplate.setConfigFolder(durableFolder);
     CandidateNativeBindingAdapter aliasTemplateAdapter(aliasTemplate, adapterActions, {}, true);
-    CHECK(aliasTemplateAdapter.readBindings().empty());
+    // The Fallen binds through aliases, so a template may name one.
+    CHECK(aliasTemplateAdapter.readBindings() == unbound);
     const auto aliasFolder = folder / "candidate-alias";
     std::filesystem::create_directories(aliasFolder);
     std::ofstream(aliasFolder / "User.ini") << "[Engine.Input]\nW=axis abasey speed=300\nA=\nAliases[0]=\n";

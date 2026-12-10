@@ -9,6 +9,7 @@
 
 #include <optional>
 #include <algorithm>
+#include <charconv>
 #include <cstring>
 #include <chrono>
 #include <cmath>
@@ -185,52 +186,109 @@ std::string standaloneInputAction(const std::string &binding, const std::map<std
     return found == commands.end() ? std::string{} : found->second;
 }
 
-std::string exactInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
-                             const std::map<std::string, std::string> &expressions) {
+namespace {
+// A command as the game's parser reads it: case, runs of spaces and the
+// spelling of a Speed number don't matter (DefUser.ini has
+// "Axis aBaseY  Speed=+300.0"). Empty when a Speed isn't a plain number.
+std::string normalizedCommand(std::string_view command) {
+    std::string out;
+    size_t at = 0;
+    while (at < command.size()) {
+        const size_t first = command.find_first_not_of(' ', at);
+        if (first == std::string_view::npos)
+            break;
+        const size_t last = std::min(command.find(' ', first), command.size());
+        auto token = fs::toLower(std::string(command.substr(first, last - first)));
+        at = last;
+        if (token.starts_with("speed=")) {
+            auto number = std::string_view(token).substr(6);
+            if (number.starts_with('+'))
+                number.remove_prefix(1);
+            double value = 0;
+            const auto [ptr, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
+            if (ec != std::errc{} || ptr != number.data() + number.size() || !std::isfinite(value) ||
+                value != std::trunc(value) || std::abs(value) > 1e6)
+                return {};
+            token = "speed=" + std::to_string(static_cast<long long>(value));
+        }
+        if (!out.empty())
+            out += ' ';
+        out += token;
+    }
+    return out;
+}
+
+// Split at the bars, rejecting empty commands and control characters.
+std::optional<std::vector<std::string>> inputCommands(const std::string &binding) {
     if (binding.find_first_of("\r\n\t") != std::string::npos || binding.find('\0') != std::string::npos)
-        return {};
-    std::string normalized;
+        return std::nullopt;
+    std::vector<std::string> commands;
     size_t start = 0;
     while (true) {
         const size_t end = binding.find('|', start);
-        const auto segment = binding.substr(start, end == std::string::npos ? end : end - start);
-        const auto first = segment.find_first_not_of(' ');
-        if (first == std::string::npos)
-            return {};
-        const auto command = fs::toLower(segment.substr(first, segment.find_last_not_of(' ') - first + 1));
-        if (aliases.count(command))
+        const auto command =
+            normalizedCommand(std::string_view(binding).substr(start, end == std::string::npos ? end : end - start));
+        if (command.empty())
+            return std::nullopt;
+        commands.push_back(command);
+        if (end == std::string::npos)
+            return commands;
+        start = end + 1;
+    }
+}
+} // namespace
+
+std::string exactInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases,
+                             const std::map<std::string, std::string> &expressions) {
+    auto commands = inputCommands(binding);
+    if (!commands)
+        return {};
+    // The Fallen binds every default key to an alias (W=MoveForward), and
+    // its aliases name themselves as exec functions ("Button bFire | Fire",
+    // Alias=Fire). Read a lone alias through one level; any other alias
+    // reference is left opaque.
+    std::string self;
+    if (commands->size() == 1)
+        if (const auto alias = aliases.find(commands->front()); alias != aliases.end()) {
+            self = alias->first;
+            commands = inputCommands(alias->second);
+            if (!commands)
+                return {};
+        }
+    std::string normalized;
+    for (const auto &command : *commands) {
+        if (command != self && aliases.count(command))
             return {};
         if (!normalized.empty())
             normalized += '|';
         normalized += command;
-        if (end == std::string::npos)
-            break;
-        start = end + 1;
     }
     const auto found = expressions.find(normalized);
     return found == expressions.end() ? std::string{} : found->second;
 }
 
 std::string movementInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
-    // The documented held-key scales are 20 times these axis speeds.
-    // vm_level.cpp also applies a signed look speed of 300.
+    // The Fallen's own aliases (DefUser.ini, English Windows release), as
+    // normalizedCommand spells them. The documented held-key scales are 20
+    // times these axis speeds; vm_level.cpp drives look at 300, not the
+    // aliases' 100, and both are read as look.
     static const std::map<std::string, std::string> kExpressions{
-        {"axis abasey speed=300", "forward"},    {"axis abasey speed=+300", "forward"},
-        {"axis abasey speed=-300", "back"},      {"axis astrafe speed=300", "right"},
-        {"axis astrafe speed=+300", "right"},    {"axis astrafe speed=-300", "left"},
-        {"axis abasex speed=150", "turn_right"}, {"axis abasex speed=+150", "turn_right"},
-        {"axis abasex speed=-150", "turn_left"}, {"axis alookup speed=300", "look_up"},
-        {"axis alookup speed=+300", "look_up"},  {"axis alookup speed=-300", "look_down"}};
+        {"axis abasey speed=300", "forward"},    {"axis abasey speed=-300", "back"},
+        {"axis astrafe speed=300", "right"},     {"axis astrafe speed=-300", "left"},
+        {"axis abasex speed=150", "turn_right"}, {"axis abasex speed=-150", "turn_left"},
+        {"axis alookup speed=300", "look_up"},   {"axis alookup speed=-300", "look_down"},
+        {"axis alookup speed=100", "look_up"},   {"axis alookup speed=-100", "look_down"}};
     return exactInputAction(binding, aliases, kExpressions);
 }
 
 std::string buttonInputAction(const std::string &binding, const std::map<std::string, std::string> &aliases) {
     // Fire requires both the held script button and the press-time exec.
-    // vm_level.cpp applies aUp at +/-300 for jump and duck.
+    // vm_level.cpp applies aUp at +/-300 for jump and duck. The Fallen's
+    // Jump alias runs the exec before the axis.
     static const std::map<std::string, std::string> kExpressions{{"button bfire|fire", "fire"},
                                                                  {"fire|button bfire", "fire"},
                                                                  {"button bextra1|axis aup speed=300|jump", "jump"},
-                                                                 {"button bextra1|axis aup speed=+300|jump", "jump"},
+                                                                 {"button bextra1|jump|axis aup speed=300", "jump"},
                                                                  {"button bduck|axis aup speed=-300", "duck"}};
     return exactInputAction(binding, aliases, kExpressions);
 }

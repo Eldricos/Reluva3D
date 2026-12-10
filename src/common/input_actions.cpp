@@ -24,14 +24,29 @@ uint32_t keyCode(const std::string &s) {
         if (n > 0)
             return key::kF1 + n - 1;
     }
-    const std::map<std::string, uint32_t> names = {
-        {"Space", key::kSpace},      {"Enter", key::kReturn},        {"Tab", key::kTab},
-        {"Escape", key::kEscape},    {"Backspace", key::kBackspace}, {"Delete", key::kDelete},
-        {"UpArrow", key::kUp},       {"DownArrow", key::kDown},      {"LeftArrow", key::kLeft},
-        {"RightArrow", key::kRight}, {"Home", key::kHome},           {"End", key::kEnd},
-        {"PageUp", key::kPageUp},    {"PageDown", key::kPageDown},   {"Insert", key::kInsert},
-        {"LeftShift", key::kLShift}, {"RightShift", key::kRShift},   {"LeftCtrl", key::kLCtrl},
-        {"RightCtrl", key::kRCtrl},  {"LeftAlt", key::kLAlt},        {"RightAlt", key::kRAlt}};
+    const std::map<std::string, uint32_t> names = {{"Space", key::kSpace},
+                                                   {"Enter", key::kReturn},
+                                                   {"Tab", key::kTab},
+                                                   {"Escape", key::kEscape},
+                                                   {"Backspace", key::kBackspace},
+                                                   {"Delete", key::kDelete},
+                                                   {"UpArrow", key::kUp},
+                                                   {"DownArrow", key::kDown},
+                                                   {"LeftArrow", key::kLeft},
+                                                   {"RightArrow", key::kRight},
+                                                   {"Home", key::kHome},
+                                                   {"End", key::kEnd},
+                                                   {"PageUp", key::kPageUp},
+                                                   {"PageDown", key::kPageDown},
+                                                   {"Insert", key::kInsert},
+                                                   {"LeftShift", key::kLShift},
+                                                   {"RightShift", key::kRShift},
+                                                   {"LeftCtrl", key::kLCtrl},
+                                                   {"RightCtrl", key::kRCtrl},
+                                                   {"LeftAlt", key::kLAlt},
+                                                   {"RightAlt", key::kRAlt},
+                                                   {"Comma", ','},
+                                                   {"Period", '.'}}; // as the launcher's key capture names them
     auto it = names.find(s);
     return it == names.end() ? 0 : it->second;
 }

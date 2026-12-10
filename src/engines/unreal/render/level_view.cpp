@@ -1141,17 +1141,20 @@ bool LevelView::viewerKeys() const {
 }
 
 std::vector<input::Action> LevelView::inputActions() {
-    return {{"forward", "Move forward", "gameplay", {"key:W"}, true},
-            {"back", "Move backward", "gameplay", {"key:S"}, true},
-            {"left", "Strafe left", "gameplay", {"key:A"}, true},
-            {"right", "Strafe right", "gameplay", {"key:D"}, true},
+    // The Fallen's own keyboard defaults (DefUser.ini, English Windows
+    // release; playing.md). Its single Ctrl is both Ctrls here. NumPadPeriod
+    // (Duck), the mouse and joystick buttons have no key token and stay native.
+    return {{"forward", "Move forward", "gameplay", {"key:W", "key:UpArrow"}, true},
+            {"back", "Move backward", "gameplay", {"key:S", "key:DownArrow"}, true},
+            {"left", "Strafe left", "gameplay", {"key:A", "key:Comma"}, true},
+            {"right", "Strafe right", "gameplay", {"key:D", "key:Period"}, true},
             {"turn_left", "Turn left", "gameplay", {"key:LeftArrow"}, true},
             {"turn_right", "Turn right", "gameplay", {"key:RightArrow"}, true},
-            {"look_up", "Look up", "gameplay", {"key:UpArrow"}, true},
-            {"look_down", "Look down", "gameplay", {"key:DownArrow"}, true},
-            {"jump", "Jump", "gameplay", {"key:Space", "key:E"}, false},
-            {"duck", "Crouch", "gameplay", {"key:C", "key:Q"}, false},
-            {"fire", "Fire", "gameplay", {"key:LeftCtrl", "key:RightCtrl", "key:F"}, false}};
+            {"look_up", "Look up", "gameplay", {}, true},
+            {"look_down", "Look down", "gameplay", {"key:PageDown"}, true},
+            {"jump", "Jump", "gameplay", {"key:Space"}, false},
+            {"duck", "Crouch", "gameplay", {"key:C"}, false},
+            {"fire", "Fire", "gameplay", {"key:LeftCtrl", "key:RightCtrl"}, false}};
 }
 
 std::string LevelView::defaultGameplayAction(uint32_t key) {
@@ -1348,11 +1351,14 @@ void LevelView::handleEvent(const Event &ev) {
     auto hold = [&](uint32_t k, bool down) {
         // Playing, a key holds the action it is a default of, as the
         // launcher lists them; the free camera and viewer fly with their own.
-        if (_play && !_freeCam)
+        if (_play && !_freeCam) {
             if (const int slot = heldSlot(defaultGameplayAction(k)); slot >= 0) {
                 holdKey(slot, k, down);
                 return true;
             }
+            if (k != key::kLShift && k != key::kRShift)
+                return false;
+        }
         switch (k) {
         case 'w':
             holdKey(kForward, k, down);

@@ -136,7 +136,13 @@ do not claim cross-file crash atomicity.
   bound to an alias (W=MoveForward), but the exact-expression classifier
   treats alias references as opaque, so no retail binding was enrollable;
   the empty alias slots (31-39) also rejected the whole alias table.
-  Accept the empty slot form; record the alias commands next. Then
-  classify through one alias level (as pressKey expands it, preserving the
-  reference on writes) and set the defaults to the game's: Up/Down move,
-  E, Q and F not defaults.
+  Accept the empty slot form; record the alias commands next.
+- P2.1 second retail run recorded the 30 aliases (playing.md). The
+  classifier now reads a lone alias through one level (a self-named exec
+  inside it allowed), ignores spacing and Speed spelling, and knows the
+  retail Jump order and look speed 100. Defaults are now the game's: W/Up,
+  S/Down, A/Comma, D/Period, Left, Right, PageDown, Space, C, Ctrl; play no
+  longer falls through to the free camera's E/Q. Shared key names gain
+  Comma and Period (ImGui's spelling). Next: rerun `bindings` to confirm
+  11 of 11 (look_up has no key), record it; then 2.3 retires the letter
+  allowlist and its reserved E/F/Q.

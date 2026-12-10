@@ -67,10 +67,32 @@ own keys. Whether those defaults are DefUser.ini's own is checked by the
 Windows release's DefUser.ini binds keys to aliases, not to commands:
 W `MoveForward`, S `MoveBackward`, A `StrafeLeft`, D `StrafeRight`,
 Left `TurnLeft`, Right `TurnRight`, Up `MoveForward`, Down
-`MoveBackward`, Space `Jump`, C `Duck`, Ctrl `Fire`; E is `LookAround`,
-Q `Strafe` and F unbound. So Reluva's look on Up/Down and its E, Q and F
-are not the game's (seen December 2026; the aliases' commands are still
-to be recorded). Alias slots 31-39 hold `(Command="",Alias=None)`. Each tick it sets the input axes the way the
+`MoveBackward`, Space `Jump`, C `Duck`, Ctrl `Fire`, comma and period
+strafe, PageDown `LookDown`; E is `LookAround`, Q `Strafe`, V `Walking`,
+F unbound and `LookUp` has no key. The launcher's defaults are these
+(seen December 2026), except that NumPadPeriod (`Duck`), the mouse and
+the joystick buttons keep their native bindings.
+
+The aliases' commands, as DefUser.ini spells them (spaces doubled in
+places, speeds as `+300.0`):
+
+| Alias | Command |
+|---|---|
+| MoveForward / MoveBackward | `Axis aBaseY Speed=±300.0` |
+| StrafeLeft / StrafeRight | `Axis aStrafe Speed=∓300.0` |
+| TurnLeft / TurnRight | `Axis aBaseX Speed=∓150.0` |
+| LookUp / LookDown | `Axis aLookUp Speed=±100.0` |
+| Jump | `Button bExtra1 \| Jump \| Axis aUp Speed=+300.0` |
+| Duck | `Button bDuck \| Axis aUp Speed=-300.0` |
+| Fire | `Button bFire \| Fire` |
+| AltFire | `Button bAltFire \| AltFire` |
+| LookAround / Strafe / Walking / Sneaking | `Button bLookKey` / `bStrafe` / `bRun` / `bSneak` |
+
+Jump and Fire name themselves: inside their own alias they are the exec
+functions. Alias slots 31-39 hold `(Command="",Alias=None)`. The look
+aliases' speed is 100, but vm_level.cpp drives `aLookUp` at 300 for the
+look action; which the game's look speed is stays unconfirmed until
+compared in play. Each tick it sets the input axes the way the
 engine does from DefUser.ini's bindings, 20 times their speeds as UE1's
 input scales a held key: `aBaseY` ±6000 for `MoveForward` (Speed 300),
 `aStrafe` ±6000, `aBaseX` ±3000 for `TurnLeft`/`TurnRight` (150),

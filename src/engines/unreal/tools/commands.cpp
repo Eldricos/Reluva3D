@@ -1484,8 +1484,9 @@ int cmdUeBindings(int argc, char **argv) {
     // A launcher token's virtual-key code; zero for tokens it doesn't name.
     auto code = [](const std::string &token) {
         static const std::map<std::string, int> kSpecial{
-            {"key:Space", 32},     {"key:LeftArrow", 37}, {"key:UpArrow", 38},  {"key:RightArrow", 39},
-            {"key:DownArrow", 40}, {"key:LeftCtrl", 17},  {"key:RightCtrl", 17}};
+            {"key:Space", 32},     {"key:LeftArrow", 37}, {"key:UpArrow", 38},   {"key:RightArrow", 39},
+            {"key:DownArrow", 40}, {"key:LeftCtrl", 17},  {"key:RightCtrl", 17}, {"key:PageDown", 34},
+            {"key:Comma", 188},    {"key:Period", 190}};
         if (token.size() == 5 && token.starts_with("key:") && token[4] >= 'A' && token[4] <= 'Z')
             return int(token[4]);
         const auto found = kSpecial.find(token);
