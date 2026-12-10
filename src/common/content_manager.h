@@ -14,6 +14,7 @@ namespace reluva {
 struct ContentProfileImport {
     PortableContentProfile portable;
     std::vector<PortableMatchProposal> matches; // one per portable.mods slot
+    std::string draftId;                        // the saved draft it continues, if any
 };
 
 /**
@@ -41,6 +42,10 @@ public:
     const std::vector<RegisteredModObservation> &mods() const { return _mods; }
     /** Profiles and their lifecycle; retired and blocked ones included. */
     const std::vector<ContentProfileInventoryEntry> &profiles() const { return _profiles; }
+    /** Imports saved to finish later; finished and discarded ones are left out. */
+    const std::vector<ContentImportDraft> &drafts() const { return _drafts; }
+    /** The profile's enabled mods whose folder can't be used now. */
+    std::vector<std::string> missingMods(std::string_view profileId) const;
     /** What the next launch would use. */
     const ContentSelection &selection() const { return _selection; }
     /** The registered copy `localId`, or null. */
@@ -75,12 +80,26 @@ public:
     Error exportProfile(std::string_view profileId, const std::filesystem::path &destination) const;
     /** Read a portable profile for this game and propose copies for each slot. */
     Error readProfileImport(const std::filesystem::path &source, ContentProfileImport &out) const;
+    /** Propose copies for each slot again, after mods were added. */
+    Error rematchImport(ContentProfileImport &import) const;
     /**
      * Create an inactive profile from `import`, with `selected` the copy the
-     * player confirmed for each slot.
+     * player confirmed for each slot. With `leaveOutEmpty`, slots left empty
+     * are dropped from the profile instead of refusing it. A draft the
+     * import continued is then discarded.
      */
     Error importProfile(const ContentProfileImport &import, const std::vector<std::string> &selected,
-                        std::string &profileId);
+                        std::string &profileId, bool leaveOutEmpty = false);
+    /**
+     * Save `import` with the slots chosen so far as a draft to finish later.
+     * Empty entries in `selected` stay unresolved.
+     */
+    Error saveImportDraft(ContentProfileImport &import, const std::vector<std::string> &selected);
+    /** Reopen a saved draft; slots whose copy can't be used now come back empty. */
+    Error openImportDraft(std::string_view draftId, ContentProfileImport &out,
+                          std::vector<std::string> &selected) const;
+    /** Discard a saved draft. It stays on disk, and its mods stay in use. */
+    Error discardImportDraft(std::string_view draftId);
     /** Select the profile for later launches; empty selects vanilla explicitly. */
     Error select(std::string_view profileId);
 
@@ -132,6 +151,7 @@ private:
     LocalModRegistry _registry;
     std::vector<RegisteredModObservation> _mods;
     std::vector<ContentProfileInventoryEntry> _profiles;
+    std::vector<ContentImportDraft> _drafts;
     ContentSelection _selection;
     std::map<std::string, std::string> _contentKeys;
 };

@@ -502,6 +502,20 @@ edits through `ContentManager`:
   every slot still needs the **Import** button, and a mod without a
   package ID can be matched to any of the game's mods. The result is a
   new profile, selected once made.
+- A mod the import names but that isn't installed is greyed out, with
+  **Locate...** to add its folder (filled in only if it is that mod),
+  and a warning names every missing mod. **Import** stays disabled
+  until each mod has a copy. **Save for Later** keeps the import as a
+  draft (`content_transfer.h`), listed under the profiles as an
+  unfinished import to continue or discard; a reopened draft forgets
+  copies that can no longer be used. **Import Without Them...** makes
+  the profile without the missing mods after a confirmation naming
+  them and what may go wrong. Finishing or importing without them
+  discards the draft. Discarded drafts stay on disk, and the transfer
+  code still counts their mods as in use, so those can't be removed
+  from the list.
+- Choosing a profile whose enabled mods can't be found asks first,
+  naming them; while such a profile is selected, a warning names them.
 - Clicking a mod's name shows its details: author, description,
   requirements and conflicts by name, package, folder (with **Open
   Folder**), and why it can't be read. **Remove from List** forgets the
@@ -517,8 +531,8 @@ edits through `ContentManager`:
   start plays the game as it is. Official content and enhancements
   are shown apart and empty until Phases 4 and 6.
 
-Still to do in Phase 2: a one-session vanilla start, keeping an import with mods not yet
-installed as a draft to finish later, and the official release
+Still to do in Phase 2: a one-session vanilla start, installing a mod
+from an archive into the game's mod folder, and the official release
 compatibility review (which needs Phase 4's release graph).
 
 ### Later phases
@@ -558,7 +572,7 @@ until its runtime adapter is tested.
 - **How it was checked:** the suites `common.unit.content_stack`,
   `content_profile`, `content_identity`, `content_transfer`,
   `content_mount`, `mod_catalog` and `mod_directory_archive` (122
-  cases) and `content_manager` (4 cases) pass locally with GCC 13 on
+  cases) and `content_manager` (5 cases) pass locally with GCC 13 on
   Linux. The Mods window was drawn headlessly (SDL's offscreen driver)
   with conflicting mods, a version mismatch, a suggested order and a
   missing folder, and the import dialog with one mod not installed,

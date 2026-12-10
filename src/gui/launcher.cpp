@@ -408,12 +408,26 @@ void Launcher::handlePickedFolder() {
             _status = std::filesystem::path(*folder).filename().string() + ": " + err.message;
             return;
         }
-        // Only a single match is filled in; the player still confirms it.
-        _importChoice.assign(import.matches.size(), {});
-        for (size_t i = 0; i < import.matches.size(); ++i)
-            if (import.matches[i].state == PortableMatchState::kUnique)
-                _importChoice[i] = import.matches[i].candidates.front();
-        _profileImport = std::move(import);
+        openImport(std::move(import), {});
+        return;
+    }
+    if (_pickFor == Pick::kLocateImportMod) {
+        if (!_profileImport || _importLocating >= _importChoice.size())
+            return;
+        std::string id;
+        modsChanged(_mods.addModFolder(*folder, id), "Added " + std::filesystem::path(*folder).filename().string());
+        if (id.empty() || _mods.rematchImport(*_profileImport))
+            return;
+        const PortableMatchProposal &match = _profileImport->matches[_importLocating];
+        const PortableModReference &wanted = _profileImport->portable.mods[_importLocating];
+        if (contains(match.candidates, id) || match.state == PortableMatchState::kManifestless) {
+            _importChoice[_importLocating] = id;
+        } else {
+            const RegisteredModObservation *found = _mods.findMod(id);
+            _status = std::filesystem::path(*folder).filename().string() + " holds " + (found ? modLabel(*found) : id) +
+                      ", not " + (wanted.name.empty() ? wanted.packageId : wanted.name) +
+                      (wanted.version.empty() ? "" : " " + wanted.version);
+        }
         return;
     }
     if (_pickFor == Pick::kMovedModFolder) {
@@ -963,6 +977,7 @@ void Launcher::drawModsWindow() {
     ImGui::End();
     drawNamePrompt();
     drawProfileImport();
+    drawSelectConfirm();
     if (_modsAction) {
         const auto action = std::exchange(_modsAction, nullptr);
         modsChanged(action(), _modsActionDone);
@@ -989,14 +1004,28 @@ void Launcher::drawModsProfiles() {
                 continue;
             const std::string label = entry.profile.name + "##" + entry.profile.profileId;
             const bool current = selected && selection.profile.profileId == entry.profile.profileId;
-            if (ImGui::Selectable(label.c_str(), current) && !current)
-                modsLater([this, id = entry.profile.profileId] { return _mods.select(id); },
-                          "Selected " + entry.profile.name);
+            if (ImGui::Selectable(label.c_str(), current) && !current) {
+                if (_mods.missingMods(entry.profile.profileId).empty())
+                    modsLater([this, id = entry.profile.profileId] { return _mods.select(id); },
+                              "Selected " + entry.profile.name);
+                else
+                    _confirmSelect = entry.profile.profileId;
+            }
         }
         ImGui::EndCombo();
     }
     if (selection.state == ContentSelectionState::kUnavailable && !selection.diagnostic.empty())
         ImGui::TextWrapped("The saved choice can't be used: %s", selection.diagnostic.c_str());
+    if (selected) {
+        const std::vector<std::string> missing = _mods.missingMods(selection.profile.profileId);
+        if (!missing.empty()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+            ImGui::TextWrapped("Missing from this profile: %s. They can't be loaded until they're found "
+                               "(Find... in the list below).",
+                               modNames(missing).c_str());
+            ImGui::PopStyleColor();
+        }
+    }
 
     const auto prompt = [this](NamePrompt kind, const std::string &initial) {
         _namePrompt = kind;
@@ -1055,6 +1084,29 @@ void Launcher::drawModsProfiles() {
                               "Retired " + entry->profile.name);
             }
             ImGui::EndPopup();
+        }
+    }
+    if (!_mods.drafts().empty()) {
+        ImGui::TextDisabled("Unfinished imports:");
+        for (const ContentImportDraft &draft : _mods.drafts()) {
+            ImGui::PushID(draft.draftId.c_str());
+            const auto waiting = std::count(draft.selected.begin(), draft.selected.end(), std::string());
+            ImGui::BulletText("%s (%d of %d mods not chosen yet)", draft.portable.name.c_str(),
+                              static_cast<int>(waiting), static_cast<int>(draft.selected.size()));
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Continue")) {
+                ContentProfileImport import;
+                std::vector<std::string> selected;
+                if (Error err = _mods.openImportDraft(draft.draftId, import, selected))
+                    _status = err.message;
+                else
+                    openImport(std::move(import), std::move(selected));
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Discard"))
+                modsLater([this, id = draft.draftId] { return _mods.discardImportDraft(id); },
+                          "Discarded the import of " + draft.portable.name);
+            ImGui::PopID();
         }
     }
 }
@@ -1310,6 +1362,25 @@ void Launcher::drawModsAdvice(const StoredContentProfile &editing) {
             "Reordered the mods");
 }
 
+std::string Launcher::modNames(const std::vector<std::string> &ids) const {
+    std::string names;
+    for (const std::string &id : ids) {
+        const RegisteredModObservation *mod = _mods.findMod(id);
+        names += (names.empty() ? "" : ", ") + (mod ? modLabel(*mod) : id);
+    }
+    return names;
+}
+
+void Launcher::openImport(ContentProfileImport import, std::vector<std::string> selected) {
+    // A single exact match is filled in; the player still confirms it.
+    selected.resize(import.matches.size());
+    for (size_t i = 0; i < import.matches.size(); ++i)
+        if (selected[i].empty() && import.matches[i].state == PortableMatchState::kUnique)
+            selected[i] = import.matches[i].candidates.front();
+    _importChoice = std::move(selected);
+    _profileImport = std::move(import);
+}
+
 void Launcher::drawProfileImport() {
     if (!_profileImport)
         return;
@@ -1317,17 +1388,22 @@ void Launcher::drawProfileImport() {
     ImGui::OpenPopup(title);
     if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
-    const ContentProfileImport &import = *_profileImport;
+    ContentProfileImport &import = *_profileImport;
     ImGui::Text("\"%s\": choose your copy of each mod, highest priority first.", import.portable.name.c_str());
-    bool complete = true;
-    const float width = 260 * ImGui::GetStyle().FontScaleDpi;
-    for (size_t i = import.portable.mods.size(); i-- > 0;) {
+    const auto slotName = [&import](size_t i) {
         const PortableModReference &wanted = import.portable.mods[i];
-        const PortableMatchProposal &match = import.matches[i];
-        ImGui::PushID(static_cast<int>(i));
         std::string label = wanted.name.empty() ? wanted.packageId : wanted.name;
         if (!wanted.version.empty())
             label += " " + wanted.version;
+        return label;
+    };
+    std::vector<std::string> missing;
+    std::vector<std::string> leftOut;
+    const float width = 260 * ImGui::GetStyle().FontScaleDpi;
+    for (size_t i = import.portable.mods.size(); i-- > 0;) {
+        const PortableMatchProposal &match = import.matches[i];
+        ImGui::PushID(static_cast<int>(i));
+        const std::string label = slotName(i);
         // Without a package ID, any of this game's mods may be the one meant.
         std::vector<std::string> choices = match.candidates;
         if (match.state == PortableMatchState::kManifestless)
@@ -1335,51 +1411,159 @@ void Launcher::drawProfileImport() {
                 if (mod.folderState == LocalModFolderState::kAvailable && !contains(choices, mod.record.id))
                     choices.push_back(mod.record.id);
         std::string &chosen = _importChoice[i];
-        complete = complete && !chosen.empty();
+        if (chosen.empty())
+            leftOut.push_back(label);
         const RegisteredModObservation *current = chosen.empty() ? nullptr : _mods.findMod(chosen);
         ImGui::SetNextItemWidth(width);
         if (choices.empty()) {
+            missing.push_back(label);
             ImGui::BeginDisabled();
             ImGui::Button("Not installed", ImVec2(width, 0));
+            ImGui::SameLine();
+            ImGui::TextUnformatted(label.c_str());
             ImGui::EndDisabled();
-        } else if (ImGui::BeginCombo("##copy", current ? modLabel(*current).c_str() : "Choose...")) {
-            for (const std::string &id : choices) {
-                const RegisteredModObservation *mod = _mods.findMod(id);
-                const std::string name = (mod ? modLabel(*mod) : id) + "##" + id;
-                if (ImGui::Selectable(name.c_str(), chosen == id))
-                    chosen = id;
-                if (mod && ImGui::IsItemHovered())
-                    ImGui::SetTooltip("%s", mod->record.folder.string().c_str());
+        } else {
+            if (ImGui::BeginCombo("##copy", current ? modLabel(*current).c_str() : "Choose...")) {
+                for (const std::string &id : choices) {
+                    const RegisteredModObservation *mod = _mods.findMod(id);
+                    const std::string name = (mod ? modLabel(*mod) : id) + "##" + id;
+                    if (ImGui::Selectable(name.c_str(), chosen == id))
+                        chosen = id;
+                    if (mod && ImGui::IsItemHovered())
+                        ImGui::SetTooltip("%s", mod->record.folder.string().c_str());
+                }
+                ImGui::EndCombo();
             }
-            ImGui::EndCombo();
+            ImGui::SameLine();
+            ImGui::TextUnformatted(label.c_str());
         }
-        ImGui::SameLine();
-        ImGui::TextUnformatted(label.c_str());
         if (import.portable.nativeIndex == i) {
             ImGui::SameLine();
             ImGui::TextDisabled("(runs as the game)");
+        }
+        if (choices.empty()) {
+            ImGui::SameLine();
+            ImGui::BeginDisabled(_pickInProgress);
+            if (ImGui::SmallButton("Locate...")) {
+                _importLocating = i;
+                _pickInProgress = true;
+                _pickFor = Pick::kLocateImportMod;
+                SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Show where this mod is, if you have it");
+            ImGui::EndDisabled();
         }
         ImGui::PopID();
     }
     if (import.portable.mods.empty())
         ImGui::TextDisabled("It uses no mods.");
-    if (!complete)
-        ImGui::TextDisabled("Add any mod not installed with Add Mod Folder... first.");
-    ImGui::BeginDisabled(!complete);
-    const bool ok = ImGui::Button("Import");
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    const bool cancel = ImGui::Button("Cancel");
-    if (ok) {
+    if (!missing.empty()) {
+        std::string names;
+        for (const std::string &name : missing)
+            names += (names.empty() ? "" : ", ") + name;
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+        ImGui::TextWrapped("Not installed: %s. Locate them, add them with Add Mod Folder..., or save this import "
+                           "to finish later.",
+                           names.c_str());
+        ImGui::PopStyleColor();
+    }
+
+    bool close = false;
+    ImGui::BeginDisabled(!leftOut.empty());
+    if (ImGui::Button("Import")) {
         const std::string name = import.portable.name;
         std::string id;
         modsChanged(_mods.importProfile(import, _importChoice, id), "Imported " + name);
         if (!id.empty())
             modsChanged(_mods.select(id), "Imported and selected " + name);
+        close = true;
     }
-    if (ok || cancel) {
+    ImGui::EndDisabled();
+    if (!import.portable.mods.empty()) {
+        ImGui::SameLine();
+        if (ImGui::Button("Save for Later")) {
+            modsChanged(_mods.saveImportDraft(import, _importChoice),
+                        "Saved the import of " + import.portable.name + " to finish later");
+            close = true;
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Keep this import under Unfinished imports, to finish once its mods are added");
+    }
+    if (!leftOut.empty()) {
+        ImGui::SameLine();
+        if (ImGui::Button("Import Without Them..."))
+            ImGui::OpenPopup("Leave mods out?");
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel"))
+        close = true;
+
+    if (ImGui::BeginPopupModal("Leave mods out?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        std::string names;
+        for (const std::string &name : leftOut)
+            names += (names.empty() ? "" : ", ") + name;
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+        ImGui::PushTextWrapPos(420 * ImGui::GetStyle().FontScaleDpi);
+        ImGui::TextWrapped("\"%s\" will be made without: %s.", import.portable.name.c_str(), names.c_str());
+        ImGui::TextWrapped("It won't be the profile that was shared. Mods that need the missing ones may not "
+                           "work, and the game may not play as intended. They can be enabled later, once "
+                           "they're added.");
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+        if (ImGui::Button("Import Without Them")) {
+            const std::string name = import.portable.name;
+            std::string id;
+            modsChanged(_mods.importProfile(import, _importChoice, id, true), "Imported " + name + ", incomplete");
+            if (!id.empty())
+                modsChanged(_mods.select(id), "Imported and selected " + name + ", incomplete");
+            close = true;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Go Back"))
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (close) {
         _profileImport.reset();
         _importChoice.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void Launcher::drawSelectConfirm() {
+    if (_confirmSelect.empty())
+        return;
+    const StoredContentProfile *profile = _mods.findProfile(_confirmSelect);
+    if (!profile) {
+        _confirmSelect.clear();
+        return;
+    }
+    const char *title = "Use a profile with missing mods?";
+    ImGui::OpenPopup(title);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+    ImGui::PushTextWrapPos(420 * ImGui::GetStyle().FontScaleDpi);
+    ImGui::TextWrapped("\"%s\" uses mods that can't be found: %s.", profile->name.c_str(),
+                       modNames(_mods.missingMods(_confirmSelect)).c_str());
+    ImGui::TextWrapped("They will be left out of every start until they're found. Mods that need them may not "
+                       "work, and the game may not play as intended.");
+    ImGui::PopTextWrapPos();
+    ImGui::PopStyleColor();
+    bool close = false;
+    if (ImGui::Button("Use Anyway")) {
+        modsLater([this, id = _confirmSelect] { return _mods.select(id); },
+                  "Selected " + profile->name + ", incomplete");
+        close = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel"))
+        close = true;
+    if (close) {
+        _confirmSelect.clear();
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();

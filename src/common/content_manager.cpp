@@ -65,14 +65,20 @@ Error ContentManager::refresh() {
     if (Error e = registeredModsForGame(all, _gameId, mods))
         return e;
     const auto targetId = main.get(_target, "content.target_id");
-    std::vector<ContentProfileInventoryEntry> profiles;
+    ContentTargetInventory inventory;
     // A target that never had a profile has no folder to inspect yet.
     if (!targetId.empty() && std::filesystem::exists(_profileRoot))
-        if (Error e = inspectContentProfileInventory(main, _target, _profileRoot, profiles))
+        if (Error e = inspectContentTargetInventory(main, _target, _profileRoot, inventory))
             return e;
+    std::vector<ContentImportDraft> drafts;
+    for (auto &entry : inventory.drafts)
+        if (entry.primaryUsable && entry.draft.disposition == ContentDraftDisposition::kOpen &&
+            (entry.state == ContentDraftLifecycle::kUnresolved || entry.state == ContentDraftLifecycle::kReady))
+            drafts.push_back(std::move(entry.draft));
     _registry = std::move(registry);
     _mods = std::move(mods);
-    _profiles = std::move(profiles);
+    _profiles = std::move(inventory.profiles);
+    _drafts = std::move(drafts);
     _selection = inspectContentSelection(main, _target, _profileRoot);
     _targetId = targetId;
     _engine = main.get(_target, "engine");
@@ -407,22 +413,113 @@ Error ContentManager::readProfileImport(const std::filesystem::path &source, Con
     return Error::success();
 }
 
+Error ContentManager::rematchImport(ContentProfileImport &import) const {
+    return proposePortableMatches(import.portable, portableCatalog(), import.matches);
+}
+
 Error ContentManager::importProfile(const ContentProfileImport &import, const std::vector<std::string> &selected,
-                                    std::string &profileId) {
+                                    std::string &profileId, bool leaveOutEmpty) {
+    if (selected.size() != import.portable.mods.size())
+        return Error::fail("Choose a copy for each of the profile's mods");
+    PortableContentProfile portable = import.portable;
+    std::vector<std::string> chosen = selected;
+    if (leaveOutEmpty) {
+        portable.mods.clear();
+        portable.nativeIndex.reset();
+        chosen.clear();
+        for (size_t i = 0; i < selected.size(); ++i) {
+            if (selected[i].empty())
+                continue;
+            if (import.portable.nativeIndex == i)
+                portable.nativeIndex = portable.mods.size();
+            portable.mods.push_back(import.portable.mods[i]);
+            chosen.push_back(selected[i]);
+        }
+    }
     Config main;
     if (Error e = loadMain(main))
         return e;
     if (Error e = prepareTarget(main))
         return e;
     StoredContentProfile imported;
-    if (Error e =
-            importContentProfile(import.portable, _engine, _gameId, _targetId, portableCatalog(), selected, imported))
+    if (Error e = importContentProfile(portable, _engine, _gameId, _targetId, portableCatalog(), chosen, imported))
         return e;
     StoredContentProfile created;
     if (Error e = createTargetContentProfile(main, _target, _profileRoot, imported.name, imported.choices, created))
         return e;
     profileId = created.profileId;
+    // The profile exists either way; a draft left behind only lists again.
+    if (!import.draftId.empty())
+        if (Error e = discardImportDraft(import.draftId))
+            return e;
     return refresh();
+}
+
+Error ContentManager::saveImportDraft(ContentProfileImport &import, const std::vector<std::string> &selected) {
+    if (selected.size() != import.portable.mods.size())
+        return Error::fail("Draft slots don't match the profile's mods");
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    if (Error e = prepareTarget(main))
+        return e;
+    ContentImportDraft draft;
+    if (import.draftId.empty()) {
+        draft.targetId = _targetId;
+        draft.portable = import.portable;
+        if (Error e = newContentIdentity(draft.draftId))
+            return e;
+    } else if (Error e = readContentImportDraft(_profileRoot, _targetId, import.draftId, draft)) {
+        return e;
+    }
+    draft.selected = selected;
+    if (Error e = writeContentImportDraft(_profileRoot, draft))
+        return e;
+    import.draftId = draft.draftId;
+    return refresh();
+}
+
+Error ContentManager::openImportDraft(std::string_view draftId, ContentProfileImport &out,
+                                      std::vector<std::string> &selected) const {
+    ContentImportDraft draft;
+    if (Error e = readContentImportDraft(_profileRoot, _targetId, draftId, draft))
+        return e;
+    ContentProfileImport next;
+    next.portable = draft.portable;
+    next.draftId = draft.draftId;
+    if (Error e = rematchImport(next))
+        return e;
+    auto chosen = draft.selected;
+    chosen.resize(next.portable.mods.size());
+    // A copy removed or moved since the draft was saved has to be chosen again.
+    const auto catalog = portableCatalog();
+    for (auto &id : chosen)
+        if (std::none_of(catalog.begin(), catalog.end(), [&](const auto &mod) { return mod.localId == id; }))
+            id.clear();
+    out = std::move(next);
+    selected = std::move(chosen);
+    return Error::success();
+}
+
+Error ContentManager::discardImportDraft(std::string_view draftId) {
+    ContentImportDraft draft;
+    if (Error e = readContentImportDraft(_profileRoot, _targetId, draftId, draft))
+        return e;
+    ContentImportDraft discarded;
+    if (Error e = abandonEmptyContentImportDraft(_profileRoot, draft, discarded).error)
+        return e;
+    return refresh();
+}
+
+std::vector<std::string> ContentManager::missingMods(std::string_view profileId) const {
+    std::vector<std::string> missing;
+    if (const auto *profile = findProfile(profileId))
+        for (const auto &id : profile->choices.enabledMods) {
+            const auto *mod = findMod(id);
+            if (!mod || mod->folderState != LocalModFolderState::kAvailable || !mod->metadataUsable)
+                missing.push_back(id);
+        }
+    return missing;
 }
 
 Error ContentManager::conflicts(std::string_view profileId, std::vector<ContentConflict> &out) const {

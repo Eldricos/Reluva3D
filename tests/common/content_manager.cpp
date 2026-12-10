@@ -309,6 +309,90 @@ void testProfileTransfer(const std::filesystem::path &tmp) {
     CHECK(refused && refused.message.find("another game") != std::string::npos);
 }
 
+void testImportDrafts(const std::filesystem::path &tmp) {
+    Fixture fixture(tmp);
+    const auto pack = fixture.mods / "pack";
+    const auto away = tmp / "away";
+    std::filesystem::create_directories(pack);
+    std::ofstream(pack / "reluva.mod.ini") << "[mod]\nschema=1\nid=pack\nname=Pack\nversion=3\n";
+    ContentManager manager;
+    CHECK(ok(fixture.open(manager)));
+    std::string alpha;
+    std::string packId;
+    std::string campaign;
+    CHECK(ok(manager.addModFolder(fixture.mods / "alpha", alpha)));
+    CHECK(ok(manager.addModFolder(pack, packId)));
+    CHECK(ok(manager.addModFolder(fixture.mods / "campaign", campaign)));
+    std::string profile;
+    CHECK(ok(manager.createProfile("Shared", profile)));
+    if (!manager.findProfile(profile))
+        return;
+    // The native mod comes after the slot that will be missing.
+    CHECK(ok(manager.setEnabled(profile, packId, true)));
+    CHECK(ok(manager.setEnabled(profile, campaign, true)));
+    CHECK(ok(manager.setEnabled(profile, alpha, true)));
+    CHECK(ok(manager.setNative(profile, campaign)));
+    const auto file = tmp / "shared.ini";
+    CHECK(ok(manager.exportProfile(profile, file)));
+    CHECK(manager.missingMods(profile).empty());
+
+    // The pack's folder goes away: the profile and an import both lack it.
+    std::filesystem::rename(pack, away);
+    CHECK(ok(manager.refresh()));
+    CHECK((manager.missingMods(profile) == std::vector<std::string>{packId}));
+    ContentProfileImport import;
+    CHECK(ok(manager.readProfileImport(file, import)));
+    CHECK(import.matches.size() == 3);
+    if (import.matches.size() != 3)
+        return;
+    CHECK(import.matches[0].state == PortableMatchState::kMissing);
+    const std::vector<std::string> partial{"", campaign, alpha};
+    std::string copy;
+    CHECK(manager.importProfile(import, partial, copy));
+
+    // Saved for later, reopened, then finished once the folder is found.
+    CHECK(ok(manager.saveImportDraft(import, partial)));
+    CHECK(!import.draftId.empty() && manager.drafts().size() == 1);
+    CHECK(ok(manager.saveImportDraft(import, partial)));
+    CHECK(manager.drafts().size() == 1);
+    ContentProfileImport reopened;
+    std::vector<std::string> selected;
+    CHECK(ok(manager.openImportDraft(import.draftId, reopened, selected)));
+    CHECK(selected == partial && reopened.draftId == import.draftId);
+    CHECK(ok(manager.relocateMod(packId, away)));
+    CHECK(manager.missingMods(profile).empty());
+    CHECK(ok(manager.rematchImport(reopened)));
+    CHECK(reopened.matches[0].state == PortableMatchState::kUnique);
+    selected[0] = reopened.matches[0].candidates.front();
+    CHECK(ok(manager.importProfile(reopened, selected, copy)));
+    CHECK(manager.drafts().empty());
+    const auto *imported = manager.findProfile(copy);
+    CHECK(imported && imported->choices.enabledMods == manager.findProfile(profile)->choices.enabledMods);
+
+    // Imported without the missing mod, once the player has confirmed it.
+    std::filesystem::rename(away, pack);
+    CHECK(ok(manager.refresh()));
+    ContentProfileImport second;
+    CHECK(ok(manager.readProfileImport(file, second)));
+    CHECK(ok(manager.saveImportDraft(second, partial)));
+    CHECK(ok(manager.importProfile(second, partial, copy, true)));
+    imported = manager.findProfile(copy);
+    CHECK(imported);
+    if (imported) {
+        CHECK((imported->choices.enabledMods == std::vector<std::string>{campaign, alpha}));
+        CHECK(imported->choices.nativeMod == campaign);
+    }
+    CHECK(manager.drafts().empty());
+
+    // A discarded draft no longer lists.
+    ContentProfileImport third;
+    CHECK(ok(manager.readProfileImport(file, third)));
+    CHECK(ok(manager.saveImportDraft(third, {"", "", ""})));
+    CHECK(manager.drafts().size() == 1);
+    CHECK(ok(manager.discardImportDraft(third.draftId)));
+    CHECK(manager.drafts().empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_manager",
@@ -317,4 +401,5 @@ static const reluva::test::Suite kSuite("common.unit.content_manager",
                                             {"launcher configuration sync", testLauncherConfig},
                                             {"launcher review and relocation", testReviewAndRelocate},
                                             {"launcher profile transfer", testProfileTransfer},
+                                            {"launcher import drafts", testImportDrafts},
                                         });
