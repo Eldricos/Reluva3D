@@ -241,7 +241,15 @@ fields, and there was no saved game of the program's to check one on.
   ([mission scripts](mission-scripts.md)) and the pods built
   ([computer player](computer-player.md)) they take on the cannons and
   drain the station's crew too, but only one cruiser lived to, and the
-  cannons destroyed it with the station's crew at 112.
+  cannons destroyed it with the station's crew at 112. The script's
+  four "killer" cruisers, sent at the base when its 600-second timer
+  runs, are destroyed by the base's defences by about 720 seconds in
+  both, the program's by an eastern way, Reluva's more directly. To
+  843.6 seconds, where the program's run was stopped, the Borg have
+  the same ships and stations, type for type, in both; the program
+  counts its four pods as units, Reluva its research only. Neither
+  side's base is in danger, and without the player's orders the Borg
+  are never all destroyed, so the mission doesn't end.
 
 ## Open questions
 
