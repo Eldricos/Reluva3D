@@ -1513,18 +1513,28 @@ int cmdUeBindings(int argc, char **argv) {
             const auto name = reluva::fs::toLower(consoleInputKeyName(vm, console, code(token)));
             reluva.insert(name.empty() ? "?" + token : name);
         }
+        // Joystick and mouse buttons and the keypad have no launcher key
+        // token: they keep their native bindings (LevelView::inputActions).
         std::string native;
+        std::string nativeOnly;
+        std::set<std::string> keys;
         for (const auto &key : game[action.id])
-            native += " " + key;
-        const bool same = reluva == game[action.id];
+            if (key.starts_with("joy") || key.ends_with("mouse") || key.starts_with("numpad"))
+                nativeOnly += " " + key;
+            else {
+                native += " " + key;
+                keys.insert(key);
+            }
+        const bool same = reluva == keys;
         agree += same;
-        std::printf("%s: %s | game%s | reluva%s\n", action.id.c_str(), same ? "same" : "DIFFERS",
-                    native.empty() ? " (none)" : native.c_str(), tokens.c_str());
+        std::printf("%s: %s | game%s | reluva%s%s%s\n", action.id.c_str(), same ? "same" : "DIFFERS",
+                    native.empty() ? " (none)" : native.c_str(), tokens.c_str(),
+                    nativeOnly.empty() ? "" : " | native only", nativeOnly.c_str());
         // What the game binds Reluva's default keys to, where that differs.
         if (!same)
             for (const auto &name : reluva) {
                 const auto found = input.find(name);
-                if (!game[action.id].count(name))
+                if (!keys.count(name))
                     std::printf("  %s = %s\n", name.c_str(),
                                 found == input.end()    ? "(not set)"
                                 : found->second.empty() ? "(empty)"
