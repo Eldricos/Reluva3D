@@ -5,11 +5,19 @@
 
 #include "tests/support/test.h"
 
+#include <cstdio>
 #include <fstream>
 
 using namespace reluva;
 
 namespace {
+
+// A failed operation's message, so a failure on another platform says why.
+bool ok(const Error &error) {
+    if (error)
+        std::fprintf(stderr, "  error: %s\n", error.message.c_str());
+    return !error;
+}
 
 struct Fixture {
     std::filesystem::path data;
@@ -51,8 +59,8 @@ void testProfiles(const std::filesystem::path &tmp) {
 
     std::string alpha;
     std::string campaign;
-    CHECK(!manager.addModFolder(fixture.mods / "alpha", alpha));
-    CHECK(!manager.addModFolder(fixture.mods / "campaign", campaign));
+    CHECK(ok(manager.addModFolder(fixture.mods / "alpha", alpha)));
+    CHECK(ok(manager.addModFolder(fixture.mods / "campaign", campaign)));
     std::string again;
     CHECK(!manager.addModFolder(fixture.mods / "alpha", again) && again == alpha);
     CHECK(manager.mods().size() == 2);
@@ -62,21 +70,23 @@ void testProfiles(const std::filesystem::path &tmp) {
     CHECK(mod && mod->observed.kind == ContentKind::kNativeMod);
 
     std::string profile;
-    CHECK(!manager.createProfile("Main", profile));
+    CHECK(ok(manager.createProfile("Main", profile)));
+    if (!manager.findProfile(profile))
+        return;
     CHECK(manager.profiles().size() == 1 && manager.findProfile(profile));
-    CHECK(!manager.setEnabled(profile, alpha, true));
-    CHECK(!manager.setEnabled(profile, campaign, true));
+    CHECK(ok(manager.setEnabled(profile, alpha, true)));
+    CHECK(ok(manager.setEnabled(profile, campaign, true)));
     CHECK(manager.setEnabled(profile, "0123456789abcdef0123456789abcdef", true));
     auto choices = manager.findProfile(profile)->choices;
     CHECK((choices.enabledMods == std::vector<std::string>{alpha, campaign}));
-    CHECK(!manager.move(profile, alpha, 5));
+    CHECK(ok(manager.move(profile, alpha, 5)));
     CHECK((manager.findProfile(profile)->choices.enabledMods == std::vector<std::string>{campaign, alpha}));
-    CHECK(!manager.move(profile, alpha, -1));
+    CHECK(ok(manager.move(profile, alpha, -1)));
     CHECK((manager.findProfile(profile)->choices.enabledMods == std::vector<std::string>{alpha, campaign}));
     CHECK(manager.setNative(profile, alpha));
-    CHECK(!manager.setNative(profile, campaign));
+    CHECK(ok(manager.setNative(profile, campaign)));
     CHECK(manager.findProfile(profile)->choices.nativeMod == campaign);
-    CHECK(!manager.setEnabled(profile, campaign, false));
+    CHECK(ok(manager.setEnabled(profile, campaign, false)));
     choices = manager.findProfile(profile)->choices;
     CHECK(choices.nativeMod.empty() && (choices.enabledMods == std::vector<std::string>{alpha}));
     CHECK(manager.setNative(profile, campaign));
@@ -84,28 +94,28 @@ void testProfiles(const std::filesystem::path &tmp) {
 
     std::ofstream(fixture.mods / "campaign" / "asset") << "campaign";
     std::ofstream(fixture.mods / "campaign" / "only") << "campaign";
-    CHECK(!manager.setEnabled(profile, campaign, true));
+    CHECK(ok(manager.setEnabled(profile, campaign, true)));
     std::vector<ContentConflict> conflicts;
-    CHECK(!manager.conflicts(profile, conflicts));
+    CHECK(ok(manager.conflicts(profile, conflicts)));
     CHECK(conflicts.size() == 1);
     if (conflicts.size() == 1)
         CHECK(conflicts[0].name == "asset" && conflicts[0].layers.size() == 2 &&
               conflicts[0].layers[1].id == "mod:" + campaign);
-    CHECK(!manager.setEnabled(profile, campaign, false));
-    CHECK(!manager.conflicts(profile, conflicts) && conflicts.empty());
+    CHECK(ok(manager.setEnabled(profile, campaign, false)));
+    CHECK(ok(manager.conflicts(profile, conflicts)) && conflicts.empty());
 
-    CHECK(!manager.select(profile));
+    CHECK(ok(manager.select(profile)));
     CHECK(manager.selection().state == ContentSelectionState::kSelected);
     CHECK(manager.selection().profile.profileId == profile);
     CHECK(manager.retireProfile(profile));
     std::string copy;
-    CHECK(!manager.duplicateProfile(profile, "Copy", copy));
-    CHECK(!manager.renameProfile(copy, "Renamed"));
+    CHECK(ok(manager.duplicateProfile(profile, "Copy", copy)));
+    CHECK(ok(manager.renameProfile(copy, "Renamed")));
     CHECK(manager.findProfile(copy) && manager.findProfile(copy)->name == "Renamed");
     CHECK(manager.findProfile(copy)->choices.enabledMods == manager.findProfile(profile)->choices.enabledMods);
-    CHECK(!manager.select(""));
+    CHECK(ok(manager.select("")));
     CHECK(manager.selection().state == ContentSelectionState::kExplicitVanilla);
-    CHECK(!manager.retireProfile(profile));
+    CHECK(ok(manager.retireProfile(profile)));
     CHECK(!manager.findProfile(profile));
     CHECK(manager.profiles().size() == 2);
 
@@ -116,9 +126,9 @@ void testProfiles(const std::filesystem::path &tmp) {
     CHECK(manager.findMod(alpha) && manager.findMod(campaign));
     std::filesystem::create_directories(fixture.mods / "unused");
     std::string unused;
-    CHECK(!manager.addModFolder(fixture.mods / "unused", unused));
+    CHECK(ok(manager.addModFolder(fixture.mods / "unused", unused)));
     CHECK(manager.mods().size() == 3);
-    CHECK(!manager.removeMod(unused));
+    CHECK(ok(manager.removeMod(unused)));
     CHECK(!manager.findMod(unused) && manager.mods().size() == 2);
     CHECK(std::filesystem::exists(fixture.mods / "unused"));
     CHECK(manager.removeMod(unused));
@@ -138,8 +148,10 @@ void testLauncherConfig(const std::filesystem::path &tmp) {
     ContentManager manager;
     CHECK(!fixture.open(manager));
     std::string profile;
-    CHECK(!manager.createProfile("Main", profile));
-    CHECK(!manager.select(profile));
+    CHECK(ok(manager.createProfile("Main", profile)));
+    if (!manager.findProfile(profile))
+        return;
+    CHECK(ok(manager.select(profile)));
     manager.syncTo(launcher);
     CHECK(!launcher.get("Elite Force", "content.target_id").empty());
     CHECK(launcher.get("Elite Force", "content.active_profile") == profile);
@@ -147,14 +159,14 @@ void testLauncherConfig(const std::filesystem::path &tmp) {
     CHECK(!launcher.save());
 
     // A later managed change still works after the ordinary save.
-    CHECK(!manager.refresh());
+    CHECK(ok(manager.refresh()));
     CHECK(manager.selection().profile.profileId == profile);
-    CHECK(!manager.select(""));
+    CHECK(ok(manager.select("")));
     manager.syncTo(launcher);
     CHECK(launcher.has("Elite Force", "content.active_profile"));
     CHECK(launcher.get("Elite Force", "content.active_profile").empty());
     CHECK(!launcher.save());
-    CHECK(!manager.refresh());
+    CHECK(ok(manager.refresh()));
     CHECK(manager.selection().state == ContentSelectionState::kExplicitVanilla);
     Config reloaded;
     CHECK(!reloaded.load(fixture.main));
@@ -163,9 +175,9 @@ void testLauncherConfig(const std::filesystem::path &tmp) {
     // Without the sync, the ordinary save would undo the selection.
     Config stale;
     CHECK(!stale.load(fixture.main));
-    CHECK(!manager.select(profile));
+    CHECK(ok(manager.select(profile)));
     CHECK(!stale.save());
-    CHECK(!manager.refresh());
+    CHECK(ok(manager.refresh()));
     CHECK(manager.selection().state == ContentSelectionState::kExplicitVanilla);
 }
 
@@ -183,22 +195,24 @@ void testReviewAndRelocate(const std::filesystem::path &tmp) {
     std::string baseId;
     std::string addonId;
     std::string campaign;
-    CHECK(!manager.addModFolder(base, baseId));
-    CHECK(!manager.addModFolder(addon, addonId));
-    CHECK(!manager.addModFolder(fixture.mods / "campaign", campaign));
+    CHECK(ok(manager.addModFolder(base, baseId)));
+    CHECK(ok(manager.addModFolder(addon, addonId)));
+    CHECK(ok(manager.addModFolder(fixture.mods / "campaign", campaign)));
     std::string profile;
-    CHECK(!manager.createProfile("Main", profile));
+    CHECK(ok(manager.createProfile("Main", profile)));
+    if (!manager.findProfile(profile))
+        return;
     CHECK(manager.review(profile).state == RegisteredResolutionState::kReady);
 
     // The requirement is missing until its package is enabled.
-    CHECK(!manager.setEnabled(profile, addonId, true));
+    CHECK(ok(manager.setEnabled(profile, addonId, true)));
     auto review = manager.review(profile);
     CHECK(review.state == RegisteredResolutionState::kBlocked);
     CHECK(review.failure.code == RegisteredFailureCode::kMissingRequiredPackage);
 
     // The native mod sits between the two and is neither reviewed nor moved.
-    CHECK(!manager.setEnabled(profile, campaign, true));
-    CHECK(!manager.setEnabled(profile, baseId, true));
+    CHECK(ok(manager.setEnabled(profile, campaign, true)));
+    CHECK(ok(manager.setEnabled(profile, baseId, true)));
     review = manager.review(profile);
     CHECK(review.state == RegisteredResolutionState::kReviewRequired && review.orderChanged);
     CHECK((review.order == std::vector<std::string>{baseId, addonId}));
@@ -207,7 +221,7 @@ void testReviewAndRelocate(const std::filesystem::path &tmp) {
         CHECK(review.advice.versions[0].match == ModVersionMatch::kMismatch);
     CHECK(manager.applyOrder(profile, {baseId}));
     CHECK(manager.applyOrder(profile, {baseId, campaign}));
-    CHECK(!manager.applyOrder(profile, review.order));
+    CHECK(ok(manager.applyOrder(profile, review.order)));
     CHECK((manager.findProfile(profile)->choices.enabledMods == std::vector<std::string>{baseId, campaign, addonId}));
     CHECK(!manager.review(profile).orderChanged);
 
@@ -215,7 +229,7 @@ void testReviewAndRelocate(const std::filesystem::path &tmp) {
     CHECK(manager.relocateMod(baseId, fixture.mods / "alpha"));
     const auto moved = fixture.mods / "moved";
     std::filesystem::rename(base, moved);
-    CHECK(!manager.refresh());
+    CHECK(ok(manager.refresh()));
     CHECK(manager.findMod(baseId)->folderState == LocalModFolderState::kMissing);
     CHECK(manager.review(profile).state == RegisteredResolutionState::kBlocked);
     std::filesystem::create_directories(fixture.mods / "other");
@@ -223,7 +237,7 @@ void testReviewAndRelocate(const std::filesystem::path &tmp) {
     const Error refused = manager.relocateMod(baseId, fixture.mods / "other");
     CHECK(refused && refused.message.find("different mod (other)") != std::string::npos);
     CHECK(manager.findMod(baseId)->folderState == LocalModFolderState::kMissing);
-    CHECK(!manager.relocateMod(baseId, moved));
+    CHECK(ok(manager.relocateMod(baseId, moved)));
     const auto *mod = manager.findMod(baseId);
     CHECK(mod && mod->folderState == LocalModFolderState::kAvailable && mod->observed.name == "Base");
     CHECK(manager.findProfile(profile)->choices.enabledMods.front() == baseId);
@@ -240,21 +254,23 @@ void testProfileTransfer(const std::filesystem::path &tmp) {
     std::string alpha;
     std::string packId;
     std::string campaign;
-    CHECK(!manager.addModFolder(fixture.mods / "alpha", alpha));
-    CHECK(!manager.addModFolder(pack, packId));
-    CHECK(!manager.addModFolder(fixture.mods / "campaign", campaign));
+    CHECK(ok(manager.addModFolder(fixture.mods / "alpha", alpha)));
+    CHECK(ok(manager.addModFolder(pack, packId)));
+    CHECK(ok(manager.addModFolder(fixture.mods / "campaign", campaign)));
     std::string profile;
-    CHECK(!manager.createProfile("Shared", profile));
-    CHECK(!manager.setEnabled(profile, packId, true));
-    CHECK(!manager.setEnabled(profile, alpha, true));
-    CHECK(!manager.setEnabled(profile, campaign, true));
-    CHECK(!manager.setNative(profile, campaign));
+    CHECK(ok(manager.createProfile("Shared", profile)));
+    if (!manager.findProfile(profile))
+        return;
+    CHECK(ok(manager.setEnabled(profile, packId, true)));
+    CHECK(ok(manager.setEnabled(profile, alpha, true)));
+    CHECK(ok(manager.setEnabled(profile, campaign, true)));
+    CHECK(ok(manager.setNative(profile, campaign)));
 
     const auto out = tmp / "out";
     std::filesystem::create_directories(out);
     const auto file = out / "shared.ini";
     std::ofstream(file) << "replaced";
-    CHECK(!manager.exportProfile(profile, file));
+    CHECK(ok(manager.exportProfile(profile, file)));
     CHECK(manager.exportProfile("0123456789abcdef0123456789abcdef", out / "none.ini"));
     // Only the file asked for, and no local paths in it.
     size_t files = 0;
@@ -267,7 +283,7 @@ void testProfileTransfer(const std::filesystem::path &tmp) {
     CHECK(text.find(fixture.mods.string()) == std::string::npos && text.find(alpha) == std::string::npos);
 
     ContentProfileImport import;
-    CHECK(!manager.readProfileImport(file, import));
+    CHECK(ok(manager.readProfileImport(file, import)));
     CHECK(import.portable.name == "Shared" && import.matches.size() == 3);
     if (import.matches.size() == 3) {
         CHECK(import.matches[0].state == PortableMatchState::kUnique);
@@ -277,7 +293,7 @@ void testProfileTransfer(const std::filesystem::path &tmp) {
     std::string copy;
     CHECK(manager.importProfile(import, {packId, alpha}, copy));
     CHECK(manager.importProfile(import, {alpha, packId, campaign}, copy));
-    CHECK(!manager.importProfile(import, {packId, alpha, campaign}, copy));
+    CHECK(ok(manager.importProfile(import, {packId, alpha, campaign}, copy)));
     const auto *imported = manager.findProfile(copy);
     CHECK(imported && copy != profile);
     if (imported) {
@@ -288,7 +304,7 @@ void testProfileTransfer(const std::filesystem::path &tmp) {
     // A profile for another game is refused before anything is matched.
     ContentProfileImport foreign;
     ContentManager second;
-    CHECK(!second.open(fixture.roots, fixture.main, "Elite Force", "stvef2", fixture.game));
+    CHECK(ok(second.open(fixture.roots, fixture.main, "Elite Force", "stvef2", fixture.game)));
     const Error refused = second.readProfileImport(file, foreign);
     CHECK(refused && refused.message.find("another game") != std::string::npos);
 }
