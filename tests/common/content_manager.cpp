@@ -155,10 +155,72 @@ void testLauncherConfig(const std::filesystem::path &tmp) {
     CHECK(manager.selection().state == ContentSelectionState::kExplicitVanilla);
 }
 
+void testReviewAndRelocate(const std::filesystem::path &tmp) {
+    Fixture fixture(tmp);
+    const auto base = fixture.mods / "base";
+    const auto addon = fixture.mods / "addon";
+    std::filesystem::create_directories(base);
+    std::filesystem::create_directories(addon);
+    std::ofstream(base / "reluva.mod.ini") << "[mod]\nschema=1\nid=base-pack\nname=Base\nversion=1\n";
+    std::ofstream(addon / "reluva.mod.ini") << "[mod]\nschema=1\nid=addon\nname=Addon\n\n"
+                                               "[dependencies]\nrequired=base-pack\n\n[versions]\nbase-pack=>=2\n";
+    ContentManager manager;
+    CHECK(!fixture.open(manager));
+    std::string baseId;
+    std::string addonId;
+    std::string campaign;
+    CHECK(!manager.addModFolder(base, baseId));
+    CHECK(!manager.addModFolder(addon, addonId));
+    CHECK(!manager.addModFolder(fixture.mods / "campaign", campaign));
+    std::string profile;
+    CHECK(!manager.createProfile("Main", profile));
+    CHECK(manager.review(profile).state == RegisteredResolutionState::kReady);
+
+    // The requirement is missing until its package is enabled.
+    CHECK(!manager.setEnabled(profile, addonId, true));
+    auto review = manager.review(profile);
+    CHECK(review.state == RegisteredResolutionState::kBlocked);
+    CHECK(review.failure.code == RegisteredFailureCode::kMissingRequiredPackage);
+
+    // The native mod sits between the two and is neither reviewed nor moved.
+    CHECK(!manager.setEnabled(profile, campaign, true));
+    CHECK(!manager.setEnabled(profile, baseId, true));
+    review = manager.review(profile);
+    CHECK(review.state == RegisteredResolutionState::kReviewRequired && review.orderChanged);
+    CHECK((review.order == std::vector<std::string>{baseId, addonId}));
+    CHECK(review.advice.versions.size() == 1);
+    if (review.advice.versions.size() == 1)
+        CHECK(review.advice.versions[0].match == ModVersionMatch::kMismatch);
+    CHECK(manager.applyOrder(profile, {baseId}));
+    CHECK(manager.applyOrder(profile, {baseId, campaign}));
+    CHECK(!manager.applyOrder(profile, review.order));
+    CHECK((manager.findProfile(profile)->choices.enabledMods == std::vector<std::string>{baseId, campaign, addonId}));
+    CHECK(!manager.review(profile).orderChanged);
+
+    // A moved folder keeps its identity, and the profile still names it.
+    CHECK(manager.relocateMod(baseId, fixture.mods / "alpha"));
+    const auto moved = fixture.mods / "moved";
+    std::filesystem::rename(base, moved);
+    CHECK(!manager.refresh());
+    CHECK(manager.findMod(baseId)->folderState == LocalModFolderState::kMissing);
+    CHECK(manager.review(profile).state == RegisteredResolutionState::kBlocked);
+    std::filesystem::create_directories(fixture.mods / "other");
+    std::ofstream(fixture.mods / "other" / "reluva.mod.ini") << "[mod]\nschema=1\nid=other\nname=Other\n";
+    const Error refused = manager.relocateMod(baseId, fixture.mods / "other");
+    CHECK(refused && refused.message.find("different mod (other)") != std::string::npos);
+    CHECK(manager.findMod(baseId)->folderState == LocalModFolderState::kMissing);
+    CHECK(!manager.relocateMod(baseId, moved));
+    const auto *mod = manager.findMod(baseId);
+    CHECK(mod && mod->folderState == LocalModFolderState::kAvailable && mod->observed.name == "Base");
+    CHECK(manager.findProfile(profile)->choices.enabledMods.front() == baseId);
+    CHECK(manager.review(profile).state == RegisteredResolutionState::kReviewRequired);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_manager",
                                         {
                                             {"launcher profile editing", testProfiles},
                                             {"launcher configuration sync", testLauncherConfig},
+                                            {"launcher review and relocation", testReviewAndRelocate},
                                         });

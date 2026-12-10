@@ -127,6 +127,21 @@ const char *folderStateLabel(LocalModFolderState state) {
     }
 }
 
+const char *versionOperatorLabel(ModVersionOperator op) {
+    switch (op) {
+    case ModVersionOperator::kAtLeast:
+        return ">=";
+    case ModVersionOperator::kAtMost:
+        return "<=";
+    case ModVersionOperator::kGreater:
+        return ">";
+    case ModVersionOperator::kLess:
+        return "<";
+    default:
+        return "";
+    }
+}
+
 bool contains(const std::vector<std::string> &list, const std::string &value) {
     return std::find(list.begin(), list.end(), value) != list.end();
 }
@@ -383,6 +398,12 @@ void Launcher::handlePickedFolder() {
     if (!folder)
         return;
 
+    if (_pickFor == Pick::kMovedModFolder) {
+        const RegisteredModObservation *mod = _mods.findMod(_modsRelocating);
+        const std::string label = mod ? modLabel(*mod) : _modsRelocating;
+        modsChanged(_mods.relocateMod(_modsRelocating, *folder), "Found " + label);
+        return;
+    }
     if (_pickFor == Pick::kModFolder) {
         std::string id;
         modsChanged(_mods.addModFolder(*folder, id), "Added " + std::filesystem::path(*folder).filename().string());
@@ -857,9 +878,17 @@ void Launcher::openMods() {
         _modsError = err.message;
         return;
     }
+    reviewMods();
+}
+
+void Launcher::reviewMods() {
+    _modsConflicts.clear();
+    _modsReview = {};
     const ContentSelection &selection = _mods.selection();
-    if (selection.state == ContentSelectionState::kSelected)
-        (void)_mods.conflicts(selection.profile.profileId, _modsConflicts);
+    if (selection.state != ContentSelectionState::kSelected)
+        return;
+    (void)_mods.conflicts(selection.profile.profileId, _modsConflicts);
+    _modsReview = _mods.review(selection.profile.profileId);
 }
 
 void Launcher::modsChanged(const Error &error, const std::string &done) {
@@ -869,10 +898,7 @@ void Launcher::modsChanged(const Error &error, const std::string &done) {
     }
     _status = done;
     _mods.syncTo(_config);
-    _modsConflicts.clear();
-    const ContentSelection &selection = _mods.selection();
-    if (selection.state == ContentSelectionState::kSelected)
-        (void)_mods.conflicts(selection.profile.profileId, _modsConflicts);
+    reviewMods();
 }
 
 void Launcher::drawModsWindow() {
@@ -1038,6 +1064,20 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(mod.metadataUsable ? contentKindLabel(mod.observed.kind) : "");
             ImGui::TableNextColumn();
+            if (mod.folderState == LocalModFolderState::kMissing) {
+                ImGui::BeginDisabled(_pickInProgress);
+                if (ImGui::SmallButton("Find...")) {
+                    _modsRelocating = id;
+                    _pickInProgress = true;
+                    _pickFor = Pick::kMovedModFolder;
+                    SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+                }
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("The folder isn't where it was: show where the mod is now");
+                ImGui::EndDisabled();
+                ImGui::PopID();
+                continue;
+            }
             const bool ready = mod.folderState == LocalModFolderState::kAvailable && mod.metadataUsable;
             ImGui::TextUnformatted(ready || mod.folderState != LocalModFolderState::kAvailable
                                        ? folderStateLabel(mod.folderState)
@@ -1095,6 +1135,8 @@ void Launcher::drawModsOrder(const StoredContentProfile &editing) {
     if (anyNative && !editing.choices.nativeMod.empty() && ImGui::SmallButton("Run the base game instead"))
         modsLater([this, profile = editing.profileId] { return _mods.setNative(profile, ""); }, "The base game runs");
 
+    drawModsAdvice(editing);
+
     const std::string header = "Conflicts (" + std::to_string(_modsConflicts.size()) + ")###conflicts";
     if (_modsConflicts.empty() || !ImGui::CollapsingHeader(header.c_str()))
         return;
@@ -1113,6 +1155,41 @@ void Launcher::drawModsOrder(const StoredContentProfile &editing) {
         ImGui::BulletText(winner.deleted ? "%s: %s removes it, over %s" : "%s: %s's copy is used, over %s",
                           conflict.name.c_str(), name(winner.id).c_str(), others.c_str());
     }
+}
+
+void Launcher::drawModsAdvice(const StoredContentProfile &editing) {
+    const RegisteredModResolution &review = _modsReview;
+    const auto name = [this](const std::string &id) {
+        const RegisteredModObservation *mod = _mods.findMod(id);
+        return mod ? modLabel(*mod) : id;
+    };
+    if (review.state == RegisteredResolutionState::kBlocked) {
+        ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.4f, 1.0f), "These mods can't be used together: %s",
+                           review.diagnostic.c_str());
+        return;
+    }
+    for (const ModVersionDiagnostic &version : review.advice.versions) {
+        if (version.match == ModVersionMatch::kMatch)
+            continue;
+        ImGui::BulletText("%s needs %s %s%s (%s installed)", name(version.requirement.dependentId).c_str(),
+                          name(version.installedId).c_str(), versionOperatorLabel(version.requirement.op),
+                          version.requirement.version.c_str(),
+                          version.installedVersion.empty() ? "unknown" : version.installedVersion.c_str());
+    }
+    for (const ModSoftConflict &conflict : review.advice.softConflicts)
+        ImGui::BulletText("%s may not work well with %s", name(conflict.dependentId).c_str(),
+                          name(conflict.installedId).c_str());
+    if (!review.orderChanged)
+        return;
+    // Shown highest priority first, like the load order above.
+    std::string suggested;
+    for (auto it = review.order.rbegin(); it != review.order.rend(); ++it)
+        suggested += (suggested.empty() ? "" : ", ") + name(*it);
+    ImGui::TextWrapped("The mods' own requirements suggest this order: %s", suggested.c_str());
+    if (ImGui::SmallButton("Use this order"))
+        modsLater(
+            [this, profile = editing.profileId, order = review.order] { return _mods.applyOrder(profile, order); },
+            "Reordered the mods");
 }
 
 void Launcher::drawNamePrompt() {

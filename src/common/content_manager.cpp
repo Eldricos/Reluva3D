@@ -16,6 +16,10 @@ bool isContentKey(const std::string &key) {
     return key.starts_with("content.");
 }
 
+bool isNativeMod(const RegisteredModObservation *mod) {
+    return mod && mod->metadataUsable && mod->observed.kind == ContentKind::kNativeMod;
+}
+
 } // namespace
 
 Error ContentManager::open(const ContentStorageRoots &roots, const std::filesystem::path &mainIni,
@@ -71,6 +75,7 @@ Error ContentManager::refresh() {
     _profiles = std::move(profiles);
     _selection = inspectContentSelection(main, _target, _profileRoot);
     _targetId = targetId;
+    _engine = main.get(_target, "engine");
     _contentKeys.clear();
     for (const auto &[key, value] : main.values(_target))
         if (isContentKey(key))
@@ -139,6 +144,35 @@ Error ContentManager::addModFolder(const std::filesystem::path &folder, std::str
             return e;
     }
     localId = std::move(id);
+    return refresh();
+}
+
+Error ContentManager::relocateMod(std::string_view localId, const std::filesystem::path &folder) {
+    std::error_code ec;
+    const auto absolute = std::filesystem::absolute(folder, ec);
+    if (ec)
+        return Error::fail("Invalid mod folder");
+    LocalModRegistry registry;
+    if (Error e = registry.load(_registryPath))
+        return e;
+    if (Error e = registry.relocate(localId, absolute))
+        return e;
+    // Checked before anything is saved: the record keeps its package until
+    // the new folder's manifest is read.
+    std::vector<RegisteredModObservation> rows;
+    if (Error e = inspectRegisteredMods(registry, rows))
+        return e;
+    const auto row =
+        std::find_if(rows.begin(), rows.end(), [&](const auto &item) { return item.record.id == localId; });
+    if (row == rows.end())
+        return Error::fail("Unknown local mod identity");
+    if (row->packageMismatch)
+        return Error::fail("That folder holds a different mod (" + row->packageId + ")");
+    if (row->metadataUsable)
+        if (Error e = refreshRegisteredModMetadata(registry, *row, false))
+            return e;
+    if (Error e = registry.save())
+        return e;
     return refresh();
 }
 
@@ -269,6 +303,41 @@ Error ContentManager::setNative(std::string_view profileId, std::string_view loc
             std::find(choices.enabledMods.begin(), choices.enabledMods.end(), localId) == choices.enabledMods.end())
             return Error::fail("Enable the native mod before selecting it");
         choices.nativeMod = localId;
+        return Error::success();
+    });
+}
+
+RegisteredModResolution ContentManager::review(std::string_view profileId) const {
+    const auto *profile = findProfile(profileId);
+    if (!profile) {
+        RegisteredModResolution missing;
+        missing.diagnostic = "Profile not found";
+        return missing;
+    }
+    std::vector<std::string> group;
+    for (const auto &id : profile->choices.enabledMods)
+        if (!isNativeMod(findMod(id)))
+            group.push_back(id);
+    if (group.empty()) {
+        RegisteredModResolution empty;
+        empty.state = RegisteredResolutionState::kReady;
+        return empty;
+    }
+    return resolveRegisteredModGroup(_mods, group, _engine, _gameId);
+}
+
+Error ContentManager::applyOrder(std::string_view profileId, const std::vector<std::string> &order) {
+    return editProfile(profileId, [&](ContentProfile &choices) {
+        std::vector<std::string> group;
+        for (const auto &id : choices.enabledMods)
+            if (!isNativeMod(findMod(id)))
+                group.push_back(id);
+        if (!std::is_permutation(group.begin(), group.end(), order.begin(), order.end()))
+            return Error::fail("The order doesn't hold the profile's enabled mods");
+        auto next = order.begin();
+        for (auto &id : choices.enabledMods)
+            if (!isNativeMod(findMod(id)))
+                id = *next++;
         return Error::success();
     });
 }

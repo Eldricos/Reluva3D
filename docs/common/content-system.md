@@ -480,14 +480,23 @@ edits through `ContentManager`:
   enabled mods of the native kind.
 - Conflicts list each file that more than one available enabled mod
   supplies, with the mod whose copy is used. Only names are read.
+- Under the load order, `ContentManager::review` gives the manifests'
+  advice for the enabled mods mounted together: a missing requirement
+  or hard conflict, versions that don't match, soft conflicts, and the
+  order their dependencies suggest, which **Use this order** saves.
+  Native mods run one at a time, so they are left out of it and keep
+  their places.
+- A mod whose folder is missing shows **Find...**. `relocateMod` points
+  the same local ID at the folder chosen, so profiles keep naming it,
+  and refuses a folder that holds a different package.
 - Engines say what they load with `MetaEngine::contentSupport()`. None
   does yet, so the window says choices are kept for later and every
   start plays the game as it is. Official content and enhancements
   are shown apart and empty until Phases 4 and 6.
 
-Still to do in Phase 2: per-mod details beyond the tooltip, relocating
-a moved mod folder, a one-session vanilla start, profile export and
-import, and showing compatibility and version advice in the list.
+Still to do in Phase 2: per-mod details beyond the tooltip, a
+one-session vanilla start, profile export and import, and the official
+release compatibility review (which needs Phase 4's release graph).
 
 ### Later phases
 
@@ -526,10 +535,11 @@ until its runtime adapter is tested.
 - **How it was checked:** the suites `common.unit.content_stack`,
   `content_profile`, `content_identity`, `content_transfer`,
   `content_mount`, `mod_catalog` and `mod_directory_archive` (122
-  cases) and `content_manager` (2 cases) pass locally with GCC 13 on
+  cases) and `content_manager` (3 cases) pass locally with GCC 13 on
   Linux. The Mods window was drawn headlessly (SDL's offscreen driver)
-  with two conflicting mods, checking layout and that it raises no
-  ImGui assertion. CI runs them on Linux and
+  with conflicting mods, a version mismatch, a suggested order and a
+  missing folder, checking layout and that it raises no ImGui
+  assertion. CI runs them on Linux and
   Windows; the last full pass was
   [run 48483708760](https://github.com/Eldricos/Reluva3D/actions/runs/48483708760)
   on the integration branch.

@@ -41,6 +41,12 @@ public:
     /** The saved profile `profileId` if it can be edited and selected, or null. */
     const StoredContentProfile *findProfile(std::string_view profileId) const;
 
+    /**
+     * Point a mod whose folder is missing at the folder it was moved to.
+     * Refused if that folder holds a different package, so the profiles
+     * that name the mod keep meaning the same mod.
+     */
+    Error relocateMod(std::string_view localId, const std::filesystem::path &folder);
     /** Register an existing folder for this game; reuses an existing record. */
     Error addModFolder(const std::filesystem::path &folder, std::string &localId);
     /** Create an inactive empty profile. */
@@ -59,6 +65,19 @@ public:
     Error move(std::string_view profileId, std::string_view localId, int delta);
     /** Choose the profile's native mod among its enabled mods; empty for none. */
     Error setNative(std::string_view profileId, std::string_view localId);
+
+    /**
+     * Manifest advice for the profile's enabled mods mounted together:
+     * missing requirements, hard and soft conflicts, version mismatches and
+     * a dependency order. Native mods run one at a time, so they are left
+     * out. Nothing is accepted or saved.
+     */
+    RegisteredModResolution review(std::string_view profileId) const;
+    /**
+     * Reorder the mods `review` covers to `order` (lowest priority first),
+     * leaving native mods where they are.
+     */
+    Error applyOrder(std::string_view profileId, const std::vector<std::string> &order);
 
     /**
      * Files that more than one of the profile's enabled mods supplies, each
@@ -82,6 +101,7 @@ private:
     std::filesystem::path _gamePath;
     std::string _target;
     std::string _gameId;
+    std::string _engine;
     std::string _targetId;
     LocalModRegistry _registry;
     std::vector<RegisteredModObservation> _mods;

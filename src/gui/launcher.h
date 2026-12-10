@@ -119,7 +119,8 @@ private:
         kImportDestination,
         kPatchForImport,
         kPatchForGame,
-        kModFolder
+        kModFolder,
+        kMovedModFolder
     } _pickFor = Pick::kAddGame;
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
@@ -162,9 +163,13 @@ private:
     ContentManager _mods;
     std::string _modsError; // why the game's mods can't be shown
     std::vector<ContentConflict> _modsConflicts;
+    RegisteredModResolution _modsReview;
+    std::string _modsRelocating; // the local ID a Find... dialog is for
     enum class NamePrompt { kNone, kCreate, kRename, kDuplicate } _namePrompt = NamePrompt::kNone;
     std::array<char, 64> _nameBuffer{};
     void openMods();
+    void reviewMods();
+    void drawModsAdvice(const StoredContentProfile &editing);
     void drawModsWindow();
     void drawModsProfiles();
     void drawModsList(const StoredContentProfile *editing);
