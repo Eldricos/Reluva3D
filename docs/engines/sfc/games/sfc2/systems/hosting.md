@@ -1719,7 +1719,15 @@ come first *(seen, not traced)*:
   `-bombard "Invasion Ship" 6` (2:43; it closed to range 3, and an
   invasion ship reached the planet) and with `-attack` (2:55). Each time
   "Your forces have been destroyed", the battleship taking only 857 to
-  1,221 damage while the enemy lost 58,066 to 76,947 BPV. Not won.
+  1,221 damage while the enemy lost 58,066 to 76,947 BPV. The pilot's
+  log on the `-attack` run says why: the first Invasion Ship (an I-CLG)
+  was at range 80 when the pilot took over, 35 seconds in, and five or
+  six hostiles wore the battleship from 0.99 to 0.61 before it was
+  within 60 of it, its phasers never charging past 4 of 20 once in
+  reach; the transport's health stayed 1.00 to the end. A survey showed
+  the two Invasion Ships, the ISC's BB-1 Galactic Peace and the planet,
+  where an object "???" appeared ten frames before the battle ended.
+  Not won.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
