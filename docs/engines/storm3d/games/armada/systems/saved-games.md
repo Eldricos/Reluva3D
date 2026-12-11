@@ -272,24 +272,22 @@ fields, and there was no saved game of the program's to check one on.
   *(confirmed)*.
 - **A Good Day to Die, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1116.0 and each 30
-  in Reluva to 1309.8. The crew grows 3.5 a second in both, and the
+  to 60 in Reluva to 1189.9. The crew grows 3.5 a second in both, and the
   rebels build to the same list (`k4d.aip`, then `k4o.aip`), the
   program counting its research pods as units, Reluva its research
   only. The script's three attacks match: their destroyers are lost by
   the player's base between 460 and 570 seconds in both, and the
   third, three destroyers, a Vor'cha and two Suqqa sent at
   about 700 seconds, is destroyed by 780 in both, loading `k4o.aip`
-  by 730. After that they part. The program's rebels sat at home, seven
-  destroyers, two of each cruiser, two battleships and the special
-  ship by 1116, stopped, the player losing nothing. Reluva's
-  computer player sent five ships at the player's lone sensor array at
-  (3370, 521) by about 800 seconds, an attack on a base asking 5 ships
-  and no strength (its `attackPower` is 0), and its later raids took a
-  destroyer, the yard, the freighter, the mining station and the
-  sensor by 1250 *(confirmed)*. The squads it sent were pairs made of
-  ships whose goal was done, which, as new squads, are paired with
-  every goal (0x413710 calls 0x4146d0 for them as for a new ship's);
-  why the program's ships made no such squad isn't known.
+  by 730. After that the rebels sit at home in both, building, the
+  player losing nothing: by 1116 in the program seven destroyers, two
+  of each cruiser, two battleships and the special ship, and by 1189.9
+  in Reluva the same with eight destroyers *(confirmed)*. Reluva's
+  computer had sent pairs at the player's lone sensor array at (3370,
+  521) by about 800 seconds and raided the base after: the pairs were
+  squads it made new from ships whose goal had gone, where the program
+  makes one only from a walk ([computer player](computer-player.md))
+  *(confirmed)*.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays
@@ -454,10 +452,6 @@ fields, and there was no saved game of the program's to check one on.
 
 ## Open questions
 
-- Why the program's rebels in A Good Day to Die never take up the
-  attack on the player's lone sensor array that Reluva's take, with
-  `k4o.aip` loaded and seven destroyers idle at home: which of its
-  goals are done, and so which squads are made new and paired with it.
 - Why Federation 2's first wave sets off about 5 seconds later in the
   program than in Reluva (its `Attack` at 92.1 seconds in Reluva; in
   the program's save at 99.1 seconds the ships had only just set off):
