@@ -100,7 +100,7 @@ Windows build took 39.8 seconds and the job took 2:25; Linux build
 checks. Windows matched its original runner image; cross-image fallback
 remains available but was not exercised in this run.
 
-### 4. Dependency and isolation cache reuse (in progress)
+### 4. Dependency and isolation cache reuse (complete)
 
 Restore the full Linux compiler cache in every isolation and template
 job, with separate read-only restore namespaces. These jobs do not
@@ -123,10 +123,40 @@ scratch each time. Reset cache statistics before the normal build so
 probe operations do not distort Reluva timings. Compiler version changes
 remain to be checked during final clean and changed-input benchmarks.
 
-### Remaining phases
+[Step 4 run 48685253722](https://github.com/Eldricos/Reluva3D/actions/runs/48685253722):
+all checks passed. Both full builds hit 781 cached compilations and
+passed all five probe cases (one hit and four misses). Windows built
+in 31.8 seconds, Linux in 26.8 seconds. All 15 isolation jobs restored
+caches and passed; 14 hit rates were 98.81–99.21%, New Worlds 81.37%.
+Isolation builds took 24.1–43.9 seconds and the template built in
+27.1 seconds (96.51% hits). Windows parity remained 255 registered,
+128 passed, 127 expected skips and no failures.
 
-5. Separate standard pushes and comprehensive PRs. Retain full enabled
-   engine tests and renderer checks in both.
+### 5. Standard and comprehensive modes (in progress)
+
+Keep one workflow so the test configuration cannot drift between modes.
+Pushes run standard CI. Pull requests run comprehensive CI, including
+all standard checks and MSBuild, Windows generator parity, the engine
+template, Doxygen and commit standards. Manual dispatch defaults to
+comprehensive and also offers standard and clean modes. Clean mode runs
+the comprehensive build checks without compiler cache installation,
+restore, launchers or save. Commit standards remain PR-only. macOS
+remains disabled pending runner verification in phase 8.
+
+| Check | Standard | Comprehensive | Clean |
+|---|---|---|---|
+| Windows Ninja, Linux Ninja, full CTest and Linux rendering | Yes | Yes | Yes |
+| All engine isolation jobs | Yes | Yes | Yes |
+| Style, documentation links and Markdown | Yes | Yes | Yes |
+| MSBuild, generator parity, template, Doxygen | No | Yes | Yes |
+| Commit standards | No | PR only | No |
+| Compiler cache | Yes | Yes | No |
+
+No engine selection is performed until phase 6. Schedule and duplicate
+push/PR cancellation are deferred to later phases. Verify job selection
+on a real push, then comprehensive and clean mode during integration.
+
+### Remaining phases
 6. Select affected isolation jobs on pushes, all jobs on PRs and on
    ambiguous or shared-code changes. Test the selection logic and keep
    automatic discovery, including disabled engines.
