@@ -66,7 +66,7 @@ do not claim cross-file crash atomicity.
 
 | Package | State | Next |
 |---|---|---|
-| A: id Tech 3 (Elite Force) | Code complete: opt-in sync, per-action review, one-shot authority, file guards, failure reporting | Retail acceptance (Phase 1) |
+| A: id Tech 3 (Elite Force) | Opt-in sync over every shared key, per-action review, one-shot authority, file guards, failure reporting; retail acceptance passed | Phase 4 record |
 | B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised | Retail acceptance (Phase 1) |
 | C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Phase 4 record |
 | D: hosted (JK, MotS, NFS II SE, NFS III) | Not started | Phase 3 research |
@@ -207,6 +207,7 @@ do not claim cross-file crash atomicity.
   The adapter now uses the launcher's names over every shared key (as
   The Fallen's), and single player clears pulses and, like Holomatch,
   doesn't also run the game's binding of a key the launcher has taken.
+  The maintainer's rerun passed: import, sync and launcher keys in play.
 - 2.6: the experimental candidate adapter, letter allowlist, observed
   specials and per-key input templates are retired; the VM's one writer is
   beginInputTransaction, which refuses aliases and keys the game lacks.
