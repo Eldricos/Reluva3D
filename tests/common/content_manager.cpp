@@ -462,7 +462,8 @@ void testLaunchSession(const std::filesystem::path &tmp) {
         return;
     CHECK(session->plan().mountedMods().size() == 1 && session->plan().mountedMods()[0].id == alpha);
     CHECK(session->plan().nativeMod().empty() && !session->plan().allowsNative(campaign));
-    CHECK(session->folder(alpha) == fixture.mods / "alpha" && session->folder("other").empty());
+    CHECK(std::filesystem::equivalent(session->folder(alpha), fixture.mods / "alpha") &&
+          session->folder("other").empty());
     ContentSession switched;
     CHECK(session->selectNative(campaign, switched));
 

@@ -103,7 +103,8 @@ void testLooseLayers(const std::filesystem::path &tmp) {
     CHECK(layers.size() == 2);
     if (layers.size() == 2)
         CHECK(layers[0].id == "mod:" + fixture.alpha && layers[1].id == "mod:" + fixture.beta &&
-              layers[1].folder == fixture.mods / "beta" && layers[1].mod && layers[1].mod->name == "Beta");
+              std::filesystem::equivalent(layers[1].folder, fixture.mods / "beta") && layers[1].mod &&
+              layers[1].mod->name == "Beta");
 
     SearchSet set;
     fixture.base(set);
@@ -157,7 +158,8 @@ void testEngineOpeners(const std::filesystem::path &tmp) {
     CHECK(seen.size() == 3 && set.size() == 5);
     CHECK(read(set, "asset") == "beta");
     const auto archives = set.archives();
-    CHECK(archives.size() == 5 && archives[0]->describe() == (fixture.mods / "beta").string());
+    CHECK(archives.size() == 5 &&
+          std::filesystem::equivalent(std::filesystem::path(archives[0]->describe()), fixture.mods / "beta"));
 
     // Out-of-range ranks, spans and priorities are refused whole.
     const auto outOfLayer = [](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out) {
