@@ -1824,6 +1824,20 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   didn't fault. Escorting the first transport from the start instead,
   the fleet waited by itself and the battle ended at 19,230, before
   the transports came.
+- **The War Criminals** (`ISC_10Criminals`), named in another copy,
+  the Federation's mission from the other side: an Alliance fleet of
+  eight (a dreadnought, cruisers and smaller ships) brings a Large
+  Merchant Ship to Organia, at (100,100), and the ISC are to destroy
+  it ("The freighter has been destroyed... We've accomplished our
+  mission then"). The freighter starts 230 from the player's three
+  ships. Chased with `-attack`, it was reached at 33, but the escort
+  destroyed the lead I-CC and the I-CV within 500 frames and the
+  freighter took no damage; waiting at Organia with `-orbit`, the
+  freighter got there untouched. Either way it reached the planet
+  between 1:20 and 1:32, and the Organians ended the battle ("All
+  weapons will nolonger function"): "The enemy were able to get to
+  Organia", -75 prestige. The debriefing goes on to an alien race
+  invading the Organian system. Not won.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
