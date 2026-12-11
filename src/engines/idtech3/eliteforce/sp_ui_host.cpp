@@ -452,8 +452,10 @@ void SpUiHost::addImports() {
             if (int32_t(size) <= 0 || !c.valid(buffer, size))
                 return 0;
             std::vector<uint8_t> list;
-            const uint32_t count = packModList(
-                modInstall.empty() ? std::vector<ModFolder>{} : listMods(modInstall, modBaseDir), size, list);
+            const uint32_t count = packModList(modList              ? *modList
+                                               : modInstall.empty() ? std::vector<ModFolder>{}
+                                                                    : listMods(modInstall, modBaseDir),
+                                               size, list);
             std::memcpy(c.memory().data() + buffer, list.data(), list.size());
             return count;
         }

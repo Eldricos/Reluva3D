@@ -2,7 +2,9 @@
 
 Status: Phase 1 (rounds R1 to R8) and Phase 2 (the launcher's Mods
 window) accepted; Phase 3, the generic launch path and the first
-engine adapter, in progress. No engine loads mods yet. Code: `src/common/content_*`,
+engine adapter, in progress. Elite Force (id Tech 3) loads mods through
+it; it is not yet checked against the adapter obligations (P3.5) or
+with the real game. Code: `src/common/content_*`,
 `src/common/mod_*`, `src/common/sha256.*` and the managed save paths
 in `src/common/config.*`.
 
@@ -530,9 +532,9 @@ edits through `ContentManager`:
 - A mod whose folder is missing shows **Find...**. `relocateMod` points
   the same local ID at the folder chosen, so profiles keep naming it,
   and refuses a folder that holds a different package.
-- Engines say what they load with `MetaEngine::contentSupport()`. None
-  does yet, so the window says choices are kept for later and every
-  start plays the game as it is. Official content and enhancements
+- Engines say what they load with `MetaEngine::contentSupport()`. For
+  one that loads none, the window says choices are kept for later and
+  every start plays the game as it is. Official content and enhancements
   are shown apart and empty until Phases 4 and 6.
 
 Phase 2 was accepted as it stands on 2026-12-11. Carried forward: a
@@ -551,7 +553,7 @@ rounds:
 | P3.1 | Launch session: the selected profile becomes a checked, frozen `ContentSession` passed to the engine | done |
 | P3.2 | Generic mounting: a session's layers placed in a `SearchSet`, each engine saying how to open one folder | done |
 | P3.3 | Native mod bridge: an engine's own mod switch limited to the plan's choices, switched through the session | done |
-| P3.4 | First adapter: Elite Force on id Tech 3, built only from P3.1 to P3.3 | to do |
+| P3.4 | First adapter: Elite Force on id Tech 3, built only from P3.1 to P3.3 | done |
 | P3.5 | The adapter obligations as test helpers any engine's tests can run | to do |
 
 P3.1, `src/common/content_session.*`:
@@ -635,7 +637,40 @@ their own (id Tech 3's `fs_game`, a `-game` option, a mods menu):
   governs nothing and the engine uses its own discovery unchanged.
 - Where a switched mod keeps its saves is the engine's choice (id Tech
   3 already keeps each mod's under `mods/<name>` in the game's save
-  folder); keeping them per profile is left to P3.4.
+  folder).
+
+P3.4, Elite Force (`src/engines/idtech3`; what the player sees is in
+[its page](../engines/idtech3/games/stvef/README.md)):
+
+- `contentSupport()` says overlays and native mods. Only the base
+  description from P3.1 is used: one release, the game folder's path
+  as evidence.
+- `mountContentGame` mounts the base game as `mountGame` does, then the
+  session through `mountContentSession` with an opener that reads each
+  layer as an id Tech 3 game folder (`openGameFolder`, shared with
+  `mountGameDir`: paks ranked in the engine's order, loose files above,
+  through `ModDirectoryArchive` so the manifest is hidden), then the
+  save folder's copy of the selected mod's folder. Downloaded paks
+  (`kDownloadPriority`, raised so any number of layers fits below)
+  stay on top.
+- `nativeModNamer` names a mod as `fs_game` would: its folder's name,
+  refused where `modFolderName` refuses it (`baseEF`, a leading `.`).
+- `Session` binds a `NativeContentBridge` when `GameTarget::content` is
+  set: the profile's native mod is played instead of the *Mod*
+  setting, the Mods screens' `$modlist` (`listContentMods`, in all
+  three places it is answered) shows only the profile's, a restart
+  switches only through `select`, and the Play page refuses a server
+  whose `fs_game` the bridge doesn't allow. Without a session nothing
+  changes: `mountGame`, `listMods` and the setting as before.
+- Saves are not kept per profile: each native mod keeps its own under
+  `mods/<name>`, shared with plays outside a profile, and the game's
+  settings are shared too. A separate save folder per profile would
+  also separate settings and key bindings; that is the owner's call.
+- Checked: `idtech3.unit.content` (3 cases) mounts sessions over a
+  synthetic install, switches the native mod, lists the Mods screens'
+  mods and refuses names `fs_game` can't give. `Session`'s own paths
+  (the first mod, a refused restart, a refused server) have no test
+  yet, and the adapter has not run with the real game.
 
 ### Later phases
 
@@ -691,7 +726,8 @@ until its runtime adapter is tested.
 
 ## Used by
 
-No engine yet. `src/base/main.cpp` uses `contentStorageRootsFromPreference`
+Elite Force (`src/engines/idtech3/filesystem.*`,
+`src/engines/idtech3/client/session.cpp`). `src/base/main.cpp` uses `contentStorageRootsFromPreference`
 for its storage folders and passes them to the launcher, whose Mods
 window (`src/gui/launcher.cpp`) edits profiles through `ContentManager`
 and whose Start builds a `ContentSession` for engines that support mods;

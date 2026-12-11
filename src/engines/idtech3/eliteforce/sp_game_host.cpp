@@ -1570,6 +1570,7 @@ void SpGameHost::addImports() {
             const uint32_t count =
                 folder != "$modlist"
                     ? packFileList(expansionFileList(_files, folder, c.arg(1) ? str(c, 1, 64) : ""), size, list)
+                : modList            ? packModList(*modList, size, list)
                 : modInstall.empty() ? packModList({}, size, list)
                                      : packModList(listMods(modInstall, modBaseDir), size, list);
             std::memcpy(c.memory().data() + buffer, list.data(), list.size());

@@ -383,6 +383,8 @@ public:
     // FS_GetFileList), and its base game's folder. None listed without it.
     std::filesystem::path modInstall;
     std::string modBaseDir;
+    // Set: what "$modlist" gives instead (a launch session's mods).
+    std::optional<std::vector<ModFolder>> modList;
     // Each call the game makes to the engine: its slot and the address it
     // was called from.
     std::function<void(int slot, uint32_t from)> trace;

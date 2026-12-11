@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// id Tech 3 unit tests: the game's files under a mod profile's launch
+// session (mountContentGame, fs_game names, the Mods screens' list).
+
+#include "engines/idtech3/filesystem.h"
+
+#include "tests/support/content_fixture.h"
+#include "tests/support/zip_writer.h"
+
+using namespace reluva;
+using namespace reluva::idtech3;
+using namespace reluva::test;
+
+namespace {
+
+void writePak(const std::filesystem::path &path, const std::string &name, const std::string &text) {
+    writeFile(path, buildZip({{name, toBytes(text), {}}}));
+}
+
+// The fixture's game as an Elite Force install: baseEF with a pak and a
+// loose file, and a mod folder of its own that no profile names.
+void makeInstall(const ContentFixture &fixture) {
+    writePak(fixture.game / "baseEF" / "pak0.pk3", "scripts/base.txt", "pak");
+    writeFile(fixture.game / "baseEF" / "scripts" / "loose.txt", "base");
+    writePak(fixture.game / "othermod" / "pak0.pk3", "secret.txt", "othermod");
+    writePak(fixture.mods / "campaign" / "pak0.pk3", "maps/campaign.bsp", "campaign");
+    writePak(fixture.mods / "campaign" / "pak1.pk3", "scripts/base.txt", "campaign");
+    writeFile(fixture.mods / "campaign" / "description.txt",
+              "The Campaign: what the Mods screen shows of it, to 48 bytes");
+    writePak(fixture.mods / "alpha" / "zz.pk3", "scripts/loose.txt", "alpha pak");
+    writePak(fixture.mods / "Story" / "pak0.pk3", "maps/story.bsp", "story");
+}
+
+std::shared_ptr<const ContentSession> startNative(ContentFixture &fixture) {
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.campaign, true)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.story, true)));
+    CHECK(succeeded(fixture.manager.setNative(fixture.profile, fixture.campaign)));
+    return fixture.start();
+}
+
+void testSessionMount(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    const auto session = startNative(fixture);
+    if (!session)
+        return;
+    NativeContentBridge content;
+    CHECK(succeeded(content.bind(session, nativeModNamer("baseEF"))));
+    std::vector<std::string> warnings;
+    SearchSet set;
+    CHECK(succeeded(mountContentGame(set, fixture.game, tmp / "home", "baseEF", content, warnings)));
+    CHECK(warnings.empty());
+
+    // The selected mod's paks over the base game's, in their own order;
+    // an overlay's loose files over its own paks.
+    CHECK(readFile(set, "maps/campaign.bsp") == "campaign");
+    CHECK(readFile(set, "scripts/base.txt") == "campaign");
+    // The profile's order decides between overlays and the mod: campaign
+    // was enabled last.
+    CHECK(readFile(set, "asset") == "campaign");
+    CHECK(readFile(set, "scripts/loose.txt") == "alpha pak");
+    // Nothing else: not the other native mod, the install's own mod
+    // folder, a mod not enabled, or a manifest.
+    CHECK(!set.has("maps/story.bsp") && !set.has("secret.txt") && !set.has("secret"));
+    CHECK(!set.has("reluva.mod.ini"));
+
+    // Downloads stay above everything a session mounts.
+    auto download = std::make_unique<DirectoryArchive>();
+    CHECK(!download->open(fixture.mods / "unused"));
+    set.add(std::move(download), kDownloadPriority);
+    CHECK(set.find("secret") == set.archives()[0]);
+
+    // The Mods screens list the profile's native mods only.
+    const auto mods = listContentMods(content);
+    CHECK(mods.size() == 2);
+    if (mods.size() == 2) {
+        CHECK(mods[0].name == "campaign" && mods[0].description == "The Campaign: what the Mods screen shows of it, ");
+        CHECK(mods[1].name == "Story" && mods[1].description == "Story");
+    }
+    const auto installed = listMods(fixture.game, "baseEF");
+    CHECK(installed.size() == 1 && installed[0].name == "othermod");
+
+    // Switching to the other mod, as fs_game and a restart do.
+    CHECK(succeeded(content.select("story")));
+    CHECK(succeeded(mountContentGame(set, fixture.game, tmp / "home", "baseEF", content, warnings)));
+    CHECK(readFile(set, "maps/story.bsp") == "story" && !set.has("maps/campaign.bsp"));
+    CHECK(readFile(set, "scripts/base.txt") == "pak");
+}
+
+void testHomeFolders(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    const auto session = startNative(fixture);
+    if (!session)
+        return;
+    NativeContentBridge content;
+    CHECK(succeeded(content.bind(session, nativeModNamer("baseEF"))));
+    // What the game wrote to the save folder: for the base game, for the
+    // mod played, and for one the profile doesn't have.
+    const auto home = tmp / "home";
+    writeFile(home / "baseEF" / "downloaded.txt", "base download");
+    writeFile(home / "campaign" / "scripts" / "base.txt", "home campaign");
+    writeFile(home / "othermod" / "secret.txt", "home othermod");
+    std::vector<std::string> warnings;
+    SearchSet set;
+    CHECK(succeeded(mountContentGame(set, fixture.game, home, "baseEF", content, warnings)));
+    CHECK(readFile(set, "downloaded.txt") == "base download");
+    CHECK(readFile(set, "scripts/base.txt") == "home campaign");
+    CHECK(!set.has("secret.txt"));
+
+    // Unbound, nothing is mounted and the set is left as it was.
+    NativeContentBridge none;
+    CHECK(mountContentGame(set, fixture.game, home, "baseEF", none, warnings));
+    CHECK(readFile(set, "scripts/base.txt") == "home campaign");
+}
+
+void testFsGameNames(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    // A registered mod in a folder fs_game can't name.
+    writeFile(fixture.mods / "elsewhere" / "BaseEF" / "reluva.mod.ini", "[mod]\nschema=1\ntype=native\n");
+    std::string clash;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "elsewhere" / "BaseEF", clash)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, clash, true)));
+    const auto session = fixture.start();
+    if (!session)
+        return;
+    NativeContentBridge content;
+    CHECK(content.bind(session, nativeModNamer("baseEF")) && !content.active());
+    // The default namer takes it: only the engine knows the rule.
+    CHECK(succeeded(content.bind(session)));
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("idtech3.unit.content", {
+                                                                    {"session mount", testSessionMount},
+                                                                    {"home folders", testHomeFolders},
+                                                                    {"fs_game names", testFsGameNames},
+                                                                });

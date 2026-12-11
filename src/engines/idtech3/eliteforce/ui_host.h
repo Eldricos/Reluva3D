@@ -148,6 +148,8 @@ public:
     void setModRoot(const std::filesystem::path &install, const std::string &baseDir) {
         _vmFiles.setModRoot(install, baseDir);
     }
+    /** What the Mods menu lists instead of the install's: a launch session's mods. */
+    void setModList(std::vector<ModFolder> mods) { _vmFiles.setModList(std::move(mods)); }
     // Called by every system call before it's handled, for logging.
     std::function<void(int number, const int32_t *args)> trace;
     // Finding servers for the server list (calls 46 to 53, and the

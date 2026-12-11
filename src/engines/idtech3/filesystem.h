@@ -4,6 +4,8 @@
 #pragma once
 
 #include "common/archive.h"
+#include "common/content_native.h"
+#include "common/content_search.h"
 #include "common/types.h"
 
 #include <cstdint>
@@ -37,12 +39,21 @@ constexpr int kPrioritiesPerGameDir = 1000;
  */
 Error mountGameDir(SearchSet &set, const std::filesystem::path &install, std::string_view gameDir, int layer,
                    std::vector<std::string> &warnings, const std::vector<std::string> &skip = {});
+/**
+ * One game folder's archives, ranked within the folder as mountGameDir
+ * places them: its .pk3 files from 1 up, in search order, and its loose
+ * files at kPrioritiesPerGameDir - 1.
+ * @param modFolder Read the loose files as a registered mod's
+ *        (ModDirectoryArchive: its Reluva manifest hidden, links refused).
+ */
+Error openGameFolder(const std::filesystem::path &dir, bool modFolder, std::vector<std::string> &warnings,
+                     const std::vector<std::string> &skip, std::vector<ContentLayerArchive> &out);
 
 /**
  * The paks for downloaded paks (and the like) start at this priority, above
- * every game folder mountGame adds.
+ * every game folder mountGame or mountContentGame adds.
  */
-constexpr int kDownloadPriority = 4 * kPrioritiesPerGameDir;
+constexpr int kDownloadPriority = 1000000 * kPrioritiesPerGameDir;
 /**
  * Replaces what `set` holds with the game's files, as Elite Force's engines
  * search them: the base game's folder in the install, then in the home
@@ -59,6 +70,21 @@ Error mountGame(SearchSet &set, const std::filesystem::path &install, const std:
  * case) and not starting with '.'; empty if it's none (the game itself).
  */
 std::string modFolderName(std::string_view value, std::string_view baseDir);
+/**
+ * How fs_game names a registered mod: its folder's name, refused if
+ * modFolderName wouldn't take it (the base game's, say).
+ */
+NativeContentNamer nativeModNamer(std::string baseDir);
+/**
+ * mountGame for a launch session (docs/common/content-system.md): the base
+ * game's folders as mountGame mounts them, then the session's layers, each
+ * a game folder of its own from layer 2 in increasing priority, then the
+ * home folder's copy of the selected mod's folder. Nothing the session
+ * leaves out is mounted, the install's other mod folders included.
+ */
+Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
+                       std::string_view baseDir, const NativeContentBridge &content, std::vector<std::string> &warnings,
+                       const std::vector<std::string> &skip = {});
 /**
  * Where a mod's own files go in a game's save folder (its saves, settings,
  * screenshots): mods/`mod`; the save folder itself for none.
@@ -78,6 +104,8 @@ struct ModFolder {
  * with the first 48 bytes of its description.txt, or its name.
  */
 std::vector<ModFolder> listMods(const std::filesystem::path &install, std::string_view baseDir);
+/** What "$modlist" gives under a session: only its mods, described as listMods describes them. */
+std::vector<ModFolder> listContentMods(const NativeContentBridge &content);
 /**
  * The mods into a buffer of `size` bytes as the engines write it: each
  * mod's name and description, each with its NUL, stopping at the first

@@ -132,8 +132,10 @@ int32_t VmFiles::list(Qvm &vm, int32_t folderAddress, int32_t extensionAddress, 
     if (folder == "$modlist") {
         // The mods' folders and descriptions, as the engine lists them.
         std::vector<uint8_t> list;
-        const uint32_t count = packModList(
-            _modInstall.empty() ? std::vector<ModFolder>{} : listMods(_modInstall, _modBaseDir), uint32_t(size), list);
+        const uint32_t count = packModList(_modList              ? *_modList
+                                           : _modInstall.empty() ? std::vector<ModFolder>{}
+                                                                 : listMods(_modInstall, _modBaseDir),
+                                           uint32_t(size), list);
         std::memcpy(&vm.memory()[size_t(buffer)], list.data(), list.size());
         return int32_t(count);
     }

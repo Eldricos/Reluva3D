@@ -284,6 +284,10 @@ public:
         return false;
     }
 
+    // Mod folders and fs_game mods both, through a launch session
+    // (mountContentGame, NativeContentBridge).
+    ContentSupport contentSupport() const override { return {true, true}; }
+
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<Session>(system, target);
     }

@@ -102,6 +102,7 @@ reluva_add_engine_tests(idtech3
     SOURCES
         ${tests}/unit/formats.cpp
         ${tests}/unit/files.cpp
+        ${tests}/unit/content.cpp
         ${tests}/unit/qvm.cpp
         ${tests}/unit/collision.cpp
         ${tests}/unit/sound.cpp
@@ -111,7 +112,7 @@ reluva_add_engine_tests(idtech3
         ${tests}/unit/game_code.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.formats unit.files unit.qvm unit.collision unit.sound unit.input unit.bots unit.network
+        unit.formats unit.files unit.content unit.qvm unit.collision unit.sound unit.input unit.bots unit.network
         unit.game-code engine)
 
 # The engine test with Elite Force's own files: skipped unless RELUVA_STVEF

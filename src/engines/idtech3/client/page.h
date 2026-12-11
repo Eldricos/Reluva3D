@@ -26,6 +26,7 @@
 
 #include "engines/idtech3/client/bindings.h"
 #include "engines/idtech3/cvars.h"
+#include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/games.h"
 #include "engines/idtech3/formats/shader.h"
 #include "engines/idtech3/render/shader_cache.h"
@@ -41,6 +42,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -93,6 +95,11 @@ struct PageContext {
     // vid_restart run: the engine starts the game's files again if fs_game
     // changed (the menus' Mods screens), as Elite Force's engines do.
     bool requestRestart = false;
+    // Set while a mod profile governs the game's mods: what the Mods
+    // screens list, and whether fs_game may name a mod (empty: the game
+    // itself). Unset, the install's mod folders, all allowed.
+    std::optional<std::vector<ModFolder>> modList = std::nullopt;
+    std::function<bool(const std::string &mod)> modAllowed = nullptr;
 };
 
 /**

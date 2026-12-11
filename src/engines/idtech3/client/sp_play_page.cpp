@@ -231,6 +231,7 @@ void SpPlayPage::startMenus() {
     _ui->saveDir = _saveDir;
     _ui->modInstall = _ctx.installPath;
     _ui->modBaseDir = _ctx.game.baseDir;
+    _ui->modList = _ctx.modList;
     _ui->readSave = [this](const std::string &name, std::vector<uint8_t> &file) { return readSave(name, file); };
     _ui->listSave = [this](const std::string &name) {
         std::vector<uint8_t> file;
@@ -469,6 +470,7 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     _game->print = [](const std::string &text) { std::fputs(text.c_str(), stdout); };
     _game->modInstall = _ctx.installPath;
     _game->modBaseDir = _ctx.game.baseDir;
+    _game->modList = _ctx.modList;
     _game->soundSystem = _soundSystem.get();
     _game->shaderExists = [this](const std::string &name) { return shaderFound(_ctx.shaders, _ctx.files, name); };
     // What the client game shows where the level has no picture of its

@@ -60,6 +60,8 @@ bool MenuLayer::start(int32_t menu) {
     JoystickInput::registerCvars(_cvars); // the Controls menu's joystick settings
     _ui = std::make_unique<eliteforce::UiHost>(_ctx.files, _cvars);
     _ui->setModRoot(_ctx.installPath, _ctx.game.baseDir);
+    if (_ctx.modList)
+        _ui->setModList(*_ctx.modList);
     if (_scene)
         _scene->reset(); // new handles
     _ui->bindings = &_ctx.bindings;

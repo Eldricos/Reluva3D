@@ -4,6 +4,7 @@
 #include "engines/idtech3/filesystem.h"
 
 #include "common/fs.h"
+#include "common/mod_directory_archive.h"
 #include "common/zip.h"
 
 #include <algorithm>
@@ -12,15 +13,27 @@
 
 namespace reluva::idtech3 {
 
-Error mountGameDir(SearchSet &set, const std::filesystem::path &install, std::string_view gameDir, int layer,
-                   std::vector<std::string> &warnings, const std::vector<std::string> &skip) {
-    const auto dir = fs::findDirectory(install, gameDir);
-    if (!dir)
-        return Error::fail("No " + std::string(gameDir) + " folder in " + install.string());
+namespace {
 
+// The first 48 bytes of a mod's description.txt, as they are (to a NUL);
+// `fallback` if it's empty.
+std::string readDescription(const std::filesystem::path &file, const std::string &fallback) {
+    std::ifstream in(file, std::ios::binary);
+    char text[48] = {};
+    in.read(text, sizeof text);
+    if (in.gcount() <= 0)
+        return fallback;
+    std::string description(text, size_t(in.gcount()));
+    return description.substr(0, description.find('\0'));
+}
+
+} // namespace
+
+Error openGameFolder(const std::filesystem::path &dir, bool modFolder, std::vector<std::string> &warnings,
+                     const std::vector<std::string> &skip, std::vector<ContentLayerArchive> &out) {
     std::vector<std::filesystem::path> paks;
     std::error_code ec;
-    for (std::filesystem::directory_iterator it(*dir, ec), end; !ec && it != end; it.increment(ec))
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
         if (fs::toLower(it->path().extension().string()) == ".pk3" && it->is_regular_file(ec) &&
             std::find(skip.begin(), skip.end(), fs::toLower(it->path().filename().string())) == skip.end())
             paks.push_back(it->path());
@@ -33,25 +46,49 @@ Error mountGameDir(SearchSet &set, const std::filesystem::path &install, std::st
     std::sort(paks.begin(), paks.end(),
               [&](const auto &a, const auto &b) { return fs::windowsNameLess(name(a), name(b)); });
     if (paks.size() >= kPrioritiesPerGameDir)
-        return Error::fail("Too many .pk3 files in " + dir->string());
+        return Error::fail("Too many .pk3 files in " + dir.string());
 
-    const int base = layer * kPrioritiesPerGameDir;
-    int priority = base;
+    std::vector<ContentLayerArchive> opened;
+    int rank = 0;
     for (const auto &p : paks) {
         auto zip = std::make_unique<ZipArchive>();
         if (Error err = zip->open(p)) {
             warnings.push_back(err.message);
             continue;
         }
-        set.add(std::move(zip), ++priority);
+        opened.push_back({std::move(zip), ++rank});
     }
 
     // The loose files, above the folder's own archives. They include the
     // .pk3 files themselves, which is harmless.
-    auto loose = std::make_unique<DirectoryArchive>();
-    if (Error err = loose->open(*dir))
+    std::unique_ptr<Archive> loose;
+    if (modFolder) {
+        auto mod = std::make_unique<ModDirectoryArchive>();
+        if (Error err = mod->open(dir))
+            return err;
+        loose = std::move(mod);
+    } else {
+        auto plain = std::make_unique<DirectoryArchive>();
+        if (Error err = plain->open(dir))
+            return err;
+        loose = std::move(plain);
+    }
+    opened.push_back({std::move(loose), kPrioritiesPerGameDir - 1});
+    for (auto &entry : opened)
+        out.push_back(std::move(entry));
+    return Error::success();
+}
+
+Error mountGameDir(SearchSet &set, const std::filesystem::path &install, std::string_view gameDir, int layer,
+                   std::vector<std::string> &warnings, const std::vector<std::string> &skip) {
+    const auto dir = fs::findDirectory(install, gameDir);
+    if (!dir)
+        return Error::fail("No " + std::string(gameDir) + " folder in " + install.string());
+    std::vector<ContentLayerArchive> archives;
+    if (Error err = openGameFolder(*dir, false, warnings, skip, archives))
         return err;
-    set.add(std::move(loose), base + kPrioritiesPerGameDir - 1);
+    for (auto &entry : archives)
+        set.add(std::move(entry.archive), layer * kPrioritiesPerGameDir + entry.rank);
     return Error::success();
 }
 
@@ -70,6 +107,45 @@ Error mountGame(SearchSet &set, const std::filesystem::path &install, const std:
             mountGameDir(set, home, mod, 3, warnings);
     }
     return Error::success();
+}
+
+Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
+                       std::string_view baseDir, const NativeContentBridge &content, std::vector<std::string> &warnings,
+                       const std::vector<std::string> &skip) {
+    if (!content.active())
+        return Error::fail("No content session to mount");
+    const auto &session = *content.session();
+    const auto layers = contentSearchLayers(session).size();
+    // The home folder's mod above the session's layers, and downloads above that.
+    if (static_cast<int64_t>(layers + 3) * kPrioritiesPerGameDir > kDownloadPriority)
+        return Error::fail("Too many mods for one game");
+    SearchSet next;
+    if (Error err = mountGameDir(next, install, baseDir, 0, warnings, skip))
+        return err;
+    if (!home.empty() && fs::findDirectory(home, baseDir))
+        mountGameDir(next, home, baseDir, 1, warnings);
+    const auto open = [&](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out) {
+        return openGameFolder(layer.folder, true, warnings, {}, out);
+    };
+    if (Error err = mountContentSession(session, next, 2 * kPrioritiesPerGameDir, kPrioritiesPerGameDir, open))
+        return err;
+    const std::string mod = content.current();
+    if (!mod.empty() && !home.empty() && fs::findDirectory(home, mod))
+        mountGameDir(next, home, mod, static_cast<int>(layers) + 2, warnings);
+    set = std::move(next);
+    return Error::success();
+}
+
+NativeContentNamer nativeModNamer(std::string baseDir) {
+    return [baseDir = std::move(baseDir)](const ModInfo &mod, const std::filesystem::path &folder, std::string &name) {
+        std::string folderName;
+        if (Error err = nativeContentFolderName(mod, folder, folderName))
+            return err;
+        name = modFolderName(folderName, baseDir);
+        if (name.empty())
+            return Error::fail("fs_game can't name a mod in a folder called " + folderName);
+        return Error::success();
+    };
 }
 
 std::string modFolderName(std::string_view value, std::string_view baseDir) {
@@ -113,15 +189,19 @@ std::vector<ModFolder> listMods(const std::filesystem::path &install, std::strin
         // The first 48 bytes of description.txt, as they are (to a NUL); the
         // folder's name if there's none or it's empty.
         mod.description = mod.name;
-        if (const auto file = fs::findFile(folder, "description.txt")) {
-            std::ifstream in(*file, std::ios::binary);
-            char text[48] = {};
-            in.read(text, sizeof text);
-            if (in.gcount() > 0) {
-                mod.description.assign(text, size_t(in.gcount()));
-                mod.description = mod.description.substr(0, mod.description.find('\0'));
-            }
-        }
+        if (const auto file = fs::findFile(folder, "description.txt"))
+            mod.description = readDescription(*file, mod.name);
+        out.push_back(std::move(mod));
+    }
+    return out;
+}
+
+std::vector<ModFolder> listContentMods(const NativeContentBridge &content) {
+    std::vector<ModFolder> out;
+    for (const auto &choice : content.choices()) {
+        ModFolder mod{choice.nativeName, choice.title};
+        if (const auto file = fs::findFile(choice.folder, "description.txt"))
+            mod.description = readDescription(*file, choice.title);
         out.push_back(std::move(mod));
     }
     return out;

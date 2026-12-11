@@ -71,6 +71,8 @@ private:
     GameTarget _target;
     const GameInfo &_game;
     SearchSet _files;
+    // The mod profile's choices (GameTarget::content); unbound without one.
+    NativeContentBridge _content;
     ShaderLibrary _shaders;
     Surface _screen;
 };

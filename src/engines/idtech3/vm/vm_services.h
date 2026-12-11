@@ -4,12 +4,14 @@
 #pragma once
 
 #include "common/archive.h"
+#include "engines/idtech3/filesystem.h"
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -101,6 +103,8 @@ public:
         _modInstall = std::move(install);
         _modBaseDir = std::move(baseDir);
     }
+    /** What "$modlist" gives instead of listing the install: a launch session's mods. */
+    void setModList(std::vector<ModFolder> mods) { _modList = std::move(mods); }
 
     /** How many files are open. */
     size_t openCount() const { return _open.openCount(); }
@@ -112,6 +116,7 @@ private:
     GameFiles _open;
     std::filesystem::path _modInstall;
     std::string _modBaseDir;
+    std::optional<std::vector<ModFolder>> _modList;
 };
 
 /**

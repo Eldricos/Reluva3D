@@ -20,6 +20,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -163,6 +164,8 @@ public:
     // and its base game's folder. None listed without it.
     std::filesystem::path modInstall;
     std::string modBaseDir;
+    // Set: what the Mods menu lists instead (a launch session's mods).
+    std::optional<std::vector<ModFolder>> modList;
     // Whether a shader or picture can be found (RegisterShader gives 0 for
     // one that can't); unset: all can.
     std::function<bool(const std::string &name)> shaderExists;

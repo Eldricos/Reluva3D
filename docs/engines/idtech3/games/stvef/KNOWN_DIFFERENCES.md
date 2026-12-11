@@ -225,6 +225,14 @@ working on the engine: they're only in builds with
 the info line isn't shown, and the pages' hints offer only Esc and
 Ctrl+Esc.
 
+### Mod profiles
+
+- **A mod profile chosen in the launcher** decides which mods are read,
+  in what order, and which the Mods screens list and `fs_game` may name;
+  mods it doesn't include can't be played or joined while it is
+  selected. Without one, mods work as in the original
+  ([README](README.md#where-it-stands), *Mod profiles*).
+
 ### Single player
 
 - **The Single Player page's own keys:**

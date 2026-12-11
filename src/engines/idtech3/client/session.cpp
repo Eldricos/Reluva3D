@@ -39,10 +39,15 @@ Error Session::run() {
     const bool expansion = setting == _target.settings.end() || setting->second != "0";
     const std::vector<std::string> skip =
         expansion ? std::vector<std::string>{} : std::vector<std::string>{kExpansionPak};
-    // The mod the entry plays (as the original's +set fs_game), if any.
+    // The mod the entry plays (as the original's +set fs_game), if any; with
+    // a mod profile, the profile's instead.
+    if (_target.content)
+        if (Error err = _content.bind(_target.content, nativeModNamer(_game.baseDir)))
+            return err;
     const auto modSetting = _target.settings.find("mod");
-    std::string mod =
-        modSetting == _target.settings.end() ? std::string() : modFolderName(modSetting->second, _game.baseDir);
+    std::string mod = _content.active()                      ? _content.current()
+                      : modSetting == _target.settings.end() ? std::string()
+                                                             : modFolderName(modSetting->second, _game.baseDir);
     if (Error err = mountFiles(mod, skip, warnings))
         return err;
 
@@ -91,6 +96,10 @@ Error Session::run() {
         _shaders.load(_files, nullptr);
         return Error::success();
     };
+    if (_content.active()) {
+        ctx.modList = listContentMods(_content);
+        ctx.modAllowed = [this](const std::string &name) { return _content.allows(name); };
+    }
     startSettings(ctx);
     struct SaveConfig { // keeps settings changed while running, however it ends
         PageContext &ctx;
@@ -109,7 +118,14 @@ Error Session::run() {
             return Error::success();
         // fs_game changed and vid_restart run: the files mounted again
         // for the mod (or none), its own settings, and the menus over.
-        const std::string next = modFolderName(ctx.cvars.string("fs_game"), _game.baseDir);
+        std::string next = modFolderName(ctx.cvars.string("fs_game"), _game.baseDir);
+        if (_content.active()) {
+            // Only among the profile's own, by the name it gives them; any
+            // other stays with the mod played.
+            if (Error err = _content.select(next))
+                log::warning("Not switching to %s: %s", next.c_str(), err.message.c_str());
+            next = _content.current();
+        }
         saveConfig(ctx);
         warnings.clear();
         if (Error err = mountFiles(next, skip, warnings))
@@ -141,7 +157,10 @@ void Session::switched(size_t /*from*/, size_t /*to*/) {
 Error Session::mountFiles(const std::string &mod, const std::vector<std::string> &skip,
                           std::vector<std::string> &warnings) {
     const size_t before = warnings.size();
-    if (Error err = mountGame(_files, _target.path, _target.savePath, _game.baseDir, mod, warnings, skip))
+    if (Error err =
+            _content.active()
+                ? mountContentGame(_files, _target.path, _target.savePath, _game.baseDir, _content, warnings, skip)
+                : mountGame(_files, _target.path, _target.savePath, _game.baseDir, mod, warnings, skip))
         return err;
     std::printf("Game files: %s%s\n", _game.baseDir.c_str(), mod.empty() ? "" : (" and the mod " + mod).c_str());
     _shaders.load(_files, &warnings);
