@@ -177,6 +177,11 @@ frame left the speed at 1):
   didn't steer then, and the ship circled the transport at speed 3,
   range 72 from the pulsar; with this, it closed on the pulsar to 4.5
   *(confirmed)*.
+  A hail given a frame (`-hail-at <frame> <name>`) waits for it, the
+  pilot fighting as asked meanwhile: Bomber Men's freighter, told to
+  orbit Asteroid A from its comms menu, takes the second base's order
+  (ORBIT ASTEROID B in the same place) only once its bomb is off
+  *(confirmed)*.
 - Told to attack ships (`-attack`, each name in turn), it fights those
   first, whichever side the game counts them on, picking each with T
   until it's the target: J'Accuse's jamming platforms are neutral

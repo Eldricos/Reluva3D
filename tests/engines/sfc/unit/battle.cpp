@@ -575,6 +575,17 @@ void testHail() {
         CHECK(after('\\') == !followed);
         CHECK(after('t') == followed);
     }
+
+    // A hail given a frame waits for it.
+    Fixture w;
+    w.cpu.write32(w.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 1025);
+    sfc::Pilot waiting(w.cpu);
+    waiting.hail("#1025", 500);
+    const auto comms = [](const auto &a) { return a.key == 0 && a.x == 183 && a.y == 114; };
+    const auto before = fly(waiting, 400);
+    CHECK(std::none_of(before.begin(), before.end(), comms));
+    const auto from = fly(waiting, 400, 500);
+    CHECK(std::any_of(from.begin(), from.end(), comms));
 }
 
 // The ship to approach waits while a ship to attack is left whole: picked

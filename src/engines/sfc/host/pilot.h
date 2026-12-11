@@ -82,8 +82,11 @@ public:
      * offers REINFORCEMENTS); then goes on as asked otherwise. Given
      * more than one, hails each in turn: Temple In The Sky's pulsar is
      * hailed with the secret Sevrin's transport sends.
+     * @param from the frame before which this hail waits, going on as
+     *        asked otherwise: Bomber Men's freighter takes its order for
+     *        the second base only once its bomb is off.
      */
-    void hail(const std::string &object) { _hail.push_back(object); }
+    void hail(const std::string &object, uint64_t from = 0) { _hail.emplace_back(object, from); }
     /**
      * Hails from this range rather than kHailReach's: Homeworld Bound's
      * Romulans lower their shields only to a hail from transporter range.
@@ -216,18 +219,18 @@ private:
     uint64_t _nextHelm = 0;
     int _helmSide = 0; ///< the side a turn from astern was begun: 1 right, -1 left, 0 none
     std::string _approach;
-    std::deque<std::string> _hail;               ///< the objects to hail first, in turn
-    int _hailed = 0;                             ///< the hail's clicks given
-    float _hailReach = 0;                        ///< the range to hail from; 0 for kHailReach
-    uint64_t _nextHail = 0;                      ///< the frame the next may be
-    std::optional<std::pair<float, float>> _via; ///< the place to pass first, till passed
-    bool _arrived = false;                       ///< it has come up to the ship to approach
-    std::vector<std::string> _attack;            ///< the ships to fight first, whatever their side
-    int _attacking = -1;                         ///< the one of them come up to and fought
-    std::string _orbit;                          ///< the body to circle
-    int _orbited = -1;                           ///< the body the orbit was pressed on
-    int _foe = -1;                               ///< the ship last fired on from the orbit
-    uint64_t _window = 0;                        ///< till when the body is fired on at every chance
+    std::deque<std::pair<std::string, uint64_t>> _hail; ///< the objects to hail first, in turn, each from its frame
+    int _hailed = 0;                                    ///< the hail's clicks given
+    float _hailReach = 0;                               ///< the range to hail from; 0 for kHailReach
+    uint64_t _nextHail = 0;                             ///< the frame the next may be
+    std::optional<std::pair<float, float>> _via;        ///< the place to pass first, till passed
+    bool _arrived = false;                              ///< it has come up to the ship to approach
+    std::vector<std::string> _attack;                   ///< the ships to fight first, whatever their side
+    int _attacking = -1;                                ///< the one of them come up to and fought
+    std::string _orbit;                                 ///< the body to circle
+    int _orbited = -1;                                  ///< the body the orbit was pressed on
+    int _foe = -1;                                      ///< the ship last fired on from the orbit
+    uint64_t _window = 0;                               ///< till when the body is fired on at every chance
     std::string _capture;
     bool _tractored = false; ///< J and ENGAGE pressed on the ship to capture
     uint64_t _towFrom = 0;   ///< the frame the tow's turning begins

@@ -627,7 +627,7 @@ std::vector<Pilot::Action> Pilot::hailing(uint64_t frame, const Battle::Object &
                                           const std::vector<Battle::Object> &ships,
                                           const std::vector<Battle::Object> &asteroids) {
     std::vector<Action> out;
-    const Battle::Object *to = named(ships, _hail.front());
+    const Battle::Object *to = named(ships, _hail.front().first);
     if (!to) {
         _hailed = kHailClicks;
         return out;
@@ -941,7 +941,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _hail.pop_front();
         _hailed = 0;
     }
-    if (!_hail.empty() && _hailed < kHailClicks)
+    if (!_hail.empty() && _hailed < kHailClicks && frame >= _hail.front().second)
         return hailing(frame, *player, ships, asteroids);
     if (!_approach.empty() && !_arrived && !attacking)
         return approaching(frame, *player, ships, asteroids);

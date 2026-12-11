@@ -1863,6 +1863,34 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   - Not won. The Federation team beamed over as the ISC arrived, so
     stopping it would mean reaching Sevrin or the Federation ships
     sooner *(inferred)*.
+- **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
+  the Federation's mission from the other side: four unmanned ISC
+  transports, each by an ISC Defense Platform, and two Hydran ships
+  (HMS Baron Hakar, HMS Baron Homta) come to take them. The pilot sent
+  at the nearer Hydran, then the other (`-attack` each), with the
+  fleet's other two ships: won at 2:15, "Congratulations. The enemy
+  captured no transports", 300 prestige and 150 bonus, no ships lost;
+  a platform was destroyed *(confirmed)*. The player flew the I-CV
+  (Salic) *(seen, not traced)*.
+- **Bomber Men** (`ISC_X4M2BBomber`), named in another copy: the
+  freighter FSPh-126 is escorted to the hidden bases at Asteroid A
+  (1100,600) and Asteroid B (1100,-400). A bomb is reported aboard at
+  the start, and a Romulan light cruiser (RIS Audax) comes, then a
+  destroyer (RIS Praeda) *(confirmed)*.
+  - The freighter's comms menu (183,114) offers HAIL and ORBIT
+    ASTEROID A; the first offer (85,212) answers "The freighter is
+    setting course for Asteroid A. Maximum speed" *(confirmed)*.
+  - Escorted only, the freighter passed Asteroid A, had its bomb
+    removed by about frame 17,600, and made east for the map's edge;
+    the escort followed it out, "We've left the system", "Mission
+    incomplete" *(confirmed)*.
+  - Ordered to orbit A at the start (`-hail FSPh-126`), it stayed
+    there while the pilot fought the Romulans (`-attack` each), and
+    was ordered on with a second hail from frame 18,700 (`-hail-at
+    18700 FSPh-126`): ORBIT ASTEROID B, "The freighter has reached
+    Asteroid B... Mission accomplished". Won at 3:35, 300 prestige, no
+    ships lost *(confirmed)*. The debriefing: the shipment brought
+    "major advancements in our communications technology".
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
