@@ -66,13 +66,13 @@ do not claim cross-file crash atomicity.
 
 | Package | State | Next |
 |---|---|---|
-| A: id Tech 3 (Elite Force) | Opt-in sync over every shared key, per-action review, one-shot authority, file guards, failure reporting; retail acceptance passed | Phase 4 record |
-| B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised; retail acceptance passed | Phase 4 record |
-| C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Phase 4 record |
+| A: id Tech 3 (Elite Force) | Opt-in sync over every shared key, per-action review, one-shot authority, file guards, failure reporting; retail acceptance passed | Done |
+| B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised; retail acceptance passed | Done |
+| C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Done |
 | D: hosted (JK, MotS, NFS II SE, NFS III) | Not started | Phase 3 research |
-| E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher; Generations synced | Generations retail acceptance |
+| E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher; Generations synced; its retail acceptance passed | Done |
 | F: shared safety | One contract (tests/support/native_binding_contract.h) run against all four adapters | Done |
-| G: acceptance | Not started | Phase 4 |
+| G: acceptance | Record in gameplay-integration.md (all four synced games pass); edition, OS and device not recorded | Those fields; then merge main |
 
 ## Phases
 
@@ -149,8 +149,9 @@ do not claim cross-file crash atomicity.
   silent retries. No duplicate execution stays with each engine's play
   tests (idtech3 input, unreal script), since it is play's, not the
   adapter's.
-- Retail acceptance record per title: edition, OS, revision, device,
-  settings, expected and observed result, evidence.
+- Done: the retail acceptance record per title is in
+  gameplay-integration.md (Stage 4 native controls acceptance record).
+  Edition, OS and device are still to be filled in.
 - Then merge main.
 
 ## Batches

@@ -1302,6 +1302,39 @@ synchronization after recovery-required, malformed baseline or stale reviewed
 choices; explicit requests are consumed before baseline validation. These implementation changes
 and regression fixtures still require compiled and practical acceptance.
 
+## Stage 4 native controls acceptance record
+
+The maintainer ran each synced game with their own retail copy and
+reported a pass; the dates and branch revisions below are those of the
+reports. Edition, operating system and input device weren't recorded for
+these runs: fill them in from the maintainer's notes, or record them on
+the next run, rather than assume them.
+
+| Game | Group | Revision at the report | Checks run | Result |
+|---|---|---|---|---|
+| The Fallen (Unreal) | Synced | `5b316ac9d` (2026-12-10) | First import, launcher to game, game to launcher, unbind and reset, restart, divergent edits, refused keys (Left Ctrl alone, Delete), controls page with sync off | PASS |
+| Elite Force (id Tech 3), single player | Synced | `f5cdc99fd` (2026-12-11) | Import, two-way sync, a launcher-moved key in play | PASS on the rerun; the first run failed (see below) |
+| Midtown Madness 2 (AGE) | Synced | `79a962235` (2026-12-11) | The checklist in [options.md](engines/age/games/mm2/systems/options.md): cancellation, defaults, duplicate keys, failed writes, external edits, two-slot order, Keyboard Only and controller modes | PASS |
+| Star Trek Generations | Synced | `e1d3c35af` (2026-12-11) | Controls screen against the launcher, import, two-way sync, launcher keys in play on foot and in starship combat | PASS |
+
+Elite Force's first run, at `f290ef843`, failed: import and sync changed
+nothing, and a launcher key tapped once stayed held until the game menu
+opened. The adapter spelled letters unlike the launcher (`key:w` for
+`key:W`) and left out every action with an arrow, modifier or punctuation
+key, and single player never cleared a tap's one-frame pulse. Both were
+fixed in `f5cdc99fd`, the revision of the passing rerun.
+
+Not covered by these runs: Elite Force's Holomatch; controller bindings,
+which the sync leaves to each game; and the Launcher only titles (Clue and
+Cluedo, Murder on the Orient Express, And Then There Were None, LEGO Alpha
+Team, Harbinger, Birth of the Federation), which have no key settings of
+their own to sync. Jedi Knight, Mysteries of the Sith and the NFS games
+(package D) are not reviewed yet.
+
+The automated side is the shared contract in
+`tests/support/native_binding_contract.h`, run by `idtech3.unit.input`,
+`age.unit.game`, `unreal.unit.script` and `stgenerations.unit.campaign`.
+
 ## Stage 4 installation recovery and update checks
 
 Moving a game copies to a sibling directory named .reluva-move-* and

@@ -212,8 +212,9 @@ empty, in Keyboard Only, drops its shared override
 handling differ between the two keyboard paths otherwise.
 
 Synchronization is opt-in from the launcher's controls editor and runs at
-launch, after DONE has saved the options, and at exit. What remains open is
-the maintainer's retail run of the acceptance checklist (cancellation,
-defaults, duplicate keys, failed writes, external edits, two-slot order,
-Keyboard Only and controller modes). This is source-derived Reluva
+launch, after DONE has saved the options, and at exit. The maintainer's
+retail run of the acceptance checklist (cancellation, defaults, duplicate
+keys, failed writes, external edits, two-slot order, Keyboard Only and
+controller modes) passed; see the Stage 4 native controls acceptance record
+in gameplay-integration.md. This is source-derived Reluva
 implementation evidence, not new original-game behavioral evidence.
