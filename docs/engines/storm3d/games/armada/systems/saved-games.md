@@ -433,18 +433,18 @@ fields, and there was no saved game of the program's to check one on.
   *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
-  to 1106.9 and each 30 in Reluva to 457.2. The script's two early
+  to 1106.9 and each 60 in Reluva to 617.5. The script's two early
   sends (`scout_borg`, `attack_first`) go for the player's nearest
   starbase. The player has none, so in both games they go to the map's
-  corner. When `fin5o.aip` replaces `fin5d.aip` at 402, Reluva's
-  computer sends the ships the map placed (ASS, ASS2, ASS3, `bdestroy5`
-  to `bdestroy10`, poo, Cube3) at the player's group by (5446, 1236).
-  They kill the Avenger, and the mission fails at 488. The program's
-  computer escorts its freighters and construction ships with them and
-  never comes for the player: its Avenger is whole at 1106.9, and the
-  mission doesn't end *(confirmed)*. Loaded from the program's own save
-  at 397, Reluva's computer still sends them, so the difference is in
-  Reluva's goals, not in what came before.
+  corner. When `fin5o.aip` replaces `fin5d.aip` at 402, the computer
+  escorts its freighters and construction ships and never comes for
+  the player's group by (5446, 1236): the Avenger is whole at the last
+  save, and the mission doesn't end *(confirmed)*. Reluva's computer
+  had sent its ships at the group, killing the Avenger by 488. It put
+  the Enterprise in the cell above the program's, so the goal asked
+  for less strength, and it gave ships new squads that then took up
+  the attack, where the program gives one only from a walk
+  ([computer player](computer-player.md)) *(confirmed)*.
 - **The Alpha and the Omega, Part II (`finale6`), in both games:**
   played from the start with no orders. Locutus and the heroes come to
   blows by the gate. The program's last save, at 104.2, has the
@@ -453,14 +453,6 @@ fields, and there was no saved game of the program's to check one on.
   fails at 98. Both lose without orders *(confirmed)*.
 
 ## Open questions
-
-- Why the program's Borg in The Alpha and the Omega, Part I never take
-  up the attack on the player's group that Reluva's take once
-  `fin5o.aip` is loaded (`attack_troops_priority` 2500,
-  `min_attack_force` 4). Their free ships are strong enough for what
-  the goal needs, the stances make the player their enemy, and the
-  file sets no `MAX_EVAL` caps. Which of the scheduler's steps passes
-  the goal over is still to be found.
 
 - Why the program's rebels in A Good Day to Die never take up the
   attack on the player's lone sensor array that Reluva's take, with
