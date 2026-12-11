@@ -6,6 +6,7 @@
 
 #include "engines/idtech3/filesystem.h"
 
+#include "tests/support/content_acceptance.h"
 #include "tests/support/content_fixture.h"
 #include "tests/support/zip_writer.h"
 
@@ -133,10 +134,68 @@ void testFsGameNames(const std::filesystem::path &tmp) {
     CHECK(succeeded(content.bind(session)));
 }
 
+// The adapter obligations (tests/support/content_acceptance.h), with game
+// code in the base game and in mods, and a marker in everything a profile
+// must not reach.
+void testObligations(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    writePak(fixture.game / "baseEF" / "pak2.pk3", "vm/qagame.qvm", "base code");
+    writePak(fixture.game / "othermod" / "pak1.pk3", "marker.txt", "MARKER");
+    writeFile(fixture.mods / "unused" / "marker.txt", "MARKER");
+    writePak(fixture.mods / "Story" / "pak1.pk3", "scripts/story.txt", "MARKER");
+    writePak(fixture.mods / "campaign" / "pak2.pk3", "vm/cgame.qvm", "campaign code");
+    writeFile(fixture.mods / "alpha" / "vm" / "qagame.qvm", "alpha code");
+    const auto home = tmp / "home";
+    writeFile(home / "baseEF" / "downloaded.txt", "download");
+    const auto sources = snapshotFiles({fixture.game, fixture.mods});
+    const auto trusted = std::vector<std::filesystem::path>{fixture.game / "baseEF", home};
+
+    // Identical behaviour: a profile without mods gives what no profile gives.
+    std::string empty;
+    CHECK(succeeded(fixture.manager.createProfile("Empty", empty)));
+    CHECK(succeeded(fixture.manager.select(empty)));
+    std::vector<std::string> warnings;
+    SearchSet vanilla;
+    CHECK(succeeded(mountGame(vanilla, fixture.game, home, "baseEF", "", warnings)));
+    NativeContentBridge content;
+    SearchSet set;
+    if (const auto session = fixture.start()) {
+        CHECK(succeeded(content.bind(session, nativeModNamer("baseEF"))));
+        CHECK(succeeded(mountContentGame(set, fixture.game, home, "baseEF", content, warnings)));
+    }
+    expectNone(checkSameFiles(vanilla, set), "same as without RMS");
+
+    // Then the full profile, through every way the game reaches files:
+    // the search set, the Mods screens' list, fs_game switches.
+    CHECK(succeeded(fixture.manager.select(fixture.profile)));
+    const auto session = startNative(fixture);
+    if (!session)
+        return;
+    const auto everything = snapshotFiles({tmp});
+    CHECK(succeeded(content.bind(session, nativeModNamer("baseEF"))));
+    for (const std::string mod : {"campaign", "", "campaign"}) {
+        CHECK(succeeded(content.select(mod)));
+        CHECK(succeeded(mountContentGame(set, fixture.game, home, "baseEF", content, warnings)));
+        expectNone(checkCoherentEnumeration(set), "coherent enumeration");
+        expectNone(checkMarkerAbsent(set, "MARKER"), "disabled content absent");
+        expectNone(checkCodeOrigins(set, isGameCode, trusted), "code only through review");
+    }
+    CHECK(readFile(set, "vm/qagame.qvm") == "base code" && !set.has("vm/cgame.qvm"));
+    // Story is in the profile but not selected; othermod in no profile.
+    for (const auto &mod : listContentMods(content))
+        CHECK(mod.name == "campaign" || mod.name == "Story");
+    CHECK(!content.allows("othermod") && content.select("othermod"));
+    expectNone(checkUnchanged(sources, snapshotFiles({fixture.game, fixture.mods})), "sources unchanged");
+    // Mounting, reading and switching write nothing anywhere.
+    expectNone(checkChangesWithin(everything, snapshotFiles({tmp}), {}), "writes contained");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("idtech3.unit.content", {
                                                                     {"session mount", testSessionMount},
                                                                     {"home folders", testHomeFolders},
                                                                     {"fs_game names", testFsGameNames},
+                                                                    {"adapter obligations", testObligations},
                                                                 });

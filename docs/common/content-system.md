@@ -3,8 +3,8 @@
 Status: Phase 1 (rounds R1 to R8) and Phase 2 (the launcher's Mods
 window) accepted; Phase 3, the generic launch path and the first
 engine adapter, in progress. Elite Force (id Tech 3) loads mods through
-it; it is not yet checked against the adapter obligations (P3.5) or
-with the real game. Code: `src/common/content_*`,
+it and passes the adapter obligation checks on synthetic data; it has
+not run with the real game, and it doesn't run a mod's game code. Code: `src/common/content_*`,
 `src/common/mod_*`, `src/common/sha256.*` and the managed save paths
 in `src/common/config.*`.
 
@@ -554,7 +554,7 @@ rounds:
 | P3.2 | Generic mounting: a session's layers placed in a `SearchSet`, each engine saying how to open one folder | done |
 | P3.3 | Native mod bridge: an engine's own mod switch limited to the plan's choices, switched through the session | done |
 | P3.4 | First adapter: Elite Force on id Tech 3, built only from P3.1 to P3.3 | done |
-| P3.5 | The adapter obligations as test helpers any engine's tests can run | to do |
+| P3.5 | The adapter obligations as test helpers any engine's tests can run | done |
 
 P3.1, `src/common/content_session.*`:
 
@@ -666,11 +666,45 @@ P3.4, Elite Force (`src/engines/idtech3`; what the player sees is in
   `mods/<name>`, shared with plays outside a profile, and the game's
   settings are shared too. A separate save folder per profile would
   also separate settings and key bindings; that is the owner's call.
-- Checked: `idtech3.unit.content` (3 cases) mounts sessions over a
-  synthetic install, switches the native mod, lists the Mods screens'
-  mods and refuses names `fs_game` can't give. `Session`'s own paths
-  (the first mod, a refused restart, a refused server) have no test
-  yet, and the adapter has not run with the real game.
+- Checked: `idtech3.unit.content` mounts sessions over a synthetic
+  install, switches the native mod, lists the Mods screens' mods and
+  refuses names `fs_game` can't give. `Session`'s own paths (the first
+  mod, a refused restart, a refused server) have no test yet, and the
+  adapter has not run with the real game.
+
+P3.5, `tests/support/content_acceptance.h`: the adapter obligations as
+checks an engine's tests run on what its adapter mounted. Each returns
+the problems it found; `expectNone` fails the case and prints them.
+
+| Obligation | Check |
+|---|---|
+| Identical behaviour when RMS is off | `checkSameFiles`: the same names with the same bytes as the set mounted without RMS (or with an empty profile) |
+| Disabled content absent from every access path | `checkMarkerAbsent`: no visible name or file holds a marker the test put only in what must not be reached (disabled mods, inactive alternatives, folders no profile uses) |
+| Source bytes unchanged | `snapshotFiles` before and after, `checkUnchanged` |
+| Coherent enumeration | `checkCoherentEnumeration`: each listed name once, found, and read from the archive `find` names |
+| Writes contained | `checkChangesWithin`: every change under a folder the game may write to |
+| Executable bytes only through review | `checkCodeOrigins`: every name the engine runs as code comes from a trusted folder (the game's own) |
+
+`common.unit.content_acceptance` first feeds each check a set that
+breaks it, so a check that can't fail is caught, then holds the shared
+path (`mountContentSession` with the loose opener) to them.
+`ContentFixture` (`tests/support/content_fixture.h`) gives engines'
+tests a target with registered mods and a selected profile, started
+as the launcher starts one. The other access paths an engine has (a
+mod list, a mod switch) are checked through its own calls beside these.
+
+Elite Force (`idtech3.unit.content`, *adapter obligations*) passes them
+all, through its search set, its Mods screens' list and `fs_game`
+switches. The code check found a gap: a mod's `vm/*.qvm` reached the
+game with no review. Until the launcher asks for consent through
+`ContentExecutableReview`, `mountContentGame` hides game code in every
+mod layer (`hideContentNames`, a generic wrapper in
+`content_search.h`), so a profile's mods bring assets, maps and
+settings but not code; a Holomatch mod that is mostly code plays as the
+base game's code under a profile. The save folder's own copies (what
+the game downloaded) are trusted as before. Writes are checked only for
+the mount path, which writes nothing; the game's own saves and
+downloads are where they were without RMS.
 
 ### Later phases
 
@@ -709,8 +743,8 @@ until its runtime adapter is tested.
 - **How it was checked:** the suites `common.unit.content_stack`,
   `content_profile`, `content_identity`, `content_transfer`,
   `content_mount`, `mod_catalog` and `mod_directory_archive` (122
-  cases), `content_manager` (6 cases), `content_search` (3 cases) and
-  `content_native` (4 cases) pass locally with GCC 13 on
+  cases), `content_manager` (6 cases), `content_search` (3 cases),
+  `content_native` (4 cases) and `content_acceptance` (4 cases) pass locally with GCC 13 on
   Linux. The Mods window was drawn headlessly (SDL's offscreen driver)
   with conflicting mods, a version mismatch, a suggested order and a
   missing folder, and the import dialog with one mod not installed,

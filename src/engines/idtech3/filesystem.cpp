@@ -125,7 +125,12 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
     if (!home.empty() && fs::findDirectory(home, baseDir))
         mountGameDir(next, home, baseDir, 1, warnings);
     const auto open = [&](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out) {
-        return openGameFolder(layer.folder, true, warnings, {}, out);
+        std::vector<ContentLayerArchive> opened;
+        if (Error err = openGameFolder(layer.folder, true, warnings, {}, opened))
+            return err;
+        for (auto &entry : opened)
+            out.push_back({hideContentNames(std::move(entry.archive), isGameCode), entry.rank});
+        return Error::success();
     };
     if (Error err = mountContentSession(session, next, 2 * kPrioritiesPerGameDir, kPrioritiesPerGameDir, open))
         return err;
@@ -134,6 +139,10 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
         mountGameDir(next, home, mod, static_cast<int>(layers) + 2, warnings);
     set = std::move(next);
     return Error::success();
+}
+
+bool isGameCode(std::string_view name) {
+    return name.size() > 7 && name.substr(0, 3) == "vm/" && name.substr(name.size() - 4) == ".qvm";
 }
 
 NativeContentNamer nativeModNamer(std::string baseDir) {

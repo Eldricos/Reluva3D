@@ -76,11 +76,19 @@ std::string modFolderName(std::string_view value, std::string_view baseDir);
  */
 NativeContentNamer nativeModNamer(std::string baseDir);
 /**
+ * Whether a (normalized) name is game code the engine runs: Holomatch's
+ * .qvm files under vm/. Single player's DLLs are read from the install,
+ * never the search set.
+ */
+bool isGameCode(std::string_view name);
+/**
  * mountGame for a launch session (docs/common/content-system.md): the base
  * game's folders as mountGame mounts them, then the session's layers, each
  * a game folder of its own from layer 2 in increasing priority, then the
  * home folder's copy of the selected mod's folder. Nothing the session
- * leaves out is mounted, the install's other mod folders included.
+ * leaves out is mounted, the install's other mod folders included. A
+ * mod's game code (isGameCode) is left out too: nothing yet asks the
+ * player to agree to running it (ContentExecutableReview).
  */
 Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
                        std::string_view baseDir, const NativeContentBridge &content, std::vector<std::string> &warnings,

@@ -230,7 +230,7 @@ Ctrl+Esc.
 - **A mod profile chosen in the launcher** decides which mods are read,
   in what order, and which the Mods screens list and `fs_game` may name;
   mods it doesn't include can't be played or joined while it is
-  selected. Without one, mods work as in the original
+  selected, and its mods' game code (`vm/*.qvm`) isn't run. Without one, mods work as in the original
   ([README](README.md#where-it-stands), *Mod profiles*).
 
 ### Single player
