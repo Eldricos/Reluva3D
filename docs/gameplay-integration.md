@@ -1304,11 +1304,10 @@ and regression fixtures still require compiled and practical acceptance.
 
 ## Stage 4 native controls acceptance record
 
-The maintainer ran each synced game with their own retail copy and
-reported a pass; the dates and branch revisions below are those of the
-reports. Edition, operating system and input device weren't recorded for
-these runs: fill them in from the maintainer's notes, or record them on
-the next run, rather than assume them.
+The maintainer ran each synced game on Windows, with the retail release
+Reluva supports (Elite Force 1.2 with the Expansion Pack), and reported a
+pass; the dates and branch revisions below are those of the reports. The
+Windows version and the input devices weren't recorded.
 
 | Game | Group | Revision at the report | Checks run | Result |
 |---|---|---|---|---|

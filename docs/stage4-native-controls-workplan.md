@@ -72,7 +72,7 @@ do not claim cross-file crash atomicity.
 | D: hosted (JK, MotS, NFS II SE, NFS III) | Not started | Phase 3 research |
 | E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher; Generations synced; its retail acceptance passed | Done |
 | F: shared safety | One contract (tests/support/native_binding_contract.h) run against all four adapters | Done |
-| G: acceptance | Record in gameplay-integration.md (all four synced games pass); edition, OS and device not recorded | Those fields; then merge main |
+| G: acceptance | Record in gameplay-integration.md: all four synced games pass on Windows with the supported releases | Done for A, B, C, E; D's titles when synced |
 
 ## Phases
 
@@ -151,7 +151,6 @@ do not claim cross-file crash atomicity.
   adapter's.
 - Done: the retail acceptance record per title is in
   gameplay-integration.md (Stage 4 native controls acceptance record).
-  Edition, OS and device are still to be filled in.
 - Then merge main.
 
 ## Batches
