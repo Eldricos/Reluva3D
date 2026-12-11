@@ -1891,6 +1891,23 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     Asteroid B... Mission accomplished". Won at 3:35, 300 prestige, no
     ships lost *(confirmed)*. The debriefing: the shipment brought
     "major advancements in our communications technology".
+- **Foxtrot** (`ISC_X4M3BFoxtrot`), named in another copy: the Qori
+  defect in "Vidkun" (the Traitor Team, at (-178,190)) with three
+  escorts (Sky Rival, Head Spit, Sinew Bow) round the system's centre;
+  three allied ISC ships (CPF-5 Procedural Law, CPF-6, CPF-1 Natural
+  Law) wait 940 out, and the player's three ships start at (1100,0),
+  129 from Vidkun *(confirmed)*.
+  - Sent at Vidkun with `-attack`, the ship steered by clicks swung
+    about and came no nearer than 91; "One of the enemy ships has
+    escaped", "The traitor is preparing to leave the system", "The
+    traitor has managed to escape", and the ship itself left the
+    system: Defeat at 2:09, "He escaped, and is now telling valuable
+    ISC secrets to the Alliance", 0 prestige *(confirmed)*.
+  - Closed on with the helm's follow instead (`-hail Vidkun -reach
+    8`), it was at 45 when Vidkun's range jumped to 203 near frame
+    19,650, about 2:00, as on the first run; the same end
+    *(confirmed)*. The lines speak of a scan from within 10,000 km
+    *(seen, not traced)*. Not won.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
