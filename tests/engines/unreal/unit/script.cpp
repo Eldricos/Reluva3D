@@ -6,6 +6,7 @@
 //   reluva-tests unreal.unit.script
 
 #include "tests/engines/unreal/support.h"
+#include "tests/support/native_binding_contract.h"
 #include "common/config.h"
 #include "common/fs.h"
 #include "engines/unreal/game/level_play.h"
@@ -13,6 +14,7 @@
 #include "engines/unreal/render/level_view.h"
 #include "engines/unreal/vm/vm_level.h"
 #include <chrono>
+#include <memory>
 
 using namespace reluva;
 using namespace reluva::unreal;
@@ -434,34 +436,27 @@ void testSpecialGameplayEvents() {
 
 // The Fallen's keys both ways: read by action, and written back to the
 // player's own User.ini over the game's shipped ones.
-void testFallenBindings(const std::filesystem::path &tmp) {
-    const auto nameOf = [](int code) -> std::string {
-        if ((code >= 'A' && code <= 'Z') || (code >= '0' && code <= '9'))
-            return std::string(1, char(code));
-        if (code >= 0x70 && code < 0x7c)
-            return "F" + std::to_string(code - 0x6f);
-        static const std::map<int, std::string> kNamed{{32, "Space"},    {8, "Backspace"},      {9, "Tab"},
-                                                       {13, "Enter"},    {16, "Shift"},         {17, "Ctrl"},
-                                                       {18, "Alt"},      {0x21, "PageUp"},      {0x22, "PageDown"},
-                                                       {0x23, "End"},    {0x24, "Home"},        {37, "Left"},
-                                                       {38, "Up"},       {39, "Right"},         {40, "Down"},
-                                                       {0x2d, "Insert"}, {0x2e, "Delete"},      {0xbb, "Equals"},
-                                                       {0xbc, "Comma"},  {0xbd, "Minus"},       {0xbe, "Period"},
-                                                       {0xbf, "Slash"},  {0xdb, "LeftBracket"}, {0xdd, "RightBracket"}};
-        const auto found = kNamed.find(code);
-        return found == kNamed.end() ? std::string() : found->second;
-    };
-    InputKeyCodec codec;
-    CHECK(codec.configure(nameOf));
-    CHECK((codec.tokens("ctrl") == std::vector<std::string>{"key:LeftCtrl", "key:RightCtrl"}));
-    CHECK(codec.name("key:Comma") == "comma");
-    CHECK(codec.name("key:Escape").empty());
-    CHECK(codec.tokens("leftmouse").empty());
-    InputKeyCodec shared;
-    CHECK(!shared.configure([](int) { return std::string("Same"); }));
-    CHECK(shared.tokens("same").empty());
+// A key's name by its EInputKey code, as The Fallen's Console gives it.
+std::string fallenKeyName(int code) {
+    if ((code >= 'A' && code <= 'Z') || (code >= '0' && code <= '9'))
+        return std::string(1, char(code));
+    if (code >= 0x70 && code < 0x7c)
+        return "F" + std::to_string(code - 0x6f);
+    static const std::map<int, std::string> kNamed{{32, "Space"},    {8, "Backspace"},      {9, "Tab"},
+                                                   {13, "Enter"},    {16, "Shift"},         {17, "Ctrl"},
+                                                   {18, "Alt"},      {0x21, "PageUp"},      {0x22, "PageDown"},
+                                                   {0x23, "End"},    {0x24, "Home"},        {37, "Left"},
+                                                   {38, "Up"},       {39, "Right"},         {40, "Down"},
+                                                   {0x2d, "Insert"}, {0x2e, "Delete"},      {0xbb, "Equals"},
+                                                   {0xbc, "Comma"},  {0xbd, "Minus"},       {0xbe, "Period"},
+                                                   {0xbf, "Slash"},  {0xdb, "LeftBracket"}, {0xdd, "RightBracket"}};
+    const auto found = kNamed.find(code);
+    return found == kNamed.end() ? std::string() : found->second;
+}
 
-    const auto system = tmp / "fallen-bindings" / "System";
+// A Fallen install with every key its tests use in DefUser.ini's input section.
+std::filesystem::path fallenInstall(const std::filesystem::path &root) {
+    const auto system = root / "System";
     std::filesystem::create_directories(system);
     std::ofstream(system / "DS9.ini") << "[Core.System]\nPaths=../System/*.u\n";
     std::ofstream(system / "Engine.u") << "x"; // listed, never read
@@ -472,16 +467,36 @@ void testFallenBindings(const std::filesystem::path &tmp) {
                                              "Aliases[1]=(Command=\"Axis aBaseY Speed=-300.0\",Alias=MoveBackward)\n"
                                              "Aliases[2]=(Command=\"Button bFire | Fire\",Alias=Fire)\n"
                                              "Aliases[3]=(Command=\"Button bStrafe\",Alias=Strafe)\n";
+    return root / "Config";
+}
+
+const std::map<std::string, std::string> kFallenExpressions{{"binding.gameplay.forward", "MoveForward"},
+                                                            {"binding.gameplay.back", "MoveBackward"},
+                                                            {"binding.gameplay.fire", "Fire"},
+                                                            {"binding.gameplay.strafe", "Strafe"},
+                                                            {"binding.gameplay.weapon_rifle", "Rifle"}};
+
+void testFallenBindings(const std::filesystem::path &tmp) {
+    const auto nameOf = fallenKeyName;
+    InputKeyCodec codec;
+    CHECK(codec.configure(nameOf));
+    CHECK((codec.tokens("ctrl") == std::vector<std::string>{"key:LeftCtrl", "key:RightCtrl"}));
+    CHECK(codec.name("key:Comma") == "comma");
+    CHECK(codec.name("key:Escape").empty());
+    CHECK(codec.tokens("leftmouse").empty());
+    InputKeyCodec shared;
+    CHECK(!shared.configure([](int) { return std::string("Same"); }));
+    CHECK(shared.tokens("same").empty());
+
+    const auto config = fallenInstall(tmp / "fallen-bindings"); // none yet: every key inherited
     PackageSet packages;
     CHECK(!packages.open(tmp / "fallen-bindings", "DS9.ini"));
-    const auto config = tmp / "fallen-bindings" / "Config"; // none yet: every key inherited
     const std::string forward = "binding.gameplay.forward";
     const std::string back = "binding.gameplay.back";
     const std::string fire = "binding.gameplay.fire";
     const std::string strafe = "binding.gameplay.strafe";
     const std::string rifle = "binding.gameplay.weapon_rifle";
-    const std::map<std::string, std::string> expressions{
-        {forward, "MoveForward"}, {back, "MoveBackward"}, {fire, "Fire"}, {strafe, "Strafe"}, {rifle, "Rifle"}};
+    const auto &expressions = kFallenExpressions;
     using Keys = std::vector<std::string>;
     Vm vm(packages);
     vm.setConfigFolder(config);
@@ -536,6 +551,51 @@ void testFallenBindings(const std::filesystem::path &tmp) {
     CHECK(again.rollbackBindings(moved, {{back, after.at(back)}, {rifle, after.at(rifle)}}));
     CHECK(!reopened.inputTransactionPending());
     CHECK(again.readBindings() == after);
+}
+
+// The adapter reads through a VM it holds by reference; this one owns it.
+struct OwnedVm {
+    std::shared_ptr<const PackageSet> packages;
+    std::unique_ptr<Vm> vm;
+};
+class OwnedFallenAdapter : private OwnedVm, public FallenBindingAdapter {
+public:
+    OwnedFallenAdapter(std::shared_ptr<const PackageSet> set, const std::filesystem::path &config)
+        : OwnedVm{std::move(set), nullptr}, FallenBindingAdapter(vmFor(config), fallenKeyName, kFallenExpressions) {}
+
+private:
+    Vm &vmFor(const std::filesystem::path &config) {
+        vm = std::make_unique<Vm>(*packages);
+        vm->setConfigFolder(config);
+        return *vm;
+    }
+};
+
+void testFallenBindingContract(const std::filesystem::path &tmp) {
+    const auto root = tmp / "fallen-contract";
+    std::filesystem::remove_all(root);
+    const auto config = fallenInstall(root);
+    auto packages = std::make_shared<PackageSet>();
+    CHECK(!packages->open(root, "DS9.ini"));
+    reluva::test::NativeBindingFixture f;
+    f.name = "unreal";
+    f.actions = LevelView::inputActions();
+    f.open = [packages, config] { return std::make_unique<OwnedFallenAdapter>(packages, config); };
+    f.stored = [config] {
+        std::ifstream in(config / "User.ini", std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    };
+    f.action = "binding.gameplay.forward";
+    f.setBehind = [packages, config, action = f.action](const std::vector<std::string> &keys) {
+        OwnedFallenAdapter menu(packages, config);
+        CHECK(menu.applyBindings(menu.readBindings(), {{action, keys}}));
+        menu.finishTransaction();
+    };
+    f.freeKeys = {"key:I"};
+    f.otherFreeKeys = {"key:J", "key:E"};
+    f.takenKeys = {"key:Delete"}; // "DeleteFile | LookUp", no action's
+    reluva::test::checkNativeAdapter(f);
+    reluva::test::checkNativeSynchronization(tmp, f);
 }
 
 // The shipped defaults, not the player's own User.ini beside them.
@@ -652,6 +712,7 @@ void testSettings(const std::filesystem::path &tmp) {
     testSpecialGameplayEvents();
     testDefaultInputSettings(tmp);
     testFallenBindings(tmp);
+    testFallenBindingContract(tmp);
     testConsoleKeyNames();
     testNativeMovementRouting();
     GameplayInput movementInput;

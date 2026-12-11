@@ -6,6 +6,7 @@
 // combat.
 
 #include "tests/engines/stgenerations/support.h"
+#include "tests/support/native_binding_contract.h"
 
 #include "common/bytes.h"
 
@@ -274,6 +275,32 @@ static void controls(const std::filesystem::path &tmp) {
     CHECK(unreadable.readBindings().empty());
 }
 
+// The checks every native adapter passes, over a settings file of the test's own.
+static void controlsContract(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "controls-contract";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    std::ofstream(folder / "settings.ini") << "difficulty=2\n";
+    test::NativeBindingFixture f;
+    f.name = "stgenerations";
+    f.actions = controlActions();
+    f.open = [folder] { return std::make_unique<KeyMapBindingAdapter>(folder); };
+    f.stored = [folder] {
+        std::ifstream in(folder / "settings.ini", std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    };
+    f.action = "binding.away.forward";
+    f.setBehind = [folder, action = f.action](const std::vector<std::string> &keys) {
+        KeyMapBindingAdapter menu(folder);
+        CHECK(menu.applyBindings(menu.readBindings(), {{action, keys}}));
+    };
+    f.freeKeys = {"key:W"};
+    f.otherFreeKeys = {"key:K", "key:J"};
+    f.takenKeys = {"key:Insert"}; // Attack's
+    test::checkNativeAdapter(f);
+    test::checkNativeSynchronization(tmp, f);
+}
+
 static void keyMaps() {
     KeyMap away = KeyMap::awayDefaults();
     CHECK_EQUAL(away.get(0x26), (int)KeyMap::kAwayForward);
@@ -463,6 +490,7 @@ static const reluva::test::Suite
                {"options menu panels", [](const std::filesystem::path &) { optionsMenuPanels(); }},
                {"key maps", [](const std::filesystem::path &) { keyMaps(); }},
                {"control actions and their sync", controls},
+               {"control sync contract", controlsContract},
                {"options menu controls", [](const std::filesystem::path &) { optionsMenuControls(); }},
                {"campaign saved in a combat starts it again",
                 [](const std::filesystem::path &) { campaignSavedInACombatStartsItAgain(); }},

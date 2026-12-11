@@ -13,9 +13,11 @@
 #include "engines/age/ui/game_menus.h"
 #include "engines/age/ui/screen.h"
 #include "tests/engines/age/support.h"
+#include "tests/support/native_binding_contract.h"
 #include "tests/support/zip_writer.h"
 
 #include <limits>
+#include <memory>
 #include <fstream>
 #include <iterator>
 #include <set>
@@ -993,6 +995,44 @@ void testControlWarning(const std::filesystem::path &tmp) {
     setCurrentOptions(before);
 }
 
+// The adapter holds the options it reads by reference; this one owns them.
+struct OwnedOptions {
+    std::unique_ptr<GameOptions> options = std::make_unique<GameOptions>();
+};
+class OwnedOptionsAdapter : private OwnedOptions, public OptionsBindingAdapter {
+public:
+    explicit OwnedOptionsAdapter(const std::filesystem::path &folder)
+        : OptionsBindingAdapter(*options, folder, RaceScreen::nativeBindingControls()) {
+        CHECK(!options->load(folder));
+    }
+};
+
+static void testControlsContract(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "controls-contract";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    test::NativeBindingFixture f;
+    f.name = "age";
+    f.actions = RaceScreen::inputActions();
+    f.open = [folder] { return std::make_unique<OwnedOptionsAdapter>(folder); };
+    f.stored = [folder] {
+        std::ifstream in(folder / GameOptions::kFileName, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    };
+    f.action = "binding.driving.horn";
+    f.setBehind = [folder](const std::vector<std::string> &keys) {
+        GameOptions menu;
+        CHECK(!menu.load(folder));
+        CHECK(replaceControlBindings(menu, Control::kHorn, keys));
+        CHECK(!menu.save(folder));
+    };
+    f.freeKeys = {"key:K"};
+    f.otherFreeKeys = {"key:J", "key:G"};
+    f.takenKeys = {"key:Q"}; // Full Screen Map's, which the launcher doesn't list
+    test::checkNativeAdapter(f);
+    test::checkNativeSynchronization(tmp, f);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1006,4 +1046,5 @@ static const reluva::test::Suite
                                 {"drivers", [](const std::filesystem::path &tmp) { testDrivers(tmp); }},
                                 {"cruise", [](const std::filesystem::path &tmp) { testCruise(tmp); }},
                                 {"control warning", [](const std::filesystem::path &tmp) { testControlWarning(tmp); }},
+                                {"control sync contract", testControlsContract},
                             });

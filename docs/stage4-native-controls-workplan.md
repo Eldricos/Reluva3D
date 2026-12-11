@@ -67,11 +67,11 @@ do not claim cross-file crash atomicity.
 | Package | State | Next |
 |---|---|---|
 | A: id Tech 3 (Elite Force) | Opt-in sync over every shared key, per-action review, one-shot authority, file guards, failure reporting; retail acceptance passed | Phase 4 record |
-| B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised | Retail acceptance (Phase 1) |
+| B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised; retail acceptance passed | Phase 4 record |
 | C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Phase 4 record |
 | D: hosted (JK, MotS, NFS II SE, NFS III) | Not started | Phase 3 research |
 | E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher; Generations synced | Generations retail acceptance |
-| F: shared safety | Per-adapter fixtures exist | Phase 4 cross-adapter matrix |
+| F: shared safety | One contract (tests/support/native_binding_contract.h) run against all four adapters | Done |
 | G: acceptance | Not started | Phase 4 |
 
 ## Phases
@@ -143,10 +143,12 @@ do not claim cross-file crash atomicity.
 
 ### Phase 4: consolidation and acceptance (F, G)
 
-- One fixture matrix run against every adapter: target isolation,
-  inherited settings, explicit empty bindings, aliases, rollback, stale
-  readback, baseline publication, reserved controls, no duplicate execution
-  and no silent retries.
+- Done (see Batches): one fixture matrix run against every adapter:
+  target isolation, inherited settings, explicit empty bindings, aliases,
+  rollback, stale readback, baseline publication, reserved controls and no
+  silent retries. No duplicate execution stays with each engine's play
+  tests (idtech3 input, unreal script), since it is play's, not the
+  adapter's.
 - Retail acceptance record per title: edition, OS, revision, device,
   settings, expected and observed result, evidence.
 - Then merge main.
@@ -213,3 +215,9 @@ do not claim cross-file crash atomicity.
 - 2.6: the experimental candidate adapter, letter allowlist, observed
   specials and per-key input templates are retired; the VM's one writer is
   beginInputTransaction, which refuses aliases and keys the game lacks.
+- P4 matrix: checkNativeAdapter and checkNativeSynchronization run against
+  Elite Force's, MM2's, The Fallen's and Generations' adapters, each over
+  its own store. They found one gap: a rejected import, export or reviewed
+  choice through the common session policy was tried again against the
+  ordinary baseline in the same session (MM2's own path didn't). It now
+  sets `blocked`, as MM2 does.

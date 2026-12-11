@@ -28,6 +28,7 @@
 #include "engines/idtech3/formats/entities.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/info_string.h"
+#include "tests/support/native_binding_contract.h"
 #include "engines/idtech3/games.h"
 #include "engines/idtech3/formats/lexer.h"
 #include "engines/idtech3/formats/marks.h"
@@ -155,6 +156,39 @@ static void testNativeBindingAdapter() {
     input::BindingSettings settings = {{forward, ""}, {"binding.gameplay.attack", "pad:GamepadFaceDown"}};
     useAcknowledgedNativeBindings(settings, {{forward, {}}}, adapter.readBindings());
     CHECK(!settings.count(forward) && settings.count("binding.gameplay.attack"));
+}
+
+// The checks every native adapter passes, over a key table in memory as
+// the session's (saved with the game's config, which it checks itself).
+static void testNativeBindingContract(const std::filesystem::path &tmp) {
+    class Adapter : public NativeKeyBindingAdapter {
+    public:
+        explicit Adapter(std::shared_ptr<KeyBindings> keys) : NativeKeyBindingAdapter(*keys), _keys(std::move(keys)) {}
+
+    private:
+        std::shared_ptr<KeyBindings> _keys;
+    };
+    auto keys = std::make_shared<KeyBindings>();
+    keys->set('w', "+forward");
+    keys->set(q3key::kUp, "+forward");
+    keys->set(q3key::kCtrl, "+attack");
+    keys->set(q3key::kSpace, "+moveup");
+    keys->set('x', "say hello");
+    test::NativeBindingFixture f;
+    f.name = "idtech3";
+    f.actions = PlayerInput::inputActions();
+    f.open = [keys] { return std::make_unique<Adapter>(keys); };
+    f.stored = [keys] { return keys->write(); };
+    f.action = "binding.gameplay.forward";
+    f.setBehind = [keys, action = f.action](const std::vector<std::string> &tokens) {
+        Adapter menu(keys);
+        CHECK(menu.applyBindings(menu.readBindings(), {{action, tokens}}));
+    };
+    f.freeKeys = {"key:K"};
+    f.otherFreeKeys = {"key:J", "key:LeftAlt", "key:RightAlt"};
+    f.takenKeys = {"key:X"};
+    test::checkNativeAdapter(f);
+    test::checkNativeSynchronization(tmp, f);
 }
 
 static void testJoystick() {
@@ -615,6 +649,7 @@ static const reluva::test::Suite kSuite(
     {
         {"native configuration file", testNativeConfigFile},
         {"native binding adapter", [](const std::filesystem::path &) { testNativeBindingAdapter(); }},
+        {"native binding contract", testNativeBindingContract},
         {"joystick", [](const std::filesystem::path &) { testJoystick(); }},
         {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
         {"player input command pulses", [](const std::filesystem::path &) { testPlayerInputCommandPulses(); }},
