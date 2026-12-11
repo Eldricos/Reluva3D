@@ -247,7 +247,7 @@ macOS was cancelled before any steps ran, with no available job logs.
 All other enabled jobs passed. Remove the temporary push probe and
 retain manual and PR opt-in; macOS remains unverified.
 
-### 9. Final performance benchmarks (in progress)
+### 9. Final performance benchmarks (complete with limitations)
 
 Compare full test inventories and outcomes, cache statistics and
 Windows build and job times. Targets are cold Windows job under
@@ -284,13 +284,58 @@ failure diagnostic (no behavioral or registration changes). Expect
 only AWE isolation and the full platform tests. Restore this diagnostic
 before integration.
 
-Compiler or dependency version changes remain to be benchmarked. The existing cache probe verifies
-source, dependency-header and compiler-option invalidation, not actual
-compiler or dependency upgrades.
+[Minor-change run 48864001705](https://github.com/Eldricos/Reluva3D/actions/runs/48864001705):
+all enabled checks passed in 2:29. Windows built in 36.0 seconds
+and its job took 2:20; Linux built in 39.2 seconds and its job took
+2:10. Both recorded 780 cache hits and one miss (99.87%), registered
+255 tests and had no failures. Only AWE isolation ran, with 55
+registered tests and no failures. The minor-change target was met.
+Compared with the 24:28 main job baseline, Windows elapsed time was
+90.5% lower (10.5 times speedup).
 
-### Remaining phases
+The cache probe verifies source, dependency-header and compiler-option
+invalidation, not actual compiler or dependency upgrades. Such upgrades
+remain unverified and should be checked when they occur, using a clean
+run for comparison. Cold performance missed its target; no tests were
+removed to meet it.
 
-10. Document final modes and integrate after review.
+### 10. Integration preparation (in progress)
+
+The temporary clean benchmark marker and AWE diagnostic change are
+removed. The final workflow has no optimization-branch exceptions.
+The following table describes the final modes.
+
+| Check | Push | PR | Manual standard | Manual comprehensive | Manual clean |
+|---|---|---|---|---|---|
+| Full Windows and Linux Ninja builds and CTest | Yes | Yes | Yes | Yes | Yes |
+| Linux renderer | Yes | Yes | Yes | Yes | Yes |
+| Isolation | Affected or all | All | All | All | All |
+| Engine template | Shared or uncertain changes | Yes | Yes | Yes | Yes |
+| MSBuild and Windows generator parity | No | Yes | No | Yes | Yes |
+| Style, links and Markdown | Yes | Yes | Yes | Yes | Yes |
+| Doxygen | No | Yes | No | Yes | Yes |
+| Commit standards | No | Yes | No | No | No |
+| Compiler cache | Read/write | Read only | Read/write | Read/write | Off |
+| macOS | No | Opt-in | Opt-in | Opt-in | Opt-in |
+
+Pushes compare against a successful ancestor on the same branch.
+Documentation-only changes skip isolation and template; uncertain
+history selects all. Full tests are never filtered. Cache snapshots
+contain compiler results only; fresh build trees are configured and
+linked every time.
+
+After integration, use Actions, CI, Run workflow to choose standard,
+comprehensive (default), or clean. Select macOS explicitly for a
+Metal verification attempt. A repository administrator can set the
+RELUVA_CI_MACOS variable to true to opt in on PRs. Do not make macOS
+required until a successful runner and Metal result are recorded.
+Clean mode is available on demand; no scheduled cold rebuild is
+introduced to avoid unnecessary runner consumption.
+
+Review the final branch CI and a comprehensive PR run before merging.
+Resolve commit-standard findings, including contributor sign-offs,
+with the author before integration. No main or other development
+branch changes are part of this preparation.
 
 ## Decisions
 
