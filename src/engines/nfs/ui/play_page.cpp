@@ -36,6 +36,8 @@ std::string keyName(uint32_t k) {
         return std::string(1, char(k));
     if (k >= key::kF1 && k < key::kF1 + 10)
         return "f" + std::to_string(k - key::kF1 + 1);
+    if (k >= key::kKp0 && k <= key::kKp0 + 9) // NFS III steers, accelerates and brakes on them
+        return "kp" + std::to_string(k - key::kKp0);
     switch (k) {
     case key::kReturn:
     case key::kKpEnter:
