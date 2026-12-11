@@ -221,6 +221,7 @@ note the release, the screen or mission, and what each does.
    | Nor Iron Bars A Cage (`ISC_3IronCage`), the same way | Won (Astounding Victory) at 2:46, the Prison Ship escorted to the planet; 300 prestige and 60 bonus. Fighting the cruisers instead, the ship left the system and lost |
    | The Grim Resolve (`ISC_4Resolve`), the same way | Not won: the bomb freighter, counted as the player's, not fired on and gone off in the yards; scanned (I), the yards held but the four Federation ships destroyed the fleet; Devastating Defeat each time |
    | J'Accuse (`ISC_5Accuse`), the same way | Not won: six ships against three; circling Organia the platforms fell (3:50), meeting them the fleet was lost (3:08) |
+   | Diplomatic Immunity (`ISC_6Immunity`), the same way | Not won: the Starbase boarded and taken after flying out to it (`-via`), but the reinforcements destroyed the fleet; Defeat at 3:35, the capture not counted. Boarded without `-via`, the pilot never reached it (5:17) |
    | The War Criminals (`ISC_10Criminals`), the same way | Not won: the freighter chased with `-attack`, the escort of eight destroyed two of the three ships and the freighter took no damage; waited for at Organia, it arrived untouched; the Organians ended it at 1:20 to 1:32 ("The enemy were able to get to Organia"), -75 prestige |
 
    The campaign didn't reach a battle with fighters, so they were tried

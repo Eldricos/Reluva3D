@@ -1944,6 +1944,18 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     platforms: Devastating Defeat at 3:50. Gone out to meet them
     (`-attack` each), the three ships were lost: Devastating Defeat
     at 3:08. Not won.
+  - **Diplomatic Immunity** (`ISC_6Immunity`): a starbase at
+    (-400,300), three ships about it (GCS Final Strike, HMS Juxirr,
+    Wolverine), the fleet at (800,-700). Sent to board it alone
+    (`-board Starbase`), the pilot never came near: T didn't reach
+    the base that far off, and it ended in Defeat at 5:17. Flown out
+    first (`-via -300 200`), the marines took it ("Our pacification
+    team has taken the Starbase", "Objective complete. Target
+    Captured"), but three medium cruisers came as reinforcements and
+    the whole fleet was lost: Defeat at 3:35, 0 prestige and 75
+    bonus, "Your inability to capture the base". The capture alone
+    didn't count *(seen, not traced)*: the base may have to be held,
+    or the fleet live. Not won.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
