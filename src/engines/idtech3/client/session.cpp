@@ -113,21 +113,17 @@ Error Session::run() {
             return;
         class SavedNativeAdapter : public input::NativeBindingAdapter {
         public:
-            explicit SavedNativeAdapter(PageContext &context) : _context(context) {}
-            input::BindingSnapshot readBindings() const override {
-                NativeKeyBindingAdapter adapter(_context.bindings);
-                return adapter.readBindings();
-            }
+            SavedNativeAdapter(PageContext &context, input::BindingSnapshot order)
+                : _context(context), _order(std::move(order)) {}
+            input::BindingSnapshot readBindings() const override { return adapter().readBindings(); }
             bool storageUnchanged() const override { return nativeConfigUnchanged(_context); }
             bool canApplyBindings(const input::BindingSnapshot &expected,
                                   const input::BindingSnapshot &changes) const override {
-                NativeKeyBindingAdapter adapter(_context.bindings);
-                return adapter.canApplyBindings(expected, changes);
+                return adapter().canApplyBindings(expected, changes);
             }
             bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override {
                 const auto before = _context.bindings;
-                NativeKeyBindingAdapter adapter(_context.bindings);
-                if (!adapter.applyBindings(expected, changes))
+                if (!adapter().applyBindings(expected, changes))
                     return false;
                 if (saveConfig(_context))
                     return true;
@@ -136,9 +132,17 @@ Error Session::run() {
             }
 
         private:
+            NativeKeyBindingAdapter adapter() const {
+                NativeKeyBindingAdapter keys(_context.bindings);
+                keys.preferOrder(_order);
+                return keys;
+            }
             PageContext &_context;
-        } native(ctx);
+            input::BindingSnapshot _order;
+        };
         const auto actions = PlayerInput::inputActions();
+        SavedNativeAdapter native(
+            ctx, input::ConfigBindingAdapter(*_target.bindingConfig, _target.target, actions).readBindings());
         if (!input::synchronizeNativeBindings(*_target.bindingConfig, _target.target, actions, native, entering,
                                               synchronizationBlocked))
             return;

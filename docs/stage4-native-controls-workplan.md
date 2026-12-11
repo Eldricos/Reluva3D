@@ -199,6 +199,14 @@ do not claim cross-file crash atomicity.
   session policy moved from idtech3's session into
   common/native_binding_sync (synchronizeNativeBindings), used by both.
   The maintainer's retail acceptance passed.
+- A1 (maintainer's first Elite Force run): import and sync did nothing
+  useful, and a launcher key held its action after a tap. Causes: the
+  adapter spelled letters key:w (the launcher writes key:W) and left out
+  every action with an arrow, modifier or punctuation key, which the
+  defaults all have; single player never retired a tap's one-frame pulse.
+  The adapter now uses the launcher's names over every shared key (as
+  The Fallen's), and single player clears pulses and, like Holomatch,
+  doesn't also run the game's binding of a key the launcher has taken.
 - 2.6: the experimental candidate adapter, letter allowlist, observed
   specials and per-key input templates are retired; the VM's one writer is
   beginInputTransaction, which refuses aliases and keys the game lacks.

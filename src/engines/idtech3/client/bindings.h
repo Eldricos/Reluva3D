@@ -109,10 +109,15 @@ private:
 void useAcknowledgedNativeBindings(input::BindingSettings &settings, const input::BindingSnapshot &baseline,
                                    const input::BindingSnapshot &native);
 
-/** Lossless subset of native key bindings; opaque commands are never replaced. */
+/**
+ * The game's key bindings for the launcher's actions, over every key both
+ * can name; keys only the game has, and opaque commands, are never replaced.
+ */
 class NativeKeyBindingAdapter : public input::NativeBindingAdapter {
 public:
     explicit NativeKeyBindingAdapter(KeyBindings &keys) : _keys(keys) {}
+    /** An action's keys come back in this order when they are the same keys. */
+    void preferOrder(const input::BindingSnapshot &order);
     input::BindingSnapshot readBindings() const override;
     bool canApplyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) const override;
     bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override;
@@ -121,6 +126,7 @@ private:
     bool prepare(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes,
                  KeyBindings &next) const;
     KeyBindings &_keys;
+    input::BindingSnapshot _order;
 };
 
 /**

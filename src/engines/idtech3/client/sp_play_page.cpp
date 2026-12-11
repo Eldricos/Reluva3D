@@ -969,9 +969,9 @@ void SpPlayPage::handleEvent(const Event &ev) {
             // too, for scrolling); releases always end what a key held.
             if (menusHaveKeys())
                 return menuKey(k);
-            if (!ev.repeat)
+            if (!ev.repeat && !_input.reservesKey(ev.key))
                 runBinding(_ctx.bindings.get(k), k, true);
-        } else {
+        } else if (!_input.reservesKey(ev.key)) {
             runBinding(_ctx.bindings.get(k), k, false);
         }
         break;
@@ -998,7 +998,11 @@ void SpPlayPage::handleEvent(const Event &ev) {
         }
         if (down && menusHaveKeys())
             return menuKey(k);
-        runBinding(_ctx.bindings.get(k), k, down);
+        if (!_input.reservesToken(ev.button == MouseButton::kLeft     ? "mouse:left"
+                                  : ev.button == MouseButton::kRight  ? "mouse:right"
+                                  : ev.button == MouseButton::kMiddle ? "mouse:middle"
+                                                                      : ""))
+            runBinding(_ctx.bindings.get(k), k, down);
         break;
     }
     case EventType::kMouseWheel:
@@ -1070,6 +1074,8 @@ void SpPlayPage::runGame(uint64_t nowMs) {
         eliteforce::SpGameHost::UserCommand cmd;
         cmd.serverTime = _clientTime;
         const PlayerInput::Command c = _input.command(_cvars, _ctx.game);
+        // A press shorter than a frame counts once, in this command only.
+        _input.consumeActionPulses();
         cmd.angles = c.angles;
         cmd.buttons = c.buttons;
         cmd.forward = c.forward;

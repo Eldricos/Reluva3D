@@ -113,25 +113,44 @@ static void testNativeConfigFile(const std::filesystem::path &dir) {
 static void testNativeBindingAdapter() {
     KeyBindings keys;
     keys.set('w', "+forward");
+    keys.set(q3key::kUp, "+forward");
     keys.set('x', "say hello");
     keys.set('c', "+movedown; echo crouch");
     keys.set(q3key::kShift, "+speed");
     keys.set(185, "+attack");
+    keys.set(',', "+moveleft");
     NativeKeyBindingAdapter adapter(keys);
     const auto before = adapter.readBindings();
     const std::string forward = "binding.gameplay.forward";
-    CHECK(before.at(forward) == std::vector<std::string>({"key:w"}));
+    const std::string speed = "binding.gameplay.speed";
+    // The launcher's names, in key-number order.
+    CHECK(before.at(forward) == std::vector<std::string>({"key:W", "key:UpArrow"}));
+    CHECK(before.at("binding.gameplay.moveleft") == std::vector<std::string>({"key:Comma"}));
+    CHECK(before.at(speed) == std::vector<std::string>({"key:LeftShift", "key:RightShift"}));
+    // A compound binding leaves its action out; JOY1 stays the game's, unlisted.
     CHECK(!before.count("binding.gameplay.movedown"));
-    CHECK(!before.count("binding.gameplay.speed"));
-    CHECK(!before.count("binding.gameplay.attack"));
-    CHECK(!adapter.applyBindings(before, {{forward, {"key:x"}}}));
-    CHECK(!adapter.applyBindings(before, {{forward, {"pad:GamepadFaceDown"}}}));
+    CHECK(before.at("binding.gameplay.attack").empty());
+    // The same keys come back in the launcher's order.
+    adapter.preferOrder({{forward, {"key:UpArrow", "key:W"}}});
+    const auto ordered = adapter.readBindings();
+    CHECK(ordered.at(forward) == std::vector<std::string>({"key:UpArrow", "key:W"}));
+    CHECK(!adapter.applyBindings(before, {{forward, {"key:S"}}}));  // a stale snapshot
+    CHECK(!adapter.applyBindings(ordered, {{forward, {"key:X"}}})); // taken by another command
+    CHECK(!adapter.applyBindings(ordered, {{forward, {"pad:GamepadFaceDown"}}}));
+    CHECK(!adapter.applyBindings(ordered, {{forward, {"key:w"}}}));       // not a launcher name
+    CHECK(!adapter.applyBindings(ordered, {{speed, {"key:LeftShift"}}})); // half the game's Shift
+    CHECK(!adapter.applyBindings(ordered, {{forward, {"key:S"}}, {speed, {"key:S"}}}));
     CHECK(keys.get('w') == "+forward" && keys.get('x') == "say hello");
-    CHECK(adapter.applyBindings(before, {{forward, {"key:s"}}}));
-    CHECK(keys.get('w').empty() && keys.get('s') == "+forward");
-    CHECK(!adapter.applyBindings(before, {{forward, {}}}));
-    CHECK(adapter.applyBindings(adapter.readBindings(), {{forward, {}}}));
-    CHECK(keys.get('s').empty() && adapter.readBindings().at(forward).empty());
+    CHECK(adapter.applyBindings(ordered, {{forward, {"key:S", "key:DownArrow"}}}));
+    CHECK(keys.get('w').empty() && keys.get(q3key::kUp).empty() && keys.get('s') == "+forward" &&
+          keys.get(q3key::kDown) == "+forward");
+    // Keys move between actions in one change.
+    auto now = adapter.readBindings();
+    CHECK(adapter.applyBindings(now, {{forward, {"key:LeftShift", "key:RightShift"}}, {speed, {"key:S"}}}));
+    CHECK(keys.get(q3key::kShift) == "+forward" && keys.get('s') == "+speed" && keys.get(q3key::kDown).empty());
+    now = adapter.readBindings();
+    CHECK(adapter.applyBindings(now, {{forward, {}}}));
+    CHECK(keys.get(q3key::kShift).empty() && adapter.readBindings().at(forward).empty());
     CHECK(keys.get('c') == "+movedown; echo crouch" && keys.get(185) == "+attack");
     input::BindingSettings settings = {{forward, ""}, {"binding.gameplay.attack", "pad:GamepadFaceDown"}};
     useAcknowledgedNativeBindings(settings, {{forward, {}}}, adapter.readBindings());

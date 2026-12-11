@@ -1235,19 +1235,21 @@ stores before retrying. No engine invokes this adapter yet.
 
 ### Stage 4 id Tech 3 translation adapter
 
-The first native adapter operates on the existing KeyBindings table, staging
+The native adapter operates on the existing KeyBindings table, staging
 changes on a copy before committing in memory. Only complete standalone
-commands from PlayerInput::inputActions are eligible. The initial key subset
-is lowercase letters, digits, selected named keyboard keys, three mouse
-buttons and vertical wheel directions. Compound commands, unknown command
-owners, ambiguous joystick/arrow mappings, collapsed modifier keys and
-reserved function keys are not translated. Actions containing an unsupported
-native binding are omitted, not partially imported. The adapter rejects a
-write that would overwrite another native command, cannot round trip, or
-was based on stale readback. Native ordering is preserved; alternative lists
-in a different order are rejected for now. This is a tested-in-source
-translation boundary, not yet connected to launch/menu/exit synchronization
-or native configuration persistence.
+commands from PlayerInput::inputActions are eligible. It covers every key
+both sides name, in the launcher's spelling (key:W, key:UpArrow, key:F1,
+key:Comma), three mouse buttons and the vertical wheel. The game's one
+Shift, Ctrl and Alt stand for the launcher's left and right keys together,
+so a list must hold both or neither to be written. With the joystick on,
+its directions press the arrow keys, in the game as here, so a binding on
+an arrow also answers the joystick. Keys only the game names (the keypad,
+JOY and AUX keys, the fourth and fifth mouse buttons, the console key) stay
+as the game has them and aren't listed. An action a compound command
+mentions is omitted, not partially imported. The adapter rejects a write
+that would overwrite another native command, cannot round trip, or was
+based on stale readback. Alternatives come back in the launcher's order
+when they are the same keys.
 
 The base frontend now supplies a session-scoped Config pointer for safe
 registered targets. Elite Force's unmodified-game session supports an opt-in
