@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/archive.h"
+#include "common/content_code.h"
 #include "common/content_native.h"
 #include "common/content_search.h"
 #include "common/types.h"
@@ -87,8 +88,8 @@ bool isGameCode(std::string_view name);
  * a game folder of its own from layer 2 in increasing priority, then the
  * home folder's copy of the selected mod's folder. Nothing the session
  * leaves out is mounted, the install's other mod folders included. A
- * mod's game code (isGameCode) is left out too: nothing yet asks the
- * player to agree to running it (ContentExecutableReview).
+ * mod's game code (isGameCode) is left out too, unless the player agreed
+ * to run it (approveContentCode): then it's read from what they agreed to.
  */
 Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
                        std::string_view baseDir, const NativeContentBridge &content, std::vector<std::string> &warnings,
@@ -98,6 +99,9 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
  * screenshots): mods/`mod`; the save folder itself for none.
  */
 std::filesystem::path modSavePath(const std::filesystem::path &savePath, std::string_view mod);
+
+/** The game code the session's mods supply, as mountContentGame would find it. */
+Error reviewGameCode(const ContentSession &session, ContentCodeReview &out);
 
 /** A mod folder: its name, and its description to show. */
 struct ModFolder {

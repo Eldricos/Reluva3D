@@ -7,6 +7,7 @@
 
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -78,6 +79,8 @@ Error prepareContentSession(const ContentGame &game, const StoredContentProfile 
                             const std::vector<RegisteredModObservation> &observations, ContentSessionReview &out,
                             ReviewFailure *failure = nullptr);
 
+class ContentCodeReview;
+
 /**
  * What one launch may use: a resolved plan, frozen for the session, and
  * the folders of the mods it names as they were observed at start. An
@@ -97,14 +100,25 @@ public:
      * switch. Never changes the saved profile. Out is unchanged on failure.
      */
     Error selectNative(std::string_view localId, ContentSession &out, ReviewFailure *failure = nullptr) const;
+    /**
+     * Game code the player agreed to run this session, as its review
+     * confirmed the bytes (approveContentCode); null for any other.
+     * @param container The logical container the code was reviewed in.
+     */
+    std::shared_ptr<const std::vector<uint8_t>> approvedCode(std::string_view container, std::string_view name) const;
+    /** Whether any code was approved. */
+    bool hasApprovedCode() const { return !_code.empty(); }
 
 private:
+    friend Error approveContentCode(ContentCodeReview &, const ContentSession &, ContentSession &);
     friend Error startContentSession(const ContentGame &, const ContentSessionReview &, bool,
                                      const std::vector<RegisteredModObservation> &, ContentSession &, ReviewFailure *);
     ContentGame _game;
     ContentReviewScope _scope;
     ContentLaunchPlan _plan;
     std::map<std::string, std::filesystem::path> _folders;
+    // By container and normalized name.
+    std::map<std::pair<std::string, std::string>, std::shared_ptr<const std::vector<uint8_t>>> _code;
 };
 
 /**

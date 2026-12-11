@@ -343,6 +343,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     drawImport();
     drawStartWarnings(launch);
+    drawStartCode(launch);
     drawSettingsWindow();
     drawModsWindow();
     if (_extension)
@@ -743,8 +744,20 @@ void Launcher::finishStart(bool acceptWarnings, std::optional<GameTarget> &launc
     else if (Error err = _starter.startLaunch(meta->contentGame(*_startTarget), *_startReview, acceptWarnings, session))
         _status = "Can't start " + _startTarget->description + " with its mods: " + err.message;
     else {
-        _startTarget->content = std::move(session);
-        launch = std::move(_startTarget);
+        ContentCodeReview code;
+        if (Error err = meta->reviewContentCode(*session, code))
+            _status = "Can't start " + _startTarget->description + " with its mods: " + err.message;
+        else {
+            _startTarget->content = std::move(session);
+            if (code.items().empty() && code.refused().empty())
+                launch = std::move(_startTarget);
+            else {
+                // Asked in drawStartCode, with the target kept till then.
+                _startCode = std::move(code);
+                _startReview.reset();
+                return;
+            }
+        }
     }
     _startTarget.reset();
     _startReview.reset();
@@ -779,6 +792,61 @@ void Launcher::drawStartWarnings(std::optional<GameTarget> &launch) {
     }
     if (close)
         ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+void Launcher::drawStartCode(std::optional<GameTarget> &launch) {
+    if (!_startCode || !_startTarget)
+        return;
+    const char *title = "Run these mods' game code?";
+    ImGui::OpenPopup(title);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::PushTextWrapPos(460 * ImGui::GetStyle().FontScaleDpi);
+    const auto &items = _startCode->items();
+    if (!items.empty()) {
+        ImGui::TextWrapped("These mods bring their own game code, to change how the game plays:");
+        for (const ContentCodeItem &item : items)
+            ImGui::BulletText("%s %s: %s (%llu bytes, SHA-256 %.12s...)", item.mod.c_str(), item.version.c_str(),
+                              item.name.c_str(), static_cast<unsigned long long>(item.size), item.digest.c_str());
+    }
+    if (!_startCode->refused().empty()) {
+        ImGui::TextWrapped("This code can't run, and is left out:");
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+        for (const std::string &reason : _startCode->refused())
+            ImGui::BulletText("%s", reason.c_str());
+        ImGui::PopStyleColor();
+    }
+    ImGui::TextWrapped("Without it the game uses its own code, and the mods may not work as intended. Agreeing "
+                       "covers this start only; you'll be asked again next time.");
+    ImGui::PopTextWrapPos();
+    bool close = false;
+    if (!items.empty() && ImGui::Button("Run Their Code")) {
+        ContentSession approved;
+        if (Error err = approveContentCode(*_startCode, *_startTarget->content, approved))
+            _status = "Can't start " + _startTarget->description + " with its mods: " + err.message;
+        else {
+            _startTarget->content = std::make_shared<const ContentSession>(std::move(approved));
+            launch = std::move(_startTarget);
+        }
+        close = true;
+    }
+    if (!items.empty())
+        ImGui::SameLine();
+    if (ImGui::Button(items.empty() ? "Start" : "Start Without It")) {
+        launch = std::move(_startTarget);
+        close = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        _status = "Not started";
+        close = true;
+    }
+    if (close) {
+        _startTarget.reset();
+        _startCode.reset();
+        ImGui::CloseCurrentPopup();
+    }
     ImGui::EndPopup();
 }
 

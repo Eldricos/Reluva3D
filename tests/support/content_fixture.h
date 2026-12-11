@@ -101,8 +101,10 @@ struct ContentFixture {
     }
 
     /** Start the selected profile as the launcher does; null if it can't. */
-    std::shared_ptr<const ContentSession> start(ContentSupport support = {true, true}) {
-        const auto game = baseContentGame("idtech3", "stvef", "install", support);
+    std::shared_ptr<const ContentSession> start(ContentSupport support = {true, true},
+                                                std::vector<std::string> capabilities = {}) {
+        auto game = baseContentGame("idtech3", "stvef", "install", support);
+        game.capabilities = std::move(capabilities);
         std::optional<ContentSessionReview> review;
         std::shared_ptr<const ContentSession> session;
         if (succeeded(manager.prepareLaunch(game, review)) && review)

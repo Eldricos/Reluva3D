@@ -122,8 +122,7 @@ int main(int argc, char **argv) {
             continue;
         }
 
-        // Each game's own files (settings, saves) go in a folder named after its target.
-        target->savePath = storage.data / "games" / target->target;
+        setSavePaths(*target, storage.data / "games");
         // How the picture is shown: the player's display settings for it
         // (Reluva's own where none are set); the launcher puts its own back.
         system.setDisplayOptions(settings::display(target->settings));

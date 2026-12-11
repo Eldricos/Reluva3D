@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_code.h"
 #include "common/content_session.h"
 #include "common/detection.h"
 #include "common/system.h"
@@ -35,7 +36,24 @@ struct GameTarget {
     // What the selected mod profile may add, frozen for this run; null
     // plays the game as it is. Set by the frontend.
     std::shared_ptr<const ContentSession> content;
+    // With a mod profile, savePath is the profile's own folder, and this
+    // the game's, for what every profile shares (a CD key, the settings a
+    // new profile starts from); without one, savePath. Set by the frontend.
+    std::filesystem::path gameSavePath = {};
 };
+
+/**
+ * Where `target`'s own files go under `root`, every game's: gameSavePath a
+ * folder named after the target, and savePath, with a mod profile, that
+ * profile's in it (profiles/<profile ID>), so no two profiles share saves,
+ * settings or downloads.
+ */
+inline void setSavePaths(GameTarget &target, const std::filesystem::path &root) {
+    target.gameSavePath = root / target.target;
+    target.savePath = target.gameSavePath;
+    if (target.content)
+        target.savePath = target.gameSavePath / "profiles" / target.content->scope().profileId;
+}
 
 /**
  * A choice the launcher offers for a game, stored with it as `key` = "1"
@@ -120,6 +138,16 @@ public:
      */
     virtual ContentGame contentGame(const GameTarget &target) const {
         return baseContentGame(id(), target.gameId, "folder:" + target.path.generic_string(), contentSupport());
+    }
+    /**
+     * The game code `session`'s mods supply, for the player to agree to
+     * before it runs (reviewContentCode); none by default, for an engine
+     * that runs no mod code or never lets it through.
+     */
+    virtual Error reviewContentCode(const ContentSession &session, ContentCodeReview &out) const {
+        (void)session;
+        out = ContentCodeReview();
+        return Error::success();
     }
     /** The game in `target`, ready to run; `system` must outlive it. */
     virtual std::unique_ptr<Engine> create(System &system, const GameTarget &target) const = 0;

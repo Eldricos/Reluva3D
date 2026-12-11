@@ -5,6 +5,7 @@
 // session (mountContentGame, fs_game names, the Mods screens' list).
 
 #include "engines/idtech3/filesystem.h"
+#include "engines/registry.h"
 
 #include "tests/support/content_acceptance.h"
 #include "tests/support/content_fixture.h"
@@ -34,11 +35,11 @@ void makeInstall(const ContentFixture &fixture) {
     writePak(fixture.mods / "Story" / "pak0.pk3", "maps/story.bsp", "story");
 }
 
-std::shared_ptr<const ContentSession> startNative(ContentFixture &fixture) {
+std::shared_ptr<const ContentSession> startNative(ContentFixture &fixture, std::vector<std::string> capabilities = {}) {
     CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.campaign, true)));
     CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.story, true)));
     CHECK(succeeded(fixture.manager.setNative(fixture.profile, fixture.campaign)));
-    return fixture.start();
+    return fixture.start({true, true}, std::move(capabilities));
 }
 
 void testSessionMount(const std::filesystem::path &tmp) {
@@ -191,6 +192,90 @@ void testObligations(const std::filesystem::path &tmp) {
     expectNone(checkChangesWithin(everything, snapshotFiles({tmp}), {}), "writes contained");
 }
 
+// A mod's game code once the player agreed to it, and only that: read as
+// reviewed, and code that couldn't be reviewed still left out.
+void testReviewedCode(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    writePak(fixture.game / "baseEF" / "pak2.pk3", "vm/qagame.qvm", "base code");
+    writeFile(fixture.mods / "campaign" / "reluva.mod.ini",
+              "[mod]\nschema=1\nid=campaign\nname=Campaign\ntype=native\nversion=2.0\n");
+    writePak(fixture.mods / "campaign" / "pak2.pk3", "vm/cgame.qvm", "campaign code");
+    writeFile(fixture.mods / "alpha" / "vm" / "qagame.qvm", "alpha code");
+    const auto session = startNative(fixture, {std::string(kContentCodeCapability)});
+    if (!session)
+        return;
+    ContentCodeReview review;
+    CHECK(succeeded(reviewGameCode(*session, review)));
+    CHECK(review.items().size() == 1 && review.refused().size() == 1);
+    if (review.items().size() == 1)
+        CHECK(review.items()[0].mod == "Campaign" && review.items()[0].version == "2.0" &&
+              review.items()[0].name == "vm/cgame.qvm" && review.items()[0].container == fixture.campaign + "/3");
+    const auto home = tmp / "home";
+    const auto trusted = std::vector<std::filesystem::path>{fixture.game / "baseEF", home};
+    std::vector<std::string> warnings;
+    SearchSet set;
+    NativeContentBridge content;
+    CHECK(succeeded(content.bind(session, nativeModNamer("baseEF"))));
+    CHECK(succeeded(mountContentGame(set, fixture.game, home, "baseEF", content, warnings)));
+    CHECK(!set.has("vm/cgame.qvm") && readFile(set, "vm/qagame.qvm") == "base code");
+
+    const auto items = review.items();
+    ContentSession approved;
+    CHECK(succeeded(approveContentCode(review, *session, approved)));
+    const auto agreed = std::make_shared<const ContentSession>(std::move(approved));
+    CHECK(succeeded(content.bind(agreed, nativeModNamer("baseEF"))));
+    CHECK(succeeded(mountContentGame(set, fixture.game, home, "baseEF", content, warnings)));
+    CHECK(readFile(set, "vm/cgame.qvm") == "campaign code" && readFile(set, "vm/qagame.qvm") == "base code");
+    const auto isApproved = [&](const std::string &name, const std::vector<uint8_t> &bytes) {
+        return std::any_of(items.begin(), items.end(), [&](const ContentCodeItem &item) {
+            const auto code = agreed->approvedCode(item.container, name);
+            return code && *code == bytes;
+        });
+    };
+    expectNone(checkCodeOrigins(set, isGameCode, trusted, isApproved), "code only through review");
+    CHECK(checkCodeOrigins(set, isGameCode, trusted).size() == 1);
+    expectNone(checkCoherentEnumeration(set), "coherent enumeration");
+
+    // Holomatch offers its mods' code for review.
+    GameTarget target;
+    target.engineId = "idtech3";
+    target.gameId = "stvef";
+    target.path = fixture.game;
+    const MetaEngine *meta = findEngine("idtech3");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    const auto game = meta->contentGame(target);
+    CHECK(std::find(game.capabilities.begin(), game.capabilities.end(), kContentCodeCapability) !=
+          game.capabilities.end());
+    ContentCodeReview again;
+    CHECK(succeeded(meta->reviewContentCode(*session, again)) && again.items().size() == 1);
+}
+
+// Each mod profile's own saves, beside the game's.
+void testSavePaths(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    GameTarget target;
+    target.target = "Elite Force";
+    setSavePaths(target, tmp / "games");
+    CHECK(target.savePath == tmp / "games" / "Elite Force" && target.gameSavePath == target.savePath);
+    target.content = fixture.start();
+    if (!target.content)
+        return;
+    setSavePaths(target, tmp / "games");
+    CHECK(target.gameSavePath == tmp / "games" / "Elite Force");
+    CHECK(target.savePath == target.gameSavePath / "profiles" / fixture.profile);
+    std::string other;
+    CHECK(succeeded(fixture.manager.createProfile("Other", other)));
+    CHECK(succeeded(fixture.manager.select(other)));
+    target.content = fixture.start();
+    if (!target.content)
+        return;
+    setSavePaths(target, tmp / "games");
+    CHECK(target.savePath == target.gameSavePath / "profiles" / other && other != fixture.profile);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("idtech3.unit.content", {
@@ -198,4 +283,6 @@ static const reluva::test::Suite kSuite("idtech3.unit.content", {
                                                                     {"home folders", testHomeFolders},
                                                                     {"fs_game names", testFsGameNames},
                                                                     {"adapter obligations", testObligations},
+                                                                    {"reviewed code", testReviewedCode},
+                                                                    {"save paths", testSavePaths},
                                                                 });

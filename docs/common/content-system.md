@@ -4,7 +4,9 @@ Status: Phase 1 (rounds R1 to R8) and Phase 2 (the launcher's Mods
 window) accepted; Phase 3, the generic launch path and the first
 engine adapter, in progress. Elite Force (id Tech 3) loads mods through
 it and passes the adapter obligation checks on synthetic data; it has
-not run with the real game, and it doesn't run a mod's game code. Code: `src/common/content_*`,
+not run with the real game. A mod's game code runs only after the
+player agrees to it at launch, and each profile has its own save
+folder. Code: `src/common/content_*`,
 `src/common/mod_*`, `src/common/sha256.*` and the managed save paths
 in `src/common/config.*`.
 
@@ -555,6 +557,7 @@ rounds:
 | P3.3 | Native mod bridge: an engine's own mod switch limited to the plan's choices, switched through the session | done |
 | P3.4 | First adapter: Elite Force on id Tech 3, built only from P3.1 to P3.3 | done |
 | P3.5 | The adapter obligations as test helpers any engine's tests can run | done |
+| P3.6 | The launch-time question for mods' game code, and a save folder per profile | done |
 
 P3.1, `src/common/content_session.*`:
 
@@ -662,10 +665,7 @@ P3.4, Elite Force (`src/engines/idtech3`; what the player sees is in
   switches only through `select`, and the Play page refuses a server
   whose `fs_game` the bridge doesn't allow. Without a session nothing
   changes: `mountGame`, `listMods` and the setting as before.
-- Saves are not kept per profile: each native mod keeps its own under
-  `mods/<name>`, shared with plays outside a profile, and the game's
-  settings are shared too. A separate save folder per profile would
-  also separate settings and key bindings; that is the owner's call.
+- Saves are kept per profile from P3.6: see below.
 - Checked: `idtech3.unit.content` mounts sessions over a synthetic
   install, switches the native mod, lists the Mods screens' mods and
   refuses names `fs_game` can't give. `Session`'s own paths (the first
@@ -696,15 +696,53 @@ mod list, a mod switch) are checked through its own calls beside these.
 Elite Force (`idtech3.unit.content`, *adapter obligations*) passes them
 all, through its search set, its Mods screens' list and `fs_game`
 switches. The code check found a gap: a mod's `vm/*.qvm` reached the
-game with no review. Until the launcher asks for consent through
-`ContentExecutableReview`, `mountContentGame` hides game code in every
-mod layer (`hideContentNames`, a generic wrapper in
-`content_search.h`), so a profile's mods bring assets, maps and
-settings but not code; a Holomatch mod that is mostly code plays as the
-base game's code under a profile. The save folder's own copies (what
-the game downloaded) are trusted as before. Writes are checked only for
+game with no review. `mountContentGame` now gates game code in every
+mod layer, so it reaches the game only as P3.6 describes, and the
+check accepts it only byte for byte as approved. The save folder's own
+copies (what the game downloaded) are trusted as before. Writes are checked only for
 the mount path, which writes nothing; the game's own saves and
 downloads are where they were without RMS.
+
+P3.6, code consent (`src/common/content_code.*`) and save folders:
+
+- An engine that runs mod code lists `guest-code-load` in its
+  `contentGame` capabilities and answers `MetaEngine::reviewContentCode`
+  (none by default). The shared `reviewContentCode` opens each mod
+  layer with the engine's own opener, so it sees what the game would,
+  makes each archive a logical container (`<local ID>/<rank>`), and
+  reviews every name the engine calls code with
+  `ContentExecutableReview::inspect`: the mod, its version, the file,
+  its size and SHA-256. Code that can't be reviewed (a mod with no
+  version, say) is listed as refused, with the reason.
+- The launcher asks after the profile's warnings, once its session has
+  started: *Run Their Code*, *Start Without It* or *Cancel*. Agreeing
+  calls `approveContentCode`, which confirms every review and keeps the
+  confirmed bytes in a copy of the session; if any file changed since
+  it was shown, nothing is approved and the game doesn't start. The
+  answer covers that start only.
+- `gateContentCode` wraps each archive the engine mounts from a mod
+  layer: code names are hidden unless approved in that container, and
+  approved ones are read from the confirmed bytes, never the file
+  again, so a file changed after the question doesn't reach the game.
+  Code is read whole (no reader), as the confirmed bytes are all there
+  is. `ZipArchive` gained `openReader` for this: deflate can't be
+  entered part way, so the file is unpacked whole when opened, within
+  the budget.
+- Elite Force: Holomatch's `vm/*.qvm` in a mod are reviewed
+  (`reviewGameCode`, opening layers as `mountContentGame` does) and
+  gated. Single player's DLLs come from the install, never a mod.
+- Save folders: with a profile, `GameTarget::savePath` is
+  `games/<target>/profiles/<profile ID>` (`setSavePaths`), and
+  `gameSavePath` the game's own folder, `games/<target>`. A profile's
+  saves, settings, screenshots and downloads are its own; Elite Force
+  starts a profile's settings from the game's until it has some, and
+  keeps the CD key in the game's folder for every profile.
+- Checked: `common.unit.content_code` (review, approval, a change
+  between question and answer, refused and gated code),
+  `idtech3.unit.content` (*reviewed code*: pak-packed code approved
+  and run, a mod without a version refused; *save paths*), and the
+  zip reader in `common.unit.archives`. The launcher's question and
+  the settings fallback have no automated test.
 
 ### Later phases
 

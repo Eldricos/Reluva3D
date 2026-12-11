@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -42,6 +43,13 @@ public:
     std::vector<std::string> list() const override;
     bool has(std::string_view name) const override;
     Error read(std::string_view name, std::vector<uint8_t> &out) const override;
+    /**
+     * Unpacks the whole file when opened, as deflate can't be entered part
+     * way, and checks its CRC-32: its size, not just what's read, has to
+     * fit the budget. Each reader reads the archive on disk anew.
+     */
+    Error openReader(std::string_view name, ContentReadBudget budget,
+                     std::unique_ptr<ContentReader> &out) const override;
     std::string describe() const override { return _path.string(); }
 
     /** Every file, in the directory's order: no folders, and only the first of a name. */

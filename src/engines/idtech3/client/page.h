@@ -89,8 +89,9 @@ struct PageContext {
     // for the game itself. With one, savePath is the mod's own save folder
     // (saves, settings, screenshots), and homePath stays the game's.
     std::string gameDir;
-    // The game's save folder whatever the mod (GameTarget::savePath): the
-    // CD key, and paks downloaded into its <game folder>/ folders.
+    // The game's save folder whatever the mod (GameTarget::savePath, a mod
+    // profile's own with one): paks downloaded into its <game folder>/
+    // folders.
     std::filesystem::path homePath;
     // vid_restart run: the engine starts the game's files again if fs_game
     // changed (the menus' Mods screens), as Elite Force's engines do.
@@ -99,6 +100,10 @@ struct PageContext {
     // screens list, and whether fs_game may name a mod (empty: the game
     // itself). Unset, the install's mod folders, all allowed.
     std::optional<std::vector<ModFolder>> modList = std::nullopt;
+    // The game's save folder whatever the mod profile
+    // (GameTarget::gameSavePath): the CD key, and the settings a profile
+    // starts from. homePath with no profile.
+    std::filesystem::path gamePath = {};
     std::function<bool(const std::string &mod)> modAllowed = nullptr;
 };
 

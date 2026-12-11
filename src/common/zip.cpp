@@ -39,6 +39,35 @@ bool readAt(std::ifstream &in, uint64_t offset, uint8_t *out, size_t size) {
     return static_cast<bool>(in.read(reinterpret_cast<char *>(out), static_cast<std::streamsize>(size)));
 }
 
+// A file unpacked whole, read as ContentReader asks.
+class UnpackedReader : public ContentReader {
+public:
+    UnpackedReader(std::vector<uint8_t> bytes, ContentReadBudget budget) : _bytes(std::move(bytes)), _budget(budget) {}
+    uint64_t size() const override { return _bytes.size(); }
+    uint64_t position() const override { return _position; }
+    uint64_t remainingBudget() const override { return _budget.total; }
+    Error seek(uint64_t position) override {
+        if (position > _bytes.size())
+            return Error::fail("Seek past the end of an archive file");
+        _position = position;
+        return Error::success();
+    }
+    Error read(uint64_t length, std::vector<uint8_t> &out) override {
+        if (length > _bytes.size() - _position || length > _budget.total || length > _budget.perRead)
+            return Error::fail("Content read exceeds file range or budget");
+        _budget.total -= length;
+        const auto from = _bytes.begin() + static_cast<std::ptrdiff_t>(_position);
+        out.assign(from, from + static_cast<std::ptrdiff_t>(length));
+        _position += length;
+        return Error::success();
+    }
+
+private:
+    std::vector<uint8_t> _bytes;
+    ContentReadBudget _budget;
+    uint64_t _position = 0;
+};
+
 } // namespace
 
 uint32_t crc32(const uint8_t *data, size_t size, uint32_t crc) {
@@ -189,6 +218,20 @@ Error ZipArchive::read(std::string_view name, std::vector<uint8_t> &out) const {
     if (!e)
         return Error::fail(std::string(name) + " not found in " + _path.string());
     return read(*e, out);
+}
+
+Error ZipArchive::openReader(std::string_view name, ContentReadBudget budget,
+                             std::unique_ptr<ContentReader> &out) const {
+    const Entry *e = entry(name);
+    if (!e)
+        return Error::fail(std::string(name) + " not found in " + _path.string());
+    if (e->size > budget.total || e->compressedSize > budget.total)
+        return Error::fail(_path.string() + ": " + e->name + ": larger than the read budget");
+    std::vector<uint8_t> bytes;
+    if (Error err = read(*e, bytes))
+        return err;
+    out = std::make_unique<UnpackedReader>(std::move(bytes), budget);
+    return Error::success();
 }
 
 Error ZipArchive::read(const Entry &e, std::vector<uint8_t> &out) const {

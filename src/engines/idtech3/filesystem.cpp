@@ -129,7 +129,9 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
         if (Error err = openGameFolder(layer.folder, true, warnings, {}, opened))
             return err;
         for (auto &entry : opened)
-            out.push_back({hideContentNames(std::move(entry.archive), isGameCode), entry.rank});
+            out.push_back({gateContentCode(std::move(entry.archive), session, contentCodeContainer(layer, entry.rank),
+                                           isGameCode),
+                           entry.rank});
         return Error::success();
     };
     if (Error err = mountContentSession(session, next, 2 * kPrioritiesPerGameDir, kPrioritiesPerGameDir, open))
@@ -139,6 +141,15 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
         mountGameDir(next, home, mod, static_cast<int>(layers) + 2, warnings);
     set = std::move(next);
     return Error::success();
+}
+
+Error reviewGameCode(const ContentSession &session, ContentCodeReview &out) {
+    // Opened as mountContentGame opens them, so a container names the same archive.
+    const auto open = [](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &archives) {
+        std::vector<std::string> warnings;
+        return openGameFolder(layer.folder, true, warnings, {}, archives);
+    };
+    return reviewContentCode(session, open, isGameCode, out);
 }
 
 bool isGameCode(std::string_view name) {

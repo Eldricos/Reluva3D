@@ -156,15 +156,21 @@ inline std::vector<std::string> checkMarkerAbsent(const SearchSet &set, const st
 
 /**
  * Executable bytes only through review: every visible name `isCode` picks
- * comes from an archive under one of `trusted` (the game's own folders).
- * A mod's code reaching the game by any other way is a problem.
+ * comes from an archive under one of `trusted` (the game's own folders),
+ * or is, byte for byte, code the player agreed to (`approved`, given the
+ * name and bytes). A mod's code reaching the game by any other way is a
+ * problem.
  */
-inline std::vector<std::string> checkCodeOrigins(const SearchSet &set,
-                                                 const std::function<bool(const std::string &)> &isCode,
-                                                 const std::vector<std::filesystem::path> &trusted) {
+inline std::vector<std::string>
+checkCodeOrigins(const SearchSet &set, const std::function<bool(const std::string &)> &isCode,
+                 const std::vector<std::filesystem::path> &trusted,
+                 const std::function<bool(const std::string &, const std::vector<uint8_t> &)> &approved = {}) {
     std::vector<std::string> problems;
     for (const auto &name : set.list()) {
         if (!isCode(normalizeArchiveName(name)))
+            continue;
+        std::vector<uint8_t> bytes;
+        if (approved && !set.read(name, bytes) && approved(normalizeArchiveName(name), bytes))
             continue;
         const Archive *from = set.find(name);
         // Resolved, as one folder can be spelled two ways (a short name on Windows).

@@ -96,6 +96,7 @@ Error Session::run() {
         _shaders.load(_files, nullptr);
         return Error::success();
     };
+    ctx.gamePath = _target.gameSavePath.empty() ? _target.savePath : _target.gameSavePath;
     if (_content.active()) {
         ctx.modList = listContentMods(_content);
         ctx.modAllowed = [this](const std::string &name) { return _content.allows(name); };
@@ -170,12 +171,15 @@ Error Session::mountFiles(const std::string &mod, const std::vector<std::string>
 }
 
 // The settings for the files mounted: the mod's own, or, until it has
-// some, the game's; fs_game says which mod is played (set only from
+// some, the game's; and a mod profile's, until it has some, the game's
+// outside any profile. fs_game says which mod is played (set only from
 // the command line, as the original's, but for the menus' Mods screens).
 void Session::startSettings(PageContext &ctx) {
     const std::filesystem::path own = ctx.savePath;
     if (!ctx.gameDir.empty() && !std::filesystem::exists(own / "reluva.cfg"))
         ctx.savePath = ctx.homePath;
+    if (!std::filesystem::exists(ctx.savePath / "reluva.cfg") && !ctx.gamePath.empty())
+        ctx.savePath = ctx.gamePath;
     loadConfig(ctx);
     ctx.savePath = own;
     ctx.cvars.create("fs_game", ctx.gameDir, CvarStore::kSystemInfo | CvarStore::kInit);

@@ -168,6 +168,12 @@ std::filesystem::path ContentSession::folder(std::string_view localId) const {
     return it == _folders.end() ? std::filesystem::path() : it->second;
 }
 
+std::shared_ptr<const std::vector<uint8_t>> ContentSession::approvedCode(std::string_view container,
+                                                                         std::string_view name) const {
+    const auto it = _code.find({std::string(container), normalizeArchiveName(name)});
+    return it == _code.end() ? nullptr : it->second;
+}
+
 Error ContentSession::selectNative(std::string_view localId, ContentSession &out, ReviewFailure *failure) const {
     ContentLaunchPlan plan;
     if (Error e = selectNativeContent(_plan, localId, plan, failure))

@@ -287,6 +287,15 @@ public:
     // Mod folders and fs_game mods both, through a launch session
     // (mountContentGame, NativeContentBridge).
     ContentSupport contentSupport() const override { return {true, true}; }
+    // Holomatch runs mods' QVMs, once the player has agreed to each.
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentCodeCapability);
+        return game;
+    }
+    Error reviewContentCode(const ContentSession &session, ContentCodeReview &out) const override {
+        return reviewGameCode(session, out);
+    }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<Session>(system, target);

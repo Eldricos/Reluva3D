@@ -619,11 +619,33 @@ static void testZip(const std::filesystem::path &tmp) {
     CHECK(!zip.read("empty.cfg", data) && data.empty());
     CHECK(zip.read("missing.txt", data));
 
+    // A reader over a deflated file: whole within the budget or refused.
+    std::unique_ptr<ContentReader> reader;
+    CHECK(!zip.openReader("maps/list.txt", {100, text.size()}, reader) && reader && reader->size() == text.size());
+    if (reader) {
+        CHECK(!reader->seek(25) && !reader->read(9, data) && data == toBytes("textures/") && reader->position() == 34);
+        CHECK(reader->remainingBudget() == text.size() - 9);
+        CHECK(reader->read(text.size(), data) && data == toBytes("textures/") && reader->position() == 34);
+        CHECK(reader->seek(text.size() + 1) && !reader->seek(text.size()));
+    }
+    reader.reset();
+    CHECK(zip.openReader("maps/list.txt", {100, text.size() - 1}, reader) && !reader);
+    CHECK(zip.openReader("missing.txt", {100, 100}, reader) && !reader);
+    CHECK(!zip.openReader("empty.cfg", {0, 0}, reader) && reader && reader->size() == 0);
+    if (reader)
+        CHECK(!reader->read(0, data) && data.empty());
+    reader.reset();
+    CHECK(!zip.openReader("scripts/borg.shader", {2, 5}, reader) && reader);
+    if (reader)
+        CHECK(reader->read(3, data) && !reader->read(2, data) && data == toBytes("he"));
+
     // A wrong CRC, and something that isn't a zip.
     auto damaged = test::buildZip({{"a.txt", toBytes("abc"), {}}});
     damaged[30 + 5] = 'X'; // the file's data, after the 30-byte header and name
     test::writeFile(path, damaged);
     CHECK(!zip.open(path) && zip.read("a.txt", data));
+    reader.reset();
+    CHECK(zip.openReader("a.txt", {100, 100}, reader) && !reader);
     // Unchecked, a stored entry is read as it is, saying its CRC is wrong.
     bool crcOk = true;
     CHECK(!zip.readUnchecked(*zip.entry("a.txt"), data, crcOk) && !crcOk && data == toBytes("Xbc"));
