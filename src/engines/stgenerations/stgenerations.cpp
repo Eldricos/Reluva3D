@@ -11,17 +11,20 @@
 #include "common/developer.h"
 #include "common/fs.h"
 #include "common/log.h"
+#include "common/native_binding_sync.h"
 #include "common/settings.h"
 #include "common/text.h"
 #include "engines/engine.h"
 #include "engines/stgenerations/debug.h"
 #include "engines/stgenerations/detection.h"
+#include "engines/stgenerations/game/controls.h"
 #include "engines/stgenerations/game/generations.h"
 #include "engines/stgenerations/platform.h"
 #include "engines/stgenerations/stgenerations.h"
 
 #include <algorithm>
 #include <cstdlib>
+#include <set>
 
 namespace reluva::stgenerations {
 
@@ -221,12 +224,8 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == kGameId;
-        // Its Controls screen's away and starship key maps aren't launcher actions yet.
-        if (caps.actionBindings) {
-            caps.nativeControls = NativeControls::kLimited;
-            caps.nativeControlsNotice = "Away team and starship keys are set on the game's own Controls screen; "
-                                        "the pointer and interface actions here work alongside them.";
-        }
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kSynced;
         caps.resume = caps.actionBindings;
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
@@ -244,8 +243,12 @@ public:
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameplayCapabilities(gameId).actionBindings ? input::AdventurePointer::actions(true)
-                                                           : std::vector<InputAction>{};
+        if (!gameplayCapabilities(gameId).actionBindings)
+            return {};
+        auto actions = input::AdventurePointer::actions(true);
+        const auto controls = controlActions();
+        actions.insert(actions.end(), controls.begin(), controls.end());
+        return actions;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
@@ -269,14 +272,51 @@ Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
     const Error audioErr = audio::startMixerOutput(system, mixer);
     if (audioErr)
         log::warning("No sound: %s", audioErr.message.c_str());
+    // Two-way synchronization with the Controls screen's maps, opted into
+    // per target: as play starts, then once it's over.
+    auto settings = target.settings;
+    bool blocked = false;
+    auto synchronize = [&](bool entering) {
+        if (blocked || !target.bindingConfig || target.gameId != kGameId || target.savePath.empty() ||
+            target.bindingConfig->get(target.target, "native_binding_sync") != "1")
+            return;
+        const auto actions = controlActions();
+        Config &config = *target.bindingConfig;
+        input::ConfigBindingAdapter launcher(config, target.target, actions);
+        KeyMapBindingAdapter native(target.savePath);
+        native.preferOrder(launcher.readBindings());
+        if (!input::synchronizeNativeBindings(config, target.target, actions, native, entering, blocked) || !entering)
+            return;
+        // Bindings both sides now hold are the game's to play.
+        settings = config.settingsFor(target.target);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(settings, launcher.readBaseline(invalid), native.readBindings());
+    };
+    synchronize(true);
+    Options options = optionsFor(target);
+    std::vector<std::pair<std::string, std::vector<std::string>>> controls;
+    for (const auto &action : controlTable()) {
+        const auto key = std::string("binding.") + action.context + "." + action.id;
+        std::vector<std::string> unmapped; // what a key map can't hold
+        if (const auto found = settings.find(key); found != settings.end()) {
+            options.bindings[key] = found->second;
+            for (const auto &token : input::bindings(found->second))
+                if (tokenVirtualKey(token) < 0)
+                    unmapped.push_back(token);
+        }
+        controls.emplace_back(std::string(action.context) + "." + action.id, std::move(unmapped));
+    }
     Platform platform(system, &mixer, target.savePath);
-    platform.configureInput(target.settings);
+    platform.configureInput(settings);
+    platform.configureControls(controls);
     platform.setSoundOutput(!audioErr);
     platform.setWindowCaption("Reluva - " + target.description);
     // The game goes before the mixer it plays through.
-    Error result = make(&platform, optionsFor(target))->run();
+    Error result = make(&platform, std::move(options))->run();
     system.stopAudio();
     system.setMouseCursor(nullptr);
+    if (!result)
+        synchronize(false);
     return result;
 }
 

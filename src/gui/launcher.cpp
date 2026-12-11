@@ -3445,6 +3445,10 @@ void Launcher::drawInputBindings() {
                     ? "Synchronize keyboard controls with the game's own Controls page on launch and return. The "
                       "mouse, joystick and keypad keep the game's bindings, and keys bound to anything else stay "
                       "taken."
+                : engine == "stgenerations"
+                    ? "Synchronize the away team and starship keys with the game's own Controls screen on launch "
+                      "and return. Keypad keys keep the game's bindings; Mouse Look takes only the left or right "
+                      "button."
                 : engine == "age"
                     ? "Synchronize keyboard controls with the game's own Controls options on launch, when its "
                       "options are saved, and on return. Each control holds at most two keys; controller choice, "
@@ -3564,12 +3568,17 @@ void Launcher::drawInputBindings() {
                 }
             }
         }
-        if (_config.get(_bindingsTarget, "engine") == "unreal" &&
+        const auto ownControls = _config.get(_bindingsTarget, "engine");
+        if ((ownControls == "unreal" || ownControls == "stgenerations") &&
             capabilities.nativeControls == NativeControls::kSynced &&
             _config.get(_bindingsTarget, "native_binding_sync") != "1") {
             ImGui::SeparatorText("The game's own controls");
-            ImGui::TextWrapped("Actions set here can't be changed on the game's Controls page, which lists them while "
-                               "it's open. The rest keep the keys the game's own settings give them.");
+            ImGui::TextWrapped(
+                "%s The rest keep the keys the game's own settings give them.",
+                ownControls == "unreal"
+                    ? "Actions set here can't be changed on the game's Controls page, which lists them while it's open."
+                    : "Actions set here take over from the game's Controls screen, which still shows its own keys "
+                      "for them.");
         }
         if (ImGui::Button("Reset all defaults")) {
             _pendingBindings.clear();

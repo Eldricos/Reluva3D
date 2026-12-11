@@ -44,6 +44,9 @@ enum EventType {
     kEventReturnToLauncher, // Ctrl+F5
     kEventFocusGained,
     kEventFocusLost,
+    // One of Platform::configureControls' actions pressed or let go (Event::control).
+    kEventControlDown,
+    kEventControlUp,
 };
 
 /** Modifier keys held (KeyState::flags). */
@@ -70,7 +73,8 @@ struct Event {
     EventType type = kEventInvalid;
     bool kbdRepeat = false;
     KeyState kbd;
-    Point mouse; // in the game's 640x480
+    Point mouse;      // in the game's 640x480
+    int control = -1; // kEventControlDown and Up: the action's index in configureControls' list
 };
 
 /**
@@ -92,6 +96,15 @@ public:
     void configureInput(const std::map<std::string, std::string> &settings) {
         _adventureInput.configure(true, settings);
     }
+    /**
+     * Actions play takes from inputs the game itself has no key for (a
+     * controller's): each an id "<context>.<name>" and its launcher tokens.
+     * Each is reported, by its index here, only while setControlContext
+     * names its context.
+     */
+    void configureControls(const std::vector<std::pair<std::string, std::vector<std::string>>> &controls);
+    /** Which actions are live ("away", "starship"; empty for none); the others' held ones are let go. */
+    void setControlContext(const std::string &context);
 
     /** The System underneath. */
     System &system() { return _system; }
@@ -197,8 +210,17 @@ private:
     void refreshCursor();
     Point clampToScreen(int x, int y) const;
     bool translate(const reluva::Event &in, Event &out);
+    void observeControls(const reluva::Event &in);
+    void sampleControls();
+    void releaseControls();
 
     input::AdventurePointer _adventureInput;
+    // configureControls' actions, each held or not, and the context live.
+    input::Resolver _controlInput;
+    std::vector<std::string> _controlIds;
+    std::vector<bool> _controlHeld;
+    std::string _controlContext;
+    bool _controlsArmed = false; // after a change of context, only once all are let go
     bool _virtualCursor = false;
     Surface _pointerFrame;
     System &_system;

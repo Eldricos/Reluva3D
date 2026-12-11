@@ -247,16 +247,101 @@ bool Platform::translate(const reluva::Event &in, Event &out) {
 }
 
 bool Platform::pollEvent(Event &event) {
-    if (!_queue.empty()) {
-        event = _queue.front();
-        _queue.pop_front();
-        return true;
+    if (_queue.empty()) {
+        reluva::Event in;
+        while (_adventureInput.poll(_system, in, _screen.w, _screen.h)) {
+            observeControls(in);
+            if (translate(in, event))
+                return true;
+        }
+        sampleControls();
     }
-    reluva::Event in;
-    while (_adventureInput.poll(_system, in, _screen.w, _screen.h))
-        if (translate(in, event))
-            return true;
-    return false;
+    if (_queue.empty())
+        return false;
+    event = _queue.front();
+    _queue.pop_front();
+    return true;
+}
+
+void Platform::configureControls(const std::vector<std::pair<std::string, std::vector<std::string>>> &controls) {
+    releaseControls();
+    _controlIds.clear();
+    std::vector<input::Action> actions;
+    std::map<std::string, std::string> settings;
+    for (const auto &[id, tokens] : controls) {
+        _controlIds.push_back(id);
+        actions.push_back({std::to_string(actions.size()), id, "play", {}, false});
+        actions.back().exclusive = true;
+        settings["binding.play." + actions.back().id] = input::encodeBindings(tokens);
+    }
+    _controlHeld.assign(_controlIds.size(), false);
+    _controlInput.configure(actions, settings);
+    _controlInput.setContext("play");
+}
+
+void Platform::setControlContext(const std::string &context) {
+    if (context == _controlContext)
+        return;
+    releaseControls();
+    _controlContext = context;
+}
+
+void Platform::releaseControls() {
+    for (size_t i = 0; i < _controlHeld.size(); ++i)
+        if (_controlHeld[i]) {
+            _controlHeld[i] = false;
+            Event up;
+            up.type = kEventControlUp;
+            up.mouse = _mouse;
+            up.control = int(i);
+            _queue.push_back(up);
+        }
+    _controlsArmed = false;
+}
+
+void Platform::observeControls(const reluva::Event &in) {
+    if (_controlIds.empty())
+        return;
+    if (in.type == reluva::EventType::kFocusLost || in.type == reluva::EventType::kFocusGained) {
+        _controlInput.clear();
+        releaseControls();
+        return;
+    }
+    _controlInput.event(in);
+}
+
+void Platform::sampleControls() {
+    if (_controlIds.empty())
+        return;
+    input::BindingAliases aliases;
+    if (_system.normalizedJoystickEvents())
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(aliases, player);
+    _controlInput.setBindingAliases(std::move(aliases));
+    for (int player = 0; player < 2; ++player) {
+        GamepadState pad;
+        _controlInput.controller(player, _system.readGamepad(player, pad) ? &pad : nullptr);
+    }
+    bool neutral = true;
+    for (size_t i = 0; i < _controlIds.size(); ++i)
+        neutral &= _controlInput.value(std::to_string(i)) == 0;
+    // An input held into play from a menu does nothing until let go.
+    if (!_controlsArmed)
+        _controlsArmed = neutral;
+    const std::string prefix = _controlContext + ".";
+    for (size_t i = 0; i < _controlIds.size(); ++i) {
+        const bool down = _controlsArmed && !_controlContext.empty() && _controlIds[i].starts_with(prefix) &&
+                          _controlInput.value(std::to_string(i)) != 0;
+        if (down == _controlHeld[i])
+            continue;
+        _controlHeld[i] = down;
+        Event ev;
+        ev.type = down ? kEventControlDown : kEventControlUp;
+        ev.mouse = _mouse;
+        ev.control = int(i);
+        _queue.push_back(ev);
+    }
+    _controlInput.beginFrame();
 }
 
 uint32_t Platform::getMillis() const {

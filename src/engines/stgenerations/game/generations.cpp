@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/stgenerations/game/generations.h"
+#include "engines/stgenerations/game/controls.h"
 #include "common/developer.h"
 #include "common/bytes.h"
 
@@ -91,6 +92,7 @@ Error Generations::run() {
 
     uint32_t lastFrame = _system->getMillis();
     while (!shouldQuit()) {
+        _eventMan->setControlContext(controlContext());
         Event event;
         while (_eventMan->pollEvent(event))
             handleEvent(event);
@@ -208,8 +210,16 @@ void Generations::handleEvent(const Event &event) {
         handleMenuEvent(event);
         return;
     }
+    const bool control = event.type == kEventControlDown || event.type == kEventControlUp;
+    const auto &controls = controlTable();
+    if (control && (event.control < 0 || size_t(event.control) >= controls.size()))
+        return;
     if (_combat) {
         switch (event.type) {
+        case kEventControlDown:
+        case kEventControlUp:
+            _combat->controlAction(controls[size_t(event.control)].code, event.type == kEventControlDown);
+            break;
         case kEventKeydown:
             _combat->keyDown(event.kbd);
             break;
@@ -296,6 +306,11 @@ void Generations::handleEvent(const Event &event) {
     if (walking && (event.type == kEventKeydown || event.type == kEventKeyup) &&
         handleWalkKey(event.kbd, event.type == kEventKeydown))
         return;
+    if (control) {
+        if (walking)
+            walkAction(controls[size_t(event.control)].code, event.type == kEventControlDown);
+        return;
+    }
 
     switch (event.type) {
     case kEventKeydown:
@@ -912,7 +927,7 @@ void Generations::showLevelPage(int page) {
 
 bool Generations::handleWalkKey(const KeyState &state, bool down) {
     // The player's key map first (0x43E8FB), as the Controls panel sets it.
-    uint8_t action = _settings.awayKeys.get(KeyMap::virtualKey(state.keycode));
+    uint8_t action = playAwayKeys().get(KeyMap::virtualKey(state.keycode));
     if (action != KeyMap::kNone && walkAction(action, down))
         return true;
 
@@ -1073,9 +1088,25 @@ void Generations::viewButton(int vk, bool down) {
         return;
     else
         _viewButtons &= ~bit;
-    uint8_t action = _settings.awayKeys.get(vk);
+    uint8_t action = playAwayKeys().get(vk);
     if (action != KeyMap::kNone)
         walkAction(action, down);
+}
+
+std::string Generations::controlContext() const {
+    if (_menuOpen || isPaused())
+        return {};
+    if (_combat)
+        return "starship";
+    return _level && _levelPage == kLevelPage3D && !_awaitingProceed && !_bridgeMode ? "away" : "";
+}
+
+KeyMap Generations::playAwayKeys() const {
+    return playKeyMap(_settings.awayKeys, "away", _options.bindings);
+}
+
+KeyMap Generations::playStarshipKeys() const {
+    return playKeyMap(_settings.starshipKeys, "starship", _options.bindings);
 }
 
 void Generations::updateWalk(uint32_t delta) {

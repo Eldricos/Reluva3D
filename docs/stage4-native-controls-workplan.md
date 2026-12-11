@@ -70,7 +70,7 @@ do not claim cross-file crash atomicity.
 | B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised | Retail acceptance (Phase 1) |
 | C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Phase 4 record |
 | D: hosted (JK, MotS, NFS II SE, NFS III) | Not started | Phase 3 research |
-| E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher | Generations: declare its 31 actions, then sync |
+| E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher; Generations synced | Generations retail acceptance |
 | F: shared safety | Per-adapter fixtures exist | Phase 4 cross-adapter matrix |
 | G: acceptance | Not started | Phase 4 |
 
@@ -132,12 +132,14 @@ do not claim cross-file crash atomicity.
     key). BOTF too, though less surely: its code is encrypted, and the
     manual's Options and Stbof.ini hold no keys, but strategy play's
     hotkeys are unreviewed.
-  - Limited, for now: Generations. Its Controls screen (two VK-indexed key
-    maps, kept in Reluva's settings.ini rather than SGENS.CFG) translates
-    cleanly, but its 14 away and 17 starship actions aren't launcher
-    actions yet. Once they are, it can be Synced for the keyboard and mouse
-    (function keys and Escape stay out; the screen shows two keys an
-    action).
+  - Synced: Generations. Its Controls screen (two VK-indexed key maps,
+    kept in Reluva's settings.ini rather than SGENS.CFG) translates
+    cleanly. Its 14 away and 17 starship actions are launcher actions
+    with the game's defaults; overrides move them in play's copy of the
+    maps, controller inputs arrive as the same actions, and
+    KeyMapBindingAdapter syncs the maps (keypad keys kept; Mouse Look
+    buttons only; the screen still shows two keys an action). Not yet
+    run on retail.
 
 ### Phase 4: consolidation and acceptance (F, G)
 

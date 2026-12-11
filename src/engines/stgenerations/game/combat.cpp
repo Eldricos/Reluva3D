@@ -1255,6 +1255,14 @@ void SpaceCombat::helmChanged(Helm before) {
     }
 }
 
+void SpaceCombat::controlAction(int action, bool down) {
+    if (_phase != kFight)
+        return;
+    Helm before = _helm;
+    shipAction(action, down);
+    helmChanged(before);
+}
+
 void SpaceCombat::keyUp(const KeyState &key) {
     uint8_t action = _keys.get(KeyMap::virtualKey(key.keycode));
     if (action != KeyMap::kNone)

@@ -81,6 +81,19 @@ are kept with Reluva's own (`Generations::loadSettings` and `saveSettings`, in
 after the title, Escape on the Controls screen, no small window) is in
 [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md).
 
+The screen's 31 actions are also the launcher's (`game/controls.h`), in
+contexts `away` and `starship`, with the defaults above as the launcher
+names them; the keypad's keys have no launcher name and aren't listed. An
+action the launcher overrides moves in play: `playKeyMap` gives it the
+override's keys and buttons in a copy of the map, so the screen's own map
+is left as it is, and a controller's inputs come through
+`Platform::configureControls` as the same actions. With native
+synchronization on, `KeyMapBindingAdapter` keeps the maps in
+`settings.ini` and the launcher's bindings in step at launch and exit:
+Shift, Ctrl and Alt are both of the launcher's left and right keys,
+keypad keys stay as they are, and Mouse Look takes only the left or right
+button, as the screen does.
+
 ## Sources and checks
 
 From the notes read off `sgens.exe` and the game's files, the 2 CD Windows release, while the engine was STG-Engine: [frontend](../research/frontend.md), in [research/](../research/README.md). [REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md) says how they were made. All values are little-endian.

@@ -247,9 +247,12 @@ suppressed while entering text, and focus changes clear mappings.
 Pointer motion is time-based with a 420-pixel/second maximum per axis.
 A presentation-only marker follows the controller pointer while the
 game's pointer is visible; indexed Harbinger frames currently use
-palette indices 0 and 255. These are interface mappings, not complete
-combat/action-specific command remappings; native contexts and original
-mode continue to determine what the keys do. New Worlds remains excluded
+palette indices 0 and 255. These are interface mappings. Generations
+also exposes the Controls screen's 14 away and 17 starship actions, with
+the game's defaults; overrides move an action's keys in play's copy of the
+key map, controller inputs arrive as the same actions, and native
+synchronization keeps settings.ini's maps and the launcher in step
+(docs/engines/stgenerations/formats/menu.md). New Worlds remains excluded
 because its Engine::run reports that it is not playable, and testbed
 is not a game target. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated

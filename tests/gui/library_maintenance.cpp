@@ -284,7 +284,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"botf", "botf", Group::kLauncherOnly},
         {"netimmerse", "legoalphateam", Group::kLauncherOnly},
         {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
-        {"stgenerations", "stgenerations", Group::kLimited},
+        {"stgenerations", "stgenerations", Group::kSynced},
     };
     for (const auto &title : titles) {
         const auto *meta = findEngine(title.engine);

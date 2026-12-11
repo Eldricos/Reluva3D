@@ -314,7 +314,7 @@ bool Generations::playSpaceCombat(int number) {
     }
     _combat->setSubtitles(_settings.subtitles);
     _combat->setDifficulty(_settings.difficulty);
-    _combat->setKeyMap(_settings.starshipKeys);
+    _combat->setKeyMap(playStarshipKeys());
     setTrueColour(true);
     setCursor(false);
     return true;
@@ -473,7 +473,7 @@ void Generations::handleMenuEvent(const Event &event) {
         if (_mission)
             _mission->setDifficulty(_settings.difficulty);
         if (_combat)
-            _combat->setKeyMap(_settings.starshipKeys);
+            _combat->setKeyMap(playStarshipKeys());
         if (_bridge)
             _bridge->setSubtitles(_settings.subtitles);
     }

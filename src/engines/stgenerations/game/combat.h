@@ -72,6 +72,8 @@ public:
     void keyDown(const KeyState &key);
     void keyUp(const KeyState &key);
     ///@}
+    /** A starship action (KeyMap's) pressed or let go other than by a key: a controller's. */
+    void controlAction(int action, bool down);
     /** Lets go of every flight key. */
     void releaseKeys();
     /** Cancel held controls without activating a button on release. */

@@ -78,6 +78,9 @@ struct Options {
     int subtitles = -1;
     int largeWindow = -1;
     int lookspring = -1;
+    // The launcher's bindings (binding.<context>.<id>): the away and
+    // starship ones it overrides move those actions in play (controls.h).
+    std::map<std::string, std::string> bindings;
 };
 
 /**
@@ -204,6 +207,13 @@ protected:
      * the engine's own keys; false if neither has a use for it.
      */
     bool handleWalkKey(const KeyState &state, bool down);
+    /** Which page of the Controls screen's actions play is on: "away", "starship" or none. */
+    std::string controlContext() const;
+    /** The maps play goes by: the player's, with the launcher's overrides (playKeyMap). */
+    ///@{
+    KeyMap playAwayKeys() const;
+    KeyMap playStarshipKeys() const;
+    ///@}
     /** An away action from the key map (KeyMap::AwayAction) pressed or released; false if it has no use here. */
     bool walkAction(int action, bool down);
     /** A mouse button (virtual key 1, 2 or 4) pressed or released over the 3D view. */
