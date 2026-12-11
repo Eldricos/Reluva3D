@@ -404,6 +404,33 @@ fields, and there was no saved game of the program's to check one on.
   Loaded from one of Reluva's saves, its computer had no build list,
   the saved file's not taken, and built nothing more; now it takes it.
   Without orders the mission doesn't end *(confirmed)*.
+- **Once and Again (`finale4`), in both games:** played from the start
+  with no orders, saved each 55 seconds in the program to 1102.2 and
+  each 30 in Reluva to 1299.9. No unit is lost or built on any side,
+  and the fleets match at each save. The Romulan starbase's player's
+  crew grows 3.5 a second in both. The Borg player's grows by 31 in
+  the program and not at all in Reluva. Without orders the mission
+  doesn't end *(confirmed)*.
+- **A Line in the Sand (`finale1`), in both games:** played from the
+  start with no orders, saved each 55 seconds in the program to 1078.2
+  and each 30 in Reluva to 1270.6. The Borg wear down the player's
+  sensor arrays and turrets alike: 8 sensors down to 1 by about 700 in
+  the program and 990 in Reluva, and 39 turrets down to 12 in the
+  program by 914, to 14 in Reluva by 990. The program lost a
+  battleship, two cruisers and a special ship by then, Reluva one
+  cruiser. The program's Borg built six Diamonds to Reluva's three,
+  and pods one to nine (Reluva builds them too, to `borpod6` by 837,
+  but leaves them out of its saves).
+  The shipyard `fyard2` ends differently. In the program, its shields
+  fell from 1,596 to none and its crew from 247 to 0.8, and it was the
+  Borg's by 805: a boarding party's fight leaves such a remnant
+  *(inferred)*. In Reluva the yard was worn down from 960, to 357
+  shields and 293 crew at 1,140, and destroyed by 1,170. Which Borg
+  weapon took it in the program isn't known: an Assimilator was
+  beside it, and the Cubes carry holding beams, which board. Reluva's
+  own saves can't show it: loaded, the Borg ships nearby stop
+  attacking. Without orders the mission doesn't end in either game
+  *(confirmed)*.
 
 ## Open questions
 
