@@ -543,6 +543,38 @@ void testHail() {
                                          [](const auto &a) { return a.key == 0 && a.x == 183 && a.y == 114; });
         CHECK(clicked == (from == 0));
     }
+
+    // Given two, it hails the second once done with the first: the target
+    // let go to fly by clicks, or, while the helm follows the first, the
+    // second picked with T to be followed in turn.
+    for (const bool followed : {false, true}) {
+        Fixture n;
+        const uint32_t first = n.cpu.read32(kWorld + 0x30 + 4 * 1025);
+        const uint32_t second = n.cpu.read32(kWorld + 0x30 + 4 * 1026);
+        writeFloat(n.cpu, second + 0x34, 3000.0f);
+        writeFloat(n.cpu, n.cpu.read32(second + 0xac8) + 0x754 + 0x18, 0.0f);
+        const uint32_t player = n.cpu.read32(kWorld + 0x30 + 4 * 1024);
+        n.cpu.write32(player + 0x28, 1025);
+        sfc::Pilot turn(n.cpu);
+        turn.hail("#1025");
+        turn.hail("#1026");
+        if (followed) {
+            const uint32_t x = n.cpu.read32(first + 0x34);
+            writeFloat(n.cpu, first + 0x34, 3000.0f);
+            CHECK(pressed(fly(turn, 100), key::kKpMultiply));
+            n.cpu.write32(first + 0x34, x);
+        }
+        const auto given = fly(turn, 400);
+        const auto hailed = std::find_if(given.begin(), given.end(),
+                                         [](const auto &a) { return a.key == 0 && a.x == 85 && a.y == 212; });
+        CHECK(hailed != given.end());
+        const auto after = [&](uint32_t key) {
+            return hailed != given.end() &&
+                   std::any_of(hailed + 1, given.end(), [&](const auto &a) { return a.key == key; });
+        };
+        CHECK(after('\\') == !followed);
+        CHECK(after('t') == followed);
+    }
 }
 
 // The ship to approach waits while a ship to attack is left whole: picked

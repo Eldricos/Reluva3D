@@ -170,6 +170,12 @@ frame left the speed at 1):
   50, slowing to speed 3 from 80 farther out: Homeworld Bound's
   Romulans answer a hail from 47 with "Hail us when you get in
   transporter range", and lower their shields to one from 21
+  *(confirmed)*. Given more than one, it hails each in turn: Temple In
+  The Sky's ISC hail Sevrin's transport for its secret, then the
+  pulsar. One under way is followed by the helm, and while the helm
+  still follows the one before, the next is followed too: the clicks
+  didn't steer then, and the ship circled the transport at speed 3,
+  range 72 from the pulsar; with this, it closed on the pulsar to 4.5
   *(confirmed)*.
 - Told to attack ships (`-attack`, each name in turn), it fights those
   first, whichever side the game counts them on, picking each with T

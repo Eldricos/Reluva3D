@@ -1838,6 +1838,31 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   weapons will nolonger function"): "The enemy were able to get to
   Organia", -75 prestige. The debriefing goes on to an alien race
   invading the Organian system. Not won.
+- **Temple In The Sky** (`ISC_X3M1BTemple`), named in another copy,
+  the Federation's mission from the other side: the three ships at
+  (-400,-1000), "Dr. Sevrin" (slot 1, relation 3) at (0,944), the
+  Federation's USS Clark and USS Ryan (relation 4) at (-1000,497), the
+  Pulsar at (600,100). Sevrin hailed from range 8 at frame 18,400, the
+  Federation transported a team onto the transport at the same time
+  ("They must now have the secret... All Federation ships are
+  scrambling to leave the system"), and Sevrin sent the secret too:
+  "a set of instructions for adjusting a communications console to
+  talk with beings living inside stars" *(confirmed)*.
+  - The pulsar then hailed from 4.5 (frame 19,566): "A low throbbing
+    ... almost a moan, that slowly fades and falls silent", then "I'm
+    not sure whether we need to hone the technology, or if this will
+    be the best we get", not the line for contact. The ship left the
+    map and the mission ended at 6:10, "Mission incomplete": "The
+    Federation got the secret. That's bad. Furthermore, you also
+    failed in your duty to defeat the Federation ships", 0 prestige and
+    75 bonus *(confirmed)*.
+  - Attacking the Federation ships after the hail instead: USS Ryan
+    was worn to 0.54 with phasers (the plasma not armed against ships
+    the game counts as neutral), and both outran the ship north off
+    the map, at (80,2431) by frame 21,000 *(confirmed)*.
+  - Not won. The Federation team beamed over as the ISC arrived, so
+    stopping it would mean reaching Sevrin or the Federation ships
+    sooner *(inferred)*.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
