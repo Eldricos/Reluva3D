@@ -69,7 +69,7 @@ do not claim cross-file crash atomicity.
 | A: id Tech 3 (Elite Force) | Opt-in sync over every shared key, per-action review, one-shot authority, file guards, failure reporting; retail acceptance passed | Done |
 | B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised; retail acceptance passed | Done |
 | C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Done |
-| D: hosted (JK, MotS, NFS II SE, NFS III) | Not started | Phase 3 research |
+| D: hosted (JK, MotS, NFS II SE, NFS III) | Desk review done; all four Limited, with a notice; NFS keypad keys reach the game | NFS III keyboard sync, once its key layout is checked on retail |
 | E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher; Generations synced; its retail acceptance passed | Done |
 | F: shared safety | One contract (tests/support/native_binding_contract.h) run against all four adapters | Done |
 | G: acceptance | Record in gameplay-integration.md: all four synced games pass on Windows with the supported releases | Done for A, B, C, E; D's titles when synced |
@@ -140,6 +140,29 @@ do not claim cross-file crash atomicity.
     KeyMapBindingAdapter syncs the maps (keypad keys kept; Mouse Look
     buttons only; the screen still shows two keys an action). Retail
     acceptance passed.
+- D, from the code and the engines' docs: each game is its original
+  program, run in the x86 emulator, and owns its controls; the launcher's
+  actions are only the emulated controllers' axes and buttons (two
+  joysticks for Sith, one DirectInput device for NFS), which the game's
+  own menu then gives to its actions. The layers don't overlap, so nothing
+  in the game's menu needs locking. All four are Limited, with a notice
+  that keys and action assignments are set in the game's menu.
+  - Jedi Knight and Mysteries of the Sith: keys and controller
+    assignments are saved per player (`player\<name>\` in the save
+    folder), in a form nothing records; the active player is chosen in
+    the game. Sync would need that format for each game and a way to know
+    the player.
+  - NFS II SE: `config.dat`, layout unrecorded.
+  - NFS III: `FeData/config/config.dat` (0x20F0 bytes, read whole at start,
+    written at race start and Exit Game) holds the 13 keys as scan codes
+    at 0x16CC (net.md), found from the code and confirmed through
+    network captures, but not byte-checked in the file. The joystick
+    records' place in the file isn't known. A keyboard-only adapter is
+    possible: 13 keyboard actions with the game's defaults, written before
+    launch, read at exit. It needs the layout checked first: change one
+    key in the Controls menu and compare the file before and after.
+  - Found on the way: the play page never passed the keypad digits to the
+    game, NFS III's default steering, gas and brake keys. It does now.
 
 ### Phase 4: consolidation and acceptance (F, G)
 

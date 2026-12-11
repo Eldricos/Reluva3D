@@ -372,8 +372,14 @@ public:
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "jk" || gameId == "mots";
         caps.manualPause = caps.actionBindings;
-        if (caps.actionBindings)
+        if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;
+            // The original program keeps them in each player's files, in a
+            // form not yet recorded.
+            caps.nativeControls = NativeControls::kLimited;
+            caps.nativeControlsNotice = "Its Setup sets its keyboard keys and gives its actions to the two "
+                                        "controllers set up here; set those there.";
+        }
         caps.fpsRestriction =
             "Frame rate is controlled by the Sith Frame rate option; a second limiter can interfere with guest timing.";
         return caps;

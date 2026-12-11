@@ -139,8 +139,14 @@ public:
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "nfs2se" || gameId == "nfs3";
         caps.manualPause = caps.actionBindings;
-        if (caps.actionBindings)
+        if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;
+            // The original program keeps them in config.dat, whose key and
+            // device layout isn't recorded well enough to write.
+            caps.nativeControls = NativeControls::kLimited;
+            caps.nativeControlsNotice = "Its Controls menu sets its keyboard keys and gives its actions to the "
+                                        "controller set up here; set those there.";
+        }
         caps.fpsRestriction = "NFS uses its original game timing; a frontend cap can delay input and queued rendering.";
         return caps;
     }
