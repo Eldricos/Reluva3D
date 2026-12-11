@@ -228,7 +228,7 @@ isolation builds. The selector confirmed the prior successful push
 revision. Actual overlapping-run cancellation remains unexercised;
 the native groups are scoped by event and ref.
 
-### 8. macOS runner and Metal verification (in progress)
+### 8. macOS runner and Metal verification (blocked)
 
 Restore the existing macOS 14 job with explicit Release tests enabled,
 a nonempty CTest requirement and Metal reference-frame validation.
@@ -242,11 +242,42 @@ the repository variable RELUVA_CI_MACOS set to true. Neither opt-in
 is enabled by default. Remove the temporary branch probe after review.
 Do not make macOS required until it has successfully built and tested.
 
+[Step 8 run 48831948085](https://github.com/Eldricos/Reluva3D/actions/runs/48831948085):
+macOS was cancelled before any steps ran, with no available job logs.
+All other enabled jobs passed. Remove the temporary push probe and
+retain manual and PR opt-in; macOS remains unverified.
+
+### 9. Final performance benchmarks (in progress)
+
+Compare full test inventories and outcomes, cache statistics and
+Windows build and job times. Targets are cold Windows job under
+20 minutes, warm under 10 minutes, and minor-change warm under
+5 minutes. Coverage takes precedence over timing targets.
+
+| Observed Windows benchmark | Build | Job |
+|---|---:|---:|
+| Latest main MSBuild baseline | 22:50 | 24:28 |
+| Uncached Ninja comparison | 19:13 | 20:44 |
+| Cold cache population | 23:54 | Not recorded here |
+| Warm cache, phase 3 | 39.8 s | 2:25 |
+
+The warm target is met by existing evidence. Cold Ninja narrowly
+missed the job target; the cache population run is not a clean build.
+Run a final clean comprehensive benchmark without macOS. Because
+manual dispatch may not be available until the workflow is on the
+default branch, use a temporary optimization-branch-only commit
+message marker to select clean mode. The same cache conditions apply
+as for manual clean dispatch. Remove this marker before integration.
+Retain full Windows generator parity, all isolation configurations,
+template and Doxygen checks.
+
+A real minor engine source change and compiler or dependency version
+changes remain to be benchmarked. The existing cache probe verifies
+source, dependency-header and compiler-option invalidation, not actual
+compiler or dependency upgrades.
+
 ### Remaining phases
 
-9. Benchmark cold and warm builds and compare test inventories. Initial
-   targets: cold Windows job under 20 minutes, warm under 10 minutes,
-   minor-change warm under 5 minutes. Coverage takes precedence.
 10. Document final modes and integrate after review.
 
 ## Decisions

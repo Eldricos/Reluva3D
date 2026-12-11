@@ -42,7 +42,8 @@
 # sign-offs, and that no game file is committed.
 
 name: CI
-run-name: CI (${{ github.event_name == 'pull_request' && 'comprehensive' || github.event_name == 'workflow_dispatch' && inputs.mode || 'standard' }})
+# Temporary branch-scoped clean benchmark marker; remove in phase 10.
+run-name: CI (${{ (github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) && 'clean' || github.event_name == 'pull_request' && 'comprehensive' || github.event_name == 'workflow_dispatch' && inputs.mode || 'standard' }})
 
 on:
   push:
@@ -84,7 +85,7 @@ jobs:
             libgl1-mesa-dev libegl1-mesa-dev libdbus-1-dev libudev-dev libwayland-dev \
             mesa-vulkan-drivers xvfb
       - name: Install ccache
-        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'clean'
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) && (github.event_name != 'workflow_dispatch' || inputs.mode != 'clean') }}
         id: ccache
         continue-on-error: true
         run: |
@@ -150,9 +151,8 @@ jobs:
 
   macos:
     name: macOS (Metal)
-    # Temporary branch-only probe; remove after runner verification.
-    # Otherwise opt in explicitly on manual dispatch or comprehensive PRs.
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization') || (github.event_name == 'workflow_dispatch' && inputs.macos) || (github.event_name == 'pull_request' && vars.RELUVA_CI_MACOS == 'true')
+    # Opt in explicitly until a hosted Metal run succeeds.
+    if: (github.event_name == 'workflow_dispatch' && inputs.macos) || (github.event_name == 'pull_request' && vars.RELUVA_CI_MACOS == 'true')
     timeout-minutes: 45
     runs-on: macos-14
     steps:
@@ -182,7 +182,7 @@ jobs:
           if-no-files-found: ignore
 
   windows:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard')
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard')
     name: Windows (build and tests)
     runs-on: windows-2022
     steps:
@@ -218,7 +218,7 @@ jobs:
         shell: pwsh
         run: '"SCCACHE_DIR=$env:RUNNER_TEMP/reluva-sccache" >> $env:GITHUB_ENV'
       - name: Install sccache
-        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'clean'
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) && (github.event_name != 'workflow_dispatch' || inputs.mode != 'clean') }}
         id: sccache
         continue-on-error: true
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
@@ -309,7 +309,7 @@ jobs:
           include-hidden-files: true
 
   windows-parity:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard')
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard')
     name: Windows generator test parity
     needs: [windows, windows-ninja]
     runs-on: ubuntu-24.04
@@ -346,7 +346,7 @@ jobs:
       - name: Discover engines and select isolation jobs
         id: list
         env:
-          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_BEFORE: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) && github.event.before || '' }}
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/select-engines.py
 
@@ -378,7 +378,7 @@ jobs:
           fi
           cat engines-ci.cfg
       - name: Install ccache
-        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'clean'
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) && (github.event_name != 'workflow_dispatch' || inputs.mode != 'clean') }}
         id: ccache
         continue-on-error: true
         run: |
@@ -442,7 +442,7 @@ jobs:
           sed -i -E 's/^template_check=disabled$/template_check=enabled/' engines-ci.cfg
           cat engines-ci.cfg
       - name: Install ccache
-        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'clean'
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) && (github.event_name != 'workflow_dispatch' || inputs.mode != 'clean') }}
         id: ccache
         continue-on-error: true
         run: |
@@ -506,14 +506,14 @@ jobs:
       - name: Markdown
         run: npx --yes markdownlint-cli2@0.23.3
       - name: Packages
-        if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard'))
+        if: always() && ((github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard'))
         run: |
           sudo apt-get update
           sudo apt-get install -y doxygen
       - name: Doxygen (changed headers)
         # Warnings on the pull request's headers, not a failure: the tree
         # is still being documented (docs/CODING_GUIDE.md, Documentation).
-        if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard'))
+        if: always() && ((github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard'))
         shell: bash
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
@@ -529,7 +529,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: API pages
-        if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard'))
+        if: always() && ((github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization' && contains(github.event.head_commit.message, '[ci clean benchmark]')) || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard'))
         uses: actions/upload-artifact@v7
         with:
           name: api-docs
