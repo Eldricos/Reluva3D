@@ -292,7 +292,7 @@ void engineTest(const std::filesystem::path &tmp) {
     test::Record rec;
     const MetaEngine *engine = findEngine("awe");
     if (!engine)
-        return test::fail("awe isn't registered");
+        return test::fail("AWE engine is missing from the registry");
     const std::filesystem::path install = tmp / "motoe";
     makeInstall(install);
 

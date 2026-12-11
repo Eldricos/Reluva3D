@@ -271,8 +271,20 @@ as for manual clean dispatch. Remove this marker before integration.
 Retain full Windows generator parity, all isolation configurations,
 template and Doxygen checks.
 
-A real minor engine source change and compiler or dependency version
-changes remain to be benchmarked. The existing cache probe verifies
+[Clean run 48836017018](https://github.com/Eldricos/Reluva3D/actions/runs/48836017018):
+all enabled checks passed in 31:40, including 15 isolation builds,
+template, Doxygen and Windows generator parity. Ninja configured in
+30.5 seconds, built in 21:49 and tested in 47.6 seconds (23:24 job).
+MSBuild built in 25:09 and its job took 27:26. Both registered 255
+tests, 128 passed and 127 skipped, none failed. Cold job target was
+not met. Linux built in 9:11 and passed tests and rendering.
+
+For a warm minor-change benchmark, temporarily clarify one AWE test
+failure diagnostic (no behavioral or registration changes). Expect
+only AWE isolation and the full platform tests. Restore this diagnostic
+before integration.
+
+Compiler or dependency version changes remain to be benchmarked. The existing cache probe verifies
 source, dependency-header and compiler-option invalidation, not actual
 compiler or dependency upgrades.
 
