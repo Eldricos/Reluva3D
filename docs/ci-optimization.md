@@ -156,7 +156,15 @@ No engine selection is performed until phase 6. Schedule and duplicate
 push/PR cancellation are deferred to later phases. Verify job selection
 on a real push, then comprehensive and clean mode during integration.
 
+[First standard run 48689552394](https://github.com/Eldricos/Reluva3D/actions/runs/48689552394):
+2:41 elapsed, including all 15 isolation jobs. Windows Ninja and Linux
+both registered 255 tests and had no failures, with 781 cache hits each.
+Windows built in 39.0 seconds and Linux in 26.1 seconds. MSBuild, parity,
+template and Doxygen were correctly skipped. The only failure was a
+Markdown heading-spacing error, corrected with this benchmark record.
+
 ### Remaining phases
+
 6. Select affected isolation jobs on pushes, all jobs on PRs and on
    ambiguous or shared-code changes. Test the selection logic and keep
    automatic discovery, including disabled engines.
