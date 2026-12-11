@@ -13,6 +13,8 @@
 # (engines.cfg), so no engine comes to rely on another's code, and any
 # engine can be left out for the rest to build. The engines are read from
 # engines.cfg, so a new engine is built alone once it has its line there.
+# Pushes select affected engines conservatively; PRs and manual runs
+# check all isolation configurations. The full builds always run all tests.
 #
 # The "new engine from the template" job makes an engine with
 # cmake/NewEngine.cmake and builds and tests it, so the template keeps up
@@ -40,11 +42,32 @@
 # sign-offs, and that no game file is committed.
 
 name: CI
+run-name: CI (${{ github.event_name == 'pull_request' && 'comprehensive' || github.event_name == 'workflow_dispatch' && inputs.mode || 'standard' }})
 
 on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: CI coverage and cache mode
+        type: choice
+        required: true
+        default: comprehensive
+        options:
+          - standard
+          - comprehensive
+          - clean
+      macos:
+        description: Include the experimental macOS Metal check
+        type: boolean
+        default: false
+
+# Keep PR merge checks separate from branch pushes. Manual benchmarks are
+# independent so a new push cannot interrupt a clean measurement.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   linux:
@@ -60,17 +83,63 @@ jobs:
             libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libdrm-dev libgbm-dev \
             libgl1-mesa-dev libegl1-mesa-dev libdbus-1-dev libudev-dev libwayland-dev \
             mesa-vulkan-drivers xvfb
+      - name: Install ccache
+        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'clean'
+        id: ccache
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y ccache
+          ccache --version
+          echo "CCACHE_DIR=$RUNNER_TEMP/reluva-ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=512M" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          echo "compiler=$(gcc -dumpfullversion -dumpversion)" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Restore compiler cache
+        if: steps.ccache.outcome == 'success'
+        id: linux-cache
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reluva-ccache
+          key: reluva-ccache-v1-linux-x64-release-${{ steps.ccache.outputs.image }}-${{ steps.ccache.outputs.compiler }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            reluva-ccache-v1-linux-x64-release-${{ steps.ccache.outputs.image }}-${{ steps.ccache.outputs.compiler }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-
+            reluva-ccache-v1-linux-x64-release-
+      - name: Verify compiler cache invalidation
+        if: steps.ccache.outcome == 'success'
+        run: |
+          ccache --zero-stats
+          python3 tools/ci/check-compiler-cache.py ccache g++
+          ccache --show-stats
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: |
+          launcher=()
+          if [ '${{ steps.ccache.outcome }}' = success ] && command -v ccache >/dev/null && ccache --zero-stats; then
+            launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+          fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON "${launcher[@]}"
       - name: Build
         run: cmake --build build
+      - name: Compiler cache statistics
+        if: always() && steps.ccache.outcome == 'success'
+        continue-on-error: true
+        run: |
+          ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --no-tests=error
       - name: Render check
         env:
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: x11
         run: xvfb-run -a -s "-screen 0 1280x1024x24" ./build/reluva-render-check tests/render --out render-out
+      - name: Save compiler cache
+        if: success() && steps.ccache.outcome == 'success' && steps.linux-cache.outcome == 'success' && github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reluva-ccache
+          key: ${{ steps.linux-cache.outputs.cache-primary-key }}
       - name: Frames drawn
         if: always()
         uses: actions/upload-artifact@v7
@@ -81,20 +150,24 @@ jobs:
 
   macos:
     name: macOS (Metal)
-    # Off for now: no macOS runner is given to this repository's jobs
-    # (they're cancelled before one starts). Remove this line to run it.
-    if: false
+    # Opt in explicitly until a hosted Metal run succeeds.
+    if: (github.event_name == 'workflow_dispatch' && inputs.macos) || (github.event_name == 'pull_request' && vars.RELUVA_CI_MACOS == 'true')
+    timeout-minutes: 45
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v7
       - name: Packages
-        run: brew install ninja
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          if ! command -v ninja >/dev/null; then brew install ninja; fi
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON
       - name: Build
         run: cmake --build build
       - name: Tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --no-tests=error
       - name: Render check
         env:
           SDL_AUDIODRIVER: dummy
@@ -108,47 +181,178 @@ jobs:
           if-no-files-found: ignore
 
   windows:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard')
     name: Windows (build and tests)
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v7
       - name: Configure
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DRELUVA_BUILD_TESTS=ON
       - name: Build
         run: cmake --build build --config Release --parallel
+      - name: Test inventory
+        run: |
+          ctest --test-dir build -C Release --show-only=json-v1 > inventory.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error --output-junit "${{ github.workspace }}/results.xml"
+      - name: Benchmark records
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-msbuild-benchmark
+          path: |
+            inventory.json
+            results.xml
+
+  windows-ninja:
+    name: Windows (Ninja benchmark)
+    runs-on: windows-2022
+    env:
+      SCCACHE_CACHE_SIZE: 1G
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compiler cache directory
+        shell: pwsh
+        run: '"SCCACHE_DIR=$env:RUNNER_TEMP/reluva-sccache" >> $env:GITHUB_ENV'
+      - name: Install sccache
+        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'clean'
+        id: sccache
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.21.0
+      - name: Compiler cache identity
+        id: cache-id
+        shell: pwsh
+        run: |
+          "image=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+      - name: Restore compiler cache
+        if: steps.sccache.outcome == 'success'
+        id: windows-cache
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reluva-sccache
+          key: reluva-sccache-v1-windows-x64-msvc-release-0.21.0-${{ steps.cache-id.outputs.image }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            reluva-sccache-v1-windows-x64-msvc-release-0.21.0-${{ steps.cache-id.outputs.image }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-
+            reluva-sccache-v1-windows-x64-msvc-release-0.21.0-
+      - name: Configure, build and test
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio 2022 x64 tools not found" }
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          Get-Command cl.exe, ninja.exe, cmake.exe
+          $launcher = @()
+          if ('${{ steps.sccache.outcome }}' -eq 'success' -and (Get-Command sccache -ErrorAction SilentlyContinue)) {
+            if ('${{ steps.sccache.outcome }}' -eq 'success') {
+              sccache --zero-stats
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              python tools/ci/check-compiler-cache.py sccache cl
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              sccache --show-stats
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+            sccache --zero-stats
+            if ($LASTEXITCODE -eq 0) {
+              $launcher = @('-DCMAKE_C_COMPILER_LAUNCHER=sccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=sccache')
+            }
+          }
+          $timer = [Diagnostics.Stopwatch]::StartNew()
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl @launcher
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "Configure: $($timer.Elapsed.TotalSeconds) seconds" | Tee-Object -FilePath timings.txt
+          $timer.Restart()
+          cmake --build build --parallel -- -d stats
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "Build: $($timer.Elapsed.TotalSeconds) seconds" | Tee-Object -FilePath timings.txt -Append
+          ctest --test-dir build --show-only=json-v1 > inventory.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $timer.Restart()
+          ctest --test-dir build --output-on-failure --no-tests=error --output-junit "${{ github.workspace }}/results.xml"
+          $result = $LASTEXITCODE
+          "Tests: $($timer.Elapsed.TotalSeconds) seconds" | Tee-Object -FilePath timings.txt -Append
+          Get-Content timings.txt >> $env:GITHUB_STEP_SUMMARY
+          exit $result
+      - name: Compiler cache statistics
+        if: always() && steps.sccache.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          sccache --show-stats | Tee-Object -FilePath cache-stats.txt
+          Get-Content cache-stats.txt >> $env:GITHUB_STEP_SUMMARY
+          sccache --stop-server
+      - name: Save compiler cache
+        if: success() && steps.sccache.outcome == 'success' && steps.windows-cache.outcome == 'success' && github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reluva-sccache
+          key: ${{ steps.windows-cache.outputs.cache-primary-key }}
+      - name: Benchmark records
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-ninja-benchmark
+          path: |
+            inventory.json
+            results.xml
+            timings.txt
+            cache-stats.txt
+            build/.ninja_log
+          include-hidden-files: true
+
+  windows-parity:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard')
+    name: Windows generator test parity
+    needs: [windows, windows-ninja]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-msbuild-benchmark
+          path: msbuild
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-ninja-benchmark
+          path: ninja
+      - name: Compare test inventories and results
+        run: python3 tools/ci/compare-windows-tests.py msbuild ninja
 
   engines:
     name: Engine list
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     outputs:
       list: ${{ steps.list.outputs.list }}
+      has_isolation: ${{ steps.list.outputs.has_isolation }}
+      template: ${{ steps.list.outputs.template }}
+      base: ${{ steps.list.outputs.base }}
     steps:
       - uses: actions/checkout@v7
-      - name: Engines in engines.cfg
+        with:
+          fetch-depth: 0
+      - name: Test isolation selector
+        run: python3 tools/ci/test-select-engines.py
+      - name: Discover engines and select isolation jobs
         id: list
-        # Every engine named in engines.cfg, enabled or not, and the
-        # testbed. An engine folder with no line there fails the job: the
-        # build would leave it out without a word.
-        run: |
-          names=$(sed -nE 's/^([A-Za-z0-9_]+)=.*/\1/p' engines.cfg)
-          missing=0
-          for dir in src/engines/*/; do
-            engine=$(basename "$dir")
-            if [ "$engine" != testbed ] && ! printf '%s\n' $names | grep -qx "$engine"; then
-              echo "::error file=engines.cfg::src/engines/$engine has no line in engines.cfg (add $engine=enabled)"
-              missing=1
-            fi
-          done
-          list=$(printf '%s\n' $names testbed | jq -R . | jq -cs .)
-          echo "Engines: $list"
-          echo "list=$list" >> "$GITHUB_OUTPUT"
-          exit $missing
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/select-engines.py
 
   engine-alone:
     name: Engine alone (${{ matrix.engine }})
     needs: engines
+    if: needs.engines.outputs.has_isolation == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -172,14 +376,49 @@ jobs:
             sed -i -E 's/^${{ matrix.engine }}=disabled$/${{ matrix.engine }}=enabled/' engines-ci.cfg
           fi
           cat engines-ci.cfg
+      - name: Install ccache
+        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'clean'
+        id: ccache
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y ccache
+          ccache --version
+          echo "CCACHE_DIR=$RUNNER_TEMP/reluva-ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=512M" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          echo "compiler=$(gcc -dumpfullversion -dumpversion)" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Restore compiler cache
+        if: steps.ccache.outcome == 'success'
+        id: linux-cache
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reluva-ccache
+          key: reluva-ccache-readonly-${{ matrix.engine }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            reluva-ccache-v1-linux-x64-release-${{ steps.ccache.outputs.image }}-${{ steps.ccache.outputs.compiler }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-
+            reluva-ccache-v1-linux-x64-release-
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_ENGINES_FILE=$PWD/engines-ci.cfg
+        run: |
+          launcher=()
+          if [ '${{ steps.ccache.outcome }}' = success ] && command -v ccache >/dev/null && ccache --zero-stats; then
+            launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+          fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON -DRELUVA_ENGINES_FILE="$PWD/engines-ci.cfg" "${launcher[@]}"
       - name: Build
         run: cmake --build build
+      - name: Compiler cache statistics
+        if: always() && steps.ccache.outcome == 'success'
+        continue-on-error: true
+        run: |
+          ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --no-tests=error
 
   template:
+    needs: engines
+    if: needs.engines.outputs.template == 'true'
     name: New engine from the template
     runs-on: ubuntu-24.04
     steps:
@@ -201,8 +440,36 @@ jobs:
           sed -E 's/^([A-Za-z0-9_]+)=.*/\1=disabled/' engines.cfg > engines-ci.cfg
           sed -i -E 's/^template_check=disabled$/template_check=enabled/' engines-ci.cfg
           cat engines-ci.cfg
+      - name: Install ccache
+        if: github.event_name != 'workflow_dispatch' || inputs.mode != 'clean'
+        id: ccache
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y ccache
+          ccache --version
+          echo "CCACHE_DIR=$RUNNER_TEMP/reluva-ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=512M" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          echo "compiler=$(gcc -dumpfullversion -dumpversion)" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Restore compiler cache
+        if: steps.ccache.outcome == 'success'
+        id: linux-cache
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reluva-ccache
+          key: reluva-ccache-readonly-template-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            reluva-ccache-v1-linux-x64-release-${{ steps.ccache.outputs.image }}-${{ steps.ccache.outputs.compiler }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-
+            reluva-ccache-v1-linux-x64-release-
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_ENGINES_FILE=$PWD/engines-ci.cfg
+        run: |
+          launcher=()
+          if [ '${{ steps.ccache.outcome }}' = success ] && command -v ccache >/dev/null && ccache --zero-stats; then
+            launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+          fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON -DRELUVA_ENGINES_FILE="$PWD/engines-ci.cfg" "${launcher[@]}"
       - name: Build
         # Warnings fail it: a new engine should start clean. bash with
         # pipefail, so a failed build fails here and not at the tests.
@@ -213,8 +480,13 @@ jobs:
             echo "::error::the template's code builds with warnings"
             exit 1
           fi
+      - name: Compiler cache statistics
+        if: always() && steps.ccache.outcome == 'success'
+        continue-on-error: true
+        run: |
+          ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --no-tests=error
       - name: Its reluva-tool command
         run: |
           ./build/reluva-tool help template_check
@@ -233,14 +505,14 @@ jobs:
       - name: Markdown
         run: npx --yes markdownlint-cli2@0.23.3
       - name: Packages
-        if: always()
+        if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard'))
         run: |
           sudo apt-get update
           sudo apt-get install -y doxygen
       - name: Doxygen (changed headers)
         # Warnings on the pull request's headers, not a failure: the tree
         # is still being documented (docs/CODING_GUIDE.md, Documentation).
-        if: always()
+        if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard'))
         shell: bash
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
@@ -256,7 +528,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: API pages
-        if: always()
+        if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard'))
         uses: actions/upload-artifact@v7
         with:
           name: api-docs
@@ -265,6 +537,7 @@ jobs:
 
   style:
     name: Code style
+    needs: engines
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -283,7 +556,7 @@ jobs:
       - name: clang-tidy (changed files)
         shell: bash
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (needs.engines.outputs.base || github.event.before) }}
         run: |
           # A new branch's first push has no "before": compare with main.
           if ! git rev-parse -q --verify "$BASE^{commit}" > /dev/null; then BASE=origin/main; fi
@@ -297,7 +570,7 @@ jobs:
         if: always()
         shell: bash
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (needs.engines.outputs.base || github.event.before) }}
         run: |
           if ! git rev-parse -q --verify "$BASE^{commit}" > /dev/null; then BASE=origin/main; fi
           python3 tools/split_members.py --changed "$BASE" | tee members.txt
@@ -307,7 +580,7 @@ jobs:
         if: always()
         shell: bash
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (needs.engines.outputs.base || github.event.before) }}
         run: |
           if ! git rev-parse -q --verify "$BASE^{commit}" > /dev/null; then BASE=origin/main; fi
           python3 tools/comments.py --changed "$BASE" --github | tee comments.txt
