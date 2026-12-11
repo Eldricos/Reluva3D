@@ -25,9 +25,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 13;
-// The oldest still read: 13, the first with a hunt's target found kept.
-constexpr uint32_t kOldest = 13;
+constexpr uint32_t kVersion = 14;
+// The oldest still read: 14, the first with the computers' pending squads.
+constexpr uint32_t kOldest = 14;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -232,7 +232,7 @@ struct Saver {
     static void io(Archive &a, Strategy::Bid &b) { io(a, b.squad), io(a, b.goal), io(a, b.utility), io(a, b.ships); }
     static void io(Archive &a, Strategy::Scheduler &s) {
         io(a, s.squads), io(a, s.goals), io(a, s.bids), io(a, s.committed), io(a, s.barred);
-        io(a, s.squadIds), io(a, s.nextSquad), io(a, s.paired);
+        io(a, s.squadIds), io(a, s.nextSquad), io(a, s.paired), io(a, s.pending);
     }
     static void io(Archive &a, MissionView::Computer &c) {
         io(a, c.slot), io(a, c.race), io(a, c.stances), io(a, c.stance), io(a, c.list), io(a, c.bank);

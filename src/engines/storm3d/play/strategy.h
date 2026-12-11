@@ -168,10 +168,12 @@ public:
         std::vector<Bid> bids;
         std::map<size_t, size_t> committed;         // unit, goal
         std::set<std::pair<size_t, size_t>> barred; // unit, goal: taken back, not offered it again till the next plan
+        std::vector<std::vector<size_t>>
+            pending; // ships of goals a walk found done: a squad each, new at the next plan
     };
     /**
      * A plan (0x413710, 0x414090, 0x413a30): ships gone out of their
-     * squads, new ones a squad each, those at a goal done merged into one;
+     * squads, new ones a squad each, the walks' pending squads made;
      * every commitment let go; squads paired with goals, a pairing made
      * only when its squad is new or its goal has none, and kept while
      * both last; and each paired squad's bid for its goal, its
@@ -190,6 +192,12 @@ public:
      * @return the goals whose committed ships are given their orders
      */
     static std::vector<size_t> walk(Scheduler &s, const std::vector<Ship> &ships);
+    /**
+     * A goal a walk ordered and found done then (0x4107e0 returning 2):
+     * its committed ships leave their squads and their commitments, one
+     * squad to be made new at the next plan (0x414ac0).
+     */
+    static void finished(Scheduler &s, size_t goal);
     /** Whether a goal has the ships and strength committed it wants (0x411ac0). */
     static bool met(const Scheduler &s, const std::vector<Ship> &ships, size_t goal);
 };

@@ -879,12 +879,21 @@ void testStrategy() {
     CHECK(Strategy::walk(alone, one).empty() && alone.committed.empty());
     const auto second = Strategy::walk(alone, one);
     CHECK(second.size() == 1 && alone.goals[second[0]].kind == Strategy::Kind::kExplore);
-    // The enemy ship gone, its goal done: the two at it go on as one squad.
+    // The enemy ship gone by the next plan: the two keep their squads.
     std::vector<Strategy::Cell> after = cells;
     after[2].enemyShips = 0;
     after[2].threat = 0;
+    Strategy::Scheduler stayed = both;
+    Strategy::plan(stayed, Strategy::goalsOf(after, 3, 3, p), two, p);
+    CHECK(stayed.squads.size() == 2 && stayed.committed.empty());
+    // A goal a walk found done: the two at it go on as one squad, theirs
+    // from the next plan, and no longer bid with their old squads.
+    Strategy::finished(both, ordered[0]);
+    CHECK(both.committed.empty() && both.pending.size() == 1 && both.pending[0].size() == 2);
+    Strategy::walk(both, two);
+    CHECK(both.committed.empty());
     Strategy::plan(both, Strategy::goalsOf(after, 3, 3, p), two, p);
-    CHECK(both.squads.size() == 1 && both.squads[0].size() == 2 && both.committed.empty());
+    CHECK(both.squads.size() == 1 && both.squads[0].size() == 2 && both.pending.empty());
     // Two held by a script when the goals appear, a third free: only the
     // third's squad bids for them, the two not after they're let go; a
     // goal new then has all three's bids.

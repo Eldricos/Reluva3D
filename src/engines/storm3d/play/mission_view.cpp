@@ -45,6 +45,17 @@ constexpr float kRingHeight = 5;
 // Pixels between the health bar's top and its unit's box's top.
 constexpr int kBarAbove = 6;
 
+// A place's cell on a computer player's map, `across` by `down` cells
+// from the map's least x and z: its place cut to whole units, its row
+// counted from the map's far edge (0x420920, 0x40f590), so a unit just
+// past a line between two cells is in the one below it.
+size_t cellAt(const BznMap &map, int across, int down, const gfx::Vec3 &at) {
+    const int x = std::clamp(int((std::trunc(at[0]) - map.area[0]) / Strategy::kCell), 0, across - 1);
+    const int row = int((map.area[5] - std::trunc(at[2])) / Strategy::kCell);
+    const int z = std::clamp(down - 1 - row, 0, down - 1);
+    return size_t(z * across + x);
+}
+
 Odf::Loader loaderOf(const SearchSet &files) {
     return [&files](std::string_view name, std::string &text) {
         std::vector<uint8_t> data;
@@ -994,11 +1005,8 @@ void MissionView::explore(Computer &c) {
     if (c.explored.size() != size_t(across * down))
         c.explored.assign(size_t(across * down), false);
     for (size_t i = 0; i < units.size() && i < _dead.size(); ++i)
-        if (units[i].slot == c.slot && !_dead[i]) {
-            const int x = std::clamp(int((units[i].at[0] - map.area[0]) / Strategy::kCell), 0, across - 1);
-            const int z = std::clamp(int((units[i].at[2] - map.area[4]) / Strategy::kCell), 0, down - 1);
-            c.explored[size_t(z * across + x)] = true;
-        }
+        if (units[i].slot == c.slot && !_dead[i])
+            c.explored[cellAt(map, across, down, units[i].at)] = true;
 }
 
 void MissionView::plan(Computer &c) {
@@ -1007,15 +1015,7 @@ void MissionView::plan(Computer &c) {
     const int across = std::max(1, int(std::ceil((map.area[1] - map.area[0]) / Strategy::kCell)));
     const int down = std::max(1, int(std::ceil((map.area[5] - map.area[4]) / Strategy::kCell)));
     explore(c);
-    // Its place in whole units, and its row counted from the map's far
-    // edge (0x420920): a ship at z 1200.07 is in the cell below 1200, as
-    // the Enterprise at its stop in Alpha and Omega I is.
-    auto cellOf = [&](const gfx::Vec3 &at) {
-        const int x = std::clamp(int((std::trunc(at[0]) - map.area[0]) / Strategy::kCell), 0, across - 1);
-        const int row = int((map.area[5] - std::trunc(at[2])) / Strategy::kCell);
-        const int z = std::clamp(down - 1 - row, 0, down - 1);
-        return size_t(z * across + x);
-    };
+    auto cellOf = [&](const gfx::Vec3 &at) { return cellAt(map, across, down, at); };
     std::vector<Strategy::Cell> cells(size_t(across * down));
     for (size_t k = 0; k < cells.size(); ++k)
         cells[k].explored = c.explored[k];
@@ -1170,6 +1170,21 @@ void MissionView::walk(Computer &c) {
         // A computer's moves are always in formation (0x47c5f0).
         if (!group.empty())
             sendTo(_ships, units, group, _moves, point, _terrain, warps, true);
+    }
+    // A goal ordered and done now gives its ships a squad of their own
+    // (0x4107e0, 0x414ac0). Only exploring and escorting can be: the other
+    // kinds' tests read the map as it was made for the plan (0x40eba0),
+    // where they weren't done; these read the cells seen, kept each
+    // update, and whether the ship escorted lasts (0x40f590, 0x40f2d0).
+    const int across = std::max(1, int(std::ceil((map.area[1] - map.area[0]) / Strategy::kCell)));
+    for (size_t g : ordered) {
+        const Strategy::Goal &goal = c.scheduler.goals[g];
+        const size_t cell = size_t(goal.z * across + goal.x);
+        const bool done =
+            (goal.kind == Strategy::Kind::kExplore && cell < c.explored.size() && c.explored[cell]) ||
+            (goal.kind == Strategy::Kind::kEscort && (goal.escorted >= _dead.size() || _dead[goal.escorted]));
+        if (done)
+            Strategy::finished(c.scheduler, g);
     }
 }
 

@@ -187,13 +187,12 @@ void Strategy::plan(Scheduler &s, const std::vector<Goal> &goals, const std::vec
     std::map<size_t, const Ship *> byUnit;
     for (const Ship &ship : ships)
         byUnit[ship.unit] = &ship;
-    // Those at a goal now done go on together, a squad of their own.
-    std::vector<size_t> merged;
+    // Those a walk took from a goal it found done go on together, a squad
+    // of their own.
     std::set<size_t> moved;
-    for (const auto &[unit, g] : s.committed) {
-        const bool done = std::none_of(goals.begin(), goals.end(), [&](const Goal &n) { return n.same(s.goals[g]); });
-        if (done && byUnit.count(unit))
-            moved.insert(unit);
+    for (std::vector<size_t> &group : s.pending) {
+        std::erase_if(group, [&](size_t u) { return !byUnit.count(u) || moved.count(u); });
+        moved.insert(group.begin(), group.end());
     }
     // Ships gone, or no longer the player's, leave their squads; empty
     // squads go.
@@ -220,8 +219,10 @@ void Strategy::plan(Scheduler &s, const std::vector<Goal> &goals, const std::vec
         s.squadIds.push_back(s.nextSquad);
         fresh.insert(s.nextSquad++);
     };
-    if (!moved.empty())
-        addSquad({moved.begin(), moved.end()});
+    for (std::vector<size_t> &group : s.pending)
+        if (!group.empty())
+            addSquad(std::move(group));
+    s.pending.clear();
     // A new ship, a squad of one.
     for (const Ship &ship : ships)
         if (!squadded.count(ship.unit) && !moved.count(ship.unit))
@@ -297,6 +298,10 @@ std::vector<size_t> Strategy::walk(Scheduler &s, const std::vector<Ship> &ships)
     for (const std::vector<size_t> &squad : s.squads)
         total += squad.size();
     std::set<size_t> ordered;
+    // Ships gone to a pending squad are no longer the bidding squad's.
+    std::set<size_t> pending;
+    for (const std::vector<size_t> &group : s.pending)
+        pending.insert(group.begin(), group.end());
     for (const Bid &bid : s.bids) {
         if (s.committed.size() >= total)
             break;
@@ -304,7 +309,7 @@ std::vector<size_t> Strategy::walk(Scheduler &s, const std::vector<Ship> &ships)
         // The whole squad goes, not stopping once the goal has enough.
         if (!met(s, ships, bid.goal))
             for (const auto &[utility, unit] : bid.ships)
-                if (!s.committed.count(unit) && !s.barred.count({unit, bid.goal}))
+                if (!s.committed.count(unit) && !s.barred.count({unit, bid.goal}) && !pending.count(unit))
                     s.committed[unit] = bid.goal;
         if (met(s, ships, bid.goal) || goal.kind == Kind::kDefend || goal.kind == Kind::kEscort)
             ordered.insert(bid.goal);
@@ -326,6 +331,19 @@ std::vector<size_t> Strategy::walk(Scheduler &s, const std::vector<Ship> &ships)
                 ++it;
             }
     return {ordered.begin(), ordered.end()};
+}
+
+void Strategy::finished(Scheduler &s, size_t goal) {
+    std::vector<size_t> group;
+    for (auto it = s.committed.begin(); it != s.committed.end();)
+        if (it->second == goal) {
+            group.push_back(it->first);
+            it = s.committed.erase(it);
+        } else {
+            ++it;
+        }
+    if (!group.empty())
+        s.pending.push_back(std::move(group));
 }
 
 } // namespace reluva::storm3d

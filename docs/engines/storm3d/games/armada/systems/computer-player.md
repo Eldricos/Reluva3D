@@ -299,11 +299,18 @@ all (0x4142e0).
 
 - **Squads:** each of its craft, armed or not, but freighters,
   construction ships, stations and those a script holds (special forces,
-  or its own orders), starts as a squad of one, kept from plan to plan;
-  those at a goal that's done (no enemy ships left in the cell, no
-  stations, our stations gone, the cell seen, the moons dry, the ship
-  escorted gone) go on as one squad (0x414090, 0x414ac0). A ship lost or
-  taken leaves its squad.
+  or its own orders), starts as a squad of one, kept from plan to plan.
+  Those of a goal a walk orders and finds done then go on as one new
+  squad (0x4107e0 returning 2, 0x414ac0), paired at the next plan. Only
+  an explore or escort goal can be found done there: the others' tests
+  read the map made at the plan (0x40eba0), by which they weren't, while
+  an explore goal's reads the cells seen, kept each update (0x40f590),
+  and an escort's whether its ship lasts (0x40f2d0). A goal done by the
+  next plan leaves its ships in their squads *(from the code)*. So in
+  The Alpha and the Omega, Part I, the program's Cube3, ASS and ASS3,
+  last sent exploring, are paired with explore goals only at 397 and
+  424 seconds, and never bid for the attack on the player
+  *(confirmed)*. A ship lost or taken leaves its squad.
 - **Pairings** *(confirmed)*: a squad bids only for the goals it was
   paired with, and a pairing is made only when its goal has none (a
   new goal, or one back under the caps or no longer done: every squad,
