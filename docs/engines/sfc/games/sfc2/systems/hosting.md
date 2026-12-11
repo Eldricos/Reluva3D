@@ -1729,6 +1729,50 @@ come first *(seen, not traced)*:
   where an object "???" appeared ten frames before the battle ended.
   Not won.
 
+The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
+the frigate Stipulation and 50 prestige. The save was given The Firm
+Hand Of Diplomacy (`ISC_8Diplomacy`) at 1,000 and 30,000 prestige with
+`sfc campaign`. The first mission's stored chance (Peace, 800) was
+raised too, by hand. The first move, to (420,375), offered nothing; a
+move west, to (340,330), offered Diplomacy *(seen, not traced)*. Two
+I-CCs were bought, Joinder leading and Prosecutor behind it.
+
+- **The Firm Hand Of Diplomacy**: a Hydran, Klingon and Gorn force
+  attacks the transport (FLPh-202, an I-FLPh); three of them are
+  commandos. Joinder was destroyed near frame 20,400. The player then
+  flew Prosecutor, which with the pilot destroyed the rest by 23,584:
+  "All enemies have been dealt with. We just have to get the diplomat
+  to complete the mission." Left alone, the transport makes for the
+  map's edge and leaves it near 24,600: "We lost the quad", Defeat.
+  Hailed (comms, then HAIL), "They're not answering our hails"; hailed
+  in the battle, the panel offered WE SURRENDER and YOU SURRENDER
+  instead. Followed by the pilot (`-escort '#1026'` or `-hail '#1026'`)
+  the transport stayed on the map, and nothing ended by frame 35,000 to
+  44,000; on the `-hail` run the pilot bombarded the planet: "We have
+  devastated a huge area of the planet's surface".
+
+  The transport's comms offer DROP SHIELDS (85,188) above HAIL.
+  Clicked: "Drop your shields so that we can transport the diplomats
+  over to our ship", and "Freighter Captain: Of course, Lieutenant."
+  The transporters (N) then showed one icon under BEAM IN (150,428).
+  It and ENERGIZE (62,380) were clicked every 60 frames for 2,200
+  frames, at ranges from 2.8 to 8, and nothing came across; nothing
+  ended by frame 35,547. The script's own "We're now within transporter
+  range of the transport. The transport needs to lower its shields"
+  never came either. It also didn't come when the pilot escorted the
+  transport from the start at ranges of 4 to 6 with Joinder alive.
+  That run lost Joinder near 20,800, and the battle ended at 21,510.
+
+  The script keeps its lines as a table of 16-byte strings at
+  0x10055230 and plays them by number (`shl eax,4`,
+  `add eax,0x10055230`), so the strings' addresses don't lead to the
+  code that plays them. The transporter line is number 40 and "Beaming
+  over the diplomatic team" 41 *(from the code)*. The script may follow
+  the fleet's first ship, which was destroyed each time
+  *(inferred)*. Bought in another order (an I-CA leading an I-BTSF+
+  and an I-DDL), the same move offered Starbase Construction instead
+  *(seen, not traced)*. Not won.
+
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
 time it finds no DirectPlay object, and goes on. As it starts it calls
