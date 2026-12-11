@@ -1908,6 +1908,42 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     19,650, about 2:00, as on the first run; the same end
     *(confirmed)*. The lines speak of a scan from within 10,000 km
     *(seen, not traced)*. Not won.
+- The ISC's own story from its start, each named in a copy of the same
+  save and played with the same three ships *(confirmed)*:
+  - **Promises to keep** (`ISC_2Promises`): two Lyran cruisers (Skin
+    of Sea, Storm Song) and the freighter Cargo XLIII, whose device
+    turns the ISC's micro-mines aside. The pilot sent at the freighter
+    first (`-attack` each): the mines then took the cruisers ("Mirak
+    ship destroyed by micro-mines"), a Victory at 1:40, 225 prestige.
+    The debriefing faults the scan not made ("you failed to determine
+    how they were negating our minefield").
+  - **Nor Iron Bars A Cage** (`ISC_3IronCage`): three Lyran cruisers
+    (WolfPack, Death Howl, Alpha) come for the Prison Ship, which
+    makes for the planet "System 25x.6y" at (800,-1200) by itself.
+    Fought with `-attack`, the cruisers fell, but the pilot, given
+    nothing more, left the system 59 short of the planet: Defeat at
+    2:36. Escorting the Prison Ship instead (`-escort`), the other
+    ships and the CA-14 Guardian took the cruisers and "The prisoners
+    are transporting down to the planet": Astounding Victory at 2:46,
+    300 prestige and 60 bonus.
+  - **The Grim Resolve** (`ISC_4Resolve`): three ISC freighters bound
+    for the yards; FSPh-124, the one the Federation's side of the
+    mission drives in, is the bomb. Sent at it with `-attack`, the
+    pilot came up beside it but didn't fire (the game counts it as
+    the player's side), and it went off in the yards with two of the
+    ships by: Devastating Defeat at 2:10, -75 prestige. With the deep
+    scanners on (I) as it closed, "The freighter is carrying...tons
+    of contained anti-matter. It's a bomb, a huge bomb", and the yards
+    came through (no allied losses), but the four Federation ships
+    that came then destroyed all three: Devastating Defeat at 2:51.
+    Circling a spacedock instead (`-orbit Spacedock`), the bomb
+    reached the yards again. Not won.
+  - **J'Accuse** (`ISC_5Accuse`): six Klingon and Federation ships
+    come for Organia, at (200,-400), guarded by two DefSats. Circling
+    Organia (`-orbit`), the attackers ignored the ship and took both
+    platforms: Devastating Defeat at 3:50. Gone out to meet them
+    (`-attack` each), the three ships were lost: Devastating Defeat
+    at 3:08. Not won.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
