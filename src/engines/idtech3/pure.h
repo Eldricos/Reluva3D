@@ -23,6 +23,11 @@ namespace reluva::idtech3 {
  * before the CRCs.
  */
 int32_t pakChecksum(const ZipArchive &pak, std::optional<int32_t> feed = std::nullopt);
+/**
+ * The .pk3 an archive of a search set is, seen through a mod profile's
+ * wrappers (Archive::underlying); null for any other archive.
+ */
+const ZipArchive *asPak(const Archive *archive);
 
 /**
  * The pure check a client answers a server's game state with (Elite

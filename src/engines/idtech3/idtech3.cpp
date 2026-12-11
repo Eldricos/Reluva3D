@@ -293,8 +293,11 @@ public:
         game.capabilities.emplace_back(kContentCodeCapability);
         return game;
     }
-    Error reviewContentCode(const ContentSession &session, ContentCodeReview &out) const override {
-        return reviewGameCode(session, out);
+    // And what servers sent into the profile's save folder.
+    Error reviewContentCode(const GameTarget &target, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        const GameInfo *game = findGame(target.gameId);
+        return reviewGameCode(session, target.savePath, game ? game->baseDir : games().front().baseDir, out);
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

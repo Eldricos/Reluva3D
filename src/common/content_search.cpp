@@ -42,6 +42,7 @@ public:
         return _inner->openReader(name, budget, out);
     }
     std::string describe() const override { return _inner->describe(); }
+    const Archive &underlying() const override { return _inner->underlying(); }
 
 private:
     bool hides(std::string_view name) const { return _hidden(normalizeArchiveName(name)); }

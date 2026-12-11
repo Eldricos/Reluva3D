@@ -91,7 +91,14 @@ Error Session::run() {
         auto zip = std::make_unique<ZipArchive>();
         if (Error err = zip->open(path))
             return err;
-        _files.add(std::move(zip), kDownloadPriority + ++added);
+        std::unique_ptr<Archive> pak = std::move(zip);
+        // Under a mod profile its game code waits for the player's word
+        // at the next start (reviewGameCode).
+        if (_content.active()) {
+            const std::string container = homeCodeContainer(_target.savePath, *pak);
+            pak = gateContentCode(std::move(pak), *_content.session(), container, isGameCode);
+        }
+        _files.add(std::move(pak), kDownloadPriority + ++added);
         _shaders.load(_files, nullptr);
         return Error::success();
     };

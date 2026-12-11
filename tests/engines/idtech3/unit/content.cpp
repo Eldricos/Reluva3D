@@ -6,6 +6,7 @@
 
 #include "engines/content_start.h"
 #include "engines/idtech3/filesystem.h"
+#include "engines/idtech3/pure.h"
 #include "engines/registry.h"
 
 #include "tests/support/content_acceptance.h"
@@ -151,7 +152,7 @@ void testObligations(const std::filesystem::path &tmp) {
     const auto home = tmp / "home";
     writeFile(home / "baseEF" / "downloaded.txt", "download");
     const auto sources = snapshotFiles({fixture.game, fixture.mods});
-    const auto trusted = std::vector<std::filesystem::path>{fixture.game / "baseEF", home};
+    const auto trusted = std::vector<std::filesystem::path>{fixture.game / "baseEF"};
 
     // Identical behaviour: a profile without mods gives what no profile gives.
     std::string empty;
@@ -167,6 +168,9 @@ void testObligations(const std::filesystem::path &tmp) {
         CHECK(succeeded(mountContentGame(set, fixture.game, home, "baseEF", content, warnings)));
     }
     expectNone(checkSameFiles(vanilla, set), "same as without RMS");
+    // Code a server sent, which a profile runs only once agreed to.
+    writePak(home / "baseEF" / "zz-download.pk3", "vm/ui.qvm", "downloaded code");
+    writePak(home / "campaign" / "zz-download.pk3", "vm/ui.qvm", "downloaded code");
 
     // Then the full profile, through every way the game reaches files:
     // the search set, the Mods screens' list, fs_game switches.
@@ -183,7 +187,7 @@ void testObligations(const std::filesystem::path &tmp) {
         expectNone(checkMarkerAbsent(set, "MARKER"), "disabled content absent");
         expectNone(checkCodeOrigins(set, isGameCode, trusted), "code only through review");
     }
-    CHECK(readFile(set, "vm/qagame.qvm") == "base code" && !set.has("vm/cgame.qvm"));
+    CHECK(readFile(set, "vm/qagame.qvm") == "base code" && !set.has("vm/cgame.qvm") && !set.has("vm/ui.qvm"));
     // Story is in the profile but not selected; othermod in no profile.
     for (const auto &mod : listContentMods(content))
         CHECK(mod.name == "campaign" || mod.name == "Story");
@@ -203,24 +207,41 @@ void testReviewedCode(const std::filesystem::path &tmp) {
               "[mod]\nschema=1\nid=campaign\nname=Campaign\ntype=native\nversion=2.0\n");
     writePak(fixture.mods / "campaign" / "pak2.pk3", "vm/cgame.qvm", "campaign code");
     writeFile(fixture.mods / "alpha" / "vm" / "qagame.qvm", "alpha code");
+    // Downloaded into the save folder: the base game's, a native mod's the
+    // profile may switch to, and one it can't.
+    const auto home = tmp / "home";
+    writePak(home / "baseEF" / "dl.pk3", "vm/ui.qvm", "downloaded code");
+    writePak(home / "Story" / "dl.pk3", "vm/ui.qvm", "story download");
+    writePak(home / "othermod" / "dl.pk3", "vm/ui.qvm", "othermod download");
     const auto session = startNative(fixture, {std::string(kContentCodeCapability)});
     if (!session)
         return;
     ContentCodeReview review;
-    CHECK(succeeded(reviewGameCode(*session, review)));
-    CHECK(review.items().size() == 1 && review.refused().size() == 1);
-    if (review.items().size() == 1)
-        CHECK(review.items()[0].mod == "Campaign" && review.items()[0].version == "2.0" &&
-              review.items()[0].name == "vm/cgame.qvm" && review.items()[0].container == fixture.campaign + "/3");
-    const auto home = tmp / "home";
-    const auto trusted = std::vector<std::filesystem::path>{fixture.game / "baseEF", home};
+    CHECK(succeeded(reviewGameCode(*session, home, "baseEF", review)));
+    CHECK(review.items().size() == 3 && review.refused().size() == 1);
+    if (review.items().size() == 3) {
+        const auto &mod = review.items()[0];
+        CHECK(mod.mod == "Campaign" && mod.version == "2.0" && mod.name == "vm/cgame.qvm" &&
+              mod.container == fixture.campaign + "/3");
+        const auto &downloaded = review.items()[1];
+        CHECK(downloaded.mod == "From the save folder, baseEF/dl.pk3" && downloaded.version.empty() &&
+              downloaded.localId.empty() && downloaded.name == "vm/ui.qvm" &&
+              downloaded.container == "home:baseef/dl.pk3" && downloaded.size == 15);
+        CHECK(review.items()[2].container == "home:story/dl.pk3");
+    }
+    const auto trusted = std::vector<std::filesystem::path>{fixture.game / "baseEF"};
     std::vector<std::string> warnings;
     SearchSet set;
     NativeContentBridge content;
     CHECK(succeeded(content.bind(session, nativeModNamer("baseEF"))));
     CHECK(succeeded(mountContentGame(set, fixture.game, home, "baseEF", content, warnings)));
-    CHECK(!set.has("vm/cgame.qvm") && readFile(set, "vm/qagame.qvm") == "base code");
+    CHECK(!set.has("vm/cgame.qvm") && !set.has("vm/ui.qvm") && readFile(set, "vm/qagame.qvm") == "base code");
+    // The pure check and downloads still see the mods' paks through the gate.
+    const auto *pak = asPak(set.find("maps/campaign.bsp"));
+    CHECK(pak && std::filesystem::path(pak->describe()).filename() == "pak0.pk3");
 
+    // Changed after the question: what was shown is what runs.
+    writePak(home / "baseEF" / "dl.pk3", "vm/ui.qvm", "changed download");
     const auto items = review.items();
     ContentSession approved;
     CHECK(succeeded(approveContentCode(review, *session, approved)));
@@ -228,6 +249,19 @@ void testReviewedCode(const std::filesystem::path &tmp) {
     CHECK(succeeded(content.bind(agreed, nativeModNamer("baseEF"))));
     CHECK(succeeded(mountContentGame(set, fixture.game, home, "baseEF", content, warnings)));
     CHECK(readFile(set, "vm/cgame.qvm") == "campaign code" && readFile(set, "vm/qagame.qvm") == "base code");
+    CHECK(readFile(set, "vm/ui.qvm") == "downloaded code");
+    // Downloaded while playing: gated until the next start.
+    {
+        auto zip = std::make_unique<ZipArchive>();
+        writePak(home / "baseEF" / "later.pk3", "vm/ui.qvm", "later download");
+        CHECK(!zip->open(home / "baseEF" / "later.pk3"));
+        const std::string container = homeCodeContainer(home, *zip);
+        CHECK(container == "home:baseef/later.pk3");
+        SearchSet later;
+        later.add(gateContentCode(std::move(zip), *agreed, container, isGameCode), 1);
+        CHECK(!later.has("vm/ui.qvm"));
+        std::filesystem::remove(home / "baseEF" / "later.pk3");
+    }
     const auto isApproved = [&](const std::string &name, const std::vector<uint8_t> &bytes) {
         return std::any_of(items.begin(), items.end(), [&](const ContentCodeItem &item) {
             const auto code = agreed->approvedCode(item.container, name);
@@ -235,7 +269,7 @@ void testReviewedCode(const std::filesystem::path &tmp) {
         });
     };
     expectNone(checkCodeOrigins(set, isGameCode, trusted, isApproved), "code only through review");
-    CHECK(checkCodeOrigins(set, isGameCode, trusted).size() == 1);
+    CHECK(checkCodeOrigins(set, isGameCode, trusted).size() == 2);
     expectNone(checkCoherentEnumeration(set), "coherent enumeration");
 
     // Holomatch offers its mods' code for review.
@@ -243,6 +277,7 @@ void testReviewedCode(const std::filesystem::path &tmp) {
     target.engineId = "idtech3";
     target.gameId = "stvef";
     target.path = fixture.game;
+    target.savePath = home;
     const MetaEngine *meta = findEngine("idtech3");
     CHECK(meta != nullptr);
     if (!meta)
@@ -251,7 +286,7 @@ void testReviewedCode(const std::filesystem::path &tmp) {
     CHECK(std::find(game.capabilities.begin(), game.capabilities.end(), kContentCodeCapability) !=
           game.capabilities.end());
     ContentCodeReview again;
-    CHECK(succeeded(meta->reviewContentCode(*session, again)) && again.items().size() == 1);
+    CHECK(succeeded(meta->reviewContentCode(target, *session, again)) && again.items().size() == 3);
 }
 
 // What Session decides from a profile: the mod it starts with, where a
@@ -322,11 +357,12 @@ void testContentStart(const std::filesystem::path &tmp) {
     target.engineId = "idtech3";
     target.gameId = "stvef";
     target.description = "Elite Force";
+    target.target = "Elite Force";
     target.path = fixture.game;
 
     ContentStart start;
     CHECK(start.step() == ContentStart::Step::kIdle && !start.take() && !start.target());
-    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kCode);
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
     CHECK(start.code() && start.code()->items().size() == 1 && !start.review());
     CHECK(start.target() && start.target()->content);
     // Out of turn, an answer changes nothing.
@@ -334,27 +370,36 @@ void testContentStart(const std::filesystem::path &tmp) {
     CHECK(start.runCode(true) == ContentStart::Step::kLaunch && !start.code());
     auto launched = start.take();
     CHECK(launched && launched->content && launched->content->hasApprovedCode());
+    // The profile's save folder, and what was downloaded into it asked about too.
+    const auto saves = tmp / "games" / "Elite Force" / "profiles" / fixture.profile;
+    CHECK(launched && launched->savePath == saves && launched->gameSavePath == tmp / "games" / "Elite Force");
+    writePak(saves / "baseEF" / "dl.pk3", "vm/ui.qvm", "downloaded code");
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
+    CHECK(start.code() && start.code()->items().size() == 2);
+    start.cancel();
+    std::filesystem::remove(saves / "baseEF" / "dl.pk3");
     CHECK(start.step() == ContentStart::Step::kIdle && !start.take());
 
-    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kCode);
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
     CHECK(start.runCode(false) == ContentStart::Step::kLaunch);
     launched = start.take();
     CHECK(launched && launched->content && !launched->content->hasApprovedCode());
 
-    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kCode);
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
     start.cancel();
     CHECK(start.step() == ContentStart::Step::kIdle && !start.take() && !start.target());
     CHECK(start.runCode(true) == ContentStart::Step::kIdle);
 
     // Changed after the question: nothing starts.
-    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kCode);
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
     writePak(fixture.mods / "campaign" / "pak2.pk3", "vm/cgame.qvm", "changed code!");
     CHECK(start.runCode(true) == ContentStart::Step::kFailed && !start.error().empty() && !start.take());
     CHECK(start.target() && start.target()->description == "Elite Force");
 
     // Warnings first, then the code.
     writeFile(fixture.mods / "alpha" / "reluva.mod.ini", "[mod]\nschema=1\nname=Alpha\n[conflicts]\nsoft=campaign\n");
-    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kWarnings && start.error().empty());
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kWarnings &&
+          start.error().empty());
     CHECK(start.review() && start.review()->hasWarnings() && !start.code());
     CHECK(start.runCode(true) == ContentStart::Step::kWarnings);
     CHECK(start.acceptWarnings() == ContentStart::Step::kCode && !start.review());
@@ -364,7 +409,7 @@ void testContentStart(const std::filesystem::path &tmp) {
     writeFile(fixture.mods / "alpha" / "reluva.mod.ini", "[mod]\nschema=1\nname=Alpha\n");
     std::filesystem::remove(fixture.mods / "campaign" / "pak2.pk3");
     writeFile(fixture.mods / "alpha" / "vm" / "qagame.qvm", "alpha code");
-    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kCode);
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
     CHECK(start.code() && start.code()->items().empty() && start.code()->refused().size() == 1);
     CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
     launched = start.take();
@@ -372,11 +417,11 @@ void testContentStart(const std::filesystem::path &tmp) {
 
     // No code: straight to launch. No profile: the game as it is.
     std::filesystem::remove(fixture.mods / "alpha" / "vm" / "qagame.qvm");
-    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kLaunch);
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kLaunch);
     launched = start.take();
     CHECK(launched && launched->content);
     CHECK(succeeded(fixture.manager.select("")));
-    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kLaunch);
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kLaunch);
     launched = start.take();
     CHECK(launched && !launched->content);
 }

@@ -7,10 +7,12 @@
 
 namespace reluva {
 
-ContentStart::Step ContentStart::begin(ContentManager &manager, const MetaEngine &meta, GameTarget target) {
+ContentStart::Step ContentStart::begin(ContentManager &manager, const MetaEngine &meta, GameTarget target,
+                                       const std::filesystem::path &savesRoot) {
     cancel();
     _manager = &manager;
     _meta = &meta;
+    _savesRoot = savesRoot;
     _target = std::move(target);
     std::optional<ContentSessionReview> review;
     if (Error err = manager.prepareLaunch(meta.contentGame(*_target), review))
@@ -35,10 +37,12 @@ ContentStart::Step ContentStart::startSession(bool acceptWarnings) {
     if (Error err = _manager->startLaunch(_meta->contentGame(*_target), *_review, acceptWarnings, session))
         return fail(err.message);
     _review.reset();
+    // The profile's own save folder, which holds what it downloaded.
+    _target->content = session;
+    setSavePaths(*_target, _savesRoot);
     ContentCodeReview code;
-    if (Error err = _meta->reviewContentCode(*session, code))
+    if (Error err = _meta->reviewContentCode(*_target, *session, code))
         return fail(err.message);
-    _target->content = std::move(session);
     if (code.items().empty() && code.refused().empty())
         return _step = Step::kLaunch;
     _code = std::move(code);

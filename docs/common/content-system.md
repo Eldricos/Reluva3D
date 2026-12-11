@@ -738,9 +738,29 @@ P3.6, code consent (`src/common/content_code.*`) and save folders:
   is. `ZipArchive` gained `openReader` for this: deflate can't be
   entered part way, so the file is unpacked whole when opened, within
   the budget.
+- Code from no mod (`reviewLocalCode`): what a game downloaded into
+  its save folder. It has no mod version to confirm against, so it is
+  read once when reviewed, and those bytes are what the player is shown
+  (`localId` and `version` empty, `mod` saying where it came from) and,
+  if they agree, what runs. `MetaEngine::reviewContentCode` takes the
+  target, its save paths set (`ContentStart` sets them before asking),
+  so an engine can find it.
 - Elite Force: Holomatch's `vm/*.qvm` in a mod are reviewed
   (`reviewGameCode`, opening layers as `mountContentGame` does) and
-  gated. Single player's DLLs come from the install, never a mod.
+  gated. So is the code in the profile's save folder: in the base
+  game's folder and each native mod's the profile may switch to, each
+  archive a container `home:<folder>/<file>` (`homeCodeContainer`). A
+  pak downloaded while playing is gated as it is added, and the
+  console says its code runs only once agreed to at the next start;
+  until then the game's own code runs, which a pure server may refuse.
+  Without a profile, downloads work as in the original. Single
+  player's DLLs come from the install, never a mod.
+- Wrappers that hide or gate names (`hideContentNames`,
+  `gateContentCode`) say what they wrap (`Archive::underlying`), so
+  Elite Force still sees a profile's paks as paks (`asPak`): in the pure
+  check, the list of paks to download, a server's referenced paks, and
+  single player's loose-file order. Before, a mod's paks dropped out of
+  all of them under a profile.
 - Save folders: with a profile, `GameTarget::savePath` is
   `games/<target>/profiles/<profile ID>` (`setSavePaths`), and
   `gameSavePath` the game's own folder, `games/<target>`. A profile's
@@ -748,9 +768,13 @@ P3.6, code consent (`src/common/content_code.*`) and save folders:
   starts a profile's settings from the game's until it has some, and
   keeps the CD key in the game's folder for every profile.
 - Checked: `common.unit.content_code` (review, approval, a change
-  between question and answer, refused and gated code),
-  `idtech3.unit.content` (*reviewed code*: pak-packed code approved
-  and run, a mod without a version refused; *save paths*), and the
+  between question and answer, refused and gated code, local code,
+  `underlying`), `idtech3.unit.content` (*reviewed code*: pak-packed
+  code approved and run, a mod without a version refused, downloaded
+  code reviewed, approved as shown and gated when downloaded while
+  playing, a profile's pak still seen as one; *adapter obligations*
+  with downloaded code and only the install trusted; *save paths*),
+  and the
   zip reader in `common.unit.archives`. *content start* drives
   `ContentStart` with Elite Force through both questions: code run or
   not, cancelled, changed after the question, only refused code, no
@@ -758,11 +782,12 @@ P3.6, code consent (`src/common/content_code.*`) and save folders:
   the CD key's folder is `sharedSavePath`, checked in *save paths*.
   The ImGui popups themselves have no test.
 
-Phase 3 was accepted as it stands on 2026-12-11. Carried forward:
-downloaded paks in a profile's save folder are trusted, game code
-included, as the original's downloads are; saves from before
-per-profile folders stay in the game's folder and are not moved into
-a profile; and the adapter still has to run with the real game.
+Phase 3 was accepted as it stands on 2026-12-11. The owner then
+decided that downloaded game code is asked about before it runs under
+a profile (above), and that saves from before per-profile folders stay
+in the game's folder, not moved into a profile, for now. Carried
+forward: those older saves, and running the adapter with the real
+game.
 
 ### Later phases
 

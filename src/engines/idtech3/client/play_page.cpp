@@ -387,7 +387,7 @@ bool PlayPage::startDownloads() {
     std::istringstream names(infoValue(info, "sv_referencedPakNames"));
     std::set<int32_t> ours;
     for (const Archive *a : _ctx.files.archives())
-        if (const auto *pak = dynamic_cast<const ZipArchive *>(a))
+        if (const auto *pak = asPak(a))
             ours.insert(pakChecksum(*pak));
     _downloads.clear();
     std::string sum;
@@ -460,6 +460,13 @@ bool PlayPage::finishDownload(const std::string &name, const std::vector<uint8_t
     }
     _shaders->clear(); // the shader scripts were read again
     addPrint("Downloaded " + name + "\n", true);
+    if (_ctx.modAllowed)
+        for (const ZipArchive::Entry &entry : check.entries())
+            if (isGameCode(normalizeArchiveName(entry.name))) {
+                addPrint(name + " has game code, which runs only once you agree to it when the game next starts\n",
+                         true);
+                break;
+            }
     if (!_downloads.empty())
         _client->download(_downloads.front().first);
     else

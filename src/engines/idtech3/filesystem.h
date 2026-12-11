@@ -129,8 +129,16 @@ std::string serverModRefusal(const std::function<bool(const std::string &mod)> &
 std::filesystem::path settingsFolder(const std::filesystem::path &own, std::string_view gameDir,
                                      const std::filesystem::path &home, const std::filesystem::path &shared);
 
-/** The game code the session's mods supply, as mountContentGame would find it. */
-Error reviewGameCode(const ContentSession &session, ContentCodeReview &out);
+/**
+ * The game code a session would run that the game didn't ship with, as
+ * mountContentGame finds it: its mods', and what is in its save folder
+ * `home` (downloaded from servers), in the base game's folder and each
+ * native mod's the session may switch to.
+ */
+Error reviewGameCode(const ContentSession &session, const std::filesystem::path &home, std::string_view baseDir,
+                     ContentCodeReview &out);
+/** The container (gateContentCode) of an archive opened from the save folder `home`. */
+std::string homeCodeContainer(const std::filesystem::path &home, const Archive &archive);
 
 /** A mod folder: its name, and its description to show. */
 struct ModFolder {

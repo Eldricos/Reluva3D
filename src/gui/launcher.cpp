@@ -725,7 +725,8 @@ void Launcher::requestStart(const std::string &name, std::optional<GameTarget> &
         _status = "Can't read " + target.description + "'s mods: " + err.message;
         return;
     }
-    _start.begin(_starter, *meta, std::move(target));
+    // The same save folders main gives the target once it's launched.
+    _start.begin(_starter, *meta, std::move(target), _contentRoots.data / "games");
     afterStart(launch);
 }
 
@@ -783,10 +784,13 @@ void Launcher::drawStartCode(std::optional<GameTarget> &launch) {
     ImGui::PushTextWrapPos(460 * ImGui::GetStyle().FontScaleDpi);
     const auto &items = _start.code()->items();
     if (!items.empty()) {
-        ImGui::TextWrapped("These mods bring their own game code, to change how the game plays:");
-        for (const ContentCodeItem &item : items)
-            ImGui::BulletText("%s %s: %s (%llu bytes, SHA-256 %.12s...)", item.mod.c_str(), item.version.c_str(),
-                              item.name.c_str(), static_cast<unsigned long long>(item.size), item.digest.c_str());
+        ImGui::TextWrapped("This game code didn't come with the game: the mods' own, or downloaded from a "
+                           "server. It changes how the game plays:");
+        for (const ContentCodeItem &item : items) {
+            const std::string from = item.version.empty() ? item.mod : item.mod + " " + item.version;
+            ImGui::BulletText("%s: %s (%llu bytes, SHA-256 %.12s...)", from.c_str(), item.name.c_str(),
+                              static_cast<unsigned long long>(item.size), item.digest.c_str());
+        }
     }
     if (!_start.code()->refused().empty()) {
         ImGui::TextWrapped("This code can't run, and is left out:");

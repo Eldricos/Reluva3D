@@ -109,6 +109,31 @@ Error mountGame(SearchSet &set, const std::filesystem::path &install, const std:
     return Error::success();
 }
 
+std::string homeCodeContainer(const std::filesystem::path &home, const Archive &archive) {
+    const auto relative = std::filesystem::path(archive.describe()).lexically_relative(home);
+    return "home:" + fs::toLower(relative.generic_string());
+}
+
+namespace {
+
+// A save folder's game folder (`gameDir` in `home`), its game code gated
+// by `session`: under a mod profile, what was downloaded runs only once
+// the player agreed to it.
+void mountHomeDir(SearchSet &set, const std::filesystem::path &home, std::string_view gameDir, int layer,
+                  std::vector<std::string> &warnings, const ContentSession &session) {
+    const auto dir = fs::findDirectory(home, gameDir);
+    std::vector<ContentLayerArchive> archives;
+    if (!dir || openGameFolder(*dir, false, warnings, {}, archives))
+        return;
+    for (auto &entry : archives) {
+        const std::string container = homeCodeContainer(home, *entry.archive);
+        set.add(gateContentCode(std::move(entry.archive), session, container, isGameCode),
+                layer * kPrioritiesPerGameDir + entry.rank);
+    }
+}
+
+} // namespace
+
 Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
                        std::string_view baseDir, const NativeContentBridge &content, std::vector<std::string> &warnings,
                        const std::vector<std::string> &skip) {
@@ -122,8 +147,8 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
     SearchSet next;
     if (Error err = mountGameDir(next, install, baseDir, 0, warnings, skip))
         return err;
-    if (!home.empty() && fs::findDirectory(home, baseDir))
-        mountGameDir(next, home, baseDir, 1, warnings);
+    if (!home.empty())
+        mountHomeDir(next, home, baseDir, 1, warnings, session);
     const auto open = [&](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out) {
         std::vector<ContentLayerArchive> opened;
         if (Error err = openGameFolder(layer.folder, true, warnings, {}, opened))
@@ -137,19 +162,47 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
     if (Error err = mountContentSession(session, next, 2 * kPrioritiesPerGameDir, kPrioritiesPerGameDir, open))
         return err;
     const std::string mod = content.current();
-    if (!mod.empty() && !home.empty() && fs::findDirectory(home, mod))
-        mountGameDir(next, home, mod, static_cast<int>(layers) + 2, warnings);
+    if (!mod.empty() && !home.empty())
+        mountHomeDir(next, home, mod, static_cast<int>(layers) + 2, warnings, session);
     set = std::move(next);
     return Error::success();
 }
 
-Error reviewGameCode(const ContentSession &session, ContentCodeReview &out) {
+Error reviewGameCode(const ContentSession &session, const std::filesystem::path &home, std::string_view baseDir,
+                     ContentCodeReview &out) {
     // Opened as mountContentGame opens them, so a container names the same archive.
     const auto open = [](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &archives) {
         std::vector<std::string> warnings;
         return openGameFolder(layer.folder, true, warnings, {}, archives);
     };
-    return reviewContentCode(session, open, isGameCode, out);
+    ContentCodeReview review;
+    if (Error err = reviewContentCode(session, open, isGameCode, review))
+        return err;
+    if (!home.empty()) {
+        // The save folder's game folders the session can mount: the base
+        // game's, and each native mod's it may switch to.
+        std::vector<std::string> folders{std::string(baseDir)};
+        NativeContentBridge bridge;
+        auto shared = std::make_shared<const ContentSession>(session);
+        if (!bridge.bind(shared, nativeModNamer(std::string(baseDir))))
+            for (const auto &mod : listContentMods(bridge))
+                if (!mod.name.empty())
+                    folders.push_back(mod.name);
+        for (const auto &folder : folders) {
+            const auto dir = fs::findDirectory(home, folder);
+            std::vector<std::string> warnings;
+            std::vector<ContentLayerArchive> archives;
+            if (!dir || openGameFolder(*dir, false, warnings, {}, archives))
+                continue;
+            for (const auto &entry : archives) {
+                const auto relative = std::filesystem::path(entry.archive->describe()).lexically_relative(home);
+                reviewLocalCode(*entry.archive, homeCodeContainer(home, *entry.archive),
+                                "From the save folder, " + relative.generic_string(), isGameCode, review);
+            }
+        }
+    }
+    out = std::move(review);
+    return Error::success();
 }
 
 bool isGameCode(std::string_view name) {

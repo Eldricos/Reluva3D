@@ -15,6 +15,7 @@
 #include "common/detection.h"
 #include "common/md5.h"
 #include "common/archive.h"
+#include "common/mod_directory_archive.h"
 #include "common/fs.h"
 #include "engines/idtech3/vm/vm_services.h"
 
@@ -1874,8 +1875,9 @@ std::vector<std::string> expansionFileList(const SearchSet &files, std::string_v
             out.emplace_back(name);
     };
     for (const Archive *archive : files.archives()) {
-        if (dynamic_cast<const DirectoryArchive *>(archive)) {
-            // Loose files: the folder's own, in Windows' order.
+        const Archive &shown = archive->underlying();
+        if (dynamic_cast<const DirectoryArchive *>(&shown) || dynamic_cast<const ModDirectoryArchive *>(&shown)) {
+            // Loose files (a mod profile's mods' too): the folder's own, in Windows' order.
             std::vector<std::string> names;
             for (const std::string &n : archive->list()) {
                 const std::string key = lower(n);

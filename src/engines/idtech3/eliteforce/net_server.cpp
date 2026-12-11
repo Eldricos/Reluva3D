@@ -164,7 +164,7 @@ void NetServer::levelStarted() {
         std::set<const Archive *> used;
         auto note = [&](const std::string &name) {
             if (const Archive *a = _files->find(name))
-                used.insert(a);
+                used.insert(&a->underlying());
         };
         const std::string map = _cvars.string("mapname");
         note("maps/" + map + ".bsp");
@@ -179,7 +179,7 @@ void NetServer::levelStarted() {
         std::string allNames;
         _referencedNames.clear();
         for (const Archive *a : _files->archives()) {
-            const auto *pak = dynamic_cast<const ZipArchive *>(a);
+            const auto *pak = asPak(a);
             if (!pak)
                 continue;
             const std::string name = pakName(*pak);
@@ -202,15 +202,15 @@ void NetServer::levelStarted() {
         // Pure (sv_pure 1): every pak the server has, which players may
         // read only from, and the checksums their answers must give. The
         // client game and menus must come from paks for that.
-        const auto *cgame = dynamic_cast<const ZipArchive *>(_files->find("vm/cgame.qvm"));
-        const auto *ui = dynamic_cast<const ZipArchive *>(_files->find("vm/ui.qvm"));
+        const auto *cgame = asPak(_files->find("vm/cgame.qvm"));
+        const auto *ui = asPak(_files->find("vm/ui.qvm"));
         if (_cvars.integer("sv_pure") != 0) {
             if (cgame && ui) {
                 _pure = true;
                 _pureCgame = pakChecksum(*cgame, _checksumFeed);
                 _pureUi = pakChecksum(*ui, _checksumFeed);
                 for (const Archive *a : _files->archives())
-                    if (const auto *pak = dynamic_cast<const ZipArchive *>(a))
+                    if (const auto *pak = asPak(a))
                         _purePaks.insert(pakChecksum(*pak, _checksumFeed));
             } else if (print) {
                 print("sv_pure is set, but the client game or menus aren't in a pak: not pure\n");
@@ -827,7 +827,7 @@ void NetServer::sendDownload(Client &c, uint64_t now) {
             ok = false;
             if (_files)
                 for (const Archive *a : _files->archives())
-                    if (const auto *pak = dynamic_cast<const ZipArchive *>(a))
+                    if (const auto *pak = asPak(a))
                         if (fs::toLower(pakName(*pak) + ".pk3") == fs::toLower(d.name)) {
                             const std::filesystem::path path(pak->describe());
                             std::error_code ec;

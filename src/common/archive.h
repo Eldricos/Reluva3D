@@ -65,6 +65,13 @@ public:
     }
     /** Where the files come from, for messages ("baseEF/pak0.pk3"). */
     virtual std::string describe() const = 0;
+    /**
+     * The archive this one shows: for a wrapper that hides or gates some
+     * names (content_search.h, content_code.h), the one it wraps, so a
+     * game can still tell its own kind of file (a .pk3's checksum); else
+     * this one.
+     */
+    virtual const Archive &underlying() const { return *this; }
 };
 
 /**

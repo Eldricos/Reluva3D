@@ -4,13 +4,21 @@
 #include "common/content_code.h"
 
 #include "common/content_authorization.h"
+#include "common/sha256.h"
 
 #include <map>
+#include <optional>
 
 namespace reluva {
 
 struct ContentCodeReview::Pending {
-    std::vector<ContentExecutableReview> reviews;
+    // A mod's code is confirmed against its review; other code was read
+    // once, and those bytes are what's approved.
+    struct Entry {
+        std::optional<ContentExecutableReview> review;
+        std::shared_ptr<const std::vector<uint8_t>> bytes;
+    };
+    std::vector<Entry> entries; // one per item
     ContentContainers containers;
 };
 
@@ -78,6 +86,7 @@ public:
         return _inner->openReader(name, budget, out);
     }
     std::string describe() const override { return _inner->describe(); }
+    const Archive &underlying() const override { return _inner->underlying(); }
 
 private:
     bool visible(const std::string &key) const { return !_isCode(key) || _approved.count(key) > 0; }
@@ -141,20 +150,50 @@ Error reviewContentCode(const ContentSession &session, const ContentLayerOpener 
         if (stack && !stack->read(item.name, bytes))
             size = bytes.size();
         next._items.push_back({mod.id, title, review.version(), item.name, item.container, review.digest(), size});
-        next._pending->reviews.push_back(std::move(review));
+        next._pending->entries.push_back({std::move(review), nullptr});
     }
     out = std::move(next);
     return Error::success();
 }
 
+void reviewLocalCode(const Archive &archive, const std::string &container, const std::string &origin,
+                     const std::function<bool(std::string_view)> &isCode, ContentCodeReview &review) {
+    for (const auto &listed : archive.list()) {
+        const std::string name = normalizeArchiveName(listed);
+        if (!isCode(name))
+            continue;
+        std::vector<uint8_t> bytes;
+        if (Error e = archive.read(name, bytes)) {
+            review._refused.push_back(origin + ", " + name + ": " + e.message);
+            continue;
+        }
+        if (bytes.empty() || bytes.size() > kCodeBudget.total) {
+            review._refused.push_back(origin + ", " + name + ": empty or too large to review");
+            continue;
+        }
+        Sha256 hash;
+        hash.update(bytes.data(), bytes.size());
+        if (!review._pending)
+            review._pending = std::make_shared<ContentCodeReview::Pending>();
+        review._items.push_back({{}, origin, {}, name, container, hash.hexDigest(), bytes.size()});
+        review._pending->entries.push_back(
+            {std::nullopt, std::make_shared<const std::vector<uint8_t>>(std::move(bytes))});
+    }
+}
+
 Error approveContentCode(ContentCodeReview &review, const ContentSession &session, ContentSession &out) {
     ContentSession next = session;
     for (size_t i = 0; i < review._items.size(); ++i) {
-        std::vector<uint8_t> bytes;
-        if (Error e = review._pending->reviews[i].confirm(session.plan(), review._pending->containers,
-                                                          ContentExecutableOperation::kGuestLoad, kCodeBudget, bytes))
-            return Error::fail(review._items[i].mod + ", " + review._items[i].name + ": " + e.message);
+        auto &entry = review._pending->entries[i];
         const auto &item = review._items[i];
+        if (entry.bytes) {
+            next._code[{item.container, item.name}] = entry.bytes;
+            continue;
+        }
+        std::vector<uint8_t> bytes;
+        if (Error e = entry.review->confirm(session.plan(), review._pending->containers,
+                                            ContentExecutableOperation::kGuestLoad, kCodeBudget, bytes))
+            return Error::fail(item.mod + ", " + item.name + ": " + e.message);
         next._code[{item.container, item.name}] = std::make_shared<const std::vector<uint8_t>>(std::move(bytes));
     }
     review = ContentCodeReview();

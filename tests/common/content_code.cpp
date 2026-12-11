@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_code.h"
+#include "common/sha256.h"
 
 #include "tests/support/content_fixture.h"
 
@@ -174,6 +175,65 @@ void testNoCode(const std::filesystem::path &tmp) {
     CHECK(reviewContentCode(*session, failing, isCode, review));
 }
 
+// Code from no mod (downloads): read once, and those bytes are what runs.
+void testLocalCode(const std::filesystem::path &tmp) {
+    CodeFixture fixture(tmp);
+    const auto session = fixture.startWithCode();
+    if (!session)
+        return;
+    writeFile(tmp / "saves" / "vm" / "ui.qvm", "local code");
+    writeFile(tmp / "saves" / "vm" / "empty.qvm", "");
+    writeFile(tmp / "saves" / "art.tga", "art");
+    DirectoryArchive local;
+    CHECK(!local.open(tmp / "saves"));
+    ContentCodeReview review;
+    CHECK(succeeded(reviewContentCode(*session, openLooseContentLayer, isCode, review)));
+    reviewLocalCode(local, "home:saves", "Downloaded", isCode, review);
+    CHECK(review.items().size() == 2 && review.refused().size() == 1);
+    if (review.items().size() == 2) {
+        const auto &item = review.items()[1];
+        CHECK(item.mod == "Downloaded" && item.localId.empty() && item.version.empty() && item.name == "vm/ui.qvm" &&
+              item.container == "home:saves" && item.size == 10 && item.digest.size() == 64);
+        Sha256 hash;
+        hash.update("local code", 10);
+        CHECK(item.digest == hash.hexDigest());
+    }
+    if (!review.refused().empty())
+        CHECK(review.refused()[0].starts_with("Downloaded, vm/empty.qvm: "));
+    writeFile(tmp / "saves" / "vm" / "ui.qvm", "something else");
+    ContentSession approved;
+    CHECK(succeeded(approveContentCode(review, *session, approved)));
+    auto archive = std::make_unique<DirectoryArchive>();
+    CHECK(!archive->open(tmp / "saves"));
+    const auto gated = gateContentCode(std::move(archive), approved, "home:saves", isCode);
+    std::vector<uint8_t> bytes;
+    CHECK(!gated->read("vm/ui.qvm", bytes) && text(bytes) == "local code" && !gated->has("vm/empty.qvm"));
+    CHECK(gated->has("art.tga"));
+    // Only in the container it was reviewed in.
+    auto other = std::make_unique<DirectoryArchive>();
+    CHECK(!other->open(tmp / "saves"));
+    CHECK(!gateContentCode(std::move(other), approved, "home:elsewhere", isCode)->has("vm/ui.qvm"));
+    // Local code alone makes a review to approve too.
+    ContentCodeReview alone;
+    reviewLocalCode(local, "home:saves", "Downloaded", isCode, alone);
+    CHECK(alone.items().size() == 1);
+    CHECK(succeeded(approveContentCode(alone, *session, approved)) && approved.approvedCode("home:saves", "vm/ui.qvm"));
+}
+
+// A wrapper still says what it wraps, for a game that checks its own kind of archive.
+void testUnderlying(const std::filesystem::path &tmp) {
+    CodeFixture fixture(tmp);
+    const auto session = fixture.startWithCode();
+    if (!session)
+        return;
+    auto inner = std::make_unique<DirectoryArchive>();
+    CHECK(!inner->open(fixture.mods / "coded"));
+    const Archive *raw = inner.get();
+    CHECK(&raw->underlying() == raw);
+    const auto both = hideContentNames(gateContentCode(std::move(inner), *session, "x", isCode), isCode);
+    CHECK(&both->underlying() == raw);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_code",
@@ -185,4 +245,6 @@ static const reluva::test::Suite kSuite("common.unit.content_code",
                                             {"refused", testRefused},
                                             {"without capability", testWithoutCapability},
                                             {"no code", testNoCode},
+                                            {"local code", testLocalCode},
+                                            {"underlying", testUnderlying},
                                         });

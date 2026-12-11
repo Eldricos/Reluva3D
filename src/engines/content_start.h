@@ -30,9 +30,11 @@ public:
 
     /**
      * Start `target` with the profile `manager` has selected for it, as
-     * `meta` applies mods. `manager` and `meta` must outlive the start.
+     * `meta` applies mods, its save paths under `savesRoot`
+     * (setSavePaths). `manager` and `meta` must outlive the start.
      */
-    Step begin(ContentManager &manager, const MetaEngine &meta, GameTarget target);
+    Step begin(ContentManager &manager, const MetaEngine &meta, GameTarget target,
+               const std::filesystem::path &savesRoot);
     /** The player agreed to start despite the warnings. */
     Step acceptWarnings();
     /** The player's answer about the mods' code: run it, or start without it. */
@@ -58,6 +60,7 @@ private:
     Step _step = Step::kIdle;
     ContentManager *_manager = nullptr;
     const MetaEngine *_meta = nullptr;
+    std::filesystem::path _savesRoot;
     std::optional<GameTarget> _target;
     std::optional<ContentSessionReview> _review;
     std::optional<ContentCodeReview> _code;

@@ -145,11 +145,16 @@ public:
         return baseContentGame(id(), target.gameId, "folder:" + target.path.generic_string(), contentSupport());
     }
     /**
-     * The game code `session`'s mods supply, for the player to agree to
-     * before it runs (reviewContentCode); none by default, for an engine
-     * that runs no mod code or never lets it through.
+     * The game code `target` would run that it didn't ship with, under
+     * `session` (its content, with its save paths set): its mods'
+     * (reviewContentCode) and what it downloaded into its save folder
+     * (reviewLocalCode), for the player to agree to before it runs. None
+     * by default, for an engine that runs no such code or never lets it
+     * through.
      */
-    virtual Error reviewContentCode(const ContentSession &session, ContentCodeReview &out) const {
+    virtual Error reviewContentCode(const GameTarget &target, const ContentSession &session,
+                                    ContentCodeReview &out) const {
+        (void)target;
         (void)session;
         out = ContentCodeReview();
         return Error::success();

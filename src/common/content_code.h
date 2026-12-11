@@ -16,13 +16,13 @@ namespace reluva {
 /** The capability an engine's ContentGame lists when it can run reviewed mod code. */
 inline constexpr std::string_view kContentCodeCapability = "guest-code-load";
 
-/** One file of game code a session's mod supplies, as the player is shown it. */
+/** One file of game code for a session, as the player is shown it. */
 struct ContentCodeItem {
-    std::string localId;
-    std::string mod; ///< the mod's name
-    std::string version;
-    std::string name; ///< the file, as the game asks for it
-    /** The logical container it was reviewed in (contentCodeContainer). */
+    std::string localId; ///< the mod's; empty for code from no mod (reviewLocalCode)
+    std::string mod;     ///< the mod's name, or where the code came from
+    std::string version; ///< the mod's; empty for code from no mod
+    std::string name;    ///< the file, as the game asks for it
+    /** The container it was reviewed in (contentCodeContainer, or reviewLocalCode's). */
     std::string container;
     std::string digest; ///< SHA-256 of its bytes
     uint64_t size = 0;
@@ -43,6 +43,8 @@ private:
     friend Error reviewContentCode(const ContentSession &, const ContentLayerOpener &,
                                    const std::function<bool(std::string_view)> &, ContentCodeReview &);
     friend Error approveContentCode(ContentCodeReview &, const ContentSession &, ContentSession &);
+    friend void reviewLocalCode(const Archive &, const std::string &, const std::string &,
+                                const std::function<bool(std::string_view)> &, ContentCodeReview &);
     // The reviews, one per item, and the containers they read: in
     // content_code.cpp, so this header doesn't bring in the platform's.
     struct Pending;
@@ -61,6 +63,16 @@ std::string contentCodeContainer(const ContentSearchLayer &layer, int rank);
  */
 Error reviewContentCode(const ContentSession &session, const ContentLayerOpener &open,
                         const std::function<bool(std::string_view)> &isCode, ContentCodeReview &out);
+
+/**
+ * Add to `review` the game code in `archive`, one that comes from no mod
+ * (paks a game downloaded into its save folder, say): every name `isCode`
+ * picks, read now, its bytes what the player is shown and, if they agree,
+ * what runs. `container` names the archive for gateContentCode; `origin`
+ * says where it came from, shown in place of a mod's name.
+ */
+void reviewLocalCode(const Archive &archive, const std::string &container, const std::string &origin,
+                     const std::function<bool(std::string_view)> &isCode, ContentCodeReview &review);
 
 /**
  * With the player's consent to review.items(), for this session only:

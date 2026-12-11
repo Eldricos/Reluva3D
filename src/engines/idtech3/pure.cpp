@@ -33,9 +33,13 @@ int32_t pakChecksum(const ZipArchive &pak, std::optional<int32_t> feed) {
     return int32_t(value);
 }
 
+const ZipArchive *asPak(const Archive *archive) {
+    return archive ? dynamic_cast<const ZipArchive *>(&archive->underlying()) : nullptr;
+}
+
 std::string pureCommand(const SearchSet &files, int32_t feed, const std::string &serverPaks) {
-    const auto *cgame = dynamic_cast<const ZipArchive *>(files.find("vm/cgame.qvm"));
-    const auto *ui = dynamic_cast<const ZipArchive *>(files.find("vm/ui.qvm"));
+    const auto *cgame = asPak(files.find("vm/cgame.qvm"));
+    const auto *ui = asPak(files.find("vm/ui.qvm"));
     if (!cgame || !ui)
         return {};
     std::set<int32_t> theirs;
@@ -48,7 +52,7 @@ std::string pureCommand(const SearchSet &files, int32_t feed, const std::string 
     int32_t count = 0;
     std::set<int32_t> listed;
     for (const Archive *a : files.archives()) {
-        const auto *pak = dynamic_cast<const ZipArchive *>(a);
+        const auto *pak = asPak(a);
         if (!pak || (!theirs.empty() && !theirs.count(pakChecksum(*pak))))
             continue;
         const int32_t pure = pakChecksum(*pak, feed);
