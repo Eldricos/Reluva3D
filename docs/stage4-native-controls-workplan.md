@@ -138,8 +138,8 @@ do not claim cross-file crash atomicity.
     with the game's defaults; overrides move them in play's copy of the
     maps, controller inputs arrive as the same actions, and
     KeyMapBindingAdapter syncs the maps (keypad keys kept; Mouse Look
-    buttons only; the screen still shows two keys an action). Not yet
-    run on retail.
+    buttons only; the screen still shows two keys an action). Retail
+    acceptance passed.
 
 ### Phase 4: consolidation and acceptance (F, G)
 
