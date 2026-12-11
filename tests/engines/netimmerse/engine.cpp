@@ -291,7 +291,8 @@ void engineTest(const std::filesystem::path &tmp) {
 
     // The game can't be played without its program: an error saying it's
     // missing, not the viewer.
-    GameTarget target{"legoalphateam", "netimmerse", "legoalphateam", "LEGO Alpha Team", install, tmp / "saves", {}};
+    GameTarget target{
+        "legoalphateam", "netimmerse", "legoalphateam", "LEGO Alpha Team", install, tmp / "saves", {}, {}};
     {
         PlayingSystem sys;
         const Error err = engine->create(sys, target)->run();

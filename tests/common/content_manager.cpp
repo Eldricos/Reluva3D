@@ -424,6 +424,102 @@ void testImportDrafts(const std::filesystem::path &tmp) {
     CHECK(draftFiles(fixture.data) == 0);
 }
 
+void testLaunchSession(const std::filesystem::path &tmp) {
+    Fixture fixture(tmp);
+    ContentManager manager;
+    CHECK(!fixture.open(manager));
+    const ContentSupport both{true, true};
+    const auto game = [&](ContentSupport support) { return baseContentGame("idtech3", "stvef", "install", support); };
+
+    // Nothing selected, or vanilla chosen: the game starts as it is.
+    std::optional<ContentSessionReview> review;
+    CHECK(ok(manager.prepareLaunch(game(both), review)) && !review);
+    std::string alpha;
+    std::string campaign;
+    CHECK(ok(manager.addModFolder(fixture.mods / "alpha", alpha)));
+    CHECK(ok(manager.addModFolder(fixture.mods / "campaign", campaign)));
+    std::string profile;
+    CHECK(ok(manager.createProfile("Main", profile)));
+    if (!manager.findProfile(profile))
+        return;
+    CHECK(ok(manager.setEnabled(profile, alpha, true)));
+    CHECK(ok(manager.setEnabled(profile, campaign, true)));
+    CHECK(ok(manager.select("")));
+    CHECK(ok(manager.prepareLaunch(game(both), review)) && !review);
+
+    // Native mods enabled but none chosen: only the overlay is mounted.
+    CHECK(ok(manager.select(profile)));
+    CHECK(manager.prepareLaunch(game({}), review) && !review);
+    const ContentSupport overlays{true, false};
+    CHECK(ok(manager.prepareLaunch(game(overlays), review)) && review);
+    if (!review)
+        return;
+    CHECK(review->candidates.reviews.size() == 1 && !review->hasWarnings() && review->warnings().empty());
+    CHECK(review->effective.scope.profileId == profile && !review->effective.scope.sessionToken.empty());
+    std::shared_ptr<const ContentSession> session;
+    CHECK(ok(manager.startLaunch(game(overlays), *review, false, session)) && session);
+    if (!session)
+        return;
+    CHECK(session->plan().mountedMods().size() == 1 && session->plan().mountedMods()[0].id == alpha);
+    CHECK(session->plan().nativeMod().empty() && !session->plan().allowsNative(campaign));
+    CHECK(session->folder(alpha) == fixture.mods / "alpha" && session->folder("other").empty());
+    ContentSession switched;
+    CHECK(session->selectNative(campaign, switched));
+
+    // Each launch is a new session, and the game must still be the one reviewed.
+    std::optional<ContentSessionReview> second;
+    CHECK(ok(manager.prepareLaunch(game(both), second)) && second);
+    if (!second)
+        return;
+    CHECK(second->effective.scope.sessionToken != review->effective.scope.sessionToken);
+    CHECK(second->candidates.reviews.size() == 2);
+    std::shared_ptr<const ContentSession> refused;
+    CHECK(manager.startLaunch(baseContentGame("idtech3", "stvef", "reinstalled", both), *second, false, refused));
+    CHECK(!refused);
+
+    // A chosen native mod, and switching back to the base game in session.
+    CHECK(ok(manager.setNative(profile, campaign)));
+    CHECK(manager.prepareLaunch(game(overlays), review));
+    CHECK(ok(manager.prepareLaunch(game(both), review)) && review);
+    if (!review)
+        return;
+    CHECK(ok(manager.startLaunch(game(both), *review, false, session)) && session);
+    CHECK(session->plan().nativeMod() == campaign && session->plan().mountedMods().size() == 2);
+    CHECK(ok(session->selectNative("", switched)));
+    CHECK(switched.plan().nativeMod().empty() && switched.plan().mountedMods().size() == 1);
+    CHECK(session->plan().nativeMod() == campaign);
+    CHECK(manager.profiles().size() == 1 && manager.findProfile(profile)->choices.nativeMod == campaign);
+
+    // Editing the profile after its review refuses the start.
+    CHECK(ok(manager.setNative(profile, "")));
+    CHECK(manager.startLaunch(game(both), *review, false, refused));
+
+    // Warnings need consent, for that start only.
+    std::filesystem::create_directories(fixture.mods / "gold");
+    std::ofstream(fixture.mods / "gold" / "reluva.mod.ini")
+        << "[mod]\nschema=1\nname=Gold\n[compatibility]\ngame_versions=gold\n";
+    std::string gold;
+    CHECK(ok(manager.addModFolder(fixture.mods / "gold", gold)));
+    CHECK(ok(manager.setEnabled(profile, gold, true)));
+    CHECK(ok(manager.prepareLaunch(game(both), review)) && review);
+    if (!review)
+        return;
+    CHECK(review->hasWarnings());
+    const auto warnings = review->warnings();
+    CHECK(warnings.size() == 1 && warnings[0].find("Gold") != std::string::npos);
+    ReviewFailure failure;
+    CHECK(manager.startLaunch(game(both), *review, false, refused, &failure));
+    CHECK(failure.code == ReviewFailureCode::kWarningsNotAccepted && !refused);
+    CHECK(ok(manager.startLaunch(game(both), *review, true, session)));
+    CHECK(session->plan().mountedMods().size() == 2);
+
+    // A mod's folder gone since the review refuses the start.
+    CHECK(ok(manager.prepareLaunch(game(both), review)) && review);
+    std::filesystem::rename(fixture.mods / "alpha", fixture.mods / "moved");
+    if (review)
+        CHECK(manager.startLaunch(game(both), *review, true, refused));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_manager",
@@ -433,4 +529,5 @@ static const reluva::test::Suite kSuite("common.unit.content_manager",
                                             {"launcher review and relocation", testReviewAndRelocate},
                                             {"launcher profile transfer", testProfileTransfer},
                                             {"launcher import drafts", testImportDrafts},
+                                            {"launcher launch session", testLaunchSession},
                                         });

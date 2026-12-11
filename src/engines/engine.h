@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_session.h"
 #include "common/detection.h"
 #include "common/system.h"
 #include "common/types.h"
@@ -31,16 +32,9 @@ struct GameTarget {
     // game and for its engine's (common/settings.h), merged as
     // Config::settingsFor does: the most specific one set wins.
     std::map<std::string, std::string> settings;
-};
-
-/**
- * What an engine applies from a game's mod profile when it starts it
- * (docs/common/content-system.md). Nothing until its content adapter has
- * passed the adapter acceptance checks; the launcher says so.
- */
-struct ContentSupport {
-    bool overlays = false;   ///< community overlays and compatibility patches
-    bool nativeMods = false; ///< the game's own mod mechanism, one at a time
+    // What the selected mod profile may add, frozen for this run; null
+    // plays the game as it is. Set by the frontend.
+    std::shared_ptr<const ContentSession> content;
 };
 
 /**
@@ -113,8 +107,20 @@ public:
         message = "not a file Reluva can use for this game";
         return false;
     }
-    /** The mod profile choices it applies at launch (none by default). */
+    /**
+     * The mod profile choices it applies at launch: none until its content
+     * adapter has passed the adapter acceptance checks
+     * (docs/common/content-system.md).
+     */
     virtual ContentSupport contentSupport() const { return {}; }
+    /**
+     * The game in `target` as the mod resolver sees it. By default a single
+     * release, told apart only by its folder; an engine that can verify its
+     * releases (Phase 4) describes them instead.
+     */
+    virtual ContentGame contentGame(const GameTarget &target) const {
+        return baseContentGame(id(), target.gameId, "folder:" + target.path.generic_string(), contentSupport());
+    }
     /** The game in `target`, ready to run; `system` must outlive it. */
     virtual std::unique_ptr<Engine> create(System &system, const GameTarget &target) const = 0;
 };

@@ -56,7 +56,7 @@ int listViewers() {
 // them).
 std::optional<GameTarget> targetFromArgument(const Config &config, const std::string &name) {
     if (name == "testbed")
-        return GameTarget{"testbed", "testbed", "testbed", "Testbed", {}, {}, config.settingsFor("testbed")};
+        return GameTarget{"testbed", "testbed", "testbed", "Testbed", {}, {}, config.settingsFor("testbed"), {}};
     if (config.hasSection(name) && name != Config::kGlobalSection && !Config::isEngineSection(name))
         return GameTarget{name,
                           config.get(name, "engine"),
@@ -64,7 +64,8 @@ std::optional<GameTarget> targetFromArgument(const Config &config, const std::st
                           config.get(name, "description", name),
                           config.get(name, "path"),
                           {},
-                          config.settingsFor(name)};
+                          config.settingsFor(name),
+                          {}};
     std::error_code ec;
     if (std::filesystem::is_directory(name, ec))
         for (const DetectedGame &g : detectGames(name)) {
@@ -72,7 +73,7 @@ std::optional<GameTarget> targetFromArgument(const Config &config, const std::st
             // after the engine and the game.
             const std::string section = "viewer-" + g.engineId + "-" + g.gameId;
             return GameTarget{
-                section, g.engineId, g.gameId, g.description, name, {}, config.settingsFor(Config::kGlobalSection)};
+                section, g.engineId, g.gameId, g.description, name, {}, config.settingsFor(Config::kGlobalSection), {}};
         }
     return std::nullopt;
 }

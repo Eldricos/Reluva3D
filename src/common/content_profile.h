@@ -313,6 +313,7 @@ struct OfficialRelease {
 struct OfficialReleaseGraph {
     std::vector<OfficialRelease> releases;
     std::vector<OfficialContent> transitions;
+    bool operator==(const OfficialReleaseGraph &) const = default;
 };
 
 /** Validate a directed acyclic graph supplied by a trusted adapter. */

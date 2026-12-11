@@ -113,7 +113,7 @@ void engineTest(const std::filesystem::path &tmp) {
 
     // The game: the race screen, which can't draw without 3D and says so;
     // Esc goes back to the launcher.
-    GameTarget target{"mm2", "age", "mm2", "Midtown Madness 2", install, tmp / "save", {}};
+    GameTarget target{"mm2", "age", "mm2", "Midtown Madness 2", install, tmp / "save", {}, {}};
     {
         PlayingSystem sys;
         sys.inputs.push_back({1000, keyDown(key::kEscape)});

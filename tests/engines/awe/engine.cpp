@@ -312,7 +312,7 @@ void engineTest(const std::filesystem::path &tmp) {
                                                       {6040, mouse(EventType::kMouseUp, 510, 410)},
                                                       {9000, key(key::kF1 + 1)},
                                                       {10000, Event{EventType::kReturnToLauncher}}};
-    GameTarget target{"motoe", "awe", "motoe", "Murder on the Orient Express", install, {}, {}};
+    GameTarget target{"motoe", "awe", "motoe", "Murder on the Orient Express", install, {}, {}, {}};
     auto play = [&](const std::string &what, auto &&create, std::vector<PlayingSystem::Input> events) {
         target.savePath = tmp / what;
         PlayingSystem sys;
@@ -345,7 +345,7 @@ void engineTest(const std::filesystem::path &tmp) {
     makeAttwnInstall(attwn);
     const auto foundAttwn = engine->detect(attwn);
     rec.add("attwn.detect", foundAttwn.empty() ? "(none)" : foundAttwn[0].gameId + " " + foundAttwn[0].description);
-    target = {"attwn", "awe", "attwn", "And Then There Were None", attwn, {}, {}};
+    target = {"attwn", "awe", "attwn", "And Then There Were None", attwn, {}, {}, {}};
     play("attwn.run", [&](System &sys, const GameTarget &t) { return engine->create(sys, t); }, inputs);
     if (const MetaViewer *viewer = findViewer("awe")) {
         std::vector<PlayingSystem::Input> withN = {{500, key('n')}};

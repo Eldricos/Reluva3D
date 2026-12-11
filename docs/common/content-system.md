@@ -1,7 +1,8 @@
 # Reluva: integrated mod and content system
 
-Status: Phase 1 (rounds R1 to R8) accepted; Phase 2, the launcher's
-Mods window, in progress. No engine loads mods yet. Code: `src/common/content_*`,
+Status: Phase 1 (rounds R1 to R8) and Phase 2 (the launcher's Mods
+window) accepted; Phase 3, the generic launch path and the first
+engine adapter, in progress. No engine loads mods yet. Code: `src/common/content_*`,
 `src/common/mod_*`, `src/common/sha256.*` and the managed save paths
 in `src/common/config.*`.
 
@@ -534,9 +535,60 @@ edits through `ContentManager`:
   start plays the game as it is. Official content and enhancements
   are shown apart and empty until Phases 4 and 6.
 
-Still to do in Phase 2: a one-session vanilla start, installing a mod
-from an archive into the game's mod folder, and the official release
-compatibility review (which needs Phase 4's release graph).
+Phase 2 was accepted as it stands on 2026-12-11. Carried forward: a
+one-session vanilla start, installing a mod from an archive into the
+game's mod folder, and the official release compatibility review
+(which needs Phase 4's release graph).
+
+### Phase 3 status
+
+Phase 3 builds one launch path that every engine shares, so an engine
+adds what is particular to it and nothing else. It is split into
+rounds:
+
+| Round | What | State |
+|---|---|---|
+| P3.1 | Launch session: the selected profile becomes a checked, frozen `ContentSession` passed to the engine | done |
+| P3.2 | Generic mounting: a session's layers placed in a `SearchSet`, each engine saying how to open one folder | to do |
+| P3.3 | Native mod bridge: an engine's own mod switch limited to the plan's choices, switched through the session | to do |
+| P3.4 | First adapter: Elite Force on id Tech 3, built only from P3.1 to P3.3 | to do |
+| P3.5 | The adapter obligations as test helpers any engine's tests can run | to do |
+
+P3.1, `src/common/content_session.*`:
+
+- An engine describes its installed game as a `ContentGame`: engine
+  and game IDs, release graph, installation evidence, capabilities and
+  `ContentSupport` (overlays, native mods). `MetaEngine::contentGame`
+  gives it; the default, `baseContentGame`, is a single release `base`
+  with no official layers, told apart by the game folder's path, until
+  Phase 4 lets engines verify releases. Every engine uses the same
+  structure, so the review, consent and resolution below are shared.
+- `prepareContentSession` reviews the selected profile for one launch
+  in a new session (a fresh token from `newContentIdentity`), through
+  `prepareInstalledNativeCandidates`: the selected group and each native
+  alternative that could run. It refuses a blocked group, and content
+  the engine can't apply; native alternatives are left out when the
+  engine has no native mod switch. `warnings()` puts the warnings in
+  plain words.
+- `startContentSession` takes the game as the engine describes it at
+  that moment and refuses it unless it is the one reviewed, then
+  resolves through `resolveInstalledNativeContent` against fresh
+  observations. Consent to warnings is given for that start only. The
+  `ContentSession` holds the frozen plan, the review scope and the
+  folders of the enabled mods as observed. `selectNative` switches the
+  native mod among the plan's own alternatives and never changes the
+  saved profile.
+- `ContentManager::prepareLaunch` gives no review when nothing (or
+  vanilla) is selected, and refuses an unusable selection.
+  `startLaunch` refuses if the selection or its revision changed after
+  the review.
+- `GameTarget::content` carries the session to the engine; null plays
+  the game as it is. The launcher builds one only for an engine whose
+  `contentSupport()` says it applies something, so with no engine
+  supporting mods yet every start is unchanged. A start with warnings
+  first asks **Start with these mods?**, listing them.
+- `reluva <target>` (starting a game directly) does not build a
+  session yet; it plays the game as it is.
 
 ### Later phases
 
@@ -575,7 +627,7 @@ until its runtime adapter is tested.
 - **How it was checked:** the suites `common.unit.content_stack`,
   `content_profile`, `content_identity`, `content_transfer`,
   `content_mount`, `mod_catalog` and `mod_directory_archive` (122
-  cases) and `content_manager` (5 cases) pass locally with GCC 13 on
+  cases) and `content_manager` (6 cases) pass locally with GCC 13 on
   Linux. The Mods window was drawn headlessly (SDL's offscreen driver)
   with conflicting mods, a version mismatch, a suggested order and a
   missing folder, and the import dialog with one mod not installed,
@@ -593,4 +645,7 @@ until its runtime adapter is tested.
 
 No engine yet. `src/base/main.cpp` uses `contentStorageRootsFromPreference`
 for its storage folders and passes them to the launcher, whose Mods
-window (`src/gui/launcher.cpp`) edits profiles through `ContentManager`.
+window (`src/gui/launcher.cpp`) edits profiles through `ContentManager`
+and whose Start builds a `ContentSession` for engines that support mods.
+`MetaEngine` (`src/engines/engine.h`) declares `contentSupport` and
+`contentGame`.

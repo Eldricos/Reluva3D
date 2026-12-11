@@ -305,9 +305,14 @@ void engineTest(const stdfs::path &tmp) {
         explicit InFolder(const stdfs::path &dir) { stdfs::current_path(dir); }
         ~InFolder() { stdfs::current_path(was); }
     } inTmp(tmp);
-    GameTarget target{
-        "nfs3",        "nfs", found.empty() ? "nfs3" : found[0].gameId, "Need for Speed III", "Need For Speed III",
-        tmp / "saves", {}};
+    GameTarget target{"nfs3",
+                      "nfs",
+                      found.empty() ? "nfs3" : found[0].gameId,
+                      "Need for Speed III",
+                      "Need For Speed III",
+                      tmp / "saves",
+                      {},
+                      {}};
     PlayingSystem sys;
     uint64_t at = 200;
     for (int page = 0; page < 12; ++page) {
@@ -418,7 +423,7 @@ void nfs2seTest(const stdfs::path &tmp) {
         explicit InFolder(const stdfs::path &dir) { stdfs::current_path(dir); }
         ~InFolder() { stdfs::current_path(was); }
     } inTmp(tmp);
-    GameTarget target{"nfs2se", "nfs", "nfs2se", "Need for Speed II SE", "Need For Speed II SE", tmp / "saves", {}};
+    GameTarget target{"nfs2se", "nfs", "nfs2se", "Need for Speed II SE", "Need For Speed II SE", tmp / "saves", {}, {}};
 
     // The viewer: each page in turn, then back to the launcher.
     PlayingSystem sys;

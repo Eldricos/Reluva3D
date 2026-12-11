@@ -344,7 +344,7 @@ void engineTest(const std::filesystem::path &tmp) {
     // person and Colonel Mustard and Mrs. White computer players, Start; the deal; the
     // game, saved in the first slot as "Test" from the Esc menu, and left;
     // the saved game loaded from the main menu; back to the launcher.
-    GameTarget target{"clue", "clue", "clue", "Clue: Murder at Boddy Mansion", install, tmp / "save", {}};
+    GameTarget target{"clue", "clue", "clue", "Clue: Murder at Boddy Mansion", install, tmp / "save", {}, {}};
     PlayingSystem sys;
     uint64_t t = 2000;
     const auto click = [&](int dialog, int id, int dx = 0, int dy = 0) {

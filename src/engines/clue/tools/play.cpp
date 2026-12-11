@@ -280,7 +280,7 @@ int cmdGameRun(int argc, char **argv) {
     const std::filesystem::path saves = std::filesystem::temp_directory_path() / "reluva-clue-game-run";
     std::error_code ec;
     std::filesystem::remove_all(saves, ec);
-    GameTarget target{"clue", "clue", found[0].gameId, found[0].description, gameDir, saves, {}};
+    GameTarget target{"clue", "clue", found[0].gameId, found[0].description, gameDir, saves, {}, {}};
     std::unique_ptr<Engine> game = engine->create(sys, target);
     const Error err = game->run();
     printRun(sys, err);
@@ -341,7 +341,7 @@ int cmdViewerRun(int argc, char **argv) {
     // Esc should have ended it: this only stops a run that didn't.
     sys.inputs.push_back({t + 5000, Event{EventType::kReturnToLauncher}});
 
-    GameTarget target{"clue", "clue", found[0].gameId, found[0].description, args.gameDir, {}, {}};
+    GameTarget target{"clue", "clue", found[0].gameId, found[0].description, args.gameDir, {}, {}, {}};
     std::unique_ptr<Engine> run = viewer->create(sys, target);
     const Error err = run->run();
     printRun(sys, err);

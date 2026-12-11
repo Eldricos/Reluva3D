@@ -104,7 +104,8 @@ int main(int argc, char **argv) {
                                 config.get(name, "description", name),
                                 config.get(name, "path"),
                                 {},
-                                config.settingsFor(name)};
+                                config.settingsFor(name),
+                                {}};
         else {
             std::fprintf(stderr, "Unknown target '%s'\n", name.c_str());
             return 1;

@@ -120,7 +120,7 @@ int playKeys(const std::filesystem::path &gameDir, bool viewer, const std::vecto
     sys.inputs.push_back({t + 5000, Event{EventType::kReturnToLauncher}});
     const std::filesystem::path save = std::filesystem::temp_directory_path() / "reluva-age-run";
     std::filesystem::remove_all(save);
-    GameTarget target{"mm2", "age", found[0].gameId, found[0].description, gameDir, save, {}};
+    GameTarget target{"mm2", "age", found[0].gameId, found[0].description, gameDir, save, {}, {}};
     std::unique_ptr<Engine> run;
     if (viewer) {
         const MetaViewer *v = findViewer("age");

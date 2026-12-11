@@ -294,7 +294,8 @@ void engineTest(const std::filesystem::path &tmp) {
                       found[0].description,
                       game,
                       tmp / "saves",
-                      {{"fixed_save_date", "01/01 00:00"}}};
+                      {{"fixed_save_date", "01/01 00:00"}},
+                      {}};
     ScriptedSystem sys;
     std::map<uint64_t, std::string> marks; // what each moment shows
     std::vector<std::pair<uint64_t, std::string>> seen;

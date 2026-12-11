@@ -197,6 +197,15 @@ private:
     std::string _modsActionDone;
     void modsLater(std::function<Error()> action, std::string done);
 
+    // Starting a game with its selected mod profile. A start whose mods
+    // have warnings waits in _startReview for the player's answer.
+    ContentManager _starter; // apart from _mods, so an open Mods window is left alone
+    std::optional<GameTarget> _startTarget;
+    std::optional<ContentSessionReview> _startReview;
+    void requestStart(const std::string &name, std::optional<GameTarget> &launch);
+    void finishStart(bool acceptWarnings, std::optional<GameTarget> &launch);
+    void drawStartWarnings(std::optional<GameTarget> &launch);
+
     // Settings at three levels (common/settings.h): for every game, for an
     // engine's games, and with each game. The Settings window edits the
     // first two; the selected game's own are shown with its options.

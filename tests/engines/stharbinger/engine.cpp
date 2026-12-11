@@ -245,7 +245,8 @@ void engineTest(const std::filesystem::path &tmp) {
                       "Harbinger",
                       library,
                       tmp / "saves",
-                      {{"start_scene", "S0"}, {"music_volume", "100"}}};
+                      {{"start_scene", "S0"}, {"music_volume", "100"}},
+                      {}};
     auto play = [&](const std::string &what, const MetaEngine *game, const MetaViewer *viewer,
                     const std::map<std::string, std::string> &settings, std::vector<PlayingSystem::Input> inputs) {
         GameTarget t = target;

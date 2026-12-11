@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/content_profile.h"
+
+#include <filesystem>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace reluva {
+
+/** What an engine's content adapter applies from a profile at launch. */
+struct ContentSupport {
+    bool overlays = false;   ///< community overlays and compatibility patches
+    bool nativeMods = false; ///< the game's own mod mechanism, one at a time
+    bool operator==(const ContentSupport &) const = default;
+};
+
+/**
+ * How an engine describes one installed game to the shared resolver. Every
+ * engine fills the same structure; only the evidence differs.
+ */
+struct ContentGame {
+    std::string engine;
+    std::string game;
+    OfficialReleaseGraph graph;
+    /** Observed by the adapter; the resolver compares it, never verifies it. */
+    OfficialInstallationEvidence evidence;
+    /** The release, from graph, that the launch plays. */
+    std::string release;
+    std::vector<std::string> capabilities;
+    ContentSupport support;
+    bool operator==(const ContentGame &) const = default;
+};
+
+/**
+ * A game with one release and no official layers: what every engine has
+ * until it supplies verified release data (Phase 4).
+ * @param installationToken Opaque evidence that changes when the
+ *        installation does; equal tokens mean the same installation.
+ */
+ContentGame baseContentGame(std::string_view engine, std::string_view game, std::string_view installationToken,
+                            ContentSupport support);
+
+/** The release ID baseContentGame uses. */
+inline constexpr std::string_view kBaseContentRelease = "base";
+
+/**
+ * A launch's checked choices, waiting for the player's consent to their
+ * warnings. Holds no authority: startContentSession checks it all again
+ * against fresh observations.
+ */
+struct ContentSessionReview {
+    ContentGame game;
+    EffectiveGameCompatibility effective;
+    StoredContentProfile profile;
+    /** The selected group and each native alternative that could run. */
+    InstalledNativeCandidates candidates;
+
+    /** Whether any group that could run needs consent to warnings. */
+    bool hasWarnings() const;
+    /** The warnings of every group that could run, in plain words. */
+    std::vector<std::string> warnings() const;
+};
+
+/**
+ * Review `profile` for one launch session of `game`.
+ * @param sessionToken Fresh for each launch; consent never outlives it.
+ * @param observations This game's registered copies, freshly inspected.
+ * Fails if the selected group is blocked or the engine can't apply a kind
+ * of content it enables. Out is unchanged on failure.
+ */
+Error prepareContentSession(const ContentGame &game, const StoredContentProfile &profile, std::string_view sessionToken,
+                            const std::vector<RegisteredModObservation> &observations, ContentSessionReview &out,
+                            ReviewFailure *failure = nullptr);
+
+/**
+ * What one launch may use: a resolved plan, frozen for the session, and
+ * the folders of the mods it names as they were observed at start. An
+ * engine reads content only through this; without one it plays the game
+ * as it is.
+ */
+class ContentSession {
+public:
+    const ContentGame &game() const { return _game; }
+    const ContentReviewScope &scope() const { return _scope; }
+    const ContentLaunchPlan &plan() const { return _plan; }
+    /** The folder of a mod the plan enables, or empty if it enables none by that ID. */
+    std::filesystem::path folder(std::string_view localId) const;
+    /**
+     * The same session with another native mod (empty for none), chosen
+     * only among the plan's frozen alternatives: for a game's own mod
+     * switch. Never changes the saved profile. Out is unchanged on failure.
+     */
+    Error selectNative(std::string_view localId, ContentSession &out, ReviewFailure *failure = nullptr) const;
+
+private:
+    friend Error startContentSession(const ContentGame &, const ContentSessionReview &, bool,
+                                     const std::vector<RegisteredModObservation> &, ContentSession &, ReviewFailure *);
+    ContentGame _game;
+    ContentReviewScope _scope;
+    ContentLaunchPlan _plan;
+    std::map<std::string, std::filesystem::path> _folders;
+};
+
+/**
+ * Resolve a reviewed launch against fresh observations.
+ * @param game The game as its engine describes it now; refused unless it is
+ *        the one reviewed.
+ * @param acceptWarnings The player's consent to review.warnings(), for this
+ *        session only; without it a group with warnings is refused.
+ * Out is unchanged on failure.
+ */
+Error startContentSession(const ContentGame &game, const ContentSessionReview &review, bool acceptWarnings,
+                          const std::vector<RegisteredModObservation> &observations, ContentSession &out,
+                          ReviewFailure *failure = nullptr);
+
+} // namespace reluva

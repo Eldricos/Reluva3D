@@ -4,9 +4,13 @@
 #pragma once
 
 #include "common/content_profile.h"
+#include "common/content_session.h"
 #include "common/content_storage.h"
 #include "common/content_transfer.h"
 #include "common/mod_catalog.h"
+
+#include <memory>
+#include <optional>
 
 namespace reluva {
 
@@ -23,8 +27,8 @@ struct ContentProfileImport {
  * Every change reloads reluva.ini strictly, applies one checked operation
  * and saves it recoverably. The launcher keeps its own Config and saves it
  * the ordinary way, so after each change it must take this manager's
- * content keys with syncTo, or its next save would drop them. Nothing here
- * resolves or authorizes a launch; it only records choices.
+ * content keys with syncTo, or its next save would drop them. Only
+ * startLaunch resolves choices, for one launch at a time.
  */
 class ContentManager {
 public:
@@ -129,6 +133,21 @@ public:
      * Mods whose folder is not available are left out; it reads no file's bytes.
      */
     Error conflicts(std::string_view profileId, std::vector<ContentConflict> &out) const;
+
+    /**
+     * Review the selected profile for one launch of `game`, in a new
+     * session. Leaves `out` empty when the game is to start as it is.
+     * Refused when the selected profile can't be used.
+     */
+    Error prepareLaunch(const ContentGame &game, std::optional<ContentSessionReview> &out,
+                        ReviewFailure *failure = nullptr);
+    /**
+     * Resolve a reviewed launch of `game`, if the game, the selection and
+     * the mods it uses are as they were reviewed.
+     * @param acceptWarnings The player's consent to review.warnings().
+     */
+    Error startLaunch(const ContentGame &game, const ContentSessionReview &review, bool acceptWarnings,
+                      std::shared_ptr<const ContentSession> &out, ReviewFailure *failure = nullptr);
 
     /** Replace `config`'s content keys for this target with the saved ones. */
     void syncTo(Config &config) const;

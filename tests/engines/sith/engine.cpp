@@ -59,7 +59,7 @@ void engineTest(const std::filesystem::path &tmp) {
     // error saying so, with the window set up and nothing shown from it.
     {
         HeadlessSystem sys;
-        const GameTarget target{"jk", "sith", "jk", "Jedi Knight", dir, tmp / "saves", {}};
+        const GameTarget target{"jk", "sith", "jk", "Jedi Knight", dir, tmp / "saves", {}, {}};
         const Error err = engine->create(sys, target)->run();
         rec.add("play.empty_program", err ? err.message : std::string("(none)"));
         rec.add("play.window", std::to_string(sys.width()) + "x" + std::to_string(sys.height()));

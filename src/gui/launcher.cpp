@@ -250,7 +250,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         if (ImGui::Selectable(label.c_str(), _selected == name, ImGuiSelectableFlags_AllowDoubleClick)) {
             _selected = name;
             if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !_importRunning)
-                launch = launchTarget(name);
+                requestStart(name, launch);
         }
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", _config.get(name, "path").c_str());
@@ -265,7 +265,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     ImGui::BeginDisabled(!haveSelection || _importRunning);
     if (ImGui::Button(viewing ? "View" : "Start", bsize))
-        launch = launchTarget(_selected);
+        requestStart(_selected, launch);
     ImGui::EndDisabled();
 
     ImGui::BeginDisabled(_pickInProgress || _importRunning || _importPlan);
@@ -330,7 +330,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         ImGui::SetTooltip("Display and sound settings for every game, and each engine's settings for its games");
     // The testbed checks the backend, with no game: for developers only.
     if (viewing && ImGui::Button("Run Testbed", bsize))
-        launch = GameTarget{"testbed", "testbed", "testbed", "Testbed", {}, {}, _config.settingsFor("testbed")};
+        launch = GameTarget{"testbed", "testbed", "testbed", "Testbed", {}, {}, _config.settingsFor("testbed"), {}};
 
     ImGui::Spacing();
     if (ImGui::Button("Quit", bsize))
@@ -342,6 +342,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::TextUnformatted(_status.empty() ? "Ready." : _status.c_str());
 
     drawImport();
+    drawStartWarnings(launch);
     drawSettingsWindow();
     drawModsWindow();
     if (_extension)
@@ -708,6 +709,77 @@ GameTarget Launcher::launchTarget(const std::string &name) {
             break;
         }
     return targetFromConfig(name);
+}
+
+void Launcher::requestStart(const std::string &name, std::optional<GameTarget> &launch) {
+    GameTarget target = launchTarget(name);
+    const MetaEngine *meta = findEngine(target.engineId);
+    // An engine that applies no mods starts exactly as it would without RMS.
+    const ContentSupport support = meta ? meta->contentSupport() : ContentSupport{};
+    if (_purpose == LauncherPurpose::kView || _contentMainIni.empty() || (!support.overlays && !support.nativeMods)) {
+        launch = std::move(target);
+        return;
+    }
+    std::optional<ContentSessionReview> review;
+    if (Error err = _starter.open(_contentRoots, _contentMainIni, name, target.gameId, target.path))
+        _status = "Can't read " + target.description + "'s mods: " + err.message;
+    else if (Error err = _starter.prepareLaunch(meta->contentGame(target), review))
+        _status = "Can't start " + target.description + " with its mods: " + err.message;
+    else if (!review)
+        launch = std::move(target);
+    else {
+        _startTarget = std::move(target);
+        _startReview = std::move(review);
+        if (!_startReview->hasWarnings())
+            finishStart(false, launch);
+    }
+}
+
+void Launcher::finishStart(bool acceptWarnings, std::optional<GameTarget> &launch) {
+    std::shared_ptr<const ContentSession> session;
+    const MetaEngine *meta = findEngine(_startTarget->engineId);
+    if (!meta)
+        _status = "Unknown engine '" + _startTarget->engineId + "' for " + _startTarget->target;
+    else if (Error err = _starter.startLaunch(meta->contentGame(*_startTarget), *_startReview, acceptWarnings, session))
+        _status = "Can't start " + _startTarget->description + " with its mods: " + err.message;
+    else {
+        _startTarget->content = std::move(session);
+        launch = std::move(_startTarget);
+    }
+    _startTarget.reset();
+    _startReview.reset();
+}
+
+void Launcher::drawStartWarnings(std::optional<GameTarget> &launch) {
+    if (!_startReview)
+        return;
+    const char *title = "Start with these mods?";
+    ImGui::OpenPopup(title);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::PushTextWrapPos(460 * ImGui::GetStyle().FontScaleDpi);
+    ImGui::TextWrapped("\"%s\" has mods that may not work as intended:", _startReview->profile.name.c_str());
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+    for (const std::string &warning : _startReview->warnings())
+        ImGui::BulletText("%s", warning.c_str());
+    ImGui::PopStyleColor();
+    ImGui::TextWrapped("Agreeing covers this start only; you'll be asked again next time.");
+    ImGui::PopTextWrapPos();
+    bool close = false;
+    if (ImGui::Button("Start Anyway")) {
+        finishStart(true, launch);
+        close = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        _status = "Not started";
+        _startTarget.reset();
+        _startReview.reset();
+        close = true;
+    }
+    if (close)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
 }
 
 void Launcher::pickPatch(Pick purpose) {
@@ -1616,7 +1688,8 @@ GameTarget Launcher::targetFromConfig(const std::string &name) const {
                       _config.get(name, "description", name),
                       _config.get(name, "path"),
                       {},
-                      _config.settingsFor(name)};
+                      _config.settingsFor(name),
+                      {}};
 }
 
 } // namespace reluva

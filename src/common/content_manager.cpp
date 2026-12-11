@@ -558,6 +558,42 @@ Error ContentManager::conflicts(std::string_view profileId, std::vector<ContentC
     return Error::success();
 }
 
+Error ContentManager::prepareLaunch(const ContentGame &game, std::optional<ContentSessionReview> &out,
+                                    ReviewFailure *failure) {
+    if (Error e = refresh())
+        return e;
+    if (_selection.state == ContentSelectionState::kUnavailable)
+        return Error::fail("The selected mod profile can't be used: " + _selection.diagnostic);
+    if (_selection.state != ContentSelectionState::kSelected) {
+        out.reset();
+        return Error::success();
+    }
+    std::string sessionToken;
+    if (Error e = newContentIdentity(sessionToken))
+        return e;
+    ContentSessionReview review;
+    if (Error e = prepareContentSession(game, _selection.profile, sessionToken, _mods, review, failure))
+        return e;
+    out = std::move(review);
+    return Error::success();
+}
+
+Error ContentManager::startLaunch(const ContentGame &game, const ContentSessionReview &review, bool acceptWarnings,
+                                  std::shared_ptr<const ContentSession> &out, ReviewFailure *failure) {
+    if (Error e = refresh())
+        return e;
+    // The ini may have changed between the review and the player's answer.
+    if (_selection.state != ContentSelectionState::kSelected ||
+        _selection.profile.profileId != review.profile.profileId ||
+        _selection.profile.revision != review.profile.revision)
+        return Error::fail("The selected mod profile changed; review it again");
+    auto session = std::make_shared<ContentSession>();
+    if (Error e = startContentSession(game, review, acceptWarnings, _mods, *session, failure))
+        return e;
+    out = std::move(session);
+    return Error::success();
+}
+
 void ContentManager::syncTo(Config &config) const {
     if (!config.hasSection(_target))
         return;
