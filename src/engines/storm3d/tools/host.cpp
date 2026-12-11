@@ -81,7 +81,7 @@ struct Options {
     std::map<uint64_t, std::filesystem::path> dumpsAt;
     // -draws-ms <ms> <file>: the draws of the first frame shown from then.
     std::map<uint64_t, std::filesystem::path> drawsAt;
-    // -watch <address> <bytes>: each store into it, with where it was made
+    // -watch <address> <bytes>: each store into it, with when and where it was made
     // from, to find what the program keeps there.
     uint32_t watchAddress = 0;
     uint32_t watchSize = 0;
@@ -426,17 +426,18 @@ int cmdHost(int argc, char **argv) {
     if (o.watchSize) {
         cpu->watchStart = o.watchAddress;
         cpu->watchEnd = o.watchAddress + o.watchSize;
-        cpu->onWatchedStore = [](x86::Cpu &c, uint32_t address, uint32_t value, int size) {
+        cpu->onWatchedStore = [&process](x86::Cpu &c, uint32_t address, uint32_t value, int size) {
             // The stack's top words, among them the callers' return addresses.
             const uint32_t esp = c.reg[x86::Cpu::ESP];
             std::string stack;
             for (uint32_t k = 0; k < 64 && c.valid(esp + 4 * k, 4); ++k)
                 stack += text::format(" %08x", c.read32(esp + 4 * k));
-            std::printf("store %08x <- %08x (%d bytes) at %08x; eax %08x ecx %08x edx %08x ebx %08x esi %08x edi "
-                        "%08x ebp %08x; stack%s\n",
-                        address, value, size, c.eip, c.reg[x86::Cpu::EAX], c.reg[x86::Cpu::ECX], c.reg[x86::Cpu::EDX],
-                        c.reg[x86::Cpu::EBX], c.reg[x86::Cpu::ESI], c.reg[x86::Cpu::EDI], c.reg[x86::Cpu::EBP],
-                        stack.c_str());
+            std::printf(
+                "%llu ms: store %08x <- %08x (%d bytes) at %08x; eax %08x ecx %08x edx %08x ebx %08x esi %08x edi "
+                "%08x ebp %08x; stack%s\n",
+                (unsigned long long)process.now(), address, value, size, c.eip, c.reg[x86::Cpu::EAX],
+                c.reg[x86::Cpu::ECX], c.reg[x86::Cpu::EDX], c.reg[x86::Cpu::EBX], c.reg[x86::Cpu::ESI],
+                c.reg[x86::Cpu::EDI], c.reg[x86::Cpu::EBP], stack.c_str());
         };
     }
     // The clock: the instructions run, and a millisecond each time every
