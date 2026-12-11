@@ -187,9 +187,16 @@ Disabled engines remain discoverable. Configuration and source folder
 mismatches fail discovery. Renames are evaluated as deletion and addition,
 so both affected engines are checked. The selector's regression tests run
 before the matrix is generated. A job-level condition guards an empty
-matrix. Hosted validation of selection is pending.
+matrix.
+
+[Step 6 run 48730286814](https://github.com/Eldricos/Reluva3D/actions/runs/48730286814):
+all six selector tests, all 15 isolation jobs, template, full Windows and
+Linux jobs and style passed. CI changes correctly selected all engines.
+The only failure was Markdown heading spacing, corrected in this
+record. The documentation-only correction also tests the empty matrix.
 
 ### Remaining phases
+
 7. Cancel obsolete runs and evaluate duplicate push/PR work.
 8. Restore macOS by opt-in runner verification, then Metal and tests.
 9. Benchmark cold and warm builds and compare test inventories. Initial
