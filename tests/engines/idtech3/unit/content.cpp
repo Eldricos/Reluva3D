@@ -5,7 +5,6 @@
 // session (mountContentGame, fs_game names, the Mods screens' list).
 
 #include "engines/content_start.h"
-#include "engines/idtech3/client/page.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/registry.h"
 

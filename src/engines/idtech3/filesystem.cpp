@@ -196,6 +196,13 @@ std::string switchedMod(NativeContentBridge &content, std::string_view value, st
     return content.current();
 }
 
+std::string serverModRefusal(const std::function<bool(const std::string &mod)> &allowed, const std::string &serverMod) {
+    if (!allowed || allowed(serverMod))
+        return {};
+    return "This server plays " + (serverMod.empty() ? std::string("the game without mods") : "the mod " + serverMod) +
+           ", which the selected mod profile doesn't include";
+}
+
 std::filesystem::path settingsFolder(const std::filesystem::path &own, std::string_view gameDir,
                                      const std::filesystem::path &home, const std::filesystem::path &shared) {
     std::filesystem::path from = own;

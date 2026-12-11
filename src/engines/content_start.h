@@ -3,13 +3,14 @@
 
 #pragma once
 
-#include "common/content_manager.h"
 #include "engines/engine.h"
 
 #include <optional>
 #include <string>
 
 namespace reluva {
+
+class ContentManager; // common/content_manager.h, which brings in the platform's headers
 
 /**
  * Starting a game with its selected mod profile, the questions it asks

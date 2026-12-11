@@ -3,9 +3,16 @@
 
 #include "common/content_code.h"
 
+#include "common/content_authorization.h"
+
 #include <map>
 
 namespace reluva {
+
+struct ContentCodeReview::Pending {
+    std::vector<ContentExecutableReview> reviews;
+    ContentContainers containers;
+};
 
 namespace {
 
@@ -115,26 +122,26 @@ Error reviewContentCode(const ContentSession &session, const ContentLayerOpener 
         out = std::move(next);
         return Error::success();
     }
-    next._containers = std::make_shared<ContentContainers>();
-    if (Error e = mountContentContainers(session.plan(), std::move(contributions), *next._containers))
+    next._pending = std::make_shared<ContentCodeReview::Pending>();
+    if (Error e = mountContentContainers(session.plan(), std::move(contributions), next._pending->containers))
         return e;
     for (const auto &item : found) {
         const auto &mod = *item.layer->mod;
         const std::string title = mod.name.empty() ? mod.id : mod.name;
         ContentExecutableRequest request{ContentExecutableOperation::kGuestLoad, mod.id, item.name, {}, item.container};
         ContentExecutableReview review;
-        if (Error e =
-                ContentExecutableReview::inspect(session.plan(), *next._containers, request, kCodeBudget, review)) {
+        if (Error e = ContentExecutableReview::inspect(session.plan(), next._pending->containers, request, kCodeBudget,
+                                                       review)) {
             next._refused.push_back(title + ", " + item.name + ": " + e.message);
             continue;
         }
         std::vector<uint8_t> bytes;
-        const auto *stack = next._containers->find(item.container);
+        const auto *stack = next._pending->containers.find(item.container);
         uint64_t size = 0;
         if (stack && !stack->read(item.name, bytes))
             size = bytes.size();
         next._items.push_back({mod.id, title, review.version(), item.name, item.container, review.digest(), size});
-        next._reviews.push_back(std::move(review));
+        next._pending->reviews.push_back(std::move(review));
     }
     out = std::move(next);
     return Error::success();
@@ -144,8 +151,8 @@ Error approveContentCode(ContentCodeReview &review, const ContentSession &sessio
     ContentSession next = session;
     for (size_t i = 0; i < review._items.size(); ++i) {
         std::vector<uint8_t> bytes;
-        if (Error e = review._reviews[i].confirm(session.plan(), *review._containers,
-                                                 ContentExecutableOperation::kGuestLoad, kCodeBudget, bytes))
+        if (Error e = review._pending->reviews[i].confirm(session.plan(), review._pending->containers,
+                                                          ContentExecutableOperation::kGuestLoad, kCodeBudget, bytes))
             return Error::fail(review._items[i].mod + ", " + review._items[i].name + ": " + e.message);
         const auto &item = review._items[i];
         next._code[{item.container, item.name}] = std::make_shared<const std::vector<uint8_t>>(std::move(bytes));

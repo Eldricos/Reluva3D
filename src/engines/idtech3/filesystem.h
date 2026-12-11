@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -113,6 +114,12 @@ std::string startingMod(const NativeContentBridge &content, std::string_view set
  */
 std::string switchedMod(NativeContentBridge &content, std::string_view value, std::string_view baseDir,
                         std::string &refused);
+/**
+ * Why a server playing `serverMod` (empty: no mod) isn't joined, or empty
+ * if it may be: refused when `allowed` (the client's modAllowed) is set
+ * and says no.
+ */
+std::string serverModRefusal(const std::function<bool(const std::string &mod)> &allowed, const std::string &serverMod);
 /**
  * Where a game's settings are read from: `own`, the mod's or the game's
  * save folder; until that has a reluva.cfg, the game's (`home`) for a

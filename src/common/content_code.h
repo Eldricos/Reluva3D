@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "common/content_authorization.h"
 #include "common/content_search.h"
 
 #include <functional>
@@ -44,10 +43,12 @@ private:
     friend Error reviewContentCode(const ContentSession &, const ContentLayerOpener &,
                                    const std::function<bool(std::string_view)> &, ContentCodeReview &);
     friend Error approveContentCode(ContentCodeReview &, const ContentSession &, ContentSession &);
+    // The reviews, one per item, and the containers they read: in
+    // content_code.cpp, so this header doesn't bring in the platform's.
+    struct Pending;
     std::vector<ContentCodeItem> _items;
     std::vector<std::string> _refused;
-    std::vector<ContentExecutableReview> _reviews; // one per item
-    std::shared_ptr<ContentContainers> _containers;
+    std::shared_ptr<Pending> _pending;
 };
 
 /** The logical container for the archive of `layer` with `rank`: one per archive. */

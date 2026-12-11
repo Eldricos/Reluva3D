@@ -3,6 +3,8 @@
 
 #include "engines/content_start.h"
 
+#include "common/content_manager.h"
+
 namespace reluva {
 
 ContentStart::Step ContentStart::begin(ContentManager &manager, const MetaEngine &meta, GameTarget target) {
