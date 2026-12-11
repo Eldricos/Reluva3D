@@ -1,101 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "common/content_manager.h"
 #include "common/content_search.h"
 
-#include "tests/support/test.h"
+#include "tests/support/content_fixture.h"
 
-#include <cstdio>
 #include <fstream>
 #include <limits>
 
 using namespace reluva;
+using namespace reluva::test;
 
 namespace {
 
-bool ok(const Error &error) {
-    if (error)
-        std::fprintf(stderr, "  error: %s\n", error.message.c_str());
-    return !error;
-}
-
-void write(const std::filesystem::path &path, const std::string &text) {
-    std::filesystem::create_directories(path.parent_path());
-    std::ofstream(path, std::ios::binary) << text;
-}
-
-std::string read(const SearchSet &set, const std::string &name) {
-    std::vector<uint8_t> bytes;
-    if (set.read(name, bytes))
-        return "(missing)";
-    return {bytes.begin(), bytes.end()};
-}
-
-// A game with a base folder and four registered mods: two overlays, a
-// native mod and one never enabled.
-struct Fixture {
-    std::filesystem::path data;
-    std::filesystem::path main;
-    std::filesystem::path game;
-    std::filesystem::path mods;
-    ContentManager manager;
-    std::string alpha;
-    std::string beta;
-    std::string campaign;
-    std::string unused;
-    std::string profile;
-
-    explicit Fixture(const std::filesystem::path &tmp)
-        : data(tmp / "data"), main(tmp / "data" / "reluva.ini"), game(tmp / "game"), mods(tmp / "mods") {
-        std::filesystem::create_directories(data);
-        write(game / "asset", "base");
-        write(game / "only-base", "base");
-        write(mods / "alpha" / "reluva.mod.ini", "[mod]\nschema=1\nname=Alpha\n");
-        write(mods / "alpha" / "asset", "alpha");
-        write(mods / "alpha" / "maps" / "alpha.map", "alpha");
-        write(mods / "beta" / "reluva.mod.ini", "[mod]\nschema=1\nname=Beta\n");
-        write(mods / "beta" / "Asset", "beta");
-        write(mods / "campaign" / "reluva.mod.ini", "[mod]\nschema=1\nname=Campaign\ntype=native\n");
-        write(mods / "campaign" / "asset", "campaign");
-        write(mods / "unused" / "reluva.mod.ini", "[mod]\nschema=1\nname=Unused\n");
-        write(mods / "unused" / "secret", "unused");
-        Config config;
-        CHECK(!config.load(main));
-        config.set("Elite Force", "engine", "idtech3");
-        config.set("Elite Force", "gameid", "stvef");
-        config.set("Elite Force", "path", game.string());
-        CHECK(!config.save());
-        CHECK(ok(manager.open({data, data, data, data}, main, "Elite Force", "stvef", game)));
-        CHECK(ok(manager.addModFolder(mods / "alpha", alpha)));
-        CHECK(ok(manager.addModFolder(mods / "beta", beta)));
-        CHECK(ok(manager.addModFolder(mods / "campaign", campaign)));
-        CHECK(ok(manager.addModFolder(mods / "unused", unused)));
-        CHECK(ok(manager.createProfile("Main", profile)));
-        CHECK(ok(manager.setEnabled(profile, alpha, true)));
-        CHECK(ok(manager.setEnabled(profile, beta, true)));
-        CHECK(ok(manager.select(profile)));
-    }
-
-    // The game's own files, as an engine would have mounted them.
-    void base(SearchSet &set) const {
-        auto archive = std::make_unique<DirectoryArchive>();
-        CHECK(!archive->open(game));
-        set.add(std::move(archive), 0);
-    }
-
-    std::shared_ptr<const ContentSession> start() {
-        const auto game = baseContentGame("idtech3", "stvef", "install", {true, true});
-        std::optional<ContentSessionReview> review;
-        std::shared_ptr<const ContentSession> session;
-        if (ok(manager.prepareLaunch(game, review)) && review)
-            CHECK(ok(manager.startLaunch(game, *review, false, session)));
-        return session;
-    }
-};
-
 void testLooseLayers(const std::filesystem::path &tmp) {
-    Fixture fixture(tmp);
+    ContentFixture fixture(tmp);
     const auto session = fixture.start();
     if (!session)
         return;
@@ -108,11 +27,11 @@ void testLooseLayers(const std::filesystem::path &tmp) {
 
     SearchSet set;
     fixture.base(set);
-    CHECK(ok(mountContentSession(*session, set, 100, 10)));
+    CHECK(succeeded(mountContentSession(*session, set, 100, 10)));
     CHECK(set.size() == 3);
-    CHECK(read(set, "asset") == "beta");
-    CHECK(read(set, "only-base") == "base");
-    CHECK(read(set, "maps/alpha.map") == "alpha");
+    CHECK(readFile(set, "asset") == "beta");
+    CHECK(readFile(set, "only-base") == "base");
+    CHECK(readFile(set, "maps/alpha.map") == "alpha");
     // Neither a manifest nor a mod that isn't enabled can be reached.
     CHECK(!set.has("reluva.mod.ini") && !set.has("secret"));
     const auto names = set.list();
@@ -126,9 +45,9 @@ void testLooseLayers(const std::filesystem::path &tmp) {
 }
 
 void testEngineOpeners(const std::filesystem::path &tmp) {
-    Fixture fixture(tmp);
-    CHECK(ok(fixture.manager.setEnabled(fixture.profile, fixture.campaign, true)));
-    CHECK(ok(fixture.manager.setNative(fixture.profile, fixture.campaign)));
+    ContentFixture fixture(tmp);
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.campaign, true)));
+    CHECK(succeeded(fixture.manager.setNative(fixture.profile, fixture.campaign)));
     const auto session = fixture.start();
     if (!session)
         return;
@@ -137,7 +56,7 @@ void testEngineOpeners(const std::filesystem::path &tmp) {
     SearchSet set;
     fixture.base(set);
     CHECK(mountContentSession(*session, set, 100, 10));
-    CHECK(set.size() == 1 && read(set, "asset") == "base");
+    CHECK(set.size() == 1 && readFile(set, "asset") == "base");
 
     // An engine applying its native mod another way leaves it out here, and
     // can rank several archives inside one layer.
@@ -154,9 +73,9 @@ void testEngineOpeners(const std::filesystem::path &tmp) {
         out.push_back({std::move(again), 9});
         return Error::success();
     };
-    CHECK(ok(mountContentSession(*session, set, 100, 10, engineOpener)));
+    CHECK(succeeded(mountContentSession(*session, set, 100, 10, engineOpener)));
     CHECK(seen.size() == 3 && set.size() == 5);
-    CHECK(read(set, "asset") == "beta");
+    CHECK(readFile(set, "asset") == "beta");
     const auto archives = set.archives();
     CHECK(archives.size() == 5 &&
           std::filesystem::equivalent(std::filesystem::path(archives[0]->describe()), fixture.mods / "beta"));
@@ -181,7 +100,7 @@ void testEngineOpeners(const std::filesystem::path &tmp) {
 }
 
 void testMovedFolder(const std::filesystem::path &tmp) {
-    Fixture fixture(tmp);
+    ContentFixture fixture(tmp);
     const auto session = fixture.start();
     if (!session)
         return;

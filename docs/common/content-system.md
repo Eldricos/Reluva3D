@@ -550,7 +550,7 @@ rounds:
 |---|---|---|
 | P3.1 | Launch session: the selected profile becomes a checked, frozen `ContentSession` passed to the engine | done |
 | P3.2 | Generic mounting: a session's layers placed in a `SearchSet`, each engine saying how to open one folder | done |
-| P3.3 | Native mod bridge: an engine's own mod switch limited to the plan's choices, switched through the session | to do |
+| P3.3 | Native mod bridge: an engine's own mod switch limited to the plan's choices, switched through the session | done |
 | P3.4 | First adapter: Elite Force on id Tech 3, built only from P3.1 to P3.3 | to do |
 | P3.5 | The adapter obligations as test helpers any engine's tests can run | to do |
 
@@ -612,6 +612,31 @@ P3.2, `src/common/content_search.*`, for engines that read through a
 - Official content that deletes files is refused: a search set can only
   add files, not hide them. Phase 4 decides how such layers are applied.
 
+P3.3, `src/common/content_native.*`, for games with a mod switch of
+their own (id Tech 3's `fs_game`, a `-game` option, a mods menu):
+
+- A `NativeContentBridge` bound to a session stands between the game's
+  mod mechanism and the files. `choices()` is all the game's own mod
+  list may show: the plan's native alternatives that passed review, in
+  plan order, with the name the game uses and a title. `allows` and
+  `select` take the game's names, compared ignoring ASCII case; a name
+  outside the session, an overlay's, or Reluva's own local ID is
+  refused and the session stays as it was. The base game is allowed
+  only when the plan allows it.
+- `select` switches through `ContentSession::selectNative`, so it picks
+  only among the frozen alternatives and never changes the saved
+  profile; the engine then remounts from `session()` (P3.2), for a
+  switch from the game's menu or a restart alike.
+- The engine says how the game names a mod with a `NativeContentNamer`;
+  the default is the mod folder's name. Binding is refused if the namer
+  refuses a mod (a reserved name, say) or two alternatives would get
+  the same name, since the game could reach only one.
+- Unbound (no session: RMS off, or nothing selected), the bridge
+  governs nothing and the engine uses its own discovery unchanged.
+- Where a switched mod keeps its saves is the engine's choice (id Tech
+  3 already keeps each mod's under `mods/<name>` in the game's save
+  folder); keeping them per profile is left to P3.4.
+
 ### Later phases
 
 - **Phase 3, native mods:** start with Elite Force. Bridge the native
@@ -649,7 +674,8 @@ until its runtime adapter is tested.
 - **How it was checked:** the suites `common.unit.content_stack`,
   `content_profile`, `content_identity`, `content_transfer`,
   `content_mount`, `mod_catalog` and `mod_directory_archive` (122
-  cases), `content_manager` (6 cases) and `content_search` (3 cases) pass locally with GCC 13 on
+  cases), `content_manager` (6 cases), `content_search` (3 cases) and
+  `content_native` (4 cases) pass locally with GCC 13 on
   Linux. The Mods window was drawn headlessly (SDL's offscreen driver)
   with conflicting mods, a version mismatch, a suggested order and a
   missing folder, and the import dialog with one mod not installed,
@@ -669,6 +695,7 @@ No engine yet. `src/base/main.cpp` uses `contentStorageRootsFromPreference`
 for its storage folders and passes them to the launcher, whose Mods
 window (`src/gui/launcher.cpp`) edits profiles through `ContentManager`
 and whose Start builds a `ContentSession` for engines that support mods;
-`content_search.h` mounts one in a `SearchSet`.
+`content_search.h` mounts one in a `SearchSet` and `content_native.h`
+limits a game's own mod switch to it.
 `MetaEngine` (`src/engines/engine.h`) declares `contentSupport` and
 `contentGame`.
