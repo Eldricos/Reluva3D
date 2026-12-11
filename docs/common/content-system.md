@@ -549,7 +549,7 @@ rounds:
 | Round | What | State |
 |---|---|---|
 | P3.1 | Launch session: the selected profile becomes a checked, frozen `ContentSession` passed to the engine | done |
-| P3.2 | Generic mounting: a session's layers placed in a `SearchSet`, each engine saying how to open one folder | to do |
+| P3.2 | Generic mounting: a session's layers placed in a `SearchSet`, each engine saying how to open one folder | done |
 | P3.3 | Native mod bridge: an engine's own mod switch limited to the plan's choices, switched through the session | to do |
 | P3.4 | First adapter: Elite Force on id Tech 3, built only from P3.1 to P3.3 | to do |
 | P3.5 | The adapter obligations as test helpers any engine's tests can run | to do |
@@ -590,6 +590,28 @@ P3.1, `src/common/content_session.*`:
 - `reluva <target>` (starting a game directly) does not build a
   session yet; it plays the game as it is.
 
+P3.2, `src/common/content_search.*`, for engines that read through a
+`SearchSet` (most here do):
+
+- `contentSearchLayers` lists what a session adds, official content
+  first, then the mounted mods in increasing priority, each with the
+  folder observed when the session started. Disabled mods, inactive
+  native alternatives and mods left out by review are not in it.
+- `mountContentSession` adds them above what the engine has already
+  mounted: layer i takes the priorities from `firstPriority + i *
+  layerSpan` up to the next layer's. All layers are opened first and
+  nothing is added unless every one opens, so a mod moved after the
+  start fails the start instead of playing without it.
+- An engine says how to open one layer with a `ContentLayerOpener`,
+  returning archives ranked within the layer (id Tech 3's loose files
+  above its `.pk3` files, say). The default, `openLooseContentLayer`,
+  opens the loose files through `ModDirectoryArchive`, which hides the
+  Reluva manifest and refuses links; it refuses native mods and
+  enhancements, like `mountLooseContent`. An opener that adds nothing
+  leaves a layer to the engine's own mechanism (P3.3).
+- Official content that deletes files is refused: a search set can only
+  add files, not hide them. Phase 4 decides how such layers are applied.
+
 ### Later phases
 
 - **Phase 3, native mods:** start with Elite Force. Bridge the native
@@ -627,7 +649,7 @@ until its runtime adapter is tested.
 - **How it was checked:** the suites `common.unit.content_stack`,
   `content_profile`, `content_identity`, `content_transfer`,
   `content_mount`, `mod_catalog` and `mod_directory_archive` (122
-  cases) and `content_manager` (6 cases) pass locally with GCC 13 on
+  cases), `content_manager` (6 cases) and `content_search` (3 cases) pass locally with GCC 13 on
   Linux. The Mods window was drawn headlessly (SDL's offscreen driver)
   with conflicting mods, a version mismatch, a suggested order and a
   missing folder, and the import dialog with one mod not installed,
@@ -646,6 +668,7 @@ until its runtime adapter is tested.
 No engine yet. `src/base/main.cpp` uses `contentStorageRootsFromPreference`
 for its storage folders and passes them to the launcher, whose Mods
 window (`src/gui/launcher.cpp`) edits profiles through `ContentManager`
-and whose Start builds a `ContentSession` for engines that support mods.
+and whose Start builds a `ContentSession` for engines that support mods;
+`content_search.h` mounts one in a `SearchSet`.
 `MetaEngine` (`src/engines/engine.h`) declares `contentSupport` and
 `contentGame`.
