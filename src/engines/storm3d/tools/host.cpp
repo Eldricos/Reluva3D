@@ -535,8 +535,14 @@ int cmdHost(int argc, char **argv) {
             return file;
         return fs::findDirectory(o.dir, rest);
     };
-    std::vector<std::pair<std::string, bool>> opened;
-    process.fileOpened = [&](const std::string &path, bool found) { opened.push_back({path, found}); };
+    // Each file the program opens, whether it was there, and when (ms).
+    struct Opened {
+        std::string path;
+        bool found;
+        uint64_t at;
+    };
+    std::vector<Opened> opened;
+    process.fileOpened = [&](const std::string &path, bool found) { opened.push_back({path, found, process.now()}); };
     // What's read from inside the ZFS archives, which the program reads
     // itself: each entry a read's bytes reach, listed with the files when
     // it's first read, as "<archive> > <entry>".
@@ -558,7 +564,7 @@ int cmdHost(int argc, char **argv) {
         for (const storm3d::ZfsArchive::Entry &e : it->second->entries())
             if (e.size && e.offset < offset + bytes && offset < uint64_t(e.offset) + e.size &&
                 entriesRead.insert({path, e.index}).second)
-                opened.push_back({path + " > " + e.name, true});
+                opened.push_back({path + " > " + e.name, true, process.now()});
     };
     process.output = [](const std::string &text) { std::printf("debug output: %s", text.c_str()); };
     x86::addMsvcrt(process);
@@ -765,9 +771,9 @@ int cmdHost(int argc, char **argv) {
     watchdog.join();
     std::printf("files opened:\n");
     std::set<std::string> seen;
-    for (const auto &[path, found] : opened)
+    for (const auto &[path, found, at] : opened)
         if (seen.insert(path).second)
-            std::printf("  %s %s\n", found ? "  " : "no", path.c_str());
+            std::printf("  %s %s (%llu ms)\n", found ? "  " : "no", path.c_str(), (unsigned long long)at);
     std::printf("%llu frames shown; program clock %llu ms\n", (unsigned long long)frames,
                 (unsigned long long)process.now());
     if (directX.frame().width > 0 && !o.framesDir.empty())
