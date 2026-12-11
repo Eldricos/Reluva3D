@@ -1788,6 +1788,42 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   from 18,500. "The diplomats have made it to the planet's surface.
   Primary objective complete": won at 2:13, 300 prestige, no shot
   fired; the ISC and the Romulans allies.
+- **Homeworld Bound, Part II** (`ISC_9B2Homeworld`), named in another
+  copy: the Federation's home system, with two Romulan allies; the
+  defenses are to be cleared, then three ISC troop transports (FLPL,
+  arriving near frame 20,000) escorted, two to the planet and one to
+  the moon. The defenders are a starbase, three cruisers and the
+  starbase's fighters. Fought by the pilot with the two I-CCs, Joinder
+  was lost to the starbase near 20,100 and Prosecutor soon after.
+  Escorting the first transport, Prosecutor was lost waiting for it,
+  and the battle ended at 21,210. With a third ship (Salic, an I-CV),
+  the game stopped near frame 18,200 with the fleet whole. Each time
+  but the escort, the mission script faulted: a read at 0x190 from a
+  null object (the script's 0x1000e4c0, loaded at 0xcce4c0), called
+  from its handler at 0x10002590. That handler takes the objects an
+  event 0x10000 names (0x10009c8c): each id is looked up in the
+  script's 20 team lists (0x1000a7b0), and the handler doesn't check
+  for an id it can't find *(from the code)*. Watched the first time,
+  the id not found was 1522, one of the starbase's fighters, and the
+  event named RIS Laute Accipiter second. Whether the game ever puts a
+  fighter in those lists wasn't traced; if not, the script faults the
+  same way in the game itself *(inferred)*. Bought with an I-BTSF+ (a
+  battle station) in the fleet, the move offered Starbase Construction
+  instead, twice *(seen, not traced)*. The three ships were bought by
+  entering the shipyard again after the frigate's trade-in: an I-CC on
+  its third row, then, the list closed up, another on its ninth.
+  Not won.
+- **Homeworld Bound, Part III** (`ISC_9B4Homeworld`), named in another
+  copy, with the same three ships: the same assault without allies;
+  the starbase is far off, at (900,1200). The pilot fought the
+  cruisers near the start, and the transports (FLPL-300 and FLPL-307)
+  arrived near frame 20,000 and made for the planet through the
+  fight: "One of the transports has reached the planet. Deploying
+  ground forces", "The planet is ours. Primary objective achieved."
+  Won at 2:44, 300 prestige, fleet losses 48 to the enemy's 414; the script
+  didn't fault. Escorting the first transport from the start instead,
+  the fleet waited by itself and the battle ended at 19,230, before
+  the transports came.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
