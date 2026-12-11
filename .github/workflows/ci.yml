@@ -81,6 +81,13 @@ jobs:
           key: reluva-ccache-v1-linux-x64-release-${{ steps.ccache.outputs.image }}-${{ steps.ccache.outputs.compiler }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             reluva-ccache-v1-linux-x64-release-${{ steps.ccache.outputs.image }}-${{ steps.ccache.outputs.compiler }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-
+            reluva-ccache-v1-linux-x64-release-
+      - name: Verify compiler cache invalidation
+        if: steps.ccache.outcome == 'success'
+        run: |
+          ccache --zero-stats
+          python3 tools/ci/check-compiler-cache.py ccache g++
+          ccache --show-stats
       - name: Configure
         run: |
           launcher=()
@@ -213,6 +220,14 @@ jobs:
           Get-Command cl.exe, ninja.exe, cmake.exe
           $launcher = @()
           if (Get-Command sccache -ErrorAction SilentlyContinue) {
+            if ('${{ steps.sccache.outcome }}' -eq 'success') {
+              sccache --zero-stats
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              python tools/ci/check-compiler-cache.py sccache cl
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              sccache --show-stats
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
             sccache --zero-stats
             if ($LASTEXITCODE -eq 0) {
               $launcher = @('-DCMAKE_C_COMPILER_LAUNCHER=sccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=sccache')
@@ -332,12 +347,44 @@ jobs:
             sed -i -E 's/^${{ matrix.engine }}=disabled$/${{ matrix.engine }}=enabled/' engines-ci.cfg
           fi
           cat engines-ci.cfg
+      - name: Install ccache
+        id: ccache
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y ccache
+          ccache --version
+          echo "CCACHE_DIR=$RUNNER_TEMP/reluva-ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=512M" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          echo "compiler=$(gcc -dumpfullversion -dumpversion)" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Restore compiler cache
+        if: steps.ccache.outcome == 'success'
+        id: linux-cache
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reluva-ccache
+          key: reluva-ccache-readonly-${{ matrix.engine }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            reluva-ccache-v1-linux-x64-release-${{ steps.ccache.outputs.image }}-${{ steps.ccache.outputs.compiler }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-
+            reluva-ccache-v1-linux-x64-release-
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_ENGINES_FILE=$PWD/engines-ci.cfg
+        run: |
+          launcher=()
+          if command -v ccache >/dev/null && ccache --zero-stats; then
+            launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+          fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON -DRELUVA_ENGINES_FILE="$PWD/engines-ci.cfg" "${launcher[@]}"
       - name: Build
         run: cmake --build build
+      - name: Compiler cache statistics
+        if: always() && steps.ccache.outcome == 'success'
+        continue-on-error: true
+        run: |
+          ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --no-tests=error
 
   template:
     name: New engine from the template
@@ -361,8 +408,35 @@ jobs:
           sed -E 's/^([A-Za-z0-9_]+)=.*/\1=disabled/' engines.cfg > engines-ci.cfg
           sed -i -E 's/^template_check=disabled$/template_check=enabled/' engines-ci.cfg
           cat engines-ci.cfg
+      - name: Install ccache
+        id: ccache
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y ccache
+          ccache --version
+          echo "CCACHE_DIR=$RUNNER_TEMP/reluva-ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=512M" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          echo "compiler=$(gcc -dumpfullversion -dumpversion)" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: Restore compiler cache
+        if: steps.ccache.outcome == 'success'
+        id: linux-cache
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/reluva-ccache
+          key: reluva-ccache-readonly-template-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            reluva-ccache-v1-linux-x64-release-${{ steps.ccache.outputs.image }}-${{ steps.ccache.outputs.compiler }}-${{ hashFiles('CMakeLists.txt', 'cmake/**') }}-
+            reluva-ccache-v1-linux-x64-release-
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_ENGINES_FILE=$PWD/engines-ci.cfg
+        run: |
+          launcher=()
+          if command -v ccache >/dev/null && ccache --zero-stats; then
+            launcher=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+          fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON -DRELUVA_ENGINES_FILE="$PWD/engines-ci.cfg" "${launcher[@]}"
       - name: Build
         # Warnings fail it: a new engine should start clean. bash with
         # pipefail, so a failed build fails here and not at the tests.
@@ -373,8 +447,13 @@ jobs:
             echo "::error::the template's code builds with warnings"
             exit 1
           fi
+      - name: Compiler cache statistics
+        if: always() && steps.ccache.outcome == 'success'
+        continue-on-error: true
+        run: |
+          ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --no-tests=error
       - name: Its reluva-tool command
         run: |
           ./build/reluva-tool help template_check

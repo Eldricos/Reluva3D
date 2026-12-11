@@ -58,7 +58,7 @@ with matching registrations, labels and outcomes: 255 registered,
 Ninja reduced compilation and linking time by 23.6%. This is one
 same-revision comparison, not a guarantee of future run times.
 
-### 3. Persistent compiler caching (in progress)
+### 3. Persistent compiler caching (complete)
 
 Use sccache 0.21.0 with MSVC and ccache with the Linux compiler in the
 full Ninja Release builds. Keep MSBuild uncached for test parity.
@@ -91,12 +91,40 @@ a second snapshot after a 24:00 build. Allow a Windows fallback across
 runner images within the same cache-tool version, OS, architecture and
 configuration; sccache still hashes the actual compiler and inputs.
 An exact image and CMake match remains the preferred restore key.
-Windows warm-cache performance remains to be verified.
+
+[Final warm-cache run 48675824035](https://github.com/Eldricos/Reluva3D/actions/runs/48675824035):
+both platforms restored caches, with 781 hits and no misses each.
+Windows build took 39.8 seconds and the job took 2:25; Linux build
+29.7 seconds and the job took 1:53. Windows generator parity passed
+(255 registered, 128 passed, 127 skipped), as did all other enabled
+checks. Windows matched its original runner image; cross-image fallback
+remains available but was not exercised in this run.
+
+### 4. Dependency and isolation cache reuse (in progress)
+
+Restore the full Linux compiler cache in every isolation and template
+job, with separate read-only restore namespaces. These jobs do not
+publish competing cache snapshots. Keep the normal compiler content
+checks and allow compatible fallback across Linux runner images and
+CMake changes, as on Windows. Every isolated build still configures
+with its own engine list, links and runs its complete test suite.
+
+The full warm configuration takes about 20 seconds on Linux and 30
+seconds on Windows, including FetchContent and CMake checks. Source
+archive caching is deferred: the pinned SDL3 and ImGui sources are
+already cheap to retrieve, and caching them would add transfer overhead
+and source-validation complexity. Their compiled objects are already
+covered by the compiler caches.
+
+Run a small compiler probe before each full Ninja build to check that
+unchanged input, modified source, modified dependency headers and changed
+compiler options produce correct executable results, rebuilding from
+scratch each time. Reset cache statistics before the normal build so
+probe operations do not distort Reluva timings. Compiler version changes
+remain to be checked during final clean and changed-input benchmarks.
 
 ### Remaining phases
 
-4. Cache pinned dependency sources where useful, not build trees.
-   Verify invalidation after compiler, dependency and header changes.
 5. Separate standard pushes and comprehensive PRs. Retain full enabled
    engine tests and renderer checks in both.
 6. Select affected isolation jobs on pushes, all jobs on PRs and on
