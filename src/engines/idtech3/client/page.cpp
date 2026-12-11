@@ -51,6 +51,13 @@ namespace {
 constexpr const char *kConfigName = "reluva.cfg";
 }
 
+std::string serverModRefusal(const std::function<bool(const std::string &mod)> &allowed, const std::string &serverMod) {
+    if (!allowed || allowed(serverMod))
+        return {};
+    return "This server plays " + (serverMod.empty() ? std::string("the game without mods") : "the mod " + serverMod) +
+           ", which the selected mod profile doesn't include";
+}
+
 void loadConfig(PageContext &ctx) {
     auto readFile = [&](const std::string &name, std::string &out) {
         // The player's own files first, then the game's.

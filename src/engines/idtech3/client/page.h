@@ -113,6 +113,12 @@ struct PageContext {
  */
 void loadConfig(PageContext &ctx);
 /**
+ * Why a server playing `serverMod` (empty: no mod) isn't joined, or empty
+ * if it may be: refused when `allowed` (PageContext::modAllowed) is set
+ * and says no.
+ */
+std::string serverModRefusal(const std::function<bool(const std::string &mod)> &allowed, const std::string &serverMod);
+/**
  * Writes the player's config file back with the bindings and the settings
  * to keep (Archive cvars), if any changed.
  */

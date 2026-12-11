@@ -6,6 +6,7 @@
 #include "common/config.h"
 #include "common/content_manager.h"
 #include "common/detection.h"
+#include "engines/content_start.h"
 #include "engines/engine.h"
 
 #include <array>
@@ -197,15 +198,12 @@ private:
     std::string _modsActionDone;
     void modsLater(std::function<Error()> action, std::string done);
 
-    // Starting a game with its selected mod profile. A start whose mods
-    // have warnings waits in _startReview for the player's answer, then
-    // one whose mods bring game code in _startCode, its session started.
+    // Starting a game with its selected mod profile, and the questions
+    // _start asks on the way.
     ContentManager _starter; // apart from _mods, so an open Mods window is left alone
-    std::optional<GameTarget> _startTarget;
-    std::optional<ContentSessionReview> _startReview;
-    std::optional<ContentCodeReview> _startCode;
+    ContentStart _start;
     void requestStart(const std::string &name, std::optional<GameTarget> &launch);
-    void finishStart(bool acceptWarnings, std::optional<GameTarget> &launch);
+    void afterStart(std::optional<GameTarget> &launch);
     void drawStartWarnings(std::optional<GameTarget> &launch);
     void drawStartCode(std::optional<GameTarget> &launch);
 

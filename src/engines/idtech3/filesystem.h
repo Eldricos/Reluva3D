@@ -99,6 +99,28 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
  * screenshots): mods/`mod`; the save folder itself for none.
  */
 std::filesystem::path modSavePath(const std::filesystem::path &savePath, std::string_view mod);
+/**
+ * The mod a game starts with: with a mod profile bound to `content`, its
+ * native mod; else `setting`, the entry's *Mod* (as the original's
+ * +set fs_game), as modFolderName takes it.
+ */
+std::string startingMod(const NativeContentBridge &content, std::string_view setting, std::string_view baseDir);
+/**
+ * The mod to play once the menus set fs_game to `value` and restarted.
+ * With a mod profile, only one of its own (selected in `content`), else
+ * the one played still, `refused` saying why; without, `value` as
+ * modFolderName takes it.
+ */
+std::string switchedMod(NativeContentBridge &content, std::string_view value, std::string_view baseDir,
+                        std::string &refused);
+/**
+ * Where a game's settings are read from: `own`, the mod's or the game's
+ * save folder; until that has a reluva.cfg, the game's (`home`) for a
+ * mod (`gameDir` set); and until that has one, `shared`, the game's
+ * outside any mod profile.
+ */
+std::filesystem::path settingsFolder(const std::filesystem::path &own, std::string_view gameDir,
+                                     const std::filesystem::path &home, const std::filesystem::path &shared);
 
 /** The game code the session's mods supply, as mountContentGame would find it. */
 Error reviewGameCode(const ContentSession &session, ContentCodeReview &out);

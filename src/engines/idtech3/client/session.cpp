@@ -45,9 +45,8 @@ Error Session::run() {
         if (Error err = _content.bind(_target.content, nativeModNamer(_game.baseDir)))
             return err;
     const auto modSetting = _target.settings.find("mod");
-    std::string mod = _content.active()                      ? _content.current()
-                      : modSetting == _target.settings.end() ? std::string()
-                                                             : modFolderName(modSetting->second, _game.baseDir);
+    std::string mod =
+        startingMod(_content, modSetting == _target.settings.end() ? "" : modSetting->second, _game.baseDir);
     if (Error err = mountFiles(mod, skip, warnings))
         return err;
 
@@ -96,7 +95,7 @@ Error Session::run() {
         _shaders.load(_files, nullptr);
         return Error::success();
     };
-    ctx.gamePath = _target.gameSavePath.empty() ? _target.savePath : _target.gameSavePath;
+    ctx.gamePath = sharedSavePath(_target);
     if (_content.active()) {
         ctx.modList = listContentMods(_content);
         ctx.modAllowed = [this](const std::string &name) { return _content.allows(name); };
@@ -119,14 +118,10 @@ Error Session::run() {
             return Error::success();
         // fs_game changed and vid_restart run: the files mounted again
         // for the mod (or none), its own settings, and the menus over.
-        std::string next = modFolderName(ctx.cvars.string("fs_game"), _game.baseDir);
-        if (_content.active()) {
-            // Only among the profile's own, by the name it gives them; any
-            // other stays with the mod played.
-            if (Error err = _content.select(next))
-                log::warning("Not switching to %s: %s", next.c_str(), err.message.c_str());
-            next = _content.current();
-        }
+        std::string refused;
+        const std::string next = switchedMod(_content, ctx.cvars.string("fs_game"), _game.baseDir, refused);
+        if (!refused.empty())
+            log::warning("Not switching to %s: %s", ctx.cvars.string("fs_game").c_str(), refused.c_str());
         saveConfig(ctx);
         warnings.clear();
         if (Error err = mountFiles(next, skip, warnings))
@@ -170,16 +165,13 @@ Error Session::mountFiles(const std::string &mod, const std::vector<std::string>
     return Error::success();
 }
 
-// The settings for the files mounted: the mod's own, or, until it has
-// some, the game's; and a mod profile's, until it has some, the game's
-// outside any profile. fs_game says which mod is played (set only from
-// the command line, as the original's, but for the menus' Mods screens).
+// The settings for the files mounted (settingsFolder), saved to the
+// mod's or profile's own folder. fs_game says which mod is played (set
+// only from the command line, as the original's, but for the menus'
+// Mods screens).
 void Session::startSettings(PageContext &ctx) {
     const std::filesystem::path own = ctx.savePath;
-    if (!ctx.gameDir.empty() && !std::filesystem::exists(own / "reluva.cfg"))
-        ctx.savePath = ctx.homePath;
-    if (!std::filesystem::exists(ctx.savePath / "reluva.cfg") && !ctx.gamePath.empty())
-        ctx.savePath = ctx.gamePath;
+    ctx.savePath = settingsFolder(own, ctx.gameDir, ctx.homePath, ctx.gamePath);
     loadConfig(ctx);
     ctx.savePath = own;
     ctx.cvars.create("fs_game", ctx.gameDir, CvarStore::kSystemInfo | CvarStore::kInit);

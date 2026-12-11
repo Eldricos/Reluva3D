@@ -624,12 +624,9 @@ void PlayPage::runRemote(uint64_t nowMs, int32_t dt) {
             if (serverMod != _ctx.gameDir) {
                 // Not one the player's mod profile has: not played at all,
                 // rather than with the wrong mod.
-                if (_ctx.modAllowed && !_ctx.modAllowed(serverMod)) {
+                if (const std::string why = serverModRefusal(_ctx.modAllowed, serverMod); !why.empty()) {
                     _client->disconnect();
                     _client.reset();
-                    const std::string why = "This server plays " +
-                                            (serverMod.empty() ? "the game without mods" : "the mod " + serverMod) +
-                                            ", which the selected mod profile doesn't include";
                     stop(why);
                     _cvars.create("com_errorMessage", "", 0);
                     _cvars.set("com_errorMessage", why);

@@ -291,7 +291,8 @@ function(reluva_configure_engines)
     file(CONFIGURE OUTPUT "${generated}" CONTENT "${content}" @ONLY)
 
     get_property(targets GLOBAL PROPERTY RELUVA_ENGINE_TARGETS)
-    add_library(reluva_engines STATIC "${PROJECT_SOURCE_DIR}/src/engines/registry.cpp")
+    add_library(reluva_engines STATIC "${PROJECT_SOURCE_DIR}/src/engines/registry.cpp"
+                                      "${PROJECT_SOURCE_DIR}/src/engines/content_start.cpp")
     target_include_directories(reluva_engines PRIVATE "${PROJECT_BINARY_DIR}/generated")
     target_link_libraries(reluva_engines PUBLIC reluva_shared ${targets} PRIVATE reluva_warnings)
 

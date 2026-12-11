@@ -42,6 +42,11 @@ struct GameTarget {
     std::filesystem::path gameSavePath = {};
 };
 
+/** The game's save folder whatever the mod profile: gameSavePath, or savePath where that's unset. */
+inline std::filesystem::path sharedSavePath(const GameTarget &target) {
+    return target.gameSavePath.empty() ? target.savePath : target.gameSavePath;
+}
+
 /**
  * Where `target`'s own files go under `root`, every game's: gameSavePath a
  * folder named after the target, and savePath, with a mod profile, that

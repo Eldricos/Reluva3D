@@ -181,6 +181,31 @@ std::filesystem::path modSavePath(const std::filesystem::path &savePath, std::st
     return savePath / "mods" / std::filesystem::path(std::u8string(mod.begin(), mod.end()));
 }
 
+std::string startingMod(const NativeContentBridge &content, std::string_view setting, std::string_view baseDir) {
+    return content.active() ? content.current() : modFolderName(setting, baseDir);
+}
+
+std::string switchedMod(NativeContentBridge &content, std::string_view value, std::string_view baseDir,
+                        std::string &refused) {
+    refused.clear();
+    std::string next = modFolderName(value, baseDir);
+    if (!content.active())
+        return next;
+    if (Error err = content.select(next))
+        refused = err.message;
+    return content.current();
+}
+
+std::filesystem::path settingsFolder(const std::filesystem::path &own, std::string_view gameDir,
+                                     const std::filesystem::path &home, const std::filesystem::path &shared) {
+    std::filesystem::path from = own;
+    if (!gameDir.empty() && !std::filesystem::exists(from / "reluva.cfg"))
+        from = home;
+    if (!shared.empty() && !std::filesystem::exists(from / "reluva.cfg"))
+        from = shared;
+    return from;
+}
+
 std::vector<ModFolder> listMods(const std::filesystem::path &install, std::string_view baseDir) {
     auto utf8 = [](const std::filesystem::path &p) {
         const std::u8string u8 = p.u8string();

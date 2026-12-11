@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/content_start.h"
+
+namespace reluva {
+
+ContentStart::Step ContentStart::begin(ContentManager &manager, const MetaEngine &meta, GameTarget target) {
+    cancel();
+    _manager = &manager;
+    _meta = &meta;
+    _target = std::move(target);
+    std::optional<ContentSessionReview> review;
+    if (Error err = manager.prepareLaunch(meta.contentGame(*_target), review))
+        return fail(err.message);
+    // No profile selected: the game as it is.
+    if (!review)
+        return _step = Step::kLaunch;
+    _review = std::move(review);
+    if (_review->hasWarnings())
+        return _step = Step::kWarnings;
+    return startSession(false);
+}
+
+ContentStart::Step ContentStart::acceptWarnings() {
+    if (_step != Step::kWarnings)
+        return _step;
+    return startSession(true);
+}
+
+ContentStart::Step ContentStart::startSession(bool acceptWarnings) {
+    std::shared_ptr<const ContentSession> session;
+    if (Error err = _manager->startLaunch(_meta->contentGame(*_target), *_review, acceptWarnings, session))
+        return fail(err.message);
+    _review.reset();
+    ContentCodeReview code;
+    if (Error err = _meta->reviewContentCode(*session, code))
+        return fail(err.message);
+    _target->content = std::move(session);
+    if (code.items().empty() && code.refused().empty())
+        return _step = Step::kLaunch;
+    _code = std::move(code);
+    return _step = Step::kCode;
+}
+
+ContentStart::Step ContentStart::runCode(bool run) {
+    if (_step != Step::kCode)
+        return _step;
+    if (run && !_code->items().empty()) {
+        ContentSession approved;
+        if (Error err = approveContentCode(*_code, *_target->content, approved))
+            return fail(err.message);
+        _target->content = std::make_shared<const ContentSession>(std::move(approved));
+    }
+    _code.reset();
+    return _step = Step::kLaunch;
+}
+
+void ContentStart::cancel() {
+    _step = Step::kIdle;
+    _target.reset();
+    _review.reset();
+    _code.reset();
+    _error.clear();
+}
+
+std::optional<GameTarget> ContentStart::take() {
+    if (_step != Step::kLaunch)
+        return std::nullopt;
+    std::optional<GameTarget> target = std::move(_target);
+    cancel();
+    return target;
+}
+
+ContentStart::Step ContentStart::fail(std::string error) {
+    _review.reset();
+    _code.reset();
+    _error = std::move(error);
+    return _step = Step::kFailed;
+}
+
+} // namespace reluva

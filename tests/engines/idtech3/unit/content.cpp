@@ -4,6 +4,8 @@
 // id Tech 3 unit tests: the game's files under a mod profile's launch
 // session (mountContentGame, fs_game names, the Mods screens' list).
 
+#include "engines/content_start.h"
+#include "engines/idtech3/client/page.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/registry.h"
 
@@ -253,6 +255,133 @@ void testReviewedCode(const std::filesystem::path &tmp) {
     CHECK(succeeded(meta->reviewContentCode(*session, again)) && again.items().size() == 1);
 }
 
+// What Session decides from a profile: the mod it starts with, where a
+// restart may switch, which servers it joins, and where settings come from.
+void testSessionChoices(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    NativeContentBridge none;
+    std::string refused;
+    CHECK(startingMod(none, "MyMod", "baseEF") == "MyMod" && startingMod(none, "baseef", "baseEF").empty());
+    CHECK(switchedMod(none, "othermod", "baseEF", refused) == "othermod" && refused.empty());
+    CHECK(serverModRefusal(nullptr, "othermod").empty());
+
+    const auto session = startNative(fixture);
+    if (!session)
+        return;
+    NativeContentBridge content;
+    CHECK(succeeded(content.bind(session, nativeModNamer("baseEF"))));
+    // The profile's mod, whatever the entry's Mod setting says.
+    CHECK(startingMod(content, "othermod", "baseEF") == "campaign");
+    CHECK(switchedMod(content, "Story", "baseEF", refused) == "Story" && refused.empty());
+    CHECK(switchedMod(content, "othermod", "baseEF", refused) == "Story" && !refused.empty());
+    CHECK(switchedMod(content, "STORY", "baseEF", refused) == "Story" && refused.empty());
+    CHECK(switchedMod(content, "campaign", "baseEF", refused) == "campaign" && refused.empty());
+
+    const auto allowed = [&](const std::string &mod) { return content.allows(mod); };
+    CHECK(serverModRefusal(allowed, "Story").empty() && serverModRefusal(allowed, "campaign").empty());
+    CHECK(serverModRefusal(allowed, "othermod") ==
+          "This server plays the mod othermod, which the selected mod profile doesn't include");
+    const auto noBase = [](const std::string &mod) { return !mod.empty(); };
+    CHECK(serverModRefusal(noBase, "") ==
+          "This server plays the game without mods, which the selected mod profile doesn't include");
+
+    // A mod's settings, else its profile's, else the game's outside any profile.
+    const auto shared = tmp / "saves";
+    const auto home = shared / "profiles" / "p";
+    const auto own = home / "mods" / "campaign";
+    CHECK(settingsFolder(own, "campaign", home, shared) == shared);
+    CHECK(settingsFolder(home, "", home, shared) == shared);
+    CHECK(settingsFolder(home, "", home, {}) == home);
+    writeFile(shared / "reluva.cfg", "");
+    CHECK(settingsFolder(own, "campaign", home, shared) == shared);
+    writeFile(home / "reluva.cfg", "");
+    CHECK(settingsFolder(own, "campaign", home, shared) == home);
+    CHECK(settingsFolder(home, "", home, shared) == home);
+    // Without a mod, the game's own folder isn't consulted.
+    CHECK(settingsFolder(own, "", home, shared) == shared);
+    writeFile(own / "reluva.cfg", "");
+    CHECK(settingsFolder(own, "campaign", home, shared) == own);
+    // Without a mod, a mod folder's settings aren't the game's.
+    CHECK(settingsFolder(own, "", tmp / "elsewhere", shared) == own);
+}
+
+// The launcher's start, through both questions, with Elite Force's code review.
+void testContentStart(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    writeFile(fixture.mods / "campaign" / "reluva.mod.ini",
+              "[mod]\nschema=1\nid=campaign\nname=Campaign\ntype=native\nversion=2.0\n");
+    writePak(fixture.mods / "campaign" / "pak2.pk3", "vm/cgame.qvm", "campaign code");
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.campaign, true)));
+    CHECK(succeeded(fixture.manager.setNative(fixture.profile, fixture.campaign)));
+    const MetaEngine *meta = findEngine("idtech3");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    GameTarget target;
+    target.engineId = "idtech3";
+    target.gameId = "stvef";
+    target.description = "Elite Force";
+    target.path = fixture.game;
+
+    ContentStart start;
+    CHECK(start.step() == ContentStart::Step::kIdle && !start.take() && !start.target());
+    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kCode);
+    CHECK(start.code() && start.code()->items().size() == 1 && !start.review());
+    CHECK(start.target() && start.target()->content);
+    // Out of turn, an answer changes nothing.
+    CHECK(start.acceptWarnings() == ContentStart::Step::kCode && !start.take());
+    CHECK(start.runCode(true) == ContentStart::Step::kLaunch && !start.code());
+    auto launched = start.take();
+    CHECK(launched && launched->content && launched->content->hasApprovedCode());
+    CHECK(start.step() == ContentStart::Step::kIdle && !start.take());
+
+    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kCode);
+    CHECK(start.runCode(false) == ContentStart::Step::kLaunch);
+    launched = start.take();
+    CHECK(launched && launched->content && !launched->content->hasApprovedCode());
+
+    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kCode);
+    start.cancel();
+    CHECK(start.step() == ContentStart::Step::kIdle && !start.take() && !start.target());
+    CHECK(start.runCode(true) == ContentStart::Step::kIdle);
+
+    // Changed after the question: nothing starts.
+    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kCode);
+    writePak(fixture.mods / "campaign" / "pak2.pk3", "vm/cgame.qvm", "changed code!");
+    CHECK(start.runCode(true) == ContentStart::Step::kFailed && !start.error().empty() && !start.take());
+    CHECK(start.target() && start.target()->description == "Elite Force");
+
+    // Warnings first, then the code.
+    writeFile(fixture.mods / "alpha" / "reluva.mod.ini", "[mod]\nschema=1\nname=Alpha\n[conflicts]\nsoft=campaign\n");
+    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kWarnings && start.error().empty());
+    CHECK(start.review() && start.review()->hasWarnings() && !start.code());
+    CHECK(start.runCode(true) == ContentStart::Step::kWarnings);
+    CHECK(start.acceptWarnings() == ContentStart::Step::kCode && !start.review());
+    CHECK(start.runCode(false) == ContentStart::Step::kLaunch && start.take());
+
+    // Only code that can't run: still said, with Start alone.
+    writeFile(fixture.mods / "alpha" / "reluva.mod.ini", "[mod]\nschema=1\nname=Alpha\n");
+    std::filesystem::remove(fixture.mods / "campaign" / "pak2.pk3");
+    writeFile(fixture.mods / "alpha" / "vm" / "qagame.qvm", "alpha code");
+    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kCode);
+    CHECK(start.code() && start.code()->items().empty() && start.code()->refused().size() == 1);
+    CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
+    launched = start.take();
+    CHECK(launched && launched->content && !launched->content->hasApprovedCode());
+
+    // No code: straight to launch. No profile: the game as it is.
+    std::filesystem::remove(fixture.mods / "alpha" / "vm" / "qagame.qvm");
+    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kLaunch);
+    launched = start.take();
+    CHECK(launched && launched->content);
+    CHECK(succeeded(fixture.manager.select("")));
+    CHECK(start.begin(fixture.manager, *meta, target) == ContentStart::Step::kLaunch);
+    launched = start.take();
+    CHECK(launched && !launched->content);
+}
+
 // Each mod profile's own saves, beside the game's.
 void testSavePaths(const std::filesystem::path &tmp) {
     ContentFixture fixture(tmp);
@@ -260,12 +389,18 @@ void testSavePaths(const std::filesystem::path &tmp) {
     target.target = "Elite Force";
     setSavePaths(target, tmp / "games");
     CHECK(target.savePath == tmp / "games" / "Elite Force" && target.gameSavePath == target.savePath);
+    CHECK(sharedSavePath(target) == target.savePath);
     target.content = fixture.start();
     if (!target.content)
         return;
     setSavePaths(target, tmp / "games");
     CHECK(target.gameSavePath == tmp / "games" / "Elite Force");
     CHECK(target.savePath == target.gameSavePath / "profiles" / fixture.profile);
+    // The CD key and the settings a profile starts from stay the game's.
+    CHECK(sharedSavePath(target) == tmp / "games" / "Elite Force");
+    GameTarget unset;
+    unset.savePath = tmp / "saves";
+    CHECK(sharedSavePath(unset) == tmp / "saves");
     std::string other;
     CHECK(succeeded(fixture.manager.createProfile("Other", other)));
     CHECK(succeeded(fixture.manager.select(other)));
@@ -285,4 +420,6 @@ static const reluva::test::Suite kSuite("idtech3.unit.content", {
                                                                     {"adapter obligations", testObligations},
                                                                     {"reviewed code", testReviewedCode},
                                                                     {"save paths", testSavePaths},
+                                                                    {"session choices", testSessionChoices},
+                                                                    {"content start", testContentStart},
                                                                 });

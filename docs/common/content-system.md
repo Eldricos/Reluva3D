@@ -1,10 +1,11 @@
 # Reluva: integrated mod and content system
 
-Status: Phase 1 (rounds R1 to R8) and Phase 2 (the launcher's Mods
-window) accepted; Phase 3, the generic launch path and the first
-engine adapter, in progress. Elite Force (id Tech 3) loads mods through
-it and passes the adapter obligation checks on synthetic data; it has
-not run with the real game. A mod's game code runs only after the
+Status: Phase 1 (rounds R1 to R8), Phase 2 (the launcher's Mods
+window) and Phase 3 (the generic launch path and the first engine
+adapter) accepted; Phase 4, official releases, is next. Elite Force
+(id Tech 3) loads mods through it and passes the adapter obligation
+checks on synthetic data; it has not run with the real game. A mod's
+game code runs only after the
 player agrees to it at launch, and each profile has its own save
 folder. Code: `src/common/content_*`,
 `src/common/mod_*`, `src/common/sha256.*` and the managed save paths
@@ -668,9 +669,13 @@ P3.4, Elite Force (`src/engines/idtech3`; what the player sees is in
 - Saves are kept per profile from P3.6: see below.
 - Checked: `idtech3.unit.content` mounts sessions over a synthetic
   install, switches the native mod, lists the Mods screens' mods and
-  refuses names `fs_game` can't give. `Session`'s own paths (the first
-  mod, a refused restart, a refused server) have no test yet, and the
-  adapter has not run with the real game.
+  refuses names `fs_game` can't give. What `Session` decides from a
+  profile is in functions of its own, checked there (*session
+  choices*): `startingMod` (the profile's mod over the *Mod* setting),
+  `switchedMod` (a restart only among the profile's, else the mod
+  played), `serverModRefusal` (the Play page's message for a server
+  the profile doesn't allow) and `settingsFolder`. The adapter has not
+  run with the real game.
 
 P3.5, `tests/support/content_acceptance.h`: the adapter obligations as
 checks an engine's tests run on what its adapter mounted. Each returns
@@ -715,7 +720,12 @@ P3.6, code consent (`src/common/content_code.*`) and save folders:
   its size and SHA-256. Code that can't be reviewed (a mod with no
   version, say) is listed as refused, with the reason.
 - The launcher asks after the profile's warnings, once its session has
-  started: *Run Their Code*, *Start Without It* or *Cancel*. Agreeing
+  started: *Run Their Code*, *Start Without It* or *Cancel* (*Start*
+  alone when all of it is refused). The steps are
+  `ContentStart` (`src/engines/content_start.*`), which any frontend
+  can drive: `begin`, then `acceptWarnings` and `runCode` as the
+  player answers, `cancel`, and `take` for the target to launch; the
+  launcher only draws what `step()` asks. Agreeing
   calls `approveContentCode`, which confirms every review and keeps the
   confirmed bytes in a copy of the session; if any file changed since
   it was shown, nothing is approved and the game doesn't start. The
@@ -741,15 +751,21 @@ P3.6, code consent (`src/common/content_code.*`) and save folders:
   between question and answer, refused and gated code),
   `idtech3.unit.content` (*reviewed code*: pak-packed code approved
   and run, a mod without a version refused; *save paths*), and the
-  zip reader in `common.unit.archives`. The launcher's question and
-  the settings fallback have no automated test.
+  zip reader in `common.unit.archives`. *content start* drives
+  `ContentStart` with Elite Force through both questions: code run or
+  not, cancelled, changed after the question, only refused code, no
+  code and no profile. *session choices* checks the settings fallback;
+  the CD key's folder is `sharedSavePath`, checked in *save paths*.
+  The ImGui popups themselves have no test.
+
+Phase 3 was accepted as it stands on 2026-12-11. Carried forward:
+downloaded paks in a profile's save folder are trusted, game code
+included, as the original's downloads are; saves from before
+per-profile folders stay in the game's folder and are not moved into
+a profile; and the adapter still has to run with the real game.
 
 ### Later phases
 
-- **Phase 3, native mods:** start with Elite Force. Bridge the native
-  mod catalog, `fs_game` and native restarts to the authorized plan;
-  keep PK3 order, expansion filtering, isolated native saves and
-  pure-server checks. Session downloads never expose disabled mods.
 - **Phase 4, official releases:** store patches as immutable layers
   (replacements, verified binary differences, additions, deletions,
   renames, executable selection); validate patch graphs, language and
