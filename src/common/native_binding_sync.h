@@ -20,7 +20,8 @@ namespace reluva::input {
  * requests and reviewed conflicts are taken) or ends. The outcome a player
  * should see is left in Config::setBindingSyncOutcome.
  * @param blocked Set when the session should not try again (a malformed
- *                baseline, stale reviewed choices, recovery required).
+ *                baseline, stale reviewed choices, a rejected import,
+ *                export or reviewed choice, recovery required).
  * @return True when both sides are acknowledged in step.
  */
 bool synchronizeNativeBindings(Config &config, const std::string &target, const std::vector<Action> &actions,

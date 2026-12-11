@@ -73,6 +73,11 @@ bool synchronizeNativeBindings(Config &config, const std::string &target, const 
     const auto result = coordinator.synchronize(enrolled, comparison, launcher, native, {},
                                                 explicitNative || explicitLauncher || explicitResolution);
     reviews.erase(target);
+    // An import, export or reviewed choice is asked for once: rejected, it
+    // isn't tried again against the ordinary baseline this session.
+    if ((explicitNative || explicitLauncher || explicitResolution) &&
+        result.status != input::BindingSyncStatus::kApplied)
+        blocked = true;
     if (result.status == input::BindingSyncStatus::kConflict &&
         !input::reconcileBindings(enrolled, baseline, launcherBefore, nativeBefore).conflicts.empty())
         reviews[target] = {baseline, launcherBefore, nativeBefore, {}};
