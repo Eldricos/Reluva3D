@@ -170,6 +170,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/content_manager.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_search.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_native.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/content_acceptance.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/mod_catalog.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/mod_directory_archive.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/jit.cpp
@@ -195,7 +196,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/crypto.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/meeting.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/truetype.cpp
-    TOPICS unit.content_manager unit.content_search unit.content_native unit.content_transfer unit.content_identity unit.content_mount unit.mod_directory_archive unit.content_profile unit.mod_catalog unit.content_stack unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
+    TOPICS unit.content_manager unit.content_search unit.content_native unit.content_acceptance unit.content_transfer unit.content_identity unit.content_mount unit.mod_directory_archive unit.content_profile unit.mod_catalog unit.content_stack unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
         unit.jit unit.windows unit.indeo unit.mdec unit.x86_more unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller
         unit.tracker unit.windows_resources unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting)

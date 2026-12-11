@@ -9,6 +9,54 @@
 
 namespace reluva {
 
+namespace {
+
+class HiddenNamesArchive : public Archive {
+public:
+    HiddenNamesArchive(std::unique_ptr<Archive> inner, std::function<bool(std::string_view)> hidden)
+        : _inner(std::move(inner)), _hidden(std::move(hidden)) {}
+
+    std::vector<std::string> list() const override {
+        std::vector<std::string> names;
+        for (auto &name : _inner->list())
+            if (!hides(name))
+                names.push_back(std::move(name));
+        return names;
+    }
+    bool has(std::string_view name) const override { return !hides(name) && _inner->has(name); }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        if (hides(name))
+            return Error::fail("Not found: " + std::string(name));
+        return _inner->read(name, out);
+    }
+    Error readRange(std::string_view name, uint64_t offset, uint64_t length, uint64_t limit,
+                    std::vector<uint8_t> &out) const override {
+        if (hides(name))
+            return Error::fail("Not found: " + std::string(name));
+        return _inner->readRange(name, offset, length, limit, out);
+    }
+    Error openReader(std::string_view name, ContentReadBudget budget,
+                     std::unique_ptr<ContentReader> &out) const override {
+        if (hides(name))
+            return Error::fail("Not found: " + std::string(name));
+        return _inner->openReader(name, budget, out);
+    }
+    std::string describe() const override { return _inner->describe(); }
+
+private:
+    bool hides(std::string_view name) const { return _hidden(normalizeArchiveName(name)); }
+
+    std::unique_ptr<Archive> _inner;
+    std::function<bool(std::string_view)> _hidden;
+};
+
+} // namespace
+
+std::unique_ptr<Archive> hideContentNames(std::unique_ptr<Archive> archive,
+                                          std::function<bool(std::string_view name)> hidden) {
+    return std::make_unique<HiddenNamesArchive>(std::move(archive), std::move(hidden));
+}
+
 std::vector<ContentSearchLayer> contentSearchLayers(const ContentSession &session) {
     std::vector<ContentSearchLayer> layers;
     for (const auto &item : session.plan().officialContent())

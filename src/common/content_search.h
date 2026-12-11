@@ -46,6 +46,14 @@ using ContentLayerOpener = std::function<Error(const ContentSearchLayer &, std::
 Error openLooseContentLayer(const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out);
 
 /**
+ * `archive` without the names `hidden` picks (given each normalized), for
+ * a mod's code an engine won't run without a review. Hidden names are
+ * neither listed nor read.
+ */
+std::unique_ptr<Archive> hideContentNames(std::unique_ptr<Archive> archive,
+                                          std::function<bool(std::string_view name)> hidden);
+
+/**
  * Add `session`'s layers to `set` above what is already there. Layer i
  * takes priorities firstPriority + i * layerSpan up to the next layer's,
  * so an archive's rank must be below layerSpan. Official content with
