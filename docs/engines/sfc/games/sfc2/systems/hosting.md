@@ -1956,6 +1956,26 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     bonus, "Your inability to capture the base". The capture alone
     didn't count *(seen, not traced)*: the base may have to be held,
     or the fleet live. Not won.
+  - **Battle At The Grave Of Thoughts** (`ISC_7BattleGrave`): three
+    Reeducation Camps by (500,-100) with the CC-4 Harmony, four enemy
+    ships (Feast Life, War-Joy Seeker, 1731 Valiant, 1726 Krieger) by
+    (-1270,-80), and their Transponder at (-1400,200), on the map's
+    west edge. Five more ships came at about frame 34,700 each time
+    the Transponder still stood *(seen, not traced)*: fought ships
+    first, the four fell and the five destroyed the fleet. Sent at the
+    Transponder, from the east or by the south (`-via -1300 -300`),
+    the pilot destroyed it ("They won't be able to summon
+    reinforcements") or nearly so, but the helm's follow, on a buoy
+    that doesn't move, kept on past it and over the edge: "We have
+    left the system", Devastating Defeat at 8:21, -75 prestige, "You
+    abandoned the battle before its conclusion". Not won.
+
+    Resumed from a snapshot taken at frame 16,850 or 17,000, as the
+    battle began, the game showed no more frames, stopped each time
+    in a timer callback at 0x6aa364; one whole run with `-bombard
+    Transponder 15` stopped there too, the pilot never acting
+    *(seen, not traced)*. The other runs, whole from the start,
+    played.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
