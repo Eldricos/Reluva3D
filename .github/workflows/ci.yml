@@ -13,6 +13,8 @@
 # (engines.cfg), so no engine comes to rely on another's code, and any
 # engine can be left out for the rest to build. The engines are read from
 # engines.cfg, so a new engine is built alone once it has its line there.
+# Pushes select affected engines conservatively; PRs and manual runs
+# check all isolation configurations. The full builds always run all tests.
 #
 # The "new engine from the template" job makes an engine with
 # cmake/NewEngine.cmake and builds and tests it, so the template keeps up
@@ -314,31 +316,24 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       list: ${{ steps.list.outputs.list }}
+      has_isolation: ${{ steps.list.outputs.has_isolation }}
+      template: ${{ steps.list.outputs.template }}
     steps:
       - uses: actions/checkout@v7
-      - name: Engines in engines.cfg
+        with:
+          fetch-depth: 0
+      - name: Test isolation selector
+        run: python3 tools/ci/test-select-engines.py
+      - name: Discover engines and select isolation jobs
         id: list
-        # Every engine named in engines.cfg, enabled or not, and the
-        # testbed. An engine folder with no line there fails the job: the
-        # build would leave it out without a word.
-        run: |
-          names=$(sed -nE 's/^([A-Za-z0-9_]+)=.*/\1/p' engines.cfg)
-          missing=0
-          for dir in src/engines/*/; do
-            engine=$(basename "$dir")
-            if [ "$engine" != testbed ] && ! printf '%s\n' $names | grep -qx "$engine"; then
-              echo "::error file=engines.cfg::src/engines/$engine has no line in engines.cfg (add $engine=enabled)"
-              missing=1
-            fi
-          done
-          list=$(printf '%s\n' $names testbed | jq -R . | jq -cs .)
-          echo "Engines: $list"
-          echo "list=$list" >> "$GITHUB_OUTPUT"
-          exit $missing
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: python3 tools/ci/select-engines.py
 
   engine-alone:
     name: Engine alone (${{ matrix.engine }})
     needs: engines
+    if: needs.engines.outputs.has_isolation == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -403,7 +398,8 @@ jobs:
         run: ctest --test-dir build --output-on-failure --no-tests=error
 
   template:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'standard')
+    needs: engines
+    if: needs.engines.outputs.template == 'true'
     name: New engine from the template
     runs-on: ubuntu-24.04
     steps:

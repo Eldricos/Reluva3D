@@ -132,7 +132,7 @@ Isolation builds took 24.1–43.9 seconds and the template built in
 27.1 seconds (96.51% hits). Windows parity remained 255 registered,
 128 passed, 127 expected skips and no failures.
 
-### 5. Standard and comprehensive modes (in progress)
+### 5. Standard and comprehensive modes (complete)
 
 Keep one workflow so the test configuration cannot drift between modes.
 Pushes run standard CI. Pull requests run comprehensive CI, including
@@ -152,7 +152,7 @@ remains disabled pending runner verification in phase 8.
 | Commit standards | No | PR only | No |
 | Compiler cache | Yes | Yes | No |
 
-No engine selection is performed until phase 6. Schedule and duplicate
+At phase 5, no engine selection is performed. Schedule and duplicate
 push/PR cancellation are deferred to later phases. Verify job selection
 on a real push, then comprehensive and clean mode during integration.
 
@@ -163,11 +163,33 @@ Windows built in 39.0 seconds and Linux in 26.1 seconds. MSBuild, parity,
 template and Doxygen were correctly skipped. The only failure was a
 Markdown heading-spacing error, corrected with this benchmark record.
 
-### Remaining phases
+[Successful standard run 48690179822](https://github.com/Eldricos/Reluva3D/actions/runs/48690179822):
+all enabled checks passed in 2:41, including all 15 isolation jobs.
+Windows built in 41.0 seconds and Linux in 26.6 seconds, each with
+781 cache hits and no misses. Both registered 255 tests and had no
+failures. Hosted comprehensive and clean runs remain integration checks.
 
-6. Select affected isolation jobs on pushes, all jobs on PRs and on
-   ambiguous or shared-code changes. Test the selection logic and keep
-   automatic discovery, including disabled engines.
+### 6. Engine-aware isolation selection (in progress)
+
+Standard pushes select isolation configurations using the complete
+push diff, not only the last commit. Full Windows and Linux builds,
+CTest and Linux rendering are unchanged.
+
+| Change | Isolation | Template |
+|---|---|---|
+| Engine-local source or tests | Affected engines | No |
+| Documentation-only Markdown | None | No |
+| Shared code, testbed, CMake, CI or unknown paths | All | Yes |
+| New branch, missing base, non-ancestor or empty diff | All | Yes |
+| Pull request or manual dispatch (any mode) | All | Yes |
+
+Disabled engines remain discoverable. Configuration and source folder
+mismatches fail discovery. Renames are evaluated as deletion and addition,
+so both affected engines are checked. The selector's regression tests run
+before the matrix is generated. A job-level condition guards an empty
+matrix. Hosted validation of selection is pending.
+
+### Remaining phases
 7. Cancel obsolete runs and evaluate duplicate push/PR work.
 8. Restore macOS by opt-in runner verification, then Metal and tests.
 9. Benchmark cold and warm builds and compare test inventories. Initial
