@@ -129,7 +129,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-            "[-approach name] [-hail name] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-hail name] [-reach range] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -157,6 +157,7 @@ int cmdHost(int argc, char **argv) {
     std::string deliver;                        // -deliver: what the pilot beams cargo to while escorting
     std::string approach;                       // -approach: the ship the pilot flies to first, round the asteroids
     std::string hail;                           // -hail: the object the pilot flies to and hails before all else
+    float hailFrom = 0;                         // -reach: the range it hails from; 0 for the pilot's own
     std::string orbit;                          // -orbit: the body the pilot circles, firing from there
     std::vector<std::string> boards;            // -board: the ships the pilot boards, in turn
     std::vector<std::string> attacks;           // -attack: the ships the pilot fights first, whatever their side
@@ -238,6 +239,8 @@ int cmdHost(int argc, char **argv) {
                 approach = args[++a].c_str();
             else if (arg == "-hail" && a + 1 < n)
                 hail = args[++a].c_str();
+            else if (arg == "-reach" && a + 1 < n)
+                hailFrom = std::strtof(args[++a].c_str(), nullptr);
             else if (arg == "-orbit" && a + 1 < n)
                 orbit = args[++a];
             else if (arg == "-attack" && a + 1 < n)
@@ -468,6 +471,8 @@ int cmdHost(int argc, char **argv) {
         pilot->deliver(deliver);
         pilot->approach(approach);
         pilot->hail(hail);
+        if (hailFrom > 0)
+            pilot->hailFrom(hailFrom);
         pilot->orbit(orbit);
         if (!capture.empty())
             pilot->capture(capture);
@@ -523,6 +528,7 @@ int cmdHost(int argc, char **argv) {
             deliver.clear();
             approach.clear();
             hail.clear();
+            hailFrom = 0;
             orbit.clear();
             capture.clear();
             unshield = 0;
@@ -1051,7 +1057,7 @@ const Commands kCommands(
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
          "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-         "[-approach name] [-hail name] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...",
+         "[-approach name] [-hail name] [-reach range] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...",
          "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
          "given at frames it shows",
          cmdHost},

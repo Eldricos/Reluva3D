@@ -1772,6 +1772,22 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
   *(inferred)*. Bought in another order (an I-CA leading an I-BTSF+
   and an I-DDL), the same move offered Starbase Construction instead
   *(seen, not traced)*. Not won.
+- **Homeworld Bound, Part I** (`ISC_9B1Homeworld`), named in a copy of
+  the save: the same purchases and move offered it. Its orders: carry a
+  diplomat to the Romulan homeworld and engage no one. The planet,
+  "???", was at range 175 with a starbase and three warships near it.
+  Hailed from 47 by the pilot (`-hail '#1026'`), the Romulan Leader
+  answered "Hail us when you get in transporter range, Joinder, and
+  we'll lower our shields". The ship crept on at speed 3, and near
+  frame 20,800 the ISC's own troop transports reached the planet:
+  "The planet is ours", and the mission failed for the attack ("Don't
+  you know enough to hail an enemy...", -75). Hailed from 21
+  (`-reach 22`) at frame 19,754: "We're lowering shields for
+  transport of your diplomat". The transporters (N), BEAM OUT
+  (50,427) and ENERGIZE (62,380) had been clicked every 100 frames
+  from 18,500. "The diplomats have made it to the planet's surface.
+  Primary objective complete": won at 2:13, 300 prestige, no shot
+  fired; the ISC and the Romulans allies.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each

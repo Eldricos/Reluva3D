@@ -82,6 +82,11 @@ public:
      * offers REINFORCEMENTS); then goes on as asked otherwise.
      */
     void hail(const std::string &object) { _hail = object; }
+    /**
+     * Hails from this range rather than kHailReach's: Homeworld Bound's
+     * Romulans lower their shields only to a hail from transporter range.
+     */
+    void hailFrom(float range) { _hailReach = range; }
     /** Flies by this place, in the world's units, on the way to the ship to approach, board or attack. */
     void via(float x, float y) { _via = {x, y}; }
     /**
@@ -211,6 +216,7 @@ private:
     std::string _approach;
     std::string _hail;                           ///< the object to hail first
     int _hailed = 0;                             ///< the hail's clicks given
+    float _hailReach = 0;                        ///< the range to hail from; 0 for kHailReach
     uint64_t _nextHail = 0;                      ///< the frame the next may be
     std::optional<std::pair<float, float>> _via; ///< the place to pass first, till passed
     bool _arrived = false;                       ///< it has come up to the ship to approach

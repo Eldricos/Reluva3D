@@ -525,6 +525,24 @@ void testHail() {
     h.cpu.write32(me + 0x28, 1025);
     const auto following = fly(chasing, 100);
     CHECK(pressed(following, key::kKpMultiply) && !pressed(following, '`'));
+
+    // Told to hail from nearer, it doesn't hail from range 30, within kHailReach.
+    for (const float from : {0.0f, 10.0f}) {
+        Fixture k;
+        const uint32_t body = k.cpu.read32(kWorld + 0x30 + 4 * 1025);
+        writeFloat(k.cpu, body + 0x34, 300.0f);
+        writeFloat(k.cpu, body + 0x38, 0.0f);
+        writeFloat(k.cpu, k.cpu.read32(body + 0xac8) + 0x754 + 0x18, 0.0f);
+        k.cpu.write32(k.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 1025);
+        sfc::Pilot near(k.cpu);
+        near.hail("#1025");
+        if (from > 0)
+            near.hailFrom(from);
+        const auto given = fly(near, 400);
+        const bool clicked = std::any_of(given.begin(), given.end(),
+                                         [](const auto &a) { return a.key == 0 && a.x == 183 && a.y == 114; });
+        CHECK(clicked == (from == 0));
+    }
 }
 
 // The ship to approach waits while a ship to attack is left whole: picked

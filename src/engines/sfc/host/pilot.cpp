@@ -635,7 +635,10 @@ std::vector<Pilot::Action> Pilot::hailing(uint64_t frame, const Battle::Object &
     if (passing(frame, player, asteroids, out))
         return out;
     const float range = Battle::range(player, *to);
-    if (range > kHailReach && _hailed == 0) {
+    const float reach = _hailReach > 0 ? _hailReach : kHailReach;
+    // Slowed as far out from a nearer reach as from kHailReach: the braking seen to keep off the moon.
+    const float slow = reach + (kHailSlow - kHailReach);
+    if (range > reach && _hailed == 0) {
         // Not the clear way: that leads round the body being flown to.
         const float bearing = bearingOf(player, *to);
         if (to->speed > kHailSpeed) {
@@ -644,9 +647,9 @@ std::vector<Pilot::Action> Pilot::hailing(uint64_t frame, const Battle::Object &
             // clicks, left the map first, and the clicks didn't turn a ship
             // the helm held in orbit round the planet it had fought over.
             if (!aim(frame, player, *to, out, to->friendly()))
-                steer(frame, player, *to, to->speed + kCatchUp * (range - kHailReach), out);
+                steer(frame, player, *to, to->speed + kCatchUp * (range - reach), out);
         } else {
-            travel(frame, player, {}, bearing, out, range > kHailSlow ? player.maxSpeed : kHailSpeed);
+            travel(frame, player, {}, bearing, out, range > slow ? player.maxSpeed : kHailSpeed);
         }
     } else {
         if (player.speed > kHailSpeed + 0.5f && frame >= _nextSpeed) {

@@ -166,6 +166,11 @@ frame left the speed at 1):
   which shows in the same place *(confirmed)*. Held at speed beside
   the relay's moon, the battleship ran into it; slowed from 80 out it
   reached the moon at 13, from 130 it was at speed 3 by range 44.
+  Given a range to hail from (`-reach`), it closes to that instead of
+  50, slowing to speed 3 from 80 farther out: Homeworld Bound's
+  Romulans answer a hail from 47 with "Hail us when you get in
+  transporter range", and lower their shields to one from 21
+  *(confirmed)*.
 - Told to attack ships (`-attack`, each name in turn), it fights those
   first, whichever side the game counts them on, picking each with T
   until it's the target: J'Accuse's jamming platforms are neutral
