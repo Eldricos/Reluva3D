@@ -1910,14 +1910,14 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     *(seen, not traced)*. Not won.
 - The ISC's own story from its start, each named in a copy of the same
   save and played with the same three ships *(confirmed)*:
-  - **Promises to keep** (`ISC_2Promises`): two Lyran cruisers (Skin
+  - **Promises to keep** (`ISC_2Promises`): two Mirak cruisers (Skin
     of Sea, Storm Song) and the freighter Cargo XLIII, whose device
     turns the ISC's micro-mines aside. The pilot sent at the freighter
     first (`-attack` each): the mines then took the cruisers ("Mirak
     ship destroyed by micro-mines"), a Victory at 1:40, 225 prestige.
     The debriefing faults the scan not made ("you failed to determine
     how they were negating our minefield").
-  - **Nor Iron Bars A Cage** (`ISC_3IronCage`): three Lyran cruisers
+  - **Nor Iron Bars A Cage** (`ISC_3IronCage`): three enemy cruisers
     (WolfPack, Death Howl, Alpha) come for the Prison Ship, which
     makes for the planet "System 25x.6y" at (800,-1200) by itself.
     Fought with `-attack`, the cruisers fell, but the pilot, given
@@ -1938,8 +1938,8 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     that came then destroyed all three: Devastating Defeat at 2:51.
     Circling a spacedock instead (`-orbit Spacedock`), the bomb
     reached the yards again. Not won.
-  - **J'Accuse** (`ISC_5Accuse`): six Klingon and Federation ships
-    come for Organia, at (200,-400), guarded by two DefSats. Circling
+  - **J'Accuse** (`ISC_5Accuse`): six enemy ships (Blade, Broadsword,
+    War Sword, 1559 Ivanov, 1543 Sergei, 1558 Grochenko) come for Organia, at (200,-400), guarded by two DefSats. Circling
     Organia (`-orbit`), the attackers ignored the ship and took both
     platforms: Devastating Defeat at 3:50. Gone out to meet them
     (`-attack` each), the three ships were lost: Devastating Defeat
