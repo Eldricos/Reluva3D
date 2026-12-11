@@ -202,7 +202,7 @@ and documentation passed. Linux initially failed at package setup
 All enabled checks passed; single- and multi-engine selection are
 covered by the regression tests.
 
-### 7. Concurrency and duplicate runs (in progress)
+### 7. Concurrency and duplicate runs (complete)
 
 Group automatic runs by workflow, event and ref. A new push cancels
 an obsolete push on that ref; a new PR run cancels its obsolete PR
@@ -220,11 +220,30 @@ also use the confirmed base when available.
 Keep push and PR triggers independent for now. Suppressing pushes based
 on an open PR introduces races, loses head-commit checks and could
 prevent cache publication. PR checks use the merge revision and remain
-comprehensive. Hosted cancellation validation is pending.
+comprehensive.
+
+[Step 7 run 48829083916](https://github.com/Eldricos/Reluva3D/actions/runs/48829083916):
+all enabled jobs passed, including the six selector tests and all 15
+isolation builds. The selector confirmed the prior successful push
+revision. Actual overlapping-run cancellation remains unexercised;
+the native groups are scoped by event and ref.
+
+### 8. macOS runner and Metal verification (in progress)
+
+Restore the existing macOS 14 job with explicit Release tests enabled,
+a nonempty CTest requirement and Metal reference-frame validation.
+Record OS, architecture and Xcode version. Keep the runner uncached
+until availability and correctness have been demonstrated.
+
+Temporarily enable the job on pushes to the CI optimization branch only
+to verify runner availability. All other pushes remain unaffected.
+Manual runs may explicitly opt in with the macOS input; PRs opt in via
+the repository variable RELUVA_CI_MACOS set to true. Neither opt-in
+is enabled by default. Remove the temporary branch probe after review.
+Do not make macOS required until it has successfully built and tested.
 
 ### Remaining phases
 
-8. Restore macOS by opt-in runner verification, then Metal and tests.
 9. Benchmark cold and warm builds and compare test inventories. Initial
    targets: cold Windows job under 20 minutes, warm under 10 minutes,
    minor-change warm under 5 minutes. Coverage takes precedence.

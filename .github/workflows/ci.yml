@@ -58,6 +58,10 @@ on:
           - standard
           - comprehensive
           - clean
+      macos:
+        description: Include the experimental macOS Metal check
+        type: boolean
+        default: false
 
 # Keep PR merge checks separate from branch pushes. Manual benchmarks are
 # independent so a new push cannot interrupt a clean measurement.
@@ -146,20 +150,25 @@ jobs:
 
   macos:
     name: macOS (Metal)
-    # Off for now: no macOS runner is given to this repository's jobs
-    # (they're cancelled before one starts). Remove this line to run it.
-    if: false
+    # Temporary branch-only probe; remove after runner verification.
+    # Otherwise opt in explicitly on manual dispatch or comprehensive PRs.
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/ci/workflow-optimization') || (github.event_name == 'workflow_dispatch' && inputs.macos) || (github.event_name == 'pull_request' && vars.RELUVA_CI_MACOS == 'true')
+    timeout-minutes: 45
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v7
       - name: Packages
-        run: brew install ninja
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          if ! command -v ninja >/dev/null; then brew install ninja; fi
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRELUVA_BUILD_TESTS=ON
       - name: Build
         run: cmake --build build
       - name: Tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --no-tests=error
       - name: Render check
         env:
           SDL_AUDIODRIVER: dummy
