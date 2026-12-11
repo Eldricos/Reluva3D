@@ -480,7 +480,8 @@ void testAttack() {
 
 // The object to hail: in reach and targeted, the communications icon
 // clicked, then the hail and its offer in their place, three clicks in
-// all and no nearest enemy chosen till then; out of reach, flown to.
+// all and no nearest enemy chosen till then; out of reach, flown to if it
+// stands still.
 void testHail() {
     Fixture f;
     f.cpu.write32(f.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 1025);
@@ -501,13 +502,29 @@ void testHail() {
     }
 
     Fixture g;
-    writeFloat(g.cpu, g.cpu.read32(kWorld + 0x30 + 4 * 1025) + 0x34, 3000.0f);
+    const uint32_t relay = g.cpu.read32(kWorld + 0x30 + 4 * 1025);
+    writeFloat(g.cpu, relay + 0x34, 3000.0f);
+    writeFloat(g.cpu, g.cpu.read32(relay + 0xac8) + 0x754 + 0x18, 0.0f);
     g.cpu.write32(g.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 0xffffffff);
     sfc::Pilot far(g.cpu);
     far.hail("#1025");
     const auto flown = fly(far, 100);
     CHECK(pressed(flown, 's'));
     CHECK(!pressed(flown, '`'));
+
+    // One under way is picked with T and followed by the helm, not flown to by clicks.
+    Fixture h;
+    writeFloat(h.cpu, h.cpu.read32(kWorld + 0x30 + 4 * 1025) + 0x34, 3000.0f);
+    const uint32_t me = h.cpu.read32(kWorld + 0x30 + 4 * 1024);
+    h.cpu.write32(me + 0x28, 0xffffffff);
+    sfc::Pilot chasing(h.cpu);
+    chasing.hail("#1025");
+    const auto picking = fly(chasing, 100);
+    CHECK(pressed(picking, 't'));
+    CHECK(std::none_of(picking.begin(), picking.end(), [](const auto &a) { return a.key == 0; }));
+    h.cpu.write32(me + 0x28, 1025);
+    const auto following = fly(chasing, 100);
+    CHECK(pressed(following, key::kKpMultiply) && !pressed(following, '`'));
 }
 
 // The ship to approach waits while a ship to attack is left whole: picked

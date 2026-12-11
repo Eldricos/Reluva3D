@@ -80,7 +80,8 @@ constexpr float kArrived = 30.0f;
 
 // A hail (The Battle of Claw's Edge's relay, which answers "Target out of
 // range!" from 230): flown to at full speed, slowed to kHailSpeed within
-// kHailSlow, and within kHailReach the helm let be, the object targeted,
+// kHailSlow (a moving one followed and caught up on as an escort is),
+// and within kHailReach the helm let be, the object targeted,
 // and the communications icon, HAIL and the first offer clicked
 // kHailSettle apart, all three in one place on the panel
 // (docs/engines/sfc/games/sfc2/systems/hosting.md). Held at speed beside
@@ -637,7 +638,16 @@ std::vector<Pilot::Action> Pilot::hailing(uint64_t frame, const Battle::Object &
     if (range > kHailReach && _hailed == 0) {
         // Not the clear way: that leads round the body being flown to.
         const float bearing = bearingOf(player, *to);
-        travel(frame, player, {}, bearing, out, range > kHailSlow ? player.maxSpeed : kHailSpeed);
+        if (to->speed > kHailSpeed) {
+            // Followed by the helm, as an escort is: The Firm Hand Of
+            // Diplomacy's transport, run in on at kHailSpeed by the view's
+            // clicks, left the map first, and the clicks didn't turn a ship
+            // the helm held in orbit round the planet it had fought over.
+            if (!aim(frame, player, *to, out, to->friendly()))
+                steer(frame, player, *to, to->speed + kCatchUp * (range - kHailReach), out);
+        } else {
+            travel(frame, player, {}, bearing, out, range > kHailSlow ? player.maxSpeed : kHailSpeed);
+        }
     } else {
         if (player.speed > kHailSpeed + 0.5f && frame >= _nextSpeed) {
             _nextSpeed = frame + kSpeedSettle;
