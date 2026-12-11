@@ -1007,9 +1007,13 @@ void MissionView::plan(Computer &c) {
     const int across = std::max(1, int(std::ceil((map.area[1] - map.area[0]) / Strategy::kCell)));
     const int down = std::max(1, int(std::ceil((map.area[5] - map.area[4]) / Strategy::kCell)));
     explore(c);
+    // Its place in whole units, and its row counted from the map's far
+    // edge (0x420920): a ship at z 1200.07 is in the cell below 1200, as
+    // the Enterprise at its stop in Alpha and Omega I is.
     auto cellOf = [&](const gfx::Vec3 &at) {
-        const int x = std::clamp(int((at[0] - map.area[0]) / Strategy::kCell), 0, across - 1);
-        const int z = std::clamp(int((at[2] - map.area[4]) / Strategy::kCell), 0, down - 1);
+        const int x = std::clamp(int((std::trunc(at[0]) - map.area[0]) / Strategy::kCell), 0, across - 1);
+        const int row = int((map.area[5] - std::trunc(at[2])) / Strategy::kCell);
+        const int z = std::clamp(down - 1 - row, 0, down - 1);
         return size_t(z * across + x);
     };
     std::vector<Strategy::Cell> cells(size_t(across * down));
