@@ -169,7 +169,7 @@ Windows built in 41.0 seconds and Linux in 26.6 seconds, each with
 781 cache hits and no misses. Both registered 255 tests and had no
 failures. Hosted comprehensive and clean runs remain integration checks.
 
-### 6. Engine-aware isolation selection (in progress)
+### 6. Engine-aware isolation selection (complete)
 
 Standard pushes select isolation configurations using the complete
 push diff, not only the last commit. Full Windows and Linux builds,
@@ -195,9 +195,35 @@ Linux jobs and style passed. CI changes correctly selected all engines.
 The only failure was Markdown heading spacing, corrected in this
 record. The documentation-only correction also tests the empty matrix.
 
+[Documentation-only run 48820684087](https://github.com/Eldricos/Reluva3D/actions/runs/48820684087):
+the empty matrix and template were skipped correctly. Windows, style,
+and documentation passed. Linux initially failed at package setup
+(HTTP 403 from Microsoft's apt repository), then passed on attempt two.
+All enabled checks passed; single- and multi-engine selection are
+covered by the regression tests.
+
+### 7. Concurrency and duplicate runs (in progress)
+
+Group automatic runs by workflow, event and ref. A new push cancels
+an obsolete push on that ref; a new PR run cancels its obsolete PR
+run. Manual runs have unique groups and cannot cancel one another.
+Push and PR groups are separate: a push must never cancel a PR's
+comprehensive checks.
+
+To avoid losing isolation coverage after cancellation, look up a
+successful push CI ancestor on the same branch, using read-only Actions
+access. Compare that revision to HEAD, including any intervening
+cancelled pushes. If no suitable ancestor is confirmed, select every
+isolation configuration and the template. Changed-file style checks
+also use the confirmed base when available.
+
+Keep push and PR triggers independent for now. Suppressing pushes based
+on an open PR introduces races, loses head-commit checks and could
+prevent cache publication. PR checks use the merge revision and remain
+comprehensive. Hosted cancellation validation is pending.
+
 ### Remaining phases
 
-7. Cancel obsolete runs and evaluate duplicate push/PR work.
 8. Restore macOS by opt-in runner verification, then Metal and tests.
 9. Benchmark cold and warm builds and compare test inventories. Initial
    targets: cold Windows job under 20 minutes, warm under 10 minutes,

@@ -4,6 +4,9 @@
 """Regression tests for engine isolation selection."""
 
 import importlib.util
+import io
+import json
+from unittest.mock import patch
 from pathlib import Path
 import subprocess
 import tempfile
@@ -79,6 +82,22 @@ class SelectionTests(unittest.TestCase):
             third.write_text("test")
             git("add", ".")
             git("commit", "-m", "test")
+            head = git("rev-parse", "HEAD")
+            before = git("rev-parse", "HEAD^")
+            env = {"GITHUB_REF_NAME": "branch", "GITHUB_API_URL": "https://api.github.com",
+                   "GITHUB_REPOSITORY": "owner/repo", "GH_TOKEN": "test",
+                   "GITHUB_SHA": head}
+            runs = {"workflow_runs": [
+                {"head_sha": head, "conclusion": "success", "event": "push",
+                 "head_branch": "branch"},
+                {"head_sha": base, "conclusion": "success", "event": "push",
+                 "head_branch": "branch"}]}
+            with patch.dict(selector.os.environ, env), patch.object(
+                    selector, "urlopen", return_value=io.StringIO(json.dumps(runs))):
+                self.assertEqual(selector.successful_base(root, before), base)
+            with patch.dict(selector.os.environ, env), patch.object(
+                    selector, "urlopen", side_effect=OSError):
+                self.assertEqual(selector.successful_base(root, before), "")
             paths = selector.changed_paths(root, base)
             self.assertEqual(set(paths), {str(p.relative_to(root))
                                          for p in (first, second, third)})

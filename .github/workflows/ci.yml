@@ -59,6 +59,12 @@ on:
           - comprehensive
           - clean
 
+# Keep PR merge checks separate from branch pushes. Manual benchmarks are
+# independent so a new push cannot interrupt a clean measurement.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   linux:
     name: Linux (Vulkan, lavapipe)
@@ -313,11 +319,15 @@ jobs:
 
   engines:
     name: Engine list
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     outputs:
       list: ${{ steps.list.outputs.list }}
       has_isolation: ${{ steps.list.outputs.has_isolation }}
       template: ${{ steps.list.outputs.template }}
+      base: ${{ steps.list.outputs.base }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -328,6 +338,7 @@ jobs:
         id: list
         env:
           PUSH_BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/select-engines.py
 
   engine-alone:
@@ -518,6 +529,7 @@ jobs:
 
   style:
     name: Code style
+    needs: engines
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -536,7 +548,7 @@ jobs:
       - name: clang-tidy (changed files)
         shell: bash
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (needs.engines.outputs.base || github.event.before) }}
         run: |
           # A new branch's first push has no "before": compare with main.
           if ! git rev-parse -q --verify "$BASE^{commit}" > /dev/null; then BASE=origin/main; fi
@@ -550,7 +562,7 @@ jobs:
         if: always()
         shell: bash
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (needs.engines.outputs.base || github.event.before) }}
         run: |
           if ! git rev-parse -q --verify "$BASE^{commit}" > /dev/null; then BASE=origin/main; fi
           python3 tools/split_members.py --changed "$BASE" | tee members.txt
@@ -560,7 +572,7 @@ jobs:
         if: always()
         shell: bash
         env:
-          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (needs.engines.outputs.base || github.event.before) }}
         run: |
           if ! git rev-parse -q --verify "$BASE^{commit}" > /dev/null; then BASE=origin/main; fi
           python3 tools/comments.py --changed "$BASE" --github | tee comments.txt

@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 
 def discover(root):
@@ -63,15 +65,46 @@ def select(names, paths):
     return [name for name in names if name in selected], False
 
 
+def successful_base(root, before):
+    """Only narrow a cancelled push chain against a confirmed successful run."""
+    if changed_paths(root, before) is None:
+        return ""
+    try:
+        query = urlencode({"branch": os.environ["GITHUB_REF_NAME"],
+                           "event": "push", "status": "success", "per_page": 100})
+        url = (os.environ["GITHUB_API_URL"] + "/repos/" +
+               os.environ["GITHUB_REPOSITORY"] +
+               "/actions/workflows/ci.yml/runs?" + query)
+        request = Request(url, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                                        "Accept": "application/vnd.github+json"})
+        with urlopen(request, timeout=15) as response:
+            runs = json.load(response)["workflow_runs"]
+        for run in runs:
+            sha = run["head_sha"]
+            if (run["conclusion"] == "success" and run["event"] == "push"
+                    and run["head_branch"] == os.environ["GITHUB_REF_NAME"]
+                    and sha != os.environ["GITHUB_SHA"]
+                    and changed_paths(root, sha) is not None
+                    and subprocess.run(["git", "merge-base", "--is-ancestor", sha, before],
+                                       cwd=root, capture_output=True).returncode == 0):
+                return sha
+    except (OSError, ValueError, KeyError, TypeError):
+        print("Successful push history unavailable; selecting all isolation jobs.")
+    return ""
+
+
 def main():
     root = Path.cwd()
     names = discover(root)
-    paths = (changed_paths(root, os.environ.get("PUSH_BEFORE", ""))
-             if os.environ.get("GITHUB_EVENT_NAME") == "push" else None)
+    base = (successful_base(root, os.environ.get("PUSH_BEFORE", ""))
+            if os.environ.get("GITHUB_EVENT_NAME") == "push" else "")
+    paths = changed_paths(root, base)
+    print(f"Confirmed successful push base: {base or 'none'}")
     selected, template = select(names, paths)
     print(f"Changed paths: {paths!r}")
     print(f"Isolation engines: {selected!r}; template: {template}")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+        print(f"base={base}", file=out)
         print(f"list={json.dumps(selected)}", file=out)
         print(f"has_isolation={str(bool(selected)).lower()}", file=out)
         print(f"template={str(template).lower()}", file=out)
