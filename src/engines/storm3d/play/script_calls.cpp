@@ -737,7 +737,9 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
     }
     if (name == "AudioMessage") {
         // Found by its name wherever it is, as the game's file index finds
-        // it; played once at the voice volume, done when it ends.
+        // it; played once at the voice volume, done a second after it ends,
+        // as the program's stream reads (timed in the hosted program).
+        constexpr double kVoiceTail = 1.0;
         const int id = _nextVoice++;
         VoiceMessage voice;
         voice.until = double(_last) / 1000;
@@ -745,7 +747,7 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         auto sound = std::make_shared<audio::Sound>();
         std::vector<uint8_t> data;
         if (!path.empty() && !_files.read(path, data) && !audio::decodeWav(data, *sound) && sound->rate > 0) {
-            voice.until += double(sound->frames()) / sound->rate;
+            voice.until += double(sound->frames()) / sound->rate + kVoiceTail;
             if (_mixer)
                 voice.handle = _mixer->play(sound, audio::SoundType::kSpeech);
         }

@@ -199,8 +199,14 @@ fields, and there was no saved game of the program's to check one on.
   their last attack. From the start, the program's last Son'a was
   still alive at 644.4 seconds and its win's scene had begun by about
   700; Reluva's last died at 617.6 seconds, where it had been about
-  545 before, the gap left in the first wave and the last battleship
-  (below).
+  545 before, the gap left in the last battleship (below). The first
+  wave sets off as the opening ends, which waits on five voices in
+  turn. Each reads done a second after its sound in the program
+  ([mission scripts](mission-scripts.md)), so the program's wave set
+  off about 5 seconds after Reluva's (`Attack` at 92.1 seconds). Now
+  Reluva's sets off at 97.2 seconds, its opening's first `Goto` at
+  44.3 where the program's comes 43.8 after the mission starts
+  *(confirmed)*.
 - **Vendetta, in both games:** the program played from the start, the
   player giving no orders, with saves at 54.8 and 79.4 seconds;
   Reluva the same, saving every 5 seconds after the opening. The
@@ -452,10 +458,6 @@ fields, and there was no saved game of the program's to check one on.
 
 ## Open questions
 
-- Why Federation 2's first wave sets off about 5 seconds later in the
-  program than in Reluva (its `Attack` at 92.1 seconds in Reluva; in
-  the program's save at 99.1 seconds the ships had only just set off):
-  the opening's shots or voices may run longer.
 - Why the program's last Son'a battleship in Federation 2 stops about
   600 from the base, short of its point, and is worn down slowly (98
   shields, 146 of 400 crew, its shield generator and sensors at 4 of

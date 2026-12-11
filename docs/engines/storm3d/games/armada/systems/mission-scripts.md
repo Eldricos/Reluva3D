@@ -125,8 +125,14 @@ for what they take from Armada.exe.
   (the cut scenes' voices in `sounds/voiceover/cineractive`, music in
   `sounds/music`), streamed once at the voice volume, any number at
   once, the music left as it is. Its id reads done
-  (`IsAudioMessageDone`) once it has ended or been stopped, or at once
-  if it couldn't be played.
+  (`IsAudioMessageDone`) once it has been stopped, at once if it
+  couldn't be played, and otherwise when the stream ends and takes it
+  out of the voices kept (0x59e880, 0x59e820). That is a second after
+  the sound itself ends *(confirmed)*: in Federation 2's opening, timed
+  by when the hosted program opens each voice, each of five voices
+  waited on is taken as done 1.00 to 1.01 seconds after its length
+  (F2WOR1, 18.85 seconds, started at 23.92 and the next shot at 43.77),
+  where the script's timers come out exact.
 - **The objectives box** (`ObjectivesDisplay_...`; 0x499bf0, 0x49a6b0)
   *(from the code)*: `gui_glob.cfg`'s "Objectives Pop-Up", a panel of 27
   pieces at (128, 32), 384 × 288, its text from a file of `objtxt.zfs`
