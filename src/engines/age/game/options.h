@@ -165,6 +165,11 @@ const std::array<Resolution, 5> &resolutions();
 void applySoundOptions(const GameOptions &options, audio::Mixer *mixer);
 /** The options file read (none: the defaults) and put in force. */
 GameOptions loadOptions(const std::filesystem::path &folder);
+/**
+ * A mod profile's options start as the game's: `shared`'s options file
+ * copied into `own` (the profile's save folder) if it has none yet.
+ */
+void startOptionsFrom(const std::filesystem::path &own, const std::filesystem::path &shared);
 
 /**
  * The options in force, for what reads the keys and the sound levels;

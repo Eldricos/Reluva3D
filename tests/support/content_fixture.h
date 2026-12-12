@@ -42,11 +42,15 @@ inline std::string readFile(const SearchSet &set, const std::string &name) {
 }
 
 /**
- * Elite Force with a base folder and five registered mods: overlays alpha
- * and beta, enabled in that order in the selected profile "Main"; native
- * mods campaign and story; and unused, never enabled.
+ * A game (Elite Force unless told another) with a base folder and five
+ * registered mods: overlays alpha and beta, enabled in that order in the
+ * selected profile "Main"; native mods campaign and story; and unused,
+ * never enabled.
  */
 struct ContentFixture {
+    std::string engine;
+    std::string gameId;
+    std::string target;
     std::filesystem::path data;
     std::filesystem::path main;
     std::filesystem::path game;
@@ -59,8 +63,10 @@ struct ContentFixture {
     std::string unused;
     std::string profile;
 
-    explicit ContentFixture(const std::filesystem::path &tmp)
-        : data(tmp / "data"), main(tmp / "data" / "reluva.ini"), game(tmp / "game"), mods(tmp / "mods") {
+    explicit ContentFixture(const std::filesystem::path &tmp, std::string engineId = "idtech3",
+                            std::string gameName = "stvef", std::string targetName = "Elite Force")
+        : engine(std::move(engineId)), gameId(std::move(gameName)), target(std::move(targetName)), data(tmp / "data"),
+          main(tmp / "data" / "reluva.ini"), game(tmp / "game"), mods(tmp / "mods") {
         std::filesystem::create_directories(data);
         writeFile(game / "asset", "base");
         writeFile(game / "only-base", "base");
@@ -77,11 +83,11 @@ struct ContentFixture {
         writeFile(mods / "unused" / "secret", "unused");
         Config config;
         CHECK(!config.load(main));
-        config.set("Elite Force", "engine", "idtech3");
-        config.set("Elite Force", "gameid", "stvef");
-        config.set("Elite Force", "path", game.string());
+        config.set(target, "engine", engine);
+        config.set(target, "gameid", gameId);
+        config.set(target, "path", game.string());
         CHECK(!config.save());
-        CHECK(succeeded(manager.open({data, data, data, data}, main, "Elite Force", "stvef", game)));
+        CHECK(succeeded(manager.open({data, data, data, data}, main, target, gameId, game)));
         CHECK(succeeded(manager.addModFolder(mods / "alpha", alpha)));
         CHECK(succeeded(manager.addModFolder(mods / "beta", beta)));
         CHECK(succeeded(manager.addModFolder(mods / "campaign", campaign)));
@@ -103,7 +109,7 @@ struct ContentFixture {
     /** Start the selected profile as the launcher does; null if it can't. */
     std::shared_ptr<const ContentSession> start(ContentSupport support = {true, true},
                                                 std::vector<std::string> capabilities = {}) {
-        auto game = baseContentGame("idtech3", "stvef", "install", support);
+        auto game = baseContentGame(engine, gameId, "install", support);
         game.capabilities = std::move(capabilities);
         return startGame(game);
     }

@@ -1,10 +1,11 @@
 # Reluva: integrated mod and content system
 
 Status: Phase 1 (rounds R1 to R8), Phase 2 (the launcher's Mods
-window) and Phase 3 (the generic launch path and the first engine
-adapter) accepted; Phase 4, official releases, in progress. Elite Force
-(id Tech 3) loads mods through it and passes the adapter obligation
-checks on synthetic data; it has not run with the real game. A mod's
+window), Phase 3 (the generic launch path and the first engine adapter)
+and Phase 4 (official releases) accepted; Phase 5, engine adapters, in
+progress. Elite Force (id Tech 3) and Midtown Madness 2 (the Angel Game
+Engine) load mods through it and pass the adapter obligation checks on
+synthetic data; neither has run a profile with the real game. A mod's
 game code runs only after the
 player agrees to it at launch, and each profile has its own save
 folder. Code: `src/common/content_*`,
@@ -1039,15 +1040,62 @@ trust community metadata as official) as checks, beside P3.5's.
   in the copy used, the same before and after
   ([UNCONFIRMED.md](../engines/idtech3/games/stvef/UNCONFIRMED.md)).
 
-Phase 4 is complete, awaiting the owner's acceptance.
+Phase 4 was accepted as it stands on 2026-12-12. Carried forward:
+the Mods window's release choice and *Keep them as releases* have no
+automated test and haven't been tried in the launcher.
+
+### Phase 5 status
+
+Phase 5 brings the other engines to the content system, each adapter
+built only from Phases 3 and 4 and held to the adapter obligations.
+Midtown Madness 2 comes first: Reluva rebuilt its engine, which reads
+everything through one search set. Then Need for Speed III, whose own
+program runs in Reluva's emulator, so every file it names goes through
+the emulated Windows:
+
+| Round | What | State |
+|---|---|---|
+| P5.1 | Midtown Madness 2: a profile's mods read as the game reads its own archives; its options and saves per profile; the obligations | done |
+| P5.2 | Midtown Madness 2: add-on archives dropped into the install found and offered as mods, so a profile decides them too | next |
+| P5.3 | Need for Speed III: audit of every way the guest program names a file (Windows, the C runtime, DLLs, mappings) | |
+| P5.4 | Need for Speed III: reads, enumeration, attributes and opens through the session, keeping CD and language behaviour | |
+| P5.5 | Need for Speed III: writes, renames and deletions contained, DLL lookup, mappings | |
+| P5.6 | Acceptance: both adapters held to the obligations, with the real games where owned | |
+
+P5.1, `src/engines/age/filesystem.*`, `age.cpp` and `game/options.*`:
+
+- `openGameFolder` opens a folder as the game reads its own: every
+  `.ar` archive in it, later names (in lower case) above earlier ones,
+  and the loose files above them; a mod's hides its `reluva.mod.ini`.
+  `mountGame` opens the install with it, as before.
+  `mountContentGame` opens the install, then each of the session's
+  layers the same way, in its order, every archive of a layer above
+  every archive below it (`kPrioritiesPerFolder`). An install without
+  archives fails and leaves the search set as it was; a damaged archive
+  is left out and named in the warnings, as the install's are.
+- The game has no mods of its own to switch between:
+  `contentSupport` is overlays only, so a profile with a native mod
+  doesn't start, and one in a session isn't mounted. It runs no code
+  from its files, so there is nothing to review.
+- Each profile has its own save folder (Phase 3's `setSavePaths`): its
+  drivers, records and replays. Its options start as the game's
+  (`startOptionsFrom`, copied the first time the profile is played) and
+  are its own from then on.
+- The game-folder search under a profile still reads every `.ar` in the
+  install, add-ons the player dropped there included, as without one;
+  P5.2 takes those in hand.
+- Checked: `age.unit.content` (a profile's archives and loose files in
+  order, a broken archive, a native mod refused; the obligations: the
+  same files as without RMS for an empty profile, coherent
+  enumeration, unused mods absent, no mod code, writes only in the
+  profile's folder, sources unchanged; the launcher's start straight to
+  launch). `ContentFixture` now takes an engine, game and target, so
+  any engine's tests can use it.
 
 ### Later phases
 
-- **Phase 5, engine adapters:** start with Midtown Madness 2 (native
-  archive search), then Need for Speed III (guest filesystem): merged
-  enumeration, attributes, opens, CRT access, DLL lookup, mappings,
-  writes, renames and deletion, keeping CD and language behaviour.
-  Each further engine is audited before support is claimed.
+- **Phase 5, beyond its rounds:** each further engine is audited
+  before support is claimed.
 - **Phase 6, advanced:** generated containers, binary and guest code
   patches with JIT invalidation, restricted scripting, package import,
   per-resource choices, safe mode, multiplayer fingerprints,

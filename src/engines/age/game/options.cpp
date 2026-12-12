@@ -339,6 +339,16 @@ GameOptions loadOptions(const std::filesystem::path &folder) {
     return o;
 }
 
+void startOptionsFrom(const std::filesystem::path &own, const std::filesystem::path &shared) {
+    std::error_code ec;
+    if (own.empty() || shared.empty() || !std::filesystem::is_regular_file(shared / GameOptions::kFileName, ec))
+        return;
+    // Never over the profile's own; failing leaves the defaults, as a
+    // first start does.
+    std::filesystem::create_directories(own, ec);
+    std::filesystem::copy_file(shared / GameOptions::kFileName, own / GameOptions::kFileName, ec);
+}
+
 const GameOptions &currentOptions() {
     return current();
 }

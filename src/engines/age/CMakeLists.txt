@@ -100,9 +100,10 @@ reluva_add_engine_tests(age
         ${tests}/unit/city.cpp
         ${tests}/unit/game.cpp
         ${tests}/unit/network.cpp
+        ${tests}/unit/content.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.driving unit.city unit.game unit.network engine)
+        unit.detection unit.formats unit.driving unit.city unit.game unit.network unit.content engine)
 
 # Its engine test with the game's own files (tests/engines/age/gamedata.cmake):
 # RELUVA_MM2=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md

@@ -13,6 +13,7 @@
 #include "audio/mixer.h"
 #include "common/settings.h"
 #include "engines/age/filesystem.h"
+#include "engines/age/game/options.h"
 #include "engines/age/games.h"
 #include "engines/age/ui/screen.h"
 #include "engines/engine.h"
@@ -48,8 +49,11 @@ public:
 
     Error run() override {
         std::vector<std::string> warnings;
-        if (Error err = mountGame(_files, _target.path, warnings))
+        if (Error err = _target.content ? mountContentGame(_files, _target.path, *_target.content, warnings)
+                                        : mountGame(_files, _target.path, warnings))
             return err;
+        if (_target.content)
+            startOptionsFrom(_target.savePath, _target.gameSavePath);
         if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
             return err;
         _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
@@ -103,6 +107,9 @@ public:
         auto found = detectFromTable(id(), detectionTable(), dir);
         return found.empty() ? detectFromTable(id(), fallbackTable(), dir) : found;
     }
+
+    // Mods are folders read as the game reads its own; it has no mods of its own to switch between.
+    ContentSupport contentSupport() const override { return {true, false}; }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         const GameInfo *game = findGame(target.gameId);
