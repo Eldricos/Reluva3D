@@ -1970,13 +1970,6 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     left the system", Devastating Defeat at 8:21, -75 prestige, "You
     abandoned the battle before its conclusion". Not won.
 
-    Resumed from a snapshot taken at frame 16,850 or 17,000, as the
-    battle began, the game showed no more frames, stopped each time
-    in a timer callback at 0x6aa364; one whole run with `-bombard
-    Transponder 15` stopped there too, the pilot never acting
-    *(seen, not traced)*. The other runs, whole from the start,
-    played.
-
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
 time it finds no DirectPlay object, and goes on. As it starts it calls
