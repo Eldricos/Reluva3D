@@ -50,6 +50,9 @@ update the doc it comes from and remove it here.
 - **The player state** (544 bytes): about 22 of its words have no use
   found, and the power-ups aren't told apart
   ([sp-interface.md](systems/sp-interface.md)).
+- **Force feedback** from the code; not felt on a device against the
+  original. How a device takes magnitudes past 10000 is inferred
+  ([force-feedback.md](systems/force-feedback.md)).
 
 ### Holomatch and network play
 

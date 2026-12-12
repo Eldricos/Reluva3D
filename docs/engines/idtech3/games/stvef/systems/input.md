@@ -7,7 +7,7 @@
 How both of Elite Force's engines (`stvoy.exe`, single player, and
 `stvoyHM.exe`, Holomatch) read a joystick, from `stvoyHM.exe`'s code
 (addresses below are its). Both carry the same strings and settings;
-single player adds force feedback (`ff_usejoy`), which Reluva doesn't do.
+single player adds force feedback ([force-feedback.md](force-feedback.md)).
 The engines read joystick 1 through Windows' `joyGetPosEx` once a frame.
 
 ## How it works

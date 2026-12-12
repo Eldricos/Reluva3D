@@ -15,7 +15,8 @@ namespace reluva {
  * (gamepadEffectStrength).
  */
 struct GamepadEffect {
-    enum class Wave : uint8_t { kSine, kSquare, kTriangle, kSawtoothUp, kSawtoothDown };
+    // kConstant: a steady push of the magnitude, not a wave.
+    enum class Wave : uint8_t { kSine, kSquare, kTriangle, kSawtoothUp, kSawtoothDown, kConstant };
     Wave wave = Wave::kSine;
     float magnitude = 1;     // 0..1
     float offset = 0;        // -1..1, added to the wave

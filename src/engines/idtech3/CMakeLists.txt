@@ -73,6 +73,7 @@ reluva_add_engine(idtech3
         jk2/font_set.cpp
         jk2/game_calls.cpp
         jk2/sp_game_calls.cpp
+        jk2/immersion_forces.cpp
         jk2/sp_ghoul2.cpp
         jk2/ghoul2_collision.cpp
         jk2/sp_savegame.cpp
@@ -86,6 +87,7 @@ reluva_add_engine(idtech3
         raven/ambient_sets.cpp
         raven/effect_file.cpp
         raven/effects.cpp
+        raven/feel_forces.cpp
         raven/fonts.cpp
         raven/roff.cpp
         raven/savegame.cpp

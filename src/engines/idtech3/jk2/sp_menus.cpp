@@ -212,6 +212,8 @@ void SpMenus::readAssets(const MenuEntries &entries) {
             _cursorShader = _shaders.add(e.args[0]);
         else if (key == "itemfocussound")
             _focusSound = e.args[0];
+        else if (key == "itemfocusforce")
+            _focusForce = e.args[0];
         else if (key == "fadeclamp")
             _fadeClamp = number(e.args, 0);
         else if (key == "fadecycle")
@@ -299,6 +301,8 @@ SpMenus::Item SpMenus::readItem(const MenuItemDef &def) {
             item.mouseExit = e.block;
         } else if (key == "onfocus") {
             item.onFocus = e.block;
+        } else if (key == "focusforce" && !e.args.empty()) {
+            item.focusForce = e.args[0];
         } else if (key == "leavefocus") {
             item.leaveFocus = e.block;
         } else if (key == "cvartest" && !e.args.empty()) {
@@ -537,6 +541,11 @@ void SpMenus::runScript(Menu &menu, const Tokens &script) {
             const std::string sound = arg();
             if (startLocalSound)
                 startLocalSound(sound, 0);
+        } else if (cmd == "ffplay") {
+            // 1.03's (0x49ca40).
+            const std::string effect = arg();
+            if (playForce)
+                playForce(effect);
         } else if (cmd == "playlooped" || cmd == "setbackground" || cmd == "setasset" || cmd == "showmenu") {
             arg();
         } else if (cmd == "setitemcolor") {
@@ -873,6 +882,10 @@ void SpMenus::setFocus(Menu &menu, Item &item) {
     runScript(menu, item.onFocus);
     if (!_focusSound.empty() && startLocalSound)
         startLocalSound(_focusSound, 0);
+    // 1.03's: the item's own force, else the menus' (0x4a1dc4).
+    const std::string &force = item.focusForce.empty() ? _focusForce : item.focusForce;
+    if (!force.empty() && playForce)
+        playForce(force);
 }
 
 void SpMenus::mouseMove(Menu &menu) {

@@ -11,6 +11,9 @@
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/player_input.h"
 #include "engines/idtech3/jk2/console_commands.h"
+#include "engines/idtech3/jk2/immersion_forces.h"
+#include "engines/idtech3/raven/feel_forces.h"
+#include "common/headless_system.h"
 #include "engines/idtech3/botlib/aas.h"
 #include "engines/idtech3/botlib/bot_library.h"
 #include "engines/idtech3/botlib/bot_script.h"
@@ -75,6 +78,7 @@
 #include <random>
 #include <memory>
 #include <thread>
+#include <tuple>
 #include <chrono>
 #include <set>
 #include <string>
@@ -230,6 +234,266 @@ void testConsoleCompletion() {
     c = completeCommand("hello there", names);
     CHECK(c.line == "hello there" && c.matches.empty());
     CHECK(completeCommand("", names).line.empty());
+}
+
+namespace {
+
+// A controller that records the effects it's given.
+class ForceSystem : public HeadlessSystem {
+public:
+    GamepadState pad;
+    std::vector<GamepadEffect> added; // by number
+    std::map<int, int> plays;
+    std::set<int> playing;
+    std::set<int> removed;
+    std::vector<GamepadForce> forces;
+
+    bool readGamepad(GamepadState &out) override {
+        out = pad;
+        return !pad.name.empty();
+    }
+    void setGamepadForce(const GamepadForce &f) override { forces.push_back(f); }
+    int addGamepadEffect(const GamepadEffect &e) override {
+        added.push_back(e);
+        return int(added.size() - 1);
+    }
+    void playGamepadEffect(int e, uint32_t) override {
+        ++plays[e];
+        playing.insert(e);
+    }
+    void stopGamepadEffect(int e) override { playing.erase(e); }
+    bool gamepadEffectPlaying(int e) override { return playing.count(e) != 0; }
+    void removeGamepadEffect(int e) override {
+        removed.insert(e);
+        playing.erase(e);
+    }
+};
+
+class MemoryArchive : public Archive {
+public:
+    void add(const std::string &name, const std::string &text) { _files[name].assign(text.begin(), text.end()); }
+    void add(const std::string &name, std::vector<uint8_t> data) { _files[name] = std::move(data); }
+    std::vector<std::string> list() const override {
+        std::vector<std::string> names;
+        for (const auto &[name, data] : _files)
+            names.push_back(name);
+        return names;
+    }
+    bool has(std::string_view name) const override { return _files.count(normalizeArchiveName(name)) != 0; }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        const auto it = _files.find(normalizeArchiveName(name));
+        if (it == _files.end())
+            return Error::fail("not found");
+        out = it->second;
+        return Error::success();
+    }
+    std::string describe() const override { return "memory"; }
+
+private:
+    std::map<std::string, std::vector<uint8_t>> _files;
+};
+
+// An Immersion Studio project of these records (name, type, values).
+std::vector<uint8_t>
+ifrProject(const std::vector<std::tuple<std::string, std::string, std::vector<std::pair<std::string, std::string>>>>
+               &records) {
+    std::vector<uint8_t> d = {'i', 'f', 'p', 'r', uint8_t(records.size()), 0, 0, 0};
+    for (const auto &[name, type, values] : records) {
+        std::vector<uint8_t> body;
+        auto text = [&](const std::string &t) {
+            body.insert(body.end(), t.begin(), t.end());
+            body.push_back(0);
+        };
+        text(name);
+        text(type);
+        body.insert(body.end(), {0, 0, 0, 0, 0});
+        for (const auto &[k, v] : values) {
+            text(k);
+            text(v);
+        }
+        const auto size = uint32_t(body.size() + 4);
+        for (int i = 0; i < 4; ++i)
+            d.push_back(uint8_t(size >> (8 * i)));
+        d.insert(d.end(), body.begin(), body.end());
+    }
+    return d;
+}
+
+} // namespace
+
+static void testFeelForces() {
+    // Elite Force's and Jedi Outcast 1.02a's
+    // (docs/engines/idtech3/games/stvef/systems/force-feedback.md).
+    ForceSystem sys;
+    CvarStore cvars;
+    std::string printed;
+    raven::FeelForces ff(sys, cvars, [&](const std::string &t) { printed += t; });
+    ff.start();
+    CHECK(!ff.hasDevice() && printed.find("...inhibited, not initializing\n") != std::string::npos);
+    CHECK(cvars.string("js_ffmult") == "3.0");
+    // On, with no controller; then a stick with forces, whose spring
+    // starts at ff_defaultTension 1's stiffness.
+    cvars.set("use_ff", "1");
+    printed.clear();
+    CHECK(ff.command({"ff_usejoy"}) && !ff.hasDevice());
+    CHECK(printed.find("...no feedback devices found\n") != std::string::npos);
+    sys.pad.name = "Stick";
+    sys.pad.forceFeedback = true;
+    ff.command({"ff_usejoy"});
+    CHECK(ff.hasDevice() && sys.forces.size() == 1 && std::abs(sys.forces[0].spring - 0.1f) < 1e-6f);
+    // Magnitudes times js_ffmult, at most the device's most.
+    ff.play(8);
+    CHECK(ff.slotEffect(0) == 8);
+    const raven::FeelForces::Part &part = raven::FeelForces::effects()[8].parts[0];
+    const float magnitude = std::min(float(int32_t(float(part.magnitude) * 3.0f)) / 10000.0f, 1.0f);
+    CHECK(std::abs(sys.added[0].magnitude - magnitude) < 1e-6f && sys.plays[0] == 1);
+    // The slot holding it starts it again; ensure doesn't while it plays.
+    ff.play(8);
+    CHECK(sys.plays[0] == 2 && ff.slotEffect(1) == -1);
+    ff.ensurePlaying(8);
+    CHECK(sys.plays[0] == 2);
+    // Four slots: with all four playing, slot 1's taken.
+    ff.play(1);
+    ff.play(2);
+    ff.play(3);
+    CHECK(ff.slotEffect(1) == 1 && ff.slotEffect(2) == 2 && ff.slotEffect(3) == 3);
+    ff.play(4);
+    CHECK(ff.slotEffect(1) == 4 && ff.slotEffect(0) == 8);
+    // An ended one's slot before that.
+    ff.stop(2);
+    ff.play(5);
+    CHECK(ff.slotEffect(2) == 5);
+    ff.stopAll();
+    CHECK(sys.playing.empty());
+    // The commands' replies.
+    printed.clear();
+    ff.command({"ff_play"});
+    CHECK(printed == "ff_play <n> (where n = 0..31)\t||\tff_play name \"fxname\"\n");
+    printed.clear();
+    ff.command({"ff_tension", "2"});
+    CHECK(printed == "Setting tension 2\n" && cvars.string("ff_defaultTension") == "2");
+    CHECK(std::abs(sys.forces.back().spring - 0.5f) < 1e-6f);
+    // A pad that only rumbles has no spring.
+    sys.pad.rumbleOnly = true;
+    ff.command({"ff_usejoy"});
+    printed.clear();
+    ff.command({"ff_tension", "1"});
+    CHECK(printed == "No spring device\n");
+    ff.shutDown();
+    CHECK(!ff.command({"ff_tension", "1"}));
+}
+
+static void testImmersionForces() {
+    // Jedi Outcast 1.03's (docs/engines/idtech3/games/jk2/systems/force-feedback.md).
+    ForceSystem sys;
+    sys.pad.name = "Stick";
+    sys.pad.forceFeedback = true;
+    sys.pad.joystick = true;
+    auto files = std::make_unique<MemoryArchive>();
+    files->add("fffx/fffx.cfg", "ffdefaults\n{\n\t2.fff\n\t{\n\t\t2.joystick \"fffx/joystick\"\n"
+                                "\t\t4.gamepad \"fffx/zmouse\"\n\t}\n}\n"
+                                "ffsets\n{\n\tfffx/zmouse { includes { fffx/ifeel } }\n"
+                                "\tfffx/ifeel { devices { \"Pad\" } }\n}\n");
+    files->add(
+        "fffx/joystick/player.ifr",
+        ifrProject({{"shake",
+                     "Periodic",
+                     {{"ID", "{1}"}, {"Magnitude", "8000"}, {"Duration", "200000"}, {"AttackTime", "100000"}}}}));
+    files->add("fffx/joystick/weapons.ifr",
+               ifrProject({{"blaster", "Compound", {{"ID", "{1}"}, {"ContainedObjects", "{2};{3}"}}},
+                           {"a", "Periodic", {{"ID", "{2}"}, {"StartDelay", "0"}}},
+                           {"b", "Periodic", {{"ID", "{3}"}, {"StartDelay", "20000"}}}}));
+    files->add("fffx/ifeel/weapons/saber.ifr", ifrProject({{"saberon", "Periodic", {{"ID", "{1}"}}}}));
+    SearchSet set;
+    set.add(std::move(files), 0);
+    CvarStore cvars;
+    std::string printed;
+    uint64_t now = 0;
+    jk2::ImmersionForces ff(sys, cvars, set, [&](const std::string &t) { printed += t; }, [&] { return now; });
+    ff.start();
+    CHECK(ff.running() && printed == "Feedback devices:\n0) Stick\n");
+    CHECK((ff.searchOrder() == std::vector<std::string>{"fffx/joystick"}));
+    // The shake first, then each name its handle; the same effect on
+    // the same channel the same one; one not found, or on the foot
+    // channel no device takes, a handle with nothing.
+    CHECK(ff.handleEffects(1) == 1 && sys.added.size() == 1);
+    const int32_t blaster = ff.registerEffect("fffx/weapons/blaster", 0);
+    CHECK(blaster == 2 && ff.handleEffects(blaster) == 1 && ff.registerEffect("FFFX/weapons/blaster", 0) == blaster);
+    const int32_t missing = ff.registerEffect("fffx/weapons/nothing", 0);
+    CHECK(missing == 3 && ff.handleEffects(missing) == 0 && ff.registerEffect("fffx/weapons/nothing", 2) == missing);
+    CHECK(ff.handleEffects(ff.registerEffect("fffx/weapons/blaster", 6)) == 0);
+    CHECK(ff.registerEffect("", 0) == 0);
+    // Its first part waits ff_delay's 40 µs, the next 20 ms more.
+    CHECK(sys.added.size() == 3 && sys.added[1].delayMs == 0 && sys.added[2].delayMs == 20);
+    CHECK(std::abs(sys.added[1].magnitude - 0.5f) < 1e-6f && sys.added[1].lengthMs == -1);
+    // Plays wait for the frame's end, the player's alone, once each.
+    ff.play(blaster, 1);
+    ff.update();
+    CHECK(sys.plays.empty());
+    ff.play(blaster, 0);
+    ff.play(blaster, -2);
+    CHECK(sys.plays.empty());
+    ff.update();
+    CHECK(sys.plays[1] == 1 && sys.plays[2] == 1);
+    // Not again until 40 ms have passed.
+    now = 40;
+    ff.play(blaster, 0);
+    ff.update();
+    CHECK(sys.plays[1] == 1);
+    now = 41;
+    ff.play(blaster, 0);
+    ff.update();
+    CHECK(sys.plays[1] == 2);
+    // A loop starts once, and stops the frame it isn't asked for.
+    now = 200;
+    ff.stop(blaster, 0);
+    ff.loop(blaster, 0);
+    ff.update();
+    ff.loop(blaster, 0);
+    ff.update();
+    CHECK(sys.plays[1] == 3 && sys.playing.count(1));
+    ff.update();
+    CHECK(!sys.playing.count(1));
+    // The shake: its gain set, and its duration, the client game's ms
+    // taken as µs; the envelope's times in step.
+    ff.shake(5000, 500);
+    const GamepadEffect &shake = sys.added.back();
+    CHECK(sys.removed.count(0) && sys.added.size() == 4 && shake.lengthMs == 0 && shake.attackMs == 0);
+    CHECK(std::abs(shake.magnitude - 0.4f) < 1e-6f && sys.playing.count(3));
+    // ff_info.
+    printed.clear();
+    CHECK(ff.command({"ff_info", "channels", "bogus"}));
+    CHECK(printed.rfind("[available channels]\n0) FF_CHANNEL_WEAPON  devices: 0\n", 0) == 0);
+    CHECK(printed.find("6) FF_CHANNEL_FOOT  devices:\n") != std::string::npos);
+    CHECK(printed.find("invalid parameters: bogus\nUsage: ff_info [devices] [channels]\n") != std::string::npos);
+    // With ff_developer, each call's outcome.
+    cvars.set("ff_developer", "1");
+    printed.clear();
+    ff.play(missing, 0);
+    ff.update();
+    CHECK(printed == "FF_Play: \"fffx/weapons/nothing\" [FAILED]\n");
+    // use_ff 0 mutes it.
+    cvars.set("use_ff", "0");
+    now = 1000;
+    ff.play(blaster, 0);
+    ff.update();
+    CHECK(sys.plays[1] == 3 && ff.registerEffect("fffx/weapons/blaster", 0) == 0);
+    cvars.set("use_ff", "1");
+    // Started again, the handles keep their numbers.
+    CHECK(ff.command({"ff_restart"}) && ff.running() && ff.registerEffect("fffx/weapons/blaster", 0) == blaster);
+    // A pad: its set by name, with what that includes, the shared
+    // folders left off the name.
+    sys.pad = {};
+    sys.pad.name = "Pad";
+    sys.pad.forceFeedback = true;
+    ff.start();
+    CHECK((ff.searchOrder() == std::vector<std::string>{"fffx/ifeel"}));
+    CHECK(ff.handleEffects(ff.registerEffect("fffx/weapons/saber/saberon", 0)) == 1);
+    // No controller: not running, its commands gone but ff_restart.
+    sys.pad = {};
+    ff.shutDown();
+    ff.start();
+    CHECK(!ff.running() && !ff.command({"ff_stopall"}) && ff.command({"ff_restart"}));
 }
 
 void testVideoSettings() {
@@ -591,4 +855,6 @@ static const reluva::test::Suite
                {"key bindings", [](const std::filesystem::path &) { testKeyBindings(); }},
                {"console completion", [](const std::filesystem::path &) { testConsoleCompletion(); }},
                {"video settings", [](const std::filesystem::path &) { testVideoSettings(); }},
+               {"feel forces", [](const std::filesystem::path &) { testFeelForces(); }},
+               {"immersion forces", [](const std::filesystem::path &) { testImmersionForces(); }},
            });

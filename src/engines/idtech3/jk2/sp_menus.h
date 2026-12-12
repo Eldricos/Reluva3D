@@ -158,6 +158,7 @@ private:
         Tokens mouseEnter;
         Tokens mouseExit;
         Tokens onFocus;
+        std::string focusForce; // in place of the menus' itemFocusForce
         Tokens leaveFocus;
         // Shown, hidden, enabled or disabled as a setting's value is or
         // isn't among these.
@@ -292,6 +293,7 @@ private:
     int32_t _scrollDown = 0;
     int32_t _scrollThumb = 0;
     std::string _focusSound;
+    std::string _focusForce;
     float _fadeClamp = 0;
     int32_t _fadeCycle = 0;
     float _fadeAmount = 0;

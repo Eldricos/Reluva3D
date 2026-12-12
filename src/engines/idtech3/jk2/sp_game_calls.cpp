@@ -8,6 +8,8 @@
 #include "engines/idtech3/eliteforce/sp_game_host.h"
 
 #include "common/fs.h"
+#include "engines/idtech3/jk2/immersion_forces.h"
+#include "engines/idtech3/raven/feel_forces.h"
 
 #include <algorithm>
 #include <cmath>
@@ -144,8 +146,24 @@ uint32_t SpGameHost::jediCgameCall(x86::Cpu &c) {
         // 0x402010): force feedback's six calls at 35 to 40 in place of
         // the four before, Language_UsesSpaces new at 52, and the rest
         // after them moved on; each taken back to 1.02a's number.
-        if (number >= 35 && number <= 40)
-            return 0; // force feedback: none, as with it switched off
+        if (number >= 35 && number <= 40) {
+            jk2::ImmersionForces *ff = immersionForces;
+            if (number == 39)
+                return ff ? uint32_t(ff->registerEffect(str(0), int32_t(a(1)))) : 0u;
+            if (!ff)
+                return 0;
+            if (number == 35)
+                ff->play(int32_t(a(0)), int32_t(a(1)));
+            else if (number == 36)
+                ff->stop(int32_t(a(0)), int32_t(a(1)));
+            else if (number == 37)
+                ff->stopAll();
+            else if (number == 38)
+                ff->shake(int32_t(a(0)), int32_t(a(1)));
+            else
+                ff->loop(int32_t(a(0)), int32_t(a(1)));
+            return 0;
+        }
         if (number == 52) {
             // Language_UsesSpaces() (0x460c50): not for sp_language 5 or 8.
             const int32_t language = _cvars.integer("sp_language");
@@ -186,10 +204,23 @@ uint32_t SpGameHost::jediCgameCall(x86::Cpu &c) {
             std::memcpy(c.memory().data() + a(1), mask.data(), mask.size());
         return 0;
     }
-    case 35: // force feedback (three of one argument, one of none): none
+    // Force feedback (0x40192a on): play, ensure playing, stop one effect;
+    // stop them all.
+    case 35:
+        if (feelForces)
+            feelForces->play(int32_t(a(0)));
+        return 0;
     case 36:
+        if (feelForces)
+            feelForces->ensurePlaying(int32_t(a(0)));
+        return 0;
     case 37:
+        if (feelForces)
+            feelForces->stop(int32_t(a(0)));
+        return 0;
     case 38:
+        if (feelForces)
+            feelForces->stopAll();
         return 0;
     case 44: // R_RegisterFont(name) -> handle, 0 if there's none
         return uint32_t(fonts().registerFont(str(0, 64)));

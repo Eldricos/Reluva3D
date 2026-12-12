@@ -172,6 +172,19 @@ void SpPlayPage::activate() {
         _cvars.create("s_allowDynamicMusic", "1", CvarStore::kArchive);
         _cvars.create("s_debugdynamic", "0", CvarStore::kCheat);
     }
+    // Force feedback: the older kind as input starts (IN_Init), 1.03's
+    // just before the menus (CL_StartHunkUsers, 0x409a26).
+    std::vector<uint8_t> fffx;
+    auto print = [this](const std::string &text) { consolePrint(text); };
+    if (jedi() && !_ctx.files.read("fffx/fffx.cfg", fffx)) {
+        _cvars.create("js_ffmult", "3.0", CvarStore::kArchive); // 1.03's IN_Init (0x4400ad); unread
+        _immersionForces = std::make_unique<jk2::ImmersionForces>(_ctx.sys, _cvars, _ctx.files, print,
+                                                                  [this] { return _ctx.sys.getMillis(); });
+        _immersionForces->start();
+    } else {
+        _feelForces = std::make_unique<raven::FeelForces>(_ctx.sys, _cvars, print);
+        _feelForces->start();
+    }
     if (hasMenus())
         startMenus();
     if (!_ui) {
@@ -392,6 +405,10 @@ void SpPlayPage::startMenus() {
         if (_soundSystem)
             _soundSystem->startLocalSound(sound, channel);
     };
+    ui.playForce = [this](const std::string &effect) {
+        if (_immersionForces)
+            _immersionForces->playMenuForce(effect);
+    };
     ui.configString = [this](int32_t index, std::string &out) {
         if (!_game)
             return false;
@@ -577,9 +594,16 @@ void SpPlayPage::runCommand(const std::string &line, bool fromGame) {
         // Mods screen). The original's single player only reads fs_game as
         // it starts; Reluva switches at once, as its Holomatch does.
         _ctx.requestRestart = true;
-    } else if (cmd == "cvar_restart" || cmd == "snd_restart" || cmd == "in_restart" || cmd == "s_enable_a3d" ||
-               cmd == "s_disable_a3d") {
+    } else if (cmd == "in_restart") {
+        // The older force feedback starts with input (IN_Init, JK 0x43f770).
+        if (_feelForces) {
+            _feelForces->shutDown();
+            _feelForces->start();
+        }
+    } else if (cmd == "cvar_restart" || cmd == "snd_restart" || cmd == "s_enable_a3d" || cmd == "s_disable_a3d") {
         // Nothing to restart here.
+    } else if ((_immersionForces && _immersionForces->command(w)) || (_feelForces && _feelForces->command(w))) {
+        // Force feedback's.
     } else if (const CvarStore::Cvar *cv = jedi() ? _cvars.find(cmd) : nullptr) {
         // A variable's name: shown, or set (after the engine's own
         // commands, before the menus' and the game's, 0x4167c0).
@@ -611,6 +635,8 @@ void SpPlayPage::deactivate() {
     _textInput = false;
     _game.reset();
     _ui.reset();
+    _immersionForces.reset();
+    _feelForces.reset();
     _soundSystem.reset();
     _scene.reset();
     _models.reset();
@@ -660,6 +686,12 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     _world->clear();
     _shaders->clear();
     _consoleShadersLoaded = false;
+    // 1.03's force feedback starts again with each level (CL_FlushMemory,
+    // 0x408a10, then CL_StartHunkUsers), its effects registered anew.
+    if (_immersionForces) {
+        _immersionForces->shutDown();
+        _immersionForces->start();
+    }
     // A level loading shuts the console (0x40aa6a).
     if (_consoleOpen)
         closeConsole();
@@ -745,6 +777,8 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     _game->modInstall = _ctx.installPath;
     _game->modBaseDir = _ctx.game.baseDir;
     _game->soundSystem = _soundSystem.get();
+    _game->feelForces = _feelForces.get();
+    _game->immersionForces = _immersionForces.get();
     _game->shaderExists = [this](const std::string &name) { return shaderFound(_ctx.shaders, _ctx.files, name); };
     // What the client game shows where the level has no picture of its
     // own: the saved game's, the last level's last frame, or nothing.
@@ -1568,6 +1602,8 @@ void SpPlayPage::update(uint64_t nowMs) {
     if (!_startMs)
         _startMs = nowMs;
     _scene->newFrame();
+    if (_immersionForces)
+        _immersionForces->update();
     if (_cinematic) {
         // A cinematic has the screen (the game waits under one in game).
         runCinematic(nowMs);

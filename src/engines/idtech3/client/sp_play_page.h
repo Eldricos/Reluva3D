@@ -14,6 +14,8 @@
 #include "engines/idtech3/client/sp_menu_host.h"
 #include "engines/idtech3/eliteforce/sp_game_host.h"
 #include "engines/idtech3/eliteforce/sp_ui_host.h"
+#include "engines/idtech3/jk2/immersion_forces.h"
+#include "engines/idtech3/raven/feel_forces.h"
 #include "engines/idtech3/render/light_grid.h"
 #include "engines/idtech3/client/weather_drawing.h"
 #include "engines/idtech3/render/world_effects.h"
@@ -207,6 +209,10 @@ private:
     std::unique_ptr<SpMenuHost> _ui;
     SoundLibrary _soundLibrary{_ctx.files};
     std::unique_ptr<SoundSystem> _soundSystem; // with audio output
+    // Force feedback: Jedi Outcast 1.03's where its fffx folder is, else
+    // the older one Elite Force and 1.02a share.
+    std::unique_ptr<jk2::ImmersionForces> _immersionForces;
+    std::unique_ptr<raven::FeelForces> _feelForces;
     Surface _overlay;
     std::string _error;
     std::string _menuError;

@@ -12,7 +12,7 @@ namespace reluva {
 // SdlSystem's game controller (sdl_controller.cpp).
 struct SdlSystem::Controller {
     SDL_Gamepad *gamepad = nullptr;
-    SDL_Joystick *wheel = nullptr; // a wheel with no gamepad layout
+    SDL_Joystick *wheel = nullptr; // a wheel, or a joystick with forces, with no gamepad layout
     bool isWheel = false;
     // A wheel's pedals by axis (-1: found as they rest), and the end each
     // of its axes rests at: where it's first seen at one (0 until then).

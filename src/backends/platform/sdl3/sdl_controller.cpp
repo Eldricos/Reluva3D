@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Game controllers for SdlSystem: the first pad connected (SDL's gamepads),
-// or else the first racing wheel (a joystick SDL knows as one), and the
-// forces they're to give: a wheel's motor through SDL's haptics, a pad's
-// rumble otherwise.
+// or else the first racing wheel (a joystick SDL knows as one), or else the
+// first joystick with forces; and the forces they're to give: a wheel's
+// motor or a joystick's through SDL's haptics, a pad's rumble otherwise.
 
 #include "backends/platform/sdl3/sdl_controller.h"
 
@@ -52,14 +52,16 @@ void apply(SDL_Haptic *haptic, int &id, const SDL_HapticEffect &e) {
 }
 
 // The haptic effect types for GamepadEffect::Wave, in its order.
-constexpr uint16_t kWaveTypes[] = {SDL_HAPTIC_SINE, SDL_HAPTIC_SQUARE, SDL_HAPTIC_TRIANGLE, SDL_HAPTIC_SAWTOOTHUP,
-                                   SDL_HAPTIC_SAWTOOTHDOWN};
+constexpr uint16_t kWaveTypes[] = {SDL_HAPTIC_SINE,       SDL_HAPTIC_SQUARE,       SDL_HAPTIC_TRIANGLE,
+                                   SDL_HAPTIC_SAWTOOTHUP, SDL_HAPTIC_SAWTOOTHDOWN, SDL_HAPTIC_CONSTANT};
 constexpr uint32_t kWaves =
     SDL_HAPTIC_SINE | SDL_HAPTIC_SQUARE | SDL_HAPTIC_TRIANGLE | SDL_HAPTIC_SAWTOOTHUP | SDL_HAPTIC_SAWTOOTHDOWN;
 
 // The wave as the device can play it: its own, else a sine or square; 0 if
 // none.
 uint16_t waveType(uint32_t features, GamepadEffect::Wave wave) {
+    if (wave == GamepadEffect::Wave::kConstant)
+        return features & SDL_HAPTIC_CONSTANT ? uint16_t(SDL_HAPTIC_CONSTANT) : uint16_t(0);
     for (const uint16_t type : {kWaveTypes[size_t(wave)], uint16_t(SDL_HAPTIC_SINE), uint16_t(SDL_HAPTIC_SQUARE)})
         if (features & type)
             return type;
@@ -69,6 +71,21 @@ uint16_t waveType(uint32_t features, GamepadEffect::Wave wave) {
 SDL_HapticEffect hapticOf(const GamepadEffect &g, uint16_t type) {
     SDL_HapticEffect e{};
     e.type = type;
+    auto envelope = [](float v) { return uint16_t(std::lround(std::clamp(v, 0.0f, 1.0f) * 32767)); };
+    const bool fades = g.lengthMs >= 0 && g.fadeMs > 0;
+    if (type == SDL_HAPTIC_CONSTANT) {
+        SDL_HapticConstant &c = e.constant;
+        c.direction.type = SDL_HAPTIC_POLAR;
+        c.direction.dir[0] = ((g.direction % 36000) + 36000) % 36000;
+        c.length = g.lengthMs < 0 ? SDL_HAPTIC_INFINITY : uint32_t(g.lengthMs);
+        c.delay = uint16_t(std::min<uint32_t>(g.delayMs, 65535));
+        c.level = level(g.magnitude);
+        c.attack_length = uint16_t(std::min<uint32_t>(g.attackMs, 65535));
+        c.attack_level = envelope(g.attackMs > 0 ? g.attackLevel : g.magnitude);
+        c.fade_length = uint16_t(fades ? std::min<uint32_t>(g.fadeMs, 65535) : 0);
+        c.fade_level = envelope(fades ? g.fadeLevel : g.magnitude);
+        return e;
+    }
     SDL_HapticPeriodic &p = e.periodic;
     p.direction.type = SDL_HAPTIC_POLAR; // DirectInput's, as GamepadEffect's
     p.direction.dir[0] = ((g.direction % 36000) + 36000) % 36000;
@@ -78,10 +95,8 @@ SDL_HapticEffect hapticOf(const GamepadEffect &g, uint16_t type) {
     p.magnitude = level(g.magnitude);
     p.offset = level(g.offset);
     p.phase = uint16_t(g.phase % 36000);
-    auto envelope = [](float v) { return uint16_t(std::lround(std::clamp(v, 0.0f, 1.0f) * 32767)); };
     p.attack_length = uint16_t(std::min<uint32_t>(g.attackMs, 65535));
     p.attack_level = envelope(g.attackMs > 0 ? g.attackLevel : g.magnitude);
-    const bool fades = g.lengthMs >= 0 && g.fadeMs > 0;
     p.fade_length = uint16_t(fades ? std::min<uint32_t>(g.fadeMs, 65535) : 0);
     p.fade_level = envelope(fades ? g.fadeLevel : g.magnitude);
     return e;
@@ -135,6 +150,15 @@ bool SdlSystem::openController() {
             for (int i = 0; i < count && !c.wheel; ++i)
                 if (SDL_GetJoystickTypeForID(ids[i]) == SDL_JOYSTICK_TYPE_WHEEL)
                     c.wheel = SDL_OpenJoystick(ids[i]);
+            // Else a joystick with forces, as older games' force feedback
+            // was made for.
+            for (int i = 0; i < count && !c.wheel; ++i)
+                if (SDL_Joystick *j = SDL_OpenJoystick(ids[i])) {
+                    if (SDL_IsJoystickHaptic(j))
+                        c.wheel = j;
+                    else
+                        SDL_CloseJoystick(j);
+                }
             SDL_free(ids);
         }
     if (!c.gamepad && !c.wheel)
@@ -159,6 +183,7 @@ bool SdlSystem::readGamepad(GamepadState &out) {
         return false;
     Controller &c = *_controller;
     out.wheel = c.isWheel;
+    out.joystick = !c.gamepad && !c.isWheel;
     out.forceFeedback = c.haptic || c.rumble;
     out.rumbleOnly = c.rumble && !(c.haptic && c.features & (kWaves | SDL_HAPTIC_CONSTANT));
     updateRumble(false);
@@ -297,7 +322,8 @@ void SdlSystem::updateRumble(bool now) {
     for (Controller::Effect &e : c.effects)
         if (e.used && e.playing && e.haptic < 0) {
             const float strength = gamepadEffectStrength(e.effect, e.iterations, ms - e.startMs);
-            (e.effect.periodMs < 50 ? high : low) += strength;
+            const bool quick = e.effect.wave != GamepadEffect::Wave::kConstant && e.effect.periodMs < 50;
+            (quick ? high : low) += strength;
         }
     const auto motor = [](float v) { return uint16_t(std::lround(std::clamp(v, 0.0f, 1.0f) * 65535)); };
     const uint16_t sendLow = motor(low);

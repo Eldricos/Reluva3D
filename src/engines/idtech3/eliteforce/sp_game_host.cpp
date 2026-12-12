@@ -9,6 +9,7 @@
 #include "common/md4.h"
 #include "emulation/x86/format.h"
 #include "engines/idtech3/eliteforce/game_layout.h"
+#include "engines/idtech3/raven/feel_forces.h"
 #include "engines/idtech3/raven/savegame.h"
 #include "engines/idtech3/formats/entities.h"
 
@@ -988,11 +989,24 @@ uint32_t SpGameHost::cgameCall(x86::Cpu &c, int as) {
         else if (soundSystem)
             soundSystem->startBackgroundTrack(str(0, 256), str(1, 256));
         return 0;
+    // Force feedback (stvoy.exe 0x40348e on): play, ensure playing, stop
+    // one effect; stop them all.
     case 34:
+        if (feelForces)
+            feelForces->play(int32_t(a(0)));
+        return 0;
     case 35:
+        if (feelForces)
+            feelForces->ensurePlaying(int32_t(a(0)));
+        return 0;
     case 36:
+        if (feelForces)
+            feelForces->stop(int32_t(a(0)));
+        return 0;
     case 37:
-        return 0; // force feedback: none
+        if (feelForces)
+            feelForces->stopAll();
+        return 0;
     // The renderer: what's registered and drawn is recorded.
     case 38:
         return 0; // R_LoadWorldMap(name)

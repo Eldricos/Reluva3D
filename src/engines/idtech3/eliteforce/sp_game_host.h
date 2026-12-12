@@ -39,6 +39,13 @@
 #include <string>
 #include <vector>
 
+namespace reluva::idtech3::raven {
+class FeelForces;
+} // namespace reluva::idtech3::raven
+namespace reluva::idtech3::jk2 {
+class ImmersionForces;
+} // namespace reluva::idtech3::jk2
+
 namespace reluva::idtech3::eliteforce {
 
 // The save chunks are Raven's (Jedi Knight's single player has them too).
@@ -376,6 +383,10 @@ public:
     // still known, for the game's timing).
     SoundSystem *soundSystem = nullptr;
     SoundLibrary &soundLibrary() { return _soundLibrary; }
+    // Where the client game's force feedback goes: Elite Force's and Jedi
+    // Outcast 1.02a's numbered effects, 1.03's named ones (none: ignored).
+    raven::FeelForces *feelForces = nullptr;
+    jk2::ImmersionForces *immersionForces = nullptr;
 
     // Voices starting and ending, for following a scene's timing: a line
     // of text for each ("+12 sound/... 3400 ms", "-12", or why one isn't

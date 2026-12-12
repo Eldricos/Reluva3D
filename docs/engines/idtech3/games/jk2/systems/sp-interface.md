@@ -229,9 +229,9 @@ asked, the entity layout above, the export table's longer list.
 `reluva-tool idtech3 sp-run <base folder> <map>` finds `jk2gamex86.dll`
 beside the game's folder and runs it. 1.03's runs too: its client
 game's calls are taken back to 1.02a's numbers, force feedback's
-answered as with it switched off (nothing, 0), `Language_UsesSpaces`
-from `sp_language`, and the music's state read from its configstring,
-1003.
+passed to `jk2::ImmersionForces` ([force-feedback.md](force-feedback.md)),
+`Language_UsesSpaces` from `sp_language`, and the music's state read
+from its configstring, 1003.
 
 The client game's calls are answered as the table above says, Elite
 Force's handling shared where the call and what it passes are the same

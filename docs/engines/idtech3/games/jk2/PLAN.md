@@ -285,10 +285,12 @@ behind the DLL's own tables.
     [systems/network.md](systems/network.md), Patches); records in
     `jk2-1.03/` and `jk2-1.04/`. Left: other languages, the Mac release.
 11. **Extras, once everything above is done and tested**: EAX
-    environmental sound (`eagle/*.eal`) and force feedback
-    (`fffx/*.ifr`, which the original plays through `FFC10.dll` and, from
-    1.03, `IFC22.dll`). `forcecfg/*.fcf` are not force feedback but
-    multiplayer's force power templates, which its own menu code reads.
+    environmental sound (`eagle/*.eal`), still to do, and force feedback,
+    done: 1.02a's built-in effects (as Elite Force's, `FFC10.dll`) and
+    1.03's `fffx/*.ifr` (`IFC22.dll`), through SDL's haptics or a pad's
+    rumble ([systems/force-feedback.md](systems/force-feedback.md)).
+    `forcecfg/*.fcf` are not force feedback but multiplayer's force power
+    templates, which its own menu code reads.
 
 ## Decisions
 

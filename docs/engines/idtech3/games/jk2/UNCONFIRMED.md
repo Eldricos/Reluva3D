@@ -4,6 +4,9 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
+- Force feedback, 1.02a's and 1.03's, from the programs' code; not felt
+  on a device against the original
+  ([force-feedback.md](systems/force-feedback.md)).
 - Curved surfaces collide as `jk2sp.exe` builds and traces them. Boxes
   dropped onto every up-facing patch of the 41 maps in `assets0.pk3`
   land on them as before, a little lower on bumps, where its grid is
@@ -148,6 +151,10 @@ What Reluva does that hasn't been checked against the running original.
   it once over the run; and autosprites on models facing the camera in
   the model's own space. Both from Quake III's GPL source; no shipped
   shader uses either ([shader.md](../../formats/shader.md)).
+- 1.03's force feedback: an effect not starting again within `ff_delay`
+  ms, the shake's duration taken as µs, and which of IFC's kinds of
+  device a controller is
+  ([force-feedback.md](systems/force-feedback.md)).
 
 ## Guessed
 

@@ -98,6 +98,9 @@ public:
     std::function<void(const std::string &)> print;
     // A sound to play now, not placed in the world.
     std::function<void(const std::string &sound, int channel)> startLocalSound;
+    // A force feedback effect by name, for Jedi Outcast 1.03's menus
+    // (itemFocusForce, ffplay); unset: none.
+    std::function<void(const std::string &effect)> playForce;
     // Configstrings of the game running: false if none.
     std::function<bool(int32_t index, std::string &out)> configString;
     // The running game's GameAllowedToSaveHere with that flag; unset while

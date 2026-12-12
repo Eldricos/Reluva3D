@@ -92,7 +92,9 @@ Info`: Immersion Studio's version, who made the file and when), 1,280
 list of periodic forces with the library's defaults filled in; a lone
 periodic force is an effect with one part. A compound's sounds are left
 out, as are effect types Jedi Outcast doesn't use. A file is refused if
-it doesn't start with `ifpr` or a record runs past its end.
+it doesn't start with `ifpr` or a record runs past its end. How the
+engine finds and plays them is in
+[jk2's force feedback page](../games/jk2/systems/force-feedback.md).
 
 ## Sources and checks
 

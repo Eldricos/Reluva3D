@@ -105,8 +105,9 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
   repeat, and is skipped.
 - **Menu sounds** play at the sound volume. A new sound on a channel other
   than 0 replaces the one playing there.
-- **Force feedback** (`ff_usejoy`, the client game's calls 34-37, through
-  `FFC10.dll`) is ignored.
+- **Force feedback** goes to the controller SDL finds, not a FEELit
+  mouse; a pad that only rumbles feels the effects' strength, and has
+  no return spring ([force-feedback.md](systems/force-feedback.md)).
 
 ### Single player
 
