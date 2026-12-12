@@ -19,6 +19,8 @@ uint32_t keyCode(const std::string &s) {
         const unsigned char c = s[0];
         return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c >= 32 && c < 127 ? c : 0;
     }
+    if (s.size() == 7 && s.starts_with("Keypad") && s[6] >= '0' && s[6] <= '9')
+        return key::kKp0 + (s[6] - '0');
     if (s.size() > 1 && s[0] == 'F') {
         int n = integer(s.substr(1), 12);
         if (n > 0)

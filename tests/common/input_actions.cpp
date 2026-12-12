@@ -382,6 +382,7 @@ void testBindingReconciliation() {
     CHECK(!input::validBindingList({"key:A", "key:A"}));
     CHECK(!input::validBindingList(std::vector<std::string>(33, "key:A")));
     CHECK(input::validBindingList({}));
+    CHECK(input::validBinding("key:Keypad4") && !input::validBinding("key:Keypad"));
 }
 
 void testCameraNeutralGate() {
@@ -453,6 +454,25 @@ void testCrossSourceActionEdge() {
     ev.type = EventType::kKeyDown;
     resolver.event(ev);
     CHECK(edges.observe(resolver, actions).count("load") == 1);
+}
+
+// The keypad's digits are keys of their own, whatever NumLock says.
+void testKeypadKeys() {
+    const std::vector<input::Action> actions = {{"gas", "Gas", "keyboard", {"key:Keypad8"}, true}};
+    input::Resolver resolver;
+    resolver.configure(actions, {});
+    resolver.setContext("keyboard");
+    Event ev{};
+    ev.type = EventType::kKeyDown;
+    ev.key = key::kKp0 + 8;
+    resolver.event(ev);
+    CHECK(resolver.value("gas") > 0);
+    ev.key = '8';
+    resolver.event(ev);
+    ev.type = EventType::kKeyUp;
+    ev.key = key::kKp0 + 8;
+    resolver.event(ev);
+    CHECK(resolver.value("gas") == 0);
 }
 
 void testAdventureActionEdges() {
@@ -1621,6 +1641,7 @@ static const reluva::test::Suite kSuite(
         {"binding reconciliation", [](const std::filesystem::path &) { testBindingReconciliation(); }},
         {"camera neutral gate", [](const std::filesystem::path &) { testCameraNeutralGate(); }},
         {"cross source action edge", [](const std::filesystem::path &) { testCrossSourceActionEdge(); }},
+        {"keypad keys", [](const std::filesystem::path &) { testKeypadKeys(); }},
         {"adventure action edges", [](const std::filesystem::path &) { testAdventureActionEdges(); }},
         {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
         {"force retry cooldown", [](const std::filesystem::path &) { testForceRetry(); }},

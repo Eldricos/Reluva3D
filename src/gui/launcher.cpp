@@ -3287,12 +3287,12 @@ void Launcher::drawInputBindings() {
                         continue;
                     }
                     if ((k >= ImGuiKey_A && k <= ImGuiKey_Z) || (k >= ImGuiKey_0 && k <= ImGuiKey_9) ||
-                        (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || k == ImGuiKey_Space || k == ImGuiKey_Enter ||
-                        k == ImGuiKey_Tab || k == ImGuiKey_Backspace || k == ImGuiKey_UpArrow ||
-                        k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow || k == ImGuiKey_RightArrow ||
-                        k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift || k == ImGuiKey_LeftCtrl ||
-                        k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt || k == ImGuiKey_RightAlt ||
-                        (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
+                        (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || (k >= ImGuiKey_Keypad0 && k <= ImGuiKey_Keypad9) ||
+                        k == ImGuiKey_Space || k == ImGuiKey_Enter || k == ImGuiKey_Tab || k == ImGuiKey_Backspace ||
+                        k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow ||
+                        k == ImGuiKey_RightArrow || k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift ||
+                        k == ImGuiKey_LeftCtrl || k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt ||
+                        k == ImGuiKey_RightAlt || (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
                         if (k == ImGuiKey_F11 || k == ImGuiKey_F12 || (k == ImGuiKey_F5 && ImGui::GetIO().KeyCtrl) ||
                             (k == ImGuiKey_Enter && ImGui::GetIO().KeyAlt)) {
                             _bindingError = "Reserved frontend shortcut.";
