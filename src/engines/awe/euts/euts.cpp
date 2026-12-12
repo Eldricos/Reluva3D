@@ -32,6 +32,7 @@ const GameInfo &game() {
         .width = 1024,
         .height = 768,
         .granny = GrannyVersion::k27,
+        .animationDigits = 2,
         // The rest as Orient Express's, to be compared in phase 3
         // (docs/engines/awe/games/euts/PLAN.md).
         .dialogue = {},

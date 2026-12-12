@@ -6,9 +6,19 @@
 #include "common/fs.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 namespace reluva::awe {
+
+std::string animationFileName(const std::string &name, int digits) {
+    size_t end = name.size();
+    while (end > 0 && std::isdigit(uint8_t(name[end - 1])))
+        end--;
+    if (end == name.size() || name.find("idle") == std::string::npos || name.size() - end >= size_t(digits))
+        return name;
+    return name.substr(0, end) + std::string(size_t(digits) - (name.size() - end), '0') + name.substr(end);
+}
 
 namespace {
 

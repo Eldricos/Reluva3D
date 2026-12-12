@@ -195,6 +195,11 @@ void testAnimator() {
 void testActor() {
     CHECK(Actor::isBase("idle1") && Actor::isBase("sitidle1") && !Actor::isBase("talkidle1"));
     CHECK(Actor::isBase("walk") && Actor::isBase("rotatel90") && !Actor::isBase("agree") && !Actor::isBase("idle2"));
+    // Evil Under the Sun's files: idle01, talkidle01; other names as they are.
+    CHECK(animationFileName("idle1", 2) == "idle01" && animationFileName("talkidle3", 2) == "talkidle03");
+    CHECK(animationFileName("sitidle1", 2) == "sitidle01" && animationFileName("idle1", 1) == "idle1");
+    CHECK(animationFileName("worried02", 2) == "worried02" && animationFileName("confused2", 2) == "confused2");
+    CHECK(animationFileName("rotatel180", 2) == "rotatel180" && animationFileName("walk", 2) == "walk");
     Model m = testSkeleton();
     m.masks["sit"] = {{"Bip01 Spine", 1.0f}};
     std::map<std::string, std::shared_ptr<Animation>> files = {

@@ -22,6 +22,14 @@
 
 namespace reluva::awe {
 
+/**
+ * An animation's file name (after `<who>_`) for the engine's name of it:
+ * the idles the engine counts and picks (idle1, talkidle1, sitidle1...)
+ * end in as many digits as the game's files have (GameInfo::
+ * animationDigits); any other name is a script's own, as it is.
+ */
+std::string animationFileName(const std::string &name, int digits);
+
 /** A character's animations as the game drives them, for one character in a scene. */
 class Actor {
 public:

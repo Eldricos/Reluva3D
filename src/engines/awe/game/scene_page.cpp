@@ -1116,9 +1116,11 @@ void ScenePage::loadCharacters() {
         if (const Ac2Record *m = o->part("MODL"); m && m->field("shadow"))
             c.shadow = m->i("shadow") != 0;
         // Its animations: <who>_<name>.gr2 beside its model, loaded as
-        // they're asked for.
+        // they're asked for; a number at the name's end in as many digits
+        // as the game's files have.
         auto loader = [this, folder, who](const std::string &name) -> std::shared_ptr<const Animation> {
-            const std::string path = folder + "/" + who + "_" + name + ".gr2";
+            const std::string path =
+                folder + "/" + who + "_" + animationFileName(name, _ctx.game ? _ctx.game->animationDigits : 1) + ".gr2";
             auto a = _animations.find(path);
             if (a == _animations.end()) {
                 std::shared_ptr<Animation> anim;

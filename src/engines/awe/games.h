@@ -388,6 +388,12 @@ struct GameInfo {
     bool clock = false;
     /** Its granny2.dll, where their arithmetic differs (formats/gr2.h). */
     GrannyVersion granny = GrannyVersion::k26;
+    /**
+     * The digits of the number its animations' files end in: idle1,
+     * talkidle1 (1); idle01, talkidle01 (2: euts.exe's "idle%02d",
+     * 0x4047c7, 0x40581c). The engine names them with one either way.
+     */
+    int animationDigits = 1;
     /** The movie "movie `<name>`" plays (attwn's "coda", one of four); null: that name. */
     std::string (*movie)(const GameState &state, const std::string &name) = nullptr;
     DialogueTables dialogue;       ///< its dialogue tables' layout
