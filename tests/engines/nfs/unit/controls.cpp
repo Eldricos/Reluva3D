@@ -60,11 +60,15 @@ void testRecords(const std::filesystem::path &tmp) {
     CHECK(actions.size() == 13);
     // The arrows and the keypad's digits are one key to the game.
     CHECK((actions[0].defaultBindings == std::vector<std::string>{"key:RightArrow", "key:Keypad6"}));
-    CHECK(tokensScan({"key:Keypad8", "key:UpArrow"}) == 0x48 && tokensScan({"key:UpArrow"}) == -1);
+    CHECK(tokensScan({"key:Keypad8", "key:UpArrow"}) == 0x48 && tokensScan({"key:UpArrow"}) == 0x48);
     CHECK(tokensScan({"key:Keypad5"}) == 0x4c && tokensScan({"key:Delete"}) == 0x53);
     CHECK((actions[4].defaultBindings == std::vector<std::string>{"key:Space"}));
     CHECK(tokensScan({"key:LeftCtrl", "key:RightCtrl"}) == 0x1d);
-    CHECK(tokensScan({"key:LeftCtrl"}) == -1);
+    CHECK(tokensScan({"key:LeftCtrl"}) == 0x1d && tokensScan({"key:Comma"}) == 0x33);
+    // Keys the Controls menu refuses.
+    CHECK(tokensScan({"key:LeftShift", "key:RightShift"}) == -1 && tokensScan({"key:1"}) == -1 &&
+          tokensScan({"key:F1"}) == -1);
+    CHECK(tokensScan({}) == -1 && tokensScan({"key:UpArrow", "key:UpArrow"}) == -1);
     CHECK(tokensScan({"key:K", "key:J"}) == -1);
     CHECK(tokensScan({"key:Escape"}) == -1);
     CHECK(scanKeyName(0x48) == "kp8" && scanKeyName(0x10) == "q");
@@ -94,6 +98,44 @@ void testRecords(const std::filesystem::path &tmp) {
     CHECK(adapter.applyBindings(moved, {{"binding.keyboard.gas", {"key:DownArrow", "key:Keypad2"}},
                                         {"binding.keyboard.brake", {"key:UpArrow", "key:Keypad8"}}}));
     CHECK(!adapter.applyBindings(adapter.readBindings(), {{"binding.keyboard.gas", {"key:Q"}}}));
+    // The menu's refusals: Shift, a digit, F1.
+    CHECK(!adapter.canApplyBindings(adapter.readBindings(),
+                                    {{"binding.keyboard.horn", {"key:LeftShift", "key:RightShift"}}}));
+    CHECK(!adapter.canApplyBindings(adapter.readBindings(), {{"binding.keyboard.horn", {"key:1"}}}));
+    CHECK(!adapter.canApplyBindings(adapter.readBindings(), {{"binding.keyboard.horn", {"key:F1"}}}));
+}
+
+// An export as the launcher captures keys: one arrow, not its pair; Comma.
+void testExport(const std::filesystem::path &tmp) {
+    const auto install = tmp / "nfs3-export-install";
+    const auto overlay = tmp / "nfs3-export-save";
+    std::filesystem::remove_all(install);
+    std::filesystem::remove_all(overlay);
+    writeAll(install / "FeData" / "config" / "config.dat", defaultConfig());
+    Config config;
+    const auto path = tmp / "nfs3-export.ini";
+    std::filesystem::remove(path);
+    CHECK(!config.load(path));
+    config.set("nfs3", "engine", "nfs");
+    config.set("nfs3", "binding.keyboard.brake", "key:UpArrow");
+    config.set("nfs3", "binding.keyboard.gas", "key:W");
+    config.set("nfs3", "binding.keyboard.horn", "key:Comma");
+    config.queueBindingAuthority("nfs3", "launcher");
+    const auto actions = keyboardActions();
+    bool blocked = false;
+    auto session = [&](bool entering) {
+        KeyBindingAdapter native(install, overlay);
+        native.preferBindings(input::ConfigBindingAdapter(config, "nfs3", actions).readBindings());
+        return input::synchronizeNativeBindings(config, "nfs3", actions, native, entering, blocked);
+    };
+    CHECK(session(true) && !blocked);
+    const auto written = readAll(configFile(install, overlay, false));
+    CHECK(written.substr(kKeysAt + 4 * 2, 12) == std::string("\x04\x11\x00\x57\x04\x48\x00\x00\x04\x39\x00\x20", 12));
+    CHECK(written.substr(kKeysAt + 4 * 8, 4) == std::string("\x04\x33\x00\x2c", 4));
+    // Back from the game, nothing to change either way.
+    CHECK(session(false) && !blocked);
+    CHECK(readAll(configFile(install, overlay, false)) == written);
+    CHECK(config.get("nfs3", "binding.keyboard.brake") == "key:UpArrow");
 }
 
 void testTranslation() {
@@ -153,4 +195,5 @@ static const reluva::test::Suite
                                     {"config.dat key records", testRecords},
                                     {"launcher keys in play", [](const std::filesystem::path &) { testTranslation(); }},
                                     {"native binding contract", testContract},
+                                    {"export as the launcher captures", testExport},
                                 });

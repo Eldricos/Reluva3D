@@ -3292,7 +3292,11 @@ void Launcher::drawInputBindings() {
                         k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow ||
                         k == ImGuiKey_RightArrow || k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift ||
                         k == ImGuiKey_LeftCtrl || k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt ||
-                        k == ImGuiKey_RightAlt || (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
+                        k == ImGuiKey_RightAlt || k == ImGuiKey_Comma || k == ImGuiKey_Period || k == ImGuiKey_Minus ||
+                        k == ImGuiKey_Equal || k == ImGuiKey_Slash || k == ImGuiKey_LeftBracket ||
+                        k == ImGuiKey_RightBracket || k == ImGuiKey_Home || k == ImGuiKey_End || k == ImGuiKey_PageUp ||
+                        k == ImGuiKey_PageDown || k == ImGuiKey_Insert || k == ImGuiKey_Delete ||
+                        (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
                         if (k == ImGuiKey_F11 || k == ImGuiKey_F12 || (k == ImGuiKey_F5 && ImGui::GetIO().KeyCtrl) ||
                             (k == ImGuiKey_Enter && ImGui::GetIO().KeyAlt)) {
                             _bindingError = "Reserved frontend shortcut.";
@@ -3451,8 +3455,8 @@ void Launcher::drawInputBindings() {
                       "button."
                 : engine == "nfs"
                     ? "Synchronize NFS III's 13 keyboard keys with its own Controls menu on launch and return. Each "
-                      "takes one key; to the game an arrow and its keypad digit are one key, as are both "
-                      "Shifts, so they're bound together. The game's controller settings stay its own."
+                      "takes one key; an arrow and its keypad digit are one key to the game. Digits, F keys and Shift, "
+                      "which its menu refuses, can't be synced. The game's controller settings stay its own."
                 : engine == "sith"
                     ? "Synchronize keyboard controls with the Controls page of the game's Setup on launch and return, for "
                       "the player the game last used. Keys the launcher can't name, the mouse and the joystick "

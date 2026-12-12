@@ -22,6 +22,9 @@ struct KeyInfo {
     std::string host;
     uint8_t character;
     std::vector<std::string> tokens;
+    // Whether the Controls menu takes it: the digits, F keys and Shift it
+    // refuses (the maintainer's check), though they reach the game.
+    bool menu = true;
 };
 
 const std::vector<KeyInfo> &keyTable() {
@@ -36,7 +39,8 @@ const std::vector<KeyInfo> &keyTable() {
             keys.push_back({uint8_t(digit ? 1 + digit : 0x0b),
                             std::to_string(digit),
                             uint8_t('0' + digit),
-                            {"key:" + std::to_string(digit)}});
+                            {"key:" + std::to_string(digit)},
+                            false});
         // The keypad's digits, whatever Num Lock says. The game drops
         // DirectInput's 0x80 for the keys beside them, so each is one key
         // with its twin there: Up and keypad 8 both write 0x48, and the
@@ -54,7 +58,7 @@ const std::vector<KeyInfo> &keyTable() {
         }
         const uint8_t function[10] = {0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44};
         for (int n = 0; n < 10; ++n)
-            keys.push_back({function[n], "f" + std::to_string(n + 1), 0, {"key:F" + std::to_string(n + 1)}});
+            keys.push_back({function[n], "f" + std::to_string(n + 1), 0, {"key:F" + std::to_string(n + 1)}, false});
         // Tab is left out: which character the game records for it isn't known.
         const std::vector<KeyInfo> named = {
             {0x39, "space", ' ', {"key:Space"}},
@@ -63,7 +67,7 @@ const std::vector<KeyInfo> &keyTable() {
             // The keypad's point, which the launcher doesn't name.
             {0x53, "delete", 0, {"key:Delete"}},
             // The game's one Shift, Ctrl and Alt: either side.
-            {0x2a, "shift", 0, {"key:LeftShift", "key:RightShift"}},
+            {0x2a, "shift", 0, {"key:LeftShift", "key:RightShift"}, false},
             {0x1d, "ctrl", 0, {"key:LeftCtrl", "key:RightCtrl"}},
             {0x38, "alt", 0, {"key:LeftAlt", "key:RightAlt"}},
             {0x33, ",", ',', {"key:Comma"}},
@@ -188,8 +192,13 @@ std::vector<std::string> scanTokens(uint8_t scan) {
 }
 
 int tokensScan(const std::vector<std::string> &tokens) {
+    // Either key of a pair names it, as the game can't tell them apart.
+    if (tokens.empty() || !input::validBindingList(tokens))
+        return -1;
     for (const auto &key : keyTable())
-        if (sameKeys(key.tokens, tokens))
+        if (key.menu && std::all_of(tokens.begin(), tokens.end(), [&](const std::string &token) {
+                return std::find(key.tokens.begin(), key.tokens.end(), token) != key.tokens.end();
+            }))
             return key.scan;
     return -1;
 }
@@ -240,8 +249,14 @@ input::BindingSnapshot KeyBindingAdapter::readBindings() const {
     if (_file.empty() || !storageUnchanged() || !readKeys(_bytes, keys))
         return snapshot;
     for (const auto &control : keyControls())
-        if (const int scan = keys.at(control.id); scan >= 0)
-            snapshot["binding.keyboard." + std::string(control.id)] = scanTokens(uint8_t(scan));
+        if (const int scan = keys.at(control.id); scan >= 0) {
+            const auto key = "binding.keyboard." + std::string(control.id);
+            // Read as the launcher named it, where that's the same key.
+            const auto preferred = _preferred.find(key);
+            snapshot[key] = preferred != _preferred.end() && tokensScan(preferred->second) == scan
+                                ? preferred->second
+                                : scanTokens(uint8_t(scan));
+        }
     return snapshot;
 }
 
@@ -299,6 +314,8 @@ bool KeyBindingAdapter::applyBindings(const input::BindingSnapshot &expected, co
         return false;
     _file = target;
     _bytes = std::move(bytes);
+    for (const auto &[key, tokens] : changes)
+        _preferred[key] = tokens;
     return true;
 }
 

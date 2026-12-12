@@ -83,6 +83,7 @@ private:
         Config &config = *_target.bindingConfig;
         input::ConfigBindingAdapter launcher(config, _target.target, actions);
         nfs::nfs3::KeyBindingAdapter native(install, _target.savePath / "game");
+        native.preferBindings(launcher.readBindings());
         if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) || !entering)
             return;
         settings = config.settingsFor(_target.target);

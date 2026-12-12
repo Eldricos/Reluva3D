@@ -26,7 +26,12 @@ std::vector<input::Action> keyboardActions();
 
 /** The launcher's names for the key with this scan code; empty if it has none or the game can't be given it. */
 std::vector<std::string> scanTokens(uint8_t scan);
-/** The scan code of the one key a launcher list names (Shift, Ctrl and Alt as both sides), or -1. */
+/**
+ * The scan code the Controls menu would record for a launcher list: one
+ * key, or either or both of a pair the game takes as one (Ctrl's sides,
+ * an arrow and its keypad digit); -1 for none, or for a key the menu
+ * refuses.
+ */
 int tokensScan(const std::vector<std::string> &tokens);
 /** GameHost's name for the key with this scan code (GameHost::queueKey); empty if it has none. */
 std::string scanKeyName(uint8_t scan);
@@ -58,6 +63,8 @@ class KeyBindingAdapter : public input::NativeBindingAdapter {
 public:
     /** @param overlay The folder the game's writes go to (GameHost::Options::saveFolder). */
     KeyBindingAdapter(const std::filesystem::path &install, const std::filesystem::path &overlay);
+    /** The launcher's names for its keys: a key named by one of its pair reads back so. */
+    void preferBindings(const input::BindingSnapshot &names) { _preferred = names; }
     input::BindingSnapshot readBindings() const override;
     bool storageUnchanged() const override;
     bool canApplyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) const override;
@@ -71,6 +78,7 @@ private:
     std::filesystem::path _overlay;
     std::filesystem::path _file; // as last read
     std::string _bytes;          // as last read or written
+    input::BindingSnapshot _preferred;
 };
 
 } // namespace reluva::nfs::nfs3

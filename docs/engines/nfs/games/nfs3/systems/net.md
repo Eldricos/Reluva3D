@@ -600,8 +600,8 @@ order follows from the defaults: each matches the input bit its key sets
 the scan codes. Inferred, not yet seen in a file: byte 3 for keys other
 than letters, Space and the keypad (from the character Windows gives the
 key; Tab, whose character isn't certain, is left out), what byte 0 holds
-for a controller's binding (kept as the game has it), and which keys the
-Controls menu refuses (Esc is never written). Reluva keeps the 13 in step
+for a controller's binding (kept as the game has it), and which other
+keys the Controls menu refuses (below; Esc is never written). Reluva keeps the 13 in step
 with the launcher (`src/engines/nfs/nfs3/controls.cpp`).
 
 The arrows and the keypad's digits are one key each to the game: with
@@ -611,7 +611,13 @@ menu named it Up, and both keys drove *(confirmed)* (December 2026). The
 game drops DirectInput's 0x80, which tells the arrows from the keypad, so
 Home, End, Page Up, Page Down and Insert are taken to share keypad 7, 1,
 9, 3 and 0 the same way, and Delete the keypad's point *(inferred)*. The
-launcher names such a key as both, as it names the game's one Shift.
+launcher names such a key as both, and takes either for it.
+
+The Controls menu refuses the digits, F1 and Shift *(confirmed)*, and
+takes Comma; Reluva writes none of the digits, F keys or Shift, though
+the game reads them in play (launcher keys moved onto the game's with
+sync off). Ctrl, Alt, Enter, Backspace, Period, Minus, Slash and the keys
+beside the keypad aren't checked.
 
 **Checked by capture.** Copy B held keypad 8, keypad 2, keypad 4,
 keypad 6 and Space for a second each, and pressed A, Z, H (held a
