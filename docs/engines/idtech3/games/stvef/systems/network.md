@@ -670,6 +670,14 @@ Commands the engine handles (others go to the server game):
   disconnects or is kicked is kept as a zombie for `sv_zombietime`
   (2 s), so its final reliable message can be repeated. The client gives
   up after `cl_timeout` (200 s).
+- Shutting down (stvoyHM.exe 0x434180), the server sends every player on
+  another machine `print "<why>"` and `disconnect server shut down`
+  (0x4341b7), with two snapshots to carry them, even while an error is
+  being handled, unlike Jedi Outcast's. Quitting, or connecting to
+  another server, gives "Server quit" (0x40d419, 0x41a2a9). Leaving the
+  match (`disconnect`) is an error, "Disconnected from server"
+  (0x40d309), so its players are told "Server crashed: Disconnected from
+  server" (0x41a23e) *(from the code)*.
 
 #### Timing and rate
 

@@ -76,14 +76,19 @@ NetServer::NetServer(GameHost &game, CvarStore &cvars, std::unique_ptr<reluva::n
 }
 
 NetServer::~NetServer() {
-    // As the original when it shuts down: a last message to everyone,
-    // telling them it's gone; and two heartbeats, so the masters ask, get
-    // no answer and drop it.
+    // As the original when it shuts down, whyever: two heartbeats, so the
+    // masters ask, get no answer and drop it.
+    heartbeat(_lastNow, true);
+    heartbeat(_lastNow, true);
+}
+
+void NetServer::shutDown(const std::string &reason) {
+    // jk2mp.exe 0x44e110 sends a bare disconnect; stvoyHM.exe 0x4341b7
+    // gives a reason too.
+    const std::string disconnect = _protocol.keyed ? "disconnect" : "disconnect server shut down";
     for (Client &c : _clients)
         if (c.state >= State::kConnected)
-            finalMessage(c, "Server shut down", _lastNow);
-    heartbeat(_lastNow, true);
-    heartbeat(_lastNow, true);
+            finalMessage(c, {"print \"" + reason + "\"", disconnect}, _lastNow);
 }
 
 void NetServer::heartbeat(uint64_t now, bool force) {
@@ -165,13 +170,15 @@ void NetServer::resolveMasters() {
     }
 }
 
-void NetServer::finalMessage(Client &c, const std::string &reason, uint64_t now) {
-    // As the original: the reason as a command, and twice, a snapshot
-    // with it (the client game reads commands as snapshots say they're
-    // there; the retail client acts on disconnect only then).
-    if (c.reliableSequence - c.reliableAcknowledge < kMaxReliable) {
+void NetServer::finalMessage(Client &c, const std::vector<std::string> &commands, uint64_t now) {
+    // As the original: the commands, and twice, a snapshot with them (the
+    // client game reads commands as snapshots say they're there; the
+    // retail client acts on disconnect only then).
+    for (const std::string &command : commands) {
+        if (c.reliableSequence - c.reliableAcknowledge >= kMaxReliable)
+            break;
         ++c.reliableSequence;
-        c.reliable[size_t(c.reliableSequence & (kMaxReliable - 1))] = "disconnect " + reason;
+        c.reliable[size_t(c.reliableSequence & (kMaxReliable - 1))] = command;
     }
     for (int i = 0; i < 2; ++i) {
         if (c.state >= State::kPrimed) {
@@ -1030,7 +1037,7 @@ void NetServer::drop(Client &c, const std::string &reason, uint64_t now) {
     if (c.state <= State::kZombie)
         return;
     // Its last message, while it's still in the game, then out.
-    finalMessage(c, reason, now);
+    finalMessage(c, {"disconnect " + reason}, now);
     _game.disconnectClient(c.number);
     if (print)
         print(c.name + " " + reason + "\n");

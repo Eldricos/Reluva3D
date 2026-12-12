@@ -291,9 +291,11 @@ check for a port in the name is `strstr(":", name)`, the wrong way
 round, so a master is always at port 28060, a port in the name or not;
 Reluva's is too.
 
-A Reluva host tells its players it has gone whenever it stops, leaving
-the match included, where the original's tells them only when it quits
-([../KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)). Its player
+A Reluva host leaves as the original's: quitting, or starting another
+level or server, sends "Server quit"; leaving the match, or an error,
+sends nothing, and its players time out. Its player prints what came
+before a `disconnect` in the same message, which its client game would
+not have read. Its player
 words a `disconnect` and a time-out as the original's, from the string
 packages in the game's language (`sp_language`), and takes an
 out-of-band `disconnect` as the original does; its server sends one to a

@@ -91,6 +91,9 @@ public:
     /// (kDropped: told out of band, which shows no error).
     enum class Ending { kNone, kTold, kTimedOut, kDropped };
     Ending ending() const { return _ending; }
+    // What the server printed just before it said to disconnect, which the
+    // client game had no snapshot to read ("Server quit\n"); or empty.
+    const std::string &farewell() const { return _farewell; }
 
     // The game state: configstrings, the command sequence it started at
     // and the incoming message it came with (for the client game's
@@ -153,6 +156,7 @@ private:
     State _state = State::kConnecting;
     std::string _message;
     Ending _ending = Ending::kNone;
+    std::string _farewell;
     uint64_t _lastSent = 0;
     uint64_t _lastReceived = 0;
     uint64_t _lastPacket = 0;

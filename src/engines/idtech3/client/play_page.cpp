@@ -209,7 +209,7 @@ void PlayPage::deactivate() {
     if (_client)
         _client->disconnect();
     _client.reset();
-    _server.reset();
+    endServer(std::exchange(_serverEnding, "Server quit\n"));
     _cgame.reset();
     _game.reset();
     setServerRunning(false);
@@ -227,7 +227,9 @@ void PlayPage::reset() {
     if (_client)
         _client->disconnect();
     _client.reset();
-    _server.reset();
+    // Another level, server or demo: as the original's quitting the server
+    // for another (jk2mp.exe 0x40ac3b, stvoyHM.exe 0x41a2a9).
+    endServer("Server quit\n");
     _cgame.reset();
     _game.reset();
     setServerRunning(false);
@@ -695,6 +697,8 @@ void PlayPage::runRemote(uint64_t nowMs, int32_t dt) {
     }
     if (_client->state() == eliteforce::NetClient::State::kDisconnected) {
         // Back to the menus, which show why, as the original.
+        if (!_client->farewell().empty())
+            addPrint(_client->farewell(), false);
         std::string why = _client->message().empty() ? "Server disconnected" : _client->message();
         // Jedi Outcast's says these in its own words, in the game's
         // language, whatever the server gave (jk2mp.exe 0x4014f9, 0x40bfbd).
@@ -846,11 +850,19 @@ void PlayPage::stop(const std::string &why) {
     if (_client)
         _client->disconnect();
     _client.reset();
-    _server.reset();
+    // Jedi Outcast's server says nothing as an error ends it (jk2mp.exe
+    // 0x44e1a0); Elite Force's says it crashed (stvoyHM.exe 0x41a23e).
+    endServer(_ctx.game.code == GameCode::kJediOutcast ? std::string() : "Server crashed: " + why + "\n");
     _cgame.reset();
     _game.reset();
     setServerRunning(false);
     stopSounds();
+}
+
+void PlayPage::endServer(const std::string &reason) {
+    if (_server && !reason.empty())
+        _server->shutDown(reason);
+    _server.reset();
 }
 
 void PlayPage::clearShaders() {
@@ -1030,7 +1042,13 @@ void PlayPage::consoleCommand(const std::string &text) {
         return;
     }
     if (verb == "disconnect") {
-        // Back to the menus, as the original.
+        // Back to the menus, as the original. Its disconnect is an error,
+        // so Jedi Outcast's server goes silently (jk2mp.exe 0x40ab16) and
+        // Elite Force's says it crashed (stvoyHM.exe 0x40d309).
+        if (_server)
+            _serverEnding = _ctx.game.code == GameCode::kJediOutcast
+                                ? std::string()
+                                : std::string("Server crashed: Disconnected from server\n");
         if (_client)
             _client->disconnect();
         _ctx.requestPage = "Menu";

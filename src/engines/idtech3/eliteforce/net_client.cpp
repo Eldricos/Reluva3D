@@ -267,6 +267,9 @@ void NetClient::serverCommand(int32_t sequence, const std::string &text) {
         _state = State::kDisconnected;
         _message = text.size() > 11 ? text.substr(11) : "The server disconnected.";
         _ending = Ending::kTold;
+        const std::vector<std::string> before = splitCommand(_commandRing[size_t((sequence - 1) & 63)]);
+        if (before.size() >= 2 && before[0] == "print")
+            _farewell = before[1];
     }
 }
 

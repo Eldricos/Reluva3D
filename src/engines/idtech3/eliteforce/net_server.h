@@ -47,10 +47,17 @@ class NetServer {
 public:
     NetServer(GameHost &game, CvarStore &cvars, std::unique_ptr<reluva::net::UdpSocket> socket,
               const NetProtocol &protocol = eliteForceProtocol());
-    // Tells everyone connected that the server has gone.
+    // The masters told it's gone (players are told by shutDown()).
     ~NetServer();
     NetServer(const NetServer &) = delete;
     NetServer &operator=(const NetServer &) = delete;
+
+    /**
+     * As the original's server shutting down: every player on another
+     * machine sent `reason` to print, then told to disconnect.
+     * @param reason the original's words, ending with a newline ("Server quit\n")
+     */
+    void shutDown(const std::string &reason);
 
     // The game's files, for the paks the level uses (which players
     // missing them may download, if sv_allowDownload is on).
@@ -164,7 +171,7 @@ private:
     void sendQueued(Client &c, uint64_t now, bool first);
     int rateWait(const Client &c, uint64_t now) const;
     void drop(Client &c, const std::string &reason, uint64_t now);
-    void finalMessage(Client &c, const std::string &reason, uint64_t now);
+    void finalMessage(Client &c, const std::vector<std::string> &commands, uint64_t now);
     void noteServerId();
     // A download block's message begun.
     wire::MessageWriter downloadMessage(Client &c);

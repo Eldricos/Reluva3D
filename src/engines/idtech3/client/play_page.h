@@ -50,6 +50,8 @@ private:
     void start(int index);
     void stop(const std::string &why);
     void reset();
+    // Closes the server, its players told `reason` first; none, silently.
+    void endServer(const std::string &reason);
     // The level's drawing (and its light grid) from a map file; false
     // (stopped, with why) if it can't be loaded.
     bool loadLevel(const std::string &path, std::shared_ptr<Bsp> &bsp);
@@ -208,6 +210,8 @@ private:
     uint64_t _lastMenuCommandMs = 0;
     std::unique_ptr<eliteforce::GameHost> _game;
     std::unique_ptr<eliteforce::NetServer> _server; // others joining the level run here
+    // What its players are told as the page closes and the server with it.
+    std::string _serverEnding = "Server quit\n";
     std::unique_ptr<eliteforce::NetClient> _client; // or: playing on another machine's server
     std::string _serverAddress;
     uint64_t _joinStartMs = 0;

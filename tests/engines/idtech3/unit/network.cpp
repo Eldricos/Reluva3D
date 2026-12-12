@@ -501,9 +501,11 @@ static void testNetworkPlay(const std::filesystem::path &tmp, bool systemSockets
             now += 50;
         }
         CHECK(second.state() == ef::NetClient::State::kPrimed);
+        serverOwned->shutDown("Server quit\n");
         serverOwned.reset();
         second.frame(now);
-        CHECK(second.state() == ef::NetClient::State::kDisconnected && second.message() == "Server shut down");
+        CHECK(second.state() == ef::NetClient::State::kDisconnected && second.farewell() == "Server quit\n" &&
+              second.message() == "server shut down");
     }
     std::filesystem::remove_all(tmp);
 }
