@@ -77,6 +77,8 @@ public:
         /** Its disruptors, and those holding the energy their next shot takes. */
         int disruptors = 0;
         int disruptorsArmed = 0;
+        /** Those armed with an overloaded shot, which goes only within 9. */
+        int disruptorsOverloaded = 0;
         /**
          * How its team stands to the player's, as the game reckons it
          * (0x424fbf): 1 the player's own, 2 allied, 5 neutral (a peace

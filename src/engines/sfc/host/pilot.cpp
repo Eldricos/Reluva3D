@@ -143,9 +143,11 @@ constexpr float kEagerVolley = 0.05f;
 // target is within kHellboreClose: a hit does 13 to 20 there, 4 to 10
 // from 9 to 41 (0x7c554c).
 constexpr float kHellboreClose = 9.0f;
-// Armed disruptors hold Z, as hellbores do, until the target is within
+// Overloaded disruptors, once armed, hold Z until the target is within
 // kDisruptorClose: an overloaded shot is fired only within 90, a tenth of
-// it range 9 (0x4c8048).
+// it range 9 (0x4c8048). A shot not overloaded goes from 41, and isn't
+// held: closing to 9 on Massacre's Lyrans, Talon wore them to 0.95 and
+// was lost.
 constexpr float kDisruptorClose = 9.0f;
 // While a hellbore or a disruptor is short of its charge the ship goes no
 // faster than kArmingSpeed of its most. At full speed a Dragoon's
@@ -346,7 +348,7 @@ void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Obj
         return;
     // A body is orbited from beyond kDisruptorClose, so nothing would fire.
     const bool disruptors = player.disruptorsArmed > 0;
-    if (disruptors && range > kDisruptorClose && target.radius <= kObstacle)
+    if (player.disruptorsOverloaded > 0 && range > kDisruptorClose && target.radius <= kObstacle)
         return;
     if (frame >= _nextFire && (photons || phasers || hellbores || disruptors)) {
         _nextFire = frame + kFireSettle;

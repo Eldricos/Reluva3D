@@ -44,6 +44,8 @@ constexpr int kHellbore = 9;
 // Dis1 to Dis4, and DisF.
 constexpr int kFirstDisruptor = 2;
 constexpr int kLastDisruptor = 6;
+// What a disruptor holds for a shot; an overloaded one twice this.
+constexpr float kDisruptorShot = 2.0f;
 
 } // namespace
 
@@ -142,6 +144,8 @@ Battle::Object Battle::object(int id) const {
                         ++o.disruptors;
                         if (armed)
                             ++o.disruptorsArmed;
+                        if (armed && m.needs > kDisruptorShot)
+                            ++o.disruptorsOverloaded;
                     }
                 }
         }
