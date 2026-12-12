@@ -178,7 +178,9 @@ constexpr uint64_t kAlertEvery = 600;
 constexpr float kOffCourse = 20.0f;
 // With the target nearer than kCloseIn and more than kTurnArc degrees off
 // the bow, it slows to kTurnSpeed of its most: slower ships turn tighter,
-// and at full speed raiders sat on its beam.
+// and at full speed raiders sat on its beam. They turn more slowly too (a
+// battleship 8 degrees in 100 frames at speed 3 to 5, 14 at 9 to 12), but
+// faster turns at close range drained its weapons and did less harm.
 constexpr float kCloseIn = 15.0f;
 constexpr float kTurnArc = 60.0f;
 constexpr float kTurnSpeed = 0.5f;
@@ -821,14 +823,17 @@ std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &pl
         out.push_back(press(player.speed < wanted ? kFaster : kSlower));
     }
     fire(frame, player, target, out);
-    // The shields in boxes, forward first and round to the right.
-    char line[240];
+    // The shields in boxes, forward first and round to the right; the
+    // heading in degrees from the world's x axis.
+    char line[320];
     std::snprintf(line, sizeof line,
-                  "pilot: ship %d health %.2f phasers %.0f/%.0f shields %d %d %d %d %d %d, target %d health %.2f at "
-                  "range %.0f bearing %.0f, %zu hostile",
-                  player.id, double(player.health), double(player.phaserCharge), double(player.phaserCapacity),
-                  player.shield[0] / 128, player.shield[1] / 128, player.shield[2] / 128, player.shield[3] / 128,
-                  player.shield[4] / 128, player.shield[5] / 128, target.id, double(target.health), double(range),
+                  "pilot: ship %d health %.2f speed %.0f heading %.0f phasers %.0f/%.0f shields %d %d %d %d %d %d, "
+                  "target %d health %.2f speed %.0f at range %.0f bearing %.0f, %zu hostile",
+                  player.id, double(player.health), double(player.speed),
+                  double(std::round(std::atan2(player.headingY, player.headingX) * 5.729578f) * 10.0f),
+                  double(player.phaserCharge), double(player.phaserCapacity), player.shield[0] / 128,
+                  player.shield[1] / 128, player.shield[2] / 128, player.shield[3] / 128, player.shield[4] / 128,
+                  player.shield[5] / 128, target.id, double(target.health), double(target.speed), double(range),
                   double(std::round(bearing / 10.0f) * 10.0f), hostile);
     if (_lastNote != line)
         _note = _lastNote = line;

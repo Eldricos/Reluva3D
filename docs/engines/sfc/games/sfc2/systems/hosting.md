@@ -1945,6 +1945,28 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     frames until they were shot away one by one from 29,000. Talon was
     destroyed near 35,700 (the battle ended at 35,970), Red Claw Sword
     worn to 0.62 *(confirmed)*: the closest yet, not won.
+- Keeping the bow on Red Claw Sword, each tried once with the
+  disruptors overloaded and held to range 9 *(confirmed)*:
+  - As above, within range 10 it was within 30 degrees of the bow 47%
+    of the time and more than 90 off 28%, astern for 2,000 frames at a
+    time. Talon, kept to a quarter speed while a disruptor charged and
+    half that with the enemy off the bow, made 3 to 5 and turned some 8
+    degrees in 100 frames; at 9 to 12, 14.
+  - Full speed with the enemy within 15 and more than 60 degrees off:
+    60% within 30, 17% beyond 90, but at 30 the phasers drained to 0
+    and Red Claw Sword stayed at 0.84 to 0.92; Talon lasted to 50,600.
+  - Half its most there instead: 49% and 27%, lost at 33,700, the
+    enemy at 0.82.
+  - Full speed only with the enemy more than 90 degrees off: 27% within
+    30, lost at 34,650, the enemy at 0.62.
+  - The helm panel's middle swirl (90, 105) is the "180 Degree High
+    Energy Turn" (its hint): clicked with the enemy at 160 degrees, the
+    turn began 150 frames later and swung Talon 120 degrees in 100
+    more, still showing a chance for HET of 50. Clicked by the pilot
+    with the enemy within 15 and more than 135 off, every 1,500 frames
+    at most, it left Talon at speed 0 to 1 after each: 52% within 30,
+    lost at 40,700, the enemy at 0.85.
+  - None was better than the pilot as it was, so it was kept.
 
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm

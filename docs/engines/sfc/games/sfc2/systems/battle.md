@@ -348,7 +348,11 @@ targeted it instead.
 
 What didn't help: breaking off when hurt (raiders are faster, and
 followed), steering itself rather than by the helm (raiders sat off the
-beam as often), holding fire for range 8 or for full phasers. As an
+beam as often), holding fire for range 8 or for full phasers. Against
+an interceptor astern of a Mirak battleship: turning at full or half
+speed rather than slowing, and the helm's 180 degree high energy turn,
+which left the ship nearly stopped ([hosting.md](hosting.md),
+Desecration as the Mirak). As an
 escort: fighting the police ships as in a battle, which chased them
 out of the freighter's screen into the mines (lost at range 17 from
 it), and firing on them before they had attacked, which brought them
