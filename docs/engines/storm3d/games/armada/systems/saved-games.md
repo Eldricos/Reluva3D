@@ -323,15 +323,15 @@ fields, and there was no saved game of the program's to check one on.
   battleships, five to seven destroyers, eight to ten Ferengi ships).
   Both raid the player's base from about 500 seconds, a few ships at a
   time under the computer's own attacks, and in both the Suqqa is lost
-  by about 520, both cannons by about 750, and the base holds. The
-  losses differ in detail: the program's raiders picked off the
-  Vor'cha (by 851.7) and three of the four scouts, its mining station
-  falling between 961 and 1070; Reluva's kept a Cardassian battleship
-  on the mining station, which fell by about 690 and its freighter by
-  790, while its Vor'cha and scouts lived *(confirmed)*. Which ship
-  each raid goes for is the computer player's goals' and each craft's
-  own choice ([computer player](computer-player.md)), and isn't
-  followed here unit by unit.
+  by about 520 to 640, both cannons by about 740 to 800, and the base
+  holds. With ships re-squadded only from a walk
+  ([computer player](computer-player.md)) the raids pick off the same
+  kinds of ship in both: the program's took the Vor'cha by 797, three
+  of the four scouts by 906 and the mining station between 1015 and
+  1125; Reluva's took the scouts by 938 and the Vor'cha, the mining
+  station and the freighter between 938 and 1039 *(confirmed)*. Which
+  ship each raid goes for is the computer player's goals' and each
+  craft's own choice, and isn't followed here unit by unit.
 - **The Gauntlet (`rom3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1050.8,
   where its run's time ran out, and each 30 in Reluva to 1300.0. The
@@ -379,15 +379,15 @@ fields, and there was no saved game of the program's to check one on.
   with no orders, saved each 55 seconds in the program to 1104.5 and
   each 30 in Reluva to 1299.8. The Romulans build up alike. Their
   first raid, three cruisers and four destroyers by about 230 seconds,
-  is sent at the player's Borg fleet. In the program it flew in among
+  is sent at the player's Borg fleet in the program. It flew in among
   the fleet and was down to a cruiser and two destroyers by 340, at the
-  cost of a Borg cruiser. In Reluva it stopped out of reach until the
-  computer's attack order with no target was given as a hunt, as
-  [the computer player](computer-player.md) says. It then lost the same
-  ships by 306, with no Borg loss. The second raid, from about 510,
-  cost the program's fleet nothing until a cruiser near 940. Reluva's
-  lost the construction ship, the destroyer and a cruiser between 510
-  and 617. Without orders the mission doesn't end *(confirmed)*.
+  cost of a Borg cruiser, and the second raid, from about 510, cost the
+  fleet nothing until a cruiser by 995. Reluva's computer doesn't
+  send the first: the same seven ships wait at home until about 620,
+  then go in once, losing three cruisers and a destroyer, and the Borg
+  lose the construction ship, the destroyer and a cruiser by 718
+  *(confirmed)*. Which goal the program's first raid took up isn't yet
+  known. Without orders the mission doesn't end *(confirmed)*.
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
@@ -418,23 +418,21 @@ fields, and there was no saved game of the program's to check one on.
 - **A Line in the Sand (`finale1`), in both games:** played from the
   start with no orders, saved each 55 seconds in the program to 1078.2
   and each 30 in Reluva to 1270.6. The Borg wear down the player's
-  sensor arrays and turrets alike: 8 sensors down to 1 by about 700 in
-  the program and 990 in Reluva, and 39 turrets down to 12 in the
-  program by 914, to 14 in Reluva by 990. The program lost a
-  battleship, two cruisers and a special ship by then, Reluva one
-  cruiser. The program's Borg built six Diamonds to Reluva's three,
-  and pods one to nine (Reluva builds them too, to `borpod6` by 837,
-  but leaves them out of its saves).
+  sensor arrays and turrets alike: 8 sensors down to 1 by about 590 in
+  the program and none by 990 in Reluva, and 39 turrets down to 12 in
+  the program by 914, to 20 in Reluva by 990. The program lost a
+  battleship, two cruisers, a destroyer and a special ship by then,
+  Reluva three cruisers, two destroyers, a special ship and a Galaxy.
+  The program's Borg built six Diamonds to Reluva's three, and pods
+  one to nine (Reluva builds them too but leaves them out of its
+  saves).
   The shipyard `fyard2` ends differently. In the program, its shields
   fell from 1,596 to none and its crew from 247 to 0.8, and it was the
   Borg's by 805: a boarding party's fight leaves such a remnant
-  *(inferred)*. In Reluva the yard was worn down from 960, to 357
-  shields and 293 crew at 1,140, and destroyed by 1,170. Which Borg
+  *(inferred)*. Reluva's is still the player's at 1,270. Which Borg
   weapon took it in the program isn't known: an Assimilator was
-  beside it, and the Cubes carry holding beams, which board. Reluva's
-  own saves can't show it: loaded, the Borg ships nearby stop
-  attacking. Without orders the mission doesn't end in either game
-  *(confirmed)*.
+  beside it, and the Cubes carry holding beams, which board. Without
+  orders the mission doesn't end in either game *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
@@ -458,6 +456,9 @@ fields, and there was no saved game of the program's to check one on.
 
 ## Open questions
 
+- Which goal the program's Romulans in Assimilation take up for their
+  first raid at about 230 seconds, which Reluva's computer leaves
+  until about 620.
 - Why the program's last Son'a battleship in Federation 2 stops about
   600 from the base, short of its point, and is worn down slowly (98
   shields, 146 of 400 crew, its shield generator and sensors at 4 of
