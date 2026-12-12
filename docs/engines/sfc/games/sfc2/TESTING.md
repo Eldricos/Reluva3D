@@ -196,6 +196,7 @@ note the release, the screen or mission, and what each does.
    | Massacre (`Uni_8Massacre`), the same way | Not won: the Mirak reach the Science Station about 600 frames in and destroy it about 600 frames later, "Devastating Defeat" at 0:47 to 1:09, with the heavy cruiser or the battleship, the pilot fighting or held off; the script wins only if all three Mirak go first, and the battleship sent at them in three orders destroyed one at most |
    | The Battle of Claw's Edge (`Uni_9Edge`), the same way | Not won: beside five allies, ten Mirak wore the battleship from 0.99 to 0.08 in about 1,000 frames, the battle over at frame 19,890. The script wants both Mirak groups destroyed; the relay's REINFORCEMENTS (communications, then HAIL), clicked by the pilot (`-hail '#1043'`) with the relay targeted at range 43, reached the script with no ship as sender, as the game's panel always sends it, so no second task force came |
    | Playtime (`Uni_4Playtime`), the same way | Won: the survey team beamed to the class M planet from 10 out (the pilot's hail with `-reach 10.5`), "Victory!" at 14:00, 225 prestige; the asteroids not looked at. From `-reach 3` the ships flew into the planet |
+   | What's So Funny, Part I (`Uni_5AFunny1`), the same way | Not won: the three Mirak destroyed the battleship and frigate, barely touched; circling the Base Station, the fleet out of range, the base fell (Devastating Defeat, 5:39) |
 
    The X2 chain, played in Gorn vs the ISC since its missions take Gorn
    or Mirak players, not Klingons:

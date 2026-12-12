@@ -1641,6 +1641,17 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   sent the team: "Survey team away", "Mission complete", Victory at
   14:00, 225 prestige, none lost. The debriefing said the asteroids
   had been worth a closer look; the monsters were never scanned.
+- **What's So Funny, Part I** (`Uni_5AFunny1`), the same way: pick
+  up the ambassador on a planet, but three Mirak (Frenzy, Skin Drum,
+  Horn Trophy, relation 6, about (-300, -660)) attack the Base Station
+  at (-300, 600), the planet (object 1030, unnamed) beside it at
+  (0, 700). Left to the pilot, the battleship met them halfway and
+  then by the base, the Mirak launching fighters: it was lost by
+  about frame 25,000 and the H-NEC+ by 28,710, the Mirak barely
+  scratched (0.95 at most). Circling the base instead (`-orbit "Base
+  Station"`), the Mirak shelled it from 60 to 160 out, where the
+  orbit didn't answer: "The base has been destroyed", Devastating
+  Defeat at 5:39, -75, the fleet untouched. Not won.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,
