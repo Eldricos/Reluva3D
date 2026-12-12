@@ -218,7 +218,8 @@ fields, and there was no saved game of the program's to check one on.
   74.9 in Reluva, and lost. Before, Toral fired his launcher at Worf
   in the talk ([combat](combat.md)), which the program doesn't.
 - **Dark Omens, in both games:** played from the start with no orders,
-  saved each 55 seconds in the program to 1125.6 and each 30 in Reluva.
+  saved each 55 seconds in the program to 1125.6 and each 30 in Reluva
+  to 1319.0.
   Its starbase starts at the map's 2875 shields
   ([bzn](../formats/bzn.md)) and both have it 3546 to 3567 at 135
   seconds; the crewless fleet has no order in both saves. The first
@@ -226,8 +227,9 @@ fields, and there was no saved game of the program's to check one on.
   their way in both ([combat](combat.md)) and die near the base about
   394 seconds; the third, three cruisers, reaches the base about 735 and
   is beaten; the five captured ships, after 760, fall with the derelicts
-  they pass. At the end the program had 17 of its 23 and Reluva 15, a
-  crewless cruiser and destroyer more lost, and one of the third wave's
+  they pass. At the end both had 17 of their 23, the program a
+  `fcruise1` more and Reluva a `fspecial`, and the Borg the same ships
+  and stations; one of the third wave's
   Borg cruisers was left the program's wreck, crew gone, where Reluva's
   was destroyed. The Enterprise and the base were never in danger in
   either.
@@ -252,9 +254,16 @@ fields, and there was no saved game of the program's to check one on.
   four "killer" cruisers, sent at the base when its 600-second timer
   runs, are destroyed by the base's defences by about 720 seconds in
   both, the program's by an eastern way, Reluva's more directly. To
-  843.6 seconds, where the program's run was stopped, the Borg have
-  the same ships and stations, type for type, in both; the program
-  counts its four pods as units, Reluva its research only. Neither
+  843.6 seconds, where the program's run was stopped, the Borg had
+  the same ships and stations, type for type, in both in an earlier
+  Reluva run; the program counts its four pods as units, Reluva its
+  research only. Played again from the start in Reluva, saved each 50
+  to 60 seconds to 1599.7, the player's side lost more: a cannon by
+  256, a sensor by 407, three more cannons by 617.5, the freighter, and
+  the mining station, its crew drained by a Borg battleship on its
+  computer's order and taken whole by 617.5. The program's Borg had
+  destroyed the station by 342.7 and the freighter by 397.3, for one
+  cannon, by 451.9. Neither
   side's base is in danger, and without the player's orders the Borg
   are never all destroyed, so the mission doesn't end.
 - **Enemy Within, in both games:** played from the start with no
@@ -285,15 +294,19 @@ fields, and there was no saved game of the program's to check one on.
   the player's base between 460 and 570 seconds in both, and the
   third, three destroyers, a Vor'cha and two Suqqa sent at
   about 700 seconds, is destroyed by 780 in both, loading `k4o.aip`
-  by 730. After that the rebels sit at home in both, building, the
-  player losing nothing: by 1116 in the program seven destroyers, two
-  of each cruiser, two battleships and the special ship, and by 1189.9
-  in Reluva the same with eight destroyers *(confirmed)*. Reluva's
-  computer had sent pairs at the player's lone sensor array at (3370,
-  521) by about 800 seconds and raided the base after: the pairs were
-  squads it made new from ships whose goal had gone, where the program
-  makes one only from a walk ([computer player](computer-player.md))
-  *(confirmed)*.
+  by 730. After that the rebels sit at home in both, building: by
+  1116 in the program seven destroyers, two of each cruiser, two
+  battleships and the special ship, and by 1189.9 in Reluva the same
+  with eight destroyers *(confirmed)*. The player loses nothing in the
+  program, but in Reluva its computer sends the rebels' ships the
+  script doesn't hold: the scout, which never moves in the program,
+  goes exploring by 115 seconds and stops at (1847, 1290) by the
+  player's base, and the destroyers and cruisers built at the start
+  go at what it finds, taking the freighter by 316 and the mining
+  station by 396; the sensor array at (3370, 521) and a yard fall by
+  879 *(confirmed)*. `k4d.aip` gives every goal but defending and
+  resources priority 0, and why the program's computer sends none of
+  them is open.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays
@@ -342,8 +355,8 @@ fields, and there was no saved game of the program's to check one on.
   goes for the Omega ship and the player's ships around it destroy it.
   The first three were out by 68.0 seconds in the program and by 75.3
   in Reluva, the third wave's cruisers at 559.4 in the program and by
-  563.3 in Reluva, and Reluva's fifth, a battleship, by 1069.8; between
-  waves no Borg ship lives to the next save in either. The script puts
+  563.1 in Reluva; between waves no Borg ship lives to the next save in
+  either. The script puts
   every ship it builds on the path's one point, and the program's
   three were apart by about 60 at 68.0 while Reluva's were still on
   top of each other at 75.3. Nobody else attacks: the Klingons build
