@@ -1872,6 +1872,43 @@ come first *(seen, not traced)*:
   where an object "???" appeared ten frames before the battle ended.
   Not won.
 
+The Mirak Campaign (last on the New Campaign list, at (146, 364)) was
+begun the same way: the frigate Battle Roar and 50 prestige, raised to
+30,000 with `sfc campaign`, and `Mir_1Desecration` named at 1,000.
+
+- **The shipyard:** the start hex has none. One move down and left from
+  it (MAP, then the hex at (285, 350)) reaches a hex whose SHIPYARD is
+  open, and the move brings missions, so "Unable To Move" must be
+  dismissed (OK, (316, 383)). Its list holds the Z-BB battleship (BPV
+  376, 8,121 prestige; ten disruptors, eight B and two C missile racks,
+  twelve phasers), the Z-BATS, Z-NCA, Z-CA and more. The list's order
+  moved from run to run with the clicks' timing: Z-BB was at y = 392
+  when SHIPYARD was clicked at 13,000 and the list at 14,300. Bought
+  (BUY, (362, 438)), it became the battleship Talon. SUPPLY's TRADE IN
+  under the frigate (196, 248) left Talon the player's ship and 22,029
+  prestige *(confirmed)*. Buying more afterwards put a frigate first and
+  the player back in it, since the list scrolls under each BUY *(seen,
+  not traced)*.
+- **Desecration** (`Mir_1Desecration`), as the Mirak: guard six Mirak
+  Coffins (relation 2, at about (490, -100)) against Lyran raiders.
+  Talon starts at (300, 100), the first Lyran, Red Claw Sword (an
+  L-INT, relation 6), at (-500, 100). Left to the pilot, Talon fought
+  it from range 0 to 10 and was destroyed: "Your forces were
+  destroyed", 6:32, -75. Talon took 835 damage and scored 289, and the
+  interceptor's health stayed at 0.98 or more.
+- What was seen *(seen, not traced)*:
+  - Through the fight the HUD's weapon list showed the disruptors and B
+    racks as "0-0 (0)", while the two C racks showed 0-24 and then ran
+    dry ("Missile lost due to control limit!").
+  - With no target held the phasers showed 0-0 too, so 0-0 may only mean
+    nothing in reach.
+  - The weapons panel's NORMAL (100, 430) clicked at the start changed
+    nothing.
+  - The energy panel (.) showed 78 power, 43.5 used and one row at
+    36.0.
+  - Not won: whether the battleship's disruptors arm at all wants
+    tracing before the Mirak missions are played on.
+
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm
 Hand Of Diplomacy (`ISC_8Diplomacy`) at 1,000 and 30,000 prestige with
