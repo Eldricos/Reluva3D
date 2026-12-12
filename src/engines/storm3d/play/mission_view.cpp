@@ -1081,7 +1081,9 @@ bool MissionView::leaving(size_t unit) const {
 std::vector<Strategy::Ship> MissionView::shipsOf(const Computer &c) const {
     // Every craft of its own but freighters, construction ships, and those
     // exploring; armed or not. One a script has taken (SetSpecialForcesFlag)
-    // or ordered is in a squad but not sent (0x419d10, 0x4109f0); so is
+    // is in a squad but not sent (0x419d10, 0x4109f0), and so, by Reluva's
+    // choice, is one on a script's order other than the computer's own
+    // (AI_Attack); so is
     // one still leaving the yard that built it, which the yard's own order
     // holds (0x54b630 sets the unit's 0x67c, which 0x4109f0 refuses)
     // *(inferred)*: a squad formed then is paired with no goal.

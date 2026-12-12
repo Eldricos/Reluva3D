@@ -207,6 +207,11 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
         scriptOrder(*unit);
         ScriptOrder o;
         o.kind = name == "Attack" ? ScriptOrder::Kind::kAttack : ScriptOrder::Kind::kHunt;
+        // The computer's own order, as its walks give: its player still
+        // sends the ship (0x4109f0 refuses no order), as Assimilation's
+        // first Romulan wave, let go by the script at the wormhole, was
+        // sent at the Borg fleet.
+        o.byComputer = name == "AI_Attack";
         if (args.kinds == "iv") {
             // By the planner's way: Federation 2's Son'a, sent at the base
             // at the end, come round the Metreon gas, not through it.

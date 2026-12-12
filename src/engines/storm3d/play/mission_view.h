@@ -838,7 +838,7 @@ private:
         bool hostile = true;            // its stance to the target when ordered, which keeps it a target
         std::optional<gfx::Vec3> point; // an attack's point
         bool atPoint = false;
-        bool byComputer = false; // given by its computer player, not a script
+        bool byComputer = false; // the computer's order 7: by its player, or a script's AI_Attack
         bool found = false;      // a hunt's target it looked for itself, not one given
     };
     std::map<size_t, ScriptOrder> _scriptOrders;
