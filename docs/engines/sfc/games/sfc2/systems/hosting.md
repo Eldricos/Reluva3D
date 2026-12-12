@@ -1740,6 +1740,35 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
     team away". The battle ended at 46,800: Astounding Victory at
     19:09, 300 prestige, none lost. The debriefing told of a working
     Psionic Engine found there.
+- **White Wedding** (`Uni_11Wedding`), the same way: the war's last
+  battle. HMS Zenith and HMS Dependable start at (100, -700) with five
+  Hydran allies (HMS Hydran Lord, Testament, Retribution, Baron Hapis,
+  Baron Hakar, relation 2) near the middle. The Mirak (Doom Sight,
+  Blade, WolfPack, Packmaster, relation 6) and the Mirak Admiral's
+  Flagship (1031) are at about (670, 170), and the planetoid (1030,
+  radius 150, relation 4) at (1,500, 100). By the script's lines, the
+  Admiral is to be brought to the ground team on the planetoid, where
+  a U-Ianna device is to turn his fleet. Killing him fails the mission.
+- How far it got *(confirmed)*:
+  - The pilot boarding the flagship (`-board "Mirak Admiral's
+    Flagship" -unshield 6`) took it by frame 27,000: a survey there
+    showed it in the player's slot (relation 1).
+  - Left to fight on, the pilot fought the other Mirak, and the battle
+    ended at 36,900: Devastating Defeat at 11:48, -75.
+  - Held from 27,500 instead (`-hold 27500 32000`), the helm's follow
+    of the planetoid (`-follow 27500 '#1030'`) kept about 77 out. A
+    science officer's line came at 29,000: "massive U-Ianna energy
+    signatures centered around the location of our ground team".
+  - The pilot's hail of the planetoid from 32,000 (`-hail-at 32000
+    '#1030' -reach 19.5`) reached 19.1 at 54,105; A pressed ten times
+    at 55,000 stopped it (range 0.0).
+  - The transporters' panel (N) showed one item to beam out. BEAM OUT
+    (50, 427) and ENERGIZE (62, 380) at 55,400 moved it to BEAM IN.
+  - No line followed, and to frame 78,244 nothing more happened.
+- Not won: whatever was beamed down wasn't taken as the Admiral
+  *(seen, not traced)*. The script's "Sensors confirm the Admiral is
+  aboard this vessel", a scan line, suggests he must be found on a
+  ship and taken from there *(inferred)*.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,
