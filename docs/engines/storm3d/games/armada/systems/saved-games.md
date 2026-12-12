@@ -298,15 +298,19 @@ fields, and there was no saved game of the program's to check one on.
   1116 in the program seven destroyers, two of each cruiser, two
   battleships and the special ship, and by 1189.9 in Reluva the same
   with eight destroyers *(confirmed)*. The player loses nothing in the
-  program, but in Reluva its computer sends the rebels' ships the
-  script doesn't hold: the scout, which never moves in the program,
-  goes exploring by 115 seconds and stops at (1847, 1290) by the
-  player's base, and the destroyers and cruisers built at the start
-  go at what it finds, taking the freighter by 316 and the mining
-  station by 396; the sensor array at (3370, 521) and a yard fall by
-  879 *(confirmed)*. `k4d.aip` gives every goal but defending and
-  resources priority 0, and why the program's computer sends none of
-  them is open.
+  program. In Reluva the player's freighter had mined from the start,
+  where the program's stands idle by the base all game
+  ([mining](mining.md)); the rebels went after it and the ships near
+  its moon, taking the freighter by 316 and the mining station by 396.
+  With it idle, and the computer's map placing units by their models'
+  middles ([computer player](computer-player.md)), Reluva's player
+  keeps everything to 928.9, in a run saved each 30 seconds to 1109.6;
+  then the rebels' cruisers, with their scout, take a destroyer by
+  953.2, another by 1007.5 and the yard by 1059.3 *(confirmed)*. In a
+  run before the change of places their scout and two cruisers went at
+  the yard's cell on an attack goal on it, (2600, 1000) *(confirmed)*;
+  why the program's rebels, whose scout stays at (2156, 2398) all game,
+  don't is open.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays
@@ -334,19 +338,25 @@ fields, and there was no saved game of the program's to check one on.
   the Cardassians' first three destroyers are out by 305.6 seconds in
   both, and their and the Ferengi's fleets grow alike (three
   battleships, five to seven destroyers, eight to ten Ferengi ships).
-  Both raid the player's base from about 500 seconds, a few ships at a
-  time under the computer's own attacks, and in both the Suqqa is lost
-  by about 520 to 640, both cannons by 797 in the program and by 687
-  in Reluva, and the base holds. With ships re-squadded only from a walk
-  ([computer player](computer-player.md)) the raids pick off the same
-  kinds of ship in both: the program's took the Vor'cha by 797, three
-  of the four scouts by 906 and the mining station between 1015 and
-  1125; Reluva's took three scouts by 687 and the fourth by 888, the
-  Vor'cha between 1089 and 1139, the mining station by 1199 and the
-  freighter by 1259, with explore goals tested on the steps another
-  computer's plan left, as the program's *(confirmed)*. Which
-  ship each raid goes for is the computer player's goals' and each
-  craft's own choice, and isn't followed here unit by unit.
+  The program's Cardassians raid the player's base from about 470
+  seconds, a battleship and destroyers at a time: the Suqqa is lost by
+  524, a cannon by 688, the other by 742, the Vor'cha by 797, three of the
+  four scouts by 906 and the mining station between 1015 and 1070; the
+  base holds *(confirmed)*. Reluva's raided alike while the player's
+  freighter mined, but with it idle, as the program's is
+  ([mining](mining.md)), they don't: its Cardassians explore no further
+  south than about 2,500, and the player loses one destroyer, by
+  1089.2, in a run to 1289.3 *(confirmed)*. Their goals on the
+  player's base match the program's in priority and the strength each
+  wants (240 for the mining station's cell), once units are placed by
+  their models' middles ([computer player](computer-player.md)); but
+  only their four destroyers bid for them, too weak for any, and the
+  battleships built after, paired with nothing as they left their
+  yards, explore. In the program's memory loaded from its save at
+  360.25, a battleship and two destroyers took the mining station's
+  cell; loaded from 251.1, its battleships built after weren't paired
+  with the base's goals either, and nothing was sent by about 460
+  *(confirmed)*. What sends the program's raid in its own run is open.
 - **The Gauntlet (`rom3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1050.8,
   where its run's time ran out, and each 30 in Reluva to 1300.0. The
