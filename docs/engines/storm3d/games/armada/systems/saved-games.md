@@ -423,7 +423,10 @@ fields, and there was no saved game of the program's to check one on.
   the cost of a Borg cruiser. In Reluva it's there by 236 and gone by
   286, and the cruiser lives. The second raid is the script's second
   wave alone in both, the Romulan ships at home finding no way out of
-  their ring of asteroid fields ([movement](movement.md#the-path-planner)):
+  their ring of asteroid fields ([movement](movement.md#the-path-planner))
+  until the script's sixth wave lets them through the wormhole, 1720
+  seconds after the opening, later than either run went
+  ([wormholes](wormholes.md#in-reluva)):
   at the fleet by about 558 in the program, and two cruisers, a
   destroyer and a special ship at it by 637.7 in Reluva. The program
   loses its other cruiser between 886 and 941 and keeps its
