@@ -1224,7 +1224,11 @@ private:
     double _stanceClock = 0;             // seconds to the next weighing
     uint32_t _aiTicks = 0;               // the computer players' updates so far
     double _aiCarry = 0;                 // and the part of one to come
-    void engage();                       // armed units take the nearest enemy in reach
+    // The steps from the cells seen of the last computer to plan: one for
+    // all of them, which every walk's explore goals are tested against
+    // (0x617c5c, 0x41d470, 0x40f590).
+    std::vector<int> _seenSteps;
+    void engage(); // armed units take the nearest enemy in reach
     /// The enemy nearest unit @p i in its weapons' reach that its alert
     /// would take (0x42e540), -1 for none; @p sees says what its player sees.
     int nearestInReach(size_t i, const std::function<bool(int, size_t)> &sees) const;

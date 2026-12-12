@@ -25,9 +25,10 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 14;
-// The oldest still read: 14, the first with the computers' pending squads.
-constexpr uint32_t kOldest = 14;
+constexpr uint32_t kVersion = 15;
+// The oldest still read: 15, the first with the shared steps from the
+// cells seen.
+constexpr uint32_t kOldest = 15;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -274,8 +275,8 @@ struct Saver {
             io(a, v._gridShown);
         io(a, v._warpSpeeds), io(a, v._roll), io(a, v._conduits), io(a, v._jumps), io(a, v._wormholes);
         io(a, v._waitingWormhole), io(a, v._boundFor), io(a, v._passages), io(a, v._decommissioning);
-        io(a, v._billboards), io(a, v._stanceClock), io(a, v._aiTicks), io(a, v._aiCarry), io(a, v._computers),
-            io(a, v._mapObjects);
+        io(a, v._billboards), io(a, v._stanceClock), io(a, v._aiTicks), io(a, v._aiCarry), io(a, v._seenSteps),
+            io(a, v._computers), io(a, v._mapObjects);
         io(a, v._nextVoice), io(a, v._jukebox), io(a, v._lastTrack), io(a, v._trackRoll);
         io(a, v._moonsLeft), io(a, v._saidAt), io(a, v._launching), io(a, v._specialOrders), io(a, v._belts);
         // The explosions for their shockwaves, which do damage.

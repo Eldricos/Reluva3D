@@ -377,17 +377,20 @@ fields, and there was no saved game of the program's to check one on.
   started, and without orders the mission doesn't end *(confirmed)*.
 - **Assimilation (`borg3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1104.5 and
-  each 30 in Reluva to 1299.8. The Romulans build up alike. Their
-  first raid, three cruisers and four destroyers by about 230 seconds,
-  is sent at the player's Borg fleet in the program. It flew in among
-  the fleet and was down to a cruiser and two destroyers by 340, at the
-  cost of a Borg cruiser, and the second raid, from about 510, cost the
-  fleet nothing until a cruiser by 995. Reluva's computer doesn't
-  send the first: the same seven ships wait at home until about 620,
-  then go in once, losing three cruisers and a destroyer, and the Borg
-  lose the construction ship, the destroyer and a cruiser by 718
-  *(confirmed)*. Which goal the program's first raid took up isn't yet
-  known. Without orders the mission doesn't end *(confirmed)*.
+  each 30 in Reluva to 587.5. The Romulans build up alike. Their first
+  raid is the script's wave of two cruisers and two destroyers
+  (`send_attack_wave_1`), let go at the wormhole and sent with
+  `AI_Attack`. Their computer pairs the ships with the goals around
+  them, exploring among them, but its walks find those done, by the
+  grid of steps from cells seen that another computer's plan left
+  ([computer player](computer-player.md)), and give the ships new
+  squads. Those take up the attack on the Klingons at (9000, 9000),
+  whose way passes the player's Borg fleet. In the program the wave
+  reaches the fleet between 231 and 285 seconds and is gone by 340, at
+  the cost of a Borg cruiser. In Reluva it's there by 236 and gone by
+  286, and the cruiser lives. The second raid comes at about 558 in
+  the program and 537 in Reluva. Without orders the mission doesn't
+  end *(confirmed)*.
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
@@ -456,9 +459,6 @@ fields, and there was no saved game of the program's to check one on.
 
 ## Open questions
 
-- Which goal the program's Romulans in Assimilation take up for their
-  first raid at about 230 seconds, which Reluva's computer leaves
-  until about 620.
 - Why the program's last Son'a battleship in Federation 2 stops about
   600 from the base, short of its point, and is worn down slowly (98
   shields, 146 of 400 crew, its shield generator and sensors at 4 of

@@ -118,6 +118,11 @@ public:
         float pz = 0;
     };
     /**
+     * Each cell's steps, eight ways, to the nearest that `from` takes;
+     * with none, the grid's longer side (0x4215a0).
+     */
+    static std::vector<int> stepsFrom(const std::vector<bool> &from, int across, int down);
+    /**
      * The goals on a map of `across` by `down` cells (row by row), each
      * cell's valid ones and their raw priorities, whole numbers (0x40e4a0
      * on): the steps, eight ways, from the nearest cell with our stations

@@ -304,8 +304,13 @@ all (0x4142e0).
   squad (0x4107e0 returning 2, 0x414ac0), paired at the next plan. Only
   an explore or escort goal can be found done there: the others' tests
   read the map made at the plan (0x40eba0), by which they weren't, while
-  an explore goal's reads the cells seen, kept each update (0x40f590),
-  and an escort's whether its ship lasts (0x40f2d0). A goal done by the
+  an escort's reads whether its ship lasts (0x40f2d0), and an explore
+  goal's whether its cell is still 1 step from the cells seen (0x40f590,
+  0x41ec50). That last is a grid the program keeps one of for all the
+  computers, made again at each one's plan (0x617c5c, 0x41d470): a walk
+  reads the last computer's to plan, its own or another's, and so finds
+  its explore goals done wherever that one's seen cells aren't next to
+  them. A goal done by the
   next plan leaves its ships in their squads *(from the code)*. So in
   The Alpha and the Omega, Part I, the program's Cube3, ASS and ASS3,
   last sent exploring, are paired with explore goals only at 397 and

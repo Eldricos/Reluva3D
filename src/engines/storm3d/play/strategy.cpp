@@ -79,11 +79,7 @@ std::vector<double> Strategy::relaxed(std::vector<double> threat, int across, in
     return threat;
 }
 
-namespace {
-
-// Each cell's steps, eight ways, to the nearest that `from` takes; with
-// none, the grid's longer side (0x4215a0).
-std::vector<int> stepsFrom(const std::vector<bool> &from, int across, int down) {
+std::vector<int> Strategy::stepsFrom(const std::vector<bool> &from, int across, int down) {
     const int far = std::max(across, down);
     std::vector<int> steps(from.size(), far);
     std::deque<size_t> next;
@@ -112,8 +108,6 @@ std::vector<int> stepsFrom(const std::vector<bool> &from, int across, int down) 
     }
     return steps;
 }
-
-} // namespace
 
 std::vector<Strategy::Goal> Strategy::goalsOf(const std::vector<Cell> &cells, int across, int down,
                                               const Personality &p, const std::vector<Escorted> &escorted) {

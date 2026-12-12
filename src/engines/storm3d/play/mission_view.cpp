@@ -1019,6 +1019,7 @@ void MissionView::plan(Computer &c) {
     std::vector<Strategy::Cell> cells(size_t(across * down));
     for (size_t k = 0; k < cells.size(); ++k)
         cells[k].explored = c.explored[k];
+    _seenSteps = Strategy::stepsFrom(c.explored, across, down);
     for (size_t m = 0; m < _moons.size(); ++m)
         if (m >= _moonsLeft.size() || _moonsLeft[m] > 0)
             ++cells[cellOf(_moons[m])].moons;
@@ -1176,14 +1177,16 @@ void MissionView::walk(Computer &c) {
     // A goal ordered and done now gives its ships a squad of their own
     // (0x4107e0, 0x414ac0). Only exploring and escorting can be: the other
     // kinds' tests read the map as it was made for the plan (0x40eba0),
-    // where they weren't done; these read the cells seen, kept each
-    // update, and whether the ship escorted lasts (0x40f590, 0x40f2d0).
+    // where they weren't done. Exploring's is done where the steps from
+    // the cells seen aren't 1, as the last computer to plan left them,
+    // whose they are or not (0x40f590, 0x41ec50); escorting's, if the ship
+    // escorted is lost (0x40f2d0).
     const int across = std::max(1, int(std::ceil((map.area[1] - map.area[0]) / Strategy::kCell)));
     for (size_t g : ordered) {
         const Strategy::Goal &goal = c.scheduler.goals[g];
         const size_t cell = size_t(goal.z * across + goal.x);
         const bool done =
-            (goal.kind == Strategy::Kind::kExplore && cell < c.explored.size() && c.explored[cell]) ||
+            (goal.kind == Strategy::Kind::kExplore && cell < _seenSteps.size() && _seenSteps[cell] != 1) ||
             (goal.kind == Strategy::Kind::kEscort && (goal.escorted >= _dead.size() || _dead[goal.escorted]));
         if (done)
             Strategy::finished(c.scheduler, g);
