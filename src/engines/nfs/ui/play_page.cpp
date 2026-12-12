@@ -232,7 +232,11 @@ void PlayPage::readNativeKeys() {
     std::map<std::string, int> keys;
     // Unreadable, the launcher's keys go nowhere and the game's stay as they are.
     nfs3::readKeys(bytes, keys);
-    _keyTranslation.setNative(std::move(keys));
+    std::map<std::string, std::vector<int>> native;
+    for (const auto &[id, scan] : keys)
+        if (scan >= 0)
+            native[id] = {scan};
+    _keyTranslation.setNative(std::move(native));
 }
 
 void PlayPage::releaseInput() {
@@ -653,10 +657,12 @@ void PlayPage::handleEvent(const Event &ev) {
         if (ev.repeat)
             return;
         const bool down = ev.type == EventType::kKeyDown;
-        if (const auto translated = _keyTranslation.active()
-                                        ? (down ? _keyTranslation.press(ev.key) : _keyTranslation.release(ev.key))
-                                        : std::nullopt) {
-            for (const auto &sent : *translated) {
+        std::optional<std::vector<int>> translated;
+        if (_keyTranslation.active())
+            translated = down ? _keyTranslation.press(ev.key, nfs3::keyScan(ev.key)) : _keyTranslation.release(ev.key);
+        if (translated) {
+            for (const int scan : *translated) {
+                const auto sent = nfs3::scanKeyName(uint8_t(scan));
                 if (down)
                     _heldKeys.insert(sent);
                 else

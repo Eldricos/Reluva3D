@@ -5,6 +5,7 @@
 
 #include "engines/nfs/folders.h"
 #include "common/input_actions.h"
+#include "common/native_key_translation.h"
 #include "common/settings.h"
 #include <set>
 #include "engines/nfs/nfs3/controls.h"
@@ -148,7 +149,7 @@ private:
     std::set<std::string> _drivingOverrides;
     std::vector<std::string> _reservedNativeBindings;
     std::set<std::string> _heldKeys;
-    nfs3::KeyTranslation _keyTranslation;
+    input::NativeKeyTranslation _keyTranslation;
     uint64_t _nativeKeysReadMs = 0;
     bool _inputFocused = true;
     bool _inputArmed = false;

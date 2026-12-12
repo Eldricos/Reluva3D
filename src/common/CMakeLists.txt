@@ -8,6 +8,7 @@
 add_library(reluva_common STATIC
     input_actions.cpp
     native_binding_sync.cpp
+    native_key_translation.cpp
     archive.cpp
     config.cpp
     cue.cpp

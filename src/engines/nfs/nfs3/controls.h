@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -31,6 +30,8 @@ std::vector<std::string> scanTokens(uint8_t scan);
 int tokensScan(const std::vector<std::string> &tokens);
 /** GameHost's name for the key with this scan code (GameHost::queueKey); empty if it has none. */
 std::string scanKeyName(uint8_t scan);
+/** The scan code the game knows one of Reluva's keys by, or -1. */
+int keyScan(uint32_t key);
 
 /** config.dat: the settings the game keeps at 0x6fbb40, written whole (docs/engines/nfs/games/nfs3/formats/frd.md). */
 constexpr size_t kConfigSize = 0x20F0;
@@ -70,33 +71,6 @@ private:
     std::filesystem::path _overlay;
     std::filesystem::path _file; // as last read
     std::string _bytes;          // as last read or written
-};
-
-/**
- * Launcher keys moved onto the game's own, while the game's config.dat
- * still has its keys: a launcher key sends the game's key for its action,
- * and the game's key for an action the launcher moved sends nothing.
- */
-class KeyTranslation {
-public:
-    /** The launcher's keys for the actions it overrides, by action id. */
-    void configure(std::map<std::string, std::vector<std::string>> overrides);
-    /** The game's keys (readKeys). */
-    void setNative(std::map<std::string, int> keys) { _native = std::move(keys); }
-    bool active() const { return !_overrides.empty(); }
-    /**
-     * The GameHost key names a press sends; nullopt to send the key as it
-     * is. Its release sends the same, whatever changed in between.
-     */
-    std::optional<std::vector<std::string>> press(uint32_t key);
-    std::optional<std::vector<std::string>> release(uint32_t key);
-    /** Every key let go (their names released by the caller). */
-    void releaseAll() { _held.clear(); }
-
-private:
-    std::map<std::string, std::vector<std::string>> _overrides;
-    std::map<std::string, int> _native;
-    std::map<uint32_t, std::vector<std::string>> _held;
 };
 
 } // namespace reluva::nfs::nfs3

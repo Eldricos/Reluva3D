@@ -8,6 +8,7 @@
 
 #include "engines/nfs/nfs3/controls.h"
 #include "common/events.h"
+#include "common/native_key_translation.h"
 #include "tests/support/native_binding_contract.h"
 
 #include <fstream>
@@ -93,21 +94,27 @@ void testRecords(const std::filesystem::path &tmp) {
 }
 
 void testTranslation() {
-    KeyTranslation keys;
-    std::map<std::string, int> native;
-    CHECK(readKeys(defaultConfig(), native));
+    input::NativeKeyTranslation keys;
+    std::map<std::string, int> read;
+    CHECK(readKeys(defaultConfig(), read));
+    std::map<std::string, std::vector<int>> native;
+    for (const auto &[id, scan] : read)
+        native[id] = {scan};
     keys.setNative(native);
-    CHECK(!keys.press(key::kUp));
+    auto press = [&](uint32_t key) { return keys.press(key, keyScan(key)); };
+    CHECK(!press(key::kUp));
     keys.configure({{"gas", {"key:UpArrow"}}, {"handbrake", {"key:Keypad8"}}});
-    // Up sends the game's gas; the game's gas key now its handbrake.
-    CHECK((keys.press(key::kUp) == std::vector<std::string>{"kp8", "up"}));
-    CHECK((keys.press(key::kKp0 + 8) == std::vector<std::string>{"space"}));
+    // Up sends the game's gas (keypad 8) and itself; keypad 8, the game's
+    // gas key, now its handbrake (Space).
+    CHECK((press(key::kUp) == std::vector<int>{0x48, 0xc8}));
+    CHECK((press(key::kKp0 + 8) == std::vector<int>{0x39}));
     // Space, the handbrake's own, does nothing; R is as it was.
-    CHECK((keys.press(key::kSpace) == std::vector<std::string>{}));
-    CHECK(!keys.press('r'));
-    CHECK((keys.release(key::kUp) == std::vector<std::string>{"kp8", "up"}));
+    CHECK((press(key::kSpace) == std::vector<int>{}));
+    CHECK(!press('r'));
+    CHECK((keys.release(key::kUp) == std::vector<int>{0x48, 0xc8}));
     CHECK(!keys.release(key::kUp));
     CHECK(!keys.release('r'));
+    CHECK(keyScan('q') == 0x10 && keyScan(key::kEscape) == -1);
 }
 
 void testContract(const std::filesystem::path &tmp) {

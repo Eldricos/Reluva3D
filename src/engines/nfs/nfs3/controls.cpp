@@ -196,6 +196,11 @@ std::string scanKeyName(uint8_t scan) {
     return key ? key->host : std::string();
 }
 
+int keyScan(uint32_t key) {
+    const auto *info = byKey(key);
+    return info ? info->scan : -1;
+}
+
 std::filesystem::path configFile(const std::filesystem::path &install, const std::filesystem::path &overlay,
                                  bool forWriting) {
     const std::filesystem::path relative = std::filesystem::path("FeData") / "config" / "config.dat";
@@ -292,58 +297,6 @@ bool KeyBindingAdapter::applyBindings(const input::BindingSnapshot &expected, co
     _file = target;
     _bytes = std::move(bytes);
     return true;
-}
-
-void KeyTranslation::configure(std::map<std::string, std::vector<std::string>> overrides) {
-    _overrides = std::move(overrides);
-    _held.clear();
-}
-
-std::optional<std::vector<std::string>> KeyTranslation::press(uint32_t key) {
-    if (_overrides.empty())
-        return std::nullopt;
-    const auto *info = byKey(key);
-    auto nativeOf = [&](const std::string &id) {
-        const auto found = _native.find(id);
-        return found == _native.end() ? -1 : found->second;
-    };
-    std::vector<std::string> send;
-    bool launcherKey = false;
-    for (const auto &[id, tokens] : _overrides)
-        if (input::reservesNativeKey(tokens, key)) {
-            launcherKey = true;
-            const int scan = nativeOf(id);
-            if (scan >= 0 && std::find(send.begin(), send.end(), scanKeyName(uint8_t(scan))) == send.end())
-                send.push_back(scanKeyName(uint8_t(scan)));
-        }
-    // The key's own meaning goes on where it's none of the game's 13: menus
-    // still get their arrows and Enter.
-    bool gameKey = false;
-    for (const auto &control : keyControls())
-        gameKey |= info && nativeOf(control.id) == info->scan;
-    if (!launcherKey && !gameKey)
-        return std::nullopt;
-    if (!gameKey && info)
-        send.push_back(info->host);
-    if (!launcherKey) {
-        // The game's key of an action the launcher moved does nothing.
-        bool moved = false;
-        for (const auto &[id, tokens] : _overrides)
-            moved |= nativeOf(id) == info->scan;
-        if (!moved)
-            return std::nullopt;
-    }
-    _held[key] = send;
-    return send;
-}
-
-std::optional<std::vector<std::string>> KeyTranslation::release(uint32_t key) {
-    const auto found = _held.find(key);
-    if (found == _held.end())
-        return std::nullopt;
-    auto send = std::move(found->second);
-    _held.erase(found);
-    return send;
 }
 
 } // namespace reluva::nfs::nfs3
