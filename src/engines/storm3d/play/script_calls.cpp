@@ -46,9 +46,14 @@ void MissionView::headFor(size_t unit, const gfx::Vec3 &point) {
     // point (0x42c6b6). Assimilation's cubes, sent on from its opening, go
     // round the Metreon gas, not through it.
     Movement::Ship &ship = _ships[unit];
-    const std::vector<gfx::Vec3> way = Movement::plan(_terrain, ship.at, point);
-    ship.goal = way.empty() ? point : way.back();
-    ship.route.assign(way.begin(), way.empty() ? way.end() : way.end() - 1);
+    const std::optional<std::vector<gfx::Vec3>> way = Movement::plan(_terrain, ship.at, point);
+    if (!way) {
+        ship.goal.reset();
+        ship.route.clear();
+        return;
+    }
+    ship.goal = way->empty() ? point : way->back();
+    ship.route.assign(way->begin(), way->empty() ? way->end() : way->end() - 1);
 }
 
 std::optional<gfx::Vec3> MissionView::placeOfHandle(int32_t handle) const {

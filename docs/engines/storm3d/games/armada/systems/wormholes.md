@@ -94,7 +94,11 @@ ways *(inferred)*.
 
 Not yet: a ship's stretch (`MaxScaleFactor`; Federation 1's gates have
 none), a move's way through a wormhole's link, and
-`EnableWormholeTravel`, which gives the planner a player's leave to.
+`EnableWormholeTravel`, which gives the planner a player's leave to
+(0x434c30). Until then a computer player's ships walled in with only a
+wormhole out, as Assimilation's Romulans are, find no way and stop, as
+the program's do while the script hasn't given its leave
+([movement](movement.md#the-path-planner)).
 
 ## Sources and checks
 

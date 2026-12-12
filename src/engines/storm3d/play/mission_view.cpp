@@ -291,7 +291,17 @@ void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<M
         const gfx::Vec3 spot{centre[0] + slots[lead].second[0], ships[leader].at[1], centre[2] + slots[lead].second[2]};
         // The planner's way over the terrain, to its slot or as near as it
         // can get; each leg of it round what stands in it.
-        const std::vector<gfx::Vec3> way = Movement::plan(terrain, ships[leader].at, spot);
+        // With no way there, the cluster stops where it is, as each of the
+        // program's ships does when its own plan fails (0x42c6dc).
+        const std::optional<std::vector<gfx::Vec3>> planned = Movement::plan(terrain, ships[leader].at, spot);
+        if (!planned) {
+            for (const auto &[i, place] : slots) {
+                ships[i].goal.reset();
+                ships[i].route.clear();
+            }
+            continue;
+        }
+        const std::vector<gfx::Vec3> &way = *planned;
         const gfx::Vec3 goal = way.empty() ? spot : way.back();
         std::vector<gfx::Vec3> route;
         gfx::Vec3 leg = ships[leader].at;
@@ -4228,11 +4238,16 @@ void MissionView::pursue() {
                 ship.route.clear();
             } else if (!_chasing[i] || !ship.goal ||
                        std::hypot((*ship.goal)[0] - (*point)[0], (*ship.goal)[2] - (*point)[2]) > reach) {
-                std::vector<gfx::Vec3> way = Movement::plan(_terrain, ship.at, *point);
-                ship.goal = way.empty() ? *point : way.back();
-                if (!way.empty())
-                    way.pop_back();
-                ship.route = std::move(way);
+                std::optional<std::vector<gfx::Vec3>> way = Movement::plan(_terrain, ship.at, *point);
+                if (!way) {
+                    ship.goal.reset();
+                    ship.route.clear();
+                } else {
+                    ship.goal = way->empty() ? *point : way->back();
+                    if (!way->empty())
+                        way->pop_back();
+                    ship.route = std::move(*way);
+                }
             }
             ship.most = near ? _physics[i]->cornerSpeed : 0;
             _chasing[i] = true;

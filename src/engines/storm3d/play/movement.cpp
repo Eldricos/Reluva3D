@@ -363,9 +363,10 @@ int Movement::Terrain::at(float x, float z) const {
     return cost[size_t(cz) * size_t(across) + size_t(cx)];
 }
 
-std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &from, const gfx::Vec3 &to) {
+std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, const gfx::Vec3 &from,
+                                                     const gfx::Vec3 &to) {
     if (terrain.cost.empty())
-        return {to};
+        return std::vector<gfx::Vec3>{to};
     const float cell = Terrain::kCell;
     auto cellOf = [&](const gfx::Vec3 &p) {
         const int x = std::clamp(int(std::floor((p[0] - terrain.x0) / cell)), 0, terrain.across - 1);
@@ -399,7 +400,7 @@ std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &f
     const int goal = cellOf(to);
     // Clear all the way: straight there.
     if (std::isfinite(lineCost(from, to)) && lineCost(from, to) <= std::hypot(to[0] - from[0], to[2] - from[2]) + 1e-3)
-        return {to};
+        return std::vector<gfx::Vec3>{to};
     // A* over the cells, eight ways, the straight distance to the goal its guess.
     const size_t n = terrain.cost.size();
     std::vector<double> best(n, std::numeric_limits<double>::infinity());
@@ -412,19 +413,16 @@ std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &f
     };
     best[size_t(start)] = 0;
     open.push({guess(start), start});
-    int nearest = start;
-    double nearestLeft = guess(start);
+    bool reached = false;
     while (!open.empty()) {
         const auto [f, c] = open.top();
         open.pop();
         if (f - guess(c) > best[size_t(c)] + 1e-6)
             continue;
         if (c == goal) {
-            nearest = goal;
+            reached = true;
             break;
         }
-        if (guess(c) < nearestLeft)
-            nearest = c, nearestLeft = guess(c);
         const int cx = c % terrain.across;
         const int cz = c / terrain.across;
         for (int dz = -1; dz <= 1; ++dz)
@@ -438,8 +436,11 @@ std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &f
                 const int next = nz * terrain.across + nx;
                 if (!enterable(next))
                     continue;
-                const double step =
-                    (dx && dz ? std::numbers::sqrt2 : 1.0) * cell * terrain.cost[size_t(next)] / Terrain::kDefault;
+                // Its length times the two cells' mean cost: a link from a
+                // plain cell into a 2000 nebula's weighs 50 x 1050 in the
+                // program's graph.
+                const double step = (dx && dz ? std::numbers::sqrt2 : 1.0) * cell *
+                                    (terrain.cost[size_t(c)] + terrain.cost[size_t(next)]) / 2.0 / Terrain::kDefault;
                 if (best[size_t(c)] + step < best[size_t(next)]) {
                     best[size_t(next)] = best[size_t(c)] + step;
                     cameFrom[size_t(next)] = c;
@@ -447,16 +448,19 @@ std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &f
                 }
             }
     }
+    // No way there: an impassable destination fails at once (0x40a30c),
+    // and a search that runs out of cells (0x4083c0) fails too; the ship
+    // is then stopped (0x42c6dc).
+    if (!reached)
+        return std::nullopt;
     std::vector<gfx::Vec3> points;
-    for (int c = nearest; c != -1 && c != start; c = cameFrom[size_t(c)])
+    for (int c = goal; c != -1 && c != start; c = cameFrom[size_t(c)])
         points.push_back(middleOf(c));
     std::reverse(points.begin(), points.end());
-    if (nearest == goal) {
-        if (!points.empty())
-            points.back() = to;
-        else
-            points.push_back(to);
-    }
+    if (!points.empty())
+        points.back() = to;
+    else
+        points.push_back(to);
     // Rubber banding: from each point, on to the furthest the straight line
     // reaches for no more than the way there costs.
     std::vector<gfx::Vec3> way;
@@ -479,11 +483,6 @@ std::vector<gfx::Vec3> Movement::plan(const Terrain &terrain, const gfx::Vec3 &f
         at = points[far];
         i = far + 1;
     }
-    // Where it was sent is walled off by impassable parts: on from the
-    // nearest straight to it *(guessed: the program's search finds no way
-    // then, and what the ship does isn't read)*.
-    if (nearest != goal && terrain.cost[size_t(goal)] != Terrain::kImpassable)
-        way.push_back(to);
     return way;
 }
 

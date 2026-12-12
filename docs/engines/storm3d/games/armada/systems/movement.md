@@ -285,7 +285,7 @@ map and 500 past each edge (0x408d38), split down to
 |---|---|---|
 | A nebula (`nebula_obj`) | its `effectRadius` × `NEBULAE_PATHING_SAFETY_COEFFICIENT` (1.8) | its own `pathing_cost`, 199 if it says none (0x449934) |
 | An asteroid belt | half `ASTEROID_BELT_PATHING_DISTANCE`, 75, at its path's first point and each time the path has gone more than 75 on, by 0.01 of a segment (0x432f80, 0x433073) | `ASTEROID_BELT_PATHING_COST`, 201 |
-| An asteroid field on no belt | 75, one square about its middle (0x44cfcd) | 201 |
+| An asteroid field on no belt | 75, one square about its middle (0x44cfcd) | `IMPASSABLE_TERRAIN`, impassable: the planner's own value (0x44cff7) |
 | A black hole | its size × `BLACKHOLE_PATHING_SAFETY_COEFFICIENT` (1.5) (0x44dd25) | `BLACKHOLE_PATHING_COST`, impassable |
 | A wormhole | its size and 80 (0x451415) | 500 |
 
@@ -293,8 +293,14 @@ Off the map costs `OFF_MAP_PATHING_COST` (90,000). A dear part only
 costs more: the search shuts out nothing but wormhole links it isn't
 allowed (0x4079ba), and `CANNOT_PATH_INTO_COST` (200) is only stored
 (0x408d2d) and gives a nebula with no `pathing_cost` its 199 *(from the
-code)*. So the radioactive nebulae (`pathing_cost` 2000), and those at
-400 and 800, are gone round where going round is cheaper; the
+code)*. The program's graph in Assimilation's memory bears it out: its
+parts inside the radioactive nebulae are there and linked, and none
+lies on an impassable square *(confirmed)*. A wormhole's parts are
+marked as such; a search lets them in only for a player that
+`EnableWormholeTravel` has let through (0x434c30, the player's flag
+read at 0x42c645), or when the planner's own flag says so (0x40a27d)
+*(from the code)*. Being only dear, the radioactive nebulae
+(`pathing_cost` 2000), and those at 400 and 800, are gone round where going round is cheaper; the
 Metaphasic Nebula's 2 is cheaper than open space; a plain nebula, 199,
 is gone through if going round costs more. The settings'
 `NEBULAE_PATHING_COST` (198) is read but never used. The search is an
@@ -312,15 +318,27 @@ from the same save; with no way into a dear part from outside, and a
 ship in one let only through such parts, Reluva's flew through the gas
 and died in it *(confirmed)*.
 
-What a step costs in the search isn't read from the code yet; Reluva
-takes its length times its cell's cost over the default *(inferred)*,
-and smooths the way by going straight on from each point to the
-furthest the straight line reaches for no more than the way there
-costs *(inferred)*. A destination walled off by impassable parts finds
-no way in the program's search; Reluva goes to the reachable cell
-nearest it and on straight *(guessed)*. That the black hole's and wormhole's sizes are
-their models' is *(guessed)*: the program's fields for them aren't
-named. These squares are the grid's that stations are placed by, too
+A step's cost is its length times the mean of the two parts' costs:
+in the program's graph, a link between two plain parts 50 apart weighs
+5,000, and one from a plain part into a 2,000 nebula's 52,500, 50 ×
+1,050 *(confirmed)*. Reluva steps so between its cells, and smooths the
+way by going straight on from each point to the furthest the straight
+line reaches for no more than the way there costs *(inferred)*.
+
+A destination walled off by impassable parts finds no way either: the
+search runs out of parts and fails (0x4083c0 giving 1), and the ship
+is stopped as for an impassable destination (0x42c6dc) *(from the
+code)*. Assimilation shows it: the Romulan home is ringed by asteroid
+fields on no belt, its only way out the wormhole, which the computer
+player may not use until the script lets it. The program's Romulan
+ships at home never move: every plan from there, to the Borg fleet and
+the computer player's other goals, fails, each about a second, and
+the ship is stopped again *(confirmed)*. Reluva stops a moving
+formation where its leader's plan fails *(inferred: each of the
+program's ships plans its own way)*.
+
+That the black hole's and wormhole's sizes are their models' is
+*(guessed)*: the program's fields for them aren't named. These squares are the grid's that stations are placed by, too
 ([building](building.md)).
 
 ### Asteroid belts

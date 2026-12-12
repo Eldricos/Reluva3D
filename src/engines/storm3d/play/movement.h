@@ -93,11 +93,11 @@ public:
      * cells, a step its length times the cell's cost over the default, into
      * any but an impassable one; then the corners cut where the
      * straight line costs no more (PERFORM_RUBBER_BANDING).
-     * @return the points it passes, `from` left out, its end last: `to`,
-     *         straight on from the reachable cell nearest it if impassable
-     *         cells wall it off; for an impassable `to`, that cell's middle
+     * @return the points it passes, `from` left out, `to` last; none when
+     *         `to` is impassable or impassable cells wall it off
      */
-    static std::vector<gfx::Vec3> plan(const Terrain &terrain, const gfx::Vec3 &from, const gfx::Vec3 &to);
+    static std::optional<std::vector<gfx::Vec3>> plan(const Terrain &terrain, const gfx::Vec3 &from,
+                                                      const gfx::Vec3 &to);
     /** Another unit a ship may keep clear of. */
     struct Neighbour {
         gfx::Vec3 middle{};

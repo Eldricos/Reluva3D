@@ -654,11 +654,11 @@ void testPlan() {
     const reluva::gfx::Vec3 to{1800, 0, 1000};
     // Open space: straight there.
     Terrain open = Terrain::over(0, 0, 2000, 2000);
-    CHECK(Movement::plan(open, from, to).size() == 1);
+    CHECK(Movement::plan(open, from, to)->size() == 1);
     // An impassable square between: round it, every leg clear of it.
     Terrain hole = open;
     hole.mark({1000, 0, 1000}, 300, Terrain::kImpassable);
-    const auto way = Movement::plan(hole, from, to);
+    const auto way = Movement::plan(hole, from, to).value_or(std::vector<reluva::gfx::Vec3>{});
     CHECK(way.size() >= 2 && way.back()[0] == to[0] && way.back()[2] == to[2]);
     reluva::gfx::Vec3 at = from;
     for (const reluva::gfx::Vec3 &p : way) {
@@ -671,18 +671,27 @@ void testPlan() {
     // A nebula costing 2 is flown through; a dear one gone round.
     Terrain cheap = open;
     cheap.mark({1000, 0, 1000}, 300, 2);
-    CHECK(Movement::plan(cheap, from, to).size() == 1);
+    CHECK(Movement::plan(cheap, from, to)->size() == 1);
     Terrain dear = open;
     dear.mark({1000, 0, 1000}, 100, 400);
-    CHECK(Movement::plan(dear, from, to).size() >= 2);
-    // A goal inside what can't be entered: as near as can be.
-    const auto near = Movement::plan(hole, from, {1000, 0, 1000});
-    CHECK(!near.empty() && hole.at(near.back()[0], near.back()[2]) != Terrain::kImpassable);
-    CHECK(std::hypot(near.back()[0] - 1000, near.back()[2] - 1000) < 400);
+    CHECK(Movement::plan(dear, from, to)->size() >= 2);
+    // No way to a goal inside what can't be entered, nor to one walled
+    // off by it: Assimilation's Romulan home, ringed by asteroid fields.
+    CHECK(!Movement::plan(hole, from, {1000, 0, 1000}));
+    Terrain walled = open;
+    for (float x = 600; x <= 1400; x += 50) {
+        walled.mark({x, 0, 600}, 30, Terrain::kImpassable);
+        walled.mark({x, 0, 1400}, 30, Terrain::kImpassable);
+        walled.mark({600, 0, x}, 30, Terrain::kImpassable);
+        walled.mark({1400, 0, x}, 30, Terrain::kImpassable);
+    }
+    CHECK(!Movement::plan(walled, from, {1000, 0, 1000}));
+    CHECK(!Movement::plan(walled, {1000, 0, 1000}, from));
+    CHECK(Movement::plan(walled, {900, 0, 900}, {1100, 0, 1100}).has_value());
     // One inside a dear field: there, by the cheapest way in.
     Terrain field = open;
     field.mark({1000, 0, 1000}, 300, 800);
-    const auto into = Movement::plan(field, from, {1000, 0, 1000});
+    const auto into = Movement::plan(field, from, {1000, 0, 1000}).value_or(std::vector<reluva::gfx::Vec3>{});
     CHECK(!into.empty() && into.back()[0] == 1000 && into.back()[2] == 1000);
     // From inside one, out by the cheapest way, not on through it to a
     // goal in it: Federation 2's Son'a, sent along paths whose points lie
@@ -691,7 +700,7 @@ void testPlan() {
     gas.mark({1000, 0, 1000}, 180, 2000);
     const reluva::gfx::Vec3 inA{1150, 0, 1000};
     const reluva::gfx::Vec3 inB{850, 0, 1000};
-    const auto round = Movement::plan(gas, inA, inB);
+    const auto round = Movement::plan(gas, inA, inB).value_or(std::vector<reluva::gfx::Vec3>{});
     float inGas = 0; // the length of the way in it
     at = inA;
     for (const reluva::gfx::Vec3 &p : round) {

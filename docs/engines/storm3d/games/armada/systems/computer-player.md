@@ -358,7 +358,12 @@ all (0x4142e0).
   One still on order 7 within twice its `rangeScan` is left to it
   (0x4108ce). In Assimilation the Romulan raiders sent at the player's
   Borg fleet flew in among it and died *(confirmed)*. Escorts follow
-  their ship (0x40f1b0).
+  their ship (0x40f1b0). A ship sent where the planner finds no way is
+  stopped, and sent again each time the goal's ships are walked: in
+  Assimilation the Romulan home ships, ringed by asteroid fields, are
+  committed to the Borg fleet's cell and others but never leave home,
+  so the second raid is the script's wave alone *(confirmed)*
+  ([movement](movement.md#the-path-planner)).
 - **Exploring scouts:** in a skirmish, a scout of its standing idle is
   given the explore order and is out of the scheduler's hands for good
   (0x428bd5): from 500 round where it began, the cell not seen nearest

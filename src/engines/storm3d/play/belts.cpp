@@ -39,12 +39,13 @@ void MissionView::readBelts(const BznMap &map) {
             std::memcpy(&v, map.fields[field].data.data(), 4);
         return v;
     };
-    // An asteroid field not on one marks its square as one of the belt's
-    // (0x44cfcd), ASTEROID_BELT_PATHING_DISTANCE (150) across at
-    // ASTEROID_BELT_PATHING_COST (201), on the grid that stations are
-    // placed by too.
+    // A field not on a belt marks its square, ASTEROID_BELT_PATHING_DISTANCE
+    // (150) across, impassable (0x44cff7: the planner's IMPASSABLE_TERRAIN);
+    // a belt's path marks its squares at ASTEROID_BELT_PATHING_COST, 201
+    // (0x433049). Both mark the grid that stations are placed by too.
     constexpr float kHalf = 75;
-    constexpr int kCost = 201;
+    constexpr int kBeltCost = 201;
+    std::vector<gfx::Vec3> fields;
     for (size_t k = 0; k < map.objects.size(); ++k) {
         const BznMap::Object &o = map.objects[k];
         Odf def;
@@ -62,7 +63,7 @@ void MissionView::readBelts(const BznMap &map) {
                     path = &p;
         }
         if (!path) {
-            _asteroidSquares.push_back(o.position);
+            fields.push_back(o.position);
             continue;
         }
         // Its place on the path: of the points each 0.01 along it, the
@@ -96,7 +97,11 @@ void MissionView::readBelts(const BznMap &map) {
         }
     }
     for (const gfx::Vec3 &at : _asteroidSquares)
-        _terrain.mark(at, kHalf, kCost);
+        _terrain.mark(at, kHalf, kBeltCost);
+    for (const gfx::Vec3 &at : fields) {
+        _terrain.mark(at, kHalf, Movement::Terrain::kImpassable);
+        _asteroidSquares.push_back(at);
+    }
 }
 
 void MissionView::runBelts(double seconds) {
