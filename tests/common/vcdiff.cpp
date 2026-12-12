@@ -270,10 +270,13 @@ void testFiles(const std::filesystem::path &tmp) {
     std::ofstream(tmp / "delta", std::ios::binary) << delta({everyInstruction()});
     std::ofstream(tmp / "target", std::ios::binary) << "old";
     CHECK(!applyVcdiffFile(tmp / "source", tmp / "delta", tmp / "target"));
-    std::ifstream in(tmp / "target", std::ios::binary);
-    std::stringstream read;
-    read << in.rdbuf();
-    CHECK(read.str() == "0123xyzrrrrrabcd4567abcdcdcdcd!0123");
+    {
+        // Closed before the target is replaced: Windows won't remove an open file.
+        std::ifstream in(tmp / "target", std::ios::binary);
+        std::stringstream read;
+        read << in.rdbuf();
+        CHECK(read.str() == "0123xyzrrrrrabcd4567abcdcdcdcd!0123");
+    }
 
     // A failure leaves no target behind.
     std::ofstream(tmp / "short", std::ios::binary) << kSource.substr(0, 8);
