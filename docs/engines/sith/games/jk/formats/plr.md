@@ -45,6 +45,17 @@ keypad 0, 12 Space, 13 to 22 the digits 1 to 0, 23 F9, 25 R and `]`,
 42 to 45 F5 to F8, 56 to 58 F4 to F2. Their names, the Controls
 page's, are listed in `keyFunctions()` (see In Reluva).
 
+Mysteries of the Sith's file *(one player's, the maintainer's,
+December 2026)* is `version 2`, with ten `taunt 0` to `taunt 9` lines
+after `sabercam`, and the same line forms. Its functions follow Jedi
+Knight's through 45 by their default keys, but function 2's ways are
+turned round (A and keypad 1 have 0x2, D and keypad 3 0x6), and its last
+three, F4, F3 and F2, are 59 to 61 where Jedi Knight's are 56 to 58:
+46 to 58 have no default key, and their names need the game's own
+strings. Its joystick inputs number differently (272 to 275 for the
+sliding and pitch lines, 296 to 298 for the fire and jump buttons'
+second lines).
+
 ## In Reluva
 
 `src/engines/sith/controls.cpp` reads and writes the keys' lines: each
@@ -76,4 +87,5 @@ above are from their default keys.
 
 - Whether the eight-binding limit counts an axis function's two
   directions, and its mouse and joystick lines, together.
-- Mysteries of the Sith's `.plr`, whose functions may differ.
+- Mysteries of the Sith's functions 46 to 58, and whether its weapon
+  and Force power functions are named as Jedi Knight's are.
