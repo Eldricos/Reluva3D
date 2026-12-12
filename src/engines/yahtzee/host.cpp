@@ -467,9 +467,9 @@ Error runRetail(const HostOptions &options) {
         std::fill_n(thread.memory().data() + address, kTimeZoneInformationSize, uint8_t(0));
         return 0u;
     });
-    process.addDrive({'C', options.game, options.saves, 3, "YAHTZEE"});
+    process.addDrive({'C', options.game, options.saves, 3, "YAHTZEE", 0x12345678, {}});
     if (!options.disc.empty())
-        process.addDrive({'D', options.disc, {}, 5, "YAHTZEE"});
+        process.addDrive({'D', options.disc, {}, 5, "YAHTZEE", 0x12345678, {}});
 
     process.mapPath = [&process, &options](const std::string &path,
                                            bool forWriting) -> std::optional<std::filesystem::path> {

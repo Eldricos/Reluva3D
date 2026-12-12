@@ -99,8 +99,10 @@ constexpr uint32_t kAccessDenied = 5;
 constexpr uint32_t kInvalidHandleError = 6;
 constexpr uint32_t kNoMoreFiles = 18;
 constexpr uint32_t kFileExists = 80;
+constexpr uint32_t kDirNotEmpty = 145;
 constexpr uint32_t kAlreadyExists = 183;
-constexpr uint32_t kStdHandles = 0x100; // stdin, stdout, stderr: 0x100 to 0x102 (win32.cpp)
+constexpr uint32_t kNotADirectory = 267; // ERROR_DIRECTORY
+constexpr uint32_t kStdHandles = 0x100;  // stdin, stdout, stderr: 0x100 to 0x102 (win32.cpp)
 // Attributes.
 constexpr uint32_t kDirectory = 0x10;
 constexpr uint32_t kArchive = 0x20;
@@ -224,6 +226,22 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
     return p;
 }
 
+// The record of names the program deleted, at the top of a drive's
+// writable folder; the program never sees it.
+constexpr const char *kDeletedRecord = ".reluva-deleted";
+
+bool isDeletedRecord(const std::vector<std::string> &names) {
+    return names.size() == 1 && lower(names[0]) == kDeletedRecord;
+}
+
+// The first `count` of `names` as the record keeps them.
+std::string deletedKey(const std::vector<std::string> &names, size_t count) {
+    std::string key;
+    for (size_t i = 0; i < count; ++i)
+        key += (i ? "\\" : "") + lower(names[i]);
+    return key;
+}
+
 // Whether a layer keeps `names` to itself: its manifest at the top, a
 // staging name anywhere.
 bool layerHides(const std::vector<std::string> &names) {
@@ -269,6 +287,27 @@ uint64_t fileTime(stdfs::file_time_type t) {
 void Win32Process::addDrive(Drive drive) {
     drive.letter = char(std::toupper(static_cast<unsigned char>(drive.letter)));
     std::erase_if(_drives, [&](const Drive &d) { return d.letter == drive.letter; });
+    {
+        std::set<std::string> record;
+        if (!drive.writable.empty())
+            if (std::FILE *f = std::fopen((drive.writable / kDeletedRecord).string().c_str(), "rb")) {
+                std::string line;
+                for (int ch = std::fgetc(f);; ch = std::fgetc(f)) {
+                    if (ch == EOF || ch == '\n') {
+                        if (!line.empty())
+                            record.insert(line);
+                        line.clear();
+                        if (ch == EOF)
+                            break;
+                    } else {
+                        line += char(ch);
+                    }
+                }
+                std::fclose(f);
+            }
+        const std::lock_guard lock(_deletedMutex);
+        _deleted[drive.letter] = std::move(record);
+    }
     const bool first = _drives.empty();
     _drives.push_back(std::move(drive));
     if (!first)
@@ -286,10 +325,23 @@ void Win32Process::addDrive(Drive drive) {
                     if (d.letter == letter && d.type == 5)
                         return std::nullopt;
             }
-            stdfs::path p = hostPath(windowsPath, forWriting);
+            if (!forWriting) {
+                stdfs::path p = hostPath(windowsPath, false);
+                if (p.empty())
+                    return std::nullopt;
+                return p;
+            }
+            // As CreateFileA: the file the program reads, copied before it's
+            // written, in a folder the drives show.
+            const std::string full = drivePath(windowsPath);
+            const stdfs::path p = hostPath(full, true);
             if (p.empty())
                 return std::nullopt;
-            return p;
+            std::error_code ec;
+            const size_t slash = full.find_last_of('\\');
+            if (slash > 2 && !stdfs::is_directory(hostPath(full.substr(0, slash), false), ec))
+                return p;
+            return writableCopy(full, true);
         };
 }
 
@@ -346,6 +398,8 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
     if (!drive)
         return {};
     std::vector<std::string> names = parts(full);
+    if (!drive->writable.empty() && isDeletedRecord(names))
+        return {};
     stdfs::path base;
     const stdfs::path read = layeredPath(*drive, names, base);
     if (!drive->writable.empty()) {
@@ -358,13 +412,13 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
             names = spelled;
         const stdfs::path copy = resolve(drive->writable, names);
         std::error_code ec;
-        if (forWriting || stdfs::exists(copy, ec))
+        if (forWriting || stdfs::exists(copy, ec) || deleted(drive->letter, parts(full)))
             return copy;
     }
     return forWriting ? resolve(drive->root, names) : read;
 }
 
-std::vector<Win32Process::FolderSource> Win32Process::folderSources(const std::string &windowsFolder) const {
+std::vector<Win32Process::FolderEntry> Win32Process::folderEntries(const std::string &windowsFolder) const {
     const std::string full = drivePath(windowsFolder);
     const Drive *drive = nullptr;
     for (const Drive &d : _drives)
@@ -373,21 +427,80 @@ std::vector<Win32Process::FolderSource> Win32Process::folderSources(const std::s
     if (!drive)
         return {};
     const std::vector<std::string> names = parts(full);
-    std::vector<FolderSource> out;
+    struct Source {
+        stdfs::path folder;
+        bool copy = false;
+        bool layer = false;
+    };
+    std::vector<Source> sources;
     if (!drive->writable.empty())
-        out.push_back({resolve(drive->writable, names), false});
+        sources.push_back({resolve(drive->writable, names), true, false});
     if (!layerHides(names))
         for (auto layer = drive->layers.rbegin(); layer != drive->layers.rend(); ++layer)
-            out.push_back({resolve(*layer, names), true});
-    out.push_back({resolve(drive->root, names), false});
+            sources.push_back({resolve(*layer, names), false, true});
+    sources.push_back({resolve(drive->root, names), false, false});
+    std::vector<FolderEntry> out;
+    std::set<std::string> seen;
+    std::vector<std::string> child = names;
+    child.emplace_back();
+    for (const Source &source : sources) {
+        std::error_code ec;
+        for (const auto &e : stdfs::directory_iterator(source.folder, ec)) {
+            child.back() = e.path().filename().string();
+            if (seen.count(lower(child.back())))
+                continue;
+            if (source.copy ? isDeletedRecord(child) : deleted(drive->letter, child))
+                continue;
+            // A layer's own files aren't the drive's.
+            if (source.layer && layerHides(child))
+                continue;
+            seen.insert(lower(child.back()));
+            out.push_back({child.back(), e.path()});
+        }
+    }
     return out;
+}
+
+bool Win32Process::deleted(char letter, const std::vector<std::string> &names) const {
+    const std::lock_guard lock(_deletedMutex);
+    const auto it = _deleted.find(letter);
+    if (it == _deleted.end() || it->second.empty())
+        return false;
+    for (size_t count = 1; count <= names.size(); ++count)
+        if (it->second.count(deletedKey(names, count)))
+            return true;
+    return false;
+}
+
+void Win32Process::markDeleted(const Drive &drive, const std::vector<std::string> &names) {
+    const std::lock_guard lock(_deletedMutex);
+    std::set<std::string> &record = _deleted[drive.letter];
+    if (!record.insert(deletedKey(names, names.size())).second)
+        return;
+    std::error_code ec;
+    stdfs::create_directories(drive.writable, ec);
+    if (std::FILE *f = std::fopen((drive.writable / kDeletedRecord).string().c_str(), "wb")) {
+        for (const std::string &key : record)
+            std::fprintf(f, "%s\n", key.c_str());
+        std::fclose(f);
+    }
+}
+
+stdfs::path Win32Process::writableCopy(const std::string &windowsPath, bool keepContents) const {
+    const stdfs::path to = hostPath(windowsPath, true);
+    const stdfs::path from = hostPath(windowsPath, false);
+    std::error_code ec;
+    stdfs::create_directories(to.parent_path(), ec);
+    if (keepContents && from != to && stdfs::is_regular_file(from, ec) && !stdfs::exists(to, ec))
+        stdfs::copy_file(from, to, ec);
+    return to;
 }
 
 stdfs::path Win32Process::ownPath(const std::string &windowsPath) const {
     const std::string full = drivePath(windowsPath);
     for (const Drive &d : _drives)
         if (d.letter == full[0])
-            return resolve(d.root, parts(full));
+            return deleted(d.letter, parts(full)) ? stdfs::path() : resolve(d.root, parts(full));
     return {};
 }
 
@@ -423,19 +536,8 @@ void Win32Process::addDriveStandIns() {
         const Drive *d = driveOf(full);
         return d && d->type != 5;
     };
-    // The writable copy of a file, made from the drive's own if there's one.
-    auto writableCopy = [this](const std::string &path, bool keepContents) {
-        const stdfs::path to = hostPath(path, true);
-        const stdfs::path from = hostPath(path, false);
-        std::error_code ec;
-        stdfs::create_directories(to.parent_path(), ec);
-        if (keepContents && from != to && stdfs::exists(from, ec) && !stdfs::exists(to, ec))
-            stdfs::copy_file(from, to, ec);
-        return to;
-    };
-
     // CreateFileA(name, access, share, security, disposition, flags, template)
-    auto open = [this, writable, writableCopy](const std::string &name, bool write, uint32_t disposition) -> uint32_t {
+    auto open = [this, writable](const std::string &name, bool write, uint32_t disposition) -> uint32_t {
         // COM1-COM9 (or \\.\COMn): the host's serial ports.
         {
             std::string device = name.rfind("\\\\.\\", 0) == 0 ? name.substr(4) : name;
@@ -516,9 +618,7 @@ void Win32Process::addDriveStandIns() {
                 // Programs open files for writing that they only read (Jedi
                 // Knight its archives): the copy waits for the first write.
                 f->file = std::fopen(existing.string().c_str(), "rb");
-                f->makeWritable = [writableCopy, name] {
-                    return std::fopen(writableCopy(name, true).string().c_str(), "r+b");
-                };
+                f->makeWritable = [this, name] { return std::fopen(writableCopy(name, true).string().c_str(), "r+b"); };
             } else {
                 const stdfs::path host = writableCopy(name, !truncate);
                 f->file = std::fopen(host.string().c_str(), truncate || !stdfs::exists(host, ec) ? "w+b" : "r+b");
@@ -802,24 +902,9 @@ void Win32Process::addDriveStandIns() {
         const std::string folder = full.substr(0, slash);
         const std::string pattern = full.substr(slash + 1);
         auto find = std::make_shared<FindObject>();
-        // The writable copies first, then the layers', then the drive's,
-        // each name once.
-        const bool top = parts(drivePath(folder + "\\")).empty();
-        std::vector<std::string> seen;
-        for (const FolderSource &source : folderSources(folder + "\\")) {
-            std::error_code ec;
-            for (const auto &e : stdfs::directory_iterator(source.folder, ec)) {
-                const std::string name = e.path().filename().string();
-                if (!matches(pattern.c_str(), name.c_str()) ||
-                    std::find(seen.begin(), seen.end(), lower(name)) != seen.end())
-                    continue;
-                // A layer's own files aren't the drive's.
-                if (source.layer && (isContentStageName(name) || (top && isContentManifestName(name))))
-                    continue;
-                seen.push_back(lower(name));
-                find->entries.push_back({name, e.path()});
-            }
-        }
+        for (const FolderEntry &e : folderEntries(folder + "\\"))
+            if (matches(pattern.c_str(), e.name.c_str()))
+                find->entries.push_back({e.name, e.host});
         std::sort(find->entries.begin(), find->entries.end(),
                   [](const auto &a, const auto &b) { return lower(a.name) < lower(b.name); });
         if (find->entries.empty()) {
@@ -870,34 +955,103 @@ void Win32Process::addDriveStandIns() {
         }
         return stdfs::create_directories(hostPath(full, true), ec) ? 1u : 0u;
     });
-    // Only the writable copies are removed: the drive's own files stay.
-    auto remove = [this, writable](const std::string &name) {
-        const std::string full = drivePath(name);
+    // A deletion or move takes away the writable copy and hides what the
+    // layers and the drive's own files have by the name; those stay.
+    auto takeAway = [this, driveOf](const std::string &full) {
         std::error_code ec;
-        if (!writable(full))
+        stdfs::remove_all(hostPath(full, true), ec);
+        const Drive *d = driveOf(full);
+        if (!d->writable.empty() && stdfs::exists(hostPath(full, false), ec))
+            markDeleted(*d, parts(full));
+        return !ec;
+    };
+    // Whether the program may change a name that is there: not the drive's
+    // root, not on a CD, not the record of deletions.
+    auto changeable = [this, writable](const std::string &full, stdfs::path &shown) {
+        shown = hostPath(full, false);
+        std::error_code ec;
+        if (!writable(full) || parts(full).empty()) {
+            _lastError = kAccessDenied;
             return false;
-        const stdfs::path p = hostPath(full, true);
-        if (!stdfs::exists(p, ec)) {
+        }
+        if (shown.empty() || !stdfs::exists(shown, ec)) {
             _lastError = kFileNotFound;
             return false;
         }
-        return stdfs::remove(p, ec);
+        return true;
     };
-    stdcall(k, "DeleteFileA", 1, [remove](Cpu &c) { return remove(c.string(c.arg(0))) ? 1u : 0u; });
-    stdcall(k, "RemoveDirectoryA", 1, [remove](Cpu &c) { return remove(c.string(c.arg(0))) ? 1u : 0u; });
-    stdcall(k, "MoveFileA", 2, [this, writable, writableCopy](Cpu &c) {
-        const std::string from = c.string(c.arg(0));
-        const std::string to = c.string(c.arg(1));
-        if (!writable(drivePath(from)) || !writable(drivePath(to))) {
+    stdcall(k, "DeleteFileA", 1, [this, changeable, takeAway](Cpu &c) {
+        const std::string full = drivePath(c.string(c.arg(0)));
+        stdfs::path shown;
+        if (!changeable(full, shown))
+            return 0u;
+        std::error_code ec;
+        if (stdfs::is_directory(shown, ec)) {
             _lastError = kAccessDenied;
             return 0u;
         }
-        const stdfs::path source = writableCopy(from, true);
-        const stdfs::path target = hostPath(to, true);
+        return takeAway(full) ? 1u : 0u;
+    });
+    stdcall(k, "RemoveDirectoryA", 1, [this, changeable, takeAway](Cpu &c) {
+        const std::string full = drivePath(c.string(c.arg(0)));
+        stdfs::path shown;
+        if (!changeable(full, shown))
+            return 0u;
         std::error_code ec;
+        if (!stdfs::is_directory(shown, ec)) {
+            _lastError = kNotADirectory;
+            return 0u;
+        }
+        if (!folderEntries(full).empty()) {
+            _lastError = kDirNotEmpty;
+            return 0u;
+        }
+        return takeAway(full) ? 1u : 0u;
+    });
+    // MoveFileA(from, to): a folder's files are copied as the drives show
+    // them, since the layers' and the drive's own can't move.
+    auto copyShown = [this](const auto &self, const std::string &full, const stdfs::path &to) -> void {
+        std::error_code ec;
+        stdfs::create_directories(to, ec);
+        for (const FolderEntry &e : folderEntries(full)) {
+            if (stdfs::is_directory(e.host, ec))
+                self(self, full + "\\" + e.name, to / e.name);
+            else
+                stdfs::copy_file(e.host, to / e.name, stdfs::copy_options::overwrite_existing, ec);
+        }
+    };
+    stdcall(k, "MoveFileA", 2, [this, writable, changeable, takeAway, copyShown](Cpu &c) {
+        const std::string from = drivePath(c.string(c.arg(0)));
+        const std::string to = drivePath(c.string(c.arg(1)));
+        stdfs::path shown;
+        if (!changeable(from, shown))
+            return 0u;
+        std::error_code ec;
+        const stdfs::path there = hostPath(to, false);
+        // hostPath has no file for the record of deletions.
+        if (there.empty() || !writable(to)) {
+            _lastError = kAccessDenied;
+            return 0u;
+        }
+        if (stdfs::exists(there, ec)) {
+            _lastError = kAlreadyExists;
+            return 0u;
+        }
+        const size_t slash = to.find_last_of('\\');
+        if (slash > 2 && !stdfs::is_directory(hostPath(to.substr(0, slash), false), ec)) {
+            _lastError = kPathNotFound;
+            return 0u;
+        }
+        const stdfs::path target = hostPath(to, true);
         stdfs::create_directories(target.parent_path(), ec);
-        stdfs::rename(source, target, ec);
-        return ec ? 0u : 1u;
+        if (stdfs::is_directory(shown, ec)) {
+            copyShown(copyShown, from, target);
+        } else {
+            stdfs::rename(writableCopy(from, true), target, ec);
+            if (ec)
+                return 0u;
+        }
+        return takeAway(from) ? 1u : 0u;
     });
 
     // Folders and drives.

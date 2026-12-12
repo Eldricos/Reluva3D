@@ -209,6 +209,100 @@ void testWrites(const stdfs::path &tmp) {
                "sources unchanged");
 }
 
+// Deletions and moves change only the profile's view, kept in its save
+// folder; old-style opens and mappings see the same files.
+void testChanges(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    makeInstall(fixture, tmp);
+    const auto session = fixture.start({true, false});
+    if (!session)
+        return;
+    const auto layers = sessionLayers(*session);
+    writeFile(fixture.game / "glide.dll", "code");
+    const auto sources = snapshotFiles({fixture.game, fixture.mods, tmp / "cd"});
+    {
+        Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
+        const auto names = [&](const std::string &folder) {
+            std::vector<std::string> out;
+            for (const auto &[name, isFolder] : guest.list(folder))
+                out.push_back(name);
+            return out;
+        };
+        const auto error = [&] { return guest.call("GetLastError", {}); };
+        const auto remove = [&](const std::string &name) { return guest.call("DeleteFileA", {guest.text(name)}); };
+        const auto move = [&](const std::string &from, const std::string &to) {
+            return guest.call("MoveFileA", {guest.text(from), guest.text(to)});
+        };
+
+        // A mod's file and the install's, gone from the game's view only.
+        CHECK(remove("C:\\asset") == 1 && guest.read("C:\\ASSET") == "(missing)");
+        CHECK(remove("C:\\maps\\base.map") == 1 && guest.read("C:\\maps\\base.map") == "(missing)");
+        CHECK(remove("C:\\maps\\base.map") == 0 && error() == 2);
+        CHECK((names("C:\\maps") == std::vector<std::string>{"alpha.map", "reluva.mod.ini"}));
+        // Made again, it's the game's own.
+        const uint32_t made = guest.call("CreateFileA", {guest.text("C:\\Asset"), 0xc0000000u, 0, 0, 2, 0, 0});
+        const uint32_t done = guest.host->process().memory().alloc(4);
+        CHECK(guest.call("WriteFile", {made, guest.text("new"), 3, done, 0}) == 1);
+        guest.call("CloseHandle", {made});
+        CHECK(guest.read("C:\\asset") == "new");
+        // The CD and the drive's root can't change.
+        CHECK(remove("D:\\GameData\\Audio\\pc\\track.mus") == 0 && error() == 5);
+        CHECK(guest.call("RemoveDirectoryA", {guest.text("C:\\")}) == 0 && error() == 5);
+        CHECK(remove("C:\\maps") == 0 && error() == 5);
+
+        // A move leaves nothing at the old name, and takes no name that's there.
+        CHECK(move("C:\\maps\\alpha.map", "C:\\maps\\Moved.map") == 1);
+        CHECK(guest.read("C:\\maps\\alpha.map") == "(missing)" && guest.read("C:\\maps\\moved.map") == "alpha");
+        CHECK(move("C:\\only-base", "C:\\maps\\reluva.mod.ini") == 0 && error() == 183);
+        CHECK(move("C:\\nothing", "C:\\maps\\x") == 0 && error() == 2);
+        CHECK(move("C:\\only-base", "C:\\none\\x") == 0 && error() == 3);
+        // A folder that isn't empty stays; moved, it takes what it shows.
+        CHECK(guest.call("RemoveDirectoryA", {guest.text("C:\\maps")}) == 0 && error() == 145);
+        CHECK(guest.call("RemoveDirectoryA", {guest.text("C:\\only-base")}) == 0 && error() == 267);
+        CHECK(move("C:\\maps", "C:\\tracks") == 1);
+        CHECK(guest.call("GetFileAttributesA", {guest.text("C:\\maps")}) == kInvalid);
+        CHECK(guest.read("C:\\maps\\reluva.mod.ini") == "(missing)");
+        CHECK((names("C:\\tracks") == std::vector<std::string>{"Moved.map", "reluva.mod.ini"}));
+        CHECK(guest.read("C:\\tracks\\reluva.mod.ini") == "a map's notes");
+        CHECK(remove("C:\\tracks\\moved.map") == 1 && remove("C:\\tracks\\reluva.mod.ini") == 1);
+        CHECK(guest.call("RemoveDirectoryA", {guest.text("C:\\tracks")}) == 1);
+        // A folder made again where one was is empty.
+        CHECK(guest.call("CreateDirectoryA", {guest.text("C:\\maps"), 0}) == 1 && names("C:\\maps").empty());
+        // The record of it all is never the game's.
+        CHECK((names("C:") == std::vector<std::string>{"Asset", "glide.dll", "maps", "nfs3.dll", "only-base"}));
+        CHECK(guest.read("C:\\.reluva-deleted") == "(missing)" && remove("C:\\.reluva-deleted") == 0);
+        CHECK(move("C:\\only-base", "C:\\.Reluva-Deleted") == 0 && error() == 5);
+
+        // OpenFile for writing copies the file first, as CreateFileA does.
+        const uint32_t ofs = guest.host->process().memory().alloc(136);
+        const uint32_t old = guest.call("OpenFile", {guest.text("C:\\nfs3.dll"), ofs, 2});
+        CHECK(old != kInvalid && guest.call("_llseek", {old, 0, 2}) == 11);
+        CHECK(guest.call("_hwrite", {old, guest.text("!"), 1}) == 1);
+        guest.call("_lclose", {old});
+        CHECK(fileText(tmp / "saves" / "nfs3.dll") == "MARKER code!");
+        CHECK(guest.call("OpenFile", {guest.text("C:\\none\\new.txt"), ofs, 2}) == kInvalid);
+        CHECK(!stdfs::exists(tmp / "saves" / "none"));
+        // A mapping shows the file the open found.
+        const uint32_t beta = guest.call("CreateFileA", {guest.text("C:\\only-base"), 0x80000000u, 1, 0, 3, 0, 0});
+        const uint32_t mapping = guest.call("CreateFileMappingA", {beta, 0, 2, 0, 0, 0});
+        const uint32_t view = guest.call("MapViewOfFile", {mapping, 4, 0, 0, 0});
+        CHECK(view != 0 && guest.host->cpu().string(view) == "base");
+        // The game's DLL loads from the install alone, the written copy never.
+        CHECK(guest.call("LoadLibraryA", {guest.text("nfs3.dll")}) == 0);
+        // Nor one it deleted.
+        CHECK(!guest.host->process().ownPath("C:\\Glide.dll").empty());
+        CHECK(remove("C:\\glide.dll") == 1 && guest.host->process().ownPath("C:\\Glide.dll").empty());
+    }
+    // The profile's next run sees the same; another profile, the files.
+    Guest again(fixture.game, tmp / "cd", layers, tmp / "saves");
+    CHECK(again.read("C:\\maps\\base.map") == "(missing)" && again.read("C:\\asset") == "new");
+    Guest other(fixture.game, tmp / "cd", layers, tmp / "other");
+    CHECK(other.read("C:\\maps\\base.map") == "base" && other.read("C:\\maps\\alpha.map") == "alpha");
+    CHECK(other.read("C:\\asset") == "beta");
+    expectNone(checkChangesWithin(sources, snapshotFiles({fixture.game, fixture.mods, tmp / "cd"}), {}),
+               "sources unchanged");
+}
+
 void testObligations(const stdfs::path &tmp) {
     ContentFixture fixture = makeFixture(tmp);
     makeInstall(fixture, tmp);
@@ -283,6 +377,7 @@ static const reluva::test::Suite kSuite("nfs.unit.content", {
                                                                 {"layers", testLayers},
                                                                 {"reads", testReads},
                                                                 {"writes", testWrites},
+                                                                {"changes", testChanges},
                                                                 {"adapter obligations", testObligations},
                                                                 {"content start", testContentStart},
                                                             });

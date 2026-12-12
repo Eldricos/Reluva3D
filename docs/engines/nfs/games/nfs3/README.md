@@ -31,13 +31,16 @@ Detection signatures (MD5 of the first 5000 bytes, size):
   It draws through Reluva's own THRASH renderer (on the GPU, or natively
   in software), or its own Voodoo renderers on the Glide stand-in.
 - **Mod profiles** (Reluva's own,
-  [content system](../../../../common/content-system.md), P5.4): with a
+  [content system](../../../../common/content-system.md), P5.4 and
+  P5.5): with a
   profile selected in the launcher's Mods window, its mods' folders are
   read over the install as if their files were the game's, in the
   profile's order, through every Windows function the game reaches files
   with ([files.md](systems/files.md)). The CD is never changed by them,
   and a mod's DLLs are never run. Each profile keeps its own saves and
-  records; its settings start as the game's.
+  records; its settings start as the game's. What the game deletes or
+  moves is gone from that profile alone; the install and the mods keep
+  their files.
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it

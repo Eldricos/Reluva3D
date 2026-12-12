@@ -188,8 +188,7 @@ C++ library have pages of their own ([directx.md](directx.md),
   have none), and `MapViewOfFileEx` maps a view as `MapViewOfFile` does
   where no address is asked for; `OpenProcess` opens only the program's
   own process, and `CreateProcessA` runs nothing (not found);
-  `MoveFileA` moves a file where writes go, or copies one from where
-  they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`).
+  `MoveFileA` is with the drives (below); WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`).
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
   seeded with the installed locales. The engine can add an installer's
   values and hear of the program's writes. `RegDeleteKeyA` deletes a key
@@ -253,10 +252,24 @@ a host folder:
   function, `mapPath`'s included;
 - folders can be read over a drive's own (`Drive::layers`, a mod
   profile's): a name comes from the highest that has it, a listing
-  merges them all (`folderSources`), and their Reluva manifests and
+  merges them all (`folderEntries`), and their Reluva manifests and
   staging names are never seen;
-- `ownPath` gives a drive's own file, never a copy the program wrote,
-  for loading code (Need for Speed III's `LoadLibraryA`);
+- with a writable folder, deleting or moving a file or folder the
+  drive's own files or its layers have takes away the written copy and
+  hides the name, and what is under it, from then on: those files stay
+  as they are. The names are kept in `.reluva-deleted` at the top of
+  the writable folder, which the program can't see, open or change, so
+  they last from one run to the next. A file or folder made again by a
+  name hidden so is the program's own, empty for a folder. A moved
+  folder is copied as the program sees it; `MoveFileA` takes no name
+  that is there, `RemoveDirectoryA` no folder with anything in it, and
+  neither changes a drive's root;
+- what `mapPath` gives for writing (`OpenFile`, the C runtime's
+  `fopen`) is the written copy, made first from what the program
+  reads, as `CreateFileA` does;
+- `ownPath` gives a drive's own file, never a copy the program wrote
+  nor one it deleted, for loading code (Need for Speed III's
+  `LoadLibraryA`);
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
   drives, volume labels, free space and read-only file mappings;

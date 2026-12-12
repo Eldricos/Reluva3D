@@ -1060,8 +1060,8 @@ the emulated Windows:
 | P5.2 | Midtown Madness 2: add-on archives dropped into the install found and offered as mods, so a profile decides them too | done |
 | P5.3 | Need for Speed III: audit of every way the guest program names a file (Windows, the C runtime, DLLs, mappings) | done |
 | P5.4 | Need for Speed III: reads, enumeration, attributes and opens through the session, keeping CD and language behaviour | done |
-| P5.5 | Need for Speed III: writes, renames and deletions contained, DLL lookup, mappings | next |
-| P5.6 | Acceptance: both adapters held to the obligations, with the real games where owned | |
+| P5.5 | Need for Speed III: writes, renames and deletions contained, DLL lookup, mappings | done |
+| P5.6 | Acceptance: both adapters held to the obligations, with the real games where owned | next |
 
 P5.1, `src/engines/age/filesystem.*`, `age.cpp` and `game/options.*`:
 
@@ -1173,7 +1173,7 @@ P5.4, `src/emulation/x86/win32*`, `src/engines/nfs/folders.*`,
   (`Win32Process::Drive::layers`). A name comes from the program's
   written copy, else the highest layer that has it, else the drive's;
   a listing merges them in that order, each name once, spelled as the
-  folder it comes from has it (`folderSources`); a layer's Reluva
+  folder it comes from has it (`folderEntries`); a layer's Reluva
   manifest at its top and staging names anywhere are never seen. Every
   function of the audit that finds a file by name goes through this, so
   opens, attributes, current folders, version resources and Glide's
@@ -1204,6 +1204,39 @@ P5.4, `src/emulation/x86/win32*`, `src/engines/nfs/folders.*`,
   obligations (the same files for an empty profile as without one,
   every listed name read once, disabled mods unseen, a mod's DLL not
   loaded); the launcher's start and the settings copied.
+
+P5.5, `src/emulation/x86/win32*`:
+
+- A deletion or move of a file or folder the install or a mod has
+  takes away the profile's written copy, if any, and hides the name
+  and what is under it in the profile's view; the install's and the
+  mods' files stay. The names hidden are kept in the profile's save
+  folder (`.reluva-deleted` at the top of the drive's writable folder,
+  which the game can't see, open or change), so they last from one run
+  to the next and no other profile sees them. A name made again is the
+  game's own; a folder made again is empty.
+- A moved folder is copied as the profile shows it. As on Windows,
+  `MoveFileA` takes no name that is there, `RemoveDirectoryA` no folder
+  with anything in it, and neither changes the drive's root.
+- `OpenFile` and the C runtime's opens for writing (`mapPath`) make the
+  written copy from what the profile shows first, as `CreateFileA`
+  does.
+- DLLs load from the install alone (`ownPath`), never from a mod or a
+  file the game wrote, and not once the game has deleted them. The
+  games have no official layers, so no code comes from anywhere else.
+- Mappings are a copy of the file the open found, never written back:
+  the profile's file, with nothing more to do.
+- The names hidden are looked up behind a lock of their own, as the
+  host runs the game's threads on threads of its own.
+- Every engine whose drives have a writable folder gets the same
+  (Jedi Knight's, Yahtzee's): before, deleting a game's file failed and
+  a move left it in place.
+- Checked: `nfs.unit.content`, through the game's functions under a
+  profile: a mod's and the install's files deleted and made again,
+  moves of files and folders, the errors Windows gives, the record
+  unseen, `OpenFile` writing a mod's file, a mapping, a DLL written not
+  loaded, the next run's view the same and another profile's the
+  files, with the install, mods and CD unchanged.
 
 ### Later phases
 

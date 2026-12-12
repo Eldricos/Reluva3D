@@ -1,6 +1,6 @@
 # Need for Speed III: how the game names its files
 
-> **Status:** partial · **Code:** `src/emulation/x86/win32_files.cpp`, `src/engines/nfs/host/game_host.cpp` · **Confidence:** Reluva's own (its host's functions), not traced in the game
+> **Status:** done · **Code:** `src/emulation/x86/win32_files.cpp`, `src/engines/nfs/host/game_host.cpp` · **Confidence:** Reluva's own (its host's functions), not traced in the game
 
 ## Overview
 
@@ -40,22 +40,24 @@ host provides whose name has to do with files must be in it.
 `Win32Process::hostPath(name, forWriting)` turns a Windows name into a
 host file: the written copy where there is one, else the highest of a
 mod profile's folders that has it (`Drive::layers`, P5.4), else the
-drive's own, each part matched ignoring case. Nearly everything below goes through
-it. `mapPath`, which the 16-bit-era functions use, is `hostPath` too.
+drive's own, each part matched ignoring case; a name the game deleted
+or moved away is not there (P5.5). Nearly everything below goes
+through it. `mapPath`, which the 16-bit-era functions use, is
+`hostPath` too, and makes the written copy before a write.
 
 ### The inventory
 
 | What it does | Functions | How it reaches files now | What the content system needs |
 |---|---|---|---|
-| Opens a name | `CreateFileA`, `_lopen`, `OpenFile` | `hostPath`: the written copy, else the drive's file; writing copies it first. `OpenFile` goes through `mapPath` | Done (P5.4): the profile's view of C:, and a written copy made from what it shows |
+| Opens a name | `CreateFileA`, `_lopen`, `OpenFile` | `hostPath`: the written copy, else the drive's file; writing copies it first. `OpenFile` goes through `mapPath` | Done (P5.4, P5.5): the profile's view of C:, and a written copy made from what it shows, `OpenFile`'s too |
 | Works on a handle | `ReadFile`, `WriteFile`, `SetFilePointer`, `GetFileSize`, `GetFileTime`, `GetFileType`, `SetEndOfFile`, `FlushFileBuffers`, `GetOverlappedResult`, `_lread`, `_llseek`, `_lclose`, `_hread`, `_hwrite` | The file the open chose; `GetFileTime` and `SetEndOfFile` look the name up again | Done (P5.4): the open was right, and the two that look the name up again use the same view |
-| Lists a folder | `FindFirstFileA`, `FindNextFileA`, `FindClose` | The written folder and the drive's, each name once | Done (P5.4): the written folder, the profile's folders from the highest, then the drive's, each name once (`folderSources`), spelled as the one it comes from has it; a deleted name left out is P5.5's |
+| Lists a folder | `FindFirstFileA`, `FindNextFileA`, `FindClose` | The written folder and the drive's, each name once | Done (P5.4): the written folder, the profile's folders from the highest, then the drive's, each name once (`folderEntries`), spelled as the one it comes from has it; a deleted name left out (P5.5) |
 | Reads about a name | `GetFileAttributesA`, `SetFileAttributesA` (does nothing), `GetFileVersionInfoA`, `GetFileVersionInfoSizeA` | `hostPath` | Done (P5.4): the profile's view |
-| Changes files | `DeleteFileA`, `MoveFileA`, `CreateDirectoryA`, `RemoveDirectoryA` | Only the written folder is changed. Deleting an install file fails, and it stays; a move copies the file out and leaves the install's in place | A deletion or move hides the name in the profile's view, inside its save folder only (P5.5) |
-| Maps a file | `CreateFileMappingA`, `MapViewOfFile`, `MapViewOfFileEx`, `UnmapViewOfFile`, `OpenFileMappingA` (finds none) | A copy of an open handle's bytes | Nothing more: it follows the open |
+| Changes files | `DeleteFileA`, `MoveFileA`, `CreateDirectoryA`, `RemoveDirectoryA` | Only the written folder is changed: a deletion or move of a file or folder the install or a mod has hides its name, recorded in the save folder | Done (P5.5): hidden in the profile's view only, from one run to the next; the install and mods stay |
+| Maps a file | `CreateFileMappingA`, `MapViewOfFile`, `MapViewOfFileEx`, `UnmapViewOfFile`, `OpenFileMappingA` (finds none) | A copy of an open handle's bytes, never written back | Done (P5.5): it follows the open, so it is the profile's file |
 | Names and folders | `GetCurrentDirectoryA`, `SetCurrentDirectoryA`, `GetFullPathNameA`, `GetWindowsDirectoryA`, `GetSystemDirectoryA`, `GetModuleFileNameA`, `GetModuleFileNameW` | Names only; `SetCurrentDirectoryA` checks the folder is there | Done (P5.4): `SetCurrentDirectoryA` finds a folder only a mod has |
-| Drives and the CD | `GetLogicalDrives`, `GetLogicalDriveStringsA`, `GetDriveTypeA`, `GetVolumeInformationA`, `GetDiskFreeSpaceA`, `SetErrorMode` | The drives as added | Unchanged: the CD stays the CD (P5.5) |
-| Code | `LoadLibraryA`, `GetProcAddress`, `GetModuleHandleA`, `FreeLibrary`, `LoadModule`, `WinExec`, `CreateProcessA`, `ShellExecuteA` | `LoadLibraryA` reads a DLL from the install alone (`ownPath`); the last four run nothing | Code from the install and its official layers only, a mod's never without review (P5.5) |
+| Drives and the CD | `GetLogicalDrives`, `GetLogicalDriveStringsA`, `GetDriveTypeA`, `GetVolumeInformationA`, `GetDiskFreeSpaceA`, `SetErrorMode` | The drives as added | Done (P5.4): the CD stays the CD, never changed or layered |
+| Code | `LoadLibraryA`, `GetProcAddress`, `GetModuleHandleA`, `FreeLibrary`, `LoadModule`, `WinExec`, `CreateProcessA`, `ShellExecuteA` | `LoadLibraryA` reads a DLL from the install alone (`ownPath`), never one the game wrote or deleted; the last four run nothing | Done (P5.5): code from the install only. The games have no official layers, and a mod's DLL is never loaded, so there is nothing to review |
 
 Names that look like files but touch none: `CompareFileTime`,
 `FileTimeToLocalFileTime`, `FileTimeToSystemTime`, `FindResourceA` (the
@@ -72,7 +74,8 @@ Reluva reads some of the game's files itself:
 - **Glide's texture files** (`gu3dfLoad`, with `renderer=glide`) by the
   program's own names, through `hostPath`: the profile's view.
 - **`glidedll=`**, a renderer from outside the install the player
-  names, as code (P5.5 keeps it outside any profile).
+  names, as code: Reluva's own setting, never from a profile or the
+  game's files.
 - **The registry**, in memory: it names the renderer DLL from Reluva's
   own settings, never from a file.
 - **The Play page** finds the CD (`findFolders`: `cdpath=`, the install,
@@ -98,20 +101,22 @@ Reluva reads some of the game's files itself:
 Two of the game's threads read files ([threads.md](threads.md)), and
 the host runs the game's threads on threads of its own, so the routing
 must answer from more than one thread at once. It does: the layers are
-set before the game starts and only read after, and finding a file
-changes nothing.
+set before the game starts and only read after, finding a file changes
+nothing, and the names deleted are kept behind a lock of their own
+(`Win32Process::_deletedMutex`).
 
 ## In Reluva
 
-The audit is done, and P5.4 routes the reads; P5.5 does the rest. What
-it found that Reluva's Windows did wrong, and where each stands:
+The audit is done: P5.4 routes the reads and P5.5 the changes. What it
+found that Reluva's Windows did wrong, and where each stands:
 
 | Gap | Found | Now |
 |---|---|---|
 | `OpenFile` asked to write on the CD wrote the CD's folder: only `CreateFileA` checked for a read-only drive | December 2026 | Fixed: `mapPath` gives no file for a write on a CD drive, whichever function asks |
 | `LoadLibraryA` read a DLL through `hostPath`, so one the game had written to its save folder would have been loaded as code | December 2026 | Fixed: `Win32Process::ownPath`, the drive's own files only |
-| Deleting or moving an install file leaves it in place, and a deletion fails | — | P5.5 |
-| `OpenFile` for writing a file with no written copy yet fails: it doesn't copy the install's first, as `CreateFileA` does | — | P5.5 |
+| Deleting or moving an install file leaves it in place, and a deletion fails | December 2026 | Fixed (P5.5): the name is hidden, the file kept |
+| `OpenFile` for writing a file with no written copy yet fails: it doesn't copy the install's first, as `CreateFileA` does | December 2026 | Fixed (P5.5): `mapPath` makes the copy |
+| `MoveFileA` replaced a file that was there, and `RemoveDirectoryA` removed a folder with files in it | December 2026 | Fixed (P5.5): both fail, as on Windows |
 | A written copy is made from the install's file | — | Fixed (P5.4): from what the profile shows |
 
 ## Sources and checks
@@ -123,7 +128,9 @@ it found that Reluva's Windows did wrong, and where each stands:
 - **How the routing is checked:** `nfs.unit.content`, the game's view
   read through its own functions: a profile's files over the install,
   listings, attributes, a mod's folder, writes copied from the mod's
-  file, the adapter obligations.
+  file, the adapter obligations; deletions and moves of a mod's and
+  the install's files and folders, the record of them unseen and kept
+  for the profile's next run alone, `OpenFile` and mappings.
 - **How it was checked:** `nfs.unit.files`: the inventory against what
   the host provides, both ways; the CD unchanged through `CreateFileA`,
   `OpenFile`, `DeleteFileA`, `MoveFileA` and `CreateDirectoryA`; a DLL

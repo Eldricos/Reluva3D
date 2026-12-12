@@ -369,26 +369,29 @@ public:
     /**
      * The host file a Windows path names on the drives: for reading, the
      * writable copy if there is one, else the highest layer's that has
-     * it, else the drive's (empty if the drive isn't there).
+     * it, else the drive's (empty if the drive isn't there). A name the
+     * program deleted from a drive with a writable folder is the copy's,
+     * which isn't there.
      */
     std::filesystem::path hostPath(const std::string &windowsPath, bool forWriting) const;
     /**
      * The same among the drive's own files only, never a copy the program
      * wrote: where code is loaded from, so the program can't run what it
-     * wrote itself.
+     * wrote itself. Empty for a name it deleted.
      */
     std::filesystem::path ownPath(const std::string &windowsPath) const;
-    /** A host folder a listing merges; a layer's hides its own files. */
-    struct FolderSource {
-        std::filesystem::path folder;
-        bool layer = false;
+    /** A name a listing of the drives finds, and the host file it is. */
+    struct FolderEntry {
+        std::string name;
+        std::filesystem::path host;
     };
     /**
-     * The host folders a listing of a Windows folder merges, the first
-     * one's names over the later ones': the writable copy, the layers
-     * from the highest, the drive's own. Some may not be there.
+     * What a Windows folder holds, each name once, unsorted: the writable
+     * copy's, then the layers' from the highest, then the drive's own,
+     * spelled as the first that has it. A layer's manifest and staging
+     * names, and names the program deleted, are left out.
      */
-    std::vector<FolderSource> folderSources(const std::string &windowsFolder) const;
+    std::vector<FolderEntry> folderEntries(const std::string &windowsFolder) const;
     // Each file the program opens, and whether it was there.
     std::function<void(const std::string &windowsPath, bool found)> fileOpened;
     // A device the program opens by name: "COM1" to "COM9" (also as
@@ -930,6 +933,18 @@ private:
     // resolved, a drive's own current folder for "D:name".
     std::string drivePath(const std::string &windowsPath) const;
     std::string driveCurrent() const; // the current folder, without its last backslash
+    // The writable copy of a file, made from what the drives show if the
+    // copy isn't there yet.
+    std::filesystem::path writableCopy(const std::string &windowsPath, bool keepContents) const;
+    // Names the program deleted or moved away on a drive with a writable
+    // folder, lower case, below the drive's root: each hides itself and
+    // what is under it in the layers and the drive's own files. Kept in
+    // the writable folder (kDeletedRecord), so a profile's are its own;
+    // the host's threads look names up while the program deletes.
+    std::map<char, std::set<std::string>> _deleted;
+    mutable std::mutex _deletedMutex;
+    bool deleted(char letter, const std::vector<std::string> &names) const;
+    void markDeleted(const Drive &drive, const std::vector<std::string> &names);
     // Overlapped device reads left pending, by OVERLAPPED address.
     struct PendingRead {
         uint32_t handle = 0;

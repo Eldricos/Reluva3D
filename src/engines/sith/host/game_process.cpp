@@ -60,7 +60,7 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
     x86::Win32Process &p = *_process;
     p.setProgram(_game.program, "C:\\");
     p.setCommandLine(_game.program + std::string(commandLine.empty() ? "" : " ") + commandLine);
-    p.addDrive({'C', folders.install, saveFolder, 3, "JEDI", 0x12345678});
+    p.addDrive({'C', folders.install, saveFolder, 3, "JEDI", 0x12345678, {}});
     insertCd(1);
     // The settings the game keeps in the registry (its display, its last
     // player...), as it left them; then where it's installed, as its
@@ -191,7 +191,8 @@ bool GameProcess::insertCd(int number) {
                         {},
                         5,
                         _game.cdLabels[size_t(number - 1)],
-                        0x0ced0u + uint32_t(number)});
+                        0x0ced0u + uint32_t(number),
+                        {}});
     _cdInDrive = number;
     if (_cdAudio)
         _cdAudio->discChanged();
