@@ -126,6 +126,68 @@ void testAc2() {
     CHECK(scene.records.size() == 1);
 }
 
+// .ac3 (Evil Under the Sun's): scripts 512 characters long, in an
+// object's own and in its condition-and-script pairs; a light's 30th
+// field; a movie object's sixth.
+void testAc3() {
+    Bytes b;
+    b.tag("SCEN");
+    b.text("Locations\\Test\\Test_01.ac3", 256);
+    b.tag("SPOT");
+    b.u16(28);
+    b.text("", 256);
+    b.text("", 256);
+    b.u32(0);
+    b.u32(1);
+    for (int i = 0; i < 3 + 13 + 1 + 4; i++)
+        b.f32(0);
+    b.text("scene test_02", 512);
+    b.u16(1); // listA: a condition and a script
+    b.text("tag a", 256);
+    b.text("talk b", 512);
+    b.u16(0); // listB
+    b.tag("HOTS");
+    b.u16(1);
+    b.text("exitover", 256);
+    b.tag("LITE");
+    b.u16(30);
+    b.u16(1);
+    for (int i = 0; i < 21; i++)
+        b.f32(0);
+    b.u32(1); // on
+    b.f32(0); // flicker
+    b.u32(0); // b6c
+    b.u16(2); // index
+    b.text("lamp", 256);
+    b.text("", 256);
+    b.u32(0); // shadowOnly
+    b.u32(7); // the 30th
+    b.tag("EVNT");
+    b.u16(1);
+    b.text("tag c", 256);
+    b.text("talk d", 512);
+    b.tag("DONE");
+
+    Ac2Scene scene;
+    CHECK(!parseAc3(b.d, scene) && scene.records.size() == 5);
+    const std::vector<const Ac2Record *> objects = scene.objects();
+    CHECK(objects.size() == 2);
+    if (objects.size() == 2) {
+        CHECK(objects[0]->text("script") == "scene test_02");
+        const Ac2Value *listA = objects[0]->field("listA");
+        CHECK(listA && listA->pairs.size() == 1 && listA->pairs[0].second == "talk b");
+        const Ac2Record *hot = objects[0]->part("HOTS");
+        CHECK(hot && hot->text("name") == "exitover");
+        CHECK(objects[1]->text("name") == "lamp" && objects[1]->i("1024") == 7);
+    }
+    const Ac2Value *events = scene.records.size() == 5 ? scene.records[3].field("events") : nullptr;
+    CHECK(events && events->pairs.size() == 1 && events->pairs[0].second == "talk d");
+    // The same bytes read as an .ac2 go astray at the long script.
+    CHECK(parseAc2(b.d, scene));
+    // By the file's name.
+    CHECK(!parseScene("Locations/Test/Test_01.AC3", b.d, scene) && scene.records.size() == 5);
+}
+
 // A Granny file of one uncompressed section: an object with a name, a
 // number and an array of floats, described by its type.
 std::vector<uint8_t> makeGr2() {
@@ -585,6 +647,7 @@ static const reluva::test::Suite
     kSuite("awe.unit.formats", {
                                    {"text", [](const std::filesystem::path &) { testText(); }},
                                    {"ac2", [](const std::filesystem::path &) { testAc2(); }},
+                                   {"ac3", [](const std::filesystem::path &) { testAc3(); }},
                                    {"gr2", [](const std::filesystem::path &) { testGr2(); }},
                                    {"oodle1", [](const std::filesystem::path &) { testOodle1(); }},
                                    {"curves", [](const std::filesystem::path &) { testCurves(); }},

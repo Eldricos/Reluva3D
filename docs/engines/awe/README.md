@@ -26,8 +26,8 @@ the Sun is next.
   [games/motoe/](games/motoe/README.md#where-it-stands).
 - And Then There Were None plays from a new game to the credits:
   [games/attwn/](games/attwn/README.md#where-it-stands).
-- Evil Under the Sun is recognised and imported from its CDs, and its
-  files but its scenes are read:
+- Evil Under the Sun is recognised and imported from its CDs, and all
+  its files are read, its scenes drawn; not played yet:
   [games/euts/](games/euts/README.md#where-it-stands).
 
 ## Using it

@@ -141,7 +141,7 @@ did.
    - **Found on the way:** the movies' `binkw32.dll` 1.8s decodes to the
      same planes as Reluva but converts them to RGB otherwise, off by up
      to 7. Phase 3 works its conversion out.
-2. **Scenes** (medium; next).
+2. **Scenes** (medium; done).
    - The objects' fields as `euts.exe`'s loader reads them, and `LOAD`.
    - Sweep all 355 scenes (`ac2-dump`, `files-check -ac2`): no record
      unread, no field past an end; then `script-check` with the scenes'
@@ -149,13 +149,28 @@ did.
    - `locations\global\`, `Menu.*`; the Scenes page drawing every scene
      at 1024×768 with its characters, against the game's camera
      (`camera-check`).
-3. **What differs from Orient Express, in the table** (medium).
+   Done (12 December 2026): all 355 scenes read
+   ([formats/ac3.md](formats/ac3.md)): `.ac2`'s records with scripts 512
+   characters long, and a field more in a light and in a movie object.
+   Every camera the same as the game's `granny2.dll` builds it. Act
+   variants (`_01` to `_08`) found and merged over their bases as
+   `euts.exe` does; the Scenes page draws them all with their characters.
+   `script-check` with the scenes in: 13,484 commands of 47 verbs.
+   Found for phase 3: the animations are named `idle01`, `talkidle01`
+   (`idle%02d`, `talkidle%02d`), not `idle1`, so the characters find no
+   idle and stand in their modelling pose; commands run on a condition in
+   brackets (`(!tag seatractor02), movie seatractor02, ..., (1)`);
+   `topmenu` and `shuffle`; the conditions `fosvalid`, `notevalid` and
+   `eventsleft`; the light's and the movie object's new fields.
+3. **What differs from Orient Express, in the table** (medium; next).
    - `euts.exe` read against Orient Express's pages, function by
      function: the dialogue manager, the path-finder (`path-check`),
      lighting, shadows, the interface, saves. Where it does the same,
      nothing to do; where not, a field in `games.h`.
    - The event files' face and body commands (`face`, `head`, `eyes`,
-     `pose`, `home`) on the characters.
+     `pose`, `home`) on the characters, and the animations' names
+     (`idle01`).
+   - The script language's new forms (above, under phase 2).
    - The file names, the fonts, the dialogue tables' columns.
    - The movies' colour conversion, as `binkw32.dll` 1.8s does it
      ([bink.md](../../../../common/video/bink.md)).

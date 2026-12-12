@@ -8,6 +8,7 @@
 
 #include "engines/awe/formats/ac2.h"
 
+#include "common/fs.h"
 #include "common/text.h"
 
 #include <cstdio>
@@ -28,6 +29,10 @@ enum class F : uint8_t {
     kStr32,    // UTF-16, 32 characters
     kStrPairs, // count (u16), then that many pairs of Str
     kU32Pairs, // count (u16), then that many pairs of u32
+    // A script: Str, but 512 characters in .ac3; and pairs of a condition
+    // and a script.
+    kScript,
+    kScriptPairs,
 };
 struct FieldSpec {
     const char *name;
@@ -49,7 +54,9 @@ uint32_t classFlags(std::string_view tag) {
 class Reader {
 public:
     // `narrow`: text a byte a character, Windows-1252 (.ac1), not UTF-16.
-    Reader(const std::vector<uint8_t> &d, bool narrow) : _d(d), _narrow(narrow) {}
+    // `longScripts`: scripts in 512 characters (.ac3), not 256.
+    Reader(const std::vector<uint8_t> &d, bool narrow, bool longScripts)
+        : _d(d), _narrow(narrow), _scriptChars(longScripts ? 512 : 256) {}
 
     size_t pos() const { return _pos; }
     void seek(size_t p) { _pos = p; }
@@ -140,12 +147,17 @@ public:
             v.type = T::kText;
             v.text = text(32);
             break;
-        case F::kStrPairs: {
+        case F::kScript:
+            v.type = T::kText;
+            v.text = text(_scriptChars);
+            break;
+        case F::kStrPairs:
+        case F::kScriptPairs: {
             v.type = T::kTextPairs;
             const int n = int16_t(u16());
             for (int k = 0; k < n && !_fail; k++) {
                 std::string a = text(256);
-                std::string b = text(256);
+                std::string b = text(type == F::kScriptPairs ? _scriptChars : 256);
                 v.pairs.emplace_back(std::move(a), std::move(b));
             }
             break;
@@ -178,6 +190,7 @@ public:
 private:
     const std::vector<uint8_t> &_d;
     bool _narrow;
+    size_t _scriptChars;
     size_t _pos = 0;
     bool _fail = false;
 };
@@ -204,14 +217,17 @@ void readObjectBase(Reader &r, Ac2Record &rec) {
         {"power", F::kF32}};
     static const FieldSpec kMiddle[] = {
         {"player", F::kU32}, {"left", F::kU32}, {"top", F::kU32}, {"right", F::kU32}, {"bottom", F::kU32}};
-    static const FieldSpec kScriptFields[] = {{"script", F::kStr}, {"listA", F::kStrPairs}, {"listB", F::kStrPairs}};
+    // Scripts and the conditional ones; .ac3's are 512 characters long
+    // (euts.exe 0x41299f, 0x412a06, 0x412ace, 0x412d4c).
+    static const FieldSpec kScriptFields[] = {
+        {"script", F::kScript}, {"listA", F::kScriptPairs}, {"listB", F::kScriptPairs}};
     static const FieldSpec kTail[] = {{"spriteScaleX", F::kF32}, {"b58", F::kF32},
                                       {"condition", F::kStr},    {"spriteScaleY", F::kF32},
                                       {"spriteScaleZ", F::kF32}, {"b54", F::kU32},
                                       {"flat", F::kU32},         {"b68", F::kU32},
                                       {"sound", F::kStr},        {"soundLoops", F::kU32},
                                       {"soundFrame", F::kU16},   {"depth", F::kF32},
-                                      {"cursor", F::kU16},       {"conditionalCursors", F::kStrPairs},
+                                      {"cursor", F::kU16},       {"conditionalCursors", F::kScriptPairs},
                                       {"listD", F::kU32Pairs},   {"pickFirst", F::kU32}};
     const uint32_t flags = classFlags(rec.tag);
     std::vector<FieldSpec> spec;
@@ -254,16 +270,17 @@ const FieldSpec kHotspot[] = {{"name", F::kStr},
 const FieldSpec kAnimSprite[] = {{"flags", F::kU32},         {"fps", F::kF32},    {"delay", F::kF32},
                                  {"loops", F::kU16},         {"frames", F::kU16}, {"startFrame", F::kU16},
                                  {"soundDirection", F::kU16}};
-const FieldSpec kBink[] = {
-    {"effect", F::kU32}, {"yaw", F::kF32}, {"pitch", F::kF32}, {"roll", F::kF32}, {"loop", F::kU32}};
+// BNKX; .ac3's has a sixth, not read yet (euts.exe 0x406c53, to +0xff0).
+const FieldSpec kBink[] = {{"effect", F::kU32}, {"yaw", F::kF32},  {"pitch", F::kF32},
+                           {"roll", F::kF32},   {"loop", F::kU32}, {"ff0", F::kU16}};
 const FieldSpec kItem[] = {{"name", F::kStr32}, {"description", F::kStr}, {"1610", F::kU16}, {"1612", F::kU16}};
 // MODL: the shadow flag (+0xda0), models attached at load, breath
 // (+0xe30) and footprints outdoors (+0xe34), the track mask of a pose
 // (+0xe40, "sit": TrackMasksit) and the prefix tried on every animation's
 // name (+0xe80, "sit": sitidle1), whether a click on the floor walks the
 // player there (+0xe38), and when the pose and prefix apply (+0xec0).
-const FieldSpec kModel[] = {{"shadow", F::kU32},      {"list", F::kStrPairs}, {"breath", F::kU32},
-                            {"footprints", F::kU32},  {"anim", F::kStr32},    {"anim2", F::kStr32},
+const FieldSpec kModel[] = {{"shadow", F::kU32},      {"list", F::kScriptPairs}, {"breath", F::kU32},
+                            {"footprints", F::kU32},  {"anim", F::kStr32},       {"anim2", F::kStr32},
                             {"clickToWalk", F::kU32}, {"condition", F::kStr}};
 // ANIM: the talk ease (the base ease is twice it), the blink interval
 // (min, max), the idle variations' interval (min, max) and the chances
@@ -283,16 +300,17 @@ const FieldSpec kSystem[] = {
 // position, direction, diffuse, ambient and specular colours, range,
 // attenuation and spot cone. Then whether it's on, a flicker interval
 // (seconds), its light index when saved, its name, the condition it's on
-// under, and whether it only places the shadows.
+// under, and whether it only places the shadows; in .ac3 one more (euts.exe
+// 0x422ceb, to +0x1024), its use not read yet.
 const FieldSpec kLight[] = {
-    {"type", F::kU16},      {"x", F::kF32},         {"y", F::kF32},         {"z", F::kF32},
-    {"dirX", F::kF32},      {"dirY", F::kF32},      {"dirZ", F::kF32},      {"diffuseR", F::kF32},
-    {"diffuseG", F::kF32},  {"diffuseB", F::kF32},  {"ambientR", F::kF32},  {"ambientG", F::kF32},
-    {"ambientB", F::kF32},  {"specularR", F::kF32}, {"specularG", F::kF32}, {"specularB", F::kF32},
-    {"range", F::kF32},     {"att0", F::kF32},      {"att1", F::kF32},      {"att2", F::kF32},
-    {"theta", F::kF32},     {"phi", F::kF32},       {"on", F::kU32},        {"flicker", F::kF32},
-    {"b6c", F::kU32},       {"index", F::kU16},     {"name", F::kStr},      {"condition", F::kStr},
-    {"shadowOnly", F::kU32}};
+    {"type", F::kU16},       {"x", F::kF32},         {"y", F::kF32},         {"z", F::kF32},
+    {"dirX", F::kF32},       {"dirY", F::kF32},      {"dirZ", F::kF32},      {"diffuseR", F::kF32},
+    {"diffuseG", F::kF32},   {"diffuseB", F::kF32},  {"ambientR", F::kF32},  {"ambientG", F::kF32},
+    {"ambientB", F::kF32},   {"specularR", F::kF32}, {"specularG", F::kF32}, {"specularB", F::kF32},
+    {"range", F::kF32},      {"att0", F::kF32},      {"att1", F::kF32},      {"att2", F::kF32},
+    {"theta", F::kF32},      {"phi", F::kF32},       {"on", F::kU32},        {"flicker", F::kF32},
+    {"b6c", F::kU32},        {"index", F::kU16},     {"name", F::kStr},      {"condition", F::kStr},
+    {"shadowOnly", F::kU32}, {"1024", F::kU32}};
 // CAMR: the scene's ambient light (0x180), then the Granny camera's fields.
 const FieldSpec kCamera[] = {{"ambientR", F::kF32}, {"ambientG", F::kF32}, {"ambientB", F::kF32}, {"x", F::kF32},
                              {"y", F::kF32},        {"z", F::kF32},        {"pitch", F::kF32},    {"yaw", F::kF32},
@@ -368,7 +386,7 @@ void readNpc(Reader &r, Ac2Record &rec) {
     }
     // The next tag (IDLE in every file seen) isn't checked by the game.
     rec.parts.push_back(Ac2Record{tag, {}, {}});
-    rec.parts.back().fields.emplace_back("idles", r.read(F::kStrPairs));
+    rec.parts.back().fields.emplace_back("idles", r.read(F::kScriptPairs));
 }
 
 void readParticles(Reader &r, Ac2Record &rec) {
@@ -531,9 +549,9 @@ bool isAc2Object(std::string_view tag) {
 
 namespace {
 
-Error parseScene(const std::vector<uint8_t> &data, Ac2Scene &out, bool narrow) {
+Error parseScene(const std::vector<uint8_t> &data, Ac2Scene &out, bool narrow, bool longScripts) {
     out = Ac2Scene();
-    Reader r(data, narrow);
+    Reader r(data, narrow, longScripts);
     while (!r.atEnd()) {
         const size_t at = r.pos();
         Ac2Record rec{r.tag(), {}, {}};
@@ -559,7 +577,7 @@ Error parseScene(const std::vector<uint8_t> &data, Ac2Scene &out, bool narrow) {
         } else if (t == "MUSC") {
             rec.fields.emplace_back("music", r.read(F::kStrPairs));
         } else if (t == "EVNT") {
-            rec.fields.emplace_back("events", r.read(F::kStrPairs));
+            rec.fields.emplace_back("events", r.read(F::kScriptPairs));
         } else if (t == "CAMR") {
             readCamera(r, rec);
         } else if (!readObject(r, rec)) {
@@ -580,11 +598,24 @@ Error parseScene(const std::vector<uint8_t> &data, Ac2Scene &out, bool narrow) {
 } // namespace
 
 Error parseAc2(const std::vector<uint8_t> &data, Ac2Scene &out) {
-    return parseScene(data, out, false);
+    return parseScene(data, out, false, false);
 }
 
 Error parseAc1(const std::vector<uint8_t> &data, Ac2Scene &out) {
-    return parseScene(data, out, true);
+    return parseScene(data, out, true, false);
+}
+
+Error parseAc3(const std::vector<uint8_t> &data, Ac2Scene &out) {
+    return parseScene(data, out, false, true);
+}
+
+Error parseScene(std::string_view fileName, const std::vector<uint8_t> &data, Ac2Scene &out) {
+    const std::string name = fs::toLower(fileName);
+    if (name.ends_with(".ac1"))
+        return parseAc1(data, out);
+    if (name.ends_with(".ac3"))
+        return parseAc3(data, out);
+    return parseAc2(data, out);
 }
 
 namespace {

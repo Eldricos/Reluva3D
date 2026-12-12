@@ -733,12 +733,14 @@ float cameraDifference(const awe::Ac2Record &camr, awe::GrannyDll &dll, std::str
 }
 
 int checkScenes(const reluva::Archive &files, bool verbose) {
-    // Orient Express's .ac2, And Then There Were None's .ac1.
+    // Orient Express's .ac2, And Then There Were None's .ac1, Evil Under the
+    // Sun's .ac3.
     std::vector<std::string> names = filesEndingWith(files, ".ac2");
-    for (const std::string &n : filesEndingWith(files, ".ac1"))
-        names.push_back(n);
+    for (const char *ext : {".ac1", ".ac3"})
+        for (const std::string &n : filesEndingWith(files, ext))
+            names.push_back(n);
     const auto parse = [](const std::string &name, const std::vector<uint8_t> &data, awe::Ac2Scene &scene) {
-        return reluva::fs::toLower(name).ends_with(".ac1") ? awe::parseAc1(data, scene) : awe::parseAc2(data, scene);
+        return awe::parseScene(name, data, scene);
     };
     size_t failed = 0;
     size_t scenes = 0;
@@ -834,7 +836,7 @@ int checkScenes(const reluva::Archive &files, bool verbose) {
             const size_t dot = n.rfind('.');
             std::vector<uint8_t> baseData;
             if (u != std::string::npos && dot == u + 4 && !files.read(n.substr(0, u) + n.substr(dot), baseData) &&
-                !awe::parseAc2(baseData, base))
+                !parse(n, baseData, base))
                 camr = base.camera();
         }
         if (camr && grid.load(*camr) && scene.camera()) {

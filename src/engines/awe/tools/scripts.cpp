@@ -155,16 +155,16 @@ int aweCommandScripts(int argc, char **argv) {
         // Only scenes and text hold scripts: the rest (5 GB of movies and
         // sounds) isn't read.
         const std::string ext = lower.size() > 4 ? lower.substr(lower.size() - 4) : std::string();
-        if (ext != ".ac2" && ext != ".ac1" && ext != ".txt")
+        if (ext != ".ac2" && ext != ".ac1" && ext != ".ac3" && ext != ".txt")
             continue;
         std::vector<uint8_t> data;
         if (files.read(name, data))
             continue;
         // Scenes: Orient Express's (but its developers' saves, in
-        // Text/Scripts) and And Then There Were None's.
-        if ((ext == ".ac2" && lower.rfind("text/scripts/", 0) != 0) || ext == ".ac1") {
+        // Text/Scripts), And Then There Were None's and Evil Under the Sun's.
+        if (((ext == ".ac2" || ext == ".ac3") && lower.rfind("text/scripts/", 0) != 0) || ext == ".ac1") {
             Ac2Scene scene;
-            if (ext == ".ac1" ? parseAc1(data, scene) : parseAc2(data, scene))
+            if (parseScene(lower, data, scene))
                 continue;
             for (const Ac2Record &r : scene.records)
                 takeRecord(r);

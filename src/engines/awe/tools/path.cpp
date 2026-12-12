@@ -33,9 +33,10 @@ std::vector<uint8_t> readFile(const std::string &path) {
     return std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {});
 }
 
-// A scene, Orient Express's (.ac2) or And Then There Were None's (.ac1).
+// A scene, Orient Express's (.ac2), And Then There Were None's (.ac1) or
+// Evil Under the Sun's (.ac3).
 Error readScene(const std::string &file, Ac2Scene &scene) {
-    return fs::toLower(file).ends_with(".ac1") ? parseAc1(readFile(file), scene) : parseAc2(readFile(file), scene);
+    return parseScene(file, readFile(file), scene);
 }
 
 double since(std::chrono::steady_clock::time_point t) {
@@ -93,8 +94,8 @@ int compareAll(GamePathFinder &game, const std::string &folder, int perScene) {
     }
     std::vector<std::filesystem::path> files;
     for (const auto &entry : std::filesystem::recursive_directory_iterator(*locations))
-        if (entry.is_regular_file() && (fs::toLower(entry.path().extension().string()) == ".ac2" ||
-                                        fs::toLower(entry.path().extension().string()) == ".ac1"))
+        if (const std::string ext = fs::toLower(entry.path().extension().string());
+            entry.is_regular_file() && (ext == ".ac2" || ext == ".ac1" || ext == ".ac3"))
             files.push_back(entry.path());
     std::sort(files.begin(), files.end());
     for (const std::filesystem::path &file : files) {

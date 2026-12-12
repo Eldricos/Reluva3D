@@ -12,12 +12,14 @@ Game id `euts`, on the [AWE engine](../../README.md); its own code is in
 
 ## Where it stands
 
-Phase 1 of [PLAN.md](PLAN.md) is done: the game is recognised, imported
-from its three CDs, and every file but its scenes is read, as the game's
-own DLLs read them: the Granny 2.7 models and animations
+Phases 1 and 2 of [PLAN.md](PLAN.md) are done: the game is recognised,
+imported from its three CDs, and every file is read as the game reads
+it: the Granny 2.7 models and animations
 ([../../formats/gr2.md](../../formats/gr2.md#granny-27-evil-under-the-sun)),
-the movies, sounds, pictures and text. Its scenes (`.ac3`) are phase 2.
-It's Orient Express's code grown on.
+the movies, sounds, pictures and text, and all 355 scenes
+([formats/ac3.md](formats/ac3.md)), which the data viewer draws at
+1024×768 with their characters. It's Orient Express's code grown on;
+phase 3 puts what differs from it in the game's table.
 
 ## Using it
 
@@ -31,6 +33,7 @@ disc..." for each of the other two), and open it in `reluva-viewer`.
 |---|---|
 | This page | Where it stands |
 | [PLAN.md](PLAN.md) | The survey, the phases, the decisions |
+| [formats/ac3.md](formats/ac3.md) | The scene files |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

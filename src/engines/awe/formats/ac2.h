@@ -96,6 +96,15 @@ Error parseAc2(const std::vector<uint8_t> &data, Ac2Scene &out);
  */
 Error parseAc1(const std::vector<uint8_t> &data, Ac2Scene &out);
 
+/**
+ * Reads an .ac3 scene (Evil Under the Sun's): .ac2's records, but its
+ * scripts 512 characters long. See docs/engines/awe/games/euts/formats/ac3.md.
+ */
+Error parseAc3(const std::vector<uint8_t> &data, Ac2Scene &out);
+
+/** Reads a scene by its file's extension: .ac1, .ac3, else .ac2. */
+Error parseScene(std::string_view fileName, const std::vector<uint8_t> &data, Ac2Scene &out);
+
 /** Whether a tag names an object (2DOB, SPOT, NPCX...) rather than a scene setting. */
 bool isAc2Object(std::string_view tag);
 

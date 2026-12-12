@@ -302,8 +302,7 @@ int cmdAc2Dump(int argc, char **argv) {
             continue;
         }
         awe::Ac2Scene scene;
-        const std::string name = reluva::fs::toLower(argv[i]);
-        const reluva::Error err = name.ends_with(".ac1") ? awe::parseAc1(data, scene) : awe::parseAc2(data, scene);
+        const reluva::Error err = awe::parseScene(argv[i], data, scene);
         if (argc == 3)
             std::fputs(awe::dumpAc2(scene).c_str(), stdout);
         else
@@ -1021,7 +1020,7 @@ int cmdAweCamera(int argc, char **argv) {
     }
     std::vector<uint8_t> data;
     awe::Ac2Scene scene;
-    if (!readFile(argv[3], data) || awe::parseAc2(data, scene).ok == false) {
+    if (!readFile(argv[3], data) || awe::parseScene(argv[3], data, scene).ok == false) {
         std::fprintf(stderr, "can't read %s\n", argv[3]);
         return 1;
     }

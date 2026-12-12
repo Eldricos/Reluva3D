@@ -65,12 +65,18 @@ FramePerf g_perf;
 
 namespace {
 
-// A scene's act variant ("Salon_01_06a.ac2" for act 6A): the base scene's
-// name, or "" if it isn't one.
+// A scene's act variant ("Salon_01_06a.ac2" for act 6A;
+// "Hotel.Lobby_Frontdesk01_05.ac3" for act 5, its suffix whatever follows a
+// second '_', euts.exe 0x43f7d0): the base scene's name, or "" if it isn't
+// one.
 std::string baseSceneOf(const std::string &name) {
     const size_t dot = name.rfind('.');
     const size_t u = name.rfind('_');
-    if (dot == std::string::npos || u == std::string::npos || u + 4 != dot)
+    if (dot == std::string::npos || u == std::string::npos)
+        return "";
+    if (fs::toLower(name).ends_with(".ac3"))
+        return name.find('_') < u && u + 1 < dot ? name.substr(0, u) + name.substr(dot) : "";
+    if (u + 4 != dot)
         return "";
     if (!std::isdigit(uint8_t(name[u + 1])) || !std::isdigit(uint8_t(name[u + 2])) ||
         !std::isalpha(uint8_t(name[u + 3])))
@@ -83,7 +89,7 @@ std::string baseSceneOf(const std::string &name) {
 ScenePage::ScenePage(ViewerContext &ctx, std::string gameTitle) : Page(ctx), _gameTitle(std::move(gameTitle)) {
     // Orient Express's .ac2, And Then There Were None's .ac1 (its menus'
     // screens in Interface/Scenes, its cutscenes' pictures as scenes too).
-    _names = listFiles(ctx.files, {"locations/", "cutscenes/", "interface/scenes/"}, {".ac2", ".ac1"});
+    _names = listFiles(ctx.files, {"locations/", "cutscenes/", "interface/scenes/"}, {".ac2", ".ac1", ".ac3"});
     _state.game = ctx.game;
     _state.values["moving"] = 1;
     _runner = std::make_unique<ScriptRunner>(_state, *this);
@@ -232,7 +238,7 @@ void ScenePage::load() {
         std::vector<uint8_t> data;
         Error e = _ctx.files.read(name, data);
         if (!e)
-            e = fs::toLower(name).ends_with(".ac1") ? parseAc1(data, out) : parseAc2(data, out);
+            e = parseScene(name, data, out);
         return e;
     };
     const std::string &name = _names[size_t(_index)];
@@ -283,13 +289,16 @@ void ScenePage::load() {
         }
         if (_ctx.game && _ctx.game->lighting.lightsReplace)
             replaceLights(_scene);
-        // The act it's for: "salon_01_06a.ac2" is act 06a's, and
-        // ".../Act05b/kitchen04.ac1" act 05b's.
+        // The act it's for: "salon_01_06a.ac2" is act 06a's,
+        // ".../Act05b/kitchen04.ac1" act 05b's, "..._05.ac3" act 5's (any
+        // of its parts: euts.exe 0x43f4d0 reads the number alone).
         if (!_playing) {
             const std::string lower = fs::toLower(name);
             const size_t folder = lower.rfind("/act");
-            _state.act = lower.ends_with(".ac1") ? (folder == std::string::npos ? "" : lower.substr(folder + 4, 3))
-                                                 : name.substr(name.rfind('_') + 1, 3);
+            const size_t u = name.rfind('_');
+            _state.act = lower.ends_with(".ac1")   ? (folder == std::string::npos ? "" : lower.substr(folder + 4, 3))
+                         : lower.ends_with(".ac3") ? name.substr(u + 1, name.rfind('.') - u - 1)
+                                                   : name.substr(u + 1, 3);
         }
     } else {
         _scene = std::move(variant);
@@ -689,7 +698,7 @@ void ScenePage::updateLoad() {
             std::vector<uint8_t> data;
             Ac2Scene scene;
             if (_drawing && !_ctx.files.read(l.files[l.next], data))
-                (fs::toLower(l.files[l.next]).ends_with(".ac1") ? parseAc1 : parseAc2)(data, scene);
+                parseScene(l.files[l.next], data, scene);
             l.next++;
             l.wheel++;
             draw();
