@@ -43,6 +43,7 @@ struct DialogueLine {
     std::string event;
     std::string after;
     float duration = 0;
+    std::string voice; // the recording's name when the table gives it (Name01 and Name02), else ""
 
     // Codes as the loader makes them (0x438f00). A part: a letter from 0
     // (a), a number n as n + 99. A thread: a letter from 0, a second
@@ -58,7 +59,8 @@ struct DialogueLine {
     /**
      * Its recording, lower case:
      * `sound/vo/<name><act><part><thread><nest>[_<alternative>].wav`
-     * ("dia_observation02aa1a.wav", "gen_locked01aa_1.wav").
+     * ("dia_observation02aa1a.wav", "gen_locked01aa_1.wav"); or
+     * `sound/vo/<voice>.wav` when the table names it.
      */
     std::string voiceFile() const;
 };

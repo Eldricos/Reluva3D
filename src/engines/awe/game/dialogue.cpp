@@ -84,6 +84,8 @@ int dialogueNestCode(std::string_view s) {
 }
 
 std::string DialogueLine::voiceFile() const {
+    if (!voice.empty())
+        return "sound/vo/" + fs::toLower(voice) + ".wav";
     std::string f = "sound/vo/" + fs::toLower(name + act + part + thread + nest);
     if (alternative > 0)
         f += "_" + std::to_string(alternative);
@@ -95,30 +97,33 @@ void DialogueBook::add(const Table &t) {
     // headings say: gen_characters.txt's first is "gen_globalhardman", not
     // Name. gen_characters.txt and gen_antoinette.txt have no Optional
     // column, so their Notes land there (and count as 0).
+    // Evil Under the Sun's have no Act: the rest one to the left.
+    const int shift = tables.actColumn ? 0 : -1;
     const int name = 0;
     const int act = 1;
-    const int part = 2;
-    const int thread = 3;
-    const int nest = 4;
-    const int speaker = 5;
-    const int target = 6;
-    const int line = 7;
-    const int translation = 8;
-    const int condition = 9;
-    const int repeat = 10;
-    const int before = 11;
-    const int event = 12;
-    const int after = 13;
-    const int duration = 14;
-    const int optional = 15;
-    const int notes = 16;
+    const int part = 2 + shift;
+    const int thread = 3 + shift;
+    const int nest = 4 + shift;
+    const int speaker = 5 + shift;
+    const int target = 6 + shift;
+    const int line = 7 + shift;
+    const int translation = 8 + shift;
+    const int condition = 9 + shift;
+    const int repeat = 10 + shift;
+    const int before = 11 + shift;
+    const int event = 12 + shift;
+    const int after = 13 + shift;
+    const int duration = 14 + shift;
+    const int optional = 15 + shift;
+    const int notes = 16 + shift;
+    const int voice = 17 + shift;
     DialoguePart *p = nullptr;
     for (size_t r = 0; r < t.rows.size(); r++) {
         DialogueLine l;
         l.name = fs::toLower(t.cell(r, name));
         if (l.name.empty())
             continue;
-        l.act = fs::toLower(t.cell(r, act));
+        l.act = tables.actColumn ? fs::toLower(t.cell(r, act)) : l.name.substr(0, 1) + "a";
         l.part = fs::toLower(t.cell(r, part));
         l.thread = fs::toLower(t.cell(r, thread));
         l.nest = fs::toLower(t.cell(r, nest));
@@ -136,6 +141,8 @@ void DialogueBook::add(const Table &t) {
         l.before = cellOf(t, r, before);
         l.event = cellOf(t, r, event);
         l.after = cellOf(t, r, after);
+        if (tables.voiceColumns)
+            l.voice = cellOf(t, r, voice) + cellOf(t, r, voice + 1);
         // "a, b": the movies' start and length; the second is a line's time.
         const std::string d = tables.duration ? t.cell(r, duration) : std::string();
         l.duration = d.find(',') != std::string::npos ? float(std::atof(d.c_str() + d.find(',') + 1)) : 0;

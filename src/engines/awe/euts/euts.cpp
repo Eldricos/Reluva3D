@@ -3,6 +3,8 @@
 
 #include "engines/awe/euts/euts.h"
 
+#include "engines/awe/euts/script.h"
+
 namespace reluva::awe::euts {
 
 const GameInfo &game() {
@@ -31,11 +33,23 @@ const GameInfo &game() {
         // Its window's client area (0x401a13: 0x400 by 0x300).
         .width = 1024,
         .height = 768,
+        .verb = verb,
         .granny = GrannyVersion::k27,
         .animationDigits = 2,
+        // Its tables have no Act column, and name their recordings
+        // (0x43a3d0); loaded by 0x419d00, an act's by 0x423e78 (whose
+        // com_act%02d.txt no release has).
+        .dialogue = {.actColumn = false,
+                     .voiceColumns = true,
+                     .always = {"text/dialogue/gen_poirot.txt", "text/dialogue/gen_comments.txt",
+                                "text/dialogue/gen_characters.txt"},
+                     .acts = "text/dialogue/act",
+                     .folders = {},
+                     .characters = nullptr,
+                     .places = nullptr,
+                     .events = {"text/dialogue/events/"}},
         // The rest as Orient Express's, to be compared in phase 3
         // (docs/engines/awe/games/euts/PLAN.md).
-        .dialogue = {},
         .talk = {},
         .lighting = {},
         .fonts = {},

@@ -59,6 +59,14 @@ struct DialogueTables {
     bool optional = true;    ///< the 16th Optional; else unread
     bool translation = true; ///< a Line Translation other than "0" said in the line's place
     int wrap = 944;          ///< the box's width in pixels, past which a line wraps
+    /**
+     * The 2nd column the Act; else there's none, every later column one
+     * to the left, and the act the name's first character and "a"
+     * (Evil Under the Sun, euts.exe 0x43a656).
+     */
+    bool actColumn = true;
+    /** The 17th and 18th columns (Name01, Name02) the recording's name. */
+    bool voiceColumns = false;
     /** The tables always loaded; and an act's, this and the act ("01b") and .txt. */
     std::vector<const char *> always = {"text/dialogue/gen_antoinette.txt", "text/dialogue/gen_comments.txt",
                                         "text/dialogue/gen_characters.txt"};

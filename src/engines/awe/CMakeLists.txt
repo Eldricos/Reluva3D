@@ -18,6 +18,7 @@ reluva_add_engine(awe
         attwn/script.cpp
         awe.cpp
         euts/euts.cpp
+        euts/script.cpp
         formats/ac2.cpp
         formats/bink_dll.cpp
         formats/bink_texture.cpp
@@ -100,9 +101,10 @@ reluva_add_engine_tests(awe
         ${tests}/unit/characters.cpp
         ${tests}/unit/saves.cpp
         ${tests}/unit/attwn.cpp
+        ${tests}/unit/euts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.formats unit.scene unit.script unit.dialogue unit.characters unit.saves unit.attwn engine)
+        unit.formats unit.scene unit.script unit.dialogue unit.characters unit.saves unit.attwn unit.euts engine)
 
 # Its engine test with the game's own files (tests/engines/awe/gamedata.cmake):
 # RELUVA_MOTOE=<Orient Express's folder> ctest -L gamedata, and for the import

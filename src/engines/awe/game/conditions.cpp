@@ -202,11 +202,13 @@ bool testClause(std::string_view clause, const GameState &state) {
         }
         result = value.empty() ? v != -99 : compareNumber(v, value);
     } else if (word == "talk") {
-        // talk <name> <act> <code> (0x408636 -> 0x439f60).
-        if (w.size() >= 4) {
+        // talk <name> <act> <code> (0x408636 -> 0x439f60); or Evil Under
+        // the Sun's talk <name> <code>, whose tables' act is the name's
+        // first character and "a" (euts.exe 0x408fd5, 0x43a656).
+        if (w.size() >= 3) {
             const std::string name = fs::toLower(w[1]);
-            const std::string act = fs::toLower(w[2]);
-            const std::string code = fs::toLower(w[3]);
+            const std::string act = w.size() >= 4 ? fs::toLower(w[2]) : name.substr(0, 1) + "a";
+            const std::string code = fs::toLower(w.size() >= 4 ? w[3] : w[2]);
             auto letter = [](char c) { return std::toupper(uint8_t(c)) - 'A'; };
             if (code.size() == 1) {
                 result = state.partTold && state.partTold(name, act, letter(code[0]));

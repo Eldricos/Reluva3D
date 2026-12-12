@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Evil Under the Sun: where its rules differ from Orient Express's, on
+// tables and states made here.
+
+#include "engines/awe/euts/euts.h"
+#include "engines/awe/euts/script.h"
+#include "engines/awe/formats/tables.h"
+#include "engines/awe/game/conditions.h"
+#include "engines/awe/game/dialogue.h"
+#include "engines/awe/games.h"
+#include "tests/support/test.h"
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+using namespace reluva::awe;
+
+namespace {
+
+void testDialogueTables() {
+    // Act03.txt's first row: no Act column, the recording named at the end.
+    const std::string table = "Name\tCon.\tThr.\tNest\tSpeaker\tTarget\tLine\tLine Translation\tCondition\tRepeat\t"
+                              "Prevent\tEvent\tPovent\tDuration\tOptional\tNotes\tName01\tName02\n"
+                              "MOVAct03\ta\ta\tb\tpoirot\t0\tYou have met the rest.\t0\t0\t0\t0\t"
+                              "scene poirot.flat_cutshot02 -1 0\t0\t0\t0\t0\tMOVAct03\t02\n";
+    DialogueBook book;
+    book.tables = euts::game().dialogue;
+    book.add(parseTable(table));
+    const std::vector<const DialogueLine *> lines = book.conversation("movact03");
+    CHECK(lines.size() == 1);
+    if (lines.size() != 1)
+        return;
+    const DialogueLine &l = *lines[0];
+    CHECK(l.act == "ma" && l.part == "a" && l.thread == "a" && l.nest == "b" && l.speaker == "poirot");
+    CHECK(l.text == "You have met the rest." && l.event == "scene poirot.flat_cutshot02 -1 0" && l.target.empty());
+    CHECK(l.voiceFile() == "sound/vo/movact0302.wav");
+}
+
+void testTalkCondition() {
+    // Its "talk <name> <code>": the act the one its tables give the name.
+    GameState state;
+    state.talks[talkKey("2ahintro", "2a", 0, 0)] = TalkProgress{1, -1};
+    state.partTold = [](const std::string &name, const std::string &act, int part) {
+        return name == "com_office" && act == "ca" && part == 22;
+    };
+    CHECK(testCondition("talk 2ahintro aa", state));
+    CHECK(!testCondition("talk 2ahintro ab", state));
+    CHECK(testCondition("talk com_office w", state));
+    CHECK(!testCondition("talk com_office a", state));
+}
+
+void testShuffle() {
+    GameState state;
+    state.partTold = [](const std::string &name, const std::string &, int part) {
+        return name == "gen_hints" && part != 2;
+    };
+    std::string then;
+    CHECK(euts::verb(state, {"shuffle", "gen_hints", "a", "3"}, then) && then == "talk gen_hints c");
+    // All heard: any of them.
+    state.partTold = [](const std::string &, const std::string &, int) { return true; };
+    CHECK(euts::verb(state, {"shuffle", "gen_hints", "b", "2"}, then) &&
+          (then == "talk gen_hints b" || then == "talk gen_hints c"));
+    CHECK(!euts::verb(state, {"talk", "gen_hints", "a"}, then));
+}
+
+} // namespace
+
+static const reluva::test::Suite
+    kSuite("awe.unit.euts", {
+                                {"dialogue tables", [](const std::filesystem::path &) { testDialogueTables(); }},
+                                {"talk condition", [](const std::filesystem::path &) { testTalkCondition(); }},
+                                {"shuffle", [](const std::filesystem::path &) { testShuffle(); }},
+                            });
