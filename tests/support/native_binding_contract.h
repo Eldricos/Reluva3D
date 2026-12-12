@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The checks every native binding adapter must pass (Phase 4 of
-// docs/stage4-native-controls-workplan.md), run by each engine's tests
-// against its own adapter, so an engine built alone still runs them.
+// The checks every native binding adapter must pass (the rules in
+// docs/gameplay-integration.md, "Stage 4 native controls: groups, rules and
+// decisions"), run by each engine's tests against its own adapter, so an
+// engine built alone still runs them.
 
 #pragma once
 

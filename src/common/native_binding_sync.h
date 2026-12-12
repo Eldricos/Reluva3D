@@ -4,7 +4,8 @@
 #pragma once
 
 // A session's two-way synchronization of a target's launcher bindings with
-// its game's own key configuration (docs/stage4-native-controls-workplan.md).
+// its game's own key configuration (the rules: docs/gameplay-integration.md,
+// "Stage 4 native controls: groups, rules and decisions").
 
 #include "common/config.h"
 #include "common/input_actions.h"

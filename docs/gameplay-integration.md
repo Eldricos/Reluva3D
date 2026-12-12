@@ -1234,7 +1234,8 @@ without inheritance. Unrelated target and global settings are preserved.
 The adapter assumes exclusive ownership of the in-process Config during the
 transaction; optimistic external-file checks are described below. Cross-file
 crash recovery remains open. After a recovery-required result, discard the adapter and inspect both
-stores before retrying. No engine invokes this adapter yet.
+stores before retrying. Which engines use it, and how, is in "Stage 4 native
+controls: groups, rules and decisions" below.
 
 ### Stage 4 id Tech 3 translation adapter
 
@@ -1301,6 +1302,82 @@ reload settings and review authority again. The session blocks further automatic
 synchronization after recovery-required, malformed baseline or stale reviewed
 choices; explicit requests are consumed before baseline validation. These implementation changes
 and regression fixtures still require compiled and practical acceptance.
+
+## Stage 4 native controls: groups, rules and decisions
+
+Every game's controls can be customized in Reluva (Stage 3). Where a game
+has a key configuration of its own, Stage 4 keeps it and the launcher in
+step, so the player can change controls either way. Each title is in one
+of three groups, reported by its engine
+(`GameplayCapabilities::nativeControls`) and shown in the launcher's
+controls editor; `gui.unit.library_maintenance` pins each title's group.
+
+| Group | The game has | With Reluva's bindings on |
+|---|---|---|
+| Launcher only | no key configuration of its own | Reluva's bindings are the whole answer; a note says controls are set in Reluva |
+| Synced | a key configuration that translates without loss | opt-in two-way sync per target |
+| Limited | a key configuration that can't be synced | a notice (`nativeControlsNotice`); a hosted game's program isn't changed, so it gets the notice only |
+
+The titles, and why each is where it is:
+
+| Title | Group | Why |
+|---|---|---|
+| Elite Force (id Tech 3) | Synced | its config's key binds |
+| Midtown Madness 2 (AGE) | Synced | its options' two key slots an action (mm2 options.md) |
+| The Fallen (Unreal) | Synced | User.ini's `[Engine.Input]`, through its aliases (playing.md) |
+| Star Trek Generations | Synced | its Controls screen's two VK-indexed key maps, kept in Reluva's settings.ini (menu.md); Mouse Look takes buttons only, and the screen still shows two keys an action |
+| Jedi Knight, Mysteries of the Sith (Sith, hosted) | Synced | the player's `.plr` (jk formats/plr.md), each game with its own table of functions |
+| Need for Speed III (hosted) | Synced | `config.dat`'s 13 key records (nfs3 net.md); one key an action, an arrow and its keypad digit one key, digits, F keys and Shift refused by its menu |
+| NFS II SE (hosted) | Limited | its `config.dat` layout isn't recorded |
+| Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
+| Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed |
+| LEGO Alpha Team | Launcher only | Options sets mouse speed only |
+| Harbinger | Launcher only | mouse-driven; M is its one key |
+| Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
+
+New Worlds is viewer-only and the testbed diagnostic: neither has a group.
+
+**The rules every synced title keeps.** Launcher edits reach the game's
+own menu at launch, and the game's edits return to the launcher after a
+session that ends without error; both persist across restarts. All go
+through `input::synchronizeNativeBindings` (common/native_binding_sync)
+over the shared coordinator, `ConfigBindingAdapter` and stable action
+keys, and every adapter passes the one contract in
+`tests/support/native_binding_contract.h`. Only mappings that translate
+completely are enrolled; missing is not unbound. Opaque commands,
+inherited settings, reserved keys, the game's own order, unrelated
+settings and existing intentional overlaps are kept. Divergent edits are
+never resolved silently: the player chooses. Sync is opt-in per target,
+and mods and other editions don't share a baseline. A key isn't run twice
+(launcher and game) in play. The baseline advances only after checked
+writes and readback; failure and recovery-required are reported apart, and
+no crash atomicity across files is claimed. An import, export or reviewed
+choice that's refused isn't tried again in that session. A refused sync
+names each change a side won't take.
+
+**The launcher's side.** An action can say the game takes one input for
+it (`Action::oneBinding`: capture replaces rather than adds) and which
+inputs the game can't tell apart (`Action::boundTogether`: bound, removed
+and checked for conflicts together). A refusal is shown beside the action
+being bound. For a hosted game with sync off, a launcher key sends the
+game's own key for its action, and the game's key of a moved action does
+nothing (`input::NativeKeyTranslation`, used by NFS III and the Sith
+games).
+
+**Decisions.** The maintainer owns every supported game and runs retail
+acceptance; a case that can't be run is recorded as blocked, never as a
+pass. A game's original default keys are its defaults in Reluva, checked
+against the retail files, so an action the player hasn't changed keeps
+the game's key. Every command a game lets the player rebind belongs in the
+binding system, not only movement; only Reluva's own viewer keys and the
+key that opens the game's menu stay out. The Fallen's look speed is its
+aliases' 100.
+
+**Still open.** The Fallen's mouse, joystick and keypad bindings need key
+tokens before they can be launcher actions; NFS II SE needs its
+`config.dat` recorded (one key changed in its Controls menu, the file
+before and after); NFS III's menu hasn't been checked for Ctrl, Alt,
+Enter, Backspace, Period, Minus, Slash and the keys beside the keypad.
 
 ## Stage 4 native controls acceptance record
 

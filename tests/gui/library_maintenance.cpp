@@ -265,8 +265,9 @@ void testMetadata(const fs::path &) {
     CHECK(!metadata::valid(metadata::parse("[game]\ntitle=a\n")));
 }
 
-// The group each title's own key configuration is in, as the desk review of
-// docs/stage4-native-controls-workplan.md (Phase 3) found it.
+// The group each title's own key configuration is in, with the reasons in
+// docs/gameplay-integration.md ("Stage 4 native controls: groups, rules and
+// decisions").
 void testNativeControlsGroups(const fs::path &) {
     using Group = NativeControls;
     const struct {
