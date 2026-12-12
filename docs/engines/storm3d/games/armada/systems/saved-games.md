@@ -405,7 +405,7 @@ fields, and there was no saved game of the program's to check one on.
   started, and without orders the mission doesn't end *(confirmed)*.
 - **Assimilation (`borg3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1104.5 and
-  each 30 in Reluva to 1019.4. The Romulans build up alike. Their first
+  each 30 in Reluva to 1069.7. The Romulans build up alike. Their first
   raid is the script's wave of two cruisers and two destroyers
   (`send_attack_wave_1`), let go at the wormhole and sent with
   `AI_Attack`. Their computer pairs the ships with the goals around
@@ -416,12 +416,16 @@ fields, and there was no saved game of the program's to check one on.
   whose way passes the player's Borg fleet. In the program the wave
   reaches the fleet between 231 and 285 seconds and is gone by 340, at
   the cost of a Borg cruiser. In Reluva it's there by 236 and gone by
-  286, and the cruiser lives. The second raid comes at about 558 in
-  the program and 537 in Reluva. The program loses its other cruiser
-  between 886 and 941 and keeps its construction ship and destroyer to
-  1104.5; Reluva loses the construction ship and destroyer by 617.4,
-  a cruiser by 637.7 and the other by 888.9, leaving Locutus alone.
-  Without orders the mission doesn't end *(confirmed)*.
+  286, and the cruiser lives. The second raid is the script's second
+  wave alone in both, the Romulan ships at home finding no way out of
+  their ring of asteroid fields ([movement](movement.md#the-path-planner)):
+  at the fleet by about 558 in the program, and two cruisers, a
+  destroyer and a special ship at it by 637.7 in Reluva. The program
+  loses its other cruiser between 886 and 941 and keeps its
+  construction ship and destroyer to 1104.5; Reluva loses the destroyer
+  by 667.7, the construction ship by 738.2 and a cruiser by 1019.4,
+  keeping Locutus and a cruiser. Without orders the mission doesn't
+  end *(confirmed)*.
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
