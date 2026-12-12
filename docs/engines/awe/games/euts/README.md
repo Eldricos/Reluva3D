@@ -1,24 +1,29 @@
 # Evil Under the Sun
 
-Game id `euts`, on the [AWE engine](../../README.md); its own code will
-be in a folder of its own under `src/engines/awe/`, as the other two
-games' is.
+Game id `euts`, on the [AWE engine](../../README.md); its own code is in
+`src/engines/awe/euts/`.
 
 ## Releases
 
 | Release | Recognised by | State |
 |---|---|---|
-| English retail, three CDs (`euts.exe`, 27 September 2007) | not yet | surveyed |
+| English retail, three CDs (`euts.exe`, 27 September 2007) | `euts.exe` and `Text/itemlist.txt` | its files read; not playable |
+| Any other | the same files, whatever their contents | as the English, untried |
 
 ## Where it stands
 
-Surveyed, not yet recognised or read: [PLAN.md](PLAN.md) has what the
-survey found and the phases from here. It's Orient Express's code grown
-on, its scenes and saves in `.ac3`.
+Phase 1 of [PLAN.md](PLAN.md) is done: the game is recognised, imported
+from its three CDs, and every file but its scenes is read, as the game's
+own DLLs read them: the Granny 2.7 models and animations
+([../../formats/gr2.md](../../formats/gr2.md#granny-27-evil-under-the-sun)),
+the movies, sounds, pictures and text. Its scenes (`.ac3`) are phase 2.
+It's Orient Express's code grown on.
 
 ## Using it
 
-Not playable yet.
+Not playable yet. Its files can be looked at: add the installed game to
+the launcher, or import it from the CDs (the first, then "Add other
+disc..." for each of the other two), and open it in `reluva-viewer`.
 
 ## This folder
 

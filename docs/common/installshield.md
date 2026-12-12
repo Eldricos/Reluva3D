@@ -16,12 +16,13 @@ For older installers that use `DATA.Z`, see
 
 `common/installshield.cpp` (`readInstallShieldCabinet`,
 `findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
-header, finds the volumes beside it or in another folder (the other CD),
+header, finds the volumes beside it or in other folders (the other CDs),
 and takes a file out, its MD5 checked. Only version 7's header is read
 (InstallShield 7's; the only one seen yet). An engine's import says which
 groups are the game's, and takes them as setup would install them:
-Murder on the Orient Express's and And Then There Were None's (`awe`).
-`reluva-tool import <first CD> <dest> -patch <other CD>` shows and does it.
+Murder on the Orient Express's, And Then There Were None's and Evil Under
+the Sun's (`awe`). `reluva-tool import <first CD> <dest> -patch <other CD>`
+(a `-patch` for each other CD) shows and does it.
 
 ## The format
 
@@ -125,11 +126,19 @@ file sharing the data); flag 2 (never set here).
   `unshield` writes with `_` for the `Ä` (0xc4 in Windows-1252) the
   header has, as the install has it
   (`Text/Dialogue/Events/gen_solutionexit_0_Ä3b.txt`).
+- **Checked on** Evil Under the Sun's three English CDs: `data1.hdr`
+  (1,026,317 bytes, version 7; 9,655 entries, the same 17 groups),
+  `data1.cab` (21,864,997) and `data2.cab` (619,669,504) on the first,
+  `data3.cab` (645,120,000) on the second, `data4.cab` (66,407,646) on the
+  third. Its 9,611 files, imported with the other two CDs added, are byte
+  for byte the installed game's.
 - **Confidence:** confirmed (worked out on these CDs, version 7's
   header) unless marked.
 
 ## Used by
 
-- **`awe`**: Murder on the Orient Express's and And Then There Were
-  None's CDs ([README](../engines/awe/games/motoe/README.md),
-  [README](../engines/awe/games/attwn/README.md)).
+- **`awe`**: Murder on the Orient Express's, And Then There Were None's
+  and Evil Under the Sun's CDs
+  ([README](../engines/awe/games/motoe/README.md),
+  [README](../engines/awe/games/attwn/README.md),
+  [README](../engines/awe/games/euts/README.md)).

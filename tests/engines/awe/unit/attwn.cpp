@@ -770,7 +770,16 @@ void testDetection(const std::filesystem::path &tmp) {
     const std::vector<DetectedGame> other = detectGames(motoe);
     CHECK(other.size() == 1 && other[0].gameId == "motoe");
     CHECK(!openInstall(motoe, files, &game) && game && std::string(game->id) == "motoe" && game->playable);
-    CHECK(findGame("attwn") && findGame("motoe") && !findGame("euts"));
+    // And Evil Under the Sun's are that game's, not played yet.
+    const std::filesystem::path euts = tmp / "euts";
+    putFile(euts / "euts.exe", bytes("MZ"));
+    putFile(euts / "granny2.dll", bytes("MZ"));
+    putFile(euts / "Text" / "itemlist.txt", bytes("Item\n"));
+    const std::vector<DetectedGame> third = detectGames(euts);
+    CHECK(third.size() == 1 && third[0].gameId == "euts");
+    CHECK(!openInstall(euts, files, &game) && game && std::string(game->id) == "euts" && !game->playable);
+    CHECK(game && game->granny == GrannyVersion::k27 && game->width == 1024);
+    CHECK(findGame("attwn") && findGame("motoe") && findGame("euts"));
 }
 
 } // namespace

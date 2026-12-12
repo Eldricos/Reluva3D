@@ -11,7 +11,7 @@ Company on what looks like one engine, grown from game to game:
 |------|------|--------|
 | Murder on the Orient Express (`motoe`) | 2006 | first target: [games/motoe/](games/motoe/README.md) |
 | And Then There Were None (`attwn`) | 2005 | second: [games/attwn/](games/attwn/README.md), playable; the older version (scenes and saves are `.ac1`) |
-| Evil Under the Sun (`euts`) | 2007 | third, being planned: [games/euts/PLAN.md](games/euts/PLAN.md); Orient Express's code grown on (scenes and saves are `.ac3`) |
+| Evil Under the Sun (`euts`) | 2007 | third: [games/euts/](games/euts/README.md), its files read; Orient Express's code grown on (scenes and saves are `.ac3`) |
 
 As with id Tech 3, one Reluva engine (`src/engines/awe/`, `awe` in
 `engines.cfg`) serves the family. What the shared code needs to know of
@@ -26,8 +26,9 @@ the Sun is next.
   [games/motoe/](games/motoe/README.md#where-it-stands).
 - And Then There Were None plays from a new game to the credits:
   [games/attwn/](games/attwn/README.md#where-it-stands).
-- Evil Under the Sun is surveyed, and its work planned:
-  [games/euts/PLAN.md](games/euts/PLAN.md).
+- Evil Under the Sun is recognised and imported from its CDs, and its
+  files but its scenes are read:
+  [games/euts/](games/euts/README.md#where-it-stands).
 
 ## Using it
 
@@ -56,7 +57,7 @@ everything but Granny was read from Murder on the Orient Express.
 | `formats/` | The files every game on it reads: scenes (`.ac2`), Granny models, Bink movies, saves, tables |
 | `game/` | The shared game: scenes, actors, the walk grid, scripts, dialogue, the story, saves |
 | `render/`, `ui/` | Drawing the scenes, and the game's screens |
-| `motoe/`, `attwn/` | Each game's own code: its puzzles, and for And Then There Were None its acts, journal and inventory |
+| `motoe/`, `attwn/`, `euts/` | Each game's own code: its puzzles, and for And Then There Were None its acts, journal and inventory |
 | `pages/` | The data viewer's pages (in `reluva-viewer`) |
 | `tools/` | `reluva-tool awe` commands (`reluva-tool help awe` lists them) |
 

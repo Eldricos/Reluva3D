@@ -175,6 +175,12 @@ block starts on a 32-bit boundary.
   tried is the same as the DLL's, converted as below; pixels over Y 235
   are counted apart (the DLL's path without MMX, which the interpreter
   takes, clamps there and players' machines' MMX path doesn't).
+- **Evil Under the Sun's `binkw32.dll` (1.8s)** decodes its 85 movies to
+  the same planes as Reluva, every frame tried (`-yuv`: three movies, 30
+  frames each), but converts them to RGB otherwise: off by up to 7 in
+  nearly every pixel, and its tables aren't built from the constants
+  above. Not worked out yet
+  ([its plan](../../engines/awe/games/euts/PLAN.md)).
 - **One decoder for both.** Checked against a second decoder written
   apart with FFmpeg's tables: on the 87 files the two give the same
   planes on every frame, and sound within 1 of each other. The AWE

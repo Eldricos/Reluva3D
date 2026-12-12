@@ -4,6 +4,7 @@
 #include "engines/awe/games.h"
 
 #include "engines/awe/attwn/attwn.h"
+#include "engines/awe/euts/euts.h"
 #include "engines/awe/motoe/motoe.h"
 
 #include "common/fs.h"
@@ -13,7 +14,7 @@
 namespace reluva::awe {
 
 const std::vector<const GameInfo *> &games() {
-    static const std::vector<const GameInfo *> kGames = {&motoe::game(), &attwn::game()};
+    static const std::vector<const GameInfo *> kGames = {&motoe::game(), &attwn::game(), &euts::game()};
     return kGames;
 }
 
@@ -65,8 +66,9 @@ bool matches(const GameVariant &variant, const InstallShieldCabinet &cabinet,
 }
 
 // The plan's files: the groups', as setup would install them. Until every
-// volume they're in is found there are none (the game needs its program,
-// on the second CD): the notes say which are still wanted.
+// volume they're in is found there are none (a game needs all of its CDs:
+// two for Orient Express and And Then There Were None, three for Evil
+// Under the Sun): the notes say which are still wanted.
 void planCabinet(ImportPlan &plan, const std::shared_ptr<const InstallShieldCabinet> &cabinet,
                  const std::vector<InstallShieldGroup> &groups) {
     plan.cabinet = cabinet;
@@ -91,8 +93,9 @@ void planCabinet(ImportPlan &plan, const std::shared_ptr<const InstallShieldCabi
     std::string names;
     for (int v : wanted)
         names += (names.empty() ? "" : ", ") + cabinet->volumeName(v);
-    plan.notes.push_back("The game is on two CDs: add the other (with " + names +
-                         ") with \"Add other disc...\" to import it");
+    plan.notes.push_back(std::string(wanted.size() == 1 ? "Another of the game's CDs is needed: add it (with "
+                                                        : "The game's other CDs are needed: add them (with ") +
+                         names + ") with \"Add other disc...\" to import it");
     plan.files.clear();
 }
 
@@ -141,8 +144,8 @@ bool addToImport(ImportPlan &plan, const std::filesystem::path &folder, std::str
         for (size_t v = 1; v < cabinet->volumes.size(); ++v)
             if (cabinet->volumes[v].path.empty())
                 names += (names.empty() ? "" : ", ") + cabinet->volumeName(int(v));
-        message = names.empty() ? "the game's CDs are both added already"
-                                : "not the game's other CD: none of " + names + " is here";
+        message = names.empty() ? "the game's CDs are all added already"
+                                : "not one of the game's other CDs: none of " + names + " is here";
         return false;
     }
     planCabinet(plan, cabinet, setupGroups(*game, *cabinet));

@@ -14,7 +14,11 @@ None yet.
 
 ## Not yet as the original
 
-Everything: the game isn't recognised or played yet ([PLAN.md](PLAN.md)).
+- **It isn't played yet** ([PLAN.md](PLAN.md)): its files are read, its
+  scenes not yet.
+- **The movies' colours** are converted as Orient Express's DLL does it,
+  not as this game's `binkw32.dll` 1.8s does: off by up to 7 in nearly
+  every pixel ([bink.md](../../../../common/video/bink.md)).
 
 ## Additions outside the game
 

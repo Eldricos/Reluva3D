@@ -60,9 +60,8 @@ loose files.
   changed there.
 - **The models** have a Granny header with another 16-byte magic
   (`29 de 6c c0 ...`), the rest of its fields where Orient Express's are
-  (the format version 6 at 0x20, the file's size at 0x24): 644 of the
-  first 658 files read, the other 14 with Orient Express's magic. The
-  reader refuses the new magic, so these fail `files-check -gr2` for now.
+  (the format version 6 at 0x20, the file's size at 0x24). Phase 1 found
+  more of Granny 2.7's changes behind it (below).
 - **Movies and sounds already read:** `files-check -bik` decodes the 31
   movies so far (2,577 frames), `files-check -sound` the 46 sounds so
   far.
@@ -104,7 +103,7 @@ loose files.
 Each phase ends with its tests and its pages, as the other two games'
 did.
 
-1. **Recognised, and its files read** (small; next).
+1. **Recognised, and its files read** (small; done).
    - Detection: `euts.exe` and a table, the first `kDetectionHashBytes`
      of each as `reluva --hash` gives them, and a fallback for other
      releases.
@@ -116,7 +115,33 @@ did.
      Movies, Pictures, Text and Sounds pages on this game.
    - The CD import: the game's groups out of four cabinets on three
      CDs, as setup would install them.
-2. **Scenes** (medium).
+
+   Done (12 December 2026):
+
+   - **Detection:** `euts.exe` and `Text/itemlist.txt`, with a fallback
+     for other releases; the window's size (1024×768) and title
+     (`interface.txt`'s, as Orient Express's: `0x4017c0`, `0x401a13`), in
+     the game's table (`src/engines/awe/euts/`). Not playable yet.
+   - **Granny 2.7:** another magic, three new curve formats, identity
+     curves with no dimension, the quaternions' sum rounded otherwise,
+     curves that end short of their animation, `PixelBytes`
+     ([../../formats/gr2.md](../../formats/gr2.md#granny-27-evil-under-the-sun)).
+     All 1,877 files read; against the game's own DLL every compressed
+     section, curve and texture the same, and every curve's values
+     within 1.5 of a float's epsilon. Which DLL's arithmetic a game
+     follows is in its table (`GrannyVersion`), so Orient Express's and
+     And Then There Were None's are as they were.
+   - **Every kind of file:** all 85 movies (32,384 frames), 4,365 sounds
+     (MP3 music among them), 1,690 text files read; the data viewer's
+     Pictures, Text, Sounds and Movies pages show them.
+   - **The import** from all three CDs (each one after the first added
+     with "Add other disc...", or `-patch` on the command line): 9,611
+     files, byte for byte the installed game's
+     ([installshield.md](../../../../common/installshield.md)).
+   - **Found on the way:** the movies' `binkw32.dll` 1.8s decodes to the
+     same planes as Reluva but converts them to RGB otherwise, off by up
+     to 7. Phase 3 works its conversion out.
+2. **Scenes** (medium; next).
    - The objects' fields as `euts.exe`'s loader reads them, and `LOAD`.
    - Sweep all 355 scenes (`ac2-dump`, `files-check -ac2`): no record
      unread, no field past an end; then `script-check` with the scenes'
@@ -131,8 +156,9 @@ did.
      nothing to do; where not, a field in `games.h`.
    - The event files' face and body commands (`face`, `head`, `eyes`,
      `pose`, `home`) on the characters.
-   - The file names, the fonts, the dialogue tables' columns, the
-     window's title.
+   - The file names, the fonts, the dialogue tables' columns.
+   - The movies' colour conversion, as `binkw32.dll` 1.8s does it
+     ([bink.md](../../../../common/video/bink.md)).
 4. **The game's own systems** (large).
    - Hastings and Poirot, the flat and the frame story.
    - The interface bar, the drop-down menu, the notebook and scrapbook,

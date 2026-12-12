@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Reluva contributors
 
-# The AWE engine: Agatha Christie: Murder on the Orient Express, and And
-# Then There Were None (docs/engines/awe/). See docs/ADDING_AN_ENGINE.md.
-# Each game's own code is in its folder (motoe/, attwn/), the rest shared.
+# The AWE engine: Agatha Christie: Murder on the Orient Express, And Then
+# There Were None and Evil Under the Sun (docs/engines/awe/). See
+# docs/ADDING_AN_ENGINE.md. Each game's own code is in its folder (motoe/,
+# attwn/, euts/), the rest shared.
 reluva_add_engine(awe
     ACCESSOR aweMetaEngine
     SOURCES
@@ -16,6 +17,7 @@ reluva_add_engine(awe
         attwn/acts.cpp
         attwn/script.cpp
         awe.cpp
+        euts/euts.cpp
         formats/ac2.cpp
         formats/bink_dll.cpp
         formats/bink_texture.cpp
