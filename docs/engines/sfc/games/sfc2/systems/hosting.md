@@ -1652,6 +1652,19 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   Station"`), the Mirak shelled it from 60 to 160 out, where the
   orbit didn't answer: "The base has been destroyed", Devastating
   Defeat at 5:39, -75, the fleet untouched. Not won.
+- **What's So Funny, Part II** (`Uni_5BFunny2`), the same way:
+  deliver the ambassador to the conference, who leaves it to the
+  player whom to negotiate with. Four unnamed planets, one for each
+  delegation in the script's team order (Lyran 1026 at (300, 1,200),
+  Klingon 1027, Hydran 1028, Mirak 1029, relation 4), the player's
+  own 1030. The Lyran planet hailed by the pilot from 15 of its
+  middle (`-hail '#1026' -reach 15`, radius 80): "Lyran Delegation:
+  Yes, we would welcome your ambassador". The transporters (N), BEAM
+  OUT (50, 427) and ENERGIZE (62, 380): "The ambassador has been
+  transported", "Mission complete", Astounding Victory at 13:49, 300
+  prestige, "The diplomatic conference seems to be going well". The
+  Mirak's answer, by the script's text, is "for lunch!" *(seen in the
+  script, not played)*.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,
