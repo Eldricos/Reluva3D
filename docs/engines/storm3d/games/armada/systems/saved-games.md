@@ -360,9 +360,11 @@ fields, and there was no saved game of the program's to check one on.
   timer, started as the opening ends, sends five Klingon cruisers and
   two destroyers for Sela's warbird 300 seconds on; in both they are
   on it by about 495 seconds (1218 of 1500 shields left at 492.4 in
-  the program, 802 at 496.0 in Reluva), the warbird is destroyed, the
-  script shows "SELA'S WARBIRD HAS BEEN DESTROYED" and the mission is
-  lost, at about 525 seconds in Reluva *(confirmed)*. Before that the
+  the program, 838 at 496.0 in Reluva, none at 520.4), the warbird is
+  destroyed, the script shows "SELA'S WARBIRD HAS BEEN DESTROYED" and
+  the mission is lost, at about 525 seconds in Reluva, as before the Klingons' and
+  the Borg's walks tested their explore goals on each other's steps
+  ([computer player](computer-player.md)) *(confirmed)*. Before that the
   program's player cruisers and the warbird had moved a little and one
   cruiser had lost half its shields by 454.9, while Reluva's stayed
   where they started, whole; what they answered isn't followed here.
