@@ -1930,6 +1930,21 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     to 2,000 frames *(confirmed)*. It still lost: destroyed near frame
     34,000 at 0.39 health, Red Claw Sword at 0.81 to 0.88, which rose
     between hits.
+  - Held to range 9 as well, at NORMAL, Talon was destroyed by 30,500,
+    Red Claw Sword at 0.95.
+  - Overloaded: the weapons panel's tab at (15, 320) shows the
+    shuttles' panel and, pressed again, a weapons panel, a different
+    group each time (the missiles, then the disruptors); its OVERLOAD
+    (100, 444) changed only the weapons selected, one mount of the three
+    in two tries, and clicks on the ship's diagram selected nothing
+    *(seen, not traced)*. `AllWeaponsOverload=9` in the install's
+    `Assets/specs/bindings.ini` (shipped unbound) and 9 pressed at
+    19,762 overloaded all three: 4 a shot, full by 21,000.
+  - Overloaded and held to range 9 by the pilot, Talon's disruptors
+    fired from range 4 in at about 23,000 and again every 1,000 to 3,000
+    frames until they were shot away one by one from 29,000. Talon was
+    destroyed near 35,700 (the battle ended at 35,970), Red Claw Sword
+    worn to 0.62 *(confirmed)*: the closest yet, not won.
 
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm

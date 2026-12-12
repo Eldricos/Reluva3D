@@ -295,9 +295,27 @@ vtable at 0x72b81c, slot 140: 0x4ccbb2, the 7 edges handed to 0x4c5b65)
 *(from the code)*. Its damage by bracket is slot 110 (0x4ccb47): 20,
 17, 15, 13, 10, 8, 4 and then 0 (0x7c554c) fired normally; 30, 25, 22,
 19 overloaded, within the fourth bracket's edge of 90 (0x7c555c). The
-other weapons' tables (0x7c4e78, 0x7c5460, 0x7c5d4c) are used by code
-of `tDisruptorTube`, `tFusionCannon` and `tPPD` *(seen, not traced)*:
-edges of 410, 250 and 410.
+other weapons' tables (0x7c5460, 0x7c5d4c) are used by code of
+`tFusionCannon` and `tPPD` *(seen, not traced)*: edges of 250 and 410.
+
+The disruptor's table is handed over as the hellbore's is (0x4c84f9: 9
+edges at 0x7c4e78, to 0x4c5b65): 10, 20, 30, 50, 90, 160, 230, 310 and
+410. Its range test (0x4c803f) fires an overloaded disruptor (+0x100
+1) only within 90 (0x7c4e88), the fifth edge, so range 9 *(from the
+code)*. Its other ways compare with a table by the mount's +0xfc
+(0x7c4e44), not read.
+
+### Arming disruptors
+
+A disruptor holds what it has at +0x3c against the 2 its shot takes
+at +0x38, and 4 overloaded *(confirmed)*. A Mirak battleship's filled
+at about 2.1 every 1,000 frames under red alert at its launch speed,
+overloaded at about 3.8, and held full till fired. At full speed they
+drained, about 1 every 1,000 frames, to empty ([hosting.md](hosting.md),
+Desecration as the Mirak) *(confirmed)*. The game's `AllWeaponsOverload`
+key, unbound in `bindings.ini`, overloaded all three at once once it
+was bound; the weapons panel's OVERLOAD changes only the weapons
+selected *(confirmed)*.
 
 ### Arming photons
 

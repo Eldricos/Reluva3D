@@ -253,7 +253,8 @@ void testHellboreArming() {
 }
 
 // Disruptors drain at full speed as hellbores do, so charging they hold
-// the ship to a quarter of its speed; armed, they fire within their reach.
+// the ship to a quarter of its speed; armed, they hold fire until the
+// target is within 9, where an overloaded shot can go.
 void testDisruptors() {
     CHECK(sfc::Battle::weaponRange(5) == 41.0f);
     const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
@@ -270,8 +271,8 @@ void testDisruptors() {
     };
     const auto charging = keys(600.0f, false);
     CHECK(pressed(charging, 'a') && !pressed(charging, 's') && !pressed(charging, 'z'));
-    CHECK(pressed(keys(300.0f, true), 'z'));
-    const auto far = keys(600.0f, true);
+    CHECK(pressed(keys(50.0f, true), 'z'));
+    const auto far = keys(300.0f, true);
     CHECK(!pressed(far, 'z') && pressed(far, 's'));
 }
 

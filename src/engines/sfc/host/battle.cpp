@@ -176,7 +176,7 @@ float Battle::weaponRange(int weapon) {
         return 31.0f;
     case 9: // HB, its brackets 0x7c5564 (set at 0x4ccbb2)
         return 41.0f;
-    case 2: // Dis1 to Dis4 and DisF: tDisruptorTube's table's last edge (0x7c4e78)
+    case 2: // Dis1 to Dis4 and DisF, their brackets 0x7c4e78 (set at 0x4c84f9)
     case 3:
     case 4:
     case 5:

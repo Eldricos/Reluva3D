@@ -143,8 +143,10 @@ constexpr float kEagerVolley = 0.05f;
 // target is within kHellboreClose: a hit does 13 to 20 there, 4 to 10
 // from 9 to 41 (0x7c554c).
 constexpr float kHellboreClose = 9.0f;
-// Any disruptor's number: they share a reach.
-constexpr int kDisruptor = 5;
+// Armed disruptors hold Z, as hellbores do, until the target is within
+// kDisruptorClose: an overloaded shot is fired only within 90, a tenth of
+// it range 9 (0x4c8048).
+constexpr float kDisruptorClose = 9.0f;
 // While a hellbore or a disruptor is short of its charge the ship goes no
 // faster than kArmingSpeed of its most. At full speed a Dragoon's
 // hellbores rose to 2.5 of the 6 a shot takes, then drained, and it lost
@@ -340,8 +342,9 @@ void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Obj
     const bool hellbores = player.hellboresArmed > 0;
     if (hellbores && range > kHellboreClose)
         return;
-    const bool disruptors =
-        std::fabs(bearing) <= kFireArc && range <= Battle::weaponRange(kDisruptor) && player.disruptorsArmed > 0;
+    const bool disruptors = player.disruptorsArmed > 0;
+    if (disruptors && range > kDisruptorClose)
+        return;
     if (frame >= _nextFire && (photons || phasers || hellbores || disruptors)) {
         _nextFire = frame + kFireSettle;
         out.push_back(press(kFire));
