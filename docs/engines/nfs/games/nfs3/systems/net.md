@@ -585,7 +585,7 @@ byte 2 is 0; byte 3 the character the key types, in upper case, or 0
 
 | Record | Bytes | Key |
 |---|---|---|
-| 0-3 | `04 4d 00 00`, `04 4b 00 00`, `04 48 00 00`, `04 50 00 00` | keypad 6, 4, 8, 2 |
+| 0-3 | `04 4d 00 00`, `04 4b 00 00`, `04 48 00 00`, `04 50 00 00` | Right, Left, Up, Down, which are also keypad 6, 4, 8, 2 (below) |
 | 4 | `04 39 00 20` | Space |
 | 5-12 | `04 1e 00 41`, `04 2c 00 5a`, `04 2e 00 43`, `04 23 00 48`, `04 30 00 42`, `04 13 00 52`, `04 1f 00 53`, `04 26 00 4c` | A, Z, C, H, B, R, S, L |
 
@@ -603,6 +603,15 @@ key; Tab, whose character isn't certain, is left out), what byte 0 holds
 for a controller's binding (kept as the game has it), and which keys the
 Controls menu refuses (Esc is never written). Reluva keeps the 13 in step
 with the launcher (`src/engines/nfs/nfs3/controls.cpp`).
+
+The arrows and the keypad's digits are one key each to the game: with
+gas set to Up, to keypad 8 with Num Lock off and to keypad 8 with it on,
+the maintainer's `config.dat` held `04 48 00 00` each time; the Controls
+menu named it Up, and both keys drove *(confirmed)* (December 2026). The
+game drops DirectInput's 0x80, which tells the arrows from the keypad, so
+Home, End, Page Up, Page Down and Insert are taken to share keypad 7, 1,
+9, 3 and 0 the same way, and Delete the keypad's point *(inferred)*. The
+launcher names such a key as both, as it names the game's one Shift.
 
 **Checked by capture.** Copy B held keypad 8, keypad 2, keypad 4,
 keypad 6 and Space for a second each, and pressed A, Z, H (held a

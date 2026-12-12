@@ -58,7 +58,10 @@ void testRecords(const std::filesystem::path &tmp) {
 
     const auto actions = keyboardActions();
     CHECK(actions.size() == 13);
-    CHECK((actions[0].defaultBindings == std::vector<std::string>{"key:Keypad6"}));
+    // The arrows and the keypad's digits are one key to the game.
+    CHECK((actions[0].defaultBindings == std::vector<std::string>{"key:RightArrow", "key:Keypad6"}));
+    CHECK(tokensScan({"key:Keypad8", "key:UpArrow"}) == 0x48 && tokensScan({"key:UpArrow"}) == -1);
+    CHECK(tokensScan({"key:Keypad5"}) == 0x4c && tokensScan({"key:Delete"}) == 0x53);
     CHECK((actions[4].defaultBindings == std::vector<std::string>{"key:Space"}));
     CHECK(tokensScan({"key:LeftCtrl", "key:RightCtrl"}) == 0x1d);
     CHECK(tokensScan({"key:LeftCtrl"}) == -1);
@@ -88,8 +91,8 @@ void testRecords(const std::filesystem::path &tmp) {
     CHECK(readAll(written) == expected);
     // Two actions swap keys.
     const auto moved = adapter.readBindings();
-    CHECK(adapter.applyBindings(
-        moved, {{"binding.keyboard.gas", {"key:Keypad2"}}, {"binding.keyboard.brake", {"key:Keypad8"}}}));
+    CHECK(adapter.applyBindings(moved, {{"binding.keyboard.gas", {"key:DownArrow", "key:Keypad2"}},
+                                        {"binding.keyboard.brake", {"key:UpArrow", "key:Keypad8"}}}));
     CHECK(!adapter.applyBindings(adapter.readBindings(), {{"binding.keyboard.gas", {"key:Q"}}}));
 }
 
@@ -103,18 +106,19 @@ void testTranslation() {
     keys.setNative(native);
     auto press = [&](uint32_t key) { return keys.press(key, keyScan(key)); };
     CHECK(!press(key::kUp));
-    keys.configure({{"gas", {"key:UpArrow"}}, {"handbrake", {"key:Keypad8"}}});
-    // Up sends the game's gas (keypad 8) and itself; keypad 8, the game's
+    keys.configure({{"gas", {"key:W"}}, {"handbrake", {"key:UpArrow", "key:Keypad8"}}});
+    // W sends the game's gas and itself; Up and keypad 8, both the game's
     // gas key, now its handbrake (Space).
-    CHECK((press(key::kUp) == std::vector<int>{0x48, 0xc8}));
+    CHECK((press('w') == std::vector<int>{0x48, 0x11}));
+    CHECK((press(key::kUp) == std::vector<int>{0x39}));
     CHECK((press(key::kKp0 + 8) == std::vector<int>{0x39}));
     // Space, the handbrake's own, does nothing; R is as it was.
     CHECK((press(key::kSpace) == std::vector<int>{}));
     CHECK(!press('r'));
-    CHECK((keys.release(key::kUp) == std::vector<int>{0x48, 0xc8}));
-    CHECK(!keys.release(key::kUp));
+    CHECK((keys.release('w') == std::vector<int>{0x48, 0x11}));
+    CHECK(!keys.release('w'));
     CHECK(!keys.release('r'));
-    CHECK(keyScan('q') == 0x10 && keyScan(key::kEscape) == -1);
+    CHECK(keyScan('q') == 0x10 && keyScan(key::kEscape) == -1 && keyScan(key::kUp) == 0x48);
 }
 
 void testContract(const std::filesystem::path &tmp) {

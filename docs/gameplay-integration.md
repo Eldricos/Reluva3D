@@ -1316,6 +1316,7 @@ Windows version and the input devices weren't recorded.
 | Midtown Madness 2 (AGE) | Synced | `79a962235` (2026-12-11) | The checklist in [options.md](engines/age/games/mm2/systems/options.md): cancellation, defaults, duplicate keys, failed writes, external edits, two-slot order, Keyboard Only and controller modes | PASS |
 | Star Trek Generations | Synced | `e1d3c35af` (2026-12-11) | Controls screen against the launcher, import, two-way sync, launcher keys in play on foot and in starship combat | PASS |
 | Jedi Knight (Sith, hosted) | Synced | `d1cfc9d93` (2026-12-12) | Launcher keys in play with sync off; sync with the player's file | PASS on the rerun; the first run failed (see below) |
+| Mysteries of the Sith (Sith, hosted) | Synced | `d1cfc9d93` (2026-12-12) | Sync with the player's file | PASS |
 
 Elite Force's first run, at `f290ef843`, failed: import and sync changed
 nothing, and a launcher key tapped once stayed held until the game menu
@@ -1335,8 +1336,10 @@ Not covered by these runs: Elite Force's Holomatch; controller bindings,
 which the sync leaves to each game; and the Launcher only titles (Clue and
 Cluedo, Murder on the Orient Express, And Then There Were None, LEGO Alpha
 Team, Harbinger, Birth of the Federation), which have no key settings of
-their own to sync. Of package D, NFS III's and Mysteries of the Sith's keys
-sync too, not yet run on retail; NFS II SE is Limited.
+their own to sync. Of package D, NFS III's keys sync too, not yet passed on
+retail: its first run found the game's arrows and keypad digits to be
+one key each, which the launcher named as the keypad's alone; NFS II SE
+is Limited.
 
 The automated side is the shared contract in
 `tests/support/native_binding_contract.h`, run by `idtech3.unit.input`,

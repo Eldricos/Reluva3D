@@ -37,10 +37,21 @@ const std::vector<KeyInfo> &keyTable() {
                             std::to_string(digit),
                             uint8_t('0' + digit),
                             {"key:" + std::to_string(digit)}});
-        // The keypad's digits as the game reads them, Num Lock off.
+        // The keypad's digits, whatever Num Lock says. The game drops
+        // DirectInput's 0x80 for the keys beside them, so each is one key
+        // with its twin there: Up and keypad 8 both write 0x48, and the
+        // Controls menu calls it Up (the maintainer's config.dat with each,
+        // December 2026; the arrows seen, the others by the same rule).
         const uint8_t keypad[10] = {0x52, 0x4f, 0x50, 0x51, 0x4b, 0x4c, 0x4d, 0x47, 0x48, 0x49};
-        for (int digit = 0; digit < 10; ++digit)
-            keys.push_back({keypad[digit], "kp" + std::to_string(digit), 0, {"key:Keypad" + std::to_string(digit)}});
+        const char *twins[10] = {"Insert", "End",        "DownArrow", "PageDown", "LeftArrow",
+                                 nullptr,  "RightArrow", "Home",      "UpArrow",  "PageUp"};
+        for (int digit = 0; digit < 10; ++digit) {
+            std::vector<std::string> tokens;
+            if (twins[digit])
+                tokens.push_back(std::string("key:") + twins[digit]);
+            tokens.push_back("key:Keypad" + std::to_string(digit));
+            keys.push_back({keypad[digit], "kp" + std::to_string(digit), 0, tokens});
+        }
         const uint8_t function[10] = {0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44};
         for (int n = 0; n < 10; ++n)
             keys.push_back({function[n], "f" + std::to_string(n + 1), 0, {"key:F" + std::to_string(n + 1)}});
@@ -49,16 +60,8 @@ const std::vector<KeyInfo> &keyTable() {
             {0x39, "space", ' ', {"key:Space"}},
             {0x1c, "enter", '\r', {"key:Enter"}},
             {0x0e, "backspace", '\b', {"key:Backspace"}},
-            {0xc8, "up", 0, {"key:UpArrow"}},
-            {0xd0, "down", 0, {"key:DownArrow"}},
-            {0xcb, "left", 0, {"key:LeftArrow"}},
-            {0xcd, "right", 0, {"key:RightArrow"}},
-            {0xc7, "home", 0, {"key:Home"}},
-            {0xcf, "end", 0, {"key:End"}},
-            {0xc9, "pageup", 0, {"key:PageUp"}},
-            {0xd1, "pagedown", 0, {"key:PageDown"}},
-            {0xd2, "insert", 0, {"key:Insert"}},
-            {0xd3, "delete", 0, {"key:Delete"}},
+            // The keypad's point, which the launcher doesn't name.
+            {0x53, "delete", 0, {"key:Delete"}},
             // The game's one Shift, Ctrl and Alt: either side.
             {0x2a, "shift", 0, {"key:LeftShift", "key:RightShift"}},
             {0x1d, "ctrl", 0, {"key:LeftCtrl", "key:RightCtrl"}},
