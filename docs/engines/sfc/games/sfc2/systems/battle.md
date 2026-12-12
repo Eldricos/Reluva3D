@@ -182,6 +182,12 @@ frame left the speed at 1):
   orbit Asteroid A from its comms menu, takes the second base's order
   (ORBIT ASTEROID B in the same place) only once its bomb is off
   *(confirmed)*.
+  A hail given its own range (`-hail-within <range> <name>`) closes to
+  that one, the others to `-reach`'s or 50: The Wheel of Pain's planet,
+  radius 150, has to be hailed from beyond 15, and with `-reach 17`
+  for all three the freighter's hail waited till 17 too, which moved
+  the Mirak's comms menu, and the answer timed for it, off by a
+  thousand frames *(confirmed)*.
 - Told to attack ships (`-attack`, each name in turn), it fights those
   first, whichever side the game counts them on, picking each with T
   until it's the target: J'Accuse's jamming platforms are neutral

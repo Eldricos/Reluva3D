@@ -526,23 +526,25 @@ void testHail() {
     const auto following = fly(chasing, 100);
     CHECK(pressed(following, key::kKpMultiply) && !pressed(following, '`'));
 
-    // Told to hail from nearer, it doesn't hail from range 30, within kHailReach.
-    for (const float from : {0.0f, 10.0f}) {
-        Fixture k;
-        const uint32_t body = k.cpu.read32(kWorld + 0x30 + 4 * 1025);
-        writeFloat(k.cpu, body + 0x34, 300.0f);
-        writeFloat(k.cpu, body + 0x38, 0.0f);
-        writeFloat(k.cpu, k.cpu.read32(body + 0xac8) + 0x754 + 0x18, 0.0f);
-        k.cpu.write32(k.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 1025);
-        sfc::Pilot near(k.cpu);
-        near.hail("#1025");
-        if (from > 0)
-            near.hailFrom(from);
-        const auto given = fly(near, 400);
-        const bool clicked = std::any_of(given.begin(), given.end(),
-                                         [](const auto &a) { return a.key == 0 && a.x == 183 && a.y == 114; });
-        CHECK(clicked == (from == 0));
-    }
+    // Told to hail from nearer, for all hails or this one, it doesn't hail
+    // from range 30, within kHailReach.
+    for (const bool own : {false, true})
+        for (const float from : {0.0f, 10.0f}) {
+            Fixture k;
+            const uint32_t body = k.cpu.read32(kWorld + 0x30 + 4 * 1025);
+            writeFloat(k.cpu, body + 0x34, 300.0f);
+            writeFloat(k.cpu, body + 0x38, 0.0f);
+            writeFloat(k.cpu, k.cpu.read32(body + 0xac8) + 0x754 + 0x18, 0.0f);
+            k.cpu.write32(k.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 1025);
+            sfc::Pilot near(k.cpu);
+            near.hail("#1025", 0, own ? from : 0.0f);
+            if (from > 0 && !own)
+                near.hailFrom(from);
+            const auto given = fly(near, 400);
+            const bool clicked = std::any_of(given.begin(), given.end(),
+                                             [](const auto &a) { return a.key == 0 && a.x == 183 && a.y == 114; });
+            CHECK(clicked == (from == 0));
+        }
 
     // Given two, it hails the second once done with the first: the target
     // let go to fly by clicks, or, while the helm follows the first, the

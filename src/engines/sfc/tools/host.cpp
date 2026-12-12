@@ -129,7 +129,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-            "[-approach name] [-hail name]... [-hail-at frame name]... [-reach range] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -156,9 +156,14 @@ int cmdHost(int argc, char **argv) {
     std::string escort;   // -escort: the ship the pilot keeps by instead of fighting
     std::string deliver;  // -deliver: what the pilot beams cargo to while escorting
     std::string approach; // -approach: the ship the pilot flies to first, round the asteroids
-    // -hail and -hail-at: the objects the pilot flies to and hails, in
-    // turn, before all else, each from its frame.
-    std::vector<std::pair<std::string, uint64_t>> hails;
+    // -hail, -hail-at and -hail-within: the objects the pilot flies to and
+    // hails, in turn, before all else, each from its frame and range.
+    struct Hail {
+        std::string name;
+        uint64_t from = 0;
+        float reach = 0;
+    };
+    std::vector<Hail> hails;
     float hailFrom = 0;                         // -reach: the range it hails from; 0 for the pilot's own
     std::string orbit;                          // -orbit: the body the pilot circles, firing from there
     std::vector<std::string> boards;            // -board: the ships the pilot boards, in turn
@@ -240,9 +245,12 @@ int cmdHost(int argc, char **argv) {
             else if (arg == "-approach" && a + 1 < n)
                 approach = args[++a].c_str();
             else if (arg == "-hail" && a + 1 < n)
-                hails.emplace_back(args[++a].c_str(), 0);
+                hails.push_back({args[++a], 0, 0});
             else if (arg == "-hail-at" && a + 2 < n) {
-                hails.emplace_back(args[a + 2].c_str(), std::strtoull(args[a + 1].c_str(), nullptr, 0));
+                hails.push_back({args[a + 2], std::strtoull(args[a + 1].c_str(), nullptr, 0), 0});
+                a += 2;
+            } else if (arg == "-hail-within" && a + 2 < n) {
+                hails.push_back({args[a + 2], 0, std::strtof(args[a + 1].c_str(), nullptr)});
                 a += 2;
             } else if (arg == "-reach" && a + 1 < n)
                 hailFrom = std::strtof(args[++a].c_str(), nullptr);
@@ -475,8 +483,8 @@ int cmdHost(int argc, char **argv) {
         pilot->escort(escort);
         pilot->deliver(deliver);
         pilot->approach(approach);
-        for (const auto &[name, from] : hails)
-            pilot->hail(name, from);
+        for (const Hail &h : hails)
+            pilot->hail(h.name, h.from, h.reach);
         if (hailFrom > 0)
             pilot->hailFrom(hailFrom);
         pilot->orbit(orbit);
@@ -1063,7 +1071,7 @@ const Commands kCommands(
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
          "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-         "[-approach name] [-hail name]... [-hail-at frame name]... [-reach range] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...",
+         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...",
          "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
          "given at frames it shows",
          cmdHost},

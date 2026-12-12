@@ -627,7 +627,7 @@ std::vector<Pilot::Action> Pilot::hailing(uint64_t frame, const Battle::Object &
                                           const std::vector<Battle::Object> &ships,
                                           const std::vector<Battle::Object> &asteroids) {
     std::vector<Action> out;
-    const Battle::Object *to = named(ships, _hail.front().first);
+    const Battle::Object *to = named(ships, _hail.front().object);
     if (!to) {
         _hailed = kHailClicks;
         return out;
@@ -635,7 +635,7 @@ std::vector<Pilot::Action> Pilot::hailing(uint64_t frame, const Battle::Object &
     if (passing(frame, player, asteroids, out))
         return out;
     const float range = Battle::range(player, *to);
-    const float reach = _hailReach > 0 ? _hailReach : kHailReach;
+    const float reach = _hail.front().reach > 0 ? _hail.front().reach : _hailReach > 0 ? _hailReach : kHailReach;
     // Slowed as far out from a nearer reach as from kHailReach: the braking seen to keep off the moon.
     const float slow = reach + (kHailSlow - kHailReach);
     if (range > reach && _hailed == 0) {
@@ -941,7 +941,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _hail.pop_front();
         _hailed = 0;
     }
-    if (!_hail.empty() && _hailed < kHailClicks && frame >= _hail.front().second)
+    if (!_hail.empty() && _hailed < kHailClicks && frame >= _hail.front().from)
         return hailing(frame, *player, ships, asteroids);
     if (!_approach.empty() && !_arrived && !attacking)
         return approaching(frame, *player, ships, asteroids);
