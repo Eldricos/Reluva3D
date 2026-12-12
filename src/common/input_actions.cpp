@@ -677,9 +677,18 @@ BindingSyncResult BindingSyncCoordinator::synchronize(const std::vector<Action> 
         result.status = BindingSyncStatus::kConflict;
         return result;
     }
-    if ((!plan.toLauncher.empty() && !launcher.canApplyBindings(oldLauncher, plan.toLauncher)) ||
-        (!plan.toNative.empty() && !native.canApplyBindings(oldNative, plan.toNative)))
+    const bool launcherTakes = plan.toLauncher.empty() || launcher.canApplyBindings(oldLauncher, plan.toLauncher);
+    const bool nativeTakes = plan.toNative.empty() || native.canApplyBindings(oldNative, plan.toNative);
+    if (!launcherTakes || !nativeTakes) {
+        // Which changes, alone, each side won't take, for the message.
+        for (const auto &[key, tokens] : launcherTakes ? BindingSnapshot{} : plan.toLauncher)
+            if (!launcher.canApplyBindings(oldLauncher, {{key, tokens}}))
+                result.plan.refused.insert(key);
+        for (const auto &[key, tokens] : nativeTakes ? BindingSnapshot{} : plan.toNative)
+            if (!native.canApplyBindings(oldNative, {{key, tokens}}))
+                result.plan.refused.insert(key);
         return result;
+    }
 
     bool nativeWritten = false;
     bool launcherWritten = false;

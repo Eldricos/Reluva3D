@@ -136,6 +136,14 @@ void testExport(const std::filesystem::path &tmp) {
     CHECK(session(false) && !blocked);
     CHECK(readAll(configFile(install, overlay, false)) == written);
     CHECK(config.get("nfs3", "binding.keyboard.brake") == "key:UpArrow");
+
+    // Two keys for one action, as adding a binding to the default gave:
+    // refused, and the outcome names the action.
+    config.set("nfs3", "binding.keyboard.horn", "key:Comma;key:M");
+    CHECK(!session(true));
+    CHECK(config.bindingSyncOutcome("nfs3").find("Horn") != std::string::npos);
+    CHECK(readAll(configFile(install, overlay, false)) == written);
+    CHECK(keyboardActions()[12].oneBinding);
 }
 
 void testTranslation() {

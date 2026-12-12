@@ -3096,9 +3096,11 @@ void Launcher::drawInputBindings() {
             }
         }
         auto tokens = input::bindings(binding(*selected));
-        if (std::none_of(tokens.begin(), tokens.end(),
-                         [&](const auto &token) { return input::bindingsConflict(token, value, aliases); }) &&
-            tokens.size() < 32)
+        if (selected->oneBinding)
+            tokens = {value};
+        else if (std::none_of(tokens.begin(), tokens.end(),
+                              [&](const auto &token) { return input::bindingsConflict(token, value, aliases); }) &&
+                 tokens.size() < 32)
             tokens.push_back(value);
         _pendingBindings[_bindingCapture] = input::encodeBindings(tokens);
         cancelCapture();
@@ -3381,7 +3383,10 @@ void Launcher::drawInputBindings() {
                 ImGui::TextWrapped("%s", _bindingError.c_str());
                 ImGui::PopStyleColor();
             }
-            if (ImGui::Button(_bindingCapture == key ? "Press input..." : "Add binding", ImVec2(160, 0))) {
+            if (ImGui::Button(_bindingCapture == key ? "Press input..."
+                              : action.oneBinding    ? "Replace binding"
+                                                     : "Add binding",
+                              ImVec2(160, 0))) {
                 disarm();
                 _bindingCapture = key;
                 _bindingPhysicalCapture = false;

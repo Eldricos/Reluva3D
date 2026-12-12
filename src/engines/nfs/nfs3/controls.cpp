@@ -181,6 +181,7 @@ std::vector<input::Action> keyboardActions() {
         input::Action action{control.id, control.label, "keyboard", scanTokens(control.scan), false};
         // A key here and on the virtual controller would do both.
         action.conflictContext = "controller";
+        action.oneBinding = true;
         actions.push_back(std::move(action));
     }
     return actions;

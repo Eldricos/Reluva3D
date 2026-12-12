@@ -25,6 +25,7 @@ struct Action {
     bool exclusive = false;           ///< Opt in to deterministic cross-action conflict protection.
     std::string conflictContext = {}; ///< Optional shared runtime conflict scope; does not change the saved key.
     std::string conflictGroup = {};   ///< Nonempty matching groups intentionally share controls.
+    bool oneBinding = false;          ///< The game takes one input for it: a new binding replaces the old.
 };
 
 /** Whether actions share a conflict scope and are not intentional partners. */
@@ -74,6 +75,8 @@ struct BindingSyncPlan {
     BindingSnapshot toLauncher;
     std::set<std::string> conflicts;
     std::set<std::string> unavailable;
+    /** Changes a side refused on its own, as far as each can be told apart: why a sync was rejected. */
+    std::set<std::string> refused;
 };
 
 /** Stable setting key shared by the resolver, launcher and native adapters. */

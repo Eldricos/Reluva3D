@@ -10,6 +10,12 @@ namespace reluva::input {
 bool synchronizeNativeBindings(Config &config, const std::string &target, const std::vector<Action> &actions,
                                NativeBindingAdapter &native, bool entering, bool &blocked) {
     auto report = [&](const std::string &message) { config.setBindingSyncOutcome(target, message); };
+    auto label = [&](const std::string &key) {
+        for (const auto &action : actions)
+            if (input::bindingKey(action) == key)
+                return action.label;
+        return key;
+    };
     // Consume explicit authority before validation, including malformed baselines.
     const auto request = entering ? config.takeBindingAuthority(target) : std::string();
     input::BindingConflictResolution resolution;
@@ -113,8 +119,12 @@ bool synchronizeNativeBindings(Config &config, const std::string &target, const 
             log::warning("Native binding conflict: %s", key.c_str());
         for (const auto &key : result.plan.unavailable)
             log::warning("Native binding unavailable: %s", key.c_str());
+        for (const auto &key : result.plan.refused)
+            log::warning("Native binding refused: %s", key.c_str());
         for (const auto &key : result.plan.conflicts)
             message += "\nConflict: " + key;
+        for (const auto &key : result.plan.refused)
+            message += "\nThe game can't take this: " + label(key);
         for (const auto &key : result.plan.unavailable)
             message += "\nUnavailable: " + key;
         report(message);
