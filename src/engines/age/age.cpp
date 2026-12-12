@@ -111,6 +111,13 @@ public:
     // Mods are folders read as the game reads its own; it has no mods of its own to switch between.
     ContentSupport contentSupport() const override { return {true, false}; }
 
+    std::vector<ContentAddOn> addOnsIn(const GameTarget &target) const override {
+        std::vector<ContentAddOn> out;
+        for (const auto &archive : addOnArchivesIn(target.path))
+            out.push_back({archive.filename().string(), {archive}});
+        return out;
+    }
+
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         const GameInfo *game = findGame(target.gameId);
         if (!game)

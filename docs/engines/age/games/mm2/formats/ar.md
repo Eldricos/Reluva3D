@@ -62,7 +62,11 @@ files and logs.
 
 `ArArchive` (`src/engines/age/formats/ar_archive.cpp`) reads an archive,
 and `src/engines/age/filesystem.cpp` mounts every `.ar` in the game
-folder, loose files over them. The data viewer's Files page lists every
+folder, loose files over them. Under a mod profile it mounts the four
+retail archives only; any other is an add-on, played as a mod
+([content system](../../../../../common/content-system.md), P5.2). Other
+releases (other languages, the demo) are taken to have the same four
+names; none has been seen. The data viewer's Files page lists every
 file with its size and archive. `reluva-tool age ar-list` lists an
 archive's files, `age ar-extract` unpacks them, and `age check` reads
 the game's textures, models and cities through them.
@@ -104,6 +108,10 @@ with `reluva-tool age ar-extract`, which gave the same bytes.
   in full from here (they refuse automated reading); someone reading them
   in a browser might find it. Otherwise it needs the game itself: two
   archives holding the same texture, and which one shows.
+- **Other releases' archives.** Only the English release has been
+  seen. If another ships an archive with another name, a mod profile
+  would take it for an add-on and leave it out until it's taken as a
+  mod.
 - **Later games.** The Midnight Club II notes at knowledge.stien.org
   describe a lowercase `Dave` header with names scrambled in a 6-bit
   code in Angel Studios' later games; Reluva doesn't read it.

@@ -8,6 +8,7 @@
 #include "engines/age/formats/ar_archive.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 
 namespace reluva::age {
@@ -26,22 +27,31 @@ std::vector<std::filesystem::path> archivesIn(const std::filesystem::path &dir) 
     return archives;
 }
 
-Error mountInstall(SearchSet &set, const std::filesystem::path &install, std::vector<std::string> &warnings) {
-    if (archivesIn(install).empty())
+Error openFolder(const std::filesystem::path &dir, const std::vector<std::filesystem::path> &archives, bool modFolder,
+                 std::vector<std::string> &warnings, std::vector<ContentLayerArchive> &out);
+
+Error mountInstall(SearchSet &set, const std::filesystem::path &install, bool addOns,
+                   std::vector<std::string> &warnings) {
+    auto archives = archivesIn(install);
+    if (!addOns)
+        std::erase_if(archives, [](const auto &path) { return !ownArchive(path.filename().string()); });
+    if (archives.empty())
         return Error::fail("No .ar archives in " + install.string());
     std::vector<ContentLayerArchive> opened;
-    if (Error err = openGameFolder(install, false, warnings, opened))
+    if (Error err = openFolder(install, archives, false, warnings, opened))
         return err;
+    // Nor are the add-ons' bytes read as loose files.
+    if (!addOns)
+        opened.back().archive = hideContentNames(std::move(opened.back().archive), [](std::string_view name) {
+            return name.find('/') == std::string_view::npos && name.ends_with(".ar") && !ownArchive(name);
+        });
     for (auto &entry : opened)
         set.add(std::move(entry.archive), entry.rank);
     return Error::success();
 }
 
-} // namespace
-
-Error openGameFolder(const std::filesystem::path &dir, bool modFolder, std::vector<std::string> &warnings,
-                     std::vector<ContentLayerArchive> &out) {
-    const auto archives = archivesIn(dir);
+Error openFolder(const std::filesystem::path &dir, const std::vector<std::filesystem::path> &archives, bool modFolder,
+                 std::vector<std::string> &warnings, std::vector<ContentLayerArchive> &out) {
     if (archives.size() >= kPrioritiesPerFolder - 1)
         return Error::fail("Too many .ar files in " + dir.string());
     std::vector<ContentLayerArchive> opened;
@@ -75,9 +85,30 @@ Error openGameFolder(const std::filesystem::path &dir, bool modFolder, std::vect
     return Error::success();
 }
 
+} // namespace
+
+bool ownArchive(std::string_view name) {
+    // The retail archives (formats/ar.md); the game reads any other .ar
+    // in its folder too.
+    constexpr std::array<std::string_view, 4> kOwn = {"mm2core.ar", "mm2tex.ar", "mm2aud.ar", "mm2audex.ar"};
+    const std::string lower = fs::toLower(name);
+    return std::find(kOwn.begin(), kOwn.end(), lower) != kOwn.end();
+}
+
+std::vector<std::filesystem::path> addOnArchivesIn(const std::filesystem::path &install) {
+    auto archives = archivesIn(install);
+    std::erase_if(archives, [](const auto &path) { return ownArchive(path.filename().string()); });
+    return archives;
+}
+
+Error openGameFolder(const std::filesystem::path &dir, bool modFolder, std::vector<std::string> &warnings,
+                     std::vector<ContentLayerArchive> &out) {
+    return openFolder(dir, archivesIn(dir), modFolder, warnings, out);
+}
+
 Error mountGame(SearchSet &set, const std::filesystem::path &install, std::vector<std::string> &warnings) {
     SearchSet next;
-    if (Error err = mountInstall(next, install, warnings))
+    if (Error err = mountInstall(next, install, true, warnings))
         return err;
     set = std::move(next);
     return Error::success();
@@ -86,7 +117,7 @@ Error mountGame(SearchSet &set, const std::filesystem::path &install, std::vecto
 Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
                        std::vector<std::string> &warnings) {
     SearchSet next;
-    if (Error err = mountInstall(next, install, warnings))
+    if (Error err = mountInstall(next, install, false, warnings))
         return err;
     // The game has no mod mechanism of its own: every layer, a mod's or an
     // official one, is a folder the game reads as it reads its own.

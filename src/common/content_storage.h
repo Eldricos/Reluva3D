@@ -50,6 +50,8 @@ struct ContentManagementPaths {
     std::filesystem::path logs;
     /** Each target's official layers, in target-<target ID>. */
     std::filesystem::path official;
+    /** Copies of the add-ons each target's folder holds, as mods, in target-<target ID>. */
+    std::filesystem::path addOns;
 };
 
 /** Writable paths for one target/profile/engine-defined compatibility namespace. */
@@ -98,6 +100,7 @@ inline Error contentManagementPaths(const ContentStorageRoots &roots, ContentMan
     next.recovery = roots.state / "rms" / "recovery";
     next.logs = roots.state / "rms" / "logs";
     next.official = roots.data / "rms" / "official";
+    next.addOns = roots.data / "rms" / "addons";
     out = std::move(next);
     return Error::success();
 }

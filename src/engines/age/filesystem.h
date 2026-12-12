@@ -10,6 +10,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::age {
@@ -34,15 +35,29 @@ Error openGameFolder(const std::filesystem::path &dir, bool modFolder, std::vect
                      std::vector<ContentLayerArchive> &out);
 
 /**
+ * Whether `name`, a file's name in any case, is one of the archives the
+ * game shipped with: mm2core.ar, mm2tex.ar, mm2aud.ar and mm2audex.ar.
+ */
+bool ownArchive(std::string_view name);
+
+/**
+ * The .ar files in `install` the game didn't ship with (ownArchive): the
+ * add-ons a player dropped there, in the order openGameFolder ranks them,
+ * lowest first.
+ */
+std::vector<std::filesystem::path> addOnArchivesIn(const std::filesystem::path &install);
+
+/**
  * Replaces what `set` holds with an install's files (openGameFolder). A
  * folder without any archive is an error, and leaves `set` as it was.
  */
 Error mountGame(SearchSet &set, const std::filesystem::path &install, std::vector<std::string> &warnings);
 
 /**
- * The same under a mod profile's launch session: the install, then each
- * of the session's layers in its order, each opened as a game folder,
- * later ones searched first. On failure `set` is left as it was.
+ * The same under a mod profile's launch session: the install without its
+ * add-ons (addOnArchivesIn), which the profile plays only as mods, then
+ * each of the session's layers in its order, each opened as a game
+ * folder, later ones searched first. On failure `set` is left as it was.
  */
 Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
                        std::vector<std::string> &warnings);

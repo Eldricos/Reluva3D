@@ -14,7 +14,8 @@ class ContentManager; // common/content_manager.h, which brings in the platform'
 
 /**
  * Starting a game with its selected mod profile, the questions it asks
- * the player in order: the profile's warnings, then its mods' game code.
+ * the player in order: the profile's warnings (with the add-ons it leaves
+ * out), then its mods' game code.
  * The frontend shows what step() asks and answers it; this holds what
  * the answers need in between, so every frontend asks the same way.
  */
@@ -22,7 +23,7 @@ class ContentStart {
 public:
     enum class Step {
         kIdle,     ///< nothing started, or it was taken or cancelled
-        kWarnings, ///< ask about review()'s warnings: acceptWarnings() or cancel()
+        kWarnings, ///< ask about review()'s warnings and addOns(): acceptWarnings() or cancel()
         kCode,     ///< ask about code(): runCode(true or false) or cancel()
         kLaunch,   ///< take() the target, its session (or, with no profile, official layers) set
         kFailed,   ///< error() says why; nothing to launch
@@ -47,6 +48,12 @@ public:
     Step step() const { return _step; }
     /** The profile's review while step() is kWarnings. */
     const ContentSessionReview *review() const { return _review ? &*_review : nullptr; }
+    /**
+     * While step() is kWarnings, the add-ons in the game's folder that the
+     * profile leaves out because no mod is a copy of them yet
+     * (ContentManager::takeAddOns).
+     */
+    const std::vector<std::string> &addOns() const { return _addOns; }
     /** The code to ask about while step() is kCode. */
     const ContentCodeReview *code() const { return _code ? &*_code : nullptr; }
     const std::string &error() const { return _error; }
@@ -64,6 +71,7 @@ private:
     std::optional<GameTarget> _target;
     std::optional<ContentSessionReview> _review;
     std::optional<ContentCodeReview> _code;
+    std::vector<std::string> _addOns;
     std::string _error;
 };
 

@@ -48,9 +48,9 @@ using ContentLayerOpener = std::function<Error(const ContentSearchLayer &, std::
 Error openLooseContentLayer(const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out);
 
 /**
- * `archive` without the names `hidden` picks (given each normalized), for
- * a mod's code an engine won't run without a review. Hidden names are
- * neither listed nor read.
+ * `archive` without the names `hidden` picks (given each normalized): a
+ * mod's code an engine won't run without a review, or an add-on a profile
+ * leaves out. Hidden names are neither listed nor read.
  */
 std::unique_ptr<Archive> hideContentNames(std::unique_ptr<Archive> archive,
                                           std::function<bool(std::string_view name)> hidden);

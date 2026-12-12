@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_addon.h"
 #include "common/content_official.h"
 #include "common/content_profile.h"
 #include "common/content_session.h"
@@ -140,6 +141,19 @@ public:
     Error keepOfficialLayers(std::vector<OfficialLayerSplit> splits, const std::vector<std::string> &played);
     /** Where this game's official layers are kept; empty until it has a target ID. */
     std::filesystem::path officialStore() const;
+    /** Where the add-ons this game's folder holds are copied as mods; empty until it has a target ID. */
+    std::filesystem::path addOnStore() const;
+    /** The add-ons of `found` that no mod registered for this game is a copy of. */
+    std::vector<ContentAddOn> untakenAddOns(const std::vector<ContentAddOn> &found) const;
+    /**
+     * Make each of `addOns` a mod for this game, copied into addOnStore()
+     * (takeContentAddOn) and registered, and enable it in each of its
+     * profiles below the mods they have, so they play what the game
+     * played. `addOns` are in the order the game reads them, the one it
+     * reads under the others first. A copy made before is used again, and
+     * a profile that already enables one keeps it where it is.
+     */
+    Error takeAddOns(const std::vector<ContentAddOn> &addOns);
     /**
      * `game` as its engine describes it, with the official layers stored
      * for it (addOfficialLayers): the game launches resolve against.
@@ -196,6 +210,7 @@ private:
     std::filesystem::path _registryPath;
     std::filesystem::path _profileRoot;
     std::filesystem::path _officialRoot;
+    std::filesystem::path _addOnRoot;
     std::filesystem::path _gamePath;
     std::string _target;
     std::string _gameId;

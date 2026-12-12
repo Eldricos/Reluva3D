@@ -749,11 +749,21 @@ void Launcher::drawStartWarnings(std::optional<GameTarget> &launch) {
     if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     ImGui::PushTextWrapPos(460 * ImGui::GetStyle().FontScaleDpi);
-    ImGui::TextWrapped("\"%s\" has mods that may not work as intended:", _start.review()->profile.name.c_str());
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
-    for (const std::string &warning : _start.review()->warnings())
-        ImGui::BulletText("%s", warning.c_str());
-    ImGui::PopStyleColor();
+    const char *profile = _start.review()->profile.name.c_str();
+    if (_start.review()->hasWarnings()) {
+        ImGui::TextWrapped("\"%s\" has mods that may not work as intended:", profile);
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+        for (const std::string &warning : _start.review()->warnings())
+            ImGui::BulletText("%s", warning.c_str());
+        ImGui::PopStyleColor();
+    }
+    if (!_start.addOns().empty()) {
+        ImGui::TextWrapped("\"%s\" leaves out the add-ons in the game's folder until they're taken as mods in the "
+                           "Mods window:",
+                           profile);
+        for (const std::string &addOn : _start.addOns())
+            ImGui::BulletText("%s", addOn.c_str());
+    }
     ImGui::TextWrapped("Agreeing covers this start only; you'll be asked again next time.");
     ImGui::PopTextWrapPos();
     bool close = false;
@@ -1038,6 +1048,7 @@ void Launcher::reviewMods() {
     _modsOfficialProblems.clear();
     _modsOfficialError.clear();
     _modsSplitLayers.clear();
+    _modsAddOns.clear();
     if (const MetaEngine *meta = findEngine(_config.get(_selected, "engine"))) {
         const GameTarget target = targetFromConfig(_selected);
         if (importedFolder(target.path)) {
@@ -1045,6 +1056,7 @@ void Launcher::reviewMods() {
             for (const OfficialLayerSplit &split : meta->officialLayersIn(target, played))
                 _modsSplitLayers.push_back(split.plan.id);
         }
+        _modsAddOns = _mods.untakenAddOns(meta->addOnsIn(target));
         ContentGame game;
         if (Error err = _mods.officialGame(meta->contentGame(targetFromConfig(_selected)), game, _modsOfficialProblems))
             _modsOfficialError = err.message;
@@ -1103,6 +1115,7 @@ void Launcher::drawModsWindow() {
     drawModsOfficial(editing);
 
     ImGui::SeparatorText("Community mods");
+    drawModsAddOns();
     drawModsList(editing);
     if (editing && !editing->choices.enabledMods.empty())
         drawModsOrder(*editing);
@@ -1323,6 +1336,21 @@ void Launcher::drawModsOfficial(const StoredContentProfile *editing) {
     }
     for (const OfficialLayerProblem &problem : _modsOfficialProblems)
         ImGui::TextWrapped("%s can't be used: %s", problem.id.c_str(), problem.reason.c_str());
+}
+
+// Copies, so the game's folder stays as the player left it; every profile
+// then plays them as before (takeAddOns).
+void Launcher::drawModsAddOns() {
+    if (_modsAddOns.empty())
+        return;
+    std::string names;
+    for (const ContentAddOn &addOn : _modsAddOns)
+        names += (names.empty() ? "" : ", ") + addOn.name;
+    ImGui::TextWrapped("The game's folder holds add-ons: %s. A mod profile leaves them out until they're taken as "
+                       "mods; taking them copies them, enabled in every profile, and leaves the folder as it is.",
+                       names.c_str());
+    if (ImGui::Button("Take them as mods"))
+        modsLater([this, addOns = _modsAddOns] { return _mods.takeAddOns(addOns); }, "Took " + names + " as mods");
 }
 
 void Launcher::drawModsList(const StoredContentProfile *editing) {

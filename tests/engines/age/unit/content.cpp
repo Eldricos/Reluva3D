@@ -30,6 +30,16 @@ std::string fileText(const std::filesystem::path &path) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 
+GameTarget makeTarget(const ContentFixture &fixture) {
+    GameTarget target;
+    target.engineId = "age";
+    target.gameId = "mm2";
+    target.description = "Midtown Madness 2";
+    target.target = fixture.target;
+    target.path = fixture.game;
+    return target;
+}
+
 // The fixture's game as a Midtown Madness 2 install, and its mods as the
 // game's own add-ons: alpha an archive of its own beside a loose file.
 void makeInstall(const ContentFixture &fixture) {
@@ -156,17 +166,77 @@ void testContentStart(const std::filesystem::path &tmp) {
     if (!meta)
         return;
     CHECK((meta->contentSupport() == ContentSupport{true, false}));
-    GameTarget target;
-    target.engineId = "age";
-    target.gameId = "mm2";
-    target.description = "Midtown Madness 2";
-    target.target = fixture.target;
-    target.path = fixture.game;
     ContentStart start;
-    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kLaunch);
+    CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kLaunch);
     const auto launched = start.take();
     CHECK(launched && launched->content && launched->content->plan().mountedMods().size() == 2);
     CHECK(launched && launched->savePath == tmp / "games" / "Midtown Madness 2" / "profiles" / fixture.profile);
+}
+
+// Archives a player dropped into the install: left out under a profile
+// until they're taken as mods, then played as they were.
+void testAddOns(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp, "age", "mm2", "Midtown Madness 2");
+    makeInstall(fixture);
+    // One ranked under the game's own archives, by name, one over them.
+    writeAr(fixture.game / "AA-Old.ar", {{"tune/old.txt", toBytes("ADDON old"), {}}});
+    writeAr(fixture.game / "zz-car.ar",
+            {{"tune/a.txt", toBytes("ADDON car"), {}}, {"vehicle/car.txt", toBytes("ADDON car"), {}}});
+    const MetaEngine *meta = findEngine("age");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    const GameTarget target = makeTarget(fixture);
+    const std::vector<ContentAddOn> found = meta->addOnsIn(target);
+    CHECK((found == std::vector<ContentAddOn>{{"AA-Old.ar", {fixture.game / "AA-Old.ar"}},
+                                              {"zz-car.ar", {fixture.game / "zz-car.ar"}}}));
+    CHECK(ownArchive("MM2Core.AR") && ownArchive("mm2audex.ar") && !ownArchive("mm2core.ar.bak") &&
+          !ownArchive("zz-car.ar"));
+
+    // Without a profile, the game reads them.
+    std::vector<std::string> warnings;
+    SearchSet vanilla;
+    CHECK(succeeded(mountGame(vanilla, fixture.game, warnings)));
+    CHECK(readFile(vanilla, "tune/a.txt") == "ADDON car" && readFile(vanilla, "tune/old.txt") == "ADDON old");
+    // A profile made before they're taken, so it gets them.
+    std::string plain;
+    CHECK(succeeded(fixture.manager.createProfile("Plain", plain)));
+
+    // Under a profile, nothing of theirs, not even the archives as files.
+    const auto sources = snapshotFiles({fixture.game, fixture.mods});
+    ContentStart start;
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kWarnings);
+    CHECK((start.addOns() == std::vector<std::string>{"AA-Old.ar", "zz-car.ar"}));
+    CHECK(start.acceptWarnings() == ContentStart::Step::kLaunch);
+    const auto left = start.take();
+    if (!left || !left->content)
+        return;
+    SearchSet set;
+    CHECK(succeeded(mountContentGame(set, fixture.game, *left->content, warnings)));
+    expectNone(checkMarkerAbsent(set, "ADDON"), "add-ons absent");
+    expectNone(checkCoherentEnumeration(set), "coherent enumeration");
+    CHECK(readFile(set, "tune/a.txt") == "alpha archive" && readFile(set, "tune/b.txt") == "core");
+
+    // Taken, the install is left as it was and the start asks nothing.
+    CHECK(succeeded(fixture.manager.takeAddOns(found)));
+    expectNone(checkUnchanged(sources, snapshotFiles({fixture.game, fixture.mods})), "sources unchanged");
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kLaunch);
+    const auto taken = start.take();
+    if (!taken || !taken->content)
+        return;
+    CHECK(succeeded(mountContentGame(set, fixture.game, *taken->content, warnings)));
+    // Under the profile's own mods.
+    CHECK(readFile(set, "tune/a.txt") == "alpha archive" && readFile(set, "vehicle/car.txt") == "ADDON car");
+    CHECK(readFile(set, "tune/old.txt") == "ADDON old");
+
+    // A profile with only them plays what the game did without one.
+    CHECK(succeeded(fixture.manager.select(plain)));
+    const auto session = fixture.start({true, false});
+    if (!session)
+        return;
+    SearchSet same;
+    CHECK(succeeded(mountContentGame(same, fixture.game, *session, warnings)));
+    expectNone(checkSameFiles(vanilla, same), "same as without RMS");
 }
 
 } // namespace
@@ -176,4 +246,5 @@ static const reluva::test::Suite kSuite("age.unit.content", {
                                                                 {"native refused", testNativeRefused},
                                                                 {"adapter obligations", testObligations},
                                                                 {"content start", testContentStart},
+                                                                {"add-ons", testAddOns},
                                                             });

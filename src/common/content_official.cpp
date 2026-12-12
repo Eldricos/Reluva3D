@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <fstream>
-#include <limits>
 #include <set>
 #include <sstream>
 
@@ -47,25 +46,6 @@ bool validLayerName(std::string_view name) {
 
 bool byNormalizedName(const OfficialLayerFile &a, const OfficialLayerFile &b) {
     return normalizeArchiveName(a.name) < normalizeArchiveName(b.name);
-}
-
-Error hashFile(const std::filesystem::path &path, uint64_t &size, std::string &digest) {
-    constexpr uint64_t kChunk = 1024 * 1024;
-    std::unique_ptr<ContentReader> reader;
-    if (Error e = openContentReader(path, {kChunk, std::numeric_limits<uint64_t>::max()}, reader))
-        return e;
-    Sha256 hash;
-    std::vector<uint8_t> bytes;
-    for (uint64_t left = reader->size(); left != 0;) {
-        const uint64_t count = std::min(left, kChunk);
-        if (Error e = reader->read(count, bytes))
-            return e;
-        hash.update(bytes.data(), bytes.size());
-        left -= count;
-    }
-    size = reader->size();
-    digest = hash.hexDigest();
-    return Error::success();
 }
 
 // Every regular file under `dir`, '/' separated as listed; links and
@@ -247,7 +227,7 @@ OfficialLayerSource officialDeltaSource(OfficialDeltaFile file) {
     source.write = [file = std::move(file)](const std::filesystem::path &to) {
         uint64_t size = 0;
         std::string digest;
-        if (Error e = hashFile(file.base, size, digest))
+        if (Error e = hashContentFile(file.base, size, digest))
             return e;
         if (digest != file.baseSha256)
             return Error::fail(file.base.string() + " isn't the file " + file.name + "'s difference was made from");
@@ -399,7 +379,7 @@ Error storeOfficialLayer(const std::filesystem::path &store, const OfficialLayer
         if (Error e = source.write(to))
             return Error::fail(source.name + ": " + e.message);
         OfficialLayerFile file{source.name, 0, {}};
-        if (Error e = hashFile(to, file.size, file.sha256))
+        if (Error e = hashContentFile(to, file.size, file.sha256))
             return Error::fail(source.name + ": " + e.message);
         if (source.sha256 && *source.sha256 != file.sha256)
             return Error::fail(source.name + " isn't the file " + plan.id + " has (its SHA-256 differs)");
@@ -484,7 +464,7 @@ Error checkOfficialLayer(const std::filesystem::path &store, std::string_view id
         }
         uint64_t size = 0;
         std::string digest;
-        if (Error e = hashFile(path, size, digest))
+        if (Error e = hashContentFile(path, size, digest))
             return Error::fail("Official layer " + std::string(id) + ": " + file.name + ": " + e.message);
         if (size != file.size || digest != file.sha256)
             return Error::fail("Official layer " + std::string(id) + ": " + file.name + " changed");

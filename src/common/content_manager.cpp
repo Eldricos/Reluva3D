@@ -50,6 +50,7 @@ Error ContentManager::open(const ContentStorageRoots &roots, const std::filesyst
     _registryPath = paths.registry;
     _profileRoot = paths.profiles;
     _officialRoot = paths.official;
+    _addOnRoot = paths.addOns;
     _gamePath = gamePath;
     _target = target;
     _gameId = gameId;
@@ -658,6 +659,62 @@ std::filesystem::path ContentManager::officialStore() const {
     if (_targetId.empty())
         return {};
     return _officialRoot / ("target-" + _targetId);
+}
+
+std::filesystem::path ContentManager::addOnStore() const {
+    if (_targetId.empty())
+        return {};
+    return _addOnRoot / ("target-" + _targetId);
+}
+
+std::vector<ContentAddOn> ContentManager::untakenAddOns(const std::vector<ContentAddOn> &found) const {
+    const auto store = addOnStore();
+    std::vector<ContentAddOn> out;
+    for (const auto &addOn : found) {
+        const auto folder = store.empty() ? std::filesystem::path() : findContentAddOn(store, addOn);
+        const bool registered =
+            !folder.empty() && std::any_of(_mods.begin(), _mods.end(), [&](const RegisteredModObservation &mod) {
+                return mod.record.folder.lexically_normal() == folder.lexically_normal();
+            });
+        if (!registered)
+            out.push_back(addOn);
+    }
+    return out;
+}
+
+Error ContentManager::takeAddOns(const std::vector<ContentAddOn> &addOns) {
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    if (Error e = prepareTarget(main))
+        return e;
+    std::vector<std::string> ids;
+    for (const auto &addOn : addOns) {
+        std::filesystem::path folder;
+        if (Error e = takeContentAddOn(addOnStore(), addOn, folder))
+            return e;
+        std::string id;
+        if (Error e = addModFolder(folder, id))
+            return e;
+        ids.push_back(std::move(id));
+    }
+    std::vector<std::string> profiles;
+    for (const auto &entry : _profiles)
+        if (findProfile(entry.profile.profileId))
+            profiles.push_back(entry.profile.profileId);
+    for (const auto &profile : profiles)
+        if (Error e = editProfile(profile, [&](ContentProfile &choices) {
+                auto &mods = choices.enabledMods;
+                std::vector<std::string> under;
+                for (const auto &id : ids)
+                    if (std::find(mods.begin(), mods.end(), id) == mods.end() &&
+                        std::find(under.begin(), under.end(), id) == under.end())
+                        under.push_back(id);
+                mods.insert(mods.begin(), under.begin(), under.end());
+                return Error::success();
+            }))
+            return e;
+    return Error::success();
 }
 
 Error ContentManager::officialGame(const ContentGame &game, ContentGame &out,

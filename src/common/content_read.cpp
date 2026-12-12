@@ -4,6 +4,10 @@
 #include "common/content_read.h"
 
 #include "common/content_path_checks.h"
+#include "common/sha256.h"
+
+#include <algorithm>
+#include <limits>
 
 #include <memory>
 #include <new>
@@ -253,6 +257,25 @@ Error openContentReader(const std::filesystem::path &absolutePath, ContentReadBu
     if (Error e = reader->open(absolutePath))
         return e;
     out = std::move(reader);
+    return Error::success();
+}
+
+Error hashContentFile(const std::filesystem::path &absolutePath, uint64_t &size, std::string &digest) {
+    constexpr uint64_t kChunk = 1024 * 1024;
+    std::unique_ptr<ContentReader> reader;
+    if (Error e = openContentReader(absolutePath, {kChunk, std::numeric_limits<uint64_t>::max()}, reader))
+        return e;
+    Sha256 hash;
+    std::vector<uint8_t> bytes;
+    for (uint64_t left = reader->size(); left != 0;) {
+        const uint64_t count = std::min(left, kChunk);
+        if (Error e = reader->read(count, bytes))
+            return e;
+        hash.update(bytes.data(), bytes.size());
+        left -= count;
+    }
+    size = reader->size();
+    digest = hash.hexDigest();
     return Error::success();
 }
 

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_addon.h"
 #include "common/content_code.h"
 #include "common/content_official.h"
 #include "common/content_session.h"
@@ -160,6 +161,13 @@ public:
         played.clear();
         return {};
     }
+    /**
+     * The add-ons `target`'s own folder holds, which a launch with a mod
+     * profile leaves out, in the order the game reads them, the one it
+     * reads under the others first. None by default, for an engine that
+     * plays its folder under a profile as it is.
+     */
+    virtual std::vector<ContentAddOn> addOnsIn(const GameTarget & /*target*/) const { return {}; }
     /**
      * The game code `target` would run that it didn't ship with, under
      * `session` (its content, with its save paths set): its mods'

@@ -1056,8 +1056,8 @@ the emulated Windows:
 | Round | What | State |
 |---|---|---|
 | P5.1 | Midtown Madness 2: a profile's mods read as the game reads its own archives; its options and saves per profile; the obligations | done |
-| P5.2 | Midtown Madness 2: add-on archives dropped into the install found and offered as mods, so a profile decides them too | next |
-| P5.3 | Need for Speed III: audit of every way the guest program names a file (Windows, the C runtime, DLLs, mappings) | |
+| P5.2 | Midtown Madness 2: add-on archives dropped into the install found and offered as mods, so a profile decides them too | done |
+| P5.3 | Need for Speed III: audit of every way the guest program names a file (Windows, the C runtime, DLLs, mappings) | next |
 | P5.4 | Need for Speed III: reads, enumeration, attributes and opens through the session, keeping CD and language behaviour | |
 | P5.5 | Need for Speed III: writes, renames and deletions contained, DLL lookup, mappings | |
 | P5.6 | Acceptance: both adapters held to the obligations, with the real games where owned | |
@@ -1081,9 +1081,7 @@ P5.1, `src/engines/age/filesystem.*`, `age.cpp` and `game/options.*`:
   drivers, records and replays. Its options start as the game's
   (`startOptionsFrom`, copied the first time the profile is played) and
   are its own from then on.
-- The game-folder search under a profile still reads every `.ar` in the
-  install, add-ons the player dropped there included, as without one;
-  P5.2 takes those in hand.
+- The add-ons a player dropped into the install are P5.2's.
 - Checked: `age.unit.content` (a profile's archives and loose files in
   order, a broken archive, a native mod refused; the obligations: the
   same files as without RMS for an empty profile, coherent
@@ -1091,6 +1089,52 @@ P5.1, `src/engines/age/filesystem.*`, `age.cpp` and `game/options.*`:
   profile's folder, sources unchanged; the launcher's start straight to
   launch). `ContentFixture` now takes an engine, game and target, so
   any engine's tests can use it.
+
+P5.2, generic in `src/common/content_addon.*`, `content_manager.*`,
+`src/engines/engine.h`, `content_start.*` and the launcher; Midtown
+Madness 2's in `src/engines/age/filesystem.*` and `age.cpp`:
+
+- An add-on is content a player put in the game's own folder, which the
+  game reads there but didn't ship with. An engine names them with
+  `MetaEngine::addOnsIn`, in the order the game reads them; under a
+  profile it leaves them out, so they are played only as mods the
+  profile enables, like any other.
+- `takeContentAddOn` copies one into a new folder of the target's
+  add-on store, `<data>/rms/addons/target-<target ID>`
+  (`ContentManager::addOnStore`), with a manifest naming it, each copy
+  checked against its original (SHA-256); the game's folder is never
+  changed, as with a folder the player added in P4.4. A folder there
+  holding the same files, by name and bytes, is used again; one holding
+  other bytes under the same name is another add-on, beside it. A name
+  that isn't one line, a file that can't be read, two files whose names
+  differ only in case, or a Reluva manifest among them is refused, and
+  nothing is left in the store.
+- `ContentManager::takeAddOns` registers each copy as a mod and enables
+  it in every profile of the target, below the mods it had, in the order
+  the game read them, so each plays what the game played. A profile
+  that already enables one keeps it where it is. `untakenAddOns` gives
+  the ones no registered mod is a copy of.
+- The launcher's Mods window names the untaken add-ons and offers *Take
+  them as mods*. `ContentStart` asks before a start that leaves some out
+  (`addOns()`, with the profile's warnings), so a profile never loses
+  them unnoticed.
+- Midtown Madness 2: its own archives are the retail four, by name in
+  any case (`ownArchive`); any other `.ar` in the install is an add-on
+  (`addOnArchivesIn`), named by its file name. Under a profile the
+  install is mounted with its own archives only, and the add-ons'
+  files are hidden from its loose files too. A taken add-on is a mod
+  folder holding one archive, so it sits above the game's own archives
+  whatever its name; without a profile, the name order stands
+  (the open question in [ar.md](../engines/age/games/mm2/formats/ar.md#open-questions)).
+- Checked: `common.unit.content_addon` (a copy made, found and used
+  again, another copy for other bytes, refused add-ons with nothing
+  left, folder names; the manager: the store, profiles enabled in the
+  game's order, a profile's own order kept, an unregistered copy used)
+  and `age.unit.content` (*add-ons*: found, left out under a profile in
+  every access path, the start asking, taken with the install
+  unchanged, played under the profile's mods; the same files as without
+  RMS for a profile with only them). The Mods window has no automated
+  test.
 
 ### Later phases
 

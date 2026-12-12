@@ -24,7 +24,9 @@ ContentStart::Step ContentStart::begin(ContentManager &manager, const MetaEngine
         return _step = Step::kLaunch;
     }
     _review = std::move(review);
-    if (_review->hasWarnings())
+    for (const ContentAddOn &addOn : manager.untakenAddOns(meta.addOnsIn(*_target)))
+        _addOns.push_back(addOn.name);
+    if (_review->hasWarnings() || !_addOns.empty())
         return _step = Step::kWarnings;
     return startSession(false);
 }
@@ -40,6 +42,7 @@ ContentStart::Step ContentStart::startSession(bool acceptWarnings) {
     if (Error err = _manager->startLaunch(_meta->contentGame(*_target), *_review, acceptWarnings, session))
         return fail(err.message);
     _review.reset();
+    _addOns.clear();
     // The profile's own save folder, which holds what it downloaded.
     _target->content = session;
     setSavePaths(*_target, _savesRoot);
@@ -70,6 +73,7 @@ void ContentStart::cancel() {
     _target.reset();
     _review.reset();
     _code.reset();
+    _addOns.clear();
     _error.clear();
 }
 
@@ -84,6 +88,7 @@ std::optional<GameTarget> ContentStart::take() {
 ContentStart::Step ContentStart::fail(std::string error) {
     _review.reset();
     _code.reset();
+    _addOns.clear();
     _error = std::move(error);
     return _step = Step::kFailed;
 }

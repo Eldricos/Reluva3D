@@ -30,4 +30,7 @@ Error readContentFileRange(const std::filesystem::path &absolutePath, uint64_t o
 Error openContentReader(const std::filesystem::path &absolutePath, ContentReadBudget budget,
                         std::unique_ptr<ContentReader> &out);
 
+/** A file's size and SHA-256 (lower-case hex), read through a checked handle in bounded chunks. */
+Error hashContentFile(const std::filesystem::path &absolutePath, uint64_t &size, std::string &digest);
+
 } // namespace reluva
