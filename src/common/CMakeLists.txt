@@ -22,6 +22,7 @@ add_library(reluva_common STATIC
     content_search.cpp
     content_native.cpp
     content_code.cpp
+    content_official.cpp
     mod_catalog.cpp
     mod_directory_archive.cpp
     cue.cpp

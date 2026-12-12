@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/content_profile.h"
+#include "common/content_stack.h"
+#include "common/types.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace reluva {
+
+/** One file an official layer adds or replaces, sealed when it was stored. */
+struct OfficialLayerFile {
+    std::string name; ///< as the game names it, '/' separated
+    uint64_t size = 0;
+    std::string sha256; ///< lowercase hex
+    bool operator==(const OfficialLayerFile &) const = default;
+};
+
+/**
+ * What an official layer is and does to the release below it: a game's
+ * base files, a patch, an expansion or bonus content. Written by Reluva
+ * when it stores the layer, from what the engine recognized; never from
+ * a mod's or a download's own description.
+ */
+struct OfficialLayerManifest {
+    std::string id; ///< validContentId, unique in its store
+    ContentKind kind = ContentKind::kOfficialPatch;
+    std::string sourceRelease;            ///< the release it applies to; empty for the base
+    std::string resultRelease;            ///< the release it makes
+    std::vector<OfficialLayerFile> files; ///< sorted by normalized name
+    /** Names (a trailing '/' for a folder's contents) it removes from the releases below. */
+    std::vector<std::string> deletions;
+    /** Names below it given a new name: from, to. */
+    std::map<std::string, std::string> renames;
+    /** The release's programs by role ("sp-game", say): the name each runs from. */
+    std::map<std::string, std::string> executables;
+    bool operator==(const OfficialLayerManifest &) const = default;
+};
+
+/** Ids, kinds, names, sizes and digests well formed, and no name twice (ignoring case). */
+Error validateOfficialLayerManifest(const OfficialLayerManifest &manifest);
+/** The manifest as stored (layer.ini): one canonical text for one manifest. */
+std::string encodeOfficialLayerManifest(const OfficialLayerManifest &manifest);
+/** Reads a stored manifest; fails on anything it doesn't know, leaving `out` unchanged. */
+Error decodeOfficialLayerManifest(std::string_view text, OfficialLayerManifest &out);
+/**
+ * The layer's identity as installation evidence
+ * (OfficialInstallationEvidence::layerTokens): "sha256:" and the digest
+ * of its encoded manifest, so it covers every file's digest.
+ */
+std::string officialLayerToken(const OfficialLayerManifest &manifest);
+
+/** A file to store in a layer: where it goes, and how to write it there. */
+struct OfficialLayerSource {
+    std::string name;
+    /** Writes the file's bytes to `to`, a new file in the store's staging folder. */
+    std::function<Error(const std::filesystem::path &to)> write;
+    /** Its SHA-256, when the engine's catalog knows it: refused if the bytes differ. */
+    std::optional<std::string> sha256 = std::nullopt;
+};
+
+/** A layer to store: the manifest's fields but its files, given as sources. */
+struct OfficialLayerPlan {
+    std::string id;
+    ContentKind kind = ContentKind::kOfficialPatch;
+    std::string sourceRelease;
+    std::string resultRelease;
+    std::vector<OfficialLayerSource> files;
+    std::vector<std::string> deletions;
+    std::map<std::string, std::string> renames;
+    std::map<std::string, std::string> executables;
+};
+
+/**
+ * Store a layer in `store` (a folder of Reluva's, one layer to a folder):
+ * every file written into a staging folder, sized and hashed there, its
+ * manifest written, then the folder put in place in one rename. A layer
+ * already stored with the same files is kept and returned; one with the
+ * same id and different files is refused. On failure nothing is left.
+ */
+Error storeOfficialLayer(const std::filesystem::path &store, const OfficialLayerPlan &plan, OfficialLayerManifest &out);
+
+/** How much of a stored layer to check against its manifest. */
+enum class OfficialLayerCheck {
+    kSizes,  ///< every file there with its size, and nothing else: before each launch
+    kHashes, ///< and every file's SHA-256: after import, or when asked
+};
+
+/**
+ * Read a stored layer's manifest and check its files against it. Links,
+ * missing or extra files, and changed sizes (or, with kHashes, bytes)
+ * fail; `out` is unchanged then.
+ */
+Error checkOfficialLayer(const std::filesystem::path &store, std::string_view id, OfficialLayerCheck check,
+                         OfficialLayerManifest &out);
+
+/** The ids of the layers in `store`, sorted; staging folders and others aren't listed. */
+Error listOfficialLayers(const std::filesystem::path &store, std::vector<std::string> &out);
+
+/** The folder a stored layer's files are in. */
+std::filesystem::path officialLayerFiles(const std::filesystem::path &store, std::string_view id);
+
+} // namespace reluva

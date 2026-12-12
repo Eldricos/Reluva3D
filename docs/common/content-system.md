@@ -2,7 +2,7 @@
 
 Status: Phase 1 (rounds R1 to R8), Phase 2 (the launcher's Mods
 window) and Phase 3 (the generic launch path and the first engine
-adapter) accepted; Phase 4, official releases, is next. Elite Force
+adapter) accepted; Phase 4, official releases, in progress. Elite Force
 (id Tech 3) loads mods through it and passes the adapter obligation
 checks on synthetic data; it has not run with the real game. A mod's
 game code runs only after the
@@ -789,13 +789,64 @@ in the game's folder, not moved into a profile, for now. Carried
 forward: those older saves, and running the adapter with the real
 game.
 
+### Phase 4 status
+
+Phase 4 makes a game's official releases, its patches and expansions,
+layers like mods', so one install can be played as any release it can
+make, and only a release Reluva can check. The resolver side (the
+release graph, installation evidence, proposals) has been in place
+since R3; Phase 4 supplies what it takes as given. Generic parts come
+first, as in Phase 3:
+
+| Round | What | State |
+|---|---|---|
+| P4.1 | Official layer store: an imported release or patch kept as an immutable, sealed layer, checked before use | done |
+| P4.2 | Official layers in a launch session: deletions and renames applied in the search set, executable selection in the plan | next |
+| P4.3 | The engine's release graph and installation evidence from the store; the profile's choice of release in the Mods window | |
+| P4.4 | Elite Force: CD 1.0, patch 1.2 (from its Wise installer, never run) and the Expansion Pack as layers, in place of the *Use the Expansion Pack* option | |
+| P4.5 | Verified binary-difference patches, generic, on synthetic data until an engine needs one | |
+| P4.6 | Acceptance checks for official content | |
+
+Where trust comes from: Reluva has no official digests to compare
+with, and never invents official data. An engine recognizes what it
+imports by its own signatures, recorded from owned media in its pages
+(Elite Force's detection table and patch signatures, say). Reluva then
+seals the bytes it actually imported with SHA-256, and checks them
+against that seal from then on. A catalog that does know a file's
+SHA-256 can give it, and other bytes are refused.
+
+P4.1, `src/common/content_official.*`:
+
+- `OfficialLayerManifest` says what a layer is (base, patch,
+  expansion, bonus; community kinds refused), the release it applies
+  to and the one it makes, and what it does: files added or replaced,
+  each with size and SHA-256; deletions (a trailing `/` for a folder's
+  contents); renames; and executables by role (`sp-game`, say). Names
+  are checked as resource names, never twice whatever their case, and
+  never RMS's own.
+- It is stored as `layer.ini`, one canonical text: a manifest written
+  any other way (edited, reordered, a key twice) is refused.
+  `officialLayerToken` is `sha256:` and the digest of that text, so it
+  covers every file's digest; it is what the layer gives as
+  `OfficialInstallationEvidence::layerTokens`.
+- `storeOfficialLayer` writes a layer from an `OfficialLayerPlan`
+  whose files are sources that write their bytes (copied from a CD,
+  extracted from an installer): into a staging folder, each sized and
+  hashed there, against a known digest if given, then the manifest,
+  then one rename into place. A source that fails or writes more than
+  it was asked for leaves nothing. A layer already stored with the same
+  files is kept; with other files, refused.
+- `checkOfficialLayer` reads a stored layer back: its manifest, and
+  exactly its files, no links, no extras, nothing beside them.
+  `kSizes` checks sizes, quick enough for each launch; `kHashes` every
+  byte, after import or when the player asks. `listOfficialLayers`
+  lists a store's layers.
+- Checked: `common.unit.content_official` (storing, the seal, a
+  changed byte only hashing finds, missing, extra and linked files, a
+  folder under another name, refused plans and manifests).
+
 ### Later phases
 
-- **Phase 4, official releases:** store patches as immutable layers
-  (replacements, verified binary differences, additions, deletions,
-  renames, executable selection); validate patch graphs, language and
-  hashes; never run an untrusted installer on the host. Start with
-  Elite Force from owned media.
 - **Phase 5, engine adapters:** start with Midtown Madness 2 (native
   archive search), then Need for Speed III (guest filesystem): merged
   enumeration, attributes, opens, CRT access, DLL lookup, mappings,
