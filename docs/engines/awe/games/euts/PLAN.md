@@ -1,0 +1,158 @@
+# Evil Under the Sun: plan
+
+Written from a survey of the retail English release (three CDs and the
+installed game), before any code. Where the survey ran Reluva's own
+readers over the files, it says so; the rest is read from the files'
+first bytes and the executable's strings, and is to be confirmed as each
+phase reaches it. The installed copy was still arriving when this was
+written: the scenes, text and executable were all surveyed, the models,
+sounds and movies in part (counts below say how many).
+
+## Goal
+
+Agatha Christie: Evil Under the Sun playable in `reluva` from a new game
+to its end, on the AWE engine that runs Murder on the Orient Express and
+And Then There Were None: one engine, what differs between the games in
+its table (`games.h`), this game's own systems in a folder of its own
+under `src/engines/awe/`,
+and a data viewer in `reluva-viewer` as the other two have.
+
+### What the install holds
+
+The CDs hold an InstallShield 7 setup, as the other two games' do:
+`data1.hdr`, `data1.cab`, `data2.cab` and `engine32.cab` on disc 1,
+`data3.cab` on disc 2, `data4.cab` on disc 3. The installed game is 9,611
+loose files.
+
+| Where | What | Format, as surveyed |
+|---|---|---|
+| `euts.exe` (679,936 bytes, built 27 September 2007) | the game; "9.24.07 - Beta 5 Build" in its strings | PE, Visual C++, Direct3D 8 (the readme says DirectX 9: only for its installer); wide-character Windows calls through `unicows.dll` |
+| `granny2.dll` | Granny | 2.7.0.15 (Orient Express 2.6.0.14, And Then There Were None 2.5.0.10) |
+| `binkw32.dll`, `mss32.dll`, `mssmp3.asi` | Bink 1.8s; Miles Sound System 7.0r | |
+| `Locations/<Area>.<Place>/` (44 areas) | 355 scenes, act variants beside their base (`Hotel.Lobby_Frontdesk01_05.ac3`), 290 backgrounds, cutouts | `.ac3`; JPEG, PNG, TGA |
+| `Models/<Character>/` | 1,877 Granny files: models and animations | Granny 2 |
+| `Movies/` (54), `Elements/` (20), `Locations/` (11) | movies and video loops | Bink |
+| `Sound/` | 4,198 sounds and 16 pieces of music | WAV (IMA ADPCM and PCM so far); music `.mp3` |
+| `Inventory/` | items' pictures | JPEG, PNG |
+| `Text/` | `acts.txt`, `itemlist`, `uselist`, `combinelist`, `interface`, `navigation`, `fonts.txt`, `Timeline.txt`, the dialogue tables, the scripts | UTF-16 text, tab-separated |
+| `Interface/` | the interface bar, cursors, five fonts | TGA, PNG, TrueType |
+
+### What the survey found
+
+- **It's Orient Express's code, grown on.** The executable reads
+  `text\fonts.txt`, `text\interface.txt` and `text\navigation.txt`, builds
+  the dialogue windows from `interface\dialoguewin%02d.png`, keeps the
+  scrapbook (`text\scrapbook\`), the movies' subtitles
+  (`Text\Movies\%s.txt`) and the loading screens, and still carries
+  Orient Express's leftovers: `musica motoetheme`, `baggage_safe.dial`,
+  the countess's and Hubbard's generic lines. And Then There Were None's
+  8-bit text, renamed files and chapters aren't here.
+- **The frame is 1024×768** (the backgrounds), as Orient Express's; the
+  text is UTF-16, as Orient Express's.
+- **Scenes and saves are `.ac3`:** `Saved.Games\slot%d.ac3` with a
+  `slot%d.bmp`, `saved.games\quick.ac3`, and `locations\global\%s.ac3`
+  for scenes shared between places.
+- **The scene files** are `.ac2`'s records with the tags stored the same
+  way and every tag one Orient Express has, plus a `LOAD` record in each.
+  Orient Express's reader takes the header, `LOAD` (read as empty) and
+  the camera, and loses its place in the first object after its
+  rectangle: 354 of the 355 scenes misread. The objects' fields have
+  changed there.
+- **The models** have a Granny header with another 16-byte magic
+  (`29 de 6c c0 ...`), the rest of its fields where Orient Express's are
+  (the format version 6 at 0x20, the file's size at 0x24): 644 of the
+  first 658 files read, the other 14 with Orient Express's magic. The
+  reader refuses the new magic, so these fail `files-check -gr2` for now.
+- **Movies and sounds already read:** `files-check -bik` decodes the 31
+  movies so far (2,577 frames), `files-check -sound` the 46 sounds so
+  far.
+- **The script language is Orient Express's.** `script-check` over the
+  text finds 9,362 commands of 34 verbs, every one Orient Express's
+  runner knows. The conversations' event files add face and body
+  commands it doesn't: `face` (1,296), `head` (1,230), `pose` (858),
+  `eyes` (615), `home` (125). New conditions are `fosvalid` and
+  `notevalid`. The scenes' own scripts aren't counted until the scenes
+  read (phase 2).
+- **Systems Orient Express doesn't have**, from the executable's strings
+  and the files:
+  - the frame story: Hastings, at Poirot's flat in 1940, replays
+    Poirot's case as Poirot (`models\hastings\`, `poirot_model_gray.gr2`,
+    `poirot.flat`);
+  - an interface bar of six buttons (`interface\interface.poirot.tga`,
+    `.hastings`, `.notebook`, `.inventory`, `.stopwatch`, `.menu`) and a
+    drop-down menu;
+  - the stopwatch: timed walks between places (`tag %s_timing`,
+    `talk gen_timing %d`);
+  - the timeline: where each suspect was from 8:00 to 13:00, pins on a
+    map with a clock's hands (`Text/Timeline.txt`, `map_time`);
+  - the suspects' cards, spun on magnets on a board
+    (`text\fos\act%d.txt`, `card_<name>`, the condition `fosvalid`);
+  - the chemist's tests (`chemtest%02d`, test tubes);
+  - Poirot's actions: observe, eavesdrop, search, assist;
+  - puzzles: the telephone dial, the rings, the puzzle box, the safe, the
+    torn letter, the sea tractor;
+  - footprints in the sand and snow (`footprint_model.gr2`,
+    `snowprint_model.gr2`).
+  Some of these may be another game's leftovers in the code, as Orient
+  Express's are; the data decides (phase 4).
+- **The window's settings** are under
+  `HKCU\Software\DreamCatcher\Agatha Christie\<title>\Settings`, as the
+  other games'.
+
+## Phases
+
+Each phase ends with its tests and its pages, as the other two games'
+did.
+
+1. **Recognised, and its files read** (small; next).
+   - Detection: `euts.exe` and a table, the first `kDetectionHashBytes`
+     of each as `reluva --hash` gives them, and a fallback for other
+     releases.
+   - Granny's new magic, once the whole install's models are checked to
+     share the layout: `files-check -gr2` over all 1,877, and
+     `-oodle` against the game's own `granny2.dll` 2.7 in the x86
+     interpreter.
+   - `files-check` over every kind of file; the data viewer's Models,
+     Movies, Pictures, Text and Sounds pages on this game.
+   - The CD import: the game's groups out of four cabinets on three
+     CDs, as setup would install them.
+2. **Scenes** (medium).
+   - The objects' fields as `euts.exe`'s loader reads them, and `LOAD`.
+   - Sweep all 355 scenes (`ac2-dump`, `files-check -ac2`): no record
+     unread, no field past an end; then `script-check` with the scenes'
+     scripts in.
+   - `locations\global\`, `Menu.*`; the Scenes page drawing every scene
+     at 1024×768 with its characters, against the game's camera
+     (`camera-check`).
+3. **What differs from Orient Express, in the table** (medium).
+   - `euts.exe` read against Orient Express's pages, function by
+     function: the dialogue manager, the path-finder (`path-check`),
+     lighting, shadows, the interface, saves. Where it does the same,
+     nothing to do; where not, a field in `games.h`.
+   - The event files' face and body commands (`face`, `head`, `eyes`,
+     `pose`, `home`) on the characters.
+   - The file names, the fonts, the dialogue tables' columns, the
+     window's title.
+4. **The game's own systems** (large).
+   - Hastings and Poirot, the flat and the frame story.
+   - The interface bar, the drop-down menu, the notebook and scrapbook,
+     the inventory.
+   - The stopwatch, the timeline, the suspects' cards, the chemist's
+     tests, Poirot's actions.
+   - The puzzles, footprints, the tunnels.
+   - Saves and loads in `.ac3`, the menus (`Menu.*` scenes), options.
+5. **From a new game to the end** (large).
+   - A route found by `awe game-run -solve`, then `game-check`: by the
+     mouse, by the hand, saved and loaded after every action.
+   - The game-files test: `awe.euts.gamedata` steps and records for the
+     English release.
+   - Compared with footage of the original.
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| 12 December 2026 | `euts` is a game of `awe`, its id the executable's name | One engine for the family, as decided for And Then There Were None; the code shows this game is Orient Express's grown on |
+| 12 December 2026 | Orient Express's behaviour stays as it is, And Then There Were None's too | Every phase runs `awe.engine` and both games' game-files steps |
+| 12 December 2026 | `euts.exe` is read afresh, with Orient Express's pages as the guide | It's a later build: no address carries over, but most of its functions should be Orient Express's, so they're found and compared rather than worked out anew |
+| 12 December 2026 | The installed game is what Reluva reads | As for the other two: setup installs it, or the import takes it out of the CDs |
