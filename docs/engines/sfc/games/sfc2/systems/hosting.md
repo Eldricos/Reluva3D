@@ -1715,11 +1715,11 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
     destroyed", Defeat at 28:41, -75.
   - The pilot's own hail of Bloodsport after the planet (`-hail-at 52300
     Bloodsport`) never began, so no surrender was made from close by.
-- The script's lines *(seen in the script, not played)* go on: "the ship
-  that was just destroyed... it's reappeared", an enemy captain's
-  "Surrender? I...", then "some kind of warp field is enveloping the
-  [ship]... we're being pulled out of the system". So a surrender the
-  enemy hears, likely from hailing range, is the way out. Not won.
+- The script's lines go on *(from the code)*: "the ship that was just
+  destroyed... it's reappeared", an enemy captain's "Surrender? I...",
+  then "some kind of warp field is enveloping the [ship]... we're being
+  pulled out of the system". So a surrender the enemy hears, likely
+  from hailing range, is the way out *(inferred)*. Not won.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,
