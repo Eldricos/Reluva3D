@@ -1887,8 +1887,8 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
   (BUY, (362, 438)), it became the battleship Talon. SUPPLY's TRADE IN
   under the frigate (196, 248) left Talon the player's ship and 22,029
   prestige *(confirmed)*. Buying more afterwards put a frigate first and
-  the player back in it, since the list scrolls under each BUY *(seen,
-  not traced)*.
+  the player back in it: the list moves under each BUY, and the fleet
+  is listed smallest first, the first the player's (below).
 - **Desecration** (`Mir_1Desecration`), as the Mirak: guard six Mirak
   Coffins (relation 2, at about (490, -100)) against Lyran raiders.
   Talon starts at (300, 100), the first Lyran, Red Claw Sword (an
@@ -1967,6 +1967,36 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     at most, it left Talon at speed 0 to 1 after each: 52% within 30,
     lost at 40,700, the enemy at 0.85.
   - None was better than the pilot as it was, so it was kept.
+- **Won with a second ship** *(confirmed)*:
+  - After the Z-BB's BUY the class left the list, so a second couldn't
+    be bought; the row below moved up and was selected. Z-BTSF+ is a
+    battle station. The new heavy cruiser Z-NCA (BPV 158, 1,919; four
+    Dis3 forward) clicked at (180, 211) and bought (BUY again) became
+    Skin Cape, and the frigate traded in after, leaving 20,110.
+  - The fleet is listed smallest first (Frigate, New Hvy, Battleship),
+    and the first is the player's ship, so the player began in Skin
+    Cape and Talon came as a wingman. F6, F7 and F8 (the jumpship keys
+    `bindings.ini` names) didn't move the player to Talon.
+  - With two ships the mission sent two Lyrans, Leaper and Jungle King,
+    in place of Red Claw Sword.
+  - The pilot flew Skin Cape, overloaded by 9 at 19,762 (the key bound
+    as above), with Talon flown by the game. Skin Cape was destroyed
+    near 27,700 and the game moved the player to Talon, still at 1.00;
+    the pilot destroyed Jungle King by 35,000 and Leaper by 37,100:
+    "Mission complete", "All the Lyran vessels have been neutralized".
+  - The debriefing: "Victory!", 10:10, 225 prestige; "It is a shame
+    that you allowed the Lyrans to desecrate our dead" (the Coffins,
+    allied losses 999), "None of the Lyran scum survived. Excellent."
+    557 damage taken, 1,313 scored.
+  - The clicks, from the campaign save with `Mir_1Desecration` named at
+    1,000 (`sfc campaign`): the save's start (2,100 to 3,100 as above),
+    MAP (53, 254) at 10,000, the hex (285, 350) at 10,100, SHIPYARD
+    (53, 346) at 13,000, OK (316, 383) at 13,700, Z-BB (180, 392) at
+    14,300, BUY (362, 438) at 14,400, Z-NCA (180, 211) at 14,600, BUY
+    at 14,700, SUPPLY (53, 323) at 15,000, TRADE IN (196, 248) at
+    15,500, MISSIONS (53, 277) at 16,000, the mission (544, 203) at
+    16,500, (598, 501) at 17,800 and 18,800; then 9 at 19,762 and
+    `-pilot 19790`.
 
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm
