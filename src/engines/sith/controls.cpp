@@ -93,8 +93,8 @@ bool parse(const std::string &text, std::vector<Line> &lines, std::string &newli
     return ended;
 }
 
-const KeyFunction *functionOf(const std::string &key) {
-    for (const auto &function : keyFunctions())
+const KeyFunction *functionOf(const std::vector<KeyFunction> &functions, const std::string &key) {
+    for (const auto &function : functions)
         if (key == "binding.keyboard." + std::string(function.id))
             return &function;
     return nullptr;
@@ -104,9 +104,9 @@ bool owns(const KeyFunction &function, const Line &line) {
     return keyLine(line) && line.function == function.function && (line.flags == 0x6) == function.reversed;
 }
 
-input::BindingSnapshot snapshotOf(const std::vector<Line> &lines) {
+input::BindingSnapshot snapshotOf(const std::vector<KeyFunction> &functions, const std::vector<Line> &lines) {
     input::BindingSnapshot snapshot;
-    for (const auto &function : keyFunctions()) {
+    for (const auto &function : functions) {
         auto &tokens = snapshot["binding.keyboard." + std::string(function.id)];
         for (const auto &line : lines)
             if (owns(function, line) && !scanToken(line.input).empty())
@@ -146,11 +146,11 @@ std::filesystem::path entry(const std::filesystem::path &folder, const std::stri
 
 } // namespace
 
-const std::vector<KeyFunction> &keyFunctions() {
+const std::vector<KeyFunction> &keyFunctions(const std::string &gameId) {
     // By the Controls page's names (jkstrings.uni, FORWARD to ACTIVATE16),
     // which follow the functions' numbers but for Roll, Fire 3 and Fire 4,
     // which no function has; each matched by its default keys.
-    static const std::vector<KeyFunction> kFunctions = {
+    static const std::vector<KeyFunction> kJediKnight = {
         {0, false, "forward", "Move forward", {0x11, 0x48, 0xc8}},
         {0, true, "back", "Move back", {0x1f, 0x50, 0xd0}},
         {1, false, "turn_left", "Turn left", {0xcb, 0x4b}},
@@ -216,12 +216,60 @@ const std::vector<KeyFunction> &keyFunctions() {
         {57, false, "ir_goggles", "IR goggles", {0x3d}},
         {58, false, "field_light", "Field light", {0x3c}},
     };
-    return kFunctions;
+    // Mysteries of the Sith's page (its jkstrings.uni) is Jedi Knight's to
+    // Score tally, but for its weapons' names and sliding, the other way
+    // round; then its own Force powers and items, to ACTIVATE19.
+    static const std::vector<KeyFunction> kMysteries = [] {
+        std::vector<KeyFunction> functions;
+        for (const auto &function : kJediKnight)
+            if (function.function <= 41 && function.function != 2 && (function.function < 13 || function.function > 22))
+                functions.push_back(function);
+        const std::vector<KeyFunction> own = {
+            {2, false, "slide_left", "Slide left", {0x1e, 0x4f}},
+            {2, true, "slide_right", "Slide right", {0x20, 0x51}},
+            {13, false, "fists_lightsaber", "Fists/Lightsaber", {0x02}},
+            {14, false, "pistol", "Bryar/BlasTech pistol", {0x03}},
+            {15, false, "stormtrooper_rifle", "Stormtrooper rifle/Scope", {0x04}},
+            {16, false, "detonator", "Thermal/Flash detonator", {0x05}},
+            {17, false, "bowcaster", "Bowcaster", {0x06}},
+            {18, false, "repeater", "Repeater", {0x07}},
+            {19, false, "rail_detonator", "Rail/Seeking detonator", {0x08}},
+            {20, false, "sequencer", "Auto/Manual sequencer", {0x09}},
+            {21, false, "concussion_rifle", "Concussion rifle", {0x0a}},
+            {22, false, "carbonite_gun", "Carbonite gun", {0x0b}},
+            {42, false, "force_jump", "Force Jump", {0x3f}},
+            {43, false, "force_speed", "Force Speed", {0x40}},
+            {44, false, "force_seeing", "Force Seeing", {0x41}},
+            {45, false, "force_pull", "Force Pull", {0x42}},
+            {46, false, "force_healing", "Force Healing", {}},
+            {47, false, "force_persuasion", "Force Persuasion", {}},
+            {48, false, "force_blinding", "Force Blinding", {}},
+            {49, false, "force_absorb", "Force Absorb", {}},
+            {50, false, "force_protection", "Force Protection", {}},
+            {51, false, "force_grip", "Force Grip", {}},
+            {52, false, "force_destruction", "Force Destruction", {}},
+            {53, false, "force_deadly_sight", "Force Deadly Sight", {}},
+            {54, false, "force_far_sight", "Force Far Sight", {}},
+            {55, false, "force_projection", "Force Projection", {}},
+            {56, false, "force_saber_throw", "Force Saber Throw", {}},
+            {57, false, "force_push", "Force Push", {}},
+            {58, false, "force_chain_lightning", "Force Chain Lightning", {}},
+            {59, false, "bacta_tank", "Bacta tank", {0x3e}},
+            {60, false, "ir_goggles", "IR goggles", {0x3d}},
+            {61, false, "field_light", "Field light", {0x3c}},
+        };
+        functions.insert(functions.end(), own.begin(), own.end());
+        std::stable_sort(functions.begin(), functions.end(),
+                         [](const KeyFunction &a, const KeyFunction &b) { return a.function < b.function; });
+        return functions;
+    }();
+    static const std::vector<KeyFunction> kNone;
+    return gameId == "jk" ? kJediKnight : gameId == "mots" ? kMysteries : kNone;
 }
 
-std::vector<input::Action> keyboardActions() {
+std::vector<input::Action> keyboardActions(const std::string &gameId) {
     std::vector<input::Action> actions;
-    for (const auto &function : keyFunctions()) {
+    for (const auto &function : keyFunctions(gameId)) {
         std::vector<std::string> defaults;
         for (const int scan : function.defaults)
             if (!scanToken(scan).empty())
@@ -301,21 +349,21 @@ std::filesystem::path playerFile(const std::filesystem::path &saveFolder) {
     return files.size() == 1 ? files.front() : std::filesystem::path();
 }
 
-std::map<std::string, std::vector<int>> readPlayerKeys(const std::string &text) {
+std::map<std::string, std::vector<int>> readPlayerKeys(const std::string &text, const std::string &gameId) {
     std::map<std::string, std::vector<int>> keys;
     std::vector<Line> lines;
     std::string newline;
     if (!parse(text, lines, newline))
         return keys;
-    for (const auto &function : keyFunctions())
+    for (const auto &function : keyFunctions(gameId))
         for (const auto &line : lines)
             if (owns(function, line))
                 keys[function.id].push_back(line.input);
     return keys;
 }
 
-PlayerBindingAdapter::PlayerBindingAdapter(const std::filesystem::path &saveFolder)
-    : _file(saveFolder.empty() ? std::filesystem::path() : playerFile(saveFolder)) {
+PlayerBindingAdapter::PlayerBindingAdapter(const std::filesystem::path &saveFolder, const std::string &gameId)
+    : _functions(keyFunctions(gameId)), _file(saveFolder.empty() ? std::filesystem::path() : playerFile(saveFolder)) {
     if (!_file.empty() && !readFile(_file, _text))
         _file.clear();
 }
@@ -325,7 +373,7 @@ input::BindingSnapshot PlayerBindingAdapter::readBindings() const {
     std::string newline;
     if (_file.empty() || !storageUnchanged() || !parse(_text, lines, newline))
         return {};
-    auto snapshot = snapshotOf(lines);
+    auto snapshot = snapshotOf(_functions, lines);
     for (auto &[key, tokens] : snapshot)
         if (const auto preferred = _order.find(key); preferred != _order.end() && sameKeys(preferred->second, tokens))
             tokens = preferred->second;
@@ -350,7 +398,7 @@ bool PlayerBindingAdapter::prepare(const input::BindingSnapshot &expected, const
     // move between actions; keys the launcher can't name stay.
     std::vector<std::pair<const KeyFunction *, std::vector<int>>> added;
     for (const auto &[key, tokens] : changes) {
-        const auto *function = functionOf(key);
+        const auto *function = functionOf(_functions, key);
         if (!function || !expected.count(key) || !input::validBindingList(tokens))
             return false;
         std::vector<int> scans;
@@ -407,7 +455,7 @@ bool PlayerBindingAdapter::prepare(const input::BindingSnapshot &expected, const
     for (const auto &[function, count] : after)
         if (count > std::max<size_t>(8, before[function]))
             return false;
-    const auto readback = snapshotOf(lines);
+    const auto readback = snapshotOf(_functions, lines);
     for (const auto &[key, tokens] : expected) {
         const auto changed = changes.find(key);
         if (!sameKeys(readback.at(key), changed != changes.end() ? changed->second : tokens))

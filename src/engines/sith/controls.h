@@ -14,7 +14,7 @@
 namespace reluva::sith {
 
 /**
- * One of Jedi Knight's controls, as its player file binds them
+ * One of a Sith game's controls, as its player file binds them
  * (docs/engines/sith/games/jk/formats/plr.md): a function, and for one
  * that drives an axis, the direction (flags 0x2 one way, 0x6 the other).
  */
@@ -25,11 +25,11 @@ struct KeyFunction {
     const char *label;
     std::vector<int> defaults; ///< DirectInput scan codes, the game's own
 };
-/** Every function of the Controls page's that keys can drive. */
-const std::vector<KeyFunction> &keyFunctions();
+/** Every function of a game's Controls page that keys can drive ("jk" or "mots"; none for others). */
+const std::vector<KeyFunction> &keyFunctions(const std::string &gameId);
 
-/** Jedi Knight's keyboard controls as launcher actions ("keyboard" context). */
-std::vector<input::Action> keyboardActions();
+/** A game's keyboard controls as launcher actions ("keyboard" context). */
+std::vector<input::Action> keyboardActions(const std::string &gameId);
 
 /** The launcher's name for a key by its DirectInput scan code; empty if it has none. */
 std::string scanToken(int scan);
@@ -48,13 +48,13 @@ uint32_t scanKey(int scan);
 std::filesystem::path playerFile(const std::filesystem::path &saveFolder);
 
 /** A player file's keys, by action id, in its order: scan codes. */
-std::map<std::string, std::vector<int>> readPlayerKeys(const std::string &text);
+std::map<std::string, std::vector<int>> readPlayerKeys(const std::string &text, const std::string &gameId);
 
 /** Keeps the keyboard controls in step with the player's file. */
 class PlayerBindingAdapter : public input::NativeBindingAdapter {
 public:
     /** @param saveFolder The target's save folder, where the game writes its players. */
-    explicit PlayerBindingAdapter(const std::filesystem::path &saveFolder);
+    PlayerBindingAdapter(const std::filesystem::path &saveFolder, const std::string &gameId);
     /** An action's keys come back in this order when they are the same keys. */
     void preferOrder(const input::BindingSnapshot &order) { _order = order; }
     input::BindingSnapshot readBindings() const override;
@@ -66,6 +66,7 @@ private:
     bool prepare(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes,
                  std::string &text) const;
 
+    const std::vector<KeyFunction> &_functions;
     std::filesystem::path _file;
     std::string _text; // as last read or written
     input::BindingSnapshot _order;

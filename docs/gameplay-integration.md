@@ -1327,9 +1327,8 @@ Not covered by these runs: Elite Force's Holomatch; controller bindings,
 which the sync leaves to each game; and the Launcher only titles (Clue and
 Cluedo, Murder on the Orient Express, And Then There Were None, LEGO Alpha
 Team, Harbinger, Birth of the Federation), which have no key settings of
-their own to sync. Of package D, NFS III's and Jedi Knight's keys sync
-too, not yet run on retail; Mysteries of the Sith and NFS II SE are
-Limited.
+their own to sync. Of package D, NFS III's, Jedi Knight's and Mysteries of
+the Sith's keys sync too, not yet run on retail; NFS II SE is Limited.
 
 The automated side is the shared contract in
 `tests/support/native_binding_contract.h`, run by `idtech3.unit.input`,

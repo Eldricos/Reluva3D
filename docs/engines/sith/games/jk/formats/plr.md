@@ -50,16 +50,22 @@ December 2026)* is `version 2`, with ten `taunt 0` to `taunt 9` lines
 after `sabercam`, and the same line forms. Its functions follow Jedi
 Knight's through 45 by their default keys, but function 2's ways are
 turned round (A and keypad 1 have 0x2, D and keypad 3 0x6), and its last
-three, F4, F3 and F2, are 59 to 61 where Jedi Knight's are 56 to 58:
-46 to 58 have no default key, and their names need the game's own
-strings. Its joystick inputs number differently (272 to 275 for the
+three, F4, F3 and F2, are 59 to 61 where Jedi Knight's are 56 to 58.
+Its Controls page's names (its jkstrings.uni) settle the rest: the same
+order, Roll, Fire 3 and Fire 4 again without a function, `SLIDE_K` Left
+(so 0x2 slides left, as the defaults have it), the weapons named for
+both of each slot's (`SELECT0` the Carbonite Gun), and `ACTIVATE0` to
+`ACTIVATE19` functions 42 to 61: Jump, Speed, Seeing, Pull, Healing,
+Persuasion, Blinding, Absorb, Protection, Grip, Destruction, Deadly
+Sight, Far Sight, Projection, Saber Throw, Push, Chain Lightning, then
+the bacta tank, IR goggles and field light. Its joystick inputs number differently (272 to 275 for the
 sliding and pitch lines, 296 to 298 for the fire and jump buttons'
 second lines).
 
 ## In Reluva
 
-`src/engines/sith/controls.cpp` reads and writes the keys' lines: each
-function the Controls page lists is a launcher action (functions 0, 1, 2
+`src/engines/sith/controls.cpp` reads and writes the keys' lines, with
+a table of functions for each game: each function the Controls page lists is a launcher action (functions 0, 1, 2
 and 8 one each way), named as the page names them (jkstrings.uni,
 `FORWARD` to `ACTIVATE16`; the page's Roll, Fire 3 and Fire 4 have no
 function in the file, and 24 none on the page). A change takes out the
@@ -87,5 +93,3 @@ above are from their default keys.
 
 - Whether the eight-binding limit counts an axis function's two
   directions, and its mouse and joystick lines, together.
-- Mysteries of the Sith's functions 46 to 58, and whether its weapon
-  and Force power functions are named as Jedi Knight's are.

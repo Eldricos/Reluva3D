@@ -48,16 +48,15 @@ public:
     SithEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
-        // Jedi Knight's keys, kept in step with the player's file if the
+        // The game's keys, kept in step with the player's file if the
         // target opts in: as play starts, then once it's over.
         auto settings = _target.settings;
         bool blocked = false;
         synchronizeKeys(true, blocked, settings);
         std::map<std::string, std::vector<std::string>> keyboard;
-        if (_target.gameId == "jk")
-            for (const auto &function : keyFunctions())
-                if (const auto it = settings.find("binding.keyboard." + std::string(function.id)); it != settings.end())
-                    keyboard[function.id] = input::bindings(it->second);
+        for (const auto &function : keyFunctions(_target.gameId))
+            if (const auto it = settings.find("binding.keyboard." + std::string(function.id)); it != settings.end())
+                keyboard[function.id] = input::bindings(it->second);
         _keys.configure(std::move(keyboard));
         if (_keys.active())
             readNativeKeys();
@@ -70,13 +69,13 @@ public:
 private:
     // Entering, the keys both sides then hold leave `settings`: they're the game's.
     void synchronizeKeys(bool entering, bool &blocked, std::map<std::string, std::string> &settings) const {
-        if (blocked || _target.gameId != "jk" || !_target.bindingConfig || _target.savePath.empty() ||
+        if (blocked || keyFunctions(_target.gameId).empty() || !_target.bindingConfig || _target.savePath.empty() ||
             _target.bindingConfig->get(_target.target, "native_binding_sync") != "1")
             return;
-        const auto actions = keyboardActions();
+        const auto actions = keyboardActions(_target.gameId);
         Config &config = *_target.bindingConfig;
         input::ConfigBindingAdapter launcher(config, _target.target, actions);
-        PlayerBindingAdapter native(_target.savePath);
+        PlayerBindingAdapter native(_target.savePath, _target.gameId);
         native.preferOrder(launcher.readBindings());
         if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) || !entering)
             return;
@@ -89,7 +88,7 @@ private:
     // keys moved onto them.
     void readNativeKeys() {
         std::ifstream in(playerFile(_target.savePath), std::ios::binary);
-        _keys.setNative(readPlayerKeys(std::string(std::istreambuf_iterator<char>(in), {})));
+        _keys.setNative(readPlayerKeys(std::string(std::istreambuf_iterator<char>(in), {}), _target.gameId));
     }
 
     // A key in play, through the launcher's keys moved onto the game's.
@@ -459,14 +458,7 @@ public:
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;
-            if (gameId == "jk") {
-                caps.nativeControls = NativeControls::kSynced;
-            } else {
-                // MotS's player files haven't been examined yet.
-                caps.nativeControls = NativeControls::kLimited;
-                caps.nativeControlsNotice = "Its Setup sets its keyboard keys and gives its actions to the two "
-                                            "controllers set up here; set those there.";
-            }
+            caps.nativeControls = NativeControls::kSynced;
         }
         caps.fpsRestriction =
             "Frame rate is controlled by the Sith Frame rate option; a second limiter can interfere with guest timing.";
@@ -477,10 +469,8 @@ public:
         if (!gameplayCapabilities(gameId).actionBindings)
             return {};
         std::vector<InputAction> actions = joystickActions();
-        if (gameId == "jk") {
-            std::vector<InputAction> keys = keyboardActions();
-            actions.insert(actions.end(), keys.begin(), keys.end());
-        }
+        std::vector<InputAction> keys = keyboardActions(gameId);
+        actions.insert(actions.end(), keys.begin(), keys.end());
         return actions;
     }
 

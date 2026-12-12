@@ -69,7 +69,7 @@ do not claim cross-file crash atomicity.
 | A: id Tech 3 (Elite Force) | Opt-in sync over every shared key, per-action review, one-shot authority, file guards, failure reporting; retail acceptance passed | Done |
 | B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised; retail acceptance passed | Done |
 | C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Done |
-| D: hosted (JK, MotS, NFS II SE, NFS III) | NFS III and JK Synced (NFS III's 13 keys in config.dat; JK's keys in the player's file); MotS and NFS II SE Limited, with a notice; keypad keys reach NFS | NFS III and JK retail acceptance; which player JK's registry names; MotS's player file |
+| D: hosted (JK, MotS, NFS II SE, NFS III) | NFS III, JK and MotS Synced (NFS III's 13 keys in config.dat; the Sith games' keys in the player's file); NFS II SE Limited, with a notice; keypad keys reach NFS | NFS III, JK and MotS retail acceptance |
 | E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher; Generations synced; its retail acceptance passed | Done |
 | F: shared safety | One contract (tests/support/native_binding_contract.h) run against all four adapters | Done |
 | G: acceptance | Record in gameplay-integration.md: all four synced games pass on Windows with the supported releases | Done for A, B, C, E; D's titles when synced |
@@ -185,8 +185,9 @@ do not claim cross-file crash atomicity.
     the game's, as for NFS III, through `input::NativeKeyTranslation`,
     now shared by both. The player is registry.txt's `playerShortName`;
     a function takes eight bindings and Page Down pitches up (the
-    maintainer's checks). Mysteries of the Sith stays Limited until its player file is
-    seen.
+    maintainer's checks). Mysteries of the Sith followed from the maintainer's player
+    file and its Controls page's names: the same format with its own
+    table of functions (sliding the other way round, functions to 61).
 
 ### Phase 4: consolidation and acceptance (F, G)
 
