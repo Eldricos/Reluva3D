@@ -3075,6 +3075,7 @@ void Launcher::drawInputBindings() {
             std::find_if(actions.begin(), actions.end(), [&](const auto &a) { return keyFor(a) == _bindingCapture; });
         if (selected == actions.end())
             return;
+        _bindingErrorFor = _bindingCapture;
         if (reserved(*selected)) {
             cancelCapture();
             _bindingError = "This virtual button is reserved by H-pattern transmission mode.";
@@ -3089,7 +3090,8 @@ void Launcher::drawInputBindings() {
             if (!reserved(other) && keyFor(other) != _bindingCapture && input::actionsConflict(other, *selected) &&
                 std::any_of(tokens.begin(), tokens.end(),
                             [&](const auto &token) { return input::bindingsConflict(token, value, aliases); })) {
-                _bindingError = "Already assigned to " + other.label + " in this context.";
+                _bindingError = (value.starts_with("key:") ? value.substr(4) : value) + " is already assigned to " +
+                                other.label + ". Remove it there first, or choose another input.";
                 return;
             }
         }
@@ -3373,11 +3375,18 @@ void Launcher::drawInputBindings() {
                 }
                 ImGui::PopID();
             }
+            // Beside the action too: the message at the top may be scrolled away.
+            if (!_bindingError.empty() && _bindingErrorFor == key) {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.35f, 1.0f));
+                ImGui::TextWrapped("%s", _bindingError.c_str());
+                ImGui::PopStyleColor();
+            }
             if (ImGui::Button(_bindingCapture == key ? "Press input..." : "Add binding", ImVec2(160, 0))) {
                 disarm();
                 _bindingCapture = key;
                 _bindingPhysicalCapture = false;
                 _bindingError.clear();
+                _bindingErrorFor = key;
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Capture axis / shifter")) {

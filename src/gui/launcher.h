@@ -363,6 +363,7 @@ private:
     bool _bindingPhysicalArmed = false;
     int _bindingModifierCandidate = 0;
     std::string _bindingError;
+    std::string _bindingErrorFor; // the binding key the error is about, shown beside it
     std::map<std::string, std::string> _pendingBindings;
     void drawGameplaySettings(const std::string &section, const std::string &engineId,
                               const GameplayCapabilities *capabilities);
