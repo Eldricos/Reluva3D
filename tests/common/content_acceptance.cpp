@@ -5,6 +5,7 @@
 // must find what it is for, or an engine passing them proves nothing; then
 // the shared launch path itself held to them.
 
+#include "common/content_official.h"
 #include "common/content_search.h"
 
 #include "tests/support/content_acceptance.h"
@@ -149,11 +150,139 @@ void testSharedPath(const std::filesystem::path &tmp) {
     expectNone(checkUnchanged(sources, snapshotFiles({fixture.game, fixture.mods})), "sources unchanged");
 }
 
+OfficialLayerSource text(std::string name, std::string bytes) {
+    return {std::move(name), [bytes = std::move(bytes)](const std::filesystem::path &to) {
+                writeFile(to, bytes);
+                return Error::success();
+            }};
+}
+
+OfficialLayerPlan layerPlan(std::string id, std::string source, std::string result,
+                            std::vector<OfficialLayerSource> files) {
+    OfficialLayerPlan plan;
+    plan.id = std::move(id);
+    plan.kind = ContentKind::kOfficialPatch;
+    plan.sourceRelease = std::move(source);
+    plan.resultRelease = std::move(result);
+    plan.files = std::move(files);
+    return plan;
+}
+
+void testOfficialSealed(const std::filesystem::path &tmp) {
+    const auto store = tmp / "official";
+    OfficialLayerManifest manifest;
+    CHECK(succeeded(storeOfficialLayer(store, layerPlan("patch", "1.0", "1.1", {text("data", "patch")}), manifest)));
+    const auto layer = officialContentFromLayer(store, manifest);
+    const std::map<std::string, std::string> tokens{{"patch", officialLayerToken(manifest)}};
+    CHECK(count(checkOfficialSealed(store, {layer}, tokens)) == 0);
+    // Evidence for another layer, a layer from elsewhere, one not stored.
+    CHECK(count(checkOfficialSealed(store, {layer}, {{"patch", "sha256:other"}})) == 1);
+    CHECK(count(checkOfficialSealed(store, {layer}, {})) == 1);
+    auto moved = layer;
+    moved.folder = tmp / "elsewhere";
+    CHECK(count(checkOfficialSealed(store, {moved}, tokens)) == 1);
+    auto missing = layer;
+    missing.id = "missing";
+    missing.folder = officialLayerFiles(store, "missing");
+    CHECK(count(checkOfficialSealed(store, {missing}, tokens)) == 1);
+    // A byte changed in place, which a launch's size check doesn't see.
+    writeFile(officialLayerFiles(store, "patch") / "data", "PATCH");
+    CHECK(count(checkOfficialSealed(store, {layer}, tokens)) == 1);
+}
+
+// The official path: a release played from its layers is the release as
+// installed, and nothing else.
+void testOfficialPath(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.alpha, false)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.beta, false)));
+    const auto store = fixture.manager.officialStore();
+    const std::string base(kBaseContentRelease);
+    OfficialLayerManifest manifest;
+    auto patch = layerPlan("patch", base, "1.1",
+                           {text("asset", "patched"), text("patch-only", "patch"), text("game.dll", "patched code")});
+    patch.deletions = {"only-base"};
+    patch.executables = {{"sp-game", "game.dll"}};
+    CHECK(succeeded(storeOfficialLayer(store, patch, manifest)));
+    CHECK(succeeded(
+        storeOfficialLayer(store, layerPlan("expansion", "1.1", "1.1x", {text("expansion", "MARKER-X")}), manifest)));
+    // The same release installed flat, as its own setup would leave it.
+    writeFile(tmp / "flat" / "asset", "patched");
+    writeFile(tmp / "flat" / "patch-only", "patch");
+    writeFile(tmp / "flat" / "game.dll", "patched code");
+    SearchSet flat;
+    flat.add(folder(tmp / "flat"), 0);
+    const auto sources = snapshotFiles({fixture.game, store});
+
+    const auto game = baseContentGame("idtech3", "stvef", "install", {true, true});
+    const auto session = fixture.startGame(game, {"patch"});
+    if (!session)
+        return;
+    SearchSet set;
+    fixture.base(set);
+    CHECK(succeeded(mountContentSession(*session, set, 100, 10)));
+    expectNone(checkSameFiles(flat, set), "the release as installed");
+    expectNone(checkCoherentEnumeration(set), "coherent enumeration");
+    expectNone(checkMarkerAbsent(set, "MARKER-X"), "layers not chosen absent");
+    expectNone(checkOfficialSealed(store, session->plan().officialContent(), session->game().evidence.layerTokens),
+               "verified layers");
+    ContentExecutable code;
+    CHECK(succeeded(contentExecutable(*session, "sp-game", code)) &&
+          code.path == officialLayerFiles(store, "patch") / "game.dll");
+
+    // Without a profile, the same.
+    CHECK(succeeded(fixture.manager.select("")));
+    CHECK(succeeded(fixture.manager.setTargetOfficial({"patch"})));
+    std::vector<OfficialContent> layers;
+    CHECK(succeeded(fixture.manager.vanillaLaunch(game, layers)));
+    SearchSet vanilla;
+    fixture.base(vanilla);
+    CHECK(succeeded(mountOfficialContent(layers, vanilla, 100, 10)));
+    expectNone(checkSameFiles(flat, vanilla), "the release as installed, without a profile");
+    ContentGame stored;
+    std::vector<OfficialLayerProblem> problems;
+    CHECK(succeeded(fixture.manager.officialGame(game, stored, problems)));
+    expectNone(checkOfficialSealed(store, layers, stored.evidence.layerTokens), "verified layers, without a profile");
+    expectNone(checkUnchanged(sources, snapshotFiles({fixture.game, store})), "sources unchanged");
+}
+
+// Community metadata never makes official content: a mod can't call
+// itself a patch, nor be chosen as one.
+void testCommunityNotOfficial(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    for (const char *type : {"official-patch", "expansion", "base", "patch"}) {
+        writeFile(fixture.mods / type / "reluva.mod.ini", std::string("[mod]\nschema=1\ntype=") + type + "\n");
+        std::string id;
+        if (succeeded(fixture.manager.addModFolder(fixture.mods / type, id))) {
+            const auto *mod = fixture.manager.findMod(id);
+            CHECK(mod && mod->observed.kind != ContentKind::kOfficialPatch &&
+                  mod->observed.kind != ContentKind::kOfficialExpansion && mod->observed.kind != ContentKind::kBase);
+        }
+    }
+    // A mod's ID chosen as a release is no layer of the game's.
+    CHECK(succeeded(fixture.manager.setOfficial(fixture.profile, {fixture.alpha})));
+    std::optional<ContentSessionReview> review;
+    const auto game = baseContentGame("idtech3", "stvef", "install", {true, true});
+    CHECK(fixture.manager.prepareLaunch(game, review) && !review);
+    CHECK(succeeded(fixture.manager.setTargetOfficial({fixture.alpha})));
+    std::vector<OfficialContent> layers;
+    CHECK(fixture.manager.vanillaLaunch(game, layers) && layers.empty());
+    // A layer stored as a mod's kind isn't one.
+    OfficialLayerManifest manifest;
+    auto plan = layerPlan("community", std::string(kBaseContentRelease), "1.1", {text("data", "mod")});
+    plan.kind = ContentKind::kCompatibilityPatch;
+    CHECK(storeOfficialLayer(fixture.manager.officialStore(), plan, manifest));
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.content_acceptance", {
-                                                                              {"snapshots", testSnapshots},
-                                                                              {"file checks", testFileChecks},
-                                                                              {"code origins", testCodeOrigins},
-                                                                              {"shared path", testSharedPath},
-                                                                          });
+static const reluva::test::Suite kSuite("common.unit.content_acceptance",
+                                        {
+                                            {"snapshots", testSnapshots},
+                                            {"file checks", testFileChecks},
+                                            {"code origins", testCodeOrigins},
+                                            {"shared path", testSharedPath},
+                                            {"official sealed", testOfficialSealed},
+                                            {"official path", testOfficialPath},
+                                            {"community not official", testCommunityNotOfficial},
+                                        });

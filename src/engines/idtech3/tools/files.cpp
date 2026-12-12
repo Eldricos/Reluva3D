@@ -9,14 +9,18 @@
 #include "common/content_official.h"
 #include "common/sha256.h"
 #include "common/zip.h"
+#include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/games.h"
 #include "engines/idtech3/pure.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <optional>
 #include <string>
 
 namespace {
@@ -100,6 +104,51 @@ std::string sha256File(const std::filesystem::path &path) {
     return hash.hexDigest();
 }
 
+// What a game plays, to compare before and after its layers leave its
+// folder: each visible name's SHA-256, and single player's DLLs'.
+using PlayedFiles = std::map<std::string, std::string>;
+
+void playedFiles(const reluva::SearchSet &set, const std::optional<std::filesystem::path> &spDir,
+                 const reluva::idtech3::GameInfo &game, PlayedFiles &out) {
+    out.clear();
+    for (const auto &name : set.list()) {
+        std::vector<uint8_t> bytes;
+        // One the game can't read (a damaged member) must be as unreadable after.
+        if (reluva::Error err = set.read(name, bytes)) {
+            std::printf("  can't read %s: %s\n", name.c_str(), err.message.c_str());
+            out[reluva::normalizeArchiveName(name)] = "unreadable";
+            continue;
+        }
+        reluva::Sha256 hash;
+        hash.update(bytes.data(), bytes.size());
+        out[reluva::normalizeArchiveName(name)] = hash.hexDigest();
+    }
+    if (spDir && !spDir->empty())
+        for (const auto &dll : {game.spGameDll, game.spUiDll})
+            out["(single player) " + dll] = sha256File(*spDir / dll);
+}
+
+int comparePlayed(const PlayedFiles &before, const PlayedFiles &after) {
+    int differences = 0;
+    for (const auto &[name, digest] : before) {
+        const auto it = after.find(name);
+        if (it == after.end() || it->second != digest) {
+            std::printf("  %s %s\n", it == after.end() ? "missing" : "different", name.c_str());
+            ++differences;
+        }
+    }
+    for (const auto &[name, digest] : after)
+        if (!before.count(name)) {
+            std::printf("  extra %s\n", name.c_str());
+            ++differences;
+        }
+    if (differences)
+        std::printf("not the same as before: %d difference(s)\n", differences);
+    else
+        std::printf("the same files as before: %zu\n", before.size());
+    return differences ? 1 : 0;
+}
+
 int cmdOfficialLayers(int argc, char **argv) {
     if (argc != 3 && argc != 4) {
         std::fprintf(stderr, "usage: reluva-tool idtech3 official-layers <install folder> [store]\n");
@@ -124,16 +173,40 @@ int cmdOfficialLayers(int argc, char **argv) {
     for (const auto &id : played)
         list += " " + id;
     std::printf("played:%s\n", list.c_str());
-    if (argc == 4 && !splits.empty()) {
-        std::vector<reluva::OfficialLayerManifest> stored;
-        if (reluva::Error err = reluva::splitOfficialLayers(argv[3], std::move(splits), stored)) {
-            std::fprintf(stderr, "%s\n", err.message.c_str());
-            return 1;
-        }
-        for (const auto &manifest : stored)
-            std::printf("kept %s: %s\n", manifest.id.c_str(), reluva::officialLayerToken(manifest).c_str());
+    if (argc != 4 || splits.empty())
+        return 0;
+    // Played before as the folder is, the Expansion Pack included if there.
+    const std::filesystem::path dir = argv[2];
+    std::vector<std::string> warnings;
+    reluva::SearchSet set;
+    PlayedFiles before;
+    const bool expansion = std::find(played.begin(), played.end(), reluva::idtech3::kExpansionLayer) != played.end();
+    if (reluva::Error err = reluva::idtech3::mountGame(set, dir, {}, game->baseDir, "", warnings)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
     }
-    return 0;
+    playedFiles(set, reluva::idtech3::singlePlayerDir(dir, *game, expansion), *game, before);
+    std::vector<reluva::OfficialLayerManifest> stored;
+    if (reluva::Error err = reluva::splitOfficialLayers(argv[3], std::move(splits), stored)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    std::vector<reluva::OfficialContent> layers;
+    for (const auto &manifest : stored) {
+        std::printf("kept %s: %s\n", manifest.id.c_str(), reluva::officialLayerToken(manifest).c_str());
+        if (std::find(played.begin(), played.end(), manifest.id) != played.end())
+            layers.push_back(reluva::officialContentFromLayer(argv[3], manifest));
+    }
+    // And after, from the layers it plays.
+    std::optional<std::filesystem::path> spDir;
+    PlayedFiles after;
+    if (reluva::Error err = reluva::idtech3::mountGame(set, dir, {}, game->baseDir, "", warnings, {}, layers);
+        err || reluva::idtech3::officialSinglePlayerDir(layers, dir, *game, spDir)) {
+        std::fprintf(stderr, "can't mount the layers\n");
+        return 1;
+    }
+    playedFiles(set, spDir ? *spDir : reluva::idtech3::singlePlayerDir(dir, *game, false), *game, after);
+    return comparePlayed(before, after);
 }
 
 const Commands kCommands(
@@ -147,7 +220,7 @@ const Commands kCommands(
          cmdFileShow},
         {"official-layers", "<install folder> [store]",
          "the official layers an Elite Force folder holds (its 1.2 patch, the Expansion Pack); with a store, "
-         "moved out of the folder into it",
+         "moved out of the folder into it, and what it plays compared before and after",
          cmdOfficialLayers},
     });
 

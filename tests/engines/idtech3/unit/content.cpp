@@ -14,6 +14,9 @@
 #include "tests/support/content_fixture.h"
 #include "tests/support/zip_writer.h"
 
+#include <fstream>
+#include <iterator>
+
 using namespace reluva;
 using namespace reluva::idtech3;
 using namespace reluva::test;
@@ -489,6 +492,108 @@ void testOfficialSession(const std::filesystem::path &tmp) {
     CHECK(readFile(set, "vm/qagame.qvm") == "patch code" && readFile(set, "scripts/base.txt") == "pak");
 }
 
+std::string fileText(const std::filesystem::path &path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// Phase 4's obligations for Elite Force: an import kept as layers plays
+// each release exactly as the same folder installed flat, and nothing
+// it didn't choose.
+void testOfficialObligations(const std::filesystem::path &tmp) {
+    const auto flat = tmp / "flat";
+    writePak(flat / "baseEF" / "pak0.pk3", "scripts/a.txt", "1.0");
+    writeFile(flat / "baseEF" / "scripts" / "loose.txt", "loose");
+    writePak(flat / "baseEF" / "pak1.pk3", "scripts/a.txt", "1.1");
+    writePak(flat / "baseEF" / "pak2.pk3", "scripts/b.txt", "1.2");
+    writePak(flat / "baseEF" / "pak3.pk3", "maps/holodeck.bsp", "MARKER-XP");
+    writeFile(flat / "efgamex86.dll", "1.1 code");
+    writeFile(flat / "efuix86.dll", "1.1 menus");
+    writeFile(flat / "expansion" / "efgamex86.dll", "expansion code");
+    writeFile(flat / "expansion" / "efuix86.dll", "expansion menus");
+    const auto import = tmp / "import";
+    std::filesystem::copy(flat, import, std::filesystem::copy_options::recursive);
+
+    OfficialLayerSplit patch;
+    patch.plan.id = kPatchLayer;
+    patch.plan.kind = ContentKind::kOfficialPatch;
+    patch.plan.sourceRelease = "1.0";
+    patch.plan.resultRelease = "1.2";
+    patch.plan.executables = {{kSpGameRole, "efgamex86.dll"}, {kSpUiRole, "efuix86.dll"}};
+    patch.files = {{"baseEF/pak1.pk3", import / "baseEF" / "pak1.pk3"},
+                   {"baseEF/pak2.pk3", import / "baseEF" / "pak2.pk3"},
+                   {"efgamex86.dll", import / "efgamex86.dll"},
+                   {"efuix86.dll", import / "efuix86.dll"}};
+    OfficialLayerSplit expansion = patch;
+    expansion.plan.id = kExpansionLayer;
+    expansion.plan.kind = ContentKind::kOfficialExpansion;
+    expansion.plan.sourceRelease = "1.2";
+    expansion.plan.resultRelease = "1.2-expansion";
+    expansion.files = {{"baseEF/pak3.pk3", import / "baseEF" / "pak3.pk3"},
+                       {"efgamex86.dll", import / "expansion" / "efgamex86.dll"},
+                       {"efuix86.dll", import / "expansion" / "efuix86.dll"}};
+    const auto store = tmp / "official";
+    std::vector<OfficialLayerManifest> stored;
+    CHECK(succeeded(splitOfficialLayers(store, {patch, expansion}, stored)) && stored.size() == 2);
+    if (stored.size() != 2)
+        return;
+    std::vector<OfficialContent> layers;
+    std::map<std::string, std::string> tokens;
+    for (const auto &manifest : stored) {
+        layers.push_back(officialContentFromLayer(store, manifest));
+        tokens[manifest.id] = officialLayerToken(manifest);
+    }
+    const auto sources = snapshotFiles({import, store});
+    const GameInfo *game = findGame("stvef");
+    CHECK(game != nullptr);
+    if (!game)
+        return;
+
+    // 1.2, as the patch installs it.
+    const auto installed = tmp / "1.2";
+    std::filesystem::copy(flat, installed, std::filesystem::copy_options::recursive);
+    std::filesystem::remove(installed / "baseEF" / "pak3.pk3");
+    std::filesystem::remove_all(installed / "expansion");
+    std::vector<std::string> warnings;
+    SearchSet without;
+    CHECK(succeeded(mountGame(without, installed, {}, "baseEF", "", warnings)));
+    SearchSet patched;
+    CHECK(succeeded(mountGame(patched, import, {}, "baseEF", "", warnings, {}, {layers[0]})));
+    expectNone(checkSameFiles(without, patched), "1.2 as installed");
+    expectNone(checkMarkerAbsent(patched, "MARKER-XP"), "the Expansion Pack not chosen");
+    expectNone(checkCoherentEnumeration(patched), "coherent enumeration");
+    std::optional<std::filesystem::path> dir;
+    CHECK(succeeded(officialSinglePlayerDir({layers[0]}, import, *game, dir)) && dir);
+    if (dir)
+        CHECK(fileText(*dir / "efgamex86.dll") ==
+                  fileText(singlePlayerDir(installed, *game, false) / "efgamex86.dll") &&
+              fileText(*dir / "efuix86.dll") == "1.1 menus");
+
+    // With the Expansion Pack, as an import holds it.
+    SearchSet with;
+    CHECK(succeeded(mountGame(with, flat, {}, "baseEF", "", warnings)));
+    SearchSet both;
+    CHECK(succeeded(mountGame(both, import, {}, "baseEF", "", warnings, {}, layers)));
+    expectNone(checkSameFiles(with, both), "1.2 with the Expansion Pack as installed");
+    expectNone(checkCoherentEnumeration(both), "coherent enumeration");
+    CHECK(succeeded(officialSinglePlayerDir(layers, import, *game, dir)) && dir);
+    if (dir)
+        CHECK(fileText(*dir / "efgamex86.dll") == fileText(singlePlayerDir(flat, *game, true) / "efgamex86.dll") &&
+              fileText(*dir / "efuix86.dll") == "expansion menus");
+
+    // 1.0: what is left in the folder, as the CD installs it.
+    writePak(tmp / "cd" / "baseEF" / "pak0.pk3", "scripts/a.txt", "1.0");
+    writeFile(tmp / "cd" / "baseEF" / "scripts" / "loose.txt", "loose");
+    SearchSet cd;
+    CHECK(succeeded(mountGame(cd, tmp / "cd", {}, "baseEF", "", warnings)));
+    SearchSet original;
+    CHECK(succeeded(mountGame(original, import, {}, "baseEF", "", warnings)));
+    expectNone(checkSameFiles(cd, original), "1.0 as installed");
+
+    expectNone(checkOfficialSealed(store, layers, tokens), "verified layers");
+    expectNone(checkUnchanged(sources, snapshotFiles({import, store})), "sources unchanged");
+}
+
 // Official layers without a session: over the install, under the home folder.
 void testOfficialMount(const std::filesystem::path &tmp) {
     writePak(tmp / "install" / "baseEF" / "pak0.pk3", "scripts/a.txt", "base");
@@ -597,4 +702,5 @@ static const reluva::test::Suite kSuite("idtech3.unit.content", {
                                                                     {"content start", testContentStart},
                                                                     {"official mount", testOfficialMount},
                                                                     {"official session", testOfficialSession},
+                                                                    {"official obligations", testOfficialObligations},
                                                                 });

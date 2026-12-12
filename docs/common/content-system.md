@@ -807,7 +807,7 @@ first, as in Phase 3:
 | P4.3 | The engine's release graph and installation evidence from the store; the profile's choice of release in the Mods window | done |
 | P4.4 | Elite Force: CD 1.0, patch 1.2 (from its Wise installer, never run) and the Expansion Pack as layers, in place of the *Use the Expansion Pack* option | done |
 | P4.5 | Verified binary-difference patches, generic, on synthetic data until an engine needs one | done |
-| P4.6 | Acceptance checks for official content | next |
+| P4.6 | Acceptance checks for official content | done |
 
 Where trust comes from: Reluva has no official digests to compare
 with, and never invents official data. An engine recognizes what it
@@ -1004,6 +1004,42 @@ P4.5, `src/common/vcdiff.*` and `content_official.*`:
   digest, the wrong result, a broken difference and one over budget
   refused, nothing stored). On synthetic data only: no engine's patch
   ships differences yet.
+
+P4.6, `tests/support/content_acceptance.h` and the tests that use it:
+the Phase 4 obligation (verify imported releases and patch data; never
+trust community metadata as official) as checks, beside P3.5's.
+
+| Obligation | Check |
+|---|---|
+| A release played from its layers is that release | `checkSameFiles` against the same release installed flat, mounted without RMS; single player's code compared byte for byte |
+| Layers not chosen absent | `checkMarkerAbsent`, with a marker only in a layer not chosen (the Expansion Pack when 1.2 is) |
+| Only verified layers used | `checkOfficialSealed`: each layer a launch used is its store's, checks to the byte against its seal (a same-size change, which a launch's size check misses, included), and has the token the launch's evidence gave |
+| Store and install unchanged | `snapshotFiles` before and after, `checkUnchanged` |
+| Coherent enumeration | `checkCoherentEnumeration` |
+| Community metadata never official | a mod's manifest can't give it an official or base kind; a mod's ID chosen as a release is refused, with a profile and without; a layer of a mod's kind can't be stored |
+
+- `common.unit.content_acceptance` feeds `checkOfficialSealed` a layer
+  from elsewhere, one not stored, the wrong evidence and a changed
+  byte, then holds the shared path to the table (*official path*, with
+  a profile and without; *community not official*).
+- Elite Force (`idtech3.unit.content`, *official obligations*): an
+  import holding 1.2 and the Expansion Pack, split as the launcher
+  splits it, plays 1.0, 1.2 and 1.2 with the Expansion Pack exactly as
+  each installed flat does, the menus' and game's DLLs included. The
+  check caught one difference in the reference rather than the layers:
+  the *Use the Expansion Pack* setting turned off still shows
+  `pak3.pk3` as a file, where a real 1.2 install has none, so 1.2 is
+  compared with an install of 1.2.
+- On owned media, `reluva-tool idtech3 official-layers <folder>
+  <store>` compares what the folder plays before and after: every
+  visible file's SHA-256 and single player's DLLs. For an import (1.2,
+  the Expansion Pack, both sets of DLLs), the 1.2 patch's install and
+  the Expansion Pack's install, the same files after as before (19,184,
+  17,656 and 19,184). One member of the CD's `pak0.pk3` fails its CRC
+  in the copy used, the same before and after
+  ([UNCONFIRMED.md](../engines/idtech3/games/stvef/UNCONFIRMED.md)).
+
+Phase 4 is complete, awaiting the owner's acceptance.
 
 ### Later phases
 

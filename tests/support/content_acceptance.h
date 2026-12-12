@@ -9,6 +9,7 @@
 #pragma once
 
 #include "common/archive.h"
+#include "common/content_official.h"
 #include "common/sha256.h"
 #include "tests/support/test.h"
 
@@ -183,6 +184,30 @@ checkCodeOrigins(const SearchSet &set, const std::function<bool(const std::strin
         });
         if (!ok)
             problems.push_back(name + " from " + origin);
+    }
+    return problems;
+}
+
+/**
+ * Verified official content: each layer a launch used (`used`) is its
+ * store's, still checks to the byte against its seal, and has the token
+ * the launch's evidence gave it (`tokens`).
+ */
+inline std::vector<std::string> checkOfficialSealed(const std::filesystem::path &store,
+                                                    const std::vector<OfficialContent> &used,
+                                                    const std::map<std::string, std::string> &tokens) {
+    std::vector<std::string> problems;
+    for (const auto &layer : used) {
+        if (layer.folder != officialLayerFiles(store, layer.id))
+            problems.push_back(layer.id + " isn't the store's");
+        OfficialLayerManifest manifest;
+        if (Error e = checkOfficialLayer(store, layer.id, OfficialLayerCheck::kHashes, manifest)) {
+            problems.push_back(layer.id + ": " + e.message);
+            continue;
+        }
+        const auto token = tokens.find(layer.id);
+        if (token == tokens.end() || token->second != officialLayerToken(manifest))
+            problems.push_back(layer.id + " isn't the layer its evidence names");
     }
     return problems;
 }

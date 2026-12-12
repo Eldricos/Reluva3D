@@ -73,6 +73,11 @@ questions").
 
 - **Bink videos** were checked against FFmpeg on public samples. Elite
   Force's own videos play, but weren't compared frame by frame.
+- **`video/st_21.bik` in the CD's `pak0.pk3`** (stored, 2,882,204
+  bytes) doesn't match its CRC-32 in the owned copy (December 2026;
+  Python's `zipfile` agrees), so Reluva can't read it. Whether the
+  disc itself ships it so, or the copy is damaged, isn't known: the
+  game's detection hashes only the pak's first bytes.
 
 ## Inferred
 
