@@ -6,6 +6,7 @@
 #include "common/archive.h"
 #include "common/detection.h"
 #include "common/types.h"
+#include "engines/awe/formats/gr2.h"
 #include "engines/awe/formats/savegame.h"
 
 #include <array>
@@ -385,6 +386,8 @@ struct GameInfo {
      * false: Orient Express's named timers that "time `<n>`" moves on.
      */
     bool clock = false;
+    /** Its granny2.dll, where their arithmetic differs (formats/gr2.h). */
+    GrannyVersion granny = GrannyVersion::k26;
     /** The movie "movie `<name>`" plays (attwn's "coda", one of four); null: that name. */
     std::string (*movie)(const GameState &state, const std::string &name) = nullptr;
     DialogueTables dialogue;       ///< its dialogue tables' layout

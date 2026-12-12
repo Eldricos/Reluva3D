@@ -164,7 +164,7 @@ struct Animation {
  * Granny's compressed formats (CurveData: D4nK8uC7u and the like) are
  * expanded to plain ones (curves.h).
  */
-Error loadAnimation(const Gr2File &file, Animation &out);
+Error loadAnimation(const Gr2File &file, Animation &out, GrannyVersion version = GrannyVersion::k26);
 /**
  * Replaces the animation's compressed curves, as loadAnimation() expanded
  * them from `file`, with granny2.dll's expansion of them

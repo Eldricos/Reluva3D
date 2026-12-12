@@ -119,7 +119,9 @@ std::map<std::string, std::map<std::string, float>> readTrackMasks(const Gr2Obje
 } // namespace
 
 std::vector<uint8_t> textureBytes(const Gr2File &file, const Gr2Object &texture) {
-    const Gr2Object::Array pixels = texture.element("Images", 0).element("MIPLevels", 0).array("Pixels");
+    // "Pixels" in Granny 2.5's and 2.6's files, "PixelBytes" in 2.7's.
+    const Gr2Object level = texture.element("Images", 0).element("MIPLevels", 0);
+    const Gr2Object::Array pixels = level.member("Pixels") ? level.array("Pixels") : level.array("PixelBytes");
     if (!pixels.count || pixels.stride != 1 || pixels.address + uint64_t(pixels.count) > file.memory().size())
         return {};
     return std::vector<uint8_t>(file.memory().begin() + pixels.address,
@@ -285,13 +287,14 @@ void Curve::evaluate(float t, int dimension, float *out, const CurveLoop &loop) 
     }
     auto copy = [&](ptrdiff_t i) { std::copy_n(controls.begin() + i * dimension, dimension, out); };
     const bool looping = (loop.back || loop.forward) && loop.duration > 0;
-    // Played once it holds its end values (the animation's clock stays
-    // within it).
+    // Played once it holds its first values before its first knot, and
+    // its last at its last knot. Past that (Granny 2.7's 8-bit knots can
+    // end short of the animation) the DLL goes on with the window below.
     if (n == 1 || (!looping && t <= knots[0])) {
         copy(0);
         return;
     }
-    if (!looping && t >= knots[size_t(n) - 1]) {
+    if (!looping && t == knots[size_t(n) - 1]) {
         copy(n - 1);
         return;
     }
@@ -370,7 +373,7 @@ const std::vector<float> kIdentities[3] = {{0, 0, 0}, {0, 0, 0, 1}, {1, 0, 0, 0,
 
 } // namespace
 
-Error loadAnimation(const Gr2File &file, Animation &out) {
+Error loadAnimation(const Gr2File &file, Animation &out, GrannyVersion version) {
     out = Animation();
     const Gr2Object root = file.root();
     // Its mask: how much each bone follows it (0x4298e2 reads it from the
@@ -417,7 +420,7 @@ Error loadAnimation(const Gr2File &file, Animation &out) {
             CurveData data;
             Error e = readCurveData(file, curve, data);
             if (!e)
-                e = expandCurve(data, kIdentities[c], *curves[c]);
+                e = expandCurve(data, kIdentities[c], *curves[c], version);
             if (e)
                 return Error::fail(track.bone + "'s " + kCurves[c] + ": " + e.message);
             if (curves[c]->controls.size() != curves[c]->knots.size() * size_t(kDimensions[c]))

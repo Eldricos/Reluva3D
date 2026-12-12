@@ -23,6 +23,13 @@
 
 namespace reluva::awe {
 
+/**
+ * Which granny2.dll a game has, for where their arithmetic differs, to the last bit:
+ * 2.5's and 2.6's are the same (And Then There Were None's, Orient
+ * Express's); 2.7's (Evil Under the Sun's) rounds differently.
+ */
+enum class GrannyVersion : uint8_t { k26, k27 };
+
 /** A section's entry in the file's table. */
 struct Gr2Section {
     uint32_t compression = 0; // 0 none, 1 Oodle0, 2 Oodle1

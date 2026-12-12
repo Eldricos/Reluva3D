@@ -1116,7 +1116,8 @@ void ScenePage::loadCharacters() {
                 if (_ctx.files.has(path)) {
                     Gr2File gr2;
                     anim = std::make_shared<Animation>();
-                    if (openGr2(_ctx.files, path, gr2) || awe::loadAnimation(gr2, *anim))
+                    if (openGr2(_ctx.files, path, gr2) ||
+                        awe::loadAnimation(gr2, *anim, _ctx.game ? _ctx.game->granny : GrannyVersion::k26))
                         anim.reset();
                 }
                 a = _animations.emplace(path, anim).first;

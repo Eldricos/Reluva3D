@@ -67,6 +67,9 @@ struct Gr2Result {
     std::map<std::string, size_t> curveFormats;
     size_t curves = 0;
     size_t curvesDiffering = 0;
+    // Identity curves stored with no dimension (Granny 2.7's): the DLL's
+    // extraction writes nothing for them, so only -curves checks them.
+    size_t curvesUnextracted = 0;
     // Bink textures by flags (SubFormat, +1 for alpha); with -textures,
     // how many differ from granny2.dll's, and the time each way took.
     std::map<uint32_t, size_t> binkTextures;
@@ -143,6 +146,10 @@ void checkCompressedCurves(const awe::Gr2File &file, awe::GrannyDll &dll, const 
             if (!curve.valid() || curve.member("Knots") || awe::readCurveData(file, curve, data))
                 continue;
             r.curveFormats[awe::curveFormatName(data.format)]++;
+            if (data.format == uint8_t(awe::CurveFormat::kDaIdentity) && data.dimension == 0) {
+                r.curvesUnextracted++;
+                continue;
+            }
             compressed.emplace_back(t, c);
         }
     if (compressed.empty())
@@ -263,7 +270,7 @@ void checkCurveEvaluation(const awe::Gr2File &file, awe::GrannyDll &dll, const a
 }
 
 Gr2Result checkGr2(const reluva::Archive &files, const std::string &name, awe::GrannyDll &dll, bool textures,
-                   bool curveValues) {
+                   bool curveValues, awe::GrannyVersion granny) {
     Gr2Result r;
     std::vector<uint8_t> data;
     if (reluva::Error e = files.read(name, data)) {
@@ -384,7 +391,7 @@ Gr2Result checkGr2(const reluva::Archive &files, const std::string &name, awe::G
 
     if (root.count("Animations") > 0) {
         awe::Animation anim;
-        if (reluva::Error e = awe::loadAnimation(file, anim)) {
+        if (reluva::Error e = awe::loadAnimation(file, anim, granny)) {
             r.error = "animation: " + e.message;
             return r;
         }
@@ -436,7 +443,7 @@ std::vector<std::string> gr2Files(const reluva::Archive &files, const std::strin
 }
 
 int checkGr2Files(const reluva::Archive &files, const std::filesystem::path &folder, const std::string &filter,
-                  bool textures, bool curveValues, unsigned jobs, bool verbose) {
+                  bool textures, bool curveValues, unsigned jobs, bool verbose, awe::GrannyVersion granny) {
     const std::vector<std::string> names = gr2Files(files, filter);
     std::printf("== %zu Granny files\n", names.size());
     if (names.empty())
@@ -462,7 +469,7 @@ int checkGr2Files(const reluva::Archive &files, const std::filesystem::path &fol
             return;
         }
         for (size_t i; (i = next++) < names.size();) {
-            results[i] = checkGr2(files, names[i], dll, textures, curveValues);
+            results[i] = checkGr2(files, names[i], dll, textures, curveValues, granny);
             const size_t d = ++done;
             if (d % 100 == 0) {
                 std::lock_guard<std::mutex> lock(mutex);
@@ -488,6 +495,7 @@ int checkGr2Files(const reluva::Archive &files, const std::filesystem::path &fol
     size_t withVectors = 0;
     size_t curves = 0;
     size_t curvesDiffering = 0;
+    size_t curvesUnextracted = 0;
     size_t binkMismatches = 0;
     double nativeSeconds = 0;
     double dllSeconds = 0;
@@ -523,6 +531,7 @@ int checkGr2Files(const reluva::Archive &files, const std::filesystem::path &fol
         compressed += r.curves > 0;
         curves += r.curves;
         curvesDiffering += r.curvesDiffering;
+        curvesUnextracted += r.curvesUnextracted;
         for (const auto &[f, n] : r.curveFormats)
             curveFormats[f] += n;
         withVectors += r.vectorTracks > 0;
@@ -560,6 +569,8 @@ int checkGr2Files(const reluva::Archive &files, const std::filesystem::path &fol
                 curvesDiffering);
     for (const auto &[f, n] : curveFormats)
         std::printf(" %s %zu", f.c_str(), n);
+    if (curvesUnextracted)
+        std::printf("\n    %zu identity curves of no stored dimension: checked only by -curves", curvesUnextracted);
     std::printf("\n  section compression:");
     for (const auto &[c, n] : compressions)
         std::printf(" %s in %zu files", c.c_str(), n);
@@ -1151,7 +1162,8 @@ int aweCheckCommand(int argc, char **argv) {
     }
     // As the game opens them (attwn's renamed and scrambled ones).
     std::unique_ptr<reluva::Archive> archive;
-    if (reluva::Error e = reluva::awe::openInstall(folder, archive)) {
+    const awe::GameInfo *game = nullptr;
+    if (reluva::Error e = reluva::awe::openInstall(folder, archive, &game)) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return 1;
     }
@@ -1162,7 +1174,8 @@ int aweCheckCommand(int argc, char **argv) {
     if (scenes)
         result |= checkScenes(files, verbose);
     if (gr2)
-        result |= checkGr2Files(files, folder, filter, textures, curveValues, jobs, verbose);
+        result |= checkGr2Files(files, folder, filter, textures, curveValues, jobs, verbose,
+                                game ? game->granny : awe::GrannyVersion::k26);
     if (bink)
         result |= checkBink(files, jobs, verbose);
     if (sound)

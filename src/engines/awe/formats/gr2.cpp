@@ -13,9 +13,14 @@ namespace reluva::awe {
 
 namespace {
 
-// The magic of a little-endian file with 32-bit pointers.
-constexpr uint8_t kMagic[16] = {0xb8, 0x67, 0xb0, 0xca, 0xf8, 0x6d, 0xb1, 0x0f,
-                                0x84, 0x72, 0x8c, 0x7e, 0x5e, 0x19, 0x00, 0x1e};
+// The magics of a little-endian file with 32-bit pointers: Orient
+// Express's and And Then There Were None's, and Evil Under the Sun's. Its
+// granny2.dll 2.7 reads both alike (0x5002a2c0: the first, then its table
+// at 0x50073130, this one listed with 32-bit pointers in the machine's
+// byte order).
+constexpr uint8_t kMagics[2][16] = {
+    {0xb8, 0x67, 0xb0, 0xca, 0xf8, 0x6d, 0xb1, 0x0f, 0x84, 0x72, 0x8c, 0x7e, 0x5e, 0x19, 0x00, 0x1e},
+    {0x29, 0xde, 0x6c, 0xc0, 0xba, 0xa4, 0x53, 0x2b, 0x25, 0xf5, 0xb7, 0xa5, 0xf6, 0x66, 0xe2, 0xee}};
 constexpr uint32_t kSectionBytes = 44;
 constexpr uint32_t kFixupBytes = 12;
 constexpr uint32_t kMemberBytes = 32; // a granny_data_type_definition with 32-bit pointers
@@ -103,7 +108,8 @@ uint32_t gr2ValueSize(Gr2Type type) {
 
 Error Gr2File::open(const std::vector<uint8_t> &file, const Gr2Decompressor &decompress) {
     *this = Gr2File();
-    if (file.size() < 0x58 || std::memcmp(file.data(), kMagic, 16) != 0)
+    if (file.size() < 0x58 ||
+        (std::memcmp(file.data(), kMagics[0], 16) != 0 && std::memcmp(file.data(), kMagics[1], 16) != 0))
         return Error::fail("Not a little-endian 32-bit Granny 2 file");
     const uint32_t headerSize = rd32(file, 0x10);
     _version = rd32(file, 0x20);

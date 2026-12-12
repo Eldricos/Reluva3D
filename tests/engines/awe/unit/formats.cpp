@@ -208,6 +208,13 @@ void testGr2() {
     std::vector<uint8_t> bad = makeGr2();
     bad[0] ^= 1;
     CHECK(file.open(bad).message.find("Granny") != std::string::npos);
+
+    // Granny 2.7's magic for the same layout (Evil Under the Sun's files).
+    std::vector<uint8_t> newer = makeGr2();
+    const uint8_t magic27[16] = {0x29, 0xde, 0x6c, 0xc0, 0xba, 0xa4, 0x53, 0x2b,
+                                 0x25, 0xf5, 0xb7, 0xa5, 0xf6, 0x66, 0xe2, 0xee};
+    std::copy(magic27, magic27 + 16, newer.begin());
+    CHECK(!file.open(newer) && file.root().string("Name") == "hello");
 }
 
 // A range encoder for Oodle1's decoder, for values that are equally
@@ -308,8 +315,12 @@ void testCurves() {
     float v = 0;
     linear.evaluate(0.5f, 1, &v);
     CHECK(std::fabs(v - 5) < 1e-5f);
+    linear.evaluate(2, 1, &v);
+    CHECK(v == 20); // at the last knot: the last control
+    // Past it, played once, the last piece goes on, as granny2.dll's
+    // window does with the end knot and control repeated.
     linear.evaluate(5, 1, &v);
-    CHECK(v == 20); // past the end: the last control
+    CHECK(std::fabs(v - 50) < 1e-4f);
     // A B-spline's weights add up to one: constant controls, constant curve.
     Curve quadratic;
     quadratic.degree = 2;
@@ -391,6 +402,11 @@ void testCompressedCurves() {
     Curve c = expand(d);
     CHECK(c.knots == std::vector<float>{0} && c.controls == identity);
 
+    // Granny 2.7 stores no dimension: all of the identity.
+    d.dimension = 0;
+    c = expand(d);
+    CHECK(c.knots == std::vector<float>{0} && c.controls == identity);
+
     d = CurveData();
     d.format = uint8_t(CurveFormat::kDaConstant32f);
     d.controls = {0.5f, 0.25f, -1, 2};
@@ -399,6 +415,11 @@ void testCompressedCurves() {
 
     d.format = uint8_t(CurveFormat::kD3Constant32f);
     d.controls = {1.5f, -33, 246};
+    c = expand(d);
+    CHECK(c.knots == std::vector<float>{0} && c.controls == d.controls);
+
+    d.format = uint8_t(CurveFormat::kD4Constant32f);
+    d.controls = {0, 0, 0.6f, 0.8f};
     c = expand(d);
     CHECK(c.knots == std::vector<float>{0} && c.controls == d.controls);
 
@@ -427,6 +448,24 @@ void testCompressedCurves() {
         CHECK(c.degree == 1);
         CHECK(c.knots == (std::vector<float>{0, 0.5f}));
         CHECK(c.controls == (std::vector<float>{0, 3, 18, big * 0.5f - 1, 0, 12}));
+    }
+
+    // D3I1K8uC8u and D3I1K16uC16u: one value a knot for all three, each
+    // dimension its own scale and offset.
+    for (CurveFormat f : {CurveFormat::kD3I1K8uC8u, CurveFormat::kD3I1K16uC16u}) {
+        d = CurveData();
+        d.format = uint8_t(f);
+        d.degree = 1;
+        d.packed = 0x4200;
+        const float scales[3] = {0.5f, 1, 2};
+        const float offsets[3] = {-1, 0, 10};
+        std::copy(scales, scales + 3, d.controlScales);
+        std::copy(offsets, offsets + 3, d.controlOffsets);
+        d.knotsControls = {0, 16, 2, 6};
+        c = expand(d);
+        CHECK(c.degree == 1);
+        CHECK(c.knots == (std::vector<float>{0, 0.5f}));
+        CHECK(c.controls == (std::vector<float>{0, 2, 14, 2, 6, 22}));
     }
 
     // D4nK8uC7u and D4nK16uC15u: unit quaternions, three components
@@ -460,6 +499,24 @@ void testCompressedCurves() {
             CHECK(c.controls[8] == 0 && c.controls[11] == 0);
             CHECK(near(c.controls[9], std::sqrt(0.5f)) && near(c.controls[10], std::sqrt(0.5f)));
         }
+    }
+
+    // Granny 2.7 rounds the sum of the stored components' squares to a
+    // float after the first two, so the rebuilt z can be a bit off 2.6's:
+    // w 0, x 32 and y 7 steps of √½/4 over 127.
+    d = CurveData();
+    d.format = uint8_t(CurveFormat::kD4nK8uC7u);
+    d.packed = 0x7077;
+    d.oneOverKnotScale = 1;
+    d.knotsControls = {0, 0, 32 | 0x80, 7};
+    Curve c26;
+    Curve c27;
+    CHECK(!expandCurve(d, identity, c26, GrannyVersion::k26) && !expandCurve(d, identity, c27, GrannyVersion::k27));
+    CHECK(c26.controls.size() == 4 && c27.controls.size() == 4);
+    if (c26.controls.size() == 4 && c27.controls.size() == 4) {
+        CHECK(c26.controls[2] == 0x1.ff77aep-1f);
+        CHECK(c27.controls[2] == 0x1.ff77bp-1f);
+        CHECK(c26.controls[0] == c27.controls[0] && c26.controls[1] == c27.controls[1]);
     }
 
     d = CurveData();

@@ -117,7 +117,7 @@ void ModelPage::loadAnimation() {
     Gr2File file;
     Error err = openGr2(_ctx.files, name, file);
     if (!err)
-        err = awe::loadAnimation(file, _anim);
+        err = awe::loadAnimation(file, _anim, _ctx.game ? _ctx.game->granny : GrannyVersion::k26);
     if (err)
         _error = fileNameOf(name) + ": " + err.message;
     else

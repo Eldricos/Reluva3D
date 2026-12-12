@@ -1,6 +1,6 @@
 # AWE: Granny 2 files (`.gr2`)
 
-> **Status:** decoded · **Code:** `src/engines/awe/formats/gr2.cpp`, `oodle1.cpp`, `curves.cpp`, `bink_texture.cpp` · **Checked on:** Murder on the Orient Express's 1,803 files, against its `granny2.dll` · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/awe/formats/gr2.cpp`, `oodle1.cpp`, `curves.cpp`, `bink_texture.cpp` · **Checked on:** Murder on the Orient Express's 1,803 files, against its `granny2.dll`; Evil Under the Sun's 1,877, against its 2.7 ([below](#granny-27-evil-under-the-sun)) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -669,6 +669,58 @@ full install (1,803 files) there are 278 Bink textures, from 64×64 to
 1024×1024 (and 512×256, 1024×256): 251 with flags 4 and 27 with flags 5.
 None differs. Run alone, a 512×512 texture takes about 11 ms natively
 against 2.2 s in the interpreter, a 1024×1024 one 85 ms against 8.6 s.
+
+### Granny 2.7 (Evil Under the Sun)
+
+Evil Under the Sun has `granny2.dll` 2.7.0.15 and 1,877 files exported
+for it. Everything above holds, but for these:
+
+- **The magic.** 1,847 of the files start `29 de 6c c0 ba a4 53 2b 25 f5
+  b7 a5 f6 66 e2 ee`, the other 30 with the magic above; the rest of the
+  header is the same, format version 6. The DLL tries a file's magic
+  against the one above (`0x5002a2c0`), then a table at `0x50073130` of
+  four more, 12 bytes each: the magic's address, the pointers' size in
+  bits, and whether the file is in the machine's byte order. This magic
+  is listed with 32 bits and the machine's order, so it's read exactly
+  as the other; the table's other three are a byte-swapped form and
+  two with 64-bit pointers, which no game file has.
+- **Curve formats 16 to 18**, past the 16 above: `D3I1K32fC32f`,
+  `D3I1K16uC16u` and `D3I1K8uC8u` (the DLL's names; their numbers from
+  the files). The two the files use (27 and 187 curves) store what
+  `D3K16uC16u` and `D3K8uC8u` do, but one value a knot where those have
+  three: n knots, then n values, each dimension that value times its
+  `ControlScales[c]`, plus its `ControlOffsets[c]`. `D3I1K32fC32f` isn't
+  used; Reluva reports it as unread.
+- **`D4Constant32f`** (format 5) is used, 8,442 curves: one knot at time
+  0, its four `Controls` as stored, as `D3Constant32f` has three.
+- **`DaIdentity` with no dimension.** All 69,614 store `Dimension` 0.
+  The DLL's `GrannyCurveExtractKnotValues` then writes nothing, and
+  `GrannyEvaluateCurveAtT` gives the identity it's given, whole: Reluva
+  takes a stored 0 as all of the identity.
+- **The quaternions' sum of squares** is rounded to a float after the
+  first two components, where 2.6 keeps it in the x87 register
+  (`D4nK16uC15u` at `0x500069b0`: `0x50006bb4`, `0x50006bd8`;
+  `D4nK8uC7u` at `0x500073d0`: `0x500075bc`, `0x500075e0`). The rebuilt
+  component can come out a unit in the last place apart: 697 curves did,
+  computed 2.6's way. Which DLL's arithmetic to follow is a game's
+  (`GrannyVersion`, in the AWE engine's table).
+- **Past the last knot.** 8-bit knots can end a little short of the
+  animation (`Christine_Goodbye02`: its last at 2.228 s of 2.233 s).
+  Played once, the DLL carries on with the window filled as above (the
+  end knot and control repeated), not with the last control held, so
+  Reluva does too past the last knot. Orient Express's and And Then There
+  Were None's curves all end at their animations' ends, so nothing of
+  theirs changes.
+- **A texture's bytes** are its `MIPLevels`' `PixelBytes`, where 2.6 has
+  `Pixels`; the textures are the same Bink kind (flags 4, 5).
+
+Checked with `reluva-tool awe files-check <game> -gr2 -curves -textures`
+and `-oodle`, against the game's own DLL in the x86 interpreter: all
+1,877 files read; 3,992 Oodle1 sections the same; of 167,434 compressed
+curves, the 97,820 the DLL extracts are the same bit for bit (the
+identities aren't extracted, above); all 238,158 curves evaluated at
+97,967,612 times within 1.5 of a float's epsilon (position within 1, the
+scale and shear exactly); the 132 textures the same.
 
 ## In Reluva
 
