@@ -88,16 +88,27 @@ public:
         /** The cost of the cell under a point; off the grid, off the map. */
         int at(float x, float z) const;
     };
+    /** A wormhole's link a way may take: in at one mouth, out at its partner. */
+    struct Link {
+        gfx::Vec3 in{};
+        gfx::Vec3 out{};
+    };
+    /** What a link costs to take, as a step that long over open space. */
+    static constexpr float kLinkCost = 500;
     /**
      * The way across `terrain` from `from` to `to`: an A* search over its
-     * cells, a step its length times the cell's cost over the default, into
-     * any but an impassable one; then the corners cut where the
-     * straight line costs no more (PERFORM_RUBBER_BANDING).
-     * @return the points it passes, `from` left out, `to` last; none when
-     *         `to` is impassable or impassable cells wall it off
+     * cells, a step its length times the two cells' mean cost over the
+     * default, into any but an impassable one, and through any of `links`;
+     * then the corners cut where the straight line costs no more
+     * (PERFORM_RUBBER_BANDING).
+     * @param through set to the link the way takes first, if it takes one
+     * @return the points it passes, `from` left out, `to` last, or the
+     *         first link's mouth when it takes one; none when `to` is
+     *         impassable or impassable cells wall it off
      */
     static std::optional<std::vector<gfx::Vec3>> plan(const Terrain &terrain, const gfx::Vec3 &from,
-                                                      const gfx::Vec3 &to);
+                                                      const gfx::Vec3 &to, const std::vector<Link> &links = {},
+                                                      std::optional<size_t> *through = nullptr);
     /** Another unit a ship may keep clear of. */
     struct Neighbour {
         gfx::Vec3 middle{};

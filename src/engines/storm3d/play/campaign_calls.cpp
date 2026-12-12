@@ -95,6 +95,7 @@ void MissionView::scriptOrder(size_t unit) {
     _specialOrders.erase(unit);
     _searching.erase(unit);
     _boundFor.erase(unit);
+    _onward.erase(unit);
     _ships[unit].goal.reset();
     _ships[unit].route.clear();
     _targets[unit] = -1;
@@ -292,10 +293,7 @@ void MissionView::runSearches() {
                 continue;
             s.point = p;
             s.stillSince = now;
-            std::vector<float> warps(_ships.size());
-            for (size_t i = 0; i < warps.size() && i < _physics.size(); ++i)
-                warps[i] = _physics[i] ? _physics[i]->topSpeed : 0;
-            sendTo(_ships, _scene.units(), {int(unit)}, _moves, p, _terrain, warps, false);
+            moveGroup({int(unit)}, p, false);
             break;
         }
     }
@@ -430,8 +428,17 @@ std::optional<uint32_t> MissionView::moreScriptCalls(const std::string &name, co
             _atWillSides.erase(args.integer(0));
         return 0u;
     }
-    if (name == "SetSpecialWeaponAttackInterval" || name == "EnableWormholeTravel")
+    if (name == "SetSpecialWeaponAttackInterval")
         return 0u; // kept by the program for its computer players' choices, which Reluva's don't make yet
+    if (name == "EnableWormholeTravel") {
+        // The player's flag (0x434c30), which lets its ships' ways through
+        // wormholes (0x42c645); every player starts without (0x430e6f).
+        if (args.integer(1) & 0xff)
+            _wormholeTravel.insert(args.integer(0));
+        else
+            _wormholeTravel.erase(args.integer(0));
+        return 0u;
+    }
     if (name == "SetRelation") {
         // One player's stance alone; the two together decide (0x438ca0).
         _relations[{args.integer(0), args.integer(1)}] = args.integer(2);

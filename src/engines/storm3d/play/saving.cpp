@@ -25,10 +25,9 @@ namespace {
 
 // What a save of this form says it is, and its layout's version.
 constexpr uint32_t kMagic = 0x53554c52; // "RLUS"
-constexpr uint32_t kVersion = 15;
-// The oldest still read: 15, the first with the shared steps from the
-// cells seen.
-constexpr uint32_t kOldest = 15;
+constexpr uint32_t kVersion = 16;
+// The oldest still read: 16, the first with the players' wormhole leave.
+constexpr uint32_t kOldest = 16;
 
 // The same code writes and reads: `reading` picks which.
 class Archive {
@@ -269,12 +268,12 @@ struct Saver {
         io(a, v._scripted), io(a, v._picked), io(a, v._alerts), io(a, v._avoiding), io(a, v._markers);
         io(a, v._flags), io(a, v._nextFlag), io(a, v._relations), io(a, v._allyAttacks), io(a, v._perceived);
         io(a, v._hitAt), io(a, v._explodedAt), io(a, v._scriptOrders), io(a, v._searching), io(a, v._loopPaths),
-            io(a, v._teamsOff), io(a, v._scriptPasses), io(a, v._atWillSides);
+            io(a, v._teamsOff), io(a, v._scriptPasses), io(a, v._atWillSides), io(a, v._wormholeTravel);
         io(a, v._paused), io(a, v._cannotDie), io(a, v._missionEnd), io(a, v._overlayTexts);
         io(a, v._nextOverlayText), io(a, v._objectives), io(a, v._objectivesFile), io(a, v._objectivesShown),
             io(a, v._gridShown);
         io(a, v._warpSpeeds), io(a, v._roll), io(a, v._conduits), io(a, v._jumps), io(a, v._wormholes);
-        io(a, v._waitingWormhole), io(a, v._boundFor), io(a, v._passages), io(a, v._decommissioning);
+        io(a, v._waitingWormhole), io(a, v._boundFor), io(a, v._onward), io(a, v._passages), io(a, v._decommissioning);
         io(a, v._billboards), io(a, v._stanceClock), io(a, v._aiTicks), io(a, v._aiCarry), io(a, v._seenSteps),
             io(a, v._computers), io(a, v._mapObjects);
         io(a, v._nextVoice), io(a, v._jukebox), io(a, v._lastTrack), io(a, v._trackRoll);

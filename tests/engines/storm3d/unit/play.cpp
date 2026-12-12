@@ -688,6 +688,17 @@ void testPlan() {
     CHECK(!Movement::plan(walled, from, {1000, 0, 1000}));
     CHECK(!Movement::plan(walled, {1000, 0, 1000}, from));
     CHECK(Movement::plan(walled, {900, 0, 900}, {1100, 0, 1100}).has_value());
+    // With a wormhole's link out, the way is to its mouth, and it says so.
+    const std::vector<Movement::Link> out{{{1000, 0, 1000}, {200, 0, 1800}}};
+    std::optional<size_t> through;
+    const auto homeward = Movement::plan(walled, {1000, 0, 1000}, from, out, &through);
+    CHECK(homeward.has_value() && through == size_t(0));
+    if (homeward && !homeward->empty())
+        CHECK(std::hypot(homeward->back()[0] - 1000, homeward->back()[2] - 1000) < 1);
+    // A way shorter than the link's is taken straight.
+    through.reset();
+    const auto inside = Movement::plan(walled, {900, 0, 900}, {1100, 0, 1100}, out, &through);
+    CHECK(inside.has_value() && !through);
     // One inside a dear field: there, by the cheapest way in.
     Terrain field = open;
     field.mark({1000, 0, 1000}, 300, 800);

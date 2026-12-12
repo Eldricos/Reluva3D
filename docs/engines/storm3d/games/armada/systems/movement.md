@@ -428,7 +428,10 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
     (`Movement::plan`) over the map's terrain (`Movement::Terrain`), cells
     of 50 rather than the program's quadtree, which comes to the same
     cells at its finest; each leg of it then goes round each standing
-    unit it would come too near, nearest first, on the side away from it;
+    unit it would come too near, nearest first, on the side away from it.
+    For a player with wormhole leave, the planner may also take a linked
+    pair's link, at 500, and its way then ends at the wormhole
+    ([wormholes](wormholes.md#in-reluva));
   - **as it flies,** each moving ship picks its way from the ten, as
     above (`Movement::avoid`), each unit's size its ring's half side,
     and turns and climbs by it;

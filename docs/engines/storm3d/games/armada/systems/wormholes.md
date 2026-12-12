@@ -86,19 +86,28 @@ scale as it opens and closes. Wormholes aren't fought: no unit takes
 one as its target, and the computer players don't count them
 *(inferred)*, as the program's wormhole is neither a craft nor a building.
 
-A ship chasing a target goes through a linked pair when that's the
-shorter way: to its mouth, the link's 500, and on from its partner,
-against straight there; it chases on from the far side, its order kept
-over the hop (0x42c803). The straight lines stand for the planner's
-ways *(inferred)*.
+`EnableWormholeTravel` gives a player leave to go through wormholes
+(0x434c30); no player has it at the start (0x430e6f, 0x4312f8). With
+it, the planner (`Movement::plan`) may take a linked pair's link, from
+one's middle to its partner's at 500, as the program's graph links its
+wormhole parts (0x40a27d) *(from the code)*. A move whose way takes one,
+a computer player's, a script's or the player's own, goes along the way
+to the wormhole's mouth, through, and on from the far side by a new way
+to where it was sent *(inferred: when the program plans the rest isn't
+read)*. Without leave there's no way through: a computer player's ships
+walled in with only a wormhole out, as Assimilation's Romulans are,
+find no way and stop ([movement](movement.md#the-path-planner)).
+
+A ship chasing a target, with its player's leave, goes through a linked
+pair when that's the shorter way: to its mouth, the link's 500, and on
+from its partner, against straight there; it chases on from the far
+side, its order kept over the hop (0x42c803). The straight lines stand
+for the planner's ways *(inferred)*. A script's `Goto` to a wormhole,
+or the player's click on one, needs no leave: it's an order into it,
+not a way.
 
 Not yet: a ship's stretch (`MaxScaleFactor`; Federation 1's gates have
-none), a move's way through a wormhole's link, and
-`EnableWormholeTravel`, which gives the planner a player's leave to
-(0x434c30). Until then a computer player's ships walled in with only a
-wormhole out, as Assimilation's Romulans are, find no way and stop, as
-the program's do while the script hasn't given its leave
-([movement](movement.md#the-path-planner)).
+none).
 
 ## Sources and checks
 

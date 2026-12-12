@@ -363,8 +363,10 @@ int Movement::Terrain::at(float x, float z) const {
     return cost[size_t(cz) * size_t(across) + size_t(cx)];
 }
 
-std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, const gfx::Vec3 &from,
-                                                     const gfx::Vec3 &to) {
+std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, const gfx::Vec3 &from, const gfx::Vec3 &to,
+                                                     const std::vector<Link> &links, std::optional<size_t> *through) {
+    if (through)
+        through->reset();
     if (terrain.cost.empty())
         return std::vector<gfx::Vec3>{to};
     const float cell = Terrain::kCell;
@@ -398,19 +400,31 @@ std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, con
     };
     const int start = cellOf(from);
     const int goal = cellOf(to);
-    // Clear all the way: straight there.
-    if (std::isfinite(lineCost(from, to)) && lineCost(from, to) <= std::hypot(to[0] - from[0], to[2] - from[2]) + 1e-3)
+    auto flat = [](const gfx::Vec3 &a, const gfx::Vec3 &b) { return double(std::hypot(b[0] - a[0], b[2] - a[2])); };
+    // The least a way from a point could cost: straight there, or straight
+    // to a link and on straight from its far end.
+    auto least = [&](const gfx::Vec3 &p) {
+        double most = flat(p, to);
+        for (const Link &l : links)
+            most = std::min(most, flat(p, l.in) + kLinkCost + flat(l.out, to));
+        return most;
+    };
+    // Clear all the way, and no link shorter: straight there.
+    const double straight = flat(from, to);
+    if (std::isfinite(lineCost(from, to)) && lineCost(from, to) <= straight + 1e-3 && least(from) >= straight - 1e-3)
         return std::vector<gfx::Vec3>{to};
-    // A* over the cells, eight ways, the straight distance to the goal its guess.
+    std::vector<std::pair<int, int>> linkCells; // in, out
+    for (const Link &l : links)
+        linkCells.emplace_back(cellOf(l.in), cellOf(l.out));
+    // A* over the cells, eight ways and through the links, the least a
+    // way could cost its guess.
     const size_t n = terrain.cost.size();
     std::vector<double> best(n, std::numeric_limits<double>::infinity());
     std::vector<int> cameFrom(n, -1);
+    std::vector<int> byLink(n, -1); // the link a cell's best way came through, if any
     using Entry = std::pair<double, int>;
     std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
-    auto guess = [&](int c) {
-        const gfx::Vec3 m = middleOf(c);
-        return double(std::hypot(m[0] - to[0], m[2] - to[2]));
-    };
+    auto guess = [&](int c) { return least(middleOf(c)); };
     best[size_t(start)] = 0;
     open.push({guess(start), start});
     bool reached = false;
@@ -444,23 +458,49 @@ std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, con
                 if (best[size_t(c)] + step < best[size_t(next)]) {
                     best[size_t(next)] = best[size_t(c)] + step;
                     cameFrom[size_t(next)] = c;
+                    byLink[size_t(next)] = -1;
                     open.push({best[size_t(next)] + guess(next), next});
                 }
             }
+        for (size_t l = 0; l < linkCells.size(); ++l) {
+            const auto [in, out] = linkCells[l];
+            if (in != c || !enterable(out) || best[size_t(c)] + kLinkCost >= best[size_t(out)])
+                continue;
+            best[size_t(out)] = best[size_t(c)] + kLinkCost;
+            cameFrom[size_t(out)] = c;
+            byLink[size_t(out)] = int(l);
+            open.push({best[size_t(out)] + guess(out), out});
+        }
     }
     // No way there: an impassable destination fails at once (0x40a30c),
     // and a search that runs out of cells (0x4083c0) fails too; the ship
     // is then stopped (0x42c6dc).
     if (!reached)
         return std::nullopt;
-    std::vector<gfx::Vec3> points;
+    std::vector<int> cells;
     for (int c = goal; c != -1 && c != start; c = cameFrom[size_t(c)])
+        cells.push_back(c);
+    std::reverse(cells.begin(), cells.end());
+    // As far as the first link's mouth, if it takes one: the rest is
+    // planned again from the far side.
+    std::vector<gfx::Vec3> points;
+    int taken = -1;
+    for (int c : cells) {
+        if (byLink[size_t(c)] >= 0) {
+            taken = byLink[size_t(c)];
+            break;
+        }
         points.push_back(middleOf(c));
-    std::reverse(points.begin(), points.end());
-    if (!points.empty())
+    }
+    if (taken >= 0) {
+        if (through)
+            *through = size_t(taken);
+        points.push_back(links[size_t(taken)].in);
+    } else if (!points.empty()) {
         points.back() = to;
-    else
+    } else {
         points.push_back(to);
+    }
     // Rubber banding: from each point, on to the furthest the straight line
     // reaches for no more than the way there costs.
     std::vector<gfx::Vec3> way;

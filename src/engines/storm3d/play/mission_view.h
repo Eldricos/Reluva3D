@@ -198,7 +198,8 @@ public:
     static void sendTo(std::vector<Movement::Ship> &ships, const std::vector<MapScene::Unit> &units,
                        const std::vector<int> &selection, const std::vector<bool> &moves, const gfx::Vec3 &point,
                        const Movement::Terrain &terrain = {}, const std::vector<float> &warpSpeeds = {},
-                       bool formation = false);
+                       bool formation = false, const std::vector<Movement::Link> &links = {},
+                       std::vector<std::pair<size_t, size_t>> *through = nullptr);
     /**
      * The cinematic view's close-up of a unit: from above, behind and to
      * its left, looking down at its middle, as the original's steady shot
@@ -863,10 +864,12 @@ private:
     };
     std::map<size_t, SpecialOrder> _specialOrders;
     void runSpecialOrders();
-    std::set<int> _teamsOff;    // computer players whose AI is off (DisableTeam)
-    std::set<int> _atWillSides; // players whose ships fire specials unpaced (AllowMultipleSpecialWeaponFire)
-    uint64_t _scriptPasses = 0; // the rule engine's passes, for the strengths' every 200th
-    bool _paused = false;       // the world held still, the scripts running on (PauseSimulation)
+    std::set<int> _teamsOff;             // computer players whose AI is off (DisableTeam)
+    std::set<int> _atWillSides;          // players whose ships fire specials unpaced (AllowMultipleSpecialWeaponFire)
+    std::set<int> _wormholeTravel;       // players whose ships' ways may go through wormholes (EnableWormholeTravel)
+    std::map<size_t, gfx::Vec3> _onward; // ships sent into a wormhole on a way, and where it goes on to
+    uint64_t _scriptPasses = 0;          // the rule engine's passes, for the strengths' every 200th
+    bool _paused = false;                // the world held still, the scripts running on (PauseSimulation)
     std::optional<uint32_t> moreScriptCalls(const std::string &name, const MissionScripts::Arguments &args);
     std::set<size_t> _cannotDie;                        // CraftCannotDie
     std::optional<std::pair<double, bool>> _missionEnd; // when, in game seconds; whether failed
@@ -964,7 +967,11 @@ private:
     // unitAt's, but not a destroyed one; a target, not a wormhole either
     int liveUnitAt(const gfx::Mat4 &viewProj, int x, int y, bool target = false) const;
     void headFor(size_t unit, const gfx::Vec3 &point); // a script's ship sent there, by the planner's way
-    gfx::Mat4 pickingViewProj() const;                 // the camera's, as clicks are picked by
+    /** Ships sent to a point by sendTo, through a wormhole if their player's way may take one. */
+    void moveGroup(const std::vector<int> &group, const gfx::Vec3 &point, bool formation);
+    /** The links a player's ways may take: none until EnableWormholeTravel lets it (0x434c30). */
+    std::vector<Movement::Link> linksFor(int slot, std::vector<size_t> &holes) const;
+    gfx::Mat4 pickingViewProj() const; // the camera's, as clicks are picked by
     // by: the slot of the player whose shot it was; selfDestruct: its radius, if it destroyed itself
     void destroy(size_t unit, int by, float selfDestruct = 0);
     /** A shockwave's definition into `e`: how it spreads, out to its radiusFactor times `size`, and what it does. */
@@ -1125,7 +1132,13 @@ private:
     std::optional<size_t> wormholeOnScreen(const gfx::Mat4 &viewProj, int x, int y);
     std::optional<size_t> wormholeNear(const gfx::Vec3 &point) const; // within 5 of its middle
     gfx::Vec3 wormholeAt(size_t hole) const;
-    void sendThrough(size_t unit, size_t hole);
+    /**
+     * Sends a ship into a wormhole, by its queue's point.
+     * @param way the planner's way to the wormhole, if it came by one
+     * @param onward where that way goes on to from the far side
+     */
+    void sendThrough(size_t unit, size_t hole, std::vector<gfx::Vec3> way = {},
+                     std::optional<gfx::Vec3> onward = std::nullopt);
     void enterWormhole(size_t unit, size_t hole);
     void runWormholes(double seconds);
     void loseWormhole(size_t hole);

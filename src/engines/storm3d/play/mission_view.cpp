@@ -216,7 +216,8 @@ std::vector<Hud::Unit::Button> MissionView::orderPanelOf(bool ship) {
 
 void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<MapScene::Unit> &units,
                          const std::vector<int> &selection, const std::vector<bool> &moves, const gfx::Vec3 &point,
-                         const Movement::Terrain &terrain, const std::vector<float> &warpSpeeds, bool formation) {
+                         const Movement::Terrain &terrain, const std::vector<float> &warpSpeeds, bool formation,
+                         const std::vector<Movement::Link> &links, std::vector<std::pair<size_t, size_t>> *through) {
     // Ships keep the rings' half sides apart, as the original's way round
     // the starbase did.
     std::vector<Movement::Obstacle> standing;
@@ -293,7 +294,9 @@ void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<M
         // can get; each leg of it round what stands in it.
         // With no way there, the cluster stops where it is, as each of the
         // program's ships does when its own plan fails (0x42c6dc).
-        const std::optional<std::vector<gfx::Vec3>> planned = Movement::plan(terrain, ships[leader].at, spot);
+        std::optional<size_t> link;
+        const std::optional<std::vector<gfx::Vec3>> planned =
+            Movement::plan(terrain, ships[leader].at, spot, links, &link);
         if (!planned) {
             for (const auto &[i, place] : slots) {
                 ships[i].goal.reset();
@@ -323,6 +326,10 @@ void MissionView::sendTo(std::vector<Movement::Ship> &ships, const std::vector<M
             ships[i].route.clear();
             for (const gfx::Vec3 &p : route)
                 ships[i].route.push_back({p[0] + off[0], p[1], p[2] + off[2]});
+            // The way goes through a wormhole: the cluster on to its mouth,
+            // to be sent in.
+            if (link && through)
+                through->emplace_back(i, *link);
         }
         const float step = float(side) * kSpacing;
         centre[0] += std::sin(angle) * step;
@@ -1122,9 +1129,6 @@ void MissionView::walk(Computer &c) {
     const std::vector<size_t> ordered = Strategy::walk(c.scheduler, ships);
     const std::vector<MapScene::Unit> &units = _scene.units();
     const BznMap &map = _scene.map();
-    std::vector<float> warps(_ships.size());
-    for (size_t i = 0; i < warps.size() && i < _physics.size(); ++i)
-        warps[i] = _physics[i] ? _physics[i]->topSpeed : 0;
     for (size_t g : ordered) {
         const Strategy::Goal &goal = c.scheduler.goals[g];
         std::vector<size_t> sent;
@@ -1185,7 +1189,7 @@ void MissionView::walk(Computer &c) {
         }
         // A computer's moves are always in formation (0x47c5f0).
         if (!group.empty())
-            sendTo(_ships, units, group, _moves, point, _terrain, warps, true);
+            moveGroup(group, point, true);
     }
     // A goal ordered and done now gives its ships a squad of their own
     // (0x4107e0, 0x414ac0). Only exploring and escorting can be: the other
@@ -2549,6 +2553,7 @@ void MissionView::forget(size_t unit) {
     _decommissioning.erase(unit);
     std::erase_if(_decommissioning, [unit](const auto &d) { return d.second.bay == unit; });
     _boundFor.erase(unit);
+    _onward.erase(unit);
     std::erase_if(_passages, [unit](const Passage &p) { return p.unit == unit; });
     freeCells(unit);
     for (size_t i = 0; i < _wormholes.size(); ++i)
@@ -3753,6 +3758,7 @@ void MissionView::stop() {
     _wormholes.clear();
     _waitingWormhole = -1;
     _boundFor.clear();
+    _onward.clear();
     _passages.clear();
     _scripted.clear();
     _picked.clear();
@@ -3779,6 +3785,7 @@ void MissionView::stop() {
     _loopPaths.clear();
     _teamsOff.clear();
     _atWillSides.clear();
+    _wormholeTravel.clear();
     _paused = false;
     _allyAttacks.clear();
     _explodedAt.clear();
@@ -4083,10 +4090,7 @@ void MissionView::sendSelected(const gfx::Vec3 &point, bool formation) {
             _transportTo.erase(size_t(i));
             _specialOrders.erase(size_t(i));
         }
-    std::vector<float> warps(_ships.size());
-    for (size_t i = 0; i < warps.size() && i < _physics.size(); ++i)
-        warps[i] = _physics[i] ? _physics[i]->topSpeed : 0;
-    sendTo(_ships, _scene.units(), obeying(_selection), _moves, point, _terrain, warps, formation);
+    moveGroup(obeying(_selection), point, formation);
     stopWorking(obeying(_selection));
 }
 

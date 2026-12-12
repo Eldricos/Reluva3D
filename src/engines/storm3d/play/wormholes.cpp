@@ -144,26 +144,40 @@ gfx::Vec3 MissionView::wormholeAt(size_t hole) const {
     return {};
 }
 
+std::vector<Movement::Link> MissionView::linksFor(int slot, std::vector<size_t> &holes) const {
+    // Only with the player's leave (0x42c645 reads its flag), and through
+    // a wormhole kept for no other player (0x462fc3).
+    std::vector<Movement::Link> links;
+    holes.clear();
+    if (!_wormholeTravel.count(slot))
+        return links;
+    for (size_t i = 0; i < _wormholes.size(); ++i) {
+        const Wormhole &w = _wormholes[i];
+        if (w.gone || w.partner < 0 || _wormholes[size_t(w.partner)].gone || (w.team >= 0 && slot != w.team))
+            continue;
+        links.push_back({wormholeAt(i), wormholeAt(size_t(w.partner))});
+        holes.push_back(i);
+    }
+    return links;
+}
+
 std::optional<size_t> MissionView::shortcutFor(size_t unit, const gfx::Vec3 &to) const {
     // Through a linked pair, when that's the shorter way: to its mouth, the
     // link's 500, and on from its partner, against straight there (the
     // planner's link, 0x42c4d0) *(inferred: the straight lines stand for
     // the planner's ways)*.
-    constexpr float kLink = 500;
     const gfx::Vec3 &from = _ships[unit].at;
     float best = std::hypot(to[0] - from[0], to[2] - from[2]);
+    std::vector<size_t> holes;
+    const std::vector<Movement::Link> links = linksFor(_scene.units()[unit].slot, holes);
     std::optional<size_t> hole;
-    for (size_t i = 0; i < _wormholes.size(); ++i) {
-        const Wormhole &w = _wormholes[i];
-        if (w.gone || w.partner < 0 || _wormholes[size_t(w.partner)].gone ||
-            (w.team >= 0 && _scene.units()[unit].slot != w.team))
-            continue;
-        const gfx::Vec3 in = wormholeAt(i);
-        const gfx::Vec3 out = wormholeAt(size_t(w.partner));
-        const float way =
-            std::hypot(in[0] - from[0], in[2] - from[2]) + kLink + std::hypot(to[0] - out[0], to[2] - out[2]);
+    for (size_t i = 0; i < links.size(); ++i) {
+        const gfx::Vec3 &in = links[i].in;
+        const gfx::Vec3 &out = links[i].out;
+        const float way = std::hypot(in[0] - from[0], in[2] - from[2]) + Movement::kLinkCost +
+                          std::hypot(to[0] - out[0], to[2] - out[2]);
         if (way < best)
-            best = way, hole = i;
+            best = way, hole = holes[i];
     }
     return hole;
 }
@@ -172,10 +186,13 @@ bool MissionView::inWormholeQueue(size_t unit) const {
     return std::any_of(_passages.begin(), _passages.end(), [unit](const Passage &p) { return p.unit == unit; });
 }
 
-void MissionView::sendThrough(size_t unit, size_t hole) {
+void MissionView::sendThrough(size_t unit, size_t hole, std::vector<gfx::Vec3> way, std::optional<gfx::Vec3> onward) {
     // A wormhole kept for a player takes no other's (0x462fc3).
     if (_wormholes[hole].team >= 0 && _scene.units()[unit].slot != _wormholes[hole].team)
         return;
+    _onward.erase(unit);
+    if (onward)
+        _onward[unit] = *onward;
     // To its queue's point: 100 from its middle towards the ship, or where
     // the ship is if it's nearer than that (0x54dae0).
     Movement::Ship &ship = _ships[unit];
@@ -189,7 +206,7 @@ void MissionView::sendThrough(size_t unit, size_t hole) {
         return;
     }
     const gfx::Vec3 point{middle[0] + dx / far * kQueueReach, ship.at[1], middle[2] + dz / far * kQueueReach};
-    ship.route.clear();
+    ship.route = std::move(way);
     ship.goal = point;
     ship.waiting = Movement::kSetOff;
     _boundFor[unit] = {hole, point};
@@ -209,6 +226,10 @@ void MissionView::enterWormhole(size_t unit, size_t hole) {
     p.curve = {ship.at, middle, gfx::Vec3{std::sin(ship.heading) * f, 0, std::cos(ship.heading) * f},
                gfx::Vec3{0, -0.42f * d, 0}};
     p.length = lengthOf(p.curve);
+    if (auto o = _onward.find(unit); o != _onward.end()) {
+        p.held = o->second;
+        _onward.erase(o);
+    }
     ship.goal.reset();
     ship.route.clear();
     ship.speed = 0;
@@ -258,6 +279,7 @@ void MissionView::runWormholes(double seconds) {
         const auto [hole, point] = it->second;
         const Movement::Ship &ship = _ships[unit];
         if (_dead[unit] || _wormholes[hole].gone || (ship.goal && distance(*ship.goal, point) > 0.5f)) {
+            _onward.erase(unit);
             it = _boundFor.erase(it);
             continue;
         }
@@ -270,6 +292,8 @@ void MissionView::runWormholes(double seconds) {
         it = _boundFor.erase(it);
         if (there)
             enterWormhole(unit, hole);
+        else
+            _onward.erase(unit);
     }
     // Along their curves, faster the nearer the wormhole's middle
     // (0x54df84), whatever the wormholes' state.
@@ -325,9 +349,10 @@ void MissionView::runWormholes(double seconds) {
             ++i;
             continue;
         }
-        // Out: the order held, or a stop (0x54dcf0).
+        // Out: the order held, or a stop (0x54dcf0); a way through it goes
+        // on by the planner's way from here *(inferred)*.
         if (p.held) {
-            ship.goal = p.held;
+            headFor(p.unit, *p.held);
             ship.waiting = Movement::kSetOff;
         }
         _scene.moveUnit(p.unit, ship.at, ship.heading);
