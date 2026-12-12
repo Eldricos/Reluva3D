@@ -8,6 +8,9 @@
 #include "audio/mixer.h"
 #include "common/settings.h"
 #include "common/input_actions.h"
+#include "common/native_binding_sync.h"
+#include "common/native_key_translation.h"
+#include "engines/sith/controls.h"
 #include "engines/engine.h"
 #include "engines/sith/folders.h"
 #include "engines/sith/games.h"
@@ -23,7 +26,11 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -41,6 +48,71 @@ public:
     SithEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
+        // Jedi Knight's keys, kept in step with the player's file if the
+        // target opts in: as play starts, then once it's over.
+        auto settings = _target.settings;
+        bool blocked = false;
+        synchronizeKeys(true, blocked, settings);
+        std::map<std::string, std::vector<std::string>> keyboard;
+        if (_target.gameId == "jk")
+            for (const auto &function : keyFunctions())
+                if (const auto it = settings.find("binding.keyboard." + std::string(function.id)); it != settings.end())
+                    keyboard[function.id] = input::bindings(it->second);
+        _keys.configure(std::move(keyboard));
+        if (_keys.active())
+            readNativeKeys();
+        const Error err = play();
+        if (!err)
+            synchronizeKeys(false, blocked, settings);
+        return err;
+    }
+
+private:
+    // Entering, the keys both sides then hold leave `settings`: they're the game's.
+    void synchronizeKeys(bool entering, bool &blocked, std::map<std::string, std::string> &settings) const {
+        if (blocked || _target.gameId != "jk" || !_target.bindingConfig || _target.savePath.empty() ||
+            _target.bindingConfig->get(_target.target, "native_binding_sync") != "1")
+            return;
+        const auto actions = keyboardActions();
+        Config &config = *_target.bindingConfig;
+        input::ConfigBindingAdapter launcher(config, _target.target, actions);
+        PlayerBindingAdapter native(_target.savePath);
+        native.preferOrder(launcher.readBindings());
+        if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) || !entering)
+            return;
+        settings = config.settingsFor(_target.target);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(settings, launcher.readBaseline(invalid), native.readBindings());
+    }
+
+    // The player's keys as the game last wrote them, for the launcher's
+    // keys moved onto them.
+    void readNativeKeys() {
+        std::ifstream in(playerFile(_target.savePath), std::ios::binary);
+        _keys.setNative(readPlayerKeys(std::string(std::istreambuf_iterator<char>(in), {})));
+    }
+
+    // A key in play, through the launcher's keys moved onto the game's.
+    void passKey(Player &player, const Event &ev, bool gameplay) {
+        const bool down = ev.type == EventType::kKeyDown;
+        if (ev.repeat && _keys.holds(ev.key))
+            return;
+        std::optional<std::vector<int>> translated;
+        if (_keys.active() && (gameplay || !down))
+            translated = down ? _keys.press(ev.key, keyScan(ev.key)) : _keys.release(ev.key);
+        if (!translated) {
+            player.input(ev);
+            return;
+        }
+        for (const int scan : *translated) {
+            Event sent = ev;
+            sent.key = scanKey(scan);
+            if (sent.key)
+                player.input(sent);
+        }
+    }
+
+    Error play() {
         // The retail executable runs independently of the frontend event pump.
         // Do not suspend only the frontend while its virtual machine continues.
         struct PausePolicy {
@@ -190,7 +262,18 @@ public:
                 if (frameX)
                     ev.mouseX = std::clamp(ev.mouseX - frameX, 0, width - 2 * frameX - 1);
                 mapping.event(ev);
-                player.input(ev);
+                if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp)
+                    passKey(player, ev, !pointer);
+                else
+                    player.input(ev);
+            }
+            // The game writes the player's file as it changes its controls.
+            if (_keys.active()) {
+                const auto now = std::chrono::steady_clock::now();
+                if (now - _keysRead >= std::chrono::seconds(1)) {
+                    _keysRead = now;
+                    readNativeKeys();
+                }
             }
             pollPad();
             int w = 0;
@@ -286,6 +369,8 @@ private:
 
     System &_sys;
     GameTarget _target;
+    input::NativeKeyTranslation _keys;
+    std::chrono::steady_clock::time_point _keysRead{};
     Surface _screen;
     SceneGpu _scenes;
 };
@@ -374,11 +459,14 @@ public:
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;
-            // The original program keeps them in each player's files, in a
-            // form not yet recorded.
-            caps.nativeControls = NativeControls::kLimited;
-            caps.nativeControlsNotice = "Its Setup sets its keyboard keys and gives its actions to the two "
-                                        "controllers set up here; set those there.";
+            if (gameId == "jk") {
+                caps.nativeControls = NativeControls::kSynced;
+            } else {
+                // MotS's player files haven't been examined yet.
+                caps.nativeControls = NativeControls::kLimited;
+                caps.nativeControlsNotice = "Its Setup sets its keyboard keys and gives its actions to the two "
+                                            "controllers set up here; set those there.";
+            }
         }
         caps.fpsRestriction =
             "Frame rate is controlled by the Sith Frame rate option; a second limiter can interfere with guest timing.";
@@ -386,7 +474,14 @@ public:
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameplayCapabilities(gameId).actionBindings ? joystickActions() : std::vector<InputAction>{};
+        if (!gameplayCapabilities(gameId).actionBindings)
+            return {};
+        std::vector<InputAction> actions = joystickActions();
+        if (gameId == "jk") {
+            std::vector<InputAction> keys = keyboardActions();
+            actions.insert(actions.end(), keys.begin(), keys.end());
+        }
+        return actions;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

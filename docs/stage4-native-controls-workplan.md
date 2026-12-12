@@ -69,7 +69,7 @@ do not claim cross-file crash atomicity.
 | A: id Tech 3 (Elite Force) | Opt-in sync over every shared key, per-action review, one-shot authority, file guards, failure reporting; retail acceptance passed | Done |
 | B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised; retail acceptance passed | Done |
 | C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Done |
-| D: hosted (JK, MotS, NFS II SE, NFS III) | NFS III Synced (its 13 keys, config.dat); JK, MotS and NFS II SE Limited, with a notice; keypad keys reach NFS | NFS III retail acceptance; JK's player files from the maintainer's capture |
+| D: hosted (JK, MotS, NFS II SE, NFS III) | NFS III and JK Synced (NFS III's 13 keys in config.dat; JK's keys in the player's file); MotS and NFS II SE Limited, with a notice; keypad keys reach NFS | NFS III and JK retail acceptance; which player JK's registry names; MotS's player file |
 | E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher; Generations synced; its retail acceptance passed | Done |
 | F: shared safety | One contract (tests/support/native_binding_contract.h) run against all four adapters | Done |
 | G: acceptance | Record in gameplay-integration.md: all four synced games pass on Windows with the supported releases | Done for A, B, C, E; D's titles when synced |
@@ -172,6 +172,22 @@ do not claim cross-file crash atomicity.
     action does nothing, as config.dat holds them (reread each second).
     KeyBindingAdapter writes only the overlay's copy. The shared contract
     gained `unbinds` for a game with no empty binding.
+  - Jedi Knight, after the maintainer's player files (before and after
+    a change on the Controls page) and the Controls page's names
+    (jkstrings.uni): the `.plr` format is recorded
+    (docs/engines/sith/games/jk/formats/plr.md) and Jedi Knight is Synced.
+    Its 59 key functions are launcher actions ("keyboard" context; the
+    axis functions split by direction). PlayerBindingAdapter keeps the
+    lines of keys an action keeps, takes out those it loses and adds the
+    rest after the function's last line, so a change reads as the game's
+    own menu writes it; joystick, mouse and axis lines and keys the
+    launcher can't name stay. With sync off the launcher's keys move onto
+    the game's, as for NFS III, through `input::NativeKeyTranslation`,
+    now shared by both. Open: which player the game uses when there's
+    more than one (the registry value's name isn't known), how many keys
+    a function takes (six assumed), and which way Page Up and Page Down
+    pitch. Mysteries of the Sith stays Limited until its player file is
+    seen.
 
 ### Phase 4: consolidation and acceptance (F, G)
 

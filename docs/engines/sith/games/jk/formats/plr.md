@@ -1,6 +1,6 @@
 # Jedi Knight: player settings (`.plr`)
 
-> **Status:** partial · **Code:** none (the game reads and writes them itself) · **Checked on:** US retail, one player's file as the game wrote it in Reluva's emulator, before and after a change on Setup's Controls page (the maintainer's, December 2026) · **Confidence:** the line forms confirmed; the meanings of the numbers inferred from the defaults unless marked
+> **Status:** partial · **Code:** `src/engines/sith/controls.cpp` · **Checked on:** US retail, one player's file as the game wrote it in Reluva's emulator, before and after a change on Setup's Controls page (the maintainer's, December 2026) · **Confidence:** the line forms confirmed; the meanings of the numbers inferred from the defaults unless marked
 
 ## Overview
 
@@ -42,14 +42,23 @@ up). The rest, by their default keys: 3 the Alts, 4 X and keypad +, 5 C,
 keypad 0, 12 Space, 13 to 22 the digits 1 to 0, 23 F9, 25 R and `]`,
 26 `[`, 27 Enter, 28 `/` and G, 29 `.`, 30 `'` and E, 31 `;` and Q, 32 F,
 33 Tab, 34 `=`, 35 `-`, 36 V, 37 F1, 38 T, 39 F11, 40 F12, 41 `` ` ``,
-42 to 45 F5 to F8, 56 to 58 F4 to F2. Their names are the Controls
-page's, not recorded here yet.
+42 to 45 F5 to F8, 56 to 58 F4 to F2. Their names, the Controls
+page's, are listed in `keyFunctions()` (see In Reluva).
 
 ## In Reluva
 
-Nothing reads or writes it: the game does, in the emulator. The
-launcher's actions for Jedi Knight are the emulated joysticks' axes and
-buttons, which this file's joystick lines then give to functions.
+`src/engines/sith/controls.cpp` reads and writes the keys' lines: each
+function the Controls page lists is a launcher action (functions 0, 1, 2
+and 8 one each way), named as the page names them (jkstrings.uni,
+`FORWARD` to `ACTIVATE16`; the page's Roll, Fire 3 and Fire 4 have no
+function in the file, and 24 none on the page). A change takes out the
+lines of the keys an action loses and adds a line after the function's
+last for each it gains, `bind <function> <scan> 0x2` (0x6 the other way);
+every other line stays as it was, CRLF included. A key on any other
+function's 0x2 or 0x6 line is taken. An axis's own line's input is an
+axis, not a key, even where the number is a key's (`bind 1 12 0xd`, 12
+also being Minus). The player is the one whose name a `registry.txt`
+string value with "player" in its name gives, else the only one.
 
 ## Sources and checks
 
@@ -61,7 +70,11 @@ above are from their default keys.
 
 ## Open questions
 
-- The functions' names, and which the Controls page lists.
-- Which player the game starts with, for a launcher to know whose file
-  to keep in step.
+- Which player the game starts with: the name of the registry value
+  that holds it isn't recorded.
+- How many lines a function takes: six (forward's and sliding's) are
+  seen, and no more are written.
+- Which way function 8's 0x2 (Page Down) pitches: the launcher calls
+  it Pitch down, by its default key, though the page lists Pitch up
+  first.
 - Mysteries of the Sith's `.plr`, whose functions may differ.

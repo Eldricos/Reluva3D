@@ -3452,6 +3452,10 @@ void Launcher::drawInputBindings() {
                 : engine == "nfs"
                     ? "Synchronize NFS III's 13 keyboard keys with its own Controls menu on launch and return. Each "
                       "takes one key; the game's controller settings stay its own."
+                : engine == "sith"
+                    ? "Synchronize keyboard controls with the Controls page of the game's Setup on launch and return, for "
+                      "the player the game last used. Keys the launcher can't name, the mouse and the joystick "
+                      "keep the game's bindings, and keys bound to anything else stay taken."
                 : engine == "age"
                     ? "Synchronize keyboard controls with the game's own Controls options on launch, when its "
                       "options are saved, and on return. Each control holds at most two keys; controller choice, "
@@ -3572,7 +3576,8 @@ void Launcher::drawInputBindings() {
             }
         }
         const auto ownControls = _config.get(_bindingsTarget, "engine");
-        if ((ownControls == "unreal" || ownControls == "stgenerations" || ownControls == "nfs") &&
+        if ((ownControls == "unreal" || ownControls == "stgenerations" || ownControls == "nfs" ||
+             ownControls == "sith") &&
             capabilities.nativeControls == NativeControls::kSynced &&
             _config.get(_bindingsTarget, "native_binding_sync") != "1") {
             ImGui::SeparatorText("The game's own controls");

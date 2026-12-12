@@ -285,7 +285,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"netimmerse", "legoalphateam", Group::kLauncherOnly},
         {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
-        {"sith", "jk", Group::kLimited},
+        {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kLimited},
         {"nfs", "nfs2se", Group::kLimited},
         {"nfs", "nfs3", Group::kSynced},
