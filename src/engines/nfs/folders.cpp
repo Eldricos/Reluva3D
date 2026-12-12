@@ -139,4 +139,14 @@ std::vector<std::string> filesWithExtension(const stdfs::path &dir, const char *
     return out;
 }
 
+Error startContent(const GameTarget &target, std::vector<std::filesystem::path> &layers) {
+    layers.clear();
+    if (!target.content)
+        return Error::success();
+    if (Error err = contentLayers(*target.content, layers))
+        return err;
+    startSettingsFrom(target.savePath, target.gameSavePath);
+    return Error::success();
+}
+
 } // namespace reluva::nfs

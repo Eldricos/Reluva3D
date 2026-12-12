@@ -41,11 +41,8 @@ public:
     Error run() override {
         // A mod profile's folders, over the install for the game itself.
         std::vector<std::filesystem::path> layers;
-        if (_target.content) {
-            if (Error err = nfs::contentLayers(*_target.content, layers))
-                return err;
-            nfs::startSettingsFrom(_target.savePath, _target.gameSavePath);
-        }
+        if (Error err = nfs::startContent(_target, layers))
+            return err;
         auto makePages = [this, &layers](nfs::GameFolders folders, audio::Mixer *mixer) {
             folders.layers = layers;
             std::vector<std::unique_ptr<nfs::Page>> pages;

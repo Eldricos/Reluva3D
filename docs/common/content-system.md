@@ -2,8 +2,8 @@
 
 Status: Phase 1 (rounds R1 to R8), Phase 2 (the launcher's Mods
 window), Phase 3 (the generic launch path and the first engine adapter)
-and Phase 4 (official releases) accepted; Phase 5, engine adapters, in
-progress. Elite Force (id Tech 3), Midtown Madness 2 (the Angel Game
+and Phase 4 (official releases) accepted; Phase 5, engine adapters,
+done and awaiting the owner's acceptance. Elite Force (id Tech 3), Midtown Madness 2 (the Angel Game
 Engine) and Need for Speed III load mods through it and pass the
 adapter obligation checks on synthetic data; none has run a profile
 with the real game. A mod's
@@ -1061,7 +1061,7 @@ the emulated Windows:
 | P5.3 | Need for Speed III: audit of every way the guest program names a file (Windows, the C runtime, DLLs, mappings) | done |
 | P5.4 | Need for Speed III: reads, enumeration, attributes and opens through the session, keeping CD and language behaviour | done |
 | P5.5 | Need for Speed III: writes, renames and deletions contained, DLL lookup, mappings | done |
-| P5.6 | Acceptance: both adapters held to the obligations, with the real games where owned | next |
+| P5.6 | Acceptance: both adapters held to the obligations, with the real games where owned | done; awaiting the owner's acceptance |
 
 P5.1, `src/engines/age/filesystem.*`, `age.cpp` and `game/options.*`:
 
@@ -1237,6 +1237,51 @@ P5.5, `src/emulation/x86/win32*`:
   unseen, `OpenFile` writing a mod's file, a mapping, a DLL written not
   loaded, the next run's view the same and another profile's the
   files, with the install, mods and CD unchanged.
+
+P5.6, acceptance: each adapter against the obligations in
+[Adapter obligations](#adapter-obligations), through what its game
+actually does, beside the rounds' own checks. Both pass them all on
+synthetic data, in `age.unit.content` and `nfs.unit.content`; neither
+real game was available to run.
+
+Midtown Madness 2 (Reluva's rebuilt engine, one search set):
+
+| Obligation | How it holds | Check |
+|---|---|---|
+| The same when RMS is off | Without a profile the install is mounted as before (`mountGame`); an empty profile, or one with only the add-ons it found, gives the same files | *adapter obligations*, *add-ons*: `checkSameFiles` |
+| Disabled content absent everywhere | The search set is the game's only way to its data; mods not enabled, and add-ons not taken, are never mounted. The opening movie, `logos.avi`, is read from the install alone, so no mod reaches it either | `checkMarkerAbsent` on the set, for unused mods and untaken add-ons |
+| Derived files included | The engine keeps no derived files: nothing is cached or converted to disk | none to check |
+| Sources unchanged | Nothing is written to the install or a mod; taking an add-on copies it | `checkUnchanged` around mounting, playing's writes and taking add-ons |
+| Coherent enumeration | One search set, each name once, read from where it is found | `checkCoherentEnumeration` |
+| Writes contained | Options, drivers, records and replays (saved, renamed, deleted) are written in the profile's save folder only; its options start as the game's | *game writes*: everything under the test's folder, with only the profile's save folder changed |
+| Executable bytes only through review | The game runs no code from its files | `checkCodeOrigins`: no `.dll` or `.exe` from a mod |
+
+Need for Speed III (the retail program in Reluva's emulator):
+
+| Obligation | How it holds | Check |
+|---|---|---|
+| The same when RMS is off | Without a profile C: has no layers, as before; an empty profile gives the same files, through the game's own Windows functions | *adapter obligations*: every file listed and read, with and without |
+| Disabled content absent everywhere | The program reaches files only through Reluva's Windows, every function of which goes through the profile's view (P5.3's audit, kept complete by `nfs.unit.files`); unused mods and a native one are never layers; the CD is the CD | *adapter obligations*: no marker in any file the game can list and read; *layers*: a native mod refused |
+| Derived files included | None: Glide's textures and every other file Reluva reads for the game come through the same view | none to check |
+| Sources unchanged | Writes, deletions and moves change the profile's save folder only | *writes*, *changes*: the install, mods and CD snapshotted |
+| Coherent enumeration | One merged listing per folder, the same names `CreateFileA` opens | *adapter obligations*: each listed name once and readable; *reads*: listings |
+| Writes contained | Written copies, deletions and moves stay in the profile's `game` folder; settings start as the game's | *changes*: everything under the test's folder, with only the profiles' save folders changed |
+| Executable bytes only through review | Code comes from the install alone: the program, and DLLs through `ownPath`, never a mod's or one the game wrote or deleted. `glidedll=` is the player's own setting. With no mod code run, there is nothing to review | *adapter obligations*, *changes*: a mod's and a written DLL not loaded |
+
+- The engine's start under a profile, `nfs::startContent` (the layers
+  and the settings from the launcher's target), is now a function of
+  its own, checked with the target the launcher gives (*content
+  start*); before, only a run of the engine covered it.
+- Each check was shown to fail when the code it guards is broken
+  (writes sent outside the profile's folder, a deleted name still
+  shown, the settings not copied, and the like), so none passes
+  vacuously.
+- Not done: neither game has been played under a profile. No copy of
+  Midtown Madness 2 or Need for Speed III was available for this
+  round. With one, the checks to run are the same as Elite Force's in
+  P4.6: what an empty profile plays against no profile, file by file,
+  and the install unchanged after a profile's run. NFS II SE shares
+  NFS III's host and start, and hasn't been tried either.
 
 ### Later phases
 

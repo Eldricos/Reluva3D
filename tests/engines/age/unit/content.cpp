@@ -5,7 +5,10 @@
 // under a mod profile's launch session, and the adapter obligations.
 
 #include "engines/age/filesystem.h"
+#include "engines/age/formats/race.h"
+#include "engines/age/formats/replay.h"
 #include "engines/age/game/options.h"
+#include "engines/age/game/record.h"
 #include "engines/content_start.h"
 #include "engines/registry.h"
 
@@ -157,6 +160,51 @@ void testObligations(const std::filesystem::path &tmp) {
     expectNone(checkUnchanged(sources, snapshotFiles({fixture.game, fixture.mods})), "sources unchanged");
 }
 
+// Everything the game writes as it's played (options, drivers, records,
+// replays saved, renamed and deleted) goes to the profile's own folder.
+void testGameWrites(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp, "age", "mm2", "Midtown Madness 2");
+    makeInstall(fixture);
+    const auto session = fixture.start({true, false});
+    if (!session)
+        return;
+    const auto games = tmp / "games";
+    GameTarget target = makeTarget(fixture);
+    target.content = session;
+    setSavePaths(target, games);
+    writeFile(target.gameSavePath / GameOptions::kFileName, "game options");
+    const auto before = snapshotFiles({tmp});
+
+    startOptionsFrom(target.savePath, target.gameSavePath);
+    GameOptions options = loadOptions(target.savePath);
+    CHECK(!options.save(target.savePath));
+    DriverRoster roster;
+    CHECK(!roster.load(target.savePath));
+    CHECK(!roster.add("Ace", true) && !roster.save());
+    PlayerRecord record;
+    CHECK(!record.load(target.savePath, roster.driver().file));
+    record.raced("sf", RaceKind::kBlitz, 0, true, 1, 60);
+    CHECK(!record.save());
+    Replay replay;
+    replay.name = "First";
+    replay.city = "sf";
+    CHECK(!saveReplay(target.savePath, replay));
+    replay.name = "Second";
+    CHECK(!saveReplay(target.savePath, replay));
+    auto replays = listReplays(target.savePath);
+    CHECK(replays.size() == 2);
+    if (replays.size() == 2) {
+        CHECK(!renameReplay(target.savePath, replays[0], "Renamed"));
+        CHECK(!deleteReplay(replays[1]));
+    }
+    CHECK(listReplays(target.savePath).size() == 1);
+    CHECK(listReplays(target.gameSavePath).empty());
+
+    const auto after = snapshotFiles({tmp});
+    expectNone(checkChangesWithin(before, after, {target.savePath}), "writes contained");
+    CHECK(after.size() > before.size());
+}
+
 // The launcher's start: no code to ask about, so straight to the launch.
 void testContentStart(const std::filesystem::path &tmp) {
     ContentFixture fixture(tmp, "age", "mm2", "Midtown Madness 2");
@@ -247,4 +295,5 @@ static const reluva::test::Suite kSuite("age.unit.content", {
                                                                 {"adapter obligations", testObligations},
                                                                 {"content start", testContentStart},
                                                                 {"add-ons", testAddOns},
+                                                                {"game writes", testGameWrites},
                                                             });

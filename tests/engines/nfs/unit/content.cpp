@@ -219,7 +219,7 @@ void testChanges(const stdfs::path &tmp) {
         return;
     const auto layers = sessionLayers(*session);
     writeFile(fixture.game / "glide.dll", "code");
-    const auto sources = snapshotFiles({fixture.game, fixture.mods, tmp / "cd"});
+    const auto before = snapshotFiles({tmp});
     {
         Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
         const auto names = [&](const std::string &folder) {
@@ -299,8 +299,8 @@ void testChanges(const stdfs::path &tmp) {
     Guest other(fixture.game, tmp / "cd", layers, tmp / "other");
     CHECK(other.read("C:\\maps\\base.map") == "base" && other.read("C:\\maps\\alpha.map") == "alpha");
     CHECK(other.read("C:\\asset") == "beta");
-    expectNone(checkChangesWithin(sources, snapshotFiles({fixture.game, fixture.mods, tmp / "cd"}), {}),
-               "sources unchanged");
+    // Only the profiles' save folders change.
+    expectNone(checkChangesWithin(before, snapshotFiles({tmp}), {tmp / "saves", tmp / "other"}), "writes contained");
 }
 
 void testObligations(const stdfs::path &tmp) {
@@ -361,8 +361,13 @@ void testContentStart(const stdfs::path &tmp) {
 
     const stdfs::path settings = stdfs::path("game") / "FeData" / "config" / "config.dat";
     writeFile(launched->gameSavePath / settings, "game settings");
-    nfs::startSettingsFrom(launched->savePath, launched->gameSavePath);
+    // What the engine's start does with the launcher's target.
+    std::vector<stdfs::path> layers{tmp / "stale"};
+    CHECK(succeeded(nfs::startContent(*launched, layers)));
+    CHECK(layers == sessionLayers(*launched->content) && layers.size() == 2);
     CHECK(fileText(launched->savePath / settings) == "game settings");
+    GameTarget plain = target;
+    CHECK(succeeded(nfs::startContent(plain, layers)) && layers.empty());
     writeFile(launched->savePath / settings, "profile settings");
     nfs::startSettingsFrom(launched->savePath, launched->gameSavePath);
     CHECK(fileText(launched->savePath / settings) == "profile settings");

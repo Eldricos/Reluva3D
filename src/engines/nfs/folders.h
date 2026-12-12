@@ -5,6 +5,7 @@
 
 #include "common/content_session.h"
 #include "common/types.h"
+#include "engines/engine.h"
 
 #include <filesystem>
 #include <map>
@@ -48,6 +49,13 @@ Error contentLayers(const ContentSession &session, std::vector<std::filesystem::
  * FeData/config/config.dat; NFS II SE's are elsewhere and aren't copied).
  */
 void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::path &shared);
+
+/**
+ * A start under a mod profile (`target.content`): the folders read over
+ * the install (contentLayers), and the profile's settings started as the
+ * game's (startSettingsFrom). Nothing without a profile.
+ */
+Error startContent(const GameTarget &target, std::vector<std::filesystem::path> &layers);
 
 /** Whether a folder holds the CD's music (.mus files in GameData/Audio/pc). */
 bool hasCdFiles(const std::filesystem::path &dir);
