@@ -3,9 +3,10 @@
 Status: Phase 1 (rounds R1 to R8), Phase 2 (the launcher's Mods
 window), Phase 3 (the generic launch path and the first engine adapter)
 and Phase 4 (official releases) accepted; Phase 5, engine adapters, in
-progress. Elite Force (id Tech 3) and Midtown Madness 2 (the Angel Game
-Engine) load mods through it and pass the adapter obligation checks on
-synthetic data; neither has run a profile with the real game. A mod's
+progress. Elite Force (id Tech 3), Midtown Madness 2 (the Angel Game
+Engine) and Need for Speed III load mods through it and pass the
+adapter obligation checks on synthetic data; none has run a profile
+with the real game. A mod's
 game code runs only after the
 player agrees to it at launch, and each profile has its own save
 folder. Code: `src/common/content_*`,
@@ -1058,8 +1059,8 @@ the emulated Windows:
 | P5.1 | Midtown Madness 2: a profile's mods read as the game reads its own archives; its options and saves per profile; the obligations | done |
 | P5.2 | Midtown Madness 2: add-on archives dropped into the install found and offered as mods, so a profile decides them too | done |
 | P5.3 | Need for Speed III: audit of every way the guest program names a file (Windows, the C runtime, DLLs, mappings) | done |
-| P5.4 | Need for Speed III: reads, enumeration, attributes and opens through the session, keeping CD and language behaviour | next |
-| P5.5 | Need for Speed III: writes, renames and deletions contained, DLL lookup, mappings | |
+| P5.4 | Need for Speed III: reads, enumeration, attributes and opens through the session, keeping CD and language behaviour | done |
+| P5.5 | Need for Speed III: writes, renames and deletions contained, DLL lookup, mappings | next |
 | P5.6 | Acceptance: both adapters held to the obligations, with the real games where owned | |
 
 P5.1, `src/engines/age/filesystem.*`, `age.cpp` and `game/options.*`:
@@ -1164,6 +1165,45 @@ with `src/emulation/x86/win32*.cpp` and `src/engines/nfs/host/game_host.cpp`:
   unchanged by every function that writes; a DLL in the save folder
   never loaded). Which of the functions the game itself calls was not
   recorded; a run with the game's own log would say.
+
+P5.4, `src/emulation/x86/win32*`, `src/engines/nfs/folders.*`,
+`nfs.cpp` and `host/game_host.cpp`:
+
+- A drive of Reluva's Windows can have folders read over its own
+  (`Win32Process::Drive::layers`). A name comes from the program's
+  written copy, else the highest layer that has it, else the drive's;
+  a listing merges them in that order, each name once, spelled as the
+  folder it comes from has it (`folderSources`); a layer's Reluva
+  manifest at its top and staging names anywhere are never seen. Every
+  function of the audit that finds a file by name goes through this, so
+  opens, attributes, current folders, version resources and Glide's
+  textures all see the profile's files. A copy the program writes is
+  made from the file the profile shows.
+- Need for Speed's start under a profile gives C: the session's mods'
+  folders in the profile's order (`nfs::contentLayers`,
+  `GameFolders::layers`); D: stays the CD, so its check and its music
+  and movies are the CD's. Only a community mod's folder can be a
+  layer: the games have no mods of their own and no official layers
+  are kept for them, so `contentSupport` is overlays only.
+- A mod's DLL is never loaded: `LoadLibraryA` reads the install alone
+  (P5.3), so mods can't bring code and there is nothing to review.
+- Each profile keeps its own save folder (Phase 3's `setSavePaths`).
+  Need for Speed III's settings, `FeData/config/config.dat`, start as a
+  copy of the game's played without a profile (`startSettingsFrom`),
+  and are the profile's own from then on; records start afresh.
+- The obligations already hold for what P5.5 still changes: a deletion
+  or move of a file the install or a mod has fails, or copies it, and
+  leaves the original where it is.
+- NFS II SE plays through the same host, so its profiles work the same
+  way; it hasn't been tried.
+- Checked: `nfs.unit.content`, through the Windows functions the game
+  calls: the layers a session gives and a native mod refused; reads by
+  any case, a manifest unseen at a mod's top and seen below it, the CD
+  as it is, a folder only a mod has; listings; a write copied from the
+  mod's file, spelled as it is, with the sources unchanged; the
+  obligations (the same files for an empty profile as without one,
+  every listed name read once, disabled mods unseen, a mod's DLL not
+  loaded); the launcher's start and the settings copied.
 
 ### Later phases
 

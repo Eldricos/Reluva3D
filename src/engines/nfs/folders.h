@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include "common/content_session.h"
+#include "common/types.h"
+
 #include <filesystem>
 #include <map>
 #include <string>
@@ -20,7 +23,31 @@ struct GameFolders {
     std::filesystem::path install;
     std::filesystem::path cd; // empty: no CD's files found
     std::string cdSource;     // how `cd` was found, for messages
+    /**
+     * A mod profile's folders, read over the install as if their files
+     * were its own, lowest first; never over the CD.
+     */
+    std::vector<std::filesystem::path> layers;
 };
+
+/**
+ * The folders `session`'s layers read over the install (GameFolders::
+ * layers), lowest first. The game has no mods of its own and Reluva
+ * keeps no official layers for it, so only a community mod's folder can
+ * be one; anything else fails the start.
+ */
+Error contentLayers(const ContentSession &session, std::vector<std::filesystem::path> &out);
+
+/**
+ * A mod profile's first start: its save folder (`own`) gets a copy of
+ * the game's settings from the save folder played without a profile
+ * (`shared`), where it has them, so the profile starts as the game was
+ * set up; records start afresh. Never over the profile's own, and
+ * nothing at all if either folder is empty. The game's writes are kept
+ * in the save folder's "game" (Need for Speed III's
+ * FeData/config/config.dat; NFS II SE's are elsewhere and aren't copied).
+ */
+void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::path &shared);
 
 /** Whether a folder holds the CD's music (.mus files in GameData/Audio/pc). */
 bool hasCdFiles(const std::filesystem::path &dir);

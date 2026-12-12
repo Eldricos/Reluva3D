@@ -17,6 +17,7 @@
 // (pages/viewer.cpp).
 
 #include "engines/engine.h"
+#include "engines/nfs/folders.h"
 #include "engines/nfs/games.h"
 #include "engines/nfs/nfs2se/files.h"
 #include "engines/nfs/nfs2se/status_page.h"
@@ -38,7 +39,15 @@ public:
         : _sys(system), _target(std::move(target)), _game(game) {}
 
     Error run() override {
-        auto makePages = [this](const nfs::GameFolders &folders, audio::Mixer *mixer) {
+        // A mod profile's folders, over the install for the game itself.
+        std::vector<std::filesystem::path> layers;
+        if (_target.content) {
+            if (Error err = nfs::contentLayers(*_target.content, layers))
+                return err;
+            nfs::startSettingsFrom(_target.savePath, _target.gameSavePath);
+        }
+        auto makePages = [this, &layers](nfs::GameFolders folders, audio::Mixer *mixer) {
+            folders.layers = layers;
             std::vector<std::unique_ptr<nfs::Page>> pages;
             if (_game.game == nfs::Game::kNfs3)
                 pages.push_back(nfs::makePlayPage(folders, _target.savePath, mixer, _target.settings));
@@ -67,6 +76,10 @@ class NfsMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "nfs"; }
     const char *name() const override { return "Need for Speed"; }
+
+    // Mods are folders read over the install; the games have no mods of
+    // their own to switch between.
+    ContentSupport contentSupport() const override { return {true, false}; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), nfs::detectionTable(), dir);

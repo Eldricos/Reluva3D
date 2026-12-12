@@ -3,11 +3,36 @@
 
 #include "engines/nfs/folders.h"
 
+#include "common/content_search.h"
 #include "common/fs.h"
 
 #include <algorithm>
 
 namespace reluva::nfs {
+
+void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::path &shared) {
+    if (own.empty() || shared.empty())
+        return;
+    const std::filesystem::path settings = std::filesystem::path("game") / "FeData" / "config" / "config.dat";
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(shared / settings, ec))
+        return;
+    // Failing leaves the profile without settings, as a first run.
+    std::filesystem::create_directories((own / settings).parent_path(), ec);
+    std::filesystem::copy_file(shared / settings, own / settings, ec);
+}
+
+Error contentLayers(const ContentSession &session, std::vector<std::filesystem::path> &out) {
+    std::vector<std::filesystem::path> layers;
+    for (const ContentSearchLayer &layer : contentSearchLayers(session)) {
+        if (!layer.mod ||
+            (layer.kind != ContentKind::kCommunityOverlay && layer.kind != ContentKind::kCompatibilityPatch))
+            return Error::fail("Need for Speed can't play " + layer.id + ": only mods that add or replace files");
+        layers.push_back(layer.folder);
+    }
+    out = std::move(layers);
+    return Error::success();
+}
 
 namespace {
 

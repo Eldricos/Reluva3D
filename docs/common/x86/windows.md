@@ -251,6 +251,10 @@ a host folder:
   opens its 150 MB of archives so, and only reads them;
 - a CD drive is read-only, with its label and serial, through every
   function, `mapPath`'s included;
+- folders can be read over a drive's own (`Drive::layers`, a mod
+  profile's): a name comes from the highest that has it, a listing
+  merges them all (`folderSources`), and their Reluva manifests and
+  staging names are never seen;
 - `ownPath` gives a drive's own file, never a copy the program wrote,
   for loading code (Need for Speed III's `LoadLibraryA`);
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,

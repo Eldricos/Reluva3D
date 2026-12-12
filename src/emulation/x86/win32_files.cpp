@@ -14,6 +14,8 @@
 
 #include "emulation/x86/win32.h"
 
+#include "common/content_names.h"
+
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -222,6 +224,30 @@ stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &nam
     return p;
 }
 
+// Whether a layer keeps `names` to itself: its manifest at the top, a
+// staging name anywhere.
+bool layerHides(const std::vector<std::string> &names) {
+    if (names.size() == 1 && isContentManifestName(names[0]))
+        return true;
+    return std::any_of(names.begin(), names.end(), [](const std::string &n) { return isContentStageName(n); });
+}
+
+// The drive's file for `names`: the highest layer's that has it, else the
+// drive's own (there or not).
+stdfs::path layeredPath(const Win32Process::Drive &drive, const std::vector<std::string> &names, stdfs::path &base) {
+    if (!layerHides(names))
+        for (auto layer = drive.layers.rbegin(); layer != drive.layers.rend(); ++layer) {
+            const stdfs::path p = resolve(*layer, names);
+            std::error_code ec;
+            if (stdfs::exists(p, ec)) {
+                base = *layer;
+                return p;
+            }
+        }
+    base = drive.root;
+    return resolve(drive.root, names);
+}
+
 // A FILETIME (100 ns units since 1601) for a host file's time.
 uint64_t fileTime(stdfs::file_time_type t) {
 #if defined(_MSVC_STL_VERSION)
@@ -320,11 +346,13 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
     if (!drive)
         return {};
     std::vector<std::string> names = parts(full);
+    stdfs::path base;
+    const stdfs::path read = layeredPath(*drive, names, base);
     if (!drive->writable.empty()) {
-        // The names as the drive's own files spell them, where it has them,
-        // so that a copy written is the file's twin.
+        // The names as the drive's files spell them, where it has them, so
+        // that a copy written is the file's twin.
         std::vector<std::string> spelled;
-        for (const auto &part : resolve(drive->root, names).lexically_relative(drive->root))
+        for (const auto &part : read.lexically_relative(base))
             spelled.push_back(part.string());
         if (spelled.size() == names.size())
             names = spelled;
@@ -333,7 +361,26 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
         if (forWriting || stdfs::exists(copy, ec))
             return copy;
     }
-    return resolve(drive->root, names);
+    return forWriting ? resolve(drive->root, names) : read;
+}
+
+std::vector<Win32Process::FolderSource> Win32Process::folderSources(const std::string &windowsFolder) const {
+    const std::string full = drivePath(windowsFolder);
+    const Drive *drive = nullptr;
+    for (const Drive &d : _drives)
+        if (d.letter == full[0])
+            drive = &d;
+    if (!drive)
+        return {};
+    const std::vector<std::string> names = parts(full);
+    std::vector<FolderSource> out;
+    if (!drive->writable.empty())
+        out.push_back({resolve(drive->writable, names), false});
+    if (!layerHides(names))
+        for (auto layer = drive->layers.rbegin(); layer != drive->layers.rend(); ++layer)
+            out.push_back({resolve(*layer, names), true});
+    out.push_back({resolve(drive->root, names), false});
+    return out;
 }
 
 stdfs::path Win32Process::ownPath(const std::string &windowsPath) const {
@@ -755,21 +802,19 @@ void Win32Process::addDriveStandIns() {
         const std::string folder = full.substr(0, slash);
         const std::string pattern = full.substr(slash + 1);
         auto find = std::make_shared<FindObject>();
-        // The writable copies first, then the drive's, each name once.
-        std::vector<stdfs::path> dirs;
-        const stdfs::path copy = hostPath(folder + "\\", true);
-        const stdfs::path own = hostPath(folder + "\\", false);
-        for (const stdfs::path &d : {copy, own})
-            if (std::find(dirs.begin(), dirs.end(), d) == dirs.end() && !d.empty())
-                dirs.push_back(d);
-        // A folder without a writable copy: hostPath(.., true) gave the drive's own.
+        // The writable copies first, then the layers', then the drive's,
+        // each name once.
+        const bool top = parts(drivePath(folder + "\\")).empty();
         std::vector<std::string> seen;
-        for (const stdfs::path &d : dirs) {
+        for (const FolderSource &source : folderSources(folder + "\\")) {
             std::error_code ec;
-            for (const auto &e : stdfs::directory_iterator(d, ec)) {
+            for (const auto &e : stdfs::directory_iterator(source.folder, ec)) {
                 const std::string name = e.path().filename().string();
                 if (!matches(pattern.c_str(), name.c_str()) ||
                     std::find(seen.begin(), seen.end(), lower(name)) != seen.end())
+                    continue;
+                // A layer's own files aren't the drive's.
+                if (source.layer && (isContentStageName(name) || (top && isContentManifestName(name))))
                     continue;
                 seen.push_back(lower(name));
                 find->entries.push_back({name, e.path()});

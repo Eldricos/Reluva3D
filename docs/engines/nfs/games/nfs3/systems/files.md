@@ -38,21 +38,22 @@ host provides whose name has to do with files must be in it.
   and movies (`FeData/movies`) there.
 
 `Win32Process::hostPath(name, forWriting)` turns a Windows name into a
-host file: the drive's folder, each part matched ignoring case, or the
-written copy where there is one. Nearly everything below goes through
+host file: the written copy where there is one, else the highest of a
+mod profile's folders that has it (`Drive::layers`, P5.4), else the
+drive's own, each part matched ignoring case. Nearly everything below goes through
 it. `mapPath`, which the 16-bit-era functions use, is `hostPath` too.
 
 ### The inventory
 
 | What it does | Functions | How it reaches files now | What the content system needs |
 |---|---|---|---|
-| Opens a name | `CreateFileA`, `_lopen`, `OpenFile` | `hostPath`: the written copy, else the drive's file; writing copies it first. `OpenFile` goes through `mapPath` | The profile's view of C: (P5.4); a copy made from what the profile shows, not the install's (P5.5) |
-| Works on a handle | `ReadFile`, `WriteFile`, `SetFilePointer`, `GetFileSize`, `GetFileTime`, `GetFileType`, `SetEndOfFile`, `FlushFileBuffers`, `GetOverlappedResult`, `_lread`, `_llseek`, `_lclose`, `_hread`, `_hwrite` | The file the open chose; `GetFileTime` and `SetEndOfFile` look the name up again | Nothing more once the open is right, but the two that look the name up again (P5.4) |
-| Lists a folder | `FindFirstFileA`, `FindNextFileA`, `FindClose` | The written folder and the drive's, each name once | Every layer of the profile, each name once, a deleted name left out (P5.4) |
-| Reads about a name | `GetFileAttributesA`, `SetFileAttributesA` (does nothing), `GetFileVersionInfoA`, `GetFileVersionInfoSizeA` | `hostPath` | The profile's view (P5.4) |
+| Opens a name | `CreateFileA`, `_lopen`, `OpenFile` | `hostPath`: the written copy, else the drive's file; writing copies it first. `OpenFile` goes through `mapPath` | Done (P5.4): the profile's view of C:, and a written copy made from what it shows |
+| Works on a handle | `ReadFile`, `WriteFile`, `SetFilePointer`, `GetFileSize`, `GetFileTime`, `GetFileType`, `SetEndOfFile`, `FlushFileBuffers`, `GetOverlappedResult`, `_lread`, `_llseek`, `_lclose`, `_hread`, `_hwrite` | The file the open chose; `GetFileTime` and `SetEndOfFile` look the name up again | Done (P5.4): the open was right, and the two that look the name up again use the same view |
+| Lists a folder | `FindFirstFileA`, `FindNextFileA`, `FindClose` | The written folder and the drive's, each name once | Done (P5.4): the written folder, the profile's folders from the highest, then the drive's, each name once (`folderSources`), spelled as the one it comes from has it; a deleted name left out is P5.5's |
+| Reads about a name | `GetFileAttributesA`, `SetFileAttributesA` (does nothing), `GetFileVersionInfoA`, `GetFileVersionInfoSizeA` | `hostPath` | Done (P5.4): the profile's view |
 | Changes files | `DeleteFileA`, `MoveFileA`, `CreateDirectoryA`, `RemoveDirectoryA` | Only the written folder is changed. Deleting an install file fails, and it stays; a move copies the file out and leaves the install's in place | A deletion or move hides the name in the profile's view, inside its save folder only (P5.5) |
 | Maps a file | `CreateFileMappingA`, `MapViewOfFile`, `MapViewOfFileEx`, `UnmapViewOfFile`, `OpenFileMappingA` (finds none) | A copy of an open handle's bytes | Nothing more: it follows the open |
-| Names and folders | `GetCurrentDirectoryA`, `SetCurrentDirectoryA`, `GetFullPathNameA`, `GetWindowsDirectoryA`, `GetSystemDirectoryA`, `GetModuleFileNameA`, `GetModuleFileNameW` | Names only; `SetCurrentDirectoryA` checks the folder is there | `SetCurrentDirectoryA` sees the profile's folders (P5.4) |
+| Names and folders | `GetCurrentDirectoryA`, `SetCurrentDirectoryA`, `GetFullPathNameA`, `GetWindowsDirectoryA`, `GetSystemDirectoryA`, `GetModuleFileNameA`, `GetModuleFileNameW` | Names only; `SetCurrentDirectoryA` checks the folder is there | Done (P5.4): `SetCurrentDirectoryA` finds a folder only a mod has |
 | Drives and the CD | `GetLogicalDrives`, `GetLogicalDriveStringsA`, `GetDriveTypeA`, `GetVolumeInformationA`, `GetDiskFreeSpaceA`, `SetErrorMode` | The drives as added | Unchanged: the CD stays the CD (P5.5) |
 | Code | `LoadLibraryA`, `GetProcAddress`, `GetModuleHandleA`, `FreeLibrary`, `LoadModule`, `WinExec`, `CreateProcessA`, `ShellExecuteA` | `LoadLibraryA` reads a DLL from the install alone (`ownPath`); the last four run nothing | Code from the install and its official layers only, a mod's never without review (P5.5) |
 
@@ -69,7 +70,7 @@ Reluva reads some of the game's files itself:
 - **The program**, `nfs3.exe`, from the install (or the file the Play
   page was given), before it runs.
 - **Glide's texture files** (`gu3dfLoad`, with `renderer=glide`) by the
-  program's own names, through `hostPath`: the profile's view (P5.4).
+  program's own names, through `hostPath`: the profile's view.
 - **`glidedll=`**, a renderer from outside the install the player
   names, as code (P5.5 keeps it outside any profile).
 - **The registry**, in memory: it names the renderer DLL from Reluva's
@@ -82,9 +83,10 @@ Reluva reads some of the game's files itself:
 ### The CD and the language
 
 - The game reads the CD's files on D:, which is a CD drive with its
-  label. A profile's mods are layers of the install, C:; whether a mod
-  may also replace the CD's music or movies is P5.4's to settle, and
-  until then D: stays as it is.
+  label. A profile's mods are layers of the install, C:, only: D: is
+  the CD as it is, so nothing a mod holds can change how the game finds
+  or checks its CD. A mod can't replace the music or movies the game
+  reads there (P5.4 decided so; nothing asked for more).
 - The game's language is the install's: it reads the text of its own
   language (`FeData/text/text.eng` in the English release,
   [tracks.md](../formats/tracks.md)). Nothing in Reluva chooses it. A
@@ -95,11 +97,13 @@ Reluva reads some of the game's files itself:
 
 Two of the game's threads read files ([threads.md](threads.md)), and
 the host runs the game's threads on threads of its own, so the routing
-P5.4 adds must answer from more than one thread at once.
+must answer from more than one thread at once. It does: the layers are
+set before the game starts and only read after, and finding a file
+changes nothing.
 
 ## In Reluva
 
-The audit is done; the routing it calls for is P5.4's and P5.5's. What
+The audit is done, and P5.4 routes the reads; P5.5 does the rest. What
 it found that Reluva's Windows did wrong, and where each stands:
 
 | Gap | Found | Now |
@@ -108,7 +112,7 @@ it found that Reluva's Windows did wrong, and where each stands:
 | `LoadLibraryA` read a DLL through `hostPath`, so one the game had written to its save folder would have been loaded as code | December 2026 | Fixed: `Win32Process::ownPath`, the drive's own files only |
 | Deleting or moving an install file leaves it in place, and a deletion fails | — | P5.5 |
 | `OpenFile` for writing a file with no written copy yet fails: it doesn't copy the install's first, as `CreateFileA` does | — | P5.5 |
-| A written copy is made from the install's file | — | Under a profile, from what the profile shows (P5.5) |
+| A written copy is made from the install's file | — | Fixed (P5.4): from what the profile shows |
 
 ## Sources and checks
 
@@ -116,6 +120,10 @@ it found that Reluva's Windows did wrong, and where each stands:
   `Win32Process::providedNames` for a `GameHost` set up as for
   Need for Speed III, each read in `win32_files.cpp`, `win32.cpp`,
   `win32_system.cpp` and `game_host.cpp`.
+- **How the routing is checked:** `nfs.unit.content`, the game's view
+  read through its own functions: a profile's files over the install,
+  listings, attributes, a mod's folder, writes copied from the mod's
+  file, the adapter obligations.
 - **How it was checked:** `nfs.unit.files`: the inventory against what
   the host provides, both ways; the CD unchanged through `CreateFileA`,
   `OpenFile`, `DeleteFileA`, `MoveFileA` and `CreateDirectoryA`; a DLL

@@ -354,6 +354,12 @@ public:
         uint32_t type = 3;
         std::string label;
         uint32_t serial = 0x12345678;
+        /**
+         * Folders read over `root`, lowest first, each as if its files were
+         * the drive's (a mod profile's layers); a layer's Reluva manifest
+         * and staging names are never seen.
+         */
+        std::vector<std::filesystem::path> layers;
     };
     /**
      * Adds a drive, in place of any of its letter. With the first, mapPath
@@ -362,8 +368,8 @@ public:
     void addDrive(Drive drive);
     /**
      * The host file a Windows path names on the drives: for reading, the
-     * writable copy if there is one, else the drive's (empty if the drive
-     * isn't there).
+     * writable copy if there is one, else the highest layer's that has
+     * it, else the drive's (empty if the drive isn't there).
      */
     std::filesystem::path hostPath(const std::string &windowsPath, bool forWriting) const;
     /**
@@ -372,6 +378,17 @@ public:
      * wrote itself.
      */
     std::filesystem::path ownPath(const std::string &windowsPath) const;
+    /** A host folder a listing merges; a layer's hides its own files. */
+    struct FolderSource {
+        std::filesystem::path folder;
+        bool layer = false;
+    };
+    /**
+     * The host folders a listing of a Windows folder merges, the first
+     * one's names over the later ones': the writable copy, the layers
+     * from the highest, the drive's own. Some may not be there.
+     */
+    std::vector<FolderSource> folderSources(const std::string &windowsFolder) const;
     // Each file the program opens, and whether it was there.
     std::function<void(const std::string &windowsPath, bool found)> fileOpened;
     // A device the program opens by name: "COM1" to "COM9" (also as
