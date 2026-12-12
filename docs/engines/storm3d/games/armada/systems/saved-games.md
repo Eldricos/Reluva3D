@@ -317,19 +317,21 @@ fields, and there was no saved game of the program's to check one on.
   mission doesn't go on *(confirmed)*.
 - **Call to Power (`rom4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1070.1 and
-  each 30 in Reluva to 1199.5. The crew grows 3.5 a second in both;
+  each 30 in Reluva to 1259.3. The crew grows 3.5 a second in both;
   the Cardassians' first three destroyers are out by 305.6 seconds in
   both, and their and the Ferengi's fleets grow alike (three
   battleships, five to seven destroyers, eight to ten Ferengi ships).
   Both raid the player's base from about 500 seconds, a few ships at a
   time under the computer's own attacks, and in both the Suqqa is lost
-  by about 520 to 640, both cannons by about 740 to 800, and the base
-  holds. With ships re-squadded only from a walk
+  by about 520 to 640, both cannons by 797 in the program and by 687
+  in Reluva, and the base holds. With ships re-squadded only from a walk
   ([computer player](computer-player.md)) the raids pick off the same
   kinds of ship in both: the program's took the Vor'cha by 797, three
   of the four scouts by 906 and the mining station between 1015 and
-  1125; Reluva's took the scouts by 938 and the Vor'cha, the mining
-  station and the freighter between 938 and 1039 *(confirmed)*. Which
+  1125; Reluva's took three scouts by 687 and the fourth by 888, the
+  Vor'cha between 1089 and 1139, the mining station by 1199 and the
+  freighter by 1259, with explore goals tested on the steps another
+  computer's plan left, as the program's *(confirmed)*. Which
   ship each raid goes for is the computer player's goals' and each
   craft's own choice, and isn't followed here unit by unit.
 - **The Gauntlet (`rom3`), in both games:** played from the start
