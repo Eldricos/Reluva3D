@@ -5,6 +5,8 @@
 
 #include "backends/platform/sdl3/sdl_system.h"
 
+#include <vector>
+
 namespace reluva {
 
 // SdlSystem's game controller (sdl_controller.cpp).
@@ -33,6 +35,21 @@ struct SdlSystem::Controller {
     uint16_t rumbleLow = 0;
     uint16_t rumbleHigh = 0;
     uint64_t rumbleSentMs = 0;
+
+    // Effects (System::addGamepadEffect), each played by the haptic device
+    // if it can play its wave, else felt in the rumble; the rumble's
+    // motors as setGamepadForce last asked, before the effects add theirs.
+    struct Effect {
+        bool used = false;
+        GamepadEffect effect;
+        int haptic = -1;
+        bool playing = false;
+        uint32_t iterations = 1;
+        uint64_t startMs = 0;
+    };
+    std::vector<Effect> effects;
+    float forceLow = 0;
+    float forceHigh = 0;
 
     SDL_Joystick *joystick() const { return gamepad ? SDL_GetGamepadJoystick(gamepad) : wheel; }
     bool connected() const { return gamepad ? SDL_GamepadConnected(gamepad) : wheel && SDL_JoystickConnected(wheel); }

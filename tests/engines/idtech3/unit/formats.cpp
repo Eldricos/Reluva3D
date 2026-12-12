@@ -22,6 +22,7 @@
 #include "engines/idtech3/eliteforce/net_client.h"
 #include "engines/idtech3/raven/effects.h"
 #include "engines/idtech3/raven/roff.h"
+#include "engines/idtech3/formats/ifr.h"
 #include "engines/idtech3/raven/savegame.h"
 #include "engines/idtech3/server/server_world.h"
 #include "engines/idtech3/eliteforce/net_fields.h"
@@ -1353,6 +1354,69 @@ private:
 // R_RemapShader: what's drawn with one shader drawn with another, behind
 // in time by its offset, from then on, for materials made before and
 // after; remapping to itself undoes it.
+// An Immersion Studio project: a compound of a periodic part and a
+// preview sound, a lone periodic with IFC22.dll's defaults, and the order
+// and values as written.
+static void testIfr() {
+    std::vector<uint8_t> d = {'i', 'f', 'p', 'r', 4, 0, 0, 0};
+    auto record = [&](const std::string &name, const std::string &type,
+                      const std::vector<std::pair<std::string, std::string>> &values) {
+        std::vector<uint8_t> body;
+        auto text = [&](const std::string &t) {
+            body.insert(body.end(), t.begin(), t.end());
+            body.push_back(0);
+        };
+        text(name);
+        text(type);
+        body.insert(body.end(), {0, 0, 0, 0, 0});
+        for (const auto &[k, v] : values) {
+            text(k);
+            text(v);
+        }
+        const auto size = uint32_t(body.size() + 4);
+        for (int i = 0; i < 4; ++i)
+            d.push_back(uint8_t(size >> (8 * i)));
+        d.insert(d.end(), body.begin(), body.end());
+    };
+    record("File Info", "Info", {{"ID", "{0}"}, {"IStudioVersion", "4.1.0"}});
+    record("Sound - hit", "Sound", {{"ID", "{1}"}, {"Duration", "500000"}});
+    record("hit", "Compound", {{"ContainedObjects", "{1};{2}"}, {"ID", "{3}"}, {"InfiniteDuration", "1"}});
+    record("hit #1", "Periodic",
+           {{"ID", "{2}"},
+            {"Magnitude", "10000"},
+            {"Period", "14000"},
+            {"Waveform", "1"},
+            {"Duration", "77319"},
+            {"InfiniteDuration", "0"},
+            {"AttackLevel", "1937"},
+            {"AttackDuration", "18635"},
+            {"Direction", "9000"},
+            {"Iterations", "2"}});
+    IfrFile ifr;
+    CHECK(parseIfr(d, ifr) && ifr.effects.size() == 2);
+    const IfrFile::Effect *hit = ifr.find("hit");
+    CHECK(hit && hit->parts.size() == 1 && ifr.effects[0].name == "hit" && !ifr.find("Sound - hit"));
+    const IfrFile::Periodic &p = hit->parts[0];
+    CHECK(p.wave == IfrFile::Periodic::Wave::kSquare && p.magnitude == 10000 && p.period == 14000);
+    CHECK(p.duration == 77319 && p.attackLevel == 1937 && p.attackTime == 18635 && p.direction == 9000);
+    CHECK(p.iterations == 2 && p.gain == 10000 && p.startDelay == 0);
+    const IfrFile::Effect *alone = ifr.find("hit #1");
+    CHECK(alone && alone->parts.size() == 1);
+    std::vector<uint8_t> bare = {'i', 'f', 'p', 'r', 1, 0, 0, 0};
+    const std::string name = "shake\0Periodic";
+    // The defaults: a 1 s sine of 5000, endless.
+    d = bare;
+    record("shake", "Periodic", {{"ID", "{9}"}});
+    CHECK(parseIfr(d, ifr) && ifr.effects.size() == 1);
+    const IfrFile::Periodic &q = ifr.effects[0].parts[0];
+    CHECK(q.wave == IfrFile::Periodic::Wave::kSine && q.magnitude == 5000 && q.period == 1000000 && q.duration == -1);
+    // A record running past the end.
+    d.erase(d.end() - 3, d.end());
+    CHECK(!parseIfr(d, ifr));
+    d[0] = 'x';
+    CHECK(!parseIfr(d, ifr));
+}
+
 static void testShaderRemap() {
     SearchSet files;
     ShaderLibrary library;
@@ -2147,6 +2211,7 @@ static const reluva::test::Suite
                {"missing video", [](const std::filesystem::path &) { testMissingVideo(); }},
                {"rebuilt surfaces", [](const std::filesystem::path &) { testRebuiltSurfaces(); }},
                {"roff", [](const std::filesystem::path &) { testRoff(); }},
+               {"ifr", [](const std::filesystem::path &) { testIfr(); }},
                {"mdr", [](const std::filesystem::path &) { testMdr(); }},
                {"player animation", [](const std::filesystem::path &) { testPlayerAnimation(); }},
            });

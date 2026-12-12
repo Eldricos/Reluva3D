@@ -13,6 +13,7 @@ add_library(reluva_common STATIC
     dcl.cpp
     detection.cpp
     fs.cpp
+    gamepad_effect.cpp
     inflate.cpp
     log.cpp
     md4.cpp

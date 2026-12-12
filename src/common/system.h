@@ -5,6 +5,7 @@
 
 #include "graphics/cursor.h"
 #include "common/events.h"
+#include "common/gamepad_effect.h"
 #include "graphics/gfx3d.h"
 #include "common/net.h"
 #include "common/types.h"
@@ -91,6 +92,23 @@ public:
     // again: a wheel's motor, or a pad's rumble (roughly: its pushes and
     // vibration). A GamepadForce{} stops them.
     virtual void setGamepadForce(const GamepadForce &force) { (void)force; }
+    // Effects the controller plays by itself once started, alongside those
+    // forces: a device that can play waves is given each one; a pad that
+    // can only rumble feels their strength. An effect's number, or -1 if
+    // there's no controller or no room for it.
+    virtual int addGamepadEffect(const GamepadEffect &effect) {
+        (void)effect;
+        return -1;
+    }
+    // Plays it from the start, `iterations` times (0: until stopped).
+    virtual void playGamepadEffect(int effect, uint32_t iterations) { (void)effect, (void)iterations; }
+    virtual void stopGamepadEffect(int effect) { (void)effect; }
+    // Whether it's playing still (its delay included).
+    virtual bool gamepadEffectPlaying(int effect) {
+        (void)effect;
+        return false;
+    }
+    virtual void removeGamepadEffect(int effect) { (void)effect; }
     // A wheel SDL has no layout for: which of its axes are the accelerator
     // and brake (-1 for either: the first two, after the wheel, that rest at
     // an end of their travel).

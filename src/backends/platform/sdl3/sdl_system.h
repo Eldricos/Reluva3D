@@ -48,6 +48,11 @@ public:
     void setRelativeMouse(bool on) override;
     bool readGamepad(GamepadState &out) override;
     void setGamepadForce(const GamepadForce &force) override;
+    int addGamepadEffect(const GamepadEffect &effect) override;
+    void playGamepadEffect(int effect, uint32_t iterations) override;
+    void stopGamepadEffect(int effect) override;
+    bool gamepadEffectPlaying(int effect) override;
+    void removeGamepadEffect(int effect) override;
     void setWheelPedals(int accelerator, int brake) override;
     bool confirmQuit(const std::string &text, bool toLauncher) override;
     void setDisplayOptions(const DisplayOptions &options) override;
@@ -83,6 +88,10 @@ private:
     struct Controller;
     std::unique_ptr<Controller> _controller;
     void closeController();
+    bool openController();
+    // The pad's motors: what setGamepadForce asked for and the effects
+    // playing that its haptics don't, sent again before they run out.
+    void updateRumble(bool now);
     SDL_Joystick *_joystick = nullptr; // the first connected, whose events are passed on
     SDL_JoystickID _joystickId = 0;
     bool _relativeMouse = false; // held by setRelativeMouse, held again when the window changes

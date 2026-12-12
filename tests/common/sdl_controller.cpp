@@ -128,10 +128,91 @@ void testPadRumble() {
 
 } // namespace
 
+// Effects on a pad that can only rumble: each felt on the motor its waves'
+// speed suits, with the forces asked for; the envelope's strength; ended
+// by time, by being stopped or removed.
+void testPadEffects() {
+    CHECK(SDL_Init(SDL_INIT_GAMEPAD));
+    SdlSystem sys;
+    Rumble r;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Test Pad";
+    desc.Rumble = rumble;
+    desc.userdata = &r;
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    CHECK(id != 0);
+    {
+        GamepadEffect quick;
+        quick.magnitude = 0.5f;
+        quick.periodMs = 14;
+        const int a = sys.addGamepadEffect(quick);
+        GamepadEffect slow;
+        slow.magnitude = 0.25f;
+        slow.periodMs = 200;
+        slow.lengthMs = 1;
+        const int b = sys.addGamepadEffect(slow);
+        CHECK(a >= 0 && b >= 0 && a != b);
+        GamepadState s;
+        CHECK(sys.readGamepad(s) && s.forceFeedback && s.rumbleOnly);
+        sys.playGamepadEffect(a, 0);
+        CHECK(r.high > 32000 && r.high < 33000 && r.low == 0 && sys.gamepadEffectPlaying(a));
+        GamepadForce f;
+        f.constant = 0.5f;
+        sys.setGamepadForce(f);
+        sys.playGamepadEffect(b, 1);
+        CHECK(r.low > 49000 && r.low < 49300 && r.high > 32000);
+        SDL_Delay(5);
+        CHECK(!sys.gamepadEffectPlaying(b) && sys.gamepadEffectPlaying(a));
+        CHECK(sys.readGamepad(s) && r.low > 32000 && r.low < 33000);
+        sys.stopGamepadEffect(a);
+        CHECK(!sys.gamepadEffectPlaying(a) && r.high == 0);
+        sys.removeGamepadEffect(a);
+        CHECK(sys.addGamepadEffect(quick) == a);
+        sys.playGamepadEffect(a, 0);
+        sys.removeGamepadEffect(a);
+        CHECK(r.high == 0);
+        sys.setGamepadForce({});
+        CHECK(r.low == 0);
+        sys.playGamepadEffect(99, 1); // none such
+    }
+    SDL_DetachVirtualJoystick(id);
+}
+
+// The strength a pad feels of an effect over its time: its delay, attack,
+// fade and each play through.
+void testEffectStrength() {
+    GamepadEffect e;
+    e.magnitude = 0.8f;
+    e.delayMs = 10;
+    e.lengthMs = 100;
+    e.attackLevel = 0;
+    e.attackMs = 20;
+    e.fadeLevel = 0.4f;
+    e.fadeMs = 40;
+    CHECK(gamepadEffectMs(e, 2) == 210 && gamepadEffectMs(e, 0) == -1);
+    CHECK(gamepadEffectStrength(e, 1, 5) == 0);
+    CHECK(near(gamepadEffectStrength(e, 1, 20), 0.4f));
+    CHECK(near(gamepadEffectStrength(e, 1, 50), 0.8f));
+    CHECK(near(gamepadEffectStrength(e, 1, 90), 0.6f));
+    CHECK(gamepadEffectStrength(e, 1, 110) == 0);
+    CHECK(near(gamepadEffectStrength(e, 2, 120), 0.4f)); // the second, attacking again
+    e.lengthMs = -1;                                     // endless: no fade
+    CHECK(near(gamepadEffectStrength(e, 1, 5000), 0.8f));
+    e.offset = -0.5f;
+    CHECK(near(gamepadEffectStrength(e, 1, 5000), 1.0f));
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.sdl_controller",
-                                        {
-                                            {"wheel", [](const std::filesystem::path &) { testWheel(); }},
-                                            {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("common.unit.sdl_controller",
+           {
+               {"wheel", [](const std::filesystem::path &) { testWheel(); }},
+               {"pad rumble", [](const std::filesystem::path &) { testPadRumble(); }},
+               {"pad effects", [](const std::filesystem::path &) { testPadEffects(); }},
+               {"effect strength", [](const std::filesystem::path &) { testEffectStrength(); }},
+           });

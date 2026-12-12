@@ -59,6 +59,7 @@ reluva_add_engine(idtech3
         eliteforce/ui_host.cpp
         formats/bsp.cpp
         formats/entities.cpp
+        formats/ifr.cpp
         formats/ghoul2.cpp
         formats/lexer.cpp
         formats/marks.cpp

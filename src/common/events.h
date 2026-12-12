@@ -127,6 +127,7 @@ struct GamepadState {
     std::string name;
     bool wheel = false;         // a racing wheel
     bool forceFeedback = false; // it can be given forces (a wheel's motor) or rumble (System::setGamepadForce)
+    bool rumbleOnly = false;    // only rumble: no forces, no waves (System::addGamepadEffect)
 };
 
 // The forces a game controller is to give (System::setGamepadForce), as
