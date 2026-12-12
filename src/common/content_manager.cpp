@@ -34,6 +34,7 @@ Error ContentManager::open(const ContentStorageRoots &roots, const std::filesyst
     _mainIni = mainIni;
     _registryPath = paths.registry;
     _profileRoot = paths.profiles;
+    _officialRoot = paths.official;
     _gamePath = gamePath;
     _target = target;
     _gameId = gameId;
@@ -558,6 +559,31 @@ Error ContentManager::conflicts(std::string_view profileId, std::vector<ContentC
     return Error::success();
 }
 
+Error ContentManager::setOfficial(std::string_view profileId, const std::vector<std::string> &layers) {
+    return editProfile(profileId, [&](ContentProfile &choices) {
+        choices.officialContent = layers;
+        return Error::success();
+    });
+}
+
+std::filesystem::path ContentManager::officialStore() const {
+    if (_targetId.empty())
+        return {};
+    return _officialRoot / ("target-" + _targetId);
+}
+
+Error ContentManager::officialGame(const ContentGame &game, ContentGame &out,
+                                   std::vector<OfficialLayerProblem> &problems) const {
+    auto next = game;
+    std::vector<OfficialLayerProblem> found;
+    if (const auto store = officialStore(); !store.empty())
+        if (Error e = addOfficialLayers(store, next, found))
+            return e;
+    out = std::move(next);
+    problems = std::move(found);
+    return Error::success();
+}
+
 Error ContentManager::prepareLaunch(const ContentGame &game, std::optional<ContentSessionReview> &out,
                                     ReviewFailure *failure) {
     if (Error e = refresh())
@@ -568,11 +594,15 @@ Error ContentManager::prepareLaunch(const ContentGame &game, std::optional<Conte
         out.reset();
         return Error::success();
     }
+    ContentGame stored;
+    std::vector<OfficialLayerProblem> problems;
+    if (Error e = officialGame(game, stored, problems))
+        return e;
     std::string sessionToken;
     if (Error e = newContentIdentity(sessionToken))
         return e;
     ContentSessionReview review;
-    if (Error e = prepareContentSession(game, _selection.profile, sessionToken, _mods, review, failure))
+    if (Error e = prepareContentSession(stored, _selection.profile, sessionToken, _mods, review, failure))
         return e;
     out = std::move(review);
     return Error::success();
@@ -582,13 +612,18 @@ Error ContentManager::startLaunch(const ContentGame &game, const ContentSessionR
                                   std::shared_ptr<const ContentSession> &out, ReviewFailure *failure) {
     if (Error e = refresh())
         return e;
+    // Read again: a layer changed since the review fails the start.
+    ContentGame stored;
+    std::vector<OfficialLayerProblem> problems;
+    if (Error e = officialGame(game, stored, problems))
+        return e;
     // The ini may have changed between the review and the player's answer.
     if (_selection.state != ContentSelectionState::kSelected ||
         _selection.profile.profileId != review.profile.profileId ||
         _selection.profile.revision != review.profile.revision)
         return Error::fail("The selected mod profile changed; review it again");
     auto session = std::make_shared<ContentSession>();
-    if (Error e = startContentSession(game, review, acceptWarnings, _mods, *session, failure))
+    if (Error e = startContentSession(stored, review, acceptWarnings, _mods, *session, failure))
         return e;
     out = std::move(session);
     return Error::success();

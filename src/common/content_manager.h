@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_official.h"
 #include "common/content_profile.h"
 #include "common/content_session.h"
 #include "common/content_storage.h"
@@ -113,6 +114,18 @@ public:
     Error move(std::string_view profileId, std::string_view localId, int delta);
     /** Choose the profile's native mod among its enabled mods; empty for none. */
     Error setNative(std::string_view profileId, std::string_view localId);
+    /**
+     * Choose the official layers the profile plays, in order: an
+     * OfficialReleaseChoice's, or none for the game as installed.
+     */
+    Error setOfficial(std::string_view profileId, const std::vector<std::string> &layers);
+    /** Where this game's official layers are kept; empty until it has a target ID. */
+    std::filesystem::path officialStore() const;
+    /**
+     * `game` as its engine describes it, with the official layers stored
+     * for it (addOfficialLayers): the game launches resolve against.
+     */
+    Error officialGame(const ContentGame &game, ContentGame &out, std::vector<OfficialLayerProblem> &problems) const;
 
     /**
      * Manifest advice for the profile's enabled mods mounted together:
@@ -135,7 +148,8 @@ public:
     Error conflicts(std::string_view profileId, std::vector<ContentConflict> &out) const;
 
     /**
-     * Review the selected profile for one launch of `game`, in a new
+     * Review the selected profile for one launch of `game` (as its engine
+     * describes it; officialGame adds the stored layers), in a new
      * session. Leaves `out` empty when the game is to start as it is.
      * Refused when the selected profile can't be used.
      */
@@ -162,6 +176,7 @@ private:
     std::filesystem::path _mainIni;
     std::filesystem::path _registryPath;
     std::filesystem::path _profileRoot;
+    std::filesystem::path _officialRoot;
     std::filesystem::path _gamePath;
     std::string _target;
     std::string _gameId;

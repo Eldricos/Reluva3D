@@ -48,6 +48,8 @@ struct ContentManagementPaths {
     std::filesystem::path transactions;
     std::filesystem::path recovery;
     std::filesystem::path logs;
+    /** Each target's official layers, in target-<target ID>. */
+    std::filesystem::path official;
 };
 
 /** Writable paths for one target/profile/engine-defined compatibility namespace. */
@@ -95,6 +97,7 @@ inline Error contentManagementPaths(const ContentStorageRoots &roots, ContentMan
     next.transactions = roots.state / "rms" / "transactions";
     next.recovery = roots.state / "rms" / "recovery";
     next.logs = roots.state / "rms" / "logs";
+    next.official = roots.data / "rms" / "official";
     out = std::move(next);
     return Error::success();
 }

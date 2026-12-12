@@ -168,6 +168,10 @@ private:
     std::string _modsError; // why the game's mods can't be shown
     std::vector<ContentConflict> _modsConflicts;
     RegisteredModResolution _modsReview;
+    // The releases the game's stored official layers make, its own first.
+    std::vector<OfficialReleaseChoice> _modsReleases;
+    std::vector<OfficialLayerProblem> _modsOfficialProblems;
+    std::string _modsOfficialError;
     std::string _modsRelocating; // the local ID a Find... dialog is for
     std::string _modsDetail;     // the mod whose details are shown
     std::string _modsExporting;  // the profile an Export... dialog is for
@@ -183,6 +187,7 @@ private:
     void drawModsWindow();
     void drawModsProfiles();
     void drawModsList(const StoredContentProfile *editing);
+    void drawModsOfficial(const StoredContentProfile *editing);
     void drawModsOrder(const StoredContentProfile &editing);
     void drawNamePrompt();
     void drawProfileImport();

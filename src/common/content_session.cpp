@@ -118,6 +118,15 @@ std::vector<std::string> ContentSessionReview::warnings() const {
     return out;
 }
 
+std::string contentChoiceRelease(const ContentGame &game, const ContentProfile &choices) {
+    if (choices.officialContent.empty())
+        return game.release;
+    for (const auto &layer : game.graph.transitions)
+        if (layer.id == choices.officialContent.back())
+            return layer.resultRelease;
+    return {};
+}
+
 Error prepareContentSession(const ContentGame &game, const StoredContentProfile &profile, std::string_view sessionToken,
                             const std::vector<RegisteredModObservation> &observations, ContentSessionReview &out,
                             ReviewFailure *failure) {
@@ -130,8 +139,12 @@ Error prepareContentSession(const ContentGame &game, const StoredContentProfile 
     next.effective.game = game.game;
     next.effective.capabilities = game.capabilities;
     next.effective.scope = {profile.targetId, profile.profileId, profile.revision, std::string(sessionToken)};
+    const auto release = contentChoiceRelease(game, profile.choices);
+    if (release.empty())
+        return refuse(failure, ReviewFailureCode::kOfficialConfiguration,
+                      "The profile's official content isn't installed: " + profile.choices.officialContent.back(), {});
     OfficialConfigurationProposal official;
-    if (Error e = proposeOfficialConfiguration(game.graph, game.evidence, game.release, official))
+    if (Error e = proposeOfficialConfiguration(game.graph, game.evidence, release, official))
         return refuse(failure, ReviewFailureCode::kOfficialConfiguration, e.message, {});
     next.effective.release = official.configuration.release;
     if (Error e = prepareInstalledNativeCandidates(game.graph, game.evidence, official, next.effective, observations,

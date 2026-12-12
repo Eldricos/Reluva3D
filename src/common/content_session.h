@@ -31,7 +31,10 @@ struct ContentGame {
     OfficialReleaseGraph graph;
     /** Observed by the adapter; the resolver compares it, never verifies it. */
     OfficialInstallationEvidence evidence;
-    /** The release, from graph, that the launch plays. */
+    /**
+     * The release, from graph, that the launch plays unless its profile
+     * chooses official layers (contentChoiceRelease).
+     */
     std::string release;
     std::vector<std::string> capabilities;
     ContentSupport support;
@@ -49,6 +52,13 @@ ContentGame baseContentGame(std::string_view engine, std::string_view game, std:
 
 /** The release ID baseContentGame uses. */
 inline constexpr std::string_view kBaseContentRelease = "base";
+
+/**
+ * The release a launch of `game` plays with `choices`: the one its last
+ * chosen official layer makes, or game.release with none chosen. Empty if
+ * it chooses a layer the game hasn't got.
+ */
+std::string contentChoiceRelease(const ContentGame &game, const ContentProfile &choices);
 
 /**
  * A launch's checked choices, waiting for the player's consent to their

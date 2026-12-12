@@ -112,18 +112,8 @@ struct ContentFixture {
      * The same, as `game` describes Elite Force, choosing its official
      * layers in the profile first.
      */
-    std::shared_ptr<const ContentSession> startGame(const ContentGame &game, std::vector<std::string> official) {
-        // The manager has no way to choose them yet, so it is written as
-        // the manager would.
-        ContentManagementPaths paths;
-        CHECK(succeeded(contentManagementPaths({data, data, data, data}, paths)));
-        const auto *found = manager.findProfile(profile);
-        CHECK(found != nullptr);
-        if (!found)
-            return nullptr;
-        auto stored = *found;
-        stored.choices.officialContent = std::move(official);
-        CHECK(succeeded(writeStoredContentProfile(paths.profiles, stored)));
+    std::shared_ptr<const ContentSession> startGame(const ContentGame &game, const std::vector<std::string> &official) {
+        CHECK(succeeded(manager.setOfficial(profile, official)));
         return startGame(game);
     }
 

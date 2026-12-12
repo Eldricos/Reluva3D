@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_profile.h"
+#include "common/content_session.h"
 #include "common/content_stack.h"
 #include "common/types.h"
 
@@ -116,5 +117,38 @@ std::filesystem::path officialLayerFiles(const std::filesystem::path &store, std
  * conflicts with are the engine's catalog's to add.
  */
 OfficialContent officialContentFromLayer(const std::filesystem::path &store, const OfficialLayerManifest &manifest);
+
+/** A stored layer a game was given without, and why. */
+struct OfficialLayerProblem {
+    std::string id;
+    std::string reason;
+    bool operator==(const OfficialLayerProblem &) const = default;
+};
+
+/**
+ * Give `game` the patches and expansions in `store` whose files still
+ * check (sizes): each as a step from its source release to its result,
+ * those releases, and its token as evidence that it is there. A layer
+ * that fails its check, has an id the game already has, is a base or
+ * bonus layer (which no profile applies yet), or would close a loop with
+ * the layers before it (in id order) is left out and listed in
+ * `problems`. No store adds nothing.
+ */
+Error addOfficialLayers(const std::filesystem::path &store, ContentGame &game,
+                        std::vector<OfficialLayerProblem> &problems);
+
+/** A release a profile can choose, and the layers that make it, in order. */
+struct OfficialReleaseChoice {
+    std::string release;
+    std::vector<std::string> layers;
+    bool operator==(const OfficialReleaseChoice &) const = default;
+};
+
+/**
+ * The releases `game` can be played as: its own, with no layers, then
+ * each release its layers reach, made the way the resolver would (the
+ * fewest layers), sorted by release.
+ */
+Error officialReleaseChoices(const ContentGame &game, std::vector<OfficialReleaseChoice> &out);
 
 } // namespace reluva

@@ -1034,6 +1034,16 @@ void Launcher::openMods() {
 void Launcher::reviewMods() {
     _modsConflicts.clear();
     _modsReview = {};
+    _modsReleases.clear();
+    _modsOfficialProblems.clear();
+    _modsOfficialError.clear();
+    if (const MetaEngine *meta = findEngine(_config.get(_selected, "engine"))) {
+        ContentGame game;
+        if (Error err = _mods.officialGame(meta->contentGame(targetFromConfig(_selected)), game, _modsOfficialProblems))
+            _modsOfficialError = err.message;
+        else if (Error err = officialReleaseChoices(game, _modsReleases))
+            _modsOfficialError = err.message;
+    }
     const ContentSelection &selection = _mods.selection();
     if (selection.state != ContentSelectionState::kSelected)
         return;
@@ -1083,7 +1093,7 @@ void Launcher::drawModsWindow() {
         selection.state == ContentSelectionState::kSelected ? _mods.findProfile(selection.profile.profileId) : nullptr;
 
     ImGui::SeparatorText("Official content");
-    ImGui::TextDisabled("The game as added, with its patches and expansions.");
+    drawModsOfficial(editing);
 
     ImGui::SeparatorText("Community mods");
     drawModsList(editing);
@@ -1227,6 +1237,52 @@ void Launcher::drawModsProfiles() {
             ImGui::PopID();
         }
     }
+}
+
+namespace {
+
+std::string releaseLabel(const OfficialReleaseChoice &choice) {
+    if (choice.layers.empty())
+        return choice.release + " (as added)";
+    std::string layers;
+    for (const std::string &layer : choice.layers)
+        layers += (layers.empty() ? "" : ", ") + layer;
+    return choice.release + " (" + layers + ")";
+}
+
+} // namespace
+
+void Launcher::drawModsOfficial(const StoredContentProfile *editing) {
+    if (!_modsOfficialError.empty()) {
+        ImGui::TextWrapped("The game's patches and expansions can't be read: %s", _modsOfficialError.c_str());
+    } else if (_modsReleases.size() <= 1) {
+        ImGui::TextDisabled("The game as added; no patches or expansions have been added for it.");
+    } else if (!editing) {
+        ImGui::TextDisabled("Select or create a profile to play another release; without one the game plays as "
+                            "added.");
+    } else {
+        const std::vector<std::string> &chosen = editing->choices.officialContent;
+        const auto current = std::find_if(_modsReleases.begin(), _modsReleases.end(),
+                                          [&](const OfficialReleaseChoice &choice) { return choice.layers == chosen; });
+        // A choice whose layers are gone or changed is kept until another is
+        // made, and fails the start meanwhile.
+        std::string preview = current != _modsReleases.end() ? releaseLabel(*current) : "Unavailable:";
+        if (current == _modsReleases.end())
+            for (const std::string &layer : chosen)
+                preview += " " + layer;
+        if (ImGui::BeginCombo("Release", preview.c_str())) {
+            for (const OfficialReleaseChoice &choice : _modsReleases) {
+                const std::string label = releaseLabel(choice);
+                if (ImGui::Selectable(label.c_str(), current != _modsReleases.end() && &*current == &choice))
+                    modsLater([this, profile = editing->profileId,
+                               layers = choice.layers] { return _mods.setOfficial(profile, layers); },
+                              "Plays " + label);
+            }
+            ImGui::EndCombo();
+        }
+    }
+    for (const OfficialLayerProblem &problem : _modsOfficialProblems)
+        ImGui::TextWrapped("%s can't be used: %s", problem.id.c_str(), problem.reason.c_str());
 }
 
 void Launcher::drawModsList(const StoredContentProfile *editing) {

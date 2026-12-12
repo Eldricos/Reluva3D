@@ -240,6 +240,68 @@ OfficialContent officialContentFromLayer(const std::filesystem::path &store, con
     return item;
 }
 
+Error addOfficialLayers(const std::filesystem::path &store, ContentGame &game,
+                        std::vector<OfficialLayerProblem> &problems) {
+    std::error_code ec;
+    if (!std::filesystem::exists(store, ec))
+        return ec ? Error::fail("Can't read the official layers: " + ec.message()) : Error::success();
+    std::vector<std::string> ids;
+    if (Error e = listOfficialLayers(store, ids))
+        return e;
+    auto next = game;
+    std::vector<OfficialLayerProblem> found;
+    for (const auto &id : ids) {
+        OfficialLayerManifest manifest;
+        if (Error e = checkOfficialLayer(store, id, OfficialLayerCheck::kSizes, manifest)) {
+            found.push_back({id, e.message});
+            continue;
+        }
+        if (manifest.kind != ContentKind::kOfficialPatch && manifest.kind != ContentKind::kOfficialExpansion) {
+            found.push_back({id, "Only patches and expansions can be chosen in a profile"});
+            continue;
+        }
+        if (std::any_of(next.graph.transitions.begin(), next.graph.transitions.end(),
+                        [&](const OfficialContent &layer) { return layer.id == id; })) {
+            found.push_back({id, "The game already has a layer by this id"});
+            continue;
+        }
+        auto added = next;
+        for (const auto *release : {&manifest.sourceRelease, &manifest.resultRelease})
+            if (std::none_of(added.graph.releases.begin(), added.graph.releases.end(),
+                             [&](const OfficialRelease &known) { return known.id == *release; }))
+                added.graph.releases.push_back({*release, {}, {}, {}});
+        added.graph.transitions.push_back(officialContentFromLayer(store, manifest));
+        added.evidence.layerTokens[id] = officialLayerToken(manifest);
+        if (Error e = validateOfficialReleaseGraph(added.graph)) {
+            found.push_back({id, e.message});
+            continue;
+        }
+        next = std::move(added);
+    }
+    game = std::move(next);
+    problems.insert(problems.end(), found.begin(), found.end());
+    return Error::success();
+}
+
+Error officialReleaseChoices(const ContentGame &game, std::vector<OfficialReleaseChoice> &out) {
+    std::vector<std::string> reachable;
+    if (Error e = reachableOfficialReleases(game.graph, game.release, reachable))
+        return e;
+    std::vector<OfficialReleaseChoice> next{{game.release, {}}};
+    for (const auto &release : reachable) {
+        OfficialConfigurationProposal proposal;
+        // A release the layers at hand can't make isn't offered.
+        if (release == game.release || proposeOfficialConfiguration(game.graph, game.evidence, release, proposal))
+            continue;
+        OfficialReleaseChoice choice{release, {}};
+        for (const auto &layer : proposal.configuration.layers)
+            choice.layers.push_back(layer.id);
+        next.push_back(std::move(choice));
+    }
+    out = std::move(next);
+    return Error::success();
+}
+
 Error storeOfficialLayer(const std::filesystem::path &store, const OfficialLayerPlan &plan,
                          OfficialLayerManifest &out) {
     OfficialLayerManifest next{plan.id, plan.kind,      plan.sourceRelease, plan.resultRelease,

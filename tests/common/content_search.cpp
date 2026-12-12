@@ -3,6 +3,8 @@
 
 #include "common/content_search.h"
 
+#include "common/content_official.h"
+
 #include "tests/support/content_fixture.h"
 
 #include <algorithm>
@@ -114,7 +116,7 @@ void testMovedFolder(const std::filesystem::path &tmp) {
     CHECK(set.size() == 1);
 }
 
-// Elite Force at release r2, through two official layers: "patch" and then
+// Elite Force with two official layers to release r2: "patch" and then
 // "update", each with files of its own and changes to what is below it.
 ContentGame officialGame(const std::filesystem::path &tmp) {
     writeFile(tmp / "patch" / "new.txt", "patch");
@@ -143,7 +145,6 @@ ContentGame officialGame(const std::filesystem::path &tmp) {
     update.executables = {{"sp", "sp.exe"}};
     game.graph.transitions = {patch, update};
     game.evidence.layerTokens = {{"patch", "patch-token"}, {"update", "update-token"}};
-    game.release = "r2";
     return game;
 }
 
@@ -295,6 +296,69 @@ void testOfficialRefusals(const std::filesystem::path &tmp) {
     CHECK(!set.topView());
 }
 
+void testStoredLayers(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    const auto store = fixture.manager.officialStore();
+    CHECK(!store.empty());
+    OfficialLayerPlan plan;
+    plan.id = "patch";
+    plan.sourceRelease = std::string(kBaseContentRelease);
+    plan.resultRelease = "1.1";
+    plan.deletions = {"only-base"};
+    plan.files = {{"patch-only", [](const std::filesystem::path &to) {
+                       writeFile(to, "patch");
+                       return Error::success();
+                   }}};
+    OfficialLayerManifest manifest;
+    CHECK(succeeded(storeOfficialLayer(store, plan, manifest)));
+
+    // The engine knows nothing of it; the manager adds what is stored.
+    const auto game = baseContentGame("idtech3", "stvef", "install", {true, true});
+    ContentGame stored;
+    std::vector<OfficialLayerProblem> problems;
+    CHECK(succeeded(fixture.manager.officialGame(game, stored, problems)) && problems.empty());
+    std::vector<OfficialReleaseChoice> choices;
+    CHECK(succeeded(officialReleaseChoices(stored, choices)));
+    CHECK((choices == std::vector<OfficialReleaseChoice>{{std::string(kBaseContentRelease), {}}, {"1.1", {"patch"}}}));
+
+    const auto session = fixture.startGame(game, choices[1].layers);
+    CHECK(session && session->plan().officialContent().size() == 1);
+    if (session && session->plan().officialContent().size() == 1)
+        CHECK(session->plan().officialContent()[0].folder == officialLayerFiles(store, "patch") &&
+              session->plan().effectiveRelease() == "1.1");
+    SearchSet set;
+    fixture.base(set);
+    CHECK(session && succeeded(mountContentSession(*session, set, 100, 10)));
+    CHECK(readFile(set, "patch-only") == "patch" && !set.has("only-base") && readFile(set, "asset") == "beta");
+
+    // A layer changed after the review fails the start.
+    std::optional<ContentSessionReview> review;
+    CHECK(succeeded(fixture.manager.prepareLaunch(game, review)) && review);
+    writeFile(officialLayerFiles(store, "patch") / "patch-only", "changed");
+    std::shared_ptr<const ContentSession> started;
+    CHECK(review && fixture.manager.startLaunch(game, *review, false, started) && !started);
+    // And one that doesn't check is left out, so a profile choosing it can't start.
+    CHECK(succeeded(fixture.manager.officialGame(game, stored, problems)));
+    CHECK(problems.size() == 1 && problems[0].id == "patch" && stored == game);
+    CHECK(fixture.manager.prepareLaunch(game, review));
+    // The game as installed still starts.
+    CHECK(succeeded(fixture.manager.setOfficial(fixture.profile, {})));
+    CHECK(succeeded(fixture.manager.prepareLaunch(game, review)) && review);
+
+    // A target that never had a profile has no store yet.
+    Config config;
+    CHECK(!config.load(fixture.main));
+    config.set("Other", "engine", "idtech3");
+    config.set("Other", "gameid", "stvef");
+    config.set("Other", "path", fixture.game.string());
+    CHECK(!config.save());
+    ContentManager other;
+    CHECK(succeeded(other.open({fixture.data, fixture.data, fixture.data, fixture.data}, fixture.main, "Other", "stvef",
+                               fixture.game)));
+    CHECK(other.officialStore().empty());
+    CHECK(succeeded(other.officialGame(game, stored, problems)) && stored == game && problems.empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_search", {
@@ -304,4 +368,5 @@ static const reluva::test::Suite kSuite("common.unit.content_search", {
                                                                           {"official changes", testOfficialChanges},
                                                                           {"official refusals", testOfficialRefusals},
                                                                           {"views", testViews},
+                                                                          {"stored layers", testStoredLayers},
                                                                       });

@@ -270,6 +270,86 @@ void testManifestText(const std::filesystem::path &) {
     CHECK(refused(head + "file 99999999999999999999 " + digest("abc") + " a.pk3\n"));
 }
 
+// A layer of `kind` from `source` to `result`, with one file.
+OfficialLayerPlan layerPlan(std::string id, ContentKind kind, std::string source, std::string result) {
+    OfficialLayerPlan plan;
+    plan.id = std::move(id);
+    plan.kind = kind;
+    plan.sourceRelease = std::move(source);
+    plan.resultRelease = std::move(result);
+    plan.files = {text(plan.id + ".pk3", plan.id)};
+    return plan;
+}
+
+void testGameLayers(const std::filesystem::path &tmp) {
+    const auto store = tmp / "official";
+    OfficialLayerManifest manifest;
+    OfficialLayerManifest patch;
+    CHECK(!storeOfficialLayer(store, layerPlan("patch", ContentKind::kOfficialPatch, "1.0", "1.2"), patch));
+    CHECK(!storeOfficialLayer(store, layerPlan("expansion", ContentKind::kOfficialExpansion, "1.2", "1.2x"), manifest));
+    CHECK(!storeOfficialLayer(store, layerPlan("damaged", ContentKind::kOfficialPatch, "1.0", "1.1"), manifest));
+    writeText(officialLayerFiles(store, "damaged") / "damaged.pk3", "changed size");
+    CHECK(!storeOfficialLayer(store, layerPlan("base", ContentKind::kBase, "", "1.0"), manifest));
+    CHECK(!storeOfficialLayer(store, layerPlan("bonus", ContentKind::kOfficialBonus, "1.2", "1.2b"), manifest));
+    // Read in id order, so this one would close a loop with "patch".
+    CHECK(!storeOfficialLayer(store, layerPlan("rollback", ContentKind::kOfficialPatch, "1.2", "1.0"), manifest));
+    CHECK(!storeOfficialLayer(store, layerPlan("known", ContentKind::kOfficialPatch, "1.0", "1.3"), manifest));
+
+    // The game as its engine knows it: release 1.0, with one layer of its own.
+    auto game = baseContentGame("idtech3", "stvef", "install", {true, true});
+    game.release = "1.0";
+    game.graph.releases = {{"1.0", {}, {}, {}}, {"other", {}, {}, {}}};
+    game.evidence.baseRelease = "1.0";
+    OfficialContent known;
+    known.id = "known";
+    known.sourceRelease = "1.0";
+    known.resultRelease = "other";
+    game.graph.transitions = {known};
+    game.evidence.layerTokens = {{"known", "engine-token"}};
+
+    auto withLayers = game;
+    std::vector<OfficialLayerProblem> problems{{"earlier", "kept"}};
+    CHECK(!addOfficialLayers(store, withLayers, problems));
+    std::vector<std::string> left;
+    for (const auto &problem : problems)
+        left.push_back(problem.id);
+    CHECK((left == std::vector<std::string>{"earlier", "base", "bonus", "damaged", "known", "rollback"}));
+    CHECK(problems.size() == 6 && problems[2].reason == "Only patches and expansions can be chosen in a profile" &&
+          problems[4].reason == "The game already has a layer by this id");
+    CHECK(withLayers.graph.transitions.size() == 3 && withLayers.graph.transitions[1].id == "expansion" &&
+          withLayers.graph.transitions[2].id == "patch");
+    CHECK(withLayers.graph.transitions[2] == officialContentFromLayer(store, patch));
+    CHECK(withLayers.evidence.layerTokens.at("patch") == officialLayerToken(patch) &&
+          withLayers.evidence.layerTokens.at("known") == "engine-token" && withLayers.evidence.layerTokens.size() == 3);
+    CHECK(withLayers.graph.releases.size() == 4 && withLayers.release == "1.0");
+
+    // Each release the layers make, the fewest layers to it.
+    std::vector<OfficialReleaseChoice> choices;
+    CHECK(!officialReleaseChoices(withLayers, choices));
+    CHECK((choices == std::vector<OfficialReleaseChoice>{
+                          {"1.0", {}}, {"1.2", {"patch"}}, {"1.2x", {"patch", "expansion"}}, {"other", {"known"}}}));
+    // One whose layer isn't there isn't offered.
+    auto missing = withLayers;
+    missing.evidence.layerTokens.erase("patch");
+    CHECK(!officialReleaseChoices(missing, choices));
+    CHECK((choices == std::vector<OfficialReleaseChoice>{{"1.0", {}}, {"other", {"known"}}}));
+
+    // The release a profile's choice plays.
+    ContentProfile profile;
+    CHECK(contentChoiceRelease(withLayers, profile) == "1.0");
+    profile.officialContent = {"patch", "expansion"};
+    CHECK(contentChoiceRelease(withLayers, profile) == "1.2x");
+    profile.officialContent = {"patch", "gone"};
+    CHECK(contentChoiceRelease(withLayers, profile).empty());
+
+    // No store adds nothing, and a store that can't be listed fails.
+    auto unchanged = game;
+    problems.clear();
+    CHECK(!addOfficialLayers(tmp / "none", unchanged, problems) && unchanged == game && problems.empty());
+    writeText(tmp / "file", "not a folder");
+    CHECK(addOfficialLayers(tmp / "file", unchanged, problems) && unchanged == game);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_official", {
@@ -277,4 +357,5 @@ static const reluva::test::Suite kSuite("common.unit.content_official", {
                                                                             {"check", testCheck},
                                                                             {"refused plans", testRefusedPlans},
                                                                             {"manifest text", testManifestText},
+                                                                            {"game layers", testGameLayers},
                                                                         });

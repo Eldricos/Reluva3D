@@ -2381,6 +2381,7 @@ void testStorageRetention(const std::filesystem::path &tmp) {
     ContentManagementPaths management;
     CHECK(!contentManagementPaths(platform, management));
     CHECK(management.registry == platform.config / "rms" / "registry.ini");
+    CHECK(management.official == platform.data / "rms" / "official");
     CHECK(!std::filesystem::exists(platform.data));
     ContentWritablePaths paths;
     CHECK(!contentWritablePaths(roots, std::string(32, 'a'), std::string(32, 'b'), "release", std::string(32, 'c'),

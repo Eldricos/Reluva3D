@@ -73,8 +73,10 @@ acceptance checks in [Adapter obligations](#adapter-obligations).
 
 - **Launcher Mods window (Phase 2, in progress):** add mod folders,
   create, rename, duplicate, retire and select profiles, enable,
-  reorder and pick a native mod, and see which files several enabled
-  mods supply. See [Phase 2 status](#phase-2-status).
+  reorder and pick a native mod, choose the release a profile plays
+  from the game's stored official layers, and see which files several
+  enabled mods supply. See [Phase 2 status](#phase-2-status) and
+  [Phase 4 status](#phase-4-status).
 
 Not done: any engine adapter (so every start still plays the game as
 it is), official release importers, guest filesystem interception,
@@ -802,8 +804,8 @@ first, as in Phase 3:
 |---|---|---|
 | P4.1 | Official layer store: an imported release or patch kept as an immutable, sealed layer, checked before use | done |
 | P4.2 | Official layers in a launch session: deletions and renames applied in the search set, executable selection in the plan | done |
-| P4.3 | The engine's release graph and installation evidence from the store; the profile's choice of release in the Mods window | next |
-| P4.4 | Elite Force: CD 1.0, patch 1.2 (from its Wise installer, never run) and the Expansion Pack as layers, in place of the *Use the Expansion Pack* option | |
+| P4.3 | The engine's release graph and installation evidence from the store; the profile's choice of release in the Mods window | done |
+| P4.4 | Elite Force: CD 1.0, patch 1.2 (from its Wise installer, never run) and the Expansion Pack as layers, in place of the *Use the Expansion Pack* option | next |
 | P4.5 | Verified binary-difference patches, generic, on synthetic data until an engine needs one | |
 | P4.6 | Acceptance checks for official content | |
 
@@ -880,6 +882,44 @@ P4.2, `src/common/content_search.*` and `content_profile.*`:
   reader, executables, refused graphs and views),
   `common.unit.content_profile`, `common.unit.content_mount` and
   `common.unit.content_official`.
+
+P4.3, `src/common/content_official.*`, `content_session.*` and
+`content_manager.*`, and the launcher:
+
+- A target's official layers are stored in
+  `<data>/rms/official/target-<target ID>`
+  (`ContentManagementPaths::official`; `ContentManager::officialStore`),
+  so each install of a game has its own. A target gets its ID with its
+  first profile; until then it has no store.
+- `addOfficialLayers` adds a store to the `ContentGame` an engine
+  describes: each patch and expansion whose files still have their
+  sizes, as a step of the release graph with the releases it names, and
+  its `officialLayerToken` as evidence. The engine says only which
+  release the install is. A layer that fails its check, has an id the
+  engine's graph already has, is a base or bonus layer (no profile
+  applies those yet) or would close a loop with the layers before it,
+  read in id order, is left out and named in `OfficialLayerProblem`s.
+- `ContentManager::officialGame` does this for its target, and
+  `prepareLaunch` and `startLaunch` use it, reading the store again at
+  start, so a layer changed between the review and the answer fails the
+  start.
+- The profile's choice of release is its ordered `officialContent`, set
+  with `ContentManager::setOfficial`. `contentChoiceRelease` gives the
+  release a launch plays: the result of the last chosen layer, or
+  `ContentGame::release`, the install's own, with none. A choice naming
+  a layer that isn't there is refused at launch. Vanilla always plays
+  the install as it is.
+- `officialReleaseChoices` lists the releases a game can be played as:
+  its own, then each one its layers reach, made with the fewest layers,
+  as the resolver insists. The Mods window offers them as *Release* for
+  the selected profile, keeps a choice whose layers are gone as
+  *Unavailable* until another is made, and lists each layer left out
+  and why.
+- Checked: `common.unit.content_official` (layers added and left out,
+  the release choices, the release a choice plays) and
+  `common.unit.content_search` (a stored layer chosen in a profile,
+  mounted at launch, changed between review and start, and no store
+  before a target ID). The Mods window has no automated test.
 
 ### Later phases
 
