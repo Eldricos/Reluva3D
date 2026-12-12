@@ -996,8 +996,8 @@ std::optional<gfx::Vec3> MissionView::siteFor(Computer &c, const ComputerPlayer:
 }
 
 void MissionView::explore(Computer &c) {
-    // Seen: the cells its units have stood in, not what they've scanned
-    // (0x420d90).
+    // Seen: the cells its units' middles have stood in, not what they've
+    // scanned (0x420d90).
     const std::vector<MapScene::Unit> &units = _scene.units();
     const BznMap &map = _scene.map();
     const int across = std::max(1, int(std::ceil((map.area[1] - map.area[0]) / Strategy::kCell)));
@@ -1006,7 +1006,7 @@ void MissionView::explore(Computer &c) {
         c.explored.assign(size_t(across * down), false);
     for (size_t i = 0; i < units.size() && i < _dead.size(); ++i)
         if (units[i].slot == c.slot && !_dead[i])
-            c.explored[cellAt(map, across, down, units[i].at)] = true;
+            c.explored[cellAt(map, across, down, units[i].middle())] = true;
 }
 
 void MissionView::plan(Computer &c) {
@@ -1036,7 +1036,9 @@ void MissionView::plan(Computer &c) {
     for (size_t i = 0; i < units.size(); ++i) {
         if (_dead[i] || _classes[i] == "wormhole_obj")
             continue;
-        const size_t k = cellOf(units[i].at);
+        // By its model's middle, the program's place for a unit (+0x12c):
+        // Call to Power's starbase, put at x 4808, counts from 4799.3.
+        const size_t k = cellOf(units[i].middle());
         Strategy::Cell &cell = cells[k];
         const bool station = !_moves[i];
         const double strength = double(_vitals[i].maxShields) * (i < _attackPowers.size() ? _attackPowers[i] : 0.5f);
@@ -1045,7 +1047,8 @@ void MissionView::plan(Computer &c) {
             // Its freighters and construction ships are escorted, from
             // where they were when they came (0x419d10).
             if (_classes[i] == "constructionrig" || _classes[i] == "freighter") {
-                auto from = c.escortFrom.try_emplace(i, units[i].at[0] - map.area[0], units[i].at[2] - map.area[4]);
+                auto from =
+                    c.escortFrom.try_emplace(i, units[i].middle()[0] - map.area[0], units[i].middle()[2] - map.area[4]);
                 escorted.push_back(
                     {i, int(k) % across, int(k) / across, from.first->second.first, from.first->second.second});
             }
@@ -1099,7 +1102,7 @@ std::vector<Strategy::Ship> MissionView::shipsOf(const Computer &c) const {
         const bool refused =
             _scripted.count(i) || (order != _scriptOrders.end() && !order->second.byComputer) || leaving(i);
         const double strength = double(_vitals[i].maxShields) * (i < _attackPowers.size() ? _attackPowers[i] : 0.5f);
-        ships.push_back({i, units[i].at[0] - map.area[0], units[i].at[2] - map.area[4], strength, refused});
+        ships.push_back({i, units[i].middle()[0] - map.area[0], units[i].middle()[2] - map.area[4], strength, refused});
     }
     return ships;
 }

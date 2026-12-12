@@ -57,10 +57,13 @@ where the way ends (Dark Omens' moon has its side in cells a ship
 can't enter), it mines from there; kept from the station's middle the
 same way (a Klingon station's cells), it circles it at 80, so five
 seconds within 100 of it count as docked, against the two a way in
-takes *(inferred)*. A freighter that came with the map works from the
-start for its player's nearest mining station: the original's
-Sto'Vo'Kor player's dilithium rose in its first minutes with no order
-given *(confirmed)*. One built at a starbase goes to work the same
+takes *(inferred)*. A computer player's freighter that came with the
+map works from the start for its player's nearest mining station; the
+player's own waits for an order or a script's `Mine`: the original's
+player freighters in A Good Day to Die and Call to Power stood idle by
+their bases all game, and Sto'Vo'Kor's mined only once its script's
+`Mine` sent it, while its computers' freighters were mining from the
+first save *(confirmed)*. One built at a starbase goes to work the same
 way, for its side's nearest mining station, the one the original's
 takes its cargo to when it wasn't sent to one *(inferred)*: Reluva had
 left it idle by its starbase, Finale 6's Klingon one among them, till

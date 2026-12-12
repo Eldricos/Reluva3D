@@ -236,7 +236,8 @@ The danger map is never lessened: the one function that would, by
   `intrinsicValue` to the cell's value, and, if it isn't a station, one
   to the cell's ships; stations are counted, ours and theirs, and the
   dilithium moons with any left.
-- **Which cell** (0x420920): the unit's place (+0x12c) cut to whole
+- **Which cell** (0x420920): the unit's place (+0x12c), its model's
+  middle rather than where the map put it, cut to whole
   units, its column (x less the map's least x) over 400 and its row
   (the map's greatest z less z) over 400, each cut to a whole. Rows
   count from the far edge, so a unit within a unit past the line
@@ -244,7 +245,14 @@ The danger map is never lessened: the one function that would, by
   The Alpha and the Omega, Part I, the Enterprise stops at z 1198.7 in
   the program and at 1200.07 in Reluva; the program's memory at 424
   seconds has it in the cell from 800 to 1200 with Sela and Martok,
-  three battleships' threat, 4,500 *(confirmed)*.
+  three battleships' threat, 4,500 *(confirmed)*. Call to Power's
+  starbase, placed at (4808, 5932), is at (4799.3, 5926.7) in the
+  program's memory, the middle of its model's box as Reluva works it
+  out to 0.3; so it's in the cell west of the one its place is in, and
+  the Cardassians' memory has its threat there with Sela's and a
+  cannon's, 5,236 *(confirmed)*. The same place is the one a cell is
+  seen from (0x420d90), an escorted ship's (0x419d10), and the one a
+  ship is ordered from (0x4107e0) *(from the code)*.
 - **The threat spreads** (0x41ff40), `strategic_AI_config.txt`'s two
   cycles of 0.8: each cycle each cell over 25 gives each of its eight
   neighbours the most of what it has and 0.8 of its own, over 1.41
