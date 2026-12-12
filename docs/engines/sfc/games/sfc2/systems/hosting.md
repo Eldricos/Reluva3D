@@ -1665,6 +1665,61 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   prestige, "The diplomatic conference seems to be going well". The
   Mirak's answer, by the script's text, is "for lunch!" *(seen in the
   script, not played)*.
+- **The Wheel of Pain** (`Uni_6Wheel`), the same way: a freighter's
+  distress call. HMS Zenith starts at (-1,000, 1,000); the Wheel
+  Freighter (1026), Bloodsport (Mirak, relation 5) and the planet 1027
+  (radius 150) at (700, -400). The deep scanners on (I) and the
+  freighter hailed: "no lifeforms aboard that vessel", a recording.
+  Bloodsport hailed from frame 18,000 explains the U-Ianna "psionic
+  engine", and YES (85, 188) makes it Allied ("A wise decision"); the
+  pilot held off from 19,261 to 19,460, or its turn to the next hail
+  closed the menu. The planet hailed from 19.5 of its middle
+  (`-hail-within 19.5 '#1027'`; at 17, the ship flew into it), reached
+  at about frame 42,586: "a small, concentrated group of lifeforms...
+  those coordinates will be the target for our marines". A pressed
+  fifteen times stopped the ship at range 2.0 *(confirmed)*.
+- Taking the planet *(seen, not traced)*: the script's lines want "We've
+  captured the planet", after which Federation-built Wheel ships warp
+  in. The security officer's strip (183, 75), CAPTURE (45, 43) and ALL
+  MARINES (88, 217) every 1,300 frames from 43,500: the gauge went from
+  19 against 0 to 16 against 0 by frame 66,000. The marines went one at
+  a time, and none were left, with no line said. The transporters'
+  BEAM OUT and ENERGIZE did nothing. The battle ran to frame 99,891
+  without ending. Not won: the planet's 19 or so defenders want more
+  marines across at once than these sends gave.
+- **The Gates of Hell** (`Uni_7Gates`), the same way: find the
+  U-Ianna planet Lu-Ese (1034, radius 150, at (700, 100), relation 2).
+  HMS Zenith and HMS Dependable start at (-700, 100). The Mirak
+  (Bloodsport, Skin Cape, Scalping Knife, Prey Horn, with fighters) and
+  the Romulans (RIS Romulus ex Triumphus, Poena, Gavia, Ciconia), both
+  relation 5, fight each other at the map's middle. The system is fenced
+  by a field that destroys a ship near its edge. Ships destroyed there
+  come back as new objects (ids 1672, 2488 and 2739 by frame 77,000).
+- How far it got *(confirmed)*:
+  - The planet hailed from 19.5 of its middle (`-hail '#1034' -reach
+    19.5`), reached at about frame 44,928: "a large concentration of
+    U-Ianna energy signatures... I'll feed the coordinates to the
+    transporter room". Left at speed 3, the ship flew into the planet
+    and the battle ended at 47,610.
+  - A pressed ten times at 45,000 stopped it.
+  - N, BEAM OUT (50, 427) and ENERGIZE (62, 380) at 45,600: "The
+    landing party has arrived on the planet".
+  - BEAM IN (150, 435) and ENERGIZE at 52,000 brought them back:
+    "'Lu-Ese' means 'prisoner'... the only way to escape this system is
+    to 'embrace peace at all costs'".
+  - Bloodsport targeted from 50 out, the communications panel offered
+    HAIL and WE SURRENDER (85, 212). HAIL gave the player's "We must
+    find a peaceful solution" and "No response".
+  - WE SURRENDER from there drew no answer. With the pilot fighting
+    again from 70,000, HMS Zenith was destroyed: "Your forces were
+    destroyed", Defeat at 28:41, -75.
+  - The pilot's own hail of Bloodsport after the planet (`-hail-at 52300
+    Bloodsport`) never began, so no surrender was made from close by.
+- The script's lines *(seen in the script, not played)* go on: "the ship
+  that was just destroyed... it's reappeared", an enemy captain's
+  "Surrender? I...", then "some kind of warp field is enveloping the
+  [ship]... we're being pulled out of the system". So a surrender the
+  enemy hears, likely from hailing range, is the way out. Not won.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,

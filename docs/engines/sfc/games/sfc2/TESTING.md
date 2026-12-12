@@ -198,6 +198,8 @@ note the release, the screen or mission, and what each does.
    | Playtime (`Uni_4Playtime`), the same way | Won: the survey team beamed to the class M planet from 10 out (the pilot's hail with `-reach 10.5`), "Victory!" at 14:00, 225 prestige; the asteroids not looked at. From `-reach 3` the ships flew into the planet |
    | What's So Funny, Part I (`Uni_5AFunny1`), the same way | Not won: the three Mirak destroyed the battleship and frigate, barely touched; circling the Base Station, the fleet out of range, the base fell (Devastating Defeat, 5:39) |
    | What's So Funny, Part II (`Uni_5BFunny2`), the same way | Won: the Lyran planet hailed from 15 of its middle and the ambassador beamed down; Astounding Victory at 13:49, 300 prestige |
+   | The Wheel of Pain (`Uni_6Wheel`), the same way | Not won: freighter, Mirak and planet hailed, the Mirak made allies, the planet's lifeforms found; marines sent one at a time, 19 against 0 down to 16, and the battle ran to frame 99,891 without ending |
+   | The Gates of Hell (`Uni_7Gates`), the same way | Not won: the planet scanned, the landing party beamed down and back ("embrace peace at all costs"); WE SURRENDER to the Mirak from 50 out went unanswered, and HMS Zenith was later destroyed (Defeat, 28:41, -75) |
 
    The X2 chain, played in Gorn vs the ISC since its missions take Gorn
    or Mirak players, not Klingons:
