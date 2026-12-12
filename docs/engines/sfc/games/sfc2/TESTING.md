@@ -195,6 +195,7 @@ note the release, the screen or mission, and what each does.
    | Tug of War (`Uni_3Tug`), named in a save with 1,000, the first move | Won with a bought H-MNV battleship: the four guards destroyed first, then the freighter towed out, "Victory!" at 4:23, 225 prestige; not scanned, no logs |
    | Massacre (`Uni_8Massacre`), the same way | Not won: the Mirak reach the Science Station about 600 frames in and destroy it about 600 frames later, "Devastating Defeat" at 0:47 to 1:09, with the heavy cruiser or the battleship, the pilot fighting or held off; the script wins only if all three Mirak go first, and the battleship sent at them in three orders destroyed one at most |
    | The Battle of Claw's Edge (`Uni_9Edge`), the same way | Not won: beside five allies, ten Mirak wore the battleship from 0.99 to 0.08 in about 1,000 frames, the battle over at frame 19,890. The script wants both Mirak groups destroyed; the relay's REINFORCEMENTS (communications, then HAIL), clicked by the pilot (`-hail '#1043'`) with the relay targeted at range 43, reached the script with no ship as sender, as the game's panel always sends it, so no second task force came |
+   | Playtime (`Uni_4Playtime`), the same way | Won: the survey team beamed to the class M planet from 10 out (the pilot's hail with `-reach 10.5`), "Victory!" at 14:00, 225 prestige; the asteroids not looked at. From `-reach 3` the ships flew into the planet |
 
    The X2 chain, played in Gorn vs the ISC since its missions take Gorn
    or Mirak players, not Klingons:

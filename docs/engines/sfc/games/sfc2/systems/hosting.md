@@ -1626,6 +1626,21 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   20. So REINFORCEMENTS can't bring the second task force here, and
   probably not in the original either *(inferred: nothing on the way
   fills the sender in)*. Not won.
+- **Playtime** (`Uni_4Playtime`), named in the save after Dance with
+  1,000, on the shipyard move: investigate the system the Tiburon
+  freighter's artifacts came from, beaming a survey team down, the
+  class M planet first, as the briefing suggests. Two space monsters,
+  the Astro-Miner and Sunglider, start neutral (relation 4), with an
+  Asteroid at (-300, -100); the planet is unnamed, object 1028 at
+  (100, 200), radius 70, the player at (-1,000, 1,000). The pilot's
+  hail brought the ship there (`-hail '#1028'`), slowed from about 40
+  out. Its range is reckoned from the planet's middle: with `-reach 3`
+  the ships flew into it and were lost ("Your forces were destroyed",
+  -75, no one else damaged). With `-reach 10.5` it held at 10, and the
+  transporters (N), the BEAM OUT icon (50, 427) and ENERGIZE (62, 380)
+  sent the team: "Survey team away", "Mission complete", Victory at
+  14:00, 225 prestige, none lost. The debriefing said the asteroids
+  had been worth a closer look; the monsters were never scanned.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,
