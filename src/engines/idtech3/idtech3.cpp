@@ -288,10 +288,31 @@ public:
     // (mountContentGame, NativeContentBridge).
     ContentSupport contentSupport() const override { return {true, true}; }
     // Holomatch runs mods' QVMs, once the player has agreed to each.
+    // The release its folder is (its paks' signatures), which official
+    // layers then build on.
     ContentGame contentGame(const GameTarget &target) const override {
         ContentGame game = MetaEngine::contentGame(target);
         game.capabilities.emplace_back(kContentCodeCapability);
+        if (const GameInfo *info = findGame(target.gameId); info && info->gameId == "stvef") {
+            const std::string release = releaseId(describeRelease(target.path, *info));
+            game.release = release;
+            game.graph.releases = {{release, {}, {}, {}}};
+            game.evidence.baseRelease = release;
+        }
         return game;
+    }
+    // Its 1.2 patch and Expansion Pack, kept as layers in place of the
+    // *Use the Expansion Pack* setting.
+    std::vector<OfficialLayerSplit> officialLayersIn(const GameTarget &target,
+                                                     std::vector<std::string> &played) const override {
+        const GameInfo *game = findGame(target.gameId);
+        if (!game) {
+            played.clear();
+            return {};
+        }
+        const auto setting = target.settings.find("expansion");
+        const bool expansion = setting == target.settings.end() || setting->second != "0";
+        return idtech3::officialLayersIn(target.path, *game, expansion, played);
     }
     // And what servers sent into the profile's save folder.
     Error reviewContentCode(const GameTarget &target, const ContentSession &session,

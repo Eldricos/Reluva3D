@@ -350,6 +350,77 @@ void testGameLayers(const std::filesystem::path &tmp) {
     CHECK(addOfficialLayers(tmp / "file", unchanged, problems) && unchanged == game);
 }
 
+void testSplit(const std::filesystem::path &tmp) {
+    const auto store = tmp / "official";
+    const auto game = tmp / "game";
+    writeText(game / "baseEF" / "pak0.pk3", "pak zero");
+    writeText(game / "baseEF" / "pak1.pk3", "pak one");
+    writeText(game / "efgamex86.dll", "patched code");
+    writeText(game / "expansion" / "efgamex86.dll", "expansion code");
+    writeText(game / "expansion" / "readme.txt", "kept");
+    writeText(game / "baseEF" / "pak3.pk3", "pak three");
+
+    OfficialLayerSplit patch;
+    patch.plan.id = "patch-1.2";
+    patch.plan.kind = ContentKind::kOfficialPatch;
+    patch.plan.sourceRelease = "1.0";
+    patch.plan.resultRelease = "1.2";
+    patch.plan.executables = {{"sp-game", "efgamex86.dll"}};
+    patch.files = {{"baseEF/pak1.pk3", game / "baseEF" / "pak1.pk3"}, {"efgamex86.dll", game / "efgamex86.dll"}};
+    OfficialLayerSplit expansion;
+    expansion.plan.id = "expansion";
+    expansion.plan.kind = ContentKind::kOfficialExpansion;
+    expansion.plan.sourceRelease = "1.2";
+    expansion.plan.resultRelease = "1.2x";
+    expansion.files = {{"baseEF/pak3.pk3", game / "baseEF" / "pak3.pk3"},
+                       {"efgamex86.dll", game / "expansion" / "efgamex86.dll"}};
+
+    // A layer that can't be stored leaves every file where it was, the
+    // layers stored before it included.
+    auto missing = expansion;
+    missing.files.push_back({"baseEF/gone.pk3", game / "baseEF" / "gone.pk3"});
+    std::vector<OfficialLayerManifest> out{OfficialLayerManifest{}};
+    CHECK(fails(splitOfficialLayers(store, {patch, missing}, out)) && out.size() == 1);
+    CHECK(std::filesystem::exists(game / "baseEF" / "pak1.pk3") && std::filesystem::exists(game / "efgamex86.dll") &&
+          std::filesystem::exists(game / "baseEF" / "pak3.pk3"));
+    std::vector<std::string> ids;
+    CHECK(!listOfficialLayers(store, ids) && (ids == std::vector<std::string>{"patch-1.2"}));
+
+    // Files a plan already names aren't taken.
+    auto named = patch;
+    named.plan.id = "named";
+    named.plan.files = {text("extra.txt", "extra")};
+    CHECK(fails(splitOfficialLayers(store, {named}, out)) && std::filesystem::exists(game / "efgamex86.dll"));
+    CHECK(!listOfficialLayers(store, ids) && ids.size() == 1);
+
+    // Tried again: the stored layer is kept, and the files leave the folder.
+    CHECK(!splitOfficialLayers(store, {patch, expansion}, out));
+    CHECK(out.size() == 2 && out[0].id == "patch-1.2" && out[1].id == "expansion");
+    if (out.size() == 2) {
+        CHECK(out[0].files.size() == 2 && out[0].files[1].sha256 == digest("patched code"));
+        CHECK(out[1].files.size() == 2 && out[1].files[1].sha256 == digest("expansion code"));
+        CHECK(out[0].executables.at("sp-game") == "efgamex86.dll");
+    }
+    CHECK(!listOfficialLayers(store, ids) && (ids == std::vector<std::string>{"expansion", "patch-1.2"}));
+    CHECK(!std::filesystem::exists(game / "baseEF" / "pak1.pk3") && !std::filesystem::exists(game / "efgamex86.dll") &&
+          !std::filesystem::exists(game / "baseEF" / "pak3.pk3") &&
+          !std::filesystem::exists(game / "expansion" / "efgamex86.dll"));
+    // Folders with something else left in them stay.
+    CHECK(std::filesystem::exists(game / "baseEF" / "pak0.pk3") &&
+          std::filesystem::exists(game / "expansion" / "readme.txt"));
+
+    // A file's own folder goes once empty, but not the one above it.
+    writeText(game / "extras" / "code" / "efuix86.dll", "ui code");
+    OfficialLayerSplit ui;
+    ui.plan.id = "ui";
+    ui.plan.kind = ContentKind::kOfficialPatch;
+    ui.plan.sourceRelease = "1.2";
+    ui.plan.resultRelease = "1.2u";
+    ui.files = {{"efuix86.dll", game / "extras" / "code" / "efuix86.dll"}};
+    CHECK(!splitOfficialLayers(store, {ui}, out) && out.size() == 1);
+    CHECK(!std::filesystem::exists(game / "extras" / "code") && std::filesystem::is_directory(game / "extras"));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_official", {
@@ -358,4 +429,5 @@ static const reluva::test::Suite kSuite("common.unit.content_official", {
                                                                             {"refused plans", testRefusedPlans},
                                                                             {"manifest text", testManifestText},
                                                                             {"game layers", testGameLayers},
+                                                                            {"split", testSplit},
                                                                         });

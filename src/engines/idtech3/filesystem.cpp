@@ -4,6 +4,7 @@
 #include "engines/idtech3/filesystem.h"
 
 #include "common/fs.h"
+#include "engines/idtech3/games.h"
 #include "common/mod_directory_archive.h"
 #include "common/zip.h"
 
@@ -92,20 +93,51 @@ Error mountGameDir(SearchSet &set, const std::filesystem::path &install, std::st
     return Error::success();
 }
 
+Error openOfficialLayer(const ContentSearchLayer &layer, std::string_view baseDir, std::vector<std::string> &warnings,
+                        std::vector<ContentLayerArchive> &out) {
+    // A layer of only single player's DLLs has no game folder.
+    const auto dir = fs::findDirectory(layer.folder, baseDir);
+    if (!dir)
+        return Error::success();
+    return openGameFolder(*dir, true, warnings, {}, out);
+}
+
+Error officialSinglePlayerDir(const std::vector<OfficialContent> &official, const std::filesystem::path &install,
+                              const GameInfo &game, std::optional<std::filesystem::path> &out) {
+    ContentExecutable dll;
+    if (Error err = contentExecutable(official, kSpGameRole, dll))
+        return err;
+    if (dll.name.empty())
+        out.reset();
+    else if (dll.layer.empty())
+        out = singlePlayerDir(install, game, false);
+    else
+        out = dll.path.parent_path();
+    return Error::success();
+}
+
 Error mountGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
                 std::string_view baseDir, std::string_view mod, std::vector<std::string> &warnings,
-                const std::vector<std::string> &skip) {
-    set.clear();
-    if (Error err = mountGameDir(set, install, baseDir, 0, warnings, skip))
+                const std::vector<std::string> &skip, const std::vector<OfficialContent> &official) {
+    SearchSet next;
+    if (Error err = mountGameDir(next, install, baseDir, 0, warnings, skip))
         return err;
+    const auto open = [&](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out) {
+        return openOfficialLayer(layer, baseDir, warnings, out);
+    };
+    if (Error err = mountOfficialContent(official, next, kPrioritiesPerGameDir, kPrioritiesPerGameDir, open))
+        return err;
+    // The home and mod folders above the layers, as they are above the install.
+    const int above = static_cast<int>(official.size());
     if (!home.empty() && fs::findDirectory(home, baseDir))
-        mountGameDir(set, home, baseDir, 1, warnings);
+        mountGameDir(next, home, baseDir, above + 1, warnings);
     if (!mod.empty()) {
         if (fs::findDirectory(install, mod))
-            mountGameDir(set, install, mod, 2, warnings);
+            mountGameDir(next, install, mod, above + 2, warnings);
         if (!home.empty() && fs::findDirectory(home, mod))
-            mountGameDir(set, home, mod, 3, warnings);
+            mountGameDir(next, home, mod, above + 3, warnings);
     }
+    set = std::move(next);
     return Error::success();
 }
 
@@ -150,6 +182,9 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
     if (!home.empty())
         mountHomeDir(next, home, baseDir, 1, warnings, session);
     const auto open = [&](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out) {
+        // The game's own code, from what was imported: nothing to agree to.
+        if (!layer.mod)
+            return openOfficialLayer(layer, baseDir, warnings, out);
         std::vector<ContentLayerArchive> opened;
         if (Error err = openGameFolder(layer.folder, true, warnings, {}, opened))
             return err;

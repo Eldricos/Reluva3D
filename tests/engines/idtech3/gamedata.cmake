@@ -24,6 +24,8 @@
 #   expansion      the Expansion Pack's single player: Virtual Voyager and a
 #                  holodeck mission, saved and loaded (sp-run)
 #   cinematics     the videos decoded (bink-decode)
+#   layers         the official layers the folder holds, as the launcher
+#                  would keep them apart (official-layers): read only
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/idtech3/data/gamedata/<release>/<step>.txt. The step passes when
@@ -145,6 +147,8 @@ elseif(STEP STREQUAL "expansion")
         string(REPLACE "/" "-" name "${map}")
         record_run(${name} "frames run" idtech3 sp-run "${base}" ${map} -dll "${xp_dll}" -frames 80 -saveload -fixedclock)
     endforeach()
+elseif(STEP STREQUAL "layers")
+    record_run(official-layers "played:" idtech3 official-layers "${game_dir}")
 elseif(STEP STREQUAL "cinematics")
     file(MAKE_DIRECTORY "${OUTPUT}/${STEP}")
     foreach(video intro eflogo)

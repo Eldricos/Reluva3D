@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_code.h"
+#include "common/content_official.h"
 #include "common/content_session.h"
 #include "common/detection.h"
 #include "common/system.h"
@@ -40,6 +41,10 @@ struct GameTarget {
     // the game's, for what every profile shares (a CD key, the settings a
     // new profile starts from); without one, savePath. Set by the frontend.
     std::filesystem::path gameSavePath = {};
+    // Without a mod profile, the official layers its own release choice
+    // plays (ContentManager::vanillaLaunch), above path's files; with one,
+    // content's plan has them instead. Set by the frontend.
+    std::vector<OfficialContent> official = {};
 };
 
 /** The game's save folder whatever the mod profile: gameSavePath, or savePath where that's unset. */
@@ -143,6 +148,17 @@ public:
      */
     virtual ContentGame contentGame(const GameTarget &target) const {
         return baseContentGame(id(), target.gameId, "folder:" + target.path.generic_string(), contentSupport());
+    }
+    /**
+     * The official layers `target`'s own folder holds that can be kept as
+     * layers instead (ContentManager::keepOfficialLayers), in the order
+     * they apply, with `played` the ones its entry plays now. None by
+     * default.
+     */
+    virtual std::vector<OfficialLayerSplit> officialLayersIn(const GameTarget & /*target*/,
+                                                             std::vector<std::string> &played) const {
+        played.clear();
+        return {};
     }
     /**
      * The game code `target` would run that it didn't ship with, under

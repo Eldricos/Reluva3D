@@ -24,7 +24,7 @@ public:
         kIdle,     ///< nothing started, or it was taken or cancelled
         kWarnings, ///< ask about review()'s warnings: acceptWarnings() or cancel()
         kCode,     ///< ask about code(): runCode(true or false) or cancel()
-        kLaunch,   ///< take() the target, its session set
+        kLaunch,   ///< take() the target, its session (or, with no profile, official layers) set
         kFailed,   ///< error() says why; nothing to launch
     };
 

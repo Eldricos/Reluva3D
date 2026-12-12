@@ -345,6 +345,56 @@ void testStoredLayers(const std::filesystem::path &tmp) {
     CHECK(succeeded(fixture.manager.setOfficial(fixture.profile, {})));
     CHECK(succeeded(fixture.manager.prepareLaunch(game, review)) && review);
 
+    // Without a profile, the release the target chose.
+    std::vector<OfficialContent> vanilla{OfficialContent{}};
+    CHECK(succeeded(fixture.manager.vanillaLaunch(game, vanilla)) && vanilla.empty());
+    CHECK(fixture.manager.setTargetOfficial({"Patch"}) && fixture.manager.targetOfficial().empty());
+    CHECK(succeeded(fixture.manager.setTargetOfficial({"patch"})));
+    CHECK((fixture.manager.targetOfficial() == std::vector<std::string>{"patch"}));
+    // A layer that doesn't check can't be played.
+    CHECK(fixture.manager.vanillaLaunch(game, vanilla) && vanilla.empty());
+    writeFile(officialLayerFiles(store, "patch") / "patch-only", "patch");
+    CHECK(succeeded(fixture.manager.vanillaLaunch(game, vanilla)) && vanilla.size() == 1);
+    SearchSet plain;
+    fixture.base(plain);
+    CHECK(succeeded(mountOfficialContent(vanilla, plain, 100, 10)));
+    CHECK(readFile(plain, "patch-only") == "patch" && !plain.has("only-base") && readFile(plain, "asset") == "base");
+    CHECK(officialSearchLayers(vanilla).size() == 1 && officialSearchLayers(vanilla)[0].id == "official:patch");
+    // Kept in reluva.ini, read again with the rest.
+    ContentManager reopened;
+    CHECK(succeeded(reopened.open({fixture.data, fixture.data, fixture.data, fixture.data}, fixture.main, "Elite Force",
+                                  "stvef", fixture.game)));
+    CHECK((reopened.targetOfficial() == std::vector<std::string>{"patch"}));
+    // A release made another way than the one chosen, or a layer gone.
+    CHECK(succeeded(fixture.manager.setTargetOfficial({"gone"})));
+    Error gone = fixture.manager.vanillaLaunch(game, vanilla);
+    CHECK(gone && gone.message == "The game's official content isn't installed: gone" && vanilla.size() == 1);
+    auto twoSteps = game;
+    OfficialContent first;
+    first.id = "first";
+    first.sourceRelease = std::string(kBaseContentRelease);
+    first.resultRelease = "1.0.5";
+    OfficialContent second;
+    second.id = "second";
+    second.sourceRelease = "1.0.5";
+    second.resultRelease = "1.1";
+    twoSteps.graph.releases.push_back({"1.0.5", {}, {}, {}});
+    twoSteps.graph.releases.push_back({"1.1", {}, {}, {}});
+    twoSteps.graph.transitions = {first, second};
+    twoSteps.evidence.layerTokens = {{"first", "t"}, {"second", "t"}};
+    CHECK(succeeded(fixture.manager.setTargetOfficial({"first", "second"})));
+    CHECK(fixture.manager.vanillaLaunch(twoSteps, vanilla) && vanilla.size() == 1);
+    CHECK(succeeded(fixture.manager.setTargetOfficial({})) && fixture.manager.targetOfficial().empty());
+    // Edited by hand into something no choice is.
+    Config edited;
+    CHECK(!edited.load(fixture.main));
+    edited.set("Elite Force", "content.release_layers", "Patch");
+    CHECK(!edited.save());
+    CHECK(succeeded(reopened.open({fixture.data, fixture.data, fixture.data, fixture.data}, fixture.main, "Elite Force",
+                                  "stvef", fixture.game)));
+    Error unreadable = reopened.vanillaLaunch(game, vanilla);
+    CHECK(unreadable && unreadable.message == "The game's chosen release is unreadable; choose it again");
+
     // A target that never had a profile has no store yet.
     Config config;
     CHECK(!config.load(fixture.main));
@@ -359,6 +409,40 @@ void testStoredLayers(const std::filesystem::path &tmp) {
     CHECK(succeeded(other.officialGame(game, stored, problems)) && stored == game && problems.empty());
 }
 
+void testKeptLayers(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    std::string other;
+    CHECK(succeeded(fixture.manager.createProfile("Other", other)));
+    CHECK(succeeded(fixture.manager.setOfficial(other, {"elsewhere"})));
+    writeFile(fixture.game / "patch-only", "patch");
+
+    OfficialLayerSplit split;
+    split.plan.id = "patch";
+    split.plan.kind = ContentKind::kOfficialPatch;
+    split.plan.sourceRelease = std::string(kBaseContentRelease);
+    split.plan.resultRelease = "1.1";
+    split.files = {{"patch-only", fixture.game / "patch-only"}};
+    CHECK(fixture.manager.keepOfficialLayers({split}, {"Patch"}) &&
+          std::filesystem::exists(fixture.game / "patch-only"));
+    CHECK(succeeded(fixture.manager.keepOfficialLayers({split}, {"patch"})));
+    CHECK(!std::filesystem::exists(fixture.game / "patch-only"));
+    std::vector<std::string> ids;
+    CHECK(succeeded(listOfficialLayers(fixture.manager.officialStore(), ids)) &&
+          (ids == std::vector<std::string>{"patch"}));
+
+    // It plays as it did, without a profile and with the one that chose
+    // nothing; a profile's own choice stays.
+    CHECK((fixture.manager.targetOfficial() == std::vector<std::string>{"patch"}));
+    CHECK((fixture.manager.findProfile(fixture.profile)->choices.officialContent == std::vector<std::string>{"patch"}));
+    CHECK((fixture.manager.findProfile(other)->choices.officialContent == std::vector<std::string>{"elsewhere"}));
+    const auto game = baseContentGame("idtech3", "stvef", "install", {true, true});
+    std::vector<OfficialContent> vanilla;
+    CHECK(succeeded(fixture.manager.vanillaLaunch(game, vanilla)) && vanilla.size() == 1);
+    SearchSet set;
+    fixture.base(set);
+    CHECK(succeeded(mountOfficialContent(vanilla, set, 100, 10)) && readFile(set, "patch-only") == "patch");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_search", {
@@ -369,4 +453,5 @@ static const reluva::test::Suite kSuite("common.unit.content_search", {
                                                                           {"official refusals", testOfficialRefusals},
                                                                           {"views", testViews},
                                                                           {"stored layers", testStoredLayers},
+                                                                          {"kept layers", testKeptLayers},
                                                                       });

@@ -149,10 +149,15 @@ std::unique_ptr<Archive> hideContentNames(std::unique_ptr<Archive> archive,
     return std::make_unique<HiddenNamesArchive>(std::move(archive), std::move(hidden));
 }
 
-std::vector<ContentSearchLayer> contentSearchLayers(const ContentSession &session) {
+std::vector<ContentSearchLayer> officialSearchLayers(const std::vector<OfficialContent> &official) {
     std::vector<ContentSearchLayer> layers;
-    for (const auto &item : session.plan().officialContent())
+    for (const auto &item : official)
         layers.push_back({"official:" + item.id, item.kind, item.folder, nullptr});
+    return layers;
+}
+
+std::vector<ContentSearchLayer> contentSearchLayers(const ContentSession &session) {
+    auto layers = officialSearchLayers(session.plan().officialContent());
     // The folder observed when the session started, not the one in the
     // mod's metadata.
     for (const auto &mod : session.plan().mountedMods())
@@ -170,13 +175,13 @@ Error openLooseContentLayer(const ContentSearchLayer &layer, std::vector<Content
     return Error::success();
 }
 
-Error mountContentSession(const ContentSession &session, SearchSet &set, int firstPriority, int layerSpan,
-                          const ContentLayerOpener &open) {
-    if (!session.plan().valid())
-        return Error::fail("Content plan has not been resolved");
+namespace {
+
+// `layers` in order, the first official.size() of them `official`'s.
+Error mountLayers(const std::vector<ContentSearchLayer> &layers, const std::vector<OfficialContent> &official,
+                  SearchSet &set, int firstPriority, int layerSpan, const ContentLayerOpener &open) {
     if (layerSpan < 1)
         return Error::fail("Invalid content layer span");
-    const auto layers = contentSearchLayers(session);
     const auto top = static_cast<int64_t>(firstPriority) + static_cast<int64_t>(layers.size()) * layerSpan;
     if (top > std::numeric_limits<int>::max())
         return Error::fail("Content layers don't fit above priority " + std::to_string(firstPriority));
@@ -192,7 +197,6 @@ Error mountContentSession(const ContentSession &session, SearchSet &set, int fir
     }
     // Official layers come first, so each one's changes reach the install
     // and the official layers before it, and no mod.
-    const auto &official = session.plan().officialContent();
     for (size_t i = 0; i < layers.size(); ++i) {
         const int priority = firstPriority + static_cast<int>(i) * layerSpan;
         if (i < official.size() && (!official[i].deletions.empty() || !official[i].renames.empty()))
@@ -204,8 +208,26 @@ Error mountContentSession(const ContentSession &session, SearchSet &set, int fir
     return Error::success();
 }
 
+} // namespace
+
+Error mountContentSession(const ContentSession &session, SearchSet &set, int firstPriority, int layerSpan,
+                          const ContentLayerOpener &open) {
+    if (!session.plan().valid())
+        return Error::fail("Content plan has not been resolved");
+    return mountLayers(contentSearchLayers(session), session.plan().officialContent(), set, firstPriority, layerSpan,
+                       open);
+}
+
+Error mountOfficialContent(const std::vector<OfficialContent> &official, SearchSet &set, int firstPriority,
+                           int layerSpan, const ContentLayerOpener &open) {
+    return mountLayers(officialSearchLayers(official), official, set, firstPriority, layerSpan, open);
+}
+
 Error contentExecutable(const ContentSession &session, std::string_view role, ContentExecutable &out) {
-    const auto &layers = session.plan().officialContent();
+    return contentExecutable(session.plan().officialContent(), role, out);
+}
+
+Error contentExecutable(const std::vector<OfficialContent> &layers, std::string_view role, ContentExecutable &out) {
     const std::string key(role);
     size_t top = layers.size();
     while (top > 0 && !layers[top - 1].executables.count(key))

@@ -66,6 +66,16 @@ std::unique_ptr<Archive> hideContentNames(std::unique_ptr<Archive> archive,
 Error mountContentSession(const ContentSession &session, SearchSet &set, int firstPriority, int layerSpan,
                           const ContentLayerOpener &open = openLooseContentLayer);
 
+/** The layers `official` adds, named and ordered as contentSearchLayers names them. */
+std::vector<ContentSearchLayer> officialSearchLayers(const std::vector<OfficialContent> &official);
+
+/**
+ * mountContentSession for official layers alone, as a game is played
+ * without a mod profile (ContentManager::vanillaLaunch).
+ */
+Error mountOfficialContent(const std::vector<OfficialContent> &official, SearchSet &set, int firstPriority,
+                           int layerSpan, const ContentLayerOpener &open = openLooseContentLayer);
+
 /** Where the file an executable role runs comes from. */
 struct ContentExecutable {
     /** The layer that has it ("official:<id>"), or empty for the game's own install. */
@@ -83,5 +93,7 @@ struct ContentExecutable {
  * stands. Fails when a layer below deletes or renames it away.
  */
 Error contentExecutable(const ContentSession &session, std::string_view role, ContentExecutable &out);
+/** The same for official layers played without a profile. */
+Error contentExecutable(const std::vector<OfficialContent> &layers, std::string_view role, ContentExecutable &out);
 
 } // namespace reluva

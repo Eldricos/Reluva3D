@@ -6,13 +6,17 @@
 #include "devtools/tool.h"
 #include "engines/idtech3/tools/game_folder.h"
 
+#include "common/content_official.h"
+#include "common/sha256.h"
 #include "common/zip.h"
+#include "engines/idtech3/games.h"
 #include "engines/idtech3/pure.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 namespace {
@@ -87,6 +91,51 @@ int cmdFileShow(int argc, char **argv) {
     return 0;
 }
 
+std::string sha256File(const std::filesystem::path &path) {
+    std::ifstream in(path, std::ios::binary);
+    reluva::Sha256 hash;
+    std::vector<char> chunk(1 << 20);
+    while (in.read(chunk.data(), static_cast<std::streamsize>(chunk.size())) || in.gcount() > 0)
+        hash.update(chunk.data(), static_cast<size_t>(in.gcount()));
+    return hash.hexDigest();
+}
+
+int cmdOfficialLayers(int argc, char **argv) {
+    if (argc != 3 && argc != 4) {
+        std::fprintf(stderr, "usage: reluva-tool idtech3 official-layers <install folder> [store]\n");
+        return 2;
+    }
+    const reluva::idtech3::GameInfo *game = reluva::idtech3::findGame("stvef");
+    std::vector<std::string> played;
+    auto splits = reluva::idtech3::officialLayersIn(argv[2], *game, true, played);
+    if (splits.empty())
+        std::printf("no official layers in the folder\n");
+    for (const auto &split : splits) {
+        std::printf("%s: %s to %s\n", split.plan.id.c_str(), split.plan.sourceRelease.c_str(),
+                    split.plan.resultRelease.c_str());
+        for (const auto &file : split.files)
+            std::printf("  %s %llu %s\n", file.name.c_str(),
+                        static_cast<unsigned long long>(std::filesystem::file_size(file.from)),
+                        sha256File(file.from).c_str());
+        for (const auto &[role, name] : split.plan.executables)
+            std::printf("  %s runs %s\n", role.c_str(), name.c_str());
+    }
+    std::string list;
+    for (const auto &id : played)
+        list += " " + id;
+    std::printf("played:%s\n", list.c_str());
+    if (argc == 4 && !splits.empty()) {
+        std::vector<reluva::OfficialLayerManifest> stored;
+        if (reluva::Error err = reluva::splitOfficialLayers(argv[3], std::move(splits), stored)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        for (const auto &manifest : stored)
+            std::printf("kept %s: %s\n", manifest.id.c_str(), reluva::officialLayerToken(manifest).c_str());
+    }
+    return 0;
+}
+
 const Commands kCommands(
     "idtech3",
     {
@@ -96,6 +145,10 @@ const Commands kCommands(
          "each .pk3's checksum, as id Tech 3 games tell them apart (and the pure check's, with a feed)", cmdPk3Sums},
         {"file-show", "<game folder> <path>", "print a file from the search path (a text file: a config, a script)",
          cmdFileShow},
+        {"official-layers", "<install folder> [store]",
+         "the official layers an Elite Force folder holds (its 1.2 patch, the Expansion Pack); with a store, "
+         "moved out of the folder into it",
+         cmdOfficialLayers},
     });
 
 } // namespace

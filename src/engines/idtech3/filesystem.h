@@ -12,11 +12,14 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace reluva::idtech3 {
+
+struct GameInfo;
 
 /**
  * How many archives one game folder may add; game folders mounted later
@@ -58,15 +61,30 @@ Error openGameFolder(const std::filesystem::path &dir, bool modFolder, std::vect
 constexpr int kDownloadPriority = 1000000 * kPrioritiesPerGameDir;
 /**
  * Replaces what `set` holds with the game's files, as Elite Force's engines
- * search them: the base game's folder in the install, then in the home
- * folder (Reluva's save folder for the game, if any), then the mod's (if
- * one is given) in each, later ones searched first. The base game's
- * install folder must be there; the rest are added if they are. `skip`
- * applies to the base game's install folder.
+ * search them: the base game's folder in the install, then `official`'s
+ * layers (each its own game folder, openOfficialLayer), then the base
+ * game's folder in the home folder (Reluva's save folder for the game, if
+ * any), then the mod's (if one is given) in each, later ones searched
+ * first. The base game's install folder must be there; the rest are added
+ * if they are. `skip` applies to the base game's install folder. On
+ * failure `set` is left as it was.
  */
 Error mountGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
                 std::string_view baseDir, std::string_view mod, std::vector<std::string> &warnings,
-                const std::vector<std::string> &skip = {});
+                const std::vector<std::string> &skip = {}, const std::vector<OfficialContent> &official = {});
+/**
+ * An official layer's game folder (`baseDir` in its files) as
+ * openGameFolder opens a mod's; nothing for a layer without one.
+ */
+Error openOfficialLayer(const ContentSearchLayer &layer, std::string_view baseDir, std::vector<std::string> &warnings,
+                        std::vector<ContentLayerArchive> &out);
+/**
+ * The folder single player's DLLs run from when official layers name them
+ * (kSpGameRole): a layer's, or the install's own (singlePlayerDir); none
+ * named leaves `out` empty, for the engine's own choice.
+ */
+Error officialSinglePlayerDir(const std::vector<OfficialContent> &official, const std::filesystem::path &install,
+                              const GameInfo &game, std::optional<std::filesystem::path> &out);
 /**
  * A name fs_game may take: a single folder's name, not the base game's (any
  * case) and not starting with '.'; empty if it's none (the game itself).

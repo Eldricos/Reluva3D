@@ -161,6 +161,77 @@ Release describeRelease(const std::filesystem::path &dir, const GameInfo &game) 
     return r;
 }
 
+namespace {
+
+std::optional<std::filesystem::path> knownFile(const std::filesystem::path &dir, const KnownFile &f) {
+    if (!matches(dir, f))
+        return std::nullopt;
+    return fs::findFile(dir, f.name);
+}
+
+} // namespace
+
+std::vector<OfficialLayerSplit> officialLayersIn(const std::filesystem::path &dir, const GameInfo &game, bool expansion,
+                                                 std::vector<std::string> &played) {
+    played.clear();
+    std::vector<OfficialLayerSplit> out;
+    if (game.gameId != "stvef")
+        return out;
+    // The 1.2 patch: both its paks, and the 1.1 single player it keeps
+    // when that is what is beside the game folder.
+    const auto pak2 = knownFile(dir, kPatchPaks[0]);
+    const auto pak1 = knownFile(dir, kPatchPaks[1]);
+    if (!pak1 || !pak2)
+        return out;
+    OfficialLayerSplit patch;
+    patch.plan.id = kPatchLayer;
+    patch.plan.kind = ContentKind::kOfficialPatch;
+    patch.plan.sourceRelease = "1.0";
+    patch.plan.resultRelease = "1.2";
+    patch.files = {{kPatchPaks[1].name, *pak1}, {kPatchPaks[0].name, *pak2}};
+    const auto game11 = knownFile(dir, kSpGameDlls[1]);
+    const auto ui11 = knownFile(dir, kSpUiDlls[1]);
+    if (game11 && ui11) {
+        patch.files.push_back({kSpGameDlls[1].name, *game11});
+        patch.files.push_back({kSpUiDlls[1].name, *ui11});
+        patch.plan.executables = {{kSpGameRole, kSpGameDlls[1].name}, {kSpUiRole, kSpUiDlls[1].name}};
+    }
+    out.push_back(std::move(patch));
+    played.emplace_back(kPatchLayer);
+    // The Expansion Pack, on 1.2 (its CD's pak1 and pak2 are 1.2's): its
+    // pak, and its single player from expansion/, where an import keeps
+    // it, or beside the game folder, where its own setup does.
+    const auto pak3 = knownFile(dir, kExpansionPakFile);
+    if (!pak3)
+        return out;
+    OfficialLayerSplit pack;
+    pack.plan.id = kExpansionLayer;
+    pack.plan.kind = ContentKind::kOfficialExpansion;
+    pack.plan.sourceRelease = "1.2";
+    pack.plan.resultRelease = "1.2-expansion";
+    pack.files = {{kExpansionPakFile.name, *pak3}};
+    for (const auto &folder : {fs::findDirectory(dir, "expansion"), std::optional<std::filesystem::path>(dir)}) {
+        if (!folder)
+            continue;
+        const auto gameDll = knownFile(*folder, kExpansionDlls[0]);
+        const auto uiDll = knownFile(*folder, kExpansionDlls[1]);
+        if (gameDll && uiDll) {
+            pack.files.push_back({kExpansionDlls[0].name, *gameDll});
+            pack.files.push_back({kExpansionDlls[1].name, *uiDll});
+            pack.plan.executables = {{kSpGameRole, kExpansionDlls[0].name}, {kSpUiRole, kExpansionDlls[1].name}};
+            break;
+        }
+    }
+    out.push_back(std::move(pack));
+    if (expansion)
+        played.emplace_back(kExpansionLayer);
+    return out;
+}
+
+std::string releaseId(const Release &release) {
+    return release.patch + (release.expansion ? "-expansion" : "");
+}
+
 // The same games by file names alone, for releases whose hashes aren't in
 // detectionTable() yet. Used only when nothing there matches.
 const std::vector<GameVariant> &fallbackTable() {

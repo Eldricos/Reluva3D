@@ -240,6 +240,44 @@ OfficialContent officialContentFromLayer(const std::filesystem::path &store, con
     return item;
 }
 
+Error splitOfficialLayers(const std::filesystem::path &store, std::vector<OfficialLayerSplit> splits,
+                          std::vector<OfficialLayerManifest> &out) {
+    std::vector<OfficialLayerManifest> stored;
+    for (auto &split : splits) {
+        if (!split.plan.files.empty())
+            return Error::fail("A split layer's files come from its folder: " + split.plan.id);
+        for (const auto &file : split.files)
+            split.plan.files.push_back({file.name, [from = file.from](const std::filesystem::path &to) {
+                                            std::error_code ec;
+                                            std::filesystem::copy_file(from, to, ec);
+                                            return ec ? Error::fail("Can't copy " + from.string() + ": " + ec.message())
+                                                      : Error::success();
+                                        }});
+        OfficialLayerManifest manifest;
+        if (Error e = storeOfficialLayer(store, split.plan, manifest))
+            return e;
+        // Read back from the store before the folder's own copies go.
+        OfficialLayerManifest checked;
+        if (Error e = checkOfficialLayer(store, manifest.id, OfficialLayerCheck::kHashes, checked))
+            return e;
+        stored.push_back(std::move(manifest));
+    }
+    for (const auto &split : splits)
+        for (const auto &file : split.files) {
+            std::error_code ec;
+            std::filesystem::remove(file.from, ec);
+            if (ec)
+                return Error::fail("Stored, but can't remove " + file.from.string() + ": " + ec.message());
+            // A folder only the layer's files were in goes with them; never
+            // one further up, which the game's own folder may be.
+            const auto folder = file.from.parent_path();
+            if (std::filesystem::is_empty(folder, ec) && !ec)
+                std::filesystem::remove(folder, ec);
+        }
+    out = std::move(stored);
+    return Error::success();
+}
+
 Error addOfficialLayers(const std::filesystem::path &store, ContentGame &game,
                         std::vector<OfficialLayerProblem> &problems) {
     std::error_code ec;

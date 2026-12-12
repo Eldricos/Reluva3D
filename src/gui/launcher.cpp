@@ -1037,7 +1037,14 @@ void Launcher::reviewMods() {
     _modsReleases.clear();
     _modsOfficialProblems.clear();
     _modsOfficialError.clear();
+    _modsSplitLayers.clear();
     if (const MetaEngine *meta = findEngine(_config.get(_selected, "engine"))) {
+        const GameTarget target = targetFromConfig(_selected);
+        if (importedFolder(target.path)) {
+            std::vector<std::string> played;
+            for (const OfficialLayerSplit &split : meta->officialLayersIn(target, played))
+                _modsSplitLayers.push_back(split.plan.id);
+        }
         ContentGame game;
         if (Error err = _mods.officialGame(meta->contentGame(targetFromConfig(_selected)), game, _modsOfficialProblems))
             _modsOfficialError = err.message;
@@ -1252,16 +1259,44 @@ std::string releaseLabel(const OfficialReleaseChoice &choice) {
 
 } // namespace
 
+bool Launcher::importedFolder(const std::filesystem::path &path) const {
+    if (_libraryDir.empty() || path.empty())
+        return false;
+    const auto relative = path.lexically_normal().lexically_relative(_libraryDir.lexically_normal());
+    return !relative.empty() && *relative.begin() != "..";
+}
+
+// Moves the layers out of the folder Reluva imported, which keeps
+// playing what it played (keepOfficialLayers).
+Error Launcher::keepSelectedLayers() {
+    const MetaEngine *meta = findEngine(_config.get(_selected, "engine"));
+    const GameTarget target = targetFromConfig(_selected);
+    if (!meta || !importedFolder(target.path))
+        return Error::fail("Only a game Reluva imported has its layers kept apart");
+    std::vector<std::string> played;
+    auto splits = meta->officialLayersIn(target, played);
+    return _mods.keepOfficialLayers(std::move(splits), played);
+}
+
 void Launcher::drawModsOfficial(const StoredContentProfile *editing) {
     if (!_modsOfficialError.empty()) {
         ImGui::TextWrapped("The game's patches and expansions can't be read: %s", _modsOfficialError.c_str());
+    } else if (!_modsSplitLayers.empty()) {
+        std::string layers;
+        for (const std::string &layer : _modsSplitLayers)
+            layers += (layers.empty() ? "" : ", ") + layer;
+        ImGui::TextWrapped("This game's folder holds %s. Kept apart, each profile can choose the release it plays; "
+                           "it plays as now until one does.",
+                           layers.c_str());
+        if (ImGui::Button("Keep them as releases"))
+            modsLater([this] { return keepSelectedLayers(); }, "Kept " + layers + " as releases");
     } else if (_modsReleases.size() <= 1) {
         ImGui::TextDisabled("The game as added; no patches or expansions have been added for it.");
-    } else if (!editing) {
-        ImGui::TextDisabled("Select or create a profile to play another release; without one the game plays as "
-                            "added.");
     } else {
-        const std::vector<std::string> &chosen = editing->choices.officialContent;
+        // Without a profile, the game's own choice, which plays then.
+        if (!editing)
+            ImGui::TextDisabled("Without a mod profile:");
+        const std::vector<std::string> &chosen = editing ? editing->choices.officialContent : _mods.targetOfficial();
         const auto current = std::find_if(_modsReleases.begin(), _modsReleases.end(),
                                           [&](const OfficialReleaseChoice &choice) { return choice.layers == chosen; });
         // A choice whose layers are gone or changed is kept until another is
@@ -1273,10 +1308,15 @@ void Launcher::drawModsOfficial(const StoredContentProfile *editing) {
         if (ImGui::BeginCombo("Release", preview.c_str())) {
             for (const OfficialReleaseChoice &choice : _modsReleases) {
                 const std::string label = releaseLabel(choice);
-                if (ImGui::Selectable(label.c_str(), current != _modsReleases.end() && &*current == &choice))
+                if (!ImGui::Selectable(label.c_str(), current != _modsReleases.end() && &*current == &choice))
+                    continue;
+                if (editing)
                     modsLater([this, profile = editing->profileId,
                                layers = choice.layers] { return _mods.setOfficial(profile, layers); },
                               "Plays " + label);
+                else
+                    modsLater([this, layers = choice.layers] { return _mods.setTargetOfficial(layers); },
+                              "Plays " + label + " without a profile");
             }
             ImGui::EndCombo();
         }

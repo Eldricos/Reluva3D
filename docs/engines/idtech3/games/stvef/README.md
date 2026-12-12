@@ -12,7 +12,7 @@ the [engine's page](../../README.md#where-it-stands).
 |---|---|---|
 | The English Windows CD (1.0), or an install of it | `baseEF/pak0.pk3`, by its hash (`detectionTable()`, `src/engines/idtech3/games.cpp`) | Playable |
 | Patched to 1.1 or 1.2 | `baseEF/pak1.pk3` (1.1) and `pak2.pk3` (1.2), by their hashes, shown in the game's description | Playable |
-| The Expansion Pack | `baseEF/pak3.pk3` and its own single player DLLs, by their hashes | Playable, with the game's *Use the Expansion Pack* setting |
+| The Expansion Pack | `baseEF/pak3.pk3` and its own single player DLLs, by their hashes | Playable, with the game's *Use the Expansion Pack* setting, or as a release when kept as a layer |
 
 Other releases (the Mac's, other languages) are found by their files'
 names and shown as "unknown release".
@@ -57,6 +57,14 @@ and the Expansion Pack's CD are optional.
   Expansion...* for a game already added, copies it from its CD. Each game
   has a *Use the Expansion Pack* setting, so the same folder can be added
   twice to play with and without it.
+- **Releases.** For an imported game, the Mods window's *Keep them as
+  releases* moves the 1.2 patch and the Expansion Pack out of its folder
+  into official layers Reluva checks, leaving the CD's 1.0 (CD keys,
+  settings and saves stay where they are). The game then plays 1.0, 1.2
+  or 1.2 with the Expansion Pack, chosen in the Mods window for each mod
+  profile and for the game without one. `reluva-tool idtech3
+  official-layers <folder>` lists what a folder holds
+  ([content-system.md](../../../../common/content-system.md), P4.4).
 - **Mods** (folders beside `baseEF` with their own paks) are chosen with a
   game's *Mod* setting, or from the game's own Mods screens.
 - **From a terminal:** `reluva-tool detect <folder>` and `reluva-tool import

@@ -4,6 +4,7 @@
 #include "backends/graphics/sdl3/sdl_compute.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/config.h"
+#include "common/content_manager.h"
 #include "common/content_storage.h"
 #include "common/detection.h"
 #include "common/fs.h"
@@ -122,6 +123,19 @@ int main(int argc, char **argv) {
             continue;
         }
 
+        // Started directly, without a profile: the release its entry chose,
+        // as the launcher's start would have it.
+        if (direct && (meta->contentSupport().overlays || meta->contentSupport().nativeMods)) {
+            ContentManager content;
+            Error err =
+                content.open(storage, storage.config / "reluva.ini", target->target, target->gameId, target->path);
+            if (!err)
+                err = content.vanillaLaunch(meta->contentGame(*target), target->official);
+            if (err) {
+                std::fprintf(stderr, "%s\n", err.message.c_str());
+                return 1;
+            }
+        }
         setSavePaths(*target, storage.data / "games");
         // How the picture is shown: the player's display settings for it
         // (Reluva's own where none are set); the launcher puts its own back.

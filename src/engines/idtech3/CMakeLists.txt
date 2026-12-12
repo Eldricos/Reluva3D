@@ -121,4 +121,4 @@ reluva_add_gamedata_test(idtech3
     GAME stvef
     ENV RELUVA_STVEF
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release maps shaders models images holomatch menus single_player expansion cinematics)
+    STEPS release maps shaders models images holomatch menus single_player expansion cinematics layers)

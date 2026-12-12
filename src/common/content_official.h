@@ -118,6 +118,32 @@ std::filesystem::path officialLayerFiles(const std::filesystem::path &store, std
  */
 OfficialContent officialContentFromLayer(const std::filesystem::path &store, const OfficialLayerManifest &manifest);
 
+/** A file of a game's folder that belongs to a layer: its name there, and where it is. */
+struct OfficialLayerMove {
+    std::string name;
+    std::filesystem::path from;
+};
+
+/**
+ * A layer a game's own folder holds (a patch applied into it, say), to be
+ * kept as a layer instead. plan.files is filled from `files`.
+ */
+struct OfficialLayerSplit {
+    OfficialLayerPlan plan;
+    std::vector<OfficialLayerMove> files;
+};
+
+/**
+ * Move `splits`' files out of a game's folder into layers in `store`: each
+ * stored as storeOfficialLayer stores it, every one then checked to the
+ * byte, and only then are the files removed from the folder (and a file's
+ * own folder, if that leaves it empty). Nothing is removed until every
+ * layer is stored; a second try keeps a layer already stored with the same
+ * files.
+ */
+Error splitOfficialLayers(const std::filesystem::path &store, std::vector<OfficialLayerSplit> splits,
+                          std::vector<OfficialLayerManifest> &out);
+
 /** A stored layer a game was given without, and why. */
 struct OfficialLayerProblem {
     std::string id;

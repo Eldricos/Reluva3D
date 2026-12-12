@@ -49,6 +49,15 @@ Error Session::run() {
         startingMod(_content, modSetting == _target.settings.end() ? "" : modSetting->second, _game.baseDir);
     if (Error err = mountFiles(mod, skip, warnings))
         return err;
+    // Single player's code: the official layers' own, when they name it.
+    std::filesystem::path singlePlayer = singlePlayerDir(_target.path, _game, expansion);
+    std::optional<std::filesystem::path> official;
+    if (Error err =
+            officialSinglePlayerDir(_target.content ? _target.content->plan().officialContent() : _target.official,
+                                    _target.path, _game, official))
+        return err;
+    if (official)
+        singlePlayer = *official;
 
     if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
         return err;
@@ -81,7 +90,7 @@ Error Session::run() {
                     _target.path,
                     false,
                     {},
-                    singlePlayerDir(_target.path, _game, expansion),
+                    singlePlayer,
                     mod,
                     _target.savePath};
     // A pak just downloaded: in the search path at once, above the
@@ -160,10 +169,10 @@ void Session::switched(size_t /*from*/, size_t /*to*/) {
 Error Session::mountFiles(const std::string &mod, const std::vector<std::string> &skip,
                           std::vector<std::string> &warnings) {
     const size_t before = warnings.size();
-    if (Error err =
-            _content.active()
-                ? mountContentGame(_files, _target.path, _target.savePath, _game.baseDir, _content, warnings, skip)
-                : mountGame(_files, _target.path, _target.savePath, _game.baseDir, mod, warnings, skip))
+    if (Error err = _content.active() ? mountContentGame(_files, _target.path, _target.savePath, _game.baseDir,
+                                                         _content, warnings, skip)
+                                      : mountGame(_files, _target.path, _target.savePath, _game.baseDir, mod, warnings,
+                                                  skip, _target.official))
         return err;
     std::printf("Game files: %s%s\n", _game.baseDir.c_str(), mod.empty() ? "" : (" and the mod " + mod).c_str());
     _shaders.load(_files, &warnings);

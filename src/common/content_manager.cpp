@@ -16,6 +16,21 @@ bool isContentKey(const std::string &key) {
     return key.starts_with("content.");
 }
 
+// The target's own release choice (setTargetOfficial). Not "official",
+// which embedded profiles' keys end in.
+constexpr const char *kTargetOfficialKey = "content.release_layers";
+
+std::vector<std::string> splitIds(const std::string &text) {
+    std::vector<std::string> ids;
+    size_t start = 0;
+    while (start < text.size()) {
+        const auto end = std::min(text.find(',', start), text.size());
+        ids.push_back(text.substr(start, end - start));
+        start = end + 1;
+    }
+    return ids;
+}
+
 bool isNativeMod(const RegisteredModObservation *mod) {
     return mod && mod->metadataUsable && mod->observed.kind == ContentKind::kNativeMod;
 }
@@ -96,6 +111,7 @@ Error ContentManager::refresh() {
     _finishedDrafts = std::move(finished);
     _selection = inspectContentSelection(main, _target, _profileRoot);
     _targetId = targetId;
+    _targetOfficial = splitIds(main.get(_target, kTargetOfficialKey));
     _engine = main.get(_target, "engine");
     _contentKeys.clear();
     for (const auto &[key, value] : main.values(_target))
@@ -564,6 +580,78 @@ Error ContentManager::setOfficial(std::string_view profileId, const std::vector<
         choices.officialContent = layers;
         return Error::success();
     });
+}
+
+Error ContentManager::setTargetOfficial(const std::vector<std::string> &layers) {
+    if (!validContentIds(layers))
+        return Error::fail("Invalid official layer list");
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    std::string text;
+    for (const auto &id : layers)
+        text += (text.empty() ? "" : ",") + id;
+    if (text.empty())
+        main.unset(_target, kTargetOfficialKey);
+    else
+        main.set(_target, kTargetOfficialKey, text);
+    if (Error e = main.saveRecoverable())
+        return e;
+    return refresh();
+}
+
+Error ContentManager::vanillaLaunch(const ContentGame &game, std::vector<OfficialContent> &out) const {
+    if (_targetOfficial.empty()) {
+        out.clear();
+        return Error::success();
+    }
+    if (!validContentIds(_targetOfficial))
+        return Error::fail("The game's chosen release is unreadable; choose it again");
+    ContentGame stored;
+    std::vector<OfficialLayerProblem> problems;
+    if (Error e = officialGame(game, stored, problems))
+        return e;
+    ContentProfile choices;
+    choices.officialContent = _targetOfficial;
+    const auto release = contentChoiceRelease(stored, choices);
+    if (release.empty())
+        return Error::fail("The game's official content isn't installed: " + _targetOfficial.back());
+    OfficialConfigurationProposal proposal;
+    if (Error e = proposeOfficialConfiguration(stored.graph, stored.evidence, release, proposal))
+        return e;
+    std::vector<std::string> ids;
+    for (const auto &layer : proposal.configuration.layers)
+        ids.push_back(layer.id);
+    if (ids != _targetOfficial)
+        return Error::fail("The game's chosen release is made another way now; choose it again");
+    out = std::move(proposal.configuration.layers);
+    return Error::success();
+}
+
+Error ContentManager::keepOfficialLayers(std::vector<OfficialLayerSplit> splits,
+                                         const std::vector<std::string> &played) {
+    if (!validContentIds(played))
+        return Error::fail("Invalid official layer list");
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    if (Error e = prepareTarget(main))
+        return e;
+    std::vector<OfficialLayerManifest> stored;
+    if (Error e = splitOfficialLayers(officialStore(), std::move(splits), stored))
+        return e;
+    if (Error e = setTargetOfficial(played))
+        return e;
+    // The profiles played the folder as it was.
+    std::vector<std::string> profiles;
+    for (const auto &entry : _profiles)
+        if (const auto *profile = findProfile(entry.profile.profileId);
+            profile && profile->choices.officialContent.empty())
+            profiles.push_back(profile->profileId);
+    for (const auto &id : profiles)
+        if (Error e = setOfficial(id, played))
+            return e;
+    return Error::success();
 }
 
 std::filesystem::path ContentManager::officialStore() const {

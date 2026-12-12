@@ -5,10 +5,12 @@
 
 #include "engines/idtech3/client/ref_entity.h"
 
+#include "common/content_official.h"
 #include "common/detection.h"
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -99,6 +101,35 @@ struct Release {
 };
 /** What the install folder `dir` has of the game. */
 Release describeRelease(const std::filesystem::path &dir, const GameInfo &game);
+/** The official layers an Elite Force folder can hold, by their ids. */
+///@{
+constexpr const char *kPatchLayer = "patch-1.2";
+constexpr const char *kExpansionLayer = "expansion-pack";
+///@}
+/**
+ * The official layers the folder `dir` holds, by their files' signatures:
+ * the 1.2 patch (its paks, and the 1.1 single player when that is beside
+ * the game folder), then the Expansion Pack on it (its pak, and its single
+ * player from expansion/ or beside the game folder). `played` gets the
+ * ones the entry plays now: the Expansion Pack only with `expansion`.
+ * None for another game, or a folder without both of 1.2's paks.
+ */
+std::vector<OfficialLayerSplit> officialLayersIn(const std::filesystem::path &dir, const GameInfo &game, bool expansion,
+                                                 std::vector<std::string> &played);
+/**
+ * The release ID official layers know `release` by: its patch level, with
+ * "-expansion" when the Expansion Pack is in it ("1.2-expansion").
+ */
+std::string releaseId(const Release &release);
+
+/**
+ * The executable roles an official layer names single player's DLLs by
+ * (OfficialContent::executables), the menus' beside the game's.
+ */
+///@{
+constexpr const char *kSpGameRole = "sp-game";
+constexpr const char *kSpUiRole = "sp-ui";
+///@}
 
 /** The Expansion Pack's pak, as the game folder holds it. */
 constexpr const char *kExpansionPak = "pak3.pk3";

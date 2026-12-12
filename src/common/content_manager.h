@@ -119,6 +119,25 @@ public:
      * OfficialReleaseChoice's, or none for the game as installed.
      */
     Error setOfficial(std::string_view profileId, const std::vector<std::string> &layers);
+    /**
+     * The official layers the game plays without a mod profile, in order
+     * (an OfficialReleaseChoice's); none for its folder as it is.
+     */
+    const std::vector<std::string> &targetOfficial() const { return _targetOfficial; }
+    Error setTargetOfficial(const std::vector<std::string> &layers);
+    /**
+     * The layers a start without a mod profile plays `game` with: the
+     * target's choice, checked as a profile's is (each stored layer the
+     * release needs, in order). None for none; fails if they can't be had.
+     */
+    Error vanillaLaunch(const ContentGame &game, std::vector<OfficialContent> &out) const;
+    /**
+     * Keep the official layers the game's own folder holds as layers in
+     * its store (splitOfficialLayers), so its releases can be chosen; it
+     * then plays `played` (in order), as before, without a profile and
+     * with each profile that chose no official content.
+     */
+    Error keepOfficialLayers(std::vector<OfficialLayerSplit> splits, const std::vector<std::string> &played);
     /** Where this game's official layers are kept; empty until it has a target ID. */
     std::filesystem::path officialStore() const;
     /**
@@ -182,6 +201,7 @@ private:
     std::string _gameId;
     std::string _engine;
     std::string _targetId;
+    std::vector<std::string> _targetOfficial;
     LocalModRegistry _registry;
     std::vector<RegisteredModObservation> _mods;
     std::vector<ContentProfileInventoryEntry> _profiles;

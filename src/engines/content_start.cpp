@@ -17,9 +17,12 @@ ContentStart::Step ContentStart::begin(ContentManager &manager, const MetaEngine
     std::optional<ContentSessionReview> review;
     if (Error err = manager.prepareLaunch(meta.contentGame(*_target), review))
         return fail(err.message);
-    // No profile selected: the game as it is.
-    if (!review)
+    // No profile selected: the game in the release its target chose.
+    if (!review) {
+        if (Error err = manager.vanillaLaunch(meta.contentGame(*_target), _target->official))
+            return fail(err.message);
         return _step = Step::kLaunch;
+    }
     _review = std::move(review);
     if (_review->hasWarnings())
         return _step = Step::kWarnings;

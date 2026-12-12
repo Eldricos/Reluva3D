@@ -172,6 +172,9 @@ private:
     std::vector<OfficialReleaseChoice> _modsReleases;
     std::vector<OfficialLayerProblem> _modsOfficialProblems;
     std::string _modsOfficialError;
+    // Layers the game's own folder holds that it can keep apart instead
+    // (MetaEngine::officialLayersIn): only for a folder Reluva imported.
+    std::vector<std::string> _modsSplitLayers;
     std::string _modsRelocating; // the local ID a Find... dialog is for
     std::string _modsDetail;     // the mod whose details are shown
     std::string _modsExporting;  // the profile an Export... dialog is for
@@ -188,6 +191,8 @@ private:
     void drawModsProfiles();
     void drawModsList(const StoredContentProfile *editing);
     void drawModsOfficial(const StoredContentProfile *editing);
+    bool importedFolder(const std::filesystem::path &path) const;
+    Error keepSelectedLayers();
     void drawModsOrder(const StoredContentProfile &editing);
     void drawNamePrompt();
     void drawProfileImport();

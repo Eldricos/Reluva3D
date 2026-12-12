@@ -6,6 +6,7 @@
 
 #include "engines/content_start.h"
 #include "engines/idtech3/filesystem.h"
+#include "engines/idtech3/games.h"
 #include "engines/idtech3/pure.h"
 #include "engines/registry.h"
 
@@ -423,7 +424,135 @@ void testContentStart(const std::filesystem::path &tmp) {
     CHECK(succeeded(fixture.manager.select("")));
     CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kLaunch);
     launched = start.take();
-    CHECK(launched && !launched->content);
+    CHECK(launched && !launched->content && launched->official.empty());
+
+    // Without a profile, the release the game was given, or none if it can't be had.
+    OfficialLayerPlan plan;
+    plan.id = "patch-1.2";
+    plan.kind = ContentKind::kOfficialPatch;
+    plan.sourceRelease = "1.0";
+    plan.resultRelease = "1.2";
+    plan.files = {{"baseEF/pak1.pk3", [](const std::filesystem::path &to) {
+                       writePak(to, "scripts/base.txt", "patch");
+                       return Error::success();
+                   }}};
+    OfficialLayerManifest manifest;
+    CHECK(succeeded(storeOfficialLayer(fixture.manager.officialStore(), plan, manifest)));
+    CHECK(succeeded(fixture.manager.setTargetOfficial({"patch-1.2"})));
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kLaunch);
+    launched = start.take();
+    CHECK(launched && !launched->content && launched->official.size() == 1 && launched->official[0].id == "patch-1.2");
+    CHECK(succeeded(fixture.manager.setTargetOfficial({"gone"})));
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kFailed &&
+          !start.error().empty() && !start.take());
+}
+
+// A profile's official layers: the game's own code, mounted without a question.
+void testOfficialSession(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    auto game = baseContentGame("idtech3", "stvef", "install", {true, true});
+    game.capabilities = {std::string(kContentCodeCapability)};
+    OfficialLayerPlan plan;
+    plan.id = "patch-1.2";
+    plan.kind = ContentKind::kOfficialPatch;
+    plan.sourceRelease = game.release;
+    plan.resultRelease = "1.2";
+    plan.files = {{"baseEF/pak1.pk3",
+                   [](const std::filesystem::path &to) {
+                       writePak(to, "vm/qagame.qvm", "patch code");
+                       return Error::success();
+                   }},
+                  {"efgamex86.dll",
+                   [](const std::filesystem::path &to) {
+                       writeFile(to, "patched code");
+                       return Error::success();
+                   }},
+                  // Outside its game folder, where a mod's would be asked about.
+                  {"vm/ui.qvm", [](const std::filesystem::path &to) {
+                       writeFile(to, "loose code");
+                       return Error::success();
+                   }}};
+    OfficialLayerManifest manifest;
+    CHECK(succeeded(storeOfficialLayer(fixture.manager.officialStore(), plan, manifest)));
+    const auto session = fixture.startGame(game, {"patch-1.2"});
+    if (!session)
+        return;
+    ContentCodeReview review;
+    CHECK(succeeded(reviewGameCode(*session, tmp / "home", "baseEF", review)));
+    CHECK(review.items().empty() && review.refused().empty());
+    NativeContentBridge content;
+    CHECK(succeeded(content.bind(session, nativeModNamer("baseEF"))));
+    std::vector<std::string> warnings;
+    SearchSet set;
+    CHECK(succeeded(mountContentGame(set, fixture.game, tmp / "home", "baseEF", content, warnings)));
+    CHECK(readFile(set, "vm/qagame.qvm") == "patch code" && readFile(set, "scripts/base.txt") == "pak");
+}
+
+// Official layers without a session: over the install, under the home folder.
+void testOfficialMount(const std::filesystem::path &tmp) {
+    writePak(tmp / "install" / "baseEF" / "pak0.pk3", "scripts/a.txt", "base");
+    writeFile(tmp / "install" / "baseEF" / "scripts" / "b.txt", "base");
+    writeFile(tmp / "home" / "baseEF" / "scripts" / "b.txt", "home");
+    writePak(tmp / "patch" / "baseEF" / "pak1.pk3", "scripts/a.txt", "patch");
+    writeFile(tmp / "patch" / "baseEF" / "scripts" / "b.txt", "patch");
+    writeFile(tmp / "patch" / "efgamex86.dll", "patched code");
+    writeFile(tmp / "patch" / "efuix86.dll", "patched menus");
+    writeFile(tmp / "code" / "efgamex86.dll", "expansion code");
+    writeFile(tmp / "more" / "baseEF" / "scripts" / "b.txt", "more");
+    OfficialContent patch;
+    patch.id = "patch";
+    patch.folder = tmp / "patch";
+    OfficialContent code;
+    code.id = "code";
+    code.folder = tmp / "code";
+    OfficialContent more;
+    more.id = "more";
+    more.folder = tmp / "more";
+
+    SearchSet set;
+    std::vector<std::string> warnings;
+    CHECK(succeeded(mountGame(set, tmp / "install", tmp / "home", "baseEF", "", warnings, {}, {patch, code, more})));
+    CHECK(readFile(set, "scripts/a.txt") == "patch" && readFile(set, "scripts/b.txt") == "home");
+    CHECK(warnings.empty());
+    // Without an install nothing changes.
+    CHECK(mountGame(set, tmp / "none", tmp / "home", "baseEF", "", warnings, {}, {patch}));
+    CHECK(readFile(set, "scripts/a.txt") == "patch");
+    CHECK(succeeded(mountGame(set, tmp / "install", tmp / "home", "baseEF", "", warnings)));
+    CHECK(readFile(set, "scripts/a.txt") == "base");
+
+    // A layer of DLLs alone has no game folder.
+    ContentSearchLayer layer;
+    layer.folder = tmp / "code";
+    std::vector<ContentLayerArchive> archives;
+    CHECK(succeeded(openOfficialLayer(layer, "baseEF", warnings, archives)) && archives.empty());
+    layer.folder = tmp / "patch";
+    CHECK(succeeded(openOfficialLayer(layer, "baseEF", warnings, archives)) && !archives.empty());
+
+    // Single player runs from the layer that names its DLL last.
+    const GameInfo *game = findGame("stvef");
+    CHECK(game != nullptr);
+    if (!game)
+        return;
+    std::optional<std::filesystem::path> dir = tmp;
+    CHECK(succeeded(officialSinglePlayerDir({patch, code}, tmp / "install", *game, dir)) && !dir);
+    patch.executables = {{kSpGameRole, "efgamex86.dll"}};
+    code.executables = {{kSpGameRole, "efgamex86.dll"}};
+    CHECK(succeeded(officialSinglePlayerDir({patch, code}, tmp / "install", *game, dir)) && dir == tmp / "code");
+    CHECK(succeeded(officialSinglePlayerDir({patch}, tmp / "install", *game, dir)) && dir == tmp / "patch");
+    // Named but not in a layer: the install's own.
+    writeFile(tmp / "install" / "efgamex86.dll", "code");
+    writeFile(tmp / "install" / "efuix86.dll", "menus");
+    code.folder = tmp / "empty";
+    CHECK(succeeded(officialSinglePlayerDir({code}, tmp / "install", *game, dir)) && dir == tmp / "install");
+    code.deletions = {"efgamex86.dll"};
+    CHECK(officialSinglePlayerDir({code}, tmp / "install", *game, dir));
+
+    Release release;
+    release.patch = "1.2";
+    CHECK(releaseId(release) == "1.2");
+    release.expansion = true;
+    CHECK(releaseId(release) == "1.2-expansion");
 }
 
 // Each mod profile's own saves, beside the game's.
@@ -466,4 +595,6 @@ static const reluva::test::Suite kSuite("idtech3.unit.content", {
                                                                     {"save paths", testSavePaths},
                                                                     {"session choices", testSessionChoices},
                                                                     {"content start", testContentStart},
+                                                                    {"official mount", testOfficialMount},
+                                                                    {"official session", testOfficialSession},
                                                                 });

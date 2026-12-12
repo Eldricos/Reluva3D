@@ -805,8 +805,8 @@ first, as in Phase 3:
 | P4.1 | Official layer store: an imported release or patch kept as an immutable, sealed layer, checked before use | done |
 | P4.2 | Official layers in a launch session: deletions and renames applied in the search set, executable selection in the plan | done |
 | P4.3 | The engine's release graph and installation evidence from the store; the profile's choice of release in the Mods window | done |
-| P4.4 | Elite Force: CD 1.0, patch 1.2 (from its Wise installer, never run) and the Expansion Pack as layers, in place of the *Use the Expansion Pack* option | next |
-| P4.5 | Verified binary-difference patches, generic, on synthetic data until an engine needs one | |
+| P4.4 | Elite Force: CD 1.0, patch 1.2 (from its Wise installer, never run) and the Expansion Pack as layers, in place of the *Use the Expansion Pack* option | done |
+| P4.5 | Verified binary-difference patches, generic, on synthetic data until an engine needs one | next |
 | P4.6 | Acceptance checks for official content | |
 
 Where trust comes from: Reluva has no official digests to compare
@@ -907,8 +907,7 @@ P4.3, `src/common/content_official.*`, `content_session.*` and
   with `ContentManager::setOfficial`. `contentChoiceRelease` gives the
   release a launch plays: the result of the last chosen layer, or
   `ContentGame::release`, the install's own, with none. A choice naming
-  a layer that isn't there is refused at launch. Vanilla always plays
-  the install as it is.
+  a layer that isn't there is refused at launch.
 - `officialReleaseChoices` lists the releases a game can be played as:
   its own, then each one its layers reach, made with the fewest layers,
   as the resolver insists. The Mods window offers them as *Release* for
@@ -920,6 +919,68 @@ P4.3, `src/common/content_official.*`, `content_session.*` and
   `common.unit.content_search` (a stored layer chosen in a profile,
   mounted at launch, changed between review and start, and no store
   before a target ID). The Mods window has no automated test.
+
+P4.4, generic in `src/common/content_official.*`, `content_search.*`,
+`content_manager.*`, `src/engines/engine.h`, `content_start.*`,
+`src/base/main.cpp` and the launcher; Elite Force's in
+`src/engines/idtech3/games.*`, `filesystem.*` and `client/session.cpp`:
+
+- A game played without a mod profile can play a release too: the
+  target's own ordered choice of layers, kept in `reluva.ini` as
+  `content.release_layers` (`ContentManager::setTargetOfficial`; not a
+  key ending in `.official`, which an embedded profile's would).
+  `vanillaLaunch` checks it as a profile's choice is checked (each
+  layer stored and sized, and the same layers the resolver would choose
+  for that release) and gives the layers, which the launcher's start
+  and a direct start (`reluva <target>`) put in `GameTarget::official`.
+  A choice that can't be had fails the start, with the reason; none
+  plays the install as it is. The engine mounts them itself,
+  `mountOfficialContent` adding each layer's changes and archives over
+  the install, as a session's are; the rest of a start without a
+  profile is unchanged: no code is asked about, and fs_game is free.
+- `splitOfficialLayers` keeps layers a game's own folder holds (a patch
+  applied into it) as layers: every one stored, then checked to the
+  byte, and only then are its files removed from the folder, with a
+  file's own folder if that leaves it empty and never one further up.
+  A failed store removes nothing, and trying again keeps the layers
+  already stored. `ContentManager::keepOfficialLayers` does it for a
+  target, then has the game play what it played before: the target's
+  choice and each profile that had chosen nothing get the layers.
+- An engine says which layers a folder holds with
+  `MetaEngine::officialLayersIn`. The launcher's Mods window offers
+  *Keep them as releases* for a folder of Reluva's own library (an
+  import) only; a folder the player added is never changed. Without a
+  profile it offers the game's own release choice.
+- Elite Force (`idtech3::officialLayersIn`, by the files' signatures in
+  `detectionTable` and the patch tables): `patch-1.2`, 1.0 to 1.2,
+  `pak1.pk3` and `pak2.pk3`, with the 1.1 DLLs beside the game folder
+  when both are there; `expansion-pack`, 1.2 to `1.2-expansion`,
+  `pak3.pk3` with the Expansion's DLLs (from `expansion/`, else beside
+  the game folder). Each names its DLLs as `sp-game` and `sp-ui`, and
+  single player runs from the folder of the last layer naming them
+  (`officialSinglePlayerDir`). A layer never takes a CD key file, a
+  config or a saved game. Its layers are mounted over the install and,
+  without a profile, under the save folder's `baseEF`; with one, as
+  Phase 3 orders a session. An official layer's code is the game's own:
+  `reviewGameCode` never asks about it, and `mountContentGame` mounts
+  it ungated. The engine's release ID is the patch level, with
+  `-expansion` when pak3.pk3 is there (`releaseId`). The *Use the
+  Expansion Pack* setting stays for a folder that still holds pak3.pk3;
+  a converted one plays the Expansion Pack by its release.
+- Checked against owned media (the CD's 1.0, 1.2, and 1.2 with the
+  Expansion Pack installed, and an import of them):
+  `reluva-tool idtech3 official-layers <folder> [store]` lists the
+  layers and, given a store, keeps them; the `idtech3.gamedata.layers`
+  records. Converting an import left `baseEF/pak0.pk3` alone, detected
+  as 1.0, and two layers that check. Synthetic tests:
+  `common.unit.content_official` (a split: stored, refused, tried
+  again, folders removed), `common.unit.content_search` (the target's
+  choice: kept, refused, a layer that fails its check or is gone, a
+  release made another way; layers kept and the choices set) and
+  `idtech3.unit.content` (layers over the install and under the home
+  folder, a layer without a game folder, single player's folder, a
+  profile's layers' code not asked about, the start without a
+  profile). The Mods window has no automated test.
 
 ### Later phases
 
