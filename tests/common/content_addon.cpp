@@ -122,7 +122,7 @@ void testManager(const std::filesystem::path &tmp) {
     CHECK(folders(store) == (std::vector<std::string>{"a.ar", "b.ar"}));
     const auto idOf = [&](const std::string &name) {
         for (const auto &mod : fixture.manager.mods())
-            if (mod.record.folder == store / name)
+            if (std::error_code ec; std::filesystem::equivalent(mod.record.folder, store / name, ec))
                 return mod.record.id;
         return std::string();
     };

@@ -672,9 +672,12 @@ std::vector<ContentAddOn> ContentManager::untakenAddOns(const std::vector<Conten
     std::vector<ContentAddOn> out;
     for (const auto &addOn : found) {
         const auto folder = store.empty() ? std::filesystem::path() : findContentAddOn(store, addOn);
+        // The registry keeps folders canonical, which may be spelled
+        // otherwise (a Windows short name).
         const bool registered =
             !folder.empty() && std::any_of(_mods.begin(), _mods.end(), [&](const RegisteredModObservation &mod) {
-                return mod.record.folder.lexically_normal() == folder.lexically_normal();
+                std::error_code ec;
+                return std::filesystem::equivalent(mod.record.folder, folder, ec) && !ec;
             });
         if (!registered)
             out.push_back(addOn);
