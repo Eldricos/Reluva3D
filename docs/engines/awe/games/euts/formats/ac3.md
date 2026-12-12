@@ -58,6 +58,16 @@ variants, `_01` to `_08`. Loading a place, scene by scene (`0x4247a0`), the game
 
 No scene of the install is a `_night` one.
 
+### The walk grid and the path-finder
+
+The camera's walk grid is Orient Express's, and so is the path-finder
+planning walks on it: `euts.exe`'s functions are found by their first
+bytes, as And Then There Were None's were (the constructor `0x430260`,
+the tables `0x430320`, the search `0x430960`; the object made 0x4d4600
+bytes, `0x402577`). Run in Reluva's x86 interpreter beside Reluva's port
+(`reluva-tool awe path-check <game folder> -all`): 84,800 searches in 212
+scenes, 0 mismatches.
+
 ## In Reluva
 
 `parseAc3` is `.ac2`'s reader with its scripts 512 characters long and
