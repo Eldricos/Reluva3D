@@ -604,6 +604,13 @@ std::optional<GameTarget> Launcher::run() {
 
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
+        // While a binding is captured, the arrows and the pad's buttons are
+        // what's being bound, not moves through the window.
+        constexpr ImGuiConfigFlags kNavigation = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+        if (_inputBindingsOpen && !_bindingCapture.empty())
+            ImGui::GetIO().ConfigFlags &= ~kNavigation;
+        else
+            ImGui::GetIO().ConfigFlags |= kNavigation;
         ImGui::NewFrame();
         drawUi(launch, quit);
         if (!_selected.empty() && _config.hasSection(_selected))
