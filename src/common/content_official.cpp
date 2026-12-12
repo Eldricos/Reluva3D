@@ -240,6 +240,22 @@ OfficialContent officialContentFromLayer(const std::filesystem::path &store, con
     return item;
 }
 
+OfficialLayerSource officialDeltaSource(OfficialDeltaFile file) {
+    OfficialLayerSource source;
+    source.name = file.name;
+    source.sha256 = file.sha256;
+    source.write = [file = std::move(file)](const std::filesystem::path &to) {
+        uint64_t size = 0;
+        std::string digest;
+        if (Error e = hashFile(file.base, size, digest))
+            return e;
+        if (digest != file.baseSha256)
+            return Error::fail(file.base.string() + " isn't the file " + file.name + "'s difference was made from");
+        return applyVcdiffFile(file.base, file.delta, to, file.limits);
+    };
+    return source;
+}
+
 Error splitOfficialLayers(const std::filesystem::path &store, std::vector<OfficialLayerSplit> splits,
                           std::vector<OfficialLayerManifest> &out) {
     std::vector<OfficialLayerManifest> stored;

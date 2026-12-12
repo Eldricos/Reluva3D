@@ -47,6 +47,7 @@ add_library(reluva_common STATIC
     stb_image.cpp
     stream.cpp
     text.cpp
+    vcdiff.cpp
     winhelp.cpp
     wise.cpp
     zip.cpp)

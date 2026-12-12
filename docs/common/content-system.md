@@ -806,8 +806,8 @@ first, as in Phase 3:
 | P4.2 | Official layers in a launch session: deletions and renames applied in the search set, executable selection in the plan | done |
 | P4.3 | The engine's release graph and installation evidence from the store; the profile's choice of release in the Mods window | done |
 | P4.4 | Elite Force: CD 1.0, patch 1.2 (from its Wise installer, never run) and the Expansion Pack as layers, in place of the *Use the Expansion Pack* option | done |
-| P4.5 | Verified binary-difference patches, generic, on synthetic data until an engine needs one | next |
-| P4.6 | Acceptance checks for official content | |
+| P4.5 | Verified binary-difference patches, generic, on synthetic data until an engine needs one | done |
+| P4.6 | Acceptance checks for official content | next |
 
 Where trust comes from: Reluva has no official digests to compare
 with, and never invents official data. An engine recognizes what it
@@ -981,6 +981,29 @@ P4.4, generic in `src/common/content_official.*`, `content_search.*`,
   folder, a layer without a game folder, single player's folder, a
   profile's layers' code not asked about, the start without a
   profile). The Mods window has no automated test.
+
+P4.5, `src/common/vcdiff.*` and `content_official.*`:
+
+- A patch that ships differences instead of whole files is stored as
+  a layer holding the whole files it makes, so it is mounted, sealed and
+  checked like any other; nothing is applied at launch.
+  `officialDeltaSource` gives storeOfficialLayer such a file: the
+  release below's file (the install's or a layer's), the SHA-256 it
+  must have from the engine's evidence, the difference, and the
+  result's SHA-256 when the engine's catalog knows it. A base with
+  other bytes is refused before anything is applied, and a result
+  other than the known one isn't stored.
+- Differences are VCDIFF (RFC 3284, [vcdiff.md](vcdiff.md)), a
+  published format that xdelta3 writes, read within the engine's
+  budget (`VcdiffLimits`). An engine whose patches use another format
+  adds its decoder beside it.
+- `reluva-tool vcdiff <source> <delta> <target>` applies one and gives
+  the result's SHA-256.
+- Checked: `common.unit.vcdiff` and `common.unit.content_official`
+  (a layer made from a base and a difference; the wrong base, no base
+  digest, the wrong result, a broken difference and one over budget
+  refused, nothing stored). On synthetic data only: no engine's patch
+  ships differences yet.
 
 ### Later phases
 

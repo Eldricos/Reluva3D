@@ -7,6 +7,7 @@
 #include "tests/support/test.h"
 
 #include <fstream>
+#include <iterator>
 
 using namespace reluva;
 
@@ -421,6 +422,60 @@ void testSplit(const std::filesystem::path &tmp) {
     CHECK(!std::filesystem::exists(game / "extras" / "code") && std::filesystem::is_directory(game / "extras"));
 }
 
+// A file made from the one below and a difference: "0123" of the base,
+// then "wxyz".
+void testDelta(const std::filesystem::path &tmp) {
+    const auto store = tmp / "official";
+    const std::string base = "0123456789abcdef";
+    writeText(tmp / "install" / "data.bin", base);
+    const std::string delta("\xd6\xc3\xc4\x00\x00\x01\x10\x00\x0c\x08\x00\x04\x02\x01wxyz\x14\x05\x00", 21);
+    writeText(tmp / "patch" / "data.vcdiff", delta);
+    OfficialDeltaFile file;
+    file.name = "data.bin";
+    file.base = tmp / "install" / "data.bin";
+    file.baseSha256 = digest(base);
+    file.delta = tmp / "patch" / "data.vcdiff";
+    file.sha256 = digest("0123wxyz");
+
+    auto plan = layerPlan("patch", ContentKind::kOfficialPatch, "1.0", "1.1");
+    const auto planWith = [&](const OfficialDeltaFile &made) {
+        auto withDelta = plan;
+        withDelta.files = {officialDeltaSource(made)};
+        return withDelta;
+    };
+    OfficialLayerManifest manifest;
+    std::vector<std::string> ids;
+    // Not the base it was made from, no base digest, a result that isn't
+    // the one known, or a broken difference: nothing is stored.
+    auto other = file;
+    other.baseSha256 = digest("another base");
+    CHECK(fails(storeOfficialLayer(store, planWith(other), manifest)));
+    other.baseSha256.clear();
+    CHECK(fails(storeOfficialLayer(store, planWith(other), manifest)));
+    other = file;
+    other.sha256 = digest("0123wxy!");
+    CHECK(fails(storeOfficialLayer(store, planWith(other), manifest)));
+    other = file;
+    other.delta = tmp / "install" / "data.bin";
+    CHECK(fails(storeOfficialLayer(store, planWith(other), manifest)));
+    other = file;
+    other.limits.window = 7;
+    CHECK(fails(storeOfficialLayer(store, planWith(other), manifest)));
+    CHECK(!listOfficialLayers(store, ids) && ids.empty());
+
+    CHECK(!storeOfficialLayer(store, planWith(file), manifest));
+    CHECK(manifest.files.size() == 1 && manifest.files[0].name == "data.bin" && manifest.files[0].size == 8 &&
+          manifest.files[0].sha256 == digest("0123wxyz"));
+    std::ifstream in(officialLayerFiles(store, "patch") / "data.bin", std::ios::binary);
+    std::string made((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(made == "0123wxyz");
+    // Without a known result, the layer seals what it made.
+    other = file;
+    other.sha256.reset();
+    plan.id = "unknown";
+    CHECK(!storeOfficialLayer(store, planWith(other), manifest) && manifest.files[0].sha256 == digest("0123wxyz"));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_official", {
@@ -430,4 +485,5 @@ static const reluva::test::Suite kSuite("common.unit.content_official", {
                                                                             {"manifest text", testManifestText},
                                                                             {"game layers", testGameLayers},
                                                                             {"split", testSplit},
+                                                                            {"delta", testDelta},
                                                                         });

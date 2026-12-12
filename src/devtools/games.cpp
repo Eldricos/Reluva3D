@@ -6,12 +6,15 @@
 
 #include "devtools/tool.h"
 
+#include "common/sha256.h"
+#include "common/vcdiff.h"
 #include "engines/registry.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -125,6 +128,30 @@ int cmdImport(int argc, char **argv) {
     return cmdDetect(3, detectArgs);
 }
 
+// A patch's binary difference applied, as an official layer would make
+// the file, with the result's SHA-256 to compare with what the game has.
+int cmdVcdiff(int argc, char **argv) {
+    if (argc < 5) {
+        std::fprintf(stderr, "usage: reluva-tool vcdiff <source> <delta> <target>\n");
+        return 1;
+    }
+    if (reluva::Error err = reluva::applyVcdiffFile(argv[2], argv[3], argv[4])) {
+        std::fprintf(stderr, "vcdiff: %s\n", err.message.c_str());
+        return 1;
+    }
+    std::ifstream in(argv[4], std::ios::binary);
+    reluva::Sha256 hash;
+    uint64_t size = 0;
+    std::vector<char> buffer(1 << 20);
+    while (in.read(buffer.data(), static_cast<std::streamsize>(buffer.size())) || in.gcount() > 0) {
+        hash.update(buffer.data(), static_cast<size_t>(in.gcount()));
+        size += static_cast<uint64_t>(in.gcount());
+    }
+    std::printf("%s: %llu bytes, sha256 %s\n", argv[4], static_cast<unsigned long long>(size),
+                hash.hexDigest().c_str());
+    return 0;
+}
+
 const Commands kCommands("",
                          {
                              {"detect", "<folder>", "what the launcher finds in a folder (Add Game)", cmdDetect},
@@ -132,6 +159,8 @@ const Commands kCommands("",
                               "import a game as Import Game does: list what a folder holds to import, or copy it to a "
                               "destination, applying patches",
                               cmdImport},
+                             {"vcdiff", "<source> <delta> <target>",
+                              "apply a VCDIFF binary difference (RFC 3284, without secondary compression)", cmdVcdiff},
                          });
 
 } // namespace

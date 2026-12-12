@@ -7,6 +7,7 @@
 #include "common/content_session.h"
 #include "common/content_stack.h"
 #include "common/types.h"
+#include "common/vcdiff.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -69,6 +70,32 @@ struct OfficialLayerSource {
     /** Its SHA-256, when the engine's catalog knows it: refused if the bytes differ. */
     std::optional<std::string> sha256 = std::nullopt;
 };
+
+/**
+ * A file a layer makes from one of the release below it and a binary
+ * difference (VCDIFF), as a patch that ships differences does: the layer
+ * then holds the whole file it makes.
+ */
+struct OfficialDeltaFile {
+    std::string name; ///< in the layer
+    /** The file it changes: the release below's (its install's or a layer's). */
+    std::filesystem::path base;
+    /** The base the difference was made from, as the engine's evidence knows it. */
+    std::string baseSha256;
+    std::filesystem::path delta;
+    /** What it makes, when the engine's catalog knows it. */
+    std::optional<std::string> sha256 = std::nullopt;
+    /** The engine's budget for its own patches. */
+    VcdiffLimits limits = {};
+};
+
+/**
+ * The source storeOfficialLayer makes `file` from: refused unless its
+ * base has `baseSha256`, then the difference applied to it. A base or
+ * difference that changes while it is applied isn't caught by this; a
+ * known `sha256` is.
+ */
+OfficialLayerSource officialDeltaSource(OfficialDeltaFile file);
 
 /** A layer to store: the manifest's fields but its files, given as sources. */
 struct OfficialLayerPlan {
