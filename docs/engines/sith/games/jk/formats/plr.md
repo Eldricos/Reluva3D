@@ -76,6 +76,10 @@ function's 0x2 or 0x6 line is taken. An axis's own line's input is an
 axis, not a key, even where the number is a key's (`bind 1 12 0xd`, 12
 also being Minus). The player is the one `registry.txt`'s `playerShortName` names
 (type 1, the name's bytes in hex: `726f65` for roe), else the only one.
+It's looked for as the emulator's drive C finds it: in the save folder,
+where the game's own writes go, then in the install (a player made
+before Reluva, or in a copied install); a change is always written to
+the save folder, the install left as it was.
 No function gets more than eight lines, or the number it had: the
 Controls page takes eight bindings for an action *(the maintainer's
 check)*, and as it isn't known which lines count, all of the function's

@@ -42,10 +42,13 @@ uint32_t scanKey(int scan);
 
 /**
  * The player whose file the game uses: the one the registry names, as the
- * game left it (registry.txt), else the only one there is. Empty if
- * neither tells.
+ * game left it (registry.txt in the save folder), else the only one there
+ * is. Drive C as the emulator has it: the save folder holds what the game
+ * writes, read before the install's; `forWriting`, the save folder's place
+ * for it. Empty if neither tells.
  */
-std::filesystem::path playerFile(const std::filesystem::path &saveFolder);
+std::filesystem::path playerFile(const std::filesystem::path &saveFolder, const std::filesystem::path &install = {},
+                                 bool forWriting = false);
 
 /** A player file's keys, by action id, in its order: scan codes. */
 std::map<std::string, std::vector<int>> readPlayerKeys(const std::string &text, const std::string &gameId);
@@ -53,8 +56,12 @@ std::map<std::string, std::vector<int>> readPlayerKeys(const std::string &text, 
 /** Keeps the keyboard controls in step with the player's file. */
 class PlayerBindingAdapter : public input::NativeBindingAdapter {
 public:
-    /** @param saveFolder The target's save folder, where the game writes its players. */
-    PlayerBindingAdapter(const std::filesystem::path &saveFolder, const std::string &gameId);
+    /**
+     * @param saveFolder The target's save folder, where the game writes its players.
+     * @param install The game's install, drive C beneath them.
+     */
+    PlayerBindingAdapter(const std::filesystem::path &saveFolder, const std::filesystem::path &install,
+                         const std::string &gameId);
     /** An action's keys come back in this order when they are the same keys. */
     void preferOrder(const input::BindingSnapshot &order) { _order = order; }
     input::BindingSnapshot readBindings() const override;
@@ -67,8 +74,9 @@ private:
                  std::string &text) const;
 
     const std::vector<KeyFunction> &_functions;
-    std::filesystem::path _file;
-    std::string _text; // as last read or written
+    std::filesystem::path _file;      // as read
+    std::filesystem::path _writeFile; // in the save folder
+    std::string _text;                // as last read or written
     input::BindingSnapshot _order;
 };
 

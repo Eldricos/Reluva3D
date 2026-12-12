@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <sstream>
 
 namespace reluva::sith {
@@ -315,18 +316,29 @@ uint32_t scanKey(int scan) {
     return found == kKeys.end() ? 0 : found->second;
 }
 
-std::filesystem::path playerFile(const std::filesystem::path &saveFolder) {
-    const auto players = entry(saveFolder, "player");
-    if (players.empty())
-        return {};
-    auto fileOf = [&](const std::string &name) {
-        const auto folder = entry(players, name);
+std::filesystem::path playerFile(const std::filesystem::path &saveFolder, const std::filesystem::path &install,
+                                 bool forWriting) {
+    // A player's file in one of drive C's two folders.
+    auto fileIn = [](const std::filesystem::path &root, const std::string &name) -> std::filesystem::path {
+        const auto players = root.empty() ? std::filesystem::path() : entry(root, "player");
+        const auto folder = players.empty() ? std::filesystem::path() : entry(players, name);
         return folder.empty() ? std::filesystem::path() : entry(folder, name + ".plr");
+    };
+    // As the emulator's drive C has it: the game's own writes first, else
+    // the install's; written, beside the game's own writes.
+    auto fileOf = [&](const std::string &name) -> std::filesystem::path {
+        const auto written = fileIn(saveFolder, name);
+        const auto installed = fileIn(install, name);
+        if (!written.empty() || !forWriting)
+            return written.empty() ? installed : written;
+        return installed.empty() ? std::filesystem::path() : saveFolder / installed.lexically_relative(install);
     };
     // The game's last player (registry.txt: name, type, bytes in hex).
     std::ifstream registry(saveFolder / "registry.txt");
     std::string line;
     while (std::getline(registry, line)) {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
         std::istringstream fields(line);
         std::string name;
         std::string type;
@@ -341,12 +353,16 @@ std::filesystem::path playerFile(const std::filesystem::path &saveFolder) {
         if (const auto file = fileOf(value); !value.empty() && !file.empty())
             return file;
     }
-    std::vector<std::filesystem::path> files;
-    std::error_code ec;
-    for (const auto &e : std::filesystem::directory_iterator(players, ec))
-        if (const auto file = fileOf(e.path().filename().string()); !file.empty())
-            files.push_back(file);
-    return files.size() == 1 ? files.front() : std::filesystem::path();
+    std::set<std::string> names;
+    for (const auto &root : {saveFolder, install}) {
+        const auto players = root.empty() ? std::filesystem::path() : entry(root, "player");
+        std::error_code ec;
+        if (!players.empty())
+            for (const auto &e : std::filesystem::directory_iterator(players, ec))
+                if (const auto name = e.path().filename().string(); !fileIn(root, name).empty())
+                    names.insert(lower(name));
+    }
+    return names.size() == 1 ? fileOf(*names.begin()) : std::filesystem::path();
 }
 
 std::map<std::string, std::vector<int>> readPlayerKeys(const std::string &text, const std::string &gameId) {
@@ -362,9 +378,12 @@ std::map<std::string, std::vector<int>> readPlayerKeys(const std::string &text, 
     return keys;
 }
 
-PlayerBindingAdapter::PlayerBindingAdapter(const std::filesystem::path &saveFolder, const std::string &gameId)
-    : _functions(keyFunctions(gameId)), _file(saveFolder.empty() ? std::filesystem::path() : playerFile(saveFolder)) {
-    if (!_file.empty() && !readFile(_file, _text))
+PlayerBindingAdapter::PlayerBindingAdapter(const std::filesystem::path &saveFolder,
+                                           const std::filesystem::path &install, const std::string &gameId)
+    : _functions(keyFunctions(gameId)),
+      _file(saveFolder.empty() ? std::filesystem::path() : playerFile(saveFolder, install, false)),
+      _writeFile(_file.empty() ? std::filesystem::path() : playerFile(saveFolder, install, true)) {
+    if (!_file.empty() && (_writeFile.empty() || !readFile(_file, _text)))
         _file.clear();
 }
 
@@ -482,8 +501,9 @@ bool PlayerBindingAdapter::applyBindings(const input::BindingSnapshot &expected,
         return false;
     if (changes.empty())
         return true;
-    if (!replaceSaveFile(_file, std::span(reinterpret_cast<const uint8_t *>(text.data()), text.size())))
+    if (!replaceSaveFile(_writeFile, std::span(reinterpret_cast<const uint8_t *>(text.data()), text.size())))
         return false;
+    _file = _writeFile;
     _text = std::move(text);
     return true;
 }

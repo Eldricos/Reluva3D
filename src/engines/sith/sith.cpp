@@ -75,7 +75,8 @@ private:
         const auto actions = keyboardActions(_target.gameId);
         Config &config = *_target.bindingConfig;
         input::ConfigBindingAdapter launcher(config, _target.target, actions);
-        PlayerBindingAdapter native(_target.savePath, _target.gameId);
+        PlayerBindingAdapter native(_target.savePath, findFolders(_target.path, _target.settings).install,
+                                    _target.gameId);
         native.preferOrder(launcher.readBindings());
         if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) || !entering)
             return;
@@ -87,7 +88,8 @@ private:
     // The player's keys as the game last wrote them, for the launcher's
     // keys moved onto them.
     void readNativeKeys() {
-        std::ifstream in(playerFile(_target.savePath), std::ios::binary);
+        std::ifstream in(playerFile(_target.savePath, findFolders(_target.path, _target.settings).install),
+                         std::ios::binary);
         _keys.setNative(readPlayerKeys(std::string(std::istreambuf_iterator<char>(in), {}), _target.gameId));
     }
 

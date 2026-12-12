@@ -126,7 +126,7 @@ void testAdapter(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(save);
     const auto file = save / "player" / "roe" / "roe.plr";
     writeAll(file, playerText());
-    PlayerBindingAdapter adapter(save, "jk");
+    PlayerBindingAdapter adapter(save, {}, "jk");
     const auto before = adapter.readBindings();
     CHECK(before.size() == keyFunctions("jk").size());
     CHECK((before.at("binding.keyboard.forward") == std::vector<std::string>{"key:W", "key:Keypad8", "key:UpArrow"}));
@@ -156,7 +156,7 @@ void testAdapter(const std::filesystem::path &tmp) {
         adapter.readBindings(), {{"binding.keyboard.duck",
                                   {"key:B", "key:H", "key:J", "key:N", "key:M", "key:O", "key:P", "key:I", "key:U"}}}));
     // No player to keep in step: nothing read, nothing written.
-    CHECK(PlayerBindingAdapter(tmp / "jk-none", "jk").readBindings().empty());
+    CHECK(PlayerBindingAdapter(tmp / "jk-none", {}, "jk").readBindings().empty());
 }
 
 void testTranslation() {
@@ -181,11 +181,11 @@ void testContract(const std::filesystem::path &tmp) {
     test::NativeBindingFixture f;
     f.name = "jk";
     f.actions = keyboardActions("jk");
-    f.open = [save] { return std::make_unique<PlayerBindingAdapter>(save, "jk"); };
+    f.open = [save] { return std::make_unique<PlayerBindingAdapter>(save, std::filesystem::path(), "jk"); };
     f.stored = [file] { return readAll(file); };
     f.action = "binding.keyboard.forward";
     f.setBehind = [save, action = f.action](const std::vector<std::string> &keys) {
-        PlayerBindingAdapter menu(save, "jk");
+        PlayerBindingAdapter menu(save, {}, "jk");
         CHECK(menu.applyBindings(menu.readBindings(), {{action, keys}}));
     };
     f.freeKeys = {"key:K", "key:J"};
@@ -218,7 +218,7 @@ void testMysteries(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(save);
     const auto file = save / "player" / "lio" / "lio.plr";
     writeAll(file, motsText());
-    PlayerBindingAdapter adapter(save, "mots");
+    PlayerBindingAdapter adapter(save, {}, "mots");
     const auto before = adapter.readBindings();
     CHECK(before.size() == keyFunctions("mots").size());
     CHECK(adapter.applyBindings(before, {{"binding.keyboard.force_push", {"key:P"}}}));
@@ -229,11 +229,11 @@ void testMysteries(const std::filesystem::path &tmp) {
     test::NativeBindingFixture f;
     f.name = "mots";
     f.actions = keyboardActions("mots");
-    f.open = [save] { return std::make_unique<PlayerBindingAdapter>(save, "mots"); };
+    f.open = [save] { return std::make_unique<PlayerBindingAdapter>(save, std::filesystem::path(), "mots"); };
     f.stored = [file] { return readAll(file); };
     f.action = "binding.keyboard.slide_left";
     f.setBehind = [save, action = f.action](const std::vector<std::string> &keys) {
-        PlayerBindingAdapter menu(save, "mots");
+        PlayerBindingAdapter menu(save, {}, "mots");
         CHECK(menu.applyBindings(menu.readBindings(), {{action, keys}}));
     };
     f.freeKeys = {"key:K", "key:J"};
@@ -241,6 +241,42 @@ void testMysteries(const std::filesystem::path &tmp) {
     f.takenKeys = {"key:P"}; // Force Push's, above
     test::checkNativeAdapter(f);
     test::checkNativeSynchronization(tmp, f);
+}
+
+// The player the game made before Reluva's own writes, in the install.
+void testInstalledPlayer(const std::filesystem::path &tmp) {
+    const auto install = tmp / "jk-install";
+    const auto save = tmp / "jk-installed-save";
+    std::filesystem::remove_all(install);
+    std::filesystem::remove_all(save);
+    const auto installed = install / "Player" / "Roe" / "Roe.plr";
+    writeAll(installed, playerText());
+    writeAll(install / "player" / "kyle" / "kyle.plr", playerText());
+    // As the game writes it, a line ending in CRLF.
+    writeAll(save / "registry.txt", "Version\t1\t302e31\r\nplayerShortName\t1\t726f65\r\n");
+    CHECK(playerFile(save, install) == installed);
+    CHECK(playerFile(save, install, true) == save / "Player" / "Roe" / "Roe.plr");
+    CHECK(playerFile(save).empty());
+
+    Config config;
+    const auto path = tmp / "jk-installed.ini";
+    std::filesystem::remove(path);
+    CHECK(!config.load(path));
+    config.set("jk", "engine", "sith");
+    config.set("jk", "binding.keyboard.jump", "key:J");
+    config.queueBindingAuthority("jk", "launcher");
+    bool blocked = false;
+    {
+        PlayerBindingAdapter native(save, install, "jk");
+        CHECK(input::synchronizeNativeBindings(config, "jk", keyboardActions("jk"), native, true, blocked));
+    }
+    // Written beside the game's own writes; the install as it was.
+    CHECK(readAll(installed) == playerText());
+    const auto written = readAll(save / "Player" / "Roe" / "Roe.plr");
+    CHECK(written.find("bind 4 36 0x2") != std::string::npos && written.find("bind 4 45 0x2") == std::string::npos);
+    CHECK(playerFile(save, install) == save / "Player" / "Roe" / "Roe.plr");
+    CHECK((PlayerBindingAdapter(save, install, "jk").readBindings().at("binding.keyboard.jump") ==
+           std::vector<std::string>{"key:J"}));
 }
 
 } // namespace
@@ -253,4 +289,5 @@ static const reluva::test::Suite
                {"launcher keys in play", [](const std::filesystem::path &) { testTranslation(); }},
                {"native binding contract", testContract},
                {"Mysteries of the Sith", testMysteries},
+               {"player in the install", testInstalledPlayer},
            });
