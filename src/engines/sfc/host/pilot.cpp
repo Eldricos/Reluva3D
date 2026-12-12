@@ -143,11 +143,15 @@ constexpr float kEagerVolley = 0.05f;
 // target is within kHellboreClose: a hit does 13 to 20 there, 4 to 10
 // from 9 to 41 (0x7c554c).
 constexpr float kHellboreClose = 9.0f;
-// While a hellbore is short of its charge the ship goes no faster than
-// kArmingSpeed of its most. At full speed a Dragoon's rose to 2.5 of the
-// 6 a shot takes, then drained, and it lost to a Mirak cruiser; capped at
-// a quarter it won, its hellbores fired from range 5 in. Capped at a third
-// and at a half it lost.
+// Any disruptor's number: they share a reach.
+constexpr int kDisruptor = 5;
+// While a hellbore or a disruptor is short of its charge the ship goes no
+// faster than kArmingSpeed of its most. At full speed a Dragoon's
+// hellbores rose to 2.5 of the 6 a shot takes, then drained, and it lost
+// to a Mirak cruiser; capped at a quarter it won, its hellbores fired from
+// range 5 in. Capped at a third and at a half it lost. A Mirak
+// battleship's disruptors drained the same way once it reached full
+// speed, and held their 2 with the ship left at its launch speed.
 constexpr float kArmingSpeed = 0.25f;
 // How long after the ship it fired on dies the orbit fires on the body:
 // Orion Moon's base is open for half a script time unit after a ship it
@@ -189,7 +193,8 @@ struct Reach {
 
 Reach reach(const Battle::Object &ship) {
     Reach r;
-    for (const int w : ship.weapons) {
+    for (const Battle::Object::Mount &m : ship.mounts) {
+        const int w = m.weapon;
         const float range = Battle::weaponRange(w);
         if (range == 0)
             r.unknown = true;
@@ -198,7 +203,7 @@ Reach reach(const Battle::Object &ship) {
         else
             r.phasers = std::max(r.phasers, range);
     }
-    if (ship.weapons.empty())
+    if (ship.mounts.empty())
         r.unknown = true;
     return r;
 }
@@ -335,7 +340,9 @@ void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Obj
     const bool hellbores = player.hellboresArmed > 0;
     if (hellbores && range > kHellboreClose)
         return;
-    if (frame >= _nextFire && (photons || phasers || hellbores)) {
+    const bool disruptors =
+        std::fabs(bearing) <= kFireArc && range <= Battle::weaponRange(kDisruptor) && player.disruptorsArmed > 0;
+    if (frame >= _nextFire && (photons || phasers || hellbores || disruptors)) {
         _nextFire = frame + kFireSettle;
         out.push_back(press(kFire));
         if (phasers)
@@ -803,7 +810,8 @@ std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &pl
         _nextFollow = frame + kFollowSettle;
         out.push_back(press(body ? kOrbit : kFollow));
     }
-    const float most = player.hellboresArmed < player.hellbores ? kArmingSpeed * player.maxSpeed : player.maxSpeed;
+    const bool arming = player.hellboresArmed < player.hellbores || player.disruptorsArmed < player.disruptors;
+    const float most = arming ? kArmingSpeed * player.maxSpeed : player.maxSpeed;
     const float wanted = range < kCloseIn && std::fabs(bearing) > kTurnArc ? kTurnSpeed * most : most;
     if (std::fabs(player.speed - wanted) > 0.5f && frame >= _nextSpeed) {
         _nextSpeed = frame + kSpeedSettle;

@@ -123,6 +123,12 @@ frame left the speed at 1):
   Dragoon's hellbores never armed: the charge rose to 2.5 of the 6 a
   shot takes, then drained *(seen, not traced: power taken by the
   engines, inferred)*.
+- Disruptors (Dis1 to Dis4 and DisF, 2 to 6): the same quarter of its
+  speed while any is short, and fired with one armed and the target
+  within 90 degrees of the bow and range 41, the last edge of
+  `tDisruptorTube`'s table. At full speed a Mirak battleship's drained
+  as the hellbores did; held to a quarter they armed and fired
+  ([hosting.md](hosting.md), Desecration as the Mirak) *(confirmed)*.
 - Told to escort a ship (`-escort`), it keeps 4 from it instead,
   targeting it by T and following it, its speed that ship's and 2 more
   for each unit of range beyond. Once it or that ship has been hurt, it

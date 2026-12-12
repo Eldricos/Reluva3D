@@ -658,6 +658,9 @@ int cmdHost(int argc, char **argv) {
                     std::printf(" systems at %08x\n ", systems);
                     for (uint32_t k = 0; k < 0x400; ++k)
                         std::printf(" %08x", cpu.read32(systems + 4 * k));
+                    std::printf("\n mounts:");
+                    for (const sfc::Battle::Object::Mount &m : o.mounts)
+                        std::printf(" %d %.2f/%.2f", m.weapon, double(m.holds), double(m.needs));
                     std::printf("\n");
                 }
             }

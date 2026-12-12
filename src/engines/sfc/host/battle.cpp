@@ -41,6 +41,9 @@ constexpr uint32_t kFirstMount = 52;
 constexpr uint32_t kMounts = 25;
 constexpr int kPhoton = 0;
 constexpr int kHellbore = 9;
+// Dis1 to Dis4, and DisF.
+constexpr int kFirstDisruptor = 2;
+constexpr int kLastDisruptor = 6;
 
 } // namespace
 
@@ -121,18 +124,24 @@ Battle::Object Battle::object(int id) const {
             for (uint32_t i = 0; i < kMounts; ++i)
                 if (const uint32_t mount = _cpu.read32(systems + kSystemSlots + 4 * (kFirstMount + i));
                     mount && _cpu.valid(mount, 0x40)) {
-                    o.weapons.push_back(static_cast<int>(_cpu.read32(mount + 0xc)));
-                    // A tube fires once what it holds (+0x3c) reaches what the
-                    // shot takes (+0x38): 4, or 8 overloaded (0x4cf64d, 0x4cf776).
-                    // A hellbore by the same test (0x4cd0d4).
-                    const float needs = readFloat(mount + 0x38);
-                    const bool armed = needs > 0 && readFloat(mount + 0x3c) >= needs;
-                    if (armed && o.weapons.back() == kPhoton)
+                    // A tube fires once what it holds reaches what the shot
+                    // takes: 4, or 8 overloaded (0x4cf64d, 0x4cf776). A
+                    // hellbore by the same test (0x4cd0d4); a disruptor
+                    // was seen to hold 2, 4 overloaded, and fire.
+                    const Object::Mount &m = o.mounts.emplace_back(Object::Mount{
+                        static_cast<int>(_cpu.read32(mount + 0xc)), readFloat(mount + 0x38), readFloat(mount + 0x3c)});
+                    const bool armed = m.needs > 0 && m.holds >= m.needs;
+                    if (armed && m.weapon == kPhoton)
                         ++o.photonsArmed;
-                    if (o.weapons.back() == kHellbore) {
+                    if (m.weapon == kHellbore) {
                         ++o.hellbores;
                         if (armed)
                             ++o.hellboresArmed;
+                    }
+                    if (m.weapon >= kFirstDisruptor && m.weapon <= kLastDisruptor) {
+                        ++o.disruptors;
+                        if (armed)
+                            ++o.disruptorsArmed;
                     }
                 }
         }
@@ -166,6 +175,12 @@ float Battle::weaponRange(int weapon) {
     case 0: // Phot
         return 31.0f;
     case 9: // HB, its brackets 0x7c5564 (set at 0x4ccbb2)
+        return 41.0f;
+    case 2: // Dis1 to Dis4 and DisF: tDisruptorTube's table's last edge (0x7c4e78)
+    case 3:
+    case 4:
+    case 5:
+    case 6:
         return 41.0f;
     case 33: // Ph1
         return 76.0f;

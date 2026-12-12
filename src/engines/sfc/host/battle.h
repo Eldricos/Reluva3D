@@ -62,13 +62,21 @@ public:
          */
         int shield[6] = {};
         int shieldMax[6] = {};
-        /** The weapons on its mounts, by their number in the shiplist's weapons (0 Phot ... 33 Ph1). */
-        std::vector<int> weapons;
+        /** A weapon mount: what it holds and what its next shot takes, in the same units. */
+        struct Mount {
+            int weapon = 0;  ///< +0xc: its number in the shiplist's weapons (0 Phot ... 33 Ph1)
+            float needs = 0; ///< +0x38; 0 for a weapon that doesn't arm this way
+            float holds = 0; ///< +0x3c
+        };
+        std::vector<Mount> mounts;
         /** Its photon tubes holding the energy their next shot takes. */
         int photonsArmed = 0;
         /** Its hellbore mounts, and those holding the energy their next shot takes. */
         int hellbores = 0;
         int hellboresArmed = 0;
+        /** Its disruptors, and those holding the energy their next shot takes. */
+        int disruptors = 0;
+        int disruptorsArmed = 0;
         /**
          * How its team stands to the player's, as the game reckons it
          * (0x424fbf): 1 the player's own, 2 allied, 5 neutral (a peace

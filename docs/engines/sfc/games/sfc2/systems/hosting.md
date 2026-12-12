@@ -1901,13 +1901,35 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     racks as "0-0 (0)", while the two C racks showed 0-24 and then ran
     dry ("Missile lost due to control limit!").
   - With no target held the phasers showed 0-0 too, so 0-0 may only mean
-    nothing in reach.
+    nothing in reach. A Dragoon's hellbores showed 0-0 while they
+    charged too, so for the disruptors it fits their never being armed
+    (below).
   - The weapons panel's NORMAL (100, 430) clicked at the start changed
     nothing.
   - The energy panel (.) showed 78 power, 43.5 used and one row at
     36.0.
-  - Not won: whether the battleship's disruptors arm at all wants
-    tracing before the Mirak missions are played on.
+- The disruptors, surveyed (`-survey` prints each mount's weapon, then
+  what it holds and what its shot takes, +0x3c and +0x38):
+  - Talon's 25 mount slots held 15: three Dis4 (5), two DroB (22), two
+    DroC (23), five Ph1 (33) and three Ph3 (35). The shiplist's counts
+    above are more than that, for a reason not traced. Red Claw Sword's
+    held five Dis4, three ESG (17), six Ph1 and two Ph3 *(confirmed)*.
+  - The disruptors arm: each takes 2 a shot, filled from 0 at about 2.1
+    every 1,000 frames, and held its 2 from frame 21,000 with Talon left
+    at its launch speed under red alert *(confirmed)*.
+  - Flown by the pilot at full speed, they filled to 1.6 by 20,500, then
+    drained some 1 every 1,000 frames to empty and filled again only
+    once the fight slowed Talon, near 22,300. Red Claw Sword's were full
+    from the start and overloaded to 4 *(confirmed)*. It is the drain the
+    Dragoon's hellbores showed at full speed; that it is the energy the
+    movement takes is *(inferred)*.
+  - So the pilot now keeps to a quarter of the ship's speed while a
+    disruptor is short, as for hellbores, and fires with one armed and
+    the target within 41 and 90 degrees of the bow. Flown so, Talon's
+    disruptors held 2 from 21,000, fired at 22,000 and again every 1,000
+    to 2,000 frames *(confirmed)*. It still lost: destroyed near frame
+    34,000 at 0.39 health, Red Claw Sword at 0.81 to 0.88, which rose
+    between hits.
 
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm

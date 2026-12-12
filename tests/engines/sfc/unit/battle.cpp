@@ -116,7 +116,7 @@ void testObjects() {
     CHECK(delegate.relation == 5 && !delegate.friendly() && !delegate.hostile());
     CHECK(enemy.relation == 6 && enemy.hostile());
     CHECK(me.target == 1026);
-    CHECK(me.weapons.empty() && me.shieldMax[0] == 0);
+    CHECK(me.mounts.empty() && me.shieldMax[0] == 0);
     CHECK(me.health == 1.0f && me.phaserCharge == 3.0f && me.phaserCapacity == 4.0f);
     CHECK(me.speed == 10.0f && me.maxSpeed == 31.0f);
     CHECK(std::fabs(sfc::Battle::range(me, delegate) - 30.0f) < 0.01f);
@@ -169,7 +169,7 @@ void testWeakerShield() {
     CHECK(!pressed(got, key::kKp0 + 9));
     const sfc::Battle::Object me = sfc::Battle(f.cpu).object(1024);
     CHECK(me.shield[0] == 4 * 128 && me.shieldMax[0] == 0x480);
-    CHECK(me.weapons.size() == 2 && me.weapons[0] == 0 && me.weapons[1] == 33);
+    CHECK(me.mounts.size() == 2 && me.mounts[0].weapon == 0 && me.mounts[1].weapon == 33);
 }
 
 // Each weapon by its reach: photons (31) aren't fired at range 40, nor
@@ -250,6 +250,29 @@ void testHellboreArming() {
     CHECK(pressed(charging, 'a') && !pressed(charging, 's'));
     const auto armed = keys(true);
     CHECK(pressed(armed, 's') && !pressed(armed, 'a'));
+}
+
+// Disruptors drain at full speed as hellbores do, so charging they hold
+// the ship to a quarter of its speed; armed, they fire within their reach.
+void testDisruptors() {
+    CHECK(sfc::Battle::weaponRange(5) == 41.0f);
+    const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
+    const auto keys = [&](float x, bool armed) {
+        Fixture f;
+        f.arm(whole, {5, 5}, armed);
+        const sfc::Battle::Object me = sfc::Battle(f.cpu).object(1024);
+        CHECK(me.disruptors == 2 && me.disruptorsArmed == (armed ? 2 : 0));
+        const uint32_t enemy = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+        writeFloat(f.cpu, enemy + 0x34, x);
+        writeFloat(f.cpu, enemy + 0x38, 0.0f);
+        sfc::Pilot pilot(f.cpu);
+        return fly(pilot, 20);
+    };
+    const auto charging = keys(600.0f, false);
+    CHECK(pressed(charging, 'a') && !pressed(charging, 's') && !pressed(charging, 'z'));
+    CHECK(pressed(keys(300.0f, true), 'z'));
+    const auto far = keys(600.0f, true);
+    CHECK(!pressed(far, 'z') && pressed(far, 's'));
 }
 
 // An enemy close astern: the aft shield reinforced, the speed lowered to
@@ -778,6 +801,7 @@ static const reluva::test::Suite
                {"photon armed", [](const std::filesystem::path &) { testPhotonArmed(); }},
                {"hellbore held", [](const std::filesystem::path &) { testHellboreHeld(); }},
                {"hellbore arming", [](const std::filesystem::path &) { testHellboreArming(); }},
+               {"disruptors", [](const std::filesystem::path &) { testDisruptors(); }},
                {"astern", [](const std::filesystem::path &) { testAstern(); }},
                {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                {"capture", [](const std::filesystem::path &) { testCapture(); }},
