@@ -1317,6 +1317,7 @@ Windows version and the input devices weren't recorded.
 | Star Trek Generations | Synced | `e1d3c35af` (2026-12-11) | Controls screen against the launcher, import, two-way sync, launcher keys in play on foot and in starship combat | PASS |
 | Jedi Knight (Sith, hosted) | Synced | `d1cfc9d93` (2026-12-12) | Launcher keys in play with sync off; sync with the player's file | PASS on the rerun; the first run failed (see below) |
 | Mysteries of the Sith (Sith, hosted) | Synced | `d1cfc9d93` (2026-12-12) | Sync with the player's file | PASS |
+| Need for Speed III (NFS, hosted) | Synced | `db4fce0fa` (2026-12-12) | Launcher keys in play with sync off; export of an arrow, a letter and Comma, seen in the game's Controls menu and config.dat; game to launcher; F1, Shift and digits refused; arrows bound and removed with their keypad digits | PASS after four failed runs (see below) |
 
 Elite Force's first run, at `f290ef843`, failed: import and sync changed
 nothing, and a launcher key tapped once stayed held until the game menu
@@ -1332,14 +1333,32 @@ the adapter looked for it in the save folder alone. Fixed in
 `d1cfc9d93`, which reads as the emulator does and writes to the save
 folder.
 
+NFS III's runs before `db4fce0fa` failed, each on something the game
+showed that the files hadn't:
+
+- At `d1cfc9d93`: the launcher named the steering, gas and brake keys as
+  the keypad's, where the game's menu shows the arrows. The game drops
+  DirectInput's 0x80, so an arrow and its keypad digit are one key to
+  it (net.md). Fixed in `b6174c6fd`, which names both.
+- At `b6174c6fd`: sync wrote nothing. The launcher captures one arrow
+  and the adapter took only the pair, so the export was refused while
+  the launcher's keys still worked moved onto the game's. The menu also
+  refuses digits, F keys and Shift, and the launcher couldn't capture
+  Comma, nor the arrows, which its navigation took. Fixed in
+  `6cda34f91`, `43e1ed1f9` and `2121fe775`.
+- At `2121fe775`: rejected without a reason. Capture added a key to the
+  action's list, and the game takes one. Fixed in `13a408728`: capture
+  replaces it for such an action, and a rejected sync names what was
+  refused.
+- At `13a408728`, sync worked, but an arrow removed with its keypad
+  digit left behind could part the game's one key between actions.
+  Fixed in `db4fce0fa`, which binds and removes the two together.
+
 Not covered by these runs: Elite Force's Holomatch; controller bindings,
 which the sync leaves to each game; and the Launcher only titles (Clue and
 Cluedo, Murder on the Orient Express, And Then There Were None, LEGO Alpha
 Team, Harbinger, Birth of the Federation), which have no key settings of
-their own to sync. Of package D, NFS III's keys sync too, not yet passed on
-retail: its first run found the game's arrows and keypad digits to be
-one key each, which the launcher named as the keypad's alone; NFS II SE
-is Limited.
+their own to sync. Of package D, NFS II SE is Limited.
 
 The automated side is the shared contract in
 `tests/support/native_binding_contract.h`, run by `idtech3.unit.input`,
