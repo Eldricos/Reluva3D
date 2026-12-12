@@ -257,11 +257,12 @@ fields, and there was no saved game of the program's to check one on.
   843.6 seconds, where the program's run was stopped, the Borg had
   the same ships and stations, type for type, in both in an earlier
   Reluva run; the program counts its four pods as units, Reluva its
-  research only. Played again from the start in Reluva, saved each 50
-  to 60 seconds to 1599.7, the player's side lost more: a cannon by
-  256, a sensor by 407, three more cannons by 617.5, the freighter, and
-  the mining station, its crew drained by a Borg battleship on its
-  computer's order and taken whole by 617.5. The program's Borg had
+  research only. Played again from the start in Reluva, saved each 25
+  seconds or so to 1069.7 with units placed by their models' middles
+  ([computer player](computer-player.md)), the player's side lost
+  more: a cannon by 286, a sensor by 387, two more cannons by 509, the
+  mining station, its crew drained and taken whole by 537, and the
+  freighter, taken by 617.5 and destroyed by 688. The program's Borg had
   destroyed the station by 342.7 and the freighter by 397.3, for one
   cannon, by 451.9. Neither
   side's base is in danger, and without the player's orders the Borg
@@ -404,7 +405,7 @@ fields, and there was no saved game of the program's to check one on.
   started, and without orders the mission doesn't end *(confirmed)*.
 - **Assimilation (`borg3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1104.5 and
-  each 30 in Reluva to 587.5. The Romulans build up alike. Their first
+  each 30 in Reluva to 1019.4. The Romulans build up alike. Their first
   raid is the script's wave of two cruisers and two destroyers
   (`send_attack_wave_1`), let go at the wormhole and sent with
   `AI_Attack`. Their computer pairs the ships with the goals around
@@ -416,8 +417,11 @@ fields, and there was no saved game of the program's to check one on.
   reaches the fleet between 231 and 285 seconds and is gone by 340, at
   the cost of a Borg cruiser. In Reluva it's there by 236 and gone by
   286, and the cruiser lives. The second raid comes at about 558 in
-  the program and 537 in Reluva. Without orders the mission doesn't
-  end *(confirmed)*.
+  the program and 537 in Reluva. The program loses its other cruiser
+  between 886 and 941 and keeps its construction ship and destroyer to
+  1104.5; Reluva loses the construction ship and destroyer by 617.4,
+  a cruiser by 637.7 and the other by 888.9, leaving Locutus alone.
+  Without orders the mission doesn't end *(confirmed)*.
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
@@ -447,19 +451,23 @@ fields, and there was no saved game of the program's to check one on.
   doesn't end *(confirmed)*.
 - **A Line in the Sand (`finale1`), in both games:** played from the
   start with no orders, saved each 55 seconds in the program to 1078.2
-  and each 30 in Reluva to 1270.6. The Borg wear down the player's
-  sensor arrays and turrets alike: 8 sensors down to 1 by about 590 in
-  the program and none by 990 in Reluva, and 39 turrets down to 12 in
-  the program by 914, to 20 in Reluva by 990. The program lost a
-  battleship, two cruisers, a destroyer and a special ship by then,
-  Reluva three cruisers, two destroyers, a special ship and a Galaxy.
-  The program's Borg built six Diamonds to Reluva's three, and pods
-  one to nine (Reluva builds them too but leaves them out of its
-  saves).
+  and each 20 to 30 in Reluva to 1070.4, with units placed by their
+  models' middles ([computer player](computer-player.md)). The Borg
+  wear down the player's sensor arrays and turrets alike: 8 sensors
+  down to 1 by about 590 in the program and by 839 in Reluva, and 39
+  turrets down to 12 in the program by 914, to 22 in Reluva by 968.
+  The program lost a battleship, two cruisers, a destroyer and a
+  special ship by 860, Reluva a destroyer by 177 and a cruiser by 810.
+  Reluva's Borg took more of the player's mining: a mining station
+  taken whole by 480 and another destroyed by 890, a freighter taken
+  by 508 and another lost by 990, where the program's player kept all
+  three of each. Both computers built six Diamonds, the program's by
+  860 and Reluva's by 689, and the program pods one to nine (Reluva
+  builds them too but leaves them out of its saves).
   The shipyard `fyard2` ends differently. In the program, its shields
   fell from 1,596 to none and its crew from 247 to 0.8, and it was the
   Borg's by 805: a boarding party's fight leaves such a remnant
-  *(inferred)*. Reluva's is still the player's at 1,270. Which Borg
+  *(inferred)*. Reluva's is still the player's at 1,070. Which Borg
   weapon took it in the program isn't known: an Assimilator was
   beside it, and the Cubes carry holding beams, which board. Without
   orders the mission doesn't end in either game *(confirmed)*.
