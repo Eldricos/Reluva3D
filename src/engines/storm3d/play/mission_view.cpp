@@ -2911,13 +2911,14 @@ Error MissionView::start(gfx::Renderer3D *renderer, const std::string &map, int 
     // original's Sto'Vo'Kor showed 400, the map's, with its starbase there.
     if (_resources)
         _resources->maxOfficers = start.maxOfficers;
-    // The map's freighters work from the start, each for its player's
-    // nearest mining station: the original's Sto'Vo'Kor player's dilithium
-    // rose from its first minutes with no order given (its freighter took
-    // what it carried to its side's nearest station, 0x4d9b20). One
-    // without crew waits till it has some.
+    // The computers' freighters on the map work from the start, each for
+    // its player's nearest mining station (its cargo goes to its side's
+    // nearest, 0x4d9b20); one without crew waits till it has some. The
+    // player's wait for an order: in the original A Good Day to Die's and
+    // Call to Power's stood idle all game, and Sto'Vo'Kor's mined only
+    // once its script's Mine sent it.
     for (size_t i = 0; i < _scene.units().size() && i < _classes.size(); ++i)
-        if (_classes[i] == "freighter")
+        if (_classes[i] == "freighter" && _scene.units()[i].slot != _slot)
             if (auto station = nearestMiningOf(i))
                 _freighters.push_back({i, *station});
     // A campaign's every other player, 2 to 8, is the computer's, not
