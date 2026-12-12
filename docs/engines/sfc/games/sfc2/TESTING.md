@@ -200,6 +200,7 @@ note the release, the screen or mission, and what each does.
    | What's So Funny, Part II (`Uni_5BFunny2`), the same way | Won: the Lyran planet hailed from 15 of its middle and the ambassador beamed down; Astounding Victory at 13:49, 300 prestige |
    | The Wheel of Pain (`Uni_6Wheel`), the same way | Not won: freighter, Mirak and planet hailed, the Mirak made allies, the planet's lifeforms found; marines sent one at a time, 19 against 0 down to 16, and the battle ran to frame 99,891 without ending |
    | The Gates of Hell (`Uni_7Gates`), the same way | Not won: the planet scanned, the landing party beamed down and back ("embrace peace at all costs"); WE SURRENDER to the Mirak from 50 out went unanswered, and HMS Zenith was later destroyed (Defeat, 28:41, -75) |
+   | In Search of... (`Uni_10Search`), the same way | Won: the Paladin of Thought destroyed, Planet #1 (the U-Ianna homeworld) scanned from 19.5 of its middle and the survey team beamed down; Astounding Victory at 19:09, 300 prestige |
 
    The X2 chain, played in Gorn vs the ISC since its missions take Gorn
    or Mirak players, not Klingons:

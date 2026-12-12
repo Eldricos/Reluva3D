@@ -1720,6 +1720,26 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   then "some kind of warp field is enveloping the [ship]... we're being
   pulled out of the system". So a surrender the enemy hears, likely
   from hailing range, is the way out *(inferred)*. Not won.
+- **In Search of...** (`Uni_10Search`), the same way: put a survey team
+  on the U-Ianna homeworld. HMS Zenith and HMS Dependable start at
+  (-1,100, 100); the Paladin of Thought (1026, relation 5) waits at
+  (-300, 130), and two planets, "Planet #1" (1027, radius 150) at
+  (600, 1,100) and "Planet #2" (1028) at (600, -1,000), relation 2.
+- How it was won *(confirmed)*:
+  - The deep scanners on (I), and the Paladin hailed by the pilot from
+    about 49 out (`-hail "Paladin of Thought"`). It turned hostile, and
+    the pilot destroyed it by frame 25,000 (it scored 158 damage on the
+    fleet in all). The script's claim-the-system dialogue was not
+    needed.
+  - Planet #1 hailed from 19.5 of its middle from frame 22,200
+    (`-hail-at 22200 'Planet #1' -reach 19.5`), reached at 45,587. Its
+    name read "U-Ianna Homeworld", and the scan said "strong U-Ianna
+    energy signatures on this planet".
+  - A pressed ten times at 45,700 stopped the ship at range 1.7.
+  - N, BEAM OUT (50, 427) and ENERGIZE (62, 380) at 46,300: "survey
+    team away". The battle ended at 46,800: Astounding Victory at
+    19:09, 300 prestige, none lost. The debriefing told of a working
+    Psionic Engine found there.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,
