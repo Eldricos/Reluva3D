@@ -3085,23 +3085,30 @@ void Launcher::drawInputBindings() {
             _bindingError = "Unsupported input.";
             return;
         }
+        // With the inputs the game takes as the same one.
+        const auto group = input::boundWith(*selected, value);
+        auto name = [](const std::string &token) { return token.starts_with("key:") ? token.substr(4) : token; };
         for (const auto &other : actions) {
             const auto tokens = input::bindings(binding(other));
-            if (!reserved(other) && keyFor(other) != _bindingCapture && input::actionsConflict(other, *selected) &&
-                std::any_of(tokens.begin(), tokens.end(),
-                            [&](const auto &token) { return input::bindingsConflict(token, value, aliases); })) {
-                _bindingError = (value.starts_with("key:") ? value.substr(4) : value) + " is already assigned to " +
-                                other.label + ". Remove it there first, or choose another input.";
-                return;
-            }
+            if (reserved(other) || keyFor(other) == _bindingCapture || !input::actionsConflict(other, *selected))
+                continue;
+            for (const auto &member : group)
+                if (std::any_of(tokens.begin(), tokens.end(),
+                                [&](const auto &token) { return input::bindingsConflict(token, member, aliases); })) {
+                    _bindingError = name(member) + (member == value ? "" : " (bound with " + name(value) + ")") +
+                                    " is already assigned to " + other.label +
+                                    ". Remove it there first, or choose another input.";
+                    return;
+                }
         }
         auto tokens = input::bindings(binding(*selected));
         if (selected->oneBinding)
-            tokens = {value};
-        else if (std::none_of(tokens.begin(), tokens.end(),
-                              [&](const auto &token) { return input::bindingsConflict(token, value, aliases); }) &&
-                 tokens.size() < 32)
-            tokens.push_back(value);
+            tokens.clear();
+        for (const auto &member : group)
+            if (std::none_of(tokens.begin(), tokens.end(),
+                             [&](const auto &token) { return input::bindingsConflict(token, member, aliases); }) &&
+                tokens.size() < 32)
+                tokens.push_back(member);
         _pendingBindings[_bindingCapture] = input::encodeBindings(tokens);
         cancelCapture();
         _bindingError.clear();
@@ -3370,7 +3377,10 @@ void Launcher::drawInputBindings() {
                 ImGui::TextUnformatted(tokens[i].c_str());
                 ImGui::SameLine();
                 if (ImGui::SmallButton("Remove")) {
-                    tokens.erase(tokens.begin() + static_cast<std::ptrdiff_t>(i));
+                    const auto group = input::boundWith(action, tokens[i]);
+                    std::erase_if(tokens, [&](const std::string &token) {
+                        return std::find(group.begin(), group.end(), token) != group.end();
+                    });
                     _pendingBindings[key] = input::encodeBindings(tokens);
                     ImGui::PopID();
                     break;

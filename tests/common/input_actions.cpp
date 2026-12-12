@@ -457,6 +457,14 @@ void testCrossSourceActionEdge() {
 }
 
 // The keypad's digits are keys of their own, whatever NumLock says.
+void testBoundTogether() {
+    input::Action action{"gas", "Gas", "keyboard", {}, false};
+    action.boundTogether = {{"key:UpArrow", "key:Keypad8"}};
+    CHECK((input::boundWith(action, "key:Keypad8") == std::vector<std::string>{"key:Keypad8", "key:UpArrow"}));
+    CHECK((input::boundWith(action, "key:UpArrow") == std::vector<std::string>{"key:UpArrow", "key:Keypad8"}));
+    CHECK((input::boundWith(action, "key:W") == std::vector<std::string>{"key:W"}));
+}
+
 void testKeypadKeys() {
     const std::vector<input::Action> actions = {{"gas", "Gas", "keyboard", {"key:Keypad8"}, true}};
     input::Resolver resolver;
@@ -1642,6 +1650,7 @@ static const reluva::test::Suite kSuite(
         {"camera neutral gate", [](const std::filesystem::path &) { testCameraNeutralGate(); }},
         {"cross source action edge", [](const std::filesystem::path &) { testCrossSourceActionEdge(); }},
         {"keypad keys", [](const std::filesystem::path &) { testKeypadKeys(); }},
+        {"inputs bound together", [](const std::filesystem::path &) { testBoundTogether(); }},
         {"adventure action edges", [](const std::filesystem::path &) { testAdventureActionEdges(); }},
         {"binding conflicts", [](const std::filesystem::path &) { testBindings(); }},
         {"force retry cooldown", [](const std::filesystem::path &) { testForceRetry(); }},

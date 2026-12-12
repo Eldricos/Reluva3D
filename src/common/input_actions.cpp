@@ -97,6 +97,16 @@ uint16_t modifierFor(uint32_t k) {
                                                   : 0;
 }
 } // namespace
+std::vector<std::string> boundWith(const Action &action, const std::string &token) {
+    std::vector<std::string> group{token};
+    for (const auto &together : action.boundTogether)
+        if (std::find(together.begin(), together.end(), token) != together.end())
+            for (const auto &other : together)
+                if (other != token)
+                    group.push_back(other);
+    return group;
+}
+
 bool actionsConflict(const Action &a, const Action &b) {
     const auto &ac = a.conflictContext.empty() ? a.context : a.conflictContext;
     const auto &bc = b.conflictContext.empty() ? b.context : b.conflictContext;

@@ -144,6 +144,10 @@ void testExport(const std::filesystem::path &tmp) {
     CHECK(config.bindingSyncOutcome("nfs3").find("Horn") != std::string::npos);
     CHECK(readAll(configFile(install, overlay, false)) == written);
     CHECK(keyboardActions()[12].oneBinding);
+    // The launcher binds and removes an arrow with its keypad digit.
+    CHECK((input::boundWith(keyboardActions()[0], "key:RightArrow") ==
+           std::vector<std::string>{"key:RightArrow", "key:Keypad6"}));
+    CHECK((input::boundWith(keyboardActions()[0], "key:Keypad5") == std::vector<std::string>{"key:Keypad5"}));
 }
 
 void testTranslation() {

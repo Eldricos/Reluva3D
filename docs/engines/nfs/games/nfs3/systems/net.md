@@ -611,7 +611,8 @@ menu named it Up, and both keys drove *(confirmed)* (December 2026). The
 game drops DirectInput's 0x80, which tells the arrows from the keypad, so
 Home, End, Page Up, Page Down and Insert are taken to share keypad 7, 1,
 9, 3 and 0 the same way, and Delete the keypad's point *(inferred)*. The
-launcher names such a key as both, and takes either for it.
+launcher names such a key as both, takes either for it, and binds and
+removes the two together.
 
 The Controls menu refuses the digits, F1 and Shift *(confirmed)*, and
 takes Comma; Reluva writes none of the digits, F keys or Shift, though

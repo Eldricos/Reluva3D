@@ -26,8 +26,12 @@ struct Action {
     std::string conflictContext = {}; ///< Optional shared runtime conflict scope; does not change the saved key.
     std::string conflictGroup = {};   ///< Nonempty matching groups intentionally share controls.
     bool oneBinding = false;          ///< The game takes one input for it: a new binding replaces the old.
+    /** Inputs the game can't tell apart (an arrow and its keypad digit): bound and removed together. */
+    std::vector<std::vector<std::string>> boundTogether = {};
 };
 
+/** The inputs `token` is bound with for `action`, itself first; just itself if it has no group. */
+std::vector<std::string> boundWith(const Action &action, const std::string &token);
 /** Whether actions share a conflict scope and are not intentional partners. */
 bool actionsConflict(const Action &a, const Action &b);
 /** Decode alternatives separated by semicolons; an empty override is unbound. */

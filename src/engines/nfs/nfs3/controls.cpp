@@ -182,6 +182,9 @@ std::vector<input::Action> keyboardActions() {
         // A key here and on the virtual controller would do both.
         action.conflictContext = "controller";
         action.oneBinding = true;
+        for (const auto &key : keyTable())
+            if (key.tokens.size() > 1)
+                action.boundTogether.push_back(key.tokens);
         actions.push_back(std::move(action));
     }
     return actions;
