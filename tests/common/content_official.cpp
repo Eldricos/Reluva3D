@@ -62,6 +62,12 @@ void testStore(const std::filesystem::path &tmp) {
     }
     CHECK((manifest.deletions == std::vector<std::string>{"baseEF/readme.txt", "old/"}));
     CHECK(std::filesystem::is_regular_file(officialLayerFiles(store, "patch-1.2") / "baseEF" / "pak1.pk3"));
+    const auto item = officialContentFromLayer(store, manifest);
+    CHECK(item.id == "patch-1.2" && item.kind == ContentKind::kOfficialPatch && item.sourceRelease == "1.0" &&
+          item.resultRelease == "1.2" && item.folder == officialLayerFiles(store, "patch-1.2") &&
+          item.required.empty() && item.conflicts.empty());
+    CHECK((item.deletions == std::unordered_set<std::string>{"baseEF/readme.txt", "old/"}));
+    CHECK(item.renames == manifest.renames && item.executables == manifest.executables && !item.renames.empty());
 
     OfficialLayerManifest checked;
     CHECK(!checkOfficialLayer(store, "patch-1.2", OfficialLayerCheck::kHashes, checked) && checked == manifest);
@@ -190,6 +196,8 @@ void testRefusedPlans(const std::filesystem::path &tmp) {
     plan = patchPlan();
     plan.renames = {{"a.cfg", "A.CFG"}};
     CHECK(refused(plan));
+    plan.renames = {{"old/a.cfg", "a.cfg"}};
+    CHECK(refused(plan)); // renames what it deletes
 
     // A digest the catalog knows, and bytes that don't match it.
     plan = patchPlan();

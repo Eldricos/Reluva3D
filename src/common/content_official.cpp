@@ -126,15 +126,17 @@ Error validateOfficialLayerManifest(const OfficialLayerManifest &manifest) {
     }
     if (!std::is_sorted(manifest.deletions.begin(), manifest.deletions.end()))
         return Error::fail("Official layer deletions out of order: " + manifest.id);
-    std::set<std::string> renamed;
     for (const auto &[from, to] : manifest.renames)
-        if (!validLayerName(from) || !validLayerName(to) || normalizeArchiveName(from) == normalizeArchiveName(to) ||
-            !renamed.insert(normalizeArchiveName(from)).second)
+        if (!validLayerName(from) || !validLayerName(to))
             return Error::fail("Invalid rename in official layer " + manifest.id + ": " + from);
     for (const auto &[role, name] : manifest.executables)
         if (!validContentId(role) || !validLayerName(name))
             return Error::fail("Invalid executable in official layer " + manifest.id + ": " + role);
-    return Error::success();
+    OfficialContent changes;
+    changes.id = manifest.id;
+    changes.deletions.insert(manifest.deletions.begin(), manifest.deletions.end());
+    changes.renames = manifest.renames;
+    return validateOfficialChanges(changes);
 }
 
 std::string encodeOfficialLayerManifest(const OfficialLayerManifest &manifest) {
@@ -223,6 +225,19 @@ std::string officialLayerToken(const OfficialLayerManifest &manifest) {
 
 std::filesystem::path officialLayerFiles(const std::filesystem::path &store, std::string_view id) {
     return store / std::string(id) / std::string(kFilesName);
+}
+
+OfficialContent officialContentFromLayer(const std::filesystem::path &store, const OfficialLayerManifest &manifest) {
+    OfficialContent item;
+    item.id = manifest.id;
+    item.kind = manifest.kind;
+    item.folder = officialLayerFiles(store, manifest.id);
+    item.sourceRelease = manifest.sourceRelease;
+    item.resultRelease = manifest.resultRelease;
+    item.deletions.insert(manifest.deletions.begin(), manifest.deletions.end());
+    item.renames = manifest.renames;
+    item.executables = manifest.executables;
+    return item;
 }
 
 Error storeOfficialLayer(const std::filesystem::path &store, const OfficialLayerPlan &plan,

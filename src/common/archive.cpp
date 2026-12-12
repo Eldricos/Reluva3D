@@ -102,11 +102,32 @@ Error DirectoryArchive::readRange(std::string_view name, uint64_t offset, uint64
 }
 
 void SearchSet::add(std::unique_ptr<Archive> archive, int priority) {
+    for (const ViewAt &v : _views)
+        if (v.priority > priority)
+            archive = v.view(std::move(archive));
     // Before the first member of lower or equal priority: newest first
     // among equals.
     auto at =
         std::find_if(_members.begin(), _members.end(), [priority](const Member &m) { return m.priority <= priority; });
     _members.insert(at, Member{std::move(archive), priority});
+}
+
+Error SearchSet::addView(int priority, View view) {
+    if (!view)
+        return Error::fail("No view to add");
+    if (auto top = topView(); top && *top > priority)
+        return Error::fail("A view can't go below one already added");
+    for (Member &m : _members)
+        if (m.priority < priority)
+            m.archive = view(std::move(m.archive));
+    _views.push_back({std::move(view), priority});
+    return Error::success();
+}
+
+std::optional<int> SearchSet::topView() const {
+    if (_views.empty())
+        return std::nullopt;
+    return _views.back().priority;
 }
 
 const Archive *SearchSet::find(std::string_view name) const {

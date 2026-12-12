@@ -3,9 +3,15 @@
 
 #include "common/content_search.h"
 
+#include "common/content_names.h"
+#include "common/fs.h"
 #include "common/mod_directory_archive.h"
 
 #include <limits>
+#include <map>
+#include <optional>
+#include <set>
+#include <unordered_map>
 
 namespace reluva {
 
@@ -51,6 +57,91 @@ private:
     std::function<bool(std::string_view)> _hidden;
 };
 
+// What one official layer leaves of an archive below it: deleted names
+// gone, and each rename's file shown under its new name only.
+class OfficialChangesArchive : public Archive {
+public:
+    struct Changes {
+        std::set<std::string> deletions;                      // normalized; '/' ends a folder
+        std::map<std::string, std::string> sources;           // normalized from -> to as spelled
+        std::unordered_map<std::string, std::string> targets; // normalized to -> normalized from
+    };
+
+    OfficialChangesArchive(std::unique_ptr<Archive> inner, std::shared_ptr<const Changes> changes)
+        : _inner(std::move(inner)), _changes(std::move(changes)) {}
+
+    std::vector<std::string> list() const override {
+        std::vector<std::string> names;
+        for (auto &name : _inner->list()) {
+            const auto key = normalizeArchiveName(name);
+            if (deleted(key))
+                continue;
+            if (const auto it = _changes->sources.find(key); it != _changes->sources.end())
+                names.push_back(it->second);
+            else if (!_changes->targets.count(key))
+                names.push_back(std::move(name));
+        }
+        return names;
+    }
+    bool has(std::string_view name) const override {
+        const auto inner = shown(name);
+        return inner && _inner->has(*inner);
+    }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        const auto inner = shown(name);
+        if (!inner)
+            return Error::fail("Not found: " + std::string(name));
+        return _inner->read(*inner, out);
+    }
+    Error readRange(std::string_view name, uint64_t offset, uint64_t length, uint64_t limit,
+                    std::vector<uint8_t> &out) const override {
+        const auto inner = shown(name);
+        if (!inner)
+            return Error::fail("Not found: " + std::string(name));
+        return _inner->readRange(*inner, offset, length, limit, out);
+    }
+    Error openReader(std::string_view name, ContentReadBudget budget,
+                     std::unique_ptr<ContentReader> &out) const override {
+        const auto inner = shown(name);
+        if (!inner)
+            return Error::fail("Not found: " + std::string(name));
+        return _inner->openReader(*inner, budget, out);
+    }
+    std::string describe() const override { return _inner->describe(); }
+    const Archive &underlying() const override { return _inner->underlying(); }
+
+private:
+    bool deleted(const std::string &key) const { return contentDeletionHides(_changes->deletions, key); }
+    // The inner name `name` reads, if the layer leaves it one.
+    std::optional<std::string> shown(std::string_view name) const {
+        auto key = normalizeArchiveName(name);
+        if (deleted(key))
+            return std::nullopt;
+        if (const auto it = _changes->targets.find(key); it != _changes->targets.end())
+            return it->second;
+        if (_changes->sources.count(key))
+            return std::nullopt;
+        return key;
+    }
+
+    std::unique_ptr<Archive> _inner;
+    std::shared_ptr<const Changes> _changes;
+};
+
+SearchSet::View officialChangesView(const OfficialContent &item) {
+    auto changes = std::make_shared<OfficialChangesArchive::Changes>();
+    for (const auto &name : item.deletions)
+        changes->deletions.insert(normalizeArchiveName(name));
+    for (const auto &[from, to] : item.renames) {
+        changes->sources.emplace(normalizeArchiveName(from), to);
+        changes->targets.emplace(normalizeArchiveName(to), normalizeArchiveName(from));
+    }
+    return [changes = std::shared_ptr<const OfficialChangesArchive::Changes>(std::move(changes))](
+               std::unique_ptr<Archive> inner) -> std::unique_ptr<Archive> {
+        return std::make_unique<OfficialChangesArchive>(std::move(inner), changes);
+    };
+}
+
 } // namespace
 
 std::unique_ptr<Archive> hideContentNames(std::unique_ptr<Archive> archive,
@@ -89,22 +180,68 @@ Error mountContentSession(const ContentSession &session, SearchSet &set, int fir
     const auto top = static_cast<int64_t>(firstPriority) + static_cast<int64_t>(layers.size()) * layerSpan;
     if (top > std::numeric_limits<int>::max())
         return Error::fail("Content layers don't fit above priority " + std::to_string(firstPriority));
-    for (const auto &item : session.plan().officialContent())
-        if (!item.deletions.empty())
-            return Error::fail("official:" + item.id + " deletes files, which a search set can't hide");
-    std::vector<std::pair<std::unique_ptr<Archive>, int>> staged;
+    if (const auto view = set.topView(); view && *view > firstPriority)
+        return Error::fail("Content layers can't go below a view already in the search set");
+    std::vector<std::vector<ContentLayerArchive>> staged(layers.size());
     for (size_t i = 0; i < layers.size(); ++i) {
-        std::vector<ContentLayerArchive> opened;
-        if (Error e = open(layers[i], opened))
+        if (Error e = open(layers[i], staged[i]))
             return Error::fail(layers[i].id + ": " + e.message);
-        for (auto &entry : opened) {
+        for (const auto &entry : staged[i])
             if (!entry.archive || entry.rank < 0 || entry.rank >= layerSpan)
                 return Error::fail(layers[i].id + ": archive rank outside its layer");
-            staged.emplace_back(std::move(entry.archive), firstPriority + static_cast<int>(i) * layerSpan + entry.rank);
-        }
     }
-    for (auto &[archive, priority] : staged)
-        set.add(std::move(archive), priority);
+    // Official layers come first, so each one's changes reach the install
+    // and the official layers before it, and no mod.
+    const auto &official = session.plan().officialContent();
+    for (size_t i = 0; i < layers.size(); ++i) {
+        const int priority = firstPriority + static_cast<int>(i) * layerSpan;
+        if (i < official.size() && (!official[i].deletions.empty() || !official[i].renames.empty()))
+            if (Error e = set.addView(priority, officialChangesView(official[i])))
+                return e;
+        for (auto &entry : staged[i])
+            set.add(std::move(entry.archive), priority + entry.rank);
+    }
+    return Error::success();
+}
+
+Error contentExecutable(const ContentSession &session, std::string_view role, ContentExecutable &out) {
+    const auto &layers = session.plan().officialContent();
+    const std::string key(role);
+    size_t top = layers.size();
+    while (top > 0 && !layers[top - 1].executables.count(key))
+        --top;
+    if (top == 0) {
+        out = {};
+        return Error::success();
+    }
+    std::string name = layers[top - 1].executables.at(key);
+    for (size_t i = top; i-- > 0;) {
+        const auto &layer = layers[i];
+        // Its own files sit over what it changes below it.
+        if (auto path = fs::findFile(layer.folder, name)) {
+            out = {"official:" + layer.id, name, std::move(*path)};
+            return Error::success();
+        }
+        std::set<std::string> deletions;
+        for (const auto &deleted : layer.deletions)
+            deletions.insert(normalizeArchiveName(deleted));
+        const auto normalized = normalizeArchiveName(name);
+        if (contentDeletionHides(deletions, normalized))
+            return Error::fail("official:" + layer.id + " deletes " + name + ", which " + key + " runs");
+        bool renamed = false;
+        for (const auto &[from, to] : layer.renames) {
+            if (normalizeArchiveName(to) == normalized) {
+                name = from;
+                renamed = true;
+                break;
+            }
+        }
+        if (!renamed)
+            for (const auto &[from, to] : layer.renames)
+                if (normalizeArchiveName(from) == normalized)
+                    return Error::fail("official:" + layer.id + " renames " + name + ", which " + key + " runs");
+    }
+    out = {"", name, {}};
     return Error::success();
 }
 

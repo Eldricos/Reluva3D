@@ -7,7 +7,9 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -118,8 +120,23 @@ class SearchSet {
 public:
     /** Adds an archive, which the set then owns. */
     void add(std::unique_ptr<Archive> archive, int priority);
-    /** Removes every archive. */
-    void clear() { _members.clear(); }
+    /** Removes every archive and view. */
+    void clear() {
+        _members.clear();
+        _views.clear();
+    }
+
+    /** Turns an archive into what a view shows of it. */
+    using View = std::function<std::unique_ptr<Archive>(std::unique_ptr<Archive>)>;
+    /**
+     * Shows every archive below `priority` through `view`, those added
+     * later included: what an official patch deletes or renames in what it
+     * patches. A view sees through the views below it, so they have to
+     * come lowest first; one below topView() is refused.
+     */
+    Error addView(int priority, View view);
+    /** The priority of the highest view, if any. */
+    std::optional<int> topView() const;
 
     /** Whether any archive has the name. */
     bool has(std::string_view name) const { return find(name) != nullptr; }
@@ -143,7 +160,12 @@ private:
         std::unique_ptr<Archive> archive;
         int priority;
     };
+    struct ViewAt {
+        View view;
+        int priority;
+    };
     std::vector<Member> _members; // kept in search order
+    std::vector<ViewAt> _views;   // lowest priority first
 };
 
 } // namespace reluva

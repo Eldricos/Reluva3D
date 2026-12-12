@@ -12,7 +12,8 @@ namespace reluva {
  * only selected layers are opened. A failed mount leaves out unchanged,
  * but consumes the caller's base archive. The caller must supply a base
  * archive for this plan's installation and release.
- * Engine-specific archive handling must use a separate adapter.
+ * Engine-specific archive handling must use a separate adapter. Official
+ * renames are refused: use mountContentSession for those.
  */
 Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> base, ContentStack &out);
 

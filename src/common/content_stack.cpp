@@ -59,17 +59,6 @@ void hashText(Hash &hash, std::string_view text) {
         hash.update(text.data(), text.size());
 }
 
-bool hides(const std::unordered_set<std::string> &deletions, std::string_view key) {
-    if (deletions.empty())
-        return false;
-    if (deletions.count(std::string(key)))
-        return true;
-    for (auto slash = key.find('/'); slash != std::string_view::npos; slash = key.find('/', slash + 1))
-        if (deletions.count(std::string(key.substr(0, slash + 1))))
-            return true;
-    return false;
-}
-
 Error hashMemberBytes(Sha256 &hash, const Archive &archive, std::string_view key, ContentReadBudget &budget,
                       std::vector<uint8_t> *snapshot = nullptr) {
     std::unique_ptr<ContentReader> reader;
@@ -216,7 +205,7 @@ Error ContentStack::add(ContentLayer layer) {
     // Explicit whiteouts permit replacement without ambiguous file/directory names.
     auto visible = _visible;
     for (auto it = visible.begin(); it != visible.end();) {
-        if (hides(deletions, it->first))
+        if (contentDeletionHides(deletions, it->first))
             it = visible.erase(it);
         else
             ++it;
@@ -345,7 +334,7 @@ std::vector<ContentConflict> ContentStack::conflicts() const {
     std::map<std::string, std::vector<ContentContribution>> entries;
     for (const auto &layer : _layers) {
         for (auto &[key, contributions] : entries)
-            if (hides(layer.content.deletions, key))
+            if (contentDeletionHides(layer.content.deletions, key))
                 contributions.push_back({layer.content.id, true});
         for (const auto &name : layer.content.deletions)
             if (!name.ends_with('/') && !entries.count(name))
@@ -374,7 +363,7 @@ Error ContentStack::history(std::string_view name, bool compareBytes, std::vecto
     bool hadFile = false;
     bool previousReadable = false;
     for (const auto &layer : _layers) {
-        if (hides(layer.content.deletions, key))
+        if (contentDeletionHides(layer.content.deletions, key))
             next.push_back({layer.content.id, layer.content.kind, true, false, ContentComparison::kNotCompared, {}});
         if (!layer.names.count(key))
             continue;

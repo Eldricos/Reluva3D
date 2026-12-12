@@ -116,6 +116,9 @@ Error mountLooseContent(const ContentLaunchPlan &plan, std::unique_ptr<Archive> 
     if (Error e = stack.add({"base", ContentKind::kBase, std::move(base), {}}))
         return e;
     for (const auto &item : plan.officialContent()) {
+        // A ContentStack layer hides names; it can't move one.
+        if (!item.renames.empty())
+            return Error::fail("official:" + item.id + " renames files, which loose content can't");
         if (Error e =
                 mountFolder(stack, "official:" + item.id, item.kind, item.folder, item.deletions, maxResourceBytes))
             return e;

@@ -615,8 +615,8 @@ P3.2, `src/common/content_search.*`, for engines that read through a
   Reluva manifest and refuses links; it refuses native mods and
   enhancements, like `mountLooseContent`. An opener that adds nothing
   leaves a layer to the engine's own mechanism (P3.3).
-- Official content that deletes files is refused: a search set can only
-  add files, not hide them. Phase 4 decides how such layers are applied.
+- An official layer's deletions and renames are applied as a view over
+  what is below it (P4.2).
 
 P3.3, `src/common/content_native.*`, for games with a mod switch of
 their own (id Tech 3's `fs_game`, a `-game` option, a mods menu):
@@ -801,8 +801,8 @@ first, as in Phase 3:
 | Round | What | State |
 |---|---|---|
 | P4.1 | Official layer store: an imported release or patch kept as an immutable, sealed layer, checked before use | done |
-| P4.2 | Official layers in a launch session: deletions and renames applied in the search set, executable selection in the plan | next |
-| P4.3 | The engine's release graph and installation evidence from the store; the profile's choice of release in the Mods window | |
+| P4.2 | Official layers in a launch session: deletions and renames applied in the search set, executable selection in the plan | done |
+| P4.3 | The engine's release graph and installation evidence from the store; the profile's choice of release in the Mods window | next |
 | P4.4 | Elite Force: CD 1.0, patch 1.2 (from its Wise installer, never run) and the Expansion Pack as layers, in place of the *Use the Expansion Pack* option | |
 | P4.5 | Verified binary-difference patches, generic, on synthetic data until an engine needs one | |
 | P4.6 | Acceptance checks for official content | |
@@ -844,6 +844,42 @@ P4.1, `src/common/content_official.*`:
 - Checked: `common.unit.content_official` (storing, the seal, a
   changed byte only hashing finds, missing, extra and linked files, a
   folder under another name, refused plans and manifests).
+
+P4.2, `src/common/content_search.*` and `content_profile.*`:
+
+- `OfficialContent` carries a layer's renames (from, to) and
+  executables (role, name) beside its deletions;
+  `officialContentFromLayer` makes one from a checked stored layer.
+  `validateOfficialChanges` refuses a rename onto a name twice, a
+  rename to its own name, and a rename of or onto a name the same layer
+  deletes; the resolver and the release graph check every layer with
+  it.
+- A layer's changes apply to everything below it, all at once: deletions
+  hide names (a trailing `/` a folder's contents), and each renamed file
+  is seen only under its new name, which hides whatever had that name.
+  Because they happen together, two names can swap. The layer's own
+  files sit above its changes, so it can rename a file away and ship a
+  new one under the old name.
+- `SearchSet::addView` makes a layer's changes a view over every
+  archive below its priority, archives the engine adds there later
+  included. Views go
+  lowest first; one below the highest is refused. The wrapped archives
+  give `underlying()`, so an engine still knows its own `.pk3` files.
+- `mountContentSession` adds each official layer's view before its
+  archives, so a layer changes the install and the layers before it,
+  never itself or a mod. `mountLooseContent` keeps applying deletions
+  through `ContentStack` and refuses renames, which a stack can't make.
+- `contentExecutable(session, role)` gives the file a role runs: the
+  name the last layer naming the role gives, followed down through the
+  renames below it to the layer that has the file, or to the install
+  (an empty layer). It fails if a layer deletes the file or renames it
+  away, and is empty when no layer names the role, so the engine's own
+  choice stands.
+- Checked: `common.unit.content_search` (deletions, a swap, renames
+  across two layers, an archive added later, reads by range and
+  reader, executables, refused graphs and views),
+  `common.unit.content_profile`, `common.unit.content_mount` and
+  `common.unit.content_official`.
 
 ### Later phases
 

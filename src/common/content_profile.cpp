@@ -95,10 +95,8 @@ Error resolveOfficial(const ContentProfile &profile, const std::vector<OfficialC
             return Error::fail("Invalid or duplicate official content: " + item.id);
         if (!validContentIds(item.required) || !validContentIds(item.conflicts))
             return Error::fail("Invalid official catalog references: " + item.id);
-        std::set<std::string> deletions;
-        for (const auto &name : item.deletions)
-            if (!validContentDeletion(name) || !deletions.insert(normalizeArchiveName(name)).second)
-                return Error::fail("Invalid official deletion: " + item.id + ": " + name);
+        if (Error e = validateOfficialChanges(item))
+            return e;
     }
     const std::set<std::string> selected(profile.officialContent.begin(), profile.officialContent.end());
     std::set<std::string> applied;
@@ -1453,6 +1451,27 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
     return Error::success();
 }
 
+Error validateOfficialChanges(const OfficialContent &item) {
+    std::set<std::string> deletions;
+    for (const auto &name : item.deletions)
+        if (!validContentDeletion(name) || !deletions.insert(normalizeArchiveName(name)).second)
+            return Error::fail("Invalid official deletion: " + item.id + ": " + name);
+    std::set<std::string> sources;
+    std::set<std::string> targets;
+    for (const auto &[from, to] : item.renames) {
+        const auto source = normalizeArchiveName(from);
+        const auto target = normalizeArchiveName(to);
+        if (!validContentName(from) || !validContentName(to) || source == target ||
+            contentDeletionHides(deletions, source) || contentDeletionHides(deletions, target) ||
+            !sources.insert(source).second || !targets.insert(target).second)
+            return Error::fail("Invalid official rename: " + item.id + ": " + from);
+    }
+    for (const auto &[role, name] : item.executables)
+        if (!validContentId(role) || !validContentName(name))
+            return Error::fail("Invalid official executable: " + item.id + ": " + role);
+    return Error::success();
+}
+
 Error validateOfficialReleaseGraph(const OfficialReleaseGraph &graph) {
     if (graph.releases.size() > 10000 || graph.transitions.size() > 10000)
         return Error::fail("Official graph exceeds limit");
@@ -1479,6 +1498,8 @@ Error validateOfficialReleaseGraph(const OfficialReleaseGraph &graph) {
             return Error::fail("Unknown official transition endpoint");
         if (transition.kind != ContentKind::kOfficialPatch && transition.kind != ContentKind::kOfficialExpansion)
             return Error::fail("Invalid official transition kind");
+        if (Error e = validateOfficialChanges(transition))
+            return e;
         edges[source->second].push_back(target->second);
         ++incoming[target->second];
     }

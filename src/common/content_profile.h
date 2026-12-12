@@ -297,9 +297,21 @@ struct OfficialContent {
     std::string resultRelease;
     std::vector<std::string> required;
     std::vector<std::string> conflicts;
+    /** Names hidden below it; one ending in '/' hides a folder. */
     std::unordered_set<std::string> deletions;
+    /** Files below it shown under another name (from, to), all at once. */
+    std::map<std::string, std::string> renames;
+    /** The file each role runs (role, name) once it is applied. */
+    std::map<std::string, std::string> executables;
     bool operator==(const OfficialContent &) const = default;
 };
+
+/**
+ * Whether one layer's changes to what is below it can be made together:
+ * valid names, no rename onto a name twice, and nothing both renamed and
+ * deleted.
+ */
+Error validateOfficialChanges(const OfficialContent &item);
 
 /** Trusted release identity; metadata does not prove installed bytes. */
 struct OfficialRelease {

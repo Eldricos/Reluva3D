@@ -3090,6 +3090,28 @@ void testResolution() {
     CHECK(resolveContent(profile, invalidOfficial, mods, "1.0", "test", "game", plan));
     invalidOfficial[0].deletions = {"DATA/A", "data/a"};
     CHECK(resolveContent(profile, invalidOfficial, mods, "1.0", "test", "game", plan));
+    // Renames happen together, so one onto a name twice, or of a name the
+    // layer also deletes, has no one meaning.
+    invalidOfficial = official;
+    invalidOfficial[0].deletions = {"maps/"};
+    invalidOfficial[0].renames = {{"a.bsp", "b.bsp"}, {"b.bsp", "a.bsp"}};
+    invalidOfficial[0].executables = {{"game", "game.exe"}};
+    CHECK(!validateOfficialChanges(invalidOfficial[0]));
+    for (const auto &renames : std::vector<std::map<std::string, std::string>>{{{"a.bsp", "c.bsp"}, {"b.bsp", "C.BSP"}},
+                                                                               {{"a.bsp", "A.BSP"}},
+                                                                               {{"maps/a.bsp", "a.bsp"}},
+                                                                               {{"a.bsp", "Maps/a.bsp"}},
+                                                                               {{"a.bsp", "../a.bsp"}},
+                                                                               {{"../a.bsp", "a.bsp"}}}) {
+        invalidOfficial[0].renames = renames;
+        CHECK(validateOfficialChanges(invalidOfficial[0]));
+        CHECK(resolveContent(profile, invalidOfficial, mods, "1.0", "test", "game", plan));
+    }
+    invalidOfficial[0].renames.clear();
+    invalidOfficial[0].executables = {{"bad role", "game.exe"}};
+    CHECK(validateOfficialChanges(invalidOfficial[0]));
+    invalidOfficial[0].executables = {{"game", "../game.exe"}};
+    CHECK(validateOfficialChanges(invalidOfficial[0]));
     invalidOfficial = official;
     invalidOfficial[0].conflicts = {"bad/id"};
     CHECK(resolveContent(profile, invalidOfficial, mods, "1.0", "test", "game", plan));
@@ -3294,6 +3316,10 @@ void testOfficialGraph(const std::filesystem::path &) {
     CHECK(configuration == saved);
     CHECK(reconstructOfficialRelease(graph, "base", "isolated", {"first"}, configuration));
     CHECK(configuration == saved);
+    // A layer whose own changes can't be made is no part of a graph.
+    auto badChanges = graph;
+    badChanges.transitions[0].renames = {{"a.bsp", "a.bsp"}};
+    CHECK(validateOfficialReleaseGraph(badChanges));
     graph.transitions[1].required = {"first"};
     graph.transitions[0].conflicts = {"second"};
     CHECK(reconstructOfficialRelease(graph, "base", "final", {"first", "second"}, configuration));

@@ -59,6 +59,22 @@ inline bool validContentDeletion(std::string_view name) {
     return validContentName(name);
 }
 
+/**
+ * Whether normalized deletions hide the normalized name `key`, by name or
+ * by a folder above it.
+ */
+template<typename Set>
+bool contentDeletionHides(const Set &deletions, std::string_view key) {
+    if (deletions.empty())
+        return false;
+    if (deletions.count(std::string(key)))
+        return true;
+    for (auto slash = key.find('/'); slash != std::string_view::npos; slash = key.find('/', slash + 1))
+        if (deletions.count(std::string(key.substr(0, slash + 1))))
+            return true;
+    return false;
+}
+
 /** Recognized RMS root manifest; nested files with this name are ordinary resources. */
 inline bool isContentManifestName(std::string_view name) {
     constexpr std::string_view kManifest = "reluva.mod.ini";

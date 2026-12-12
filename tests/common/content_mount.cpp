@@ -65,6 +65,11 @@ void testMount(const std::filesystem::path &tmp) {
     CHECK(!resolveContent(profile, {patch}, catalog, "1", "test", "game", plan));
     ContentStack stack;
     CHECK(mountLooseContent(ContentLaunchPlan{}, openBase(base), stack));
+    // A stack hides names but can't move one.
+    patch.renames = {{"asset", "moved"}};
+    ContentLaunchPlan renaming;
+    CHECK(!resolveContent(profile, {patch}, catalog, "1", "test", "game", renaming));
+    CHECK(mountLooseContent(renaming, openBase(base), stack) && stack.source("asset").empty());
     CHECK(!mountLooseContent(plan, openBase(base), stack));
     CHECK(stack.source("asset") == "mod:folder.enabled");
     CHECK(stack.source("obsolete/asset").empty());

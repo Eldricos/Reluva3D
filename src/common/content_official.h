@@ -110,4 +110,11 @@ Error listOfficialLayers(const std::filesystem::path &store, std::vector<std::st
 /** The folder a stored layer's files are in. */
 std::filesystem::path officialLayerFiles(const std::filesystem::path &store, std::string_view id);
 
+/**
+ * A checked layer as a launch plan's official content: its files' folder,
+ * releases and changes to what is below it. Which layers it needs or
+ * conflicts with are the engine's catalog's to add.
+ */
+OfficialContent officialContentFromLayer(const std::filesystem::path &store, const OfficialLayerManifest &manifest);
+
 } // namespace reluva

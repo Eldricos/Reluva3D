@@ -6,9 +6,11 @@
 #include "common/archive.h"
 #include "common/content_session.h"
 
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva {
@@ -56,11 +58,30 @@ std::unique_ptr<Archive> hideContentNames(std::unique_ptr<Archive> archive,
 /**
  * Add `session`'s layers to `set` above what is already there. Layer i
  * takes priorities firstPriority + i * layerSpan up to the next layer's,
- * so an archive's rank must be below layerSpan. Official content with
- * deletions is refused: a search set can't hide a file. Nothing is added
- * on failure.
+ * so an archive's rank must be below layerSpan. An official layer's
+ * deletions and renames become a view over everything below it, archives
+ * the engine adds there later included; renames all happen at once, so
+ * two names can swap. Nothing is added on failure.
  */
 Error mountContentSession(const ContentSession &session, SearchSet &set, int firstPriority, int layerSpan,
                           const ContentLayerOpener &open = openLooseContentLayer);
+
+/** Where the file an executable role runs comes from. */
+struct ContentExecutable {
+    /** The layer that has it ("official:<id>"), or empty for the game's own install. */
+    std::string layer;
+    /** Its name in that layer or install, from which `role`'s name was renamed. */
+    std::string name;
+    /** The file in the layer's folder; empty for the install. */
+    std::filesystem::path path;
+};
+
+/**
+ * The file `role` runs: as the last official layer naming the role has
+ * it, followed down through the renames below to the layer that has it.
+ * All empty when no layer names the role, so the engine's own choice
+ * stands. Fails when a layer below deletes or renames it away.
+ */
+Error contentExecutable(const ContentSession &session, std::string_view role, ContentExecutable &out);
 
 } // namespace reluva

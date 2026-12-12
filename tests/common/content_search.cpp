@@ -5,6 +5,7 @@
 
 #include "tests/support/content_fixture.h"
 
+#include <algorithm>
 #include <fstream>
 #include <limits>
 
@@ -113,10 +114,194 @@ void testMovedFolder(const std::filesystem::path &tmp) {
     CHECK(set.size() == 1);
 }
 
+// Elite Force at release r2, through two official layers: "patch" and then
+// "update", each with files of its own and changes to what is below it.
+ContentGame officialGame(const std::filesystem::path &tmp) {
+    writeFile(tmp / "patch" / "new.txt", "patch");
+    writeFile(tmp / "patch" / "game.dll", "patch dll");
+    writeFile(tmp / "update" / "update.txt", "update");
+    writeFile(tmp / "update" / "New.txt", "update new");
+    auto game = baseContentGame("idtech3", "stvef", "install", {true, true});
+    game.graph.releases.push_back({"r1", {}, {}, {}});
+    game.graph.releases.push_back({"r2", {}, {}, {}});
+    OfficialContent patch;
+    patch.id = "patch";
+    patch.folder = tmp / "patch";
+    patch.sourceRelease = std::string(kBaseContentRelease);
+    patch.resultRelease = "r1";
+    patch.deletions = {"old/", "only-base"};
+    patch.renames = {
+        {"swap1", "swap2"}, {"swap2", "swap1"}, {"readme.txt", "Docs/Readme.txt"}, {"ef.exe", "ef-1.1.exe"}};
+    patch.executables = {{"sp", "ef-1.1.exe"}, {"mp", "GAME.DLL"}, {"swapped", "swap2"}};
+    OfficialContent update;
+    update.id = "update";
+    update.folder = tmp / "update";
+    update.sourceRelease = "r1";
+    update.resultRelease = "r2";
+    update.deletions = {"new.txt"};
+    update.renames = {{"docs/readme.txt", "manual.txt"}, {"ef-1.1.exe", "sp.exe"}};
+    update.executables = {{"sp", "sp.exe"}};
+    game.graph.transitions = {patch, update};
+    game.evidence.layerTokens = {{"patch", "patch-token"}, {"update", "update-token"}};
+    game.release = "r2";
+    return game;
+}
+
+void testOfficialChanges(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    writeFile(fixture.game / "old" / "a.txt", "old");
+    writeFile(fixture.game / "swap1", "one");
+    writeFile(fixture.game / "swap2", "two");
+    writeFile(fixture.game / "readme.txt", "base readme");
+    writeFile(fixture.game / "ef.exe", "exe");
+    writeFile(fixture.game / "Manual.txt", "old manual");
+    const auto session = fixture.startGame(officialGame(tmp), {"patch", "update"});
+    if (!session)
+        return;
+    const auto layers = contentSearchLayers(*session);
+    CHECK(layers.size() == 4 && layers[0].id == "official:patch" && layers[1].id == "official:update");
+
+    SearchSet set;
+    fixture.base(set);
+    CHECK(succeeded(mountContentSession(*session, set, 100, 10)));
+    CHECK(set.topView() == 110);
+    // The mods sit over every official change.
+    CHECK(readFile(set, "asset") == "beta");
+    CHECK(!set.has("only-base") && !set.has("old/a.txt"));
+    // Renames happen at once, so two names can swap.
+    CHECK(readFile(set, "swap1") == "two" && readFile(set, "swap2") == "one");
+    // A later layer changes what an earlier one renamed, and its files.
+    CHECK(!set.has("readme.txt") && !set.has("docs/readme.txt") && readFile(set, "MANUAL.TXT") == "base readme");
+    // A layer's own files sit over its changes, even to a name it deletes.
+    CHECK(readFile(set, "new.txt") == "update new" && readFile(set, "update.txt") == "update");
+    CHECK(!set.has("ef.exe") && !set.has("ef-1.1.exe") && readFile(set, "sp.exe") == "exe");
+    CHECK((set.list() == std::vector<std::string>{"Asset", "game.dll", "manual.txt", "maps/alpha.map", "New.txt",
+                                                  "sp.exe", "swap1", "swap2", "update.txt"}));
+
+    // Reads of every kind go to the renamed file, and the wrapped install
+    // still shows what it is.
+    const Archive *install = set.find("sp.exe");
+    CHECK(install && &install->underlying() != install && install->describe() == fixture.game.string());
+    std::unique_ptr<ContentReader> reader;
+    std::vector<uint8_t> bytes;
+    CHECK(install && !install->openReader("SWAP1", {16, 16}, reader) && reader && !reader->read(3, bytes) &&
+          std::string(bytes.begin(), bytes.end()) == "two");
+    CHECK(install && !install->readRange("swap2", 1, 2, 16, bytes) && std::string(bytes.begin(), bytes.end()) == "ne");
+    CHECK(install && install->readRange("ef.exe", 0, 1, 16, bytes) && install->openReader("ef.exe", {16, 16}, reader));
+    CHECK(install && install->read("old/a.txt", bytes));
+    // A renamed file replaces the one that had its new name.
+    const auto listed = install ? install->list() : std::vector<std::string>{};
+    CHECK(std::count_if(listed.begin(), listed.end(),
+                        [](const std::string &name) { return normalizeArchiveName(name) == "manual.txt"; }) == 1);
+
+    // An archive the engine adds below the layers later is changed too.
+    writeFile(tmp / "late" / "old" / "b.txt", "late");
+    writeFile(tmp / "late" / "swap1", "late");
+    auto late = std::make_unique<DirectoryArchive>();
+    CHECK(!late->open(tmp / "late"));
+    set.add(std::move(late), 1);
+    CHECK(!set.has("old/b.txt") && readFile(set, "swap2") == "late");
+
+    // Each role runs the file its last layer names, followed down to where
+    // it is.
+    ContentExecutable sp;
+    CHECK(succeeded(contentExecutable(*session, "sp", sp)));
+    CHECK(sp.layer.empty() && sp.name == "ef.exe" && sp.path.empty());
+    ContentExecutable mp;
+    CHECK(succeeded(contentExecutable(*session, "mp", mp)));
+    CHECK(mp.layer == "official:patch" && mp.name == "GAME.DLL" &&
+          std::filesystem::equivalent(mp.path, tmp / "patch" / "game.dll"));
+    ContentExecutable swapped;
+    CHECK(succeeded(contentExecutable(*session, "swapped", swapped)));
+    CHECK(swapped.layer.empty() && swapped.name == "swap1");
+    ContentExecutable none{"x", "y", "z"};
+    CHECK(succeeded(contentExecutable(*session, "server", none)));
+    CHECK(none.layer.empty() && none.name.empty() && none.path.empty());
+}
+
+void testViews(const std::filesystem::path &tmp) {
+    writeFile(tmp / "files" / "x", "x");
+    const auto open = [&] {
+        auto archive = std::make_unique<DirectoryArchive>();
+        CHECK(!archive->open(tmp / "files"));
+        return archive;
+    };
+    const auto hideAll = [](std::unique_ptr<Archive> archive) {
+        return hideContentNames(std::move(archive), [](std::string_view) { return true; });
+    };
+    // A view reaches below its priority, not at it, before and after.
+    SearchSet set;
+    set.add(open(), 10);
+    CHECK(succeeded(set.addView(10, hideAll)) && set.has("x"));
+    set.add(open(), 10);
+    CHECK(set.has("x") && set.size() == 2);
+    set.clear();
+    set.add(open(), 9);
+    CHECK(succeeded(set.addView(10, hideAll)) && !set.has("x"));
+    CHECK(succeeded(set.addView(10, hideAll)) && set.topView() == 10);
+}
+
+void testOfficialRefusals(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    writeFile(fixture.game / "ef.exe", "exe");
+    // An executable a layer below deletes, or renames away.
+    auto game = officialGame(tmp);
+    game.graph.transitions[1].executables = {{"sp", "old/a.txt"}};
+    auto session = fixture.startGame(game, {"patch", "update"});
+    ContentExecutable out;
+    CHECK(session && contentExecutable(*session, "sp", out));
+    game.graph.transitions[1].executables = {{"sp", "EF.exe"}};
+    session = fixture.startGame(game, {"patch", "update"});
+    CHECK(session && contentExecutable(*session, "sp", out));
+    CHECK(out.layer.empty() && out.name.empty());
+
+    // A graph whose layer renames what it deletes is refused before launch.
+    game.graph.transitions[0].renames = {{"old/a.txt", "a.txt"}};
+    std::optional<ContentSessionReview> review;
+    CHECK(fixture.manager.prepareLaunch(game, review));
+
+    // A layer that only deletes, or only renames, changes what is below it.
+    game = officialGame(tmp);
+    game.graph.transitions[1].renames.clear();
+    game.graph.transitions[1].executables.clear();
+    std::filesystem::remove(tmp / "update" / "New.txt");
+    session = fixture.startGame(game, {"patch", "update"});
+    SearchSet deleting;
+    fixture.base(deleting);
+    CHECK(session && succeeded(mountContentSession(*session, deleting, 100, 10)) && !deleting.has("new.txt"));
+    game.graph.transitions[1] = officialGame(tmp).graph.transitions[1];
+    game.graph.transitions[1].deletions.clear();
+    session = fixture.startGame(game, {"patch", "update"});
+    SearchSet renaming;
+    fixture.base(renaming);
+    CHECK(session && succeeded(mountContentSession(*session, renaming, 100, 10)) && renaming.has("sp.exe"));
+
+    // Views go lowest first, and the layers above any already there.
+    SearchSet set;
+    fixture.base(set);
+    const auto keep = [](std::unique_ptr<Archive> archive) { return archive; };
+    CHECK(set.addView(5, nullptr));
+    CHECK(succeeded(set.addView(200, keep)));
+    CHECK(set.addView(150, keep) && set.topView() == 200);
+    // Refused before anything is added, even when the first layer has no
+    // view to add.
+    game = officialGame(tmp);
+    game.graph.transitions[0].deletions.clear();
+    game.graph.transitions[0].renames.clear();
+    session = fixture.startGame(game, {"patch", "update"});
+    CHECK(session && mountContentSession(*session, set, 100, 10));
+    CHECK(set.size() == 1 && set.topView() == 200);
+    set.clear();
+    CHECK(!set.topView());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_search", {
                                                                           {"loose layers", testLooseLayers},
                                                                           {"engine openers", testEngineOpeners},
                                                                           {"moved folder", testMovedFolder},
+                                                                          {"official changes", testOfficialChanges},
+                                                                          {"official refusals", testOfficialRefusals},
+                                                                          {"views", testViews},
                                                                       });
