@@ -34,10 +34,6 @@ a float, for an axis:
   0x9 0.300000`, `bind 8 14 0x1 4.000000`), its float the sensitivity;
   0x8 with it there, meaning unknown.
 
-**Checked by change.** Removing the Up and Down arrows from forward and
-back on the Controls page took out `bind 0 200 0x2` and `bind 0 208 0x6`
-and changed nothing else.
-
 The functions with keys both ways (0x2 and 0x6) in the defaults are 0
 (W/S, keypad 8/2: forward and back), 1 (Left/Right, keypad 4/6: turning),
 2 (D/A, keypad 3/1: sliding) and 8 (Page Down/Page Up: looking down and
@@ -48,6 +44,20 @@ keypad 0, 12 Space, 13 to 22 the digits 1 to 0, 23 F9, 25 R and `]`,
 33 Tab, 34 `=`, 35 `-`, 36 V, 37 F1, 38 T, 39 F11, 40 F12, 41 `` ` ``,
 42 to 45 F5 to F8, 56 to 58 F4 to F2. Their names are the Controls
 page's, not recorded here yet.
+
+## In Reluva
+
+Nothing reads or writes it: the game does, in the emulator. The
+launcher's actions for Jedi Knight are the emulated joysticks' axes and
+buttons, which this file's joystick lines then give to functions.
+
+## Sources and checks
+
+The maintainer's player file, saved before and after removing the Up
+and Down arrows from forward and back on the Controls page: the change
+took out `bind 0 200 0x2` and `bind 0 208 0x6` and nothing else
+*(confirmed)*. The scan codes are DirectInput's; the functions' meanings
+above are from their default keys.
 
 ## Open questions
 
