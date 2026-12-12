@@ -249,7 +249,10 @@ a host folder:
   changed is copied there at its first write, and a search lists both. A
   file opened for writing that's never written isn't copied: Jedi Knight
   opens its 150 MB of archives so, and only reads them;
-- a CD drive is read-only, with its label and serial;
+- a CD drive is read-only, with its label and serial, through every
+  function, `mapPath`'s included;
+- `ownPath` gives a drive's own file, never a copy the program wrote,
+  for loading code (Need for Speed III's `LoadLibraryA`);
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
   drives, volume labels, free space and read-only file mappings;

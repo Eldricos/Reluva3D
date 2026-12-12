@@ -1057,8 +1057,8 @@ the emulated Windows:
 |---|---|---|
 | P5.1 | Midtown Madness 2: a profile's mods read as the game reads its own archives; its options and saves per profile; the obligations | done |
 | P5.2 | Midtown Madness 2: add-on archives dropped into the install found and offered as mods, so a profile decides them too | done |
-| P5.3 | Need for Speed III: audit of every way the guest program names a file (Windows, the C runtime, DLLs, mappings) | next |
-| P5.4 | Need for Speed III: reads, enumeration, attributes and opens through the session, keeping CD and language behaviour | |
+| P5.3 | Need for Speed III: audit of every way the guest program names a file (Windows, the C runtime, DLLs, mappings) | done |
+| P5.4 | Need for Speed III: reads, enumeration, attributes and opens through the session, keeping CD and language behaviour | next |
 | P5.5 | Need for Speed III: writes, renames and deletions contained, DLL lookup, mappings | |
 | P5.6 | Acceptance: both adapters held to the obligations, with the real games where owned | |
 
@@ -1135,6 +1135,35 @@ Madness 2's in `src/engines/age/filesystem.*` and `age.cpp`:
   unchanged, played under the profile's mods; the same files as without
   RMS for a profile with only them). The Mods window has no automated
   test.
+
+P5.3, [nfs3/systems/files.md](../engines/nfs/games/nfs3/systems/files.md),
+with `src/emulation/x86/win32*.cpp` and `src/engines/nfs/host/game_host.cpp`:
+
+- Need for Speed III's program reaches files only through the Windows
+  functions Reluva provides: its C runtime is linked in and calls
+  KERNEL32, its DLLs only DirectX, and an import Reluva lacks ends the
+  run instead of loading anything. They all go through one drive model,
+  C: the install with what the game writes kept in the profile's save
+  folder, D: the CD.
+- The audit sorts every function into what it does with files (opens,
+  handles, folder lists, attributes, changes, mappings, names, drives,
+  code) and says what P5.4 and P5.5 must do with each. Reluva's own
+  reads of the game's files (the program, Glide's textures, the
+  renderer from outside the install, the Play page's search for the
+  CD) are listed beside them.
+- Two gaps were closed at once: `OpenFile` (through `mapPath`) could
+  write the CD's folder, and `LoadLibraryA` would have loaded a DLL the
+  game had written to its save folder (`Win32Process::ownPath` now gives
+  the install's alone). The rest are P5.5's: a deleted or moved install
+  file stays, `OpenFile` doesn't copy a file before writing it, and a
+  written copy comes from the install, not the profile's view.
+- The routing P5.4 adds must answer from several threads: two of the
+  game's read files, and the host runs them on threads of its own.
+- Checked: `nfs.unit.files` (the inventory against what the host
+  provides, both ways, so a function added later must be placed; the CD
+  unchanged by every function that writes; a DLL in the save folder
+  never loaded). Which of the functions the game itself calls was not
+  recorded; a run with the game's own log would say.
 
 ### Later phases
 

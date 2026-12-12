@@ -602,10 +602,10 @@ void GameHost::addSystem() {
             // Told of another renderer, the game asks for it: renderer it is.
             const std::string dllFile =
                 !_options.presentedRenderer.empty() && name == _options.presentedRenderer ? _options.renderer : name;
-            // Options::glideDll: the renderer from outside the install.
+            // Options::glideDll: the renderer from outside the install. Never
+            // one the game wrote: code comes from the install alone.
             const bool outside = _options.glide && !_options.glideDll.empty() && dllFile == _options.renderer;
-            std::ifstream in(outside ? std::filesystem::path(_options.glideDll)
-                                     : _process->hostPath("C:\\" + dllFile, false),
+            std::ifstream in(outside ? std::filesystem::path(_options.glideDll) : _process->ownPath("C:\\" + dllFile),
                              std::ios::binary);
             if (in) {
                 const std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), {});

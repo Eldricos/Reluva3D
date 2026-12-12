@@ -85,10 +85,11 @@ reluva_add_engine_tests(nfs
         ${tests}/unit/track.cpp
         ${tests}/unit/computer.cpp
         ${tests}/unit/host.cpp
+        ${tests}/unit/files.cpp
         ${tests}/unit/nfs2se.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.track unit.computer unit.host unit.nfs2se engine)
+        unit.detection unit.formats unit.track unit.computer unit.host unit.files unit.nfs2se engine)
 
 # Its engine test with the game's own files (tests/engines/nfs/gamedata.cmake):
 # RELUVA_NFS3=<the game's install> ctest -L gamedata. See docs/DEVELOPMENT.md

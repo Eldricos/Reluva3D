@@ -198,6 +198,12 @@ public:
     void provideData(const std::string &dll, const std::string &name, uint32_t address);
     /** Whether something is supplied for dll!name already. */
     bool provides(const std::string &dll, const std::string &name) const;
+    /**
+     * Everything supplied, as "dll!name" with the DLL's name in lower case
+     * (".dll" added where it had no extension), sorted: what a program's
+     * imports and GetProcAddress can reach.
+     */
+    std::vector<std::string> providedNames() const;
     /** The address supplied for dll!name (a function's or a variable's); 0 if none. */
     uint32_t provided(const std::string &dll, const std::string &name) const;
     /** The same, for a stand-in's address (for calling it from tests). */
@@ -360,6 +366,12 @@ public:
      * isn't there).
      */
     std::filesystem::path hostPath(const std::string &windowsPath, bool forWriting) const;
+    /**
+     * The same among the drive's own files only, never a copy the program
+     * wrote: where code is loaded from, so the program can't run what it
+     * wrote itself.
+     */
+    std::filesystem::path ownPath(const std::string &windowsPath) const;
     // Each file the program opens, and whether it was there.
     std::function<void(const std::string &windowsPath, bool found)> fileOpened;
     // A device the program opens by name: "COM1" to "COM9" (also as

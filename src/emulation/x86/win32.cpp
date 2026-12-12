@@ -463,6 +463,13 @@ void Win32Process::provideData(const std::string &dll, const std::string &name, 
     _provided[dllKey(dll) + "!" + name] = address;
 }
 
+std::vector<std::string> Win32Process::providedNames() const {
+    std::vector<std::string> names;
+    for (const auto &entry : _provided)
+        names.push_back(entry.first);
+    return names;
+}
+
 bool Win32Process::provides(const std::string &dll, const std::string &name) const {
     return _provided.count(dllKey(dll) + "!" + name) != 0;
 }

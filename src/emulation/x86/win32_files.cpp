@@ -252,6 +252,14 @@ void Win32Process::addDrive(Drive drive) {
     // finds them on the drives.
     if (!mapPath)
         mapPath = [this](const std::string &windowsPath, bool forWriting) -> std::optional<stdfs::path> {
+            // A CD's folder is the player's copy of the disc: never written,
+            // whichever function asks.
+            if (forWriting) {
+                const char letter = drivePath(windowsPath)[0];
+                for (const Drive &d : _drives)
+                    if (d.letter == letter && d.type == 5)
+                        return std::nullopt;
+            }
             stdfs::path p = hostPath(windowsPath, forWriting);
             if (p.empty())
                 return std::nullopt;
@@ -326,6 +334,14 @@ stdfs::path Win32Process::hostPath(const std::string &windowsPath, bool forWriti
             return copy;
     }
     return resolve(drive->root, names);
+}
+
+stdfs::path Win32Process::ownPath(const std::string &windowsPath) const {
+    const std::string full = drivePath(windowsPath);
+    for (const Drive &d : _drives)
+        if (d.letter == full[0])
+            return resolve(d.root, parts(full));
+    return {};
 }
 
 // A mapping by name, and a view at an address: as on Windows where no
