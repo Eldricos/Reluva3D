@@ -94,7 +94,7 @@ void testPlayerFile(const std::filesystem::path &tmp) {
     CHECK(playerFile(save) == save / "Player" / "Roe" / "roe.PLR");
     writeAll(save / "Player" / "kyle" / "kyle.plr", playerText());
     CHECK(playerFile(save).empty());
-    writeAll(save / "registry.txt", "Other\t1\t6b796c6500\nplayerName\t1\t6b796c6500\n");
+    writeAll(save / "registry.txt", "Version\t1\t302e31\nplayerShortName\t1\t6b796c65\n");
     CHECK(playerFile(save) == save / "Player" / "kyle" / "kyle.plr");
 }
 
@@ -125,10 +125,13 @@ void testAdapter(const std::filesystem::path &tmp) {
     CHECK(readAll(file).find("bind 1 12 0xd 0.400000") != std::string::npos);
     // Taken by another action the launcher doesn't change.
     CHECK(!adapter.canApplyBindings(adapter.readBindings(), {{"binding.keyboard.jump", {"key:W"}}}));
-    // More of a function's lines than the game may take.
-    CHECK(!adapter.canApplyBindings(
+    // Eight a function, as the Controls page allows, and no more.
+    CHECK(adapter.canApplyBindings(
         adapter.readBindings(),
-        {{"binding.keyboard.duck", {"key:B", "key:H", "key:J", "key:N", "key:M", "key:O", "key:P"}}}));
+        {{"binding.keyboard.duck", {"key:B", "key:H", "key:J", "key:N", "key:M", "key:O", "key:P", "key:I"}}}));
+    CHECK(!adapter.canApplyBindings(
+        adapter.readBindings(), {{"binding.keyboard.duck",
+                                  {"key:B", "key:H", "key:J", "key:N", "key:M", "key:O", "key:P", "key:I", "key:U"}}}));
     // No player to keep in step: nothing read, nothing written.
     CHECK(PlayerBindingAdapter(tmp / "jk-none").readBindings().empty());
 }

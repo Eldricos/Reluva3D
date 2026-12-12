@@ -36,8 +36,8 @@ a float, for an axis:
 
 The functions with keys both ways (0x2 and 0x6) in the defaults are 0
 (W/S, keypad 8/2: forward and back), 1 (Left/Right, keypad 4/6: turning),
-2 (D/A, keypad 3/1: sliding) and 8 (Page Down/Page Up: looking down and
-up). The rest, by their default keys: 3 the Alts, 4 X and keypad +, 5 C,
+2 (D/A, keypad 3/1: sliding) and 8 (Page Down/Page Up: pitching up and
+down, the maintainer's check). The rest, by their default keys: 3 the Alts, 4 X and keypad +, 5 C,
 6 the Shifts, 7 Caps Lock, 9 Home and keypad 5, 10 the Ctrls, 11 Z and
 keypad 0, 12 Space, 13 to 22 the digits 1 to 0, 23 F9, 25 R and `]`,
 26 `[`, 27 Enter, 28 `/` and G, 29 `.`, 30 `'` and E, 31 `;` and Q, 32 F,
@@ -57,8 +57,12 @@ last for each it gains, `bind <function> <scan> 0x2` (0x6 the other way);
 every other line stays as it was, CRLF included. A key on any other
 function's 0x2 or 0x6 line is taken. An axis's own line's input is an
 axis, not a key, even where the number is a key's (`bind 1 12 0xd`, 12
-also being Minus). The player is the one whose name a `registry.txt`
-string value with "player" in its name gives, else the only one.
+also being Minus). The player is the one `registry.txt`'s `playerShortName` names
+(type 1, the name's bytes in hex: `726f65` for roe), else the only one.
+No function gets more than eight lines, or the number it had: the
+Controls page takes eight bindings for an action *(the maintainer's
+check)*, and as it isn't known which lines count, all of the function's
+do.
 
 ## Sources and checks
 
@@ -70,11 +74,6 @@ above are from their default keys.
 
 ## Open questions
 
-- Which player the game starts with: the name of the registry value
-  that holds it isn't recorded.
-- How many lines a function takes: six (forward's and sliding's) are
-  seen, and no more are written.
-- Which way function 8's 0x2 (Page Down) pitches: the launcher calls
-  it Pitch down, by its default key, though the page lists Pitch up
-  first.
+- Whether the eight-binding limit counts an axis function's two
+  directions, and its mouse and joystick lines, together.
 - Mysteries of the Sith's `.plr`, whose functions may differ.

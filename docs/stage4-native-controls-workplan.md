@@ -183,10 +183,9 @@ do not claim cross-file crash atomicity.
     own menu writes it; joystick, mouse and axis lines and keys the
     launcher can't name stay. With sync off the launcher's keys move onto
     the game's, as for NFS III, through `input::NativeKeyTranslation`,
-    now shared by both. Open: which player the game uses when there's
-    more than one (the registry value's name isn't known), how many keys
-    a function takes (six assumed), and which way Page Up and Page Down
-    pitch. Mysteries of the Sith stays Limited until its player file is
+    now shared by both. The player is registry.txt's `playerShortName`;
+    a function takes eight bindings and Page Down pitches up (the
+    maintainer's checks). Mysteries of the Sith stays Limited until its player file is
     seen.
 
 ### Phase 4: consolidation and acceptance (F, G)

@@ -162,10 +162,10 @@ const std::vector<KeyFunction> &keyFunctions() {
         {5, false, "duck", "Duck", {0x2e}},
         {6, false, "fast", "Fast", {0x2a, 0x36}},
         {7, false, "slow", "Slow", {0x3a}},
-        // Page Up and Page Down look up and down, as their names say; the
-        // page lists Pitch up first, as it lists the other way of the rest.
-        {8, true, "pitch_up", "Pitch up", {0xc9}},
-        {8, false, "pitch_down", "Pitch down", {0xd1}},
+        // Page Down pitches up and Page Up down, as the maintainer found
+        // in the game.
+        {8, false, "pitch_up", "Pitch up", {0xd1}},
+        {8, true, "pitch_down", "Pitch down", {0xc9}},
         {9, false, "center", "Center view", {0xc7, 0x4c}},
         {10, false, "fire1", "Fire 1", {0x9d, 0x1d}},
         {11, false, "fire2", "Fire 2", {0x2c, 0x52}},
@@ -275,7 +275,7 @@ std::filesystem::path playerFile(const std::filesystem::path &saveFolder) {
         const auto folder = entry(players, name);
         return folder.empty() ? std::filesystem::path() : entry(folder, name + ".plr");
     };
-    // A string value naming a player (registry.txt: name, type, bytes in hex).
+    // The game's last player (registry.txt: name, type, bytes in hex).
     std::ifstream registry(saveFolder / "registry.txt");
     std::string line;
     while (std::getline(registry, line)) {
@@ -284,7 +284,7 @@ std::filesystem::path playerFile(const std::filesystem::path &saveFolder) {
         std::string type;
         std::string hex;
         if (!std::getline(fields, name, '\t') || !std::getline(fields, type, '\t') || !std::getline(fields, hex) ||
-            type != "1" || lower(name).find("player") == std::string::npos)
+            type != "1" || name != "playerShortName")
             continue;
         std::string value;
         for (size_t i = 0; i + 1 < hex.size(); i += 2)
@@ -399,13 +399,13 @@ bool PlayerBindingAdapter::prepare(const input::BindingSnapshot &expected, const
                     at = std::next(it);
             lines.insert(at, std::move(line));
         }
-    // No more of a function's lines than the game had or gives one (six,
-    // forward's and sliding's); how many it takes isn't known.
+    // The Controls page takes eight bindings for an action; which lines
+    // count isn't known, so all of the function's do.
     std::map<int, size_t> after;
     for (const auto &line : lines)
         after[line.function] += line.bind;
     for (const auto &[function, count] : after)
-        if (count > std::max<size_t>(6, before[function]))
+        if (count > std::max<size_t>(8, before[function]))
             return false;
     const auto readback = snapshotOf(lines);
     for (const auto &[key, tokens] : expected) {
