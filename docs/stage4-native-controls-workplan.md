@@ -69,7 +69,7 @@ do not claim cross-file crash atomicity.
 | A: id Tech 3 (Elite Force) | Opt-in sync over every shared key, per-action review, one-shot authority, file guards, failure reporting; retail acceptance passed | Done |
 | B: AGE (MM2) | Persistent keyboard adapter, session wiring, reviewed conflicts, failure injection; capability advertised; retail acceptance passed | Done |
 | C: Unreal (The Fallen) | Play follows the game's bindings; 56 actions; controls page locked for launcher-moved actions; opt-in sync of every keyboard key (FallenBindingAdapter), capability advertised; retail acceptance passed | Done |
-| D: hosted (JK, MotS, NFS II SE, NFS III) | Desk review done; all four Limited, with a notice; NFS keypad keys reach the game | NFS III keyboard sync, once its key layout is checked on retail |
+| D: hosted (JK, MotS, NFS II SE, NFS III) | NFS III Synced (its 13 keys, config.dat); JK, MotS and NFS II SE Limited, with a notice; keypad keys reach NFS | NFS III retail acceptance; JK's player files from the maintainer's capture |
 | E: applicability review | Desk review done; groups reported (NativeControls) and shown in the launcher; Generations synced; its retail acceptance passed | Done |
 | F: shared safety | One contract (tests/support/native_binding_contract.h) run against all four adapters | Done |
 | G: acceptance | Record in gameplay-integration.md: all four synced games pass on Windows with the supported releases | Done for A, B, C, E; D's titles when synced |
@@ -163,6 +163,15 @@ do not claim cross-file crash atomicity.
     key in the Controls menu and compare the file before and after.
   - Found on the way: the play page never passed the keypad digits to the
     game, NFS III's default steering, gas and brake keys. It does now.
+  - NFS III, after the maintainer's capture (config.dat before and after
+    a key change; net.md): the 13 records are confirmed, so NFS III is
+    Synced. The launcher names the keypad's digits now (key:Keypad0-9),
+    which its defaults need. Its 13 keys are launcher actions ("keyboard"
+    context, one key each, no empty binding); with sync off, a launcher
+    key sends the game's key for its action and the game's key of a moved
+    action does nothing, as config.dat holds them (reread each second).
+    KeyBindingAdapter writes only the overlay's copy. The shared contract
+    gained `unbinds` for a game with no empty binding.
 
 ### Phase 4: consolidation and acceptance (F, G)
 

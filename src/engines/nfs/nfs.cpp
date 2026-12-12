@@ -16,13 +16,18 @@
 // it instead (nfs2se/status_page.h). The data viewer is reluva-viewer's
 // (pages/viewer.cpp).
 
+#include "common/config.h"
+#include "common/native_binding_sync.h"
 #include "engines/engine.h"
+#include "engines/nfs/folders.h"
 #include "engines/nfs/games.h"
+#include "engines/nfs/nfs3/controls.h"
 #include "engines/nfs/nfs2se/files.h"
 #include "engines/nfs/nfs2se/status_page.h"
 #include "engines/nfs/ui/page.h"
 #include "engines/nfs/ui/play_page.h"
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -45,20 +50,46 @@ public:
             ~PausePolicy() { sys.setFocusPauseAllowed(true); }
         } pausePolicy{_sys};
         _sys.setFocusPauseAllowed(false);
-        auto makePages = [this](const nfs::GameFolders &folders, audio::Mixer *mixer) {
+        auto settings = _target.settings;
+        bool blocked = false;
+        auto makePages = [&](const nfs::GameFolders &folders, audio::Mixer *mixer) {
             std::vector<std::unique_ptr<nfs::Page>> pages;
-            if (_game.game == nfs::Game::kNfs3)
-                pages.push_back(nfs::makePlayPage(folders, _target.savePath, mixer, _target.settings));
-            else if (const auto program = nfs::nfs2se::playProgram(folders, glideChosen()); !program.empty())
+            if (_game.game == nfs::Game::kNfs3) {
+                synchronizeKeys(folders.install, true, blocked, settings);
+                pages.push_back(nfs::makePlayPage(folders, _target.savePath, mixer, settings));
+            } else if (const auto program = nfs::nfs2se::playProgram(folders, glideChosen()); !program.empty())
                 pages.push_back(nfs::makePlayPage(folders, _target.savePath, mixer, _target.settings, program));
             else
                 pages.push_back(std::make_unique<nfs::nfs2se::StatusPage>(folders));
             return pages;
         };
-        return nfs::runPages(_sys, _target, _game, makePages, false);
+        const Error err = nfs::runPages(_sys, _target, _game, makePages, false);
+        if (!err && _game.game == nfs::Game::kNfs3)
+            synchronizeKeys(nfs::findFolders(_target.path, _target.settings, _game.executable).install, false, blocked,
+                            settings);
+        return err;
     }
 
 private:
+    // Two-way synchronization of NFS III's keys with its config.dat, opted
+    // into per target: as play starts, then once it's over. Entering, the
+    // keys both sides then hold leave `settings`: they're the game's.
+    void synchronizeKeys(const std::filesystem::path &install, bool entering, bool &blocked,
+                         std::map<std::string, std::string> &settings) const {
+        if (blocked || !_target.bindingConfig || _target.savePath.empty() ||
+            _target.bindingConfig->get(_target.target, "native_binding_sync") != "1")
+            return;
+        const auto actions = nfs::nfs3::keyboardActions();
+        Config &config = *_target.bindingConfig;
+        input::ConfigBindingAdapter launcher(config, _target.target, actions);
+        nfs::nfs3::KeyBindingAdapter native(install, _target.savePath / "game");
+        if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) || !entering)
+            return;
+        settings = config.settingsFor(_target.target);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(settings, launcher.readBaseline(invalid), native.readBindings());
+    }
+
     // reluva.ini's renderer=glide: for NFS II SE, its 3dfx program.
     bool glideChosen() const {
         const auto it = _target.settings.find("renderer");
@@ -141,18 +172,28 @@ public:
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;
-            // The original program keeps them in config.dat, whose key and
-            // device layout isn't recorded well enough to write.
-            caps.nativeControls = NativeControls::kLimited;
-            caps.nativeControlsNotice = "Its Controls menu sets its keyboard keys and gives its actions to the "
-                                        "controller set up here; set those there.";
+            // NFS III's keys are in config.dat (nfs3/controls.h); NFS II SE's
+            // file isn't recorded well enough to write.
+            if (gameId == "nfs3") {
+                caps.nativeControls = NativeControls::kSynced;
+            } else {
+                caps.nativeControls = NativeControls::kLimited;
+                caps.nativeControlsNotice = "Its Controls menu sets its keyboard keys and gives its actions to the "
+                                            "controller set up here; set those there.";
+            }
         }
         caps.fpsRestriction = "NFS uses its original game timing; a frontend cap can delay input and queued rendering.";
         return caps;
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameplayCapabilities(gameId).actionBindings ? nfs::PlayPage::inputActions() : std::vector<InputAction>{};
+        if (!gameplayCapabilities(gameId).actionBindings)
+            return {};
+        auto actions = nfs::PlayPage::inputActions();
+        if (gameId == "nfs3")
+            for (auto &action : nfs::nfs3::keyboardActions())
+                actions.push_back(std::move(action));
+        return actions;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

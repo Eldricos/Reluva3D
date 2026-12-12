@@ -576,6 +576,34 @@ they go to bits 22 and 21 of a separate 32-bit word of the machine's own
 keys (built at `0x48f645`, ring `0x79c2b8`, never sent), with pause,
 map and the other keys set at `0x48f970`.
 
+**The keys in `config.dat`.** The 13 records at 0x16CC are 4 bytes
+each, in this order: steer right, steer left, gas, brake, handbrake,
+shift up, shift down, change view, horn, look back, reset, spike strip,
+headlights. Byte 0 is 4 for a key; byte 1 its DirectInput scan code;
+byte 2 is 0; byte 3 the character the key types, in upper case, or 0
+(the keypad's digits, Num Lock off). The install's defaults:
+
+| Record | Bytes | Key |
+|---|---|---|
+| 0-3 | `04 4d 00 00`, `04 4b 00 00`, `04 48 00 00`, `04 50 00 00` | keypad 6, 4, 8, 2 |
+| 4 | `04 39 00 20` | Space |
+| 5-12 | `04 1e 00 41`, `04 2c 00 5a`, `04 2e 00 43`, `04 23 00 48`, `04 30 00 42`, `04 13 00 52`, `04 1f 00 53`, `04 26 00 4c` | A, Z, C, H, B, R, S, L |
+
+How found: the maintainer's retail copy (Windows, December 2026), its
+`config.dat` saved before and after changing shift up from A to Q on the
+Controls menu and leaving by Exit Game. Record 5 went from `04 1e 00 41`
+to `04 10 00 51` (Q's scan code and character); no other key byte
+changed, and nothing else in the file sums or checks them (the other
+changed bytes are the last race's settings, 0x1874 to 0x1CAF). The
+order follows from the defaults: each matches the input bit its key sets
+(above) and keypad 6 steers right. Confirmed: the layout of record 5 and
+the scan codes. Inferred, not yet seen in a file: byte 3 for keys other
+than letters, Space and the keypad (from the character Windows gives the
+key; Tab, whose character isn't certain, is left out), what byte 0 holds
+for a controller's binding (kept as the game has it), and which keys the
+Controls menu refuses (Esc is never written). Reluva keeps the 13 in step
+with the launcher (`src/engines/nfs/nfs3/controls.cpp`).
+
 **Checked by capture.** Copy B held keypad 8, keypad 2, keypad 4,
 keypad 6 and Space for a second each, and pressed A, Z, H (held a
 second), L and S, a second apart. Its 06 to the host carried, in turn,

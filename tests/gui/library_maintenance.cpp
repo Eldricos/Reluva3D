@@ -288,7 +288,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"sith", "jk", Group::kLimited},
         {"sith", "mots", Group::kLimited},
         {"nfs", "nfs2se", Group::kLimited},
-        {"nfs", "nfs3", Group::kLimited},
+        {"nfs", "nfs3", Group::kSynced},
     };
     for (const auto &title : titles) {
         const auto *meta = findEngine(title.engine);

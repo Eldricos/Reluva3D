@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <cstdlib>
 #include <cstring>
 
@@ -213,6 +215,24 @@ void PlayPage::configureInput(const std::map<std::string, std::string> &settings
         declarations.end());
     _drivingInput.configure(declarations, overrides);
     _drivingInput.setContext("controller");
+    std::map<std::string, std::vector<std::string>> keyboard;
+    for (const auto &control : nfs3::keyControls())
+        if (const auto it = settings.find("binding.keyboard." + std::string(control.id)); it != settings.end())
+            keyboard[control.id] = input::bindings(it->second);
+    _keyTranslation.configure(std::move(keyboard));
+    readNativeKeys();
+}
+
+void PlayPage::readNativeKeys() {
+    if (!_keyTranslation.active())
+        return;
+    const auto overlay = _saveFolder.empty() ? _folders.install / "reluva-save" : _saveFolder / "game";
+    std::ifstream in(nfs3::configFile(_folders.install, overlay, false), std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::map<std::string, int> keys;
+    // Unreadable, the launcher's keys go nowhere and the game's stay as they are.
+    nfs3::readKeys(bytes, keys);
+    _keyTranslation.setNative(std::move(keys));
 }
 
 void PlayPage::releaseInput() {
@@ -230,6 +250,7 @@ void PlayPage::releaseInput() {
         _host->setJoystick(neutral);
     }
     _heldKeys.clear();
+    _keyTranslation.releaseAll();
     _leftMouseHeld = false;
     _mouseLeftX = _mouseLeftY = 0;
     stopForces();
@@ -631,6 +652,19 @@ void PlayPage::handleEvent(const Event &ev) {
     case EventType::kKeyUp: {
         if (ev.repeat)
             return;
+        const bool down = ev.type == EventType::kKeyDown;
+        if (const auto translated = _keyTranslation.active()
+                                        ? (down ? _keyTranslation.press(ev.key) : _keyTranslation.release(ev.key))
+                                        : std::nullopt) {
+            for (const auto &sent : *translated) {
+                if (down)
+                    _heldKeys.insert(sent);
+                else
+                    _heldKeys.erase(sent);
+                _host->queueKey(sent, down);
+            }
+            break;
+        }
         const std::string name = keyName(ev.key);
         if (!name.empty()) {
             if (ev.type == EventType::kKeyDown)
@@ -692,6 +726,11 @@ void PlayPage::pollGamepad() {
 }
 
 bool PlayPage::tick(uint64_t nowMs) {
+    // The game writes its keys at a race's start and as it exits.
+    if (_keyTranslation.active() && nowMs - _nativeKeysReadMs >= 1000) {
+        _nativeKeysReadMs = nowMs;
+        readNativeKeys();
+    }
     pollGamepad();
     passForces();
     reportSpeed(nowMs);

@@ -37,6 +37,9 @@ struct NativeBindingFixture {
     std::vector<std::string> freeKeys, otherFreeKeys;
     /** Keys a command no action owns holds. */
     std::vector<std::string> takenKeys;
+    /** False where the game has no empty binding: `spareKeys`, free too, stand in for one. */
+    bool unbinds = true;
+    std::vector<std::string> spareKeys;
 };
 
 inline bool sameBindingKeys(std::vector<std::string> a, std::vector<std::string> b) {
@@ -72,12 +75,16 @@ inline void checkNativeAdapter(const NativeBindingFixture &f) {
     refused(before, {{f.action, {f.freeKeys.front(), f.freeKeys.front()}}});
     CHECK(adapter->readBindings() == before);
 
-    // Explicitly unbound is written as unbound, the other actions untouched.
-    CHECK(adapter->canApplyBindings(before, {{f.action, {}}}));
-    CHECK(adapter->applyBindings(before, {{f.action, {}}}));
+    // Explicitly unbound is written as unbound, the other actions untouched;
+    // where there's no such thing, refused.
+    if (!f.unbinds)
+        refused(before, {{f.action, {}}});
+    const auto cleared = f.unbinds ? std::vector<std::string>{} : f.spareKeys;
+    CHECK(adapter->canApplyBindings(before, {{f.action, cleared}}));
+    CHECK(adapter->applyBindings(before, {{f.action, cleared}}));
     adapter->finishTransaction();
     auto unbound = before;
-    unbound[f.action] = {};
+    unbound[f.action] = cleared;
     CHECK(adapter->readBindings() == unbound);
     CHECK(f.open()->readBindings() == unbound);
 

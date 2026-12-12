@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// NFS III's 13 keys: config.dat's records read and written, kept in step
+// with the launcher, and launcher keys moved onto the game's in play.
+//
+//   reluva-tests nfs.unit.controls
+
+#include "engines/nfs/nfs3/controls.h"
+#include "common/events.h"
+#include "tests/support/native_binding_contract.h"
+
+#include <fstream>
+#include <iterator>
+
+using namespace reluva;
+using namespace reluva::nfs::nfs3;
+
+namespace {
+
+// A config.dat as the game writes it, its keys the defaults.
+std::string defaultConfig() {
+    std::string bytes(kConfigSize, '\0');
+    bytes[0] = char(kConfigSize & 0xff);
+    bytes[1] = char(kConfigSize >> 8);
+    // The records of the maintainer's own config.dat.
+    const uint8_t records[13][4] = {{4, 0x4d, 0, 0},   {4, 0x4b, 0, 0},   {4, 0x48, 0, 0},   {4, 0x50, 0, 0},
+                                    {4, 0x39, 0, ' '}, {4, 0x1e, 0, 'A'}, {4, 0x2c, 0, 'Z'}, {4, 0x2e, 0, 'C'},
+                                    {4, 0x23, 0, 'H'}, {4, 0x30, 0, 'B'}, {4, 0x13, 0, 'R'}, {4, 0x1f, 0, 'S'},
+                                    {4, 0x26, 0, 'L'}};
+    for (size_t i = 0; i < 13; ++i)
+        for (size_t b = 0; b < 4; ++b)
+            bytes[kKeysAt + 4 * i + b] = char(records[i][b]);
+    return bytes;
+}
+
+std::string readAll(const std::filesystem::path &file) {
+    std::ifstream in(file, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+void writeAll(const std::filesystem::path &file, const std::string &bytes) {
+    std::filesystem::create_directories(file.parent_path());
+    std::ofstream(file, std::ios::binary) << bytes;
+}
+
+void testRecords(const std::filesystem::path &tmp) {
+    std::map<std::string, int> keys;
+    CHECK(readKeys(defaultConfig(), keys));
+    for (const auto &control : keyControls())
+        CHECK(keys.at(control.id) == control.scan);
+    CHECK(!readKeys(defaultConfig().substr(1), keys));
+    // A record that isn't a key the launcher can name stays the game's.
+    auto joystick = defaultConfig();
+    joystick[kKeysAt + 4 * 2] = 2;
+    CHECK(readKeys(joystick, keys) && keys.at("gas") == -1 && keys.at("brake") == 0x50);
+
+    const auto actions = keyboardActions();
+    CHECK(actions.size() == 13);
+    CHECK((actions[0].defaultBindings == std::vector<std::string>{"key:Keypad6"}));
+    CHECK((actions[4].defaultBindings == std::vector<std::string>{"key:Space"}));
+    CHECK(tokensScan({"key:LeftCtrl", "key:RightCtrl"}) == 0x1d);
+    CHECK(tokensScan({"key:LeftCtrl"}) == -1);
+    CHECK(tokensScan({"key:K", "key:J"}) == -1);
+    CHECK(tokensScan({"key:Escape"}) == -1);
+    CHECK(scanKeyName(0x48) == "kp8" && scanKeyName(0x10) == "q");
+
+    // The install's file, named in its own case; the game's writes kept apart.
+    const auto install = tmp / "nfs3-install";
+    const auto overlay = tmp / "nfs3-save";
+    std::filesystem::remove_all(install);
+    std::filesystem::remove_all(overlay);
+    writeAll(install / "fedata" / "CONFIG" / "Config.dat", defaultConfig());
+    CHECK(configFile(install, overlay, false) == install / "fedata" / "CONFIG" / "Config.dat");
+    KeyBindingAdapter adapter(install, overlay);
+    const auto before = adapter.readBindings();
+    CHECK(before.size() == 13);
+    CHECK((before.at("binding.keyboard.shift_up") == std::vector<std::string>{"key:A"}));
+    // Shift up to Q, as the maintainer's own change in the game's menu wrote it.
+    CHECK(adapter.applyBindings(before, {{"binding.keyboard.shift_up", {"key:Q"}}}));
+    CHECK(readAll(install / "fedata" / "CONFIG" / "Config.dat") == defaultConfig());
+    const auto written = configFile(install, overlay, false);
+    CHECK(written.parent_path().parent_path().parent_path() == overlay);
+    auto expected = defaultConfig();
+    expected[kKeysAt + 4 * 5 + 1] = 0x10;
+    expected[kKeysAt + 4 * 5 + 3] = 'Q';
+    CHECK(readAll(written) == expected);
+    // Two actions swap keys.
+    const auto moved = adapter.readBindings();
+    CHECK(adapter.applyBindings(
+        moved, {{"binding.keyboard.gas", {"key:Keypad2"}}, {"binding.keyboard.brake", {"key:Keypad8"}}}));
+    CHECK(!adapter.applyBindings(adapter.readBindings(), {{"binding.keyboard.gas", {"key:Q"}}}));
+}
+
+void testTranslation() {
+    KeyTranslation keys;
+    std::map<std::string, int> native;
+    CHECK(readKeys(defaultConfig(), native));
+    keys.setNative(native);
+    CHECK(!keys.press(key::kUp));
+    keys.configure({{"gas", {"key:UpArrow"}}, {"handbrake", {"key:Keypad8"}}});
+    // Up sends the game's gas; the game's gas key now its handbrake.
+    CHECK((keys.press(key::kUp) == std::vector<std::string>{"kp8", "up"}));
+    CHECK((keys.press(key::kKp0 + 8) == std::vector<std::string>{"space"}));
+    // Space, the handbrake's own, does nothing; R is as it was.
+    CHECK((keys.press(key::kSpace) == std::vector<std::string>{}));
+    CHECK(!keys.press('r'));
+    CHECK((keys.release(key::kUp) == std::vector<std::string>{"kp8", "up"}));
+    CHECK(!keys.release(key::kUp));
+    CHECK(!keys.release('r'));
+}
+
+void testContract(const std::filesystem::path &tmp) {
+    const auto install = tmp / "nfs3-contract-install";
+    const auto overlay = tmp / "nfs3-contract-save";
+    std::filesystem::remove_all(install);
+    std::filesystem::remove_all(overlay);
+    writeAll(install / "FeData" / "config" / "config.dat", defaultConfig());
+    test::NativeBindingFixture f;
+    f.name = "nfs3";
+    f.actions = keyboardActions();
+    f.open = [install, overlay] { return std::make_unique<KeyBindingAdapter>(install, overlay); };
+    f.stored = [install, overlay] { return readAll(configFile(install, overlay, false)); };
+    f.action = "binding.keyboard.gas";
+    f.setBehind = [install, overlay, action = f.action](const std::vector<std::string> &keys) {
+        KeyBindingAdapter menu(install, overlay);
+        CHECK(menu.applyBindings(menu.readBindings(), {{action, keys}}));
+    };
+    f.freeKeys = {"key:K"};
+    f.otherFreeKeys = {"key:J"};
+    f.takenKeys = {"key:Escape"}; // the game's own
+    f.unbinds = false;
+    f.spareKeys = {"key:G"};
+    test::checkNativeAdapter(f);
+    test::checkNativeSynchronization(tmp, f);
+}
+
+} // namespace
+
+static const reluva::test::Suite
+    kSuite("nfs.unit.controls", {
+                                    {"config.dat key records", testRecords},
+                                    {"launcher keys in play", [](const std::filesystem::path &) { testTranslation(); }},
+                                    {"native binding contract", testContract},
+                                });

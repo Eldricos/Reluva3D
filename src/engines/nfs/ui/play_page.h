@@ -7,6 +7,7 @@
 #include "common/input_actions.h"
 #include "common/settings.h"
 #include <set>
+#include "engines/nfs/nfs3/controls.h"
 #include "engines/nfs/nfs3/render/thrash_gpu.h"
 #include "engines/nfs/ui/page.h"
 
@@ -72,7 +73,10 @@ public:
      */
     /** Virtual racing controls exposed to the launcher. */
     static std::vector<input::Action> inputActions();
-    /** Apply explicit virtual controller overrides before starting the game. */
+    /**
+     * Apply explicit virtual controller overrides, and NFS III's keyboard
+     * ones (nfs3::keyboardActions), before starting the game.
+     */
     void configureInput(const std::map<std::string, std::string> &settings);
     void setPositionalUpdates(bool on) { _positionalUpdates = on; }
     /**
@@ -144,6 +148,8 @@ private:
     std::set<std::string> _drivingOverrides;
     std::vector<std::string> _reservedNativeBindings;
     std::set<std::string> _heldKeys;
+    nfs3::KeyTranslation _keyTranslation;
+    uint64_t _nativeKeysReadMs = 0;
     bool _inputFocused = true;
     bool _inputArmed = false;
     settings::TransmissionProfile _transmission;
@@ -155,6 +161,8 @@ private:
     bool _primaryForceFeedback = false;
     bool _leftMouseHeld = false;
     void releaseInput();
+    // The game's keys from its config.dat, for the launcher's keys moved onto them.
+    void readNativeKeys();
     GamepadState mappedController(const GamepadState &primary, bool connected);
     bool _offerJoystick = true;
     bool _forceFeedback = true;
