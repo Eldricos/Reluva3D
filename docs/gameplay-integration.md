@@ -1315,6 +1315,7 @@ Windows version and the input devices weren't recorded.
 | Elite Force (id Tech 3), single player | Synced | `f5cdc99fd` (2026-12-11) | Import, two-way sync, a launcher-moved key in play | PASS on the rerun; the first run failed (see below) |
 | Midtown Madness 2 (AGE) | Synced | `79a962235` (2026-12-11) | The checklist in [options.md](engines/age/games/mm2/systems/options.md): cancellation, defaults, duplicate keys, failed writes, external edits, two-slot order, Keyboard Only and controller modes | PASS |
 | Star Trek Generations | Synced | `e1d3c35af` (2026-12-11) | Controls screen against the launcher, import, two-way sync, launcher keys in play on foot and in starship combat | PASS |
+| Jedi Knight (Sith, hosted) | Synced | `d1cfc9d93` (2026-12-12) | Launcher keys in play with sync off; sync with the player's file | PASS on the rerun; the first run failed (see below) |
 
 Elite Force's first run, at `f290ef843`, failed: import and sync changed
 nothing, and a launcher key tapped once stayed held until the game menu
@@ -1323,16 +1324,24 @@ opened. The adapter spelled letters unlike the launcher (`key:w` for
 key, and single player never cleared a tap's one-frame pulse. Both were
 fixed in `f5cdc99fd`, the revision of the passing rerun.
 
+Jedi Knight's first run, at `f4f6e79fc`, failed with sync on, though
+launcher keys moved onto the game's with it off. The maintainer's player
+was only in the install, where the game reads it through drive C, and
+the adapter looked for it in the save folder alone. Fixed in
+`d1cfc9d93`, which reads as the emulator does and writes to the save
+folder.
+
 Not covered by these runs: Elite Force's Holomatch; controller bindings,
 which the sync leaves to each game; and the Launcher only titles (Clue and
 Cluedo, Murder on the Orient Express, And Then There Were None, LEGO Alpha
 Team, Harbinger, Birth of the Federation), which have no key settings of
-their own to sync. Of package D, NFS III's, Jedi Knight's and Mysteries of
-the Sith's keys sync too, not yet run on retail; NFS II SE is Limited.
+their own to sync. Of package D, NFS III's and Mysteries of the Sith's keys
+sync too, not yet run on retail; NFS II SE is Limited.
 
 The automated side is the shared contract in
 `tests/support/native_binding_contract.h`, run by `idtech3.unit.input`,
-`age.unit.game`, `unreal.unit.script` and `stgenerations.unit.campaign`.
+`age.unit.game`, `unreal.unit.script`, `stgenerations.unit.campaign`,
+`nfs.unit.controls` and `sith.unit.controls`.
 
 ## Stage 4 installation recovery and update checks
 
