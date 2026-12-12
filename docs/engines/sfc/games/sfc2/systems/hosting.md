@@ -1997,6 +1997,32 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     15,500, MISSIONS (53, 277) at 16,000, the mission (544, 203) at
     16,500, (598, 501) at 17,800 and 18,800; then 9 at 19,762 and
     `-pilot 19790`.
+- **Massacre** (`Mir_8Massacre`), as the Mirak, not won. Played from
+  the save after Desecration's win (Talon alone, 20,335 prestige,
+  Dilithium Dance named next). Missions stayed dimmed when ships were
+  bought before the first move; moved to (420, 365) first, the heavy
+  cruiser Skin of Sea bought then, MISSIONS offered Massacre *(seen, not
+  traced)*. The briefing: capture the Lyran station, the "Medical
+  Outpost" (1029, relation 6, it launches fighters), or destroy it, and
+  don't let the transport (1028) carry the staff away; reinforcements
+  will come. Two Lyran ships (Red Claw Sword and Hunter's Domain) guard
+  it. Talon led, Skin of Sea behind. Each run below lost Talon; the
+  player moved to Skin of Sea, and the battle ended soon after.
+  - The pilot on the nearest enemy, overloaded with 9: Talon destroyed
+    near frame 29,000 at range 0 to 2; the Lyrans kept 0.96 to 0.99.
+  - The pilot on the station (`-attack "Medical Outpost"`), overloaded:
+    the station was circled at range 14 to 18 and never fired on, the
+    disruptors held for range 9. The pilot now lets them fire at a
+    body. Again, not overloaded: Talon lost near 26,400, the station
+    left at 0.97.
+  - Boarding (`-board "Medical Outpost" -unshield 6`): one party of
+    marines went across near frame 25,000 once its facing shield was
+    down, and the station stayed Lyran; Talon lost near 31,500.
+  - The clicks, from that save: MAP (53, 254) at 10,000, the hex
+    (420, 365) at 10,100, SHIPYARD (53, 346) at 13,000, the cruiser
+    (180, 237) at 13,700, BUY (362, 438) at 13,800, (180, 211) at
+    14,100 and BUY at 14,200, MISSIONS (53, 277) at 15,000,
+    the mission (544, 203) at 15,600; then as for Desecration.
 
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm

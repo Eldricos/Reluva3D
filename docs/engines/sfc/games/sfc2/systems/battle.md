@@ -126,7 +126,9 @@ frame left the speed at 1):
 - Disruptors (Dis1 to Dis4 and DisF, 2 to 6): the same quarter of its
   speed while any is short, and while any is armed no fire beyond range
   9, where an overloaded shot can go
-  ([ship-systems.md](ship-systems.md#arming-disruptors)). At full speed a
+  ([ship-systems.md](ship-systems.md#arming-disruptors)). The hold isn't
+  kept against a body, a station or planet: those are circled at about
+  14, so held, they were never fired on (Massacre as the Mirak). At full speed a
   Mirak battleship's drained as the hellbores did; held to a quarter
   they armed and fired ([hosting.md](hosting.md), Desecration as the
   Mirak) *(confirmed)*. The pilot doesn't overload them: a run does,

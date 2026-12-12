@@ -254,7 +254,7 @@ void testHellboreArming() {
 
 // Disruptors drain at full speed as hellbores do, so charging they hold
 // the ship to a quarter of its speed; armed, they hold fire until the
-// target is within 9, where an overloaded shot can go.
+// target is within 9, where an overloaded shot can go, unless it's a body.
 void testDisruptors() {
     CHECK(sfc::Battle::weaponRange(5) == 41.0f);
     const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
@@ -274,6 +274,15 @@ void testDisruptors() {
     CHECK(pressed(keys(50.0f, true), 'z'));
     const auto far = keys(300.0f, true);
     CHECK(!pressed(far, 'z') && pressed(far, 's'));
+    // A body is orbited from beyond 9, so there the disruptors hold nothing.
+    Fixture f;
+    f.arm(whole, {5}, true);
+    const uint32_t base = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    writeFloat(f.cpu, base + 0x2c, 150.0f);
+    writeFloat(f.cpu, base + 0x34, 300.0f);
+    writeFloat(f.cpu, base + 0x38, 0.0f);
+    sfc::Pilot pilot(f.cpu);
+    CHECK(pressed(fly(pilot, 20), 'z'));
 }
 
 // An enemy close astern: the aft shield reinforced, the speed lowered to

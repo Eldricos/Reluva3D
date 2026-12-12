@@ -344,8 +344,9 @@ void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Obj
     const bool hellbores = player.hellboresArmed > 0;
     if (hellbores && range > kHellboreClose)
         return;
+    // A body is orbited from beyond kDisruptorClose, so nothing would fire.
     const bool disruptors = player.disruptorsArmed > 0;
-    if (disruptors && range > kDisruptorClose)
+    if (disruptors && range > kDisruptorClose && target.radius <= kObstacle)
         return;
     if (frame >= _nextFire && (photons || phasers || hellbores || disruptors)) {
         _nextFire = frame + kFireSettle;
