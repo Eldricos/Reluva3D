@@ -322,18 +322,14 @@ fields, and there was no saved game of the program's to check one on.
   where the program's stands idle by the base all game
   ([mining](mining.md)); the rebels went after it and the ships near
   its moon, taking the freighter by 316 and the mining station by 396.
-  With it idle, and the computer's map placing units by their models'
-  middles ([computer player](computer-player.md)), Reluva's player
-  keeps everything to 928.9, in a run saved each 30 seconds to 1249.8;
-  then the rebels' cruisers, with their scout, take a destroyer and
-  the yard by 953.2, and nothing more by the end *(confirmed)*. In
-  the run before the standalone asteroid fields were made impassable
-  ([movement](movement.md#the-path-planner)) they took a destroyer by
-  953.2, another by 1007.5 and the yard by 1059.3. In a
-  run before the change of places their scout and two cruisers went at
-  the yard's cell on an attack goal on it, (2600, 1000) *(confirmed)*;
-  why the program's rebels, whose scout stays at (2156, 2398) all game,
-  don't is open.
+  With it idle, and an escort goal keeping its pairings as its ship
+  moves ([computer player](computer-player.md)), Reluva's player loses
+  nothing either, in a run saved each 30 seconds to 1249.8, and the
+  rebels' scout stays at (2156, 2398) all game, as the program's does
+  *(confirmed)*. Taking each new cell of an escorted ship as a new goal,
+  Reluva's rebels had their cruisers and scout, paired with the attack
+  on the yard's cell at (2600, 1000), take a destroyer and the yard by
+  953.2.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays
@@ -369,7 +365,7 @@ fields, and there was no saved game of the program's to check one on.
   freighter mined, but with it idle, as the program's is
   ([mining](mining.md)), they don't: its Cardassians explore no further
   south than about 2,500, and the player loses one destroyer, by
-  1089.2, in a run to 1289.3 *(confirmed)*. Their goals on the
+  1119.1, in a run to 1318.5 *(confirmed)*. Their goals on the
   player's base match the program's in priority and the strength each
   wants (240 for the mining station's cell), once units are placed by
   their models' middles ([computer player](computer-player.md)); but
@@ -510,9 +506,9 @@ fields, and there was no saved game of the program's to check one on.
   ([movement](movement.md#the-path-planner)). The Borg wear down the
   player's sensor arrays and turrets alike: 8 sensors down to 1 by
   about 590 in the program and by 839 in Reluva, and 39 turrets down
-  to 12 in the program by 914, to 16 in Reluva. The program
+  to 12 in the program by 914, to 20 in Reluva. The program
   lost a battleship, two cruisers, a destroyer and a special ship by
-  860, Reluva a destroyer by 177. Both players kept their three
+  860, Reluva a destroyer by 177 and a scout by 558. Both players kept their three
   mining stations and three freighters, Reluva's once an attack found
   done at a plan gives its ships a squad of their own
   ([computer player](computer-player.md)) *(confirmed)*. Both computers built six Diamonds, the program's by
@@ -521,9 +517,8 @@ fields, and there was no saved game of the program's to check one on.
   The shipyards end differently. In the program, `fyard2`'s shields
   fell from 1,596 to none and its crew from 247 to 0.8, and it was the
   Borg's by 805: a boarding party's fight leaves such a remnant
-  *(inferred)*. Reluva's is still the player's at 1,120, but one of
-  its `fyard`, hull gone and crew down to 53, was the Borg's at 839
-  and destroyed by 860 *(confirmed)*. Which Borg
+  *(inferred)*. Reluva's shipyards are all still the player's at
+  1,120 *(confirmed)*. Which Borg
   weapon took it in the program isn't known: an Assimilator was
   beside it, and the Cubes carry holding beams, which board. Without
   orders the mission doesn't end in either game *(confirmed)*.
