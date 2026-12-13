@@ -28,7 +28,23 @@ Error setPortableMode(bool enabled);
  */
 Error migrateToPortable(const std::filesystem::path &source, const std::atomic<bool> &cancel);
 /** Create a desktop shortcut to a configured player target without replacing an existing shortcut. */
-Error createShortcut(const std::string &target, const std::string &description, bool viewer);
+Error createShortcut(const std::string &target, const std::string &description, bool viewer,
+                     std::filesystem::path *written = nullptr);
+/**
+ * Where Reluva puts its games' entries in the system's menu of programs:
+ * a Reluva folder in the Start menu's Programs on Windows,
+ * `$XDG_DATA_HOME/applications` on Linux, `~/Applications/Reluva` on
+ * macOS. Empty when the system doesn't say.
+ */
+std::filesystem::path menuFolder();
+/** As createShortcut, into menuFolder(), made if needed. */
+Error createMenuEntry(const std::string &target, const std::string &description, bool viewer,
+                      std::filesystem::path *written = nullptr);
+/**
+ * Deletes a shortcut Reluva wrote and recorded, if it's still a file there.
+ * One that's gone already is no error.
+ */
+Error removeShortcut(const std::filesystem::path &shortcut);
 /**
  * Writes a shortcut that starts `program` with `target` into `folder`,
  * named for `description` ("Reluva - <description>" with what a file name

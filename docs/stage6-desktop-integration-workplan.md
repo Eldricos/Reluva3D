@@ -39,6 +39,14 @@ Audited December 2026 (`src/gui/desktop_integration.cpp`):
    (Linux: `$XDG_DATA_HOME/applications`, `reluva-<target>.desktop`;
    macOS: `~/Applications/Reluva`). Removing a game from the library
    offers to remove the entries Reluva made for it, and only those.
+
+   Done: *Add to Start Menu* / *Add to Applications Menu* under More,
+   beside the desktop shortcut. Each shortcut made is recorded with the
+   game (`desktop_shortcut`, `menu_entry`; not carried by a library
+   export), and Remove offers to delete those files, a file only. Entries
+   are named as the desktop shortcut is ("Reluva - <game>"), not
+   `reluva-<target>`. On macOS the entry is still a `.command` file until
+   item 4.
 3. **Icons.** The Linux entries name the game's icon (the launcher's
    cached copy, written out as a PNG); Windows takes it from the program's
    own icon as now.

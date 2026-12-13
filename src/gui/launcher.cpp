@@ -1763,13 +1763,30 @@ void Launcher::drawMaintenance() {
                 openGameFolder(true);
             if (ImGui::Button("Verify Game Files", ImVec2(-1, 0)))
                 startVerification();
-            if (ImGui::Button("Create Desktop Shortcut", ImVec2(-1, 0))) {
-                const auto err =
-                    desktop::createShortcut(_moreTarget, _config.get(_moreTarget, "description", _moreTarget),
-                                            _purpose == LauncherPurpose::kView);
-                _maintenanceMessage = err ? err.message : "Desktop shortcut created.";
+            // Each shortcut made is recorded with the game, so removing the
+            // game can offer to delete it.
+            const auto makeShortcut = [&](const char *key, bool menu) {
+                std::filesystem::path written;
+                const auto description = _config.get(_moreTarget, "description", _moreTarget);
+                const bool viewer = _purpose == LauncherPurpose::kView;
+                Error err = menu ? desktop::createMenuEntry(_moreTarget, description, viewer, &written)
+                                 : desktop::createShortcut(_moreTarget, description, viewer, &written);
+                if (!err) {
+                    _config.set(_moreTarget, key, written.string());
+                    err = _config.save();
+                }
+                _maintenanceMessage = err ? err.message : "Created " + written.string() + ".";
                 _maintenanceResultOpen = true;
-            }
+            };
+            if (ImGui::Button("Create Desktop Shortcut", ImVec2(-1, 0)))
+                makeShortcut("desktop_shortcut", false);
+#ifdef _WIN32
+            const char *menuLabel = "Add to Start Menu";
+#else
+            const char *menuLabel = "Add to Applications Menu";
+#endif
+            if (ImGui::Button(menuLabel, ImVec2(-1, 0)))
+                makeShortcut("menu_entry", true);
             if (_purpose == LauncherPurpose::kPlay && ImGui::Button("Screenshots...", ImVec2(-1, 0))) {
                 _screenshotsTarget = _moreTarget;
                 _screenshotSelected.clear();
@@ -5255,6 +5272,12 @@ void Launcher::drawRemoveConfirmation() {
     ImGui::TextWrapped("Saved games will not be deleted.");
     if (owned)
         ImGui::TextWrapped("Reluva imported this installation. You may also delete its installed files.");
+    std::vector<fs::path> shortcuts;
+    for (const char *key : {"desktop_shortcut", "menu_entry"})
+        if (const auto recorded = _config.get(target, key); !recorded.empty() && fs::exists(fs::path(recorded), ec))
+            shortcuts.push_back(fs::path(recorded));
+    if (!shortcuts.empty())
+        ImGui::Checkbox("Also delete the shortcuts Reluva made for it", &_removeShortcuts);
     const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
                       _pickState->pending || _importPlan.has_value();
     ImGui::BeginDisabled(busy);
@@ -5312,6 +5335,10 @@ void Launcher::drawRemoveConfirmation() {
                 return;
             }
         }
+        if (_removeShortcuts)
+            for (const auto &shortcut : shortcuts)
+                if (Error err = desktop::removeShortcut(shortcut))
+                    SDL_Log("%s", err.message.c_str());
         const auto before = _config;
         // Retain a non-library record for reattaching the saved target ID later.
         const auto section = Config::engineSection("removed-targets");

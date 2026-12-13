@@ -490,7 +490,8 @@ Error importLibrary(Config &config, const fs::path &source, size_t &added, size_
         for (int i = 2; targetTaken(config, name); ++i)
             name = target + "-" + std::to_string(i);
         for (const auto &[key, value] : record.values(target))
-            if (key != "import_owned" && key != "portable_path")
+            // Shortcuts are files on the exporting computer, not this one.
+            if (key != "import_owned" && key != "portable_path" && key != "desktop_shortcut" && key != "menu_entry")
                 config.set(name, key, value);
         inserted.push_back(name);
         ++added;

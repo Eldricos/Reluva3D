@@ -17,6 +17,7 @@
 
 #include <atomic>
 #include <deque>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -444,6 +445,27 @@ void testShortcut(const fs::path &tmp) {
     CHECK(desktop::writeShortcut(folder, program, "stvef", "Elite Force: \"Holo\" 1/2"));
     CHECK(desktop::writeShortcut(folder, program, "../escape", "Other"));
     CHECK(desktop::writeShortcut(folder, tmp / "missing", "stvef", "Missing program"));
+
+    // Removing deletes the file it made; one gone already is no error, and
+    // a folder at a recorded path is left alone.
+    CHECK(!desktop::removeShortcut(written) && !fs::exists(written));
+    CHECK(!desktop::removeShortcut(written));
+    fs::create_directories(folder / "kept");
+    CHECK(desktop::removeShortcut(folder / "kept") && fs::is_directory(folder / "kept"));
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+    // Linux's menu: XDG_DATA_HOME's applications, when it's an absolute path.
+    const char *saved = std::getenv("XDG_DATA_HOME");
+    const std::string previous = saved ? saved : "";
+    setenv("XDG_DATA_HOME", (tmp / "data").c_str(), 1);
+    CHECK(desktop::menuFolder() == tmp / "data" / "applications");
+    setenv("XDG_DATA_HOME", "relative", 1);
+    CHECK(desktop::menuFolder() != fs::path("relative") / "applications");
+    if (saved)
+        setenv("XDG_DATA_HOME", previous.c_str(), 1);
+    else
+        unsetenv("XDG_DATA_HOME");
+#endif
 }
 
 void testPortablePaths(const fs::path &tmp) {
@@ -1211,6 +1233,8 @@ void testImport(const fs::path &tmp) {
     original.set("game", "path", (tmp / "install").string());
     original.set("game", "import_owned", "1");
     original.set("game", "portable_path", "other/install");
+    original.set("game", "desktop_shortcut", "other/Desktop/Reluva - Game.desktop");
+    original.set("game", "menu_entry", "other/applications/Reluva - Game.desktop");
     CHECK(!maintenance::exportLibrary(original, tmp));
     fs::path folder;
     for (const auto &entry : fs::directory_iterator(tmp))
@@ -1229,6 +1253,7 @@ void testImport(const fs::path &tmp) {
     CHECK(added == 1 && skipped == 0);
     CHECK(!imported.has("game", "import_owned"));
     CHECK(!imported.has("game", "portable_path"));
+    CHECK(!imported.has("game", "desktop_shortcut") && !imported.has("game", "menu_entry"));
     CHECK(!maintenance::importLibrary(imported, folder, added, skipped));
     CHECK(added == 0 && skipped == 1);
     Config unwritable;

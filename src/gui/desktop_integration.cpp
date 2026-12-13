@@ -9,6 +9,7 @@
 #include <array>
 #include <charconv>
 #include <chrono>
+#include <cstdlib>
 #include <fstream>
 #include <system_error>
 #include <string_view>
@@ -420,19 +421,79 @@ Error migrateToPortable(const fs::path &source, const std::atomic<bool> &cancel)
     return Error::success();
 }
 
-Error createShortcut(const std::string &target, const std::string &description, bool viewer) {
+namespace {
+
+fs::path programPath(bool viewer) {
     const auto base = baseDir();
     if (base.empty())
+        return {};
+#ifdef _WIN32
+    return base / (viewer ? "reluva-viewer.exe" : "reluva.exe");
+#else
+    return base / (viewer ? "reluva-viewer" : "reluva");
+#endif
+}
+
+} // namespace
+
+Error createShortcut(const std::string &target, const std::string &description, bool viewer, fs::path *written) {
+    const auto exe = programPath(viewer);
+    if (exe.empty())
         return Error::fail("Cannot locate the executable directory");
     const char *desktop = SDL_GetUserFolder(SDL_FOLDER_DESKTOP);
     if (!desktop)
         return Error::fail("Desktop folder is unavailable");
+    return writeShortcut(fs::u8path(desktop), exe, target, description, written);
+}
+
+fs::path menuFolder() {
 #ifdef _WIN32
-    const auto exe = base / (viewer ? "reluva-viewer.exe" : "reluva.exe");
+    PWSTR programs = nullptr;
+    fs::path folder;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &programs)))
+        folder = fs::path(programs) / "Reluva";
+    CoTaskMemFree(programs);
+    return folder;
 #else
-    const auto exe = base / (viewer ? "reluva-viewer" : "reluva");
+    const char *home = SDL_GetUserFolder(SDL_FOLDER_HOME);
+#ifdef __APPLE__
+    return home ? fs::u8path(home) / "Applications" / "Reluva" : fs::path();
+#else
+    // The XDG base directory spec: an unset or relative value means the default.
+    if (const char *data = std::getenv("XDG_DATA_HOME"); data && fs::u8path(data).is_absolute())
+        return fs::u8path(data) / "applications";
+    return home ? fs::u8path(home) / ".local" / "share" / "applications" : fs::path();
 #endif
-    return writeShortcut(fs::u8path(desktop), exe, target, description);
+#endif
+}
+
+Error createMenuEntry(const std::string &target, const std::string &description, bool viewer, fs::path *written) {
+    const auto exe = programPath(viewer);
+    if (exe.empty())
+        return Error::fail("Cannot locate the executable directory");
+    const auto folder = menuFolder();
+    if (folder.empty())
+        return Error::fail("The system's menu of programs can't be found");
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    if (ec)
+        return Error::fail("Cannot make " + folder.string() + ": " + ec.message());
+    return writeShortcut(folder, exe, target, description, written);
+}
+
+Error removeShortcut(const fs::path &shortcut) {
+    std::error_code ec;
+    const auto status = fs::symlink_status(shortcut, ec);
+    if (ec == std::errc::no_such_file_or_directory || status.type() == fs::file_type::not_found)
+        return Error::success();
+    if (ec)
+        return Error::fail("Cannot check " + shortcut.string() + ": " + ec.message());
+    // Only a file: never a folder or a link that a recorded path came to name.
+    if (status.type() != fs::file_type::regular)
+        return Error::fail(shortcut.string() + " isn't a shortcut file; left as it is");
+    if (!fs::remove(shortcut, ec) || ec)
+        return Error::fail("Cannot delete " + shortcut.string() + ": " + ec.message());
+    return Error::success();
 }
 
 Error writeShortcut(const fs::path &folder, const fs::path &program, const std::string &target,

@@ -162,6 +162,7 @@ private:
     SDL_Texture *_screenshotPreview = nullptr;
     bool _screenshotDelete = false;
     std::string _removeTarget;
+    bool _removeShortcuts = true; ///< Remove's choice to delete the game's recorded shortcuts too.
     std::string _lastSelected;
     int _windowX = 0;
     int _windowY = 0;
