@@ -1,0 +1,1507 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "gui/launcher.h"
+#include "gui/launcher_parts.h"
+#include "backends/platform/sdl3/sdl_system.h"
+#include "common/log.h"
+#include "engines/registry.h"
+#include "gui/desktop_integration.h"
+#include "gui/library_layout.h"
+#include "gui/library_maintenance.h"
+#include "image/image.h"
+
+#include <algorithm>
+#include <ctime>
+#include <exception>
+#include <fstream>
+#include <imgui.h>
+#include <utility>
+
+namespace reluva {
+
+using namespace launcher_parts;
+
+void Launcher::pickMaintenance(Pick purpose) {
+    if (_pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan)
+        return;
+    _pickFor = purpose;
+    if (purpose == Pick::kBackupGame || purpose == Pick::kRestoreGame)
+        _pickedGameTarget = _moreTarget;
+    _pickState->pending = true;
+    SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr,
+                             false);
+}
+
+void Launcher::openGameFolder(bool saves) {
+    if (!_config.hasSection(_moreTarget) || !maintenance::safeTarget(_moreTarget))
+        return;
+    std::filesystem::path path = _config.get(_moreTarget, "path");
+    if (saves) {
+        if (_libraryDir.empty())
+            return;
+        path = _libraryDir.parent_path() / "games" / _moreTarget;
+        std::error_code ec;
+        std::filesystem::create_directories(path, ec);
+        if (ec) {
+            _maintenanceMessage = "Cannot create save folder: " + ec.message();
+            _maintenanceResultOpen = true;
+            return;
+        }
+    }
+    if (Error err = maintenance::openFolder(path)) {
+        _maintenanceMessage = err.message;
+        _maintenanceResultOpen = true;
+    }
+}
+
+void Launcher::startLibraryScan(const std::filesystem::path &root) {
+    if (_maintenanceThread.joinable())
+        return;
+    _scanResults.clear();
+    _scanSelected.clear();
+    _maintenanceResult.clear();
+    _maintenanceIsScan = true;
+    _maintenanceCancel = false;
+    _maintenanceDone = false;
+    _maintenanceRunning = true;
+    // Detection is run once per directory, off the UI thread. Directory
+    // symlinks are not followed, avoiding cycles and unrelated drives.
+    try {
+        _maintenanceThread = std::thread([this, root] {
+            try {
+                auto check = [&](const std::filesystem::path &dir) {
+                    for (const auto &game : detectGames(dir)) {
+                        if (_maintenanceCancel)
+                            break;
+                        _scanResults.emplace_back(game, dir.string());
+                    }
+                };
+                std::error_code ec;
+                check(root);
+                std::filesystem::recursive_directory_iterator it(
+                    root, std::filesystem::directory_options::skip_permission_denied, ec);
+                std::filesystem::recursive_directory_iterator end;
+                for (; !ec && it != end && !_maintenanceCancel; it.increment(ec)) {
+                    const auto st = it->symlink_status(ec);
+                    if (ec)
+                        break;
+                    if (std::filesystem::is_directory(st))
+                        check(it->path());
+                }
+                if (ec)
+                    _maintenanceResult = "Scan ended early: " + ec.message();
+            } catch (const std::exception &e) {
+                _maintenanceResult = std::string("Scan failed: ") + e.what();
+            } catch (...) {
+                _maintenanceResult = "Scan failed unexpectedly.";
+            }
+            _maintenanceDone = true;
+        });
+    } catch (const std::exception &e) {
+        _maintenanceResult = e.what();
+        _maintenanceDone = true;
+    }
+}
+
+void Launcher::startVerification() {
+    if (_maintenanceThread.joinable() || !_config.hasSection(_moreTarget))
+        return;
+    const auto engine = _config.get(_moreTarget, "engine");
+    const auto game = _config.get(_moreTarget, "gameid");
+    const auto path = _config.get(_moreTarget, "path");
+    _maintenanceResult.clear();
+    _maintenanceIsScan = false;
+    _maintenanceCancel = false;
+    _maintenanceDone = false;
+    _maintenanceRunning = true;
+    try {
+        _maintenanceThread = std::thread([this, engine, game, path] {
+            try {
+                const auto *meta = findEngine(engine);
+                if (!meta)
+                    _maintenanceResult = "This engine is not available in this build.";
+                else if (Error err = meta->verifyGameFiles(game, path))
+                    _maintenanceResult = err.message;
+                else
+                    _maintenanceResult = "Every file the engine checks is there and reads back whole. "
+                                         "Files left on the game's CDs aren't checked.";
+            } catch (const std::exception &e) {
+                _maintenanceResult = std::string("Verification failed: ") + e.what();
+            } catch (...) {
+                _maintenanceResult = "Verification failed unexpectedly.";
+            }
+            _maintenanceDone = true;
+        });
+    } catch (const std::exception &e) {
+        _maintenanceResult = e.what();
+        _maintenanceDone = true;
+    }
+}
+
+void Launcher::updateMaintenance() {
+    if (!_maintenanceDone)
+        return;
+    if (_maintenanceThread.joinable())
+        _maintenanceThread.join();
+    _maintenanceRunning = false;
+    _maintenanceDone = false;
+    if (_maintenanceIsScan) {
+        std::erase_if(_scanResults,
+                      [&](const auto &entry) { return !duplicateTarget(entry.first, entry.second).empty(); });
+        _scanSelected.assign(_scanResults.size(), true);
+        _scanOpen = true;
+        if (_maintenanceCancel)
+            _maintenanceResult = "Scan cancelled; results found so far are shown.";
+    } else {
+        _maintenanceMessage = _maintenanceResult;
+        _maintenanceResultOpen = true;
+    }
+    _nextAvailabilityCheck = {};
+}
+
+void Launcher::handleMaintenancePick(const std::string &path) {
+    stopResumeScan();
+    _resumeContext.reset();
+    if (_pickFor == Pick::kAddLibraryFolder) {
+        std::error_code ec;
+        auto folder = std::filesystem::weakly_canonical(path, ec);
+        if (ec || !std::filesystem::is_directory(folder, ec)) {
+            _status = "Choose an existing library directory.";
+            return;
+        }
+        for (const auto &existing : _libraryFolders)
+            if (maintenance::sameFolder(existing, folder)) {
+                _status = "Library folder already registered.";
+                return;
+            }
+        const auto previous = _libraryFolders;
+        _libraryFolders.push_back(folder.string());
+        saveLibraryFolders(previous, _defaultLibrary);
+        return;
+    }
+    if (_pickFor == Pick::kScanGames) {
+        startLibraryScan(path);
+        return;
+    }
+    if (_pickFor == Pick::kLocateGame) {
+        const auto target = _pickedGameTarget;
+        if (!_config.hasSection(target))
+            return;
+        const auto engine = _config.get(target, "engine");
+        const auto id = _config.get(target, "gameid");
+        for (const auto &game : detectGames(path)) {
+            if (game.engineId != engine || game.gameId != id)
+                continue;
+            const auto existing = duplicateTarget(game, path);
+            if (!existing.empty() && existing != target) {
+                _duplicateTarget = existing;
+                return;
+            }
+            // All of it: setInstallPath can add a portable_path the game didn't have.
+            const auto before = _config;
+            if (!maintenance::sameFolder(_config.get(target, "path"), path))
+                _config.unset(target, "import_owned");
+            desktop::setInstallPath(_config, target, path, _libraryDir.parent_path());
+            _config.set(target, "description", game.description);
+            _config.set(target, "language", game.language);
+            _config.set(target, "platform", game.platform);
+            if (Error err = _config.save()) {
+                _config = before;
+                _maintenanceMessage = err.message;
+            } else {
+                _selected = target;
+                _listOptions.erase(target);
+                _optionsFor.clear();
+                _installSizes.erase(target);
+                _nextSizeScan = {};
+                _nextAvailabilityCheck = {};
+                cacheGameIcon(target, path);
+                _status = "Game location updated; settings and play history retained.";
+                return;
+            }
+            _maintenanceResultOpen = true;
+            return;
+        }
+        _maintenanceMessage = "That folder does not contain the selected game.";
+        _maintenanceResultOpen = true;
+        return;
+    }
+    if (_pickFor == Pick::kRestoreGame) {
+        _restoreTarget = _pickedGameTarget;
+        _restoreSource = path;
+        return;
+    }
+    Error err = Error::success();
+    if (_pickFor == Pick::kBackupGame) {
+        if (_libraryDir.empty())
+            err = Error::fail("Save directory is not configured");
+        else
+            err = maintenance::backupGame(_config, _pickedGameTarget, _libraryDir.parent_path() / "games", path);
+        _maintenanceMessage = "Backup created in a new folder inside the selected directory.";
+    } else if (_pickFor == Pick::kExportLibrary) {
+        err = maintenance::exportLibrary(_config, path);
+        _maintenanceMessage = "Library exported to a new folder inside the selected directory.";
+    } else if (_pickFor == Pick::kImportLibrary) {
+        size_t added = 0;
+        size_t skipped = 0;
+        err = maintenance::importLibrary(_config, path, added, skipped);
+        _maintenanceMessage = std::to_string(added) + " entries imported; " + std::to_string(skipped) +
+                              " duplicates or invalid entries skipped. "
+                              "Use Locate Game for any paths that are no longer valid.";
+        _nextAvailabilityCheck = {};
+        _nextSizeScan = {};
+    }
+    if (err)
+        _maintenanceMessage = err.message;
+    _maintenanceResultOpen = true;
+}
+
+void Launcher::drawMaintenance() {
+    const bool busy =
+        _pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+    if (_moreOpen && !_config.hasSection(_moreTarget))
+        _moreOpen = false;
+    if (_moreOpen) {
+        ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(420, ImGui::GetMainViewport()->WorkSize.x),
+                                        layout::dialogExtent(330, ImGui::GetMainViewport()->WorkSize.y)),
+                                 ImGuiCond_FirstUseEver);
+        if (ImGui::Begin("More", &_moreOpen)) {
+            ImGui::TextWrapped("%s", _config.get(_moreTarget, "description", _moreTarget).c_str());
+            ImGui::BeginDisabled(busy);
+            ImGui::SeparatorText("Game files");
+            std::error_code ec;
+            ImGui::BeginDisabled(!std::filesystem::is_directory(_config.get(_moreTarget, "path"), ec));
+            if (ImGui::Button("Open Game Folder", ImVec2(-1, 0)))
+                openGameFolder(false);
+            if (ImGui::Button("Move Game...", ImVec2(-1, 0))) {
+                _moveTarget = _moreTarget;
+                _moveLibrary.clear();
+                _moveOpen = true;
+            }
+            ImGui::EndDisabled();
+            if (ImGui::Button("Open Save Folder", ImVec2(-1, 0)))
+                openGameFolder(true);
+            if (ImGui::Button("Verify Game Files", ImVec2(-1, 0)))
+                startVerification();
+            // Each shortcut made is recorded with the game, so removing the
+            // game can offer to delete it.
+            const auto makeShortcut = [&](const char *key, bool menu) {
+                std::filesystem::path written;
+                // One recorded at a time, so Remove can always find it.
+                const std::filesystem::path recorded = _config.get(_moreTarget, key);
+                std::error_code exists;
+                if (!recorded.empty() && std::filesystem::exists(std::filesystem::symlink_status(recorded, exists))) {
+                    _maintenanceMessage = "Reluva already made one: " + recorded.string() + ".";
+                    _maintenanceResultOpen = true;
+                    return;
+                }
+                const auto description = _config.get(_moreTarget, "description", _moreTarget);
+                const bool viewer = _purpose == LauncherPurpose::kView;
+                std::error_code ec;
+                auto icon = std::filesystem::absolute(iconCachePath(_moreTarget), ec);
+                if (ec || !std::filesystem::is_regular_file(icon, ec))
+                    icon.clear();
+                Error err = menu ? desktop::createMenuEntry(_moreTarget, description, viewer, icon, &written)
+                                 : desktop::createShortcut(_moreTarget, description, viewer, icon, &written);
+                if (!err) {
+                    const auto before = _config;
+                    _config.set(_moreTarget, key, written.string());
+                    err = _config.save();
+                    if (err) {
+                        // Unrecorded, it could never be removed with the game.
+                        _config = before;
+                        desktop::removeShortcut(written, desktop::shortcutFolders());
+                    }
+                }
+                _maintenanceMessage = err ? err.message : "Created " + written.string() + ".";
+                _maintenanceResultOpen = true;
+            };
+            if (ImGui::Button("Create Desktop Shortcut", ImVec2(-1, 0)))
+                makeShortcut("desktop_shortcut", false);
+#ifdef _WIN32
+            const char *menuLabel = "Add to Start Menu";
+#else
+            const char *menuLabel = "Add to Applications Menu";
+#endif
+            if (ImGui::Button(menuLabel, ImVec2(-1, 0)))
+                makeShortcut("menu_entry", true);
+            if (_purpose == LauncherPurpose::kPlay && ImGui::Button("Screenshots...", ImVec2(-1, 0))) {
+                _screenshotsTarget = _moreTarget;
+                _screenshotSelected.clear();
+                _screenshotDelete = false;
+                _screenshotsOpen = true;
+            }
+            if (ImGui::Button("Reset Settings...", ImVec2(-1, 0)))
+                _resetTarget = _moreTarget;
+            if (ImGui::Button("Save Diagnostic Report", ImVec2(-1, 0)))
+                saveDiagnosticReport(_moreTarget);
+            if (_purpose == LauncherPurpose::kPlay && ImGui::Button("View Logs...", ImVec2(-1, 0))) {
+                _logsTarget = _moreTarget;
+                _logChosen.clear();
+                _logLoaded.clear();
+                _logsOpen = true;
+            }
+            ImGui::SeparatorText("Backup and restore");
+            if (ImGui::Button("Backup Game...", ImVec2(-1, 0)))
+                pickMaintenance(Pick::kBackupGame);
+            if (ImGui::Button("Restore Backup...", ImVec2(-1, 0)))
+                pickMaintenance(Pick::kRestoreGame);
+            ImGui::TextWrapped("Backups include Reluva-managed saves and per-game settings, not original game files.");
+            ImGui::EndDisabled();
+        }
+        ImGui::End();
+    }
+    if (_maintenanceRunning) {
+        ImGui::OpenPopup("Maintenance in progress");
+        if (ImGui::BeginPopupModal("Maintenance in progress", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextUnformatted(_maintenanceIsScan ? "Scanning folders for games..." : "Verifying game files...");
+            if (_maintenanceIsScan) {
+                ImGui::BeginDisabled(_maintenanceCancel);
+                if (ImGui::Button("Cancel"))
+                    _maintenanceCancel = true;
+                ImGui::EndDisabled();
+            }
+            ImGui::EndPopup();
+        }
+    } else if (ImGui::IsPopupOpen("Maintenance in progress") && ImGui::BeginPopupModal("Maintenance in progress")) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (_scanOpen) {
+        ImGui::OpenPopup("Scan results");
+        ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(660, ImGui::GetMainViewport()->WorkSize.x),
+                                        layout::dialogExtent(440, ImGui::GetMainViewport()->WorkSize.y)),
+                                 ImGuiCond_FirstUseEver);
+        if (ImGui::BeginPopupModal("Scan results", nullptr)) {
+            ImGui::Text("%zu new game installations found", _scanResults.size());
+            if (!_maintenanceResult.empty())
+                ImGui::TextWrapped("%s", _maintenanceResult.c_str());
+            if (ImGui::Button("Select all"))
+                _scanSelected.assign(_scanResults.size(), true);
+            ImGui::SameLine();
+            if (ImGui::Button("Select none"))
+                _scanSelected.assign(_scanResults.size(), false);
+            ImGui::BeginChild("scan_results", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()), ImGuiChildFlags_Borders);
+            for (size_t i = 0; i < _scanResults.size(); ++i) {
+                ImGui::PushID(static_cast<int>(i));
+                bool selected = _scanSelected[i];
+                if (ImGui::Checkbox(_scanResults[i].first.description.c_str(), &selected))
+                    _scanSelected[i] = selected;
+                ImGui::TextDisabled("%s", _scanResults[i].second.c_str());
+                ImGui::PopID();
+            }
+            ImGui::EndChild();
+            ImGui::BeginDisabled(std::none_of(_scanSelected.begin(), _scanSelected.end(), [](bool v) { return v; }));
+            if (ImGui::Button("Add selected")) {
+                for (size_t i = 0; i < _scanResults.size(); ++i)
+                    if (_scanSelected[i] && duplicateTarget(_scanResults[i].first, _scanResults[i].second).empty())
+                        addGame(_scanResults[i].first, _scanResults[i].second);
+                _scanOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Button("Close")) {
+                _scanOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (!_duplicateTarget.empty()) {
+        ImGui::OpenPopup("Game already added");
+        if (ImGui::BeginPopupModal("Game already added", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("This game installation is already in your library.");
+            ImGui::TextUnformatted(_config.get(_duplicateTarget, "description", _duplicateTarget).c_str());
+            if (ImGui::Button("Select existing game")) {
+                _selected = _duplicateTarget;
+                _duplicateTarget.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Close")) {
+                _duplicateTarget.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (!_restoreSource.empty()) {
+        ImGui::OpenPopup("Restore game backup?");
+        if (ImGui::BeginPopupModal("Restore game backup?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Restore saved data and game-specific settings for %s? "
+                               "The existing save directory will be retained beside the restored one.",
+                               _config.get(_restoreTarget, "description", _restoreTarget).c_str());
+            if (ImGui::Button("Restore")) {
+                stopResumeScan();
+                _resumeContext.reset();
+                const Error err = maintenance::restoreGame(_config, _restoreTarget,
+                                                           _libraryDir.empty() ? std::filesystem::path{}
+                                                                               : _libraryDir.parent_path() / "games",
+                                                           _restoreSource);
+                _maintenanceMessage = err ? err.message : "Backup restored. Previous saves retained if present.";
+                _maintenanceResultOpen = true;
+                _optionsFor.clear();
+                _listOptions.erase(_restoreTarget);
+                _restoreSource.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel")) {
+                _restoreSource.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_maintenanceResultOpen) {
+        ImGui::OpenPopup("Maintenance result");
+        // Auto-resizing alone wraps the text at its narrowest; a fixed width,
+        // and a list of problems scrolled once it's longer than the screen allows.
+        const float scale = ImGui::GetStyle().FontScaleDpi;
+        const auto work = ImGui::GetMainViewport()->WorkSize;
+        const float width = layout::dialogExtent(560 * scale, work.x);
+        ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, layout::dialogExtent(work.y, work.y)));
+        if (ImGui::BeginPopupModal("Maintenance result", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            const float wrap = width - 2 * ImGui::GetStyle().WindowPadding.x;
+            const float textHeight = ImGui::CalcTextSize(_maintenanceMessage.c_str(), nullptr, false, wrap).y;
+            const float most = work.y * .6f;
+            ImGui::BeginChild("##message", ImVec2(0, std::min(textHeight + ImGui::GetStyle().ItemSpacing.y, most)));
+            ImGui::TextWrapped("%s", _maintenanceMessage.c_str());
+            ImGui::EndChild();
+            if (ImGui::Button("OK")) {
+                _maintenanceResultOpen = false;
+                _maintenanceFolder.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            if (!_maintenanceFolder.empty()) {
+                ImGui::SameLine();
+                if (ImGui::Button("Open Folder"))
+                    if (Error err = maintenance::openFolder(_maintenanceFolder))
+                        _status = err.message;
+            }
+            ImGui::EndPopup();
+        }
+    }
+}
+
+static bool canDeleteInstallation(const Config &config, const std::string &target, const std::filesystem::path &path,
+                                  const std::filesystem::path &libraryDir, const auto &libraryFolders) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    bool owned = !libraryDir.empty() && config.get(target, "import_owned") == "1" && maintenance::safeTarget(target) &&
+                 !path.empty() && fs::is_directory(fs::symlink_status(path, ec)) && !ec;
+    if (owned) {
+        const auto marker = path / ".reluva-install-owner";
+        std::string recorded;
+        if (fs::is_regular_file(fs::symlink_status(marker, ec)) && !ec) {
+            std::ifstream in(marker);
+            std::getline(in, recorded);
+        }
+        owned = recorded == target;
+    }
+    if (owned) {
+        const auto canonical = fs::weakly_canonical(path, ec);
+        owned = !ec && canonical != canonical.root_path() &&
+                !maintenance::overlaps(path, libraryDir.parent_path() / "games") &&
+                !maintenance::overlaps(path, libraryDir.parent_path() / "icons") &&
+                !maintenance::overlaps(path, libraryDir.parent_path() / "reluva.ini") &&
+                !maintenance::sameFolder(path, libraryDir);
+        for (const auto &folder : libraryFolders) {
+            auto root = fs::weakly_canonical(folder, ec);
+            if (ec) {
+                owned = false;
+                break;
+            }
+            while (!root.empty()) {
+                if (maintenance::sameFolder(path, root)) {
+                    owned = false;
+                    break;
+                }
+                if (root == root.root_path())
+                    break;
+                root = root.parent_path();
+            }
+        }
+        for (const auto &other : config.targets())
+            if (other != target && maintenance::overlaps(path, config.get(other, "path")))
+                owned = false;
+        // Reject links and special files rather than risk deleting outside the installation.
+        if (owned) {
+            for (fs::recursive_directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
+                const auto st = it->symlink_status(ec);
+                if (ec || (!fs::is_regular_file(st) && !fs::is_directory(st))) {
+                    owned = false;
+                    break;
+                }
+            }
+            if (ec)
+                owned = false;
+        }
+    }
+    return owned;
+}
+
+void Launcher::startMoveGame() {
+    stopResumeScan();
+    _resumeContext.reset();
+    if (_moveRunning || _moveLibrary.empty() || !gameAvailable(_moveTarget) || !maintenance::safeTarget(_moveTarget))
+        return;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path configuredSource = _config.get(_moveTarget, "path");
+    if (!fs::is_directory(fs::symlink_status(configuredSource, ec)) || ec) {
+        _status = "Source must be an ordinary directory.";
+        return;
+    }
+    _moveSource = fs::weakly_canonical(configuredSource, ec);
+    if (ec || _moveSource.empty() || _moveSource == _moveSource.root_path()) {
+        _status = "Invalid source directory.";
+        return;
+    }
+    const fs::path root = _moveLibrary;
+    if (!fs::is_directory(root, ec)) {
+        if (!maintenance::sameFolder(root, _libraryDir)) {
+            _status = "Destination library is offline.";
+            return;
+        }
+        fs::create_directories(root, ec);
+        if (ec) {
+            _status = ec.message();
+            return;
+        }
+    }
+    _moveDestination = root / _moveSource.filename();
+    if (maintenance::overlaps(_moveSource, _moveDestination) ||
+        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "games") ||
+        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "icons") ||
+        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "reluva.ini") ||
+        maintenance::overlaps(_moveDestination, _libraryDir.parent_path() / "games") ||
+        maintenance::overlaps(_moveDestination, _libraryDir.parent_path() / "icons") ||
+        maintenance::overlaps(_moveDestination, _libraryDir.parent_path() / "reluva.ini")) {
+        _status = "Source and destination or personal data overlap.";
+        return;
+    }
+    for (const auto &folder : _libraryFolders)
+        if (maintenance::sameFolder(_moveSource, folder)) {
+            _status = "Cannot move an entire library root.";
+            return;
+        }
+    for (const auto &target : _config.targets())
+        if (target != _moveTarget && (maintenance::overlaps(_moveSource, _config.get(target, "path")) ||
+                                      maintenance::overlaps(_moveDestination, _config.get(target, "path")))) {
+            _status = "Another game shares the source or destination directory.";
+            return;
+        }
+    if (fs::exists(_moveDestination, ec) || ec) {
+        _status = "Destination already exists or cannot be checked.";
+        return;
+    }
+    _moveError.clear();
+    _moveCancel = false;
+    _moveDone = false;
+    _moveRunning = true;
+    _moveOpen = false;
+    const auto engine = _config.get(_moveTarget, "engine");
+    const auto game = _config.get(_moveTarget, "gameid");
+    try {
+        _moveThread = std::thread([this, engine, game] {
+            namespace fs = std::filesystem;
+            try {
+                const auto stage =
+                    _moveDestination.parent_path() /
+                    (".reluva-move-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                if (Error err = maintenance::copyVerifiedInstall(_moveSource, stage, _moveCancel)) {
+                    _moveError = err.message;
+                } else {
+                    const auto *meta = findEngine(engine);
+                    if (!meta)
+                        _moveError = "Engine unavailable.";
+                    else if (Error err = meta->verifyGameFiles(game, stage))
+                        _moveError = err.message;
+                    if (_moveCancel)
+                        _moveError = "Move cancelled.";
+                    if (_moveError.empty()) {
+                        std::error_code ec;
+                        const auto status = fs::symlink_status(_moveDestination, ec);
+                        if ((ec && ec != std::errc::no_such_file_or_directory) || fs::exists(status)) {
+                            _moveError = "Destination appeared during copying.";
+                        } else {
+                            ec.clear();
+                            fs::rename(stage, _moveDestination, ec);
+                            if (ec)
+                                _moveError = "Cannot publish verified installation: " + ec.message();
+                        }
+                    }
+                    if (!_moveError.empty()) {
+                        // Keep a verified copy available for recovery instead of deleting it.
+                        _moveError += " Copy retained at " + stage.string();
+                    }
+                }
+            } catch (const std::exception &e) {
+                _moveError = e.what();
+            } catch (...) {
+                _moveError = "Move failed unexpectedly.";
+            }
+            _moveDone = true;
+        });
+    } catch (const std::exception &e) {
+        _moveRunning = false;
+        _moveOpen = true;
+        _status = e.what();
+    }
+}
+
+void Launcher::finishMoveGame() {
+    if (!_moveDone)
+        return;
+    if (_moveThread.joinable())
+        _moveThread.join();
+    _moveDone = false;
+    _moveRunning = false;
+    // A cancel that came after the copy was published is too late to
+    // stop it: the move worked, and the new place has to be recorded.
+    if (!_moveError.empty()) {
+        _maintenanceMessage = _moveError + " Original installation retained.";
+    } else if (!_config.hasSection(_moveTarget) ||
+               !maintenance::sameFolder(_config.get(_moveTarget, "path"), _moveSource)) {
+        _maintenanceMessage = "Game location changed during copying. Both installations retained.";
+    } else {
+        const auto old = _config.values(_moveTarget);
+        const bool owned = canDeleteInstallation(_config, _moveTarget, _moveSource, _libraryDir, _libraryFolders);
+        if (!owned)
+            _config.unset(_moveTarget, "import_owned");
+        desktop::setInstallPath(_config, _moveTarget, _moveDestination, _libraryDir.parent_path());
+        if (Error err = _config.save()) {
+            _config.removeSection(_moveTarget);
+            for (const auto &[key, value] : old)
+                _config.set(_moveTarget, key, value);
+            _maintenanceMessage = "Could not save new location: " + err.message + ". Both copies retained.";
+        } else {
+            // A source can change while copying; never delete files based on a stale verification.
+            _maintenanceMessage = "Game location updated. Original files retained at " + _moveSource.string();
+            _listOptions.erase(_moveTarget);
+            _optionsFor.clear();
+            _installSizes.erase(_moveTarget);
+            _nextSizeScan = {};
+            _nextAvailabilityCheck = {};
+        }
+    }
+    _maintenanceResultOpen = true;
+}
+
+void Launcher::drawMoveGame() {
+    if (_moveOpen) {
+        ImGui::OpenPopup("Move game");
+        if (ImGui::BeginPopupModal("Move game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Move %s to another library?",
+                               _config.get(_moveTarget, "description", _moveTarget).c_str());
+            ImGui::TextWrapped("The destination will be copied and verified. Original files will be retained.");
+            if (ImGui::BeginCombo("Destination", _moveLibrary.empty() ? "Choose library" : _moveLibrary.c_str())) {
+                for (const auto &folder : _libraryFolders)
+                    if (ImGui::Selectable(folder.c_str(), folder == _moveLibrary))
+                        _moveLibrary = folder;
+                ImGui::EndCombo();
+            }
+            ImGui::BeginDisabled(_moveLibrary.empty());
+            if (ImGui::Button("Move")) {
+                startMoveGame();
+                if (!_moveOpen)
+                    ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel")) {
+                _moveOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_moveRunning) {
+        ImGui::OpenPopup("Moving game");
+        if (ImGui::BeginPopupModal("Moving game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextUnformatted("Copying and verifying files...");
+            ImGui::BeginDisabled(_moveCancel);
+            if (ImGui::Button("Cancel"))
+                _moveCancel = true;
+            ImGui::EndDisabled();
+            ImGui::EndPopup();
+        }
+    } else if (ImGui::IsPopupOpen("Moving game") && ImGui::BeginPopupModal("Moving game")) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+}
+
+void Launcher::saveDiagnosticReport(const std::string &target) {
+    const auto data = _libraryDir.parent_path();
+    std::vector<sysinfo::ReportPart> parts;
+    if (!target.empty() && _config.hasSection(target)) {
+        std::string settings;
+        // The launcher's own state (searches, collections, window places)
+        // says nothing about a game's problem, and can be personal.
+        const auto launcherState = [](const std::string &key) {
+            for (const char *prefix :
+                 {"library_", "filter_", "launcher_", "last_selected", "sidebar_", "update_", "column_", "discord_"})
+                if (key.rfind(prefix, 0) == 0)
+                    return true;
+            return false;
+        };
+        for (const auto &[key, value] : _config.settingsFor(target))
+            if (!launcherState(key))
+                settings += "  " + key + " = " + value + "\n";
+        parts.push_back({"Game settings (" + target + ")", settings});
+        std::string detection;
+        const auto engine = _config.get(target, "engine");
+        const auto *meta = findEngine(engine);
+        if (!meta)
+            detection = "  No engine " + engine + " in this build.\n";
+        else
+            for (const auto &found : meta->detect(_config.get(target, "path")))
+                detection += "  " + found.gameId + ": " + found.description +
+                             (found.language.empty() ? "" : ", " + found.language) + "\n";
+        parts.push_back({"What detection finds in its folder now", detection});
+        // Its newest run, and the launcher's messages around it.
+        constexpr size_t kLogBytes = 512 * 1024;
+        if (maintenance::safeTarget(target)) {
+            const auto logs = runLogs(data / "logs" / target);
+            if (!logs.empty())
+                parts.push_back({"Its latest run (" + logs.front().filename().string() + ")",
+                                 readLogTail(logs.front(), kLogBytes)});
+        }
+    }
+    constexpr size_t kMainLogBytes = 256 * 1024;
+    parts.push_back({"reluva.log, this start", readLogTail(data / "reluva.log", kMainLogBytes)});
+    parts.push_back(
+        {"reluva-previous.log, the start before", readLogTail(data / "reluva-previous.log", kMainLogBytes)});
+    const char *home = SDL_GetUserFolder(SDL_FOLDER_HOME);
+    const auto text = sysinfo::report(sysinfo::gather(_sys.renderer(), data), parts, home ? home : "");
+    std::filesystem::path written;
+    if (Error err = sysinfo::saveReport(data / "reports", text, std::time(nullptr), &written)) {
+        _maintenanceMessage = err.message;
+        _maintenanceFolder.clear();
+    } else {
+        _maintenanceMessage = "Saved " + written.string() +
+                              ". Your home folder and account name are hidden in it, and nothing was sent anywhere: "
+                              "read it, then attach it to a bug report yourself.";
+        _maintenanceFolder = written.parent_path();
+    }
+    _maintenanceResultOpen = true;
+}
+
+void Launcher::drawLogViewer() {
+    if (!_logsOpen || !maintenance::safeTarget(_logsTarget))
+        return;
+    namespace fs = std::filesystem;
+    const auto folder = _libraryDir.parent_path() / "logs" / _logsTarget;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(760 * scale, ImGui::GetMainViewport()->WorkSize.x),
+                                    layout::dialogExtent(500 * scale, ImGui::GetMainViewport()->WorkSize.y)),
+                             ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Logs", &_logsOpen)) {
+        ImGui::TextWrapped("%s", _config.get(_logsTarget, "description", _logsTarget).c_str());
+        const auto logs = runLogs(folder);
+        if (logs.empty()) {
+            ImGui::TextDisabled("No logs yet. Each time the game is played it writes one; the newest five are kept.");
+            ImGui::End();
+            return;
+        }
+        if (std::find(logs.begin(), logs.end(), _logChosen) == logs.end())
+            _logChosen = logs.front();
+        // 2026-12-13_20-05-09-2 reads as "2026-12-13 20:05:09 (2)".
+        const auto label = [&](const fs::path &log) {
+            auto stem = log.stem().string();
+            std::string text = stem.substr(0, 10) + " " + stem.substr(11, 8);
+            std::replace(text.begin() + 11, text.end(), '-', ':');
+            if (stem.size() > 19)
+                text += " (" + stem.substr(20) + ")";
+            return log == logs.front() ? text + ", the latest" : text;
+        };
+        ImGui::SetNextItemWidth(260 * scale);
+        if (ImGui::BeginCombo("Run", label(_logChosen).c_str())) {
+            for (const auto &log : logs)
+                if (ImGui::Selectable(label(log).c_str(), log == _logChosen))
+                    _logChosen = log;
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Refresh"))
+            _logLoaded.clear();
+        if (_logChosen != _logLoaded) {
+            // Enough for any ordinary run; Open Folder has the rest of a huge one.
+            constexpr size_t kShownBytes = 4 * 1024 * 1024;
+            const auto text = readLogTail(_logChosen, kShownBytes, &_logCut);
+            _logLines.clear();
+            for (size_t start = 0; start < text.size();) {
+                auto end = text.find('\n', start);
+                if (end == std::string::npos)
+                    end = text.size();
+                auto line = text.substr(start, end - start);
+                if (!line.empty() && line.back() == '\r')
+                    line.pop_back();
+                _logLines.push_back(std::move(line));
+                start = end + 1;
+            }
+            _logLoaded = _logChosen;
+            _logFilterApplied = "\n"; // no filter is this, so it's made again
+        }
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputTextWithHint("##log_filter", "Show only lines with...", _logFilter, sizeof(_logFilter));
+        if (_logFilterApplied != _logFilter) {
+            _logFilterApplied = _logFilter;
+            _logVisible.clear();
+            for (size_t i = 0; i < _logLines.size(); ++i)
+                if (!_logFilter[0] || SDL_strcasestr(_logLines[i].c_str(), _logFilter))
+                    _logVisible.push_back(i);
+        }
+        if (ImGui::Button("Copy")) {
+            std::string copied;
+            for (const auto i : _logVisible)
+                copied += _logLines[i] + "\n";
+            SDL_SetClipboardText(copied.c_str());
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Open Folder"))
+            if (Error err = maintenance::openFolder(folder))
+                _status = err.message;
+        ImGui::SameLine();
+        if (_logCut)
+            ImGui::TextDisabled("A long log: only its end is shown here.");
+        else
+            ImGui::TextDisabled("%zu of %zu lines", _logVisible.size(), _logLines.size());
+        if (ImGui::BeginChild("log_text", ImVec2(0, 0), ImGuiChildFlags_Borders,
+                              ImGuiWindowFlags_HorizontalScrollbar)) {
+            ImGuiListClipper clipper;
+            clipper.Begin(static_cast<int>(_logVisible.size()));
+            while (clipper.Step())
+                for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
+                    ImGui::TextUnformatted(_logLines[_logVisible[static_cast<size_t>(row)]].c_str());
+        }
+        ImGui::EndChild();
+    }
+    ImGui::End();
+}
+
+void Launcher::drawScreenshotGallery() {
+    if (!_screenshotsOpen || !maintenance::safeTarget(_screenshotsTarget))
+        return;
+    namespace fs = std::filesystem;
+    const auto folder = _libraryDir.parent_path() / "games" / _screenshotsTarget / "screenshots";
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(720 * scale, ImGui::GetMainViewport()->WorkSize.x),
+                                    layout::dialogExtent(480 * scale, ImGui::GetMainViewport()->WorkSize.y)),
+                             ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Screenshots", &_screenshotsOpen)) {
+        ImGui::TextWrapped("%s", _config.get(_screenshotsTarget, "description", _screenshotsTarget).c_str());
+        std::error_code ec;
+        std::vector<fs::path> files;
+        if (fs::is_directory(fs::symlink_status(folder, ec)) && !ec) {
+            for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+                const auto &entry = *it;
+                std::error_code statusError;
+                if (fs::is_regular_file(entry.symlink_status(statusError)) && !statusError &&
+                    entry.path().extension() == ".png")
+                    files.push_back(entry.path());
+            }
+        }
+        std::sort(files.begin(), files.end(), std::greater<fs::path>{});
+        if (files.empty())
+            ImGui::TextDisabled("No screenshots yet.");
+        if (std::find(files.begin(), files.end(), _screenshotSelected) == files.end()) {
+            _screenshotSelected = files.empty() ? fs::path{} : files.front();
+            _screenshotDelete = false;
+        }
+        if (ImGui::Button("Open folder")) {
+            if (Error err = maintenance::openFolder(folder))
+                _status = err.message;
+        }
+        ImGui::SameLine();
+        ImGui::BeginDisabled(_screenshotSelected.empty());
+        if (ImGui::Button("Delete selected..."))
+            _screenshotDelete = true;
+        ImGui::EndDisabled();
+        const float footer = 2 * ImGui::GetFrameHeightWithSpacing();
+        ImGui::BeginChild("screenshot_list", ImVec2(220 * scale, -footer), ImGuiChildFlags_Borders);
+        for (const auto &file : files)
+            if (ImGui::Selectable(file.filename().string().c_str(), file == _screenshotSelected)) {
+                _screenshotSelected = file;
+                _screenshotDelete = false;
+            }
+        ImGui::EndChild();
+        ImGui::SameLine();
+        ImGui::BeginChild("screenshot_image", ImVec2(0, -footer), ImGuiChildFlags_Borders);
+        if (_screenshotSelected != _screenshotLoaded) {
+            if (_screenshotPreview)
+                SDL_DestroyTexture(_screenshotPreview);
+            _screenshotPreview = nullptr;
+            _screenshotLoaded = _screenshotSelected;
+            if (!_screenshotLoaded.empty()) {
+                const auto size = fs::file_size(_screenshotLoaded, ec);
+                if (!ec && size >= 24 && size <= 128ULL * 1024 * 1024) {
+                    std::ifstream in(_screenshotLoaded, std::ios::binary);
+                    std::vector<uint8_t> bytes(static_cast<size_t>(size));
+                    if (in.read(reinterpret_cast<char *>(bytes.data()), static_cast<std::streamsize>(size))) {
+                        auto be32 = [&](size_t offset) {
+                            return (uint32_t(bytes[offset]) << 24) | (uint32_t(bytes[offset + 1]) << 16) |
+                                   (uint32_t(bytes[offset + 2]) << 8) | bytes[offset + 3];
+                        };
+                        const uint32_t w = be32(16);
+                        const uint32_t h = be32(20);
+                        if (bytes[0] == 137 && bytes[1] == 80 && bytes[2] == 78 && bytes[3] == 71 && w && h &&
+                            uint64_t(w) * h <= 32ULL * 1024 * 1024) {
+                            image::Image decoded;
+                            if (!image::decode(bytes, decoded)) {
+                                _screenshotPreview = SDL_CreateTexture(_sys.renderer(), SDL_PIXELFORMAT_RGBA32,
+                                                                       SDL_TEXTUREACCESS_STATIC, decoded.w, decoded.h);
+                                if (_screenshotPreview && !SDL_UpdateTexture(_screenshotPreview, nullptr,
+                                                                             decoded.rgba.data(), decoded.w * 4)) {
+                                    SDL_DestroyTexture(_screenshotPreview);
+                                    _screenshotPreview = nullptr;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (_screenshotPreview) {
+            float w = 0;
+            float h = 0;
+            if (SDL_GetTextureSize(_screenshotPreview, &w, &h) && w > 0 && h > 0) {
+                const auto avail = ImGui::GetContentRegionAvail();
+                const float fit = std::max(0.01f, std::min(avail.x / w, avail.y / h));
+                ImGui::Image((ImTextureID)(intptr_t)_screenshotPreview, ImVec2(w * fit, h * fit));
+            }
+        } else if (!_screenshotSelected.empty()) {
+            ImGui::TextWrapped("Preview unavailable. Open the screenshot folder to view the file.");
+        }
+        ImGui::EndChild();
+        if (_screenshotDelete) {
+            ImGui::TextUnformatted("Permanently delete this screenshot?");
+            if (ImGui::Button("Confirm deletion")) {
+                ec.clear();
+                if (std::find(files.begin(), files.end(), _screenshotSelected) != files.end() &&
+                    fs::is_regular_file(fs::symlink_status(_screenshotSelected, ec)) && !ec &&
+                    fs::remove(_screenshotSelected, ec) && !ec)
+                    _screenshotSelected.clear();
+                else
+                    _status = "Could not delete screenshot.";
+                _screenshotDelete = false;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel deletion"))
+                _screenshotDelete = false;
+        }
+    }
+    ImGui::End();
+}
+
+void Launcher::drawResetConfirmation() {
+    if (_resetTarget.empty())
+        return;
+    if (!_config.hasSection(_resetTarget)) {
+        _resetTarget.clear();
+        return;
+    }
+    ImGui::OpenPopup("Reset settings?");
+    const float width =
+        layout::dialogExtent(480 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, FLT_MAX));
+    if (!ImGui::BeginPopupModal("Reset settings?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::TextWrapped("%s", _config.get(_resetTarget, "description", _resetTarget).c_str());
+    ImGui::TextWrapped("Its settings, controls, window size and controller choices go back to the defaults: the "
+                       "engine's and Reluva's own.");
+    ImGui::TextWrapped("Kept: where it's installed, its play time and when it was added, favourite and collections, "
+                       "and the shortcuts made for it. Its saved games and its own settings files aren't touched.");
+    if (ImGui::Button("Reset")) {
+        const auto before = _config;
+        const auto removed = maintenance::resetGameSettings(_config, _resetTarget);
+        if (Error err = _config.save()) {
+            _config = before;
+            _status = "Settings were not reset: " + err.message;
+        } else {
+            _status = removed.empty()
+                          ? "Nothing to reset: " + _resetTarget + " already uses the defaults."
+                          : "Reset " + std::to_string(removed.size()) + " settings of " + _resetTarget + ".";
+            _listOptions.erase(_resetTarget);
+            if (_bindingsTarget == _resetTarget)
+                _pendingBindings.clear();
+        }
+        _resetTarget.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        _resetTarget.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void Launcher::drawRemoveConfirmation() {
+    if (_removeTarget.empty())
+        return;
+    if (!_config.hasSection(_removeTarget)) {
+        _removeTarget.clear();
+        return;
+    }
+    namespace fs = std::filesystem;
+    const auto target = _removeTarget;
+    const fs::path path = _config.get(target, "path");
+    std::error_code ec;
+    const bool owned = canDeleteInstallation(_config, target, path, _libraryDir, _libraryFolders);
+    ImGui::OpenPopup("Remove game?");
+    if (!ImGui::BeginPopupModal("Remove game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::TextWrapped("%s", _config.get(target, "description", target).c_str());
+    ImGui::TextWrapped("Saved games will not be deleted, and its play time comes back if it's added again.");
+    if (owned)
+        ImGui::TextWrapped("Reluva imported this installation. You may also delete its installed files.");
+    std::vector<fs::path> shortcuts;
+    for (const char *key : {"desktop_shortcut", "menu_entry"})
+        if (const auto recorded = _config.get(target, key); !recorded.empty() && fs::exists(fs::path(recorded), ec))
+            shortcuts.push_back(fs::path(recorded));
+    if (!shortcuts.empty()) {
+        ImGui::Checkbox("Also delete the shortcuts Reluva made for it:", &_removeShortcuts);
+        ImGui::Indent();
+        for (const auto &shortcut : shortcuts)
+            ImGui::TextWrapped("%s", shortcut.string().c_str());
+        ImGui::Unindent();
+    }
+    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
+                      _pickState->pending || _importPlan.has_value();
+    ImGui::BeginDisabled(busy);
+    const bool entryOnly = ImGui::Button("Remove from library only");
+    bool uninstall = false;
+    if (owned)
+        uninstall = ImGui::Button("Uninstall game and remove from library");
+    ImGui::EndDisabled();
+    if (entryOnly || uninstall) {
+        stopResumeScan();
+        _resumeContext.reset();
+        if (uninstall && !canDeleteInstallation(_config, target, path, _libraryDir, _libraryFolders)) {
+            _status = "Installation ownership or directory safety changed. No files deleted.";
+            ImGui::EndPopup();
+            return;
+        }
+        fs::path recovery;
+        auto cleanRecovery = [&] {
+            std::error_code cleanup;
+            fs::remove(recovery / "original-path.txt", cleanup);
+            if (!cleanup)
+                fs::remove(recovery, cleanup);
+            return cleanup;
+        };
+        if (uninstall) {
+            // Reserve a sibling directory, then detach the installation before
+            // changing the library. No installed files have been deleted yet.
+            const auto absolute = fs::absolute(path, ec);
+            if (!ec) {
+                recovery = absolute.parent_path() /
+                           (".reluva-uninstall-" +
+                            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                if (!fs::create_directory(recovery, ec)) {
+                    _status = "Cannot reserve uninstall recovery directory.";
+                    ImGui::EndPopup();
+                    return;
+                }
+                // Leave a human-readable recovery record before detaching files.
+                std::ofstream record(recovery / "original-path.txt");
+                record << absolute.string() << '\n';
+                record.close();
+                if (!record) {
+                    cleanRecovery();
+                    _status = "Cannot write uninstall recovery record.";
+                    ImGui::EndPopup();
+                    return;
+                }
+                fs::rename(absolute, recovery / "installation", ec);
+                if (ec)
+                    cleanRecovery();
+            }
+            if (ec) {
+                _status = "Cannot stage installation for removal: " + ec.message();
+                ImGui::EndPopup();
+                return;
+            }
+        }
+        const auto before = _config;
+        // Retain a non-library record for reattaching the saved target ID later.
+        const auto section = Config::engineSection("removed-targets");
+        _config.set(section, target,
+                    encodeCollections({_config.get(target, "engine"), _config.get(target, "gameid"), path.string()}));
+        maintenance::keepPlayHistory(_config, target);
+        _config.removeSection(target);
+        if (Error err = _config.save()) {
+            _config = before;
+            _status = err.message;
+            if (uninstall) {
+                fs::rename(recovery / "installation", path, ec);
+                if (ec)
+                    _status += "; recover installation from " + recovery.string();
+                else if (cleanRecovery())
+                    _status += "; recovery directory retained at " + recovery.string();
+            }
+        } else {
+            std::string cleanupWarning;
+            // Only once the game is gone from the settings, so a failed save
+            // leaves its shortcuts as well as its entry.
+            if (_removeShortcuts)
+                for (const auto &shortcut : shortcuts)
+                    if (Error err = desktop::removeShortcut(shortcut, desktop::shortcutFolders())) {
+                        SDL_Log("%s", err.message.c_str());
+                        cleanupWarning += " " + err.message + ".";
+                    }
+            if (uninstall) {
+                ec.clear();
+                fs::remove_all(recovery / "installation", ec);
+                if (!ec)
+                    ec = cleanRecovery();
+                if (ec)
+                    cleanupWarning += " Uninstall cleanup incomplete; remaining files at " + recovery.string();
+            }
+            // Keep textures alive until the frame has finished; the target ID can be reused.
+            _available.erase(target);
+            _installSizes.erase(target);
+            _addons.erase(target);
+            _listOptions.erase(target);
+            _optionsFor.clear();
+            _nextSizeScan = {};
+            _nextAvailabilityCheck = {};
+            if (_selected == target)
+                _selected.clear();
+            if (_lastSelected == target)
+                _lastSelected.clear();
+            _status = uninstall ? "Game uninstalled. Saved games retained."
+                                : "Removed from library. Files and saves retained.";
+            _status += cleanupWarning;
+            _removeTarget.clear();
+            ImGui::CloseCurrentPopup();
+        }
+    }
+    if (ImGui::Button("Cancel")) {
+        _removeTarget.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void Launcher::drawPortableMigration(bool &quit) {
+    if (_portableChoiceOpen) {
+        ImGui::OpenPopup("Enable portable mode");
+        if (ImGui::BeginPopupModal("Enable portable mode", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped(
+                "Copy the current profile, saves, cached icons and internally stored games to portable data? External games stay linked. Original data is retained.");
+            if (ImGui::Button("Migrate existing data")) {
+                saveLibraryFilters();
+                saveLibraryFolders(_libraryFolders, _defaultLibrary);
+                for (const auto &[key, width] : _columnWidths)
+                    _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+                if (Error err = _config.save()) {
+                    _status = err.message;
+                } else {
+                    _portableChoiceOpen = false;
+                    _portableMigrationRunning = true;
+                    // A save during the copy would be missing from it, or fail its check.
+                    _config.freeze("Settings can't be changed while they're copied to portable data.");
+                    _portableCancel = false;
+                    _portableDone = false;
+                    _portableError.clear();
+                    const auto source = _libraryDir.parent_path();
+                    try {
+                        _portableThread = std::thread([this, source] {
+                            try {
+                                if (Error err = desktop::migrateToPortable(source, _portableCancel))
+                                    _portableError = err.message;
+                            } catch (const std::exception &e) {
+                                _portableError = e.what();
+                            } catch (...) {
+                                _portableError = "Portable migration failed unexpectedly.";
+                            }
+                            _portableDone = true;
+                        });
+                        ImGui::CloseCurrentPopup();
+                    } catch (const std::exception &e) {
+                        _portableMigrationRunning = false;
+                        _config.thaw();
+                        _portableChoiceOpen = true;
+                        _status = e.what();
+                    }
+                }
+            }
+            if (ImGui::Button("Use portable data without migration")) {
+                if (Error err = desktop::setPortableMode(true))
+                    _status = err.message;
+                else {
+                    _portableChoiceOpen = false;
+                    _portableRestartRequired = true;
+                    ImGui::CloseCurrentPopup();
+                }
+            }
+            if (ImGui::Button("Cancel")) {
+                _portableChoiceOpen = false;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_portableMigrationRunning) {
+        ImGui::OpenPopup("Migrating portable data");
+        if (ImGui::BeginPopupModal("Migrating portable data", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextUnformatted("Copying and verifying data. Original files are retained.");
+            if (_portableDone) {
+                if (_portableThread.joinable())
+                    _portableThread.join();
+                _portableMigrationRunning = false;
+                _portableDone = false;
+                if (_portableError.empty()) {
+                    _portableRestartRequired = true;
+                    // The portable copy is the one the next start reads.
+                    _config.freeze("Restart Reluva to change settings: they now live in the portable data.");
+                } else {
+                    _config.thaw();
+                    _maintenanceMessage = _portableError;
+                    _maintenanceResultOpen = true;
+                }
+                ImGui::CloseCurrentPopup();
+            } else {
+                ImGui::BeginDisabled(_portableCancel);
+                if (ImGui::Button("Cancel"))
+                    _portableCancel = true;
+                ImGui::EndDisabled();
+            }
+            ImGui::EndPopup();
+        }
+    }
+    if (_portableRestartRequired) {
+        ImGui::OpenPopup("Restart required");
+        if (ImGui::BeginPopupModal("Restart required", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped(
+                "The data directory has been changed for the next startup. Close and reopen Reluva to continue.");
+            if (ImGui::Button("Exit Reluva"))
+                quit = true;
+            ImGui::EndPopup();
+        }
+    }
+}
+
+void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &source) {
+    _patchTarget.clear();
+    _importPlan = std::move(plans.front());
+    _importSource = source;
+    // A new folder in the library, named after the game.
+    const std::filesystem::path root = _defaultLibrary.empty() ? _libraryDir : std::filesystem::path(_defaultLibrary);
+    std::filesystem::path dest = root / _importPlan->game.gameId;
+    std::error_code ec;
+    for (int n = 2; std::filesystem::exists(dest, ec); ++n)
+        dest = root / (_importPlan->game.gameId + "-" + std::to_string(n));
+    _importDest = dest;
+}
+
+void Launcher::drawImport() {
+    if (!_importPlan) {
+        // Done or given up: the window goes.
+        if (ImGui::IsPopupOpen("Import game") && ImGui::BeginPopupModal("Import game")) {
+            ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        return;
+    }
+    ImGui::OpenPopup("Import game");
+    ImGui::SetNextWindowSize(ImVec2(ImGui::GetMainViewport()->WorkSize.x * 0.8f, 0));
+    if (!ImGui::BeginPopupModal("Import game", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const ImportPlan &plan = *_importPlan;
+    const bool patching = !_patchTarget.empty();
+    ImGui::TextUnformatted(plan.game.description.c_str());
+    ImGui::TextDisabled("%s %s", patching ? "adding from" : "from", _importSource.c_str());
+    ImGui::Spacing();
+    for (const std::string &note : plan.notes)
+        ImGui::BulletText("%s", note.c_str());
+    ImGui::Spacing();
+    ImGui::Text("%zu files, %.0f MB, %s:", plan.files.size(), double(plan.totalBytes()) / (1024 * 1024),
+                patching ? "written into the game's folder" : "copied to");
+    ImGui::TextWrapped("%s", _importDest.string().c_str());
+    if (!patching && !_importRunning &&
+        ImGui::BeginCombo("Library folder", _importDest.parent_path().string().c_str())) {
+        for (const auto &folder : _libraryFolders) {
+            if (ImGui::Selectable(folder.c_str(), maintenance::sameFolder(folder, _importDest.parent_path()))) {
+                std::error_code ec;
+                auto dest = std::filesystem::path(folder) / plan.game.gameId;
+                for (int n = 2; std::filesystem::exists(dest, ec) && !ec; ++n)
+                    dest = std::filesystem::path(folder) / (plan.game.gameId + "-" + std::to_string(n));
+                _importDest = dest;
+            }
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::Spacing();
+    if (_importRunning) {
+        const uint64_t total = std::max<uint64_t>(_importTotal, 1);
+        ImGui::ProgressBar(float(double(_importBytes) / double(total)), ImVec2(-1, 0));
+        ImGui::BeginDisabled(_importCancel);
+        if (ImGui::Button("Cancel"))
+            _importCancel = true;
+        ImGui::EndDisabled();
+    } else {
+        ImGui::BeginDisabled(plan.files.empty() || _pickState->pending);
+        if (ImGui::Button(patching ? "Apply" : "Import"))
+            startImport();
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(_pickState->pending);
+        if (!patching) {
+            if (!plan.addPatchLabel.empty()) {
+                ImGui::SameLine();
+                if (ImGui::Button(plan.addPatchLabel.c_str()))
+                    pickPatch(Pick::kPatchForImport);
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("%s", plan.addPatchTooltip.c_str());
+            }
+            if (!plan.addFolderLabel.empty()) {
+                ImGui::SameLine();
+                if (ImGui::Button(plan.addFolderLabel.c_str()))
+                    pickExpansion(Pick::kPatchForImport);
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("%s", plan.addFolderTooltip.c_str());
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Change folder...")) {
+                _pickState->pending = true;
+                _pickFor = Pick::kImportDestination;
+                SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(),
+                                         nullptr, false);
+            }
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) {
+            _importPlan.reset();
+            _patchTarget.clear();
+            ImGui::CloseCurrentPopup();
+        }
+    }
+    ImGui::EndPopup();
+}
+
+void Launcher::startImport() {
+    if (_importThread.joinable() || !_importPlan)
+        return;
+    stopResumeScan();
+    _resumeContext.reset();
+    std::error_code ec;
+    if (_patchTarget.empty() && std::filesystem::exists(_importDest, ec) &&
+        !std::filesystem::is_empty(_importDest, ec)) {
+        _status = _importDest.string() + " isn't empty: choose another folder";
+        return;
+    }
+    _importCancel = false;
+    _importDone = false;
+    _importBytes = 0;
+    _importTotal = _importPlan->totalBytes();
+    _importRunning = true;
+    _status = "Importing " + _importPlan->game.description + "...";
+    try {
+        _importThread = std::thread([this, plan = *_importPlan, dest = _importDest] {
+            try {
+                Error err = runImport(plan, dest, [this](uint64_t done, uint64_t total) {
+                    _importBytes = done;
+                    _importTotal = total;
+                    return !_importCancel;
+                });
+                {
+                    std::lock_guard lock(_importMutex);
+                    _importError = err ? err.message : std::string();
+                }
+            } catch (const std::exception &e) {
+                std::lock_guard lock(_importMutex);
+                _importError = e.what();
+            } catch (...) {
+                std::lock_guard lock(_importMutex);
+                _importError = "Import failed unexpectedly.";
+            }
+            _importDone = true;
+        });
+    } catch (const std::exception &e) {
+        _importRunning = false;
+        _status = e.what();
+    }
+}
+
+void Launcher::finishImport() {
+    if (!_importDone)
+        return;
+    _importThread.join();
+    _importDone = false;
+    _importRunning = false;
+    std::string error;
+    {
+        std::lock_guard lock(_importMutex);
+        error.swap(_importError);
+    }
+    const ImportPlan plan = std::move(*_importPlan);
+    _importPlan.reset();
+    const std::string patched = std::exchange(_patchTarget, std::string());
+    if (!error.empty()) {
+        // runImport took back every file it added. The folder was empty or
+        // missing at the start, so what's left of it is only the folders
+        // made on the way, unless something else wrote there meanwhile.
+        if (patched.empty()) {
+            std::error_code ec;
+            bool onlyFolders = true;
+            for (auto it = std::filesystem::recursive_directory_iterator(_importDest, ec);
+                 !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
+                onlyFolders = onlyFolders && it->is_directory(ec) && !it->is_symlink(ec);
+            if (!ec && onlyFolders)
+                std::filesystem::remove_all(_importDest, ec);
+        }
+        if (patched.empty())
+            _status = error + "; nothing was added";
+        else if (error.find("the replaced files are kept") == std::string::npos)
+            _status = error + "; the game is as it was before the patch";
+        else
+            _status = error;
+        return;
+    }
+    _nextSizeScan = {};
+    _optionsFor.clear(); // what the folder holds may have changed
+    _listOptions.clear();
+    _nextAvailabilityCheck = {};
+    if (!patched.empty()) {
+        // The game's description brought up to date ("... (1.2)").
+        launchTarget(patched);
+        _status = "Patched " + _config.get(patched, "description");
+        return;
+    }
+    // Added as the folder it went to, as detected there.
+    for (const DetectedGame &g : detectGames(_importDest))
+        if (g.engineId == plan.game.engineId && g.gameId == plan.game.gameId) {
+            const auto existing = duplicateTarget(g, _importDest.string());
+            addGame(g, _importDest.string());
+            if (existing.empty() && maintenance::sameFolder(_config.get(_selected, "path"), _importDest)) {
+                // Ownership belongs to this target and installation, not to the library root.
+                const auto marker = _importDest / ".reluva-install-owner";
+                std::error_code ec;
+                if (!std::filesystem::exists(marker, ec) && !ec) {
+                    std::ofstream out(marker);
+                    out << _selected << '\n';
+                    out.close();
+                    if (out) {
+                        _config.set(_selected, "import_owned", "1");
+                        if (Error err = _config.save()) {
+                            _config.unset(_selected, "import_owned");
+                            _status = err.message;
+                        }
+                    }
+                }
+            }
+            cacheGameIcon(_selected, _importSource);
+            _status = "Imported " + g.description + " to " + _importDest.string();
+            return;
+        }
+    _status = "Imported to " + _importDest.string() + ", but the game isn't found there";
+}
+
+} // namespace reluva
