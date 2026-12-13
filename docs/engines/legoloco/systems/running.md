@@ -292,7 +292,10 @@ calls named were seen made, from the addresses given:
   closes its DirectPlay session (`Close`) and takes it back to the
   front screen. The other plays on, on its own board, with nothing shown
   *(seen, not traced)*: `pair` with `-close 70` and a click on the arrow
-  for the joiner.
+  for the joiner. The host leaving is the same for the other: it plays
+  on with nothing shown and becomes the host, and the one that left
+  can join its game again *(seen, not traced)*: by hand, on two
+  computers.
 - **The `I.P.` field, hosting:** host and joiner build the same
   DirectPlay address: TCP/IP's provider, the field's text, and the port
   when one is set (`0x45f7f2`) *(from the code)*; a host needn't type

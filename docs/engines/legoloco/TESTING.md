@@ -154,7 +154,8 @@ one), each with a name of its own (`LEGO.INI`'s `[USER]` `Name`):
   by a train with a mail wagon from the sender's post office and
   arrives at the other's (`PostBag\Sort\In`).
 - One copy leaving (closing its window, then the arrow): it goes back to
-  the front screen, and the other plays on.
+  the front screen, and the other plays on. With the host leaving, the
+  other plays on as the host, and the one that left can join again.
 
 In the data viewer (`reluva-viewer <folder>`):
 
@@ -173,6 +174,7 @@ Reluva's at the same screen size (`run -desktop WxH`), screen by screen.
 |---|---|---|---|
 | November 2026 | CD, 1.0.18.2 | Linux | Every reader over the CD's files; the viewer's pages drawn with `reluva-tool legoloco view` |
 | November 2026 | CD, 1.0.18.2 | Linux | Against a published recording of the original (34 minutes of single-player play at 1024 by 768): its intro, front screen, first layout, Toybox and palettes, Postcard Editor, a minifigure's card and a zoombox, beside Reluva's with `run -desktop 1024x768`. The same, but for the screen's size, the name box and the text's font, then put right: the name box shown and typed into, the bubbles' lines breaking as there; left, the letters' shapes and the selection's colour, Windows XP's in the recording ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
+| December 2026 | CD, 1.0.18.2 | Two computers, by hand | The host leaving a network game between two copies of Reluva: the other played on with nothing shown, now the host, and the one that left joined its game again ([systems/running.md](systems/running.md#network-play)) |
 | December 2026 | CD, 1.0.18.2 | Linux | One copy leaving a network game, with `pair` (in memory): the joiner's window closed (`-close`) and its arrow clicked; it closed its session and went back to the front screen, the host played on its board ([systems/running.md](systems/running.md#network-play)) |
 | November 2026 | CD, 1.0.18.2 | Linux | The Postcard Editor at 1280 by 1024 beside a recording of the original: its screen, the colour buttons, a card turned light blue, its back with the stamps, alike ([formats/crd.md](formats/crd.md#how-a-card-is-drawn)); a train's speed on straight track, about a pixel a tick in both ([systems/running.md](systems/running.md)) |
 | November 2026 | CD, 1.0.18.2 | Linux | The game's own drawing of its first layout (`run`, at 1024 by 768) beside the data viewer's, 98.9% of the pixels the same once the viewer hung pictures from their squares and drew saved and split frame sets; and the frame sets' timing in a recording of the original: a gasometer's 900-tick frames, 25.25 to 25.75 seconds, and a hospital's 30-second wait, every 32.0 seconds ([systems/drawing.md](systems/drawing.md)) |
