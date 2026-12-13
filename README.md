@@ -308,6 +308,10 @@ In it:
 - **`logs/<name>/`:** each game's last five runs' messages, one file a
   run, named by the date and time it started. *View Logs...* in the
   game's *More* shows them.
+- **`reports/`:** diagnostic reports, saved by *Save Diagnostic Report*
+  in a game's *More* or in *System Information*, to attach to a bug
+  report: the system, the game's settings and logs, with the home folder
+  written `~`. Reluva sends nothing itself.
 
 ## Repository layout
 

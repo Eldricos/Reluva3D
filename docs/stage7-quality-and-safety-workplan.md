@@ -84,6 +84,14 @@ Audited December 2026:
    and detection result, and its newest log. Paths under the user's home
    folder are shown as `~`; nothing is sent anywhere. The file's location
    is shown, with *Open Folder*.
+
+   Done: *Save Diagnostic Report* in a game's More (with the game) and in
+   System Information (without) writes `reports/reluva-report-<date-time>.txt`:
+   the system information, the game's merged settings, what detection
+   finds in its folder now, the end of its newest run log, and the ends of
+   `reluva.log` and `reluva-previous.log`. `hideHome` takes the home
+   folder out with either slash and in any case. The result names the
+   file and offers *Open Folder*.
 7. **Reset a game's settings.** In More: returns a game's own settings to
    their defaults, after a confirmation that lists what stays: its
    identity and install path, play history, shortcuts recorded, saved

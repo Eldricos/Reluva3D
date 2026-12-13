@@ -7,7 +7,11 @@
 #include "gui/discord_presence.h"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
 #include <fstream>
+#include <string_view>
 
 namespace reluva::sysinfo {
 namespace {
@@ -126,15 +130,66 @@ std::string hideHome(std::string text, const std::string &home) {
         folder.pop_back();
     if (folder.size() < 2)
         return text;
-    for (size_t at = text.find(folder); at != std::string::npos; at = text.find(folder, at + 1)) {
-        // Only the whole folder: /home/al isn't in /home/alex.
+    // Windows paths are written with either slash and in any case.
+    const auto same = [](char a, char b) {
+        if (a == '\\')
+            a = '/';
+        if (b == '\\')
+            b = '/';
+        return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+    };
+    std::string out;
+    size_t at = 0;
+    while (at < text.size()) {
+        const bool found =
+            text.size() - at >= folder.size() &&
+            std::equal(folder.begin(), folder.end(), text.begin() + static_cast<std::ptrdiff_t>(at), same);
         const auto after = at + folder.size();
-        if (after < text.size() && text[after] != '/' && text[after] != '\\' && text[after] != '\n' &&
-            text[after] != ' ' && text[after] != '"' && text[after] != '\'')
-            continue;
-        text.replace(at, folder.size(), "~");
+        // Only the whole folder: /home/al isn't in /home/alex.
+        if (found &&
+            (after == text.size() || std::string_view("/\\\n \"'").find(text[after]) != std::string_view::npos)) {
+            out += '~';
+            at = after;
+        } else {
+            out += text[at++];
+        }
     }
-    return text;
+    return out;
+}
+
+std::string report(const std::vector<Section> &sections, const std::vector<ReportPart> &parts,
+                   const std::string &home) {
+    std::string out = "Reluva diagnostic report\n\n" + text(sections);
+    for (const auto &part : parts) {
+        out += "\n" + part.title + "\n";
+        out += part.text.empty() ? "  (none)\n" : part.text;
+        if (!out.empty() && out.back() != '\n')
+            out += '\n';
+    }
+    return hideHome(std::move(out), home);
+}
+
+Error saveReport(const std::filesystem::path &folder, const std::string &text, std::time_t when,
+                 std::filesystem::path *written) {
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    if (ec)
+        return Error::fail("Cannot make " + folder.string() + ": " + ec.message());
+    char stamp[32] = "0000-00-00_00-00-00";
+    if (const auto *local = std::localtime(&when))
+        std::strftime(stamp, sizeof stamp, "%Y-%m-%d_%H-%M-%S", local);
+    const std::string base = std::string("reluva-report-") + stamp;
+    auto path = folder / (base + ".txt");
+    for (int n = 2; std::filesystem::exists(std::filesystem::symlink_status(path, ec)); ++n)
+        path = folder / (base + "-" + std::to_string(n) + ".txt");
+    std::ofstream out(path, std::ios::binary);
+    out << text;
+    out.close();
+    if (!out)
+        return Error::fail("Cannot write " + path.string());
+    if (written)
+        *written = path;
+    return Error::success();
 }
 
 } // namespace reluva::sysinfo

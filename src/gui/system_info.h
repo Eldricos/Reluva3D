@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include "common/types.h"
+
+#include <ctime>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -32,5 +35,24 @@ std::string text(const std::vector<Section> &sections);
  * account; `home` empty leaves it as it is.
  */
 std::string hideHome(std::string text, const std::string &home);
+
+/** A titled block of a diagnostic report: a game's settings, a log. */
+struct ReportPart {
+    std::string title;
+    std::string text;
+};
+
+/**
+ * A diagnostic report for a bug report: the system information, then each
+ * part, with the home folder written `~` throughout (hideHome).
+ */
+std::string report(const std::vector<Section> &sections, const std::vector<ReportPart> &parts, const std::string &home);
+/**
+ * Saves a report as `reluva-report-<date-time>.txt` in `folder`, made if
+ * needed, never replacing a file.
+ * @param written Where it went, when it's saved.
+ */
+Error saveReport(const std::filesystem::path &folder, const std::string &text, std::time_t when,
+                 std::filesystem::path *written = nullptr);
 
 } // namespace reluva::sysinfo

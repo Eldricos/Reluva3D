@@ -1834,6 +1834,8 @@ void Launcher::drawMaintenance() {
                 _screenshotDelete = false;
                 _screenshotsOpen = true;
             }
+            if (ImGui::Button("Save Diagnostic Report", ImVec2(-1, 0)))
+                saveDiagnosticReport(_moreTarget);
             if (_purpose == LauncherPurpose::kPlay && ImGui::Button("View Logs...", ImVec2(-1, 0))) {
                 _logsTarget = _moreTarget;
                 _logChosen.clear();
@@ -1970,7 +1972,14 @@ void Launcher::drawMaintenance() {
             ImGui::EndChild();
             if (ImGui::Button("OK")) {
                 _maintenanceResultOpen = false;
+                _maintenanceFolder.clear();
                 ImGui::CloseCurrentPopup();
+            }
+            if (!_maintenanceFolder.empty()) {
+                ImGui::SameLine();
+                if (ImGui::Button("Open Folder"))
+                    if (Error err = maintenance::openFolder(_maintenanceFolder))
+                        _status = err.message;
             }
             ImGui::EndPopup();
         }
@@ -5194,6 +5203,52 @@ void Launcher::finishUpdateCheck() {
         _status = "Could not save update history: " + err.message;
 }
 
+void Launcher::saveDiagnosticReport(const std::string &target) {
+    const auto data = _libraryDir.parent_path();
+    std::vector<sysinfo::ReportPart> parts;
+    if (!target.empty() && _config.hasSection(target)) {
+        std::string settings;
+        for (const auto &[key, value] : _config.settingsFor(target))
+            settings += "  " + key + " = " + value + "\n";
+        parts.push_back({"Game settings (" + target + ")", settings});
+        std::string detection;
+        const auto engine = _config.get(target, "engine");
+        const auto *meta = findEngine(engine);
+        if (!meta)
+            detection = "  No engine " + engine + " in this build.\n";
+        else
+            for (const auto &found : meta->detect(_config.get(target, "path")))
+                detection += "  " + found.gameId + ": " + found.description +
+                             (found.language.empty() ? "" : ", " + found.language) + "\n";
+        parts.push_back({"What detection finds in its folder now", detection});
+        // Its newest run, and the launcher's messages around it.
+        constexpr size_t kLogBytes = 512 * 1024;
+        if (maintenance::safeTarget(target)) {
+            const auto logs = runLogs(data / "logs" / target);
+            if (!logs.empty())
+                parts.push_back({"Its latest run (" + logs.front().filename().string() + ")",
+                                 readLogTail(logs.front(), kLogBytes)});
+        }
+    }
+    constexpr size_t kMainLogBytes = 256 * 1024;
+    parts.push_back({"reluva.log, this start", readLogTail(data / "reluva.log", kMainLogBytes)});
+    parts.push_back(
+        {"reluva-previous.log, the start before", readLogTail(data / "reluva-previous.log", kMainLogBytes)});
+    const char *home = SDL_GetUserFolder(SDL_FOLDER_HOME);
+    const auto text = sysinfo::report(sysinfo::gather(_sys.renderer(), data), parts, home ? home : "");
+    std::filesystem::path written;
+    if (Error err = sysinfo::saveReport(data / "reports", text, std::time(nullptr), &written)) {
+        _maintenanceMessage = err.message;
+        _maintenanceFolder.clear();
+    } else {
+        _maintenanceMessage = "Saved " + written.string() +
+                              ". It holds no account name, and nothing was sent anywhere: attach it to a bug report "
+                              "yourself.";
+        _maintenanceFolder = written.parent_path();
+    }
+    _maintenanceResultOpen = true;
+}
+
 void Launcher::drawSystemInformation() {
     if (!_systemInfoOpen)
         return;
@@ -5208,6 +5263,9 @@ void Launcher::drawSystemInformation() {
         // Controllers and displays come and go while the launcher is open.
         if (ImGui::Button("Refresh"))
             _systemInfo = sysinfo::gather(_sys.renderer(), _libraryDir.parent_path());
+        ImGui::SameLine();
+        if (ImGui::Button("Save Diagnostic Report"))
+            saveDiagnosticReport({});
         if (ImGui::BeginChild("system_info", ImVec2(0, 0), ImGuiChildFlags_Borders)) {
             for (const auto &section : _systemInfo) {
                 ImGui::SeparatorText(section.title.c_str());

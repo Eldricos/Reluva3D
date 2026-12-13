@@ -437,6 +437,24 @@ void testSystemInformation(const fs::path &tmp) {
     CHECK(sysinfo::hideHome("/home/al/x and /home/alex/y and /home/al", "/home/al/") == "~/x and /home/alex/y and ~");
     CHECK(sysinfo::hideHome("C:\\Users\\Al\\AppData", "C:\\Users\\Al") == "~\\AppData");
     CHECK(sysinfo::hideHome("/", "/") == "/");
+    CHECK(sysinfo::hideHome("c:/users/al/x", "C:\\Users\\Al\\") == "~/x");
+
+    // A report: the information, then each part, the home folder hidden in
+    // all of it; saved beside any earlier one, never over it.
+    const std::string home = (tmp / "home").string();
+    const auto report = sysinfo::report(
+        {{"Reluva", {{"Data folder", home + "/data"}}}},
+        {{"Game settings (stvef)", "  path = " + home + "/games/stvef\n"}, {"Its latest run", ""}}, home);
+    CHECK(report == "Reluva diagnostic report\n\nReluva\n  Data folder: ~/data\n\nGame settings (stvef)\n"
+                    "  path = ~/games/stvef\n\nIts latest run\n  (none)\n");
+    fs::path first;
+    fs::path second;
+    CHECK(!sysinfo::saveReport(tmp / "reports", report, 0, &first));
+    CHECK(!sysinfo::saveReport(tmp / "reports", "other", 0, &second));
+    CHECK(first != second && first.parent_path() == tmp / "reports" && first.extension() == ".txt");
+    CHECK(first.filename().string().rfind("reluva-report-", 0) == 0);
+    std::ifstream saved(first, std::ios::binary);
+    CHECK(std::string((std::istreambuf_iterator<char>(saved)), {}) == report);
 }
 
 // A removed game's play statistics come back when it's added again, under

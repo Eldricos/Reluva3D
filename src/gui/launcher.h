@@ -119,6 +119,7 @@ private:
     std::string _moreTarget;
     std::string _duplicateTarget;
     std::string _maintenanceMessage;
+    std::filesystem::path _maintenanceFolder; ///< Offered by the result's Open Folder; empty for none.
     std::string _restoreSource;
     std::string _restoreTarget;
     bool _columnsOpen = false;
@@ -159,6 +160,8 @@ private:
     void drawScreenshotGallery();
     void drawLogViewer();
     void drawSystemInformation();
+    /** Saves a diagnostic report, about `target`'s game too unless it's empty, and says where. */
+    void saveDiagnosticReport(const std::string &target);
     bool _systemInfoOpen = false;
     std::vector<sysinfo::Section> _systemInfo; ///< Gathered on opening and on Refresh.
     bool _logsOpen = false;
