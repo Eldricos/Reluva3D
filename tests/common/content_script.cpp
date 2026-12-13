@@ -266,10 +266,10 @@ local t = {} for i = 1, 4 do t[i] = coroutine.wrap(function() while true do end 
 )")
               .find("ran too long") != std::string::npos);
 
-    ContentScriptLimits small = limits();
-    small.readBytes = 12;
+    ContentScriptLimits tight = limits();
+    tight.readBytes = 12;
     CHECK(failure("function build() reluva.read('data/cars.txt') reluva.read('readme.txt') end",
-                  ContentScriptLevel::kContent, small)
+                  ContentScriptLevel::kContent, tight)
               .find("too large") != std::string::npos);
     CHECK(failure("function build() for i = 1, 9 do reluva.exists('a') end end").find("more than 8 files") !=
           std::string::npos);
@@ -293,12 +293,12 @@ local t = {} for i = 1, 4 do t[i] = coroutine.wrap(function() while true do end 
     CHECK(failure("function build() reluva.store('a', string.rep('x', 63)) end").empty());
 
     ContentScriptResult out;
-    small = limits();
-    small.scriptBytes = 10;
-    CHECK(runContentScript(bytes(kHeader), "reluva.mod.lua", {ContentScriptLevel::kContent, small, nullptr, {}}, out));
-    small = limits();
-    small.memoryBytes = 1024;
-    CHECK(runContentScript(bytes(kHeader), "reluva.mod.lua", {ContentScriptLevel::kContent, small, nullptr, {}}, out));
+    tight = limits();
+    tight.scriptBytes = 10;
+    CHECK(runContentScript(bytes(kHeader), "reluva.mod.lua", {ContentScriptLevel::kContent, tight, nullptr, {}}, out));
+    tight = limits();
+    tight.memoryBytes = 1024;
+    CHECK(runContentScript(bytes(kHeader), "reluva.mod.lua", {ContentScriptLevel::kContent, tight, nullptr, {}}, out));
 
     // The log keeps its first lines only.
     out = {};
