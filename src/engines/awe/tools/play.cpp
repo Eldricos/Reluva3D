@@ -686,6 +686,9 @@ private:
         } else if (a.kind == "flip") {
             g.kind = ScenePage::HandGoal::Kind::kFlip;
             g.items = {a.item};
+        } else if (a.kind == "read") {
+            g.kind = ScenePage::HandGoal::Kind::kRead;
+            g.items = {a.item};
         } else if (a.kind == "compare") {
             g.kind = ScenePage::HandGoal::Kind::kCompare;
             g.items = split(a.item, '+');

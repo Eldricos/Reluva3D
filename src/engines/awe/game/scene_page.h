@@ -301,9 +301,10 @@ public:
      */
     struct HandGoal {
         /** What's to be done. */
-        enum class Kind { kClick, kUse, kTravel, kCombine, kFlip, kCompare, kExamine } kind = Kind::kClick;
+        enum class Kind { kClick, kUse, kTravel, kCombine, kFlip, kCompare, kExamine, kRead } kind = Kind::kClick;
         size_t target = 0;              // Click, Use: the clickable
-        std::vector<std::string> items; // Use, Flip: the item; Combine, Examine: the parts; Compare: person, thing
+        std::vector<std::string> items; // Use, Flip: the item; Combine, Examine: the parts; Compare: person, thing;
+                                        // Read: the document
         int car = 0;                    // Travel
         bool done = false;              // the last input made
         bool failed = false;            // no way to do it from here
@@ -320,6 +321,8 @@ public:
     HandInput handStep(HandGoal &goal);
     /** The same through the game's own inventory (GameOverlay::hand). */
     HandInput handStepOverlay(HandGoal &goal);
+    /** The same through Evil Under the Sun's windows (InventoryRules::windows). */
+    HandInput handStepWindows(HandGoal &goal);
     /** The window and hand as words (for a tool's report). */
     std::string handState() const;
     /**
@@ -850,7 +853,8 @@ private:
     bool dropUpdate(float dt);
     void drawDropDown();
     bool dropSlotOn(int slot) const;
-    int dropSlotAt(int x, int y) const; // the slot under the mouse, the drop-down down; -1 none
+    int dropSlotAt(int x, int y) const;           // the slot under the mouse, the drop-down down; -1 none
+    HandInput dropInput(int slot, bool &clicked); // a hand's next input towards the slot's click
     void dropClick(int slot);
     bool startTopMenu(ScriptRunner &runner, const ScriptEvent &e);
     bool underBar(int x, int y) const; // where the bar keeps the mouse from the scene
@@ -898,6 +902,9 @@ private:
     bool lineClick(int x, int y, int count, int &at, bool widened);
     void drawLine(int count, int at, int alpha);
     std::vector<NoteRow> noteRows(int section);
+    // The hand's next click towards reading a document; `name` if it's the
+    // click on its name.
+    bool notebookPoint(const std::string &doc, int &x, int &y, bool &name);
     std::vector<NoteLine> noteLines(int &pages);
     bool notebookClick(int x, int y);
     void drawNotebook(int alpha);

@@ -1915,15 +1915,31 @@ ScenePage::HandInput ScenePage::handStepOverlay(HandGoal &goal) {
     return In{In::Kind::kClick, x, y, 0};
 }
 
+ScenePage::HandInput ScenePage::dropInput(int slot, bool &clicked) {
+    // The drop-down's slot: brought down by the mouse at the top, clicked
+    // at its icon once fully down.
+    using In = HandInput;
+    const int x = kDropLeft + kDropSlots[slot];
+    clicked = false;
+    if (dropSlotAt(x, 32) != slot)
+        return _lastMouseY < 5 && _lastMouseX == x ? In{} : In{In::Kind::kMove, x, 2, 0};
+    clicked = true;
+    return In{In::Kind::kClick, x, 32, 0};
+}
+
 ScenePage::HandInput ScenePage::handStep(HandGoal &goal) {
     using In = HandInput;
     auto click = [](int x, int y) { return In{In::Kind::kClick, x, y, 0}; };
     auto rightClick = [](int x, int y) { return In{In::Kind::kRightClick, x, y, 0}; };
     auto none = [] { return In{}; };
+    if (!goal.done && !goal.failed && windows() && !_ui.zoom.empty())
+        return click(_lastMouseX, _lastMouseY); // a picture full screen put away
     if (goal.done || goal.failed || !canAct())
         return none();
     if (_overlay)
         return handStepOverlay(goal);
+    if (windows() && (goal.kind != HandGoal::Kind::kTravel || _ui.open || !_state.held.empty() || !_ui.zoom.empty()))
+        return handStepWindows(goal);
     const int wx = (kScreenW - picture("inventory/interface/windowblank.png").w) / 2;
     const bool windowSettled = _ui.open && _ui.fade == 0 && _ui.alpha >= 255;
     if (_ui.fade != 0)
@@ -2001,13 +2017,10 @@ ScenePage::HandInput ScenePage::handStep(HandGoal &goal) {
         if (_ui.open || !_state.held.empty())
             return rightClick(_lastMouseX, _lastMouseY);
         if (dropDown()) {
-            // The drop-down's slot: brought down by the mouse at the top,
-            // clicked at its icon once fully down.
-            const int x = kDropLeft + kDropSlots[goal.car];
-            if (dropSlotAt(x, 32) != goal.car)
-                return _lastMouseY < 5 && _lastMouseX == x ? none() : In{In::Kind::kMove, x, 2, 0};
-            goal.done = true;
-            return click(x, 32);
+            bool clicked = false;
+            const In in = dropInput(goal.car, clicked);
+            goal.done = clicked;
+            return in;
         }
         const int x = (kBarEnds[goal.car - 1] + kBarEnds[goal.car]) / 2;
         if (!_ui.barShown || _ui.barAlpha < 255)
@@ -2121,7 +2134,9 @@ ScenePage::HandInput ScenePage::handStep(HandGoal &goal) {
         return click(wx + 254, kTop + 258); // the magnifier
     }
     case HandGoal::Kind::kExamine:
-        // Only a game's own inventory examines so (handStepOverlay).
+    case HandGoal::Kind::kRead:
+        // Only a game's own inventory examines so (handStepOverlay); only
+        // Evil Under the Sun's notebook reads (handStepWindows).
         goal.failed = true;
         return none();
     }

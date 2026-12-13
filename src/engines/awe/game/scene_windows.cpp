@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <optional>
 
 namespace reluva::awe {
 
@@ -742,6 +743,176 @@ bool ScenePage::readDocument(const std::string &name) {
             break;
         }
     return true;
+}
+
+ScenePage::HandInput ScenePage::handStepWindows(HandGoal &goal) {
+    // As a player works the windows: I opens and closes the inventory and
+    // puts an item in hand back (0x4196e1), the drop-down's notebook opens
+    // the notebook, X closes a window.
+    using In = HandInput;
+    auto click = [](int x, int y) { return In{In::Kind::kClick, x, y, 0}; };
+    const In keyI{In::Kind::kKey, 0, 0, 'i'};
+    if (_ui.fade != 0)
+        return {};
+    const int wx = windowLeft(_ui.page);
+    const In closeX = click(wx + (kClose[0] + kClose[2]) / 2, kTop + (kClose[1] + kClose[3]) / 2);
+    auto shut = [&]() -> In {
+        if (_ui.page == kNotebook)
+            return click(5, kScreenH - 30); // off it
+        return _ui.page == kInstructions || _ui.page == kInventory || _ui.page == kExamine ? closeX : keyI;
+    };
+    // The inventory open on its own page, nothing in hand but `want`.
+    auto toInventory = [&](const std::string &want) -> std::optional<In> {
+        if (!_ui.open)
+            return keyI; // opens it, or first puts the item in hand back
+        if (_ui.page == kExamine)
+            return click(wx + (kReturn[0] + kReturn[2]) / 2, kTop + (kReturn[1] + kReturn[3]) / 2);
+        if (_ui.page != kInventory)
+            return shut();
+        if (_ui.alpha < 255)
+            return In{};
+        if (!_state.held.empty() && _state.held != want)
+            return closeX; // then I puts it back
+        return std::nullopt;
+    };
+    // The item's box clicked, its page turned to first.
+    auto box = [&](const std::string &item) -> In {
+        int slot = item == _state.held ? _ui.heldFrom : -1;
+        for (int k = 0; k < itemPages() * 16 && slot < 0; k++)
+            if (itemInSlot(k) == item)
+                slot = k;
+        if (slot < 0) {
+            goal.failed = true;
+            return {};
+        }
+        if (_state.itemPage != slot / 16)
+            return _state.itemPage < slot / 16 ? click(wx + kOn[2] - 4, kTop + (kOn[1] + kOn[3]) / 2)
+                                               : click(wx + kBack[0] + 4, kTop + (kBack[1] + kBack[3]) / 2);
+        const int b = slot % 16;
+        return click(wx + kGridLeft + 112 * (b % 4) + 48, kTop + kGridTop + 112 * (b / 4) + 48);
+    };
+    switch (goal.kind) {
+    case HandGoal::Kind::kClick:
+    case HandGoal::Kind::kUse: {
+        const std::string want = goal.kind == HandGoal::Kind::kUse ? goal.items.at(0) : std::string();
+        if (_state.held != want) {
+            if (want.empty())
+                return _ui.open ? shut() : keyI;
+            if (const std::optional<In> in = toInventory(want))
+                return *in;
+            return box(want);
+        }
+        if (_ui.open)
+            return shut(); // the item kept in hand
+        int x;
+        int y;
+        if (!pointFor(goal.target, x, y, want)) {
+            goal.failed = true;
+            return {};
+        }
+        goal.done = true;
+        return click(x, y);
+    }
+    case HandGoal::Kind::kCombine: {
+        // The first part taken up and clicked on the second (0x41e6a0).
+        if (goal.items.size() != 2) {
+            goal.failed = true;
+            return {};
+        }
+        if (const std::optional<In> in = toInventory(goal.items[0]))
+            return *in;
+        if (_state.held != goal.items[0])
+            return box(goal.items[0]);
+        goal.done = true;
+        return box(goal.items[1]);
+    }
+    case HandGoal::Kind::kFlip: {
+        // Examined by a double click on its box, turned over by the
+        // magnifier.
+        const std::string &item = goal.items.at(0);
+        if (_ui.open && _ui.page == kExamine && _ui.alpha >= 255 && _state.held.empty()) {
+            if (_ui.examined != item) {
+                goal.failed = true;
+                return {};
+            }
+            goal.done = true;
+            return click(wx + (kMagnifier[0] + kMagnifier[2]) / 2, kTop + (kMagnifier[1] + kMagnifier[3]) / 2);
+        }
+        if (const std::optional<In> in = toInventory(item))
+            return *in;
+        return box(item); // taken up, then put back at once
+    }
+    case HandGoal::Kind::kRead: {
+        const std::string &doc = goal.items.at(0);
+        if (!_ui.open || _ui.page != kNotebook) {
+            if (_ui.open || !_state.held.empty())
+                return _ui.open ? shut() : keyI;
+            bool clicked = false;
+            return dropInput(3, clicked);
+        }
+        if (_ui.alpha < 255)
+            return {};
+        int x;
+        int y;
+        bool name = false;
+        if (!notebookPoint(doc, x, y, name)) {
+            goal.failed = true;
+            return {};
+        }
+        goal.done = name;
+        return click(x, y);
+    }
+    case HandGoal::Kind::kTravel:
+        return _ui.open ? shut() : keyI; // (handStep takes it from there)
+    case HandGoal::Kind::kCompare:
+    case HandGoal::Kind::kExamine:
+        break;
+    }
+    goal.failed = true;
+    return {};
+}
+
+bool ScenePage::notebookPoint(const std::string &doc, int &x, int &y, bool &name) {
+    // The documents' contents row, then the page the name is on, then the
+    // name, where notebookClick finds them.
+    name = false;
+    const int wx = windowLeft(kNotebook);
+    if (_ui.note != kNoteDocs || _ui.level != 1) {
+        const Table &t = itemTable("scrapbook/contents.txt");
+        int cy = kTop + kContents[1];
+        for (size_t r = 0; r < t.rows.size(); r++) {
+            const std::string name = translated(t, r, 0);
+            if (name.empty() || !testCondition(unquoted(t.cell(r, 2)), _state))
+                continue;
+            const int font = int(r) == _ui.note ? 5 : 4;
+            const int h = textHeight(font, 300, name);
+            if (int(r) == kNoteDocs) {
+                x = wx + kContents[0] + 4;
+                y = cy + h / 2;
+                return true;
+            }
+            cy += h + 5;
+        }
+        return false;
+    }
+    int pages = 1;
+    const std::vector<NoteLine> lines = noteLines(pages);
+    const int at = std::clamp(_ui.at[1], 0, pages - 1);
+    for (const NoteLine &line : lines) {
+        if (line.opens != doc)
+            continue;
+        if (line.page != at) {
+            const bool on = line.page > at;
+            x = wx + (on ? kArrowOn[0] : kArrowBack[0]) + 8;
+            y = kTop + (on ? kArrowOn[1] : kArrowBack[1]) + 8;
+        } else {
+            x = (line.l + std::max(line.l + 1, line.r)) / 2;
+            y = (line.t + line.b) / 2;
+            name = true;
+        }
+        return true;
+    }
+    return false;
 }
 
 void ScenePage::drawNotebook(int alpha) {

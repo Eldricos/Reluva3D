@@ -170,6 +170,13 @@ Built at `0x41ee10`. A two-page spread. There is no X, no "?" and no line.
   `read` action (`read|<scene>|||<choices>|<name>`): the Event run as the
   click on its name runs it, the document not shown. Act 1A needs one,
   the Parsons story's `tag exafileparsons`.
+- The player's hand (`awe game-run -hand`, `ScenePage::handStepWindows`)
+  works these windows with the mouse and keys alone. I opens and closes
+  the inventory and puts an item in hand back. An item is taken up from
+  its box, turning the line's pages to it, and used with the window
+  shut. A combine clicks the first part on the second. An item is turned
+  over by a double click on its box, then the magnifier. A document is
+  read from the drop-down's notebook, its contents row, then its name.
 
 ## Sources and checks
 
