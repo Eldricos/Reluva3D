@@ -216,8 +216,10 @@ private:
     // _start asks on the way.
     ContentManager _starter; // apart from _mods, so an open Mods window is left alone
     ContentStart _start;
-    void requestStart(const std::string &name, std::optional<GameTarget> &launch);
+    // `safe`: safe mode, without the selected profile's mods (ContentStart::beginSafe).
+    void requestStart(const std::string &name, std::optional<GameTarget> &launch, bool safe = false);
     void afterStart(std::optional<GameTarget> &launch);
+    void drawStartRecover(std::optional<GameTarget> &launch);
     void drawStartWarnings(std::optional<GameTarget> &launch);
     void drawStartCode(std::optional<GameTarget> &launch);
 

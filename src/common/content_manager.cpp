@@ -112,6 +112,9 @@ Error ContentManager::refresh() {
     _finishedDrafts = std::move(finished);
     _selection = inspectContentSelection(main, _target, _profileRoot);
     _targetId = targetId;
+    _lastLaunch.reset();
+    if (!_targetId.empty())
+        (void)readContentLaunch(_roots, _targetId, _lastLaunch);
     _targetOfficial = splitIds(main.get(_target, kTargetOfficialKey));
     _engine = main.get(_target, "engine");
     _contentKeys.clear();
@@ -327,6 +330,15 @@ Error ContentManager::setEnabled(std::string_view profileId, std::string_view lo
         }
         return Error::success();
     });
+}
+
+Error ContentManager::forgetLastLaunch() {
+    if (_targetId.empty())
+        return Error::success();
+    if (Error e = clearContentLaunch(_roots, _targetId))
+        return e;
+    _lastLaunch.reset();
+    return Error::success();
 }
 
 Error ContentManager::chooseResource(std::string_view profileId, std::string_view name, std::string_view localId) {

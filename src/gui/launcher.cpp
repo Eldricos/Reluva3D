@@ -268,6 +268,11 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::BeginDisabled(!haveSelection || _importRunning);
     if (ImGui::Button(viewing ? "View" : "Start", bsize))
         requestStart(_selected, launch);
+    if (!viewing && ImGui::Button("Start in Safe Mode", bsize))
+        requestStart(_selected, launch, true);
+    if (!viewing && ImGui::IsItemHovered())
+        ImGui::SetTooltip("Start the game as it is without a mod profile: no mods and none of their code,\n"
+                          "its own saves. The selected profile is left as it is.");
     ImGui::EndDisabled();
 
     ImGui::BeginDisabled(_pickInProgress || _importRunning || _importPlan);
@@ -344,6 +349,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::TextUnformatted(_status.empty() ? "Ready." : _status.c_str());
 
     drawImport();
+    drawStartRecover(launch);
     drawStartWarnings(launch);
     drawStartCode(launch);
     drawSettingsWindow();
@@ -714,7 +720,7 @@ GameTarget Launcher::launchTarget(const std::string &name) {
     return targetFromConfig(name);
 }
 
-void Launcher::requestStart(const std::string &name, std::optional<GameTarget> &launch) {
+void Launcher::requestStart(const std::string &name, std::optional<GameTarget> &launch, bool safe) {
     GameTarget target = launchTarget(name);
     const MetaEngine *meta = findEngine(target.engineId);
     // An engine that applies no mods starts exactly as it would without RMS.
@@ -728,7 +734,10 @@ void Launcher::requestStart(const std::string &name, std::optional<GameTarget> &
         return;
     }
     // The same save folders main gives the target once it's launched.
-    _start.begin(_starter, *meta, std::move(target), _contentRoots.data / "games");
+    if (safe)
+        _start.beginSafe(_starter, *meta, std::move(target), _contentRoots.data / "games");
+    else
+        _start.begin(_starter, *meta, std::move(target), _contentRoots.data / "games");
     afterStart(launch);
 }
 
@@ -741,6 +750,47 @@ void Launcher::afterStart(std::optional<GameTarget> &launch) {
         _status = "Can't start " + _start.target()->description + " with its mods: " + _start.error();
         _start.cancel();
     }
+}
+
+void Launcher::drawStartRecover(std::optional<GameTarget> &launch) {
+    if (_start.step() != ContentStart::Step::kRecover)
+        return;
+    const char *title = "Start in safe mode?";
+    ImGui::OpenPopup(title);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::PushTextWrapPos(460 * ImGui::GetStyle().FontScaleDpi);
+    const ContentLaunchRecord *last = _start.lastLaunch();
+    const char *profile = _start.review()->profile.name.c_str();
+    if (last && last->ended)
+        ImGui::TextWrapped("The last start with \"%s\" stopped with an error: %s", profile, last->error.c_str());
+    else
+        ImGui::TextWrapped("The last start with \"%s\" didn't end: the game may have crashed or been stopped.",
+                           profile);
+    ImGui::TextWrapped("Safe mode starts the game as it is without a mod profile, with its own saves, to see "
+                       "whether the mods are the cause. The profile is left as it is.");
+    ImGui::PopTextWrapPos();
+    bool close = false;
+    if (ImGui::Button("Safe Mode")) {
+        _start.safe();
+        close = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Start With the Mods")) {
+        _start.retry();
+        close = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        _status = "Not started";
+        _start.cancel();
+        close = true;
+    }
+    if (close)
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+    if (close)
+        afterStart(launch);
 }
 
 void Launcher::drawStartWarnings(std::optional<GameTarget> &launch) {

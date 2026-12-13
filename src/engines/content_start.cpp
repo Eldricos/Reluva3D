@@ -18,13 +18,52 @@ ContentStart::Step ContentStart::begin(ContentManager &manager, const MetaEngine
     if (Error err = manager.prepareLaunch(meta.contentGame(*_target), review))
         return fail(err.message);
     // No profile selected: the game in the release its target chose.
-    if (!review) {
-        if (Error err = manager.vanillaLaunch(meta.contentGame(*_target), _target->official))
-            return fail(err.message);
-        return _step = Step::kLaunch;
-    }
+    if (!review)
+        return startSafe();
     _review = std::move(review);
-    for (const ContentAddOn &addOn : manager.untakenAddOns(meta.addOnsIn(*_target)))
+    const auto &last = manager.lastLaunch();
+    if (last && last->profileId == _review->profile.profileId)
+        return _step = Step::kRecover;
+    return reviewed();
+}
+
+ContentStart::Step ContentStart::beginSafe(ContentManager &manager, const MetaEngine &meta, GameTarget target,
+                                           const std::filesystem::path &savesRoot) {
+    cancel();
+    _manager = &manager;
+    _meta = &meta;
+    _savesRoot = savesRoot;
+    _target = std::move(target);
+    return startSafe();
+}
+
+ContentStart::Step ContentStart::retry() {
+    if (_step != Step::kRecover)
+        return _step;
+    if (Error err = _manager->forgetLastLaunch())
+        return fail(err.message);
+    return reviewed();
+}
+
+ContentStart::Step ContentStart::safe() {
+    if (_step != Step::kRecover)
+        return _step;
+    _review.reset();
+    return startSafe();
+}
+
+const ContentLaunchRecord *ContentStart::lastLaunch() const {
+    return _step == Step::kRecover && _manager->lastLaunch() ? &*_manager->lastLaunch() : nullptr;
+}
+
+ContentStart::Step ContentStart::startSafe() {
+    if (Error err = _manager->vanillaLaunch(_meta->contentGame(*_target), _target->official))
+        return fail(err.message);
+    return _step = Step::kLaunch;
+}
+
+ContentStart::Step ContentStart::reviewed() {
+    for (const ContentAddOn &addOn : _manager->untakenAddOns(_meta->addOnsIn(*_target)))
         _addOns.push_back(addOn.name);
     if (_review->hasWarnings() || !_addOns.empty())
         return _step = Step::kWarnings;

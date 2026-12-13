@@ -1322,7 +1322,7 @@ the owner's decisions come last:
 | Round | What | State |
 |---|---|---|
 | P6.1 | Per-resource choices (E7): a profile picks which of its enabled mods, or the game's own release, supplies a file several supply; every adapter keeps to it; the Mods window offers it | done |
-| P6.2 | Safe mode: a launch with the profile's mods and their code left out, chosen by the player or offered after a start that failed; it saves nothing to the profile | planned |
+| P6.2 | Safe mode: a launch with the profile's mods and their code left out, chosen by the player or offered after a start that failed; it saves nothing to the profile | done |
 | P6.3 | Multiplayer fingerprints (D7): one identity for what a session plays (release, layers, choices, bytes), to compare with the other players' before a network game | planned |
 | P6.4 | Package import (G8): a mod's archive unpacked, with bounded extraction and the path rules, into the managed library and registered | planned |
 | P6.5 | Deduplication: files identical across managed copies and official layers kept once | planned |
@@ -1376,6 +1376,37 @@ P6.1, `content_profile.*`, `content_search.*`, `content_transfer.*`,
   code it guards broken. Not done: the Mods window's choice hasn't been
   tried in the launcher, and choices haven't been played with the real
   games.
+
+P6.2, `content_launch.*`, `content_manager.*`,
+`src/engines/content_start.*`, `src/base/main.cpp` and the launcher:
+
+- Safe mode plays the game as it plays without a mod profile: the
+  release the target plays then (`ContentManager::vanillaLaunch`, its
+  official layers, which are the game's own), no mod and no mod's code,
+  and the save folder used without a profile. The selected profile,
+  its file and its save folder are left as they were, and it stays
+  selected: safe mode shows whether the game itself starts, and the
+  profile's saves can't be played by a game without the mods they were
+  made with. **Start in Safe Mode** in the launcher asks for it
+  (`ContentStart::beginSafe`).
+- `main.cpp` notes each start with a profile in
+  `<state>/rms/launches/target-<target ID>.ini` before the engine runs
+  (`beginContentLaunch`), and when it returns forgets it if the game
+  ended well or keeps its error on one line (`endContentLaunch`). A
+  record still marked running means the game never returned: it
+  crashed, hung or was stopped.
+- The next start of the same profile asks first (`ContentStart`'s
+  `kRecover`): safe mode, which still remembers the start, as the mods
+  are yet to be tried again; the mods, which forgets it; or cancel,
+  which leaves it. Another profile's record isn't asked about. The
+  record only advises: a damaged one is left out, never trusted or
+  refused, and it grants or refuses nothing.
+- Tests: `age.unit.content` (safe mode asked for, after a start that
+  never returned and after one that failed, retry, cancel, a start that
+  ended well, another profile's record, damaged records, the profile
+  untouched). Each check was shown to fail with the code it guards
+  broken. Not done: `main.cpp`'s recording and the launcher's question
+  have no automated test and haven't been tried in the launcher.
 
 ### Later phases
 

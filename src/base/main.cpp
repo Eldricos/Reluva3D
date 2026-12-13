@@ -4,6 +4,7 @@
 #include "backends/graphics/sdl3/sdl_compute.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/config.h"
+#include "common/content_launch.h"
 #include "common/content_manager.h"
 #include "common/content_storage.h"
 #include "common/detection.h"
@@ -141,9 +142,18 @@ int main(int argc, char **argv) {
         // (Reluva's own where none are set); the launcher puts its own back.
         system.setDisplayOptions(settings::display(target->settings));
         SDL_Log("Starting %s (%s)", target->description.c_str(), meta->name());
+        // A start with a mod profile is noted until it ends well, so one
+        // that crashes or fails can be followed by safe mode.
+        const ContentReviewScope *scope = target->content ? &target->content->scope() : nullptr;
+        if (scope)
+            if (Error err = beginContentLaunch(storage, scope->targetId, scope->profileId))
+                SDL_Log("Can't note the start: %s", err.message.c_str());
         auto engine = meta->create(system, *target);
         Error err = engine->run();
         engine.reset();
+        if (scope)
+            if (Error noted = endContentLaunch(storage, scope->targetId, err))
+                SDL_Log("Can't note how the start ended: %s", noted.message.c_str());
 
         if (direct) {
             if (err)

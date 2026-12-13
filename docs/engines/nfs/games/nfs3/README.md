@@ -40,7 +40,10 @@ Detection signatures (MD5 of the first 5000 bytes, size):
   and a mod's DLLs are never run. Each profile keeps its own saves and
   records; its settings start as the game's. What the game deletes or
   moves is gone from that profile alone; the install and the mods keep
-  their files.
+  their files. A file several mods have can be taken from the one the
+  player picks, or from the install (P6.1); *Start in Safe Mode* plays
+  the game without the profile, and is offered after a start with it
+  crashed or failed (P6.2).
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it

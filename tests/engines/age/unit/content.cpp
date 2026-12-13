@@ -242,6 +242,92 @@ void testContentStart(const std::filesystem::path &tmp) {
     CHECK(launched && launched->savePath == tmp / "games" / "Midtown Madness 2" / "profiles" / fixture.profile);
 }
 
+// Safe mode (P6.2): asked for, or offered after the profile's last start
+// went wrong; the game as it is without a profile, the profile untouched.
+void testSafeMode(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp, "age", "mm2", "Midtown Madness 2");
+    makeInstall(fixture);
+    const MetaEngine *meta = findEngine("age");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    const ContentStorageRoots roots{fixture.data, fixture.data, fixture.data, fixture.data};
+    const auto saved = *fixture.manager.findProfile(fixture.profile);
+    ContentStart start;
+    CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kLaunch);
+    const auto launched = start.take();
+    if (!launched || !launched->content)
+        return;
+    const ContentReviewScope scope = launched->content->scope();
+
+    // Asked for: no session, so main gives it the game's own save folder.
+    CHECK(start.beginSafe(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kLaunch);
+    const auto safe = start.take();
+    CHECK(safe && !safe->content && safe->official.empty());
+
+    // A start that never ended: the next start with the profile asks.
+    CHECK(succeeded(beginContentLaunch(roots, scope.targetId, scope.profileId)));
+    CHECK(succeeded(fixture.manager.refresh()));
+    CHECK(fixture.manager.lastLaunch() && !fixture.manager.lastLaunch()->ended);
+    CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kRecover);
+    CHECK(start.lastLaunch() && start.review() && start.review()->profile.profileId == fixture.profile);
+    CHECK(!start.take());
+    CHECK(start.safe() == ContentStart::Step::kLaunch);
+    const auto recovered = start.take();
+    CHECK(recovered && !recovered->content);
+    // Safe mode doesn't forget it: the mods are still to be tried again.
+    CHECK(succeeded(fixture.manager.refresh()) && fixture.manager.lastLaunch());
+
+    // One that ended in an error, said on one line; starting with the mods
+    // again forgets it.
+    CHECK(succeeded(endContentLaunch(roots, scope.targetId, Error::fail("bad\nfile"))));
+    CHECK(succeeded(fixture.manager.refresh()));
+    CHECK((fixture.manager.lastLaunch() == ContentLaunchRecord{scope.profileId, true, "bad file"}));
+    CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kRecover);
+    CHECK(start.lastLaunch() && start.lastLaunch()->ended);
+    CHECK(start.retry() == ContentStart::Step::kLaunch);
+    const auto again = start.take();
+    CHECK(again && again->content);
+    CHECK(!fixture.manager.lastLaunch());
+    std::optional<ContentLaunchRecord> record;
+    CHECK(succeeded(readContentLaunch(roots, scope.targetId, record)) && !record);
+    // Cancelling leaves it remembered.
+    CHECK(succeeded(beginContentLaunch(roots, scope.targetId, scope.profileId)));
+    CHECK(succeeded(fixture.manager.refresh()));
+    CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kRecover);
+    start.cancel();
+    CHECK(succeeded(fixture.manager.refresh()) && fixture.manager.lastLaunch());
+
+    // A start that ended well is forgotten; another profile's isn't asked about.
+    CHECK(succeeded(endContentLaunch(roots, scope.targetId, Error::success())));
+    CHECK(succeeded(readContentLaunch(roots, scope.targetId, record)) && !record);
+    CHECK(succeeded(endContentLaunch(roots, scope.targetId, Error::fail("nothing to end"))));
+    CHECK(succeeded(readContentLaunch(roots, scope.targetId, record)) && !record);
+    std::string other;
+    CHECK(succeeded(fixture.manager.createProfile("Other", other)));
+    CHECK(succeeded(beginContentLaunch(roots, scope.targetId, other)));
+    CHECK(succeeded(fixture.manager.select(fixture.profile)));
+    CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kLaunch);
+
+    // A damaged record only advised: it is left out.
+    ContentManagementPaths paths;
+    CHECK(succeeded(contentManagementPaths(roots, paths)));
+    const auto file = paths.launches / ("target-" + scope.targetId + ".ini");
+    writeFile(file, "[launch]\nschema=1\nstate=running\n");
+    CHECK(readContentLaunch(roots, scope.targetId, record));
+    writeFile(file, "[launch]\nschema=1\nprofile=" + scope.profileId + "\nstate=lost\n");
+    CHECK(readContentLaunch(roots, scope.targetId, record));
+    CHECK(succeeded(fixture.manager.refresh()) && !fixture.manager.lastLaunch());
+    CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kLaunch);
+    CHECK(beginContentLaunch(roots, "not an id", scope.profileId) && beginContentLaunch(roots, scope.targetId, ""));
+
+    // The profile is as it was, and still selected.
+    CHECK(succeeded(fixture.manager.refresh()));
+    const auto *after = fixture.manager.findProfile(fixture.profile);
+    CHECK(after && after->revision == saved.revision && after->choices == saved.choices);
+    CHECK(fixture.manager.selection().profile.profileId == fixture.profile);
+}
+
 // Archives a player dropped into the install: left out under a profile
 // until they're taken as mods, then played as they were.
 void testAddOns(const std::filesystem::path &tmp) {
@@ -313,6 +399,7 @@ void testAddOns(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("age.unit.content", {
                                                                 {"session mount", testSessionMount},
                                                                 {"resource choices", testResourceChoices},
+                                                                {"safe mode", testSafeMode},
                                                                 {"native refused", testNativeRefused},
                                                                 {"adapter obligations", testObligations},
                                                                 {"content start", testContentStart},

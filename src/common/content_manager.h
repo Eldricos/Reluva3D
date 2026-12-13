@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_addon.h"
+#include "common/content_launch.h"
 #include "common/content_official.h"
 #include "common/content_profile.h"
 #include "common/content_session.h"
@@ -54,6 +55,14 @@ public:
     std::vector<std::string> missingMods(std::string_view profileId) const;
     /** What the next launch would use. */
     const ContentSelection &selection() const { return _selection; }
+    /**
+     * The last start with a mod profile, if it didn't end well: the game
+     * crashed, hung or returned an error (content_launch.h). None for a
+     * damaged record, which only advised.
+     */
+    const std::optional<ContentLaunchRecord> &lastLaunch() const { return _lastLaunch; }
+    /** Forget lastLaunch(), as the player has seen it. */
+    Error forgetLastLaunch();
     /** The registered copy `localId`, or null. */
     const RegisteredModObservation *findMod(std::string_view localId) const;
     /** The saved profile `profileId` if it can be edited and selected, or null. */
@@ -233,6 +242,7 @@ private:
     std::vector<ContentImportDraft> _drafts;
     std::vector<ContentImportDraft> _finishedDrafts;
     ContentSelection _selection;
+    std::optional<ContentLaunchRecord> _lastLaunch;
     std::map<std::string, std::string> _contentKeys;
 };
 
