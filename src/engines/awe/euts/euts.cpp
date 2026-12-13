@@ -97,6 +97,8 @@ const GameInfo &game() {
                  .actStep = "act 4, !tag act4b, talk 4lmrl f, talk 4crhl b, talk 4asbb b, tag barryenginedone, "
                             "tag chemistryset",
                  .actStepRun = "tag act4b",
+                 // Play ("act"); its "playover"s are the debug buttons.
+                 .newGame = "playgameover",
                  .loadingByAct = "interface/loading/loading_act%d.jpg"},
         .options = {},
         .yesNo = {},

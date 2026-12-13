@@ -46,6 +46,12 @@ to n, or less or more with `<` or `>`. The number is read from the whole
 word, so it's 0 after a `<` or `>`; the one use is `eventsleft 1`
 (`Hotel.Upstairs_Hallway05_05`).
 
+**The start** is Orient Express's (`0x4026d2`): `musica motoetheme,
+movie logos inscene`, then `scene menu.main_01 1 0`. The main menu's
+Play is the hotspot `playgameover` (`act`); its nine `playover` spots
+are the developers' (`debug`): a walk test, a close-up test, and acts
+2 to 8.
+
 **The loading screen** (`0x4235e0`) is shown only for an act's location
 (state 1) or a saved game's (7), not for a walk into another place
 (5): `interface\loading\loading_act%d.jpg` by the act's number, else
@@ -64,6 +70,8 @@ and no wheels.
   script. `acthintcount` goes as the game's does.
 - `GameFlow::loadingByAct`: the loading screen for acts and saved games
   only, by the act's picture.
+- `GameFlow::newGame` is `playgameover`, for the tools that start a
+  game by the mouse.
 
 ## Sources and checks
 
@@ -72,4 +80,5 @@ and no wheels.
   its rows, the conditions counted, the next act started, act 2 never
   over.
 - `reluva-tool awe game-run <game>`: all eight acts start, and run their
-  scripts to the end.
+  scripts to the end; `-solve` starts a new game by the main menu's
+  Play and walks about Poirot's flat.
