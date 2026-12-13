@@ -23,6 +23,9 @@ None yet.
   weight its strongest animation's, where the game adds them up; the
   gestures before an `anim` ease out over 0.3 seconds, not 0.25
   ([systems/characters.md](systems/characters.md)).
+- **The dialogue box's choices** are in one column, not laid out in
+  columns; a line can be skipped while someone walks or turns for it
+  ([systems/dialogue.md](systems/dialogue.md)).
 - **The movies' repeat** in the scenes is read and not used
   ([formats/ac3.md](formats/ac3.md)).
 

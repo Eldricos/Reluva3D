@@ -10,10 +10,13 @@
 #include "engines/awe/formats/tables.h"
 #include "engines/awe/game/conditions.h"
 #include "engines/awe/game/dialogue.h"
+#include "engines/awe/game/script.h"
 #include "engines/awe/games.h"
 #include "engines/awe/render/lighting.h"
+#include "tests/engines/awe/fixtures.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -53,6 +56,106 @@ void testTalkCondition() {
     CHECK(!testCondition("talk 2ahintro ab", state));
     CHECK(testCondition("talk com_office w", state));
     CHECK(!testCondition("talk com_office a", state));
+}
+
+// No voices, no events: each line its length / 15 seconds, at least one.
+struct QuietHost : DialogueHost {
+    bool playVoice(const std::string &) override { return false; }
+    bool voicePlaying() override { return false; }
+    void stopVoice() override {}
+    std::string readText(const std::string &) override { return {}; }
+    std::string sceneName() override { return "beach01"; }
+};
+
+std::string dialogueTable(const std::string &rows) {
+    return "Name\tCon.\tThr.\tNest\tSpeaker\tTarget\tLine\tLine Translation\tCondition\tRepeat\tPrevent\tEvent\t"
+           "Povent\tDuration\tOptional\tNotes\tName01\tName02\n" +
+           rows;
+}
+
+std::string dialogueRow(const std::string &cells, const std::string &povent = "0") {
+    return cells + "\t0\t0\t0\t0\t0\t" + povent + "\t0\t0\t0\t0\t0\n";
+}
+
+void testDialogueManager() {
+    std::string rows = dialogueRow("christine\ta\t1\ta\tchristine\t0\tHello.") +
+                       dialogueRow("christine\ta\t1\tb\thastings\t0\tGood morning.") +
+                       dialogueRow("christine\ta\t1\tc\tkenneth\t0\tLovely day.") +
+                       dialogueRow("christine\ta\ta\ta\tpoirot\t0\tWhere were you?") +
+                       dialogueRow("christine\ta\ta\tb\tchristine\t0\tOn the beach.", "interrupt") +
+                       dialogueRow("christine\ta\tb\ta\tpoirot\t0\tAnd the bottle?") +
+                       dialogueRow("christine\tb\ta\ta\tpoirot\t0\tSomething else.");
+    for (int r = 0; r < 5; r++)
+        rows += dialogueRow("gen_christine_exit\t" + std::to_string(r) + "\t3\ta\tpoirot\t0\tGood day.");
+    GameState state;
+    testing::FakeHost scripts;
+    QuietHost host;
+    DialogueManager d(state, scripts, host);
+    d.setGame(euts::game());
+    d.book().add(parseTable(dialogueTable(rows)));
+    ScriptRunner runner(state, scripts);
+    // Until the line or the choices come, then past the pause before a
+    // line starts (0.4 seconds).
+    auto wait = [&](const std::string &text) {
+        for (int i = 0; i < 200 && !(text.empty() ? d.choosing() : d.line() && d.line()->text == text); i++)
+            d.update(0.05f);
+        for (int i = 0; i < 9; i++)
+            d.update(0.05f);
+        return text.empty() ? d.choosing() : d.line() && d.line()->text == text;
+    };
+    // Hastings a player, coloured 8, leaving the others' alternating as it
+    // was: Kenneth after Christine is 10 (0x43cdd0).
+    CHECK(d.talk(runner, "christine", 0, -1, -1, true, -1, true, true));
+    CHECK(d.boxHeight() == 160 && d.window() == 0);
+    CHECK(wait("Hello.") && d.colour() == 9);
+    CHECK(wait("Good morning.") && d.colour() == 8);
+    CHECK(wait("Lovely day.") && d.colour() == 10);
+    CHECK(wait("") && d.choices().size() == 3 && d.choose(0));
+    CHECK(d.line() && d.colour() == 6);
+    CHECK(wait("On the beach.") && d.colour() == 9);
+    // "interrupt": b, not yet heard, is put by and the talk goes on to
+    // part b, its one thread played at once.
+    CHECK(wait("Something else."));
+    CHECK(state.talks[talkKey("christine", "ca", 0, 1)].status == 2);
+    // Part b run dry, part a takes b back, with the goodbye it kept.
+    CHECK(wait("") && d.choices().size() == 2);
+    if (d.choices().size() == 2)
+        CHECK(d.choices()[0].text == "And the bottle?" && d.choices()[1].text == "Good day.");
+    CHECK(state.talks[talkKey("christine", "ca", 0, 1)].status == 0);
+}
+
+void testFinale() {
+    // Act 8's solving talks end with gen_sumexit's first goodbye (0x43c26e).
+    std::string rows = dialogueRow("8hpdr_christine\ta\ta\ta\tpoirot\t0\tYou took the bottle.") +
+                       dialogueRow("8hpdr_christine\ta\ta\tb\tchristine\t0\tI did not.") +
+                       dialogueRow("8hpdr_christine\ta\tb\ta\tpoirot\t0\tAnd the watch.") +
+                       dialogueRow("gen_sumexit\t0\t3\ta\tpoirot\t0\tThat is all.");
+    for (int r = 0; r < 5; r++)
+        rows += dialogueRow("gen_christine_exit\t" + std::to_string(r) + "\t3\ta\tpoirot\t0\tGood day.");
+    GameState state;
+    state.act = "07";
+    testing::FakeHost scripts;
+    QuietHost host;
+    DialogueManager d(state, scripts, host);
+    d.setGame(euts::game());
+    d.book().add(parseTable(dialogueTable(rows)));
+    ScriptRunner runner(state, scripts);
+    for (const char *act : {"07", "08"}) {
+        state.act = act;
+        // The goodbye act 7's talk made is kept (0x43bdbd): taken off, so
+        // act 8 makes its own.
+        d.book().parts().front().threads.erase(std::remove_if(d.book().parts().front().threads.begin(),
+                                                              d.book().parts().front().threads.end(),
+                                                              [](const auto &t) { return t.code == 0x62; }),
+                                               d.book().parts().front().threads.end());
+        CHECK(d.talk(runner, "8hpdr_christine", 0, -1, -1, true, -1, false, true));
+        for (float t = 0; t < 0.5f; t += 0.05f)
+            d.update(0.05f);
+        CHECK(d.choosing() && d.choices().size() == 3 && d.boxHeight() == 160);
+        if (d.choices().size() == 3)
+            CHECK(d.choices()[2].text == (state.act == "08" ? "That is all." : "Good day."));
+        d.drop();
+    }
 }
 
 void testActCondition() {
@@ -132,6 +235,8 @@ void testNightLights() {
 static const reluva::test::Suite
     kSuite("awe.unit.euts", {
                                 {"dialogue tables", [](const std::filesystem::path &) { testDialogueTables(); }},
+                                {"dialogue manager", [](const std::filesystem::path &) { testDialogueManager(); }},
+                                {"finale", [](const std::filesystem::path &) { testFinale(); }},
                                 {"talk condition", [](const std::filesystem::path &) { testTalkCondition(); }},
                                 {"act condition", [](const std::filesystem::path &) { testActCondition(); }},
                                 {"night lights", [](const std::filesystem::path &) { testNightLights(); }},

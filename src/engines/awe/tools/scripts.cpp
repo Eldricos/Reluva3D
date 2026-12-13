@@ -40,7 +40,9 @@ const std::set<std::string> kVerbs = {
     // expanded or read as they're added (0x409024)
     "dooropen", "doorlocked", "script",
     // Evil Under the Sun's, in the scene page's character verbs (euts.exe 0x40a9ab on)
-    "head", "eyes", "face", "pose", "home"};
+    "head", "eyes", "face", "pose", "home",
+    // and its dialogue's (0x43d5b6)
+    "interrupt"};
 
 // The words the game's condition evaluator knows (0x407cb0).
 const std::set<std::string> kConditionWords = {

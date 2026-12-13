@@ -346,10 +346,11 @@ bool ScriptRunner::runOwn(const ScriptEvent &e) {
     } else if (v == "weather") {
         _state.values["weather"] = number(e.arg(1));
     } else if (v == "advance" || v == "terminate" || v == "juncture" || v == "leavebox" || v == "nobox" ||
-               v == "mainloop") {
+               v == "mainloop" || v == "interrupt") {
         // The dialogue's words, read from a line's Povent where it's set
         // (dialogue.cpp); as events they're over at once (0x409fa3,
-        // 0x40b28a, 0x40a3ae, 0x40a6e6...).
+        // 0x40b28a, 0x40a3ae, 0x40a6e6...; Evil Under the Sun's interrupt
+        // 0x43d5b6).
     } else if (v == "lock" || v == "unlock") {
         // Clicks refused, or taken while what follows runs (0x40a5e4).
         _locked = v == "lock";

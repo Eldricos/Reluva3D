@@ -92,13 +92,32 @@ struct DialogueTables {
 struct DialogueRules {
     /** The player's speaker: never the character talked to, and coloured apart. */
     const char *player = "antoinette";
+    const char *partner = nullptr; ///< a second player's speaker, as the player but coloured apart
+    int playerColour = 8;
+    int partnerColour = 8;
+    /** The players are any speaker containing their names; else exactly so for the character talked to. */
+    bool playersContained = false;
+    bool playerKeepsColour = false; ///< the players' lines leave the others' alternating colours as they were
     /** A character's own conversations' name, `%s` their speaker: the extras offered beside a talk. */
     const char *generic = "gen_%s_";
     bool genericExact = false;             ///< those named exactly so; else any name containing it
     const char *goodbyes = "gen_%s_exit";  ///< their goodbyes', one of the first four at random
     const char *goodbyesElse = "gen_exit"; ///< the goodbyes for a character with none of their own; null: none
-    /** While this condition holds, the goodbye is gen_solutionexit's and the box `finaleBox` high; null: never. */
+    /** While this condition holds, the goodbye is `finaleExit`'s first and the box `finaleBox` high; null: never. */
     const char *finale = "act >07a";
+    const char *finaleExit = "gen_solutionexit";
+    /** If any, the finale also needs the part's name to contain one of them. */
+    std::vector<const char *> finaleParts;
+    bool exitKept = false;        ///< a part with an exit thread keeps it; else a new goodbye replaces it at each start
+    bool greetFirst = false;      ///< nogreet holds for the first part only; the parts "+" goes on to greet
+    bool alternativeOnce = false; ///< the alternative asked for counts for one line
+    bool advanceOpen = false;     ///< "advance" finishes only the threads not yet heard; else all
+    /**
+     * The Povent "interrupt": the part ends, its unheard threads put by
+     * (status 2); when a later part runs dry, the latest part with any
+     * put by takes them back and starts again.
+     */
+    bool interrupt = false;
     /**
      * Orient Express's second greeting: the visit tags, a regreet thread
      * copied in, an opening heard to its end replayed if it has a line to
@@ -135,7 +154,7 @@ struct DialogueRules {
     float textMin = 1;               ///< and at least this many
     bool playerResetsColour = false; ///< the player's lines start the others' alternating colours again
     int box = 160;                   ///< the box's height in pixels
-    int finaleBox = 180;
+    int finaleBox = 180;             ///< 0: the finale's box is `box` high, window 0
     /** Its height by the choices' rows (up to 3, 4, 5 or more), windows 0 to 2; zeros: `box`. */
     std::array<int, 3> boxByRows{};
     bool closesInventory = true; ///< a talk's start closes the inventory and puts back what's in hand

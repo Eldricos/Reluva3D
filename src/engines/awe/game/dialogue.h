@@ -344,6 +344,9 @@ private:
     void loadProgress(DialoguePart &p);
     void saveProgress(const DialoguePart &p, const Thread &t);
     std::string npcOf(const DialoguePart &p) const;
+    int playerColour(const std::string &speaker) const;
+    bool finale() const;
+    bool takeBack();
     // Whether a conversation is one of the character's generic ones.
     bool isGeneric(const std::string &name) const;
     void addExit(DialoguePart &p);
@@ -397,6 +400,7 @@ private:
     float _pause = -1;
     int _pending = 0; // after the Povent: 1 end the talk, 2 the next line, 3 the menu
     int _colour = 8;
+    int _othersColour = 8; // the others' alternating colour, for players that leave it be
     std::string _lastSpeaker;
     std::string _speaker; // whose line plays
     int _level = -1;      // the voice's last level

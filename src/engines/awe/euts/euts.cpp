@@ -51,7 +51,24 @@ const GameInfo &game() {
                      .events = {"text/dialogue/events/"}},
         // The rest as Orient Express's, to be compared in phase 3
         // (docs/engines/awe/games/euts/PLAN.md).
-        .talk = {},
+        // Its dialogue manager (0x43b6f0 on): Poirot and Hastings both
+        // players; the finale act 8's solving talks.
+        .talk = {.player = "poirot",
+                 .partner = "hastings",
+                 .playerColour = 6,
+                 .partnerColour = 8,
+                 .playersContained = true,
+                 .playerKeepsColour = true,
+                 .finale = "act 8",
+                 .finaleExit = "gen_sumexit",
+                 .finaleParts = {"movsolves", "8hpdr", "8ahdr"},
+                 .exitKept = true,
+                 .greetFirst = true,
+                 .alternativeOnce = true,
+                 .advanceOpen = true,
+                 .interrupt = true,
+                 .finaleBox = 0,
+                 .speakerElse = {}},
         // Its night: evening outdoors alone, lit by its night lights
         // (0x402790, 0x421ce0).
         .lighting = {.lateNight = false, .nightLights = true},

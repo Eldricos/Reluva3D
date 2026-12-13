@@ -336,6 +336,8 @@ int DialogueManager::pickLine(Thread &t, int nest, bool forward, bool keepLast) 
 bool DialogueManager::available(Thread &t) {
     if (t.code == kExit)
         return true;
+    if (t.status == 2) // put by (0x43cc07)
+        return false;
     if (!_rules.offerLooksOn) {
         // And Then There Were None's (0x433040): a finished thread if it
         // has a line to come back to, in the first menu; then its first
@@ -385,17 +387,44 @@ void DialogueManager::saveProgress(const DialoguePart &p, const Thread &t) {
         _state.talks[talkKey(p.name, p.act, p.code, t.code)] = rec;
 }
 
-// The first speaker of the part who isn't the player (0x43a3d0).
+// The first speaker of the part who isn't a player (0x43a3d0; Evil
+// Under the Sun's by containing, 0x43b6f0).
 std::string DialogueManager::npcOf(const DialoguePart &p) const {
     for (const Thread &t : p.threads)
-        for (const DialogueLine &l : t.lines)
-            if (!l.speaker.empty() && l.speaker != _rules.player)
+        for (const DialogueLine &l : t.lines) {
+            if (l.speaker.empty())
+                continue;
+            if (_rules.playersContained ? playerColour(l.speaker) < 0 : l.speaker != _rules.player)
                 return l.speaker;
+        }
     return {};
+}
+
+// A player's colour, -1 for anyone else: the player's name, or a partner's,
+// within the speaker's (0x43c070; Evil Under the Sun's 0x43cdd0).
+int DialogueManager::playerColour(const std::string &speaker) const {
+    if (speaker.find(_rules.player) != std::string::npos)
+        return _rules.playerColour;
+    if (_rules.partner && speaker.find(_rules.partner) != std::string::npos)
+        return _rules.partnerColour;
+    return -1;
+}
+
+bool DialogueManager::finale() const {
+    if (!_rules.finale || !testCondition(_rules.finale, _state))
+        return false;
+    if (_rules.finaleParts.empty())
+        return true;
+    return _part && std::any_of(_rules.finaleParts.begin(), _rules.finaleParts.end(),
+                                [&](const char *n) { return contains(_part->name, n); });
 }
 
 // A new exit thread: one of the NPC's goodbyes (0x43af20).
 void DialogueManager::addExit(DialoguePart &p) {
+    // Evil Under the Sun's: only for a part without one (0x43bdbd).
+    if (_rules.exitKept &&
+        std::any_of(p.threads.begin(), p.threads.end(), [](const Thread &t) { return t.code == kExit; }))
+        return;
     p.threads.erase(std::remove_if(p.threads.begin(), p.threads.end(), [](const Thread &t) { return t.code == kExit; }),
                     p.threads.end());
     std::string name = named(_rules.goodbyes, _npc);
@@ -404,8 +433,9 @@ void DialogueManager::addExit(DialoguePart &p) {
     // becomes the fifth, "Good evening" (0x43af67).
     if (const auto t = _state.values.find("time"); t != _state.values.end() && t->second > 0 && r == 3)
         r = 4;
-    if (_rules.finale && testCondition(_rules.finale, _state))
-        name = "gen_solutionexit", r = 0;
+    // Evil Under the Sun's: act 8 and a solving part (0x43c26e).
+    if (finale())
+        name = _rules.finaleExit, r = 0;
     auto nth = [&](const std::string &n) -> const Thread * {
         int seen = 0;
         for (const DialoguePart &q : _book.parts())
@@ -534,7 +564,7 @@ bool DialogueManager::start(const std::string &name, int part, int thread, int n
     }
     _part = p;
     _boxHeight = _rules.box, _window = 0;
-    if (_rules.finale && testCondition(_rules.finale, _state))
+    if (_rules.finaleBox && finale())
         _boxHeight = _rules.finaleBox, _window = 1;
     _firstOffer = true;
     _active = true;
@@ -665,7 +695,7 @@ bool DialogueManager::start(const std::string &name, int part, int thread, int n
         for (int k = part + 1;; k++) {
             if (!_book.find(name, k))
                 break;
-            if (start(name, k, -1, -1, -1, plus, greet, true))
+            if (start(name, k, -1, -1, -1, plus, greet || _rules.greetFirst, true))
                 return true;
         }
     }
@@ -707,7 +737,7 @@ void DialogueManager::menu(bool first, bool keepBox) {
             t.current = pickLine(t, 0, false);
         if (t.current < 0)
             continue;
-        if (first && t.status != 0 && _rules.repeatsStayOffered)
+        if (first && t.status == 1 && _rules.repeatsStayOffered)
             t.status = 0;
         count++;
         rows += _host.textRows(t.lines[size_t(t.current)].text);
@@ -722,7 +752,9 @@ void DialogueManager::menu(bool first, bool keepBox) {
         if (!_goOn)
             return false;
         DialoguePart *keep = _part;
-        if (start(_part->name, _part->code + 1, -1, -1, -1, _plus, _greet, false))
+        if (_rules.interrupt && takeBack())
+            return true;
+        if (start(_part->name, _part->code + 1, -1, -1, -1, _plus, _greet || _rules.greetFirst, false))
             return true;
         _part = keep;
         _active = true;
@@ -787,6 +819,7 @@ void DialogueManager::menu(bool first, bool keepBox) {
              {}});
     _choosing = true;
     _colour = 6;
+    _othersColour = 6;
     _highlighted = -1;
     _wheelX = _wheelY = -1;
     // A box sized by its choices takes its new height at once (0x43301a).
@@ -812,16 +845,18 @@ void DialogueManager::startLine() {
     const DialogueLine &l = _part->threads[size_t(_thread)].lines[size_t(_line)];
     // The player 8; the others 9, then 10 when the speaker changes. In And
     // Then There Were None the player's line starts the others' again
-    // (0x433254).
-    if (l.speaker.find(_rules.player) != std::string::npos) {
-        _colour = 8;
+    // (0x433254); in Evil Under the Sun it leaves them be (0x43cdd0).
+    if (const int mine = playerColour(l.speaker); mine >= 0) {
+        _colour = mine;
         if (_rules.playerResetsColour)
             _lastSpeaker.clear();
     } else {
+        int c = _rules.playerKeepsColour ? _othersColour : _colour;
         if (!_lastSpeaker.empty() && l.speaker != _lastSpeaker)
-            _colour = _colour == 9 ? 10 : 9;
-        else if ((_colour != 9 && _colour != 10) || (_rules.playerResetsColour && _lastSpeaker.empty()))
-            _colour = 9;
+            c = c == 9 ? 10 : 9;
+        else if ((c != 9 && c != 10) || (_rules.playerResetsColour && _lastSpeaker.empty()))
+            c = 9;
+        _colour = _othersColour = c;
         _lastSpeaker = l.speaker;
     }
     _playing = true;
@@ -888,6 +923,7 @@ void DialogueManager::lineEnd() {
     const bool juncture = contains(after, "juncture");
     const bool terminate = contains(after, "terminate");
     const bool advance = _rules.advance && contains(after, "advance");
+    const bool interrupt = _rules.interrupt && contains(after, "interrupt");
     bool keepBox = false;
     const int next = pickLine(t, l.nestCode + 1, true);
     if (!after.empty()) {
@@ -909,7 +945,10 @@ void DialogueManager::lineEnd() {
             _povent.run(after);
     }
     t.current = _line;
-    _goOn = (next < 0 && _plus) || advance;
+    // Evil Under the Sun's asked-for alternative is one line's (0x43d506).
+    if (_rules.alternativeOnce)
+        _number = -1;
+    _goOn = (next < 0 && _plus) || advance || interrupt;
     if (next >= 0 && !juncture && !terminate && !_goOn) {
         _line = next;
         if (!_povent.idle())
@@ -935,11 +974,14 @@ void DialogueManager::lineEnd() {
     saveProgress(*_part, t);
     if (terminate || t.code == kExit)
         return end(keepBox);
-    if (advance)
+    // Evil Under the Sun's "advance" finishes only the threads not yet
+    // heard, "interrupt" puts them by (0x43caa0).
+    if (advance || interrupt)
         for (Thread &o : _part->threads)
-            if (o.code != kExit && !o.borrowed) {
-                o.status = 1;
-                o.current = -1;
+            if (o.code != kExit && !o.borrowed && (o.status == 0 || (advance && !_rules.advanceOpen))) {
+                o.status = interrupt ? 2 : 1;
+                if (!interrupt)
+                    o.current = -1;
                 saveProgress(*_part, o);
             }
     if (!_povent.idle()) {
@@ -947,6 +989,38 @@ void DialogueManager::lineEnd() {
         return;
     }
     menu(t.code == kOpening || t.code == kRegreet, false);
+}
+
+// The latest part before this with threads put by takes them back and
+// starts again (Evil Under the Sun's 0x43cb00); the first part never
+// looks back.
+bool DialogueManager::takeBack() {
+    if (_part->code >= 99)
+        return false;
+    const std::string name = _part->name;
+    for (int k = _part->code - 1; k >= 0; k--) {
+        DialoguePart *q = _book.find(name, k);
+        if (!q)
+            continue;
+        loadProgress(*q);
+        bool any = false;
+        for (Thread &t : q->threads)
+            if (t.status == 2) {
+                any = true;
+                t.status = 0;
+                t.current = pickLine(t, 0, false);
+                saveProgress(*q, t);
+            }
+        if (any) {
+            DialoguePart *keep = _part;
+            if (start(name, k, -1, -1, -1, _plus, _greet || _rules.greetFirst, false))
+                return true;
+            _part = keep;
+            _active = true;
+            return false;
+        }
+    }
+    return false;
 }
 
 // 0x43b8f0.
