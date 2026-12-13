@@ -2135,6 +2135,66 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     first icon with ENERGIZE ended nothing *(seen, not traced)*.
   - Its Auto Save, after DONE at 46,500: 12,513 prestige, and
     `Mir_11Wedding` named next at 500 *(confirmed)*.
+- **White Wedding** (`Mir_11Wedding`), as the Mirak, from that save:
+  won. MAP (53, 254) at 10,000, the hex (420, 365) at 10,100, MISSIONS
+  (53, 277) at 13,000 and the mission (544, 203) at 13,600. The
+  Federation's White Wedding turned round: capture the Lyran Admiral
+  and beam him to the planetoid, where a Mirak detachment puts him in
+  the U-Ianna device. Talon and Blood Urn start at (100, -700). Five
+  Lyrans (Pestilence, Final Cut, Scalp Hunter, Barbarian, Hunter) and
+  the Lyran Admiral's Flagship (1032, the script's team 3) are at about
+  (700, 150), relation 6. Seven Mirak allies (Heaven Tamer, Crushing
+  Blow, Horn Trophy, Broadsword, Dagger, Packmaster, WolfPack; team 4,
+  relation 2) are at (1,000, -650), and the planetoid is 1031.
+  - Boarding the flagship with the pilot from the start (`-pilot 19790
+    -board "Lyran Admiral's Flagship" -unshield 6`): the allies had
+    destroyed the other Lyrans. Talon's volleys brought the flagship's
+    facing down at 28,569, and from 29,060 Blood Urn and the allies
+    beamed at the flagship too. At 29,179 the game stopped on a read
+    of address 0x34 at 0x4220f5 *(confirmed)*.
+  - Why, read in the code and watched with `-watch` *(confirmed)*: an AI
+    ship's boarding step (0x4fd9b8) runs the transporters' second check
+    (0x44f975). That check looks up the transporter's stored target by
+    ID (+0x80 on the transporter, through 0x42242d), and doesn't check
+    for null. Packmaster's held 0x473 (1139), an object no longer on the
+    map, so the angle from a null object (0x4220a8) was read. The check
+    also reads through a pointer at 0x44f9cb that may be null. The ID is
+    likely a drone or fighter already destroyed *(inferred)*. It is the
+    game's own fault, hit by chance: the same boarding with `-unshield
+    8` took the flagship at 31,796 with no fault *(confirmed)*.
+  - Flown to the planetoid after the capture (`-hold 31900 32000
+    -hail-at 32000 '#1031' -reach 19.5`), Talon reached 19.2 from its
+    middle at 53,045 and was stopped with A ten times. N opened the
+    transporters. The second BEAM OUT icon, a figure, is the Admiral
+    (the first is the Mirak's marines, drawn as a hammer). It and
+    ENERGIZE (60, 395) at 53,400 and 53,440 moved him to BEAM IN
+    *(confirmed)*.
+  - The script, loaded at 0xcc0000, read in the code and watched
+    with `-watch` *(confirmed)*:
+    - Its transport handler (0x10002d80, slot +0x44) takes people,
+      kind 9. One newly aboard the player's ship gives "The Lyran
+      Admiral has been transported aboard" (line 0x18). One on the
+      planet gives "...transported to the planet" (line 0x19) and a
+      timer 0x3eb of 2.0.
+    - The timer handler (0x10002bd0, slot +0x68) switches on 0x3e9 to
+      0x3ed. 0x3eb gives the ground team's "something's gone wrong"
+      line, turns team 4 (the allies) to relation 6 against the player
+      for a timer 0x3ec of 3.0, and that one turns them back (relation
+      2) for 0x3ed of 0.7. 0x3ed gives "they have the situation back
+      under control. We've won!" (line 0x1d) and ends the battle
+      (0x1001b490, argument 8).
+    - Timers run through slot +0x84 (0x100175d0), which passes them to
+      the game.
+    - The script's lines are kept as strings at 0x10052db0 on, 16
+      bytes apart, and said by number (0x10017f10).
+  - All three timers fired after the beam. Talon, held still beside the
+    planetoid, wasn't attacked. The debriefing was up by 64,000:
+    "Astounding Victory!" at 24:35, 300 prestige, "The Lyrans are
+    defeated!" *(confirmed)*. With no beam (the pilot alone, held from
+    53,055), nothing happened to frame 113,114.
+  - So the Federation's try (above) probably stopped too soon: its one
+    item beamed down at 55,400 and the run was watched to 78,244, but
+    what its script answers wasn't traced *(inferred)*.
 
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm
