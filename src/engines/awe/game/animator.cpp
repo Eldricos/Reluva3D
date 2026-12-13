@@ -355,10 +355,12 @@ void Animator::pose(Pose &out, const std::vector<BoneTurn> *turns) const {
     std::vector<BoneTransform> layer;
     std::vector<float> total;
     blend(*_model, kBody, body, total, nullptr);
-    // The head and eyes over it (GrannyModulationCompositeLocalPose): each
+    // The head, eyes, and Evil Under the Sun's face and pose over it in
+    // that order (GrannyModulationCompositeLocalPose; euts.exe's slots 4
+    // to 7, 0x429b04): each
     // bone toward the layer's, by the strongest slot's mask times how far
     // the layer has eased in (its weight over its ease time, at most 1).
-    for (int l : {kHead, kEyes}) {
+    for (int l : {kHead, kEyes, kFace, kPose}) {
         const Slot *strongest = nullptr;
         blend(*_model, l, layer, total, &strongest);
         if (!strongest)

@@ -73,13 +73,24 @@ public:
      * "turn": the head toward a heading (degrees, the game's: 0 faces +Z,
      * more is to the character's left), up (1), down (2) or level (0)
      * (0x4412b0); within 2 degrees of the body's (`body`), nothing.
+     * @param ease The seconds the new turn eases in over.
      */
-    void turnHead(float heading, float body, int upDown);
-    /** "turn up|down [w]" (headup, headdown), and "turn home". */
+    void turnHead(float heading, float body, int upDown, float ease = 0.5f);
+    /**
+     * "turn up|down [w]" (headup, headdown), and "turn home"; `seconds`
+     * the ease out, each animation's own if negative.
+     */
     ///@{
-    void headAnimation(std::string_view name, float weight);
-    void headHome();
+    void headAnimation(std::string_view name, float weight, float ease = 0.5f);
+    void headHome(float seconds = -1);
     ///@}
+    /**
+     * Evil Under the Sun's eyes, face and pose (euts.exe 0x442190,
+     * 0x442210, 0x442290): what plays on the layer eases out over
+     * `seconds` (each its own if 0), then `name` plays at `weight`, easing
+     * in over `seconds` or 0.25; "home" plays nothing.
+     */
+    void playOn(int layer, std::string_view name, float seconds, float weight);
     /** "look `<left|right|home>` [w]": the eyes (0x4411f0). */
     void look(std::string_view where, float weight);
     /**

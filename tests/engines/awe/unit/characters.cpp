@@ -209,6 +209,8 @@ void testActor() {
         {"worried1", testTurn(20, 1, {{"Bip01 Spine", 0.99f}})},
         {"headleft", testTurn(90, 1, {{"Bip01 Head", 0.99f}})},
         {"headright", testTurn(-90, 1, {{"Bip01 Head", 0.99f}})},
+        {"fangry", testTurn(10, 1, {{"Bip01 Head", 0.99f}})},
+        {"eyesleft", testTurn(5, 1, {{"Bip01 Head", 0.99f}})},
     };
     std::vector<std::string> asked;
     auto loader = [&](const std::string &n) -> std::shared_ptr<const Animation> {
@@ -265,6 +267,14 @@ void testActor() {
     CHECK(!a.animator().playing("head"));
     a.turnHead(1, 0, 0);
     CHECK(!a.animator().playing("head"));
+    // Evil Under the Sun's face and eyes: a layer each, "home" easing it out.
+    a.playOn(Animator::kFace, "fAngry", 0, 0.99f);
+    const Animator::Slot *f = a.animator().find("fangry");
+    CHECK(f && f->layer == Animator::kFace && f->ease == 0.25f && f->loops == 0);
+    a.playOn(Animator::kEyes, "eyesleft", 1, 0.5f);
+    CHECK(a.animator().find("eyesleft") && a.animator().find("eyesleft")->ease == 1);
+    a.playOn(Animator::kFace, "home", 0.5f, 1);
+    CHECK(!a.animator().find("fangry") && a.animator().find("eyesleft"));
     // Rotating without turning animations: 200 degrees a second, the
     // shorter way.
     bool turned = false;

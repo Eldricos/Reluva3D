@@ -2955,6 +2955,82 @@ std::shared_ptr<GpuModel> ScenePage::propModel(const std::string &file) {
     return found->second;
 }
 
+void ScenePage::bodyVerb(Character &c, const ScriptEvent &e, float body) {
+    // Evil Under the Sun's head, eyes, face and pose, which never wait.
+    // "w=" and "t=" anywhere after the verb are a weight and seconds; the
+    // rest are its words.
+    const std::string v = e.verb();
+    std::vector<std::string> words;
+    float weight = -1;
+    float seconds = 0;
+    for (size_t i = 1; i < e.words.size(); i++) {
+        const std::string w = fs::toLower(e.words[i]);
+        if (w.starts_with("w="))
+            weight = float(std::atof(w.c_str() + 2));
+        else if (w.starts_with("t="))
+            seconds = float(std::atof(w.c_str() + 2));
+        else
+            words.push_back(w);
+    }
+    words.resize(std::max<size_t>(words.size(), 3));
+    if (v == "eyes" || v == "face" || v == "pose") {
+        // 0x40adb2, 0x40af34, 0x40ba73: "eyes" + the word ("eyesleft"),
+        // a face's or pose's name as written ("fangry", "across").
+        const int layer = v == "eyes" ? Animator::kEyes : v == "face" ? Animator::kFace : Animator::kPose;
+        c.actor->playOn(layer, v == "eyes" ? "eyes" + words[0] : words[0], seconds, weight < 0 ? 0.99f : weight);
+        return;
+    }
+    if (v == "home") {
+        // 0x40b292: the head and the rest back over `seconds`. "home pose"
+        // asks the face's routine for an animation called "pose" (there's
+        // none): the face goes home, the pose stays.
+        auto home = [&](Actor &a) {
+            a.headHome(seconds > 0 ? seconds : -1);
+            for (int layer : {Animator::kEyes, Animator::kFace, Animator::kPose})
+                a.playOn(layer, "home", seconds, 1);
+        };
+        if (words[0] == "all") {
+            for (Character &ch : _characters)
+                home(*ch.actor);
+        } else if (words[0] == "eyes") {
+            c.actor->playOn(Animator::kEyes, "home", seconds, 1);
+        } else if (words[0] == "face") {
+            c.actor->playOn(Animator::kFace, "home", seconds, 1);
+        } else if (words[0] == "pose") {
+            c.actor->playOn(Animator::kFace, "pose", seconds, 1);
+        } else if (words[0] == "head") {
+            c.actor->headHome(seconds > 0 ? seconds : -1);
+        } else {
+            home(*c.actor);
+        }
+        return;
+    }
+    // "head" (0x442360): as Orient Express's "turn", easing in over
+    // `seconds` or 0.25; up and down alone at the weight, 0.5 if none.
+    const float ease = seconds > 0 ? seconds : 0.25f;
+    auto upDown = [](const std::string &w) { return w == "up" ? 1 : w == "down" ? 2 : 0; };
+    auto headingTo = [&](float x, float z) { return normalizeDegrees(std::atan2(x - c.x, z - c.z) * 57.29578f); };
+    if (words[0] == "up" || words[0] == "down") {
+        c.actor->headAnimation("head" + words[0], weight < 0 ? 0.5f : weight > 1 ? 0.99f : weight, ease);
+    } else if (!words[2].empty() || (!words[1].empty() && !upDown(words[1]))) {
+        // Two numbers: a cell (0x4428d0).
+        float x;
+        float z;
+        _grid.centre({std::atoi(words[0].c_str()), std::atoi(words[1].c_str())}, x, z);
+        c.actor->turnHead(headingTo(x, z), body, upDown(words[2]), ease);
+    } else if (words[0] == "home") {
+        c.actor->headHome(seconds > 0 ? seconds : -1);
+    } else {
+        // A character or object by name, else degrees from the body
+        // (0x442930).
+        float x;
+        float z;
+        const float heading =
+            objectAt(words[0], x, z) ? headingTo(x, z) : normalizeDegrees(float(std::atof(words[0].c_str())) + body);
+        c.actor->turnHead(heading, body, upDown(words[1]), ease);
+    }
+}
+
 bool ScenePage::startCharacterVerb(ScriptRunner &runner, Character &c, const ScriptEvent &e, bool wait, bool &handled) {
     const std::string v = e.verb();
     auto lower = [](const std::string &t) { return fs::toLower(t); };
@@ -2995,6 +3071,8 @@ bool ScenePage::startCharacterVerb(ScriptRunner &runner, Character &c, const Scr
         }
         return false;
     }
+    if (v == "head" || v == "eyes" || v == "face" || v == "pose" || v == "home")
+        return bodyVerb(c, e, body), false;
     if (v == "look") {
         // The eyes (0x40a5f1); a strength, not seconds; it never waits.
         c.actor->look(a1, e.arg(2).empty() ? 1.0f : float(std::atof(e.arg(2).c_str())));
@@ -3693,7 +3771,7 @@ bool ScenePage::start(ScriptRunner &runner, const ScriptEvent &e, bool wait) {
     // too) isn't loaded here, so what the game would do to them off screen
     // is lost.
     for (const char *verb : {"turn", "look", "rotate", "anim", "animate", "pause", "resume", "loop", "attach", "detach",
-                             "hideshadow", "showshadow"})
+                             "hideshadow", "showshadow", "head", "eyes", "face", "pose", "home"})
         if (v == verb) {
             const std::string &who = runner.character();
             logScript("    (" + v + ": no " + (who.empty() ? std::string("player") : who) + " here)");

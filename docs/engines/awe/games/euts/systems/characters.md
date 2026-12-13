@@ -1,0 +1,80 @@
+# Evil Under the Sun: characters' heads, eyes, faces and poses
+
+> **Status:** partial · **Code:** `src/engines/awe/game/scene_page.cpp` (`bodyVerb`), `src/engines/awe/game/actor.cpp` (`playOn`, `turnHead`), `src/engines/awe/game/animator.cpp` (the layers) · **Checked against:** the code (`euts.exe`), the English install's scenes and dialogue event files · **Confidence:** from the code unless marked
+
+## Overview
+
+Orient Express turns a character's head with `turn` and its eyes with
+`look`. Evil Under the Sun drops both for five verbs, used in nearly
+every line's events: `head`, `eyes`, `face`, `pose` and `home` (1,562,
+697, 1,341, 904 and 148 uses in the scenes and events).
+Each plays on a layer of its own over the body: slots 4 (head), 5
+(eyes), 6 (face) and 7 (pose) of the character's animation object, laid
+over the body in that order (`0x429b04`). The game's model files carry
+the animations: `HeadLeft`, `EyesLeft`, `fAngry`, `aCross` and the like.
+
+## How it works
+
+### Options
+
+`w=` (a weight) and `t=` (seconds) may follow the words. A consumed
+option is blanked, so the words around it read as if it weren't there
+(`0x442360`).
+
+### `head`
+
+`0x442360`, by its words:
+
+| Words | What |
+|---|---|
+| `up`, `down` | `headup`, `headdown` at `w=` (0.5 if none; more than 1 is 0.99) |
+| `<n> <n> [up\|down]` | toward the grid cell's centre (`0x4428d0`) |
+| `home` | the head's animation eases out over `t=` (each its own if none) |
+| `<name> [up\|down]` | toward the first object whose name starts `<name>_model` (`0x437850`), a character |
+| `<degrees> [up\|down]` | that many degrees from the body's heading, more to its left (`0x442930`) |
+
+The turn itself (`0x442620`) is Orient Express's: the shorter way round,
+`headleft` or `headright` (with `up` or `down` added) at a weight of a
+degree in 90, at most 45 degrees; within 2 degrees of the body nothing
+changes. It eases in over `t=`, else 0.25 seconds, not 0.5; `w=` has no
+effect on a turn.
+
+### `eyes`, `face`, `pose`
+
+`eyes <dir>` plays `eyes<dir>` (`eyesleft`), `face <name>` and `pose
+<name>` the name as written (`fangry`, `across`); each at `w=` (0.99 if
+none). What played on the layer eases out over `t=` (each its own if
+none), then the new one eases in over `t=` or 0.25 seconds and holds
+(`0x442190`, `0x442210`, `0x442290`, through `0x42c240`). `face home`
+and `pose home` play nothing new; `eyes home` asks for `eyeshome`, which
+no model has, to the same effect.
+
+### `home`
+
+`home all`: every character's head, eyes, face and pose (`0x4381c0`);
+`home eyes`, `home face`, `home head` that one; anything else, all four
+of the character's. `t=` is the ease out. `home pose` hands the face's
+routine the name `pose` (`0x40b429`): the face goes home and the pose
+stays. Reluva does the same.
+
+### While dialogue fast-forwards
+
+`eyes`, `head` and `face` are logged and skipped (`0x40a9ab`).
+
+## In Reluva
+
+`Animator` has two more layers, `kFace` and `kPose`, laid over the body
+after the head and eyes. `Actor::playOn` is the eyes', face's and
+pose's routine; `turnHead` and `headAnimation` take the ease. The verbs
+are read in `ScenePage::bodyVerb`.
+
+Not yet: Reluva's animator has ten slots, the game fifteen; how the
+layer weights add up differs (the game sums each slot's controls'
+weights, Reluva takes the strongest).
+
+## Sources and checks
+
+- `euts.exe`'s code at the addresses above.
+- The verbs' uses counted with `script-check` and from the event files.
+- `tests/engines/awe/unit/characters.cpp`: a face and the eyes played,
+  the face sent home.

@@ -825,6 +825,8 @@ private:
     }
     // The character verbs (turn, look, rotate, anim...): true if the
     // script waits.
+    /** Evil Under the Sun's head, eyes, face, pose and home; `body` the heading in degrees. */
+    void bodyVerb(Character &c, const ScriptEvent &e, float body);
     bool startCharacterVerb(ScriptRunner &runner, Character &c, const ScriptEvent &e, bool wait, bool &handled);
     // Where a scene object or character is (x, z); false if there's none.
     bool objectAt(const std::string &name, float &x, float &z) const;

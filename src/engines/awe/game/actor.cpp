@@ -179,7 +179,7 @@ std::string Actor::anim(std::string_view name, float weight, int loops, float ea
     return play(name, loops, ease, weight);
 }
 
-void Actor::turnHead(float heading, float body, int upDown) {
+void Actor::turnHead(float heading, float body, int upDown, float ease) {
     // 0x4412b0: the shorter way, a weight of a degree in 90 (at most 45).
     float left;
     float right;
@@ -193,19 +193,29 @@ void Actor::turnHead(float heading, float body, int upDown) {
         name += "up";
     else if (upDown == 2)
         name += "down";
-    headAnimation(name, delta / 90);
+    headAnimation(name, delta / 90, ease);
 }
 
-void Actor::headAnimation(std::string_view name, float weight) {
+void Actor::headAnimation(std::string_view name, float weight, float ease) {
     // 0x441270: the head's last eases out; this one holds for ever.
     headHome();
     const auto animation = load(fs::toLower(name));
     if (animation)
-        _animator.play(name, animation, Animator::kHead, false, 0, 0.5f, weight);
+        _animator.play(name, animation, Animator::kHead, false, 0, ease, weight);
 }
 
-void Actor::headHome() {
-    _animator.stop([](const Animator::Slot &s) { return s.layer == Animator::kHead || contains(s.name, "head"); });
+void Actor::headHome(float seconds) {
+    _animator.stop([](const Animator::Slot &s) { return s.layer == Animator::kHead || contains(s.name, "head"); },
+                   seconds);
+}
+
+void Actor::playOn(int layer, std::string_view name, float seconds, float weight) {
+    _animator.stop([layer](const Animator::Slot &s) { return s.layer == layer; }, seconds > 0 ? seconds : -1);
+    if (fs::toLower(name) == "home")
+        return;
+    // Looked up by the name as written ("fangry": <model>_fAngry.gr2).
+    if (const auto animation = load(fs::toLower(name)))
+        _animator.play(fs::toLower(name), animation, layer, false, 0, seconds > 0 ? seconds : 0.25f, weight);
 }
 
 void Actor::look(std::string_view where, float weight) {

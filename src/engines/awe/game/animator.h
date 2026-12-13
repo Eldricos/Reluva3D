@@ -27,7 +27,7 @@ public:
     /** How many animations may play at once. */
     static constexpr int kSlots = 10;
     /** The layers a slot plays on. */
-    enum Layer { kBody = 0, kHead = 1, kEyes = 2 };
+    enum Layer { kBody = 0, kHead = 1, kEyes = 2, kFace = 3, kPose = 4 };
     /** A slot's state: playing, easing out at its end, or stopped and easing out. */
     enum State { kPlaying = 0, kEnding = 1, kStopped = 2 };
 
@@ -105,7 +105,7 @@ public:
      * ease's time ("ending"), then ends ("finished", unless stopped).
      */
     void update(float seconds);
-    /** The body's pose, with the head and eyes over it. */
+    /** The body's pose, with the head, eyes, face and pose over it. */
     void pose(Pose &out, const std::vector<BoneTurn> *turns = nullptr) const;
     /**
      * Another model posed by the same animations, by its bones' names: a
