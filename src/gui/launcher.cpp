@@ -5104,10 +5104,10 @@ void Launcher::finishMoveGame() {
         _moveThread.join();
     _moveDone = false;
     _moveRunning = false;
-    if (!_moveError.empty() || _moveCancel) {
-        _maintenanceMessage =
-            (_moveError.empty() ? "Move cancelled; check the destination for a verified copy." : _moveError) +
-            " Original installation retained.";
+    // A cancel that came after the copy was published is too late to
+    // stop it: the move worked, and the new place has to be recorded.
+    if (!_moveError.empty()) {
+        _maintenanceMessage = _moveError + " Original installation retained.";
     } else if (!_config.hasSection(_moveTarget) ||
                !maintenance::sameFolder(_config.get(_moveTarget, "path"), _moveSource)) {
         _maintenanceMessage = "Game location changed during copying. Both installations retained.";
@@ -6301,8 +6301,24 @@ void Launcher::finishImport() {
     _importPlan.reset();
     const std::string patched = std::exchange(_patchTarget, std::string());
     if (!error.empty()) {
-        _status = error +
-                  (_importCancel && patched.empty() ? "; the files copied so far are in " + _importDest.string() : "");
+        // runImport took back every file it added. The folder was empty or
+        // missing at the start, so what's left of it is only the folders
+        // made on the way, unless something else wrote there meanwhile.
+        if (patched.empty()) {
+            std::error_code ec;
+            bool onlyFolders = true;
+            for (auto it = std::filesystem::recursive_directory_iterator(_importDest, ec);
+                 !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
+                onlyFolders = onlyFolders && it->is_directory(ec) && !it->is_symlink(ec);
+            if (!ec && onlyFolders)
+                std::filesystem::remove_all(_importDest, ec);
+        }
+        if (patched.empty())
+            _status = error + "; nothing was added";
+        else if (error.find("the replaced files are kept") == std::string::npos)
+            _status = error + "; the game is as it was before the patch";
+        else
+            _status = error;
         return;
     }
     _nextSizeScan = {};
