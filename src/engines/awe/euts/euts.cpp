@@ -55,8 +55,11 @@ const GameInfo &game() {
         .lighting = {},
         .fonts = {},
         .dialogueBox = {},
-        .saves = {},
-        .flow = {},
+        // Its scenes and saves end .ac3 (Saved.Games\slot%d.ac3,
+        // saved.games\quick.ac3, locations\%s\*.ac3); the saves'
+        // records still Orient Express's, to be compared.
+        .saves = {.layout = {}, .extension = ".ac3", .screen = {}, .last = nullptr},
+        .flow = {.scenes = ".ac3"},
         .options = {},
         .yesNo = {},
         .inventory = {},

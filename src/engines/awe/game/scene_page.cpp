@@ -528,6 +528,7 @@ std::vector<std::string> ScenePage::locationFiles(const std::string &location) c
     std::vector<std::string> stems;
     std::vector<std::string> files;
     const std::string folder = "locations/" + location + "/";
+    const std::string ext = _ctx.game ? _ctx.game->flow.scenes : ".ac2";
     for (const std::string &n : _names) {
         const std::string lower = fs::toLower(n);
         if (lower.compare(0, folder.size(), folder) == 0 && lower.find('/', folder.size()) == std::string::npos)
@@ -537,7 +538,7 @@ std::vector<std::string> ScenePage::locationFiles(const std::string &location) c
         const std::string sfx = suffix(stems[i]);
         if (!sfx.empty()) {
             if (applies(sfx))
-                files.push_back(folder + stems[i] + ".ac2");
+                files.push_back(folder + stems[i] + ext);
             continue;
         }
         bool variant = false;
@@ -3539,12 +3540,14 @@ bool ScenePage::start(ScriptRunner &runner, const ScriptEvent &e, bool wait) {
         return startMovie(runner, e, wait);
     if (v == "preload") {
         // preload quick | slotN (0x40a54a): the quick save, else the
-        // developers' text\scripts\slotN.ac2.
+        // developers' text\scripts\slotN.ac2 (.ac3: euts.exe's own
+        // extension for both).
         const std::string what = lower(e.arg(1));
+        const char *ext = _ctx.game ? _ctx.game->saves.extension : ".ac2";
         if (what == "quick")
-            preload(savesFolder() / "quick.ac2", false);
+            preload(savesFolder() / ("quick" + std::string(ext)), false);
         else
-            preload("text/scripts/" + what + ".ac2", true);
+            preload("text/scripts/" + what + ext, true);
         return false;
     }
     if (v == "load") {

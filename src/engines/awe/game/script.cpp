@@ -340,8 +340,9 @@ bool ScriptRunner::runOwn(const ScriptEvent &e) {
     } else if (v == "savescene") {
         // savescene this|<scene> [wp] [flag] (0x40acd3): for "gotoscene".
         const std::string scene = fs::toLower(e.arg(1));
-        _state.texts["savedscene"] = (scene == "this" ? fs::toLower(_state.scene) : scene + ".ac2") + " " +
-                                     (e.arg(2).empty() ? "-1" : e.arg(2)) + " " + (e.arg(3).empty() ? "0" : e.arg(3));
+        _state.texts["savedscene"] =
+            (scene == "this" ? fs::toLower(_state.scene) : scene + (_state.game ? _state.game->flow.scenes : ".ac2")) +
+            " " + (e.arg(2).empty() ? "-1" : e.arg(2)) + " " + (e.arg(3).empty() ? "0" : e.arg(3));
     } else if (v == "weather") {
         _state.values["weather"] = number(e.arg(1));
     } else if (v == "advance" || v == "terminate" || v == "juncture" || v == "leavebox" || v == "nobox" ||

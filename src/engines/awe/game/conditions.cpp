@@ -133,7 +133,7 @@ bool testClause(std::string_view clause, const GameState &state) {
         if (scene == "this")
             scene = fs::toLower(state.scene);
         else
-            scene += ".ac2";
+            scene += state.game ? state.game->flow.scenes : ".ac2";
         const auto it = state.texts.find(scene);
         if (it == state.texts.end())
             result = false;
