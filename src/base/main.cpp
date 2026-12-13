@@ -104,13 +104,7 @@ int main(int argc, char **argv) {
     if (argc >= 2) {
         std::string name = argv[1];
         if (config.hasSection(name) && name != Config::kGlobalSection && !Config::isEngineSection(name))
-            direct = GameTarget{name,
-                                config.get(name, "engine"),
-                                config.get(name, "gameid"),
-                                config.get(name, "description", name),
-                                config.get(name, "path"),
-                                {},
-                                config.settingsFor(name)};
+            direct = targetFromConfig(config, name);
         else {
             std::fprintf(stderr, "Unknown target '%s'\n", name.c_str());
             return 1;
@@ -123,6 +117,8 @@ int main(int argc, char **argv) {
         const MetaEngine *meta = findEngine(target->engineId);
         if (!meta) {
             launcher.setStatus("Unknown engine '" + target->engineId + "' for " + target->target);
+            if (direct)
+                return 1;
             continue;
         }
 
@@ -222,10 +218,8 @@ int main(int argc, char **argv) {
                                        : shotKey == "PrintScreen" ? SDLK_PRINTSCREEN
                                        : shotKey == "off"         ? SDLK_UNKNOWN
                                                                   : SDLK_F12;
-        system.setScreenshotDirectory(maintenance::safeTarget(target->target) && captureKey != SDLK_UNKNOWN
-                                          ? target->savePath / "screenshots"
-                                          : std::filesystem::path{},
-                                      captureKey);
+        system.setScreenshotDirectory(
+            captureKey != SDLK_UNKNOWN ? target->savePath / "screenshots" : std::filesystem::path{}, captureKey);
         auto title = meta->titleInfo(target->gameId, target->path);
         std::string description = target->description;
         if (title.language.empty())
@@ -263,13 +257,11 @@ int main(int argc, char **argv) {
             SDL_Log("This run's log couldn't be made in %s", runLogFolder.string().c_str());
         RunLogScope runLog{log, runLogFolder};
         SDL_Log("Starting %s (%s)", target->description.c_str(), meta->name());
-        const auto eventCapabilities = meta->gameplayCapabilities(target->gameId);
-        if (eventCapabilities.joystickEventMode != JoystickEventMode::kUnspecified) {
-            system.setRawJoystickEvents(eventCapabilities.joystickEventMode == JoystickEventMode::kRaw);
-            system.setJoystickEventPlayers(eventCapabilities.joystickEventPlayers);
+        if (capabilities.joystickEventMode != JoystickEventMode::kUnspecified) {
+            system.setRawJoystickEvents(capabilities.joystickEventMode == JoystickEventMode::kRaw);
+            system.setJoystickEventPlayers(capabilities.joystickEventPlayers);
         }
-        if (maintenance::safeTarget(target->target))
-            target->bindingConfig = &config;
+        target->bindingConfig = &config;
         auto engine = meta->create(system, *target);
         const auto started = std::chrono::steady_clock::now();
         const auto pausedBefore = system.focusPausedMillis();
