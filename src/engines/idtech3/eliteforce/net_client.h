@@ -42,12 +42,12 @@ public:
     // qport and challenge are added.
     NetClient(std::unique_ptr<reluva::net::UdpSocket> socket, const reluva::net::Address &server, std::string userinfo,
               uint16_t qport, const NetProtocol &protocol = eliteForceProtocol());
-    // Playing a recorded match instead (a .efdemo file, as the original's
-    // client writes it: each message the server sent, after its sequence
-    // number and length, ending with -1 -1). Nothing is sent; the
-    // messages are taken in as the time shown reaches them, and the
-    // state goes to Disconnected at the end.
-    explicit NetClient(std::vector<uint8_t> demo);
+    // Playing a recorded match instead (a .efdemo or .dm_15 file, as the
+    // original's client writes it: each message the server sent, after
+    // its sequence number and length, ending with -1 -1), in `protocol`'s
+    // messages. Nothing is sent; the messages are taken in as the time
+    // shown reaches them, and the state goes to Disconnected at the end.
+    explicit NetClient(std::vector<uint8_t> demo, const NetProtocol &protocol = eliteForceProtocol());
     bool playingDemo() const { return _demo; }
     bool demoFinished() const { return _demo && _state == State::kDisconnected; }
 
@@ -103,6 +103,9 @@ public:
     int32_t gamestateMessage() const { return _gamestateMessage; }
     // The number the server's pure check seeds pak checksums with.
     int32_t checksumFeed() const { return _checksumFeed; }
+    // The game state's entity states by number, which new entities in
+    // snapshots are changes from.
+    const std::map<int32_t, std::vector<uint8_t>> &baselines() const { return _baselines; }
     // The player's number, as Quake III's game state gives it (-1 where
     // the protocol doesn't: Elite Force's).
     int32_t clientNum() const { return _clientNum; }

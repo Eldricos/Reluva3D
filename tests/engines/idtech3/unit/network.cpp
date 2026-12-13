@@ -15,6 +15,7 @@
 #include "engines/idtech3/collision.h"
 #include "engines/idtech3/cvars.h"
 #include "engines/idtech3/eliteforce/cgame_host.h"
+#include "engines/idtech3/eliteforce/demo_recorder.h"
 #include "engines/idtech3/eliteforce/game_host.h"
 #include "engines/idtech3/eliteforce/game_info.h"
 #include "engines/idtech3/eliteforce/net_client.h"
@@ -872,6 +873,71 @@ static void testNetDeltas() {
     CHECK(r2.serverTime == 5016 && r2.forward == -127 && r2.right == -127);
 }
 
+// A demo recorded from what a client game is given plays back the same,
+// in Elite Force's protocol and Jedi Outcast's.
+static void testDemoRecording(reluva::idtech3::GameCode code) {
+    using namespace reluva::idtech3::eliteforce;
+    const NetProtocol &protocol = netProtocol(code);
+    auto entity = [&](int32_t number, int32_t value) {
+        std::vector<uint8_t> e(size_t(protocol.entityStateSize), 0);
+        std::memcpy(e.data(), &number, 4);
+        std::memcpy(e.data() + 4, &value, 4); // eType
+        return e;
+    };
+    std::vector<uint8_t> player(size_t(protocol.playerStateSize), 0);
+    std::vector<GameHost::Snapshot> snaps(3);
+    for (size_t i = 0; i < snaps.size(); ++i) {
+        const auto time = int32_t(1000 + 50 * i);
+        std::memcpy(player.data(), &time, 4); // commandTime
+        snaps[i].serverTime = time;
+        snaps[i].playerState = player;
+        snaps[i].areaMask[0] = uint8_t(i + 1);
+        snaps[i].snapFlags = 4;
+    }
+    snaps[0].entities = {entity(5, 1), entity(9, 2)};
+    snaps[1].entities = {entity(5, 3), entity(12, 2)}; // 9 gone, 12 new
+    snaps[2].entities = snaps[1].entities;
+    std::vector<std::string> commands = {"cs 3 \"x\"", "print \"old\n\""};
+    snaps[0].serverCommandSequence = 2;
+    snaps[1].serverCommandSequence = 3;
+    snaps[2].serverCommandSequence = 3;
+
+    DemoRecorder recorder(protocol);
+    const std::map<int32_t, std::string> configstrings = {{0, "\\mapname\\test"}, {3, "x"}};
+    const std::map<int32_t, std::vector<uint8_t>> baselines = {{12, entity(12, 2)}};
+    std::vector<uint8_t> file = recorder.gamestate(configstrings, baselines, 2, 3, 77);
+    for (size_t i = 0; i < snaps.size(); ++i) {
+        if (i == 1)
+            commands.emplace_back("print \"hi\n\"");
+        const std::vector<uint8_t> m = recorder.snapshot(snaps[i], commands);
+        file.insert(file.end(), m.begin(), m.end());
+    }
+    const std::vector<uint8_t> end = DemoRecorder::end();
+    file.insert(file.end(), end.begin(), end.end());
+
+    NetClient client(file, protocol);
+    std::vector<GameHost::Snapshot> got;
+    for (uint64_t now = 0; now < 2000 && !client.demoFinished(); now += 50) {
+        client.frame(now);
+        if (client.takeNewGamestate()) {
+            CHECK(client.configstrings() == configstrings && client.gamestateCommandSequence() == 2);
+            CHECK(client.clientNum() == (protocol.serverEnd >= 0 ? 3 : -1));
+            CHECK(client.checksumFeed() == 77 && client.baselines() == baselines);
+            client.setLoaded();
+        }
+        for (GameHost::Snapshot &s : client.takeSnapshots())
+            got.push_back(std::move(s));
+    }
+    CHECK(client.demoFinished());
+    CHECK(got.size() == snaps.size());
+    for (size_t i = 0; i < std::min(got.size(), snaps.size()); ++i) {
+        CHECK(got[i].serverTime == snaps[i].serverTime && got[i].playerState == snaps[i].playerState);
+        CHECK(got[i].entities == snaps[i].entities && got[i].areaMask == snaps[i].areaMask);
+        CHECK(got[i].snapFlags == 4 && got[i].serverCommandSequence == snaps[i].serverCommandSequence);
+    }
+    CHECK(client.serverCommands().size() == 3 && client.serverCommands()[2] == "print \"hi\n\"");
+}
+
 static void testPureCheck(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
     // Two paks: the game code in one, a map in the other; an empty file
@@ -1124,6 +1190,10 @@ static const reluva::test::Suite kSuite(
     {
         {"messages", [](const std::filesystem::path &) { testNetMessages(); }},
         {"deltas", [](const std::filesystem::path &) { testNetDeltas(); }},
+        {"demo recording",
+         [](const std::filesystem::path &) { testDemoRecording(reluva::idtech3::GameCode::kEliteForce); }},
+        {"jedi outcast demo recording",
+         [](const std::filesystem::path &) { testDemoRecording(reluva::idtech3::GameCode::kJediOutcast); }},
         {"jedi outcast wire", [](const std::filesystem::path &) { testJk2Wire(); }},
         {"pure check", [](const std::filesystem::path &tmp) { testPureCheck(tmp / "pure"); }},
         {"server browser", [](const std::filesystem::path &) { testServerBrowser(); }},

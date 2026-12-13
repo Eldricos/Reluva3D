@@ -137,6 +137,13 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
     pak.
   - Reluva's client lists every pak of its own the server names, so it
     passes the server's check.
+- **Recorded demos** (`record`) are written from what the client game is
+  given, not copied from the server's messages as they came. They play
+  the same, and a recording works on a server of one's own, where no
+  messages go over the network. `g_synchronousClients 1` is still asked
+  for, as the original asks, but Reluva's server doesn't run its players
+  in step with their commands for it. See
+  [network.md](systems/network.md), Recording.
 - **Smaller details:**
   - packets carrying an earlier level's id after a restart are ignored
     quietly;

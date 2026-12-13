@@ -13,6 +13,7 @@
 #include "engines/idtech3/client/scene_drawer.h"
 #include "engines/idtech3/client/weather_drawing.h"
 #include "engines/idtech3/eliteforce/cgame_host.h"
+#include "engines/idtech3/eliteforce/demo_recorder.h"
 #include "engines/idtech3/eliteforce/game_host.h"
 #include "engines/idtech3/eliteforce/net_client.h"
 #include "engines/idtech3/eliteforce/net_server.h"
@@ -24,6 +25,8 @@
 #include <array>
 #include <chrono>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <random>
@@ -67,10 +70,24 @@ private:
     void startHosting();
     // Joining a server on another machine instead of running one.
     void connect(const std::string &address);
-    // Plays demos/<name> (.efdemo added if not given).
+    // Plays demos/<name> (the game's extension added if not given).
     void playDemo(const std::string &name);
     bool playingDemo() const;
     void endDemo();
+    // record [name] and stoprecord, as the original's client: the match
+    // from here on, as the client game is given it, into demos/ in the
+    // save folder's game folder.
+    void record(const std::vector<std::string> &words);
+    void stopRecording();
+    // The client game's next snapshot, written to the demo first if one
+    // is being recorded.
+    void feedSnapshot(eliteforce::GameHost::Snapshot snap);
+    std::unique_ptr<eliteforce::DemoRecorder> _recorder;
+    std::ofstream _demoFile;
+    std::string _demoName; // as the game's files name it ("demos/demo0000.dm_15")
+    std::filesystem::path _demoPath;
+    bool _demoSinglePlayer = false; // ui_recordSPDemo: a second record says nothing
+    bool _demoNewLevel = false;     // a game state goes before the next snapshot
     // Whether the game has EAX (s_UseOpenAL): Jedi Outcast from 1.03.
     bool hasEax() const {
         return _ctx.game.code == GameCode::kJediOutcast && _ctx.game.jediRelease != JediRelease::k102a;

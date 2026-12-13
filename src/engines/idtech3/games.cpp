@@ -255,6 +255,15 @@ const std::vector<GameVariant> &fallbackTable() {
     return kTable;
 }
 
+std::string demoPath(const GameInfo &game, const std::string &name) {
+    std::string path = "demos/" + name;
+    const std::string lower = fs::toLower(path);
+    for (const std::string &ext : game.demoExtensions)
+        if (lower.size() > ext.size() && lower.compare(lower.size() - ext.size(), ext.size(), ext) == 0)
+            return path;
+    return game.demoExtensions.empty() ? path : path + game.demoExtensions.front();
+}
+
 const GameInfo &gameInFolder(const std::filesystem::path &install) {
     for (const auto *table : {&detectionTable(), &fallbackTable()})
         for (const DetectedGame &found : detectFromTable("idtech3", *table, install))

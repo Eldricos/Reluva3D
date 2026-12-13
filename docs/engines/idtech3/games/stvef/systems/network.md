@@ -788,6 +788,49 @@ menus return to their main menu. `reluva-tool idtech3 demo-run <game> <demo>`
 plays one headless through the client game: all three play in real time
 (590.1 s of match in 590.2 s of frames for demo0000).
 
+#### Recording
+
+`record [name]` and `stoprecord` are the client's (`stvoyHM.exe`
+0x40c1e0; its strings at 0x4c1d50 to 0x4c1e4c), from the disassembly.
+`record` checks, in this order, and prints and stops at the first that
+fails:
+
+1. more than one word after it: "record <demoname>";
+2. already recording: "Already recording.";
+3. the client not active (state 8): "You must be in a level to record.";
+4. the player's own `g_synchronousClients` 0: "The server must have
+   'g_synchronousClients 1' set for demos". It refuses; it isn't a
+   warning.
+
+The file is `demos/<name>.efdemo`, the extension added to whatever name
+is given; with no name, the first of `demo0000` to `demo9999` that no
+file has (scanning on to 9999, which it then writes over, if all are
+taken). It prints "recording to <file>." and then "ERROR: couldn't
+open." if the file can't be written. The file starts with a game state
+it writes itself from what the client has (the configstrings, the
+baselines, the server command sequence, 0 and the checksum feed, as
+above), then holds each message as it comes, from the first snapshot
+that isn't a change from an older one; the client asks for one by
+sending `clc_moveNoDelta` while it waits. `stoprecord` writes the two -1
+words and prints "Stopped demo." ("Not recording a demo." if it wasn't);
+disconnecting stops it too.
+
+Reluva's `record` and `stoprecord` (`PlayPage::record`) have the
+original's checks, names, messages and order, and write into `demos/` in
+the save folder's game folder (`BaseEF`, or the mod's), where the game's
+files find it at once: `demo <name>` plays it, and the menus' Demos list
+has it. The messages are written again from what the client game is
+given (`DemoRecorder`), not copied as they came, so it records the same
+way on a server of one's own, where nothing goes over the network, as
+on someone else's: a game state, then each snapshot with the server
+commands it brings, each a change from the one before. A new level, or
+the client game started again (`vid_restart`), writes a new game state.
+`reluva-tool idtech3 demo-run <game> <demo> -record <file>` plays a demo
+and writes it again so: patch 1.2's three, written again and played,
+give the same snapshots, times and commands as the original files
+(22086 snapshots, 590.1 s and 1944 commands for demo0000), and writing
+one of those again gives the same bytes.
+
 ### Master server
 
 Done in Reluva (`server_browser.cpp`, `net_server.cpp`), and seen working

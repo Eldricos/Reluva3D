@@ -52,6 +52,23 @@ private:
     std::unordered_map<std::string, std::filesystem::path> _files; // normalized name -> file
 };
 
+// One file on disk under a name of its own ("demos/demo0000.efdemo"): a
+// file written while running, which the folder it's in, listed when
+// opened, doesn't have.
+class FileArchive : public Archive {
+public:
+    FileArchive(std::string name, std::filesystem::path path) : _name(std::move(name)), _path(std::move(path)) {}
+
+    std::vector<std::string> list() const override { return {_name}; }
+    bool has(std::string_view name) const override;
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override;
+    std::string describe() const override { return _path.string(); }
+
+private:
+    std::string _name;
+    std::filesystem::path _path;
+};
+
 // Several archives searched as one, like a game's search path: a name is
 // read from the archive with the highest priority that has it; archives of
 // equal priority are searched newest first.

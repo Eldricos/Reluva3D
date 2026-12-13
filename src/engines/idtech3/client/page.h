@@ -70,6 +70,9 @@ struct PageContext {
     std::string requestConnect;
     // Adds a pak (one just downloaded) to the game's files.
     std::function<Error(const std::filesystem::path &)> addPak;
+    // Adds a file written while running (a recorded demo) to the game's
+    // files under `name`.
+    std::function<void(const std::string &name, const std::filesystem::path &)> addFile;
     // Commands for the level's server after it starts ("addbot munro 3"...).
     std::vector<std::string> requestCommands;
     // The game's install folder (the one holding BaseEF), where native

@@ -41,8 +41,8 @@ NetClient::NetClient(std::unique_ptr<reluva::net::UdpSocket> socket, const reluv
       _chan(true, qport, protocol.scramble) {
 }
 
-NetClient::NetClient(std::vector<uint8_t> demo)
-    : _protocol(eliteForceProtocol()), _qport(0), _state(State::kConnected), _chan(true, 0), _demo(true),
+NetClient::NetClient(std::vector<uint8_t> demo, const NetProtocol &protocol)
+    : _protocol(protocol), _qport(0), _state(State::kConnected), _chan(true, 0), _demo(true),
       _demoData(std::move(demo)) {
 }
 
@@ -169,7 +169,9 @@ bool NetClient::readDemoMessage(uint64_t now) {
     }
     _incoming = word(_demoAt);
     const auto length = size_t(word(_demoAt + 4));
-    wire::MessageReader r(
+    // Kept as they came after the netchan: still in the protocol's
+    // Huffman code, but no longer XORed.
+    wire::MessageReader r = _protocol.reader(
         std::vector<uint8_t>(_demoData.begin() + long(_demoAt + 8), _demoData.begin() + long(_demoAt + 8 + length)));
     _demoAt += 8 + length;
     parseMessage(r, now);

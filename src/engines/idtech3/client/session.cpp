@@ -77,6 +77,7 @@ Error Session::run() {
                     {},
                     {},
                     {},
+                    {},
                     _target.path,
                     false,
                     {},
@@ -95,6 +96,9 @@ Error Session::run() {
         _files.add(std::move(zip), kDownloadPriority + ++added);
         _shaders.load(_files, _game.shaderDir, nullptr);
         return Error::success();
+    };
+    ctx.addFile = [this, &added](const std::string &name, const std::filesystem::path &path) {
+        _files.add(std::make_unique<FileArchive>(name, path), kDownloadPriority + ++added);
     };
     startSettings(ctx);
     struct SaveConfig { // keeps settings changed while running, however it ends

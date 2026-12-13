@@ -12,6 +12,7 @@
 #include "engines/idtech3/cvars.h"
 #include "engines/idtech3/client/bindings.h"
 #include "engines/idtech3/eliteforce/cgame_host.h"
+#include "engines/idtech3/eliteforce/demo_recorder.h"
 #include "engines/idtech3/eliteforce/game_host.h"
 #include "engines/idtech3/eliteforce/net_client.h"
 #include "engines/idtech3/eliteforce/ui_host.h"
@@ -29,6 +30,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <set>
@@ -1237,30 +1241,46 @@ int cmdGameRun(int argc, char **argv) {
     return ok ? 0 : 1;
 }
 
-// Playing a recorded match (demos/<name>.efdemo) as the Play page does,
-// on a clock stepped 16 ms a frame: the client game run on its messages,
-// reporting the game state, snapshots and how the client game fared.
+// Playing a recorded match (demos/<name>, .efdemo or .dm_15, or a file on
+// disk) as the Play page does, on a clock stepped 16 ms a frame: the client
+// game run on its messages, reporting the game state, snapshots and how the
+// client game fared; with -record, written again as the page records one.
 int cmdDemoRun(int argc, char **argv) {
     namespace q3 = reluva::idtech3;
     namespace ef = reluva::idtech3::eliteforce;
     if (argc < 4) {
-        std::fprintf(stderr, "usage: reluva-tool idtech3 demo-run <game folder> <demo> [-nocgame]\n");
+        std::fprintf(stderr, "usage: reluva-tool idtech3 demo-run <game folder> <demo> [-nocgame] [-record file]\n");
         return 1;
     }
     reluva::SearchSet set;
     if (!mountIdTech3(argv[2], set))
         return 1;
-    const bool runCgame = !(argc >= 5 && std::strcmp(argv[4], "-nocgame") == 0);
-    std::string path = reluva::normalizeArchiveName(std::string("demos/") + argv[3]);
-    if (path.size() < 7 || path.compare(path.size() - 7, 7, ".efdemo") != 0)
-        path += ".efdemo";
+    bool runCgame = true;
+    std::string recordTo;
+    for (int i = 4; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-nocgame") == 0)
+            runCgame = false;
+        else if (std::strcmp(argv[i], "-record") == 0 && i + 1 < argc)
+            recordTo = argv[++i];
+    }
+    const q3::GameInfo game = gameOfFolder(argv[2]);
+    const std::string path = reluva::normalizeArchiveName(q3::demoPath(game, argv[3]));
     Bytes data;
-    if (reluva::Error e = set.read(path, data)) {
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(argv[3], ec)) {
+        std::ifstream in(argv[3], std::ios::binary);
+        data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    } else if (reluva::Error e = set.read(path, data)) {
         std::fprintf(stderr, "%s: %s\n", path.c_str(), e.message.c_str());
         return 1;
     }
     q3::CvarStore cvars;
-    ef::NetClient client(std::move(data));
+    const ef::NetProtocol &protocol = ef::netProtocol(game.code, game.jediRelease);
+    ef::NetClient client(std::move(data), protocol);
+    std::unique_ptr<ef::DemoRecorder> recorder;
+    Bytes recorded;
+    if (!recordTo.empty())
+        recorder = std::make_unique<ef::DemoRecorder>(protocol);
     std::unique_ptr<ef::CgameHost> cgame;
     size_t snapshots = 0;
     size_t commandsSeen = 0;
@@ -1275,8 +1295,13 @@ int cmdDemoRun(int argc, char **argv) {
                         client.gamestateMessage(), cs.size(),
                         cs.count(0) ? q3::infoValue(cs.at(0), "mapname").c_str() : "?",
                         client.gamestateCommandSequence());
+            if (recorder) {
+                const Bytes m = recorder->gamestate(cs, client.baselines(), int32_t(client.serverCommands().size()),
+                                                    client.clientNum(), client.checksumFeed());
+                recorded.insert(recorded.end(), m.begin(), m.end());
+            }
             if (runCgame) {
-                cgame = std::make_unique<ef::CgameHost>(set, cvars);
+                cgame = std::make_unique<ef::CgameHost>(set, cvars, game.code, game.jediRelease);
                 cgame->print = [](const std::string &text) {
                     std::printf("cgame: %s%s", text.c_str(), text.empty() || text.back() != '\n' ? "\n" : "");
                 };
@@ -1284,7 +1309,8 @@ int cmdDemoRun(int argc, char **argv) {
                 if (!err) {
                     cgame->setConfigstrings(cs);
                     cgame->setServerCommands(client.serverCommands());
-                    err = cgame->init(0, client.gamestateMessage(), client.gamestateCommandSequence());
+                    err = cgame->init(std::max(client.clientNum(), 0), client.gamestateMessage(),
+                                      client.gamestateCommandSequence());
                 }
                 if (err) {
                     std::fprintf(stderr, "cgame Init: %s\n", err.message.c_str());
@@ -1297,6 +1323,10 @@ int cmdDemoRun(int argc, char **argv) {
             if (!snapshots++)
                 firstTime = snap.serverTime;
             lastTime = snap.serverTime;
+            if (recorder) {
+                const Bytes m = recorder->snapshot(snap, client.serverCommands());
+                recorded.insert(recorded.end(), m.begin(), m.end());
+            }
             if (snapshots == 1 || snapshots % 200 == 0) {
                 int32_t clientNum = -1;
                 if (snap.playerState.size() >= 160)
@@ -1333,6 +1363,13 @@ int cmdDemoRun(int argc, char **argv) {
     std::printf("%zu snapshots, server time %d to %d (%.1f s), played in %.1f s of frames; %zu server commands\n",
                 snapshots, firstTime, lastTime, double(lastTime - firstTime) / 1000, double(frames) * 0.016,
                 client.serverCommands().size());
+    if (recorder) {
+        const Bytes end = ef::DemoRecorder::end();
+        recorded.insert(recorded.end(), end.begin(), end.end());
+        std::ofstream out(recordTo, std::ios::binary);
+        out.write(reinterpret_cast<const char *>(recorded.data()), std::streamsize(recorded.size()));
+        std::printf("recorded %zu bytes to %s\n", recorded.size(), recordTo.c_str());
+    }
     if (cgame) {
         std::printf("client game calls not answered:");
         for (const auto &[number, count] : cgame->unhandled())
@@ -1358,9 +1395,9 @@ const Commands kCommands(
          "-altfire held with -weapon N (all: each in turn), -give: every weapon first; and the effects "
          "seen reported); -buttons: hold each button bit in turn and report what it changes",
          cmdGameRun},
-        {"demo-run", "<game folder> <demo> [-nocgame]",
-         "play a recorded match (demos/<name>.efdemo) as the Play page does, and report how the client "
-         "game fared",
+        {"demo-run", "<game folder> <demo> [-nocgame] [-record file]",
+         "play a recorded match (demos/<name>.efdemo, or a file) as the Play page does, and report how "
+         "the client game fared; -record: write it again as Reluva's record does",
          cmdDemoRun},
     });
 

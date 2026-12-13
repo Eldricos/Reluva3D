@@ -116,6 +116,10 @@ save folder help.
 5. A pure server (`sv_pure 1`, which allows only its own paks): the retail game joins Reluva's, and Reluva
    joins a retail one.
 6. Chat, team chat, votes, and the in-game menu.
+7. Recording a demo in Reluva: with `g_synchronousClients 1` set,
+   `record` (and `record <name>`) on a level of its own and on a server
+   joined, then `stoprecord`. The Demos screen lists it at once and plays
+   it, and so does the retail game.
 
 ### Mods
 

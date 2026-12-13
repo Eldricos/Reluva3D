@@ -157,12 +157,13 @@ void PlayPage::restartVideo() {
     _localConfigstrings = _game->configstrings();
     _localCommands.clear();
     _localCommandsSeen = _game->serverCommands().size();
+    _demoNewLevel = true; // the client game's commands start again
     if (Error err = startClientGame(_game->configstrings(), 0, 0)) {
         stop("The client game stopped: " + err.message);
         return;
     }
     _clientTime = _game->levelTime();
-    _cgame->newSnapshot(localSnapshot());
+    feedSnapshot(localSnapshot());
 }
 
 void PlayPage::activate() {
@@ -200,6 +201,7 @@ void PlayPage::activate() {
 
 void PlayPage::deactivate() {
     closeTyping();
+    stopRecording();
     if (_cgame || _client || _game)
         _ctx.matchEnded = true;
     if (_menuOpen)
@@ -228,6 +230,7 @@ void PlayPage::deactivate() {
 
 void PlayPage::reset() {
     _error.clear();
+    stopRecording();
     if (_client)
         _client->disconnect();
     _client.reset();
@@ -383,7 +386,7 @@ void PlayPage::start(int index) {
     }
     _clientTime = _game->levelTime();
     _lastMs = 0;
-    _cgame->newSnapshot(localSnapshot());
+    feedSnapshot(localSnapshot());
 }
 
 bool PlayPage::changeLevel(const std::string &map) {
@@ -440,12 +443,13 @@ bool PlayPage::changeLevel(const std::string &map) {
     _localCommands.clear();
     _localCommandsSeen = _game->serverCommands().size();
     _localRestartsSeen = _game->restarts();
+    _demoNewLevel = true;
     if (Error err = startClientGame(_game->configstrings(), 0, 0)) {
         stop("The client game stopped: " + err.message);
         return false;
     }
     _clientTime = _game->levelTime();
-    _cgame->newSnapshot(localSnapshot());
+    feedSnapshot(localSnapshot());
     return false; // this frame's done
 }
 
@@ -646,9 +650,7 @@ void PlayPage::setServerRunning(bool running) {
 
 void PlayPage::playDemo(const std::string &name) {
     reset();
-    std::string path = normalizeArchiveName("demos/" + name);
-    if (path.size() < 7 || path.compare(path.size() - 7, 7, ".efdemo") != 0)
-        path += ".efdemo";
+    const std::string path = normalizeArchiveName(demoPath(_ctx.game, name));
     std::vector<uint8_t> data;
     if (Error err = _ctx.files.read(path, data)) {
         stop("Couldn't open " + path);
@@ -658,7 +660,8 @@ void PlayPage::playDemo(const std::string &name) {
     _serverAddress.clear();
     _joinStartMs = _ctx.sys.getMillis();
     _joinState = eliteforce::NetClient::State::kDisconnected;
-    _client = std::make_unique<eliteforce::NetClient>(std::move(data));
+    _client = std::make_unique<eliteforce::NetClient>(std::move(data),
+                                                      eliteforce::netProtocol(_ctx.game.code, _ctx.game.jediRelease));
     _lastMs = 0;
 }
 
@@ -671,6 +674,117 @@ void PlayPage::endDemo() {
     stop("");
     _error.clear();
     _ctx.matchEnded = true;
+}
+
+void PlayPage::record(const std::vector<std::string> &words) {
+    // As the original's record (jk2mp.exe 0x409d50, stvoyHM.exe 0x40c1e0),
+    // its checks in its order. Jedi Outcast's says nothing of a second
+    // record while recording for its menus (ui_recordSPDemo).
+    if (words.size() > 2) {
+        addPrint("record <demoname>\n", false);
+        return;
+    }
+    if (_recorder) {
+        if (_ctx.game.code != GameCode::kJediOutcast || !_demoSinglePlayer)
+            addPrint("Already recording.\n", false);
+        return;
+    }
+    const bool inLevel =
+        _cgame && (_client ? _client->state() == eliteforce::NetClient::State::kActive && _client->hasSnapshot()
+                           : _game != nullptr);
+    if (!inLevel) {
+        addPrint("You must be in a level to record.\n", false);
+        return;
+    }
+    // A setting of the server's that the original asks of the player's own
+    // settings, and refuses without.
+    if (_cvars.integer("g_synchronousClients") == 0) {
+        addPrint("The server must have 'g_synchronousClients 1' set for demos\n", false);
+        return;
+    }
+    const std::string ext = _ctx.game.demoExtensions.empty() ? std::string() : _ctx.game.demoExtensions.front();
+    const std::filesystem::path folder =
+        _ctx.homePath.empty() ? std::filesystem::path()
+                              : _ctx.homePath / (_ctx.gameDir.empty() ? _ctx.game.baseDir : _ctx.gameDir);
+    std::string name;
+    if (words.size() == 2) {
+        name = "demos/" + words[1] + ext;
+    } else {
+        // The first of demo0000 to demo9999 that no file has; the last
+        // if all have.
+        for (int i = 0; i <= 9999; ++i) {
+            char buf[32];
+            std::snprintf(buf, sizeof buf, "demos/demo%04d", i);
+            name = buf + ext;
+            std::error_code ec;
+            if (!_ctx.files.has(name) && (folder.empty() || !std::filesystem::exists(folder / name, ec)))
+                break;
+        }
+    }
+    addPrint("recording to " + name + ".\n", false);
+    // A name with no way out of the folder, as the original's files allow.
+    const std::filesystem::path relative(name);
+    std::error_code ec;
+    if (folder.empty() || relative.is_absolute() || relative.has_root_name() || name.find("..") != std::string::npos ||
+        (!std::filesystem::create_directories((folder / relative).parent_path(), ec) && ec)) {
+        addPrint("ERROR: couldn't open.\n", false);
+        return;
+    }
+    _demoFile = std::ofstream(folder / relative, std::ios::binary | std::ios::trunc);
+    if (!_demoFile) {
+        addPrint("ERROR: couldn't open.\n", false);
+        return;
+    }
+    _demoName = name;
+    _demoPath = folder / relative;
+    _demoSinglePlayer = _cvars.integer("ui_recordSPDemo") != 0;
+    _demoNewLevel = true;
+    _recorder =
+        std::make_unique<eliteforce::DemoRecorder>(eliteforce::netProtocol(_ctx.game.code, _ctx.game.jediRelease));
+}
+
+void PlayPage::stopRecording() {
+    if (!_recorder)
+        return;
+    const std::vector<uint8_t> end = eliteforce::DemoRecorder::end();
+    _demoFile.write(reinterpret_cast<const char *>(end.data()), std::streamsize(end.size()));
+    _demoFile.close();
+    _recorder.reset();
+    // Playable at once (demo), and in the menus' list.
+    if (_ctx.addFile)
+        _ctx.addFile(_demoName, _demoPath);
+    addPrint("Stopped demo.\n", false);
+}
+
+void PlayPage::feedSnapshot(eliteforce::GameHost::Snapshot snap) {
+    if (_recorder) {
+        std::vector<uint8_t> bytes;
+        if (_demoNewLevel) {
+            // What the client game was started with, as the original's
+            // record writes the game state it has.
+            _demoNewLevel = false;
+            if (_client) {
+                bytes = _recorder->gamestate(_client->configstrings(), _client->baselines(),
+                                             int32_t(_client->serverCommands().size()), _client->clientNum(),
+                                             _client->checksumFeed());
+            } else {
+                std::map<int32_t, std::vector<uint8_t>> baselines;
+                for (const int32_t n : _game->linked())
+                    if (std::vector<uint8_t> state = _game->entityState(n); !state.empty())
+                        baselines[n] = std::move(state);
+                bytes = _recorder->gamestate(_localConfigstrings, baselines, int32_t(_localCommands.size()), 0, 0);
+            }
+        }
+        const std::vector<uint8_t> message =
+            _recorder->snapshot(snap, _client ? _client->serverCommands() : _localCommands);
+        bytes.insert(bytes.end(), message.begin(), message.end());
+        _demoFile.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+        if (!_demoFile) {
+            addPrint("Couldn't write " + _demoName + "\n", false);
+            _recorder.reset();
+        }
+    }
+    _cgame->newSnapshot(std::move(snap));
 }
 
 void PlayPage::runRemote(uint64_t nowMs, int32_t dt) {
@@ -786,6 +900,7 @@ void PlayPage::runRemote(uint64_t nowMs, int32_t dt) {
         std::shared_ptr<Bsp> bsp;
         if (!loadLevel(normalizeArchiveName("maps/" + map + ".bsp"), bsp))
             return;
+        _demoNewLevel = true;
         if (Error err = startClientGame(cs, _client->gamestateMessage(), _client->gamestateCommandSequence())) {
             stop("The client game stopped: " + err.message);
             return;
@@ -807,7 +922,7 @@ void PlayPage::runRemote(uint64_t nowMs, int32_t dt) {
         // the in-game menu.
         if (snap.playerState.size() >= 160)
             std::memcpy(&_playerNumber, snap.playerState.data() + 156, 4);
-        _cgame->newSnapshot(std::move(snap));
+        feedSnapshot(std::move(snap));
     }
     // Commands go out as soon as the level is loaded, as the original's
     // client sends them: the first puts the player in the game.
@@ -846,6 +961,7 @@ void PlayPage::drawLoadingScreen() {
 
 void PlayPage::stop(const std::string &why) {
     _error = why;
+    stopRecording();
     const std::string log = _cgame ? _cgame->log() : _game ? _game->log() : std::string();
     if (!log.empty()) {
         std::string last = log;
@@ -1042,6 +1158,16 @@ void PlayPage::consoleCommand(const std::string &text) {
     }
     if (verb == "demo" && w.size() >= 2) {
         playDemo(w[1]);
+        return;
+    }
+    if (verb == "record") {
+        record(w);
+        return;
+    }
+    if (verb == "stoprecord") {
+        if (!_recorder)
+            addPrint("Not recording a demo.\n", false);
+        stopRecording();
         return;
     }
     if (verb == "reconnect" && !_serverAddress.empty()) {
@@ -1611,7 +1737,7 @@ bool PlayPage::runLocal(uint64_t nowMs, int32_t dt) {
                 return false;
             }
         sendServerCommands();
-        _cgame->newSnapshot(localSnapshot());
+        feedSnapshot(localSnapshot());
     }
     _timing.server = ms(serverStart);
     // A new level the game (the end of a match, a vote) or a player asked for.

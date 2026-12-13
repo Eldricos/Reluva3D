@@ -81,6 +81,26 @@ Error DirectoryArchive::read(std::string_view name, std::vector<uint8_t> &out) c
     return Error::success();
 }
 
+// --- FileArchive -----------------------------------------------------------------
+
+bool FileArchive::has(std::string_view name) const {
+    return normalizeArchiveName(name) == normalizeArchiveName(_name);
+}
+
+Error FileArchive::read(std::string_view name, std::vector<uint8_t> &out) const {
+    if (!has(name))
+        return Error::fail(std::string(name) + " not found in " + _path.string());
+    std::ifstream in(_path, std::ios::binary | std::ios::ate);
+    if (!in)
+        return Error::fail("Cannot open " + _path.string());
+    const std::streamoff size = in.tellg();
+    out.resize(static_cast<size_t>(size));
+    in.seekg(0);
+    if (size > 0 && !in.read(reinterpret_cast<char *>(out.data()), size))
+        return Error::fail("Cannot read " + _path.string());
+    return Error::success();
+}
+
 // --- SearchSet --------------------------------------------------------------------
 
 void SearchSet::add(std::unique_ptr<Archive> archive, int priority) {

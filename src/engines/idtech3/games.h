@@ -189,6 +189,10 @@ Release describeRelease(const std::filesystem::path &dir, const GameInfo &game);
 // the server's version and protocol, Jedi Outcast's release.
 GameInfo forRelease(const GameInfo &game, const std::filesystem::path &dir);
 
+// A recorded match's file, `demos/<name>`, given the game's own extension
+// (its first) unless the name has one of its extensions.
+std::string demoPath(const GameInfo &game, const std::string &name);
+
 // The Expansion Pack's pak, as the game folder holds it.
 constexpr const char *kExpansionPak = "pak3.pk3";
 // Whether `file` is the Expansion Pack's game DLL or menus DLL.

@@ -24,6 +24,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   server about each player's key, but that server has long been gone,
   so there's nothing left to ask, and every server has let everyone in
   since ([systems/network.md](systems/network.md)).
+- **Recorded demos** (`record`) are written from what the client game is
+  given, not copied from the server's messages as they came. They play
+  the same, and a recording works on a server of one's own, where no
+  messages go over the network. `g_synchronousClients 1` is still asked
+  for, as the original asks, but Reluva's server doesn't run its players
+  in step with their commands for it
+  ([systems/network.md](systems/network.md), Demos).
 - **EAX's reverb is Reluva's own**, with `s_UseOpenAL` set: built from
   EAX 3.0's documented parameters, not a Creative card's, so a room
   sounds like it but not the same, and its echo, modulation, pans and

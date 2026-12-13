@@ -236,6 +236,32 @@ As Quake III 1.32's:
   `Localhost`, which the engine sets as it loads a level of its own
   (0x40a540); joining sets it to the address given (0x40ad22).
 
+### Demos
+
+A recording (`demos/<name>.dm_15`; 1.04's `.dm_16`) is Elite Force's
+form ([../../stvef/systems/network.md](../../stvef/systems/network.md),
+Demos): each message's sequence number and length, then the message as
+it came after the netchan, ending with two -1 words. Here the messages
+are still in the Huffman code, but no longer XORed, so each starts with
+the client command the server had (a long) as above. Checked on
+`demos/JK2FFA.dm_15` in `assets0.pk3`: its 11,492 snapshots (245.9 s of
+ffa_bespin) and 603 server commands all parse, and the client game plays
+it in real time.
+
+`record` and `stoprecord` (`jk2mp.exe` 0x409d50 and 0x409c30) are
+Elite Force's, from the disassembly: the same four checks in the same
+order and the same messages ("record <demoname>", "Already
+recording.", "You must be in a level to record.", "The server must have 'g_synchronousClients 1'
+set for demos", "recording to %s.", "ERROR: couldn't open.", "Not
+recording a demo."), and the same free name, `demo%i%i%i%i` (0x4f1234).
+The file is `demos/%s.dm_%d` (0x4f1280) with the protocol's number (15,
+pushed at 0x409e10). Two things differ: while it's recording for the
+menus (`ui_recordSPDemo`, 0x4f1244, set as it started: the flag at
+0x8619a4), a second `record` says nothing; and the game state it writes
+starts with the reliable command sequence (a long), as every message
+does here, and ends with the player's number before the checksum feed,
+as above.
+
 ### Patches
 
 1.03 changes the wire without changing the protocol's number; 1.04
@@ -302,6 +328,14 @@ out-of-band `disconnect` as the original does; its server sends one to a
 sequenced packet from a player it doesn't know. `cl_currentServerAddress`
 is set as the original sets it, so a host's in-game menu offers Restart
 Match.
+
+Demos play with the game's own protocol and extension (`.dm_15`, or
+1.04's `.dm_16`), and `record` and `stoprecord` write them as Elite
+Force's do, the same way whether the match is hosted or joined
+([../../stvef/systems/network.md](../../stvef/systems/network.md),
+Recording). `JK2FFA.dm_15` written again by `demo-run -record` plays
+the same 11,492 snapshots over the same 245.9 s with the same 603
+commands, and writing that again gives the same bytes.
 
 The CD key's authorization is left out: Raven's authorize server has
 long been gone, so there's nothing to ask, and every server has let

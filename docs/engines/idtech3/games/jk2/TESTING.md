@@ -223,7 +223,11 @@ without one, note anything that sounds wrong on its own.
 6. **Join Server's lists:** Get New List with Source: Internet,
    a favourite added and kept after restarting, and Server Info on one.
 7. **Demos:** `demo JK2FFA` plays the recording in `assets0.pk3`, and
-   one recorded by the original (`record` there) plays in Reluva.
+   one recorded by the original (`record` there) plays in Reluva. In
+   Reluva, with `g_synchronousClients 1` set, `record` (and
+   `record <name>`) on a level of its own and on a server joined, then
+   `stoprecord`: `demo demo0000` (or the name) plays it at once, and so
+   does the original's `demo`.
 
 ### Input
 
