@@ -451,6 +451,9 @@ struct GameInfo {
     /** The gestures' ease out as another plays (Actor::setEases), and a talking idle's (negative: its own ease in). */
     float gestureEase = 0.3f;
     float talkIdleEase = 0.3f;
+    /** A character's animations at once, and how its layers are laid on (Animator::setLayerRules). */
+    int animationSlots = 10;
+    bool summedLayers = false;
     /** The movie "movie `<name>`" plays (attwn's "coda", one of four); null: that name. */
     std::string (*movie)(const GameState &state, const std::string &name) = nullptr;
     DialogueTables dialogue;       ///< its dialogue tables' layout

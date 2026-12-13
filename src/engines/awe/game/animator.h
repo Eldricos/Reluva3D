@@ -5,6 +5,7 @@
 
 #include "engines/awe/formats/model.h"
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <string>
@@ -24,7 +25,7 @@ namespace reluva::awe {
 /** A character's animations playing, and the pose they make. */
 class Animator {
 public:
-    /** How many animations may play at once. */
+    /** How many animations may play at once: Orient Express's (setSlots). */
     static constexpr int kSlots = 10;
     /** The layers a slot plays on. */
     enum Layer { kBody = 0, kHead = 1, kEyes = 2, kFace = 3, kPose = 4 };
@@ -113,6 +114,15 @@ public:
      */
     void poseFor(const Model &other, Pose &out) const;
 
+    /**
+     * Evil Under the Sun's animator: `slots` at once (its 15), and the
+     * layers over the body laid on by the sum of their slots' weights,
+     * each times its play's weight under 1, over the bones the layer's
+     * latest animation has tracks for (euts.exe 0x429b04, 0x42c500).
+     * Else Orient Express's: by the strongest slot, over its mask.
+     */
+    void setLayerRules(int slots, bool summed) { _slotCount = slots, _summed = summed; }
+
     /** The slots in use, in the order played. */
     const std::vector<Slot> &slots() const { return _slots; }
     /** The slot playing `name` (not stopped), or null. */
@@ -147,6 +157,9 @@ private:
     const Model *_model;
     std::vector<Slot> _slots;
     std::vector<float> _poseMask;
+    int _slotCount = kSlots;
+    bool _summed = false;
+    std::array<std::vector<float>, 5> _layerTracks; // by layer, with _summed: 1 where its latest animation has a track
 };
 
 } // namespace reluva::awe

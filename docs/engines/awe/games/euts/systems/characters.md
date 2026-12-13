@@ -88,9 +88,25 @@ are read in `ScenePage::bodyVerb`; `anim`'s words by
 the base's slot. `GameInfo::gestureEase` (0.25) and `talkIdleEase` (−1,
 their own) reach the actors by `Actor::setEases`.
 
-Not yet: Reluva's animator has ten slots, the game fifteen; how the
-layer weights add up differs (the game sums each slot's controls'
-weights, Reluva takes the strongest).
+`Animator::setLayerRules` (`GameInfo::animationSlots` 15,
+`summedLayers`) gives the 15 slots and the layers laid on as below.
+
+### The layers over the body
+
+Each layer above the body (head, eyes, face, pose) is sampled on its
+own and laid over the body (`0x429b04`). Orient Express goes by the
+layer's strongest slot: its mask, times its weight over its ease time.
+Evil Under the Sun:
+
+- **Weight:** the sum over the layer's slots of each one's eased weight,
+  times the weight it was played at when that is under 1 (`0x429b28`).
+  The sum is capped at 1, and a layer at 0 is skipped.
+- **Mask:** 1 on every bone the layer's latest animation has a track
+  for, and 0 elsewhere. It is made again at each play onto the layer
+  (`0x42c500`, from `0x42c4df`).
+- **The layer's own pose:** each animation is sampled with no mask of
+  its own (`0x42c40e`). The install's head animations have one track,
+  `Bip01 Head`, so only the head moves.
 
 ## Sources and checks
 
@@ -98,4 +114,5 @@ weights, Reluva takes the strongest).
 - The verbs' uses counted with `script-check` and from the event files.
 - `tests/engines/awe/unit/characters.cpp`: a face and the eyes played,
   the face sent home; a gesture easing the last out over 0.25 seconds,
-  one at a weight of 1 in the base's slot.
+  one at a weight of 1 in the base's slot; two head turns at 0.5 summed
+  to a full turn, fifteen slots.

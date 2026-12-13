@@ -41,6 +41,10 @@ const GameInfo &game() {
         // own ease (0x404588).
         .gestureEase = 0.25f,
         .talkIdleEase = -1,
+        // 15 animations at once (0x404ae0's), its layers laid on by their
+        // weights' sum (0x429b04).
+        .animationSlots = 15,
+        .summedLayers = true,
         // Its tables have no Act column, and name their recordings
         // (0x43a3d0); loaded by 0x419d00, an act's by 0x423e78 (whose
         // com_act%02d.txt no release has).

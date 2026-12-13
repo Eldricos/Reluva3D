@@ -126,7 +126,26 @@ void testAnimator() {
     head.update(1.0f);
     head.pose(p);
     CHECK(std::abs(boneTurn(p, 2) - 45) < 1.0f && std::abs(boneTurn(p, 1)) < 0.1f);
-    // Ten at most.
+    // Evil Under the Sun's: the layer's slots' weights summed, each times
+    // its play's weight, over its latest animation's tracks (0x429b28):
+    // two at 0.5 turn the head all the way; Orient Express's, by the
+    // stronger, half.
+    for (const bool summed : {true, false}) {
+        Animator twice(m);
+        twice.setLayerRules(15, summed);
+        twice.play("idle1", testTurn(0, 2, {{"Bip01", 0.01f}}), Animator::kBody, true, 0, 0);
+        for (const char *n : {"headleft", "headleft2"})
+            twice.play(n, testTurn(90, 1, {{"Bip01 Head", 0.99f}}), Animator::kHead, false, 0, 0.5f, 0.5f);
+        twice.update(1.0f);
+        twice.pose(p);
+        CHECK(std::abs(boneTurn(p, 2) - (summed ? 90 : 45)) < 1.0f);
+    }
+    // Ten at most; fifteen in Evil Under the Sun.
+    Animator more(m);
+    more.setLayerRules(15, true);
+    for (int i = 0; i < 15; i++)
+        CHECK(more.play("g" + std::to_string(i), gesture, Animator::kBody, false, 0, 0));
+    CHECK(!more.play("more", gesture, Animator::kBody, false, 0, 0));
     Animator full(m);
     for (int i = 0; i < Animator::kSlots; i++)
         CHECK(full.play("g" + std::to_string(i), gesture, Animator::kBody, false, 0, 0));

@@ -126,7 +126,7 @@ bool Animator::play(std::string_view name, std::shared_ptr<const Animation> anim
                 s.outStart = s.clock;
                 s.outLength = s.ease;
             }
-    if (_slots.size() >= kSlots)
+    if (_slots.size() >= size_t(_slotCount))
         return false;
     Slot s;
     s.name = fs::toLower(name);
@@ -138,6 +138,16 @@ bool Animator::play(std::string_view name, std::shared_ptr<const Animation> anim
         s.poseMask = _poseMask;
     s.mask = buildMask(*_model, animation.get(), weight, s.poseMask);
     s.maskWeight = weight;
+    if (_summed && layer != kBody && size_t(layer) < _layerTracks.size()) {
+        // The layer's mask made again for this one (0x42c500): every bone
+        // 0, then 1 where it has a track.
+        std::vector<float> &m = _layerTracks[size_t(layer)];
+        m.assign(_model->bones.size(), 0.0f);
+        for (size_t b = 0; b < m.size(); b++)
+            for (const AnimationTrack &t : animation->tracks)
+                if (fs::toLower(t.bone) == fs::toLower(_model->bones[b].name))
+                    m[b] = 1;
+    }
     s.animation = std::move(animation);
     _slots.push_back(std::move(s));
     return true;
@@ -309,7 +319,9 @@ void Animator::blend(const Model &model, int layer, std::vector<BoneTransform> &
             // A bone the animation has no track for isn't its: Granny binds
             // only the tracks it has, so a talk's head and jaw (its 13 of
             // 88 bones) leave the body to the idle under it.
-            const float bw = bound[b] ? w * mask[b] : 0.0f;
+            // Evil Under the Sun's layers have no mask of their own: each
+            // samples whatever it has tracks for (0x42c40e).
+            const float bw = bound[b] ? w * (_summed && layer != kBody ? 1.0f : mask[b]) : 0.0f;
             if (bw <= 0)
                 continue;
             BoneTransform &o = out[b];
@@ -357,9 +369,11 @@ void Animator::pose(Pose &out, const std::vector<BoneTurn> *turns) const {
     blend(*_model, kBody, body, total, nullptr);
     // The head, eyes, and Evil Under the Sun's face and pose over it in
     // that order (GrannyModulationCompositeLocalPose; euts.exe's slots 4
-    // to 7, 0x429b04): each
-    // bone toward the layer's, by the strongest slot's mask times how far
-    // the layer has eased in (its weight over its ease time, at most 1).
+    // to 7, 0x429b04): each bone toward the layer's, by the strongest
+    // slot's mask times how far the layer has eased in (its weight over
+    // its ease time, at most 1; 0x4277b4); Evil Under the Sun's by its
+    // latest animation's tracks times its slots' weights summed, each
+    // times its play's weight under 1, at most 1 (0x429b28).
     for (int l : {kHead, kEyes, kFace, kPose}) {
         const Slot *strongest = nullptr;
         blend(*_model, l, layer, total, &strongest);
@@ -367,11 +381,18 @@ void Animator::pose(Pose &out, const std::vector<BoneTurn> *turns) const {
             continue;
         float factor = 0;
         for (const Slot &s : _slots)
-            if (s.layer == l)
-                factor = std::max(factor, s.ease > 0 ? s.weight() / s.ease : s.weight());
+            if (s.layer == l) {
+                if (_summed)
+                    factor += s.weight() * (s.maskWeight < 1 ? s.maskWeight : 1);
+                else
+                    factor = std::max(factor, s.ease > 0 ? s.weight() / s.ease : s.weight());
+            }
+        if (factor <= 0)
+            continue;
         factor = std::min(1.0f, factor);
-        for (size_t b = 0; b < body.size(); b++) {
-            const float t = strongest->mask[b] * factor;
+        const std::vector<float> &mask = _summed ? _layerTracks[size_t(l)] : strongest->mask;
+        for (size_t b = 0; b < body.size() && b < mask.size(); b++) {
+            const float t = mask[b] * factor;
             if (t <= 0)
                 continue;
             BoneTransform &o = body[b];
