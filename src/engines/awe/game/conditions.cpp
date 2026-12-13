@@ -91,19 +91,31 @@ bool testClause(std::string_view clause, const GameState &state) {
         result = false;
     } else if (word == "act" || word == "chapter") {
         // "act [<|>]06a" by number, then letter (0x407d84); "chapter" by
-        // number alone.
+        // number alone. Evil Under the Sun's acts ("05", "act >04", "act
+        // 7") have no letter: its first two characters a number, the
+        // letter always 1 (euts.exe 0x43f4d0, 0x43f510).
+        auto parse = [](const std::string &a, int &major, int &minor) {
+            if (a.empty()) {
+                major = minor = 0;
+            } else if (std::isdigit(uint8_t(a.back()))) {
+                major = std::atoi(a.substr(0, 2).c_str());
+                minor = 1;
+            } else {
+                major = std::atoi(a.substr(0, a.size() - 1).c_str());
+                minor = std::toupper(uint8_t(a.back())) - 0x40;
+            }
+        };
         int major = 0;
         int minor = 0;
-        if (state.act.size() >= 2) {
-            major = std::atoi(state.act.substr(0, state.act.size() - 1).c_str());
-            minor = std::toupper(uint8_t(state.act.back())) - 0x40;
-        }
+        if (state.act.size() >= 2)
+            parse(state.act, major, minor);
         std::string a = arg(1);
         char op = 0;
         if (!a.empty() && (a[0] == '<' || a[0] == '>'))
             op = a[0], a.erase(0, 1);
-        const int wantMajor = a.empty() ? 0 : std::atoi(a.substr(0, a.size() - 1).c_str());
-        const int wantMinor = a.empty() ? 0 : std::toupper(uint8_t(a.back())) - 0x40;
+        int wantMajor = 0;
+        int wantMinor = 0;
+        parse(a, wantMajor, wantMinor);
         const int have = word == "act" ? major * 64 + minor : major;
         const int want = word == "act" ? wantMajor * 64 + wantMinor : wantMajor;
         if (state.act.empty())

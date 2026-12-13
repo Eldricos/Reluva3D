@@ -53,6 +53,16 @@ void testTalkCondition() {
     CHECK(!testCondition("talk com_office a", state));
 }
 
+void testActCondition() {
+    // Its acts are numbers alone.
+    GameState state;
+    state.act = "05";
+    CHECK(testCondition("act >04", state) && testCondition("act 5", state) && testCondition("act 05", state));
+    CHECK(!testCondition("act >05", state) && !testCondition("act <05", state) && testCondition("act <07", state));
+    state.act = "06b";
+    CHECK(testCondition("act >06a", state) && !testCondition("act 06", state));
+}
+
 void testShuffle() {
     GameState state;
     state.partTold = [](const std::string &name, const std::string &, int part) {
@@ -73,5 +83,6 @@ static const reluva::test::Suite
     kSuite("awe.unit.euts", {
                                 {"dialogue tables", [](const std::filesystem::path &) { testDialogueTables(); }},
                                 {"talk condition", [](const std::filesystem::path &) { testTalkCondition(); }},
+                                {"act condition", [](const std::filesystem::path &) { testActCondition(); }},
                                 {"shuffle", [](const std::filesystem::path &) { testShuffle(); }},
                             });

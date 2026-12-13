@@ -50,6 +50,13 @@ The dialogue manager looks a conversation's progress up by its name and
 part alone (`0x43b280`, `0x43b180`, `0x43af90`), so the act doesn't
 matter. Every `talk` condition in the scenes has three words.
 
+### The `act` condition
+
+Its acts are numbers, `01` to `08`, and so are the conditions' (`act
+>04`, `act 7`). `act` reads the first two characters of each as a number
+(`0x43f4d0`) and the letter as 1 whatever is written (`0x43f510`), then
+compares as Orient Express's does (`0x408644`).
+
 ### `shuffle`
 
 `shuffle <name> <letter> <n>` (`0x409bc0`, run by `0x409c40`): of the n parts from
@@ -67,6 +74,8 @@ it as `talk <name> <part>` would.
 - The `talk` condition with three words takes the act its tables give
   the name (its first character and `a`): the same lookup as the game's,
   which ignores the act.
+- The `act` condition reads an act ending in a digit as a number alone,
+  its letter 1.
 - `euts::verb` runs `shuffle`, with the C library's `rand()`.
 
 ## Sources and checks
