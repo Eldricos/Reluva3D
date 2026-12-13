@@ -2106,6 +2106,33 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
   still says Lt. Commander) *(confirmed)*. Saved after it (DONE at
   40,500, SAVED GAMES at 42,500, SAVE at 43,000): 12,213 prestige, and
   `Mir_10Search` named next at 400, the script the mission names.
+- **In Search of...** (`Mir_10Search`), as the Mirak, from that save:
+  won. MAP (53, 254) at 10,000, the hex (430, 330) at 10,100, MISSIONS
+  (53, 277) at 13,000 and the mission (544, 203) at 13,600; MISSIONS
+  stays dimmed until the fleet has moved a hex. The same map as the
+  Federation's: Talon and Blood Urn at (-1,100, 100), the Paladin of
+  Thought (relation 5) at (-318, 59), Planet #1 at (600, 1,100) and
+  Planet #2 at (600, -1,000).
+  - Flown as the Federation's (`-key 19800 i -pilot 19790 -hail
+    "Paladin of Thought" -hail-at 22200 'Planet #1' -reach 19.5`): the
+    Paladin destroyed at 23,574, Talon down to 0.80, Planet #1 (the
+    U-Ianna Homeworld) hailed at 42,382. Left to the pilot after that,
+    "Your forces were destroyed" at 17:30, −75. Held from 42,395
+    (`-hold`) with A pressed ten times, Talon stopped at the panel's
+    range 1.93 *(confirmed)*.
+  - The Mirak's Transporter panel isn't laid out like the
+    Federation's, so (50, 427) and (62, 380) send nobody. Under BEAM OUT
+    it shows two icons, at (17, 435) and (37, 435). The second is drawn
+    as a transporter bomb (`F#TRANSPORT_BOMB_bmp`), but here it is the
+    survey team. ENERGIZE is the blade under the TRANSPORTERS banner,
+    at (60, 395); a click there clears the chosen icon. The centre's
+    arrows (120, 440) and the square dial at (143, 378) ("Transport...")
+    sent nobody: the transporters' check (0x44fa65), watched, was
+    never reached *(confirmed)*.
+  - The second icon at 45,100 and ENERGIZE at 45,140: "Astounding
+    Victory!" at 17:35, 300 prestige, none lost, the debriefing up by
+    46,000 and telling of a working Psionic Engine *(confirmed)*. The
+    first icon with ENERGIZE ended nothing *(seen, not traced)*.
 
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm

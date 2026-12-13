@@ -430,7 +430,7 @@ Federation, gave a Patrol.
   `tEntity_DirectFire`, 0x71c54c `tEntity_ESG`, 0x71c0b4
   `tEntity_ShipPiece`, 0x71c194 `tEntity_Transporter`, 0x71c118
   `tEntity_Tractor`, 0x71c934 `tEntity_Shockwave`, 0x73080c
-  `tAICaptain` *(from the code: each class's type information)*.
+  `tAICaptain`, read from each class's type information *(from the code)*.
 - `-target <frame> <name>` presses T from that frame until the player's
   target is the object of that name ("Organia"): with a fleet, the order
   T goes through the targets in changes, so a count of presses doesn't
