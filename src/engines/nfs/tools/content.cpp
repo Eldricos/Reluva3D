@@ -176,8 +176,26 @@ int cmdContentCheck(int argc, char **argv) {
         rebuilt = archive;
         std::printf("a member of %s in the test mod: %s\n", archive.c_str(), viv.entries()[0].name.c_str());
     }
+    // And a patch to the program (P6.7): the first of the network dialog's
+    // stores GameHost::choosePositionalUpdates changes, where the program
+    // has it as Classics' does.
+    constexpr uint32_t kPatched = 0x43f43f;
+    std::string patch;
+    {
+        nfs::GameHost probe(folders, {});
+        probe.log = [](const std::string &) {};
+        if (!probe.load() && probe.cpu().read8(kPatched) == 0x15) {
+            std::ifstream in(folders.install / "nfs3.exe", std::ios::binary);
+            const std::string program{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+            patch = "reluva-patch 1\nprogram " + tool::digestBytes(program) + "\n43f43f 15 35\n";
+            testFiles["nfs3.exe.rpatch"] = patch;
+            testFiles["reluva.mod.ini"] = "[mod]\nschema=1\nname=Test\nversion=1\n";
+        }
+        std::printf("a patch to nfs3.exe in the test mod: %s\n", patch.empty() ? "no, not the expected code" : "yes");
+    }
     const std::string marker = "RELUVA-UNUSED-MOD-MARKER";
     ContentCheck check;
+    check.runCode = true;
     const GameTarget base{
         "Need for Speed III (content check)", "nfs", "nfs3", "Need for Speed III", folders.install, {}, {}, {}};
     if (Error err = check.open(scratch, base); err || (err = check.addMod("test", testFiles, true)) ||
@@ -191,6 +209,11 @@ int cmdContentCheck(int argc, char **argv) {
             return fail(err);
         nfs::GameFolders profile = folders;
         profile.layers = layers;
+        profile.patches = target.content->approvedPatches();
+        if (profile.patches.size() != (withMod && !patch.empty() ? 1u : 0u)) {
+            std::printf("  %zu patch(es) agreed to\n", profile.patches.size());
+            ++problems;
+        }
         if (withMod && !rebuilt.empty() && std::none_of(layers.begin(), layers.end(), [&](const auto &layer) {
                 return layer.folder.parent_path() == target.savePath / "cache";
             })) {
@@ -203,7 +226,7 @@ int cmdContentCheck(int argc, char **argv) {
             continue;
         }
         problems += tool::compareDigests(vanilla, seen, "the game's files with the test mod, against none",
-                                         {"readme.txt", "reluva-check.txt"});
+                                         {"readme.txt", "reluva-check.txt", "nfs3.exe.rpatch"});
         if (seen.count("readme.txt") == 0 || seen.at("readme.txt") != tool::digestBytes(testFiles["readme.txt"]) ||
             seen.count("reluva-check.txt") == 0) {
             std::printf("  the test mod's files aren't the game's\n");
@@ -243,6 +266,11 @@ int cmdContentCheck(int argc, char **argv) {
         };
         uint32_t exitCode = 0;
         Error err = host.load();
+        if (!err && !patch.empty()) {
+            const bool patched = host.cpu().read8(kPatched) == 0x35;
+            std::printf("the program as loaded: %s\n", patched ? "patched by the test mod" : "not patched");
+            problems += patched ? 0 : 1;
+        }
         if (!err)
             err = host.run(exitCode);
         std::printf("the game run with the test mod: %s, %d files opened, %zu of them the mod's\n",
@@ -276,7 +304,7 @@ const tool::Commands kCommands("nfs", {
                                            "Need for Speed III under mod profiles of a scratch content system, "
                                            "started as the launcher starts them: the files its own Windows "
                                            "functions find with an empty profile and a test mod (with a car's "
-                                           "archive rebuilt) against none, its "
+                                           "archive rebuilt and a patch to the program) against none, its "
                                            "program run with the mod (3,000,000,000 instructions unless told), and "
                                            "the install, CD and mods unchanged after",
                                            cmdContentCheck},

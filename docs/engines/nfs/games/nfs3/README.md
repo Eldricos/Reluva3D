@@ -46,7 +46,9 @@ Detection signatures (MD5 of the first 5000 bytes, size):
   crashed or failed (P6.2). A mod can change files inside a `.viv`
   archive (a car's `car.viv`) with a folder named as the archive
   holding them: the game reads the archive rebuilt with them, kept in
-  the profile's folder (P6.6).
+  the profile's folder (P6.6). A mod's patch to the program
+  (`nfs3.exe.rpatch`) is applied in memory once the player has agreed
+  to it at the start (P6.7); the program file is never changed.
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it

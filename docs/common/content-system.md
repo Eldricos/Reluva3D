@@ -1330,7 +1330,7 @@ the owner's decisions come last:
 | P6.4 | Package import (G8): a mod's archive unpacked, with bounded extraction and the path rules, into the managed library and registered | done |
 | P6.5 | Deduplication: files identical across managed copies and official layers kept once | done |
 | P6.6 | Generated containers (E5): a physical archive built from a session's layers for an engine that can read only one, in the derived cache | done |
-| P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | planned |
+| P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | done |
 | P6.8 | Restricted scripting (G5): waits for the owner's decisions on the language and the capabilities a script may have | planned |
 | P6.9 | Optional distribution (G8): waits for the owner's decisions on sources and trust | planned |
 | P6.10 | Acceptance: each feature held to the adapter obligations, with the real games where owned | planned |
@@ -1602,6 +1602,66 @@ P6.6, `content_generated.*`, NFS's `folders.*` and `formats/viv.*`:
   with the mod opened it. Not done: NFS II SE's unaligned archives are
   rebuilt aligned, which it hasn't been run with; no other engine reads
   rebuilt archives yet.
+
+P6.7, `content_patch.*`, `content_code.*`, `content_session.*`, NFS's
+`folders.*` and its host:
+
+- A mod patches the game's program with a file named after it,
+  `nfs3.exe.rpatch` for `nfs3.exe`: text, at most 64 KiB, starting
+  `reluva-patch 1`, then `program <SHA-256>`, the exact program file it
+  was made for, then one edit a line: an address in the loaded program
+  as a disassembler shows it, and the bytes before and after, in hex
+  (`43f43f 15 35`). Comments start with `#`. Edits change 1 to 4,096
+  bytes each, below 4 GiB, and don't overlap
+  (`parseContentCodePatch`).
+- A patch is guest code like any other, so the player is asked before
+  it runs. `reviewContentPatches` reviews each visible patch of a mod
+  layer whose program the engine runs as a guest modification
+  (`guest-code-modify`, `ContentExecutableReview`): the mod's observed
+  version, the patch's bytes and digest, and the program's origin and
+  digest. A patch that isn't one, or names another program than the one
+  there, is refused and shown as such. The launcher's code question
+  lists patches with the program they change. Agreed to, each review is
+  confirmed (`confirmModification`): the patch and the program must be
+  the bytes reviewed, else nothing is approved. The session keeps the
+  approved patches (`approvedPatches`); their digests join the
+  session's approved code, so the multiplayer fingerprint (P6.3)
+  counts them. Nothing is written: the program file isn't replaced and
+  no patched copy is kept, so there is no output for the derived cache.
+- `applyContentCodePatch` applies a patch only to a program file with
+  the digest it names, and only if every edit's bytes before are in
+  memory; then all are written, else none. The engine writes through
+  what its emulator notes as written code: the x86 cache checks the
+  blocks on those pages again before they next run, and the JIT's
+  native code for them with them, so a patch applied mid-run is run at
+  once.
+- NFS: the engine lists `guest-code-modify`. At a start, the patches in
+  the profile's mods for any `.exe` at the install's top are reviewed
+  (only the install's and mods' top files are mounted for it: a mod's
+  folder of an archive's members, P6.6, would collide with the
+  archive's file in a whole stack). The host applies the approved ones
+  for the program it loads, right after loading it; one that doesn't
+  fit fails the start with the reason. Another program's patch (NFS II
+  SE's other renderer's) is left alone.
+- Tests: `common.unit.content_patch` (the format, every refusal and
+  limit, applying all or nothing, a patch applied from native code in a
+  run of code already cached and made native, interpreted, cached and
+  native; the review, approval, refusals, and a patch or program changed
+  since its review) and `nfs.unit.content` (the launcher's start asking,
+  the host loading a small program patched, by any case of its name,
+  another program's patch, bytes not as expected, an address outside
+  memory, a changed program). Each check was shown to fail with the
+  code it guards broken, but the host writing through the emulator at
+  load, which no test can tell from writing memory directly: nothing has
+  run yet, so nothing is cached. With the real game
+  (`nfs.gamedata.content`, Classics): the test mod's patch makes the
+  first of the network dialog's stores that
+  `GameHost::choosePositionalUpdates` changes; it is asked about,
+  agreed to, applied as the program loads, and the run is as before.
+  Not done: patches to code the program loads later (DLLs), or to other
+  engines' guest programs; the engine's own start passing the approved
+  patches to the host isn't covered by a test, only the same step in
+  the content check.
 
 ### Later phases
 

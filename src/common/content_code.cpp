@@ -6,6 +6,7 @@
 #include "common/content_authorization.h"
 #include "common/sha256.h"
 
+#include <algorithm>
 #include <map>
 #include <optional>
 
@@ -17,9 +18,12 @@ struct ContentCodeReview::Pending {
     struct Entry {
         std::optional<ContentExecutableReview> review;
         std::shared_ptr<const std::vector<uint8_t>> bytes;
+        // A patch, as read when reviewed; its confirmation checks the bytes are still those.
+        std::optional<ContentCodePatch> patch = {};
     };
     std::vector<Entry> entries; // one per item
     ContentContainers containers;
+    std::optional<ContentStack> stack; // the patches' (reviewContentPatches)
 };
 
 namespace {
@@ -181,6 +185,62 @@ void reviewLocalCode(const Archive &archive, const std::string &container, const
     }
 }
 
+Error reviewContentPatches(const ContentSession &session, ContentStack stack,
+                           const std::function<bool(std::string_view)> &isProgram, ContentCodeReview &review) {
+    if (review._pending && review._pending->stack)
+        return Error::fail("The patches were reviewed already");
+    const auto &plan = session.plan();
+    const auto &mods = plan.mountedMods();
+    std::vector<ContentCodeItem> items;
+    std::vector<ContentCodeReview::Pending::Entry> entries;
+    for (const auto &name : stack.list()) {
+        const std::string program = contentPatchTarget(name);
+        const std::string origin = stack.source(name);
+        if (!isProgram(program) || !origin.starts_with("mod:"))
+            continue;
+        const std::string localId = origin.substr(4);
+        const auto mod = std::find_if(mods.begin(), mods.end(), [&](const ModInfo &m) { return m.id == localId; });
+        const std::string title = mod == mods.end() || mod->name.empty() ? localId : mod->name;
+        const auto refuse = [&](const std::string &why) {
+            review._refused.push_back(title + ", " + name + ": " + why);
+        };
+        ContentExecutableRequest request{ContentExecutableOperation::kGuestModify, localId, name, program, {}};
+        ContentExecutableReview checked;
+        if (Error e = ContentExecutableReview::inspect(plan, stack, request, kCodeBudget, checked)) {
+            refuse(e.message);
+            continue;
+        }
+        std::vector<uint8_t> bytes;
+        ContentCodePatch patch;
+        if (Error e = stack.read(name, bytes); e || (e = parseContentCodePatch(bytes, patch))) {
+            refuse(e.message);
+            continue;
+        }
+        if (patch.program != checked.targetDigest()) {
+            refuse("made for another version of " + program);
+            continue;
+        }
+        items.push_back({localId,
+                         title,
+                         checked.version(),
+                         checked.request().name,
+                         {},
+                         checked.digest(),
+                         bytes.size(),
+                         program,
+                         checked.targetDigest()});
+        entries.push_back({std::move(checked), nullptr, std::move(patch)});
+    }
+    if (!review._pending)
+        review._pending = std::make_shared<ContentCodeReview::Pending>();
+    review._pending->stack.emplace(std::move(stack));
+    for (size_t i = 0; i < items.size(); ++i) {
+        review._items.push_back(std::move(items[i]));
+        review._pending->entries.push_back(std::move(entries[i]));
+    }
+    return Error::success();
+}
+
 Error approveContentCode(ContentCodeReview &review, const ContentSession &session, ContentSession &out) {
     ContentSession next = session;
     for (size_t i = 0; i < review._items.size(); ++i) {
@@ -188,6 +248,14 @@ Error approveContentCode(ContentCodeReview &review, const ContentSession &sessio
         const auto &item = review._items[i];
         if (entry.bytes) {
             next._code[{item.container, item.name}] = entry.bytes;
+            continue;
+        }
+        if (entry.patch) {
+            ContentExecutableModification modification;
+            if (Error e = entry.review->confirmModification(session.plan(), *review._pending->stack, kCodeBudget,
+                                                            modification))
+                return Error::fail(item.mod + ", " + item.name + ": " + e.message);
+            next._patches.push_back({item.mod, item.name, item.target, item.targetDigest, item.digest, *entry.patch});
             continue;
         }
         std::vector<uint8_t> bytes;

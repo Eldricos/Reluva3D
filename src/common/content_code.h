@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_search.h"
+#include "common/content_stack.h"
 
 #include <functional>
 #include <memory>
@@ -26,6 +27,11 @@ struct ContentCodeItem {
     std::string container;
     std::string digest; ///< SHA-256 of its bytes
     uint64_t size = 0;
+    /** For a patch (reviewContentPatches): the program it changes, and that file's SHA-256; else empty. */
+    ///@{
+    std::string target = {};
+    std::string targetDigest = {};
+    ///@}
 };
 
 /**
@@ -45,6 +51,8 @@ private:
     friend Error approveContentCode(ContentCodeReview &, const ContentSession &, ContentSession &);
     friend void reviewLocalCode(const Archive &, const std::string &, const std::string &,
                                 const std::function<bool(std::string_view)> &, ContentCodeReview &);
+    friend Error reviewContentPatches(const ContentSession &, ContentStack,
+                                      const std::function<bool(std::string_view)> &, ContentCodeReview &);
     // The reviews, one per item, and the containers they read: in
     // content_code.cpp, so this header doesn't bring in the platform's.
     struct Pending;
@@ -75,10 +83,26 @@ void reviewLocalCode(const Archive &archive, const std::string &container, const
                      const std::function<bool(std::string_view)> &isCode, ContentCodeReview &review);
 
 /**
+ * Add to `review` the patches to the game's program in the session's mod
+ * layers: each file named `<program>.rpatch` (kContentPatchSuffix) whose
+ * program `isProgram` takes (given normalized), as `stack` shows them, a
+ * mount of the session's plan (mountLooseContent) whose base has the
+ * program. Each is reviewed as a guest modification of the program
+ * (ContentExecutableReview), which needs kContentPatchCapability; one
+ * that can't be, or isn't a patch (parseContentCodePatch), or was made for
+ * another program than the one there, is refused and stays out. Fails
+ * only if `review` was given patches to review already.
+ */
+Error reviewContentPatches(const ContentSession &session, ContentStack stack,
+                           const std::function<bool(std::string_view)> &isProgram, ContentCodeReview &review);
+
+/**
  * With the player's consent to review.items(), for this session only:
  * confirm every review against the same session and keep the bytes each
- * confirmed in `out`, a copy of `session`. The review is used up. Fails,
- * approving nothing, if any code changed since it was reviewed.
+ * confirmed in `out`, a copy of `session`: code by its container and name
+ * (approvedCode), patches with the program's digest (approvedPatches).
+ * The review is used up. Fails, approving nothing, if any code, patch or
+ * patched program changed since it was reviewed.
  */
 Error approveContentCode(ContentCodeReview &review, const ContentSession &session, ContentSession &out);
 

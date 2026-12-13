@@ -14,6 +14,9 @@
 #include "tests/support/content_acceptance.h"
 #include "tests/support/content_fixture.h"
 
+#include "common/sha256.h"
+#include <cstring>
+
 #include <map>
 #include <set>
 
@@ -556,6 +559,135 @@ void testGeneratedStart(const stdfs::path &tmp) {
            Members{{"carp.txt", "base carp"}, {"car.fce", "base fce"}}));
 }
 
+// A program the host can load: one section at 0x401000, holding
+// mov eax, 1; ret.
+std::string tinyProgram() {
+    constexpr uint32_t kRaw = 0x400;
+    std::string exe(kRaw + 0x200, '\0');
+    auto put32 = [&](size_t at, uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            exe[at + size_t(i)] = char(uint8_t(v >> (8 * i)));
+    };
+    exe[0] = 'M';
+    exe[1] = 'Z';
+    put32(0x3c, 0x40);
+    std::memcpy(&exe[0x40], "PE\0\0", 4);
+    exe[0x44] = char(0x4c); // i386
+    exe[0x45] = 0x01;
+    exe[0x46] = 1;          // one section
+    exe[0x54] = char(0xe0); // the optional header's size
+    const size_t opt = 0x58;
+    exe[opt] = 0x0b; // PE32
+    exe[opt + 1] = 0x01;
+    put32(opt + 16, 0x1000);   // the entry point
+    put32(opt + 28, 0x400000); // the image base
+    put32(opt + 32, 0x1000);
+    put32(opt + 36, 0x200);
+    put32(opt + 56, 0x2000); // the image's size
+    put32(opt + 60, kRaw);   // the headers' size
+    const size_t section = opt + 0xe0;
+    std::memcpy(&exe[section], ".text", 5);
+    put32(section + 8, 0x200);
+    put32(section + 12, 0x1000);
+    put32(section + 16, 0x200);
+    put32(section + 20, kRaw);
+    put32(section + 36, 0x60000020); // code, run and read
+    const char code[] = {char(0xb8), 1, 0, 0, 0, char(0xc3)};
+    std::memcpy(&exe[kRaw], code, sizeof code);
+    return exe;
+}
+
+std::string sha256(const std::string &bytes) {
+    Sha256 hash;
+    hash.update(bytes.data(), bytes.size());
+    return hash.hexDigest();
+}
+
+// A mod's patch to the program (P6.7): asked about at the start, and
+// applied as the host loads the program, only to the program it was
+// agreed to with.
+void testPatches(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    makeInstall(fixture, tmp);
+    const std::string program = tinyProgram();
+    writeFile(fixture.game / "nfs3.exe", program);
+    const std::string patch = "reluva-patch 1\nprogram " + sha256(program) + "\n401001 01 02\n";
+    writeFile(fixture.mods / "patching" / "reluva.mod.ini", "[mod]\nschema=1\nname=Patching\nversion=1\n");
+    writeFile(fixture.mods / "patching" / "nfs3.exe.rpatch", patch);
+    // Beside a folder of an archive's members, and a disabled mod's patch.
+    writeFile(fixture.game / "GameData" / "CarModel" / "Diab" / "car.viv", vivText({{"car.fce", "base"}}));
+    writeFile(fixture.mods / "patching" / "GameData" / "CarModel" / "Diab" / "car.viv" / "car.fce", "mod");
+    writeFile(fixture.mods / "unused" / "nfs3.exe.rpatch", patch);
+    std::string patching;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "patching", patching)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, patching, true)));
+    const MetaEngine *meta = findEngine("nfs");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    GameTarget target;
+    target.engineId = "nfs";
+    target.gameId = "nfs3";
+    target.description = "Need for Speed III";
+    target.target = fixture.target;
+    target.path = fixture.game;
+    ContentStart start;
+    CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
+    if (start.step() != ContentStart::Step::kCode)
+        return;
+    const auto &items = start.code()->items();
+    CHECK(items.size() == 1 && start.code()->refused().empty());
+    if (items.size() == 1)
+        CHECK(items[0].mod == "Patching" && items[0].name == "nfs3.exe.rpatch" && items[0].target == "nfs3.exe" &&
+              items[0].targetDigest == sha256(program) && items[0].digest == sha256(patch));
+    CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
+    const auto launched = start.take();
+    CHECK(launched && launched->content && launched->content->approvedPatches().size() == 1);
+    if (!launched || !launched->content || launched->content->approvedPatches().size() != 1)
+        return;
+
+    std::string failure;
+    const auto loaded = [&](const std::vector<ContentApprovedPatch> &patches, uint32_t &result,
+                            const std::string &program = "nfs3.exe") {
+        nfs::GameFolders folders;
+        folders.install = fixture.game;
+        folders.patches = patches;
+        nfs::GameHost::Options options;
+        options.saveFolder = tmp / "saves";
+        options.program = program;
+        options.programFile = fixture.game / "nfs3.exe";
+        nfs::GameHost host(folders, options);
+        host.log = [](const std::string &) {};
+        Error e = host.load();
+        failure = e.message;
+        return !e && !host.cpu().call(0x401000, {}, result);
+    };
+    const auto &approved = launched->content->approvedPatches();
+    uint32_t result = 0;
+    CHECK(loaded({}, result) && result == 1);
+    CHECK(loaded(approved, result) && result == 2);
+    // The program's name as the game has it, whatever its case.
+    CHECK(loaded(approved, result, "NFS3.EXE") && result == 2);
+    // Another of the game's programs: left alone.
+    auto other = approved;
+    other[0].program = "nfs3dfx.exe";
+    CHECK(loaded(other, result) && result == 1);
+    // The bytes aren't the ones the patch was made for: the load fails.
+    auto unmatched = approved;
+    unmatched[0].patch.edits[0].before = {5};
+    CHECK(!loaded(unmatched, result) &&
+          failure == "Patching, nfs3.exe.rpatch: The program at 0x00401001 isn't what the patch was made for");
+    unmatched[0].patch.edits[0].address = 0x10;
+    CHECK(!loaded(unmatched, result) &&
+          failure == "Patching, nfs3.exe.rpatch: The patch changes 0x00000010, outside the program's memory");
+    // The program changed since it was agreed to: the same.
+    std::string changed = program;
+    changed[0x401] = 7;
+    writeFile(fixture.game / "nfs3.exe", changed);
+    CHECK(!loaded(approved, result));
+    CHECK(loaded({}, result) && result == 7);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("nfs.unit.content", {
@@ -563,6 +695,7 @@ static const reluva::test::Suite kSuite("nfs.unit.content", {
                                                                 {"resource choices", testResourceChoices},
                                                                 {"generated archives", testGeneratedArchives},
                                                                 {"generated at the start", testGeneratedStart},
+                                                                {"patches", testPatches},
                                                                 {"reads", testReads},
                                                                 {"writes", testWrites},
                                                                 {"changes", testChanges},

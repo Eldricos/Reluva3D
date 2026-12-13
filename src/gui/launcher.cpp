@@ -852,12 +852,16 @@ void Launcher::drawStartCode(std::optional<GameTarget> &launch) {
     ImGui::PushTextWrapPos(460 * ImGui::GetStyle().FontScaleDpi);
     const auto &items = _start.code()->items();
     if (!items.empty()) {
-        ImGui::TextWrapped("This game code didn't come with the game: the mods' own, or downloaded from a "
-                           "server. It changes how the game plays:");
+        ImGui::TextWrapped("This game code didn't come with the game: the mods' own, downloaded from a "
+                           "server, or patches to the game's program. It changes how the game plays:");
         for (const ContentCodeItem &item : items) {
             const std::string from = item.version.empty() ? item.mod : item.mod + " " + item.version;
-            ImGui::BulletText("%s: %s (%llu bytes, SHA-256 %.12s...)", from.c_str(), item.name.c_str(),
-                              static_cast<unsigned long long>(item.size), item.digest.c_str());
+            if (item.target.empty())
+                ImGui::BulletText("%s: %s (%llu bytes, SHA-256 %.12s...)", from.c_str(), item.name.c_str(),
+                                  static_cast<unsigned long long>(item.size), item.digest.c_str());
+            else
+                ImGui::BulletText("%s: %s, a patch to %s (SHA-256 %.12s...)", from.c_str(), item.name.c_str(),
+                                  item.target.c_str(), item.digest.c_str());
         }
     }
     if (!_start.code()->refused().empty()) {

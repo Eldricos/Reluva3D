@@ -49,6 +49,8 @@ public:
             log::warning("Mod profile: %s", line.c_str());
         auto makePages = [this, &layers](nfs::GameFolders folders, audio::Mixer *mixer) {
             folders.layers = layers;
+            if (_target.content)
+                folders.patches = _target.content->approvedPatches();
             std::vector<std::unique_ptr<nfs::Page>> pages;
             if (_game.game == nfs::Game::kNfs3)
                 pages.push_back(nfs::makePlayPage(folders, _target.savePath, mixer, _target.settings));
@@ -81,6 +83,16 @@ public:
     // Mods are folders read over the install; the games have no mods of
     // their own to switch between.
     ContentSupport contentSupport() const override { return {true, false}; }
+    // A mod may patch the program, once the player has agreed (P6.7).
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentPatchCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget &target, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        return nfs::reviewPatches(session, target.path, out);
+    }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), nfs::detectionTable(), dir);

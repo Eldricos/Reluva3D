@@ -66,7 +66,7 @@ Error ContentCheck::launch(const MetaEngine &meta, bool modded, GameTarget &out)
     if (step == ContentStart::Step::kWarnings)
         step = start.acceptWarnings();
     if (step == ContentStart::Step::kCode)
-        step = start.runCode(false);
+        step = start.runCode(runCode);
     if (step != ContentStart::Step::kLaunch)
         return Error::fail("The profile didn't start: " + start.error());
     auto target = start.take();

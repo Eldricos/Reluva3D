@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_patch.h"
 #include "common/content_profile.h"
 
 #include <filesystem>
@@ -97,6 +98,16 @@ class ContentCodeReview;
  * engine reads content only through this; without one it plays the game
  * as it is.
  */
+/** A patch to the game's program the player agreed to for a session (reviewContentPatches). */
+struct ContentApprovedPatch {
+    std::string mod;           ///< the mod's name, as the player was shown it
+    std::string name;          ///< the patch's file
+    std::string program;       ///< the program it changes, normalized
+    std::string programDigest; ///< SHA-256 of the program file it was reviewed with
+    std::string digest;        ///< SHA-256 of the patch's file
+    ContentCodePatch patch;
+};
+
 class ContentSession {
 public:
     const ContentGame &game() const { return _game; }
@@ -116,9 +127,11 @@ public:
      * @param container The logical container the code was reviewed in.
      */
     std::shared_ptr<const std::vector<uint8_t>> approvedCode(std::string_view container, std::string_view name) const;
-    /** Whether any code was approved. */
-    bool hasApprovedCode() const { return !_code.empty(); }
-    /** The SHA-256 of each approved file's bytes, sorted: what was approved, without where. */
+    /** Patches to the game's program the player agreed to this session, in the order reviewed. */
+    const std::vector<ContentApprovedPatch> &approvedPatches() const { return _patches; }
+    /** Whether any code or patch was approved. */
+    bool hasApprovedCode() const { return !_code.empty() || !_patches.empty(); }
+    /** The SHA-256 of each approved file's bytes, patches' too, sorted: what was approved, without where. */
     std::vector<std::string> approvedCodeDigests() const;
 
 private:
@@ -131,6 +144,7 @@ private:
     std::map<std::string, std::filesystem::path> _folders;
     // By container and normalized name.
     std::map<std::pair<std::string, std::string>, std::shared_ptr<const std::vector<uint8_t>>> _code;
+    std::vector<ContentApprovedPatch> _patches;
 };
 
 /**

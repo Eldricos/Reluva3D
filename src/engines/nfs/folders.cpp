@@ -271,6 +271,65 @@ Error generatedLayers(const stdfs::path &install, const std::vector<ContentFolde
     return Error::success();
 }
 
+namespace {
+
+// A folder's files at its top only: where the programs and their patches
+// are. Below, a mod's folder named as an archive (generatedLayers) would
+// collide with the install's file for a whole stack.
+class TopFiles : public Archive {
+public:
+    explicit TopFiles(std::unique_ptr<Archive> inner) : _inner(std::move(inner)) {}
+    std::vector<std::string> list() const override {
+        std::vector<std::string> out;
+        for (std::string &name : _inner->list())
+            if (top(name))
+                out.push_back(std::move(name));
+        return out;
+    }
+    // The stack reads only names it was listed.
+    bool has(std::string_view name) const override { return _inner->has(name); }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override { return _inner->read(name, out); }
+    Error openReader(std::string_view name, ContentReadBudget budget,
+                     std::unique_ptr<ContentReader> &out) const override {
+        return _inner->openReader(name, budget, out);
+    }
+    std::string describe() const override { return _inner->describe(); }
+
+private:
+    static bool top(std::string_view name) { return name.find_first_of("/\\") == std::string_view::npos; }
+    std::unique_ptr<Archive> _inner;
+};
+
+Error topFiles(const stdfs::path &folder, std::unique_ptr<Archive> &out) {
+    auto archive = std::make_unique<ModDirectoryArchive>();
+    if (Error e = archive->open(folder))
+        return e;
+    out = std::make_unique<TopFiles>(std::move(archive));
+    return Error::success();
+}
+
+} // namespace
+
+Error reviewPatches(const ContentSession &session, const stdfs::path &install, ContentCodeReview &out) {
+    ContentStack stack;
+    std::unique_ptr<Archive> base;
+    if (Error e = topFiles(install, base); e || (e = stack.add({"base", ContentKind::kBase, std::move(base), {}})))
+        return e;
+    for (const ModInfo &mod : session.plan().mountedMods()) {
+        std::unique_ptr<Archive> files;
+        if (Error e = topFiles(mod.folder, files);
+            e || (e = stack.add({"mod:" + mod.id, mod.kind, std::move(files), {}})))
+            return Error::fail(mod.id + ": " + e.message);
+    }
+    ContentCodeReview review;
+    // Which of the programs runs is chosen later.
+    const auto isProgram = [](std::string_view name) { return name.ends_with(".exe"); };
+    if (Error e = reviewContentPatches(session, std::move(stack), isProgram, review))
+        return e;
+    out = std::move(review);
+    return Error::success();
+}
+
 Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *unmet) {
     layers.clear();
     if (!target.content)

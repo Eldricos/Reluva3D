@@ -415,6 +415,9 @@ private:
     uint32_t _compareClear = 0;
     std::array<int, 4> _compareClip{0, 0, 640, 480};
     void addDirectSound();
+    // The profile's patches to the program (GameFolders::patches), as
+    // `program`'s file was read; fails the load on one that doesn't fit.
+    Error applyPatches(const std::vector<uint8_t> &program);
     void choosePositionalUpdates();
     void addNativeRoutines(); // the C library's hottest routines in nfs3.exe, natively
     void addNativeSound();    // its sound mixer's loops (native_sound.cpp)

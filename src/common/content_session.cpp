@@ -196,6 +196,8 @@ std::vector<std::string> ContentSession::approvedCodeDigests() const {
         hash.update(bytes->data(), bytes->size());
         digests.push_back(hash.hexDigest());
     }
+    for (const auto &patch : _patches)
+        digests.push_back(patch.digest);
     std::sort(digests.begin(), digests.end());
     return digests;
 }

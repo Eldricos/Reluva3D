@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_code.h"
 #include "common/content_folder_layer.h"
 #include "common/content_session.h"
 #include "common/types.h"
@@ -30,6 +31,12 @@ struct GameFolders {
      * were its own, lowest first; never over the CD.
      */
     std::vector<ContentFolderLayer> layers;
+    /**
+     * The patches to the program a mod profile's player agreed to
+     * (P6.7): applied once the program is loaded, each only to the
+     * program it names, and only as the file it was reviewed with.
+     */
+    std::vector<ContentApprovedPatch> patches;
 };
 
 /**
@@ -56,6 +63,14 @@ Error contentLayers(const ContentSession &session, const std::filesystem::path &
  */
 Error generatedLayers(const std::filesystem::path &install, const std::vector<ContentFolderLayer> &layers,
                       const std::filesystem::path &cache, std::vector<ContentFolderLayer> &out);
+
+/**
+ * The patches to the game's programs (`<program>.exe.rpatch` at a mod's
+ * top, P6.7) in `session`'s mods, over the install, reviewed for the
+ * player (reviewContentPatches). The host applies the ones agreed to
+ * (GameFolders::patches) to the program it loads.
+ */
+Error reviewPatches(const ContentSession &session, const std::filesystem::path &install, ContentCodeReview &out);
 
 /**
  * A mod profile's first start: its save folder (`own`) gets a copy of

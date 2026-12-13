@@ -20,6 +20,7 @@ add_library(reluva_common STATIC
     content_fingerprint.cpp
     content_dedup.cpp
     content_generated.cpp
+    content_patch.cpp
     content_package.cpp
     content_launch.cpp
     content_manager.cpp

@@ -39,9 +39,11 @@ public:
     /**
      * The game as the launcher starts it with the empty or the modded
      * profile, its save folders in the scratch folder; warnings accepted,
-     * no mod code run.
+     * the mods' code and patches run as `runCode` says.
      */
     Error launch(const MetaEngine &meta, bool modded, GameTarget &out);
+    /** Whether the player agrees to the mods' code and patches when asked. */
+    bool runCode = false;
     /** Where a mod added by `name` is. */
     std::filesystem::path modFolder(const std::string &name) const { return _scratch / "mods" / name; }
 
