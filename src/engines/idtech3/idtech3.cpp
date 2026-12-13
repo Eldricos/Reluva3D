@@ -60,6 +60,14 @@ public:
         return found;
     }
 
+    // The help an install made by its setup has, as web pages
+    // (docs/engines/idtech3/games/stvef/README.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "stvef")
+            return {};
+        return {{"Extras/Help/Help/Default.htm", "Help (opens in the web browser)", ""}};
+    }
+
     // The release's files, and every pak the game mounts (filesystem.cpp),
     // each file in it read back against its CRC.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {

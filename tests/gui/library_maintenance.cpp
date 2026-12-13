@@ -372,7 +372,7 @@ void testCapabilityReasons(const fs::path &) {
 // Reluva shows itself has a reader; a file that isn't there won't open.
 void testDocuments(const fs::path &tmp) {
     for (const auto &[engine, game] : std::vector<std::pair<const char *, const char *>>{
-             {"age", "mm2"}, {"botf", "botf"}, {"newworlds", "newworlds"}}) {
+             {"age", "mm2"}, {"botf", "botf"}, {"newworlds", "newworlds"}, {"idtech3", "stvef"}}) {
         const auto *meta = findEngine(engine);
         CHECK(meta && !meta->documents(game).empty());
         if (meta)
