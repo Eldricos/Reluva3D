@@ -1380,10 +1380,10 @@ void ScenePage::draw() {
             t.roll = p.roll;
             t.x = p.x + p.cx - (p.cx * c - p.cy * sn);
             t.y = p.y + p.cy - (p.cx * sn + p.cy * c);
-            if (p.tint) {
+            if (p.colour != std::array<float, 4>{1, 1, 1, 1}) {
                 image::Image tinted = img;
-                for (size_t i = 2; i < tinted.rgba.size(); i += 4)
-                    tinted.rgba[i] = uint8_t(tinted.rgba[i] * 3 / 4);
+                for (size_t i = 0; i < tinted.rgba.size(); i++)
+                    tinted.rgba[i] = uint8_t(float(tinted.rgba[i]) * p.colour[i % 4]);
                 return drawSprite(_ctx.screen, tinted, t, keepAlpha);
             }
             return drawSprite(_ctx.screen, img, t, keepAlpha);
@@ -1565,7 +1565,7 @@ void ScenePage::draw() {
                         put(fade->second.level);
                     if (const auto ov = _overrides.find(o); ov != _overrides.end())
                         put(ov->second.x), put(ov->second.y), put(ov->second.roll), put(ov->second.cx),
-                            put(ov->second.cy), put(ov->second.tint);
+                            put(ov->second.cy), put(ov->second.colour);
                     if (!alone(o)) {
                         if (const auto lp = _loops.find(o); lp != _loops.end())
                             put(lp->second.next);

@@ -174,6 +174,8 @@ void ScenePage::openPuzzle(const std::string &kind) {
             p.roll = float(s.number) * -3.6f * kDegree;
             _overrides[dial] = p;
         }
+    } else if (kind == "puzzlebox" && _ctx.game && _ctx.game->ringBox) {
+        openRingBox(); // Evil Under the Sun's (euts.exe 0x434e70)
     } else if (kind == "puzzlebox") {
         // 0x433290: the box's state from its tags.
         _box = std::make_unique<PuzzleBox>();
@@ -200,6 +202,8 @@ void ScenePage::openPuzzle(const std::string &kind) {
         openPhone(); // likewise (0x43813c)
     } else if (kind == "seatractor") {
         rideSeaTractor(); // likewise (0x4380cb)
+    } else if (kind == "letter") {
+        openLetter(); // likewise (0x43fff0)
     }
 }
 
@@ -220,6 +224,8 @@ void ScenePage::closePuzzle() {
     _timeline.reset();
     _phone.reset();
     _seaTractor = false;
+    _letter.reset();
+    _rings.reset();
     _overrides.clear();
 }
 
@@ -239,7 +245,7 @@ bool ScenePage::puzzleCondition(const std::string &word) const {
         return chemistryCondition(word);
     if (_timeline)
         return timelineCondition(word);
-    if (_phone || _seaTractor)
+    if (_phone || _seaTractor || _letter || _rings)
         return false; // euts.exe 0x415bb0
     if (_finger)
         // euts.exe 0x40f240: the magnet can't be taken while the finger
@@ -317,7 +323,7 @@ bool ScenePage::checkTornLetter() {
     }
     t.solved = true;
     if (t.selected >= 0)
-        _overrides[t.pieces[size_t(t.selected)]].tint = false;
+        _overrides[t.pieces[size_t(t.selected)]].colour = {1, 1, 1, 1};
     t.selected = -1;
     _runner->run("fade in paperfull, tag solved_tornletter, talk gen_tornpaper 2");
     for (const Ac2Record *o : t.pieces)
@@ -506,6 +512,14 @@ void ScenePage::drawPuzzleBox() {
 // Input.
 
 void ScenePage::puzzleClick(int x, int y) {
+    if (_letter) {
+        letterClick(x, y);
+        return;
+    }
+    if (_rings) {
+        ringClick(x, y);
+        return;
+    }
     if (_finger) {
         fingerClick(x, y);
         return;
@@ -531,10 +545,10 @@ void ScenePage::puzzleClick(int x, int y) {
         if (it == t.pieces.end())
             return;
         if (t.selected >= 0)
-            _overrides[t.pieces[size_t(t.selected)]].tint = false;
+            _overrides[t.pieces[size_t(t.selected)]].colour = {1, 1, 1, 1};
         t.selected = int(it - t.pieces.begin());
         PictureOverride &p = _overrides[best];
-        p.tint = true;
+        p.colour = {1, 1, 0.75f, 1};
         t.dragging = true;
         if (p.depth < t.topz)
             p.depth = ++t.topz;
@@ -707,6 +721,10 @@ void ScenePage::puzzleUpdate(float seconds) {
         timelineUpdate(seconds);
     if (_phone)
         phoneUpdate();
+    if (_letter)
+        letterUpdate(seconds);
+    if (_rings)
+        ringUpdate(seconds);
     if (_deposit) {
         depositUpdate(seconds);
         placeDepositLetters(); // as the drawers stand, whatever "update" made of their conditions
@@ -757,6 +775,10 @@ void ScenePage::puzzleAction(const std::string &word, const std::string &arg) {
         phoneAction(word, arg);
         return;
     }
+    if (_letter) {
+        letterAction(word);
+        return;
+    }
     if (_torn && _torn->selected >= 0) {
         // 0x43eeb0: the picked piece turned a quarter, about its centre.
         PictureOverride &p = _overrides[_torn->pieces[size_t(_torn->selected)]];
@@ -799,12 +821,18 @@ void ScenePage::puzzleAction(const std::string &word, const std::string &arg) {
 
 std::string ScenePage::puzzleOpen() const {
     // (Not the bookcase: its shelves are hotspots, its books items.)
-    return _torn ? "tornletter" : _safe ? safeRules().kind : _box ? "puzzlebox" : _deposit ? "depositbox" : "";
+    return _torn            ? "tornletter"
+           : _safe          ? safeRules().kind
+           : _box || _rings ? "puzzlebox"
+           : _deposit       ? "depositbox"
+           : _letter        ? "letter"
+                            : "";
 }
 
 bool ScenePage::puzzleSolved() const {
     return (_torn && _torn->solved) || (_safe && _state.tags.count(safeRules().solved)) ||
-           (_deposit && _state.tags.count("depositboxsolved")) || (_box && _box->solved);
+           (_deposit && _state.tags.count("depositboxsolved")) || (_box && _box->solved) ||
+           (_letter && _letter->solved) || (_rings && _rings->solved);
 }
 
 bool ScenePage::puzzleStep() {
@@ -854,6 +882,10 @@ bool ScenePage::puzzleStep() {
     int y = 0;
     if (_deposit)
         return depositStep();
+    if (_letter)
+        return letterStep();
+    if (_rings)
+        return ringStep();
     if (_box) {
         // The move the solution asks for next.
         PuzzleBox &b = *_box;

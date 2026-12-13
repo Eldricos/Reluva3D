@@ -154,7 +154,7 @@ taking lockets.
 scenes. Supporting changes:
 
 - **Moved pieces.** Pictures a puzzle moves and turns are drawn by
-  overrides of their place, turn, depth and tint.
+  overrides of their place, turn, depth and colour.
 - **Showing objects.** `show` and `fade in <object>` put an object up
   whatever its condition. A video shown starts from its first frame.
   `hide` and `fade out <object>` take it down again.

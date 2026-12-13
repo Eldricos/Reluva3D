@@ -114,4 +114,36 @@ struct Timeline {
     const Ac2Record *rightKey = nullptr;
 };
 
+/**
+ * The torn letter from the gardener's bin (euts.exe 0x43fff0; PUZZ
+ * "letter"): its 35 pieces in a five by seven grid, put right by swapping
+ * two at a time.
+ */
+struct Letter {
+    static constexpr int kPieces = 35;
+
+    std::array<const Ac2Record *, kPieces> pieces{}; ///< paper01..35
+    std::array<int, kPieces> cell{};                 ///< the piece in each cell; tags tornletter_01..35
+    int selected = -1;                               ///< the cell clicked first, or -1
+    int other = -1;                                  ///< the cell it's swapping with
+    float t = 0;                                     ///< the swap's, 1 down to 0 over 0.8 seconds
+    bool solved = false;
+};
+
+/**
+ * Linda's puzzle box (euts.exe 0x434e70; PUZZ "puzzlebox"): four rings
+ * of the zodiac, each turned a sign a click, one way only.
+ */
+struct RingBox {
+    static constexpr int kRings = 4;
+
+    std::array<const Ac2Record *, kRings> rings{}; ///< ring01..04, the inner first
+    std::array<int, kRings> pos{};                 ///< signs turned, 0..11; tags puzzlering0..3
+    int turning = -1;                              ///< the ring turning, or -1
+    float from = 0;                                ///< its turn's angles, in degrees
+    float to = 0;
+    float t = 0; ///< 1 down to 0 over half a second
+    bool solved = false;
+};
+
 } // namespace reluva::awe::euts

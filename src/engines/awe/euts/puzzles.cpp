@@ -8,7 +8,8 @@
 // (0x407610), where a sample's tube is put to a chapter of the book; the
 // map (0x425fd0), where the suspects' pins move to a time of the
 // morning; the telephone (0x434c50) and the sea tractor's ride
-// (0x438310). See docs/engines/awe/games/euts/systems/fingerboard.md,
+// (0x438310); the torn letter (0x43fff0) and Linda's puzzle box
+// (0x434e70). See docs/engines/awe/games/euts/systems/fingerboard.md,
 // chemistry.md, timeline.md and puzzles.md.
 
 #include "engines/awe/euts/puzzles.h"
@@ -29,7 +30,9 @@ namespace reluva::awe {
 
 using euts::ChemistrySet;
 using euts::FingerBoard;
+using euts::Letter;
 using euts::Phone;
+using euts::RingBox;
 using euts::Timeline;
 using interface_draw::blend;
 
@@ -43,6 +46,29 @@ constexpr int kChapters[11] = {0, 3, 2, 5, 3, 1, 2, 3, 4, 2, 5};
 
 // The telephone's code (0x491884): GENIUS on the dial's letters.
 constexpr int kPhoneCode[6] = {4, 3, 6, 4, 8, 7};
+
+// The torn letter's grid (0x43fff0): five pieces a row, from (235, 14).
+constexpr int kLetterX = 235;
+constexpr int kLetterY = 14;
+constexpr int kLetterW = 111;
+constexpr int kLetterH = 105;
+
+// The puzzle box's combination (0x4353c0), the signs under the pointer
+// from the inner ring out: Aries, Capricorn, Sagittarius, Sagittarius,
+// the four birthdays on Miss Porter's index cards.
+constexpr std::array<int, RingBox::kRings> kRingCode = {0, 9, 8, 8};
+
+// For tools: a press and a let go of the mouse.
+void pressAt(ScenePage &page, int x, int y) {
+    for (const EventType type : {EventType::kMouseDown, EventType::kMouseUp}) {
+        Event ev;
+        ev.type = type;
+        ev.mouseX = x, ev.mouseY = y;
+        ev.button = MouseButton::kLeft;
+        ev.clicks = type == EventType::kMouseDown ? 1 : 0;
+        page.handleEvent(ev);
+    }
+}
 
 // The cards' order, which the table's names are looked up in (0x40ed20).
 const char *const kSuspects[FingerBoard::kCards] = {
@@ -795,6 +821,281 @@ void ScenePage::phoneUpdate() {
     if (p.right == 6)
         _runner->run("talk 8ahpf d");
     draw();
+}
+
+// The torn letter.
+
+void ScenePage::openLetter() {
+    // 0x43fff0: the pieces where they were left; the first time,
+    // shuffled, each cell given a piece not yet placed.
+    _letter = std::make_unique<Letter>();
+    Letter &l = *_letter;
+    char name[24];
+    for (int i = 0; i < Letter::kPieces; i++) {
+        std::snprintf(name, sizeof name, "paper%02d.png", i + 1);
+        l.pieces[size_t(i)] = objectWithFile(name);
+    }
+    const bool kept = _state.tags.count("tornletter_01") != 0;
+    std::array<bool, Letter::kPieces> used{};
+    for (int i = 0; i < Letter::kPieces; i++) {
+        std::snprintf(name, sizeof name, "tornletter_%02d", i + 1);
+        int piece = 0;
+        if (kept) {
+            piece = std::clamp(_state.tags[name], 0, Letter::kPieces - 1);
+        } else {
+            do
+                piece = puzzleRand() % Letter::kPieces;
+            while (used[size_t(piece)]);
+            used[size_t(piece)] = true;
+            _state.tags[name] = piece;
+        }
+        l.cell[size_t(i)] = piece;
+    }
+    for (int i = 0; i < Letter::kPieces; i++)
+        placeLetterPiece(i);
+}
+
+void ScenePage::placeLetterPiece(int cell) {
+    const Letter &l = *_letter;
+    const Ac2Record *o = l.pieces[size_t(l.cell[size_t(cell)])];
+    if (!o)
+        return;
+    PictureOverride &p = _overrides[o];
+    p.x = float(kLetterX + kLetterW * (cell % 5));
+    p.y = float(kLetterY + kLetterH * (cell / 5));
+    p.depth = o->f("depth") != 0 ? o->f("depth") : o->f("z");
+    p.colour = {1, 1, 1, 1};
+}
+
+void ScenePage::letterClick(int x, int y) {
+    // 0x4401d0: a cell picked, then another to swap it with; the same one
+    // again lets it go.
+    Letter &l = *_letter;
+    if (l.solved || l.t > 0 || x < kLetterX || y < kLetterY)
+        return;
+    const int col = (x - kLetterX) / kLetterW;
+    const int row = (y - kLetterY) / kLetterH;
+    if (col >= 5 || row >= 7)
+        return;
+    const int cell = row * 5 + col;
+    auto piece = [&](int c) { return l.pieces[size_t(l.cell[size_t(c)])]; };
+    if (l.selected == cell) {
+        _overrides[piece(cell)].colour = {1, 1, 1, 1};
+        l.selected = -1;
+    } else if (l.selected < 0) {
+        l.selected = cell;
+        _overrides[piece(cell)].colour = {1, 0.75f, 1, 0.75f};
+    } else {
+        _overrides[piece(l.selected)].colour = {1, 1, 1, 1};
+        l.other = cell;
+        l.t = 1;
+        // The two slide over the others: the game draws them after the
+        // scene while they move.
+        _overrides[piece(l.selected)].depth = 1e6f;
+        _overrides[piece(cell)].depth = 1e6f;
+        const char *const sounds[3] = {"slidepuzzle1", "slidepuzzle2", "slidepuzzle3"};
+        playSound(sounds[puzzleRand() % 3]);
+    }
+    draw();
+}
+
+void ScenePage::letterUpdate(float seconds) {
+    // 0x440380: the two pieces slide past each other in 0.8 seconds.
+    Letter &l = *_letter;
+    if (l.t <= 0)
+        return;
+    l.t = std::max(0.0f, l.t - seconds * 1.25f);
+    const int a = l.selected;
+    const int b = l.other;
+    const float ax = float(kLetterX + kLetterW * (a % 5));
+    const float ay = float(kLetterY + kLetterH * (a / 5));
+    const float bx = float(kLetterX + kLetterW * (b % 5));
+    const float by = float(kLetterY + kLetterH * (b / 5));
+    PictureOverride &pa = _overrides[l.pieces[size_t(l.cell[size_t(a)])]];
+    PictureOverride &pb = _overrides[l.pieces[size_t(l.cell[size_t(b)])]];
+    pa.x = l.t * ax + (1 - l.t) * bx, pa.y = l.t * ay + (1 - l.t) * by;
+    pb.x = l.t * bx + (1 - l.t) * ax, pb.y = l.t * by + (1 - l.t) * ay;
+    if (l.t == 0) {
+        std::swap(l.cell[size_t(a)], l.cell[size_t(b)]);
+        char name[24];
+        for (const int c : {a, b}) {
+            std::snprintf(name, sizeof name, "tornletter_%02d", c + 1);
+            _state.tags[name] = l.cell[size_t(c)];
+            placeLetterPiece(c);
+        }
+        l.selected = l.other = -1;
+        bool solved = true;
+        for (int i = 0; i < Letter::kPieces; i++)
+            solved &= l.cell[size_t(i)] == i;
+        if (solved) {
+            // Its tags go; the bin can't be searched again after
+            // "letterregret".
+            l.solved = true;
+            for (int i = 0; i < Letter::kPieces; i++) {
+                std::snprintf(name, sizeof name, "tornletter_%02d", i + 1);
+                _state.tags.erase(name);
+            }
+            _runner->run("tag letterregret, fade in full_letter, talk gen_notebook 1, action hideall");
+        }
+    }
+    draw();
+}
+
+void ScenePage::letterAction(const std::string &word) {
+    // 0x4404e0: the whole letter read, the pieces put away.
+    if (word != "hideall")
+        return;
+    for (const Ac2Record *o : _letter->pieces)
+        if (o)
+            _shownNow[o] = false;
+    _runner->run("fade out full_letter, fade out, scene hotel.gardeners_01 3 0, fade in");
+    draw();
+}
+
+// Linda's puzzle box.
+
+void ScenePage::openRingBox() {
+    // 0x434e70: each ring turned as its tag was left.
+    _rings = std::make_unique<RingBox>();
+    RingBox &b = *_rings;
+    char name[24];
+    for (int k = 0; k < RingBox::kRings; k++) {
+        std::snprintf(name, sizeof name, "ring%02d.png", k + 1);
+        const Ac2Record *o = objectWithFile(name);
+        b.rings[size_t(k)] = o;
+        std::snprintf(name, sizeof name, "puzzlering%d", k);
+        const auto kept = _state.tags.find(name);
+        b.pos[size_t(k)] = kept == _state.tags.end() ? 0 : ((kept->second % 12) + 12) % 12;
+        if (!o)
+            continue;
+        const image::Image &img = picture(o->text("file"));
+        PictureOverride p;
+        p.x = o->f("x"), p.y = o->f("y");
+        p.depth = o->f("depth") != 0 ? o->f("depth") : o->f("z");
+        p.cx = float(img.w / 2), p.cy = float(img.h / 2);
+        p.roll = float(b.pos[size_t(k)] * 30) * kDegree;
+        _overrides[o] = p;
+    }
+}
+
+int ScenePage::ringAt(int x, int y) const {
+    // 0x4394f0: in its picture, turned back by the ring's angle, where it
+    // isn't clear; the inner ring first.
+    const RingBox &b = *_rings;
+    for (int k = 0; k < RingBox::kRings; k++) {
+        const Ac2Record *o = b.rings[size_t(k)];
+        const auto ov = _overrides.find(o);
+        if (!o || ov == _overrides.end() || !objectShown(*o))
+            continue;
+        const PictureOverride &p = ov->second;
+        const float dx = float(x) - (p.x + p.cx);
+        const float dy = float(y) - (p.y + p.cy);
+        const float c = std::cos(p.roll);
+        const float sn = std::sin(p.roll);
+        if (hitPicture(o, p.cx + dx * c + dy * sn, p.cy - dx * sn + dy * c, 0, 0))
+            return k;
+    }
+    return -1;
+}
+
+void ScenePage::ringClick(int x, int y) {
+    // 0x435240: without Miss Porter's index cards, only a grumble; with
+    // them, the ring clicked turns a sign, the second and fourth
+    // clockwise, the others back.
+    RingBox &b = *_rings;
+    if (!testCondition("has indexcards", _state)) {
+        const char *const grumbles[3] = {"talk gen_puzzle 1", "talk gen_puzzle 5", "talk gen_puzzle 8"};
+        _runner->run(grumbles[puzzleRand() % 3]);
+        return;
+    }
+    if (b.turning >= 0 || b.solved)
+        return;
+    const int k = ringAt(x, y);
+    if (k < 0)
+        return;
+    b.turning = k;
+    b.t = 1;
+    b.from = float(b.pos[size_t(k)] * 30);
+    b.to = b.from + (k % 2 ? 30.0f : -30.0f);
+    const char *const sounds[3] = {"slidepuzzle1", "slidepuzzle2", "slidepuzzle3"};
+    playSound(sounds[puzzleRand() % 3]);
+}
+
+void ScenePage::ringUpdate(float seconds) {
+    // 0x435110: half a second a sign; the box tried after each.
+    RingBox &b = *_rings;
+    if (b.turning < 0)
+        return;
+    const int k = b.turning;
+    b.t = std::max(0.0f, b.t - seconds * 2);
+    PictureOverride &p = _overrides[b.rings[size_t(k)]];
+    p.roll = (b.t * b.from + (1 - b.t) * b.to) * kDegree;
+    if (b.t == 0) {
+        int &pos = b.pos[size_t(k)];
+        pos = (pos + (k % 2 ? 1 : 11)) % 12;
+        p.roll = float(pos * 30) * kDegree;
+        char name[24];
+        std::snprintf(name, sizeof name, "puzzlering%d", k);
+        _state.tags[name] = pos; // kept when it opens too
+        b.turning = -1;
+        if (b.pos == kRingCode) {
+            b.solved = true;
+            _runner->run("talk gen_congratulate 2, fade out, movie puzzlebox, scene hotel.linda_01 3 0, "
+                         "take bookvoodoo, take keymonk, update, fade in, talk gen_discover 8");
+        }
+    }
+    draw();
+}
+
+// For tools: the two put right as a player would.
+
+bool ScenePage::letterStep() {
+    // The first cell without its piece, then the cell that has it.
+    Letter &l = *_letter;
+    if (l.t > 0 || !_runner->idle())
+        return true;
+    if (l.solved)
+        return false;
+    auto centre = [&](int cell) {
+        pressAt(*this, kLetterX + kLetterW * (cell % 5) + kLetterW / 2,
+                kLetterY + kLetterH * (cell / 5) + kLetterH / 2);
+        return true;
+    };
+    for (int i = 0; i < Letter::kPieces; i++) {
+        if (l.cell[size_t(i)] == i)
+            continue;
+        if (l.selected != i)
+            return centre(l.selected >= 0 ? l.selected : i);
+        for (int c = 0; c < Letter::kPieces; c++)
+            if (l.cell[size_t(c)] == i)
+                return centre(c);
+    }
+    return false;
+}
+
+bool ScenePage::ringStep() {
+    // A ring not yet at its sign, clicked straight above the centre.
+    RingBox &b = *_rings;
+    if (b.turning >= 0 || !_runner->idle())
+        return true;
+    if (b.solved || !testCondition("has indexcards", _state))
+        return false;
+    for (int k = 0; k < RingBox::kRings; k++) {
+        if (b.pos[size_t(k)] == kRingCode[size_t(k)])
+            continue;
+        const Ac2Record *o = b.rings[size_t(k)];
+        if (!o)
+            return false;
+        const PictureOverride &p = _overrides[o];
+        const int cx = int(p.x + p.cx);
+        for (int y = int(p.y); y < int(p.y + p.cy); y++)
+            if (ringAt(cx, y) == k) {
+                pressAt(*this, cx, y);
+                return true;
+            }
+        return false;
+    }
+    return false;
 }
 
 // The sea tractor.

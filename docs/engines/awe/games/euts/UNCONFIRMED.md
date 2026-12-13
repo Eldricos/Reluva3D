@@ -29,6 +29,12 @@ None yet.
   ([systems/fingerboard.md](systems/fingerboard.md)): each line ends in
   CR LF NUL CR LF NUL; how the game's condition reader takes the two
   characters that leaves wasn't traced. Reluva drops them.
+- **The torn letter's picked colour**
+  ([systems/puzzles.md](systems/puzzles.md)): taken as green and alpha
+  × 0.75, the colour's order read from Orient Express.
+- **A click on Linda's box without the index cards**
+  ([systems/puzzles.md](systems/puzzles.md)): whether the grumble or the
+  hotspot under it runs first wasn't traced.
 - **A click that closes a window** ([systems/inventory.md](systems/inventory.md)):
   whether it also reaches the scene (`0x41b490`). Reluva takes it as the
   window's.

@@ -35,6 +35,7 @@ const GameInfo &game() {
         .height = 768,
         .condition = condition,
         .verb = verb,
+        .ringBox = true,
         .granny = GrannyVersion::k27,
         .animationDigits = 2,
         .animOptions = true,

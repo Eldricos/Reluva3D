@@ -480,6 +480,11 @@ struct GameInfo {
      * false: Orient Express's named timers that "time `<n>`" moves on.
      */
     bool clock = false;
+    /**
+     * A PUZZ "puzzlebox" is four rings of the zodiac to turn (euts.exe
+     * 0x434e70); false: Orient Express's sliding box.
+     */
+    bool ringBox = false;
     /** Its granny2.dll, where their arithmetic differs (formats/gr2.h). */
     GrannyVersion granny = GrannyVersion::k26;
     /**

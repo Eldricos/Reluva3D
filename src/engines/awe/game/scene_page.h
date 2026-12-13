@@ -67,7 +67,9 @@ struct DepositBox;
 namespace euts {
 struct ChemistrySet;
 struct FingerBoard;
+struct Letter;
 struct Phone;
+struct RingBox;
 struct Timeline;
 } // namespace euts
 
@@ -564,7 +566,9 @@ private:
         float roll = 0;
         float cx = 0;
         float cy = 0;
-        bool tint = false; // picked: blue x 0.75
+        // Multiplies the picture's red, green, blue and alpha: Orient
+        // Express's picked piece (1, 1, 0.75, 1).
+        std::array<float, 4> colour{1, 1, 1, 1};
     };
     std::map<const Ac2Record *, PictureOverride> _overrides;
     // Orient Express's puzzles (motoe/puzzles.h, .cpp), behind the hooks
@@ -583,11 +587,13 @@ private:
     std::unique_ptr<euts::Timeline> _timeline;
     std::unique_ptr<euts::Phone> _phone;
     bool _seaTractor = false; // the ride's scene, which only queues scripts
+    std::unique_ptr<euts::Letter> _letter;
+    std::unique_ptr<euts::RingBox> _rings;
     unsigned _puzzleSeed = 1; // the game's rand()
     int puzzleRand();
     bool puzzleActive() const {
         return _torn || _safe || _box || _bookcase || _deposit || _finger || _chemistry || _timeline || _phone ||
-               _seaTractor;
+               _seaTractor || _letter || _rings;
     }
     void openPuzzle(const std::string &kind);
     void closePuzzle();
@@ -643,6 +649,18 @@ private:
     void phoneAction(const std::string &word, const std::string &arg);
     void phoneUpdate();
     void rideSeaTractor();
+    // The torn letter and Linda's puzzle box.
+    void openLetter();
+    void letterClick(int x, int y);
+    void letterUpdate(float seconds);
+    void letterAction(const std::string &word);
+    void placeLetterPiece(int cell);
+    bool letterStep();
+    void openRingBox();
+    void ringClick(int x, int y);
+    void ringUpdate(float seconds);
+    int ringAt(int x, int y) const;
+    bool ringStep();
     // Safe.
     const SafeRules &safeRules() const;
     void turnDial(int direction);
