@@ -1836,8 +1836,19 @@ void Launcher::drawMaintenance() {
     }
     if (_maintenanceResultOpen) {
         ImGui::OpenPopup("Maintenance result");
+        // Auto-resizing alone wraps the text at its narrowest; a fixed width,
+        // and a list of problems scrolled once it's longer than the screen allows.
+        const float scale = ImGui::GetStyle().FontScaleDpi;
+        const auto work = ImGui::GetMainViewport()->WorkSize;
+        const float width = layout::dialogExtent(560 * scale, work.x);
+        ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, layout::dialogExtent(work.y, work.y)));
         if (ImGui::BeginPopupModal("Maintenance result", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            const float wrap = width - 2 * ImGui::GetStyle().WindowPadding.x;
+            const float textHeight = ImGui::CalcTextSize(_maintenanceMessage.c_str(), nullptr, false, wrap).y;
+            const float most = work.y * .6f;
+            ImGui::BeginChild("##message", ImVec2(0, std::min(textHeight + ImGui::GetStyle().ItemSpacing.y, most)));
             ImGui::TextWrapped("%s", _maintenanceMessage.c_str());
+            ImGui::EndChild();
             if (ImGui::Button("OK")) {
                 _maintenanceResultOpen = false;
                 ImGui::CloseCurrentPopup();
