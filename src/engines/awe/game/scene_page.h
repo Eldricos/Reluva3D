@@ -67,6 +67,7 @@ struct DepositBox;
 namespace euts {
 struct ChemistrySet;
 struct FingerBoard;
+struct Phone;
 struct Timeline;
 } // namespace euts
 
@@ -436,6 +437,7 @@ private:
         bool showing = false;
         bool off = false;
         bool paused = false; // held on its frame (BinkPause)
+        bool once = false;   // played once whatever its BNKX says
     };
     void load();
     void loadLoops();
@@ -448,6 +450,8 @@ private:
     // frame and held (a Bink's BinkGoto 1 and BinkPause).
     void pauseLoop(const Ac2Record *o, bool pause);
     void rewindLoop(const Ac2Record *o);
+    // Whether a loop played once has shown its last frame.
+    bool loopEnded(const Ac2Record *o) const;
     bink::Movie::Rgb movieColours() const;
     void loadCharacters();
     void draw();
@@ -577,10 +581,13 @@ private:
     std::unique_ptr<euts::FingerBoard> _finger;
     std::unique_ptr<euts::ChemistrySet> _chemistry;
     std::unique_ptr<euts::Timeline> _timeline;
+    std::unique_ptr<euts::Phone> _phone;
+    bool _seaTractor = false; // the ride's scene, which only queues scripts
     unsigned _puzzleSeed = 1; // the game's rand()
     int puzzleRand();
     bool puzzleActive() const {
-        return _torn || _safe || _box || _bookcase || _deposit || _finger || _chemistry || _timeline;
+        return _torn || _safe || _box || _bookcase || _deposit || _finger || _chemistry || _timeline || _phone ||
+               _seaTractor;
     }
     void openPuzzle(const std::string &kind);
     void closePuzzle();
@@ -631,6 +638,11 @@ private:
     bool timelineCondition(const std::string &word) const;
     void drawTimeline();
     std::string timelinePortrait() const;
+    // The telephone and the sea tractor.
+    void openPhone();
+    void phoneAction(const std::string &word, const std::string &arg);
+    void phoneUpdate();
+    void rideSeaTractor();
     // Safe.
     const SafeRules &safeRules() const;
     void turnDial(int direction);

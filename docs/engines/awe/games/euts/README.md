@@ -48,6 +48,7 @@ disc..." for each of the other two), and open it in `reluva-viewer`.
 | [systems/dropdown.md](systems/dropdown.md) | The drop-down along the top, `topmenu`, the stopwatch |
 | [systems/inventory.md](systems/inventory.md) | The inventory, examine and the notebook, `notevalid` |
 | [systems/chemistry.md](systems/chemistry.md) | The chemist's tests: the tubes, the book's chapters |
+| [systems/puzzles.md](systems/puzzles.md) | The other puzzle screens: the telephone, the sea tractor, the letter, the ring box |
 | [systems/timeline.md](systems/timeline.md) | The timeline: the map's pins, the clock, `map_time` |
 | [systems/fingerboard.md](systems/fingerboard.md) | The Finger of Suspicion: the suspects' cards, Poirot's actions, `fosvalid` |
 | [systems/saves.md](systems/saves.md) | Saved games |

@@ -74,6 +74,16 @@ struct ChemistrySet {
 };
 
 /**
+ * Poirot's telephone (euts.exe 0x434c50; PUZZ "phone"): the code dialled
+ * a digit at a time, the dial's film turning for each right one.
+ */
+struct Phone {
+    int right = 0;                   ///< digits right so far, 0..6
+    bool turning = false;            ///< the dial's film playing: dialling waits
+    const Ac2Record *dial = nullptr; ///< the scene's phonedial Bink
+};
+
+/**
  * The map in Poirot's flat (euts.exe 0x425fd0; PUZZ "map"): the
  * suspects' pins where each was at one of Timeline.txt's times, the
  * clock's hands at it, keys stepping it back or on.

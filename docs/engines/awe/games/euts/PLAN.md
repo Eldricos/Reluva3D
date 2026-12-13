@@ -233,9 +233,11 @@ did.
    9. **The chemist's tests** (done:
       [systems/chemistry.md](systems/chemistry.md)): `chemtest%02d`, the
       tubes, the book's chapters.
-   10. **The puzzles:** the telephone dial, the rings, the puzzle box, the
-       safe, the torn letter, the sea tractor, the gramophone, the radios,
-       the projector, the apple press.
+   10. **The puzzles** (in progress: [systems/puzzles.md](systems/puzzles.md)):
+       the game's `PUZZ` kinds are `phone` and `seatractor` (done),
+       `letter` and `puzzlebox` (Linda's rings). The safe, the gramophone,
+       the radios, the projector and the apple press have no puzzle object
+       of their own: they are scene scripts.
    11. **Footprints** in the sand and snow.
    12. **The menus**, saves and loads with their pictures, the options.
 

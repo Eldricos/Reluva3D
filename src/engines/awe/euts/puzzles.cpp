@@ -7,8 +7,9 @@
 // with the suspect whose card is put in its dish; the chemist's bench
 // (0x407610), where a sample's tube is put to a chapter of the book; the
 // map (0x425fd0), where the suspects' pins move to a time of the
-// morning. See docs/engines/awe/games/euts/systems/fingerboard.md,
-// chemistry.md and timeline.md.
+// morning; the telephone (0x434c50) and the sea tractor's ride
+// (0x438310). See docs/engines/awe/games/euts/systems/fingerboard.md,
+// chemistry.md, timeline.md and puzzles.md.
 
 #include "engines/awe/euts/puzzles.h"
 
@@ -28,6 +29,7 @@ namespace reluva::awe {
 
 using euts::ChemistrySet;
 using euts::FingerBoard;
+using euts::Phone;
 using euts::Timeline;
 using interface_draw::blend;
 
@@ -38,6 +40,9 @@ constexpr float kDegree = 0.0174533f;
 // Each tube's right chapter of The Chemist's Friend, by the tube's number
 // (0x48ce12).
 constexpr int kChapters[11] = {0, 3, 2, 5, 3, 1, 2, 3, 4, 2, 5};
+
+// The telephone's code (0x491884): GENIUS on the dial's letters.
+constexpr int kPhoneCode[6] = {4, 3, 6, 4, 8, 7};
 
 // The cards' order, which the table's names are looked up in (0x40ed20).
 const char *const kSuspects[FingerBoard::kCards] = {
@@ -745,6 +750,74 @@ std::string ScenePage::timelinePortrait() const {
     const int r = timelinePin(_lastMouseX, _lastMouseY);
     return r < 0 ? std::string()
                  : "locations/poirot.flat/cutouts/cursor_" + fs::toLower(t.rows[size_t(r)].name) + ".tga";
+}
+
+// The telephone.
+
+void ScenePage::openPhone() {
+    // 0x434c50: the dial's film played once a turn, held at its start.
+    _phone = std::make_unique<Phone>();
+    Phone &p = *_phone;
+    for (const Ac2Record *o : _scene.objects())
+        if (fs::toLower(o->text("file")).find("phonedial") != std::string::npos) {
+            p.dial = o;
+            break;
+        }
+    if (const auto it = _loops.find(p.dial); it != _loops.end())
+        it->second.once = true;
+    rewindLoop(p.dial);
+}
+
+void ScenePage::phoneAction(const std::string &word, const std::string &arg) {
+    // 0x434d10: a right digit turns the dial; a wrong one starts the code
+    // again, without counting as its first.
+    Phone &p = *_phone;
+    if (p.turning || word != "dial")
+        return;
+    if (p.right < 6 && std::atoi(arg.c_str()) == kPhoneCode[p.right]) {
+        pauseLoop(p.dial, false);
+        p.right++;
+        p.turning = true;
+    } else {
+        p.right = 0;
+        _runner->run("talk 8ahpf c");
+    }
+}
+
+void ScenePage::phoneUpdate() {
+    // 0x434da0: the dial back at rest after its last frame; the sixth
+    // brings Poirot's last words and the end of the game.
+    Phone &p = *_phone;
+    if (!p.turning || !loopEnded(p.dial))
+        return;
+    p.turning = false;
+    rewindLoop(p.dial);
+    if (p.right == 6)
+        _runner->run("talk 8ahpf d");
+    draw();
+}
+
+// The sea tractor.
+
+void ScenePage::rideSeaTractor() {
+    // 0x438310: one of Will's pieces (0x4383c0), then the arrival, its
+    // film the first time each way.
+    _seaTractor = true;
+    if (testCondition("talk 5gnfh02 aaa, !talk com_tractor o", _state))
+        _runner->run("talk com_tractor o");
+    else if (testCondition("act >2, !talk com_tractor n", _state))
+        _runner->run("talk com_tractor n");
+    else if (testCondition("act <5", _state))
+        _runner->run("shuffle com_tractor a 7");
+    else
+        _runner->run("shuffle com_tractor i 5");
+    const auto dir = _state.tags.find("seatractordir");
+    if (dir != _state.tags.end() && dir->second == 1)
+        _runner->run("fade out, (!tag seatractor04), movie seatractor04, tag seatractor04, (1), "
+                     "scene leather.village_garage 1 0, fade in");
+    else
+        _runner->run("fade out, (!tag seatractor02), movie seatractor02, tag seatractor02, (1), "
+                     "scene ext.landing_landing01 3 0, fade in");
 }
 
 } // namespace reluva::awe

@@ -196,6 +196,10 @@ void ScenePage::openPuzzle(const std::string &kind) {
         _chemistry = std::make_unique<euts::ChemistrySet>(); // likewise (0x438107)
     } else if (kind == "map") {
         openTimeline(); // likewise (0x438171)
+    } else if (kind == "phone") {
+        openPhone(); // likewise (0x43813c)
+    } else if (kind == "seatractor") {
+        rideSeaTractor(); // likewise (0x4380cb)
     }
 }
 
@@ -214,6 +218,8 @@ void ScenePage::closePuzzle() {
     _finger.reset();
     _chemistry.reset();
     _timeline.reset();
+    _phone.reset();
+    _seaTractor = false;
     _overrides.clear();
 }
 
@@ -233,6 +239,8 @@ bool ScenePage::puzzleCondition(const std::string &word) const {
         return chemistryCondition(word);
     if (_timeline)
         return timelineCondition(word);
+    if (_phone || _seaTractor)
+        return false; // euts.exe 0x415bb0
     if (_finger)
         // euts.exe 0x40f240: the magnet can't be taken while the finger
         // turns or points.
@@ -697,6 +705,8 @@ void ScenePage::puzzleUpdate(float seconds) {
         fingerUpdate(seconds);
     if (_timeline)
         timelineUpdate(seconds);
+    if (_phone)
+        phoneUpdate();
     if (_deposit) {
         depositUpdate(seconds);
         placeDepositLetters(); // as the drawers stand, whatever "update" made of their conditions
@@ -741,6 +751,10 @@ void ScenePage::puzzleAction(const std::string &word, const std::string &arg) {
     }
     if (_timeline) {
         timelineAction(word);
+        return;
+    }
+    if (_phone) {
+        phoneAction(word, arg);
         return;
     }
     if (_torn && _torn->selected >= 0) {

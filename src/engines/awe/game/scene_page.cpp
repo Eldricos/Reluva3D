@@ -1051,7 +1051,7 @@ bool ScenePage::advanceLoops(float time) {
         // BNKX loop 0 (its default is 1): played once, then held on its
         // last frame (0x4061d8).
         const Ac2Record *bnkx = o->part("BNKX");
-        const bool once = bnkx && bnkx->field("loop") && bnkx->i("loop") == 0;
+        const bool once = loop.once || (bnkx && bnkx->field("loop") && bnkx->i("loop") == 0);
         // (Held with no frame yet: rewound, at its first.)
         const size_t want = loop.paused ? 0 : once || loop.showing ? std::min(played, count - 1) : played % count;
         if (want + 1 == loop.next && !loop.frame.rgba.empty())
@@ -1099,6 +1099,11 @@ void ScenePage::rewindLoop(const Ac2Record *o) {
     loop.start = _loopsAt;
     loop.next = 0;
     loop.frame.rgba.clear(); // decoded once more, at its first frame
+}
+
+bool ScenePage::loopEnded(const Ac2Record *o) const {
+    const auto it = _loops.find(o);
+    return it != _loops.end() && it->second.next >= it->second.movie->frameCount();
 }
 
 void ScenePage::loadCharacters() {
