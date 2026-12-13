@@ -68,6 +68,12 @@ public:
      */
     void attack(const std::string &ship) { _attack.push_back(ship); }
     /**
+     * Fights the ships of this name as attack() does, but only once every
+     * ship to board is taken: Massacre's transport, chased after its
+     * station is boarded.
+     */
+    void attackAfter(const std::string &ship) { _attackAfter.push_back(ship); }
+    /**
      * Circles the body of this name with the helm's orbit, and fires from
      * there on the ships named to attack, else on an enemy, else on the
      * body: Orion Moon's base fires on what comes closer. For a while after
@@ -252,6 +258,7 @@ private:
     bool _arrived = false;                       ///< it has come up to the ship to approach
     std::vector<std::string> _attack;            ///< the ships to fight first, whatever their side
     std::set<std::string> _attackSeen;           ///< those of them seen standing
+    std::vector<std::string> _attackAfter;       ///< the ships to fight once the boardings are done
     float _standNear = 0;                        ///< standOff's ranges; 0 to close in
     float _standFar = 0;
     bool _opening = false; ///< running out to _standFar

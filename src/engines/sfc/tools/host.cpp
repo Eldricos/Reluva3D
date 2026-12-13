@@ -129,7 +129,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-standoff near far] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -174,6 +174,7 @@ int cmdHost(int argc, char **argv) {
     std::optional<std::pair<float, float>> standOff; // -standoff: the ranges the pilot fights from
     std::vector<std::string> boards;                 // -board: the ships the pilot boards, in turn
     std::vector<std::string> attacks;                // -attack: the ships the pilot fights first, whatever their side
+    std::vector<std::string> attacksAfter;           // -attack-after: those it fights once its boardings are done
     float unshield = 0;                         // -unshield: the range it fires on them from while their shield holds
     std::string bombard;                        // -bombard: the ship the pilot fires on from afar
     float bombardFrom = 0;                      // and the range it fires from
@@ -267,6 +268,8 @@ int cmdHost(int argc, char **argv) {
                 orbit = args[++a];
             else if (arg == "-attack" && a + 1 < n)
                 attacks.push_back(args[++a]);
+            else if (arg == "-attack-after" && a + 1 < n)
+                attacksAfter.push_back(args[++a]);
             else if (arg == "-board" && a + 1 < n)
                 boards.push_back(args[++a]);
             else if (arg == "-unshield" && a + 1 < n)
@@ -511,12 +514,15 @@ int cmdHost(int argc, char **argv) {
             pilot->board(b);
         for (const std::string &t : attacks)
             pilot->attack(t);
+        for (const std::string &t : attacksAfter)
+            pilot->attackAfter(t);
         if (unshield > 0)
             pilot->unshield(unshield);
         if (!bombard.empty())
             pilot->bombard(bombard, bombardFrom);
         boards.clear();
         attacks.clear();
+        attacksAfter.clear();
     };
     brief();
     uint64_t stopAtInstructions = 0; // a snapshot request's -limit
@@ -1141,7 +1147,7 @@ const Commands kCommands(
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
          "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-standoff near far] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...",
+         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...",
          "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
          "given at frames it shows",
          cmdHost},

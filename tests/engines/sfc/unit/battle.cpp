@@ -751,6 +751,32 @@ void testAttackBeforeBoard() {
     CHECK(sent(fly(later, 200)));
 }
 
+// A ship to attack after the boardings waits till every ship to board is
+// taken: Massacre's transport, once its station is boarded.
+void testAttackAfterBoard() {
+    Fixture f;
+    const uint32_t neutral = f.cpu.read32(kWorld + 0x30 + 4 * 1025);
+    for (uint32_t i = 0; i < 7; ++i)
+        f.cpu.write8(neutral + 0x13c + i, uint8_t("DefSat"[i]));
+    writeFloat(f.cpu, neutral + 0x34, 4.0f);
+    writeFloat(f.cpu, neutral + 0x38, 0.0f);
+    const uint32_t prize = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    for (uint32_t i = 0; i < 9; ++i)
+        f.cpu.write8(prize + 0x13c + i, uint8_t("ISC Tr #1"[i]));
+    writeFloat(f.cpu, prize + 0x34, 20.0f);
+    writeFloat(f.cpu, prize + 0x38, -10.0f);
+    f.cpu.write32(f.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 1025);
+    sfc::Pilot pilot(f.cpu);
+    pilot.attackAfter("DefSat");
+    pilot.board("ISC Tr #1");
+    // DefSat targeted and within reach, but the boarding comes first.
+    CHECK(!pressed(fly(pilot, 200), 'z'));
+    // The prize gone, DefSat is fought.
+    f.cpu.write32(kWorld + 0x30 + 4 * 1026, 0);
+    fly(pilot, 10);
+    CHECK(pressed(fly(pilot, 200), 'z'));
+}
+
 // A body to orbit is picked with T and orbited (the keypad's .), and the
 // enemy fought from there; once that enemy dies the body is fired on at
 // any charge, as Orion Moon's base is open just after.
@@ -905,6 +931,7 @@ static const reluva::test::Suite
                {"attack first", [](const std::filesystem::path &) { testAttackFirst(); }},
                {"attack before capture", [](const std::filesystem::path &) { testAttackBeforeCapture(); }},
                {"attack before board", [](const std::filesystem::path &) { testAttackBeforeBoard(); }},
+               {"attack after board", [](const std::filesystem::path &) { testAttackAfterBoard(); }},
                {"orbit", [](const std::filesystem::path &) { testOrbit(); }},
                {"turn astern", [](const std::filesystem::path &) { testTurnAstern(); }},
                {"red alert again", [](const std::filesystem::path &) { testRedAlertAgain(); }},

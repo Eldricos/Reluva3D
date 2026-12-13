@@ -264,7 +264,12 @@ frame left the speed at 1):
 - Told to board ships (`-board`, each one named in turn), it waits while
   any ship named with `-attack` is yet to come or still whole, fighting
   as told meanwhile: Massacre's station once its transport is stopped.
-  Then it first
+  Ships named with `-attack-after` instead are fought once every ship
+  to board is taken: Massacre's transport, chased after its station
+  fell. Given `-standoff` too, it holds off from the enemy as in a fight
+  from 200 frames after ALL MARINES until marines could be sent again:
+  the marines went about 100 frames after the click, and a target
+  changed before then sent none *(confirmed)*. Then it first
   flies by the place to pass, if one is given (`-via`), steering by
   clicks as an approach does and with nothing targeted, since a target
   moves the camera the clicks are reckoned from; then it targets
@@ -315,6 +320,21 @@ frame left the speed at 1):
   kind 1 ("Hit and Run Target Destroyed!"). Interceptor's courier, sent
   so, lost half its health and wasn't taken; with the clicks spaced it
   was captured *(confirmed)*.
+- How a ship is taken, from the security system's code: arriving
+  marines join the holders (+0x94) if the sender is friendly, else the
+  boarders (+0x9c); the first to arrive with no boarders aboard record
+  their ship at +0xa0 (0x41f0a7). Once the holders are down to none,
+  the boarders work through the ship's control spaces (the four systems
+  at +0xb0 to +0xbc), and with all four taken the capture is announced
+  (0x432bc5) for the ship at +0xa0, which then swaps holders and
+  boarders (0x432c26, from 0x417b20) *(from the code)*. Massacre's
+  station, the holders 21 at first, fell to the marines of Talon,
+  already destroyed: the swap came, but the station stayed Lyran and
+  its gauge soon showed defenders again. When Talon's party had died
+  out before Blood Urn's came, the station turned the player's (slot
+  0, relation 1) *(confirmed)*. Each send moved 7 to 9 marines, and a
+  ship sent again some 2,600 frames on ("Transporters not ready" in
+  between) *(seen, not traced)*.
 - The fire key fires the weapons chosen on the ship panel, all of them
   (MULTIPLE) unless some are clicked, and the battleship's drone racks
   with them: after volleys with all chosen, Cuckoo's Egg's freighter
@@ -466,7 +486,8 @@ Federation, gave a Patrol.
   0.0"); `-orbit <name>` to orbit that body and fire from there
   ("pilot: orbiting 1025, health 0.51, firing on 1106 health 0.26 at
   range 10"); `-attack <name>`, given once for each name, to fight those
-  first though they aren't enemies; `-capture <name>` to capture it,
+  first though they aren't enemies; `-attack-after <name>` to fight
+  it once the boardings are done; `-capture <name>` to capture it,
   and tow it to the object `-deliver` names if one is given ("pilot:
   health 0.77, capturing 1030 (health 1.00) at range 2.4, tractored, at 626 617, turning 0",
   where it is on the map, and ROTATE held: 1 right, -1 left, 0 not);

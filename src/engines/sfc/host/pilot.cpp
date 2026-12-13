@@ -269,6 +269,7 @@ constexpr uint64_t kEnergizeEvery = 20;
 constexpr float kBoardReach = 4.0f;
 constexpr uint64_t kBoardRetry = 600;
 constexpr uint64_t kBoardSettle = 20;
+constexpr uint64_t kMarinesGone = 200;
 constexpr int kSecurityX = 183;
 constexpr int kSecurityY = 75;
 constexpr int kCaptureX = 45;
@@ -709,6 +710,10 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
         // Taken, or gone (a freighter taken leaves the system): the next.
         _note = "pilot: boarded " + _board.front();
         _board.pop_front();
+        if (_board.empty()) {
+            _attack.insert(_attack.end(), _attackAfter.begin(), _attackAfter.end());
+            _attackAfter.clear();
+        }
         _beamAgain = 0;
         _shieldDown = false;
         _boardClicks = 0;
@@ -718,6 +723,16 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
     // that steer turn the ship as described only with no target.
     if (passing(frame, player, asteroids, out) || aim(frame, player, *prize, out))
         return out;
+    // While marines sent are at work, held off from the enemy as in a fight.
+    // A prize goes to the ship whose marines boarded first: kept beside
+    // Massacre's station, Talon sent a second party and the station fell to
+    // it after it was lost, staying Lyran; held off, Talon sent one, and
+    // Blood Urn's took it. Not till kMarinesGone after ALL MARINES: they
+    // went some 100 frames after it, and a target changed sooner sent none.
+    if (_standFar > 0 && frame < _beamAgain && _boardClicks == 0 && frame >= _nextBoardClick + kMarinesGone)
+        if (std::optional<std::vector<Action>> held =
+                holdingOff(frame, player, ships, asteroids, hostiles(ships, player.id)))
+            return *held;
     const float range = Battle::range(player, *prize);
     // Its facing toward the player, as the player's toward a target.
     const int facing = static_cast<int>(std::floor((bearingOf(*prize, player) + 360.0f) / 60.0f + 0.5f)) % 6;

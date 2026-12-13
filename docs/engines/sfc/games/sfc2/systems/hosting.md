@@ -2126,6 +2126,39 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     Lyran. Talon was lost by 29,000, the pilot flew Blood Urn on until
     it too was lost by 35,000, and the transport escaped
     *(confirmed)*.
+  - Boarding the station first again, Talon and Blood Urn
+    (`-board "Medical Outpost" -unshield 3`): the marines went near
+    24,600 with the facing shield at 0. Its gauge ("CONTROLLING
+    RACE", holders left) read the station's 21 defenders falling by a
+    few each wave, to 0 by 30,500, but the station stayed Lyran: each
+    ship sent 7 to 9 at a time, some 2,600 frames apart, Talon twice
+    and Blood Urn three times, and the station sent 25 of its own at
+    Talon (hit and run). Watched with `-watch`, the capture came
+    (0x432bc5, at 30,306 and 32,850) for Talon, the first to board,
+    already destroyed; surveyed, the station stayed slot 5, relation 6
+    *(confirmed)*. Why the capture went to Talon is in
+    [battle.md](battle.md). "Devastating Defeat" at 7:33, −75.
+  - With the pilot holding off from the enemy (`-standoff 10 12`)
+    between sends, Talon sent one party (24,681, 9 marines) and
+    Blood Urn two (30,012 and 31,396); the station was captured at
+    32,158 and was the player's (slot 0, relation 1) by 34,000
+    *(confirmed)*. The transport, launched near 27,000, escaped:
+    "Devastating Defeat" at 9:34, −75, with the script's line 0x9,
+    the plant out of commission but the transport away. Chased then
+    (`-attack-after "Evacuation Transport"`), Blood Urn, at 0.73,
+    closed at about 0.07 a frame against the transport's 0.15 and
+    the range grew from 60 to 115. The script's line 0x6 praises a
+    station taken before the transport could launch, and 0xa both
+    done *(seen, not traced)*. Taking it before the launch would need
+    some four waves against 21 defenders, beyond 2,600 frames apart
+    *(inferred)*. Attacking the transport first and then boarding
+    (`-attack`), Talon stopped the transport again and was lost at
+    range 35 from the station.
+  - Blood Urn alone (Talon traded in, 15,960 prestige left): one
+    Lyran, Jungle King, came; Blood Urn fell to 0.49 by 26,074 and was
+    lost, "Devastating Defeat" at 4:33, −75. The trade-in's clicks:
+    SUPPLY (53, 323) at 15,000, TRADE IN (196, 248) at 15,500,
+    MISSIONS at 16,000 and the mission at 16,600.
   - The clicks, from that save: MAP (53, 254) at 10,000, the hex
     (420, 365) at 10,100, SHIPYARD (53, 346) at 13,000, the cruiser
     (180, 237) at 13,700, BUY (362, 438) at 13,800, (180, 211) at
