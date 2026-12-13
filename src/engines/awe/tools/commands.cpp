@@ -605,8 +605,15 @@ int cmdAweBink(int argc, char **argv) {
         std::fprintf(stderr, "can't read binkw32.dll\n");
         return 1;
     }
+    // The game's conversion; for 1.8s's, its DLL's MMX path, which
+    // Reluva's follows exactly. Orient Express's MMX path isn't run here:
+    // its conversion is compared with the path without.
+    const std::vector<reluva::DetectedGame> found = awe::detectGames(argv[2]);
+    const awe::GameInfo *game = found.empty() ? nullptr : awe::findGame(found.front().gameId);
+    const auto colours = game ? game->movieColours : reluva::bink::Movie::Rgb::kBinkw32;
+    const bool mmx = colours == reluva::bink::Movie::Rgb::kBinkw18;
     awe::BinkDll dll;
-    if (reluva::Error e = dll.load(dllData)) {
+    if (reluva::Error e = dll.load(dllData, mmx)) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return 1;
     }
@@ -670,7 +677,7 @@ int cmdAweBink(int argc, char **argv) {
                     }
                 ours.clear();
             } else {
-                dec.toRgba(ours, reluva::bink::Movie::Rgb::kBinkw32);
+                dec.toRgba(ours, colours);
             }
             for (size_t p = 0; p + 3 < ours.size() && p + 3 < theirs.size(); p += 4) {
                 // Theirs is B, G, R, X (A with alpha).
@@ -683,7 +690,7 @@ int cmdAweBink(int argc, char **argv) {
                 // clamps Y and its MMX path, which Reluva follows, doesn't:
                 // counted apart.
                 const size_t px = p / 4;
-                if (d && plane(0)[int(px / size_t(w)) * stride(0) + int(px % size_t(w))] > 235) {
+                if (d && !mmx && plane(0)[int(px / size_t(w)) * stride(0) + int(px % size_t(w))] > 235) {
                     superwhite++;
                     continue;
                 }
@@ -697,10 +704,11 @@ int cmdAweBink(int argc, char **argv) {
                 worst = frameWorst, worstFrame = i;
         }
         dll.close();
-        std::printf("%s: %dx%d, %zu frames compared, %zu the same; %llu pixels differ, by at most %d (frame %zu)"
-                    "; %llu more over Y 235 (the DLL's path without MMX)\n",
-                    movie.c_str(), w, h, compared, same, (unsigned long long)differing, worst, worstFrame,
-                    (unsigned long long)superwhite);
+        std::printf("%s: %dx%d, %zu frames compared, %zu the same; %llu pixels differ, by at most %d (frame %zu)",
+                    movie.c_str(), w, h, compared, same, (unsigned long long)differing, worst, worstFrame);
+        if (!mmx)
+            std::printf("; %llu more over Y 235 (the DLL's path without MMX)", (unsigned long long)superwhite);
+        std::printf("\n");
         failed += same != compared;
     }
     return failed ? 1 : 0;

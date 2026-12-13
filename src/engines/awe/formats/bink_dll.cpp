@@ -20,8 +20,9 @@ constexpr uint32_t kOpenFlags = 0x100000 | 0x2000 | 0x08000000;
 
 } // namespace
 
-Error BinkDll::load(const std::vector<uint8_t> &dll) {
+Error BinkDll::load(const std::vector<uint8_t> &dll, bool mmx) {
     _cpu = std::make_unique<x86::Cpu>(kMemory);
+    _cpu->reportMmx = mmx;
     // A frame takes far fewer than this; a runaway call fails instead.
     _cpu->setInstructionLimit(4'000'000'000ull);
     _process = std::make_unique<x86::Win32Process>(*_cpu);

@@ -432,6 +432,7 @@ private:
     void drawParticles(const ParticleSystem &system, bool keepAlpha);
     // Advances the loops to `time` seconds; whether any frame changed.
     bool advanceLoops(float time);
+    bink::Movie::Rgb movieColours() const;
     void loadCharacters();
     void draw();
     void releaseGpu();

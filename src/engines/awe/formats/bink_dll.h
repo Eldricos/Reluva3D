@@ -22,8 +22,11 @@ namespace reluva::awe {
  */
 class BinkDll {
 public:
-    /** Loads and starts the DLL (its bytes), with no sound device and the movie as its one file. */
-    Error load(const std::vector<uint8_t> &dll);
+    /**
+     * Loads and starts the DLL (its bytes), with no sound device and the movie as its one file.
+     * @param mmx Whether the processor reports MMX: the DLL then takes its MMX paths, as on any player's machine.
+     */
+    Error load(const std::vector<uint8_t> &dll, bool mmx = false);
     /** Whether load() succeeded. */
     bool loaded() const { return _module != nullptr; }
 

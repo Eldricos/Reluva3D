@@ -183,13 +183,20 @@ did.
      as numbers, `shuffle` ([systems/dialogue.md](systems/dialogue.md)).
    - `head`, `eyes`, `face`, `pose`, `home` on layers of their own,
      `anim`'s options ([systems/characters.md](systems/characters.md)).
-   - Scenes and saves named `.ac3` throughout.
+   - Scenes and saves named `.ac3` throughout; the saved act row's
+     three completion conditions ([systems/saves.md](systems/saves.md)).
    - The light's and the movie object's new fields worked out
-     ([formats/ac3.md](formats/ac3.md)); not used yet.
-   Left: the dialogue manager and the saves' records against Orient
-   Express's; the fonts and the dialogue box; the movies' colours; the
-   night lights (with the `texture` value). `fosvalid`, `notevalid`,
-   `eventsleft` and `topmenu` need phase 4's cards, notebook and menu.
+     ([formats/ac3.md](formats/ac3.md)); the night lights used.
+   - The fonts by name from `Interface/Fonts`
+     ([systems/interface.md](systems/interface.md)).
+   - The dialogue manager's changes: two players, the goodbyes kept, the
+     act 8 finale, `interrupt` ([systems/dialogue.md](systems/dialogue.md)).
+   - The movies' colours, as `binkw32.dll` 1.8s's MMX path, every pixel
+     the same (`bink-check`).
+   Left: the dialogue box's choices in columns, and its smaller
+   differences ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)).
+   `fosvalid`, `notevalid`, `eventsleft` and `topmenu` need phase 4's
+   cards, notebook and menu.
 4. **The game's own systems** (large).
    - Hastings and Poirot, the flat and the frame story.
    - The interface bar, the drop-down menu, the notebook and scrapbook,

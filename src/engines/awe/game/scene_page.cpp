@@ -476,7 +476,7 @@ bool ScenePage::startMovie(ScriptRunner &runner, const ScriptEvent &e, bool wait
                 _ctx.mixer->stop(handle);
         _music.clear();
     }
-    auto player = std::make_unique<MoviePlayer>(_ctx.mixer);
+    auto player = std::make_unique<MoviePlayer>(_ctx.mixer, movieColours());
     if (Error err = player->open(std::move(data), _lastMs,
                                  !flag("silent") && _ctx.mixer)) { // no sound to decode without a mixer
         logScript("    (" + name + ": " + err.message + ")");
@@ -986,6 +986,11 @@ void ScenePage::loadLoops() {
     advanceLoops(0);
 }
 
+// As the game's binkw32.dll converts its frames.
+bink::Movie::Rgb ScenePage::movieColours() const {
+    return _ctx.game ? _ctx.game->movieColours : bink::Movie::Rgb::kBinkw32;
+}
+
 bool ScenePage::advanceLoops(float time) {
     bool changed = false;
     for (auto &[o, loop] : _loops) {
@@ -1018,8 +1023,7 @@ bool ScenePage::advanceLoops(float time) {
         }
         loop.frame.w = m.width();
         loop.frame.h = m.height();
-        // As the game's binkw32.dll converts its frames.
-        loop.movie->toRgba(loop.frame.rgba, bink::Movie::Rgb::kBinkw32);
+        loop.movie->toRgba(loop.frame.rgba, movieColours());
         changed = true;
     }
     return changed;

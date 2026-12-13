@@ -87,6 +87,7 @@ const GameInfo &game() {
                  .goodbyes = "%sexit", // 0x432ad0
                  .goodbyesElse = nullptr,
                  .finale = nullptr,
+                 .finaleParts = {},
                  .regreet = false, // 0x4328fa
                  .noTalk = noTalk,
                  .noTalkAlways = true, // 0x40d74f

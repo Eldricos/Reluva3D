@@ -104,9 +104,10 @@ public:
      * How toRgba converts. Rounded: each pixel in fixed point, rounded
      * once. Binkw32: as binkw32.dll's MMX path converts (each term
      * truncated on its own; the AWE engine's movies were checked against it
-     * frame by frame).
+     * frame by frame). Binkw18: as binkw32.dll 1.8s's MMX path (Evil Under
+     * the Sun's), each channel's terms added before one shift.
      */
-    enum class Rgb { kRounded, kBinkw32 };
+    enum class Rgb { kRounded, kBinkw32, kBinkw18 };
     /**
      * The last frame decoded as RGBA, width x height, rows top first
      * (BT.601, studio range), its alpha the alpha plane's if it has one,

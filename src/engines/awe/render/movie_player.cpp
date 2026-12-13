@@ -89,8 +89,7 @@ bool MoviePlayer::update(uint64_t nowMs) {
         drawn = true;
     }
     if (drawn) {
-        // As the game's binkw32.dll converts its frames.
-        _movie->toRgba(_frame.rgba, bink::Movie::Rgb::kBinkw32);
+        _movie->toRgba(_frame.rgba, _colours);
         _frame.w = _movie->width();
         _frame.h = _movie->height();
     }

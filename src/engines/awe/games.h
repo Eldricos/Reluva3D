@@ -8,6 +8,7 @@
 #include "common/types.h"
 #include "engines/awe/formats/gr2.h"
 #include "engines/awe/formats/savegame.h"
+#include "video/bink.h"
 
 #include <array>
 #include <cstdint>
@@ -457,6 +458,8 @@ struct GameInfo {
     /** Its own window over its scenes (the journal); null: none. */
     std::unique_ptr<GameOverlay> (*overlay)(OverlayHost &host) = nullptr;
     const char *exe = nullptr; ///< its executable, in the game's folder
+    /** As its binkw32.dll converts the movies' frames. */
+    bink::Movie::Rgb movieColours = bink::Movie::Rgb::kBinkw32;
     PathFinderCode pathFinder; ///< in that executable (the English release's)
 };
 

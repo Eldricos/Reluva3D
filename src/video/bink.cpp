@@ -410,6 +410,27 @@ void Movie::toRgba(std::vector<uint8_t> &out, Rgb how) const {
             }
         return;
     }
+    if (how == Rgb::kBinkw18) {
+        // binkw32.dll 1.8s's MMX path (0x1801d000): Y, U and V scaled up
+        // and multiplied keeping the high words (pmulhw by 0x4a89 and
+        // 0x6810, 0x1802cae0 and 0x1802cae8), each channel's terms and bias
+        // added, then shifted down 4. Its saturating add and subtract are
+        // the clamp. Checked equal on every pixel of the first 12 frames of
+        // every movie in the game. See docs/common/video/bink.md.
+        for (int row = 0; row < _height; ++row)
+            for (int col = 0; col < _width; ++col) {
+                const int l = ((y[size_t(row) * size_t(_lumaPitch) + size_t(col)] << 6) * 0x4a89) >> 16;
+                const size_t c = size_t(row / 2) * size_t(_chromaPitch) + size_t(col / 2);
+                const int cu = ((u[c] << 4) * 0x6810) >> 16;
+                const int cv = ((v[c] << 5) * 0x6810) >> 16;
+                uint8_t *o = &out[(size_t(row) * size_t(_width) + size_t(col)) * 4];
+                o[0] = clampByte((l + 2 * cv - 3632) >> 4);
+                o[1] = clampByte((l - cu - cv + 2215) >> 4);
+                o[2] = clampByte((l + 5 * cu - 4467) >> 4);
+                o[3] = _alpha ? a[size_t(row) * size_t(_lumaPitch) + size_t(col)] : 255;
+            }
+        return;
+    }
     for (int row = 0; row < _height; ++row)
         for (int col = 0; col < _width; ++col) {
             const int Y = (y[size_t(row) * size_t(_lumaPitch) + size_t(col)] - 16) * 298;

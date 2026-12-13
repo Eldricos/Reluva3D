@@ -84,6 +84,8 @@ const GameInfo &game() {
         .inventory = {},
         .safe = {},
         .exe = "euts.exe",
+        // Its binkw32.dll is 1.8s (0x1801d000).
+        .movieColours = bink::Movie::Rgb::kBinkw18,
         // Orient Express's path-finder: its functions found by their first
         // bytes, the object made the same size (0x402577).
         .pathFinder = {.statics = {0x430240, {0xdd, 0x05, 0x88, 0x3d, 0x48, 0x00, 0xdc, 0x25}},

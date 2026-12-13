@@ -22,8 +22,12 @@ namespace reluva::awe {
 /** A Bink movie played in time, its sound through a mixer. */
 class MoviePlayer {
 public:
-    /** A player with no movie; `mixer` (null: no sound) must outlive it. */
-    explicit MoviePlayer(audio::Mixer *mixer) : _mixer(mixer) {}
+    /**
+     * A player with no movie; `mixer` (null: no sound) must outlive it.
+     * @param colours As the game's binkw32.dll converts frames.
+     */
+    explicit MoviePlayer(audio::Mixer *mixer, bink::Movie::Rgb colours = bink::Movie::Rgb::kBinkw32)
+        : _mixer(mixer), _colours(colours) {}
     ~MoviePlayer() { stop(); }
     MoviePlayer(const MoviePlayer &) = delete;
     MoviePlayer &operator=(const MoviePlayer &) = delete;
@@ -72,6 +76,7 @@ private:
     audio::Mixer *_mixer;
     std::unique_ptr<bink::Movie> _movie;
     image::Image _frame;
+    bink::Movie::Rgb _colours;
     std::shared_ptr<audio::Sound> _soundtrack;
     audio::SoundHandle _sound = audio::kNoSound;
     size_t _next = 0;

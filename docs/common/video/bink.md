@@ -101,7 +101,7 @@ block starts on a 32-bit boundary.
   are dequantised by one of 16 quantisers (<< 11) and transformed by the
   format's fixed-point 8×8 inverse DCT.
 - **Colour conversion.** Reluva converts the planes to RGB with BT.601 in
-  studio range, two ways (`Movie::toRgba`):
+  studio range, three ways (`Movie::toRgba`):
   - **Rounded** (the default, Elite Force's): each pixel in fixed point,
     rounded once.
   - **Binkw32**, as `binkw32.dll` converts (the AWE engine's), each term
@@ -125,6 +125,25 @@ block starts on a 32-bit boundary.
     differ only where Y is over 235, by up to 24 in the install's movies.
     Rounded instead differs from the DLL in a quarter of the pixels, by up
     to 7.
+  - **Binkw18**, as `binkw32.dll` 1.8s converts (Evil Under the Sun's),
+    its MMX path (`0x1801d000`). Y, U and V are scaled up and multiplied
+    keeping the high 16 bits (`pmulhw`, by `0x4a89` and `0x6810`,
+    `0x1802cae0` and `0x1802cae8`); each channel's terms are added with a
+    bias, then shifted down 4 and clamped to 0..255:
+
+        y = ((Y << 6) · 0x4a89) >> 16
+        a = ((U << 4) · 0x6810) >> 16      b = ((V << 5) · 0x6810) >> 16
+        R = (y + 2b − 3632) >> 4
+        G = (y − a − b + 2215) >> 4
+        B = (y + 5a − 4467) >> 4
+
+    The biases are the words the DLL writes at start-up (`0x18001371`,
+    to `0x18021400`–`0x18021420`: `0x61d0`, `0x78a7`, `0x5e8d`) less
+    `0x7000`. The DLL adds them with signed saturation, subtracts
+    `0x7000` without going below 0, then shifts: that is the clamp, the
+    same on all 2²⁴ Y, U, V values. This DLL's path without MMX
+    (`0x1801db40`, from tables built at `0x1800b5d0`) differs from it in
+    about 98% of colours, by up to 6.
   - The alpha plane, if any, is the pixels' alpha; else 255.
 
 ### Audio
@@ -177,10 +196,11 @@ block starts on a 32-bit boundary.
   takes, clamps there and players' machines' MMX path doesn't).
 - **Evil Under the Sun's `binkw32.dll` (1.8s)** decodes its 85 movies to
   the same planes as Reluva, every frame tried (`-yuv`: three movies, 30
-  frames each), but converts them to RGB otherwise: off by up to 7 in
-  nearly every pixel, and its tables aren't built from the constants
-  above. Not worked out yet
-  ([its plan](../../engines/awe/games/euts/PLAN.md)).
+  frames each). For this game `bink-check` runs the DLL with the
+  processor reporting MMX, as every player's machine does, so the DLL
+  takes its MMX path. Binkw18 then matches it on every RGB pixel of the
+  first 12 frames of all 85 movies, the 21 with alpha included
+  (13 December 2026).
 - **One decoder for both.** Checked against a second decoder written
   apart with FFmpeg's tables: on the 87 files the two give the same
   planes on every frame, and sound within 1 of each other. The AWE
@@ -195,4 +215,5 @@ block starts on a 32-bit boundary.
 - **`idtech3`**: Elite Force's cinematics
   ([cinematics.md](../../engines/idtech3/games/stvef/systems/cinematics.md)).
 - **`awe`**: Murder on the Orient Express's movies and video loops
-  ([movies.md](../../engines/awe/games/motoe/systems/movies.md)).
+  ([movies.md](../../engines/awe/games/motoe/systems/movies.md)), and
+  Evil Under the Sun's (`GameInfo::movieColours`).

@@ -74,7 +74,8 @@ void PicturePage::handleEvent(const Event &ev) {
     }
 }
 
-MoviePage::MoviePage(ViewerContext &ctx) : Page(ctx), _player(ctx.mixer) {
+MoviePage::MoviePage(ViewerContext &ctx)
+    : Page(ctx), _player(ctx.mixer, ctx.game ? ctx.game->movieColours : bink::Movie::Rgb::kBinkw32) {
     _names = listFiles(ctx.files, {"movies/", "elements/", "locations/", "fmv/", "inventory/"}, {".bik"});
 }
 
