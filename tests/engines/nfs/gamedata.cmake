@@ -28,9 +28,11 @@
 #   host_glide the same with the game's own Voodoo 2 renderer on the Glide
 #              stand-in (-glide)
 #   content    mod profiles over the install: the files seen with none, an
-#              empty profile and a test mod, the game run with the mod
-#              reading the mod's files, its writes in the profile's folder,
-#              the install, CD and mods unchanged (nfs content-check)
+#              empty profile and a test mod, a car's archive rebuilt from
+#              the mod's copy of a member the same as the install's, the
+#              game run with the mod reading the mod's files and the
+#              rebuilt archive, its writes in the profile's folder, the
+#              install, CD and mods unchanged (nfs content-check)
 # A command that fails fails the step. The records, in
 # tests/engines/nfs/data/gamedata/<release>/<step>.txt, hold only counts and
 # checksums. The step passes when its record is the same as the committed

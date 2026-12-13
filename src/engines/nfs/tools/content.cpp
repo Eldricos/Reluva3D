@@ -12,10 +12,12 @@
 #include "devtools/content_check.h"
 #include "devtools/tool.h"
 #include "engines/nfs/folders.h"
+#include "engines/nfs/formats/viv.h"
 #include "engines/nfs/host/game_host.h"
 #include "engines/nfs/tools/helpers.h"
 #include "engines/registry.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -159,6 +161,21 @@ int cmdContentCheck(int argc, char **argv) {
                 testFiles[name] = {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
                 copied.insert(name);
             }
+    // And a folder named as the first car's archive, with a copy of its
+    // first member: the game reads the archive rebuilt, the same as the
+    // install's.
+    std::string rebuilt;
+    if (const auto cars = nfs::carFolders(folders.install); !cars.empty()) {
+        nfs::VivArchive viv;
+        std::vector<uint8_t> member;
+        const std::string archive = "gamedata/carmodel/" + lowerAscii(cars[0]) + "/car.viv";
+        if (Error err = viv.open(*reluva::fs::findFile(folders.install, archive));
+            err || viv.entries().empty() || (err = viv.read(viv.entries()[0].name, member)))
+            return fail(err ? err : Error::fail(archive + " is empty"));
+        testFiles[archive + "/" + viv.entries()[0].name] = std::string(member.begin(), member.end());
+        rebuilt = archive;
+        std::printf("a member of %s in the test mod: %s\n", archive.c_str(), viv.entries()[0].name.c_str());
+    }
     const std::string marker = "RELUVA-UNUSED-MOD-MARKER";
     ContentCheck check;
     const GameTarget base{
@@ -174,6 +191,12 @@ int cmdContentCheck(int argc, char **argv) {
             return fail(err);
         nfs::GameFolders profile = folders;
         profile.layers = layers;
+        if (withMod && !rebuilt.empty() && std::none_of(layers.begin(), layers.end(), [&](const auto &layer) {
+                return layer.folder.parent_path() == target.savePath / "cache";
+            })) {
+            std::printf("  %s wasn't rebuilt\n", rebuilt.c_str());
+            ++problems;
+        }
         const FileDigests seen = viewFiles(profile, target.savePath / "game", problems);
         if (!withMod) {
             problems += tool::compareDigests(vanilla, seen, "the game's files with an empty profile, against none");
@@ -203,6 +226,7 @@ int cmdContentCheck(int argc, char **argv) {
         host.log = [](const std::string &) {};
         int opened = 0;
         std::set<std::string> fromMod;
+        std::set<std::string> fromCache;
         host.process().fileOpened = [&](const std::string &path, bool found) {
             if (!found)
                 return;
@@ -211,6 +235,11 @@ int cmdContentCheck(int argc, char **argv) {
             const auto within = file.lexically_relative(check.modFolder("test"));
             if (!within.empty() && *within.begin() != "..")
                 fromMod.insert(lowerAscii(within.generic_string()));
+            // <cache>/<key>/<name>
+            const auto cached = file.lexically_relative(target.savePath / "cache");
+            if (!cached.empty() && *cached.begin() != ".." && std::distance(cached.begin(), cached.end()) > 1)
+                fromCache.insert(
+                    lowerAscii(std::filesystem::path(cached).lexically_relative(*cached.begin()).generic_string()));
         };
         uint32_t exitCode = 0;
         Error err = host.load();
@@ -220,6 +249,8 @@ int cmdContentCheck(int argc, char **argv) {
                     err ? err.message.c_str() : "ok", opened, fromMod.size());
         for (const std::string &name : fromMod)
             std::printf("  from the mod: %s\n", name.c_str());
+        for (const std::string &name : fromCache)
+            std::printf("  rebuilt: %s\n", name.c_str());
         if (fromMod.empty() && !copied.empty()) {
             std::printf("  none of the mod's files was read\n");
             ++problems;
@@ -244,7 +275,8 @@ const tool::Commands kCommands("nfs", {
                                           {"content-check", "<game folder> [scratch folder] [instructions]",
                                            "Need for Speed III under mod profiles of a scratch content system, "
                                            "started as the launcher starts them: the files its own Windows "
-                                           "functions find with an empty profile and a test mod against none, its "
+                                           "functions find with an empty profile and a test mod (with a car's "
+                                           "archive rebuilt) against none, its "
                                            "program run with the mod (3,000,000,000 instructions unless told), and "
                                            "the install, CD and mods unchanged after",
                                            cmdContentCheck},

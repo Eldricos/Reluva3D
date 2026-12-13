@@ -16,7 +16,48 @@ uint32_t be32(const uint8_t *p) {
            p[3];
 }
 
+void put32(std::vector<uint8_t> &out, size_t at, uint64_t value) {
+    for (int i = 0; i < 4; ++i)
+        out[at + i] = uint8_t(value >> (24 - 8 * i));
+}
+
 } // namespace
+
+Error writeViv(const std::vector<VivFile> &files, std::vector<uint8_t> &out) {
+    uint64_t directory = 16;
+    for (const VivFile &f : files) {
+        if (f.name.empty() || f.name.find('\0') != std::string::npos)
+            return Error::fail("A .viv can't hold a file named \"" + f.name + "\"");
+        directory += 8 + f.name.size() + 1;
+    }
+    const uint64_t first = (directory + 3) & ~uint64_t(3);
+    std::vector<uint64_t> offsets;
+    uint64_t end = first;
+    for (const VivFile &f : files) {
+        end = (end + 3) & ~uint64_t(3);
+        offsets.push_back(end);
+        end += f.bytes.size();
+    }
+    if (end > 0xffffffffu)
+        return Error::fail("A .viv can't be larger than 4 GiB");
+    std::vector<uint8_t> bytes(end);
+    std::memcpy(bytes.data(), "BIGF", 4);
+    put32(bytes, 4, end);
+    put32(bytes, 8, files.size());
+    put32(bytes, 12, first);
+    size_t at = 16;
+    for (size_t i = 0; i < files.size(); ++i) {
+        put32(bytes, at, offsets[i]);
+        put32(bytes, at + 4, files[i].bytes.size());
+        std::memcpy(&bytes[at + 8], files[i].name.data(), files[i].name.size());
+        at += 8 + files[i].name.size() + 1;
+        // An empty span's data may be null, which memcpy mustn't be given.
+        if (!files[i].bytes.empty())
+            std::memcpy(&bytes[offsets[i]], files[i].bytes.data(), files[i].bytes.size());
+    }
+    out = std::move(bytes);
+    return Error::success();
+}
 
 Error VivArchive::open(const std::filesystem::path &path) {
     std::ifstream in(path, std::ios::binary);

@@ -7,6 +7,7 @@
 
 #include "engines/content_start.h"
 #include "engines/nfs/folders.h"
+#include "engines/nfs/formats/viv.h"
 #include "engines/nfs/host/game_host.h"
 #include "engines/registry.h"
 
@@ -412,11 +413,156 @@ void testResourceChoices(const stdfs::path &tmp) {
     CHECK(problems.empty() && files.count("C:\\asset") == 1 && files.at("C:\\asset") == "base");
 }
 
+// A .viv of `files`, in that order, as text.
+std::string vivText(const std::vector<std::pair<std::string, std::string>> &files) {
+    std::vector<nfs::VivFile> list;
+    for (const auto &[name, bytes] : files)
+        list.push_back({name, {reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()}});
+    std::vector<uint8_t> out;
+    CHECK(!nfs::writeViv(list, out));
+    return {out.begin(), out.end()};
+}
+
+// An archive's members, by name, as the game reads it.
+std::vector<std::pair<std::string, std::string>> members(const std::string &bytes) {
+    nfs::VivArchive viv;
+    std::vector<std::pair<std::string, std::string>> out;
+    if (viv.open(std::vector<uint8_t>(bytes.begin(), bytes.end()), "read.viv"))
+        return {{"(not a .viv)", bytes}};
+    for (const std::string &name : viv.list()) {
+        std::vector<uint8_t> data;
+        CHECK(!viv.read(name, data));
+        out.emplace_back(name, std::string(data.begin(), data.end()));
+    }
+    return out;
+}
+
+using Members = std::vector<std::pair<std::string, std::string>>;
+
+// A mod's folder named as a .viv changes the archive's members (P6.6).
+void testGeneratedArchives(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    makeInstall(fixture, tmp);
+    const stdfs::path car = stdfs::path("GameData") / "CarModel" / "Diab";
+    writeFile(fixture.game / car / "car.viv", vivText({{"carp.txt", "base carp"}, {"car.fce", "base fce"}}));
+    writeFile(fixture.mods / "alpha" / car / "car.viv" / "car.fce", "alpha fce");
+    writeFile(fixture.mods / "alpha" / car / "car.viv" / "dash.qfs", "alpha dash");
+    writeFile(fixture.mods / "beta" / "gamedata" / "carmodel" / "diab" / "CAR.VIV" / "Car.fce", "beta fce");
+    const auto session = fixture.start({true, false});
+    if (!session)
+        return;
+    const auto layers = sessionLayers(*session, fixture.game);
+    std::vector<ContentFolderLayer> generated{{tmp / "stale", {}}};
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, layers, tmp / "cache", generated)));
+    CHECK(generated.size() == 1 && generated[0].folder.parent_path() == tmp / "cache");
+    auto all = layers;
+    all.insert(all.end(), generated.begin(), generated.end());
+    Guest guest(fixture.game, tmp / "cd", all, tmp / "saves");
+    // Spelled as the install has them, the newcomer after.
+    CHECK((members(guest.read("C:\\GameData\\CarModel\\Diab\\CAR.VIV")) ==
+           Members{{"carp.txt", "base carp"}, {"car.fce", "beta fce"}, {"dash.qfs", "alpha dash"}}));
+    // The game finds a file, once, where the folders are.
+    CHECK(
+        (guest.list("C:\\GameData\\CarModel\\Diab") == std::vector<std::pair<std::string, bool>>{{"car.viv", false}}));
+    CHECK(guest.call("GetFileAttributesA", {guest.text("C:\\GameData\\CarModel\\Diab\\car.viv")}) != 0x10);
+
+    // Spelled as the install has it, whatever the mod's folder is called.
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {layers[1]}, tmp / "cache", generated)));
+    Guest spelled(fixture.game, tmp / "cd", generated, tmp / "saves1");
+    CHECK((spelled.list("C:\\GameData\\CarModel\\Diab") ==
+           std::vector<std::pair<std::string, bool>>{{"car.viv", false}}));
+
+    // Without the member folders, nothing is built.
+    std::vector<ContentFolderLayer> none{{tmp / "stale", {}}};
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {}, tmp / "cache", none)) && none.empty());
+
+    // A choice for a member: the layer that has it leaves it out.
+    auto chosen = layers;
+    chosen[1].hidden.insert("gamedata/carmodel/diab/car.viv/car.fce");
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, chosen, tmp / "cache", generated)));
+    Guest choosing(fixture.game, tmp / "cd", generated, tmp / "saves2");
+    CHECK((members(choosing.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
+           Members{{"carp.txt", "base carp"}, {"car.fce", "alpha fce"}, {"dash.qfs", "alpha dash"}}));
+
+    // A whole archive in a layer: the members above it go into that one;
+    // with none above, it is read as it is.
+    stdfs::remove_all(fixture.mods / "alpha" / car / "car.viv");
+    writeFile(fixture.mods / "alpha" / car / "car.viv", vivText({{"carp.txt", "alpha carp"}}));
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, layers, tmp / "cache", generated)) && generated.size() == 1);
+    Guest whole(fixture.game, tmp / "cd", generated, tmp / "saves3");
+    CHECK((members(whole.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
+           Members{{"carp.txt", "alpha carp"}, {"Car.fce", "beta fce"}}));
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {layers[0]}, tmp / "cache", generated)) && generated.empty());
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {layers[1], layers[0]}, tmp / "cache", generated)) &&
+          generated.empty());
+    // Unless a choice leaves the whole one out: then the install's.
+    auto wholeHidden = layers;
+    wholeHidden[0].hidden.insert("gamedata/carmodel/diab/car.viv");
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, wholeHidden, tmp / "cache", generated)));
+    Guest install(fixture.game, tmp / "cd", generated, tmp / "saves5");
+    CHECK((members(install.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
+           Members{{"carp.txt", "base carp"}, {"car.fce", "beta fce"}}));
+    // Staging folders and links are no archive's members.
+    writeFile(fixture.mods / "alpha" / ".rms-stage-x" / "car.viv" / "car.fce", "staged");
+#if !defined(_WIN32)
+    stdfs::create_directory_symlink(fixture.mods / "beta" / "gamedata" / "carmodel" / "diab" / "CAR.VIV",
+                                    fixture.mods / "alpha" / "linked.viv");
+#endif
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {layers[0]}, tmp / "cache", generated)) && generated.empty());
+    stdfs::remove_all(fixture.mods / "alpha" / ".rms-stage-x");
+    stdfs::remove(fixture.mods / "alpha" / "linked.viv");
+    // An archive the install hasn't got is made of the members alone,
+    // spelled as the lowest layer's folder.
+    writeFile(fixture.mods / "alpha" / "GameData" / "CarModel" / "New" / "car.viv" / "carp.txt", "new carp");
+    writeFile(fixture.mods / "beta" / "gamedata" / "carmodel" / "new" / "CAR.VIV" / "car.fce", "new fce");
+    CHECK(succeeded(nfs::generatedLayers(fixture.game, {layers[0], layers[1]}, tmp / "cache", generated)) &&
+          generated.size() == 2);
+    Guest added(fixture.game, tmp / "cd", generated, tmp / "saves4");
+    CHECK((members(added.read("C:\\GameData\\CarModel\\New\\car.viv")) ==
+           Members{{"car.fce", "new fce"}, {"carp.txt", "new carp"}}));
+    CHECK((added.list("C:\\GameData\\CarModel\\New") == std::vector<std::pair<std::string, bool>>{{"car.viv", false}}));
+    stdfs::remove_all(fixture.mods / "beta" / "gamedata" / "carmodel" / "new");
+
+    // What can't be built fails the start, and leaves out as it was.
+    const auto before = generated;
+    writeFile(fixture.mods / "beta" / "gamedata" / "carmodel" / "diab" / "CAR.VIV" / "sub" / "x", "x");
+    CHECK(nfs::generatedLayers(fixture.game, layers, tmp / "cache", generated) && generated == before);
+    stdfs::remove_all(fixture.mods / "beta" / "gamedata" / "carmodel" / "diab" / "CAR.VIV" / "sub");
+    writeFile(fixture.mods / "alpha" / car / "car.viv", "damaged");
+    CHECK(nfs::generatedLayers(fixture.game, layers, tmp / "cache", generated) && generated == before);
+}
+
+// The start builds them in the profile's folder, and a member's choice
+// of the release is the install's archive's.
+void testGeneratedStart(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    makeInstall(fixture, tmp);
+    const stdfs::path car = stdfs::path("GameData") / "CarModel" / "Diab";
+    writeFile(fixture.game / car / "car.viv", vivText({{"carp.txt", "base carp"}, {"car.fce", "base fce"}}));
+    writeFile(fixture.mods / "beta" / car / "car.viv" / "car.fce", "beta fce");
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "GameData/CarModel/Diab/car.viv/car.fce", "")));
+    GameTarget target;
+    target.path = fixture.game;
+    target.savePath = tmp / "profile";
+    target.content = fixture.start({true, false});
+    if (!target.content)
+        return;
+    std::vector<ContentFolderLayer> layers;
+    std::vector<std::string> unmet;
+    CHECK(succeeded(nfs::startContent(target, layers, &unmet)));
+    CHECK(unmet.empty() && layers.size() == 3 && layers[2].folder.parent_path() == tmp / "profile" / "cache");
+    Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
+    CHECK((members(guest.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
+           Members{{"carp.txt", "base carp"}, {"car.fce", "base fce"}}));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("nfs.unit.content", {
                                                                 {"layers", testLayers},
                                                                 {"resource choices", testResourceChoices},
+                                                                {"generated archives", testGeneratedArchives},
+                                                                {"generated at the start", testGeneratedStart},
                                                                 {"reads", testReads},
                                                                 {"writes", testWrites},
                                                                 {"changes", testChanges},

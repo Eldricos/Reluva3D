@@ -45,6 +45,19 @@ Error contentLayers(const ContentSession &session, const std::filesystem::path &
                     std::vector<ContentFolderLayer> &out, std::vector<std::string> *unmet = nullptr);
 
 /**
+ * The .viv archives the layers change members of, rebuilt (E5): a layer's
+ * folder named as an archive (`GameData/CarModel/<car>/car.viv/`) holds
+ * files that replace or join the archive's, as the game can only read
+ * whole archives. Each archive is built from the highest whole one (a
+ * layer's, else the install's; none starts it empty) and the member
+ * folders above it, in order, as generateContentContainer does, and kept
+ * under `cache`. `out` gets one folder per archive to read over every
+ * layer, unchanged on failure.
+ */
+Error generatedLayers(const std::filesystem::path &install, const std::vector<ContentFolderLayer> &layers,
+                      const std::filesystem::path &cache, std::vector<ContentFolderLayer> &out);
+
+/**
  * A mod profile's first start: its save folder (`own`) gets a copy of
  * the game's settings from the save folder played without a profile
  * (`shared`), where it has them, so the profile starts as the game was
@@ -57,8 +70,9 @@ void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::
 
 /**
  * A start under a mod profile (`target.content`): the folders read over
- * the install (contentLayers), and the profile's settings started as the
- * game's (startSettingsFrom). Nothing without a profile.
+ * the install (contentLayers, then generatedLayers', kept in the
+ * profile's folder), and the profile's settings started as the game's
+ * (startSettingsFrom). Nothing without a profile.
  */
 Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers,
                    std::vector<std::string> *unmet = nullptr);

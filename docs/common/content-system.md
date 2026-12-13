@@ -1329,7 +1329,7 @@ the owner's decisions come last:
 | P6.3 | Multiplayer fingerprints (D7): one identity for what a session plays (release, layers, choices, bytes), to compare with the other players' before a network game | done |
 | P6.4 | Package import (G8): a mod's archive unpacked, with bounded extraction and the path rules, into the managed library and registered | done |
 | P6.5 | Deduplication: files identical across managed copies and official layers kept once | done |
-| P6.6 | Generated containers (E5): a physical archive built from a session's layers for an engine that can read only one, in the derived cache | planned |
+| P6.6 | Generated containers (E5): a physical archive built from a session's layers for an engine that can read only one, in the derived cache | done |
 | P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | planned |
 | P6.8 | Restricted scripting (G5): waits for the owner's decisions on the language and the capabilities a script may have | planned |
 | P6.9 | Optional distribution (G8): waits for the owner's decisions on sources and trust | planned |
@@ -1546,6 +1546,62 @@ P6.5, `content_dedup.*`, `content_manager.*` and the launcher:
   only the files whose size another has, which only spares reading.
   Not done:
   Windows, and a game's own install, whose files aren't Reluva's.
+
+P6.6, `content_generated.*`, NFS's `folders.*` and `formats/viv.*`:
+
+- An engine whose game reads whole archives itself, as NFS III does
+  its `.viv` files in the emulated Windows, can't be given members one
+  by one (E4). It is given the archive rebuilt instead (E5).
+  `generateContentContainer` takes the sources of one container, lowest
+  first: the container as the install or a layer has it whole, then
+  each layer's members of it. A member is the highest source's that has
+  it and doesn't leave it out for a per-resource choice, spelled as the
+  lowest that has it spells it. The first source's members keep their
+  order, and the others' new ones follow, sorted. The engine's writer
+  lays the archive out, and refuses what its format can't hold.
+- The archive is kept at `<cache>/<key>/<name>`, the key a
+  `contentCacheKey` of the game, release, format and its version, the
+  container's name, and every member's origin, name and bytes, so
+  another configuration never reads it. The members together and the
+  archive are bounded. Nothing trusted keeps a kept archive's digest
+  (the derived cache's receipts need evidence from elsewhere), so the
+  archive is built every time and a kept copy is used only if it is the
+  same byte for byte; one that isn't, or a link or folder in its place,
+  is replaced in one rename. Building is cheap here: NFS III's largest
+  archive is about 1.6 MB. Archives of older keys stay; nothing removes
+  them yet.
+- NFS: a mod's folder named as an archive
+  (`GameData/CarModel/<car>/car.viv/`) holds files that replace or join
+  the archive's. `generatedLayers` finds such folders in the profile's
+  layers (none inside one, no links, no staging folders) and rebuilds
+  each archive from the highest whole one (a layer's, else the
+  install's; with none it starts empty) and the member folders above
+  it; a whole archive above them all is read as it is. Each rebuilt
+  archive is a folder read over all the layers, in the profile's folder
+  (`cache/`), spelled as the install spells it. A per-resource choice
+  can name a member (`.../car.viv/car.fce`), the install's included.
+  What can't be built fails the start with the reason: a damaged
+  archive, a folder inside a member folder (a `.viv` holds none).
+- `writeViv` lays archives out as NFS III's are; rewriting each of its
+  115 retail archives from its own files gives 113 of them byte for
+  byte, and the other two differ only in two bytes of padding
+  ([viv.md](../engines/nfs/formats/viv.md#in-reluva)).
+- Tests: `common.unit.content_generated` (the winners, their spelling
+  and order, the key against each input, a kept copy reused, a damaged
+  one, a folder or link in its place, every refusal and both limits),
+  `nfs.unit.formats` (the layout by hand) and `nfs.unit.content` (the
+  rebuilt archive as the game reads and lists it, choices for a member
+  and for a whole archive, a whole archive above or below the members,
+  a new archive, the failures, the start). Each check was shown to fail
+  with the code it guards broken, but two no test can show: the
+  member's domain tag in its identity, and not looking inside a member
+  folder for more, which only spares a walk whose finds would fail the
+  start anyway. With the real game (`nfs.gamedata.content`, Classics):
+  a folder with a copy of `car.viv`'s first member for the first car
+  rebuilds that archive the same as the install's, and the program run
+  with the mod opened it. Not done: NFS II SE's unaligned archives are
+  rebuilt aligned, which it hasn't been run with; no other engine reads
+  rebuilt archives yet.
 
 ### Later phases
 

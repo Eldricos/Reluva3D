@@ -3,10 +3,15 @@
 
 #include "engines/nfs/folders.h"
 
+#include "common/content_generated.h"
+#include "common/content_names.h"
 #include "common/content_search.h"
 #include "common/fs.h"
+#include "common/mod_directory_archive.h"
+#include "engines/nfs/formats/viv.h"
 
 #include <algorithm>
+#include <map>
 
 namespace reluva::nfs {
 
@@ -31,8 +36,18 @@ Error contentLayers(const ContentSession &session, const std::filesystem::path &
             return Error::fail("Need for Speed can't play " + layer.id + ": only mods that add or replace files");
     auto notes = applyResourceChoices(session, search, [&](const ContentSearchLayer *layer, std::string_view name) {
         // As the program finds it: whatever the case, and never a layer's
-        // own manifest, which a choice can't name.
-        return fs::findFile(layer ? layer->folder : install, name).has_value();
+        // own manifest, which a choice can't name. A member of an archive
+        // (generatedLayers) is the archive's, or in a folder named as it.
+        const std::filesystem::path &folder = layer ? layer->folder : install;
+        if (fs::findFile(folder, name))
+            return true;
+        const std::string key = normalizeArchiveName(name);
+        const size_t end = key.rfind(".viv/");
+        if (end == std::string::npos)
+            return false;
+        const auto archive = fs::findFile(folder, key.substr(0, end + 4));
+        VivArchive viv;
+        return archive && !viv.open(*archive) && viv.has(key.substr(end + 5));
     });
     std::vector<ContentFolderLayer> layers;
     for (ContentSearchLayer &layer : search)
@@ -148,12 +163,124 @@ std::vector<std::string> filesWithExtension(const stdfs::path &dir, const char *
     return out;
 }
 
+namespace {
+
+// The largest a rebuilt archive may be: the largest retail one is about
+// 1.6 MB, and a member is all read before the archive is written.
+constexpr uint64_t kGeneratedVivBytes = 256ull * 1024 * 1024;
+
+// The folders under `folder` named as a .viv, by normalized name, with
+// their relative spelling; none is looked into.
+std::map<std::string, std::string> memberFolders(const stdfs::path &folder) {
+    std::map<std::string, std::string> out;
+    std::error_code ec;
+    for (auto it = stdfs::recursive_directory_iterator(folder, stdfs::directory_options::skip_permission_denied, ec);
+         !ec && it != stdfs::recursive_directory_iterator(); it.increment(ec)) {
+        if (it->is_symlink(ec) || !it->is_directory(ec))
+            continue;
+        if (isContentStageName(it->path().filename().string())) {
+            it.disable_recursion_pending();
+            continue;
+        }
+        if (fs::toLower(it->path().extension().string()) != ".viv")
+            continue;
+        it.disable_recursion_pending();
+        const auto relative = it->path().lexically_relative(folder).generic_u8string();
+        const std::string name(relative.begin(), relative.end());
+        out.emplace(normalizeArchiveName(name), name);
+    }
+    return out;
+}
+
+Error writeMembers(const std::vector<ContentContainerMember> &members, std::vector<uint8_t> &out) {
+    std::vector<VivFile> files;
+    for (const ContentContainerMember &member : members) {
+        if (member.name.find_first_of("/\\") != std::string::npos)
+            return Error::fail("a .viv holds no folders: " + member.name);
+        files.push_back({member.name, member.bytes});
+    }
+    return writeViv(files, out);
+}
+
+} // namespace
+
+Error generatedLayers(const stdfs::path &install, const std::vector<ContentFolderLayer> &layers,
+                      const stdfs::path &cache, std::vector<ContentFolderLayer> &out) {
+    // Normalized archive name -> each layer's member folder of it, by the layer's spelling.
+    std::map<std::string, std::map<size_t, std::string>> archives;
+    for (size_t i = 0; i < layers.size(); ++i)
+        for (const auto &[key, name] : memberFolders(layers[i].folder))
+            archives[key][i] = name;
+    std::vector<ContentFolderLayer> generated;
+    for (const auto &[key, archive] : archives) {
+        // Spelled as the install has it, so the game lists it so.
+        std::string name = archive.begin()->second;
+        if (const auto installed = fs::findFile(install, name)) {
+            const auto relative = installed->lexically_relative(install).generic_u8string();
+            name.assign(relative.begin(), relative.end());
+        }
+        ContentContainerRequest request{"nfs", "as installed", "viv", "1", name, {}, kGeneratedVivBytes};
+        auto whole = [&](const stdfs::path &folder, const std::string &origin) -> Error {
+            const auto file = fs::findFile(folder, name);
+            if (!file)
+                return Error::success();
+            auto viv = std::make_shared<VivArchive>();
+            if (Error e = viv->open(*file))
+                return e;
+            request.sources = {{origin, std::move(viv), {}}};
+            return Error::success();
+        };
+        if (Error e = whole(install, "install"))
+            return e;
+        if (request.sources.empty())
+            request.sources.push_back({"empty", std::make_shared<VivArchive>(), {}});
+        bool changed = false;
+        for (size_t i = 0; i < layers.size(); ++i) {
+            const ContentFolderLayer &layer = layers[i];
+            const std::string origin = "layer " + std::to_string(i) + " " + layer.folder.generic_string();
+            if (!layer.hidden.count(key)) {
+                if (Error e = whole(layer.folder, origin))
+                    return e;
+                // A whole archive above every member folder needs no rebuilding.
+                if (request.sources[0].origin == origin)
+                    changed = false;
+            }
+            const auto own = archive.find(i);
+            if (own == archive.end())
+                continue;
+            auto members = std::make_unique<ModDirectoryArchive>();
+            if (Error e =
+                    members->open(layer.folder / stdfs::path(std::u8string(own->second.begin(), own->second.end())),
+                                  kGeneratedVivBytes))
+                return Error::fail(layer.folder.generic_string() + ": " + e.message);
+            ContentContainerSource source{origin, std::move(members), {}};
+            for (const std::string &hidden : layer.hidden)
+                if (hidden.size() > key.size() + 1 && hidden.compare(0, key.size() + 1, key + "/") == 0)
+                    source.hidden.insert(hidden.substr(key.size() + 1));
+            request.sources.push_back(std::move(source));
+            changed = true;
+        }
+        if (!changed)
+            continue;
+        stdfs::path folder;
+        if (Error e = generateContentContainer(request, writeMembers, cache, folder))
+            return e;
+        generated.push_back({folder, {}});
+    }
+    out = std::move(generated);
+    return Error::success();
+}
+
 Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *unmet) {
     layers.clear();
     if (!target.content)
         return Error::success();
+    std::vector<ContentFolderLayer> generated;
     if (Error err = contentLayers(*target.content, target.path, layers, unmet))
         return err;
+    if (Error err = generatedLayers(target.path, layers, target.savePath / "cache", generated))
+        return err;
+    layers.insert(layers.end(), generated.begin(), generated.end());
     startSettingsFrom(target.savePath, target.gameSavePath);
     return Error::success();
 }

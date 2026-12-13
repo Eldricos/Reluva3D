@@ -135,6 +135,35 @@ void testViv() {
     CHECK(viv.open(file));
 }
 
+// Laid out as NFS III's are (docs/engines/nfs/formats/viv.md): the bytes by hand.
+void testVivWrite() {
+    const Bytes ab{'1', '2', '3'};
+    const Bytes x{'x'};
+    Bytes out;
+    CHECK(!writeViv({{"ab", ab}, {"c", {}}, {"d", x}}, out));
+    const Bytes expected{'B', 'I', 'G', 'F', 0,  0, 0,   53,  0, 0,   0, 3, 0,   0,   0,   48, 0,  0,
+                         0,   48,  0,   0,   0,  3, 'a', 'b', 0, 0,   0, 0, 52,  0,   0,   0,  0,  'c',
+                         0,   0,   0,   0,   52, 0, 0,   0,   1, 'd', 0, 0, '1', '2', '3', 0,  'x'};
+    CHECK(out == expected);
+    VivArchive viv;
+    CHECK(!viv.open(out, "written.viv") && viv.list() == (std::vector<std::string>{"ab", "c", "d"}));
+    // The same as the hand-made archives the other tests read.
+    CHECK(!writeViv({{"carp.txt", Bytes{'S', 'N'}}, {"car.fce", Bytes{'a'}}}, out));
+    CHECK(out == makeViv({{"carp.txt", "SN"}, {"car.fce", "a"}}));
+    CHECK(!writeViv({}, out) && out == makeViv({}));
+
+    // Names it can't hold, and a size it can't say; out stays as it was.
+    const Bytes before = out;
+    CHECK(writeViv({{"", ab}}, out));
+    CHECK(writeViv({{std::string("a\0b", 3), ab}}, out));
+    if constexpr (sizeof(size_t) > 4) {
+        // A 28-byte head and this much is 4 GiB; never read, as the size
+        // is refused before anything is copied.
+        CHECK(writeViv({{"big", std::span<const uint8_t>(ab.data(), (size_t(1) << 32) - 28)}}, out));
+    }
+    CHECK(out == before);
+}
+
 void testShapes() {
     // 8-bit, 2x1, with a 16-bit palette of 2 colours and a text block.
     Bytes indexed;
@@ -1262,6 +1291,7 @@ static const reluva::test::Suite kSuite("nfs.unit.formats",
                                         {
                                             {"ref pack", [](const stdfs::path &) { testRefPack(); }},
                                             {"viv", [](const stdfs::path &) { testViv(); }},
+                                            {"viv writing", [](const stdfs::path &) { testVivWrite(); }},
                                             {"shapes", [](const stdfs::path &) { testShapes(); }},
                                             {"shapes nfs2se", [](const stdfs::path &) { testShapesNfs2se(); }},
                                             {"cockpit", [](const stdfs::path &) { testCockpit(); }},

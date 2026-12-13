@@ -78,10 +78,20 @@ needs nothing of its own.
 `reluva-tool nfs viv-list` lists an archive's files and `viv-extract`
 writes them to a folder.
 
+`writeViv` writes one, laid out as NFS III's are: the first file just
+after the directory rounded up to 4, each other on a 4-byte boundary,
+zeros between, nothing after the last. A mod profile's rebuilt archives
+are written so ([content-system.md](../../../common/content-system.md),
+P6.6). Rewriting each of NFS III's 115 retail archives from its own
+files in its own order gives 113 of them byte for byte; the other two,
+both `FeData/Plac/car.viv` (the install's and the CD's), differ in the
+two bytes between the directory and the first file, which are `f9 dd`
+in them, not zeros (December 2026).
+
 ## Sources and checks
 
 - **Where the facts come from:** the games' own files: NFS III's, and NFS II SE's install and CD; the game's code wasn't needed for this format.
-- **How it was checked:** the reader run on every archive of both games to its end; the unit tests (`nfs.unit.formats`) and the game-files tests (`nfs.gamedata.formats`, `nfs.nfs2se.gamedata.formats`).
+- **How it was checked:** the reader run on every archive of both games to its end; the writer run on every NFS III archive's own files (above); the unit tests (`nfs.unit.formats`) and the game-files tests (`nfs.gamedata.formats`, `nfs.nfs2se.gamedata.formats`, and `nfs.gamedata.content` for an archive rebuilt).
 
 The layout is as the NFS modding community describes EA's "BIGF"
 archives. Each field was confirmed on the retail files with a survey

@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -49,5 +50,19 @@ private:
     std::vector<Entry> _entries;
     std::unordered_map<std::string, size_t> _byName; // normalized name -> _entries index
 };
+
+/** One file for writeViv. */
+struct VivFile {
+    std::string name;
+    std::span<const uint8_t> bytes;
+};
+
+/**
+ * A .viv archive holding `files` in that order, laid out as NFS III's
+ * are: the first file just after the directory, rounded up to 4, each
+ * other on a 4-byte boundary, zeros between. Fails on an empty name, one
+ * with a 0 in it, or an archive past 4 GiB.
+ */
+Error writeViv(const std::vector<VivFile> &files, std::vector<uint8_t> &out);
 
 } // namespace reluva::nfs

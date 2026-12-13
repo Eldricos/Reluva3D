@@ -43,7 +43,10 @@ Detection signatures (MD5 of the first 5000 bytes, size):
   their files. A file several mods have can be taken from the one the
   player picks, or from the install (P6.1); *Start in Safe Mode* plays
   the game without the profile, and is offered after a start with it
-  crashed or failed (P6.2).
+  crashed or failed (P6.2). A mod can change files inside a `.viv`
+  archive (a car's `car.viv`) with a folder named as the archive
+  holding them: the game reads the archive rebuilt with them, kept in
+  the profile's folder (P6.6).
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it
