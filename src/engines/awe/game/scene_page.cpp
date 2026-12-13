@@ -1629,7 +1629,10 @@ void ScenePage::draw() {
             _ctx.screen, *_ctx.fonts, pics, _dialogue->boxTop(), said ? said->text : std::string(),
             layout.colours[0] != 0 ? dialogueColour(layout.colours[size_t(c)]) : _ctx.fonts->colour(kColours[c]),
             _dialogue->choosing() ? choices : std::vector<std::string>(), _dialogue->highlighted(), choicePictures,
-            _dialogue->book().tables.wrap, layout);
+            _dialogue->book().tables.wrap, layout,
+            // A thought (a speaker "poirotego"): its own style (euts.exe
+            // 0x43ae13: fonts.txt's thirteenth).
+            said && said->speaker.find("ego") != std::string::npos ? "ego dialogue" : "dialogue");
         std::vector<DialogueManager::ChoiceArea> rows;
         for (const auto &a : areas)
             rows.push_back({a.x, a.y, a.w, a.h, a.choice, a.picture});

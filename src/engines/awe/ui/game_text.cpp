@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "engines/awe/formats/tables.h"
+#include "engines/awe/ui/page.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -104,6 +105,29 @@ Error GameFonts::load(const Archive &files, const std::vector<GameFont> &fixed) 
     std::vector<uint8_t> data;
     if (Error e = files.read("text/fonts.txt", data))
         return e;
+    // The fonts in Interface/Fonts by their family and style names, as
+    // Windows has them once added: Evil Under the Sun adds every one
+    // (euts.exe 0x41640a), Orient Express its three (motoe.exe 0x413883).
+    struct Face {
+        std::string file;
+        std::string family;
+        std::string style;
+    };
+    std::vector<Face> faces;
+    for (const std::string &file : listFiles(files, {"interface/fonts/"}, {".ttf"}))
+        if (const ttf::Font *f = loadFont(fs::toLower(file)))
+            faces.push_back({fs::toLower(file), fs::toLower(f->familyName()), fs::toLower(f->styleName())});
+    // The face of that family in the style asked for, else its first;
+    // else by Orient Express's names.
+    auto faceFile = [&](const std::string &name, bool bold, bool italic) {
+        const std::string family = fs::toLower(name);
+        const std::string style = bold && italic ? "bold italic" : bold ? "bold" : italic ? "italic" : "regular";
+        const Face *found = nullptr;
+        for (const Face &f : faces)
+            if (f.family == family && (!found || f.style == style))
+                found = &f;
+        return found ? found->file : std::string(fontFile(name));
+    };
     const Table t = parseTable(decodeText(data));
     // Two kinds of row under the same headings: a font (name, size, "bold"
     // or not, "shadow" or not, its use), then colours (A, R, G, B, use).
@@ -124,10 +148,12 @@ Error GameFonts::load(const Archive &files, const std::vector<GameFont> &fixed) 
         TextStyle s;
         s.fontName = row[0];
         s.points = float(std::atof(row[1].c_str()));
-        s.bold = fs::toLower(row[2]) == "bold";
+        // "bold", "italic" (Evil Under the Sun's ego dialogue): 0x4169bc.
+        s.bold = fs::toLower(row[2]).find("bold") != std::string::npos;
+        s.italic = fs::toLower(row[2]).find("italic") != std::string::npos;
         s.shadow = fs::toLower(row[3]) == "shadow";
         s.use = fs::toLower(row[4]);
-        s.font = loadFont(fontFile(s.fontName));
+        s.font = loadFont(faceFile(s.fontName, s.bold, s.italic));
         // Not shipped (the newspaper's Times New Roman, the fingerprint
         // cards' Courier New): this computer's, else Arial.
         if (const auto candidates = systemFontFiles(s.fontName, s.bold); !candidates.empty()) {

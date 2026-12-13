@@ -52,10 +52,11 @@ matter. Every `talk` condition in the scenes has three words.
 
 ### The `act` condition
 
-Its acts are numbers, `01` to `08`, and so are the conditions' (`act
->04`, `act 7`). `act` reads the first two characters of each as a number
-(`0x43f4d0`) and the letter as 1 whatever is written (`0x43f510`), then
-compares as Orient Express's does (`0x408644`).
+Its acts are `01A`, `01B`, `01C`, then `2` to `8` (`acts.txt`), and the
+conditions numbers (`act >04`, `act 7`). `act` reads the first two
+characters of each as a number (`0x43f4d0`) and the letter as 1 whatever
+is written (`0x43f510`), then compares as Orient Express's does
+(`0x408644`): `act 1` holds in all three of act 1's parts.
 
 ### `shuffle`
 
@@ -74,8 +75,8 @@ it as `talk <name> <part>` would.
 - The `talk` condition with three words takes the act its tables give
   the name (its first character and `a`): the same lookup as the game's,
   which ignores the act.
-- The `act` condition reads an act ending in a digit as a number alone,
-  its letter 1.
+- `GameFlow::actLetters` false: the `act` condition reads the first two
+  characters as the number and the letter as 1.
 - `euts::verb` runs `shuffle`, with the C library's `rand()`.
 
 ## Sources and checks

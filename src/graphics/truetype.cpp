@@ -75,6 +75,31 @@ float Font::scale(float pixels) const {
     return _info ? stbtt_ScaleForPixelHeight(&_info->font, pixels) : 0;
 }
 
+namespace {
+
+// A name of the Windows platform's (3, Unicode BMP 1, US English 0x409):
+// big-endian UTF-16.
+std::string windowsName(const stbtt_fontinfo &font, int id) {
+    int length = 0;
+    const char *p = stbtt_GetFontNameString(&font, &length, 3, 1, 0x409, id);
+    if (!p)
+        return {};
+    std::vector<uint16_t> units(size_t(length / 2));
+    for (size_t i = 0; i < units.size(); i++)
+        units[i] = uint16_t(uint8_t(p[2 * i]) << 8 | uint8_t(p[2 * i + 1]));
+    return text::utf16leToUtf8(units.data(), units.size());
+}
+
+} // namespace
+
+std::string Font::familyName() const {
+    return _info ? windowsName(_info->font, 1) : std::string();
+}
+
+std::string Font::styleName() const {
+    return _info ? windowsName(_info->font, 2) : std::string();
+}
+
 int Font::lineHeight(float pixels) const {
     return int(std::ceil(float(_ascent - _descent + _lineGap) * scale(pixels)));
 }

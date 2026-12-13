@@ -38,6 +38,14 @@ public:
     Error load(std::vector<uint8_t> data);
     /** Whether a font was loaded. */
     bool loaded() const { return !_data.empty(); }
+    /**
+     * Its name table's family ("Calisto MT") and style ("Italic") in
+     * English, the names Windows picks a font by; "" if it has none.
+     */
+    ///@{
+    std::string familyName() const;
+    std::string styleName() const;
+    ///@}
 
     /** From one line to the next, the font's line gap included: whole pixels, rounded up. */
     int lineHeight(float pixels) const;

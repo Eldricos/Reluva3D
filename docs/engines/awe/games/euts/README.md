@@ -40,6 +40,7 @@ disc..." for each of the other two), and open it in `reluva-viewer`.
 | [formats/ac3.md](formats/ac3.md) | The scene files |
 | [systems/dialogue.md](systems/dialogue.md) | The dialogue tables, `talk`, `act`, `shuffle` |
 | [systems/characters.md](systems/characters.md) | Heads, eyes, faces, poses, `anim` |
+| [systems/interface.md](systems/interface.md) | Fonts |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

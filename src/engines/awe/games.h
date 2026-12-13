@@ -186,6 +186,12 @@ struct GameFlow {
     const char *start = "musica motoetheme, movie logos inscene, scene menu.main_01 1 0"; ///< run as the program starts
     const char *scenes = ".ac2"; ///< the scenes' files' extension
     /**
+     * Whether the "act" condition tells an act's letter: false, the
+     * first two characters a number and the letter always 1 (Evil Under
+     * the Sun, euts.exe 0x43f4d0, 0x43f510: "act 1" holds in 01B).
+     */
+    bool actLetters = true;
+    /**
      * Its acts' rows; null: text/acts.txt's. An error if there are none.
      */
     Error (*readActs)(const Archive &files, std::vector<ActRow> &out) = nullptr;

@@ -91,13 +91,14 @@ bool testClause(std::string_view clause, const GameState &state) {
         result = false;
     } else if (word == "act" || word == "chapter") {
         // "act [<|>]06a" by number, then letter (0x407d84); "chapter" by
-        // number alone. Evil Under the Sun's acts ("05", "act >04", "act
-        // 7") have no letter: its first two characters a number, the
-        // letter always 1 (euts.exe 0x43f4d0, 0x43f510).
-        auto parse = [](const std::string &a, int &major, int &minor) {
+        // number alone. Evil Under the Sun's ("01b", "05", "act >04",
+        // "act 7"): the first two characters a number, the letter 1
+        // (GameFlow::actLetters). A number alone has letter 1 either way.
+        const bool letters = !state.game || state.game->flow.actLetters;
+        auto parse = [letters](const std::string &a, int &major, int &minor) {
             if (a.empty()) {
                 major = minor = 0;
-            } else if (std::isdigit(uint8_t(a.back()))) {
+            } else if (!letters || std::isdigit(uint8_t(a.back()))) {
                 major = std::atoi(a.substr(0, 2).c_str());
                 minor = 1;
             } else {

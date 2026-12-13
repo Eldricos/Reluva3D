@@ -45,13 +45,15 @@ struct DialogueChoiceArea {
  * for none: act 8's evidence) has it too, the pictures in a row centred
  * on x = 652, 112 apart, 42 pixels down the box; each is hit 8 pixels
  * either side (0x43cd9e). Another game's box: `wrap` and `layout`
- * (games.h).
+ * (games.h). The line in fonts.txt's `lineUse` style, if it has one
+ * (Evil Under the Sun's "ego dialogue"), else "dialogue"'s.
  */
 std::vector<DialogueChoiceArea> drawDialogueBox(Surface &dst, const GameFonts &fonts,
                                                 const DialogueBoxPictures &pictures, int top, const std::string &text,
                                                 Color colour, const std::vector<std::string> &choices, int highlighted,
                                                 const std::vector<const image::Image *> &choicePictures = {},
-                                                int wrap = 944, const DialogueBoxLayout &layout = {});
+                                                int wrap = 944, const DialogueBoxLayout &layout = {},
+                                                const char *lineUse = "dialogue");
 
 /** A layout's colour (0xAARRGGBB) as drawn. */
 Color dialogueColour(uint32_t argb);

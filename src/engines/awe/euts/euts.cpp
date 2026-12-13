@@ -59,7 +59,7 @@ const GameInfo &game() {
         // saved.games\quick.ac3, locations\%s\*.ac3); the saves'
         // records still Orient Express's, to be compared.
         .saves = {.layout = {}, .extension = ".ac3", .screen = {}, .last = nullptr},
-        .flow = {.scenes = ".ac3"},
+        .flow = {.scenes = ".ac3", .actLetters = false},
         .options = {},
         .yesNo = {},
         .inventory = {},

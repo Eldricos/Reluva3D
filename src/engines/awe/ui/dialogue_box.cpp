@@ -12,7 +12,7 @@ std::vector<DialogueChoiceArea> drawDialogueBox(Surface &dst, const GameFonts &f
                                                 const DialogueBoxPictures &pictures, int top, const std::string &text,
                                                 Color colour, const std::vector<std::string> &choices, int highlighted,
                                                 const std::vector<const image::Image *> &choicePictures, int wrap,
-                                                const DialogueBoxLayout &layout) {
+                                                const DialogueBoxLayout &layout, const char *lineUse) {
     std::vector<DialogueChoiceArea> areas;
     const int boxH = pictures.window && pictures.window->h > 0 ? pictures.window->h : 160;
     if (pictures.window && pictures.window->w > 0)
@@ -25,11 +25,14 @@ std::vector<DialogueChoiceArea> drawDialogueBox(Surface &dst, const GameFonts &f
     const int width = wrap; // the game's (DialogueTables::wrap)
     if (choices.empty()) {
         // The line, centred both ways in the box.
-        const std::vector<std::string> lines = lineRows(font, style->pixels, text, width);
-        int y = top + (boxH - int(lines.size()) * lh) / 2;
+        const TextStyle *own = fonts.style(lineUse);
+        const TextStyle &ls = own && own->font ? *own : *style;
+        const int rowH = ls.font->lineHeight(ls.pixels);
+        const std::vector<std::string> lines = lineRows(*ls.font, ls.pixels, text, width);
+        int y = top + (boxH - int(lines.size()) * rowH) / 2;
         for (const std::string &l : lines) {
-            fonts.draw(dst, *style, (dst.w - font.width(l, style->pixels)) / 2, y, l, colour);
-            y += lh;
+            fonts.draw(dst, ls, (dst.w - ls.font->width(l, ls.pixels)) / 2, y, l, colour);
+            y += rowH;
         }
         return areas;
     }

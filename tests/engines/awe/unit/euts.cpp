@@ -54,11 +54,16 @@ void testTalkCondition() {
 }
 
 void testActCondition() {
-    // Its acts are numbers alone.
+    // Its acts are numbers alone, their letters all 1.
     GameState state;
+    state.game = &euts::game();
     state.act = "05";
     CHECK(testCondition("act >04", state) && testCondition("act 5", state) && testCondition("act 05", state));
     CHECK(!testCondition("act >05", state) && !testCondition("act <05", state) && testCondition("act <07", state));
+    state.act = "01b";
+    CHECK(testCondition("act 1", state) && testCondition("act 01a", state) && !testCondition("act >01a", state));
+    // Orient Express's tells them.
+    state.game = nullptr;
     state.act = "06b";
     CHECK(testCondition("act >06a", state) && !testCondition("act 06", state));
 }
