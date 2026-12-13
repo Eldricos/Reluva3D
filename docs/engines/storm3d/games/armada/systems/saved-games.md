@@ -442,7 +442,23 @@ fields, and there was no saved game of the program's to check one on.
   loses its crew to it, 176 left at 1597.1 and none at 1760.9, and is
   destroyed straight after; in Reluva, down to 2 crew since a fight at
   1330, it's destroyed by 1540. Either way the mission is lost, and
-  neither run reaches the leave *(confirmed)*.
+  neither run reaches the leave *(confirmed)*. Played again from the
+  program's save at 1433.3 in both, with Locutus alone sent to (5000,
+  5000) (selected by its box and sent by the minimap in the program,
+  by `-orders` in Reluva), the fifth wave goes out of the far end at
+  about 1500 in both and Locutus lives, its crew 1,452 at 2155.7 in
+  the program and 1,449 at 2123.3 in Reluva. The Romulan home ships
+  stay home to the leave and then all go: in the program they're at
+  the near mouth, (651, 7509), by 1828.1 and the home is empty by
+  1882.7; in Reluva they set off between 1763 and 1793, come out by
+  (6160, 1112) from about 1853, and the home is empty by 1912.9. Out,
+  both send them on to the Federation and the Klingons: seven by the
+  Federation's base, about (4200, 6400), from 1991.8 in the program;
+  in Reluva two there and two by (2600, 5200), the rest by the
+  Klingons in the north-east. Locutus is let be in both *(confirmed)*.
+  From that save Reluva's home ships at first went round the end of
+  their wall off the map, until the planner was made to shut such
+  cells as the program's graph does ([movement](movement.md#the-path-planner)).
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the

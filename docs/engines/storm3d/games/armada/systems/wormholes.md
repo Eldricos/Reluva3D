@@ -105,7 +105,10 @@ run by the rule `send_attack_wave_6_through_wormhole` when the timer
 `attack_wave_6` goes off. The end of the opening cut scene, or its
 cancelling, starts `attack_wave_1` at 120 seconds, and each wave starts
 the next's at 320 (0x1000bc60 to 0x1000ccb0), so the leave comes 1720
-seconds after the opening ends *(from the code)*.
+seconds after the opening ends *(from the code)*. Played on with
+Locutus kept away from the waves, the Romulan home ships go through it
+once it comes, in the program and in Reluva alike
+([saved games](saved-games.md)) *(confirmed)*.
 
 A ship chasing a target, with its player's leave, goes through a linked
 pair when that's the shorter way: to its mouth, the link's 500, and on
