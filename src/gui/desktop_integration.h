@@ -29,7 +29,7 @@ Error setPortableMode(bool enabled);
 Error migrateToPortable(const std::filesystem::path &source, const std::atomic<bool> &cancel);
 /** Create a desktop shortcut to a configured player target without replacing an existing shortcut. */
 Error createShortcut(const std::string &target, const std::string &description, bool viewer,
-                     std::filesystem::path *written = nullptr);
+                     const std::filesystem::path &icon = {}, std::filesystem::path *written = nullptr);
 /**
  * Where Reluva puts its games' entries in the system's menu of programs:
  * a Reluva folder in the Start menu's Programs on Windows,
@@ -39,7 +39,7 @@ Error createShortcut(const std::string &target, const std::string &description, 
 std::filesystem::path menuFolder();
 /** As createShortcut, into menuFolder(), made if needed. */
 Error createMenuEntry(const std::string &target, const std::string &description, bool viewer,
-                      std::filesystem::path *written = nullptr);
+                      const std::filesystem::path &icon = {}, std::filesystem::path *written = nullptr);
 /**
  * Deletes a shortcut Reluva wrote and recorded, if it's still a file there.
  * One that's gone already is no error.
@@ -50,10 +50,12 @@ Error removeShortcut(const std::filesystem::path &shortcut);
  * named for `description` ("Reluva - <description>" with what a file name
  * can't hold replaced): a .lnk on Windows, a .desktop entry on Linux, a
  * .command script on macOS. Never replaces a file.
+ * @param icon A PNG of the game's icon, named by the Linux entry; none
+ *        leaves the system's choice.
  * @param written Where the shortcut went, when it's written.
  */
 Error writeShortcut(const std::filesystem::path &folder, const std::filesystem::path &program,
-                    const std::string &target, const std::string &description,
+                    const std::string &target, const std::string &description, const std::filesystem::path &icon = {},
                     std::filesystem::path *written = nullptr);
 /** Compare plain numeric stable versions, without contacting the network. */
 std::string compareReleaseVersion(const std::string &installedVersion, const std::string &tag, bool &available);

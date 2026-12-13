@@ -436,14 +436,15 @@ fs::path programPath(bool viewer) {
 
 } // namespace
 
-Error createShortcut(const std::string &target, const std::string &description, bool viewer, fs::path *written) {
+Error createShortcut(const std::string &target, const std::string &description, bool viewer, const fs::path &icon,
+                     fs::path *written) {
     const auto exe = programPath(viewer);
     if (exe.empty())
         return Error::fail("Cannot locate the executable directory");
     const char *desktop = SDL_GetUserFolder(SDL_FOLDER_DESKTOP);
     if (!desktop)
         return Error::fail("Desktop folder is unavailable");
-    return writeShortcut(fs::u8path(desktop), exe, target, description, written);
+    return writeShortcut(fs::u8path(desktop), exe, target, description, icon, written);
 }
 
 fs::path menuFolder() {
@@ -467,7 +468,8 @@ fs::path menuFolder() {
 #endif
 }
 
-Error createMenuEntry(const std::string &target, const std::string &description, bool viewer, fs::path *written) {
+Error createMenuEntry(const std::string &target, const std::string &description, bool viewer, const fs::path &icon,
+                      fs::path *written) {
     const auto exe = programPath(viewer);
     if (exe.empty())
         return Error::fail("Cannot locate the executable directory");
@@ -478,7 +480,7 @@ Error createMenuEntry(const std::string &target, const std::string &description,
     fs::create_directories(folder, ec);
     if (ec)
         return Error::fail("Cannot make " + folder.string() + ": " + ec.message());
-    return writeShortcut(folder, exe, target, description, written);
+    return writeShortcut(folder, exe, target, description, icon, written);
 }
 
 Error removeShortcut(const fs::path &shortcut) {
@@ -497,7 +499,7 @@ Error removeShortcut(const fs::path &shortcut) {
 }
 
 Error writeShortcut(const fs::path &folder, const fs::path &program, const std::string &target,
-                    const std::string &description, fs::path *written) {
+                    const std::string &description, const fs::path &icon, fs::path *written) {
     if (!maintenance::safeTarget(target))
         return Error::fail("Invalid game target");
     const auto name = safeFilename(description);
@@ -557,6 +559,11 @@ Error writeShortcut(const fs::path &folder, const fs::path &program, const std::
     std::replace(display.begin(), display.end(), '\r', ' ');
     out << "[Desktop Entry]\nType=Application\nName=" << display << "\nExec=" << desktopExec(exe.string()) << ' '
         << desktopExec(target) << "\nTerminal=false\n";
+    // An absolute path is a valid Icon value; one with a line break would
+    // end the entry's line, so it's left out.
+    const auto iconPath = icon.string();
+    if (!icon.empty() && icon.is_absolute() && iconPath.find_first_of("\r\n") == std::string::npos)
+        out << "Icon=" << iconPath << '\n';
 #endif
     out.close();
     if (!out)

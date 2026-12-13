@@ -1769,8 +1769,12 @@ void Launcher::drawMaintenance() {
                 std::filesystem::path written;
                 const auto description = _config.get(_moreTarget, "description", _moreTarget);
                 const bool viewer = _purpose == LauncherPurpose::kView;
-                Error err = menu ? desktop::createMenuEntry(_moreTarget, description, viewer, &written)
-                                 : desktop::createShortcut(_moreTarget, description, viewer, &written);
+                std::error_code ec;
+                auto icon = std::filesystem::absolute(iconCachePath(_moreTarget), ec);
+                if (ec || !std::filesystem::is_regular_file(icon, ec))
+                    icon.clear();
+                Error err = menu ? desktop::createMenuEntry(_moreTarget, description, viewer, icon, &written)
+                                 : desktop::createShortcut(_moreTarget, description, viewer, icon, &written);
                 if (!err) {
                     _config.set(_moreTarget, key, written.string());
                     err = _config.save();

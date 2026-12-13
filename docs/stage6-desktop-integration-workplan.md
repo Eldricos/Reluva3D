@@ -50,6 +50,11 @@ Audited December 2026 (`src/gui/desktop_integration.cpp`):
 3. **Icons.** The Linux entries name the game's icon (the launcher's
    cached copy, written out as a PNG); Windows takes it from the program's
    own icon as now.
+
+   Done for Linux: the desktop shortcut and the menu entry name the
+   launcher's cached PNG of the game's icon, when there is one. A Windows
+   `.lnk` can't show a PNG, so it keeps Reluva's own icon; macOS's comes
+   with item 4's bundle.
 4. **A macOS app.** The desktop shortcut and the applications entry are a
    small `.app` bundle (an `Info.plist` and a script that starts Reluva
    with the target) instead of a `.command` file. Checked by the CI's macOS

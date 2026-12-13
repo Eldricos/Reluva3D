@@ -433,7 +433,8 @@ void testShortcut(const fs::path &tmp) {
     fs::create_directories(program.parent_path());
     std::ofstream(program) << "";
     fs::path written;
-    CHECK(!desktop::writeShortcut(folder, program, "stvef", "Elite Force: \"Holo\" 1/2", &written));
+    const auto icon = fs::absolute(tmp / "icon.png");
+    CHECK(!desktop::writeShortcut(folder, program, "stvef", "Elite Force: \"Holo\" 1/2", icon, &written));
     CHECK(written.parent_path() == folder && fs::is_regular_file(written));
     const auto stem = written.stem().string();
     CHECK(stem == "Reluva - Elite Force_ _Holo_ 1_2");
@@ -441,6 +442,9 @@ void testShortcut(const fs::path &tmp) {
     std::ifstream in(written);
     const std::string text((std::istreambuf_iterator<char>(in)), {});
     CHECK(text.find(program.string()) != std::string::npos && text.find("stvef") != std::string::npos);
+#ifndef __APPLE__
+    CHECK(text.find("\nIcon=" + icon.string() + "\n") != std::string::npos);
+#endif
 #endif
     CHECK(desktop::writeShortcut(folder, program, "stvef", "Elite Force: \"Holo\" 1/2"));
     CHECK(desktop::writeShortcut(folder, program, "../escape", "Other"));
