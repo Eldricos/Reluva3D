@@ -435,16 +435,18 @@ void testShortcut(const fs::path &tmp) {
     fs::path written;
     const auto icon = fs::absolute(tmp / "icon.png");
     CHECK(!desktop::writeShortcut(folder, program, "stvef", "Elite Force: \"Holo\" 1/2", icon, &written));
+#ifdef __APPLE__
+    CHECK(written.parent_path() == folder && fs::is_directory(written));
+#else
     CHECK(written.parent_path() == folder && fs::is_regular_file(written));
+#endif
     const auto stem = written.stem().string();
     CHECK(stem == "Reluva - Elite Force_ _Holo_ 1_2");
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
     std::ifstream in(written);
     const std::string text((std::istreambuf_iterator<char>(in)), {});
     CHECK(text.find(program.string()) != std::string::npos && text.find("stvef") != std::string::npos);
-#ifndef __APPLE__
     CHECK(text.find("\nIcon=" + icon.string() + "\n") != std::string::npos);
-#endif
 #endif
     CHECK(desktop::writeShortcut(folder, program, "stvef", "Elite Force: \"Holo\" 1/2"));
     CHECK(desktop::writeShortcut(folder, program, "../escape", "Other"));
@@ -456,6 +458,33 @@ void testShortcut(const fs::path &tmp) {
     CHECK(!desktop::removeShortcut(written));
     fs::create_directories(folder / "kept");
     CHECK(desktop::removeShortcut(folder / "kept") && fs::is_directory(folder / "kept"));
+
+#ifndef _WIN32
+    // macOS's shortcut is an app bundle whose script starts the target, and
+    // the name is escaped in its Info.plist.
+    fs::path bundle;
+    CHECK(!desktop::writeAppBundle(folder, program, "ds9_fallen", "Fallen & <Co>", &bundle));
+    CHECK(bundle == folder / "Reluva - Fallen & _Co_.app");
+    const auto read = [](const fs::path &path) {
+        std::ifstream file(path);
+        return std::string((std::istreambuf_iterator<char>(file)), {});
+    };
+    const auto plist = read(bundle / "Contents" / "Info.plist");
+    CHECK(plist.find("<string>Reluva - Fallen &amp; _Co_</string>") != std::string::npos);
+    CHECK(plist.find("reluva.shortcut.ds9-fallen</string>") != std::string::npos);
+    const auto launch = bundle / "Contents" / "MacOS" / "launch";
+    CHECK(read(launch) == "#!/bin/sh\nexec '" + program.string() + "' 'ds9_fallen'\n");
+    CHECK((fs::status(launch).permissions() & fs::perms::owner_exec) != fs::perms::none);
+    CHECK(desktop::writeAppBundle(folder, program, "ds9_fallen", "Fallen & <Co>"));
+
+    // Finder's .DS_Store doesn't stop the removal; anything else Reluva
+    // didn't write does.
+    std::ofstream(bundle / "Contents" / ".DS_Store") << "";
+    CHECK(!desktop::removeShortcut(bundle) && !fs::exists(bundle));
+    CHECK(!desktop::writeAppBundle(folder, program, "ds9_fallen", "Fallen & <Co>", &bundle));
+    std::ofstream(bundle / "Contents" / "notes.txt") << "";
+    CHECK(desktop::removeShortcut(bundle) && fs::exists(bundle / "Contents" / "notes.txt"));
+#endif
 
 #if !defined(_WIN32) && !defined(__APPLE__)
     // Linux's menu: XDG_DATA_HOME's applications, when it's an absolute path.

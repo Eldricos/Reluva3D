@@ -41,15 +41,16 @@ std::filesystem::path menuFolder();
 Error createMenuEntry(const std::string &target, const std::string &description, bool viewer,
                       const std::filesystem::path &icon = {}, std::filesystem::path *written = nullptr);
 /**
- * Deletes a shortcut Reluva wrote and recorded, if it's still a file there.
+ * Deletes a shortcut Reluva wrote and recorded, if it's still a file there,
+ * or still an app bundle holding only what writeAppBundle put in it.
  * One that's gone already is no error.
  */
 Error removeShortcut(const std::filesystem::path &shortcut);
 /**
  * Writes a shortcut that starts `program` with `target` into `folder`,
  * named for `description` ("Reluva - <description>" with what a file name
- * can't hold replaced): a .lnk on Windows, a .desktop entry on Linux, a
- * .command script on macOS. Never replaces a file.
+ * can't hold replaced): a .lnk on Windows, a .desktop entry on Linux,
+ * an app bundle from writeAppBundle on macOS. Never replaces a file.
  * @param icon A PNG of the game's icon, named by the Linux entry; none
  *        leaves the system's choice.
  * @param written Where the shortcut went, when it's written.
@@ -57,6 +58,18 @@ Error removeShortcut(const std::filesystem::path &shortcut);
 Error writeShortcut(const std::filesystem::path &folder, const std::filesystem::path &program,
                     const std::string &target, const std::string &description, const std::filesystem::path &icon = {},
                     std::filesystem::path *written = nullptr);
+#ifndef _WIN32
+/**
+ * Writes the macOS shortcut: "Reluva - <description>.app", a bundle whose
+ * only program is a script that starts `program` with `target`, so Finder,
+ * the Dock and Launchpad treat it as an application. Built everywhere but
+ * Windows so its tests run on Linux too. Never replaces a file.
+ * @param written The bundle's folder, when it's written.
+ */
+Error writeAppBundle(const std::filesystem::path &folder, const std::filesystem::path &program,
+                     const std::string &target, const std::string &description,
+                     std::filesystem::path *written = nullptr);
+#endif
 /** Compare plain numeric stable versions, without contacting the network. */
 std::string compareReleaseVersion(const std::string &installedVersion, const std::string &tag, bool &available);
 /** Compare a stable release response without contacting the network. */

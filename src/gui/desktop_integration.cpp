@@ -9,6 +9,7 @@
 #include <array>
 #include <charconv>
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <system_error>
@@ -76,7 +77,36 @@ std::string desktopExec(const std::string &value) {
     }
     return result + "\"";
 }
+
+std::string escapeXml(const std::string &value) {
+    std::string result;
+    for (char c : value) {
+        switch (c) {
+        case '&':
+            result += "&amp;";
+            break;
+        case '<':
+            result += "&lt;";
+            break;
+        case '>':
+            result += "&gt;";
+            break;
+        case '"':
+            result += "&quot;";
+            break;
+        case '\'':
+            result += "&apos;";
+            break;
+        default:
+            result += c;
+        }
+    }
+    return result;
+}
 #endif
+
+// The files writeAppBundle makes, relative to the bundle.
+constexpr std::array kBundleFiles{"Contents/Info.plist", "Contents/MacOS/launch"};
 
 #ifdef RELUVA_HAVE_CURL
 int updateProgress(void *userdata, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
@@ -483,6 +513,28 @@ Error createMenuEntry(const std::string &target, const std::string &description,
     return writeShortcut(folder, exe, target, description, icon, written);
 }
 
+namespace {
+
+// A bundle Reluva wrote: a real folder holding only its files and the
+// .DS_Store files Finder leaves, so a recorded path never takes more.
+bool isOurBundle(const fs::path &bundle) {
+    std::error_code ec;
+    if (bundle.extension() != ".app" || fs::symlink_status(bundle, ec).type() != fs::file_type::directory)
+        return false;
+    for (fs::recursive_directory_iterator it(bundle, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto type = it->symlink_status(ec).type();
+        const auto relative = it->path().lexically_relative(bundle).generic_string();
+        if (type == fs::file_type::directory)
+            continue;
+        const bool ours = std::find(kBundleFiles.begin(), kBundleFiles.end(), relative) != kBundleFiles.end();
+        if (type != fs::file_type::regular || (!ours && it->path().filename() != ".DS_Store"))
+            return false;
+    }
+    return !ec;
+}
+
+} // namespace
+
 Error removeShortcut(const fs::path &shortcut) {
     std::error_code ec;
     const auto status = fs::symlink_status(shortcut, ec);
@@ -490,6 +542,11 @@ Error removeShortcut(const fs::path &shortcut) {
         return Error::success();
     if (ec)
         return Error::fail("Cannot check " + shortcut.string() + ": " + ec.message());
+    if (isOurBundle(shortcut)) {
+        if (fs::remove_all(shortcut, ec) == static_cast<std::uintmax_t>(-1) || ec)
+            return Error::fail("Cannot delete " + shortcut.string() + ": " + ec.message());
+        return Error::success();
+    }
     // Only a file: never a folder or a link that a recorded path came to name.
     if (status.type() != fs::file_type::regular)
         return Error::fail(shortcut.string() + " isn't a shortcut file; left as it is");
@@ -500,6 +557,11 @@ Error removeShortcut(const fs::path &shortcut) {
 
 Error writeShortcut(const fs::path &folder, const fs::path &program, const std::string &target,
                     const std::string &description, const fs::path &icon, fs::path *written) {
+#ifdef __APPLE__
+    // Finder shows a bundle's own icon only from an .icns file.
+    (void)icon;
+    return writeAppBundle(folder, program, target, description, written);
+#else
     if (!maintenance::safeTarget(target))
         return Error::fail("Invalid game target");
     const auto name = safeFilename(description);
@@ -507,8 +569,6 @@ Error writeShortcut(const fs::path &folder, const fs::path &program, const std::
     std::error_code ec;
 #ifdef _WIN32
     const auto shortcut = folder / fs::u8path(name + ".lnk");
-#elif defined(__APPLE__)
-    const auto shortcut = folder / fs::u8path(name + ".command");
 #else
     const auto shortcut = folder / fs::u8path(name + ".desktop");
 #endif
@@ -551,9 +611,6 @@ Error writeShortcut(const fs::path &folder, const fs::path &program, const std::
     std::ofstream out(shortcut);
     if (!out)
         return Error::fail("Cannot create shortcut");
-#ifdef __APPLE__
-    out << "#!/bin/sh\nexec " << quoteShell(exe.string()) << ' ' << quoteShell(target) << '\n';
-#else
     std::string display = name;
     std::replace(display.begin(), display.end(), '\n', ' ');
     std::replace(display.begin(), display.end(), '\r', ' ');
@@ -564,7 +621,6 @@ Error writeShortcut(const fs::path &folder, const fs::path &program, const std::
     const auto iconPath = icon.string();
     if (!icon.empty() && icon.is_absolute() && iconPath.find_first_of("\r\n") == std::string::npos)
         out << "Icon=" << iconPath << '\n';
-#endif
     out.close();
     if (!out)
         return Error::fail("Cannot write shortcut");
@@ -575,7 +631,70 @@ Error writeShortcut(const fs::path &folder, const fs::path &program, const std::
         *written = shortcut;
     return Error::success();
 #endif
+#endif
 }
+
+#ifndef _WIN32
+Error writeAppBundle(const fs::path &folder, const fs::path &program, const std::string &target,
+                     const std::string &description, fs::path *written) {
+    if (!maintenance::safeTarget(target))
+        return Error::fail("Invalid game target");
+    const auto name = safeFilename(description);
+    const auto bundle = folder / fs::u8path(name + ".app");
+    std::error_code ec;
+    if (!fs::is_regular_file(program, ec))
+        return Error::fail("Reluva executable not found: " + program.string());
+    const auto status = fs::symlink_status(bundle, ec);
+    if (fs::exists(status) || (ec && ec != std::errc::no_such_file_or_directory))
+        return Error::fail("A shortcut with this name already exists or cannot be checked");
+    ec.clear();
+    if (!fs::create_directory(bundle, ec) || ec)
+        return Error::fail("Cannot create shortcut: " + ec.message());
+    // From here the folder is ours, so a failure takes all of it away again.
+    const auto fail = [&](const std::string &message) {
+        std::error_code ignored;
+        fs::remove_all(bundle, ignored);
+        return Error::fail(message);
+    };
+    fs::create_directories(bundle / "Contents" / "MacOS", ec);
+    if (ec)
+        return fail("Cannot create shortcut: " + ec.message());
+    std::string identifier = target;
+    // A bundle identifier holds letters, digits, hyphens and dots only.
+    std::replace(identifier.begin(), identifier.end(), '_', '-');
+    std::ofstream plist(bundle / kBundleFiles[0]);
+    plist << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+             "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" "
+             "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+             "<plist version=\"1.0\">\n<dict>\n"
+             "\t<key>CFBundleExecutable</key>\n\t<string>launch</string>\n"
+             "\t<key>CFBundleIdentifier</key>\n\t<string>io.github.eldricos.reluva.shortcut."
+          << identifier
+          << "</string>\n"
+             "\t<key>CFBundleInfoDictionaryVersion</key>\n\t<string>6.0</string>\n"
+             "\t<key>CFBundleName</key>\n\t<string>"
+          << escapeXml(name)
+          << "</string>\n"
+             "\t<key>CFBundlePackageType</key>\n\t<string>APPL</string>\n"
+             "</dict>\n</plist>\n";
+    plist.close();
+    if (!plist)
+        return fail("Cannot write shortcut");
+    const auto script = bundle / kBundleFiles[1];
+    std::ofstream out(script);
+    out << "#!/bin/sh\nexec " << quoteShell(program.string()) << ' ' << quoteShell(target) << '\n';
+    out.close();
+    if (!out)
+        return fail("Cannot write shortcut");
+    fs::permissions(script, fs::perms::owner_exec | fs::perms::group_exec | fs::perms::others_exec,
+                    fs::perm_options::add, ec);
+    if (ec)
+        return fail("Cannot make shortcut executable: " + ec.message());
+    if (written)
+        *written = bundle;
+    return Error::success();
+}
+#endif
 
 const char *version() {
     return RELUVA_BUILD_VERSION;
