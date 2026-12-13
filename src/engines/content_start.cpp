@@ -94,6 +94,11 @@ ContentStart::Step ContentStart::startSession(bool acceptWarnings) {
     return _step = Step::kCode;
 }
 
+void ContentStart::allowScript(size_t item, ContentScriptLevel level) {
+    if (_step == Step::kCode)
+        _code->allow(item, level);
+}
+
 ContentStart::Step ContentStart::runCode(bool run) {
     if (_step != Step::kCode)
         return _step;

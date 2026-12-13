@@ -10,7 +10,12 @@
 namespace reluva {
 
 /** Execution domains are not interchangeable, even for identical bytes. */
-enum class ContentExecutableOperation { kGuestLoad, kGuestModify, kHostNative };
+enum class ContentExecutableOperation {
+    kGuestLoad,
+    kGuestModify,
+    kHostNative,
+    kScript, ///< a mod's script, in Reluva's own sandbox (content_script.h)
+};
 
 /** Trusted adapter classification of a visible mod resource.
  * The engine adapter, not the mod's manifest, names the executable target.

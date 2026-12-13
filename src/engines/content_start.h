@@ -53,6 +53,11 @@ public:
     Step safe();
     /** The player agreed to start despite the warnings. */
     Step acceptWarnings();
+    /**
+     * While step() is kCode, the level the player lets code()'s script
+     * `item` have (ContentCodeReview::allow), before runCode(true).
+     */
+    void allowScript(size_t item, ContentScriptLevel level);
     /** The player's answer about the mods' code: run it, or start without it. */
     Step runCode(bool run);
     /** The player said no: nothing starts. */

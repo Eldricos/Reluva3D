@@ -130,4 +130,51 @@ Error generateContentContainer(const ContentContainerRequest &request, const Con
     return Error::success();
 }
 
+Error keepContentFiles(ContentCacheDescriptor descriptor, const std::map<std::string, std::vector<uint8_t>> &files,
+                       const std::filesystem::path &cache, std::filesystem::path &folder) {
+    if (cache.empty())
+        return Error::fail("No cache to keep files in");
+    for (const auto &[name, bytes] : files) {
+        if (!validContentName(name) || name.find('\\') != std::string::npos || name.ends_with('/'))
+            return Error::fail("Not a file's name: " + name);
+        Sha256 hash;
+        hashText(hash, "reluva-kept-file-1");
+        hashText(hash, name);
+        hash.update(bytes.data(), bytes.size());
+        descriptor.dependencies.push_back({"file", hash.hexDigest()});
+    }
+    std::string key;
+    if (Error e = contentCacheKey(descriptor, key))
+        return e;
+    const auto root = cache / key;
+    auto path = [&root](const std::string &name) {
+        return root / std::filesystem::path(std::u8string(name.begin(), name.end()));
+    };
+    // What else is there is damage: it goes first, so nothing is in a file's way.
+    std::set<std::filesystem::path> wanted;
+    for (const auto &[name, bytes] : files)
+        for (auto at = path(name); at != root && at.has_relative_path(); at = at.parent_path())
+            wanted.insert(at);
+    std::error_code ec;
+    std::vector<std::filesystem::path> extra;
+    for (auto it = std::filesystem::recursive_directory_iterator(root, ec);
+         !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
+        if (!wanted.count(it->path())) {
+            extra.push_back(it->path());
+            it.disable_recursion_pending();
+        }
+    for (const auto &unwanted : extra)
+        std::filesystem::remove_all(unwanted, ec);
+    for (const auto &[name, bytes] : files) {
+        const auto file = path(name);
+        std::vector<uint8_t> kept;
+        if (readContentFile(file, bytes.size(), kept) || kept != bytes)
+            if (Error e = keep(file, bytes))
+                return e;
+    }
+    std::filesystem::create_directories(root, ec);
+    folder = root;
+    return Error::success();
+}
+
 } // namespace reluva

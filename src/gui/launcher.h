@@ -208,6 +208,27 @@ private:
     void openImport(ContentProfileImport import, std::vector<std::string> selected);
     std::string modNames(const std::vector<std::string> &ids) const;
     void drawModDetails(const RegisteredModObservation &mod);
+    // The script of the mod whose details are shown (P6.8): the level it
+    // wants, or why it can't run, read once.
+    struct ModScript {
+        std::string localId;
+        ContentScriptLevel wants = ContentScriptLevel::kNone;
+        std::string problem; // empty: none, or a script that can run
+        bool present = false;
+    };
+    ModScript _modScript;
+    // A script's settings being changed, for the selected profile.
+    struct ScriptSettings {
+        std::string label; // the mod's
+        std::filesystem::path file;
+        std::vector<ContentScriptOption> options;
+        ContentScriptData data;
+        std::string error;
+    };
+    std::optional<ScriptSettings> _scriptSettings;
+    void drawModScript(const RegisteredModObservation &mod);
+    void openScriptSettings(const RegisteredModObservation &mod);
+    void drawScriptSettings();
     // Shows what happened in the status bar; after a change, takes its keys.
     void modsChanged(const Error &error, const std::string &done);
     // Changes refresh the lists the window is drawing from, so each waits

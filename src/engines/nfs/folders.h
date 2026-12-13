@@ -73,6 +73,28 @@ Error generatedLayers(const std::filesystem::path &install, const std::vector<Co
 Error reviewPatches(const ContentSession &session, const std::filesystem::path &install, ContentCodeReview &out);
 
 /**
+ * What a mod's script may use in Need for Speed III and II SE (P6.8):
+ * sized for the games' own files (the largest, an archive, is about
+ * 1.6 MB), and never to write what runs as code, which only the
+ * player's agreement to it may add: programs, libraries, patches.
+ */
+ContentScriptLimits scriptLimits();
+
+/**
+ * Run the scripts the player let `session`'s mods run, lowest mod first,
+ * each over the install and `layers` up to its own mod's, earlier
+ * scripts' files included (ContentScriptFiles). The files each writes go
+ * into a folder kept under `cache` (keepContentFiles) and placed in
+ * `layers` just above its mod's, so the mods above still win. A
+ * script's data is kept in `savePath` (contentScriptDataPath). Fails
+ * with the first script that does, or whose check() stops the start.
+ * @param log Where the scripts' printing goes, each line with its mod.
+ */
+Error scriptLayers(const ContentSession &session, const std::filesystem::path &install,
+                   const std::filesystem::path &savePath, const std::filesystem::path &cache,
+                   std::vector<ContentFolderLayer> &layers, std::vector<std::string> &log);
+
+/**
  * A mod profile's first start: its save folder (`own`) gets a copy of
  * the game's settings from the save folder played without a profile
  * (`shared`), where it has them, so the profile starts as the game was
@@ -85,9 +107,10 @@ void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::
 
 /**
  * A start under a mod profile (`target.content`): the folders read over
- * the install (contentLayers, then generatedLayers', kept in the
- * profile's folder), and the profile's settings started as the game's
- * (startSettingsFrom). Nothing without a profile.
+ * the install (contentLayers, its scripts' (scriptLayers), then
+ * generatedLayers', kept in the profile's folder), and the profile's
+ * settings started as the game's (startSettingsFrom). Nothing without a
+ * profile.
  */
 Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers,
                    std::vector<std::string> *unmet = nullptr);

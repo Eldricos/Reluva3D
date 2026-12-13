@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -183,6 +184,12 @@ public:
         out = ContentCodeReview();
         return Error::success();
     }
+    /**
+     * What a mod's script may use in this engine's games (P6.8), for the
+     * launcher to show a script's settings with; none for an engine that
+     * runs no scripts.
+     */
+    virtual std::optional<ContentScriptLimits> contentScriptLimits() const { return std::nullopt; }
     /** The game in `target`, ready to run; `system` must outlive it. */
     virtual std::unique_ptr<Engine> create(System &system, const GameTarget &target) const = 0;
 };

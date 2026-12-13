@@ -198,6 +198,8 @@ std::vector<std::string> ContentSession::approvedCodeDigests() const {
     }
     for (const auto &patch : _patches)
         digests.push_back(patch.digest);
+    for (const auto &script : _scripts)
+        digests.push_back(script.digest);
     std::sort(digests.begin(), digests.end());
     return digests;
 }

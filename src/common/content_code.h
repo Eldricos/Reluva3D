@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_script.h"
 #include "common/content_search.h"
 #include "common/content_stack.h"
 
@@ -32,6 +33,8 @@ struct ContentCodeItem {
     std::string target = {};
     std::string targetDigest = {};
     ///@}
+    /** For a mod's script (reviewContentScripts): the level it wants; else kNone. */
+    ContentScriptLevel wants = ContentScriptLevel::kNone;
 };
 
 /**
@@ -44,6 +47,16 @@ public:
     const std::vector<ContentCodeItem> &items() const { return _items; }
     /** Code that can't be run, and why (a mod with no version, say); it stays out. */
     const std::vector<std::string> &refused() const { return _refused; }
+    /**
+     * The level the player lets a script among items() have: what it
+     * wants until told otherwise, never more; kNone leaves it out.
+     */
+    ///@{
+    ContentScriptLevel allowed(size_t item) const {
+        return item < _allowed.size() ? _allowed[item] : ContentScriptLevel::kNone;
+    }
+    void allow(size_t item, ContentScriptLevel level);
+    ///@}
 
 private:
     friend Error reviewContentCode(const ContentSession &, const ContentLayerOpener &,
@@ -53,11 +66,14 @@ private:
                                 const std::function<bool(std::string_view)> &, ContentCodeReview &);
     friend Error reviewContentPatches(const ContentSession &, ContentStack,
                                       const std::function<bool(std::string_view)> &, ContentCodeReview &);
+    friend Error reviewContentScripts(const ContentSession &, size_t, ContentCodeReview &);
+    void add(ContentCodeItem item);
     // The reviews, one per item, and the containers they read: in
     // content_code.cpp, so this header doesn't bring in the platform's.
     struct Pending;
     std::vector<ContentCodeItem> _items;
     std::vector<std::string> _refused;
+    std::vector<ContentScriptLevel> _allowed; // one per item
     std::shared_ptr<Pending> _pending;
 };
 
@@ -97,10 +113,21 @@ Error reviewContentPatches(const ContentSession &session, ContentStack stack,
                            const std::function<bool(std::string_view)> &isProgram, ContentCodeReview &review);
 
 /**
+ * Add to `review` the scripts of the session's mods (kContentScriptName at
+ * the top of a mod's folder, G5), each reviewed as one
+ * (ContentExecutableReview), which needs kContentScriptCapability, and
+ * its header read for the level it wants. One that can't be, is larger
+ * than `limit` bytes or has no header is refused and stays out. Fails
+ * only if `review` was given scripts to review already.
+ */
+Error reviewContentScripts(const ContentSession &session, size_t limit, ContentCodeReview &review);
+
+/**
  * With the player's consent to review.items(), for this session only:
  * confirm every review against the same session and keep the bytes each
  * confirmed in `out`, a copy of `session`: code by its container and name
- * (approvedCode), patches with the program's digest (approvedPatches).
+ * (approvedCode), patches with the program's digest (approvedPatches),
+ * scripts at the level allowed (approvedScripts; none at kNone).
  * The review is used up. Fails, approving nothing, if any code, patch or
  * patched program changed since it was reviewed.
  */

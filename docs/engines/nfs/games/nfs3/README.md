@@ -48,7 +48,10 @@ Detection signatures (MD5 of the first 5000 bytes, size):
   holding them: the game reads the archive rebuilt with them, kept in
   the profile's folder (P6.6). A mod's patch to the program
   (`nfs3.exe.rpatch`) is applied in memory once the player has agreed
-  to it at the start (P6.7); the program file is never changed.
+  to it at the start (P6.7); the program file is never changed. A
+  mod's Lua script (`reluva.mod.lua`) runs at the start at the level
+  the player allows, its files or its files and settings, within the
+  engine's limits; what it writes sits just above its mod (P6.8).
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it

@@ -4,11 +4,13 @@
 #pragma once
 
 #include "common/archive.h"
+#include "common/content_stack.h"
 #include "common/types.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -67,5 +69,16 @@ struct ContentContainerRequest {
  */
 Error generateContentContainer(const ContentContainerRequest &request, const ContentContainerWriter &write,
                                const std::filesystem::path &cache, std::filesystem::path &folder);
+
+/**
+ * Keep `files` (normalized names, with their bytes; folders between
+ * them by '/') as a folder under `cache`, as generateContentContainer
+ * keeps a container: at `<cache>/<key>`, the key `descriptor`'s with
+ * every file's name and bytes added, made every time, a kept file used
+ * only if it is the same and anything else in the folder removed.
+ * @param folder Set to `<cache>/<key>` only on success.
+ */
+Error keepContentFiles(ContentCacheDescriptor descriptor, const std::map<std::string, std::vector<uint8_t>> &files,
+                       const std::filesystem::path &cache, std::filesystem::path &folder);
 
 } // namespace reluva

@@ -4,6 +4,7 @@
 #include "common/content_code.h"
 
 #include "common/content_authorization.h"
+#include "common/mod_directory_archive.h"
 #include "common/sha256.h"
 
 #include <algorithm>
@@ -24,6 +25,8 @@ struct ContentCodeReview::Pending {
     std::vector<Entry> entries; // one per item
     ContentContainers containers;
     std::optional<ContentStack> stack; // the patches' (reviewContentPatches)
+    // The scripts', one container a mod (reviewContentScripts).
+    std::optional<ContentContainers> scripts;
 };
 
 namespace {
@@ -102,6 +105,16 @@ private:
 
 } // namespace
 
+void ContentCodeReview::add(ContentCodeItem item) {
+    _allowed.push_back(item.wants);
+    _items.push_back(std::move(item));
+}
+
+void ContentCodeReview::allow(size_t item, ContentScriptLevel level) {
+    if (item < _items.size())
+        _allowed[item] = std::min(level, _items[item].wants);
+}
+
 std::string contentCodeContainer(const ContentSearchLayer &layer, int rank) {
     return (layer.mod ? layer.mod->id : layer.id) + "/" + std::to_string(rank);
 }
@@ -153,7 +166,7 @@ Error reviewContentCode(const ContentSession &session, const ContentLayerOpener 
         uint64_t size = 0;
         if (stack && !stack->read(item.name, bytes))
             size = bytes.size();
-        next._items.push_back({mod.id, title, review.version(), item.name, item.container, review.digest(), size});
+        next.add({mod.id, title, review.version(), item.name, item.container, review.digest(), size});
         next._pending->entries.push_back({std::move(review), nullptr});
     }
     out = std::move(next);
@@ -179,7 +192,7 @@ void reviewLocalCode(const Archive &archive, const std::string &container, const
         hash.update(bytes.data(), bytes.size());
         if (!review._pending)
             review._pending = std::make_shared<ContentCodeReview::Pending>();
-        review._items.push_back({{}, origin, {}, name, container, hash.hexDigest(), bytes.size()});
+        review.add({{}, origin, {}, name, container, hash.hexDigest(), bytes.size()});
         review._pending->entries.push_back(
             {std::nullopt, std::make_shared<const std::vector<uint8_t>>(std::move(bytes))});
     }
@@ -235,7 +248,105 @@ Error reviewContentPatches(const ContentSession &session, ContentStack stack,
         review._pending = std::make_shared<ContentCodeReview::Pending>();
     review._pending->stack.emplace(std::move(stack));
     for (size_t i = 0; i < items.size(); ++i) {
-        review._items.push_back(std::move(items[i]));
+        review.add(std::move(items[i]));
+        review._pending->entries.push_back(std::move(entries[i]));
+    }
+    return Error::success();
+}
+
+namespace {
+
+// A mod's folder as only its script: a mod's container holds nothing else.
+class ScriptOnly : public Archive {
+public:
+    explicit ScriptOnly(std::unique_ptr<Archive> inner) : _inner(std::move(inner)) {}
+    std::vector<std::string> list() const override {
+        std::vector<std::string> out;
+        for (std::string &name : _inner->list())
+            if (normalizeArchiveName(name) == kContentScriptName)
+                out.push_back(std::move(name));
+        return out;
+    }
+    bool has(std::string_view name) const override {
+        return normalizeArchiveName(name) == kContentScriptName && _inner->has(name);
+    }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        if (!has(name))
+            return Error::fail("Not found: " + std::string(name));
+        return _inner->read(name, out);
+    }
+    Error openReader(std::string_view name, ContentReadBudget budget,
+                     std::unique_ptr<ContentReader> &out) const override {
+        if (!has(name))
+            return Error::fail("Not found: " + std::string(name));
+        return _inner->openReader(name, budget, out);
+    }
+    std::string describe() const override { return _inner->describe(); }
+
+private:
+    std::unique_ptr<Archive> _inner;
+};
+
+} // namespace
+
+Error reviewContentScripts(const ContentSession &session, size_t limit, ContentCodeReview &review) {
+    if (review._pending && review._pending->scripts)
+        return Error::fail("The scripts were reviewed already");
+    const auto &plan = session.plan();
+    struct Found {
+        const ModInfo *mod;
+        std::string container;
+    };
+    std::vector<Found> found;
+    std::vector<ContainerContribution> contributions;
+    for (const auto &layer : contentSearchLayers(session)) {
+        if (!layer.mod)
+            continue;
+        auto files = std::make_unique<ModDirectoryArchive>();
+        if (Error e = files->open(layer.folder))
+            return Error::fail(layer.id + ": " + e.message);
+        auto script = std::make_unique<ScriptOnly>(std::move(files));
+        if (script->list().empty())
+            continue;
+        found.push_back({layer.mod, layer.mod->id + "/script"});
+        contributions.push_back({found.back().container, layer.id, std::move(script), {}});
+    }
+    ContentContainers containers;
+    if (Error e = mountContentContainers(plan, std::move(contributions), containers))
+        return e;
+    const ContentReadBudget budget{limit, limit};
+    std::vector<ContentCodeItem> items;
+    std::vector<ContentCodeReview::Pending::Entry> entries;
+    for (const auto &item : found) {
+        const std::string title = item.mod->name.empty() ? item.mod->id : item.mod->name;
+        const std::string name(kContentScriptName);
+        const auto refuse = [&](const std::string &why) {
+            review._refused.push_back(title + ", " + name + ": " + why);
+        };
+        ContentExecutableRequest request{ContentExecutableOperation::kScript, item.mod->id, name, {}, item.container};
+        ContentExecutableReview checked;
+        if (Error e = ContentExecutableReview::inspect(plan, containers, request, budget, checked)) {
+            refuse(e.message);
+            continue;
+        }
+        std::vector<uint8_t> bytes;
+        ContentScriptLevel wants = ContentScriptLevel::kNone;
+        if (Error e = containers.find(item.container)->read(name, bytes);
+            e || (e = parseContentScriptHeader(bytes, wants))) {
+            refuse(e.message);
+            continue;
+        }
+        ContentCodeItem shown{item.mod->id,     title,       checked.version(), name, item.container,
+                              checked.digest(), bytes.size()};
+        shown.wants = wants;
+        items.push_back(std::move(shown));
+        entries.push_back({std::move(checked), nullptr});
+    }
+    if (!review._pending)
+        review._pending = std::make_shared<ContentCodeReview::Pending>();
+    review._pending->scripts.emplace(std::move(containers));
+    for (size_t i = 0; i < items.size(); ++i) {
+        review.add(std::move(items[i]));
         review._pending->entries.push_back(std::move(entries[i]));
     }
     return Error::success();
@@ -256,6 +367,19 @@ Error approveContentCode(ContentCodeReview &review, const ContentSession &sessio
                                                             modification))
                 return Error::fail(item.mod + ", " + item.name + ": " + e.message);
             next._patches.push_back({item.mod, item.name, item.target, item.targetDigest, item.digest, *entry.patch});
+            continue;
+        }
+        if (item.wants != ContentScriptLevel::kNone) {
+            const ContentScriptLevel level = review._allowed[i];
+            if (level == ContentScriptLevel::kNone)
+                continue;
+            std::vector<uint8_t> bytes;
+            const ContentReadBudget budget{item.size, item.size};
+            if (Error e = entry.review->confirm(session.plan(), *review._pending->scripts,
+                                                ContentExecutableOperation::kScript, budget, bytes))
+                return Error::fail(item.mod + ", " + item.name + ": " + e.message);
+            next._scripts.push_back({item.localId, item.mod, item.digest, level,
+                                     std::make_shared<const std::vector<uint8_t>>(std::move(bytes))});
             continue;
         }
         std::vector<uint8_t> bytes;

@@ -5,6 +5,19 @@
 # on (files, streams, archives, settings, logging, hashes, the System
 # interface the backends implement). No SDL here. Includes are from src/
 # ("common/fs.h"), for everything that links it.
+
+# Lua (third_party/lua, see its README) for mod scripts, its own warnings
+# left as they are; only content_script.cpp includes it. Built as C++, so
+# a script's error unwinds the host's functions it passes through with
+# exceptions, destructors run, rather than with longjmp.
+set(RELUVA_LUA_SOURCES lapi.c lauxlib.c lbaselib.c lcode.c lcorolib.c lctype.c ldebug.c ldo.c ldump.c lfunc.c
+    lgc.c llex.c lmathlib.c lmem.c lobject.c lopcodes.c lparser.c lstate.c lstring.c lstrlib.c ltable.c
+    ltablib.c ltm.c lundump.c lutf8lib.c lvm.c lzio.c)
+list(TRANSFORM RELUVA_LUA_SOURCES PREPEND ${PROJECT_SOURCE_DIR}/third_party/lua/)
+add_library(reluva_lua STATIC ${RELUVA_LUA_SOURCES})
+target_include_directories(reluva_lua SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/third_party/lua)
+set_source_files_properties(${RELUVA_LUA_SOURCES} PROPERTIES LANGUAGE CXX)
+
 add_library(reluva_common STATIC
     archive.cpp
     config.cpp
@@ -30,6 +43,7 @@ add_library(reluva_common STATIC
     content_code.cpp
     content_official.cpp
     content_addon.cpp
+    content_script.cpp
     mod_catalog.cpp
     mod_directory_archive.cpp
     cue.cpp
@@ -59,7 +73,7 @@ add_library(reluva_common STATIC
     wise.cpp
     zip.cpp)
 target_include_directories(reluva_common PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(reluva_common PRIVATE reluva_warnings)
+target_link_libraries(reluva_common PRIVATE reluva_warnings reluva_lua)
 if(WIN32)
     target_link_libraries(reluva_common PRIVATE advapi32)
 endif()

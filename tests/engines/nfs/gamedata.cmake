@@ -31,8 +31,8 @@
 #              empty profile and a test mod, a car's archive rebuilt from
 #              the mod's copy of a member the same as the install's, the
 #              mod's patch to the program agreed to and applied as it
-#              loads, the game run with the mod reading the mod's files
-#              and the rebuilt archive, its writes in the profile's folder, the
+#              loads, its script run, the game run with the mod reading
+#              the mod's files, the rebuilt archive and the script's, its writes in the profile's folder, the
 #              install, CD and mods unchanged (nfs content-check)
 # A command that fails fails the step. The records, in
 # tests/engines/nfs/data/gamedata/<release>/<step>.txt, hold only counts and

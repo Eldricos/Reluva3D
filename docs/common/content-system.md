@@ -76,6 +76,10 @@ Midtown Madness 2's and Need for Speed III's do.
 - **Executable consent:** one-time reviews for mod-supplied guest code
   loads and guest code modifications; host-native code is always
   refused.
+- **Scripts:** a mod's Lua 5.4 script, run in Reluva's own sandbox at
+  the level the player allows (its files, or its files and its
+  settings), within limits each engine sets
+  ([Phase 6 status](#phase-6-status), P6.8).
 
 - **Launcher Mods window (Phase 2, in progress):** add mod folders
   and packages,
@@ -85,8 +89,8 @@ Midtown Madness 2's and Need for Speed III's do.
   enabled mods supply. See [Phase 2 status](#phase-2-status) and
   [Phase 4 status](#phase-4-status).
 
-Not done: the rest of Phase 6, among it generated archive writers and
-scripting ([Phase 6 status](#phase-6-status)).
+Not done: the rest of Phase 6, optional distribution and its
+acceptance ([Phase 6 status](#phase-6-status)).
 
 ## How it works
 
@@ -369,6 +373,8 @@ The engine adapter classifies the resource and asks for one operation:
   changes an engine-named executable target, such as the game's
   program. The review binds the target's winning origin, digest and
   identity beside the mod resource.
+- **Script** (`content-script`): a mod's Lua script, which runs in
+  Reluva's sandbox rather than as the game's code (P6.8).
 - **Host native**: always refused.
 
 `inspect` captures the evidence to show the user: the mod's freshly
@@ -1331,7 +1337,7 @@ the owner's decisions come last:
 | P6.5 | Deduplication: files identical across managed copies and official layers kept once | done |
 | P6.6 | Generated containers (E5): a physical archive built from a session's layers for an engine that can read only one, in the derived cache | done |
 | P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | done |
-| P6.8 | Restricted scripting (G5): waits for the owner's decisions on the language and the capabilities a script may have | planned |
+| P6.8 | Restricted scripting (G5): a mod's Lua script, run at the level the player allows, within the engine's limits; Need for Speed III first | done |
 | P6.9 | Optional distribution (G8): waits for the owner's decisions on sources and trust | planned |
 | P6.10 | Acceptance: each feature held to the adapter obligations, with the real games where owned | planned |
 
@@ -1662,6 +1668,119 @@ P6.7, `content_patch.*`, `content_code.*`, `content_session.*`, NFS's
   engines' guest programs; the engine's own start passing the approved
   patches to the host isn't covered by a test, only the same step in
   the content check.
+
+P6.8, `content_script.*`, `content_code.*`, `content_session.*`,
+`content_generated.*`, `third_party/lua/`, NFS's `folders.*`, the
+launcher:
+
+- The owner's decisions: Lua 5.4; two levels of what a script may do
+  now, with running the game in the rebuilt engines possibly later;
+  the player chooses the level, shown what the script asks for; every
+  limit set by the engine, for safety and for what its game can take;
+  Need for Speed III first.
+- A mod's script is `reluva.mod.lua` at the top of its folder, one a
+  mod. Its first two lines are Lua comments: `-- reluva-script 1`, then
+  `-- level content` or `-- level settings`, the level it asks for
+  (`parseContentScriptHeader`). The levels, each with all of the one
+  below:
+  - **content**: read the game's files as they are under its mod (the
+    install, the mods below and its own, and earlier mods' scripts'
+    files) and write files for the game, which sit just above its mod,
+    so the mods above still win;
+  - **settings**: as well, settings on the mod's page in the Mods
+    window, its own kept data, and `check()` to stop a start it finds
+    can't work, with why.
+- What a script has (the global `reluva`):
+  - at its top, `reluva.option{id, label, kind, default, ...}`: a
+    setting, `kind` `toggle` (a boolean), `number` (with `min` and
+    `max`; a whole number comes back as an integer) or `choice` (with
+    `choices`, text). It gives the player's value at the settings
+    level, its default otherwise;
+  - in `check()` and `build()`, which Reluva calls after the top, in
+    that order (`check()` only at the settings level):
+    `reluva.read(name)` (the bytes, or nil), `reluva.exists(name)`,
+    `reluva.list(folder)` (sorted; folders end in `/`),
+    `reluva.write(name, bytes)`, and at the settings level
+    `reluva.store(name, value)` (nil removes it) and
+    `reluva.stored(name)`;
+  - anywhere, `print` and `reluva.log`, to Reluva's log, and
+    `reluva.level`, the level it has.
+  Names are the game's, normalized (case and `\` don't matter). A
+  script never sees `reluva.mod.lua` or RMS's own files, and can't
+  write them. Written to a folder named as an archive
+  (`car.viv/carp.txt`), a file becomes that archive's member (P6.6).
+- The sandbox: Lua's base, `string`, `table`, `math`, `utf8` and
+  `coroutine` libraries, without `io`, `os`, `package`/`require`,
+  `debug`, `load`, `loadfile`, `dofile`, `collectgarbage` and
+  `string.dump`, so a script reaches nothing but what Reluva hands it;
+  `math.randomseed` needs a seed. Only text is loaded: Lua's compiled
+  form can break out of the interpreter. Lua is built as C++, so an
+  error raised through Reluva's functions unwinds them properly.
+  Reluva's two changes to Lua (`third_party/lua/README.md`): a fixed
+  hash seed, so a script walks a table the same way every run and
+  makes the same files; and a call at each pattern-matching step,
+  which runs no Lua instructions and so would escape the time limit
+  (a pattern can backtrack for hours on 40 characters).
+- The limits, each set by the engine (`ContentScriptLimits`): the
+  script's size; memory (an allocator that refuses past it); steps,
+  Lua instructions counted every 1,000 and pattern-matching steps
+  together, after which every instruction fails, so `pcall` can't
+  catch its way past; bytes and files read; bytes and files written;
+  settings; kept data; and which names the game may be given. Past any
+  of them the script fails, and so does the start.
+- Consent: a script is reviewed as mod code (`reviewContentScripts`,
+  `ContentExecutableReview`'s new `content-script` operation): the
+  mod's observed version, the script's bytes and digest; a mod with no
+  version, a script without its header or too large is refused and
+  shown. The launcher's code question lists it with what it asks to do
+  and a choice of what to allow: nothing, its files, or its files and
+  its settings, never more than it asks (`ContentCodeReview::allow`).
+  Agreed to, the review is confirmed and the bytes kept
+  (`approvedScripts`, at the level allowed); they join the session's
+  approved code, so the multiplayer fingerprint (P6.3) counts them.
+  Like other code, the answer covers that start only.
+- Settings: the Mods window shows a mod's script, what it asks to do
+  and, at the settings level, a Settings button for the selected
+  profile. It runs only the script's top, where only
+  `reluva.option` works: no file is read or written. The values, and
+  the script's kept data, are the profile's
+  (`scripts/<local ID>.txt` in its save folder,
+  `contentScriptDataPath`), written whole or not at all.
+- A script's files go into the derived cache (`keepContentFiles`), at
+  `<cache>/<key>`, the key the game, the script's digest and every
+  file's name and bytes, made every start and kept files used only if
+  the same.
+- NFS: the engine lists `content-script` and its limits
+  (`nfs::scriptLimits`): a 256 KiB script, 64 MiB of memory, 200
+  million steps (a few seconds), 64 MiB and 4,096 files read, 64 MiB
+  and 1,024 files written, 32 settings, 64 KiB kept; a name at most 200
+  bytes (the guest's Windows finds a file within 260 with the install's
+  folder before it), without characters or endings Windows can't keep;
+  never a program, library, patch or script, which only the player's
+  agreement to code may add. At a start (`startContent`), each agreed
+  script runs, lowest mod first (`scriptLayers`); its files go just
+  above its mod, hiding what the player chose another mod's file for,
+  as its mod does; then the archives are rebuilt (P6.6), so a script's
+  archive members count. A script's failure, or its `check()`, fails
+  the start with the mod's name and why.
+- Tests: `common.unit.content_script` (the header; a build with each
+  kind of setting, at each level; showing settings; `check()`; kept
+  data; the libraries a script hasn't got; Lua's compiled form; the
+  same walk of a table each run; every limit, among them an endless
+  loop, one inside `pcall`, a pattern that backtracks, coroutines,
+  memory; the kept data's file; the review, the level allowed, a
+  script changed since or not allowed) and `nfs.unit.content` (a start
+  with a script at each level: its files as the game reads them, a mod
+  above still winning, an archive member it wrote, the settings and
+  kept data across starts, `check()` and an error failing the start).
+  With the real game (`nfs.gamedata.content`, Classics): the test
+  mod's script, at the settings level, writes a file made from the
+  mod's readme and writes a front-end text file again, which the game
+  then reads from the script's folder.
+  Not done: scripts in the other engines; the levels for a running
+  game (events and state in the rebuilt engines), which the owner may
+  add later; the Settings dialog and the start question's choice were
+  built, not drawn in a test.
 
 ### Later phases
 

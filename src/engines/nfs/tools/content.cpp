@@ -189,10 +189,28 @@ int cmdContentCheck(int argc, char **argv) {
             const std::string program{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
             patch = "reluva-patch 1\nprogram " + tool::digestBytes(program) + "\n43f43f 15 35\n";
             testFiles["nfs3.exe.rpatch"] = patch;
-            testFiles["reluva.mod.ini"] = "[mod]\nschema=1\nname=Test\nversion=1\n";
         }
         std::printf("a patch to nfs3.exe in the test mod: %s\n", patch.empty() ? "no, not the expected code" : "yes");
     }
+    // And a script (P6.8), with its settings level: it adds a file made
+    // from the mod's readme, and writes the first front-end text file
+    // again, the same, so the game reads that from the script's files.
+    // Code runs only from a mod with a version.
+    testFiles["reluva.mod.ini"] = "[mod]\nschema=1\nname=Test\nversion=1\n";
+    const std::string rewritten = copied.empty() ? std::string() : *copied.begin();
+    testFiles["reluva.mod.lua"] =
+        "-- reluva-script 1\n-- level settings\n"
+        "local ending = reluva.option{id = 'ending', kind = 'choice', default = 'crlf', choices = {'crlf', 'lf'}}\n"
+        "function build()\n"
+        "    local readme = reluva.read('readme.txt')\n"
+        "    reluva.write('reluva-script.txt', 'written by the test mod\\'s script from ' .. #readme ..\n"
+        "        ' bytes of readme.txt' .. (ending == 'crlf' and '\\r\\n' or '\\n'))\n"
+        "    local again = '" +
+        rewritten +
+        "'\n"
+        "    if again ~= '' then reluva.write(again, reluva.read(again)) end\n"
+        "    reluva.store('runs', tostring(tonumber(reluva.stored('runs') or '0') + 1))\n"
+        "end\n";
     const std::string marker = "RELUVA-UNUSED-MOD-MARKER";
     ContentCheck check;
     check.runCode = true;
@@ -214,10 +232,16 @@ int cmdContentCheck(int argc, char **argv) {
             std::printf("  %zu patch(es) agreed to\n", profile.patches.size());
             ++problems;
         }
-        if (withMod && !rebuilt.empty() && std::none_of(layers.begin(), layers.end(), [&](const auto &layer) {
-                return layer.folder.parent_path() == target.savePath / "cache";
-            })) {
-            std::printf("  %s wasn't rebuilt\n", rebuilt.c_str());
+        const auto cached = std::count_if(layers.begin(), layers.end(), [&](const auto &layer) {
+            return layer.folder.parent_path() == target.savePath / "cache";
+        });
+        // The archive rebuilt, and the script's files.
+        if (withMod && cached != (rebuilt.empty() ? 1 : 2)) {
+            std::printf("  %zd folder(s) of the cache read, not the rebuilt archive's and the script's\n", cached);
+            ++problems;
+        }
+        if (target.content->approvedScripts().size() != (withMod ? 1u : 0u)) {
+            std::printf("  %zu script(s) agreed to\n", target.content->approvedScripts().size());
             ++problems;
         }
         const FileDigests seen = viewFiles(profile, target.savePath / "game", problems);
@@ -225,11 +249,18 @@ int cmdContentCheck(int argc, char **argv) {
             problems += tool::compareDigests(vanilla, seen, "the game's files with an empty profile, against none");
             continue;
         }
-        problems += tool::compareDigests(vanilla, seen, "the game's files with the test mod, against none",
-                                         {"readme.txt", "reluva-check.txt", "nfs3.exe.rpatch"});
+        problems += tool::compareDigests(
+            vanilla, seen, "the game's files with the test mod, against none",
+            {"readme.txt", "reluva-check.txt", "nfs3.exe.rpatch", "reluva.mod.lua", "reluva-script.txt"});
         if (seen.count("readme.txt") == 0 || seen.at("readme.txt") != tool::digestBytes(testFiles["readme.txt"]) ||
             seen.count("reluva-check.txt") == 0) {
             std::printf("  the test mod's files aren't the game's\n");
+            ++problems;
+        }
+        const std::string scriptFile = "written by the test mod's script from " +
+                                       std::to_string(testFiles["readme.txt"].size()) + " bytes of readme.txt\r\n";
+        if (seen.count("reluva-script.txt") == 0 || seen.at("reluva-script.txt") != tool::digestBytes(scriptFile)) {
+            std::printf("  the test mod's script's file isn't the game's\n");
             ++problems;
         }
 
@@ -278,7 +309,7 @@ int cmdContentCheck(int argc, char **argv) {
         for (const std::string &name : fromMod)
             std::printf("  from the mod: %s\n", name.c_str());
         for (const std::string &name : fromCache)
-            std::printf("  rebuilt: %s\n", name.c_str());
+            std::printf("  from the cache: %s\n", name.c_str());
         if (fromMod.empty() && !copied.empty()) {
             std::printf("  none of the mod's files was read\n");
             ++problems;
@@ -304,7 +335,7 @@ const tool::Commands kCommands("nfs", {
                                            "Need for Speed III under mod profiles of a scratch content system, "
                                            "started as the launcher starts them: the files its own Windows "
                                            "functions find with an empty profile and a test mod (with a car's "
-                                           "archive rebuilt and a patch to the program) against none, its "
+                                           "archive rebuilt, a patch to the program and a script) against none, its "
                                            "program run with the mod (3,000,000,000 instructions unless told), and "
                                            "the install, CD and mods unchanged after",
                                            cmdContentCheck},

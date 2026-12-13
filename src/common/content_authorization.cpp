@@ -51,6 +51,9 @@ Error ContentExecutableReview::capture(const ContentLaunchPlan &plan, const Cont
     case ContentExecutableOperation::kGuestModify:
         capability = "guest-code-modify";
         break;
+    case ContentExecutableOperation::kScript:
+        capability = "content-script";
+        break;
     default:
         return Error::fail("Unsupported executable operation");
     }

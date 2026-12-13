@@ -49,7 +49,7 @@ game, one step each:
 | `formats` | Every archive, picture, string table, font, model, track, collision file, sound, music section, movie frame and movie's sound decoded, each kind as a checksum (`survey -hash`) |
 | `host` | The retail game run from the menus into a Hometown race by clicks, on an instruction clock (`host -deterministic 50000 -nomovie -native`, 3.5 billion instructions): its end state, its system calls and the last frame written (in the race), as checksums |
 | `host_glide` | The same with its own Voodoo 2 renderer on the Glide stand-in (`-glide`) |
-| `content` | Mod profiles over the install (`content-check`, below): the files seen with no profile, an empty one and a test mod, the program patched by the mod and run with it reading the mod's files and a car's archive rebuilt, its writes in the profile's folder, the install, CD and mods unchanged |
+| `content` | Mod profiles over the install (`content-check`, below): the files seen with no profile, an empty one and a test mod, the program patched by the mod and run with it reading the mod's files, a car's archive rebuilt and its script's files, its writes in the profile's folder, the install, CD and mods unchanged |
 
 The records, in `tests/engines/nfs/data/gamedata/<release>/`, hold only
 counts and checksums. They were made on Linux with the US Classics CD's
@@ -71,11 +71,14 @@ started as the launcher starts them. Every file the game's own Windows
 functions list and read on C:, with an empty profile and with a test mod
 (a changed `readme.txt`, a file added, copies of the front end's text
 files, and a folder named as the first car's `car.viv` with a copy of
-its first member, P6.6, and a patch to `nfs3.exe`, P6.7, agreed to as
-the player would) against no profile: the archive rebuilt from it must
-be the install's, byte for byte, and the program patched as loaded; the program run with the mod on
+its first member, P6.6, a patch to `nfs3.exe`, P6.7, and a script,
+P6.8, writing a file from the mod's readme and a front-end text file
+again, all agreed to as the player would) against no profile: the
+archive rebuilt from it must be the install's, byte for byte, the
+script's file what it wrote, and the program patched as loaded; the program run with the mod on
 the same clock as `host` (3 billion instructions unless told), which of
-its files came from the mod and which were rebuilt archives; every
+its files came from the mod and which from the cache (rebuilt
+archives and the script's files); every
 write in the profile's folder; and the install, CD and mods unchanged. The program runs only with a copy of the CD
 beside the install, as it asks for its CD; without one the run is left
 out. It is the game-files test's `content` step.
@@ -130,6 +133,7 @@ These need a person, or real hardware the tests don't have:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 13 December 2026 | Classics (`27, 2.0`), with the CD, P6.8 | Linux | `nfs.gamedata.content` passed, its record made again: the test mod's script asked about and allowed its settings level, its file the game's, and the run read `FeData/Text/arial10b.ffn` from the script's files, as the script wrote it again. The other steps weren't run again |
 | 13 December 2026 | Classics (`27, 2.0`), with the CD, P6.7 | Linux | `nfs.gamedata.content` passed, its record made again: the test mod's patch to `nfs3.exe` (`0x43f43f`, the network dialog's store) asked about, agreed to and applied as the program loaded, the run as before. The other steps weren't run again |
 | 13 December 2026 | Classics (`27, 2.0`), with the CD, P6.6 | Linux | `nfs.gamedata.content` passed, its record made again: the folder named as `GameData/CarModel/Amd7/car.viv` rebuilt the archive the same as the install's, and the program run with the mod opened it. The other steps weren't run again |
 | 13 December 2026 | Classics (`27, 2.0`), with the CD | Linux | `nfs.gamedata`: `release` and the new `content` passed (the program run with the mod read `fedata/text/text.eng` and two fonts from it). `survey`, `formats`, `host` and `host_glide` differ from their records, the same at main's d591bc02c, before the content system's NFS III changes: the file listing (1,825 files), the counts, the end states' instruction and frame counts and the last frames written are the records', the survey's, `-hash`'s and end states' checksums not |

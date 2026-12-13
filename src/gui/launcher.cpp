@@ -7,11 +7,15 @@
 #include "common/archive.h"
 #include "common/settings.h"
 #include "common/content_names.h"
+#include "common/content_read.h"
+#include "common/fs.h"
 #include "engines/registry.h"
 
 #include <imgui.h>
 #include <algorithm>
+#include <charconv>
 #include <chrono>
+#include <cstdlib>
 #include <map>
 #include <set>
 #include <utility>
@@ -142,6 +146,17 @@ const char *versionOperatorLabel(ModVersionOperator op) {
         return "<";
     default:
         return "";
+    }
+}
+
+const char *scriptLevelLabel(ContentScriptLevel level) {
+    switch (level) {
+    case ContentScriptLevel::kContent:
+        return "Files only";
+    case ContentScriptLevel::kSettings:
+        return "Files, settings and checks";
+    default:
+        return "Don't run it";
     }
 }
 
@@ -853,9 +868,31 @@ void Launcher::drawStartCode(std::optional<GameTarget> &launch) {
     const auto &items = _start.code()->items();
     if (!items.empty()) {
         ImGui::TextWrapped("This game code didn't come with the game: the mods' own, downloaded from a "
-                           "server, or patches to the game's program. It changes how the game plays:");
-        for (const ContentCodeItem &item : items) {
+                           "server, patches to the game's program, or mods' scripts. It changes how the game "
+                           "plays:");
+        for (size_t i = 0; i < items.size(); ++i) {
+            const ContentCodeItem &item = items[i];
             const std::string from = item.version.empty() ? item.mod : item.mod + " " + item.version;
+            if (item.wants != ContentScriptLevel::kNone) {
+                ImGui::BulletText("%s: a script that asks to %s (SHA-256 %.12s...)", from.c_str(),
+                                  contentScriptLevelDescription(item.wants), item.digest.c_str());
+                // The player may let it do less than it asks, or nothing.
+                ImGui::PushID(static_cast<int>(i));
+                ImGui::Indent();
+                const ContentScriptLevel allowed = _start.code()->allowed(i);
+                ImGui::SetNextItemWidth(260 * ImGui::GetStyle().FontScaleDpi);
+                if (ImGui::BeginCombo("Allow", scriptLevelLabel(allowed))) {
+                    for (int level = 0; level <= static_cast<int>(item.wants); ++level) {
+                        const auto choice = static_cast<ContentScriptLevel>(level);
+                        if (ImGui::Selectable(scriptLevelLabel(choice), choice == allowed))
+                            _start.allowScript(i, choice);
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::Unindent();
+                ImGui::PopID();
+                continue;
+            }
             if (item.target.empty())
                 ImGui::BulletText("%s: %s (%llu bytes, SHA-256 %.12s...)", from.c_str(), item.name.c_str(),
                                   static_cast<unsigned long long>(item.size), item.digest.c_str());
@@ -1104,6 +1141,7 @@ void Launcher::openMods() {
 }
 
 void Launcher::reviewMods() {
+    _modScript = {};
     _modsConflicts.clear();
     _modsReview = {};
     _modsReleases.clear();
@@ -1188,6 +1226,7 @@ void Launcher::drawModsWindow() {
     drawNamePrompt();
     drawProfileImport();
     drawSelectConfirm();
+    drawScriptSettings();
     if (_modsAction) {
         const auto action = std::exchange(_modsAction, nullptr);
         modsChanged(action(), _modsActionDone);
@@ -1566,6 +1605,7 @@ void Launcher::drawModDetails(const RegisteredModObservation &mod) {
         ImGui::TextDisabled("No reluva.mod.ini: named after its folder, with no requirements known.");
     if (!mod.diagnostic.empty())
         ImGui::TextWrapped("%s", mod.diagnostic.c_str());
+    drawModScript(mod);
     ImGui::TextDisabled("%s", mod.record.folder.string().c_str());
 
     ImGui::BeginDisabled(mod.folderState != LocalModFolderState::kAvailable);
@@ -1584,6 +1624,137 @@ void Launcher::drawModDetails(const RegisteredModObservation &mod) {
         ImGui::SetTooltip("Forget this mod; its folder isn't touched. Only once no profile uses it,\n"
                           "including the copy each profile keeps of its last version.");
     ImGui::EndChild();
+}
+
+void Launcher::drawModScript(const RegisteredModObservation &mod) {
+    if (_modScript.localId != mod.record.id) {
+        _modScript = {mod.record.id, ContentScriptLevel::kNone, {}, false};
+        if (const auto file = fs::findFile(mod.record.folder, kContentScriptName)) {
+            _modScript.present = true;
+            std::vector<uint8_t> bytes;
+            // The header is all that's needed: the first two lines.
+            std::error_code ec;
+            const uint64_t size = std::filesystem::file_size(*file, ec);
+            const uint64_t head = std::min<uint64_t>(ec ? 0 : size, 256);
+            if (Error e = readContentFileRange(*file, 0, head, head, bytes);
+                e || (e = parseContentScriptHeader(bytes, _modScript.wants)))
+                _modScript.problem = e.message;
+        }
+    }
+    if (!_modScript.present)
+        return;
+    if (!_modScript.problem.empty()) {
+        ImGui::TextWrapped("Its script can't run: %s", _modScript.problem.c_str());
+        return;
+    }
+    ImGui::TextWrapped("Its script asks to %s. You'll be asked whether to let it, and how far, when the game starts.",
+                       contentScriptLevelDescription(_modScript.wants));
+    const MetaEngine *meta = findEngine(_config.get(_selected, "engine"));
+    const bool settings = _modScript.wants >= ContentScriptLevel::kSettings && meta && meta->contentScriptLimits() &&
+                          _mods.selection().state == ContentSelectionState::kSelected;
+    if (!settings)
+        return;
+    if (ImGui::SmallButton("Settings..."))
+        openScriptSettings(mod);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("The script's settings for the selected profile. Showing them runs only the part of\n"
+                          "the script that describes them, which can't read or change any file.");
+}
+
+void Launcher::openScriptSettings(const RegisteredModObservation &mod) {
+    ScriptSettings next{modLabel(mod), {}, {}, {}, {}};
+    const auto limits = findEngine(_config.get(_selected, "engine"))->contentScriptLimits();
+    // Where setSavePaths puts the profile's folder for a start.
+    next.file = contentScriptDataPath(
+        _contentRoots.data / "games" / _selected / "profiles" / _mods.selection().profile.profileId, mod.record.id);
+    std::vector<uint8_t> script;
+    ContentScriptRun run{ContentScriptLevel::kSettings, *limits, nullptr, {}};
+    ContentScriptResult result;
+    const auto file = fs::findFile(mod.record.folder, kContentScriptName);
+    Error e = file ? readContentFile(*file, limits->scriptBytes, script) : Error::fail("Its script is gone");
+    if (!e)
+        e = loadContentScriptData(next.file, 4 * limits->storedBytes + 64 * 1024, run.data);
+    if (!e)
+        e = runContentScript(script, std::string(kContentScriptName), run, result);
+    if (e)
+        next.error = e.message;
+    else if (result.options.empty())
+        next.error = "Its script has no settings.";
+    next.options = std::move(result.options);
+    next.data = std::move(run.data);
+    // A value that isn't one an option can have (the script changed) is the default.
+    for (const ContentScriptOption &option : next.options) {
+        auto &value = next.data.settings[option.id];
+        if (!validContentScriptValue(option, value))
+            value = option.defaultValue;
+    }
+    _scriptSettings = std::move(next);
+}
+
+void Launcher::drawScriptSettings() {
+    if (!_scriptSettings)
+        return;
+    const char *title = "Mod settings";
+    ImGui::OpenPopup(title);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ScriptSettings &edit = *_scriptSettings;
+    ImGui::PushTextWrapPos(420 * ImGui::GetStyle().FontScaleDpi);
+    ImGui::TextWrapped("%s, for this profile. They apply where the script is allowed its settings when the game "
+                       "starts; otherwise it uses its own defaults.",
+                       edit.label.c_str());
+    if (!edit.error.empty())
+        ImGui::TextWrapped("%s", edit.error.c_str());
+    ImGui::PopTextWrapPos();
+    for (size_t i = 0; i < edit.options.size(); ++i) {
+        const ContentScriptOption &option = edit.options[i];
+        std::string &value = edit.data.settings[option.id];
+        ImGui::PushID(static_cast<int>(i));
+        switch (option.kind) {
+        case ContentScriptOption::Kind::kToggle: {
+            bool on = value == "1";
+            if (ImGui::Checkbox(option.label.c_str(), &on))
+                value = on ? "1" : "0";
+            break;
+        }
+        case ContentScriptOption::Kind::kNumber: {
+            double number = std::strtod(value.c_str(), nullptr);
+            if (ImGui::SliderScalar(option.label.c_str(), ImGuiDataType_Double, &number, &option.min, &option.max)) {
+                char text[32];
+                const auto end =
+                    std::to_chars(text, text + sizeof text, std::clamp(number, option.min, option.max)).ptr;
+                value.assign(text, end);
+            }
+            break;
+        }
+        case ContentScriptOption::Kind::kChoice:
+            if (ImGui::BeginCombo(option.label.c_str(), value.c_str())) {
+                for (const std::string &choice : option.choices)
+                    if (ImGui::Selectable(choice.c_str(), choice == value))
+                        value = choice;
+                ImGui::EndCombo();
+            }
+            break;
+        }
+        ImGui::PopID();
+    }
+    bool close = false;
+    if (!edit.options.empty() && ImGui::Button("Save")) {
+        if (Error err = saveContentScriptData(edit.file, edit.data))
+            _status = "Can't keep the settings: " + err.message;
+        else
+            _status = "Kept " + edit.label + "'s settings";
+        close = true;
+    }
+    if (!edit.options.empty())
+        ImGui::SameLine();
+    if (ImGui::Button("Cancel"))
+        close = true;
+    if (close) {
+        _scriptSettings.reset();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 void Launcher::drawModsOrder(const StoredContentProfile &editing) {

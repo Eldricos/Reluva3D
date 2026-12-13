@@ -5,6 +5,7 @@
 
 #include "common/content_patch.h"
 #include "common/content_profile.h"
+#include "common/content_script.h"
 
 #include <filesystem>
 #include <map>
@@ -108,6 +109,16 @@ struct ContentApprovedPatch {
     ContentCodePatch patch;
 };
 
+/** A mod's script the player let run for a session, at the level chosen (reviewContentScripts). */
+struct ContentApprovedScript {
+    std::string localId;
+    std::string mod; ///< the mod's name, as the player was shown it
+    std::string digest;
+    ContentScriptLevel level = ContentScriptLevel::kNone;
+    /** As confirmed: what runs, never the file again. */
+    std::shared_ptr<const std::vector<uint8_t>> bytes;
+};
+
 class ContentSession {
 public:
     const ContentGame &game() const { return _game; }
@@ -129,9 +140,14 @@ public:
     std::shared_ptr<const std::vector<uint8_t>> approvedCode(std::string_view container, std::string_view name) const;
     /** Patches to the game's program the player agreed to this session, in the order reviewed. */
     const std::vector<ContentApprovedPatch> &approvedPatches() const { return _patches; }
-    /** Whether any code or patch was approved. */
-    bool hasApprovedCode() const { return !_code.empty() || !_patches.empty(); }
-    /** The SHA-256 of each approved file's bytes, patches' too, sorted: what was approved, without where. */
+    /** Scripts the player let run this session, in the mods' order. */
+    const std::vector<ContentApprovedScript> &approvedScripts() const { return _scripts; }
+    /** Whether any code, patch or script was approved. */
+    bool hasApprovedCode() const { return !_code.empty() || !_patches.empty() || !_scripts.empty(); }
+    /**
+     * The SHA-256 of each approved file's bytes, patches' and scripts'
+     * too, sorted: what was approved, without where.
+     */
     std::vector<std::string> approvedCodeDigests() const;
 
 private:
@@ -145,6 +161,7 @@ private:
     // By container and normalized name.
     std::map<std::pair<std::string, std::string>, std::shared_ptr<const std::vector<uint8_t>>> _code;
     std::vector<ContentApprovedPatch> _patches;
+    std::vector<ContentApprovedScript> _scripts;
 };
 
 /**

@@ -83,16 +83,24 @@ public:
     // Mods are folders read over the install; the games have no mods of
     // their own to switch between.
     ContentSupport contentSupport() const override { return {true, false}; }
-    // A mod may patch the program, once the player has agreed (P6.7).
+    // A mod may patch the program (P6.7) and have a script (P6.8), once
+    // the player has agreed.
     ContentGame contentGame(const GameTarget &target) const override {
         ContentGame game = MetaEngine::contentGame(target);
         game.capabilities.emplace_back(kContentPatchCapability);
+        game.capabilities.emplace_back(kContentScriptCapability);
         return game;
     }
     Error reviewContentCode(const GameTarget &target, const ContentSession &session,
                             ContentCodeReview &out) const override {
-        return nfs::reviewPatches(session, target.path, out);
+        ContentCodeReview review;
+        if (Error e = nfs::reviewPatches(session, target.path, review);
+            e || (e = reviewContentScripts(session, nfs::scriptLimits().scriptBytes, review)))
+            return e;
+        out = std::move(review);
+        return Error::success();
     }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return nfs::scriptLimits(); }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), nfs::detectionTable(), dir);

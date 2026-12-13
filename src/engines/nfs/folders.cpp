@@ -5,8 +5,10 @@
 
 #include "common/content_generated.h"
 #include "common/content_names.h"
+#include "common/content_read.h"
 #include "common/content_search.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/mod_directory_archive.h"
 #include "engines/nfs/formats/viv.h"
 
@@ -330,6 +332,136 @@ Error reviewPatches(const ContentSession &session, const stdfs::path &install, C
     return Error::success();
 }
 
+ContentScriptLimits scriptLimits() {
+    ContentScriptLimits limits;
+    limits.scriptBytes = 256 * 1024;
+    limits.memoryBytes = 64 * 1024 * 1024;
+    // A few seconds' work at the start.
+    limits.steps = 200'000'000;
+    limits.readBytes = 64 * 1024 * 1024;
+    limits.readFiles = 4096;
+    limits.writeBytes = 64 * 1024 * 1024;
+    limits.writeFiles = 1024;
+    limits.options = 32;
+    limits.storedBytes = 64 * 1024;
+    limits.writable = [](std::string_view name) {
+        // The guest's Windows finds a file within MAX_PATH (260) with the
+        // install's own folder before it; the host's Windows keeps none of
+        // these characters.
+        if (name.size() > 200 || name.find_first_of("<>:\"|?*\\") != std::string_view::npos)
+            return false;
+        for (size_t start = 0; start <= name.size();) {
+            const size_t end = std::min(name.find('/', start), name.size());
+            const std::string_view part = name.substr(start, end - start);
+            if (part.ends_with('.') || part.ends_with(' '))
+                return false;
+            start = end + 1;
+        }
+        for (const char c : name)
+            if (static_cast<unsigned char>(c) < 0x20)
+                return false;
+        return !name.ends_with(".exe") && !name.ends_with(".dll") && !name.ends_with(kContentPatchSuffix) &&
+               !name.ends_with(".lua");
+    };
+    return limits;
+}
+
+namespace {
+
+// The files a script of the layer `top` reads: the layers up to it, then the install.
+ContentScriptFiles scriptFiles(const stdfs::path &install, const std::vector<ContentFolderLayer> &layers, size_t top) {
+    std::vector<ContentFolderLayer> view(layers.begin(), layers.begin() + static_cast<std::ptrdiff_t>(top + 1));
+    view.insert(view.begin(), ContentFolderLayer{install, {}});
+    auto read = [view](const std::string &name, uint64_t limit, std::optional<std::vector<uint8_t>> &out) {
+        for (auto layer = view.rbegin(); layer != view.rend(); ++layer) {
+            if (contentDeletionHides(layer->hidden, name))
+                continue;
+            const auto file = fs::findFile(layer->folder, name);
+            std::error_code ec;
+            if (!file || !stdfs::is_regular_file(stdfs::symlink_status(*file, ec)))
+                continue;
+            std::vector<uint8_t> bytes;
+            if (Error e = readContentFile(*file, limit, bytes))
+                return e;
+            out = std::move(bytes);
+            return Error::success();
+        }
+        out.reset();
+        return Error::success();
+    };
+    auto list = [view](const std::string &folder) {
+        std::vector<std::string> names;
+        for (const ContentFolderLayer &layer : view) {
+            const auto dir = folder.empty() ? std::optional<stdfs::path>(layer.folder)
+                                            : fs::findDirectory(layer.folder, folder.substr(0, folder.size() - 1));
+            if (!dir)
+                continue;
+            std::error_code ec;
+            for (auto it = stdfs::directory_iterator(*dir, ec); !ec && it != stdfs::directory_iterator();
+                 it.increment(ec)) {
+                const auto status = it->symlink_status(ec);
+                const bool isFolder = stdfs::is_directory(status);
+                if (!isFolder && !stdfs::is_regular_file(status))
+                    continue;
+                const auto spelled = it->path().filename().generic_u8string();
+                std::string name = normalizeArchiveName(std::string(spelled.begin(), spelled.end()));
+                if (isFolder)
+                    name += '/';
+                if (!isContentStageName(name) && !contentDeletionHides(layer.hidden, folder + name))
+                    names.push_back(std::move(name));
+            }
+        }
+        return names;
+    };
+    return {read, list};
+}
+
+} // namespace
+
+Error scriptLayers(const ContentSession &session, const stdfs::path &install, const stdfs::path &savePath,
+                   const stdfs::path &cache, std::vector<ContentFolderLayer> &layers, std::vector<std::string> &log) {
+    const ContentScriptLimits limits = scriptLimits();
+    std::vector<ContentFolderLayer> next = layers;
+    std::vector<std::string> lines;
+    for (const ContentApprovedScript &script : session.approvedScripts()) {
+        const stdfs::path folder = session.folder(script.localId);
+        const auto layer = std::find_if(next.begin(), next.end(), [&](const ContentFolderLayer &l) {
+            return !folder.empty() && l.folder == folder;
+        });
+        if (layer == next.end())
+            return Error::fail(script.mod + "'s script: its mod isn't in the profile");
+        const size_t at = static_cast<size_t>(layer - next.begin());
+        const auto dataFile = contentScriptDataPath(savePath, script.localId);
+        ContentScriptRun run{script.level, limits, nullptr, {}};
+        if (Error e = loadContentScriptData(dataFile, 4 * limits.storedBytes + 64 * 1024, run.data))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        const ContentScriptFiles files = scriptFiles(install, next, at);
+        run.files = &files;
+        ContentScriptResult result;
+        if (Error e = runContentScript(*script.bytes, std::string(kContentScriptName), run, result))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        for (const std::string &line : result.log)
+            lines.push_back(script.mod + ": " + line);
+        if (!result.problem.empty())
+            return Error::fail(script.mod + ": " + result.problem);
+        if (result.data != run.data)
+            if (Error e = saveContentScriptData(dataFile, result.data))
+                return Error::fail(script.mod + "'s script: " + e.message);
+        if (result.files.empty())
+            continue;
+        const ContentCacheDescriptor descriptor{"nfs", "as installed", "1", "script", "1", "files", script.digest, {}};
+        stdfs::path kept;
+        if (Error e = keepContentFiles(descriptor, result.files, cache, kept))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        // What the player chose another mod's file for, the script's mod supplies none of.
+        ContentFolderLayer written{kept, next[at].hidden};
+        next.insert(next.begin() + static_cast<std::ptrdiff_t>(at + 1), std::move(written));
+    }
+    layers = std::move(next);
+    log.insert(log.end(), lines.begin(), lines.end());
+    return Error::success();
+}
+
 Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *unmet) {
     layers.clear();
     if (!target.content)
@@ -337,6 +469,12 @@ Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &la
     std::vector<ContentFolderLayer> generated;
     if (Error err = contentLayers(*target.content, target.path, layers, unmet))
         return err;
+    std::vector<std::string> printed;
+    if (Error err =
+            scriptLayers(*target.content, target.path, target.savePath, target.savePath / "cache", layers, printed))
+        return err;
+    for (const std::string &line : printed)
+        log::warning("Mod script, %s", line.c_str());
     if (Error err = generatedLayers(target.path, layers, target.savePath / "cache", generated))
         return err;
     layers.insert(layers.end(), generated.begin(), generated.end());

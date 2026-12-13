@@ -688,6 +688,125 @@ void testPatches(const stdfs::path &tmp) {
     CHECK(loaded({}, result) && result == 7);
 }
 
+const std::string kScript = R"(-- reluva-script 1
+-- level settings
+local grip = reluva.option{id = "grip", kind = "number", default = 1, min = 1, max = 3}
+function check()
+    if reluva.stored("stop") then return "stopped by its data" end
+end
+function build()
+    if reluva.read("only-base") == "fail" then error("asked to fail") end
+    reluva.write("GameData/CarModel/Diab/car.viv/carp.txt", "grip " .. grip)
+    reluva.write("scripted.txt", reluva.read("asset") .. (reluva.exists("shadowed.txt") and " sees above" or ""))
+    reluva.write("shadowed.txt", "script")
+    if reluva.level == "settings" then
+        reluva.store("runs", tostring(tonumber(reluva.stored("runs") or "0") + 1))
+    end
+    print("built at " .. reluva.level)
+end
+)";
+
+void testScripts(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    makeInstall(fixture, tmp);
+    writeFile(fixture.game / "GameData" / "CarModel" / "Diab" / "car.viv",
+              vivText({{"carp.txt", "base carp"}, {"car.fce", "base fce"}}));
+    writeFile(fixture.mods / "scripted" / "reluva.mod.ini", "[mod]\nschema=1\nname=Scripted\nversion=1\n");
+    writeFile(fixture.mods / "scripted" / "reluva.mod.lua", kScript);
+    writeFile(fixture.mods / "above" / "reluva.mod.ini", "[mod]\nschema=1\nname=Above\n");
+    writeFile(fixture.mods / "above" / "shadowed.txt", "above");
+    std::string scripted;
+    std::string above;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "scripted", scripted)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, scripted, true)));
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "above", above)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, above, true)));
+    const MetaEngine *meta = findEngine("nfs");
+    CHECK(meta && meta->contentScriptLimits());
+    if (!meta)
+        return;
+    GameTarget target;
+    target.engineId = "nfs";
+    target.gameId = "nfs3";
+    target.description = "Need for Speed III";
+    target.target = fixture.target;
+    target.path = fixture.game;
+
+    // A start, its script allowed `level`; the layers it gives, or why it fails.
+    const auto started = [&](ContentScriptLevel level, std::vector<ContentFolderLayer> &layers, std::string &failure,
+                             stdfs::path *saves = nullptr) {
+        ContentStart start;
+        CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
+        if (start.step() != ContentStart::Step::kCode)
+            return false;
+        const auto &items = start.code()->items();
+        CHECK(items.size() == 1 && start.code()->refused().empty());
+        if (items.size() == 1)
+            CHECK(items[0].mod == "Scripted" && items[0].name == "reluva.mod.lua" &&
+                  items[0].wants == ContentScriptLevel::kSettings && items[0].digest == sha256(kScript));
+        start.allowScript(0, level);
+        CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
+        const auto launched = start.take();
+        if (!launched || !launched->content)
+            return false;
+        if (saves)
+            *saves = launched->savePath;
+        const Error e = nfs::startContent(*launched, layers);
+        failure = e.message;
+        return !e;
+    };
+    std::vector<ContentFolderLayer> layers;
+    std::string failure;
+    stdfs::path saves;
+    CHECK(started(ContentScriptLevel::kSettings, layers, failure, &saves));
+    const auto data = contentScriptDataPath(saves, scripted);
+    ContentScriptData kept;
+    CHECK(succeeded(loadContentScriptData(data, 4096, kept)));
+    CHECK((kept.stored == std::map<std::string, std::string>{{"runs", "1"}}));
+    // alpha, beta, the script's mod, its files, the mod above, the archive rebuilt.
+    CHECK(layers.size() == 6 && layers[3].folder.parent_path() == saves / "cache");
+    {
+        Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
+        CHECK(guest.read("C:\\scripted.txt") == "beta");
+        CHECK(guest.read("C:\\shadowed.txt") == "above");
+        CHECK((members(guest.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
+               Members{{"carp.txt", "grip 1"}, {"car.fce", "base fce"}}));
+    }
+
+    // The player's settings, and the script's data, are the profile's.
+    CHECK(succeeded(saveContentScriptData(data, {{{"grip", "2.5"}}, kept.stored})));
+    CHECK(started(ContentScriptLevel::kSettings, layers, failure));
+    CHECK(succeeded(loadContentScriptData(data, 4096, kept)) && kept.stored.at("runs") == "2");
+    {
+        Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
+        CHECK((members(guest.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
+               Members{{"carp.txt", "grip 2.5"}, {"car.fce", "base fce"}}));
+    }
+    // Files only: its defaults, and its data untouched.
+    CHECK(started(ContentScriptLevel::kContent, layers, failure));
+    CHECK(succeeded(loadContentScriptData(data, 4096, kept)) && kept.stored.at("runs") == "2");
+    {
+        Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
+        CHECK((members(guest.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
+               Members{{"carp.txt", "grip 1"}, {"car.fce", "base fce"}}));
+    }
+    // Not allowed: as if it had none.
+    CHECK(started(ContentScriptLevel::kNone, layers, failure));
+    CHECK(layers.size() == 4);
+    {
+        Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
+        CHECK(guest.read("C:\\scripted.txt") == "(missing)");
+    }
+
+    // Its check() stops the start, and so does its error.
+    CHECK(succeeded(saveContentScriptData(data, {{}, {{"stop", "1"}}})));
+    CHECK(!started(ContentScriptLevel::kSettings, layers, failure) && failure == "Scripted: stopped by its data");
+    CHECK(started(ContentScriptLevel::kContent, layers, failure));
+    writeFile(fixture.game / "only-base", "fail");
+    CHECK(!started(ContentScriptLevel::kContent, layers, failure) &&
+          failure == "Scripted's script: reluva.mod.lua:8: asked to fail");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("nfs.unit.content", {
@@ -696,6 +815,7 @@ static const reluva::test::Suite kSuite("nfs.unit.content", {
                                                                 {"generated archives", testGeneratedArchives},
                                                                 {"generated at the start", testGeneratedStart},
                                                                 {"patches", testPatches},
+                                                                {"scripts", testScripts},
                                                                 {"reads", testReads},
                                                                 {"writes", testWrites},
                                                                 {"changes", testChanges},
