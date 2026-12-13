@@ -6,6 +6,13 @@
 #include <fstream>
 #include <iterator>
 #include <sstream>
+#include <cstdio>
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 #include <chrono>
 #include <system_error>
 
@@ -117,6 +124,43 @@ Error Config::load(const std::filesystem::path &path) {
     return Error::success();
 }
 
+namespace {
+
+// The whole file on the disk, not just in the system's cache, before it
+// replaces reluva.ini: otherwise a power cut just after the rename can
+// leave an empty file on some file systems.
+bool writeToDisk(const std::filesystem::path &file, const std::string &bytes) {
+#ifdef _WIN32
+    std::FILE *out = _wfopen(file.c_str(), L"wb");
+#else
+    std::FILE *out = std::fopen(file.c_str(), "wb");
+#endif
+    if (!out)
+        return false;
+    bool ok = std::fwrite(bytes.data(), 1, bytes.size(), out) == bytes.size() && std::fflush(out) == 0;
+#ifdef _WIN32
+    ok = ok && _commit(_fileno(out)) == 0;
+#else
+    ok = ok && fsync(fileno(out)) == 0;
+#endif
+    return std::fclose(out) == 0 && ok;
+}
+
+// The rename itself on the disk; Windows has no such call for a folder.
+void syncFolder(const std::filesystem::path &folder) {
+#ifndef _WIN32
+    const int fd = open(folder.empty() ? "." : folder.c_str(), O_RDONLY);
+    if (fd >= 0) {
+        fsync(fd);
+        close(fd);
+    }
+#else
+    (void)folder;
+#endif
+}
+
+} // namespace
+
 Error Config::save() const {
     // Commit only a fully written file. A failed write must leave the old library intact.
     if (_path.empty())
@@ -137,11 +181,6 @@ Error Config::save() const {
     if (!std::filesystem::create_directory(staging, ec))
         return Error::fail("Cannot reserve configuration staging directory: " + staging);
     const auto temp = std::filesystem::path(staging) / "config.ini";
-    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
-    if (!out) {
-        std::filesystem::remove(staging, ec);
-        return Error::fail("Cannot write " + _path.string());
-    }
     std::ostringstream serialized;
     for (const auto &[name, values] : _sections) {
         serialized << '[' << name << "]\n";
@@ -150,9 +189,7 @@ Error Config::save() const {
         serialized << '\n';
     }
     const auto bytes = serialized.str();
-    out << bytes;
-    out.close();
-    if (!out) {
+    if (!writeToDisk(temp, bytes)) {
         std::filesystem::remove(temp, ec);
         std::filesystem::remove(staging, ec);
         return Error::fail("Error writing " + _path.string());
@@ -170,6 +207,7 @@ Error Config::save() const {
         return Error::fail("Cannot replace " + _path.string() + ": " + message);
     }
     std::filesystem::remove(staging, ec);
+    syncFolder(_path.parent_path());
     _fileExists = true;
     _fileBytes = bytes;
     return Error::success();
