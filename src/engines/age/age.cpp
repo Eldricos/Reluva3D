@@ -234,6 +234,14 @@ public:
         return found.empty() ? detectFromTable(id(), fallbackTable(), dir) : found;
     }
 
+    // Its Windows help file, which Help on the game's menus shows
+    // (docs/engines/age/games/mm2/systems/menus.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "mm2")
+            return {};
+        return {{"MM2HELP.HLP", "Help file", "the Help button on the game's menus"}};
+    }
+
     // The release's files, and every archive mountGame mounts from the
     // install's own folder.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {

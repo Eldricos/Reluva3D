@@ -104,6 +104,13 @@ What each game offers today:
 6. **Manual availability.** The engine lists where its game's manual lives
    in an install (a PDF, a help file); the details panel shows "Manual" and
    opens it when found. Nothing bundled.
+
+   Done: `MetaEngine::documents` names what an install may hold, and the
+   details panel's Installation section lists what's there, opened by
+   the platform's viewer, or named with where Reluva shows it. Only
+   documented files so far: mm2's `MM2HELP.HLP` (its menus' Help), botf's
+   `tutor1.pdf` and `readme.doc`, newworlds' `Readme.txt`. Others wait
+   for the maintainer's list of what each install holds.
 7. **Metadata gaps.** Fill ESRB, maximum players and languages where a
    source can be cited in the record; leave the rest empty, as the guide
    says.

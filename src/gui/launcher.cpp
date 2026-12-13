@@ -158,6 +158,46 @@ std::map<std::string, std::string> gameDetails(const std::string &engine, const 
     return metadata::lookup(engine, id);
 }
 
+// The documents the game's install holds: each opened by the platform, or
+// named with where Reluva shows it. Looked for once per target and folder,
+// not every frame.
+void drawGameDocuments(const Config &config, const std::string &target) {
+    struct Found {
+        std::filesystem::path file;
+        GameDocument document;
+    };
+    static std::string cachedKey;
+    static std::vector<Found> cached;
+    const auto path = config.get(target, "path");
+    const auto key = target + '\n' + path;
+    if (key != cachedKey) {
+        cachedKey = key;
+        cached.clear();
+        if (const auto *meta = findEngine(config.get(target, "engine")))
+            for (auto &document : meta->documents(config.get(target, "gameid")))
+                if (auto file = fs::findFile(path, document.file))
+                    cached.push_back({*file, std::move(document)});
+    }
+    ImGui::TextDisabled("Manual and documents");
+    if (cached.empty()) {
+        ImGui::TextWrapped("None found in the install");
+        return;
+    }
+    for (const auto &found : cached) {
+        if (!found.document.reader.empty()) {
+            ImGui::BulletText("%s: read it from %s", found.document.label.c_str(), found.document.reader.c_str());
+            continue;
+        }
+        ImGui::PushID(found.document.file.c_str());
+        if (ImGui::SmallButton(found.document.label.c_str()))
+            if (Error err = maintenance::openFile(found.file))
+                SDL_Log("Opening %s: %s", found.file.string().c_str(), err.message.c_str());
+        ImGui::PopID();
+        ImGui::SameLine();
+    }
+    ImGui::NewLine();
+}
+
 void drawGameDetails(const Config &config, const std::string &target, bool available, const GameAddons &addons,
                      const GameTitleInfo &release) {
     ImGui::SeparatorText("Game details");
@@ -293,6 +333,7 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
                   release.expansion.empty() ? addonLabel(addons.expansion) : release.expansion + " (installed)");
         }
         field("Installed language", config.get(target, "language"));
+        drawGameDocuments(config, target);
     }
     if (ImGui::CollapsingHeader("Play statistics", ImGuiTreeNodeFlags_DefaultOpen)) {
         field("Total play time", playDuration(statValue(config, target, "play_seconds")));

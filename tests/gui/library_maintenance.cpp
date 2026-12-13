@@ -368,6 +368,25 @@ void testCapabilityReasons(const fs::path &) {
     }
 }
 
+// The documents engines name are relative to the install, and only one
+// Reluva shows itself has a reader; a file that isn't there won't open.
+void testDocuments(const fs::path &tmp) {
+    for (const auto &[engine, game] : std::vector<std::pair<const char *, const char *>>{
+             {"age", "mm2"}, {"botf", "botf"}, {"newworlds", "newworlds"}}) {
+        const auto *meta = findEngine(engine);
+        CHECK(meta && !meta->documents(game).empty());
+        if (meta)
+            for (const auto &document : meta->documents(game))
+                CHECK(!document.file.empty() && fs::path(document.file).is_relative() && !document.label.empty());
+    }
+    const auto help = findEngine("age")->documents("mm2");
+    CHECK(help.size() == 1 && !help[0].reader.empty());
+    CHECK(findEngine("sith")->documents("jk").empty());
+    CHECK(maintenance::openFile(tmp / "missing.pdf"));
+    fs::create_directories(tmp / "folder.pdf");
+    CHECK(maintenance::openFile(tmp / "folder.pdf"));
+}
+
 // Verify Game Files finds nothing of any game in an empty folder.
 void testVerifyEmpty(const fs::path &tmp) {
     fs::create_directories(tmp / "empty");
@@ -1215,6 +1234,7 @@ static const reluva::test::Suite
                {"native controls groups", testNativeControlsGroups},
                {"capability reasons", testCapabilityReasons},
                {"verify an empty folder", testVerifyEmpty},
+               {"game documents", testDocuments},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
                {"Testbed frame interval history", testFrameHistory},

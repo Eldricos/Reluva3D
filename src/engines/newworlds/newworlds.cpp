@@ -56,6 +56,11 @@ public:
         return detectFromTable(id(), kVariants, dir);
     }
 
+    // docs/engines/newworlds/install.md
+    std::vector<GameDocument> documents(const std::string & /*gameId*/) const override {
+        return {{"Readme.txt", "Readme", ""}};
+    }
+
     // The release's files, and each .cat archive the viewer opens
     // (docs/engines/newworlds/install.md), as far as its directory.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {

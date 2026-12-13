@@ -526,6 +526,14 @@ public:
         return found;
     }
 
+    // What the installer copies besides the game
+    // (docs/engines/botf/systems/game-files.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "botf")
+            return {};
+        return {{"tutor1.pdf", "Tutorial (PDF)", ""}, {"readme.doc", "Readme", ""}};
+    }
+
     // The release's files, and stbof.res, the zip the game's screens come from.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         auto checks = releaseChecks(kVariants, kFallback, gameId, dir);

@@ -33,6 +33,8 @@ Error copyVerifiedInstall(const std::filesystem::path &source, const std::filesy
                           const std::atomic<bool> &cancel, bool skipActiveLogs = false);
 /** Open a directory in the platform's file manager. */
 Error openFolder(const std::filesystem::path &path);
+/** Open a file with the program the platform gives its type (a PDF viewer, say). */
+Error openFile(const std::filesystem::path &path);
 /** Export settings and engine-managed saves into a new backup directory. */
 Error backupGame(const Config &config, const std::string &target, const std::filesystem::path &saveRoot,
                  const std::filesystem::path &destination);

@@ -233,13 +233,14 @@ bool sameFolder(const fs::path &a, const fs::path &b) {
     return !ec && left == right;
 }
 
-Error openFolder(const fs::path &path) {
+namespace {
+
+// Opens a file:// URL for `path`, which is there.
+Error openUrlFor(const fs::path &path) {
     std::error_code ec;
-    if (!fs::is_directory(path, ec))
-        return failure("Folder not found", path, ec);
     const auto absolute = fs::absolute(path, ec);
     if (ec)
-        return failure("Cannot resolve folder", path, ec);
+        return failure("Cannot resolve path", path, ec);
     const auto utf8 = absolute.generic_u8string();
     std::string url = "file://";
     if (!utf8.empty() && utf8.front() != '/')
@@ -256,6 +257,22 @@ Error openFolder(const fs::path &path) {
         }
     }
     return SDL_OpenURL(url.c_str()) ? Error::success() : Error::fail(SDL_GetError());
+}
+
+} // namespace
+
+Error openFolder(const fs::path &path) {
+    std::error_code ec;
+    if (!fs::is_directory(path, ec))
+        return failure("Folder not found", path, ec);
+    return openUrlFor(path);
+}
+
+Error openFile(const fs::path &path) {
+    std::error_code ec;
+    if (!fs::is_regular_file(path, ec))
+        return failure("File not found", path, ec);
+    return openUrlFor(path);
 }
 
 Error backupGame(const Config &config, const std::string &target, const fs::path &saveRoot,

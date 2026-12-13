@@ -104,6 +104,13 @@ struct GameplayCapabilities {
     std::string pauseRestriction;  ///< Why manual pause isn't offered, where it isn't.
 };
 
+/** A document that came with a game: its manual, a tutorial, a readme. */
+struct GameDocument {
+    std::string file;   ///< Relative to the install, '/' between folders, found in any case.
+    std::string label;  ///< What it is, as the launcher names it: "Tutorial (PDF)".
+    std::string reader; ///< Empty: the platform's viewer opens it. Else where Reluva shows it instead.
+};
+
 /** A running game. Created by its MetaEngine, run once, then destroyed. */
 class Engine {
 public:
@@ -156,6 +163,8 @@ public:
     }
     /** Optional ordered relative paths to original executable or icon files. */
     virtual std::vector<std::string> iconCandidates(const std::string & /*gameId*/) const { return {}; }
+    /** The documents an install of the game may hold, whether or not this one does. */
+    virtual std::vector<GameDocument> documents(const std::string & /*gameId*/) const { return {}; }
     /** The choices it offers for the game in `dir` (none by default). */
     virtual std::vector<GameOption> options(const std::string & /*gameId*/,
                                             const std::filesystem::path & /*dir*/) const {
