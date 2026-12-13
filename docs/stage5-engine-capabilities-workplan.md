@@ -62,8 +62,9 @@ What each game offers today:
    header is known (`formats/jks.md`), so the newest can be listed, but
    no way to start the hosted program in one is known: no command-line
    option for it is recorded, and calling the loader (`0x4dab70`)
-   needs the code path from *Load Game* traced first. Whether nfs3 and
-   nfs2se save anything to resume isn't recorded.
+   needs the code path from *Load Game* traced first; the maintainer
+   knows of no load command either. nfs3 and nfs2se have no saved games
+   that can be loaded (the maintainer). Closed with item 1's reasons.
 3. **Verify Game Files per engine.** Replace detection-only checks with each
    engine's own: the files it needs to run, and that its archives open and
    their directories parse. File names, sizes and structure, and hashes
