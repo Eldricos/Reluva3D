@@ -28,7 +28,7 @@ struct ContentProfile {
      * game's own release (its install and official layers). Applied only
      * while the chosen one has the file; contentSearchLayers says how.
      */
-    std::map<std::string, std::string> resourceChoices;
+    std::map<std::string, std::string> resourceChoices = {};
     bool operator==(const ContentProfile &) const = default;
 };
 

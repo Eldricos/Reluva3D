@@ -451,6 +451,11 @@ void Launcher::handlePickedFolder() {
         modsChanged(_mods.addModFolder(*folder, id), "Added " + std::filesystem::path(*folder).filename().string());
         return;
     }
+    if (_pickFor == Pick::kModPackage) {
+        std::string id;
+        modsChanged(_mods.importPackage(*folder, id), "Unpacked " + std::filesystem::path(*folder).filename().string());
+        return;
+    }
     if (_pickFor == Pick::kPatchForImport || _pickFor == Pick::kPatchForGame) {
         // A patch for the import shown, or for the selected game (a plan
         // of the patch's files alone, into its folder).
@@ -1477,6 +1482,15 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Use a mod from the folder it's in; nothing is copied or changed");
+    ImGui::SameLine();
+    if (ImGui::Button("Add Mod Package...")) {
+        static const SDL_DialogFileFilter kFilters[] = {{"Mod packages", "zip"}, {"All files", "*"}};
+        _pickInProgress = true;
+        _pickFor = Pick::kModPackage;
+        SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Unpack a mod's .zip into Reluva's own mod folder; the package is left as it was");
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("Refresh"))

@@ -6,6 +6,7 @@
 #include "common/content_addon.h"
 #include "common/content_launch.h"
 #include "common/content_official.h"
+#include "common/content_package.h"
 #include "common/content_profile.h"
 #include "common/content_session.h"
 #include "common/content_storage.h"
@@ -76,6 +77,16 @@ public:
     Error relocateMod(std::string_view localId, const std::filesystem::path &folder);
     /** Register an existing folder for this game; reuses an existing record. */
     Error addModFolder(const std::filesystem::path &folder, std::string &localId);
+    /**
+     * Unpack a mod's package into packageStore() (importContentPackage)
+     * and register its folder for this game, as addModFolder does. A
+     * package unpacked before is registered from its first folder. No
+     * profile enables it: that is the player's choice.
+     */
+    Error importPackage(const std::filesystem::path &package, std::string &localId,
+                        const ContentPackageLimits &limits = {});
+    /** Where packages are unpacked, shared by every game. */
+    const std::filesystem::path &packageStore() const { return _packageRoot; }
     /**
      * Forget a registered copy, leaving its folder untouched. Refused while
      * any profile or unfinished import, of any game, still names it.
@@ -230,6 +241,7 @@ private:
     std::filesystem::path _profileRoot;
     std::filesystem::path _officialRoot;
     std::filesystem::path _addOnRoot;
+    std::filesystem::path _packageRoot;
     std::filesystem::path _gamePath;
     std::string _target;
     std::string _gameId;

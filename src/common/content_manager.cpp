@@ -51,6 +51,7 @@ Error ContentManager::open(const ContentStorageRoots &roots, const std::filesyst
     _profileRoot = paths.profiles;
     _officialRoot = paths.official;
     _addOnRoot = paths.addOns;
+    _packageRoot = paths.packages;
     _gamePath = gamePath;
     _target = target;
     _gameId = gameId;
@@ -154,6 +155,16 @@ Error ContentManager::prepareTarget(Config &main) {
         return e;
     _targetId = targetId;
     return Error::success();
+}
+
+Error ContentManager::importPackage(const std::filesystem::path &package, std::string &localId,
+                                    const ContentPackageLimits &limits) {
+    if (_packageRoot.empty())
+        return Error::fail("No game is open for mods");
+    std::filesystem::path folder;
+    if (Error e = importContentPackage(_packageRoot, package, limits, folder))
+        return e;
+    return addModFolder(folder, localId);
 }
 
 Error ContentManager::addModFolder(const std::filesystem::path &folder, std::string &localId) {

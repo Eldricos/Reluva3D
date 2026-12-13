@@ -54,6 +54,8 @@ struct ContentManagementPaths {
     std::filesystem::path addOns;
     /** The last start of each target with a mod profile, as target-<target ID>.ini (content_launch.h). */
     std::filesystem::path launches;
+    /** Mods unpacked from their packages (content_package.h), one folder each, for every game. */
+    std::filesystem::path packages;
 };
 
 /** Writable paths for one target/profile/engine-defined compatibility namespace. */
@@ -104,6 +106,7 @@ inline Error contentManagementPaths(const ContentStorageRoots &roots, ContentMan
     next.official = roots.data / "rms" / "official";
     next.addOns = roots.data / "rms" / "addons";
     next.launches = roots.state / "rms" / "launches";
+    next.packages = roots.data / "rms" / "packages";
     out = std::move(next);
     return Error::success();
 }

@@ -55,7 +55,8 @@ Midtown Madness 2's and Need for Speed III's do.
   quarantine of damaged files.
 - **Mods:** a registry of installed copies with stable local IDs,
   per-copy discovery diagnostics, optional `reluva.mod.ini`, package
-  versions, dependencies, conflicts and suggested order.
+  versions, dependencies, conflicts and suggested order; a mod's .zip
+  package unpacked, checked and bounded, into Reluva's own folder.
 - **Profiles:** dedicated profile files with stable IDs, explicit
   vanilla, migration from the old embedded keys, rename, duplicate,
   retire, portable export and import drafts.
@@ -75,7 +76,8 @@ Midtown Madness 2's and Need for Speed III's do.
   loads and guest code modifications; host-native code is always
   refused.
 
-- **Launcher Mods window (Phase 2, in progress):** add mod folders,
+- **Launcher Mods window (Phase 2, in progress):** add mod folders
+  and packages,
   create, rename, duplicate, retire and select profiles, enable,
   reorder and pick a native mod, choose the release a profile plays
   from the game's stored official layers, and see which files several
@@ -1324,7 +1326,7 @@ the owner's decisions come last:
 | P6.1 | Per-resource choices (E7): a profile picks which of its enabled mods, or the game's own release, supplies a file several supply; every adapter keeps to it; the Mods window offers it | done |
 | P6.2 | Safe mode: a launch with the profile's mods and their code left out, chosen by the player or offered after a start that failed; it saves nothing to the profile | done |
 | P6.3 | Multiplayer fingerprints (D7): one identity for what a session plays (release, layers, choices, bytes), to compare with the other players' before a network game | done |
-| P6.4 | Package import (G8): a mod's archive unpacked, with bounded extraction and the path rules, into the managed library and registered | planned |
+| P6.4 | Package import (G8): a mod's archive unpacked, with bounded extraction and the path rules, into the managed library and registered | done |
 | P6.5 | Deduplication: files identical across managed copies and official layers kept once | planned |
 | P6.6 | Generated containers (E5): a physical archive built from a session's layers for an engine that can read only one, in the derived cache | planned |
 | P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | planned |
@@ -1456,6 +1458,53 @@ P6.3, `content_fingerprint.*` and Elite Force's network play:
   the same files, other files and none, and `sv_contentMatch`). Each
   check was shown to fail with the code it guards broken. Not done: the network warning hasn't been tried between
   two machines, and the other engines' network play has none.
+
+P6.4, `content_package.*`, `content_manager.*`, `zip.*` and the
+launcher:
+
+- A mod's package is a .zip, the form mods for these games come in.
+  `inspectContentPackage` checks it from its central directory alone,
+  before anything is written:
+  - every name a content name: no absolute, drive or parent parts, no
+    empty or `.` parts, no device names, nothing Windows can't name;
+  - no Reluva staging name;
+  - no two names the same ignoring case (`ZipArchive::repeated`,
+    which a game's own reading leaves to the first);
+  - no file where another file's folder is;
+  - limits on the number of files (65,536), the folders above a file
+    (32), one file's size (1 GiB) and all of them (8 GiB), all by the
+    sizes the directory declares.
+- Unpacking can't run past those sizes: inflating stops at the
+  declared size and fails short of it, and each file's CRC-32 is
+  checked. A backslash in a name is a separator. Every file is written
+  as a plain file, whatever the package says it is, and none is
+  written over: a name the disk folds onto another (a case or Unicode
+  fold) fails the import.
+- One folder holding everything is taken as the package's wrapping and
+  left out; its name names the mod, else the package's file name
+  does. A package without its own `reluva.mod.ini` gets one with that
+  name. Its own is kept as it was, and the folder is checked as mod
+  discovery checks it (`discoverMods`), so a manifest the library
+  can't read fails the import, not a later launch.
+- The mod is unpacked in a staging folder of the store and moved into
+  place whole, under a folder name made from its name (`-2` and on if
+  taken). On any failure nothing is left. The same package imported
+  again, file for file, is the folder made before. Sizes are compared
+  first, so other folders are read only when they could be the same.
+- `ContentManager::importPackage` unpacks into `<data>/rms/packages`,
+  shared by every game, and registers the folder for the game open, as
+  adding a folder does. No profile enables it. The Mods window's **Add
+  Mod Package...** asks for a .zip.
+- Tests: `common.unit.content_package` (wrapping, the same package
+  twice, others under the same name, a package's own manifest, one the
+  library can't read, a name that can't be written on one line, every
+  path rule, each limit at and past its value, a damaged file, the
+  manager). Each check was shown to fail with the code it guards
+  broken, but two no test here can show: the sizes compared first
+  only spare reading, and no file is written over only on a disk that
+  ignores case, which the tests' isn't. Not done: other archive formats (7-Zip, RAR) and Zip64,
+  which `ZipArchive` doesn't read; removing a mod leaves its unpacked
+  folder; the button hasn't been tried in the launcher.
 
 ### Later phases
 

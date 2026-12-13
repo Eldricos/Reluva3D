@@ -121,6 +121,7 @@ private:
         kPatchForImport,
         kPatchForGame,
         kModFolder,
+        kModPackage,
         kMovedModFolder,
         kExportProfile,
         kImportProfile,

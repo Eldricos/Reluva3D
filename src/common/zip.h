@@ -54,6 +54,11 @@ public:
 
     /** Every file, in the directory's order: no folders, and only the first of a name. */
     const std::vector<Entry> &entries() const { return _entries; }
+    /**
+     * The names of files left out of entries() because an earlier one has
+     * the same name (as normalizeArchiveName matches them), as stored.
+     */
+    const std::vector<std::string> &repeated() const { return _repeated; }
     /** The entry of a name (matched as normalizeArchiveName does), or nullptr. */
     const Entry *entry(std::string_view name) const;
     /** One entry's file, unpacked and its CRC-32 checked. */
@@ -68,6 +73,7 @@ public:
 private:
     std::filesystem::path _path;
     std::vector<Entry> _entries;
+    std::vector<std::string> _repeated;
     std::unordered_map<std::string, size_t> _byName; // normalized name -> index in _entries
 };
 

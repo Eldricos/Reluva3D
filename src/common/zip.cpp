@@ -125,6 +125,7 @@ Error inflateZlib(const uint8_t *data, size_t dataSize, size_t size, std::vector
 Error ZipArchive::open(const std::filesystem::path &path) {
     _path = path;
     _entries.clear();
+    _repeated.clear();
     _byName.clear();
     const std::string where = path.string();
 
@@ -192,6 +193,8 @@ Error ZipArchive::open(const std::filesystem::path &path) {
         // The first entry of a name wins, as zip tools disagree otherwise.
         if (_byName.try_emplace(normalizeArchiveName(e.name), _entries.size()).second)
             _entries.push_back(std::move(e));
+        else
+            _repeated.push_back(std::move(e.name));
     }
     return Error::success();
 }

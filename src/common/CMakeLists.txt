@@ -18,6 +18,7 @@ add_library(reluva_common STATIC
     content_write.cpp
     content_copy.cpp
     content_fingerprint.cpp
+    content_package.cpp
     content_launch.cpp
     content_manager.cpp
     content_session.cpp
