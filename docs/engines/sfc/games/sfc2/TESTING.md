@@ -206,6 +206,7 @@ note the release, the screen or mission, and what each does.
    | Desecration as the Mirak (`Mir_1Desecration`) with the Z-NCA Skin Cape bought too | Won: "Victory!" at 10:10, 225 prestige. The player began in the cruiser (the fleet is listed smallest first) against two Lyrans; it was lost and the game moved the player to Talon, which the pilot flew to destroy both. The Coffins were lost |
    | Massacre as the Mirak (`Mir_8Massacre`), after Desecration's win, with the heavy cruiser Skin of Sea bought | Not won in six runs: Talon lost each time (near frames 26,400 to 31,500), the Lyran station at 0.90 to 0.97. Attacking the nearest enemy, the station, or boarding the station (one party of marines, the station kept); waiting for the Lyrans and fighting them first, overloaded or not |
    | Massacre as the Mirak with only the Z-DN bought | The Z-DN was paid for but not in the fleet; Talon alone against one Lyran, Jungle King: "Devastating Defeat" at 6:27, −75 prestige, twice |
+   | Massacre as the Mirak with a Z-FF bought, to be lost, then a Z-BB | The first ship bought from that save is lost, whatever its class; the Z-BB Blood Urn joined Talon. Both lost, Red Claw Sword left at 0.95 |
 
    The X2 chain, played in Gorn vs the ISC since its missions take Gorn
    or Mirak players, not Klingons:

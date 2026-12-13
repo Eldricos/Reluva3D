@@ -2023,13 +2023,31 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     0.95 after 5,000 frames at range 0 to 5. With the pilot no longer
     holding normal disruptor shots for range 9: lost the same way, the
     Lyran closing to range 1 to 3 at speed 15 to 22 against Talon's 6.
-  - The purchase: the clicks above, read from screenshots, bought the
+  - The purchase: the clicks below, read from screenshots, bought the
     Z-DN (3,644; prestige 20,335 to 16,691), then the Z-BC+ (1,425; to
     15,266), which is Skin of Sea, a heavy cruiser in `shiplist.txt`
     with two disruptors. The Z-DN never showed in the fleet. Bought
     alone, the prestige was taken and Talon went into Massacre by
-    itself *(seen, not traced)*. The mission then sent one Lyran,
-    Jungle King, not two.
+    itself. The mission then sent one Lyran, Jungle King, not two.
+  - Why: from this save the first ship bought is lost, whatever its
+    class, and the next joins *(seen, not traced)*. Bought first, a
+    Z-CC (1,457) was paid for and missing from SUPPLY, as the Z-DN was;
+    a Z-FF (301) bought first was lost the same way, and the Z-DWD
+    bought after it joined, named Battle Roar (the traded-in frigate's
+    name). From the campaign's start the first purchase, Talon, joined.
+    This save lost Skin Cape in Desecration, and the first purchase
+    taking its place in the fleet, unseen, would explain it
+    *(inferred)*. The rules allow three owned ships
+    (`MaximumOwnedShips` in the single-player `Economy.gf`), and
+    nothing there or in `Ship.gf` limits a class by rank.
+  - So a Z-FF was bought first, to be lost, then a Z-BB (8,121): the
+    fleet was Talon and the battleship Blood Urn, 11,913 prestige
+    left. The clicks: as below, but the Z-FF (180, 315) at 13,700, BUY
+    at 13,800, the Z-BB (180, 340) at 14,100, BUY at 14,300. With two
+    ships the mission sent two Lyrans again. Flown by the pilot from
+    the start: Talon lost near 27,500, to the Lyrans and two ships that
+    came later (1132, 1133, one worn to 0.62), and Blood Urn near
+    32,300, Red Claw Sword left at 0.95.
   - Talon alone against Jungle King, attacked first, from the start or
     after waiting: lost both times. Jungle King was worn to 0.74 to
     0.77 and repaired to 0.89 while Talon fell. The debriefing:
