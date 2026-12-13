@@ -137,8 +137,8 @@ int cmdContentCheck(int argc, char **argv) {
         std::fprintf(stderr, "No Need for Speed III in %s\n", argv[2]);
         return 1;
     }
-    std::printf("install %s, CD %s\n", folders.install.string().c_str(),
-                folders.cd.empty() ? "(none)" : folders.cd.string().c_str());
+    // Not the CD's path: its folder may have any name, and records compare this.
+    std::printf("the CD's files: %s\n", folders.cd.empty() ? "none beside the install" : "beside the install");
     const FileDigests installBefore = tool::digestFiles(folders.install);
     const FileDigests cdBefore = folders.cd.empty() ? FileDigests() : tool::digestFiles(folders.cd);
     int problems = 0;

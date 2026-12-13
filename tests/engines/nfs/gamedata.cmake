@@ -27,6 +27,10 @@
 #              calls and the last frame written, as checksums
 #   host_glide the same with the game's own Voodoo 2 renderer on the Glide
 #              stand-in (-glide)
+#   content    mod profiles over the install: the files seen with none, an
+#              empty profile and a test mod, the game run with the mod
+#              reading the mod's files, its writes in the profile's folder,
+#              the install, CD and mods unchanged (nfs content-check)
 # A command that fails fails the step. The records, in
 # tests/engines/nfs/data/gamedata/<release>/<step>.txt, hold only counts and
 # checksums. The step passes when its record is the same as the committed
@@ -143,6 +147,8 @@ elseif(STEP STREQUAL "host")
     record_host(host -native)
 elseif(STEP STREQUAL "host_glide")
     record_host(host_glide -glide)
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" nfs content-check "${game_dir}" "${OUTPUT}/content-scratch")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

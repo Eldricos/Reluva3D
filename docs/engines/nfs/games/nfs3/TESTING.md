@@ -49,6 +49,7 @@ game, one step each:
 | `formats` | Every archive, picture, string table, font, model, track, collision file, sound, music section, movie frame and movie's sound decoded, each kind as a checksum (`survey -hash`) |
 | `host` | The retail game run from the menus into a Hometown race by clicks, on an instruction clock (`host -deterministic 50000 -nomovie -native`, 3.5 billion instructions): its end state, its system calls and the last frame written (in the race), as checksums |
 | `host_glide` | The same with its own Voodoo 2 renderer on the Glide stand-in (`-glide`) |
+| `content` | Mod profiles over the install (`content-check`, below): the files seen with no profile, an empty one and a test mod, the program run with the mod reading the mod's files, its writes in the profile's folder, the install, CD and mods unchanged |
 
 The records, in `tests/engines/nfs/data/gamedata/<release>/`, hold only
 counts and checksums. They were made on Linux with the US Classics CD's
@@ -74,8 +75,7 @@ clock as `host` (3 billion instructions unless told), which of its files
 came from the mod; every write in the profile's folder; and the install,
 CD and mods unchanged. The program runs only with a copy of the CD
 beside the install, as it asks for its CD; without one the run is left
-out. It isn't a step of the game-files test yet: its record wants a run
-with the CD.
+out. It is the game-files test's `content` step.
 
 ### What the automated checks don't cover
 
@@ -127,6 +127,7 @@ These need a person, or real hardware the tests don't have:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 13 December 2026 | Classics (`27, 2.0`), with the CD | Linux | `nfs.gamedata`: `release` and the new `content` passed (the program run with the mod read `fedata/text/text.eng` and two fonts from it). `survey`, `formats`, `host` and `host_glide` differ from their records, the same at main's d591bc02c, before the content system's NFS III changes: the file listing (1,825 files), the counts, the end states' instruction and frame counts and the last frames written are the records', the survey's, `-hash`'s and end states' checksums not |
 | 13 December 2026 | Classics (`27, 2.0`), the install without the CD | Linux | `reluva-tool nfs content-check`: 863 files, the same with an empty profile as with none, the test mod's two changes and nothing else, the install and mods unchanged. The program wasn't run: it asks for its CD, and none was there. The game-files test's steps all need the CD, so weren't run |
 | 28 November 2026 | Classics (`27, 2.0`) | Windows 10 | `nfs.gamedata` passed, after the host's changes for NFS II SE (input delivered before the main thread's functions; a hook for file reads' time, not set for NFS III; the DirectX key, NFS II SE's only) |
 | 13 November 2026 | Classics (`27, 2.0`) | Linux, after the merge into main | The automated checks; `reluva-tool nfs host` into a Hometown race natively and with `-glide`; a two-copy TCP race; the Tracks page |

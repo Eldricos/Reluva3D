@@ -100,7 +100,7 @@ reluva_add_gamedata_test(nfs
     GAME nfs3
     ENV RELUVA_NFS3
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release survey formats host host_glide)
+    STEPS release survey formats host host_glide content)
 # NFS II SE's (tests/engines/nfs/gamedata-nfs2se.cmake):
 # RELUVA_NFS2SE=<the game's install> ctest -L gamedata.
 reluva_add_gamedata_test(nfs
