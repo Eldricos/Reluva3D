@@ -123,6 +123,36 @@ Audited December 2026:
    was there. Covers add, remove, move, import/export, backup and restore,
    portable migration, shortcuts, screenshots and the new logs. Each
    finding fixed with a test, or recorded with the reason it stays.
+
+   Done, fixed:
+   - Shortcuts: removal deletes only a file in the desktop or menu folder,
+     named "Reluva - ...", that is our kind of file (a `.lnk` header, a
+     `[Desktop Entry]`, our bundle). Remove lists what it will delete and
+     deletes it only once the settings are saved. A second shortcut is
+     refused while the first exists; a failed save takes a new one back.
+     Backup and restore don't carry shortcut paths.
+   - Settings: written, flushed to disk, renamed into place, the folder
+     synced. A switch, a game option, a favourite or a collection that
+     can't be saved goes back to what it was and says so. Locate Game and
+     the library folder list roll back whole on a failed save. After a
+     portable move, settings are frozen until Reluva restarts.
+   - Restore sets the old saves aside in a dot folder, so the game doesn't
+     read them as saves.
+   - The diagnostic report hides the account name as well as the home
+     folder, and leaves out the launcher's own state.
+   - Import and patch: a file written over is set aside until the whole
+     plan has worked, so a failure or a cancel puts the game back as it
+     was; a new import that fails leaves nothing. A plan can't name a file
+     outside its folder. A move cancelled after its copy was published is
+     recorded as moved.
+
+   Kept as it is, on purpose:
+   - Play time and window placement that fail to save stay in memory and
+     go with the next save: dropping them would lose more.
+   - Settings values lose spaces at either end on reload. Nothing that
+     deletes trusts a value alone (the owner marker still decides).
+   - The library's view (sort, columns, last game) is saved with the next
+     save, not on its own.
 10. **Code quality.** The coding guide's rules across `src/gui` and the
     launcher parts of `src/base` and `src/common`: comments, names, dead
     code, repeated code. `launcher.cpp` split along its windows (library,
