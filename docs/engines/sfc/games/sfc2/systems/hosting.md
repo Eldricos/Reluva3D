@@ -2089,6 +2089,23 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     (180, 237) at 13,700, BUY (362, 438) at 13,800, (180, 211) at
     14,100 and BUY at 14,200, MISSIONS (53, 277) at 15,000,
     the mission (544, 203) at 15,600; then as for Desecration.
+- **The Battle of Claw's Edge** (`Mir_9Edge`), as the Mirak, the next
+  in the campaign's list after Massacre (`Mirak - Mirak.mct`), named
+  at 1,000 in the save after Desecration's win: won. The fleet bought as
+  for Massacre (a Z-FF to be lost, then the Z-BB Blood Urn) and the
+  same clicks; the mission was offered first at the same hex. The
+  defence of the Mirak planet Claw's Edge: Talon and Blood Urn start by
+  the planet (1,200, 1,300), five Mirak ships (Monster, Prey Horn,
+  Rapier, Foil, Wolverine; relation 2) south of them, and four Lyrans
+  (Junglecat, Ferocious, Firestar, Utmost) and two "Invasion Force"
+  ships (relation 6) near (60, 400). Flown by the pilot from the start
+  (`-pilot 19790`), the Lyrans were destroyed between 25,450 and
+  33,288, the invasion ships at 27,811 and 28,381, Talon kept at 1.00:
+  "Astounding Victory!", 7:23, 300 prestige, no ship of ours or our
+  allies lost ("Outstanding work, Sub-Commander", though the header
+  still says Lt. Commander) *(confirmed)*. Saved after it (DONE at
+  40,500, SAVED GAMES at 42,500, SAVE at 43,000): 12,213 prestige, and
+  `Mir_10Search` named next at 400, the script the mission names.
 
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm

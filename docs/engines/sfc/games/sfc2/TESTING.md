@@ -174,7 +174,7 @@ note the release, the screen or mission, and what each does.
    | Hydran vs Mirak (`Uni_1Desecration`) | Dilithium Dance, Tug of War, Massacre, The Battle of Claw's Edge | Fighters launched and recovered, hellbores; Mirak drones against the player; a pulsing anomaly, a freighter towed, a station held beside allies, a planet taken with a strike force |
    | Klingon vs the ISC (`Uni_1Peace`) | Interceptor, Reclamation, Bleeding the Apes (the X2 chain, not offered to the Federation) | Disruptors; a black hole and couriers stopped, a station boarded to take a commander back, an escort cut off |
    | ISC War of Pacification (`ISC_1Peace`) | The Firm Hand Of Diplomacy, Homeworld Bound I to III, Bomber Men, Foxtrot | PPDs; the ISC's own story: a diplomat taken to an enemy capital, a freighter's stops at two hidden bases, defectors stopped |
-   | Mirak Campaign (`Mir_1Desecration`) | Desecration, Massacre | Drones in the player's hands, and the defence against them |
+   | Mirak Campaign (`Mir_1Desecration`) | Desecration, Massacre, The Battle of Claw's Edge | Drones in the player's hands, and the defence against them |
    | Romulan vs the ISC (`Uni_1Peace`) | Peace In Our Times, Dropping The Hammer | The cloak and plasma torpedoes, in two missions already won another way |
    | Any campaign, on the map | Base Assault, Shipyard Assault, Planetary Assault, Homeworld Assault, Ambush the Enemy!, Data Recovery, Deep Space Encounter, Starbase Construction | The generic missions not yet played: bases and planets attacked, an ambush both ways, data held, a starbase built |
 
@@ -207,6 +207,7 @@ note the release, the screen or mission, and what each does.
    | Massacre as the Mirak (`Mir_8Massacre`), after Desecration's win, with the heavy cruiser Skin of Sea bought | Not won in six runs: Talon lost each time (near frames 26,400 to 31,500), the Lyran station at 0.90 to 0.97. Attacking the nearest enemy, the station, or boarding the station (one party of marines, the station kept); waiting for the Lyrans and fighting them first, overloaded or not |
    | Massacre as the Mirak with only the Z-DN bought | The Z-DN was paid for but not in the fleet; Talon alone against one Lyran, Jungle King: "Devastating Defeat" at 6:27, −75 prestige, twice |
    | Massacre as the Mirak with a Z-FF bought, to be lost, then a Z-BB | The first ship bought from that save is lost, whatever its class; the Z-BB Blood Urn joined Talon. Both lost, Red Claw Sword left at 0.95. Held off from range 15 and from 10 (`-standoff`): lost at 7:58 and 9:32, the Lyrans at 0.95 to 0.98 |
+   | The Battle of Claw's Edge as the Mirak (`Mir_9Edge`), Talon and Blood Urn | Won: "Astounding Victory!" at 7:23, 300 prestige, beside five allied Mirak ships; four Lyrans and two invasion ships destroyed, Talon untouched |
 
    The X2 chain, played in Gorn vs the ISC since its missions take Gorn
    or Mirak players, not Klingons:
