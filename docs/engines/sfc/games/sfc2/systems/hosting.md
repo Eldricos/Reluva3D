@@ -2048,6 +2048,29 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     the start: Talon lost near 27,500, to the Lyrans and two ships that
     came later (1132, 1133, one worn to 0.62), and Blood Urn near
     32,300, Red Claw Sword left at 0.95.
+  - Measured with `-shots` (the same fight, from the battle's start to
+    frame 28,000):
+    - Talon's three disruptors fired about 8 times from 22,438 to
+      26,613, the first two from range 40; full mounts also lost a
+      little charge at a time without firing (2.00 to 1.95, 1.98 to
+      1.96). The Lyrans' five each fired far more, mostly overloaded
+      (4 to 0): Red Claw Sword's mounts fell 51 times, its ESG 4.
+    - What Talon hit did little: a Lyran facing lost 64 to 900 of its
+      2,816 to 4,352 (128 a box), and the health went from 1.000 to
+      0.995.
+    - The drones: 235 seekers came out (`tEntity_Seeker`), with no
+      mount falling as they did, so Talon's and Blood Urn's racks; the
+      Lyrans carry none *(inferred)*. 63 flew straight on for about
+      280 frames and 3,100 units and left the map; 166 were gone
+      within 150 units and 2 to 17 frames of where they came out, the
+      Lyrans by then within range 9 of Talon, inside their ESGs' reach
+      *(inferred)*. 36 more drifted (`tEntity_DriftingSeeker`), ten of
+      them from frame 20,650, before any target was in range.
+    - From 24,877 the pilot fought the station's fighters (1132, 1133,
+      1144, 1145), the nearest enemies, at range 0.1 to 0.7, while the
+      Lyrans fired on it: Talon fell from 0.93 to 0.39 by 26,103.
+    - Blood Urn, flown by the game, fired only at the station from range
+      76 until 27,833.
   - Talon alone against Jungle King, attacked first, from the start or
     after waiting: lost both times. Jungle King was worn to 0.74 to
     0.77 and repaired to 0.89 while Talon fell. The debriefing:

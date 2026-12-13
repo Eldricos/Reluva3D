@@ -128,7 +128,7 @@ int cmdHost(int argc, char **argv) {
             "[-frame out.png] [-quiet] [-modules] [-save folder] [-calls address] [-watch address]... "
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
-            "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
+            "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
             "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
@@ -149,7 +149,12 @@ int cmdHost(int argc, char **argv) {
     uint32_t callsFrom = 0;
     std::vector<uint32_t> watch;   // addresses at which to show the registers and the stack
     std::vector<uint64_t> surveys; // -survey: frames at which to list the battle's objects
-    uint64_t pilotFrom = 0;        // -pilot: the frame from which the pilot flies in battles
+    // -shots: the frames between which each ship's shots and the hits it
+    // takes are listed, a line each.
+    uint64_t shotsFrom = 0;
+    uint64_t shotsTo = 0;
+    std::map<int, sfc::Battle::Object> shotsBefore;
+    uint64_t pilotFrom = 0; // -pilot: the frame from which the pilot flies in battles
     // -hold: frames the pilot leaves the controls alone, for the clicks and
     // keys given here (a hail), which its own T would otherwise undo.
     std::vector<std::pair<uint64_t, uint64_t>> holds;
@@ -274,6 +279,10 @@ int cmdHost(int argc, char **argv) {
             } else if (arg == "-hold" && a + 2 < n) {
                 holds.emplace_back(std::strtoull(args[a + 1].c_str(), nullptr, 0),
                                    std::strtoull(args[a + 2].c_str(), nullptr, 0));
+                a += 2;
+            } else if (arg == "-shots" && a + 2 < n) {
+                shotsFrom = std::strtoull(args[a + 1].c_str(), nullptr, 0);
+                shotsTo = std::strtoull(args[a + 2].c_str(), nullptr, 0);
                 a += 2;
             } else if (arg == "-survey" && a + 1 < n)
                 surveys.push_back(std::strtoull(args[++a].c_str(), nullptr, 0));
@@ -638,6 +647,58 @@ int cmdHost(int argc, char **argv) {
             }
             if (!pilotHolds && !pilot->note().empty())
                 std::printf("frame %llu %s\n", static_cast<unsigned long long>(frames), pilot->note().c_str());
+        }
+        if (shotsTo && frames >= shotsFrom && frames <= shotsTo) {
+            const sfc::Battle battle(cpu);
+            const std::vector<sfc::Battle::Object> now = battle.objects();
+            // Drones and fighters are seen coming and going, as a rack's
+            // load isn't held where a mount's charge is.
+            if (frames > shotsFrom) {
+                for (const sfc::Battle::Object &o : now)
+                    if (!shotsBefore.count(o.id))
+                        std::printf("frame %llu new: %d \"%s\" kind %08x relation %d at %.0f %.0f\n",
+                                    static_cast<unsigned long long>(frames), o.id, o.name.c_str(), o.kind, o.relation,
+                                    double(o.x), double(o.y));
+                for (const auto &[id, o] : shotsBefore)
+                    if (std::none_of(now.begin(), now.end(), [&](const sfc::Battle::Object &n) { return n.id == id; }))
+                        std::printf("frame %llu gone: %d \"%s\" kind %08x relation %d at %.0f %.0f\n",
+                                    static_cast<unsigned long long>(frames), id, o.name.c_str(), o.kind, o.relation,
+                                    double(o.x), double(o.y));
+            }
+            std::map<int, sfc::Battle::Object> seen;
+            for (const sfc::Battle::Object &o : now) {
+                seen[o.id] = o;
+                if (!o.ship)
+                    continue;
+                const auto was = shotsBefore.find(o.id);
+                if (was != shotsBefore.end()) {
+                    const sfc::Battle::Object &w = was->second;
+                    // A mount's charge falling is a shot; phasers draw on
+                    // the capacitor instead, so it falling is a volley.
+                    for (size_t m = 0; m < o.mounts.size() && m < w.mounts.size(); ++m)
+                        if (o.mounts[m].holds + 0.01f < w.mounts[m].holds)
+                            std::printf(
+                                "frame %llu shot: %d \"%s\" mount %zu (weapon %d) %.2f to %.2f, at %d range %.1f\n",
+                                static_cast<unsigned long long>(frames), o.id, o.name.c_str(), m, o.mounts[m].weapon,
+                                double(w.mounts[m].holds), double(o.mounts[m].holds), o.target,
+                                double(battle.range(o, battle.object(o.target))));
+                    if (o.phaserCharge + 0.01f < w.phaserCharge)
+                        std::printf("frame %llu shot: %d \"%s\" phasers %.2f to %.2f, at %d range %.1f\n",
+                                    static_cast<unsigned long long>(frames), o.id, o.name.c_str(),
+                                    double(w.phaserCharge), double(o.phaserCharge), o.target,
+                                    double(battle.range(o, battle.object(o.target))));
+                    for (int f = 0; f < 6; ++f)
+                        if (o.shield[f] < w.shield[f])
+                            std::printf("frame %llu hit: %d \"%s\" shield %d %d to %d\n",
+                                        static_cast<unsigned long long>(frames), o.id, o.name.c_str(), f + 1,
+                                        w.shield[f], o.shield[f]);
+                    if (o.health < w.health)
+                        std::printf("frame %llu hit: %d \"%s\" health %.3f to %.3f\n",
+                                    static_cast<unsigned long long>(frames), o.id, o.name.c_str(), double(w.health),
+                                    double(o.health));
+                }
+            }
+            shotsBefore = std::move(seen);
         }
         if (std::find(surveys.begin(), surveys.end(), frames) != surveys.end()) {
             // Each object's number, place and first 3 KB, to tell its
@@ -1073,7 +1134,7 @@ const Commands kCommands(
          "[-watch address]... [-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] "
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
-         "[-net] [-netlog] [-survey frame]... [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
+         "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
          "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-orbit name] [-attack name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...",
          "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
          "given at frames it shows",

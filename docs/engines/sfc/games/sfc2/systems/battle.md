@@ -410,6 +410,18 @@ Federation, gave a Patrol.
   objects at a frame: number, address, class, flags, place, slot,
   relation, name, and each one's first 3 KB as words, and a ship's systems'
   first 4 KB, to tell fields apart.
+- `-shots <from> <to>` lists, frame by frame between the two, each
+  ship's shots and the hits it takes: a mount's charge falling (a shot,
+  or energy drawn off it when it doesn't fall to 0), the phaser
+  capacitor falling (a volley), a shield facing or the health falling.
+  And every object that appears or goes, with its class and place:
+  drones and fighters, whose racks hold no charge to see fall. The
+  classes, by the program's own type names: 0x71c654
+  `tEntity_Seeker`, 0x71c824 `tEntity_DriftingSeeker`, 0x71c334
+  `tEntity_DirectFire`, 0x71c54c `tEntity_ESG`, 0x71c0b4
+  `tEntity_ShipPiece`, 0x71c194 `tEntity_Transporter`, 0x71c118
+  `tEntity_Tractor`, 0x71c934 `tEntity_Shockwave`, 0x73080c
+  `tAICaptain` *(from the code: each class's type information)*.
 - `-target <frame> <name>` presses T from that frame until the player's
   target is the object of that name ("Organia"): with a fleet, the order
   T goes through the targets in changes, so a count of presses doesn't
