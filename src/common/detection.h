@@ -123,8 +123,11 @@ struct ImportPlan {
  * Copies a plan's files into `dest` (made if needed), each first to a
  * ".part" file renamed when whole, so an import stopped halfway leaves no
  * file cut short. `progress` is told the bytes copied so far and the total,
- * often; returning false stops the import (what was copied stays). Fails
- * on the first file that can't be read or written.
+ * often; returning false stops the import. A file it writes over (a
+ * patch's) is set aside until the whole plan has worked: a failure or a
+ * stop puts every one back and removes the files it added, so a game is
+ * never left half patched. Fails on the first file that can't be read or
+ * written, and on a plan naming a file outside `dest`.
  */
 Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress);

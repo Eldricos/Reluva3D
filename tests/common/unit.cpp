@@ -684,6 +684,52 @@ static void testIso(const std::filesystem::path &tmp) {
     CHECK(image.openFile(tmp / "lost.cue"));
 }
 
+// A patch that fails or is stopped leaves the game as it was.
+static void testImportUndo(const std::filesystem::path &tmp) {
+    const auto source = tmp / "patch";
+    const auto game = tmp / "patched";
+    test::writeFile(source / "a.dat", test::toBytes("new a"));
+    test::writeFile(source / "b.dat", test::toBytes("new b"));
+    test::writeFile(game / "a.dat", test::toBytes("old a"));
+    const auto read = [](const std::filesystem::path &path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    ImportPlan plan;
+    plan.files.emplace_back(source / "a.dat", "a.dat", 5);
+    plan.files.emplace_back(source / "b.dat", "sub/b.dat", 5);
+
+    // Stopped on the last file: a.dat is the old one again, b.dat gone.
+    int calls = 0;
+    CHECK(runImport(plan, game, [&](uint64_t done, uint64_t total) { return ++calls < 2 || done < total; }));
+    CHECK(read(game / "a.dat") == "old a");
+    CHECK(!std::filesystem::exists(game / "sub/b.dat"));
+    size_t left = 0;
+    for (const auto &entry : std::filesystem::recursive_directory_iterator(game))
+        left += entry.is_regular_file() ? 1 : 0;
+    CHECK(left == 1);
+
+    // A file that can't be read halfway through undoes the first.
+    ImportPlan broken = plan;
+    broken.files[1].from = source / "missing.dat";
+    CHECK(runImport(broken, game, nullptr));
+    CHECK(read(game / "a.dat") == "old a");
+
+    // Whole: patched, with nothing set aside left over.
+    CHECK(!runImport(plan, game, nullptr));
+    CHECK(read(game / "a.dat") == "new a" && read(game / "sub/b.dat") == "new b");
+    for (const auto &entry : std::filesystem::directory_iterator(game))
+        CHECK(entry.path().filename().string().rfind(".reluva-", 0) != 0);
+
+    // Names that would reach outside the game's folder.
+    for (const char *name : {"../escape.dat", "sub/../../escape.dat", "/escape.dat"}) {
+        ImportPlan bad;
+        bad.files.emplace_back(source / "a.dat", name, 5);
+        CHECK(runImport(bad, game, nullptr));
+    }
+    CHECK(!std::filesystem::exists(tmp / "escape.dat"));
+}
+
 static void testCue(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
     std::filesystem::create_directories(tmp);
@@ -1518,6 +1564,7 @@ static const reluva::test::Suite
                        {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
                        {"dcl", [](const std::filesystem::path &) { testDcl(); }},
                        {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
+                       {"import undo", [](const std::filesystem::path &tmp) { testImportUndo(tmp / "undo"); }},
                    });
 
 static const reluva::test::Suite
