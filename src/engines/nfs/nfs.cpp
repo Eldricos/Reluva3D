@@ -17,9 +17,11 @@
 // (pages/viewer.cpp).
 
 #include "common/config.h"
+#include "common/verify.h"
 #include "common/native_binding_sync.h"
 #include "engines/engine.h"
 #include "engines/nfs/folders.h"
+#include "engines/nfs/formats/viv.h"
 #include "engines/nfs/games.h"
 #include "engines/nfs/nfs3/controls.h"
 #include "engines/nfs/nfs2se/files.h"
@@ -117,6 +119,16 @@ public:
             if (found[i].gameId == found[i - 1].gameId)
                 found.erase(found.begin() + static_cast<std::ptrdiff_t>(i--));
         return found;
+    }
+
+    // The release's files, and every .viv archive in the install's game
+    // data (the cars', the front end's); the tracks NFS II SE leaves on its
+    // CD aren't asked for.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(nfs::detectionTable(), nfs::fallbackTable(), gameId, dir);
+        for (auto &check : filesIn(dir, "GameData", {".viv"}, archiveTest<nfs::VivArchive>(), true))
+            checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
     }
 
     // The settings the game reads (ui/play_page.cpp, makePlayPage), for

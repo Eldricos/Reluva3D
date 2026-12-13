@@ -12,7 +12,9 @@
 #include "common/config.h"
 #include "common/native_binding_sync.h"
 #include "common/settings.h"
+#include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/unreal/formats/package.h"
 #include "engines/unreal/formats/package_set.h"
 #include "engines/unreal/game/native_bindings.h"
 #include "engines/unreal/games.h"
@@ -189,6 +191,24 @@ public:
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return unreal::detect(id(), dir);
+    }
+
+    // Detection's files, then each package in the folders the game's
+    // [Core.System] Paths name by default, opened as far as its tables.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (Error err = MetaEngine::verifyGameFiles(gameId, dir))
+            return err;
+        const auto package = opensTest<unreal::Package>();
+        std::vector<FileCheck> checks;
+        for (const auto &[folder, extensions] :
+             std::vector<std::pair<const char *, std::vector<std::string>>>{{"System", {".u"}},
+                                                                            {"Maps", {".unr", ".dsm"}},
+                                                                            {"Textures", {".utx"}},
+                                                                            {"Sounds", {".uax"}},
+                                                                            {"Music", {".umx"}}})
+            for (auto &check : filesIn(dir, folder, extensions, package))
+                checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

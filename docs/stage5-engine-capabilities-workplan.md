@@ -68,8 +68,20 @@ What each game offers today:
 3. **Verify Game Files per engine.** Replace detection-only checks with each
    engine's own: the files it needs to run, and that its archives open and
    their directories parse. File names, sizes and structure, and hashes
-   only as detection already uses them; no data from retail files. Results name each missing or damaged file. A unit
-   test per engine on a made-up install.
+   only as detection already uses them; no data from retail files.
+   Results name each missing or damaged file. A unit test per engine on a
+   made-up install.
+
+   Done (common/verify.h): sith, idtech3, age, botf, stgenerations, nfs,
+   netimmerse, unreal and newworlds check their release's files and open
+   each archive they read (every file read back for gob, zip, ar, viv and
+   pac; header and directory for Unreal packages and New Worlds' cat).
+   awe and clue keep detection's check: motoe's files are loose, and
+   Clue's `.res` names both its resource drives and the RESI file
+   `dialogInfo.res`, which a drive's reader refuses. stharbinger keeps it
+   too: its archives are read from the discs through `.lst` lists, with
+   disc 2 optional. Moving a game verifies the copy, so these run there
+   too.
 4. **Compatibility review.** Recheck each game's status and notes against
    what now works (Stage 4 acceptance, item 2); add the two values in use
    but undocumented, `viewer_only` and `diagnostic`, to GAME_METADATA.md.

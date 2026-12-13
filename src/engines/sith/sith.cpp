@@ -7,12 +7,14 @@
 
 #include "audio/mixer.h"
 #include "common/settings.h"
+#include "common/verify.h"
 #include "common/input_actions.h"
 #include "common/native_binding_sync.h"
 #include "common/native_key_translation.h"
 #include "engines/sith/controls.h"
 #include "engines/engine.h"
 #include "engines/sith/folders.h"
+#include "engines/sith/formats/gob.h"
 #include "engines/sith/games.h"
 #include "engines/sith/host/player.h"
 #include "engines/sith/virtual_joystick_mapping.h"
@@ -387,6 +389,16 @@ public:
     const char *name() const override { return "Sith"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGames(dir); }
+
+    // The release's files, and every archive the game reads its data from
+    // (sith::GameFiles opens each in these two folders).
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(sith::detectionTable(), sith::fallbackTable(), gameId, dir);
+        for (const char *folder : {"Resource", "Episode"})
+            for (auto &check : filesIn(dir, folder, {".gob", ".goo"}, archiveTest<sith::GobArchive>()))
+                checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
+    }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return sith::planImport(source);

@@ -579,6 +579,16 @@ static void testVerify(const std::filesystem::path &tmp) {
     CHECK(err.message.find("pak1.pk3: its file a.txt can't be read") != std::string::npos);
     CHECK(err.message.find("pak0.pk3") == std::string::npos);
 
+    // A release detection doesn't list is checked by its files' names alone.
+    const std::vector<GameVariant> byName = {{"game", "Game", "en", "windows", {{"data/game.dat", "", -1}}}};
+    CHECK(!verifyFiles(tmp, releaseChecks({table[0]}, byName, "game", tmp)));
+    CHECK(releaseChecks(table, byName, "game", tmp)[0].test); // 1.1 matches, so its hash is checked
+
+    const auto paks = filesIn(tmp, "", {".PK3"}, archiveTest<ZipArchive>());
+    CHECK(paks.size() == 2 && paks[0].name == "pak0.pk3" && paks[1].name == "pak1.pk3");
+    CHECK(filesIn(tmp, "DATA", {".dat"}, {}).size() == 1 && filesIn(tmp, "none", {".dat"}, {}).empty());
+    CHECK(filesIn(tmp, "", {".dat"}, {}, true).size() == 1);
+
     test::writeFile(tmp / "pak1.pk3", toBytes("definitely not a zip archive"));
     CHECK(verifyFiles(tmp, {{"pak1.pk3", archiveTest<ZipArchive>()}}).message.find("pak1.pk3: ") != std::string::npos);
     std::filesystem::remove_all(tmp);

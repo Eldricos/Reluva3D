@@ -13,10 +13,12 @@
 
 #include "engines/engine.h"
 #include "engines/netimmerse/alphateam/player.h"
+#include "engines/netimmerse/formats/pac_archive.h"
 #include "engines/netimmerse/pointer_input.h"
 #include "audio/mixer.h"
 #include "common/fs.h"
 #include "common/settings.h"
+#include "common/verify.h"
 #include "common/input_actions.h"
 #include <algorithm>
 #include <cmath>
@@ -212,6 +214,29 @@ public:
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), kVariants, dir);
         return found.empty() ? detectFromTable(id(), kFallback, dir) : found;
+    }
+
+    // The release's files; the DLLs the program loads; and the archives its
+    // DLLs read, every file in each read back. The voices' archive is the
+    // language's (Locale_en.pac), so any is taken.
+    // docs/engines/netimmerse/games/legoalphateam/formats/install.md
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(kVariants, kFallback, gameId, dir);
+        for (const char *dll : {"BaseClassComp", "BehaviorComp", "LegoLogicComp", "LoadComp", "DDPackedDirFileLib",
+                                "NiMain", "NiAnimation", "NiCollision", "NiDirect3d", "NiA3dSound"})
+            checks.push_back({std::string(dll) + ".dll", {}});
+        const auto pac = archiveTest<netimmerse::PacArchive>();
+        for (const char *name : {"Ambient", "Audio", "Bhvr", "Etc", "Fin", "LMap", "Map"})
+            checks.push_back({std::string(name) + ".pac", pac});
+        bool locale = false;
+        for (auto &check : filesIn(dir, "", {".pac"}, pac))
+            if (fs::toLower(check.name).rfind("locale_", 0) == 0) {
+                checks.push_back(std::move(check));
+                locale = true;
+            }
+        if (!locale)
+            checks.push_back({"Locale_en.pac", pac});
+        return verifyFiles(dir, checks);
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

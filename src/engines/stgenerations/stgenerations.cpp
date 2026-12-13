@@ -14,9 +14,12 @@
 #include "common/native_binding_sync.h"
 #include "common/settings.h"
 #include "common/text.h"
+#include "common/verify.h"
+#include "common/zip.h"
 #include "engines/engine.h"
 #include "engines/stgenerations/debug.h"
 #include "engines/stgenerations/detection.h"
+#include "engines/stgenerations/formats/resources.h"
 #include "engines/stgenerations/game/controls.h"
 #include "engines/stgenerations/game/generations.h"
 #include "engines/stgenerations/platform.h"
@@ -150,6 +153,18 @@ public:
                 found.front().description += " (without its CDs: import it with them to play)";
         }
         return found;
+    }
+
+    // The release's files, and each data file the installer copies to
+    // DATA (resources.cpp), all zips. Those left on the CDs aren't asked for.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        // An unlisted release is known by its program alone (detectInstall).
+        static const std::vector<GameVariant> kByName = {{kGameId, "", "", "", {{"DATA/COMMON.DAT", "", -1}}}};
+        auto checks = releaseChecks(kVariants, kByName, gameId, dir);
+        for (const DataFileLocation *f = dataFiles(); f->name; f++)
+            if (f->installed)
+                checks.push_back({std::string("DATA/") + f->name, archiveTest<ZipArchive>()});
+        return verifyFiles(dir, checks);
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {

@@ -14,6 +14,8 @@
 // pages showing the game's files, is reluva-viewer's (pages/viewer.cpp).
 
 #include "common/fs.h"
+#include "common/verify.h"
+#include "common/zip.h"
 #include "engines/engine.h"
 #include "engines/idtech3/client/session.h"
 #include "engines/idtech3/client/sp_play_page.h"
@@ -56,6 +58,15 @@ public:
             if (const GameInfo *game = findGame(g.gameId))
                 g.description += " (" + describeRelease(dir, *game).summary + ")";
         return found;
+    }
+
+    // The release's files, and every pak the game mounts (filesystem.cpp),
+    // each file in it read back against its CRC.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(detectionTable(), fallbackTable(), gameId, dir);
+        for (auto &check : filesIn(dir, "baseEF", {".pk3"}, archiveTest<ZipArchive>()))
+            checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
     }
 
     std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path &dir) const override {

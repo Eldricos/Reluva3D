@@ -41,10 +41,43 @@ std::vector<FileCheck> releaseChecks(const std::vector<GameVariant> &table, cons
                                      const std::filesystem::path &dir);
 
 /**
+ * releaseChecks against `table` where one of `gameId`'s releases there
+ * matches `dir` whole, else against `fallback`, which names files only: a
+ * file that differs from every listed release may be an unlisted one's,
+ * not damaged, so only being there is checked then.
+ */
+std::vector<FileCheck> releaseChecks(const std::vector<GameVariant> &table, const std::vector<GameVariant> &fallback,
+                                     const std::string &gameId, const std::filesystem::path &dir);
+
+/**
+ * A check with `test` for each file found in `folder` (relative to `dir`,
+ * found in any case; "" for `dir` itself) whose extension is one of
+ * `extensions` (".gob", any case), subfolders included if `recursive`.
+ */
+std::vector<FileCheck> filesIn(const std::filesystem::path &dir, const std::string &folder,
+                               const std::vector<std::string> &extensions, const FileTest &test,
+                               bool recursive = false);
+
+/**
  * A test that the file opens with `open` and that every file listed in
  * the archive reads back, which also checks a zip's CRCs.
  */
 FileTest archiveTest(const std::function<Error(const std::filesystem::path &, std::unique_ptr<Archive> &)> &open);
+
+/**
+ * A test that the file opens as a `Format`, one with
+ * `Error open(const std::filesystem::path &)`, which reads its header and
+ * directory, but not what they point to.
+ */
+template<class Format>
+FileTest opensTest() {
+    return [](const std::filesystem::path &file) -> std::string {
+        Format format;
+        if (Error err = format.open(file))
+            return err.message.empty() ? "can't be opened" : err.message;
+        return {};
+    };
+}
 
 /** archiveTest for an archive type with `Error open(const std::filesystem::path &)`. */
 template<class ArchiveType>

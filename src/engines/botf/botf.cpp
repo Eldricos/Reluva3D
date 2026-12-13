@@ -9,6 +9,7 @@
 
 #include "common/save_replace.h"
 #include "common/log.h"
+#include "common/verify.h"
 #include "common/zip.h"
 #include "common/input_actions.h"
 #include "engines/botf/interface_input.h"
@@ -523,6 +524,13 @@ public:
         if (found.empty())
             found = detectFromTable(id(), kFallback, dir);
         return found;
+    }
+
+    // The release's files, and stbof.res, the zip the game's screens come from.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(kVariants, kFallback, gameId, dir);
+        checks.push_back({"stbof.res", archiveTest<ZipArchive>()});
+        return verifyFiles(dir, checks);
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

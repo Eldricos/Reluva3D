@@ -4,6 +4,8 @@
 #include "common/verify.h"
 #include "common/fs.h"
 
+#include <algorithm>
+#include <optional>
 #include <set>
 
 namespace reluva {
@@ -72,6 +74,42 @@ std::vector<FileCheck> releaseChecks(const std::vector<GameVariant> &table, cons
     if (closest)
         for (const auto &sig : closest->files)
             checks.push_back({sig.name, testFor(*closest, sig)});
+    return checks;
+}
+
+std::vector<FileCheck> releaseChecks(const std::vector<GameVariant> &table, const std::vector<GameVariant> &fallback,
+                                     const std::string &gameId, const std::filesystem::path &dir) {
+    for (const auto &found : detectFromTable("", table, dir))
+        if (found.gameId == gameId)
+            return releaseChecks(table, gameId, dir);
+    return releaseChecks(fallback, gameId, dir);
+}
+
+std::vector<FileCheck> filesIn(const std::filesystem::path &dir, const std::string &folder,
+                               const std::vector<std::string> &extensions, const FileTest &test, bool recursive) {
+    std::vector<FileCheck> checks;
+    const auto root = folder.empty() ? std::optional(dir) : fs::findDirectory(dir, folder);
+    if (!root)
+        return checks;
+    const auto add = [&](const std::filesystem::directory_entry &entry) {
+        if (!entry.is_regular_file())
+            return;
+        const auto extension = fs::toLower(entry.path().extension().string());
+        for (const auto &wanted : extensions)
+            if (extension == fs::toLower(wanted)) {
+                checks.push_back({std::filesystem::relative(entry.path(), dir).generic_string(), test});
+                return;
+            }
+    };
+    std::error_code ec;
+    if (recursive) {
+        for (const auto &entry : std::filesystem::recursive_directory_iterator(*root, ec))
+            add(entry);
+    } else {
+        for (const auto &entry : std::filesystem::directory_iterator(*root, ec))
+            add(entry);
+    }
+    std::sort(checks.begin(), checks.end(), [](const auto &a, const auto &b) { return a.name < b.name; });
     return checks;
 }
 

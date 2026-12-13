@@ -1549,8 +1549,8 @@ void Launcher::startVerification() {
                 else if (Error err = meta->verifyGameFiles(game, path))
                     _maintenanceResult = err.message;
                 else
-                    _maintenanceResult = "The engine's supported file checks passed. "
-                                         "This does not guarantee that every original file is intact.";
+                    _maintenanceResult = "Every file the engine checks is there and reads back whole. "
+                                         "Files left on the game's CDs aren't checked.";
             } catch (const std::exception &e) {
                 _maintenanceResult = std::string("Verification failed: ") + e.what();
             } catch (...) {

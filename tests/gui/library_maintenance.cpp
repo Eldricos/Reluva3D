@@ -338,6 +338,26 @@ void testCapabilityReasons(const fs::path &) {
     }
 }
 
+// Verify Game Files finds nothing of any game in an empty folder.
+void testVerifyEmpty(const fs::path &tmp) {
+    fs::create_directories(tmp / "empty");
+    for (const auto &[engine, game] :
+         std::vector<std::pair<const char *, const char *>>{{"idtech3", "stvef"},
+                                                            {"age", "mm2"},
+                                                            {"unreal", "ds9fallen"},
+                                                            {"botf", "botf"},
+                                                            {"netimmerse", "legoalphateam"},
+                                                            {"stgenerations", "stgenerations"},
+                                                            {"sith", "jk"},
+                                                            {"sith", "mots"},
+                                                            {"nfs", "nfs2se"},
+                                                            {"nfs", "nfs3"},
+                                                            {"newworlds", "newworlds"}}) {
+        const auto *meta = findEngine(engine);
+        CHECK(meta && meta->verifyGameFiles(game, tmp / "empty"));
+    }
+}
+
 void testLayoutSweep(const fs::path &) {
     for (float scale : {.5f, 1.0f, 1.5f, 2.0f, 3.0f}) {
         int previous = 1;
@@ -1164,6 +1184,7 @@ static const reluva::test::Suite
                {"compiled game metadata", testMetadata},
                {"native controls groups", testNativeControlsGroups},
                {"capability reasons", testCapabilityReasons},
+               {"verify an empty folder", testVerifyEmpty},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
                {"Testbed frame interval history", testFrameHistory},

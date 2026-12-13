@@ -14,7 +14,9 @@
 #include "common/settings.h"
 #include "common/config.h"
 #include "common/log.h"
+#include "common/verify.h"
 #include "engines/age/filesystem.h"
+#include "engines/age/formats/ar_archive.h"
 #include "engines/age/games.h"
 #include "engines/age/ui/screen.h"
 #include "engines/engine.h"
@@ -230,6 +232,15 @@ public:
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), detectionTable(), dir);
         return found.empty() ? detectFromTable(id(), fallbackTable(), dir) : found;
+    }
+
+    // The release's files, and every archive mountGame mounts from the
+    // install's own folder.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(detectionTable(), fallbackTable(), gameId, dir);
+        for (auto &check : filesIn(dir, "", {".ar"}, archiveTest<ArArchive>()))
+            checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
