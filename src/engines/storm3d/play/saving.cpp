@@ -402,8 +402,14 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
         auto c = _teamColours.find(slot);
         return c == _teamColours.end() ? std::nullopt : std::optional<gfx::Vec3>(c->second);
     };
+    std::set<uint32_t> mapObjects; // the map's scenery, a wormhole among it (Vendetta's)
+    for (const BznMap::Object &o : _scene.map().objects)
+        mapObjects.insert(o.handle);
     for (const ProgramSave::Object &o : save.objects) {
-        if (!o.craft)
+        // A wormhole a script made (Assimilation's) is no craft, but made
+        // again all the same.
+        const bool wormhole = o.classLabel == "wormhole_obj" && !mapObjects.count(o.head.handle);
+        if (!o.craft && !wormhole)
             continue;
         const gfx::Vec3 at{o.head.position[0], o.head.position[1], o.head.position[2]};
         // Its heading from its matrix's front row.
@@ -425,6 +431,8 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
             byHandle[o.head.handle] = unit;
         }
         kept.insert(unit);
+        if (wormhole)
+            continue;
         byAddress[o.address] = unit;
         if (o.specialForces)
             _scripted.insert(unit);

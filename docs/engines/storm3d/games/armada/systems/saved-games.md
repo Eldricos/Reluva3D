@@ -75,7 +75,10 @@ fields, and there was no saved game of the program's to check one on.
   shields, crew, special energy and systems, and whether a script holds
   it (its `SpecialForces`, which the computer player won't send); those
   made since, made
-  again; the map's craft not in the save, gone. Then the players'
+  again, and so is a wormhole a script made (Assimilation's two, which
+  aren't craft); the map's craft not in the save, gone. The players'
+  wormhole leave (`EnableWormholeTravel`) isn't among the record's
+  fields the save holds, so a save loads without it *(inferred)*. Then the players'
   dilithium, crew and officers' limits, the computer players' files and
   whether they're on (a file's build list too, if it has one, as
   `AI_Team_Load_AIP` takes it *(inferred)*), the difficulty and the objectives, and the
