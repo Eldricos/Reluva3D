@@ -323,10 +323,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                             _config.set(section, key, std::to_string(captureX) + "," + std::to_string(captureY));
                             _config.set(section, settings::shifterCalibrationKey(player, selector),
                                         settings::shifterCalibrationIdentity(effective, player));
-                            if (Error err = _config.save()) {
-                                _config = before;
-                                _status = err.message;
-                            }
+                            saveOrRestore(before, _status);
                         }
                         ImGui::EndDisabled();
                         ImGui::SameLine();
@@ -334,10 +331,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                             const auto before = _config;
                             _config.set(section, key, "");
                             _config.set(section, settings::shifterCalibrationKey(player, selector), "");
-                            if (Error err = _config.save()) {
-                                _config = before;
-                                _status = err.message;
-                            }
+                            saveOrRestore(before, _status);
                         }
                         ImGui::PopID();
                     }
@@ -405,10 +399,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                                 else {
                                     const auto before = _config;
                                     _config.set(section, key, std::to_string(captured));
-                                    if (Error err = _config.save()) {
-                                        _config = before;
-                                        _gearCaptureMessage = err.message;
-                                    } else
+                                    if (saveOrRestore(before, _gearCaptureMessage))
                                         ImGui::CloseCurrentPopup();
                                 }
                             }
@@ -442,10 +433,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             if (_identifyArmed && !detected.empty()) {
                 const auto before = _config;
                 _config.set(_identifySection, _identifyKey, detected);
-                if (Error err = _config.save()) {
-                    _config = before;
-                    _status = err.message;
-                }
+                saveOrRestore(before, _status);
                 ImGui::CloseCurrentPopup();
             }
             if (ImGui::Button("Cancel"))

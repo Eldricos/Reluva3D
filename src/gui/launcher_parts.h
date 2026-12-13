@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
@@ -56,6 +57,20 @@ inline constexpr std::array<ColumnInfo, kColumnCount> kColumns = {{{"Name", "nam
                                                                    {"Version", "version", false, 100},
                                                                    {"Date Added", "date_added", false, 100}}};
 
+/** A filter in the library's toolbar: its label, and its key (kept as "filter_<key>"). */
+struct LibraryFilter {
+    const char *label;
+    const char *key;
+};
+/** The toolbar's filters, in their order there. */
+inline constexpr std::array<LibraryFilter, 7> kLibraryFilters = {{{"Genre", "genre"},
+                                                                  {"Developer", "developer"},
+                                                                  {"Publisher", "publisher"},
+                                                                  {"Release year", "release_year"},
+                                                                  {"Theme", "theme"},
+                                                                  {"Engine", "engine"},
+                                                                  {"Installation", "status"}}};
+
 /** A play statistic (seconds, or a Unix time) from a game's settings; 0 when unset or not a number. */
 long long statValue(const Config &config, const std::string &name, const char *key);
 /** The day a game was added, or "" for one added before the date was recorded (it sorts last). */
@@ -82,6 +97,10 @@ std::string sizeLabel(uint64_t bytes);
 std::vector<std::string> decodeCollections(const std::string &value);
 std::string encodeCollections(const std::vector<std::string> &names);
 ///@}
+/** A folder in `root` for a game imported into it: `gameId`, or `gameId`-2, -3... when that's taken. */
+std::filesystem::path freeGameFolder(const std::filesystem::path &root, const std::string &gameId);
+/** Whether `path` is, holds or is inside the player's own data in `dataDir`: saves, icons or settings. */
+bool overlapsPersonalData(const std::filesystem::path &path, const std::filesystem::path &dataDir);
 /** True when the player marked the game a favourite. */
 bool isFavourite(const Config &config, const std::string &target);
 

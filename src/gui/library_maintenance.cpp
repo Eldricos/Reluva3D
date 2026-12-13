@@ -100,11 +100,6 @@ bool identityKey(const std::string &key) {
            key == "menu_entry";
 }
 
-fs::path uniqueChild(const fs::path &parent, const std::string &prefix) {
-    const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
-    return parent / (prefix + std::to_string(stamp));
-}
-
 Error readRecord(const fs::path &file, Config &record) {
     std::error_code ec;
     if (!fs::is_regular_file(fs::symlink_status(file, ec)) || ec)
@@ -278,6 +273,11 @@ void restorePlayHistory(Config &config, const std::string &target) {
         config.unset(historySection(), prefix + stat);
     if (config.values(historySection()).empty())
         config.removeSection(historySection());
+}
+
+fs::path uniqueChild(const fs::path &parent, const std::string &prefix) {
+    const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
+    return parent / (prefix + std::to_string(stamp));
 }
 
 bool sameFolder(const fs::path &a, const fs::path &b) {

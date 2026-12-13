@@ -25,12 +25,9 @@ using namespace launcher_parts;
 void Launcher::pickMaintenance(Pick purpose) {
     if (libraryBusy())
         return;
-    _pickFor = purpose;
     if (purpose == Pick::kBackupGame || purpose == Pick::kRestoreGame)
         _pickedGameTarget = _moreTarget;
-    _pickState->pending = true;
-    SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr,
-                             false);
+    openFolderDialog(purpose);
 }
 
 void Launcher::openGameFolder(bool saves) {
@@ -40,7 +37,7 @@ void Launcher::openGameFolder(bool saves) {
     if (saves) {
         if (_libraryDir.empty())
             return;
-        path = _libraryDir.parent_path() / "games" / _moreTarget;
+        path = savesRoot() / _moreTarget;
         std::error_code ec;
         std::filesystem::create_directories(path, ec);
         if (ec) {
@@ -206,16 +203,9 @@ void Launcher::handleMaintenancePick(const std::string &path) {
             _config.set(target, "description", game.description);
             _config.set(target, "language", game.language);
             _config.set(target, "platform", game.platform);
-            if (Error err = _config.save()) {
-                _config = before;
-                _maintenanceMessage = err.message;
-            } else {
+            if (saveOrRestore(before, _maintenanceMessage)) {
                 _selected = target;
-                _listOptions.erase(target);
-                _optionsFor.clear();
-                _installSizes.erase(target);
-                _nextSizeScan = {};
-                _nextAvailabilityCheck = {};
+                forgetFolderFacts(target);
                 cacheGameIcon(target, path);
                 _status = "Game location updated; settings and play history retained.";
                 return;
@@ -237,7 +227,7 @@ void Launcher::handleMaintenancePick(const std::string &path) {
         if (_libraryDir.empty())
             err = Error::fail("Save directory is not configured");
         else
-            err = maintenance::backupGame(_config, _pickedGameTarget, _libraryDir.parent_path() / "games", path);
+            err = maintenance::backupGame(_config, _pickedGameTarget, savesRoot(), path);
         _maintenanceMessage = "Backup created in a new folder inside the selected directory.";
     } else if (_pickFor == Pick::kExportLibrary) {
         err = maintenance::exportLibrary(_config, path);
@@ -436,8 +426,7 @@ void Launcher::drawMaintenance() {
                 stopResumeScan();
                 _resumeContext.reset();
                 const Error err = maintenance::restoreGame(_config, _restoreTarget,
-                                                           _libraryDir.empty() ? std::filesystem::path{}
-                                                                               : _libraryDir.parent_path() / "games",
+                                                           _libraryDir.empty() ? std::filesystem::path{} : savesRoot(),
                                                            _restoreSource);
                 _maintenanceMessage = err ? err.message : "Backup restored. Previous saves retained if present.";
                 _maintenanceResultOpen = true;
@@ -485,6 +474,23 @@ void Launcher::drawMaintenance() {
     }
 }
 
+namespace launcher_parts {
+
+std::filesystem::path freeGameFolder(const std::filesystem::path &root, const std::string &gameId) {
+    std::filesystem::path dest = root / gameId;
+    std::error_code ec;
+    for (int n = 2; std::filesystem::exists(dest, ec); ++n)
+        dest = root / (gameId + "-" + std::to_string(n));
+    return dest;
+}
+
+bool overlapsPersonalData(const std::filesystem::path &path, const std::filesystem::path &dataDir) {
+    return maintenance::overlaps(path, dataDir / "games") || maintenance::overlaps(path, dataDir / "icons") ||
+           maintenance::overlaps(path, dataDir / "reluva.ini");
+}
+
+} // namespace launcher_parts
+
 static bool canDeleteInstallation(const Config &config, const std::string &target, const std::filesystem::path &path,
                                   const std::filesystem::path &libraryDir, const auto &libraryFolders) {
     namespace fs = std::filesystem;
@@ -502,10 +508,7 @@ static bool canDeleteInstallation(const Config &config, const std::string &targe
     }
     if (owned) {
         const auto canonical = fs::weakly_canonical(path, ec);
-        owned = !ec && canonical != canonical.root_path() &&
-                !maintenance::overlaps(path, libraryDir.parent_path() / "games") &&
-                !maintenance::overlaps(path, libraryDir.parent_path() / "icons") &&
-                !maintenance::overlaps(path, libraryDir.parent_path() / "reluva.ini") &&
+        owned = !ec && canonical != canonical.root_path() && !overlapsPersonalData(path, libraryDir.parent_path()) &&
                 !maintenance::sameFolder(path, libraryDir);
         for (const auto &folder : libraryFolders) {
             auto root = fs::weakly_canonical(folder, ec);
@@ -573,12 +576,8 @@ void Launcher::startMoveGame() {
     }
     _moveDestination = root / _moveSource.filename();
     if (maintenance::overlaps(_moveSource, _moveDestination) ||
-        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "games") ||
-        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "icons") ||
-        maintenance::overlaps(_moveSource, _libraryDir.parent_path() / "reluva.ini") ||
-        maintenance::overlaps(_moveDestination, _libraryDir.parent_path() / "games") ||
-        maintenance::overlaps(_moveDestination, _libraryDir.parent_path() / "icons") ||
-        maintenance::overlaps(_moveDestination, _libraryDir.parent_path() / "reluva.ini")) {
+        overlapsPersonalData(_moveSource, _libraryDir.parent_path()) ||
+        overlapsPersonalData(_moveDestination, _libraryDir.parent_path())) {
         _status = "Source and destination or personal data overlap.";
         return;
     }
@@ -608,9 +607,7 @@ void Launcher::startMoveGame() {
         _moveThread = std::thread([this, engine, game] {
             namespace fs = std::filesystem;
             try {
-                const auto stage =
-                    _moveDestination.parent_path() /
-                    (".reluva-move-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                const auto stage = maintenance::uniqueChild(_moveDestination.parent_path(), ".reluva-move-");
                 if (Error err = maintenance::copyVerifiedInstall(_moveSource, stage, _moveCancel)) {
                     _moveError = err.message;
                 } else {
@@ -680,11 +677,7 @@ void Launcher::finishMoveGame() {
         } else {
             // A source can change while copying; never delete files based on a stale verification.
             _maintenanceMessage = "Game location updated. Original files retained at " + _moveSource.string();
-            _listOptions.erase(_moveTarget);
-            _optionsFor.clear();
-            _installSizes.erase(_moveTarget);
-            _nextSizeScan = {};
-            _nextAvailabilityCheck = {};
+            forgetFolderFacts(_moveTarget);
         }
     }
     _maintenanceResultOpen = true;
@@ -887,7 +880,7 @@ void Launcher::drawScreenshotGallery() {
     if (!_screenshotsOpen || !maintenance::safeTarget(_screenshotsTarget))
         return;
     namespace fs = std::filesystem;
-    const auto folder = _libraryDir.parent_path() / "games" / _screenshotsTarget / "screenshots";
+    const auto folder = savesRoot() / _screenshotsTarget / "screenshots";
     const float scale = ImGui::GetStyle().FontScaleDpi;
     ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(720 * scale, ImGui::GetMainViewport()->WorkSize.x),
                                     layout::dialogExtent(480 * scale, ImGui::GetMainViewport()->WorkSize.y)),
@@ -1098,9 +1091,7 @@ void Launcher::drawRemoveConfirmation() {
             // changing the library. No installed files have been deleted yet.
             const auto absolute = fs::absolute(path, ec);
             if (!ec) {
-                recovery = absolute.parent_path() /
-                           (".reluva-uninstall-" +
-                            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                recovery = maintenance::uniqueChild(absolute.parent_path(), ".reluva-uninstall-");
                 if (!fs::create_directory(recovery, ec)) {
                     _status = "Cannot reserve uninstall recovery directory.";
                     ImGui::EndPopup();
@@ -1196,8 +1187,7 @@ void Launcher::drawPortableMigration(bool &quit) {
             if (ImGui::Button("Migrate existing data")) {
                 saveLibraryFilters();
                 saveLibraryFolders(_libraryFolders, _defaultLibrary);
-                for (const auto &[key, width] : _columnWidths)
-                    _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+                storeColumnWidths();
                 if (Error err = _config.save()) {
                     _status = err.message;
                 } else {
@@ -1292,11 +1282,7 @@ void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &sou
     _importSource = source;
     // A new folder in the library, named after the game.
     const std::filesystem::path root = _defaultLibrary.empty() ? _libraryDir : std::filesystem::path(_defaultLibrary);
-    std::filesystem::path dest = root / _importPlan->game.gameId;
-    std::error_code ec;
-    for (int n = 2; std::filesystem::exists(dest, ec); ++n)
-        dest = root / (_importPlan->game.gameId + "-" + std::to_string(n));
-    _importDest = dest;
+    _importDest = freeGameFolder(root, _importPlan->game.gameId);
 }
 
 void Launcher::drawImport() {
@@ -1327,11 +1313,7 @@ void Launcher::drawImport() {
         ImGui::BeginCombo("Library folder", _importDest.parent_path().string().c_str())) {
         for (const auto &folder : _libraryFolders) {
             if (ImGui::Selectable(folder.c_str(), maintenance::sameFolder(folder, _importDest.parent_path()))) {
-                std::error_code ec;
-                auto dest = std::filesystem::path(folder) / plan.game.gameId;
-                for (int n = 2; std::filesystem::exists(dest, ec) && !ec; ++n)
-                    dest = std::filesystem::path(folder) / (plan.game.gameId + "-" + std::to_string(n));
-                _importDest = dest;
+                _importDest = freeGameFolder(folder, plan.game.gameId);
             }
         }
         ImGui::EndCombo();
@@ -1367,10 +1349,7 @@ void Launcher::drawImport() {
             }
             ImGui::SameLine();
             if (ImGui::Button("Change folder...")) {
-                _pickState->pending = true;
-                _pickFor = Pick::kImportDestination;
-                SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(),
-                                         nullptr, false);
+                openFolderDialog(Pick::kImportDestination);
             }
         }
         ImGui::EndDisabled();

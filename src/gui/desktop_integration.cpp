@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
-#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
@@ -276,8 +275,7 @@ Error migrateToPortable(const fs::path &source, const std::atomic<bool> &cancel)
     const bool existed = fs::exists(status);
     if (existed && (!fs::is_directory(status) || !fs::is_empty(destination, ec) || ec))
         return Error::fail("Portable data already exists. It will not be overwritten.");
-    const auto stage =
-        base / ("reluva-data-migration-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto stage = maintenance::uniqueChild(base, "reluva-data-migration-");
     if (Error err = maintenance::copyVerifiedInstall(source, stage, cancel, true))
         return err;
     auto fail = [&](const std::string &message) {

@@ -427,10 +427,7 @@ void Launcher::drawControllerProfiles() {
                         _config.removeSection(destination);
                         for (const auto &[key, value] : _calibrationValues)
                             _config.set(destination, key, value);
-                        if (Error err = _config.save()) {
-                            _config = before;
-                            _calibrationError = err.message;
-                        } else {
+                        if (saveOrRestore(before, _calibrationError)) {
                             _calibrationStep = -1;
                             ImGui::CloseCurrentPopup();
                         }
@@ -628,10 +625,7 @@ void Launcher::drawControllerProfiles() {
                         const auto destination = Config::engineSection("controller-profile:" + _calibrationProfile);
                         for (const auto &[key, value] : _calibrationValues)
                             _config.set(destination, key, value);
-                        if (Error err = _config.save()) {
-                            _config = before;
-                            _calibrationError = err.message;
-                        } else {
+                        if (saveOrRestore(before, _calibrationError)) {
                             _calibrationStep = -1;
                             ImGui::CloseCurrentPopup();
                         }
@@ -888,12 +882,11 @@ void Launcher::drawAssignedInputMonitor() {
         }
         const auto *meta = findEngine(_config.get(_assignedMonitorTarget, "engine"));
         const auto gameId = _config.get(_assignedMonitorTarget, "gameid");
-        if (meta && meta->gameplayCapabilities(gameId).actionBindings &&
-            ImGui::CollapsingHeader("Live action preview", ImGuiTreeNodeFlags_DefaultOpen)) {
+        const auto caps = meta ? meta->gameplayCapabilities(gameId) : GameplayCapabilities{};
+        if (caps.actionBindings && ImGui::CollapsingHeader("Live action preview", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::TextWrapped(
                 "Polled controller bindings use the filtered preview values. Keyboard, mouse, legacy joystick events and native game controls are not simulated. Each context is previewed separately.");
             const auto actions = meta->inputActions(gameId);
-            const auto caps = meta->gameplayCapabilities(gameId);
             if (caps.joystickEventMode == JoystickEventMode::kNormalized)
                 for (int player = 0; player < std::clamp(caps.joystickEventPlayers, 1, 2); ++player)
                     input::addNormalizedEventAliases(aliases, player);
@@ -974,7 +967,8 @@ void Launcher::drawInputBindings() {
     const auto engineId = _config.get(_bindingsTarget, "engine");
     const auto *meta = findEngine(engineId);
     const auto gameId = _config.get(_bindingsTarget, "gameid");
-    if (!_config.hasSection(_bindingsTarget) || !meta || !meta->gameplayCapabilities(gameId).actionBindings) {
+    const auto capabilities = meta ? meta->gameplayCapabilities(gameId) : GameplayCapabilities{};
+    if (!_config.hasSection(_bindingsTarget) || !capabilities.actionBindings) {
         _inputBindingsOpen = false;
         cancelCapture();
         return;
@@ -1012,7 +1006,6 @@ void Launcher::drawInputBindings() {
                 input::addPedalAliases(aliases, standard[pedal], raw + std::to_string(profile.axis[pedal]),
                                        profile.rest[pedal], profile.full[pedal]);
     }
-    const auto capabilities = meta->gameplayCapabilities(gameId);
     const bool normalizedEvents = capabilities.joystickEventMode == JoystickEventMode::kNormalized;
     const bool unknownEvents = capabilities.joystickEventMode == JoystickEventMode::kUnspecified;
     if (normalizedEvents)
@@ -1513,10 +1506,7 @@ void Launcher::drawInputBindings() {
                 const auto previous = _config;
                 _config.set(_bindingsTarget, "native_binding_sync", "1");
                 _config.unset(_bindingsTarget, "native_binding_sync_request");
-                if (Error err = _config.save()) {
-                    _config = previous;
-                    _bindingError = err.message;
-                } else {
+                if (saveOrRestore(previous, _bindingError)) {
                     _config.bindingConflictReviews.erase(_bindingsTarget);
                     _config.queueBindingAuthority(_bindingsTarget, authority);
                     _inputBindingsOpen = false;
@@ -1558,10 +1548,7 @@ void Launcher::drawInputBindings() {
                 _config.takeBindingAuthority(_bindingsTarget);
                 _config.unset(_bindingsTarget, "native_binding_sync");
                 _config.unset(_bindingsTarget, "native_binding_sync_request");
-                if (Error err = _config.save()) {
-                    _config = previous;
-                    _bindingError = err.message;
-                }
+                saveOrRestore(previous, _bindingError);
             }
         }
         if ((engineId == "unreal" || engineId == "stgenerations" || engineId == "nfs" || engineId == "sith") &&
@@ -1589,10 +1576,7 @@ void Launcher::drawInputBindings() {
                 else
                     _config.unset(_bindingsTarget, key);
             }
-            if (Error err = _config.save()) {
-                _config = previous;
-                _bindingError = err.message;
-            } else {
+            if (saveOrRestore(previous, _bindingError)) {
                 _inputBindingsOpen = false;
                 cancelCapture();
             }

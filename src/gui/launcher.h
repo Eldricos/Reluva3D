@@ -20,6 +20,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -100,6 +101,23 @@ private:
     // A copy, import, move, migration or folder pick is under way, so the
     // library must stay as it is: no launching, adding or maintenance.
     bool libraryBusy() const;
+    // `target`'s folder moved or changed: what was found in it (options,
+    // size, whether it's there) is looked for again.
+    void forgetFolderFacts(const std::string &target);
+    // Saves the settings; if that fails, puts `before` back and gives the
+    // reason in `message`. True when saved.
+    bool saveOrRestore(const Config &before, std::string &message);
+    // The library's column widths into the settings; saving them too, and
+    // saying so if that fails.
+    void storeColumnWidths();
+    void saveColumnWidths();
+    // What `target` has for a library filter's key, "Unknown" for nothing;
+    // `details` are its metadata.
+    std::string filterValue(const std::string &target, std::string_view key,
+                            const std::map<std::string, std::string> &details) const;
+    // Where each game's own files (settings, saves, screenshots) go, a
+    // folder per target.
+    std::filesystem::path savesRoot() const { return _libraryDir.parent_path() / "games"; }
     void addGame(const DetectedGame &game, const std::string &path);
     // The target as stored, its description first brought up to date with
     // what's in its folder now (a patch added since, say).
@@ -273,6 +291,9 @@ private:
     void startImport();
     void finishImport();
 
+    // Asks the system for a folder, for `purpose`; handlePickedFolder takes
+    // the answer on a later frame.
+    void openFolderDialog(Pick purpose);
     static void pickFolderCallback(void *userdata, const char *const *files, int filter);
 
     SdlSystem &_sys;

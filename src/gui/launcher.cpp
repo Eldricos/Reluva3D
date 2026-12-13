@@ -112,7 +112,7 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
         _activeCollection = _config.get(Config::kGlobalSection, "filter_collection");
         if (std::find(_collections.begin(), _collections.end(), _activeCollection) == _collections.end())
             _activeCollection.clear();
-        for (const char *key : {"genre", "developer", "publisher", "release_year", "theme", "engine", "status"})
+        for (const auto &[label, key] : kLibraryFilters)
             _libraryFilters[key] = _config.get(Config::kGlobalSection, std::string("filter_") + key);
     }
     const auto savedSort = _config.get(Config::kGlobalSection, "library_sort", "name");
@@ -138,11 +138,8 @@ Launcher::~Launcher() {
     if (_portableThread.joinable())
         _portableThread.join();
     saveLibraryFilters();
-    if (_widthsDirty) {
-        for (const auto &[key, width] : _columnWidths)
-            _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
-        _config.save();
-    }
+    if (_widthsDirty)
+        saveColumnWidths();
     if (_moveThread.joinable())
         _moveThread.join();
     if (_updateThread.joinable())
@@ -275,14 +272,8 @@ std::optional<GameTarget> Launcher::run() {
     saveLauncherSession();
     destroyTray();
     saveLibraryFilters();
-    if (_widthsDirty) {
-        for (const auto &[key, width] : _columnWidths)
-            _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
-        if (Error err = _config.save())
-            _status = err.message;
-        else
-            _widthsDirty = false;
-    }
+    if (_widthsDirty)
+        saveColumnWidths();
 
     if (launch) {
         _config.set(Config::kGlobalSection, "last_target", launch->target);
@@ -367,7 +358,7 @@ bool Launcher::launchResume(const GameTarget &target, const std::string &id, std
         return false;
     }
     auto current = launchTarget(target.target);
-    current.savePath = _libraryDir.parent_path() / "games" / current.target;
+    current.savePath = savesRoot() / current.target;
     if (!maintenance::sameSaveContext(current, target)) {
         refreshResumeSaves(current, true);
         _status = "Game settings changed. Select a save again after discovery completes.";
@@ -412,7 +403,7 @@ void Launcher::drawResumePicker(std::optional<GameTarget> &launch, bool busy) {
                           maintenance::safeTarget(_resumePickerTarget) && gameAvailable(_resumePickerTarget);
     if (eligible) {
         auto target = targetFromConfig(_config, _resumePickerTarget);
-        target.savePath = _libraryDir.parent_path() / "games" / target.target;
+        target.savePath = savesRoot() / target.target;
         refreshResumeSaves(target, false);
         ImGui::TextWrapped("%s", target.description.c_str());
         if (ImGui::Button("Refresh"))
@@ -673,14 +664,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                 }
             }
         }
-        if (_widthsDirty && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-            for (const auto &[key, width] : _columnWidths)
-                _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
-            if (Error err = _config.save())
-                _status = err.message;
-            else
-                _widthsDirty = false;
-        }
+        if (_widthsDirty && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
+            saveColumnWidths();
         if (ImGui::IsWindowHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Right) &&
             ImGui::GetMousePos().y < ImGui::GetCursorScreenPos().y)
             _columnsOpen = true;
@@ -798,7 +783,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         const bool supported = meta && meta->gameplayCapabilities(target.gameId).resume;
         const bool eligible = supported && !busy && gameAvailable(_selected) && maintenance::safeTarget(target.target);
         if (eligible) {
-            target.savePath = _libraryDir.parent_path() / "games" / target.target;
+            target.savePath = savesRoot() / target.target;
             if (_resumePickerTarget.empty() || _resumePickerTarget == target.target)
                 refreshResumeSaves(target, false);
         }
@@ -828,18 +813,12 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     ImGui::BeginDisabled(busy);
     if (ImGui::Button("Add Game...", bsize)) {
-        _pickState->pending = true;
-        _pickFor = Pick::kAddGame;
-        SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr,
-                                 false);
+        openFolderDialog(Pick::kAddGame);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Play a game from the folder it's in");
     if (ImGui::Button("Import Game...", bsize)) {
-        _pickState->pending = true;
-        _pickFor = Pick::kImportSource;
-        SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr,
-                                 false);
+        openFolderDialog(Pick::kImportSource);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Copy a game's files from its CD or an install into a folder of Reluva's,\n"
@@ -986,6 +965,13 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::End();
 }
 
+void Launcher::openFolderDialog(Pick purpose) {
+    _pickState->pending = true;
+    _pickFor = purpose;
+    SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr,
+                             false);
+}
+
 void SDLCALL Launcher::pickFolderCallback(void *userdata, const char *const *files, int) {
     const std::unique_ptr<std::shared_ptr<PickState>> owner(static_cast<std::shared_ptr<PickState> *>(userdata));
     const auto &state = *owner;
@@ -999,6 +985,36 @@ void SDLCALL Launcher::pickFolderCallback(void *userdata, const char *const *fil
         // Never allow an exception to cross SDL's callback boundary.
     }
     state->pending = false;
+}
+
+void Launcher::storeColumnWidths() {
+    for (const auto &[key, width] : _columnWidths)
+        _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
+}
+
+void Launcher::saveColumnWidths() {
+    storeColumnWidths();
+    if (Error err = _config.save())
+        _status = err.message;
+    else
+        _widthsDirty = false;
+}
+
+bool Launcher::saveOrRestore(const Config &before, std::string &message) {
+    if (Error err = _config.save()) {
+        _config = before;
+        message = err.message;
+        return false;
+    }
+    return true;
+}
+
+void Launcher::forgetFolderFacts(const std::string &target) {
+    _listOptions.erase(target);
+    _optionsFor.clear();
+    _installSizes.erase(target);
+    _nextSizeScan = {};
+    _nextAvailabilityCheck = {};
 }
 
 bool Launcher::libraryBusy() const {
@@ -1302,10 +1318,7 @@ void Launcher::pickPatch(Pick purpose) {
 void Launcher::pickExpansion(Pick purpose) {
     if (purpose == Pick::kExpansionForGame)
         _pickedGameTarget = _selected;
-    _pickState->pending = true;
-    _pickFor = purpose;
-    SDL_ShowOpenFolderDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), nullptr,
-                             false);
+    openFolderDialog(purpose);
 }
 
 void Launcher::setLibraryDir(std::filesystem::path dir) {

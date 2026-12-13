@@ -42,6 +42,8 @@ void restorePlayHistory(Config &config, const std::string &target);
  * @return The keys removed, sorted.
  */
 std::vector<std::string> resetGameSettings(Config &config, const std::string &target);
+/** A name in `parent` for a working folder: `prefix` and the time, so it won't be one already there. */
+std::filesystem::path uniqueChild(const std::filesystem::path &parent, const std::string &prefix);
 /** Compare paths, resolving existing symlinks and redundant components. */
 bool sameFolder(const std::filesystem::path &a, const std::filesystem::path &b);
 /** Whether one path contains the other, including equality. */

@@ -8,6 +8,7 @@
 #include "gui/library_maintenance.h"
 
 #include <algorithm>
+#include <array>
 #include <exception>
 #include <imgui.h>
 #include <limits>
@@ -82,6 +83,18 @@ bool isFavourite(const Config &config, const std::string &target) {
 
 } // namespace launcher_parts
 
+std::string Launcher::filterValue(const std::string &target, std::string_view key,
+                                  const std::map<std::string, std::string> &details) const {
+    std::string value;
+    if (key == "engine")
+        value = _config.get(target, "engine");
+    else if (key == "status")
+        value = gameAvailable(target) ? "Available" : "Missing";
+    else if (auto it = details.find(std::string(key)); it != details.end())
+        value = it->second;
+    return value.empty() ? "Unknown" : value;
+}
+
 bool Launcher::matchesLibraryFilter(const std::string &target) const {
     if (_librarySearch[0] &&
         fs::toLower(_config.get(target, "description", target)).find(fs::toLower(_librarySearch)) == std::string::npos)
@@ -97,16 +110,7 @@ bool Launcher::matchesLibraryFilter(const std::string &target) const {
     for (const auto &[key, value] : _libraryFilters) {
         if (value.empty())
             continue;
-        std::string actual;
-        if (key == "engine")
-            actual = _config.get(target, "engine");
-        else if (key == "status")
-            actual = gameAvailable(target) ? "Available" : "Missing";
-        else if (auto it = details.find(key); it != details.end())
-            actual = it->second;
-        if (actual.empty())
-            actual = "Unknown";
-        if (actual != value)
+        if (filterValue(target, key, details) != value)
             return false;
     }
     return true;
@@ -144,26 +148,15 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
                 }
             ImGui::EndCombo();
         }
-        const std::pair<const char *, const char *> filters[] = {
-            {"Genre", "genre"},         {"Developer", "developer"},
-            {"Publisher", "publisher"}, {"Release year", "release_year"},
-            {"Theme", "theme"},         {"Engine", "engine"},
-            {"Installation", "status"}};
-        for (const auto &[label, key] : filters) {
-            std::set<std::string> values;
-            for (const auto &target : targets) {
-                std::string value;
-                if (std::string_view(key) == "engine")
-                    value = _config.get(target, "engine");
-                else if (std::string_view(key) == "status")
-                    value = gameAvailable(target) ? "Available" : "Missing";
-                else {
-                    const auto details = gameDetails(_config.get(target, "engine"), _config.get(target, "gameid"));
-                    if (auto it = details.find(key); it != details.end())
-                        value = it->second;
-                }
-                values.insert(value.empty() ? "Unknown" : value);
-            }
+        std::array<std::set<std::string>, kLibraryFilters.size()> choices;
+        for (const auto &target : targets) {
+            const auto details = gameDetails(_config.get(target, "engine"), _config.get(target, "gameid"));
+            for (size_t i = 0; i < kLibraryFilters.size(); ++i)
+                choices[i].insert(filterValue(target, kLibraryFilters[i].key, details));
+        }
+        for (size_t i = 0; i < kLibraryFilters.size(); ++i) {
+            const auto &[label, key] = kLibraryFilters[i];
+            const auto &values = choices[i];
             auto &selected = _libraryFilters[key];
             if (ImGui::BeginCombo(label, selected.empty() ? "All" : selected.c_str())) {
                 if (ImGui::Selectable("All", selected.empty())) {
@@ -255,7 +248,7 @@ void Launcher::saveLibraryFilters() {
           _rememberFilters && _librarySearch[0] ? encodeCollections({std::string(_librarySearch) + "\x01"}) : "");
     store("filter_favourites", _rememberFilters && _favouritesOnly ? "1" : "0");
     store("filter_collection", _rememberFilters ? _activeCollection : "");
-    for (const char *key : {"genre", "developer", "publisher", "release_year", "theme", "engine", "status"}) {
+    for (const auto &[label, key] : kLibraryFilters) {
         const auto it = _libraryFilters.find(key);
         store(std::string("filter_") + key, _rememberFilters && it != _libraryFilters.end() ? it->second : "");
     }
@@ -318,20 +311,26 @@ void Launcher::drawCollectionsWindow() {
     ImGui::SetNextWindowSize(
         ImVec2(layout::dialogExtent(400 * scale, work.x), layout::dialogExtent(340 * scale, work.y)),
         ImGuiCond_FirstUseEver);
+    // A name typed for a collection, without spaces around it; "" when it's
+    // empty, breaks a line, or is another collection's (`current` may keep
+    // its own).
+    auto collectionName = [&](const char *typed, const std::string &current) {
+        std::string name = typed;
+        const auto first = name.find_first_not_of(" \t");
+        name = first == std::string::npos ? "" : name.substr(first, name.find_last_not_of(" \t") - first + 1);
+        if (name.find_first_of("\r\n") != std::string::npos ||
+            (name != current && std::find(_collections.begin(), _collections.end(), name) != _collections.end()))
+            name.clear();
+        return name;
+    };
     if (ImGui::Begin("Collections", &_collectionsOpen)) {
         ImGui::TextWrapped("Create collections, then right-click games to add or remove them. "
                            "Deleting a collection never removes games.");
         ImGui::InputTextWithHint("##collection_name", "Collection name", _collectionName, sizeof(_collectionName));
         ImGui::SameLine();
         if (ImGui::Button("Add")) {
-            std::string name = _collectionName;
-            const auto first = name.find_first_not_of(" \t");
-            if (first != std::string::npos)
-                name = name.substr(first, name.find_last_not_of(" \t") - first + 1);
-            else
-                name.clear();
-            if (name.empty() || name.find_first_of("\r\n") != std::string::npos ||
-                std::find(_collections.begin(), _collections.end(), name) != _collections.end()) {
+            const std::string name = collectionName(_collectionName, {});
+            if (name.empty()) {
                 _collectionError = "Enter a unique, non-empty collection name.";
             } else {
                 _collections.push_back(name);
@@ -376,12 +375,8 @@ void Launcher::drawCollectionsWindow() {
             ImGui::TextWrapped("Renaming %s", _renameFrom.c_str());
             ImGui::InputText("New name", _renameCollection, sizeof(_renameCollection));
             if (ImGui::Button("Save name")) {
-                std::string name = _renameCollection;
-                const auto first = name.find_first_not_of(" \t");
-                name = first == std::string::npos ? "" : name.substr(first, name.find_last_not_of(" \t") - first + 1);
-                if (name.empty() || name.find_first_of("\r\n") != std::string::npos ||
-                    (name != _renameFrom &&
-                     std::find(_collections.begin(), _collections.end(), name) != _collections.end())) {
+                const std::string name = collectionName(_renameCollection, _renameFrom);
+                if (name.empty()) {
                     _collectionError = "Enter a unique, non-empty collection name.";
                 } else {
                     const auto old = _renameFrom;
