@@ -23,7 +23,9 @@ for thoughts. The rest of the interface comes with phase 4.
 - **Thoughts.** A line whose speaker has `ego` in it (`poirotego`,
   `hastingsego`: 956 lines) is drawn in the table's thirteenth style,
   `ego dialogue` (`calisto mt`, 13, italic), not `dialogue`
-  (`0x43ae13`).
+  (`0x43ae13`). Its width and rows are measured in that style when the
+  table is read (`0x43ae3e`; past 944 pixels, broken into rows at
+  `0x43ae5b`), and the line is centred in the box by them (`0x43e5dc`).
 
 ## In Reluva
 
@@ -31,10 +33,9 @@ for thoughts. The rest of the interface comes with phase 4.
   table's, as Windows reads them), and `GameFonts` picks among
   `interface/fonts` by them, then by Orient Express's three names.
 - The dialogue box draws a line in `ego dialogue` when its speaker has
-  `ego` in it and the table has that style.
+  `ego` in it and the table has that style, and counts its rows in it.
 - Not yet: `stroke`; Windows' slanting of a font with no italic face
-  (none is needed here); a thought's rows counted in its own style for
-  the box's height.
+  (none is needed here).
 
 ## Sources and checks
 
