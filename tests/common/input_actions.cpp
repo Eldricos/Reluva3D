@@ -95,6 +95,16 @@ void testConfigExternalChanges(const std::filesystem::path &dir) {
     Config reopened;
     CHECK(!reopened.load(path));
     CHECK(reopened.get("external", "name") == "keep");
+
+    // Frozen, nothing is written and the reason is the error; thawed, it saves.
+    reopened.set("external", "name", "changed");
+    reopened.freeze("being copied");
+    const auto refused = reopened.save();
+    CHECK(refused && refused.message == "being copied");
+    Config unchanged;
+    CHECK(!unchanged.load(path) && unchanged.get("external", "name") == "keep");
+    reopened.thaw();
+    CHECK(!reopened.save());
 }
 
 void testConfigBindingAdapter(const std::filesystem::path &dir) {

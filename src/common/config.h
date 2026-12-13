@@ -42,6 +42,12 @@ public:
     Error save() const;
     /** Whether the file still matches the last successful load or save. */
     bool fileUnchanged() const;
+    /**
+     * Makes save() fail with `reason` until thaw(): while the settings
+     * file is being copied elsewhere, or is no longer the one in use.
+     */
+    void freeze(std::string reason) { _frozen = std::move(reason); }
+    void thaw() { _frozen.clear(); }
 
     /** A key's value, or `fallback` if the section or key isn't there. */
     std::string get(const std::string &section, const std::string &key, const std::string &fallback = {}) const;
@@ -110,6 +116,7 @@ public:
     }
 
 private:
+    std::string _frozen; ///< Why save() refuses; empty when it doesn't.
     /** Exclude frontend launch bookkeeping, which changes before engine entry. */
     std::map<std::string, std::string> bindingAuthoritySettings(const std::string &target) const {
         auto settings = settingsFor(target);
