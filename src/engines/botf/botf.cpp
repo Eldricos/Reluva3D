@@ -533,6 +533,7 @@ public:
             caps.nativeControls = NativeControls::kLauncherOnly;
         caps.manualPause = caps.actionBindings;             // currently implemented local menus only
         caps.maximumSafeFps = caps.actionBindings ? 60 : 0; // local menus, not strategy gameplay
+        caps.resumeRestriction = "Only the menus and the start of a new game are implemented so far.";
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

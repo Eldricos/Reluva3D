@@ -183,6 +183,7 @@ public:
                                             "controller set up here; set those there.";
             }
         }
+        caps.resumeRestriction = "Reluva runs the game's own program; pick up progress from its own menus.";
         caps.fpsRestriction = "NFS uses its original game timing; a frontend cap can delay input and queued rendering.";
         return caps;
     }

@@ -240,6 +240,8 @@ public:
             caps.nativeControls = NativeControls::kSynced;
         caps.minimumSafeFps = 60;
         caps.maximumSafeFps = caps.actionBindings ? 120 : 0;
+        // docs/engines/age/games/mm2/systems/record-and-unlocking.md
+        caps.resumeRestriction = "Midtown Madness 2 has no saved games: each driver's record carries over by itself.";
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

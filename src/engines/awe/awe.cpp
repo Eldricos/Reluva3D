@@ -81,6 +81,11 @@ public:
         caps.manualPause = caps.resume;
         caps.minimumSafeFps = 30;
         caps.maximumSafeFps = caps.resume ? 60 : 0;
+        if (gameId == "attwn") {
+            caps.resumeRestriction = "And Then There Were None can't be played yet.";
+            caps.pauseRestriction = caps.resumeRestriction;
+            caps.fpsRestriction = caps.resumeRestriction;
+        }
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
         return caps;

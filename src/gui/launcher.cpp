@@ -236,8 +236,14 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
     if (ImGui::CollapsingHeader("Reluva capabilities", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (const auto *meta = findEngine(config.get(target, "engine"))) {
             const auto caps = meta->gameplayCapabilities(config.get(target, "gameid"));
+            const auto because = [](bool offered, const std::string &reason) {
+                if (!offered && !reason.empty())
+                    ImGui::TextWrapped("%s", reason.c_str());
+            };
             field("Launcher Continue Game", caps.resume ? "Integrated; save availability varies" : "Not integrated");
+            because(caps.resume, caps.resumeRestriction);
             field("Manual pause", caps.manualPause ? "Available in eligible modes" : "Not available");
+            because(caps.manualPause, caps.pauseRestriction);
             field("Action remapping", caps.actionBindings ? "Integrated" : "Not integrated");
             if (!caps.fpsRestriction.empty())
                 ImGui::TextWrapped("%s", caps.fpsRestriction.c_str());

@@ -54,6 +54,14 @@ public:
         return detectFromTable(id(), kVariants, dir);
     }
 
+    GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
+        GameplayCapabilities caps;
+        caps.resumeRestriction = "Star Trek: New Worlds can't be played yet; reluva-viewer shows its data.";
+        caps.pauseRestriction = caps.resumeRestriction;
+        caps.fpsRestriction = caps.resumeRestriction;
+        return caps;
+    }
+
     std::unique_ptr<Engine> create(System & /*system*/, const GameTarget &target) const override {
         return std::make_unique<NewWorldsEngine>(target);
     }

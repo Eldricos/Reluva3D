@@ -453,6 +453,7 @@ public:
         caps.joystickEventPlayers = 2;
         caps.minimumSafeFps = 15;
         caps.maximumSafeFps = 360; // diagnostic, wall-clock animation only
+        caps.resumeRestriction = "The test bed has no saved games.";
         return caps;
     }
 

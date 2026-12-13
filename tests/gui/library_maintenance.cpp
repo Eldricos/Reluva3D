@@ -302,6 +302,42 @@ void testNativeControlsGroups(const fs::path &) {
     }
 }
 
+// Every game offers Continue Game, manual pause and the frame cap, or says
+// why not, so the player can tell an unfinished feature from a fault.
+void testCapabilityReasons(const fs::path &) {
+    const struct {
+        const char *engine;
+        const char *game;
+    } titles[] = {
+        {"idtech3", "stvef"},
+        {"age", "mm2"},
+        {"unreal", "ds9fallen"},
+        {"clue", "clue"},
+        {"clue", "clue-uk"},
+        {"awe", "motoe"},
+        {"awe", "attwn"},
+        {"botf", "botf"},
+        {"netimmerse", "legoalphateam"},
+        {"stharbinger", "ds9harbinger"},
+        {"stgenerations", "stgenerations"},
+        {"sith", "jk"},
+        {"sith", "mots"},
+        {"nfs", "nfs2se"},
+        {"nfs", "nfs3"},
+        {"newworlds", "newworlds"},
+    };
+    for (const auto &title : titles) {
+        const auto *meta = findEngine(title.engine);
+        CHECK(meta);
+        if (!meta)
+            continue;
+        const auto caps = meta->gameplayCapabilities(title.game);
+        CHECK(caps.resume || !caps.resumeRestriction.empty());
+        CHECK(caps.manualPause || !caps.pauseRestriction.empty());
+        CHECK(caps.maximumSafeFps > 0 || !caps.fpsRestriction.empty());
+    }
+}
+
 void testLayoutSweep(const fs::path &) {
     for (float scale : {.5f, 1.0f, 1.5f, 2.0f, 3.0f}) {
         int previous = 1;
@@ -1127,6 +1163,7 @@ static const reluva::test::Suite
                {"frame pacing sweep", testPacingSweep},
                {"compiled game metadata", testMetadata},
                {"native controls groups", testNativeControlsGroups},
+               {"capability reasons", testCapabilityReasons},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
                {"Testbed frame interval history", testFrameHistory},

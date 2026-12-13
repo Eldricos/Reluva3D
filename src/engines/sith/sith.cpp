@@ -462,6 +462,7 @@ public:
             caps.joystickEventMode = JoystickEventMode::kRaw;
             caps.nativeControls = NativeControls::kSynced;
         }
+        caps.resumeRestriction = "Reluva runs the game's own program; load saved games from its own menu.";
         caps.fpsRestriction =
             "Frame rate is controlled by the Sith Frame rate option; a second limiter can interfere with guest timing.";
         return caps;
