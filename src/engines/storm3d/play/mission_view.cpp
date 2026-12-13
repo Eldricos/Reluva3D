@@ -1091,6 +1091,17 @@ void MissionView::plan(Computer &c) {
     const std::vector<Strategy::Goal> goals =
         Strategy::capped(Strategy::goalsOf(cells, across, down, c.personality, escorted), c.personality);
     std::erase_if(_launching, [this](const auto &l) { return _dead[l.first] || !leaving(l.first); });
+    // An attack of the last plan with no enemy ship left in its cell on the
+    // map just made (0x40eba0) gives the ships its last walk sent a squad
+    // of their own, which pairs with every goal (0x414090, 0x414ac0): so
+    // Assimilation's second Romulan wave, let go by the far mouth, goes on
+    // to the Borg fleet.
+    for (size_t g = 0; g < c.scheduler.goals.size(); ++g) {
+        const Strategy::Goal &goal = c.scheduler.goals[g];
+        const size_t cell = size_t(goal.z * across + goal.x);
+        if (goal.kind == Strategy::Kind::kAttack && cell < cells.size() && cells[cell].enemyShips <= 0)
+            Strategy::finished(c.scheduler, g);
+    }
     Strategy::plan(c.scheduler, goals, shipsOf(c), c.personality);
 }
 

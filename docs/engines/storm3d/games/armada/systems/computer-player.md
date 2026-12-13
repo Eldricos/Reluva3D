@@ -318,8 +318,17 @@ all (0x4142e0).
   computers, made again at each one's plan (0x617c5c, 0x41d470): a walk
   reads the last computer's to plan, its own or another's, and so finds
   its explore goals done wherever that one's seen cells aren't next to
-  them. A goal done by the
-  next plan leaves its ships in their squads *(from the code)*. So in
+  them. At each plan every goal is tested again on the map just made,
+  and one done with squads its last walk sent (a list on the goal,
+  counted at +0x68) gives their ships one new squad, paired with every
+  goal (0x414090, 0x414ac0): in Assimilation the attack at (9000, 9400)
+  is gone between 85 and 95 s after the program's save at 449.2 is
+  loaded, and its battleship with the second wave's cruiser, let go at the
+  wormhole's far mouth, make one squad paired with all 132 goals, which
+  goes for the Borg fleet *(confirmed)*. Reluva does this for attacks,
+  done with no enemy ship left in their cell. An explore goal done by
+  the next plan, by the code the same, leaves its ships in their squads
+  in The Alpha and the Omega *(confirmed)*. So in
   The Alpha and the Omega, Part I, the program's Cube3, ASS and ASS3,
   last sent exploring, are paired with explore goals only at 397 and
   424 seconds, and never bid for the attack on the player
@@ -431,11 +440,6 @@ and list when it changes; an Easy one stays as it starts.
   second holds on any machine; a campaign's run as fast as it draws.
 - How a computer's ship sent off to explore picks its point while it
   fights (0x429050).
-- How the program pairs Assimilation's second Romulan wave with a goal.
-  Each wave ship is a squad of one from when it's built (0x419d10), the
-  script holding it then; the script lets each go by the wormhole's far
-  mouth. In Reluva the goals that would pair them, the attack on the
-  Borg fleet among them, are there plan after plan and keep their
-  pairings, so the second and third waves stay at the mouth; the
-  program's second wave goes on to the fleet
-  ([saved games](saved-games.md)).
+- Why an explore goal done by a plan leaves its ships in their squads
+  (The Alpha and the Omega, Part I), when an attack done by one makes
+  them a new squad (Assimilation): both go through 0x414090.
