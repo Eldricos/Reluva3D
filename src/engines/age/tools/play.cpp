@@ -8,8 +8,12 @@
 // pages say they need one; the rest is drawn. Used by the game-files test
 // (tests/engines/age/gamedata.cmake).
 
+#include "common/archive.h"
+#include "common/content_session.h"
 #include "common/headless_system.h"
+#include "devtools/content_check.h"
 #include "devtools/tool.h"
+#include "engines/age/filesystem.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
 
@@ -17,6 +21,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -104,12 +109,10 @@ void printRun(const PlayingSystem &sys, const Error &err) {
     std::printf("titles: %s\n", titles.c_str());
 }
 
-// Runs what create() makes with the keys given, half a second apart, then
-// says whether Esc ended it.
-int playKeys(const std::filesystem::path &gameDir, bool viewer, const std::vector<uint32_t> &keys) {
-    std::vector<DetectedGame> found;
-    if (!findGame(gameDir, found))
-        return 1;
+// Runs what create() makes for `target` with the keys given, half a second
+// apart, then says whether Esc ended it; `screens`, if given, gets the
+// checksum of every screen shown.
+int runKeys(const GameTarget &target, bool viewer, const std::vector<uint32_t> &keys, std::string *screens = nullptr) {
     PlayingSystem sys;
     uint64_t t = 1000;
     for (const uint32_t k : keys) {
@@ -118,9 +121,6 @@ int playKeys(const std::filesystem::path &gameDir, bool viewer, const std::vecto
     }
     // Esc should have ended it: this only stops a run that didn't.
     sys.inputs.push_back({t + 5000, Event{EventType::kReturnToLauncher}});
-    const std::filesystem::path save = std::filesystem::temp_directory_path() / "reluva-age-run";
-    std::filesystem::remove_all(save);
-    GameTarget target{"mm2", "age", found[0].gameId, found[0].description, gameDir, save, {}, {}};
     std::unique_ptr<Engine> run;
     if (viewer) {
         const MetaViewer *v = findViewer("age");
@@ -133,10 +133,156 @@ int playKeys(const std::filesystem::path &gameDir, bool viewer, const std::vecto
         run = findEngine("age")->create(sys, target);
     }
     const Error err = run->run();
-    std::filesystem::remove_all(save);
     printRun(sys, err);
+    if (screens)
+        *screens = sys.screens.hex();
     std::printf("left by: %s\n", sys.getMillis() < t + 5000 ? "Esc" : "nothing: still running");
     return err ? 1 : 0;
+}
+
+// The same for the game in a folder, as it is, its writes thrown away.
+int playKeys(const std::filesystem::path &gameDir, bool viewer, const std::vector<uint32_t> &keys) {
+    std::vector<DetectedGame> found;
+    if (!findGame(gameDir, found))
+        return 1;
+    const std::filesystem::path save = std::filesystem::temp_directory_path() / "reluva-age-run";
+    std::filesystem::remove_all(save);
+    const GameTarget target{"mm2", "age", found[0].gameId, found[0].description, gameDir, save, {}, {}};
+    const int result = runKeys(target, viewer, keys);
+    std::filesystem::remove_all(save);
+    return result;
+}
+
+// What a search set gives the game: each name with its bytes' SHA-256.
+// A name listed twice, or listed and not read, is counted in `problems`.
+FileDigests playedFiles(const SearchSet &set, int &problems) {
+    FileDigests out;
+    std::vector<uint8_t> bytes;
+    for (const std::string &name : set.list()) {
+        const std::string key = normalizeArchiveName(name);
+        if (set.read(name, bytes)) {
+            std::printf("  listed, not read: %s\n", name.c_str());
+            ++problems;
+            continue;
+        }
+        if (!out.emplace(key, digestBytes(std::string(bytes.begin(), bytes.end()))).second) {
+            std::printf("  listed twice: %s\n", name.c_str());
+            ++problems;
+        }
+    }
+    return out;
+}
+
+// A mod profile with the real game (the content system's adapter
+// obligations, docs/common/content-system.md): what it plays without a
+// profile, with an empty one and with a test mod, through the launcher's
+// start, and a run of the game with the mod; the install unchanged and
+// every write in the profile's folder.
+int cmdContentCheck(int argc, char **argv) {
+    if (argc != 3 && argc != 4) {
+        std::fprintf(stderr, "usage: reluva-tool age content-check <game folder> [scratch folder]\n");
+        return 2;
+    }
+    const std::filesystem::path gameDir = argv[2];
+    const std::filesystem::path scratch =
+        argc == 4 ? std::filesystem::path(argv[3]) : std::filesystem::temp_directory_path() / "reluva-age-content";
+    std::vector<DetectedGame> found;
+    if (!findGame(gameDir, found))
+        return 1;
+    const MetaEngine &meta = *findEngine("age");
+    const FileDigests installBefore = digestFiles(gameDir);
+    std::printf("install: %zu files\n", installBefore.size());
+    int problems = 0;
+
+    std::vector<std::string> warnings;
+    SearchSet set;
+    if (Error err = age::mountGame(set, gameDir, warnings)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    const FileDigests vanilla = playedFiles(set, problems);
+    std::printf("played without a profile: %zu files\n", vanilla.size());
+    // The test mod replaces one of the game's tuning tables, keeping it as
+    // it was with a line more, and adds a file; the unused mod's marker
+    // must reach nothing.
+    std::string replaced;
+    for (const auto &[name, digest] : vanilla)
+        if (replaced.empty() && name.rfind("tune/", 0) == 0 && name.ends_with(".csv"))
+            replaced = name;
+    if (replaced.empty())
+        replaced = vanilla.begin()->first;
+    std::vector<uint8_t> original;
+    set.read(replaced, original);
+    const std::string modded = std::string(original.begin(), original.end()) + "\r\n";
+    const std::string marker = "RELUVA-UNUSED-MOD-MARKER";
+    std::printf("the test mod replaces %s\n", replaced.c_str());
+
+    ContentCheck check;
+    const GameTarget base{
+        "Midtown Madness 2 (content check)", "age", found[0].gameId, found[0].description, gameDir, {}, {}, {}};
+    if (Error err = check.open(scratch, base);
+        err ||
+        (err = check.addMod("test", {{replaced, modded}, {"reluva-check.txt", "added by the test mod"}}, true)) ||
+        (err = check.addMod("unused", {{replaced, marker}, {"tune/unused.csv", marker}}, false))) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    const FileDigests modsBefore = digestFiles(scratch / "mods");
+    for (const bool withMod : {false, true}) {
+        GameTarget target;
+        if (Error err = check.launch(meta, withMod, target)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        set.clear();
+        if (Error err = age::mountContentGame(set, gameDir, *target.content, warnings)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        const FileDigests played = playedFiles(set, problems);
+        if (!withMod) {
+            problems += compareDigests(vanilla, played, "played with an empty profile, against none");
+            // And run so: the same screens as without a profile.
+            std::string none;
+            std::string empty;
+            std::printf("the game run without a profile:\n");
+            GameTarget plain = base;
+            plain.savePath = scratch / "plain";
+            problems += runKeys(plain, false, {key::kEscape, key::kEscape}, &none);
+            std::printf("the game run with an empty profile:\n");
+            problems += runKeys(target, false, {key::kEscape, key::kEscape}, &empty);
+            if (none != empty) {
+                std::printf("  not the same screens\n");
+                ++problems;
+            }
+            continue;
+        }
+        problems +=
+            compareDigests(vanilla, played, "played with the test mod, against none", {replaced, "reluva-check.txt"});
+        if (played.count(replaced) == 0 || played.at(replaced) != digestBytes(modded) ||
+            played.count("reluva-check.txt") == 0) {
+            std::printf("  the test mod's files aren't played: %s\n", replaced.c_str());
+            ++problems;
+        }
+        // The game itself under the profile: the opening skipped, the race
+        // screen (which needs 3D) left.
+        std::printf("the game run with the test mod:\n");
+        problems += runKeys(target, false, {key::kEscape, key::kEscape});
+        const FileDigests written = digestFiles(scratch / "saves");
+        std::printf("written by the launches and the run: %zu files\n", written.size());
+        for (const auto &[name, digest] : written) {
+            std::printf("  %s\n", name.c_str());
+            const auto within = (scratch / "saves" / name).lexically_relative(target.savePath);
+            if (within.empty() || *within.begin() == "..") {
+                std::printf("  written outside the profile's folder: %s\n", name.c_str());
+                ++problems;
+            }
+        }
+    }
+    problems += compareDigests(modsBefore, digestFiles(scratch / "mods"), "the mods after");
+    problems += compareDigests(installBefore, digestFiles(gameDir), "the install after");
+    std::printf("content check: %d problem(s)\n", problems);
+    return problems ? 1 : 0;
 }
 
 int cmdGameRun(int argc, char **argv) {
@@ -170,6 +316,11 @@ const Commands kCommands("age",
                               "run the data viewer headless: its pages in turn, a few keys on the textures and the "
                               "files, then Esc; a checksum of every screen shown and the window's titles",
                               cmdViewerRun},
+                             {"content-check", "<game folder> [scratch folder]",
+                              "the game under mod profiles of a scratch content system, started as the launcher "
+                              "starts them: what an empty profile and a test mod play against no profile, a run "
+                              "with the mod, and the install and mods unchanged after",
+                              cmdContentCheck},
                          });
 
 } // namespace

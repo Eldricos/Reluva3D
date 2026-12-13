@@ -71,6 +71,7 @@ variable the steps show as skipped.
 | `age.gamedata.cars` | Every car driven on a flat plane by Reluva's simulation (0-60, 0-100, the quarter mile, top speed, 60-0), ranked against the game's figures for it (`age cars`; [car-simulation.md](systems/car-simulation.md#against-the-games-figures)) |
 | `age.gamedata.play` | The game run headless: the opening skipped, the race screen (which says it needs 3D) left (`age game-run`) |
 | `age.gamedata.viewer` | The data viewer run headless: its pages in turn, a few keys on the textures and the files, then **Esc** (`age viewer-run`) |
+| `age.gamedata.content` | The game under mod profiles of a content system of its own, in the step's output folder, started as the launcher starts them: every file it plays with an empty profile and with a test mod (a line more in `tune/menu.csv`, a file added) against no profile, an unused mod's marker reached by nothing, the game run with no profile, the empty one and the mod (the same screens), every write in the profile's folder, and the install and mods unchanged (`age content-check`; [content-system.md](../../../../common/content-system.md), P5.6) |
 
 `game-run` and `viewer-run` run on a System with no window whose clock
 moves only as the game waits, so every run is the same. What each command
@@ -132,4 +133,5 @@ step's message says), and commit them. See
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-13 | English | Linux | `age.gamedata`: the new `content` step recorded, and the other steps but `viewer` against the `en` records. `viewer` differs from its record, and did before Phase 5 too (the same screens, `1268d9d765f0df7d`, from a build before P5.1): its record wants making again |
 | 2026-11-19 | English | Linux | The automated checks: the unit tests, `age.engine`, and the game-files test's six steps against the `en` records |

@@ -24,6 +24,10 @@
 #            pages in turn, a few keys on the textures and the files, then
 #            Esc; a checksum of every screen shown, and its titles
 #            (viewer-run)
+#   content  the game under mod profiles of a content system of its own,
+#            started as the launcher starts them: what an empty profile and
+#            a test mod play against no profile, the game run with each, and
+#            the install and mods unchanged after (content-check)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/age/data/gamedata/<release>/<step>.txt. The step passes when
@@ -77,6 +81,8 @@ elseif(STEP STREQUAL "cars")
     record_run(cars "rank agreement" age cars "${game_dir}")
 elseif(STEP STREQUAL "play")
     record_run(play "screens:" age game-run "${game_dir}")
+elseif(STEP STREQUAL "content")
+    record_run(content "content check:" age content-check "${game_dir}" "${OUTPUT}/content-scratch")
 elseif(STEP STREQUAL "viewer")
     record_run(viewer "left by:" age viewer-run "${game_dir}")
 else()

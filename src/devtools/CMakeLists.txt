@@ -33,6 +33,7 @@ reluva_finish_tool(
     ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/tool.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/commands.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/content_check.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/media.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/games.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/x86.cpp

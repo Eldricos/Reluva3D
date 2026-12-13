@@ -72,7 +72,8 @@ reluva_add_engine_tools(nfs WITH_SDL
     SOURCES
         tools/formats.cpp
         tools/host.cpp
-        tools/pages.cpp)
+        tools/pages.cpp
+        tools/content.cpp)
 
 # Its tests (tests/engines/nfs/), in reluva-tests: the unit tests by topic,
 # and the engine test, without game files (its record in

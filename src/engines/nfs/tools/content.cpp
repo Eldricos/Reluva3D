@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// reluva-tool's nfs content-check: Need for Speed III under mod profiles of
+// a content system of its own, as the launcher starts them, checked with
+// the real game against the content system's adapter obligations
+// (docs/common/content-system.md): its files as the game's own Windows
+// functions find them, and a run of its program.
+
+#include "common/fs.h"
+#include "common/sha256.h"
+#include "devtools/content_check.h"
+#include "devtools/tool.h"
+#include "engines/nfs/folders.h"
+#include "engines/nfs/host/game_host.h"
+#include "engines/nfs/tools/helpers.h"
+#include "engines/registry.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace reluva;
+using namespace reluva::nfs::tools;
+using reluva::tool::ContentCheck;
+using reluva::tool::FileDigests;
+
+constexpr uint32_t kInvalid = 0xffffffffu;
+constexpr uint32_t kChunk = 1u << 20;
+
+// The game's Windows, without running the game: what its own functions
+// find on C:.
+class View {
+public:
+    View(const nfs::GameFolders &folders, const std::filesystem::path &saves) {
+        nfs::GameHost::Options options;
+        options.saveFolder = saves;
+        _host = std::make_unique<nfs::GameHost>(folders, options);
+        _host->log = [](const std::string &) {};
+        _buffer = _host->process().memory().alloc(kChunk);
+        _data = _host->process().memory().alloc(320);
+        _done = _host->process().memory().alloc(4);
+        _text = _host->process().memory().alloc(1024);
+    }
+
+    // Every file listed under `folder`, by its path below C: ('/', as
+    // listed), with its bytes' SHA-256. A name listed twice, or listed and
+    // not read, is counted in `problems`.
+    void files(const std::string &folder, const std::string &below, FileDigests &out, int &problems) {
+        std::vector<std::pair<std::string, bool>> entries;
+        const uint32_t find = call("FindFirstFileA", {text(folder + "\\*.*"), _data});
+        if (find != kInvalid) {
+            do
+                entries.emplace_back(_host->cpu().string(_data + 44), (_host->cpu().read32(_data) & 0x10) != 0);
+            while (call("FindNextFileA", {find, _data}) == 1);
+            call("FindClose", {find});
+        }
+        for (const auto &[name, isFolder] : entries) {
+            if (name == "." || name == "..")
+                continue;
+            const std::string path = below.empty() ? name : below + "/" + name;
+            if (isFolder) {
+                files(folder + "\\" + name, path, out, problems);
+                continue;
+            }
+            std::string digest;
+            if (!read(folder + "\\" + name, digest)) {
+                std::printf("  listed, not read: %s\n", path.c_str());
+                ++problems;
+            } else if (!out.emplace(lowerAscii(path), digest).second) {
+                std::printf("  listed twice: %s\n", path.c_str());
+                ++problems;
+            }
+        }
+    }
+
+private:
+    std::unique_ptr<nfs::GameHost> _host;
+    uint32_t _buffer = 0;
+    uint32_t _data = 0;
+    uint32_t _done = 0;
+    uint32_t _text = 0;
+
+    uint32_t call(const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        if (_host->cpu().call(_host->process().provided("KERNEL32.dll", name), args, result))
+            return kInvalid;
+        return result;
+    }
+    // A name for a call, in the one place every call's is.
+    uint32_t text(const std::string &s) {
+        _host->cpu().writeString(_text, s, 1024);
+        return _text;
+    }
+    bool read(const std::string &name, std::string &digest) {
+        const uint32_t handle = call("CreateFileA", {text(name), 0x80000000u, 1, 0, 3, 0, 0});
+        if (handle == kInvalid)
+            return false;
+        Sha256 hash;
+        for (;;) {
+            if (call("ReadFile", {handle, _buffer, kChunk, _done, 0}) != 1)
+                break;
+            const uint32_t got = _host->cpu().read32(_done);
+            if (!got)
+                break;
+            hash.update(_host->cpu().memory().data() + _buffer, got);
+        }
+        call("CloseHandle", {handle});
+        digest = hash.hexDigest();
+        return true;
+    }
+};
+
+FileDigests viewFiles(const nfs::GameFolders &folders, const std::filesystem::path &saves, int &problems) {
+    View view(folders, saves);
+    FileDigests out;
+    view.files("C:", "", out, problems);
+    return out;
+}
+
+int cmdContentCheck(int argc, char **argv) {
+    if (argc < 3 || argc > 5) {
+        std::fprintf(stderr, "usage: reluva-tool nfs content-check <game folder> [scratch folder] [instructions]\n");
+        return 2;
+    }
+    const std::filesystem::path scratch =
+        argc >= 4 ? std::filesystem::path(argv[3]) : std::filesystem::temp_directory_path() / "reluva-nfs-content";
+    const uint64_t instructions = argc == 5 ? std::strtoull(argv[4], nullptr, 0) : 3000000000ull;
+    nfs::GameFolders folders = nfs::findFolders(argv[2], {}, "nfs3.exe");
+    const MetaEngine *meta = findEngine("nfs");
+    if (!meta || !std::filesystem::exists(folders.install / "nfs3.exe")) {
+        std::fprintf(stderr, "No Need for Speed III in %s\n", argv[2]);
+        return 1;
+    }
+    std::printf("install %s, CD %s\n", folders.install.string().c_str(),
+                folders.cd.empty() ? "(none)" : folders.cd.string().c_str());
+    const FileDigests installBefore = tool::digestFiles(folders.install);
+    const FileDigests cdBefore = folders.cd.empty() ? FileDigests() : tool::digestFiles(folders.cd);
+    int problems = 0;
+
+    const FileDigests vanilla = viewFiles(folders, scratch / "vanilla", problems);
+    std::printf("the game's files without a profile: %zu\n", vanilla.size());
+    // The test mod changes the readme (which the game doesn't read), adds a
+    // file, and has a copy, byte for byte, of each of the game's front-end
+    // text files, so a run reads them from the mod; the unused mod's marker
+    // must reach nothing.
+    std::map<std::string, std::string> testFiles{{"readme.txt", "changed by the test mod\r\n"},
+                                                 {"reluva-check.txt", "added by the test mod\r\n"}};
+    std::set<std::string> copied;
+    for (const auto &[name, digest] : vanilla)
+        if (name.rfind("fedata/text/", 0) == 0)
+            if (auto path = reluva::fs::findFile(folders.install, name)) {
+                std::ifstream in(*path, std::ios::binary);
+                testFiles[name] = {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+                copied.insert(name);
+            }
+    const std::string marker = "RELUVA-UNUSED-MOD-MARKER";
+    ContentCheck check;
+    const GameTarget base{
+        "Need for Speed III (content check)", "nfs", "nfs3", "Need for Speed III", folders.install, {}, {}, {}};
+    if (Error err = check.open(scratch, base); err || (err = check.addMod("test", testFiles, true)) ||
+                                               (err = check.addMod("unused", {{"readme.txt", marker}}, false)))
+        return fail(err);
+    const FileDigests modsBefore = tool::digestFiles(scratch / "mods");
+    for (const bool withMod : {false, true}) {
+        GameTarget target;
+        std::vector<std::filesystem::path> layers;
+        if (Error err = check.launch(*meta, withMod, target); err || (err = nfs::startContent(target, layers)))
+            return fail(err);
+        nfs::GameFolders profile = folders;
+        profile.layers = layers;
+        const FileDigests seen = viewFiles(profile, target.savePath / "game", problems);
+        if (!withMod) {
+            problems += tool::compareDigests(vanilla, seen, "the game's files with an empty profile, against none");
+            continue;
+        }
+        problems += tool::compareDigests(vanilla, seen, "the game's files with the test mod, against none",
+                                         {"readme.txt", "reluva-check.txt"});
+        if (seen.count("readme.txt") == 0 || seen.at("readme.txt") != tool::digestBytes(testFiles["readme.txt"]) ||
+            seen.count("reluva-check.txt") == 0) {
+            std::printf("  the test mod's files aren't the game's\n");
+            ++problems;
+        }
+
+        // The program itself under the profile, for a while: which of the
+        // files it opened came from the mod. It runs only with its CD.
+        if (folders.cd.empty()) {
+            std::printf("the game run with the test mod: not run, no copy of the CD beside the install\n");
+            continue;
+        }
+        nfs::GameHost::Options options;
+        options.saveFolder = target.savePath / "game";
+        options.instructionLimit = instructions;
+        // On the game's test's clock, so a run is the same each time.
+        options.instructionsPerMs = 50000;
+        options.commandLine = "nfs3.exe -nomovie";
+        nfs::GameHost host(profile, options);
+        host.log = [](const std::string &) {};
+        int opened = 0;
+        std::set<std::string> fromMod;
+        host.process().fileOpened = [&](const std::string &path, bool found) {
+            if (!found)
+                return;
+            ++opened;
+            const auto file = host.process().hostPath(path, false);
+            const auto within = file.lexically_relative(check.modFolder("test"));
+            if (!within.empty() && *within.begin() != "..")
+                fromMod.insert(lowerAscii(within.generic_string()));
+        };
+        uint32_t exitCode = 0;
+        Error err = host.load();
+        if (!err)
+            err = host.run(exitCode);
+        std::printf("the game run with the test mod: %s, %d files opened, %zu of them the mod's\n",
+                    err ? err.message.c_str() : "ok", opened, fromMod.size());
+        for (const std::string &name : fromMod)
+            std::printf("  from the mod: %s\n", name.c_str());
+        if (fromMod.empty() && !copied.empty()) {
+            std::printf("  none of the mod's files was read\n");
+            ++problems;
+        }
+        for (const auto &[name, digest] : tool::digestFiles(scratch / "saves")) {
+            const auto within = (scratch / "saves" / name).lexically_relative(target.savePath);
+            if (within.empty() || *within.begin() == "..") {
+                std::printf("  written outside the profile's folder: %s\n", name.c_str());
+                ++problems;
+            }
+        }
+    }
+    problems += tool::compareDigests(modsBefore, tool::digestFiles(scratch / "mods"), "the mods after");
+    problems += tool::compareDigests(installBefore, tool::digestFiles(folders.install), "the install after");
+    if (!folders.cd.empty())
+        problems += tool::compareDigests(cdBefore, tool::digestFiles(folders.cd), "the CD after");
+    std::printf("content check: %d problem(s)\n", problems);
+    return problems ? 1 : 0;
+}
+
+const tool::Commands kCommands("nfs", {
+                                          {"content-check", "<game folder> [scratch folder] [instructions]",
+                                           "Need for Speed III under mod profiles of a scratch content system, "
+                                           "started as the launcher starts them: the files its own Windows "
+                                           "functions find with an empty profile and a test mod against none, its "
+                                           "program run with the mod (3,000,000,000 instructions unless told), and "
+                                           "the install, CD and mods unchanged after",
+                                           cmdContentCheck},
+                                      });
+
+} // namespace

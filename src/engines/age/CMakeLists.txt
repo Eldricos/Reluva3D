@@ -112,4 +112,4 @@ reluva_add_gamedata_test(age
     GAME mm2
     ENV RELUVA_MM2
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives files cars play viewer)
+    STEPS release archives files cars play viewer content)

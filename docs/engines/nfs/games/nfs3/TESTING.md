@@ -63,6 +63,20 @@ per engine, this engine's in `<the window's folder>/nfs/`
 `RELUVA_GAMEDATA_RECORDS` isn't found there: make it again in the window,
 with **Make my baseline**, before making the changes it's to check.
 
+**Mod profiles with the real game** (`reluva-tool nfs content-check
+<install> [scratch folder] [instructions]`; [content-system.md](../../../../common/content-system.md),
+P5.6): a content system of its own in the scratch folder, profiles
+started as the launcher starts them. Every file the game's own Windows
+functions list and read on C:, with an empty profile and with a test mod
+(a changed `readme.txt`, a file added, copies of the front end's text
+files) against no profile; the program run with the mod on the same
+clock as `host` (3 billion instructions unless told), which of its files
+came from the mod; every write in the profile's folder; and the install,
+CD and mods unchanged. The program runs only with a copy of the CD
+beside the install, as it asks for its CD; without one the run is left
+out. It isn't a step of the game-files test yet: its record wants a run
+with the CD.
+
 ### What the automated checks don't cover
 
 These need a person, or real hardware the tests don't have:
@@ -113,5 +127,6 @@ These need a person, or real hardware the tests don't have:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 13 December 2026 | Classics (`27, 2.0`), the install without the CD | Linux | `reluva-tool nfs content-check`: 863 files, the same with an empty profile as with none, the test mod's two changes and nothing else, the install and mods unchanged. The program wasn't run: it asks for its CD, and none was there. The game-files test's steps all need the CD, so weren't run |
 | 28 November 2026 | Classics (`27, 2.0`) | Windows 10 | `nfs.gamedata` passed, after the host's changes for NFS II SE (input delivered before the main thread's functions; a hook for file reads' time, not set for NFS III; the DirectX key, NFS II SE's only) |
 | 13 November 2026 | Classics (`27, 2.0`) | Linux, after the merge into main | The automated checks; `reluva-tool nfs host` into a Hometown race natively and with `-glide`; a two-copy TCP race; the Tracks page |

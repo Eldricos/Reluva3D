@@ -1241,8 +1241,8 @@ P5.5, `src/emulation/x86/win32*`:
 P5.6, acceptance: each adapter against the obligations in
 [Adapter obligations](#adapter-obligations), through what its game
 actually does, beside the rounds' own checks. Both pass them all on
-synthetic data, in `age.unit.content` and `nfs.unit.content`; neither
-real game was available to run.
+synthetic data, in `age.unit.content` and `nfs.unit.content`, and with
+the real games' installs (below).
 
 Midtown Madness 2 (Reluva's rebuilt engine, one search set):
 
@@ -1276,12 +1276,27 @@ Need for Speed III (the retail program in Reluva's emulator):
   (writes sent outside the profile's folder, a deleted name still
   shown, the settings not copied, and the like), so none passes
   vacuously.
-- Not done: neither game has been played under a profile. No copy of
-  Midtown Madness 2 or Need for Speed III was available for this
-  round. With one, the checks to run are the same as Elite Force's in
-  P4.6: what an empty profile plays against no profile, file by file,
-  and the install unchanged after a profile's run. NFS II SE shares
-  NFS III's host and start, and hasn't been tried either.
+- With the real games, `reluva-tool age content-check` and `nfs
+  content-check` (sharing `src/devtools/content_check.*`): a content
+  system of their own in a scratch folder, an empty profile and one
+  with a test mod (a file changed, one added; an unused mod holding a
+  marker), started through `ContentStart` as the launcher starts them.
+  Midtown Madness 2's English install: the 13,318 files it plays the
+  same with the empty profile as with none, the test mod's two names
+  and nothing else changed, the game run headless with no profile, the
+  empty one and the mod drawing the same screens, nothing written
+  outside the profile's folder, the install and mods unchanged. It is
+  the game-files test's `content` step (`age.gamedata.content`). Need
+  for Speed III's Classics install: the 863 files its own Windows
+  functions list and read, the same with the empty profile, the test
+  mod's two changes and nothing else, the install and mods unchanged.
+  Its program wasn't run with the mod: it asks for its CD, and only the
+  install was available. Both commands were shown to fail with the mods
+  hidden from the game.
+- Not done: Need for Speed III's program run under a profile, which
+  needs its CD's files beside the install (the command then runs it and
+  names the files it read from the mod), and so its game-files step.
+  NFS II SE shares NFS III's host and start, and hasn't been tried.
 
 ### Later phases
 
