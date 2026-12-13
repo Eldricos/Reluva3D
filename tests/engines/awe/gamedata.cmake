@@ -8,8 +8,9 @@
 #
 # The game's folder (GAME motoe: Murder on the Orient Express installed,
 # the one holding motoe.exe; GAME attwn: And Then There Were None's, with
-# ac.exe) comes from the environment variable named by GAME_ENV
-# (RELUVA_MOTOE, RELUVA_ATTWN). Without it the step is skipped.
+# ac.exe; GAME euts: Evil Under the Sun's, with euts.exe) comes from the
+# environment variable named by GAME_ENV (RELUVA_MOTOE, RELUVA_ATTWN,
+# RELUVA_EUTS). Without it the step is skipped.
 #
 # Each step runs reluva-tool's awe commands on the game:
 #   release  what the game is (detect)
@@ -34,24 +35,29 @@
 #            of her room's hotspots clicked for the marble chunk's use),
 #            and both (game-run -play), each to the credits, with the coda
 #            its movie names.
-#   import   the game imported from its two CDs (import, from the folder
-#            RELUVA_MOTOE_CDS or RELUVA_ATTWN_CDS names), each file
-#            compared with the installed game's.
+#   import   the game imported from its CDs, two or Evil Under the Sun's
+#            three (import, from the folder RELUVA_MOTOE_CDS,
+#            RELUVA_ATTWN_CDS or RELUVA_EUTS_CDS names), each file compared
+#            with the installed game's.
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/awe/data/gamedata/<release>/<step>.txt. The step passes when
 # its record is the same as the committed one. Records so far: english-1.0
-# (Orient Express) and attwn-english (made on Linux); make others with
+# (Orient Express), attwn-english and euts-english (made on Linux); make
+# others with
 # RELUVA_GAMEDATA_UPDATE=1, and check them (each game's TESTING.md).
 #
-# Environment: RELUVA_MOTOE or RELUVA_ATTWN, the game's folder;
-# RELUVA_MOTOE_CDS or RELUVA_ATTWN_CDS, the folder of its CDs (the import step); and those of the shared
+# Environment: RELUVA_MOTOE, RELUVA_ATTWN or RELUVA_EUTS, the game's
+# folder; RELUVA_MOTOE_CDS, RELUVA_ATTWN_CDS or RELUVA_EUTS_CDS, the folder
+# of its CDs (the import step); and those of the shared
 # helpers (cmake/ReluvaGamedata.cmake): RELUVA_GAMEDATA_UPDATE=1,
 # RELUVA_GAMEDATA_RECORDS.
 
 include("${HELPERS}")
 if(GAME STREQUAL "attwn")
     gamedata_begin("the one holding ac.exe")
+elseif(GAME STREQUAL "euts")
+    gamedata_begin("the one holding euts.exe")
 else()
     gamedata_begin("the one holding motoe.exe")
 endif()
@@ -65,6 +71,10 @@ endif()
 set(release "${CMAKE_MATCH_1}")
 if(GAME STREQUAL "attwn" AND release MATCHES "\\(en, windows\\)$")
     set(slug "attwn-english")
+elseif(GAME STREQUAL "euts" AND release MATCHES "\\(en, windows\\)$")
+    set(slug "euts-english")
+elseif(GAME STREQUAL "euts")
+    set(slug "euts-unknown-release")
 elseif(release MATCHES "\\(en, windows\\)$")
     set(slug "english-1.0")
 elseif(GAME STREQUAL "attwn")
@@ -144,9 +154,10 @@ elseif(STEP STREQUAL "endings")
         set(record "${record}${ending} alive: ${coda} ${summary}\n")
     endforeach()
 elseif(STEP STREQUAL "import")
-    # From the CDs (RELUVA_MOTOE_CDS or RELUVA_ATTWN_CDS: a folder holding
-    # both, each in a folder of its own), the disc with data1.hdr planned
-    # and the other added, as the launcher's "Add other disc..." does.
+    # From the CDs (RELUVA_MOTOE_CDS, RELUVA_ATTWN_CDS or RELUVA_EUTS_CDS:
+    # a folder holding them all, each in a folder of its own), the disc
+    # with data1.hdr planned and the others added, as the launcher's "Add
+    # other disc..." does.
     set(cds "$ENV{${GAME_ENV}_CDS}")
     if(cds STREQUAL "")
         message("SKIPPED: set ${GAME_ENV}_CDS to a folder holding the game's two CDs to run this step")

@@ -29,14 +29,29 @@ The game is recognised and its files read, but not played yet
 
 Not yet in `awe.engine`.
 
-### The game-files test
+### The game-files test: with your own copy of the game
 
-None yet: phase 5 adds the `awe.euts.gamedata` steps.
+As Orient Express's ([../motoe/TESTING.md](../motoe/TESTING.md)), from
+the same script (`tests/engines/awe/gamedata.cmake`), with `RELUVA_EUTS`
+naming the folder that holds `euts.exe`:
+
+    RELUVA_EUTS=/path/to/euts ctest --test-dir build -R awe.euts.gamedata
+
+| Step | What it runs |
+|---|---|
+| `awe.euts.gamedata.release` | What the game is (`detect`) |
+| `awe.euts.gamedata.files` | Every file read (`awe files-check`) |
+| `awe.euts.gamedata.scripts` | Every script's commands counted, and the verbs Reluva doesn't know (`awe script-check`) |
+| `awe.euts.gamedata.import` | The game imported from its three CDs (`import`, with `RELUVA_EUTS_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's; skipped without it |
+
+The records are in `tests/engines/awe/data/gamedata/euts-english/`. The
+route's steps, as the other two games have, come once the route search
+reaches the credits (phase 5).
 
 ### What the automated checks don't cover
 
-The game's own files: until phase 5's steps, check them with your copy
-by hand, as phase 1 did:
+What the game-files steps don't run, with your copy by hand, as phase 1
+did:
 
     reluva-tool awe files-check <game> -gr2 -curves -textures
     reluva-tool awe files-check <game> -oodle

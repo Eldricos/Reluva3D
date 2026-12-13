@@ -125,6 +125,14 @@ reluva_add_gamedata_test(awe
     ENV RELUVA_ATTWN
     SCRIPT ${tests}/gamedata.cmake
     STEPS release files scripts route-search route endings import)
+# Evil Under the Sun's: RELUVA_EUTS=<its folder>, and for the import step
+# RELUVA_EUTS_CDS=<a folder holding its three CDs>.
+reluva_add_gamedata_test(awe
+    NAME awe.euts
+    GAME euts
+    ENV RELUVA_EUTS
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files scripts import)
 # The route's search can take more than the hour each step is given.
 if(RELUVA_BUILD_TESTS)
     set_tests_properties(awe.gamedata.route-search awe.attwn.gamedata.route-search PROPERTIES TIMEOUT 7200)
