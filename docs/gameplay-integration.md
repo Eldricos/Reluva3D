@@ -1457,7 +1457,8 @@ If publication succeeds but enabling portable mode fails, the verified data
 remains in reluva-data. Inspect that directory before using portable mode
 without migration. An existing nonempty portable profile is not overwritten.
 
-Restore preserves prior saves in a target-before-restore-* directory, under
+Restore preserves prior saves in a .target-before-restore-* directory (the
+dot keeps any game target from taking it), under
 its saves subdirectory. If recovery fails, keep both copies and inspect the
 reported recovery path before retrying. Library imports cannot grant
 uninstall ownership or carry portable-relative paths to a different profile.

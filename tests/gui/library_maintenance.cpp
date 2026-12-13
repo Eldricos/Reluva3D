@@ -1277,7 +1277,8 @@ void testRestore(const fs::path &tmp) {
     for (const auto &entry : fs::directory_iterator(saves)) {
         const auto slot = entry.path() / "saves" / "slot";
         if (fs::exists(slot))
-            recovered = fs::file_size(slot) == 5;
+            recovered =
+                fs::file_size(slot) == 5 && entry.path().filename().string().rfind(".game-before-restore-", 0) == 0;
     }
     CHECK(recovered);
     fs::rename(backup / "saves", backup / "missing-saves");

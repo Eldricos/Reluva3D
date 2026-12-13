@@ -399,7 +399,8 @@ Error restoreGame(Config &config, const std::string &target, const fs::path &sav
     const auto current = saveRoot / target;
     const auto workspace = uniqueChild(saveRoot, ".restore-");
     const auto staged = workspace / "saves";
-    const auto previous = uniqueChild(saveRoot, target + "-before-restore-");
+    // A dot no target name can have, so no game ever takes these for its own.
+    const auto previous = uniqueChild(saveRoot, "." + target + "-before-restore-");
     const auto backupSaves = source / "saves";
     const auto backupStatus = fs::symlink_status(backupSaves, ec);
     if (ec && ec != std::errc::no_such_file_or_directory)
