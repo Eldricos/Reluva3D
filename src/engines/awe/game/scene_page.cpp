@@ -1144,6 +1144,8 @@ void ScenePage::loadCharacters() {
             c.model->model(), o, loader, [this](const std::string &cond) { return testCondition(cond, _state); },
             unsigned(_characters.size() + 1));
         Actor *actor = c.actor.get();
+        if (_ctx.game)
+            actor->setEases(_ctx.game->gestureEase, _ctx.game->talkIdleEase);
         actor->onAnimDone = [this, actor](const std::string &name) {
             for (Character &ch : _characters)
                 if (ch.actor.get() == actor && ch.waiting && ch.waitVerb == "anim" &&
@@ -3152,7 +3154,8 @@ bool ScenePage::startCharacterVerb(ScriptRunner &runner, Character &c, const Scr
             if (ease == 0)
                 ease = 0.25f;
         }
-        const std::string played = c.actor->anim(a1, weight, loops, ease);
+        const bool asBase = _ctx.game && _ctx.game->animOptions && weight == 1.0f;
+        const std::string played = c.actor->anim(a1, weight, loops, ease, asBase);
         if (played.empty() || loops == 0 || !wait)
             return false;
         c.waiting = &runner, c.waitVerb = "anim", c.waitAnim = a1, c.waitAnimAs = played;

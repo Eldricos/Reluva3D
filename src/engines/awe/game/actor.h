@@ -52,9 +52,10 @@ public:
     /**
      * Plays an animation (0x404b00): its renamed file, or with MODL's
      * prefix (sitidle1), or itself; `loops` 0 for ever; `ease` 0 for the
-     * default; `weight` 0 for its mask's. The name played, "" if none.
+     * default; `weight` 0 for its mask's; `asBase` in the base's slot
+     * whatever its name. The name played, "" if none.
      */
-    std::string play(std::string_view name, int loops, float ease, float weight = 0);
+    std::string play(std::string_view name, int loops, float ease, float weight = 0, bool asBase = false);
     /** Placed in a scene (0x4052d0): idle1 for ever, or walk. */
     void activate(bool walking = false);
 
@@ -63,12 +64,18 @@ public:
      * first. The name it plays as ("" if none: no file); onAnimDone(that
      * name) when it ends.
      */
-    std::string anim(std::string_view name, float weight, int loops, float ease);
+    std::string anim(std::string_view name, float weight, int loops, float ease, bool asBase = false);
     /**
-     * The finite gestures on the body eased out over 0.3 s (0x4048f0): as
-     * a gesture is played, and as a walk starts.
+     * The finite gestures on the body eased out (0x4048f0): as a gesture
+     * is played, as a line starts, and as a walk starts.
      */
     void stopGestures();
+    /**
+     * How long the gestures ease out (setEases), and a talking idle as
+     * another replaces it: Orient Express's 0.3 s for both (0x4048f0,
+     * 0x4043af); negative, each over its own ease in.
+     */
+    void setEases(float gestures, float talkIdle) { _gestureEase = gestures, _talkIdleEase = talkIdle; }
     /**
      * "turn": the head toward a heading (degrees, the game's: 0 faces +Z,
      * more is to the character's left), up (1), down (2) or level (0)
@@ -159,6 +166,8 @@ private:
     std::map<std::string, std::shared_ptr<const Animation>> _loaded;
     std::map<const Animation *, Motion> _motions;
     float _talkEase = 0.15f;
+    float _gestureEase = 0.3f;
+    float _talkIdleEase = 0.3f;
     float _blinkMin = 5;
     float _blinkMax = 8;
     float _idleMin = 8;

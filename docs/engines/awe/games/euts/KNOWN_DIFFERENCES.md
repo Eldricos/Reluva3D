@@ -17,8 +17,7 @@ None yet.
 - **It isn't played yet** ([PLAN.md](PLAN.md)): its files are read, its
   scenes not yet.
 - **A character's animations:** ten at once, not fifteen; a layer's
-  weight its strongest animation's, where the game adds them up; the
-  gestures before an `anim` ease out over 0.3 seconds, not 0.25
+  weight its strongest animation's, where the game adds them up
   ([systems/characters.md](systems/characters.md)).
 - **The movies' repeat** in the scenes is read and not used
   ([formats/ac3.md](formats/ac3.md)).

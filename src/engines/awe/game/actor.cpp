@@ -117,7 +117,7 @@ std::string Actor::resolve(std::string_view name) {
     return n;
 }
 
-std::string Actor::play(std::string_view name, int loops, float ease, float weight) {
+std::string Actor::play(std::string_view name, int loops, float ease, float weight, bool asBase) {
     const std::string resolved = resolve(name);
     const auto animation = load(resolved);
     if (!animation)
@@ -137,7 +137,7 @@ std::string Actor::play(std::string_view name, int loops, float ease, float weig
                 mask = Animator::modelMask(_animator.model(), m->text("anim"));
         _animator.setPoseMask(std::move(mask));
     }
-    if (!_animator.play(resolved, animation, Animator::kBody, base, loops, ease, weight))
+    if (!_animator.play(resolved, animation, Animator::kBody, base || asBase, loops, ease, weight))
         return {};
     // A walk, a run or a turn carries the body along through its loop,
     // as the character itself moves (or turns): taken out of the root as
@@ -170,13 +170,14 @@ void Actor::resetIdleTimer() {
 }
 
 void Actor::stopGestures() {
-    _animator.stop([](const Animator::Slot &s) { return !s.base && s.loops > 0 && s.layer == Animator::kBody; }, 0.3f);
+    _animator.stop([](const Animator::Slot &s) { return !s.base && s.loops > 0 && s.layer == Animator::kBody; },
+                   _gestureEase);
 }
 
-std::string Actor::anim(std::string_view name, float weight, int loops, float ease) {
-    // Finite gestures fade over 0.3 s first (0x4048f0).
+std::string Actor::anim(std::string_view name, float weight, int loops, float ease, bool asBase) {
+    // Finite gestures fade first (0x4048f0).
     stopGestures();
-    return play(name, loops, ease, weight);
+    return play(name, loops, ease, weight, asBase);
 }
 
 void Actor::turnHead(float heading, float body, int upDown, float ease) {
@@ -336,7 +337,7 @@ void Actor::advance(float seconds) {
 }
 
 void Actor::lineStart() {
-    _animator.stop([](const Animator::Slot &s) { return !s.base && s.loops > 0 && s.layer == Animator::kBody; }, 0.3f);
+    stopGestures();
     if (!_animator.playing("eavesidle") && !_animator.playing("talkidle1"))
         play("talkidle1", 0, 0);
 }
@@ -385,7 +386,7 @@ void Actor::idleVariation() {
     if (_animator.playing("talkidle1")) {
         if (_talkIdles < 1)
             return;
-        _animator.stop([](const Animator::Slot &s) { return contains(s.name, "talkidle1"); }, 0.3f);
+        _animator.stop([](const Animator::Slot &s) { return contains(s.name, "talkidle1"); }, _talkIdleEase);
         play(pick(_talkIdles, "talkidle"), 1, 0);
         return;
     }

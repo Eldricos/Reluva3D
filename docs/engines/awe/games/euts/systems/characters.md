@@ -65,8 +65,14 @@ or `t=` is that option, read from its third character (`0x43fb40` looks
 for it anywhere in the word); any other is the loops. Without them, one
 loop at 0.99, easing in over 0.25 seconds (`0x404d70`). It waits for the
 end as Orient Express's does (`0x405260`); `anima` doesn't. Gestures
-still playing ease out over 0.25 seconds first (`0x404ae0`). A weight of
-exactly 1, which no script uses, plays it as the body's base (slot 0).
+still playing ease out over 0.25 seconds first (`0x404ae0`, over 15
+slots; Orient Express's `0x4048f0` 0.3 seconds over 10). The same
+routine runs as a line starts (`0x4048e0`). A weight of exactly 1,
+which no script uses, plays it as the body's base (slot 0, `0x404ec9`).
+
+A talking idle that another replaces eases out over its own ease in
+(`0x404588`, an ease of 0: `0x42bea0` then takes the slot's own);
+Orient Express's over 0.3 seconds (`0x4043af`).
 
 ### While dialogue fast-forwards
 
@@ -78,16 +84,18 @@ exactly 1, which no script uses, plays it as the body's base (slot 0).
 after the head and eyes. `Actor::playOn` is the eyes', face's and
 pose's routine; `turnHead` and `headAnimation` take the ease. The verbs
 are read in `ScenePage::bodyVerb`; `anim`'s words by
-`GameInfo::animOptions`.
+`GameInfo::animOptions`, which also puts an `anim` at a weight of 1 in
+the base's slot. `GameInfo::gestureEase` (0.25) and `talkIdleEase` (−1,
+their own) reach the actors by `Actor::setEases`.
 
 Not yet: Reluva's animator has ten slots, the game fifteen; how the
 layer weights add up differs (the game sums each slot's controls'
-weights, Reluva takes the strongest); gestures ease out before an
-`anim` over Orient Express's 0.3 seconds, not 0.25.
+weights, Reluva takes the strongest).
 
 ## Sources and checks
 
 - `euts.exe`'s code at the addresses above.
 - The verbs' uses counted with `script-check` and from the event files.
 - `tests/engines/awe/unit/characters.cpp`: a face and the eyes played,
-  the face sent home.
+  the face sent home; a gesture easing the last out over 0.25 seconds,
+  one at a weight of 1 in the base's slot.

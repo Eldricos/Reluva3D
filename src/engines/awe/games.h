@@ -443,10 +443,14 @@ struct GameInfo {
     int animationDigits = 1;
     /**
      * "anim `<name>` [loops] [w=weight] [t=seconds]" (euts.exe 0x40d3ec):
-     * at 0.99 and over 0.25 seconds if not given; else Orient Express's
+     * at 0.99 and over 0.25 seconds if not given, at a weight of 1 in the
+     * base animation's slot (0x404ec9); else Orient Express's
      * "anim `<name>` [weight] [loops] [ease]".
      */
     bool animOptions = false;
+    /** The gestures' ease out as another plays (Actor::setEases), and a talking idle's (negative: its own ease in). */
+    float gestureEase = 0.3f;
+    float talkIdleEase = 0.3f;
     /** The movie "movie `<name>`" plays (attwn's "coda", one of four); null: that name. */
     std::string (*movie)(const GameState &state, const std::string &name) = nullptr;
     DialogueTables dialogue;       ///< its dialogue tables' layout

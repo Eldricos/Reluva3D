@@ -5,6 +5,7 @@
 
 #include "tests/engines/awe/fixtures.h"
 
+#include <algorithm>
 #include <filesystem>
 
 using namespace reluva;
@@ -285,6 +286,16 @@ void testActor() {
     CHECK(std::abs(heading - 310) < 0.5f && !turned);
     a.update(0.25f, heading);
     CHECK(turned && heading == 270 && !a.rotating());
+    // Evil Under the Sun's: a gesture eases the last out over 0.25 s
+    // (0x404ae0); one played at a weight of 1 takes the base's slot
+    // (0x404ec9).
+    a.setEases(0.25f, -1);
+    CHECK(a.anim("bow", 0.99f, 1, 0.25f) == "bow" && a.anim("worried01", 0.99f, 1, 0.25f) == "worried1");
+    const auto &slots = a.animator().slots();
+    CHECK(std::any_of(slots.begin(), slots.end(), [](const Animator::Slot &s) {
+        return s.name == "bow" && s.state == Animator::kStopped && s.outLength == 0.25f;
+    }));
+    CHECK(a.anim("bow", 1, 1, 0.25f, true) == "bow" && a.animator().find("bow")->base);
 }
 
 } // namespace
