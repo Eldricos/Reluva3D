@@ -1794,6 +1794,58 @@ directory. Version-one backups remain readable for compatibility, without
 this completion check. Uninstall recovery cleanup removes only its known
 record and empty container after installation cleanup or rollback.
 
+## Stage 5 engine capabilities: rules and decisions
+
+Stage 5 of the launcher roadmap (December 2026) made every launcher
+feature that depends on the game come from its engine, and every game
+answer for it: it offers the feature, or says why not.
+
+### Rules
+
+- **Say why not.** A game without Continue Game, manual pause or the
+  shared frame cap gives a reason (`GameplayCapabilities`'
+  `resumeRestriction`, `pauseRestriction`, `fpsRestriction`), shown in the
+  details panel. Reasons are the engine's facts, not guesses;
+  `library_maintenance`'s *capability reasons* test holds every game to it.
+- **Verify Game Files** (`common/verify.h`): an engine lists the files it
+  needs, each with a test: its release's size and hash, where detection
+  knows the release whole (else being there); an archive that opens, with
+  every file in it read back where the format allows (gob, zip, ar, viv,
+  pac), or its header and directory (Unreal packages, New Worlds' cat).
+  The result names every file at fault. Files left on a game's CDs aren't
+  asked for. Moving a game verifies its copy the same way.
+- **Compatibility status** follows each game's own docs, not hope: no game
+  is `complete` until its docs record a whole playthrough by a person in
+  Reluva. `known_issues` names the game's KNOWN_DIFFERENCES.md, which the
+  details panel opens on the project's site.
+- **Documents** (`MetaEngine::documents`): only files recorded in our docs
+  or reported from an install by the maintainer; opened by the platform's
+  viewer, or named with where the game itself shows them.
+- **Metadata** (ESRB, players, languages): only with a source cited beside
+  the value; otherwise blank.
+
+### Decisions
+
+- **Continue Game** gained no game. mm2 has no saved games; botf has no
+  game to start after setup; nfs2se and nfs3 have none that can be loaded
+  (the maintainer); legoalphateam's Adventures resume through its own
+  menu; jk's and mots' `.jks` saves are known, but no way to start the
+  hosted program in one is (no command-line option recorded or known to
+  the maintainer; the loader at `0x4dab70` is reached only from *Load
+  Game*, untraced).
+- **Verify Game Files** keeps detection's check for awe (motoe's files are
+  loose), clue (its `.res` names both resource drives and the RESI file
+  `dialogInfo.res`, which a drive's reader refuses) and stharbinger (its
+  archives are read from the discs through `.lst` lists, disc 2 optional).
+- **Compatibility**, reviewed with the maintainer: attwn playable (a new
+  game to the credits, all four endings); mots playable (jk's evidence);
+  botf detection_only; mm2 partial (no playthrough by hand recorded), its
+  pages and the README matching.
+- **Still blank, no source found:** ESRB for nfs2se (only Need for Speed
+  II's listing) and stgenerations; maximum players for mm2, botf, stvef,
+  nfs3, jk and mots. Other games' manuals wait for the maintainer's list
+  of what each install holds.
+
 ## Practical certification execution register
 
 Use the latest combined-branch baseline recorded below for initial runs. Do not use irreplaceable
