@@ -67,13 +67,14 @@ const GameInfo &game() {
                  .alternativeOnce = true,
                  .advanceOpen = true,
                  .interrupt = true,
+                 .skipWhileWalking = false,
                  .finaleBox = 0,
                  .speakerElse = {}},
         // Its night: evening outdoors alone, lit by its night lights
         // (0x402790, 0x421ce0).
         .lighting = {.lateNight = false, .nightLights = true},
         .fonts = {},
-        .dialogueBox = {},
+        .dialogueBox = {.columns = true},
         // Its scenes and saves end .ac3 (Saved.Games\slot%d.ac3,
         // saved.games\quick.ac3, locations\%s\*.ac3); the saves'
         // records Orient Express's but ACTI (0x413d80).

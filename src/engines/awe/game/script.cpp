@@ -169,6 +169,15 @@ std::string ScriptRunner::current() const {
     return out;
 }
 
+bool ScriptRunner::runs(std::string_view verb) const {
+    return _running && !_queue.empty() && fs::toLower(_queue.front().verb()) == fs::toLower(verb);
+}
+
+bool ScriptRunner::queues(std::string_view verb) const {
+    return std::any_of(_queue.begin(), _queue.end(),
+                       [&](const ScriptEvent &e) { return fs::toLower(e.verb()) == fs::toLower(verb); });
+}
+
 void ScriptRunner::clear() {
     _queue.clear();
     _locked = false;

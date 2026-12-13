@@ -305,6 +305,7 @@ public:
         // A picture shown for it too (its line's Notes, an image's path:
         // act 8's evidence), else empty.
         std::string picture;
+        ChoiceKind kind = ChoiceKind::kThread;
     };
     /** The choices offered, and the one highlighted (-1 none). */
     ///@{

@@ -801,7 +801,7 @@ void DialogueManager::menu(bool first, bool keepBox) {
             const std::string n = fs::toLower(l.notes);
             const bool picture = n.find(".jpg") != std::string::npos || n.find(".png") != std::string::npos ||
                                  n.find(".tga") != std::string::npos;
-            _choices.push_back({l.text, _part, int(i), picture ? l.notes : std::string()});
+            _choices.push_back({l.text, _part, int(i), picture ? l.notes : std::string(), ChoiceKind::kThread});
         }
     }
     for (const auto &[q, ti] : more) {
@@ -809,14 +809,15 @@ void DialogueManager::menu(bool first, bool keepBox) {
         if (t.current < 0)
             t.current = pickLine(t, 0, false);
         if (t.current >= 0)
-            _choices.push_back({t.lines[size_t(t.current)].text, q, ti, {}});
+            _choices.push_back({t.lines[size_t(t.current)].text, q, ti, {}, ChoiceKind::kExtra});
     }
     if (exitIndex >= 0 && _part->threads[size_t(exitIndex)].current >= 0)
         _choices.push_back(
             {_part->threads[size_t(exitIndex)].lines[size_t(_part->threads[size_t(exitIndex)].current)].text,
              _part,
              exitIndex,
-             {}});
+             {},
+             ChoiceKind::kGoodbye});
     _choosing = true;
     _colour = 6;
     _othersColour = 6;
@@ -1216,12 +1217,18 @@ void DialogueManager::click(int x, int y) {
         take(_highlighted);
         return;
     }
-    if (_playing && _lineTime >= kSkipAfter)
+    if (lineSkippable())
         lineEnd();
 }
 
 bool DialogueManager::lineSkippable() const {
-    return ready() && !_choosing && _playing && _lineTime >= kSkipAfter;
+    if (!ready() || _choosing || !_playing || _lineTime < kSkipAfter)
+        return false;
+    // Evil Under the Sun's: not while the line's Event column walks or
+    // turns someone, or has a walk to come (0x43ed10).
+    if (!_rules.skipWhileWalking && !_events.idle())
+        return !_events.runs("walk") && !_events.runs("rotate") && !_events.queues("walk");
+    return true;
 }
 
 bool DialogueManager::choose(int i) {
@@ -1229,7 +1236,7 @@ bool DialogueManager::choose(int i) {
         return false;
     if (_choosing)
         return take(i);
-    if (_playing && _lineTime >= kSkipAfter) {
+    if (lineSkippable()) {
         lineEnd();
         return true;
     }

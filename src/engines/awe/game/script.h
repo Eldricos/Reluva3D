@@ -105,6 +105,10 @@ public:
     bool idle() const { return _queue.empty() && !_running; }
     /** The event at the front, its words joined; "" if none. */
     std::string current() const;
+    /** Whether the event under way is this verb (any case). */
+    bool runs(std::string_view verb) const;
+    /** Whether any event queued, the one under way too, is this verb (any case). */
+    bool queues(std::string_view verb) const;
     /**
      * Whether clicks are refused (the runner's +8): from an event's start
      * (but a walk's, a run's or a turn's, or the one after an "unlock")

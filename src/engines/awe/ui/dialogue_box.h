@@ -46,14 +46,17 @@ struct DialogueChoiceArea {
  * on x = 652, 112 apart, 42 pixels down the box; each is hit 8 pixels
  * either side (0x43cd9e). Another game's box: `wrap` and `layout`
  * (games.h). The line in fonts.txt's `lineUse` style, if it has one
- * (Evil Under the Sun's "ego dialogue"), else "dialogue"'s.
+ * (Evil Under the Sun's "ego dialogue"), else "dialogue"'s. With
+ * `layout.columns`, the choices by `kinds` in columns as Evil Under the
+ * Sun lays them out (euts.exe 0x43e380).
  */
 std::vector<DialogueChoiceArea> drawDialogueBox(Surface &dst, const GameFonts &fonts,
                                                 const DialogueBoxPictures &pictures, int top, const std::string &text,
                                                 Color colour, const std::vector<std::string> &choices, int highlighted,
                                                 const std::vector<const image::Image *> &choicePictures = {},
                                                 int wrap = 944, const DialogueBoxLayout &layout = {},
-                                                const char *lineUse = "dialogue");
+                                                const char *lineUse = "dialogue",
+                                                const std::vector<ChoiceKind> &kinds = {});
 
 /** A layout's colour (0xAARRGGBB) as drawn. */
 Color dialogueColour(uint32_t argb);

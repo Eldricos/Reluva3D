@@ -193,8 +193,10 @@ did.
      act 8 finale, `interrupt` ([systems/dialogue.md](systems/dialogue.md)).
    - The movies' colours, as `binkw32.dll` 1.8s's MMX path, every pixel
      the same (`bink-check`).
-   Left: the dialogue box's choices in columns, and its smaller
-   differences ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)).
+   - The dialogue box's choices in columns, and a line not skipped
+     while its events walk someone.
+   Left: the smaller differences in
+   [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md).
    `fosvalid`, `notevalid`, `eventsleft` and `topmenu` need phase 4's
    cards, notebook and menu.
 4. **The game's own systems** (large).

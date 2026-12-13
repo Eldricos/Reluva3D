@@ -96,13 +96,38 @@ on):
   status 0 at their first line and starts that part, instead of going on
   to the next (0x43cb00). Part a never looks back.
 
-Not yet in Reluva:
+- **Skipping a line.** A click can't end a line while its Event column
+  is walking or turning someone (the event under way is `walk` or
+  `rotate`), or has a `walk` still queued (0x43ed10).
+- **A dry run** (the `cantalk` condition, the flag at +0x618 set around
+  its call at 0x408a53) runs no Event column (0x43d300). Reluva's dry run
+  stops before any line plays, so it runs none either.
 
-- the choices laid out in columns (x from 40, a new column when y
-  reaches 745);
-- no skipping while the Event runner walks or turns someone (0x43ed10);
-- a dry run skipping the Event column;
-- movie subtitles' own manager.
+### The choices in columns
+
+The box draws its choices from x 40, 25 pixels down the box (0x43e380).
+Each choice takes its rows of text times the line height, plus 4
+(0x43e690):
+
+- A choice that starts at y 745 or below, or that would reach 745 while
+  a goodbye is still to come, needs a new column. The new column starts
+  at the widest choice's width plus 100 to the right, back at the top.
+  The widest is taken over the part's threads and the goodbye, not the
+  extras.
+- A new column is made only if a second column that wide would end
+  before x 984, and not while the box slides (+0x548). Otherwise the
+  thread is left out.
+- A character's extras stay at x 40 whatever the column, and are left
+  out rather than moved when they would reach 745 with a goodbye to come
+  (0x43b540).
+- The goodbye, last, goes to a new column if it starts at 745 or below
+  and one fits; otherwise it's drawn where it is.
+
+A click finds its choice (0x43da20): with one column, across the box
+from x 0 to 984; with more, from 15 pixels before the choice to the end
+of its text. An extra is hit across the whole frame (0x43b3d0).
+
+Not yet in Reluva: movie subtitles' own manager.
 
 ## In Reluva
 
@@ -121,7 +146,10 @@ Not yet in Reluva:
   `playerColour`/`partnerColour`, `playersContained`,
   `playerKeepsColour`, `finaleExit`/`finaleParts` (`finale` is
   `act 8`, `finaleBox` 0), `exitKept`, `greetFirst`, `alternativeOnce`,
-  `advanceOpen` and `interrupt`.
+  `advanceOpen`, `interrupt` and `skipWhileWalking` (false).
+- `DialogueBoxLayout::columns` lays the choices out as above
+  (`drawDialogueBox`); each choice says what it is
+  (`DialogueManager::Choice::kind`).
 
 ## Sources and checks
 
@@ -130,7 +158,11 @@ Not yet in Reluva:
   against the columns above (12 December 2026).
 - `tests/engines/awe/unit/euts.cpp`: a row of `Act03.txt`, the
   condition, `shuffle`, a talk through the players' colours,
-  `interrupt` and the look back, and the finale's goodbye.
+  `interrupt` and the look back, the finale's goodbye, and a line not
+  skipped while its events walk someone.
+- The columns drawn in the game's fonts by a scratch test: nine threads,
+  an extra and a goodbye, five a column, the extra left out
+  (13 December 2026). Not seen beside the game's own box.
 - The install's tables: `gen_sumexit` and the finale's part names exist
   (14 `MOVSolves`, 178 `8HPDR` and 388 `8AHDR` mentions), and 8 rows
   carry `interrupt`.

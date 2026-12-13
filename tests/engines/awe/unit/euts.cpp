@@ -73,8 +73,8 @@ std::string dialogueTable(const std::string &rows) {
            rows;
 }
 
-std::string dialogueRow(const std::string &cells, const std::string &povent = "0") {
-    return cells + "\t0\t0\t0\t0\t0\t" + povent + "\t0\t0\t0\t0\t0\n";
+std::string dialogueRow(const std::string &cells, const std::string &povent = "0", const std::string &event = "0") {
+    return cells + "\t0\t0\t0\t0\t" + event + "\t" + povent + "\t0\t0\t0\t0\t0\n";
 }
 
 void testDialogueManager() {
@@ -83,7 +83,7 @@ void testDialogueManager() {
                        dialogueRow("christine\ta\t1\tc\tkenneth\t0\tLovely day.") +
                        dialogueRow("christine\ta\ta\ta\tpoirot\t0\tWhere were you?") +
                        dialogueRow("christine\ta\ta\tb\tchristine\t0\tOn the beach.", "interrupt") +
-                       dialogueRow("christine\ta\tb\ta\tpoirot\t0\tAnd the bottle?") +
+                       dialogueRow("christine\ta\tb\ta\tpoirot\t0\tAnd the bottle?", "0", "walk christine beach01") +
                        dialogueRow("christine\tb\ta\ta\tpoirot\t0\tSomething else.");
     for (int r = 0; r < 5; r++)
         rows += dialogueRow("gen_christine_exit\t" + std::to_string(r) + "\t3\ta\tpoirot\t0\tGood day.");
@@ -122,6 +122,12 @@ void testDialogueManager() {
     if (d.choices().size() == 2)
         CHECK(d.choices()[0].text == "And the bottle?" && d.choices()[1].text == "Good day.");
     CHECK(state.talks[talkKey("christine", "ca", 0, 1)].status == 0);
+    // A line whose Event column walks someone can't be clicked past while
+    // the walk is under way (0x43ed10).
+    CHECK(d.choose(0) && wait("And the bottle?"));
+    for (int i = 0; i < 10; i++)
+        d.update(0.05f);
+    CHECK(d.line() && d.line()->text == "And the bottle?" && !d.lineSkippable() && !d.choose(-1));
 }
 
 void testFinale() {

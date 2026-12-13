@@ -1619,8 +1619,10 @@ void ScenePage::draw() {
         const int c = std::clamp(_dialogue->colour() - 6, 0, 4);
         std::vector<std::string> choices;
         std::vector<const image::Image *> choicePictures;
+        std::vector<ChoiceKind> kinds;
         for (const auto &ch : _dialogue->choices()) {
             choices.push_back(ch.text);
+            kinds.push_back(ch.kind);
             choicePictures.push_back(ch.picture.empty() ? nullptr : &picture(normalizeArchiveName(ch.picture)));
         }
         const DialogueLine *said = _dialogue->lineShown() ? _dialogue->line() : nullptr;
@@ -1636,7 +1638,7 @@ void ScenePage::draw() {
             _dialogue->book().tables.wrap, layout,
             // A thought (a speaker "poirotego"): its own style (euts.exe
             // 0x43ae13: fonts.txt's thirteenth).
-            said && said->speaker.find("ego") != std::string::npos ? "ego dialogue" : "dialogue");
+            said && said->speaker.find("ego") != std::string::npos ? "ego dialogue" : "dialogue", kinds);
         std::vector<DialogueManager::ChoiceArea> rows;
         for (const auto &a : areas)
             rows.push_back({a.x, a.y, a.w, a.h, a.choice, a.picture});

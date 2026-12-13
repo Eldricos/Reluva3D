@@ -151,6 +151,7 @@ struct DialogueRules {
     const char *dropBox = "nobox";
     bool leaveBoxWins = false;       ///< leavebox keeps it even with `dropBox`
     bool goodbyeLeft = false;        ///< the goodbye counts as a thread left, for where a Povent runs
+    bool skipWhileWalking = true;    ///< a click ends a line while its Event column walks or turns someone
     int textRate = 15;               ///< without a voice, a line lasts its length over this, whole seconds
     float textMin = 1;               ///< and at least this many
     bool playerResetsColour = false; ///< the player's lines start the others' alternating colours again
@@ -373,6 +374,9 @@ struct GameFont {
     bool bold = false;
 };
 
+/** What a dialogue choice is: a thread of the part, a character's extra, or the goodbye. */
+enum class ChoiceKind : uint8_t { kThread, kExtra, kGoodbye };
+
 /**
  * The dialogue box as a game draws it. Orient Express's are the defaults
  * (motoe.exe 0x43cf90).
@@ -384,7 +388,8 @@ struct DialogueBoxLayout {
     const char *bulletOn = "interface/dialoguewin05.png"; ///< the highlighted choice's
     int left = 40;                                        ///< the choices' x
     int first = 25;                                       ///< the first choice's y below the box's top
-    int below = 0; ///< a row starting this far down the frame isn't drawn; 0: no limit
+    int below = 0;        ///< a row starting this far down the frame isn't drawn; 0: no limit
+    bool columns = false; ///< Evil Under the Sun's: choices past the box's foot in more columns (drawDialogueBox)
     /** 0xAARRGGBB: the choices, the highlighted one, the player, the others; zeros: fonts.txt's. */
     std::array<uint32_t, 5> colours{};
 };
