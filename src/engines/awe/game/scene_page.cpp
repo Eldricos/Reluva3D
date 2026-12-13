@@ -526,8 +526,8 @@ std::vector<std::string> ScenePage::locationFiles(const std::string &location) c
         return it == _state.values.end() ? 0 : it->second;
     };
     auto applies = [&](const std::string &sfx) {
-        return sfx == _state.act || (sfx == "night" && value("time")) || (sfx == "snow" && value("weather")) ||
-               (sfx == "moving" && value("moving"));
+        return (!_state.act.empty() && sfx == actSuffix()) || (sfx == "night" && value("time")) ||
+               (sfx == "snow" && value("weather")) || (sfx == "moving" && value("moving"));
     };
     std::vector<std::string> stems;
     std::vector<std::string> files;
@@ -551,7 +551,7 @@ std::vector<std::string> ScenePage::locationFiles(const std::string &location) c
                 applies(suffix(other)))
                 variant = true;
         if (!variant)
-            files.push_back(folder + stems[i] + ".ac2");
+            files.push_back(folder + stems[i] + ext);
     }
     return files;
 }
@@ -2983,13 +2983,20 @@ int ScenePage::sceneIndex(const std::string &name) const {
         return found;
     }
     // The scene's file by its name, the act's variant if there is one.
-    const std::string variant = _state.act.empty() ? "" : fs::toLower(name) + "_" + _state.act + flow.scenes;
+    const std::string variant = _state.act.empty() ? "" : fs::toLower(name) + "_" + actSuffix() + flow.scenes;
     for (size_t i = 0; i < _names.size(); i++) {
         const std::string file = fs::toLower(fileNameOf(_names[i]));
         if (file == variant || (file == want && found < 0))
             found = int(i);
     }
     return found;
+}
+
+std::string ScenePage::actSuffix() const {
+    // Orient Express's variants name the act ("_06a"); Evil Under the
+    // Sun's its number alone ("_01" for 01A to 01C: euts.exe 0x43f880).
+    const bool letters = !_ctx.game || _ctx.game->flow.actLetters;
+    return letters ? _state.act : _state.act.substr(0, 2);
 }
 
 std::string ScenePage::placeOf(const std::string &scene) const {

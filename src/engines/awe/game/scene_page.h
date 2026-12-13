@@ -987,6 +987,7 @@ private:
     // The scene file named so (`_names`' index), as the game finds it for
     // the act; -1 if none.
     int sceneIndex(const std::string &name) const;
+    std::string actSuffix() const; // what an act's scene variants end in
     // Whether "globalhide" hides the object (its hide_ tag).
     bool globallyHidden(const Ac2Record &o) const;
     // A scene's place, by its name (GameFlow::placeOf).

@@ -96,6 +96,9 @@ the two fields above; `parseScene` picks the reader by the file's
 extension. The data viewer's Scenes page lists the `.ac3` scenes, merges
 a variant over its base as it does Orient Express's, takes the act from
 the variant's number, and draws them at 1024×768 with their characters.
+In a game, going to a scene or loading a place takes the act's variant
+by the act's number (`_01` in acts 01A to 01C), as above; a scene with
+no variant is read as `.ac3`.
 
 ## Sources and checks
 
