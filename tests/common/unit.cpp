@@ -37,6 +37,7 @@
 #include "common/settings.h"
 #include "common/stream.h"
 #include "common/text.h"
+#include "common/verify.h"
 #include "video/avi.h"
 #include "video/bink.h"
 #include "video/cinepak.h"
@@ -542,6 +543,44 @@ static void testZip(const std::filesystem::path &tmp) {
           data == toBytes("abc"));
     test::writeFile(path, toBytes("definitely not a zip archive"));
     CHECK(zip.open(path));
+    std::filesystem::remove_all(tmp);
+}
+
+// Verify Game Files names each file that's missing or damaged.
+static void testVerify(const std::filesystem::path &tmp) {
+    using test::toBytes;
+    std::filesystem::remove_all(tmp);
+    test::writeFile(tmp / "Data" / "GAME.DAT", toBytes("abc"));
+    test::writeFile(tmp / "pak0.pk3", test::buildZip({{"a.txt", toBytes("abc"), {}}}));
+    auto damaged = test::buildZip({{"a.txt", toBytes("abc"), {}}});
+    damaged[30 + 5] = 'X'; // the file's data, after the 30-byte header and name
+    test::writeFile(tmp / "pak1.pk3", damaged);
+
+    const std::vector<GameVariant> table = {
+        {"game", "Game 1.0", "en", "windows", {{"data/game.dat", "", 4}, {"game.exe", "", -1}}},
+        {"game", "Game 1.1", "en", "windows", {{"data/game.dat", "900150983cd24fb0d6963f7d28e17f72", 3}}},
+        {"other", "Other", "en", "windows", {{"other.dat", "", -1}}},
+    };
+    auto checks = releaseChecks(table, "game", tmp);
+    CHECK(checks.size() == 1 && checks[0].name == "data/game.dat"); // 1.1 is closer
+    CHECK(!verifyFiles(tmp, checks));
+
+    checks = {{"data/game.dat", releaseChecks({table[0]}, "game", tmp)[0].test},
+              {"game.exe", {}},
+              {"GAME.EXE", {}},
+              {"pak0.pk3", archiveTest<ZipArchive>()},
+              {"pak1.pk3", archiveTest<ZipArchive>()}};
+    const Error err = verifyFiles(tmp, checks);
+    CHECK(err);
+    CHECK(err.message.find("3 files") != std::string::npos);
+    CHECK(err.message.find("data/game.dat: 3 bytes, not the 4 of Game 1.0") != std::string::npos);
+    CHECK(err.message.find("game.exe is missing") != std::string::npos);
+    CHECK(err.message.find("GAME.EXE") == std::string::npos); // reported once
+    CHECK(err.message.find("pak1.pk3: its file a.txt can't be read") != std::string::npos);
+    CHECK(err.message.find("pak0.pk3") == std::string::npos);
+
+    test::writeFile(tmp / "pak1.pk3", toBytes("definitely not a zip archive"));
+    CHECK(verifyFiles(tmp, {{"pak1.pk3", archiveTest<ZipArchive>()}}).message.find("pak1.pk3: ") != std::string::npos);
     std::filesystem::remove_all(tmp);
 }
 
@@ -1399,6 +1438,7 @@ static const reluva::test::Suite kFilesSuite(
         {"filesystem and detection", [](const std::filesystem::path &tmp) { testFsAndDetection(tmp / "fs"); }},
         {"config", [](const std::filesystem::path &tmp) { testConfig(tmp / "cfg"); }},
         {"search set", [](const std::filesystem::path &tmp) { testSearchSet(tmp / "search"); }},
+        {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp / "verify"); }},
         {"streams", [](const std::filesystem::path &tmp) { testStreams(tmp / "streams"); }},
         {"serializer", [](const std::filesystem::path &) { testSerializer(); }},
         {"disc images", [](const std::filesystem::path &tmp) { testIso(tmp / "iso"); }},
