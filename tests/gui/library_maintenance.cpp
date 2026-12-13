@@ -423,6 +423,29 @@ void testLayoutSweep(const fs::path &) {
     }
 }
 
+// A shortcut starts Reluva with the game's target, is named for the game,
+// and never replaces a file.
+void testShortcut(const fs::path &tmp) {
+    const auto folder = tmp / "shortcuts";
+    fs::create_directories(folder);
+    const auto program = tmp / "bin" / "reluva";
+    fs::create_directories(program.parent_path());
+    std::ofstream(program) << "";
+    fs::path written;
+    CHECK(!desktop::writeShortcut(folder, program, "stvef", "Elite Force: \"Holo\" 1/2", &written));
+    CHECK(written.parent_path() == folder && fs::is_regular_file(written));
+    const auto stem = written.stem().string();
+    CHECK(stem == "Reluva - Elite Force_ _Holo_ 1_2");
+#ifndef _WIN32
+    std::ifstream in(written);
+    const std::string text((std::istreambuf_iterator<char>(in)), {});
+    CHECK(text.find(program.string()) != std::string::npos && text.find("stvef") != std::string::npos);
+#endif
+    CHECK(desktop::writeShortcut(folder, program, "stvef", "Elite Force: \"Holo\" 1/2"));
+    CHECK(desktop::writeShortcut(folder, program, "../escape", "Other"));
+    CHECK(desktop::writeShortcut(folder, tmp / "missing", "stvef", "Missing program"));
+}
+
 void testPortablePaths(const fs::path &tmp) {
     const auto root = tmp / "portable";
     const auto inside = root / "games" / "game";
@@ -1235,6 +1258,7 @@ static const reluva::test::Suite
                {"capability reasons", testCapabilityReasons},
                {"verify an empty folder", testVerifyEmpty},
                {"game documents", testDocuments},
+               {"shortcut files", testShortcut},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
                {"Testbed frame interval history", testFrameHistory},

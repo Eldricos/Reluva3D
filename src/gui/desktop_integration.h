@@ -29,6 +29,16 @@ Error setPortableMode(bool enabled);
 Error migrateToPortable(const std::filesystem::path &source, const std::atomic<bool> &cancel);
 /** Create a desktop shortcut to a configured player target without replacing an existing shortcut. */
 Error createShortcut(const std::string &target, const std::string &description, bool viewer);
+/**
+ * Writes a shortcut that starts `program` with `target` into `folder`,
+ * named for `description` ("Reluva - <description>" with what a file name
+ * can't hold replaced): a .lnk on Windows, a .desktop entry on Linux, a
+ * .command script on macOS. Never replaces a file.
+ * @param written Where the shortcut went, when it's written.
+ */
+Error writeShortcut(const std::filesystem::path &folder, const std::filesystem::path &program,
+                    const std::string &target, const std::string &description,
+                    std::filesystem::path *written = nullptr);
 /** Compare plain numeric stable versions, without contacting the network. */
 std::string compareReleaseVersion(const std::string &installedVersion, const std::string &tag, bool &available);
 /** Compare a stable release response without contacting the network. */

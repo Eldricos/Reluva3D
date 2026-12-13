@@ -421,25 +421,32 @@ Error migrateToPortable(const fs::path &source, const std::atomic<bool> &cancel)
 }
 
 Error createShortcut(const std::string &target, const std::string &description, bool viewer) {
-    if (!maintenance::safeTarget(target))
-        return Error::fail("Invalid game target");
     const auto base = baseDir();
     if (base.empty())
         return Error::fail("Cannot locate the executable directory");
     const char *desktop = SDL_GetUserFolder(SDL_FOLDER_DESKTOP);
     if (!desktop)
         return Error::fail("Desktop folder is unavailable");
-    const auto folder = fs::u8path(desktop);
-    const auto name = safeFilename(description);
-    std::error_code ec;
 #ifdef _WIN32
     const auto exe = base / (viewer ? "reluva-viewer.exe" : "reluva.exe");
-    const auto shortcut = folder / fs::u8path(name + ".lnk");
-#elif defined(__APPLE__)
-    const auto exe = base / (viewer ? "reluva-viewer" : "reluva");
-    const auto shortcut = folder / fs::u8path(name + ".command");
 #else
     const auto exe = base / (viewer ? "reluva-viewer" : "reluva");
+#endif
+    return writeShortcut(fs::u8path(desktop), exe, target, description);
+}
+
+Error writeShortcut(const fs::path &folder, const fs::path &program, const std::string &target,
+                    const std::string &description, fs::path *written) {
+    if (!maintenance::safeTarget(target))
+        return Error::fail("Invalid game target");
+    const auto name = safeFilename(description);
+    const auto &exe = program;
+    std::error_code ec;
+#ifdef _WIN32
+    const auto shortcut = folder / fs::u8path(name + ".lnk");
+#elif defined(__APPLE__)
+    const auto shortcut = folder / fs::u8path(name + ".command");
+#else
     const auto shortcut = folder / fs::u8path(name + ".desktop");
 #endif
     if (!fs::is_regular_file(exe, ec))
@@ -460,7 +467,7 @@ Error createShortcut(const std::string &target, const std::string &description, 
         if (SUCCEEDED(hr))
             hr = link->SetArguments(fs::u8path(target).c_str());
         if (SUCCEEDED(hr))
-            hr = link->SetWorkingDirectory(base.c_str());
+            hr = link->SetWorkingDirectory(program.parent_path().c_str());
         IPersistFile *persist = nullptr;
         if (SUCCEEDED(hr))
             hr = link->QueryInterface(IID_IPersistFile, reinterpret_cast<void **>(&persist));
@@ -472,7 +479,11 @@ Error createShortcut(const std::string &target, const std::string &description, 
     }
     if (SUCCEEDED(initialized))
         CoUninitialize();
-    return SUCCEEDED(hr) ? Error::success() : Error::fail("Windows could not save the shortcut");
+    if (FAILED(hr))
+        return Error::fail("Windows could not save the shortcut");
+    if (written)
+        *written = shortcut;
+    return Error::success();
 #else
     std::ofstream out(shortcut);
     if (!out)
@@ -490,7 +501,11 @@ Error createShortcut(const std::string &target, const std::string &description, 
     if (!out)
         return Error::fail("Cannot write shortcut");
     fs::permissions(shortcut, fs::perms::owner_exec, fs::perm_options::add, ec);
-    return ec ? Error::fail("Cannot make shortcut executable: " + ec.message()) : Error::success();
+    if (ec)
+        return Error::fail("Cannot make shortcut executable: " + ec.message());
+    if (written)
+        *written = shortcut;
+    return Error::success();
 #endif
 }
 
