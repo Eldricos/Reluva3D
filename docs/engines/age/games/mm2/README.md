@@ -9,7 +9,7 @@ its code is in `src/engines/age/`.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows (`Midtown2.exe` 1.00.3200) | `mm2core.ar` (MD5 `8ba3c06f784f6f7abff1d4b902ef3440`, 21,430,272 bytes) with `Midtown2.exe` | Playable; the game-files test's records are made from it |
+| English, Windows (`Midtown2.exe` 1.00.3200) | `mm2core.ar` (MD5 `8ba3c06f784f6f7abff1d4b902ef3440`, 21,430,272 bytes) with `Midtown2.exe` | Partial: everything runs as a first version, with no playthrough by hand recorded ([TESTING.md](TESTING.md)); the game-files test's records are made from it |
 | Any other (other languages, the demo) | `mm2core.ar` and `Midtown2.exe` by name | Shown as "unknown release"; not checked |
 
 The install folder and the CD's `GAME` folder (the same files with
