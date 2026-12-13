@@ -36,6 +36,7 @@ const GameInfo &game() {
         .verb = verb,
         .granny = GrannyVersion::k27,
         .animationDigits = 2,
+        .animOptions = true,
         // Its tables have no Act column, and name their recordings
         // (0x43a3d0); loaded by 0x419d00, an act's by 0x423e78 (whose
         // com_act%02d.txt no release has).

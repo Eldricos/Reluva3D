@@ -23,10 +23,22 @@ by the same code grown on. This page has what differs.
   character's idles (`0x42cd0e`) and the scene's events (`EVNT`,
   `0x436beb`). The music list (`MUSC`) keeps two 256s (`0x436cd9`).
 - **A light (`LITE`) has a 30th field**, a u32 the loader puts at
-  `+0x1024` (`0x422ceb`), after Orient Express's 29. What it's for isn't
-  read yet.
+  `+0x1024` (`0x422ceb`), after Orient Express's 29: a night light. A
+  light is skipped (`0x421ce0`, asked by `0x421d30`, `0x421e30` and the
+  shadows' `0x42a6ff`) when the field is set, except in the dark: the
+  scene `OUTD` and not `NVNT`, and the game's `texture` value 1
+  (`0x402790`; `[0x499c7c]`, set from the scene at `0x424330`). In the
+  dark it turns round: a light without the field is skipped, and every
+  light when the scene shows `spotlight.tga` (`0x4373e1`). Set in 53 of
+  the 554 lights. Reluva reads it and doesn't use it yet: the game's
+  `texture` value isn't followed (phase 4).
 - **A movie object's `BNKX` has a sixth field**, a u16 to `+0xff0`
-  (`0x406c53`), after Orient Express's five. Not read yet either.
+  (`0x406c53`), after Orient Express's five; 1 if absent (`0x406d2f`),
+  and set in only 5 objects (2 to 30). Seconds between showings: the
+  movie's update (`0x4065b0`) counts them up, then, if the object's
+  condition holds, plays the movie through and waits again. How that
+  meets the `loop` field and the movie objects that never stop isn't
+  worked out, so Reluva doesn't use it yet.
 - **`LOAD`** is in every scene, a u16 as in `.ac2`, its value 1 in all.
   The place's loader peeks at it before loading a scene (`0x4369e0`:
   `SCEN`, its name, then `LOAD`'s value, 1 if there's none), and counts
@@ -95,5 +107,7 @@ the variant's number, and draws them at 1024×768 with their characters.
 
 ## Open questions
 
-- What the light's 30th field and `BNKX`'s sixth do: phase 3 reads
-  their uses ([../PLAN.md](../PLAN.md)).
+- How `BNKX`'s sixth field meets the movie's `loop`
+  ([../PLAN.md](../PLAN.md)).
+- Where the `texture` value the night lights follow comes from besides
+  the scene (`0x423bb2` copies the game's `+0x2ac`).

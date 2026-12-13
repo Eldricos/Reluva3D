@@ -402,6 +402,12 @@ struct GameInfo {
      * 0x4047c7, 0x40581c). The engine names them with one either way.
      */
     int animationDigits = 1;
+    /**
+     * "anim `<name>` [loops] [w=weight] [t=seconds]" (euts.exe 0x40d3ec):
+     * at 0.99 and over 0.25 seconds if not given; else Orient Express's
+     * "anim `<name>` [weight] [loops] [ease]".
+     */
+    bool animOptions = false;
     /** The movie "movie `<name>`" plays (attwn's "coda", one of four); null: that name. */
     std::string (*movie)(const GameState &state, const std::string &name) = nullptr;
     DialogueTables dialogue;       ///< its dialogue tables' layout

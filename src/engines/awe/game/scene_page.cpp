@@ -3123,9 +3123,26 @@ bool ScenePage::startCharacterVerb(ScriptRunner &runner, Character &c, const Scr
         // anim <name> [weight] [loops] [ease] (0x40c367). Done when it
         // ends; at once if there's no such file (the game would wait for
         // ever).
-        const float weight = float(std::atof(e.arg(2).c_str()));
-        const int loops = e.arg(3).empty() ? 1 : std::atoi(e.arg(3).c_str());
-        const std::string played = c.actor->anim(a1, weight, loops, float(std::atof(e.arg(4).c_str())));
+        float weight = float(std::atof(e.arg(2).c_str()));
+        int loops = e.arg(3).empty() ? 1 : std::atoi(e.arg(3).c_str());
+        float ease = float(std::atof(e.arg(4).c_str()));
+        if (_ctx.game && _ctx.game->animOptions) {
+            // Any word holding "w=" or "t=" an option (read from its third
+            // character), any other the loops (0x40d3fc).
+            weight = 0.99f, loops = 1, ease = 0;
+            for (size_t i = 2; i < e.words.size(); i++) {
+                const std::string w = lower(e.words[i]);
+                if (w.find("w=") != std::string::npos)
+                    weight = float(std::atof(w.c_str() + 2));
+                else if (w.find("t=") != std::string::npos)
+                    ease = float(std::atof(w.c_str() + 2));
+                else
+                    loops = std::atoi(w.c_str());
+            }
+            if (ease == 0)
+                ease = 0.25f;
+        }
+        const std::string played = c.actor->anim(a1, weight, loops, ease);
         if (played.empty() || loops == 0 || !wait)
             return false;
         c.waiting = &runner, c.waitVerb = "anim", c.waitAnim = a1, c.waitAnimAs = played;

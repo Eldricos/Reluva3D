@@ -57,6 +57,17 @@ of the character's. `t=` is the ease out. `home pose` hands the face's
 routine the name `pose` (`0x40b429`): the face goes home and the pose
 stays. Reluva does the same.
 
+### `anim`
+
+`anim <name> [loops] [w=weight] [t=seconds]` (`0x40d3ec`), not Orient
+Express's `anim <name> [weight] [loops] [ease]`: any word holding `w=`
+or `t=` is that option, read from its third character (`0x43fb40` looks
+for it anywhere in the word); any other is the loops. Without them, one
+loop at 0.99, easing in over 0.25 seconds (`0x404d70`). It waits for the
+end as Orient Express's does (`0x405260`); `anima` doesn't. Gestures
+still playing ease out over 0.25 seconds first (`0x404ae0`). A weight of
+exactly 1, which no script uses, plays it as the body's base (slot 0).
+
 ### While dialogue fast-forwards
 
 `eyes`, `head` and `face` are logged and skipped (`0x40a9ab`).
@@ -66,11 +77,13 @@ stays. Reluva does the same.
 `Animator` has two more layers, `kFace` and `kPose`, laid over the body
 after the head and eyes. `Actor::playOn` is the eyes', face's and
 pose's routine; `turnHead` and `headAnimation` take the ease. The verbs
-are read in `ScenePage::bodyVerb`.
+are read in `ScenePage::bodyVerb`; `anim`'s words by
+`GameInfo::animOptions`.
 
 Not yet: Reluva's animator has ten slots, the game fifteen; how the
 layer weights add up differs (the game sums each slot's controls'
-weights, Reluva takes the strongest).
+weights, Reluva takes the strongest); gestures ease out before an
+`anim` over Orient Express's 0.3 seconds, not 0.25.
 
 ## Sources and checks
 
