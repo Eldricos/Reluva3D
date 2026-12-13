@@ -123,11 +123,12 @@ SaveGame ScenePage::captureSave(const std::string &description) const {
     }
     int major = 1;
     int minor = 1;
-    if (parseActName(_state.act, major, minor))
+    if (parseActName(_state.act, major, minor, !_ctx.game || _ctx.game->flow.actLetters))
         s.actMajor = major, s.actMinor = minor;
     if (const ActRow *row = _story->row()) {
         s.act.preLoad = row->preLoad, s.act.location = row->location, s.act.postLoad = row->postLoad;
         s.act.completion = row->completion, s.act.event = row->event;
+        s.act.completion2 = row->completion2, s.act.completion3 = row->completion3;
         s.act.music = "sound\\music\\" + row->music;
         s.act.weather = row->weather, s.act.timeOfDay = row->time, s.act.moving = row->moving;
     }

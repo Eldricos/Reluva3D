@@ -237,6 +237,16 @@ struct GameFlow {
      */
     bool actLetters = true;
     /**
+     * Evil Under the Sun's acts.txt (euts.exe 0x423e50): Music in the
+     * seventh column, then three Completion Conditions, each a list; once
+     * none of them is left unmet, as the main runner's queue runs dry, the
+     * next act (0x40a82d). No Train Moving or Event.
+     */
+    bool countedCompletion = false;
+    /** Else, while this holds, `actStepRun` is run (0x40a89a); null: none. */
+    const char *actStep = nullptr;
+    const char *actStepRun = nullptr;
+    /**
      * Its acts' rows; null: text/acts.txt's. An error if there are none.
      */
     Error (*readActs)(const Archive &files, std::vector<ActRow> &out) = nullptr;
@@ -260,6 +270,13 @@ struct GameFlow {
      * the start script runs; null: the start script at once.
      */
     const char *actLoading = nullptr;
+    /**
+     * Evil Under the Sun's location loading screen (euts.exe 0x4235e0):
+     * this picture by the act's number (else loading_generic.jpg), and only
+     * for an act's location or a saved game's (0x42365a); null: Orient
+     * Express's, by the place, whenever more than one file is to load.
+     */
+    const char *loadingByAct = nullptr;
     const char *actLoadingFont = nullptr;     ///< "loading"'s font (GameFonts' name)
     const char *actLoadingWaitFont = nullptr; ///< "wait"'s and how far's
     std::array<int, 3> actLoadingRows{};      ///< the three's tops, each centred across

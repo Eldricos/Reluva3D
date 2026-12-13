@@ -4,14 +4,21 @@
 #include "engines/awe/game/story.h"
 
 #include "common/fs.h"
+#include "engines/awe/games.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
 
 namespace reluva::awe {
 
-bool parseActName(std::string_view s, int &major, int &minor) {
+bool parseActName(std::string_view s, int &major, int &minor, bool letters) {
+    if (!letters) {
+        major = std::atoi(std::string(s.substr(0, 2)).c_str());
+        minor = 1;
+        return !s.empty();
+    }
     if (s.size() < 2)
         return false;
     major = std::atoi(std::string(s.substr(0, s.size() - 1)).c_str());
@@ -51,16 +58,35 @@ bool given(const std::string &s) {
 
 } // namespace
 
-std::vector<ActRow> readActs(const Table &table) {
+std::vector<ActRow> readActs(const Table &table, const GameFlow *flow) {
+    const bool counted = flow && flow->countedCompletion;
+    const bool letters = !flow || flow->actLetters;
     std::vector<ActRow> out;
     for (size_t i = 0; i < table.rows.size(); i++) {
         auto cell = [&](int column) { return unquote(table.cell(i, column)); };
         int major;
         int minor;
-        if (!parseActName(cell(0), major, minor))
+        if (!parseActName(cell(0), major, minor, letters))
             continue;
         ActRow r;
         r.act = actName(major, minor);
+        if (counted) {
+            // The act's first row is the one loaded (0x423f60).
+            if (std::any_of(out.begin(), out.end(), [&](const ActRow &o) { return o.act == r.act; }))
+                continue;
+            r.preLoad = cell(1);
+            r.location = fs::toLower(cell(2));
+            r.postLoad = cell(3);
+            r.time = contains(cell(4), "night") ? 1 : 0;
+            r.weather = contains(cell(5), "blizzard") ? 2 : contains(cell(5), "snow") ? 1 : 0;
+            if (given(cell(6)))
+                r.music = cell(6);
+            r.completion = cell(7);
+            r.completion2 = cell(8);
+            r.completion3 = cell(9);
+            out.push_back(std::move(r));
+            continue;
+        }
         r.preLoad = cell(1);
         // Trailing spaces ("calais.hall " in 06A) go, as Windows drops them
         // from a folder's name.
@@ -87,7 +113,7 @@ bool Story::startAct(std::string_view arg, bool start) {
     // A bare "act" (the main menu's Play) starts the act there is.
     int major;
     int minor;
-    if (parseActName(arg, major, minor))
+    if (parseActName(arg, major, minor, !_state.game || _state.game->flow.actLetters))
         _state.act = actName(major, minor);
     if (onActTables)
         onActTables(_state.act);
@@ -100,6 +126,10 @@ bool Story::startAct(std::string_view arg, bool start) {
     if (!found)
         return false;
     _row = *found;
+    if (_state.game && _state.game->flow.countedCompletion) {
+        _fewestLeft = conditionsLeft();
+        _state.tags.erase("acthintcount");
+    }
     if (start && given(_row->preLoad))
         _main.run(_row->preLoad);
     // A row with no place (And Then There Were None's) loads none: its
@@ -178,10 +208,64 @@ void Story::leavingScene() {
 }
 
 void Story::runnerEmpty() {
+    if (_state.game && _state.game->flow.countedCompletion) {
+        // Evil Under the Sun's (0x40a82d): the next act once none is left;
+        // else its one step of its own.
+        const int left = conditionsLeft();
+        conditionsCounted(left);
+        int major = 0;
+        int minor = 0;
+        const GameFlow &flow = _state.game->flow;
+        if (left == 0 && parseActName(_state.act, major, minor, flow.actLetters)) {
+            char next[16];
+            std::snprintf(next, sizeof next, "act %02d", major + 1);
+            _main.run(next);
+        } else if (flow.actStep && testCondition(flow.actStep, _state)) {
+            _main.run(flow.actStepRun);
+        }
+        return;
+    }
     // The act's Completion Conditions, each time the queue runs dry
     // (0x409a80); "0" never holds.
     if (_row && given(_row->completion) && testCondition(_row->completion, _state))
         _main.run(_row->event);
+}
+
+int Story::conditionsLeft() const {
+    if (!_row)
+        return -1;
+    // The three cells that aren't "0" joined by ", ", then each clause
+    // between commas, its leading spaces off, tested alone (0x4251f0).
+    std::string all;
+    for (const std::string *c : {&_row->completion, &_row->completion2, &_row->completion3})
+        if (given(*c))
+            all += (all.empty() ? "" : ", ") + *c;
+    if (all.empty())
+        return -1;
+    int count = 0;
+    int held = 0;
+    size_t from = 0;
+    while (from <= all.size()) {
+        const size_t comma = std::min(all.find(',', from), all.size());
+        std::string clause = all.substr(from, comma - from);
+        clause.erase(0, clause.find_first_not_of(' ') == std::string::npos ? clause.size()
+                                                                           : clause.find_first_not_of(' '));
+        if (!clause.empty()) {
+            count++;
+            held += testCondition(clause, _state);
+        }
+        from = comma + 1;
+    }
+    return count - held;
+}
+
+// The fewest left so far: each time it falls, "acthintcount" (how many
+// hints Poirot's flat has given since) goes (0x40a83d, 0x4241a6).
+void Story::conditionsCounted(int left) {
+    if (left < _fewestLeft) {
+        _fewestLeft = left;
+        _state.tags.erase("acthintcount");
+    }
 }
 
 } // namespace reluva::awe

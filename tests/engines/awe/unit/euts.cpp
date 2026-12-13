@@ -11,6 +11,7 @@
 #include "engines/awe/game/conditions.h"
 #include "engines/awe/game/dialogue.h"
 #include "engines/awe/game/script.h"
+#include "engines/awe/game/story.h"
 #include "engines/awe/games.h"
 #include "engines/awe/render/lighting.h"
 #include "tests/engines/awe/fixtures.h"
@@ -236,6 +237,45 @@ void testNightLights() {
     CHECK(!nightLighting(scene, 2, false) && nightLighting(scene, 2));
 }
 
+// acts.txt's acts by number, the first of 01A to 01C; each over once its
+// Completion Conditions all hold, the hint count gone as fewer are left.
+void testActs() {
+    const Table t = parseTable("Act\tPreLoad\tLocation to Load\tPost Load\tTime of Day\tWeather\tMusic\t"
+                               "Completion Condition\tCompletion Condition Cont.\tCompletion Condition Cont.\n"
+                               "01A\tfade out\tpoirot.flat\t\"scene poirot.flat_01\"\tday\t0\t0\t"
+                               "\"tag a, tag b\"\ttag c\t0\n"
+                               "01B\tfade out\tpoirot.flat\t\"scene poirot.flat_kristest\"\tday\t0\t0\t0\t0\t0\n"
+                               "2\tfade out\thotel.lobby\t0\tnight\t0\tbeach\t0\t0\t0\n");
+    const std::vector<ActRow> acts = readActs(t, &euts::game().flow);
+    CHECK(acts.size() == 2 && acts[0].act == "01a" && acts[1].act == "02a");
+    if (acts.size() != 2)
+        return;
+    CHECK(acts[0].postLoad == "scene poirot.flat_01" && acts[0].completion2 == "tag c");
+    CHECK(acts[1].time == 1 && acts[1].music == "beach" && acts[1].location == "hotel.lobby");
+
+    GameState state;
+    state.game = &euts::game();
+    testing::FakeHost host;
+    ScriptRunner main(state, host);
+    Story story(state, main);
+    story.setActs(acts);
+    state.eventsLeft = [&] { return story.conditionsLeft(); };
+    CHECK(story.startAct("1", false) && state.act == "01a" && story.conditionsLeft() == 3);
+    bool holds = false;
+    CHECK(euts::condition(state, {"eventsleft", "3"}, holds) && holds);
+    main.run("tag acthintcount 2, tag a");
+    for (int i = 0; i < 3; i++)
+        main.update(0.01f);
+    CHECK(story.conditionsLeft() == 2 && !state.tags.count("acthintcount"));
+    host.started.clear();
+    main.run("tag b, tag c");
+    for (int i = 0; i < 4; i++)
+        main.update(0.01f);
+    CHECK(std::find(host.started.begin(), host.started.end(), "act 02") != host.started.end());
+    // Act 2 has none: never over.
+    CHECK(story.startAct("02", false) && story.conditionsLeft() == -1);
+}
+
 // A movie's subtitles are coloured as a conversation's: Epilogue's
 // Poirot and Hastings as the players, where Orient Express would have
 // taken them for two others.
@@ -260,6 +300,7 @@ static const reluva::test::Suite
                                 {"dialogue tables", [](const std::filesystem::path &) { testDialogueTables(); }},
                                 {"dialogue manager", [](const std::filesystem::path &) { testDialogueManager(); }},
                                 {"finale", [](const std::filesystem::path &) { testFinale(); }},
+                                {"acts", [](const std::filesystem::path &) { testActs(); }},
                                 {"speaker colours", [](const std::filesystem::path &) { testSpeakerColours(); }},
                                 {"talk condition", [](const std::filesystem::path &) { testTalkCondition(); }},
                                 {"act condition", [](const std::filesystem::path &) { testActCondition(); }},

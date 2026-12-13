@@ -33,6 +33,7 @@ const GameInfo &game() {
         // Its window's client area (0x401a13: 0x400 by 0x300).
         .width = 1024,
         .height = 768,
+        .condition = condition,
         .verb = verb,
         .granny = GrannyVersion::k27,
         .animationDigits = 2,
@@ -87,7 +88,16 @@ const GameInfo &game() {
         // saved.games\quick.ac3, locations\%s\*.ac3); the saves'
         // records Orient Express's but ACTI (0x413d80).
         .saves = {.layout = {.longAct = true}, .extension = ".ac3", .screen = {}, .last = nullptr},
-        .flow = {.scenes = ".ac3", .actLetters = false},
+        // Its acts by number alone; each over once its conditions hold,
+        // and act 4's one step: tag act4b once three talks and two tags
+        // are done (0x40a89a).
+        .flow = {.scenes = ".ac3",
+                 .actLetters = false,
+                 .countedCompletion = true,
+                 .actStep = "act 4, !tag act4b, talk 4lmrl f, talk 4crhl b, talk 4asbb b, tag barryenginedone, "
+                            "tag chemistryset",
+                 .actStepRun = "tag act4b",
+                 .loadingByAct = "interface/loading/loading_act%d.jpg"},
         .options = {},
         .yesNo = {},
         .inventory = {},

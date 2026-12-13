@@ -118,8 +118,9 @@ ScenePage::ScenePage(ViewerContext &ctx, std::string gameTitle) : Page(ctx), _ga
     } else {
         std::vector<uint8_t> data;
         if (!ctx.files.read("text/acts.txt", data))
-            _story->setActs(readActs(parseTable(decodeText(data))));
+            _story->setActs(readActs(parseTable(decodeText(data)), ctx.game ? &ctx.game->flow : nullptr));
     }
+    _state.eventsLeft = [this] { return _story->conditionsLeft(); };
     _story->onActTables = [this](const std::string &) { loadDialogue(); };
     _story->onLoadLocation = [this](const std::string &location, bool flush) {
         // Reluva reads scenes as they're shown: loading a location only
@@ -564,7 +565,8 @@ void ScenePage::beginLoad(const std::string &location, bool forAct) {
     _load.location = location;
     _load.files = locationFiles(location);
     _load.state = 2;
-    if (_load.files.size() > 1) {
+    const bool byAct = _ctx.game && _ctx.game->flow.loadingByAct;
+    if (byAct ? forAct || _load.restore : _load.files.size() > 1) {
         _load.screen = true;
         if (_fade >= 1) {
             _fadeTarget = 0;
@@ -668,6 +670,7 @@ void ScenePage::updateLoad() {
                 row.act = _state.act;
                 row.preLoad = a.preLoad, row.location = fs::toLower(a.location), row.postLoad = a.postLoad;
                 row.completion = a.completion, row.event = a.event, row.music = a.music;
+                row.completion2 = a.completion2, row.completion3 = a.completion3;
                 row.time = a.timeOfDay, row.weather = a.weather, row.moving = a.moving;
                 // A save without the act's row (And Then There Were None's,
                 // no ACTI): the chapter table's, as the game reads it again.
@@ -754,8 +757,10 @@ void ScenePage::newGame() {
     auto action = std::move(_state.action);
     auto canTalk = std::move(_state.canTalk);
     auto onTest = std::move(_state.onTest);
+    auto eventsLeft = std::move(_state.eventsLeft);
     const GameInfo *game = _state.game;
     _state = GameState{};
+    _state.eventsLeft = std::move(eventsLeft);
     _state.game = game;
     _state.partTold = std::move(partTold);
     _state.action = std::move(action);
@@ -1692,8 +1697,15 @@ void ScenePage::draw() {
         if (_fade > 0)
             fill(0, 0, frameW(), frameH(), Color{0, 0, 0}, uint8_t(_fade * 255));
     } else if (_load.screen) {
-        // The location's picture, the wheel turning at its foot (0x422ff0).
-        const image::Image &back = picture("interface/loading/loading_" + [&] {
+        // The location's picture, the wheel turning at its foot (0x422ff0),
+        // 5 pixels left of the middle (0x423051; euts.exe 0x423e31).
+        const char *byAct = _ctx.game ? _ctx.game->flow.loadingByAct : nullptr;
+        char actPicture[64] = "";
+        int major = 0;
+        int minor = 0;
+        if (byAct && parseActName(_state.act, major, minor, _ctx.game->flow.actLetters))
+            std::snprintf(actPicture, sizeof actPicture, byAct, major);
+        const image::Image &back = byAct ? picture(actPicture) : picture("interface/loading/loading_" + [&] {
             const std::string &l = _load.location;
             const size_t dot = l.find('.');
             if (dot == std::string::npos)
@@ -1706,7 +1718,7 @@ void ScenePage::draw() {
         char wheel[48];
         std::snprintf(wheel, sizeof wheel, "interface/loading/wheels%02d.png", _load.wheel % 7 + 1);
         const image::Image &w = picture(wheel);
-        image::blit(_ctx.screen, w, (frameW() - w.w) / 2, 550);
+        image::blit(_ctx.screen, w, (frameW() - w.w) / 2 - 5, 550);
         if (_fade > 0)
             fill(0, 0, frameW(), frameH(), Color{0, 0, 0}, uint8_t(_fade * 255));
     } else if (_movie || !_sceneShown) {

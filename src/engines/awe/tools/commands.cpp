@@ -842,13 +842,15 @@ int cmdAweActs(int argc, char **argv) {
         if (game && game->flow.readActs)
             game->flow.readActs(files, rows);
         else if (!files.read("text/acts.txt", data))
-            rows = awe::readActs(awe::parseTable(awe::decodeText(data)));
+            rows = awe::readActs(awe::parseTable(awe::decodeText(data)), game ? &game->flow : nullptr);
         for (const awe::ActRow &r : rows)
             targets.push_back(r.act);
-        // Orient Express's developers' saves (Text\Scripts\slot<n>.ac2).
+        // Orient Express's developers' saves (Text\Scripts\slot<n>.ac2),
+        // where the install has them.
         if (!(game && game->flow.readActs))
             for (int i = 0; i < 15; i++)
-                targets.push_back("slot" + std::to_string(i));
+                if (files.has("text/scripts/slot" + std::to_string(i) + (game ? game->flow.scenes : ".ac2")))
+                    targets.push_back("slot" + std::to_string(i));
     }
     HeadlessSystem sys;
     reluva::Surface screen;

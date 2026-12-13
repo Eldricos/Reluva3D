@@ -44,6 +44,7 @@ disc..." for each of the other two), and open it in `reluva-viewer`.
 | [systems/dialogue.md](systems/dialogue.md) | The dialogue tables, `talk`, `act`, `shuffle` |
 | [systems/characters.md](systems/characters.md) | Heads, eyes, faces, poses, `anim` |
 | [systems/interface.md](systems/interface.md) | Fonts |
+| [systems/acts.md](systems/acts.md) | Acts, their end, `eventsleft`, the loading screen |
 | [systems/saves.md](systems/saves.md) | Saved games |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

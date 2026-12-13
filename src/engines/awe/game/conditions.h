@@ -108,6 +108,9 @@ struct GameState {
     // "cantalk <name> <code> [options]": whether that "talk" would start
     // (the dialogue's dry run, 0x407f24).
     std::function<bool(const std::vector<std::string> &words)> canTalk;
+    // "eventsleft": how many of the act's Completion Conditions don't
+    // hold yet (Story::conditionsLeft).
+    std::function<int()> eventsLeft;
     std::string location; // the location's folder ("calais.hall"), for "location"
     // Each clause tested and whether it held, for a tool that follows what
     // the game looks at (reluva-tool awe game-run -solve).

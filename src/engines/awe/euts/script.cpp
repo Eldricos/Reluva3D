@@ -34,4 +34,16 @@ bool verb(GameState &state, const std::vector<std::string> &words, std::string &
     return true;
 }
 
+bool condition(const GameState &state, const std::vector<std::string> &words, bool &holds) {
+    if (words.empty() || words[0] != "eventsleft")
+        return false;
+    // The number read from the whole word, so 0 after a '<' or '>', as
+    // the game reads it; the one use is "eventsleft 1".
+    const std::string a = words.size() > 1 ? words[1] : std::string();
+    const int n = std::atoi(a.c_str());
+    const int left = state.eventsLeft ? state.eventsLeft() : -1;
+    holds = !a.empty() && a[0] == '<' ? left < n : !a.empty() && a[0] == '>' ? left > n : left == n;
+    return true;
+}
+
 } // namespace reluva::awe::euts

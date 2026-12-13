@@ -202,14 +202,33 @@ did.
      conversation.
    `fosvalid`, `notevalid`, `eventsleft` and `topmenu` need phase 4's
    cards, notebook and menu.
-4. **The game's own systems** (large).
-   - Hastings and Poirot, the flat and the frame story.
-   - The interface bar, the drop-down menu, the notebook and scrapbook,
-     the inventory.
-   - The stopwatch, the timeline, the suspects' cards, the chemist's
-     tests, Poirot's actions.
-   - The puzzles, footprints, the tunnels.
-   - Saves and loads in `.ac3`, the menus (`Menu.*` scenes), options.
+4. **The game's own systems** (large; in progress). In this order, each
+   with what the ones before it give:
+   1. **The acts:** their names by number (`2`, `01A`), `acts.txt`'s
+      columns, an act over once its Completion Conditions all hold,
+      act 4's own step, `eventsleft`, `acthintcount`; the loading screens
+      (`interface\loading\`), the start from the main menu.
+   2. **The frame story:** Hastings, the grey Poirot and Poirot as the
+      player (`models\hastings\`, `poirot_model_gray.gr2`), `setchar`;
+      Poirot's flat and its hints (`com_flatfinger`).
+   3. **The interface bar:** six buttons shown by `interface_*` tags, the
+      drop-down menu, `topmenu`.
+   4. **The inventory, notebook and scrapbook** (`inventory\interface\`,
+      `text\scrapbook\`), examining, `notevalid`.
+   5. **Poirot's actions:** observe, eavesdrop, search, assist, and their
+      cursors.
+   6. **The stopwatch:** timed walks (`<place>_timing`, `gen_timing`).
+   7. **The timeline:** `Text/Timeline.txt`, the pins and the clock's
+      hands (`map_time`).
+   8. **The suspects' cards:** `text\fos\act%d.txt`, the magnets,
+      `fosvalid`.
+   9. **The chemist's tests** (`chemtest%02d`, the tubes).
+   10. **The puzzles:** the telephone dial, the rings, the puzzle box, the
+       safe, the torn letter, the sea tractor, the gramophone, the radios,
+       the projector, the apple press.
+   11. **Footprints** in the sand and snow.
+   12. **The menus**, saves and loads with their pictures, the options.
+
 5. **From a new game to the end** (large).
    - A route found by `awe game-run -solve`, then `game-check`: by the
      mouse, by the hand, saved and loaded after every action.

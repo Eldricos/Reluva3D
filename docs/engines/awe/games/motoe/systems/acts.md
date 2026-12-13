@@ -175,7 +175,8 @@ does): the main menu, then Play. The page then does the following:
 - Loading a location works as the game's load state machine does. The
   location's scene files (the act's variants in place of their bases)
   are read one per frame behind the loading screen: the location's
-  picture, with the wheel turning at its foot, faded in if the screen was
+  picture, with the wheel turning at its foot (5 pixels left of the
+  middle, at y 550: 0x423051), faded in if the screen was
   faded out and faded out at the end. An act's Post Load then runs. A
   `scene` in another place fades out, loads, then shows the scene and
   fades in, and the event waits until then. Scenes themselves are read

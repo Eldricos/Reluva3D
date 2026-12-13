@@ -24,4 +24,11 @@ namespace reluva::awe::euts {
  */
 bool verb(GameState &state, const std::vector<std::string> &words, std::string &then);
 
+/**
+ * "`eventsleft [<|>]<n>`" (euts.exe 0x408ba3): how many of the act's
+ * Completion Conditions don't hold yet, against n.
+ * @return False if the word isn't one of the game's own.
+ */
+bool condition(const GameState &state, const std::vector<std::string> &words, bool &holds);
+
 } // namespace reluva::awe::euts

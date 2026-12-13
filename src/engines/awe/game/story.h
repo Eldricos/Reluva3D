@@ -23,6 +23,8 @@
 
 namespace reluva::awe {
 
+struct GameFlow;
+
 /** A row of text/acts.txt: an act's scripts, place, conditions and state. */
 struct ActRow {
     std::string act; // "01a"
@@ -30,6 +32,8 @@ struct ActRow {
     std::string location;
     std::string postLoad;
     std::string completion;
+    std::string completion2; // Evil Under the Sun's two more (GameFlow::countedCompletion)
+    std::string completion3;
     std::string event;
     std::string music;
     int time = 0;    // 1: night
@@ -45,17 +49,23 @@ struct ActRow {
  * An act's name, as "act" takes it ("06a", "6A"): its number and letter
  * (A = 1), from the name without its last character and that character
  * (0x43e0a0, 0x43e0f0). False if it's shorter than two characters.
+ * Without `letters` (GameFlow::actLetters), the number is the first two
+ * characters' and the letter 1 ("2", "01B": euts.exe 0x43f4d0, 0x43f510);
+ * false only if it's empty.
  */
-bool parseActName(std::string_view s, int &major, int &minor);
+bool parseActName(std::string_view s, int &major, int &minor, bool letters = true);
 /** "%02d%c", lower case: "06a". */
 std::string actName(int major, int minor);
 
 /**
  * acts.txt's rows (0x423070): the cells' quotes taken off, Time of Day,
  * Weather and Train Moving read as the game reads them ("night", "snow"
- * or "blizzard", "yes", anywhere in the cell, ignoring case).
+ * or "blizzard", "yes", anywhere in the cell, ignoring case). With
+ * `flow`'s countedCompletion, Evil Under the Sun's columns (0x423e50):
+ * Music the seventh, then three Completion Conditions, no Train Moving or
+ * Event; and of the rows naming one act ("01A", "01B") the first.
  */
-std::vector<ActRow> readActs(const Table &table);
+std::vector<ActRow> readActs(const Table &table, const GameFlow *flow = nullptr);
 
 /** The acts: which is on, its scripts run, its location loaded, the timers moved on. */
 class Story {
@@ -124,9 +134,15 @@ public:
      * for it starts again with its scenes as in their files.
      */
     bool sceneLocation(const std::string &location);
+    /**
+     * Evil Under the Sun's: how many of the act's Completion Conditions
+     * don't hold yet (euts.exe 0x4251f0); -1 if it has none.
+     */
+    int conditionsLeft() const;
 
 private:
     void runnerEmpty();
+    void conditionsCounted(int left);
 
     GameState &_state;
     ScriptRunner &_main;
@@ -138,6 +154,7 @@ private:
     bool _loading = false;
     bool _waitingLoad = false;
     float _second = 0;
+    int _fewestLeft = -1; // the fewest conditions left this act (euts.exe [0x499c68])
 };
 
 } // namespace reluva::awe

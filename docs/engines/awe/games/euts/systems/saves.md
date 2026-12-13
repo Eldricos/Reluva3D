@@ -39,8 +39,8 @@ Its `acts.txt` has no Train Moving and no Event column.
 ## In Reluva
 
 `SaveLayout::longAct` reads and writes `ACTI` so, its last s16 written
-as 0; the rest is Orient Express's layout. Its `acts.txt` columns are
-phase 4's.
+as 0; the rest is Orient Express's layout. The three completion cells
+are the act's row's ([acts.md](acts.md)), saved and restored with it.
 
 ## Sources and checks
 
