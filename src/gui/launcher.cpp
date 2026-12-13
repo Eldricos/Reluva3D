@@ -5746,7 +5746,7 @@ void Launcher::drawDesktopSettings() {
     if (_updateRunning)
         ImGui::TextDisabled("Checking...");
     else if (!desktop::updateCheckAvailable())
-        ImGui::TextWrapped("HTTPS update checking is unavailable in this build.");
+        ImGui::TextWrapped("%s", desktop::updateCheckMissing());
     else {
         const auto last =
             _updateMessage.empty() ? _config.get(Config::kGlobalSection, "update_check_result") : _updateMessage;
@@ -5762,7 +5762,7 @@ void Launcher::drawDesktopSettings() {
     }
     ImGui::EndDisabled();
     if (!discord::available())
-        ImGui::TextWrapped("Discord activity requires a registered application ID and a supported build.");
+        ImGui::TextWrapped("%s", discord::missing());
     else {
         ImGui::TextWrapped("Shares the game title with the local Discord client while playing.");
         if (presence)

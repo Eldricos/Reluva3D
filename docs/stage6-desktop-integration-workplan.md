@@ -68,6 +68,12 @@ Audited December 2026 (`src/gui/desktop_integration.cpp`):
    DEVELOPMENT.md says how to turn each on. The Discord application id
    waits on the maintainer registering one.
 
+   Done: configure prints `Reluva update checks:` and `Reluva Discord
+   presence:` lines saying on or off and why, and warns on an id that
+   isn't a number. The launcher's settings give the player the same
+   reason. DEVELOPMENT.md has a section on both, and the README's build
+   options list them.
+
 Each item ends with build, tests and the style tools, and its own commits.
 Retail checks by the maintainer on Windows and Linux for items 2 to 4.
 

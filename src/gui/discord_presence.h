@@ -14,6 +14,8 @@ namespace reluva::discord {
 bool available();
 /** Build-time application ID, empty in unregistered builds. */
 const char *applicationId();
+/** Why there's no presence, for the player; empty when available(). */
+const char *missing();
 /** Decode and validate an eight-byte IPC header; leave outputs unchanged on failure. */
 bool decodeHeader(const std::string &header, uint32_t &opcode, uint32_t &length);
 /** Read a READY or ERROR event from the top-level IPC envelope. */

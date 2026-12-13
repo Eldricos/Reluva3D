@@ -790,6 +790,9 @@ void testProfileCopy(const fs::path &tmp) {
 }
 
 void testVersions() {
+    // The settings give a reason exactly when a feature is left out.
+    CHECK(desktop::updateCheckAvailable() == (*desktop::updateCheckMissing() == '\0'));
+    CHECK(discord::available() == (*discord::missing() == '\0'));
     bool available = false;
     CHECK(desktop::compareReleaseVersion("1.9.0", "v1.10.0", available) == "Reluva v1.10.0 is available.");
     CHECK(available);

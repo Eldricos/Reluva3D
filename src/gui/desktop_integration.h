@@ -76,6 +76,8 @@ std::string compareReleaseVersion(const std::string &installedVersion, const std
 std::string compareReleaseResponse(const std::string &installed, const std::string &body, bool &available);
 /** Whether this build has the HTTPS update transport. */
 bool updateCheckAvailable();
+/** Why this build has no update checks, for the player; empty when it has them. */
+const char *updateCheckMissing();
 /** Whether an automatic check is due given persisted Unix seconds and the current build. */
 bool updateCheckDue(const Config &config, int64_t now);
 /** Persist the result and timestamp in the supplied configuration; caller saves it. */

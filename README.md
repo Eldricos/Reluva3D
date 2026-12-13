@@ -205,6 +205,8 @@ The summary line, `Reluva engines: ...`, shows what's built.
 | `RELUVA_BUILD_TESTS` | the unit tests | on |
 | `RELUVA_USE_SYSTEM_SDL` | use an installed SDL3 instead of building it | off |
 | `RELUVA_ENGINES_FILE` | another engine list, instead of `engines.cfg` | `engines.cfg` |
+| `RELUVA_UPDATE_CHECKS` | check for new releases, when libcurl is installed | on |
+| `RELUVA_DISCORD_APP_ID` | the Discord application id presence needs | none: no presence |
 
 In Visual Studio the options are under **Project > CMake Settings**.
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has debug builds, tests, the

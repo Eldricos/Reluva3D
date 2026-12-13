@@ -728,6 +728,16 @@ bool updateCheckAvailable() {
 #endif
 }
 
+const char *updateCheckMissing() {
+#if defined(RELUVA_HAVE_CURL)
+    return "";
+#elif defined(RELUVA_UPDATE_CHECKS_OFF)
+    return "This build leaves update checks out (RELUVA_UPDATE_CHECKS was turned off).";
+#else
+    return "This build has no update checks: libcurl wasn't found when it was built.";
+#endif
+}
+
 bool updateCheckDue(const Config &config, int64_t now) {
     const auto section = Config::kGlobalSection;
     if (config.get(section, "update_checked_build") != version())

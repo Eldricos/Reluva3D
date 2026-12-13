@@ -647,6 +647,16 @@ bool available() {
 #endif
 }
 
+const char *missing() {
+#if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
+    if (*applicationId() != '\0')
+        return "";
+    return "This build has no Discord application id (RELUVA_DISCORD_APP_ID), which presence needs.";
+#else
+    return "Discord presence isn't supported on this system.";
+#endif
+}
+
 const char *applicationId() {
 #ifdef RELUVA_DISCORD_APP_ID
     return RELUVA_DISCORD_APP_ID;

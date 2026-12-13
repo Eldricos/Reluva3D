@@ -22,6 +22,25 @@ Notes for developers. Building and running are covered in the
   `-DRELUVA_USE_SYSTEM_SDL=ON` uses an installed SDL3 instead, found through
   its CMake package (e.g. via `CMAKE_PREFIX_PATH`).
 
+## Update checks and Discord presence
+
+Both are optional. At the end of the configure step CMake prints whether
+each is built in (`Reluva update checks: ...`, `Reluva Discord presence:
+...`) and, when it isn't, why; the launcher's settings say the same to
+the player.
+
+- **Update checks** ask GitHub for the latest release over HTTPS, through
+  libcurl. They're built in when CMake finds libcurl's development files:
+  `libcurl4-openssl-dev` on Debian and Ubuntu, `libcurl-devel` on Fedora;
+  macOS has libcurl already; on Windows, an installed curl found through
+  `CMAKE_PREFIX_PATH` (vcpkg's `curl` package, for one). After installing
+  it, configure again. `-DRELUVA_UPDATE_CHECKS=OFF` leaves them out even
+  where libcurl is installed.
+- **Discord presence** needs the numeric id of an application registered
+  in Discord's developer portal: `-DRELUVA_DISCORD_APP_ID=<id>`. Without
+  one it's left out, and the launcher's checkbox is greyed. The project
+  hasn't registered one yet.
+
 ## Programs
 
 | Program | What it's for |
