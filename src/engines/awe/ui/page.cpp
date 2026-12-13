@@ -4,6 +4,7 @@
 #include "engines/awe/ui/page.h"
 
 #include "engines/awe/games.h"
+#include "engines/awe/ui/dialogue_box.h"
 
 #include "audio/mixer.h"
 #include "common/settings.h"
@@ -181,29 +182,19 @@ void Page::fill(int x, int y, int w, int h, Color c, uint8_t alpha) {
 }
 
 void Page::drawSubtitles(const std::vector<Subtitle> &subtitles, double seconds) {
-    // The game plays them as a conversation in its movie mode (0x43a610):
-    // no window, the line due wrapped at 944 and centred in the bottom 64
-    // pixels (0x43cffc, 0x43d2a8), coloured as a conversation's are
-    // (0x43c070: Antoinette 8, the others 9, then 10 when the speaker
-    // changes).
+    // The game plays them as a conversation in its movie mode (0x43a610;
+    // Evil Under the Sun's 0x43b950): no window, the line due wrapped at
+    // 944 and centred in the bottom 64 pixels (0x43cffc, 0x43d2a8),
+    // coloured as a conversation's are.
     const TextStyle *style = _ctx.fonts ? _ctx.fonts->style("dialogue") : nullptr;
     if (!style || !style->font)
         return;
+    const GameInfo &game = _ctx.game ? *_ctx.game : *games().front();
     const Subtitle *due = nullptr;
-    int colour = 8;
     int dueColour = 8;
-    std::string lastSpeaker;
+    SpeakerColours colours;
     for (const Subtitle &sub : subtitles) {
-        const std::string speaker = fs::toLower(sub.speaker);
-        if (speaker.find("antoinette") != std::string::npos) {
-            colour = 8;
-        } else {
-            if (!lastSpeaker.empty() && speaker != lastSpeaker)
-                colour = colour == 9 ? 10 : 9;
-            else if (colour != 9 && colour != 10)
-                colour = 9;
-            lastSpeaker = speaker;
-        }
+        const int colour = colours.next(game.talk, fs::toLower(sub.speaker));
         if (seconds >= sub.start && seconds < sub.end) {
             due = &sub;
             dueColour = colour;
@@ -211,10 +202,7 @@ void Page::drawSubtitles(const std::vector<Subtitle> &subtitles, double seconds)
     }
     if (!due)
         return;
-    static const char *const kColours[] = {"dialogue for main character",
-                                           "dialogue text for second character in conversation",
-                                           "dialogue text for third character in conversation"};
-    const Color c = _ctx.fonts->colour(kColours[dueColour - 8]);
+    const Color c = dialogueColour(*_ctx.fonts, game.dialogueBox, dueColour);
     const std::vector<std::string> lines = lineRows(*style->font, style->pixels, due->line, 944);
     const int lh = style->font->lineHeight(style->pixels);
     int y = frameH() - 64 + (64 - int(lines.size()) * lh) / 2;

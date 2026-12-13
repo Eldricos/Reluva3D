@@ -236,6 +236,23 @@ void testNightLights() {
     CHECK(!nightLighting(scene, 2, false) && nightLighting(scene, 2));
 }
 
+// A movie's subtitles are coloured as a conversation's: Epilogue's
+// Poirot and Hastings as the players, where Orient Express would have
+// taken them for two others.
+void testSpeakerColours() {
+    const char *const speakers[] = {"poirot", "hastings", "hastings", "christine", "poirot", "patrick"};
+    SpeakerColours euts;
+    std::vector<int> got;
+    for (const char *s : speakers)
+        got.push_back(euts.next(euts::game().talk, s));
+    CHECK((got == std::vector<int>{6, 8, 8, 9, 6, 10}));
+    SpeakerColours oe;
+    got.clear();
+    for (const char *s : speakers)
+        got.push_back(oe.next(DialogueRules{}, s));
+    CHECK((got == std::vector<int>{9, 10, 10, 9, 10, 9}));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -243,6 +260,7 @@ static const reluva::test::Suite
                                 {"dialogue tables", [](const std::filesystem::path &) { testDialogueTables(); }},
                                 {"dialogue manager", [](const std::filesystem::path &) { testDialogueManager(); }},
                                 {"finale", [](const std::filesystem::path &) { testFinale(); }},
+                                {"speaker colours", [](const std::filesystem::path &) { testSpeakerColours(); }},
                                 {"talk condition", [](const std::filesystem::path &) { testTalkCondition(); }},
                                 {"act condition", [](const std::filesystem::path &) { testActCondition(); }},
                                 {"night lights", [](const std::filesystem::path &) { testNightLights(); }},

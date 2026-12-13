@@ -165,6 +165,22 @@ struct DialogueRules {
 };
 
 /**
+ * The colours of the lines spoken, by their places in fonts.txt: 6 choices,
+ * 7 the one under the mouse, 8 the player, 9 and 10 the others in turn.
+ * One per conversation, and one per movie's subtitles.
+ */
+struct SpeakerColours {
+    int colour = 8;   ///< the line's
+    int others = 8;   ///< the others' alternating colour, for players that leave it be
+    std::string last; ///< the last of the others to speak
+
+    /** A player's colour, -1 for anyone else. @param speaker lower case */
+    static int player(const DialogueRules &rules, const std::string &speaker);
+    /** The colour of a line by `speaker` (lower case), the turn moved on. */
+    int next(const DialogueRules &rules, const std::string &speaker);
+};
+
+/**
  * How a game lights its characters where the two games differ. Orient
  * Express's are the defaults (motoe.exe 0x420cb0, 0x420eb0, 0x406960).
  */

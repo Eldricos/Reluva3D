@@ -394,20 +394,10 @@ std::string DialogueManager::npcOf(const DialoguePart &p) const {
         for (const DialogueLine &l : t.lines) {
             if (l.speaker.empty())
                 continue;
-            if (_rules.playersContained ? playerColour(l.speaker) < 0 : l.speaker != _rules.player)
+            if (_rules.playersContained ? SpeakerColours::player(_rules, l.speaker) < 0 : l.speaker != _rules.player)
                 return l.speaker;
         }
     return {};
-}
-
-// A player's colour, -1 for anyone else: the player's name, or a partner's,
-// within the speaker's (0x43c070; Evil Under the Sun's 0x43cdd0).
-int DialogueManager::playerColour(const std::string &speaker) const {
-    if (speaker.find(_rules.player) != std::string::npos)
-        return _rules.playerColour;
-    if (_rules.partner && speaker.find(_rules.partner) != std::string::npos)
-        return _rules.partnerColour;
-    return -1;
 }
 
 bool DialogueManager::finale() const {
@@ -573,7 +563,7 @@ bool DialogueManager::start(const std::string &name, int part, int thread, int n
     _number = number;
     if (number != -1)
         _lastAlternative = -1;
-    _lastSpeaker.clear();
+    _colours.last.clear();
     _goOn = false;
     loadProgress(*p);
     _npc = npcOf(*p);
@@ -819,8 +809,8 @@ void DialogueManager::menu(bool first, bool keepBox) {
              {},
              ChoiceKind::kGoodbye});
     _choosing = true;
-    _colour = 6;
-    _othersColour = 6;
+    _colours.colour = 6;
+    _colours.others = 6;
     _highlighted = -1;
     _wheelX = _wheelY = -1;
     // A box sized by its choices takes its new height at once (0x43301a).
@@ -844,22 +834,7 @@ void DialogueManager::play(DialoguePart *p, int thread, int line) {
 // 0x43c070.
 void DialogueManager::startLine() {
     const DialogueLine &l = _part->threads[size_t(_thread)].lines[size_t(_line)];
-    // The player 8; the others 9, then 10 when the speaker changes. In And
-    // Then There Were None the player's line starts the others' again
-    // (0x433254); in Evil Under the Sun it leaves them be (0x43cdd0).
-    if (const int mine = playerColour(l.speaker); mine >= 0) {
-        _colour = mine;
-        if (_rules.playerResetsColour)
-            _lastSpeaker.clear();
-    } else {
-        int c = _rules.playerKeepsColour ? _othersColour : _colour;
-        if (!_lastSpeaker.empty() && l.speaker != _lastSpeaker)
-            c = c == 9 ? 10 : 9;
-        else if ((c != 9 && c != 10) || (_rules.playerResetsColour && _lastSpeaker.empty()))
-            c = 9;
-        _colour = _othersColour = c;
-        _lastSpeaker = l.speaker;
-    }
+    _colours.next(_rules, l.speaker);
     _playing = true;
     _lineTime = 0;
     _prevent.clear();

@@ -61,4 +61,7 @@ std::vector<DialogueChoiceArea> drawDialogueBox(Surface &dst, const GameFonts &f
 /** A layout's colour (0xAARRGGBB) as drawn. */
 Color dialogueColour(uint32_t argb);
 
+/** A colour by its place (6 to 10, SpeakerColours'): the layout's, else fonts.txt's. */
+Color dialogueColour(const GameFonts &fonts, const DialogueBoxLayout &layout, int place);
+
 } // namespace reluva::awe

@@ -13,6 +13,36 @@
 
 namespace reluva::awe {
 
+// The player's name, or a partner's, within the speaker's (0x43c070; Evil
+// Under the Sun's 0x43cdd0).
+int SpeakerColours::player(const DialogueRules &rules, const std::string &speaker) {
+    if (speaker.find(rules.player) != std::string::npos)
+        return rules.playerColour;
+    if (rules.partner && speaker.find(rules.partner) != std::string::npos)
+        return rules.partnerColour;
+    return -1;
+}
+
+// 0x43c070. The others 9, then 10 when the speaker changes. In And Then
+// There Were None the player's line starts the others' again (0x433254);
+// in Evil Under the Sun it leaves them be (0x43cdd0).
+int SpeakerColours::next(const DialogueRules &rules, const std::string &speaker) {
+    if (const int mine = player(rules, speaker); mine >= 0) {
+        colour = mine;
+        if (rules.playerResetsColour)
+            last.clear();
+        return colour;
+    }
+    int c = rules.playerKeepsColour ? others : colour;
+    if (!last.empty() && speaker != last)
+        c = c == 9 ? 10 : 9;
+    else if ((c != 9 && c != 10) || (rules.playerResetsColour && last.empty()))
+        c = 9;
+    colour = others = c;
+    last = speaker;
+    return colour;
+}
+
 const std::vector<const GameInfo *> &games() {
     static const std::vector<const GameInfo *> kGames = {&motoe::game(), &attwn::game(), &euts::game()};
     return kGames;

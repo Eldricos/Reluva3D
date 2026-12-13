@@ -127,7 +127,16 @@ A click finds its choice (0x43da20): with one column, across the box
 from x 0 to 984; with more, from 15 pixels before the choice to the end
 of its text. An extra is hit across the whole frame (0x43b3d0).
 
-Not yet in Reluva: movie subtitles' own manager.
+A movie's subtitles have a dialogue object of their own, the movie
+player's (+0x20c, made at 0x42c9b1): the table loaded into it
+(0x43a3d0), started (0x43b970: the window closed and the item let go as
+for a talk, not a dry run), then put in movie mode (0x43b950). Its
+lines are coloured by the same rules, Poirot 6 and Hastings 8 (the
+movies' speakers are mostly they). The conversation going on is left
+as it was, where Orient Express's one object is reset when the movie
+ends. Reluva keeps a movie's subtitles apart from the conversation, as
+here, in both games (`ScenePage::startMovie`), and colours them by the
+game's rules (`SpeakerColours`); Orient Express's reset isn't followed.
 
 ## In Reluva
 

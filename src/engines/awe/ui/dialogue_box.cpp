@@ -165,4 +165,12 @@ Color dialogueColour(uint32_t argb) {
     return {uint8_t(argb >> 16), uint8_t(argb >> 8), uint8_t(argb)};
 }
 
+Color dialogueColour(const GameFonts &fonts, const DialogueBoxLayout &layout, int place) {
+    static const char *const kColours[] = {
+        "dialogue text when choosing", "highlighted dialogue text when choosing", "dialogue for main character",
+        "dialogue text for second character in conversation", "dialogue text for third character in conversation"};
+    const size_t c = size_t(std::clamp(place - 6, 0, 4));
+    return layout.colours[0] != 0 ? dialogueColour(layout.colours[c]) : fonts.colour(kColours[c]);
+}
+
 } // namespace reluva::awe

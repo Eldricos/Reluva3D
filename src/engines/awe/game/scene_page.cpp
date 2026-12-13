@@ -1650,12 +1650,6 @@ void ScenePage::draw() {
                 &picture(layout.windows[size_t(std::clamp(_dialogue->window(), 0, int(layout.windows.size()) - 1))]);
         pics.bullet = &picture(layout.bullet);
         pics.bulletOn = &picture(layout.bulletOn);
-        // fonts.txt's colours by their place: 6 choices, 7 the one under
-        // the mouse, 8 Antoinette, 9 and 10 the others.
-        static const char *const kColours[] = {
-            "dialogue text when choosing", "highlighted dialogue text when choosing", "dialogue for main character",
-            "dialogue text for second character in conversation", "dialogue text for third character in conversation"};
-        const int c = std::clamp(_dialogue->colour() - 6, 0, 4);
         std::vector<std::string> choices;
         std::vector<const image::Image *> choicePictures;
         std::vector<ChoiceKind> kinds;
@@ -1672,7 +1666,7 @@ void ScenePage::draw() {
             said = nullptr;
         const auto areas = drawDialogueBox(
             _ctx.screen, *_ctx.fonts, pics, _dialogue->boxTop(), said ? said->text : std::string(),
-            layout.colours[0] != 0 ? dialogueColour(layout.colours[size_t(c)]) : _ctx.fonts->colour(kColours[c]),
+            dialogueColour(*_ctx.fonts, layout, _dialogue->colour()),
             _dialogue->choosing() ? choices : std::vector<std::string>(), _dialogue->highlighted(), choicePictures,
             _dialogue->book().tables.wrap, layout,
             // A thought (a speaker "poirotego"): its own style (euts.exe
