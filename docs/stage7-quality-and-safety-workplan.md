@@ -44,6 +44,10 @@ Audited December 2026:
    Delete opens Remove's confirmation (never removes by itself), Ctrl+F
    puts the cursor in the search box. None while a text field or a dialog
    has the keyboard. The keys are listed where the launcher's help is.
+
+   Done: the keys work while the game list has focus and a row of it, or
+   nothing, has the keyboard; Alt+Enter is left alone. The search box's
+   hint names Ctrl+F, and the README's *Using Reluva* lists the keys.
 3. **Per-game logs.** A run of a game writes its own log too:
    `logs/<target>/<date-time>.log` in the data folder, the newest few kept
    (five), the oldest deleted. `reluva.log` stays for the launcher. The

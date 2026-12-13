@@ -1000,6 +1000,9 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     };
     const bool canLaunch = !_importRunning && !_maintenanceRunning && !_moveRunning && !_portableMigrationRunning &&
                            !_pickState->pending && !_importPlan;
+    // Enter and Delete act on the selection only from a row, or with no
+    // item focused, so Enter on a toolbar button still presses it.
+    bool rowFocused = false;
     if (_libraryView != "details") {
         sortTargets();
         if (ImGui::BeginChild("alternative_library", ImVec2(0, 0))) {
@@ -1020,6 +1023,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                         if (available && canLaunch && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
                             launch = launchTarget(name);
                     }
+                    rowFocused = rowFocused || ImGui::IsItemFocused();
                     if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)
                         _selected = name;
                     drawGameContext(name);
@@ -1050,6 +1054,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                         }
                         if (ImGui::IsItemHovered())
                             ImGui::SetTooltip("%s", label.c_str());
+                        rowFocused = rowFocused || ImGui::IsItemFocused();
                         if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)
                             _selected = name;
                         drawGameContext(name);
@@ -1149,6 +1154,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s%s", available ? "" : "Game files missing or not recognized.\n",
                                   _config.get(name, "path").c_str());
+            rowFocused = rowFocused || ImGui::IsItemFocused();
             if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)
                 _selected = name;
             drawGameContext(name);
@@ -1164,6 +1170,15 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         }
         ImGui::EndTable();
     }
+    const bool listKeys = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows) && !ImGui::GetIO().WantTextInput &&
+                          !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) &&
+                          (rowFocused || !ImGui::IsAnyItemFocused()) && !_selected.empty();
+    if (listKeys && canLaunch && gameAvailable(_selected) && !ImGui::GetIO().KeyAlt &&
+        (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)))
+        launch = launchTarget(_selected);
+    // Delete only opens Remove's confirmation.
+    if (listKeys && canLaunch && ImGui::IsKeyPressed(ImGuiKey_Delete, false))
+        _removeTarget = _selected;
     ImGui::EndChild();
 
     // Reserve a narrow drag handle only in the side-by-side layout.
@@ -4255,7 +4270,10 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
     const bool wrapToolbar = ImGui::GetContentRegionAvail().x < 310 * scale;
     ImGui::SetNextItemWidth(wrapToolbar ? -1.0f
                                         : std::max(70.0f * scale, ImGui::GetContentRegionAvail().x - 155 * scale));
-    ImGui::InputTextWithHint("##library_search", "Search games...", _librarySearch, sizeof(_librarySearch));
+    if (!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) &&
+        ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_F))
+        ImGui::SetKeyboardFocusHere();
+    ImGui::InputTextWithHint("##library_search", "Search games... (Ctrl+F)", _librarySearch, sizeof(_librarySearch));
     if (ImGui::IsItemDeactivatedAfterEdit())
         saveLibraryFilters();
     if (!wrapToolbar)

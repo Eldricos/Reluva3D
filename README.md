@@ -224,6 +224,8 @@ render check and troubleshooting.
   game's patches and expansions as they're copied.
 - **Start** (or a double-click) plays the selected game. Settings for the
   selected game, where an engine has them, are shown below the buttons.
+- **Keys** in the list: Enter starts the selected game, Delete asks
+  whether to remove it, Ctrl+F goes to the search box.
 
 ### Settings
 
