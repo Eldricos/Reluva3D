@@ -3,7 +3,6 @@
 
 #include "gui/launcher.h"
 #include "gui/launcher_parts.h"
-#include "common/fs.h"
 #include "gui/library_layout.h"
 #include "gui/library_maintenance.h"
 
@@ -13,7 +12,6 @@
 #include <imgui.h>
 #include <limits>
 #include <set>
-#include <string_view>
 #include <utility>
 
 namespace reluva {
@@ -45,75 +43,10 @@ std::string sizeLabel(uint64_t bytes) {
     return buf;
 }
 
-std::vector<std::string> decodeCollections(const std::string &value) {
-    std::vector<std::string> result;
-    size_t pos = 0;
-    while (pos < value.size()) {
-        const auto colon = value.find(':', pos);
-        if (colon == std::string::npos || colon == pos || colon - pos > 6)
-            break;
-        size_t length = 0;
-        bool valid = true;
-        for (size_t i = pos; i < colon; ++i) {
-            if (value[i] < '0' || value[i] > '9') {
-                valid = false;
-                break;
-            }
-            length = length * 10 + static_cast<size_t>(value[i] - '0');
-        }
-        pos = colon + 1;
-        if (!valid || !length || length > value.size() - pos)
-            break;
-        result.push_back(value.substr(pos, length));
-        pos += length;
-    }
-    return result;
-}
-
-std::string encodeCollections(const std::vector<std::string> &names) {
-    std::string value;
-    for (const auto &name : names)
-        value += std::to_string(name.size()) + ":" + name;
-    return value;
-}
-
-bool isFavourite(const Config &config, const std::string &target) {
-    return config.get(target, "favourite") == "1";
-}
-
 } // namespace launcher_parts
 
-std::string Launcher::filterValue(const std::string &target, std::string_view key,
-                                  const std::map<std::string, std::string> &details) const {
-    std::string value;
-    if (key == "engine")
-        value = _config.get(target, "engine");
-    else if (key == "status")
-        value = gameAvailable(target) ? "Available" : "Missing";
-    else if (auto it = details.find(std::string(key)); it != details.end())
-        value = it->second;
-    return value.empty() ? "Unknown" : value;
-}
-
-bool Launcher::matchesLibraryFilter(const std::string &target) const {
-    if (_librarySearch[0] &&
-        fs::toLower(_config.get(target, "description", target)).find(fs::toLower(_librarySearch)) == std::string::npos)
-        return false;
-    if (_favouritesOnly && !isFavourite(_config, target))
-        return false;
-    if (!_activeCollection.empty()) {
-        const auto memberships = decodeCollections(_config.get(target, "collections"));
-        if (std::find(memberships.begin(), memberships.end(), _activeCollection) == memberships.end())
-            return false;
-    }
-    const auto details = gameDetails(_config.get(target, "engine"), _config.get(target, "gameid"));
-    for (const auto &[key, value] : _libraryFilters) {
-        if (value.empty())
-            continue;
-        if (filterValue(target, key, details) != value)
-            return false;
-    }
-    return true;
+library::FilterState Launcher::libraryFilter() const {
+    return {_librarySearch, _favouritesOnly, _activeCollection, _libraryFilters};
 }
 
 void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
@@ -152,7 +85,7 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
         for (const auto &target : targets) {
             const auto details = gameDetails(_config.get(target, "engine"), _config.get(target, "gameid"));
             for (size_t i = 0; i < kLibraryFilters.size(); ++i)
-                choices[i].insert(filterValue(target, kLibraryFilters[i].key, details));
+                choices[i].insert(filterValue(_config, target, kLibraryFilters[i].key, details, gameAvailable(target)));
         }
         for (size_t i = 0; i < kLibraryFilters.size(); ++i) {
             const auto &[label, key] = kLibraryFilters[i];
@@ -285,16 +218,11 @@ void Launcher::drawGameContext(const std::string &target) {
         saveSetting(target, "favourite", isFavourite(_config, target) ? "0" : "1");
     }
     if (ImGui::BeginMenu("Collections")) {
-        auto memberships = decodeCollections(_config.get(target, "collections"));
+        const auto memberships = decodeCollections(_config.get(target, "collections"));
         for (const auto &collection : _collections) {
-            const auto it = std::find(memberships.begin(), memberships.end(), collection);
-            if (ImGui::MenuItem(collection.c_str(), nullptr, it != memberships.end())) {
-                if (it != memberships.end())
-                    memberships.erase(it);
-                else
-                    memberships.push_back(collection);
-                saveSetting(target, "collections", encodeCollections(memberships));
-            }
+            const bool member = std::find(memberships.begin(), memberships.end(), collection) != memberships.end();
+            if (ImGui::MenuItem(collection.c_str(), nullptr, member))
+                saveSetting(target, "collections", toggledMembership(_config, target, collection));
         }
         if (ImGui::MenuItem("Manage collections..."))
             _collectionsOpen = true;
@@ -311,25 +239,13 @@ void Launcher::drawCollectionsWindow() {
     ImGui::SetNextWindowSize(
         ImVec2(layout::dialogExtent(400 * scale, work.x), layout::dialogExtent(340 * scale, work.y)),
         ImGuiCond_FirstUseEver);
-    // A name typed for a collection, without spaces around it; "" when it's
-    // empty, breaks a line, or is another collection's (`current` may keep
-    // its own).
-    auto collectionName = [&](const char *typed, const std::string &current) {
-        std::string name = typed;
-        const auto first = name.find_first_not_of(" \t");
-        name = first == std::string::npos ? "" : name.substr(first, name.find_last_not_of(" \t") - first + 1);
-        if (name.find_first_of("\r\n") != std::string::npos ||
-            (name != current && std::find(_collections.begin(), _collections.end(), name) != _collections.end()))
-            name.clear();
-        return name;
-    };
     if (ImGui::Begin("Collections", &_collectionsOpen)) {
         ImGui::TextWrapped("Create collections, then right-click games to add or remove them. "
                            "Deleting a collection never removes games.");
         ImGui::InputTextWithHint("##collection_name", "Collection name", _collectionName, sizeof(_collectionName));
         ImGui::SameLine();
         if (ImGui::Button("Add")) {
-            const std::string name = collectionName(_collectionName, {});
+            const std::string name = collectionName(_collectionName, _collections, {});
             if (name.empty()) {
                 _collectionError = "Enter a unique, non-empty collection name.";
             } else {
@@ -355,12 +271,7 @@ void Launcher::drawCollectionsWindow() {
         }
         if (ImGui::Button("Delete selected collection")) {
             const auto old = _collectionEdit;
-            for (const auto &target : _config.targets()) {
-                auto memberships = decodeCollections(_config.get(target, "collections"));
-                std::erase(memberships, old);
-                _config.set(target, "collections", encodeCollections(memberships));
-            }
-            std::erase(_collections, old);
+            deleteCollection(_config, _collections, old);
             if (_activeCollection == old)
                 _activeCollection.clear();
             _collectionEdit.clear();
@@ -375,7 +286,7 @@ void Launcher::drawCollectionsWindow() {
             ImGui::TextWrapped("Renaming %s", _renameFrom.c_str());
             ImGui::InputText("New name", _renameCollection, sizeof(_renameCollection));
             if (ImGui::Button("Save name")) {
-                const std::string name = collectionName(_renameCollection, _renameFrom);
+                const std::string name = collectionName(_renameCollection, _collections, _renameFrom);
                 if (name.empty()) {
                     _collectionError = "Enter a unique, non-empty collection name.";
                 } else {
@@ -383,15 +294,9 @@ void Launcher::drawCollectionsWindow() {
                     const auto before = _config;
                     const auto oldCollections = _collections;
                     const auto oldActive = _activeCollection;
-                    for (const auto &target : _config.targets()) {
-                        auto memberships = decodeCollections(_config.get(target, "collections"));
-                        std::replace(memberships.begin(), memberships.end(), old, name);
-                        _config.set(target, "collections", encodeCollections(memberships));
-                    }
-                    std::replace(_collections.begin(), _collections.end(), old, name);
+                    renameCollection(_config, _collections, old, name);
                     if (_activeCollection == old)
                         _activeCollection = name;
-                    _config.set(Config::kGlobalSection, "library_collections", encodeCollections(_collections));
                     if (_rememberFilters)
                         _config.set(Config::kGlobalSection, "filter_collection", _activeCollection);
                     if (Error err = _config.save()) {

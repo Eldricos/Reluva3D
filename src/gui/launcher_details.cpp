@@ -8,9 +8,7 @@
 #include "gui/game_metadata.h"
 #include "gui/library_maintenance.h"
 
-#include <algorithm>
 #include <ctime>
-#include <exception>
 #include <imgui.h>
 #include <utility>
 
@@ -63,14 +61,6 @@ void drawGameDocuments(const Config &config, const std::string &target) {
 } // namespace
 
 namespace launcher_parts {
-
-long long statValue(const Config &config, const std::string &name, const char *key) {
-    try {
-        return std::max(0LL, std::stoll(config.get(name, key, "0")));
-    } catch (const std::exception &) {
-        return 0;
-    }
-}
 
 std::string addedDate(long long value) {
     if (!value)

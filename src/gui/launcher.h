@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "gui/library_view.h"
 #include "gui/system_info.h"
 
 #include "common/config.h"
@@ -111,10 +112,6 @@ private:
     // saying so if that fails.
     void storeColumnWidths();
     void saveColumnWidths();
-    // What `target` has for a library filter's key, "Unknown" for nothing;
-    // `details` are its metadata.
-    std::string filterValue(const std::string &target, std::string_view key,
-                            const std::map<std::string, std::string> &details) const;
     // Where each game's own files (settings, saves, screenshots) go, a
     // folder per target.
     std::filesystem::path savesRoot() const { return _libraryDir.parent_path() / "games"; }
@@ -268,7 +265,8 @@ private:
     bool _widthsDirty = false;
     char _renameCollection[128]{};
     std::string _renameFrom;
-    bool matchesLibraryFilter(const std::string &target) const;
+    // What the toolbar narrows the list to now.
+    library::FilterState libraryFilter() const;
     void drawLibraryIcon(const std::string &target, const std::string &label, float size, bool available);
     std::string _libraryView = "details";
     bool _favouritesFirst = false;

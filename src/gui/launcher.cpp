@@ -480,7 +480,9 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     auto targets = _config.targets();
     drawLibraryToolbar(targets);
     const bool libraryEmpty = targets.empty();
-    std::erase_if(targets, [&](const std::string &name) { return !matchesLibraryFilter(name); });
+    const auto filter = libraryFilter();
+    std::erase_if(targets,
+                  [&](const std::string &name) { return !matchesFilter(_config, name, filter, gameAvailable(name)); });
     if (libraryEmpty)
         ImGui::TextDisabled("No games yet. Use \"Add Game...\" and pick a game's install folder.");
     if (!libraryEmpty && targets.empty())
@@ -500,7 +502,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             tableWidth += _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi +
                           2 * ImGui::GetStyle().CellPadding.x;
         }
-    std::map<std::string, std::array<std::string, kColumnCount>> cells;
+    std::map<std::string, library::Cells> cells;
     for (const auto &name : targets) {
         auto &row = cells[name];
         row[kName] = listLabel(name);
@@ -520,36 +522,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             row[kInstallSize] = sizeLabel(it->second);
     }
     auto sortTargets = [&] {
-        std::sort(targets.begin(), targets.end(), [&](const std::string &a, const std::string &b) {
-            if (_favouritesFirst && isFavourite(_config, a) != isFavourite(_config, b))
-                return isFavourite(_config, a);
-            const auto &av = cells.at(a)[_sortColumn];
-            const auto &bv = cells.at(b)[_sortColumn];
-            if (av.empty() != bv.empty())
-                return !av.empty(); // unknown values stay last in either direction
-            int cmp = 0;
-            if (_sortColumn == kLastPlayed || _sortColumn == kPlayTime || _sortColumn == kDateAdded) {
-                const char *key = _sortColumn == kLastPlayed ? "last_played"
-                                  : _sortColumn == kPlayTime ? "play_seconds"
-                                                             : "date_added";
-                const auto x = statValue(_config, a, key);
-                const auto y = statValue(_config, b, key);
-                cmp = (x > y) - (x < y);
-            } else if (_sortColumn == kInstallSize && !av.empty()) {
-                const auto x = _installSizes.at(a);
-                const auto y = _installSizes.at(b);
-                cmp = (x > y) - (x < y);
-            } else if (_sortColumn == kReleaseYear) {
-                const auto x = std::strtol(av.c_str(), nullptr, 10);
-                const auto y = std::strtol(bv.c_str(), nullptr, 10);
-                cmp = (x > y) - (x < y);
-            } else {
-                cmp = SDL_strcasecmp(av.c_str(), bv.c_str());
-            }
-            if (!cmp)
-                return a < b;
-            return _sortAscending ? cmp < 0 : cmp > 0;
-        });
+        library::sortTargets(targets, _config, cells, _installSizes, {_sortColumn, _sortAscending, _favouritesFirst});
     };
     const bool canLaunch = !libraryBusy();
     // Enter and Delete act on the selection only from a row, or with no
