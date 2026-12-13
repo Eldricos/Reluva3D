@@ -1,0 +1,102 @@
+# Stage 7: launcher additions, code quality and data safety (temporary workplan)
+
+Scope: stage 7 of the nine-stage launcher roadmap on launcher/library-details.
+Remove this guide once the stage is accepted, after moving what lasts into
+gameplay-integration.md, docs/DEVELOPMENT.md and the README.
+
+## Goal
+
+The launcher additions the maintainer placed in this stage are in, and
+then the whole branch's launcher code is reviewed: it never loses or
+damages a player's data, and it reads as the coding guide asks.
+
+## Where the branch stands
+
+Audited December 2026:
+
+- **Date added:** not stored; the library has Last Played and Time Spent
+  Playing columns only.
+- **Keyboard:** the library has a search box and nothing else; Enter,
+  Delete and Ctrl+F do nothing in it.
+- **Logs:** `reluva.log` in the data folder holds the last run only
+  (`common/log.cpp` opens it with `"wb"`), Reluva's and every game's
+  messages together. There's no viewer.
+- **System information and diagnostic report:** none in the launcher. The
+  Testbed has its own diagnostic export (F3), for input and timing.
+- **Reset one game's settings:** only parts (bindings, calibration,
+  column widths); nothing returns a game's whole section to defaults.
+- **Developer mode:** a build-time switch, `RELUVA_DEVELOPER_KEYS`
+  (`common/developer.h`), on by default; no switch in the launcher.
+- **Size:** `src/gui/launcher.cpp` is about 6,000 lines.
+
+## Work, in order
+
+### Additions
+
+1. **Date added.** Adding a game records `date_added` (Unix seconds); a
+   library import keeps the record's own. A *Date Added* column, sortable,
+   off by default as the other optional columns are. Games added before
+   this show a blank, not a made-up date.
+2. **Launcher keys.** In the library: Enter starts the selected game,
+   Delete opens Remove's confirmation (never removes by itself), Ctrl+F
+   puts the cursor in the search box. None while a text field or a dialog
+   has the keyboard. The keys are listed where the launcher's help is.
+3. **Per-game logs.** A run of a game writes its own log too:
+   `logs/<target>/<date-time>.log` in the data folder, the newest few kept
+   (five), the oldest deleted. `reluva.log` stays for the launcher. The
+   previous run's `reluva.log` is kept as `reluva.previous.log`, so a crash
+   doesn't lose it to the next start.
+4. **Log viewer.** *View Logs* in a game's More menu: its logs, newest
+   first, shown read-only in a scrolling window with a filter box and
+   *Open Folder*, *Copy*. Large logs are read in a bounded size from the
+   end.
+5. **System information.** A window under Settings: Reluva's version and
+   build options (developer keys, update checks, Discord), the system,
+   SDL's video and audio drivers, the GPU and its Vulkan or Metal device,
+   displays, controllers, the data folder and whether it's portable.
+   *Copy* puts it on the clipboard.
+6. **Diagnostic report.** *Save Diagnostic Report* writes one text file
+   for a bug report: the system information, the chosen game's settings
+   and detection result, and its newest log. Paths under the user's home
+   folder are shown as `~`; nothing is sent anywhere. The file's location
+   is shown, with *Open Folder*.
+7. **Reset a game's settings.** In More: returns a game's own settings to
+   their defaults, after a confirmation that lists what stays: its
+   identity and install path, play history, shortcuts recorded, saved
+   games (never touched). Undone if saving the settings fails.
+8. **Developer mode.** A launcher switch (Settings, off by default) that
+   shows the *Developer:* settings and lets the games' debug keys work. In
+   a build without `RELUVA_DEVELOPER_KEYS` it isn't there at all, as now.
+   Needs the maintainer's word on one point, below.
+
+### Review
+
+9. **Data safety.** Every launcher path that writes, moves or deletes the
+   player's files, read against the rules: settings saved whole or not at
+   all; an install, save or backup deleted only when Reluva made it or the
+   player asked, after its copy is verified; recorded paths (shortcuts,
+   portable paths, imports) checked before use; every failure leaves what
+   was there. Covers add, remove, move, import/export, backup and restore,
+   portable migration, shortcuts, screenshots and the new logs. Each
+   finding fixed with a test, or recorded with the reason it stays.
+10. **Code quality.** The coding guide's rules across `src/gui` and the
+    launcher parts of `src/base` and `src/common`: comments, names, dead
+    code, repeated code. `launcher.cpp` split along its windows (library,
+    details, maintenance dialogs, settings, bindings) into files of their
+    own, with no change in behaviour, the tests passing before and after.
+
+Each item ends with build, tests and the style tools, and its own commits.
+Retail checks by the maintainer on Windows for items 1 to 8.
+
+## Open question for the maintainer
+
+- **Developer mode in player builds.** Release builds for players leave
+  the debug keys out at build time. Should the launcher switch only
+  hide and show them in developer builds (the plan above), or should
+  player builds carry them too, off until switched on?
+
+## Left for later stages
+
+Stage 8: tests for search, filters, favourites, collections, views,
+locate and scan, and per-engine Verify Game Files tests on made-up
+installs beyond Jedi Knight's.

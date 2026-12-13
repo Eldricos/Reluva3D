@@ -1846,6 +1846,51 @@ answer for it: it offers the feature, or says why not.
   nfs3, jk and mots. Other games' manuals wait for the maintainer's list
   of what each install holds.
 
+## Stage 6 desktop integrations: rules and decisions
+
+Stage 6 of the launcher roadmap (December 2026) let a game in the library
+be started from the desktop like any other program, and made a build say
+which optional integrations it has.
+
+### Rules
+
+- **Shortcuts** (`gui/desktop_integration.h`): one writer,
+  `writeShortcut`, for the desktop and the system's menu of programs
+  (`menuFolder`: a Reluva folder in the Start menu's Programs; Linux's
+  `$XDG_DATA_HOME/applications`; `~/Applications/Reluva`). Each starts
+  Reluva with the target, is named "Reluva - <game>", and never replaces
+  a file: a Windows `.lnk`, a Linux `.desktop` entry, a macOS `.app`
+  bundle (`writeAppBundle`: an `Info.plist` and a launch script).
+- **Icons:** the launcher's cached PNG of the game's icon. Linux entries
+  name it; a Windows `.lnk` names a one-image `.ico` written beside it
+  (`writeIconFile`); a macOS bundle keeps the system's icon, as it would
+  need an `.icns`.
+- **Removal:** each shortcut made is recorded with its game
+  (`desktop_shortcut`, `menu_entry`; left out of a library export), and
+  Remove offers to delete them: a file only, or a bundle holding nothing
+  but what Reluva wrote and Finder's `.DS_Store`.
+- **Play history outlives removal:** Remove keeps the last played date,
+  time played and launch count under the game's engine and id
+  (`engine:play-history`), and adding that game again, from any folder,
+  adds them to the new entry.
+- **Optional features say so:** configure prints whether update checks
+  (libcurl) and Discord presence (`RELUVA_DISCORD_APP_ID`) are built in,
+  and why not; the launcher's settings tell the player the same.
+  DEVELOPMENT.md says how to turn each on.
+- **Tests:** the writers that can are built on every system, so
+  the Linux tests check the `.desktop` entry, the `.ico` and the bundle.
+
+### Decisions
+
+- Launching a chosen game when Reluva starts is off the roadmap for now,
+  by the maintainer's decision.
+- Checked by the maintainer on Windows: desktop and Start menu shortcuts
+  with the game's icon, their removal, and play history surviving a
+  removal. Linux's entries and the macOS bundle wait for a machine to
+  check them on; the CI's tests cover their files.
+- Discord presence stays out of every build until the project registers
+  a Discord application id.
+
 ## Practical certification execution register
 
 Use the latest combined-branch baseline recorded below for initial runs. Do not use irreplaceable
