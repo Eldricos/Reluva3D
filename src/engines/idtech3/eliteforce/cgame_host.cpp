@@ -626,7 +626,8 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
     case kSRespatialize: // (entityNum, origin, axes, inWater)
         if (soundSystem && vm.valid(a[1], 12) && vm.valid(a[2], 36))
             soundSystem->respatialize(a[0], readVec3(vm, a[1]),
-                                      {readVec3(vm, a[2]), readVec3(vm, a[2] + 12), readVec3(vm, a[2] + 24)});
+                                      {readVec3(vm, a[2]), readVec3(vm, a[2] + 12), readVec3(vm, a[2] + 24)},
+                                      a[3] != 0);
         return 0;
     case kRAddRefEntityToScene: {
         const auto it = _cleared.find(a[0]);

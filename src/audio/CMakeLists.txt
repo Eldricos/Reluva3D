@@ -6,6 +6,7 @@ add_library(reluva_audio STATIC
     decode.cpp
     ea_audio.cpp
     mixer.cpp
+    reverb.cpp
     mp3.cpp
     prologic.cpp
     stream.cpp

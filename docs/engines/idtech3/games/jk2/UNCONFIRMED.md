@@ -4,6 +4,10 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
+- EAX: each level's environments, the morph between them, under water,
+  and how each sound is muffled, from `jk2sp.exe`'s and `EaxMan.dll`'s
+  code; not heard against the original on an EAX card
+  ([eax.md](systems/eax.md)).
 - Force feedback, 1.02a's and 1.03's, from the programs' code; not felt
   on a device against the original
   ([force-feedback.md](systems/force-feedback.md)).
@@ -155,6 +159,9 @@ What Reluva does that hasn't been checked against the running original.
   ms, the shake's duration taken as µs, and which of IFC's kinds of
   device a controller is
   ([force-feedback.md](systems/force-feedback.md)).
+- EAX: how obstruction and occlusion are applied to a sound's two paths
+  and their lows; that music gets no reverb; that multiplayer's EAX is
+  single player's ([eax.md](systems/eax.md)).
 
 ## Guessed
 

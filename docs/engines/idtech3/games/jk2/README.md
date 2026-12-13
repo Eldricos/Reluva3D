@@ -111,6 +111,7 @@ files; what comes next is in the [plan](PLAN.md).
 | [systems/weather.md](systems/weather.md) | The weather: rain, snow, winds and misty fog, single player's and `r_we` |
 | [systems/sp-music.md](systems/sp-music.md) | Single player's dynamic music: dms.dat, its states and transitions |
 | [systems/force-feedback.md](systems/force-feedback.md) | Single player's force feedback, 1.03's (1.02a's is Elite Force's) |
+| [systems/eax.md](systems/eax.md) | EAX environmental sound: each level's rooms, reverb and muffling |
 
 ## Terms
 

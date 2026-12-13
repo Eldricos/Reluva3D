@@ -68,6 +68,10 @@ PlayPage::PlayPage(PageContext &ctx) : Page(ctx) {
         !ctx.files.has(gameModule) || !ctx.files.has("vm/cgame.qvm"))
         return;
     _input.setNamedButtons(ctx.game.namedButtons);
+    // EAX, which 1.02a's multiplayer hasn't: 1.03's at 0x45d555, 1.04's at
+    // 0x45d485.
+    if (hasEax())
+        _cvars.create("s_UseOpenAL", "0", CvarStore::kArchive | CvarStore::kLatch);
     for (const std::string &n : ctx.files.list()) {
         const std::string key = normalizeArchiveName(n);
         if (key.rfind("maps/", 0) == 0 && key.size() > 4 && key.compare(key.size() - 4, 4, ".bsp") == 0)
@@ -289,6 +293,9 @@ Error PlayPage::startClientGame(const std::map<int32_t, std::string> &configstri
     if (_ctx.mixer) {
         _soundSystem = std::make_unique<SoundSystem>(*_ctx.mixer, _soundLibrary);
         _cgame->soundSystem = _soundSystem.get();
+        if (hasEax() && _cvars.integer("s_UseOpenAL") != 0)
+            _soundSystem->setRooms(loadLevelRooms(
+                _ctx.files, configstrings.count(0) ? infoValue(configstrings.at(0), "mapname") : std::string()));
     }
     Error err = _cgame->load();
     if (!err) {

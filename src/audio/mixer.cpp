@@ -10,6 +10,37 @@
 namespace reluva::audio {
 
 Mixer::Mixer(int outputRate) : _outputRate(std::max(outputRate, 1)) {
+    TwoBand band;
+    band.setCutoff(ReverbSettings{}.hfReference, _outputRate);
+    _bandCoefficient = band.a;
+}
+
+void Mixer::setFilter(SoundHandle handle, const Filter &filter) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (Channel *c = find(handle)) {
+        if (!c->filter)
+            for (TwoBand *b : {&c->directBands[0], &c->directBands[1], &c->roomBand})
+                b->a = _bandCoefficient;
+        c->filter = filter;
+    }
+}
+
+void Mixer::setReverb(const ReverbSettings *settings) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (!settings) {
+        _reverb.reset();
+        return;
+    }
+    if (!_reverb)
+        _reverb = std::make_unique<Reverb>(_outputRate);
+    _reverb->set(*settings);
+    TwoBand band;
+    band.setCutoff(settings->hfReference, _outputRate);
+    _bandCoefficient = band.a;
+    for (Channel &c : _channels)
+        if (c.filter)
+            for (TwoBand *b : {&c.directBands[0], &c.directBands[1], &c.roomBand})
+                b->a = _bandCoefficient;
 }
 
 Mixer::Channel *Mixer::find(SoundHandle handle) {
@@ -228,6 +259,7 @@ void Mixer::mixSound(Channel &c, int frames, int64_t gain) {
     // (Scaling by 1/65536 first gives the same products: a power of two.)
     const double scaleL = double(gainL) / 65536.0;
     const double scaleR = double(gainR) / 65536.0;
+    const auto sendScale = float(double(gain) / 65536.0); // into the reverb: before the pan
     auto sample = [&](size_t frame, size_t channel) { return double(s.samples[frame * ch + channel]); };
     for (int i = 0; i < frames; ++i) {
         if (c.position >= double(end)) {
@@ -242,8 +274,15 @@ void Mixer::mixSound(Channel &c, int frames, int64_t gain) {
         const size_t f = size_t(c.position);
         const size_t g = f + 1 < end ? f + 1 : (c.loop ? loopStart : f);
         const double t = c.position - double(f);
-        const double l = sample(f, 0) * (1 - t) + sample(g, 0) * t;
-        const double r = ch > 1 ? sample(f, 1) * (1 - t) + sample(g, 1) * t : l;
+        double l = sample(f, 0) * (1 - t) + sample(g, 0) * t;
+        double r = ch > 1 ? sample(f, 1) * (1 - t) + sample(g, 1) * t : l;
+        if (c.filter) {
+            const Filter &k = *c.filter;
+            if (_reverb)
+                _send[size_t(i)] += c.roomBand.process(float((l + r) * 0.5), k.roomLow, k.roomHigh) * sendScale;
+            l = c.directBands[0].process(float(l), k.directLow, k.directHigh);
+            r = c.directBands[1].process(float(r), k.directLow, k.directHigh);
+        }
         _accumulator[size_t(i) * 2] += int32_t(std::lround(l * scaleL));
         _accumulator[size_t(i) * 2 + 1] += int32_t(std::lround(r * scaleR));
         c.position += step;
@@ -334,6 +373,8 @@ void Mixer::mix(int16_t *out, int frames) {
         return;
     std::lock_guard<std::mutex> lock(_mutex);
     _accumulator.assign(size_t(frames) * 2, 0);
+    if (_reverb)
+        _send.assign(size_t(frames), 0.0f);
     for (Channel &c : _channels) {
         if (c.done || c.paused || _allPaused)
             continue;
@@ -350,6 +391,13 @@ void Mixer::mix(int16_t *out, int frames) {
             mixStream(c, frames, gain);
         else
             mixSound(c, frames, gain);
+    }
+    // The reverb's tail held while everything is paused.
+    if (_reverb && !_allPaused) {
+        _reverbOut.assign(size_t(frames) * 2, 0.0f);
+        _reverb->process(_send.data(), _reverbOut.data(), frames);
+        for (size_t i = 0; i < _accumulator.size(); ++i)
+            _accumulator[i] += int32_t(std::lround(_reverbOut[i]));
     }
     for (size_t i = 0; i < _accumulator.size(); ++i)
         out[i] = int16_t(std::clamp<int32_t>(_accumulator[i], -32768, 32767));

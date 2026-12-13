@@ -975,8 +975,8 @@ uint32_t SpGameHost::cgameCall(x86::Cpu &c, int as) {
         return 0;
     case 31: // S_Respatialize(entity, origin, axis[3], inWater)
         if (soundSystem)
-            soundSystem->respatialize(int(a(0)), readVec(a(1)),
-                                      {readVec(a(2)), readVec(a(2) + 12), readVec(a(2) + 24)});
+            soundSystem->respatialize(int(a(0)), readVec(a(1)), {readVec(a(2)), readVec(a(2) + 12), readVec(a(2) + 24)},
+                                      a(3) != 0);
         return 0;
     case 32:
         return uint32_t(_sounds.add(str(0, 256))); // S_RegisterSound(name)

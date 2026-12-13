@@ -5,6 +5,7 @@
 
 #include "engines/idtech3/collision.h"
 #include "engines/idtech3/audio/dynamic_music.h"
+#include "engines/idtech3/audio/eax.h"
 #include "engines/idtech3/audio/sounds.h"
 
 #include "audio/mixer.h"
@@ -37,7 +38,11 @@ public:
                 print(text);
         };
     }
-    ~SoundSystem() { stopAll(); }
+    ~SoundSystem() {
+        stopAll();
+        if (_rooms)
+            _mixer.setReverb(nullptr);
+    }
     SoundSystem(const SoundSystem &) = delete;
     SoundSystem &operator=(const SoundSystem &) = delete;
 
@@ -70,8 +75,14 @@ public:
     void addAmbientLoop(int entity, const Vec3f &origin, float volume, const std::string &name);
     void startAmbientSound(int entity, const Vec3f &origin, float volume, const std::string &name);
     // Where the listener is (entity `entity`) and which way it faces:
-    // forward, left, up.
-    void respatialize(int entity, const Vec3f &origin, const std::array<Vec3f, 3> &axes);
+    // forward, left, up; and whether its head is under water.
+    void respatialize(int entity, const Vec3f &origin, const std::array<Vec3f, 3> &axes, bool inWater = false);
+    // Jedi Outcast's EAX (s_UseOpenAL 1, as each level loads): the level's
+    // rooms from its .eal file, whose reverb its sounds then get, muffled
+    // by what lies between; nullptr for none, and no reverb.
+    void setRooms(std::shared_ptr<EaxRooms> rooms);
+    // The reverb's environment now; nullptr without rooms.
+    const audio::ReverbSettings *environment() const { return _rooms ? &_environment : nullptr; }
     // The music: `intro` once, then `loop` round and round (either may be
     // empty); names without an extension are tried as .mp3 and .wav.
     void startBackgroundTrack(const std::string &intro, const std::string &loop);
@@ -148,8 +159,30 @@ private:
     float place(audio::SoundHandle handle, const std::optional<Vec3f> &origin, int entity,
                 std::optional<float> volume = std::nullopt);
 
+    // EAX: the reverb set to `settings`, and the room's environment
+    // brought up to date as the listener moves (0x428cf0), at once or
+    // morphed in ten steps over a second (0x428fd0).
+    void setEnvironment(const audio::ReverbSettings &settings);
+    void updateListener(bool toDefault, bool morph);
+    void morph();
+    // The sound's muffling, as UpdateEAXBuffer (0x428e90) asks EAX Manager
+    // for it: from its spot, its entity's, or (the listener's own) the
+    // listener's. Not while under water, where each keeps what it has.
+    void filterSource(audio::SoundHandle handle, const std::optional<Vec3f> &origin, int entity, bool local);
+
     audio::Mixer &_mixer;
     SoundLibrary &_sounds;
+    std::shared_ptr<EaxRooms> _rooms;
+    int32_t _environmentId = -1; // 999 the underwater preset
+    // The morph: from `_morphFrom` to `_morphTo`, `_environment` the step
+    // it has reached.
+    audio::ReverbSettings _environment;
+    audio::ReverbSettings _morphFrom;
+    audio::ReverbSettings _morphTo;
+    bool _morphing = false;
+    uint64_t _morphStartMs = 0;
+    int _morphStep = 0;
+    bool _inWater = false;
     std::vector<Playing> _playing;
     std::map<int, Vec3f> _entities;
     // Looping sounds by (entity, name): playing, and added this frame.

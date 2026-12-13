@@ -3,15 +3,18 @@
 
 #pragma once
 
+#include "audio/reverb.h"
 #include "audio/sound.h"
 #include "audio/stream.h"
 #include "common/system.h"
 #include "common/types.h"
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -156,6 +159,21 @@ public:
 
     int outputRate() const { return _outputRate; }
 
+    // A decoded sound's two paths, for a room's reverberation (setReverb):
+    // its gains (0..1) below and above the reverb's HF reference, straight
+    // to the ears and into the reverb. Without one, a sound plays as it
+    // is and not into the reverb.
+    struct Filter {
+        float directLow = 1;
+        float directHigh = 1;
+        float roomLow = 0;
+        float roomHigh = 0;
+    };
+    void setFilter(SoundHandle handle, const Filter &filter);
+    // A room's reverberation, which sounds with a room path go through;
+    // nullptr: none (and its tail is cut).
+    void setReverb(const ReverbSettings *settings);
+
     // Fills `frames` stereo frames (interleaved signed 16-bit) with every
     // playing sound; silence when none is. The System's audio callback.
     void mix(int16_t *out, int frames);
@@ -183,6 +201,9 @@ private:
         // An OutputStream's (playOutput), instead of the others.
         std::shared_ptr<OutputStream> output = nullptr;
         double rate = 1; // a factor on a sound's own rate (setRate)
+        std::optional<Filter> filter = std::nullopt;
+        std::array<TwoBand, 2> directBands{};
+        TwoBand roomBand{};
     };
     void mixOutput(Channel &c, int frames, int64_t gain);
     std::vector<int16_t> _outputBuffer; // an OutputStream's frames, before mixing
@@ -201,6 +222,10 @@ private:
     int _masterVolume = kMaxVolume;
     bool _allPaused = false;
     std::vector<int32_t> _accumulator; // mix()'s working buffer, stereo
+    std::unique_ptr<Reverb> _reverb;
+    float _bandCoefficient = 0;    // the filters' split, at the reverb's HF reference
+    std::vector<float> _send;      // the reverb's input, mono
+    std::vector<float> _reverbOut; // stereo
 };
 
 // Starts the System's audio output with the mixer as its source. The mixer

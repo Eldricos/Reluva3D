@@ -24,6 +24,15 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   server about each player's key, but that server has long been gone,
   so there's nothing left to ask, and every server has let everyone in
   since ([systems/network.md](systems/network.md)).
+- **EAX's reverb is Reluva's own**, with `s_UseOpenAL` set: built from
+  EAX 3.0's documented parameters, not a Creative card's, so a room
+  sounds like it but not the same, and its echo, modulation, pans and
+  air absorption are left out. It needs no EAX card
+  ([systems/eax.md](systems/eax.md)).
+- **With `s_UseOpenAL` set, sounds are still placed by Reluva's mixer**,
+  faded and panned as without it, not by OpenAL's rolloff from 250
+  units; what goes into the reverb is faded the same way
+  ([systems/eax.md](systems/eax.md)).
 
 ## Bugs fixed
 
@@ -48,9 +57,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 Left for after the rest is done and tested (its phase 11):
 
-- **EAX environmental sound.** The original sets each level's EAX
-  environments (`eagle/<map>.eal`) on sound cards that have it; Reluva will
-  play the sound without them.
 - **Force feedback** goes to the one controller SDL finds, not a FEELit
   mouse; a pad that only rumbles feels the effects' strength. With
   nothing running, `ff_restart` starts force feedback alone rather than

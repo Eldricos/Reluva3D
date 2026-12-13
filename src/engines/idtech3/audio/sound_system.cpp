@@ -120,6 +120,7 @@ void SoundSystem::startSound(const std::optional<Vec3f> &origin, int entity, int
     char volume[48];
     std::snprintf(volume, sizeof volume, "played at volume %.2f (listener %d)", place(handle, origin, entity),
                   _listener);
+    filterSource(handle, origin, entity, false);
     note(name, entity, what + volume);
     _playing.push_back({handle, entity, channel, origin, false, name, _nowMs, std::nullopt});
 }
@@ -135,8 +136,10 @@ void SoundSystem::startLocalSound(const std::string &name, int channel) {
     if (!ok)
         return;
     const audio::SoundHandle handle = _mixer.play(sound, audio::SoundType::kEffects);
-    if (handle != audio::kNoSound)
-        _playing.push_back({handle, -1, channel, std::nullopt, true, name, _nowMs, std::nullopt});
+    if (handle == audio::kNoSound)
+        return;
+    filterSource(handle, std::nullopt, -1, true);
+    _playing.push_back({handle, -1, channel, std::nullopt, true, name, _nowMs, std::nullopt});
 }
 
 void SoundSystem::note(const std::string &name, int entity, std::string line) {
@@ -215,6 +218,12 @@ void SoundSystem::muteSound(int entity, int channel) {
 
 void SoundSystem::updateEntityPosition(int entity, const Vec3f &origin) {
     _entities[entity] = origin;
+    // The entity's sounds are muffled anew as it moves; the world's
+    // (entity 0) never are (S_UpdateEntityPosition, 0x42516a).
+    if (_rooms && entity != 0)
+        for (const Playing &p : _playing)
+            if (p.entity == entity && !p.local)
+                filterSource(p.handle, p.origin, p.entity, false);
 }
 
 void SoundSystem::addAmbientLoop(int entity, const Vec3f &origin, float volume, const std::string &name) {
@@ -230,13 +239,119 @@ void SoundSystem::startAmbientSound(int entity, const Vec3f &origin, float volum
     if (handle == audio::kNoSound)
         return;
     place(handle, origin, entity, volume);
+    filterSource(handle, origin, entity, false);
     _playing.push_back({handle, entity, 0, origin, false, name, _nowMs, volume});
 }
 
-void SoundSystem::respatialize(int entity, const Vec3f &origin, const std::array<Vec3f, 3> &axes) {
+void SoundSystem::respatialize(int entity, const Vec3f &origin, const std::array<Vec3f, 3> &axes, bool inWater) {
     _listener = entity;
     _listenerOrigin = origin;
     _listenerAxes = axes;
+    if (!_rooms)
+        return;
+    // S_Respatialize's (0x4252d8): under water, the underwater preset and
+    // every sound occluded alike, until the listener comes up again.
+    if (inWater && !_inWater) {
+        audio::ReverbSettings underwater = underwaterEnvironment();
+        setEnvironment(underwater);
+        _environmentId = 999;
+        SourcePath path;
+        path.occlusion = -3000;
+        path.occlusionLFRatio = 0;
+        path.occlusionRoomRatio = 1.37f;
+        const audio::Mixer::Filter filter = sourceFilter(path);
+        for (const Playing &p : _playing)
+            _mixer.setFilter(p.handle, filter);
+        for (const auto &[key, handle] : _loops)
+            _mixer.setFilter(handle, filter);
+        for (const auto &[key, handle] : _ambientLoops)
+            _mixer.setFilter(handle, filter);
+        _inWater = true;
+    } else if (!inWater && _inWater) {
+        updateListener(false, false);
+        _inWater = false;
+        // The loops are muffled anew each frame anyway (endFrame).
+        for (const Playing &p : _playing)
+            filterSource(p.handle, p.origin, p.entity, p.local);
+    } else if (!inWater) {
+        updateListener(false, true);
+    }
+}
+
+void SoundSystem::setRooms(std::shared_ptr<EaxRooms> rooms) {
+    _rooms = std::move(rooms);
+    _inWater = false;
+    _morphing = false;
+    if (!_rooms) {
+        _mixer.setReverb(nullptr);
+        return;
+    }
+    updateListener(true, false);
+}
+
+void SoundSystem::setEnvironment(const audio::ReverbSettings &settings) {
+    _environment = settings;
+    _mixer.setReverb(&_environment);
+}
+
+void SoundSystem::updateListener(bool toDefault, bool morphTo) {
+    // The air's absorption is left out of every environment the game sets.
+    if (toDefault) {
+        _morphTo = *_rooms->environment(-1);
+        _morphTo.airAbsorptionHF = 0;
+        setEnvironment(_morphTo);
+        _morphFrom = _morphTo;
+        _environmentId = -1;
+        _morphStartMs = 0;
+        _morphStep = 0;
+        return;
+    }
+    const int32_t id = _rooms->listenerEnvironment(ds3dPoint(_listenerOrigin), true);
+    if (id == _environmentId)
+        return;
+    // An id the file hasn't leaves the last one's values, as EAX Manager
+    // writes nothing then.
+    if (const audio::ReverbSettings *settings = _rooms->environment(id)) {
+        _morphTo = *settings;
+        _morphTo.airAbsorptionHF = 0;
+    }
+    if (morphTo) {
+        _morphFrom = _environment;
+        _morphStep = 0;
+        _morphStartMs = _nowMs;
+        _morphing = true;
+    } else {
+        setEnvironment(_morphTo);
+        _morphFrom = _morphTo;
+        _morphing = false;
+    }
+    _environmentId = id;
+}
+
+void SoundSystem::morph() {
+    if (!_morphing)
+        return;
+    const int step = int((_nowMs - _morphStartMs) / 100);
+    if (step >= 10) {
+        _morphing = false;
+        _morphFrom = _morphTo;
+        setEnvironment(_morphTo);
+    } else if (step > _morphStep) {
+        setEnvironment(interpolateEnvironment(_morphFrom, _morphTo, float(step) / 10.0f));
+        _morphStep = step;
+    }
+}
+
+void SoundSystem::filterSource(audio::SoundHandle handle, const std::optional<Vec3f> &origin, int entity, bool local) {
+    if (!_rooms || _inWater || handle == audio::kNoSound)
+        return;
+    Vec3f at = _listenerOrigin;
+    if (origin)
+        at = *origin;
+    else if (!local && entity != _listener)
+        if (const auto it = _entities.find(entity); it != _entities.end())
+            at = it->second;
+    _mixer.setFilter(handle, sourceFilter(_rooms->source(ds3dPoint(at))));
 }
 
 void SoundSystem::startBackgroundTrack(const std::string &intro, const std::string &loop) {
@@ -413,6 +528,7 @@ void SoundSystem::endFrame() {
             it = _loops.emplace(key, handle).first;
         }
         place(it->second, origin, key.first);
+        filterSource(it->second, origin, key.first, false);
     }
     for (auto it = _ambientLoops.begin(); it != _ambientLoops.end();) {
         if (!_ambientAdded.count(it->first)) {
@@ -434,6 +550,7 @@ void SoundSystem::endFrame() {
             it = _ambientLoops.emplace(key, handle).first;
         }
         place(it->second, at.first, key.first, at.second);
+        filterSource(it->second, at.first, key.first, false);
     }
     _ambientAdded.clear();
 
@@ -449,6 +566,8 @@ void SoundSystem::endFrame() {
     if (_music != audio::kNoSound && !_dms.empty())
         _mixer.setVolume(_music, _silenced ? 0 : audio::kMaxVolume);
     _dynamic.update(_nowMs);
+    if (_rooms)
+        morph();
 }
 
 void SoundSystem::setVolumes(float effects, float music) {

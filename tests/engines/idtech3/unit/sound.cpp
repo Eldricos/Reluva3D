@@ -6,6 +6,8 @@
 
 #include "common/fs.h"
 #include "engines/idtech3/audio/dynamic_music.h"
+#include "engines/idtech3/audio/eax.h"
+#include "engines/idtech3/formats/eal.h"
 #include "engines/idtech3/client/bindings.h"
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/player_input.h"
@@ -471,6 +473,201 @@ levelmusic
     CHECK(!loud.empty() && loud.front() - (now - 1000) == 500);
 }
 
+// An EAX Manager file of two rooms either side of x = 0 (room 0 in front,
+// along +x), with a box in room 0 from x 10 to 20, and room 1 heard from
+// room 0 through a material.
+static std::vector<uint8_t> buildEal(uint32_t major = 3) {
+    std::vector<uint8_t> out;
+    auto u32 = [](std::vector<uint8_t> &v, uint32_t x) {
+        for (int i = 0; i < 4; ++i)
+            v.push_back(uint8_t(x >> (8 * i)));
+    };
+    auto f32 = [&](std::vector<uint8_t> &v, float f) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &f, 4);
+        u32(v, bits);
+    };
+    auto chunk = [&](std::vector<uint8_t> &v, const char *tag, const std::vector<uint8_t> &body) {
+        v.insert(v.end(), tag, tag + 4);
+        u32(v, uint32_t(body.size()));
+        v.insert(v.end(), body.begin(), body.end());
+    };
+    auto listener = [&](std::vector<uint8_t> &v, float size, int32_t room) {
+        audio::ReverbSettings s;
+        u32(v, 0);
+        f32(v, size);
+        f32(v, s.diffusion);
+        u32(v, uint32_t(room));
+        u32(v, uint32_t(s.roomHF));
+        u32(v, uint32_t(s.roomLF));
+        for (float f : {s.decayTime, s.decayHFRatio, s.decayLFRatio})
+            f32(v, f);
+        u32(v, uint32_t(s.reflections));
+        for (float f : {s.reflectionsDelay, 0.0f, 0.0f, 0.0f})
+            f32(v, f);
+        u32(v, uint32_t(s.reverb));
+        for (float f : {s.reverbDelay, 0.0f, 0.0f, 0.0f, s.echoTime, s.echoDepth, s.modulationTime, s.modulationDepth,
+                        s.airAbsorptionHF, s.hfReference, s.lfReference, s.roomRolloffFactor})
+            f32(v, f);
+        u32(v, s.flags);
+    };
+    std::vector<uint8_t> body = {'e', 'a', 'l', ' '};
+    std::vector<uint8_t> b;
+    u32(b, major);
+    chunk(body, "majv", b);
+    b.clear();
+    u32(b, 0);
+    chunk(body, "minv", b);
+    b.clear();
+    u32(b, uint32_t(-6000)), f32(b, 0.25f), u32(b, 90);
+    chunk(body, "gdfm", b);
+    b.clear();
+    listener(b, 7.5f, -500);
+    chunk(body, "denv", b);
+    b.clear();
+    u32(b, 0), f32(b, 0.25f), f32(b, 1.5f), u32(b, 3);
+    chunk(body, "dmat", b);
+
+    std::vector<uint8_t> list = {'e', 'n', 'v', 'p'};
+    b.clear();
+    u32(b, 2);
+    chunk(list, "num ", b);
+    b.assign(64, 0);
+    std::memcpy(b.data(), "hall", 4);
+    std::memcpy(b.data() + 32, "cave", 4);
+    chunk(list, "nams", b);
+    b.clear();
+    listener(b, 10, -100);
+    listener(b, 40, -2000);
+    chunk(list, "lisp", b);
+    chunk(body, "LIST", list);
+
+    list = {'m', 'a', 't', 'p'};
+    b.clear();
+    u32(b, 1);
+    chunk(list, "num ", b);
+    b.clear();
+    u32(b, uint32_t(-1200)), f32(b, 0.3f), f32(b, 1.0f), u32(b, 3);
+    chunk(list, "mata", b);
+    chunk(body, "LIST", list);
+
+    list = {'g', 'e', 'm', 'p'};
+    b.clear();
+    u32(b, 1);
+    chunk(list, "num ", b);
+    b.clear();
+    for (uint32_t v : {0u, 2u, 0u, 1u, 2u}) // instances, rooms, root, nodes, leaves
+        u32(b, v);
+    for (int32_t v : {0, 1, 0, 0}) // the rooms' environments, then the skipped column
+        u32(b, uint32_t(v));
+    for (int32_t v : {-2, -2, -2, -2, -2, 0, -2, -1, -2}) // listener room 0 hears room 1 through material 0
+        u32(b, uint32_t(v));
+    for (float f : {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f})
+        f32(b, f);
+    u32(b, 0x80000000u), u32(b, 0x80000001u), u32(b, 0), u32(b, 0), u32(b, 0);
+    for (int32_t v : {0, 0, 0, 1}) // the leaves' unused word and room
+        u32(b, uint32_t(v));
+    u32(b, 1);
+    u32(b, 0);
+    for (float f : {10.0f, -10.0f, -10.0f, 20.0f, 10.0f, 10.0f})
+        f32(b, f);
+    chunk(list, "gema", b);
+    chunk(body, "LIST", list);
+
+    out = {'R', 'I', 'F', 'F'};
+    u32(out, uint32_t(body.size()));
+    out.insert(out.end(), body.begin(), body.end());
+    return out;
+}
+
+// EAX: an EAX Manager file read; which room a point is in, the listener's
+// environment and what muffles a sound, as EaxMan.dll answers; the
+// game's morph between environments, and the underwater preset.
+static void testEax() {
+    auto file = std::make_shared<EalFile>();
+    CHECK(parseEal(buildEal(), *file));
+    CHECK(file->environments.size() == 2 && file->environments[1].name == "cave");
+    CHECK(file->environments[1].settings.room == -2000 && file->defaultEnvironment.room == -500);
+    CHECK(file->materials.size() == 1 && file->materials[0].level == -1200);
+    CHECK(file->nodes.size() == 1 && file->leafRooms.size() == 2 && file->boxes.size() == 1);
+    EalFile bad;
+    CHECK(!parseEal(buildEal(2), bad));
+    // More boxes than the geometry has room for.
+    std::vector<uint8_t> cut = buildEal();
+    cut[cut.size() - 32] = 2;
+    CHECK(!parseEal(cut, bad));
+
+    EaxRooms rooms(file);
+    CHECK(rooms.room({5, 0, 0}) == 0 && rooms.room({-5, 0, 0}) == 1);
+    CHECK(rooms.room({-0.5f, 0, 0}) == 0); // within the plane's tolerance
+    CHECK(rooms.environment(-1)->room == -500 && rooms.environment(1)->room == -2000 && !rooms.environment(2));
+    CHECK(rooms.listenerEnvironment({-5, 0, 0}, false) == 1);
+    CHECK(rooms.listenerEnvironment({30, 0, 0}, true) == 0);
+    // Room 1 from room 0: the material's occlusion.
+    SourcePath through = rooms.source({-5, 0, 0});
+    CHECK(through.occlusion == -1200 && std::fabs(through.occlusionLFRatio - 0.3f) < 1e-6f);
+    CHECK(through.occlusionRoomRatio == 1.0f && through.obstruction == 0);
+    // Behind the box: the way round its nearer edge bends 108 degrees,
+    // short of the file's 90 degrees from straight, so the level's -6000
+    // times 1 + cos 108.
+    SourcePath behind = rooms.source({0, 0, 0});
+    CHECK(std::abs(behind.obstruction + 4102) <= 1 && behind.obstructionLFRatio == 0.25f);
+    CHECK(behind.occlusion == 0 && behind.occlusionRoomRatio == 0.5f);
+    // Past the box's side, nothing.
+    CHECK(rooms.source({0, 50, 0}).obstruction == 0);
+    rooms.listenerEnvironment({30, 50, 0}, true);
+    CHECK(rooms.source({0, 50, 0}).obstruction == 0);
+    CHECK((ds3dPoint({1, 2, 3}) == Vec3f{1, 3, 2}));
+
+    // The mixer's paths: the room's by occlusion times its ratio.
+    SourcePath p;
+    p.occlusion = -2000;
+    p.occlusionRoomRatio = 0.5f;
+    p.occlusionLFRatio = 0;
+    const audio::Mixer::Filter f = sourceFilter(p);
+    CHECK(std::fabs(f.roomHigh - 0.3162f) < 1e-3f && f.roomLow == 1.0f && std::fabs(f.directHigh - 0.1f) < 1e-4f);
+
+    // Halfway: sizes geometrically, levels linearly.
+    audio::ReverbSettings a;
+    audio::ReverbSettings b;
+    a.environmentSize = 2;
+    b.environmentSize = 8;
+    b.room = -2000;
+    b.flags = 0x21;
+    const audio::ReverbSettings half = interpolateEnvironment(a, b, 0.5f);
+    CHECK(std::fabs(half.environmentSize - 4) < 1e-4f && half.room == -1500 && half.environment == 26);
+    CHECK(half.flags == 0x21 && half.decayTime == a.decayTime);
+
+    // The sound system: the default environment, then the listener's
+    // room's morphed to over a second, in tenths.
+    SearchSet set;
+    SoundLibrary library(set);
+    audio::Mixer mixer(22050);
+    SoundSystem sounds(mixer, library);
+    const std::array<Vec3f, 3> axes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+    CHECK(!sounds.environment());
+    sounds.setRooms(std::make_shared<EaxRooms>(file));
+    CHECK(sounds.environment()->room == -500 && sounds.environment()->airAbsorptionHF == 0);
+    sounds.setTime(1000);
+    sounds.respatialize(0, {-5, 0, 0}, axes);
+    sounds.endFrame();
+    CHECK(sounds.environment()->room == -500);
+    sounds.setTime(1150);
+    sounds.endFrame();
+    CHECK(sounds.environment()->room == -650 && sounds.environment()->environment == 26);
+    sounds.setTime(2000);
+    sounds.respatialize(0, {-5, 0, 0}, axes);
+    sounds.endFrame();
+    CHECK(sounds.environment()->room == -2000 && sounds.environment()->environmentSize == 40);
+    // Under water, the preset; out again, the room's at once.
+    sounds.respatialize(0, {-5, 0, 0}, axes, true);
+    CHECK(sounds.environment()->environment == 22 && sounds.environment()->decayHFRatio == 0.1f);
+    sounds.respatialize(0, {5, 0, 0}, axes, false);
+    CHECK(sounds.environment()->room == -100);
+    sounds.setRooms(nullptr);
+    CHECK(!sounds.environment());
+}
+
 static const reluva::test::Suite
     kSuite("idtech3.unit.sound",
            {
@@ -478,4 +675,5 @@ static const reluva::test::Suite
                {"sound system", [](const std::filesystem::path &tmp) { testSoundSystem(tmp / "soundsystem"); }},
                {"ambient sets", [](const std::filesystem::path &) { testAmbientSets(); }},
                {"dynamic music", [](const std::filesystem::path &) { testDynamicMusic(); }},
+               {"eax", [](const std::filesystem::path &) { testEax(); }},
            });

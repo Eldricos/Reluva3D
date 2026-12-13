@@ -71,6 +71,10 @@ private:
     void playDemo(const std::string &name);
     bool playingDemo() const;
     void endDemo();
+    // Whether the game has EAX (s_UseOpenAL): Jedi Outcast from 1.03.
+    bool hasEax() const {
+        return _ctx.game.code == GameCode::kJediOutcast && _ctx.game.jediRelease != JediRelease::k102a;
+    }
     // The paks the server's level uses that this player is missing:
     // whether they're being downloaded; and one that has finished
     // (false: stopped).

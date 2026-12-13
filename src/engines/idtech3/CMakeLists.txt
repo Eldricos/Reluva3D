@@ -16,6 +16,7 @@ reluva_add_engine(idtech3
         info_string.cpp
         pure.cpp
         audio/dynamic_music.cpp
+        audio/eax.cpp
         audio/sound_system.cpp
         audio/sounds.cpp
         botlib/aas.cpp
@@ -58,6 +59,7 @@ reluva_add_engine(idtech3
         eliteforce/sp_ui_host.cpp
         eliteforce/ui_host.cpp
         formats/bsp.cpp
+        formats/eal.cpp
         formats/entities.cpp
         formats/ifr.cpp
         formats/ghoul2.cpp

@@ -171,6 +171,9 @@ void SpPlayPage::activate() {
         _cvars.create("s_khz", "22", CvarStore::kArchive);
         _cvars.create("s_allowDynamicMusic", "1", CvarStore::kArchive);
         _cvars.create("s_debugdynamic", "0", CvarStore::kCheat);
+        // EAX: 1.02a's at 0x42344b, 1.03's at 0x423b0b; read as each level
+        // loads.
+        _cvars.create("s_UseOpenAL", "0", CvarStore::kArchive | CvarStore::kLatch);
     }
     // Force feedback: the older kind as input starts (IN_Init), 1.03's
     // just before the menus (CL_StartHunkUsers, 0x409a26).
@@ -714,6 +717,8 @@ void SpPlayPage::start(int index, int32_t loadMode, raven::SaveReader *save) {
     if (_soundSystem) {
         _soundSystem->setMapName(map);
         _soundSystem->setDebugDynamic(_cvars.find("s_debugdynamic") ? int(_cvars.value("s_debugdynamic")) : 0);
+        _soundSystem->setRooms(jedi() && _cvars.integer("s_UseOpenAL") != 0 ? loadLevelRooms(_ctx.files, map)
+                                                                            : nullptr);
     }
     showLoadingScreen(map);
     _map = map;
