@@ -51,7 +51,9 @@ std::vector<Section> gather(SDL_Renderer *renderer, const std::filesystem::path 
     const auto *presence = discord::missing();
     sections.push_back({"Reluva",
                         {{"Version", desktop::version()},
-                         {"Developer keys", kDeveloperKeys ? "built in" : "left out"},
+                         {"Developer mode", !kDeveloperKeys   ? "left out of this build"
+                                            : developerMode() ? "on"
+                                                              : "off"},
                          {"Update checks", *updates ? updates : "built in"},
                          {"Discord presence", *presence ? presence : "built in"},
                          {"Data folder", dataFolder.string()},

@@ -1157,7 +1157,7 @@ int inputKey(uint32_t k) {
 } // namespace
 
 bool LevelView::viewerKeys() const {
-    return !_game || kDeveloperKeys;
+    return !_game || developerMode();
 }
 
 namespace {

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/launcher.h"
+#include "common/developer.h"
 #include "common/log.h"
 #include "gui/library_layout.h"
 #include "gui/game_metadata.h"
@@ -6013,6 +6014,20 @@ void Launcher::drawDesktopSettings() {
     ImGui::EndDisabled();
     if (portable != _portableAtStartup)
         ImGui::TextWrapped("Restart required. Current session continues using its original data directory.");
+    if (kDeveloperKeys) {
+        bool developer = developerMode();
+        if (ImGui::Checkbox("Developer mode", &developer)) {
+            setDeveloperMode(developer);
+            _config.set(Config::kGlobalSection, "developer_mode", developer ? "1" : "0");
+            if (Error err = _config.save())
+                _status = err.message;
+            // Engines list their Developer: settings only in developer mode.
+            _listOptions.clear();
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("The games' debug keys and each game's Developer: settings. In builds for developers "
+                              "only.");
+    }
     ImGui::Text("Version: %s", desktop::version());
     ImGui::SameLine();
     if (ImGui::SmallButton("System Information...")) {

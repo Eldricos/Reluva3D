@@ -15,8 +15,11 @@ Notes for developers. Building and running are covered in the
 - **Release builds for players** turn the developer keys off:
   `-DRELUVA_DEVELOPER_KEYS=OFF` leaves out the games' debug keys and the
   launcher's *Developer:* settings (`src/common/developer.h`). They're on
-  by default, for working on the engines and for the tests. The data
-  viewer is never in `reluva` either way ([below](#the-data-viewer)).
+  by default, for working on the engines and for the tests. In such a
+  build `reluva` still keeps them off until *Developer mode* is switched
+  on in the launcher's settings (`developer_mode` in `reluva.ini`); the
+  data viewer and the tests have them on. The data viewer is never in
+  `reluva` either way ([below](#the-data-viewer)).
 - **SDL and Dear ImGui** are fetched and built by CMake. The first configure
   needs internet access and takes a few minutes; later ones reuse them.
   `-DRELUVA_USE_SYSTEM_SDL=ON` uses an installed SDL3 instead, found through

@@ -154,7 +154,7 @@ private:
     uint64_t _lastCommandMs = 0;
     uint64_t _startMs = 0;
     uint64_t _nowMs = 0;
-    bool _showInfo = kDeveloperKeys; // without the keys, nothing could hide it
+    bool _showInfo = developerMode(); // without the keys, nothing could hide it
     uint64_t _lastMs = 0;
     int32_t _clientTime = 0;
     PlayerInput _input;

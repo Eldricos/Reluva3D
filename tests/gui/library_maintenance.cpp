@@ -12,6 +12,7 @@
 #include "emulation/x86/pause_gate.h"
 #include <thread>
 #include "gui/desktop_integration.h"
+#include "common/developer.h"
 #include "gui/discord_presence.h"
 #include "gui/system_info.h"
 #include "tests/support/test.h"
@@ -434,6 +435,16 @@ void testSystemInformation(const fs::path &tmp) {
     CHECK(text.rfind("Reluva\n  Version: " + std::string(desktop::version()) + "\n", 0) == 0);
     CHECK(text.find("  Data folder: " + (tmp / "data").string() + "\n") != std::string::npos);
     CHECK(text.find("\nControllers\n") != std::string::npos);
+
+    // Developer mode: on in the tests, as the build has it; the launcher's
+    // switch turns it off, and the information says which.
+    CHECK(developerMode() == kDeveloperKeys);
+    setDeveloperMode(false);
+    CHECK(!developerMode());
+    CHECK(sysinfo::text(sysinfo::gather(nullptr, tmp))
+              .find(kDeveloperKeys ? "Developer mode: off\n" : "Developer mode: left out") != std::string::npos);
+    setDeveloperMode(true);
+    CHECK(developerMode() == kDeveloperKeys);
     CHECK(sysinfo::hideHome("/home/al/x and /home/alex/y and /home/al", "/home/al/") == "~/x and /home/alex/y and ~");
     CHECK(sysinfo::hideHome("C:\\Users\\Al\\AppData", "C:\\Users\\Al") == "~\\AppData");
     CHECK(sysinfo::hideHome("/", "/") == "/");

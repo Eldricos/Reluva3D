@@ -953,7 +953,7 @@ bool Generations::handleWalkKey(const KeyState &state, bool down) {
         return true;
     case 'c':
         // Shift+C walks through walls (for testing); C alone crouches.
-        if (kDeveloperKeys && state.hasFlags(kKbdShift)) {
+        if (developerMode() && state.hasFlags(kKbdShift)) {
             if (down) {
                 _walker->setCollisionEnabled(!_walker->isCollisionEnabled());
                 updateWalkStatus();
@@ -966,7 +966,7 @@ bool Generations::handleWalkKey(const KeyState &state, bool down) {
         return walkAction(KeyMap::kAwayJump, down);
     case 'l':
         // Lighting off, to see the level's textures as they are (for testing).
-        if (!kDeveloperKeys)
+        if (!developerMode())
             return false;
         if (down) {
             _levelRenderer->setLightingEnabled(!_levelRenderer->isLightingEnabled());
@@ -1396,7 +1396,7 @@ void Generations::updateWalkStatus() {
         _shownHealth = _mission->getHealth();
     // The line above is a developer's readout, shown on the HUD's text
     // line when no one is speaking: players get the HUD's line clear.
-    if (!kDeveloperKeys) {
+    if (!developerMode()) {
         _status.clear();
         return;
     }

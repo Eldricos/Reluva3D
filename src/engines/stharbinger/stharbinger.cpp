@@ -145,7 +145,7 @@ public:
         if (options.paths.empty())
             return Error::fail("Harbinger isn't found in " + _target.path.string() + " any more");
         options.original = flag(_target, kOriginal);
-        options.debug = kDeveloperKeys && flag(_target, kDebug);
+        options.debug = developerMode() && flag(_target, kDebug);
         if (!text::equalsIgnoreCase(setting(_target, kStartMode), "video"))
             options.startScene = setting(_target, kStartScene);
         if (!_target.resumeSave.empty()) {
@@ -270,8 +270,8 @@ public:
             volumeOption(kEffectsVolume, "Effects volume", "Every other sound"),
         };
         // Developer settings (docs/engines/stharbinger/README.md): not part
-        // of the game, for studying it; not in release builds.
-        if (!kDeveloperKeys)
+        // of the game, for studying it; in developer mode only.
+        if (!developerMode())
             return options;
         options.insert(options.end(),
                        {

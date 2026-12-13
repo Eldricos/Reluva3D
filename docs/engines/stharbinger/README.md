@@ -123,7 +123,8 @@ game does.
 They show in the launcher's lists with *Developer:* before them, and are off
 unless set. The launcher's two, and the keys they turn on, are only in
 builds with `RELUVA_DEVELOPER_KEYS` on (the default; release builds turn it
-off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)).
+off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)), and with the
+launcher's *Developer mode* switched on.
 
 | Setting | `reluva.ini` key | What it does |
 |---|---|---|

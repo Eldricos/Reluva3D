@@ -107,6 +107,12 @@ Audited December 2026:
    a build without `RELUVA_DEVELOPER_KEYS` it isn't there at all, as now:
    player builds don't carry the debug keys (the maintainer's decision).
 
+   Done: `developerMode()` (`common/developer.h`) is kDeveloperKeys and
+   a switch, which `reluva` sets from `developer_mode` (off unless set)
+   and the launcher's *Developer mode* checkbox changes at once; the
+   engines ask it in place of the constant. The data viewer and the tests
+   never switch it, so they keep the keys.
+
 ### Review
 
 9. **Data safety.** Every launcher path that writes, moves or deletes the

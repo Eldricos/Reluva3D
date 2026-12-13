@@ -214,8 +214,8 @@ public:
             {kSubtitles, "Subtitles", "The crew's words written under the picture", true, {}},
         };
         // Developer settings (docs/engines/stgenerations/README.md): not
-        // part of the game, for studying it; not in release builds.
-        if (!kDeveloperKeys)
+        // part of the game, for studying it; in developer mode only.
+        if (!developerMode())
             return options;
         options.insert(options.end(), {
                                           {kDebugLevel,
@@ -274,7 +274,7 @@ public:
 } // namespace
 
 Error runGame(System &system, const GameTarget &target, const MakeGame &make) {
-    if (kDeveloperKeys) {
+    if (developerMode()) {
         log::setDebugLevel(std::atoi(setting(target, kDebugLevel).c_str()));
         for (const std::string &channel : text::split(setting(target, kDebugChannels), ','))
             if (!text::trim(channel).empty())

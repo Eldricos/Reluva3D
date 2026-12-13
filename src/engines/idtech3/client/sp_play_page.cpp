@@ -917,7 +917,7 @@ void SpPlayPage::handleEvent(const Event &ev) {
     case EventType::kKeyDown:
     case EventType::kKeyUp: {
         const bool down = ev.type == EventType::kKeyDown;
-        if (kDeveloperKeys && down && (ev.mods & keymod::kCtrl) && !_names.empty()) {
+        if (developerMode() && down && (ev.mods & keymod::kCtrl) && !_names.empty()) {
             // Reluva's own, for working on the engine: restart, another map
             // (without the menus), the info line.
             const int n = int(_names.size());
@@ -1358,14 +1358,14 @@ void SpPlayPage::drawOverlay() {
     if (!_error.empty()) {
         line(y, _error, {255, 120, 120});
         y += font::kLineHeight;
-        line(y, kDeveloperKeys ? "Ctrl+R: try again   Ctrl+PgUp/PgDn: another map   Esc: menu" : "Esc: menu",
+        line(y, developerMode() ? "Ctrl+R: try again   Ctrl+PgUp/PgDn: another map   Esc: menu" : "Esc: menu",
              {200, 200, 200});
         y += font::kLineHeight;
     }
     if (!_menuError.empty()) {
         line(y,
              "The game's menus stopped: " + _menuError +
-                 (kDeveloperKeys ? " (Ctrl+R without a game: start them again)" : " (Ctrl+Esc: leave)"),
+                 (developerMode() ? " (Ctrl+R without a game: start them again)" : " (Ctrl+Esc: leave)"),
              {255, 120, 120});
         y += font::kLineHeight;
     }
@@ -1387,7 +1387,7 @@ void SpPlayPage::drawOverlay() {
     if (_game && _cvars.integer("skippingCinematic") != 0)
         bottom.push_back("Skipping the scene (the use button skips it, as in the original)");
     if (_startMs && _nowMs - _startMs < 6000)
-        bottom.push_back(kDeveloperKeys
+        bottom.push_back(developerMode()
                              ? "Esc: the game's menu   Ctrl+Esc: leave   Ctrl+PgUp/PgDn: a map without the menus"
                              : "Esc: the game's menu   Ctrl+Esc: leave");
     for (size_t i = 0; i < bottom.size(); ++i)
