@@ -244,7 +244,37 @@ void testMetadata(const fs::path &) {
     CHECK(metadata::lookup("testbed", "testbed").at("compatibility") == "diagnostic");
     CHECK(metadata::lookup("testbed", "").at("title") == "Reluva Testbed");
     CHECK(metadata::lookup("newworlds", "newworlds").at("compatibility") == "viewer_only");
+    // Every game's known-issues page is in the repository.
+    for (const auto &[engine, game] :
+         std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
+                                                            {"awe", "attwn"},
+                                                            {"awe", "motoe"},
+                                                            {"botf", "botf"},
+                                                            {"clue", "clue"},
+                                                            {"clue", "clue-uk"},
+                                                            {"idtech3", "stvef"},
+                                                            {"netimmerse", "legoalphateam"},
+                                                            {"newworlds", "newworlds"},
+                                                            {"nfs", "nfs2se"},
+                                                            {"nfs", "nfs3"},
+                                                            {"sith", "jk"},
+                                                            {"sith", "mots"},
+                                                            {"stgenerations", "stgenerations"},
+                                                            {"stharbinger", "ds9harbinger"},
+                                                            {"unreal", "ds9fallen"}}) {
+        const auto record = metadata::lookup(engine, game);
+        const auto page = record.find("known_issues");
+        CHECK(page != record.end() && fs::is_regular_file(fs::path(RELUVA_SOURCE_DIR) / page->second));
+    }
     auto invalid = metadata::lookup("clue", "clue");
+    invalid["known_issues"] = "docs/../secret.md";
+    CHECK(!metadata::valid(invalid));
+    invalid["known_issues"] = "https://example.com/a.md";
+    CHECK(!metadata::valid(invalid));
+    invalid["known_issues"] = "docs/a b.md";
+    CHECK(!metadata::valid(invalid));
+    invalid["known_issues"] = "docs/engines/clue/KNOWN_DIFFERENCES.md";
+    CHECK(metadata::valid(invalid));
     invalid["max_players"] = "-1";
     CHECK(!metadata::valid(invalid));
     invalid["max_players"] = "0";

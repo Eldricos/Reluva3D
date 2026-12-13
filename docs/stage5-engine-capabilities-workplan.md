@@ -96,6 +96,11 @@ What each game offers today:
 5. **Known issues and supported features.** Each record may name its
    engine's docs page; the details panel links to it. The supported-features
    list is built from the capabilities, not free text.
+
+   Done: `known_issues` names each game's KNOWN_DIFFERENCES.md and the
+   details panel's Known issues button opens it on the project's site
+   (docs aren't installed with Reluva). The capabilities list adds the
+   game's own controls menu, from Stage 4's groups.
 6. **Manual availability.** The engine lists where its game's manual lives
    in an install (a PDF, a help file); the details panel shows "Manual" and
    opens it when found. Nothing bundled.

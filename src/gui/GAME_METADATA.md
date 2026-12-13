@@ -21,6 +21,7 @@ series=
 description=
 compatibility=
 compatibility_notes=
+known_issues=
 ```
 
 Use original computer-release credits and release year rather than a later
@@ -54,6 +55,10 @@ whether a particular installation is present. Set one of these values:
 | detection_only | Recognized or viewable, not playable |
 | viewer_only | Not started from the launcher; its data can be explored in reluva-viewer |
 | diagnostic | A built-in test engine, not a game (the testbed) |
+
+`known_issues` names the game's KNOWN_DIFFERENCES.md, as a path from the
+repository's root (`docs/engines/<engine>/...`); the details panel links to it
+on the project's site. Only `docs/` pages ending in `.md` are accepted.
 
 Use an empty value when not assessed. Record limitations in compatibility_notes
 and reference the engine's testing or status docs in comments. Update these fields

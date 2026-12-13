@@ -201,6 +201,13 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
     ImGui::TextColored(colour, "%s", status);
     if (!value("compatibility_notes").empty())
         ImGui::TextWrapped("%s", value("compatibility_notes").c_str());
+    // Docs aren't installed with Reluva, so the page is the project site's.
+    if (const auto page = value("known_issues"); !page.empty()) {
+        if (ImGui::SmallButton("Known issues"))
+            SDL_OpenURL(("https://github.com/Eldricos/Reluva3D/blob/main/" + page).c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("How Reluva differs from the original game, on the project's site");
+    }
     if (details.empty())
         ImGui::TextDisabled("No validated metadata record is available.");
     const bool diagnostic = compatibility == "diagnostic";
@@ -245,6 +252,13 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
             field("Manual pause", caps.manualPause ? "Available in eligible modes" : "Not available");
             because(caps.manualPause, caps.pauseRestriction);
             field("Action remapping", caps.actionBindings ? "Integrated" : "Not integrated");
+            const char *own = caps.nativeControls == NativeControls::kSynced         ? "Kept in step when sync is on"
+                              : caps.nativeControls == NativeControls::kLauncherOnly ? "None: set controls in Reluva"
+                              : caps.nativeControls == NativeControls::kLimited      ? "Limited"
+                                                                                     : "Not reviewed";
+            field("Game's own controls menu", own);
+            if (caps.nativeControls == NativeControls::kLimited)
+                ImGui::TextWrapped("%s", caps.nativeControlsNotice.c_str());
             if (!caps.fpsRestriction.empty())
                 ImGui::TextWrapped("%s", caps.fpsRestriction.c_str());
             field("Shared FPS cap", caps.maximumSafeFps > 0

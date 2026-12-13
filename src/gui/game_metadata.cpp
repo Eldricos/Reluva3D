@@ -57,6 +57,17 @@ bool valid(const Record &record) {
         (players->second.size() > 4 || players->second.front() == '0' ||
          players->second.find_first_not_of("0123456789") != std::string::npos))
         return false;
+    // A page of the project's docs, opened on its site: no folders above
+    // docs/, nothing a URL would need escaping for.
+    const auto issues = record.find("known_issues");
+    if (issues != record.end() && !issues->second.empty()) {
+        const auto &page = issues->second;
+        if (page.rfind("docs/", 0) != 0 || page.size() < 9 || page.compare(page.size() - 3, 3, ".md") != 0 ||
+            page.find("..") != std::string::npos ||
+            page.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./") !=
+                std::string::npos)
+            return false;
+    }
     const auto year = record.find("release_year");
     if (year != record.end() && !year->second.empty() &&
         (year->second.size() != 4 || year->second.find_first_not_of("0123456789") != std::string::npos))

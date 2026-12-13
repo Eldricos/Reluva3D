@@ -69,7 +69,8 @@ Use the stable detection game ID, not the installation's target name.
   `src/engines/<engine-id>/metadata/<game-id>.ini` with developer,
   publisher, release year, genre, theme, ESRB rating, game modes, maximum
   players, input devices, languages, original platforms, franchise, an original
-  description and Reluva compatibility status/notes. Follow the
+  description, Reluva compatibility status/notes and the game's
+  KNOWN_DIFFERENCES.md as `known_issues`. Follow the
   [metadata format](../src/gui/GAME_METADATA.md), cite factual sources,
   and leave unverified fields empty. CMake embeds the records automatically.
 - **Icon discovery:** implement `MetaEngine::iconCandidates(gameId)`
