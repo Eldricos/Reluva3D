@@ -52,6 +52,8 @@ whether a particular installation is present. Set one of these values:
 | partial | Some gameplay or major systems work, but completion is unverified |
 | experimental | Early gameplay with significant missing functionality |
 | detection_only | Recognized or viewable, not playable |
+| viewer_only | Not started from the launcher; its data can be explored in reluva-viewer |
+| diagnostic | A built-in test engine, not a game (the testbed) |
 
 Use an empty value when not assessed. Record limitations in compatibility_notes
 and reference the engine's testing or status docs in comments. Update these fields
