@@ -15,7 +15,8 @@
 //   examine|<scene>|||<choices>|<item>+...  items examined in the game's own inventory (attwn's tray)
 //   wait|<scene>|<seconds>||              time let pass (attwn's timer, stopped otherwise in the tools)
 //   decombine|<scene>|||<choices>|<item>  an item taken apart
-//   travel|<scene>|<car>||<choices>       the bar's car (1 baggage .. 5 Athens)
+//   travel|<scene>|<car>||<choices>       the bar's car (1 baggage .. 5 Athens); euts's drop-down's
+//                                         slot (1 the portrait, 4 the stopwatch)
 //   compare|<scene>|||<choices>|<card>+<card>  two fingerprint cards under the magnifier
 //   solve|<scene>|<puzzle>||<choices>     the puzzle screen's inputs that solve it
 //   run|<scene>|<script>||<choices>       a script run (not a player's: for looking into things)
@@ -518,7 +519,7 @@ public:
         } else if (a.kind == "travel") {
             ok = p.travel(std::atoi(a.target.c_str()));
             if (!ok)
-                problem = "can't travel to car " + a.target;
+                problem = "can't travel to car (or slot) " + a.target;
         } else {
             ok = false, problem = "unknown action " + a.kind;
         }
@@ -1374,6 +1375,7 @@ int aweCommandSolve(int argc, char **argv) {
                 story += f + "\n";
         const std::string here = player.page().status().scene;
         const std::string car = here.substr(0, here.find_first_of("_."));
+        const bool dropDownGame = player.page().gameState().game && player.page().gameState().game->dropDown;
         bool fresh = true;
         bool advanced = false;
         for (size_t k = 0; k < todo.size() && !advanced; k++) {
@@ -1384,7 +1386,9 @@ int aweCommandSolve(int argc, char **argv) {
                 for (int c : a.choices)
                     once += "." + std::to_string(c);
                 if (a.kind == "travel")
-                    once += "|" + car;
+                    // euts's stopwatch (slot 4) times the walk from the
+                    // very scene it's clicked in.
+                    once += "|" + (dropDownGame && a.target == "4" ? here : car);
                 if (!triedOnce.insert(std::to_string(std::hash<std::string>()(story)) + once).second)
                     continue;
             }

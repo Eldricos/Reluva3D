@@ -2000,6 +2000,15 @@ ScenePage::HandInput ScenePage::handStep(HandGoal &goal) {
     case HandGoal::Kind::kTravel: {
         if (_ui.open || !_state.held.empty())
             return rightClick(_lastMouseX, _lastMouseY);
+        if (dropDown()) {
+            // The drop-down's slot: brought down by the mouse at the top,
+            // clicked at its icon once fully down.
+            const int x = kDropLeft + kDropSlots[goal.car];
+            if (dropSlotAt(x, 32) != goal.car)
+                return _lastMouseY < 5 && _lastMouseX == x ? none() : In{In::Kind::kMove, x, 2, 0};
+            goal.done = true;
+            return click(x, 32);
+        }
         const int x = (kBarEnds[goal.car - 1] + kBarEnds[goal.car]) / 2;
         if (!_ui.barShown || _ui.barAlpha < 255)
             return _lastMouseY < 5 ? none() : In{In::Kind::kMove, x, 2, 0}; // the bar comes down

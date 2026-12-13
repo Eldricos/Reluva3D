@@ -269,10 +269,20 @@ bool ScenePage::flipItem(const std::string &item) {
 
 std::vector<int> ScenePage::travelCars() {
     // The bar's cars (0x4177f0) a click would go to now: allowed, and not
-    // the one Poirot is in.
+    // the one Poirot is in. Evil Under the Sun's drop-down instead: the
+    // portrait (slot 1), to the flat and back, and the stopwatch (slot 4)
+    // where it would time a walk; its windows are the tools' own actions.
     std::vector<int> out;
     if (!interfaceOn() || _overlay)
         return out;
+    if (dropDown()) {
+        if (dropSlotOn(1))
+            out.push_back(1);
+        if (dropSlotOn(4) && _ctx.game->stopwatch &&
+            _ctx.game->stopwatch(_state, _state.scene).find("gen_timing") != std::string::npos)
+            out.push_back(4);
+        return out;
+    }
     for (int car = 1; car <= 5; car++)
         if (carOn(car) && !inCar(car))
             out.push_back(car);
@@ -286,7 +296,10 @@ bool ScenePage::travel(int car) {
     if (!_runner->idle())
         _runner->clear();
     releaseHeld();
-    _runner->run("fade out, scene " + carScene(car) + " 0, fade in");
+    if (dropDown())
+        dropClick(car);
+    else
+        _runner->run("fade out, scene " + carScene(car) + " 0, fade in");
     return true;
 }
 

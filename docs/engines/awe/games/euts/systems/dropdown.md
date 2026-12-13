@@ -90,6 +90,10 @@ nothing in the game names them.
   [../KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md) says.
 - The inventory and notebook slots open the windows of
   [inventory.md](inventory.md).
+- For `awe game-run`'s route search, the portrait and the stopwatch are
+  its `travel` actions (`travel|<scene>|1` and `|4`), clicked as a player
+  would: the mouse to the top, then the slot once the drop-down is down.
+  The stopwatch is offered only where it would time a walk.
 
 ## Sources and checks
 
