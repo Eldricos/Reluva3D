@@ -143,7 +143,6 @@ void Launcher::drawOptions() {
         ImGui::SeparatorText("Game options");
     for (const GameOption &o : _options) {
         if (!o.choices.empty()) {
-            // A list: the value kept, or the first (the default).
             const std::string value = _config.get(_gameSettingsTarget, o.key, o.choices.front().first);
             std::string shown = o.choices.front().second;
             for (const auto &[v, text] : o.choices)
@@ -550,7 +549,8 @@ void Launcher::drawGameSettingsWindow() {
         ImGui::TextWrapped("%s", _config.get(_gameSettingsTarget, "description", _gameSettingsTarget).c_str());
         drawOptions();
         const std::string engineId = _config.get(_gameSettingsTarget, "engine");
-        if (const MetaEngine *meta = findEngine(engineId)) {
+        const MetaEngine *meta = findEngine(engineId);
+        if (meta) {
             const auto own = meta->engineOptions();
             if (!own.empty()) {
                 ImGui::SeparatorText(meta->name());
@@ -561,7 +561,6 @@ void Launcher::drawGameSettingsWindow() {
         ImGui::SeparatorText("Display and sound");
         for (const GameOption &o : sharedSettings())
             drawSetting(_gameSettingsTarget, engineId, o);
-        const auto *meta = findEngine(engineId);
         const auto capabilities =
             meta ? meta->gameplayCapabilities(_config.get(_gameSettingsTarget, "gameid")) : GameplayCapabilities{};
         drawGameplaySettings(_gameSettingsTarget, engineId, &capabilities);
@@ -569,22 +568,18 @@ void Launcher::drawGameSettingsWindow() {
     ImGui::End();
 }
 
-std::string Launcher::inheritedValue(const std::string &section, const std::string &engineId, const GameOption &option,
-                                     std::string *from) const {
-    const GameOption o = asChoices(option);
+std::string Launcher::inheritedValue(const std::string &section, const std::string &engineId, const GameOption &o,
+                                     std::string &from) const {
     const std::string engineSection = engineId.empty() ? std::string() : Config::engineSection(engineId);
     if (section != engineSection && !engineSection.empty() && _config.has(engineSection, o.key)) {
-        if (from)
-            *from = "engine's";
+        from = "engine's";
         return _config.get(engineSection, o.key);
     }
     if (section != Config::kGlobalSection && _config.has(Config::kGlobalSection, o.key)) {
-        if (from)
-            *from = "every game's";
+        from = "every game's";
         return _config.get(Config::kGlobalSection, o.key);
     }
-    if (from)
-        *from = "default";
+    from = "default";
     return o.choices.front().first;
 }
 
@@ -592,7 +587,7 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
     const GameOption o = asChoices(option);
     const bool set = _config.has(section, o.key);
     std::string from;
-    const std::string inherited = inheritedValue(section, engineId, o, &from);
+    const std::string inherited = inheritedValue(section, engineId, o, from);
     // Unset, it's what the level above has: shown with where that is.
     const std::string inheritedText = shownValue(o, inherited) + " (" + from + ")";
     const std::string shown = set ? shownValue(o, _config.get(section, o.key)) : inheritedText;
@@ -790,8 +785,7 @@ void Launcher::drawSystemInformation() {
 void Launcher::applyAppearance() {
     auto &style = ImGui::GetStyle();
     style = ImGuiStyle{};
-    _systemTheme = SDL_GetSystemTheme();
-    const bool light = _theme == "light" || (_theme == "system" && _systemTheme == SDL_SYSTEM_THEME_LIGHT);
+    const bool light = _theme == "light" || (_theme == "system" && SDL_GetSystemTheme() == SDL_SYSTEM_THEME_LIGHT);
     if (light)
         ImGui::StyleColorsLight(&style);
     else

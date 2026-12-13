@@ -42,6 +42,7 @@ enum class Status {
 /** Injectable IPC channel for a single connected session. */
 class SessionTransport {
 public:
+    /** What readable() found: nothing yet, a frame to read, or the channel gone. */
     enum class Readiness { kIdle, kReady, kClosed };
     virtual ~SessionTransport() = default;
     /** Send one complete frame. */

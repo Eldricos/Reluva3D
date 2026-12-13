@@ -5,6 +5,7 @@
 #include <string>
 
 namespace reluva::metadata {
+/** A game's facts (developer, genre, ...), by key. */
 using Record = std::map<std::string, std::string>;
 /** Parse a single flat [game] record. Invalid records return an empty map. */
 Record parse(const std::string &text);

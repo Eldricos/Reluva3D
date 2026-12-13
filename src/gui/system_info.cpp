@@ -177,7 +177,7 @@ std::string report(const std::vector<Section> &sections, const std::vector<Repor
     for (const auto &part : parts) {
         out += "\n" + part.title + "\n";
         out += part.text.empty() ? "  (none)\n" : part.text;
-        if (!out.empty() && out.back() != '\n')
+        if (out.back() != '\n')
             out += '\n';
     }
     return hideHome(std::move(out), home);

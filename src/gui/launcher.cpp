@@ -31,7 +31,7 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
-    io.IniFilename = nullptr; // our layout is fixed; don't litter imgui.ini
+    io.IniFilename = nullptr; // the launcher keeps its sizes in Reluva's own settings
 
     float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
     if (!std::isfinite(scale) || scale <= 0)
@@ -104,7 +104,7 @@ Launcher::Launcher(SdlSystem &system, Config &config, LauncherPurpose purpose)
         const auto search = decodeCollections(_config.get(Config::kGlobalSection, "library_search"));
         if (!search.empty()) {
             auto text = search.front();
-            if (!text.empty() && text.back() == '\x01')
+            if (!text.empty() && text.back() == '\x01') // see saveLibraryFilters
                 text.pop_back();
             SDL_strlcpy(_librarySearch, text.c_str(), sizeof(_librarySearch));
         }
@@ -482,7 +482,6 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     // On narrow windows stack the two independently scrollable panels.
     const float libraryHeight =
         narrow ? layout::stackedLibraryHeight(ImGui::GetContentRegionAvail().y - footer, scale) : -footer;
-    // Game list
     ImGui::BeginChild(
         "games",
         ImVec2(narrow ? 0.0f : -buttonsWidth - splitterWidth - 2 * ImGui::GetStyle().ItemSpacing.x, libraryHeight),
@@ -502,7 +501,6 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     if (_selected.empty() && targets.size() == 1)
         _selected = targets.front();
     ImGui::TextDisabled("%zu matching games", targets.size());
-    // A stable user ID keeps sorting independent of the visible column order.
     std::vector<int> visible;
     float tableWidth = 0;
     for (int i = 0; i < kColumnCount; ++i)
@@ -516,7 +514,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         auto &row = cells[name];
         row[kName] = listLabel(name);
         const auto details = gameDetails(_config.get(name, "engine"), _config.get(name, "gameid"));
-        for (int i = kDeveloper; i <= kEsrb; ++i)
+        for (int i = kDeveloper; i <= kESRB; ++i)
             if (auto it = details.find(kColumns[i].key); it != details.end())
                 row[i] = it->second;
         const auto language = _columnLanguages.find(name);
@@ -656,6 +654,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                 flags |= ImGuiTableColumnFlags_PreferSortDescending;
             ImGui::TableSetupColumn(kColumns[i].label, flags,
                                     _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi,
+                                    // A column's id is its place in kColumns, not on screen,
+                                    // so the sort follows it when others are hidden.
                                     static_cast<ImGuiID>(i + 1));
         }
         ImGui::TableSetupScrollFreeze(1, 1);
@@ -744,7 +744,6 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         _removeTarget = _selected;
     ImGui::EndChild();
 
-    // Reserve a narrow drag handle only in the side-by-side layout.
     if (!narrow) {
         ImGui::SameLine();
         const float splitterHeight = std::max(1.0f, ImGui::GetContentRegionAvail().y - footer);
@@ -815,8 +814,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                                     : !eligible ? "Game unavailable or library operation in progress."
                                     : _resumeThread.joinable() || _resumePendingRefresh ? "Checking saved games..."
                                     : !_resumeError.empty()                             ? _resumeError.c_str()
-                                    : !ready || _resumeSaves.empty() ? "No compatible local saved games found."
-                                                                     : _resumeSaves.front().label.c_str());
+                                    : !ready ? "No compatible local saved games found."
+                                             : _resumeSaves.front().label.c_str());
         ImGui::BeginDisabled(!eligible);
         if (ImGui::Button("Saved Games...", bsize)) {
             _resumePickerTarget = _selected;
@@ -923,7 +922,6 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::EndChild();
     ImGui::EndChild();
 
-    // Status bar
     ImGui::Separator();
     ImGui::TextUnformatted(_status.empty() ? "Ready." : _status.c_str());
 

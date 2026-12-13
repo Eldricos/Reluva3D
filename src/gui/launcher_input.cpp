@@ -234,10 +234,8 @@ void Launcher::drawControllerProfiles() {
                 // Explicit query only: do not repeatedly open haptic handles
                 // every frame while the input monitor is visible.
                 if (ImGui::Button("Inspect force feedback")) {
-                    const auto caps = SdlSystem::inspectForceCapabilities(_monitorDevice);
-                    // The result is displayed below via the persistent snapshot.
                     _forceCapabilityDevice = _monitorDevice;
-                    _forceCapabilities = caps;
+                    _forceCapabilities = SdlSystem::inspectForceCapabilities(_monitorDevice);
                 }
                 if (_forceCapabilityDevice == _monitorDevice) {
                     const auto &caps = _forceCapabilities;
@@ -794,11 +792,11 @@ void Launcher::drawAssignedInputMonitor() {
                                         settings::auxiliaryNeutralForArming(aux, role ? nullptr : &pedalProfile)
                                             ? "Neutral; ready to arm"
                                             : "Release buttons and calibrated pedals");
-                    if (role)
+                    if (role) {
                         ImGui::TextDisabled("Shifter readiness checks buttons only.");
-                    if (role)
                         for (int i = 0; i < aux.axisCount; ++i)
                             ImGui::Text("Axis %d: %.3f", i, double(aux.axes[i]));
+                    }
                 } else if (enabled) {
                     ImGui::TextDisabled(assignments != 1 ? "Duplicate assignment; inactive."
                                                          : "Device unavailable or ineligible.");
@@ -973,7 +971,8 @@ void Launcher::drawInputBindings() {
         cancelCapture();
         return;
     }
-    const auto *meta = findEngine(_config.get(_bindingsTarget, "engine"));
+    const auto engineId = _config.get(_bindingsTarget, "engine");
+    const auto *meta = findEngine(engineId);
     const auto gameId = _config.get(_bindingsTarget, "gameid");
     if (!_config.hasSection(_bindingsTarget) || !meta || !meta->gameplayCapabilities(gameId).actionBindings) {
         _inputBindingsOpen = false;
@@ -1025,8 +1024,7 @@ void Launcher::drawInputBindings() {
             input::addNormalizedEventAliases(eventAliases, player);
     const auto transmission = settings::transmissionProfile(effective, 0);
     auto reserved = [&](const InputAction &action) {
-        return _config.get(_bindingsTarget, "engine") == "nfs" &&
-               settings::transmissionReservesButton(transmission, action.id);
+        return engineId == "nfs" && settings::transmissionReservesButton(transmission, action.id);
     };
     auto keyFor = [](const InputAction &action) { return "binding." + action.context + "." + action.id; };
     auto binding = [&](const InputAction &action) {
@@ -1050,7 +1048,8 @@ void Launcher::drawInputBindings() {
             _bindingError = "Unsupported input.";
             return;
         }
-        // With the inputs the game takes as the same one.
+        // An action binds some inputs only together, so each of them has to
+        // be free, not only the one pressed.
         const auto group = input::boundWith(*selected, value);
         auto name = [](const std::string &token) { return token.starts_with("key:") ? token.substr(4) : token; };
         for (const auto &other : actions) {
@@ -1113,11 +1112,6 @@ void Launcher::drawInputBindings() {
                 _bindingDevice.clear();
                 _bindingError.clear();
             }
-            const auto merged = _config.settingsFor(_bindingsTarget);
-            auto assigned = [&](const char *key) {
-                const auto it = merged.find(key);
-                return it == merged.end() ? std::string{} : it->second;
-            };
             const auto primary = SdlSystem::controllerDevices();
             auto devices = _bindingRole ? SdlSystem::controllerDevices(true) : primary;
             if (_bindingRole)
@@ -1128,10 +1122,10 @@ void Launcher::drawInputBindings() {
                                                  });
                                              }),
                               devices.end());
-            const std::string assignment = assigned(_bindingRole == 1   ? settings::kPedalDevice[_bindingPlayer]
-                                                    : _bindingRole == 2 ? settings::kShifterDevice[_bindingPlayer]
-                                                    : _bindingPlayer    ? settings::kSecondControllerDevice
-                                                                        : settings::kControllerDevice);
+            const std::string assignment = setting(_bindingRole == 1   ? settings::kPedalDevice[_bindingPlayer]
+                                                   : _bindingRole == 2 ? settings::kShifterDevice[_bindingPlayer]
+                                                   : _bindingPlayer    ? settings::kSecondControllerDevice
+                                                                       : settings::kControllerDevice);
             const bool automatic = !_bindingRole && (assignment.empty() || assignment == "auto");
             const bool disabled =
                 assignment == "disabled" || (_bindingRole && (assignment.empty() || assignment == "auto"));
@@ -1139,7 +1133,7 @@ void Launcher::drawInputBindings() {
             if (_bindingRole && !disabled)
                 for (int player = 0; player < 2; ++player)
                     for (const auto *key : {settings::kPedalDevice[player], settings::kShifterDevice[player]})
-                        if (assigned(key) == assignment)
+                        if (setting(key) == assignment)
                             ++duplicates;
             if (!automatic && _bindingDevice != assignment) {
                 _bindingDevice = assignment;
@@ -1241,65 +1235,59 @@ void Launcher::drawInputBindings() {
                 _bindingError.clear();
             }
         }
-        if (!_bindingPhysicalCapture && !_bindingCapture.empty() &&
-            ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
-            {
-                // A modifier by itself is captured on release, allowing
-                // Ctrl/Shift/Alt to be pressed before the chord's main key.
-                auto modifier = [](ImGuiKey k) {
-                    return k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift || k == ImGuiKey_LeftCtrl ||
-                           k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt || k == ImGuiKey_RightAlt;
-                };
-                if (_bindingModifierCandidate &&
-                    ImGui::IsKeyReleased(static_cast<ImGuiKey>(_bindingModifierCandidate))) {
-                    const auto candidate = static_cast<ImGuiKey>(_bindingModifierCandidate);
-                    _bindingModifierCandidate = 0;
-                    assign(std::string("key:") + ImGui::GetKeyName(candidate));
+        if (!_bindingPhysicalCapture && !_bindingCapture.empty() && captureFocused) {
+            // A modifier by itself is captured on release, allowing
+            // Ctrl/Shift/Alt to be pressed before the chord's main key.
+            auto modifier = [](ImGuiKey k) {
+                return k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift || k == ImGuiKey_LeftCtrl ||
+                       k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt || k == ImGuiKey_RightAlt;
+            };
+            if (_bindingModifierCandidate && ImGui::IsKeyReleased(static_cast<ImGuiKey>(_bindingModifierCandidate))) {
+                const auto candidate = static_cast<ImGuiKey>(_bindingModifierCandidate);
+                _bindingModifierCandidate = 0;
+                assign(std::string("key:") + ImGui::GetKeyName(candidate));
+            }
+            if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+                assign("mouse:right");
+            else if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
+                assign("mouse:middle");
+            else if (ImGui::GetIO().MouseWheel != 0)
+                assign(ImGui::GetIO().MouseWheel > 0 ? "wheel:up" : "wheel:down");
+            for (int i = ImGuiKey_NamedKey_BEGIN; i < ImGuiKey_NamedKey_END; ++i) {
+                const auto k = static_cast<ImGuiKey>(i);
+                if (_bindingCapture.empty() || !ImGui::IsKeyPressed(k, false))
+                    continue;
+                if (modifier(k)) {
+                    _bindingModifierCandidate = i;
+                    continue;
                 }
-                if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
-                    assign("mouse:right");
-                else if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
-                    assign("mouse:middle");
-                else if (ImGui::GetIO().MouseWheel != 0)
-                    assign(ImGui::GetIO().MouseWheel > 0 ? "wheel:up" : "wheel:down");
-                for (int i = ImGuiKey_NamedKey_BEGIN; i < ImGuiKey_NamedKey_END; ++i) {
-                    const auto k = static_cast<ImGuiKey>(i);
-                    if (_bindingCapture.empty() || !ImGui::IsKeyPressed(k, false))
-                        continue;
-                    if (modifier(k)) {
-                        _bindingModifierCandidate = i;
-                        continue;
-                    }
-                    if ((k >= ImGuiKey_A && k <= ImGuiKey_Z) || (k >= ImGuiKey_0 && k <= ImGuiKey_9) ||
-                        (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || (k >= ImGuiKey_Keypad0 && k <= ImGuiKey_Keypad9) ||
-                        k == ImGuiKey_Space || k == ImGuiKey_Enter || k == ImGuiKey_Tab || k == ImGuiKey_Backspace ||
-                        k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow ||
-                        k == ImGuiKey_RightArrow || k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift ||
-                        k == ImGuiKey_LeftCtrl || k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt ||
-                        k == ImGuiKey_RightAlt || k == ImGuiKey_Comma || k == ImGuiKey_Period || k == ImGuiKey_Minus ||
-                        k == ImGuiKey_Equal || k == ImGuiKey_Slash || k == ImGuiKey_LeftBracket ||
-                        k == ImGuiKey_RightBracket || k == ImGuiKey_Home || k == ImGuiKey_End || k == ImGuiKey_PageUp ||
-                        k == ImGuiKey_PageDown || k == ImGuiKey_Insert || k == ImGuiKey_Delete ||
-                        (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
-                        if (k == ImGuiKey_F11 || k == ImGuiKey_F12 || (k == ImGuiKey_F5 && ImGui::GetIO().KeyCtrl) ||
-                            (k == ImGuiKey_Enter && ImGui::GetIO().KeyAlt)) {
-                            _bindingError = "Reserved frontend shortcut.";
-                            break;
-                        }
-                        _bindingModifierCandidate = 0;
-                        const bool pad = k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3;
-                        std::string value = pad ? "pad:" : "key:";
-                        if (!pad) {
-                            if (ImGui::GetIO().KeyCtrl && k != ImGuiKey_LeftCtrl && k != ImGuiKey_RightCtrl)
-                                value += "Ctrl+";
-                            if (ImGui::GetIO().KeyShift && k != ImGuiKey_LeftShift && k != ImGuiKey_RightShift)
-                                value += "Shift+";
-                            if (ImGui::GetIO().KeyAlt && k != ImGuiKey_LeftAlt && k != ImGuiKey_RightAlt)
-                                value += "Alt+";
-                        }
-                        assign(value + ImGui::GetKeyName(k));
+                if ((k >= ImGuiKey_A && k <= ImGuiKey_Z) || (k >= ImGuiKey_0 && k <= ImGuiKey_9) ||
+                    (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || (k >= ImGuiKey_Keypad0 && k <= ImGuiKey_Keypad9) ||
+                    k == ImGuiKey_Space || k == ImGuiKey_Enter || k == ImGuiKey_Tab || k == ImGuiKey_Backspace ||
+                    k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow ||
+                    k == ImGuiKey_RightArrow || k == ImGuiKey_Comma || k == ImGuiKey_Period || k == ImGuiKey_Minus ||
+                    k == ImGuiKey_Equal || k == ImGuiKey_Slash || k == ImGuiKey_LeftBracket ||
+                    k == ImGuiKey_RightBracket || k == ImGuiKey_Home || k == ImGuiKey_End || k == ImGuiKey_PageUp ||
+                    k == ImGuiKey_PageDown || k == ImGuiKey_Insert || k == ImGuiKey_Delete ||
+                    (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
+                    if (k == ImGuiKey_F11 || k == ImGuiKey_F12 || (k == ImGuiKey_F5 && ImGui::GetIO().KeyCtrl) ||
+                        (k == ImGuiKey_Enter && ImGui::GetIO().KeyAlt)) {
+                        _bindingError = "Reserved frontend shortcut.";
                         break;
                     }
+                    _bindingModifierCandidate = 0;
+                    const bool pad = k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3;
+                    std::string value = pad ? "pad:" : "key:";
+                    if (!pad) {
+                        if (ImGui::GetIO().KeyCtrl)
+                            value += "Ctrl+";
+                        if (ImGui::GetIO().KeyShift)
+                            value += "Shift+";
+                        if (ImGui::GetIO().KeyAlt)
+                            value += "Alt+";
+                    }
+                    assign(value + ImGui::GetKeyName(k));
+                    break;
                 }
             }
         }
@@ -1440,25 +1428,24 @@ void Launcher::drawInputBindings() {
         }
         if (capabilities.nativeControls == NativeControls::kSynced) {
             ImGui::SeparatorText("Native controls (experimental)");
-            const auto engine = _config.get(_bindingsTarget, "engine");
             const char *scope =
-                engine == "unreal"
+                engineId == "unreal"
                     ? "Synchronize keyboard controls with the game's own Controls page on launch and return. The "
                       "mouse, joystick and keypad keep the game's bindings, and keys bound to anything else stay "
                       "taken."
-                : engine == "stgenerations"
+                : engineId == "stgenerations"
                     ? "Synchronize the away team and starship keys with the game's own Controls screen on launch "
                       "and return. Keypad keys keep the game's bindings; Mouse Look takes only the left or right "
                       "button."
-                : engine == "nfs"
+                : engineId == "nfs"
                     ? "Synchronize NFS III's 13 keyboard keys with its own Controls menu on launch and return. Each "
                       "takes one key; an arrow and its keypad digit are one key to the game. Digits, F keys and Shift, "
                       "which its menu refuses, can't be synced. The game's controller settings stay its own."
-                : engine == "sith"
+                : engineId == "sith"
                     ? "Synchronize keyboard controls with the Controls page of the game's Setup on launch and return, for "
                       "the player the game last used. Keys the launcher can't name, the mouse and the joystick "
                       "keep the game's bindings, and keys bound to anything else stay taken."
-                : engine == "age"
+                : engineId == "age"
                     ? "Synchronize keyboard controls with the game's own Controls options on launch, when its "
                       "options are saved, and on return. Each control holds at most two keys; controller choice, "
                       "calibration and replay keys stay the game's."
@@ -1577,15 +1564,13 @@ void Launcher::drawInputBindings() {
                 }
             }
         }
-        const auto ownControls = _config.get(_bindingsTarget, "engine");
-        if ((ownControls == "unreal" || ownControls == "stgenerations" || ownControls == "nfs" ||
-             ownControls == "sith") &&
+        if ((engineId == "unreal" || engineId == "stgenerations" || engineId == "nfs" || engineId == "sith") &&
             capabilities.nativeControls == NativeControls::kSynced &&
             _config.get(_bindingsTarget, "native_binding_sync") != "1") {
             ImGui::SeparatorText("The game's own controls");
             ImGui::TextWrapped(
                 "%s The rest keep the keys the game's own settings give them.",
-                ownControls == "unreal"
+                engineId == "unreal"
                     ? "Actions set here can't be changed on the game's Controls page, which lists them while it's open."
                     : "Actions set here take over from the game's own controls menu, which still shows its own keys "
                       "for them.");

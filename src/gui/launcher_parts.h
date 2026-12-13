@@ -28,7 +28,7 @@ enum LibraryColumn {
     kReleaseYear,
     kGenre,
     kTheme,
-    kEsrb,
+    kESRB,
     kLanguage,
     kVersion,
     kDateAdded,

@@ -249,6 +249,8 @@ void Launcher::saveLibraryFilters() {
         }
     };
     store("remember_filters", _rememberFilters ? "1" : "0");
+    // Settings lose spaces at either end when read back; the marker after
+    // the search keeps one it ends with.
     store("library_search",
           _rememberFilters && _librarySearch[0] ? encodeCollections({std::string(_librarySearch) + "\x01"}) : "");
     store("filter_favourites", _rememberFilters && _favouritesOnly ? "1" : "0");

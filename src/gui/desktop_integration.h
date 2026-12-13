@@ -28,7 +28,7 @@ Error setPortableMode(bool enabled);
  * Existing profiles and the source are never overwritten. Active logs are excluded.
  */
 Error migrateToPortable(const std::filesystem::path &source, const std::atomic<bool> &cancel);
-/** Create a desktop shortcut to a configured player target without replacing an existing shortcut. */
+/** Create a desktop shortcut to a configured target, for the player or the viewer, without replacing an existing shortcut. */
 Error createShortcut(const std::string &target, const std::string &description, bool viewer,
                      const std::filesystem::path &icon = {}, std::filesystem::path *written = nullptr);
 /**

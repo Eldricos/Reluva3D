@@ -121,7 +121,7 @@ private:
     std::string _moreTarget;
     std::string _duplicateTarget;
     std::string _maintenanceMessage;
-    std::filesystem::path _maintenanceFolder; ///< Offered by the result's Open Folder; empty for none.
+    std::filesystem::path _maintenanceFolder; // Offered by the result's Open Folder; empty for none.
     std::string _restoreSource;
     std::string _restoreTarget;
     bool _columnsOpen = false;
@@ -147,8 +147,8 @@ private:
     void drawMoveGame();
     void startMoveGame();
     void finishMoveGame();
-    /** Saves the library folders; puts them back as `previous` and
-     * `previousDefault` say, settings too, if saving fails. */
+    // Saves the library folders; puts them back as `previous` and
+    // `previousDefault` say, settings too, if saving fails.
     void saveLibraryFolders(const std::vector<std::string> &previous, const std::string &previousDefault);
     void startUpdateCheck(bool manual);
     void finishUpdateCheck();
@@ -162,29 +162,27 @@ private:
     void destroyTray();
     void drawRemoveConfirmation();
     void drawResetConfirmation();
-    std::string _resetTarget; ///< The game whose settings Reset is asking about; empty for none.
+    std::string _resetTarget; // The game whose settings Reset is asking about; empty for none.
     void drawScreenshotGallery();
     void drawLogViewer();
     void drawSystemInformation();
-    /**
-     * Sets a player's choice and saves it; if the save fails, puts the old
-     * value back (none, if it had none) and says why.
-     * @param value None unsets the key.
-     */
+    // Sets a player's choice and saves it; if the save fails, puts the old
+    // value back (none, if it had none) and says why.
+    // With no `value`, the key is unset.
     bool saveSetting(const std::string &section, const std::string &key, const std::optional<std::string> &value);
-    /** Saves a diagnostic report, about `target`'s game too unless it's empty, and says where. */
+    // Saves a diagnostic report, about `target`'s game too unless it's empty, and says where.
     void saveDiagnosticReport(const std::string &target);
     bool _systemInfoOpen = false;
-    std::vector<sysinfo::Section> _systemInfo; ///< Gathered on opening and on Refresh.
+    std::vector<sysinfo::Section> _systemInfo; // Gathered on opening and on Refresh.
     bool _logsOpen = false;
     std::string _logsTarget;
     std::filesystem::path _logChosen;
     std::filesystem::path _logLoaded;
     std::vector<std::string> _logLines;
-    bool _logCut = false; ///< Whether the loaded log's start was left out, being large.
+    bool _logCut = false; // Whether the loaded log's start was left out, being large.
     char _logFilter[128]{};
-    std::string _logFilterApplied;   ///< The filter _logVisible was made for.
-    std::vector<size_t> _logVisible; ///< Indexes of _logLines that match the filter.
+    std::string _logFilterApplied;   // The filter _logVisible was made for.
+    std::vector<size_t> _logVisible; // Indexes of _logLines that match the filter.
     bool _screenshotsOpen = false;
     std::string _screenshotsTarget;
     std::filesystem::path _screenshotSelected;
@@ -192,7 +190,7 @@ private:
     SDL_Texture *_screenshotPreview = nullptr;
     bool _screenshotDelete = false;
     std::string _removeTarget;
-    bool _removeShortcuts = true; ///< Remove's choice to delete the game's recorded shortcuts too.
+    bool _removeShortcuts = true; // Remove's choice to delete the game's recorded shortcuts too.
     std::string _lastSelected;
     int _windowX = 0;
     int _windowY = 0;
@@ -217,7 +215,6 @@ private:
     float _dpiScale = 1.0f;
     bool _appearanceDirty = false;
     bool _minimizeToTray = false;
-    SDL_SystemTheme _systemTheme = SDL_SYSTEM_THEME_UNKNOWN;
     void drawPortableMigration(bool &quit);
     bool _portableChoiceOpen = false;
     bool _portableMigrationRunning = false;
@@ -315,7 +312,7 @@ private:
         kImportLibrary,
         kAddLibraryFolder
     } _pickFor = Pick::kAddGame;
-    std::string _pickedGameTarget; // pinned when an installed-game add-on dialog opens
+    std::string _pickedGameTarget; // the game the folder or file being picked is for
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
 
@@ -333,8 +330,8 @@ private:
     std::atomic<uint64_t> _importTotal{0};
     std::mutex _importMutex;
     std::string _importError;
-    // Applying a patch to a game already added (into its own folder),
-    // rather than importing a new one.
+    // Applying a patch or an expansion to a game already added (into its
+    // own folder), rather than importing a new one.
     std::string _patchTarget;
 
     // The selected game's options (MetaEngine::options), found again when
@@ -387,7 +384,7 @@ private:
     std::string _bindingCapture;
     std::string _bindingDevice;
     int _bindingPlayer = 0;
-    int _bindingRole = 0; ///< Primary, auxiliary pedals, or auxiliary shifter.
+    int _bindingRole = 0; // Primary, auxiliary pedals, or auxiliary shifter.
     std::vector<float> _bindingBaseline;
     uint32_t _bindingBaselineButtons = 0;
     bool _bindingPhysicalCapture = false;
@@ -424,9 +421,10 @@ private:
     // One setting kept in `section`: its value there, or the one above it
     // (`engineId`'s, then every game's, then the default) when unset.
     void drawSetting(const std::string &section, const std::string &engineId, const GameOption &option);
-    // `from`: where it comes from ("default", "every game's", "engine's").
+    // `option` with choices (asChoices); `from`: where its value comes from
+    // ("default", "every game's", "engine's").
     std::string inheritedValue(const std::string &section, const std::string &engineId, const GameOption &option,
-                               std::string *from = nullptr) const;
+                               std::string &from) const;
 };
 
 /** A configured game as the engines take it, its settings merged (Config::settingsFor); no save folder yet. */
