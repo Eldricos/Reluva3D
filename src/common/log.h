@@ -3,8 +3,10 @@
 
 #pragma once
 
+#include <ctime>
 #include <filesystem>
 #include <memory>
+#include <vector>
 
 namespace reluva::log {
 
@@ -54,9 +56,32 @@ public:
     StderrLog(const StderrLog &) = delete;
     StderrLog &operator=(const StderrLog &) = delete;
 
+    /**
+     * Copies stderr to `file` too, made new, until endRun(): one game's
+     * run, while the main file keeps everything. False if it can't be
+     * made, or stderr isn't being copied.
+     */
+    bool beginRun(const std::filesystem::path &file);
+    /** Closes the run's file; nothing if there's none. */
+    void endRun();
+
 private:
     struct State;
     std::unique_ptr<State> _s;
 };
+
+/**
+ * A new run log's name in `folder`: the local date and time
+ * (`2026-12-13_20-05-09.log`), so names sort as the runs did; `-2`, `-3`
+ * and on when one is taken.
+ */
+std::filesystem::path runLogPath(const std::filesystem::path &folder, std::time_t when);
+/**
+ * Deletes all but the newest `keep` run logs in `folder`: only files named
+ * as runLogPath names them, so nothing else there is touched.
+ */
+void pruneRunLogs(const std::filesystem::path &folder, size_t keep);
+/** The run logs in `folder`, newest first. */
+std::vector<std::filesystem::path> runLogs(const std::filesystem::path &folder);
 
 } // namespace reluva

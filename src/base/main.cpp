@@ -245,6 +245,21 @@ int main(int argc, char **argv) {
         if (const auto it = languages.find(title.language); it != languages.end())
             title.language = it->second;
         system.setGameWindowTitle(title.name, title.expansion, title.language, title.version);
+        // The game's own copy of what it logs, for the launcher's log viewer;
+        // the newest few runs are kept.
+        constexpr size_t kRunLogsKept = 5;
+        const auto runLogFolder = dataDir() / "logs" / target->target;
+        struct RunLogScope {
+            StderrLog &log;
+            std::filesystem::path folder;
+            ~RunLogScope() {
+                log.endRun();
+                pruneRunLogs(folder, kRunLogsKept);
+            }
+        };
+        if (!log.beginRun(runLogPath(runLogFolder, std::time(nullptr))))
+            SDL_Log("This run's log couldn't be made in %s", runLogFolder.string().c_str());
+        RunLogScope runLog{log, runLogFolder};
         SDL_Log("Starting %s (%s)", target->description.c_str(), meta->name());
         const auto eventCapabilities = meta->gameplayCapabilities(target->gameId);
         if (eventCapabilities.joystickEventMode != JoystickEventMode::kUnspecified) {

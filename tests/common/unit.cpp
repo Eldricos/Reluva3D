@@ -20,6 +20,7 @@
 #include "common/config.h"
 #include "common/cue.h"
 #include "common/iso9660.h"
+#include "common/log.h"
 #include "graphics/cursor.h"
 #include "common/dcl.h"
 #include "common/detection.h"
@@ -1442,6 +1443,53 @@ static void testSerializer() {
     CHECK(r.err());
 }
 
+// A game's run log gets what's written while it's open, besides the main
+// log; only the newest runs are kept, and nothing else in their folder is
+// touched.
+void testRunLogs(const std::filesystem::path &dir) {
+    namespace fs = std::filesystem;
+    const auto read = [](const fs::path &path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), {});
+    };
+    const auto runs = dir / "runs";
+    {
+        StderrLog log(dir / "main.log");
+        std::fputs("before\n", stderr);
+        CHECK(log.beginRun(runs / "one.log"));
+        std::fputs("during\n", stderr);
+        log.endRun();
+        std::fputs("after\n", stderr);
+    }
+    const auto main = read(dir / "main.log");
+    CHECK(main.find("before\nduring\nafter\n") != std::string::npos);
+    CHECK(read(runs / "one.log") == "during\n");
+
+    std::tm moment{};
+    moment.tm_year = 126;
+    moment.tm_mon = 11;
+    moment.tm_mday = 13;
+    moment.tm_hour = 20;
+    moment.tm_min = 5;
+    moment.tm_sec = 9;
+    moment.tm_isdst = -1;
+    const auto when = std::mktime(&moment);
+    const auto first = runLogPath(runs, when);
+    CHECK(first == runs / "2026-12-13_20-05-09.log");
+    std::ofstream(first) << "1";
+    const auto second = runLogPath(runs, when);
+    CHECK(second == runs / "2026-12-13_20-05-09-2.log");
+    std::ofstream(second) << "2";
+    std::ofstream(runLogPath(runs, when + 60)) << "3";
+    std::ofstream(runs / "notes.log") << "mine";
+    auto listed = runLogs(runs);
+    CHECK(listed.size() == 3 && listed[0].filename() == "2026-12-13_20-06-09.log" && listed[1] == second);
+    pruneRunLogs(runs, 2);
+    listed = runLogs(runs);
+    CHECK(listed.size() == 2 && !fs::exists(first) && fs::exists(second));
+    CHECK(fs::exists(runs / "notes.log") && fs::exists(runs / "one.log"));
+}
+
 static const reluva::test::Suite kFilesSuite(
     "common.unit.files",
     {
@@ -1449,6 +1497,7 @@ static const reluva::test::Suite kFilesSuite(
         {"config", [](const std::filesystem::path &tmp) { testConfig(tmp / "cfg"); }},
         {"search set", [](const std::filesystem::path &tmp) { testSearchSet(tmp / "search"); }},
         {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp / "verify"); }},
+        {"run logs", [](const std::filesystem::path &tmp) { testRunLogs(tmp / "logs"); }},
         {"streams", [](const std::filesystem::path &tmp) { testStreams(tmp / "streams"); }},
         {"serializer", [](const std::filesystem::path &) { testSerializer(); }},
         {"disc images", [](const std::filesystem::path &tmp) { testIso(tmp / "iso"); }},

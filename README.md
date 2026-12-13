@@ -305,6 +305,8 @@ In it:
 - **`reluva.log`:** Reluva's messages (errors, warnings, what an engine
   reports), also written to the console; the run before's is kept as
   `reluva-previous.log`. Send it with a problem report.
+- **`logs/<name>/`:** each game's last five runs' messages, one file a
+  run, named by the date and time it started.
 
 ## Repository layout
 

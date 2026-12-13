@@ -50,9 +50,14 @@ Audited December 2026:
    hint names Ctrl+F, and the README's *Using Reluva* lists the keys.
 3. **Per-game logs.** A run of a game writes its own log too:
    `logs/<target>/<date-time>.log` in the data folder, the newest few kept
-   (five), the oldest deleted. `reluva.log` stays for the launcher. The
-   previous run's `reluva.log` is kept as `reluva.previous.log`, so a crash
-   doesn't lose it to the next start.
+   (five), the oldest deleted. `reluva.log` stays for the launcher.
+
+   Done: `StderrLog::beginRun`/`endRun` copy stderr to the run's file as
+   well, switching at a marker sent through stderr itself so nothing
+   written before or after lands in it; `runLogPath`, `runLogs` and
+   `pruneRunLogs` name, list and prune them, touching only files named as
+   run logs. The audit was wrong on one point: the run before's
+   `reluva.log` was already kept, as `reluva-previous.log`.
 4. **Log viewer.** *View Logs* in a game's More menu: its logs, newest
    first, shown read-only in a scrolling window with a filter box and
    *Open Folder*, *Copy*. Large logs are read in a bounded size from the
@@ -73,8 +78,8 @@ Audited December 2026:
    games (never touched). Undone if saving the settings fails.
 8. **Developer mode.** A launcher switch (Settings, off by default) that
    shows the *Developer:* settings and lets the games' debug keys work. In
-   a build without `RELUVA_DEVELOPER_KEYS` it isn't there at all, as now.
-   Needs the maintainer's word on one point, below.
+   a build without `RELUVA_DEVELOPER_KEYS` it isn't there at all, as now:
+   player builds don't carry the debug keys (the maintainer's decision).
 
 ### Review
 
@@ -94,13 +99,6 @@ Audited December 2026:
 
 Each item ends with build, tests and the style tools, and its own commits.
 Retail checks by the maintainer on Windows for items 1 to 8.
-
-## Open question for the maintainer
-
-- **Developer mode in player builds.** Release builds for players leave
-  the debug keys out at build time. Should the launcher switch only
-  hide and show them in developer builds (the plan above), or should
-  player builds carry them too, off until switched on?
 
 ## Left for later stages
 
