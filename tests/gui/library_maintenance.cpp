@@ -495,6 +495,28 @@ void testShortcut(const fs::path &tmp) {
     fs::create_directories(folder / "kept");
     CHECK(desktop::removeShortcut(folder / "kept") && fs::is_directory(folder / "kept"));
 
+    // Windows's shortcut icon: the PNG inside a one-image .ico, with 0 for 256.
+    const auto png = [&](uint32_t size) {
+        std::string bytes("\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR", 16);
+        for (int i = 0; i < 2; ++i)
+            for (int shift = 24; shift >= 0; shift -= 8)
+                bytes += static_cast<char>(size >> shift & 0xff);
+        bytes += "rest";
+        std::ofstream(tmp / "icon.png", std::ios::binary) << bytes;
+        return bytes;
+    };
+    const auto pngBytes = png(256);
+    CHECK(!desktop::writeIconFile(tmp / "icon.png", tmp / "icon.ico"));
+    std::ifstream icoFile(tmp / "icon.ico", std::ios::binary);
+    const std::string ico((std::istreambuf_iterator<char>(icoFile)), {});
+    CHECK(ico.size() == 22 + pngBytes.size() && ico.compare(22, std::string::npos, pngBytes) == 0);
+    CHECK(ico.compare(0, 8, std::string("\0\0\1\0\1\0\0\0", 8)) == 0);
+    CHECK(static_cast<unsigned char>(ico[14]) == pngBytes.size() && ico[18] == 22);
+    png(257);
+    CHECK(desktop::writeIconFile(tmp / "icon.png", tmp / "icon.ico"));
+    std::ofstream(tmp / "icon.png") << "not a picture";
+    CHECK(desktop::writeIconFile(tmp / "icon.png", tmp / "icon.ico"));
+
 #ifndef _WIN32
     // macOS's shortcut is an app bundle whose script starts the target, and
     // the name is escaped in its Info.plist.

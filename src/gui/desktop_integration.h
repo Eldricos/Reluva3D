@@ -51,13 +51,19 @@ Error removeShortcut(const std::filesystem::path &shortcut);
  * named for `description` ("Reluva - <description>" with what a file name
  * can't hold replaced): a .lnk on Windows, a .desktop entry on Linux,
  * an app bundle from writeAppBundle on macOS. Never replaces a file.
- * @param icon A PNG of the game's icon, named by the Linux entry; none
- *        leaves the system's choice.
+ * @param icon A PNG of the game's icon: named by the Linux entry, and
+ *        given to a Windows shortcut as an .ico written beside it (see
+ *        writeIconFile); none leaves the system's choice.
  * @param written Where the shortcut went, when it's written.
  */
 Error writeShortcut(const std::filesystem::path &folder, const std::filesystem::path &program,
                     const std::string &target, const std::string &description, const std::filesystem::path &icon = {},
                     std::filesystem::path *written = nullptr);
+/**
+ * Writes `png` (at most 256 pixels square) as a Windows .ico holding that
+ * one image, which Windows reads since Vista. Replaces `ico`.
+ */
+Error writeIconFile(const std::filesystem::path &png, const std::filesystem::path &ico);
 #ifndef _WIN32
 /**
  * Writes the macOS shortcut: "Reluva - <description>.app", a bundle whose

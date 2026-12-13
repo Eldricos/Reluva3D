@@ -535,6 +535,58 @@ bool isOurBundle(const fs::path &bundle) {
 
 } // namespace
 
+Error writeIconFile(const fs::path &png, const fs::path &ico) {
+    std::ifstream in(png, std::ios::binary);
+    if (!in)
+        return Error::fail("Cannot read " + png.string());
+    std::string bytes((std::istreambuf_iterator<char>(in)), {});
+    // The PNG signature, then IHDR first with its big-endian width and height.
+    static constexpr std::string_view kSignature("\x89PNG\r\n\x1a\n", 8);
+    if (bytes.size() < 24 || bytes.compare(0, 8, kSignature) != 0 || bytes.compare(12, 4, "IHDR") != 0 ||
+        bytes.size() > 16 * 1024 * 1024)
+        return Error::fail("Not a PNG image: " + png.string());
+    const auto be32 = [&](size_t at) {
+        uint32_t value = 0;
+        for (size_t i = 0; i < 4; ++i)
+            value = value << 8 | static_cast<unsigned char>(bytes[at + i]);
+        return value;
+    };
+    const auto width = be32(16);
+    const auto height = be32(20);
+    if (width == 0 || height == 0 || width > 256 || height > 256)
+        return Error::fail("An icon is at most 256 pixels square: " + png.string());
+    std::string header;
+    const auto le = [&](uint32_t value, int count) {
+        for (int i = 0; i < count; ++i)
+            header += static_cast<char>(value >> (8 * i) & 0xff);
+    };
+    // ICONDIR (reserved, type 1 = icon, one image), then its ICONDIRENTRY:
+    // 0 stands for 256 in the one-byte sizes.
+    le(0, 2);
+    le(1, 2);
+    le(1, 2);
+    le(width & 0xff, 1);
+    le(height & 0xff, 1);
+    le(0, 2);
+    le(1, 2);
+    le(32, 2);
+    le(static_cast<uint32_t>(bytes.size()), 4);
+    le(6 + 16, 4);
+    auto temp = ico;
+    temp += ".part";
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out << header << bytes;
+    out.close();
+    std::error_code ec;
+    if (out)
+        fs::rename(temp, ico, ec);
+    if (!out || ec) {
+        fs::remove(temp, ec);
+        return Error::fail("Cannot write " + ico.string());
+    }
+    return Error::success();
+}
+
 Error removeShortcut(const fs::path &shortcut) {
     std::error_code ec;
     const auto status = fs::symlink_status(shortcut, ec);
@@ -591,6 +643,13 @@ Error writeShortcut(const fs::path &folder, const fs::path &program, const std::
             hr = link->SetArguments(fs::u8path(target).c_str());
         if (SUCCEEDED(hr))
             hr = link->SetWorkingDirectory(program.parent_path().c_str());
+        // A .lnk can't name a PNG; without an .ico it shows Reluva's own icon.
+        if (SUCCEEDED(hr) && !icon.empty()) {
+            auto ico = icon;
+            ico.replace_extension(".ico");
+            if (!writeIconFile(icon, ico))
+                link->SetIconLocation(ico.c_str(), 0);
+        }
         IPersistFile *persist = nullptr;
         if (SUCCEEDED(hr))
             hr = link->QueryInterface(IID_IPersistFile, reinterpret_cast<void **>(&persist));
