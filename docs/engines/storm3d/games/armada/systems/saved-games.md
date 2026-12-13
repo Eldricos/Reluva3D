@@ -269,7 +269,13 @@ fields, and there was no saved game of the program's to check one on.
   raid's cruisers all destroyed by 387, and the mining station only by
   1359.8, the freighter not at all. The program's Borg had
   destroyed the station by 342.7 and the freighter by 397.3, for one
-  cannon, by 451.9. Neither
+  cannon, by 451.9. With an attack found done at a plan giving its
+  ships a squad of their own ([computer player](computer-player.md)),
+  Reluva's Borg go on from the cannons to the station and the
+  freighter: the station is theirs, with 205 crew, by 587.5, and the
+  freighter, hull and crew gone, is counted theirs by 637.8. The
+  program's crewless station fell derelict and was shot apart
+  *(confirmed)*. Neither
   side's base is in danger, and without the player's orders the Borg
   are never all destroyed, so the mission doesn't end.
 - **Enemy Within, in both games:** played from the start with no
@@ -496,18 +502,20 @@ fields, and there was no saved game of the program's to check one on.
   ([movement](movement.md#the-path-planner)). The Borg wear down the
   player's sensor arrays and turrets alike: 8 sensors down to 1 by
   about 590 in the program and by 839 in Reluva, and 39 turrets down
-  to 12 in the program by 914, to 25 in Reluva by 990. The program
+  to 12 in the program by 914, to 16 in Reluva. The program
   lost a battleship, two cruisers, a destroyer and a special ship by
-  860, Reluva a destroyer by 177. Reluva's Borg took more of the
-  player's mining: a mining station by 480 and another by 1,020, and
-  the three freighters by 508, 1,070 and 1,120, where the program's
-  player kept all three of each. Both computers built six Diamonds, the program's by
+  860, Reluva a destroyer by 177. Both players kept their three
+  mining stations and three freighters, Reluva's once an attack found
+  done at a plan gives its ships a squad of their own
+  ([computer player](computer-player.md)) *(confirmed)*. Both computers built six Diamonds, the program's by
   860 and Reluva's by 689, and the program pods one to nine (Reluva
   builds them too but leaves them out of its saves).
-  The shipyard `fyard2` ends differently. In the program, its shields
+  The shipyards end differently. In the program, `fyard2`'s shields
   fell from 1,596 to none and its crew from 247 to 0.8, and it was the
   Borg's by 805: a boarding party's fight leaves such a remnant
-  *(inferred)*. Reluva's is still the player's at 1,120. Which Borg
+  *(inferred)*. Reluva's is still the player's at 1,120, but one of
+  its `fyard`, hull gone and crew down to 53, was the Borg's at 839
+  and destroyed by 860 *(confirmed)*. Which Borg
   weapon took it in the program isn't known: an Assimilator was
   beside it, and the Cubes carry holding beams, which board. Without
   orders the mission doesn't end in either game *(confirmed)*.
