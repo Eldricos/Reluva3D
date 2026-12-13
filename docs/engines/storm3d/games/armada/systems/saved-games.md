@@ -431,14 +431,14 @@ fields, and there was no saved game of the program's to check one on.
   stay there in both. In the program the second raid is the script's
   second wave, at the fleet by about 558; the program loses its other
   cruiser between 886 and 941 and keeps its construction ship and
-  destroyer to 1104.5. In Reluva the second wave, let go by the
-  wormhole's far mouth at about (6230, 1040) by 537.2, stays there, and
-  the third with it from 838.7: their squads, made while the script
-  held them, are paired with no goal, and no goal comes new to pair
-  them ([computer player](computer-player.md#open-questions)). Nothing
-  more attacks the fleet, which is whole at 1069.7 *(confirmed)*.
-  Loaded from a save, Reluva's squads are new, and the second wave goes
-  on from the mouth within 20 seconds. Played on from its save at
+  destroyer to 1104.5. In both, the second wave, let go by the
+  wormhole's far mouth, goes on when the attack its ships were sent to
+  is found done at a plan and they're made a squad of their own
+  ([computer player](computer-player.md)). In Reluva it's at the fleet
+  by 563.1 and gone by 667.7, and the third, at the mouth from 838.7,
+  is at the fleet by 918.9 and gone by 943.2. A Borg cruiser falls to
+  145 of 375 there but lives, so the fleet is whole at 1069.7
+  *(confirmed)*. Played on from its save at
   1104.5, the program loses the mission before the leave comes. The
   fifth wave comes out of the wormhole's far end, by (6200, 1100), at
   about 1490 and goes for Locutus by (8000, 1750). Locutus, its shields
