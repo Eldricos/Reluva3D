@@ -104,9 +104,15 @@ public:
         float px = 0;      // its point, from the map's corner: the cell's middle, or where the escorted ship was
         float pz = 0;
         size_t escorted = 0; // an escort's ship
-        /** The same goal as `other`, from one plan to the next. */
+        /**
+         * The same goal as `other`, from one plan to the next: a cell's, or
+         * an escort's of the same ship wherever it's gone, made as the ship
+         * comes and kept till it goes (0x419d10), its pairings with it.
+         */
         bool same(const Goal &other) const {
-            return kind == other.kind && x == other.x && z == other.z && escorted == other.escorted;
+            if (kind == Kind::kEscort)
+                return other.kind == kind && escorted == other.escorted;
+            return kind == other.kind && x == other.x && z == other.z;
         }
     };
     /** A ship of its own a computer player escorts: a freighter or a construction ship (0x419d10). */
