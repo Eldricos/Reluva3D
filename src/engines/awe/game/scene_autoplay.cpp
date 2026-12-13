@@ -246,11 +246,22 @@ bool ScenePage::loadFromMemory(const std::vector<uint8_t> &data) {
 
 std::vector<std::string> ScenePage::flippableItems() {
     // The examine page's eye (0x41a860): an item with a back to look at
-    // and an Examine Event for it.
+    // and an Examine Event for it; Evil Under the Sun's magnifier, an
+    // Examine Event that canMagnify lets run with no back too (the birding
+    // book's).
     std::vector<std::string> out;
-    for (const std::string &item : bagItems())
-        if (itemInfo(item).event.size() > 1 && !itemPicture(item, "ex2").empty())
+    const std::string examined = _ui.examined;
+    const bool back = _ui.back;
+    for (const std::string &item : bagItems()) {
+        if (itemInfo(item).event.size() <= 1)
+            continue;
+        _ui.examined = item;
+        _ui.back = false;
+        if (windows() ? canMagnify() : !itemPicture(item, "ex2").empty())
             out.push_back(item);
+    }
+    _ui.examined = examined;
+    _ui.back = back;
     return out;
 }
 

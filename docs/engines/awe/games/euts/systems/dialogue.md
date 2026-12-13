@@ -151,6 +151,12 @@ game's rules (`SpeakerColours`); Orient Express's reset isn't followed.
 - The `talk` condition with three words takes the act its tables give
   the name (its first character and `a`): the same lookup as the game's,
   which ignores the act.
+- A line's Povent `juncture`, `terminate` and `advance` count only where
+  their `(condition)` guard holds, as Orient Express's
+  ([its dialogue page](../../motoe/systems/dialogue.md), 4.5). Act 2's
+  bookseller says "Fifty pence for the week" with
+  `(!has money1, !has money2), terminate, talk 2nomoney a`: with money in
+  hand the sale goes on to the book.
 - `GameFlow::actLetters` false: the `act` condition reads the first two
   characters as the number and the letter as 1.
 - `euts::verb` runs `shuffle`, with the C library's `rand()`.

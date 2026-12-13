@@ -65,14 +65,10 @@ std::string_view ScriptRunner::baseOfAsync(std::string_view verb) {
     return {};
 }
 
-void ScriptRunner::run(std::string_view commands) {
-    // 0x408c80: every script given to the runner makes the player the
-    // character its events act on again (0x408cd8), whatever an earlier
-    // one's "setchar" chose; a character's own runner, that character
-    // (0x40598f).
-    _character = _owner;
+std::vector<std::vector<std::string>> liveCommands(std::string_view commands, GameState &state) {
     // A condition in brackets ("(tag x >3, has y)") decides, there and
     // then, whether the commands after it are added, up to the next one.
+    std::vector<std::vector<std::string>> out;
     bool doIt = true;
     bool open = false;
     std::string condition;
@@ -84,7 +80,7 @@ void ScriptRunner::run(std::string_view commands) {
             const size_t at = text.find('(');
             if (at == std::string::npos) {
                 if (doIt)
-                    add(std::move(c.words), 0);
+                    out.push_back(std::move(c.words));
                 continue;
             }
             condition = text.substr(at + 1);
@@ -94,10 +90,21 @@ void ScriptRunner::run(std::string_view commands) {
         }
         if (const size_t close = condition.find(')'); close != std::string::npos) {
             condition.resize(close);
-            doIt = testCondition(condition, _state);
+            doIt = testCondition(condition, state);
             open = false;
         }
     }
+    return out;
+}
+
+void ScriptRunner::run(std::string_view commands) {
+    // 0x408c80: every script given to the runner makes the player the
+    // character its events act on again (0x408cd8), whatever an earlier
+    // one's "setchar" chose; a character's own runner, that character
+    // (0x40598f).
+    _character = _owner;
+    for (std::vector<std::string> &words : liveCommands(commands, _state))
+        add(std::move(words), 0);
 }
 
 void ScriptRunner::runNext(std::string_view commands) {

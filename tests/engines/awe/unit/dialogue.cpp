@@ -188,6 +188,33 @@ void testDialogue() {
     for (int i = 0; i < 4; i++)
         pre.update(0.05f);
     CHECK(pre.lineShown() && pre.boxTop() > 768 - 160);
+
+    // A line's Povent words count only where its events would run: after
+    // a condition that fails, "terminate" doesn't end the talk (Evil Under
+    // the Sun's bookseller, with money in hand).
+    for (const bool broke : {false, true}) {
+        DialogueManager shop(state, scripts, host);
+        shop.book().add(parseTable(
+            "Name\tAct\tConver.\tThread\tNest\tSpeaker\tTarget\tLine\tLine Translation\tCondition\tRepeat\tPrevent\t"
+            "Event\tPovent\tDuration\tOptional\tNotes\n"
+            "dia_shop\t0\ta\t1\ta\tadelaide\t0\tMay I help?\t0\t0\t0\t0\t0\t0\t0\t0\t0\n"
+            "dia_shop\t0\ta\ta\ta\tadelaide\t0\tFifty pence.\t0\t0\t0\t0\t0\t(tag broke), terminate\t0\t0\t0\n"
+            "dia_shop\t0\ta\ta\tb\tadelaide\t0\tThank you.\t0\t0\t0\t0\t0\t0\t0\t0\t0\n"));
+        state.talks.clear();
+        if (broke)
+            state.tags["broke"] = 0;
+        else
+            state.tags.erase("broke");
+        ScriptRunner caller(state, talker);
+        CHECK(shop.talk(caller, "dia_shop", 0, -1, -1, false, -1, true, true));
+        bool thanked = false;
+        for (int i = 0; i < 200; i++) {
+            shop.update(0.05f);
+            caller.update(0.05f);
+            thanked |= shop.line() && shop.line()->text == "Thank you.";
+        }
+        CHECK(thanked == !broke);
+    }
 }
 
 } // namespace

@@ -38,6 +38,13 @@ class ScriptRunner;
  */
 void addItem(GameState &state, const std::string &item, int st, int slot = -1);
 
+/**
+ * The commands of a script a runner would queue now, each as its words:
+ * those after a bracketed condition that doesn't hold left out, as
+ * ScriptRunner::run leaves them.
+ */
+std::vector<std::vector<std::string>> liveCommands(std::string_view commands, GameState &state);
+
 /** Adds `seconds` to every timer ("time `<n>`", and each second that passes). */
 void addTime(GameState &state, int seconds);
 

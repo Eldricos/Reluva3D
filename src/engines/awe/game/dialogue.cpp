@@ -896,10 +896,18 @@ void DialogueManager::lineEnd() {
     Thread &t = _part->threads[size_t(_thread)];
     const DialogueLine &l = t.lines[size_t(_line)];
     const std::string &after = l.after;
-    const bool juncture = contains(after, "juncture");
-    const bool terminate = contains(after, "terminate");
-    const bool advance = _rules.advance && contains(after, "advance");
-    const bool interrupt = _rules.interrupt && contains(after, "interrupt");
+    // These honour the Povent's "(condition)" guards (motoe.exe 0x408e70):
+    // a bookseller's "(!has money1, !has money2), terminate" doesn't end
+    // the sale with money in hand. The words further down are plain
+    // substrings.
+    std::string live;
+    for (const std::vector<std::string> &words : liveCommands(after, _state))
+        for (const std::string &w : words)
+            live += w + " ";
+    const bool juncture = contains(live, "juncture");
+    const bool terminate = contains(live, "terminate");
+    const bool advance = _rules.advance && contains(live, "advance");
+    const bool interrupt = _rules.interrupt && contains(live, "interrupt");
     bool keepBox = false;
     const int next = pickLine(t, l.nestCode + 1, true);
     if (!after.empty()) {
@@ -915,7 +923,7 @@ void DialogueManager::lineEnd() {
             if (&o != &t && (o.code < 0x60 || (o.code == kExit && _rules.goodbyeLeft)) && available(o))
                 othersLeft = true;
         const bool runsOut = next < 0 && !othersLeft && !(_plus && _book.find(_part->name, _part->code + 1));
-        if ((contains(after, "mainloop") || terminate || runsOut) && _caller)
+        if ((contains(after, "mainloop") || contains(after, "terminate") || runsOut) && _caller)
             _caller->runNext(after);
         else
             _povent.run(after);
