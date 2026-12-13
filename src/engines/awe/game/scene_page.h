@@ -253,6 +253,14 @@ public:
     std::vector<std::string> flippableItems();
     bool flipItem(const std::string &item);
     ///@}
+    /**
+     * The notebook's documents (by the name listed) whose Event reading
+     * them runs, and one read so, not shown (false if it can't be).
+     */
+    ///@{
+    std::vector<std::string> readableDocuments();
+    bool readDocument(const std::string &name);
+    ///@}
     /** The bar's cars that can be travelled to now, and the travel (false if it can't be). */
     ///@{
     std::vector<int> travelCars();

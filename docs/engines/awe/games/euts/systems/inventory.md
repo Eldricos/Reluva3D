@@ -166,6 +166,10 @@ Built at `0x41ee10`. A two-page spread. There is no X, no "?" and no line.
   though the game never shows them.
 - The instructions window draws nothing but its picture, whose text is
   part of it.
+- For `awe game-run`'s route search, a document with an Event is a
+  `read` action (`read|<scene>|||<choices>|<name>`): the Event run as the
+  click on its name runs it, the document not shown. Act 1A needs one,
+  the Parsons story's `tag exafileparsons`.
 
 ## Sources and checks
 

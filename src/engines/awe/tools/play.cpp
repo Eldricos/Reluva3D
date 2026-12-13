@@ -12,6 +12,7 @@
 //   use|<scene>|<object>|<n>|<choices>|<item>
 //   combine|<scene>|||<choices>|<item>+<item>...
 //   flip|<scene>|||<choices>|<item>       an item's back looked at
+//   read|<scene>|||<choices>|<document>  a notebook document read (euts: its Event)
 //   examine|<scene>|||<choices>|<item>+...  items examined in the game's own inventory (attwn's tray)
 //   wait|<scene>|<seconds>||              time let pass (attwn's timer, stopped otherwise in the tools)
 //   decombine|<scene>|||<choices>|<item>  an item taken apart
@@ -377,6 +378,13 @@ public:
             a.item = item;
             out.push_back(a);
         }
+        for (const std::string &doc : p.readableDocuments()) {
+            Action a;
+            a.kind = "read";
+            a.scene = scene;
+            a.item = doc;
+            out.push_back(a);
+        }
         for (const std::vector<std::string> &items : p.examinable()) {
             Action a;
             a.kind = "examine";
@@ -483,6 +491,10 @@ public:
             ok = p.flipItem(a.item);
             if (!ok)
                 problem = "can't look at the back of " + a.item;
+        } else if (a.kind == "read") {
+            ok = p.readDocument(a.item);
+            if (!ok)
+                problem = "can't read " + a.item;
         } else if (a.kind == "wait") {
             p.passTime(float(std::atof(a.target.c_str())));
         } else if (a.kind == "examine") {
@@ -1290,6 +1302,7 @@ int aweCommandSolve(int argc, char **argv) {
         }
     };
     std::vector<uint8_t> rootSave;
+    std::string rootOutline; // the dead end's, if it comes to that
     int rootProgress = 0;
     int levelExpansions = 0;
     auto reset = [&]() {
@@ -1302,6 +1315,7 @@ int aweCommandSolve(int argc, char **argv) {
         steps.clear();
         Node root = rootNode();
         rootSave = root.save;
+        rootOutline = outlineOf(player.features(false));
         rootProgress = root.progress;
         levelExpansions = 0;
         for (const std::string &x : player.features(false))
@@ -1333,7 +1347,7 @@ int aweCommandSolve(int argc, char **argv) {
         if ((frontier.empty() || (climb && levelExpansions >= levelBudget)) && !levels.empty()) {
             // A dead end: back to the root before.
             std::printf("  (nothing further from here: back)\n");
-            deadEnds.insert(outlineOf(player.features(false)));
+            deadEnds.insert(rootOutline);
             writePlaythrough(solveTo + ".deadend", committed);
             Level l = std::move(levels.back());
             levels.pop_back();
@@ -1380,8 +1394,8 @@ int aweCommandSolve(int argc, char **argv) {
         bool advanced = false;
         for (size_t k = 0; k < todo.size() && !advanced; k++) {
             Action a = todo[k];
-            if (a.kind == "flip" || a.kind == "combine" || a.kind == "decombine" || a.kind == "compare" ||
-                a.kind == "travel" || a.kind == "wait") {
+            if (a.kind == "flip" || a.kind == "read" || a.kind == "combine" || a.kind == "decombine" ||
+                a.kind == "compare" || a.kind == "travel" || a.kind == "wait") {
                 std::string once = a.kind + "|" + a.target + "|" + a.item;
                 for (int c : a.choices)
                     once += "." + std::to_string(c);

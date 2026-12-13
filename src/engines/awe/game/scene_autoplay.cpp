@@ -97,13 +97,14 @@ ScenePage::GameStatus ScenePage::status() const {
 
 std::vector<const Ac2Record *> ScenePage::clickableObjects() const {
     // The hotspots, characters and pictures (items lying about: And Then
-    // There Were None's are ITEMs) a player could click now, in the
+    // There Were None's are ITEMs; Evil Under the Sun's Arlena floating
+    // off the beach is a BINK) a player could click now, in the
     // scene's order: shown, with something to run, and an outline or a
     // rectangle the pick can find; and Antoinette, whom items can be used
     // on (uselist.txt).
     std::vector<const Ac2Record *> out;
     for (const Ac2Record *o : _scene.objects()) {
-        const bool picture = o->tag == "2DOB" || o->tag == "ITEM";
+        const bool picture = o->tag == "2DOB" || o->tag == "ITEM" || o->tag == "BINK";
         if ((o->tag != "SPOT" && o->tag != "NPCX" && o->tag != "PCXX" && !picture) || !objectShown(*o))
             continue;
         if (!scripted(*o) && o->tag != "PCXX")

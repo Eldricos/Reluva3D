@@ -712,6 +712,38 @@ bool ScenePage::notebookClick(int x, int y) {
     return false;
 }
 
+std::vector<std::string> ScenePage::readableDocuments() {
+    // The notebook's documents whose Event a click on the name runs: the
+    // first shown row of each name, as the click finds it.
+    std::vector<std::string> out;
+    if (!windows())
+        return out;
+    std::vector<std::string> seen;
+    for (const NoteRow &r : noteRows(kNoteDocs)) {
+        if (!r.shown || std::find(seen.begin(), seen.end(), r.name) != seen.end())
+            continue;
+        seen.push_back(r.name);
+        if (r.event.size() > 1)
+            out.push_back(r.name);
+    }
+    return out;
+}
+
+bool ScenePage::readDocument(const std::string &name) {
+    const std::vector<std::string> docs = readableDocuments();
+    if (std::find(docs.begin(), docs.end(), name) == docs.end())
+        return false;
+    if (!_runner->idle())
+        _runner->clear();
+    for (const NoteRow &r : noteRows(kNoteDocs))
+        if (r.shown && r.name == name) {
+            _state.tags["read_" + fs::toLower(r.entry)] = 0;
+            _runner->run(r.event);
+            break;
+        }
+    return true;
+}
+
 void ScenePage::drawNotebook(int alpha) {
     // 0x41f400: the contents on the left, the section on the right, the
     // arrows.

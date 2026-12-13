@@ -252,8 +252,8 @@ reaches the credits.
 `click|<scene>|<object>|<n>|<choices>` (the n-th clickable of that name in
 that scene), `use` (the same, with an item in hand), `combine`,
 `decombine`, `flip` (an item's back looked at, its Examine Event),
-`compare` (two fingerprint cards under the magnifier), `travel` (a car of
-the bar), `solve` (a puzzle screen). `<choices>` are the dialogue's
+`compare` (two fingerprint cards under the magnifier), `read` (Evil
+Under the Sun's notebook document, its Event), `travel` (a car of the bar), `solve` (a puzzle screen). `<choices>` are the dialogue's
 choices made while the action ran (`2.1.1`), and a last field
 `<object>#<n>` clicks that object as soon as the game takes a click
 while the action's script still runs. After each action the game runs on
@@ -320,15 +320,17 @@ route plays so to the credits with 4,788 inputs and nothing done the
 tools' way.
 
 **What a player can do** in a state (`Player::actions`, the Scenes page's
-tool functions in `scene_autoplay.cpp`): click each hotspot, character
-or picture that has a script and whose condition holds; use on it each
+tool functions in `scene_autoplay.cpp`): click each hotspot, character,
+picture or movie (Evil Under the Sun's Arlena floating off the beach is
+a `BINK` with a click box) that has a script and whose condition holds; use on it each
 item the cursor would show it takes (`0x419e90`: a conditional script
 asking for it that holds with it in hand, or a `uselist.txt` row), on
 Antoinette too; combine the items of each `combinelist.txt` row that can
 be combined, take apart those that can be (`Can Decombine`); turn over
 each item with an Examine Event; compare each pair of fingerprint cards
 the magnifier would match (a thing's card whose Flipped Description names
-the person's); travel to each car the bar offers; solve the puzzle shown.
+the person's); travel to each car the bar offers; read each of Evil Under the Sun's
+notebook documents that has an Event; solve the puzzle shown.
 The puzzles are solved as the mouse would solve them, worked out from the
 puzzle's own checks (`ScenePage::puzzleStep`): the box's next correct
 move (`boxMoveCorrect`) clicked on its piece and arrow; each piece of the
