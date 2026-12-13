@@ -250,15 +250,27 @@ bool layerHides(const std::vector<std::string> &names) {
     return std::any_of(names.begin(), names.end(), [](const std::string &n) { return isContentStageName(n); });
 }
 
+// Whether `layer` leaves `names` out for a per-resource choice below it.
+bool choiceHides(const ContentFolderLayer &layer, const std::vector<std::string> &names) {
+    if (layer.hidden.empty())
+        return false;
+    std::string key;
+    for (const std::string &n : names)
+        key += (key.empty() ? "" : "/") + lower(n);
+    return layer.hidden.count(key) > 0;
+}
+
 // The drive's file for `names`: the highest layer's that has it, else the
 // drive's own (there or not).
 stdfs::path layeredPath(const Win32Process::Drive &drive, const std::vector<std::string> &names, stdfs::path &base) {
     if (!layerHides(names))
         for (auto layer = drive.layers.rbegin(); layer != drive.layers.rend(); ++layer) {
-            const stdfs::path p = resolve(*layer, names);
+            if (choiceHides(*layer, names))
+                continue;
+            const stdfs::path p = resolve(layer->folder, names);
             std::error_code ec;
             if (stdfs::exists(p, ec)) {
-                base = *layer;
+                base = layer->folder;
                 return p;
             }
         }
@@ -430,15 +442,15 @@ std::vector<Win32Process::FolderEntry> Win32Process::folderEntries(const std::st
     struct Source {
         stdfs::path folder;
         bool copy = false;
-        bool layer = false;
+        const ContentFolderLayer *layer = nullptr;
     };
     std::vector<Source> sources;
     if (!drive->writable.empty())
-        sources.push_back({resolve(drive->writable, names), true, false});
+        sources.push_back({resolve(drive->writable, names), true, nullptr});
     if (!layerHides(names))
         for (auto layer = drive->layers.rbegin(); layer != drive->layers.rend(); ++layer)
-            sources.push_back({resolve(*layer, names), false, true});
-    sources.push_back({resolve(drive->root, names), false, false});
+            sources.push_back({resolve(layer->folder, names), false, &*layer});
+    sources.push_back({resolve(drive->root, names), false, nullptr});
     std::vector<FolderEntry> out;
     std::set<std::string> seen;
     std::vector<std::string> child = names;
@@ -451,8 +463,8 @@ std::vector<Win32Process::FolderEntry> Win32Process::folderEntries(const std::st
                 continue;
             if (source.copy ? isDeletedRecord(child) : deleted(drive->letter, child))
                 continue;
-            // A layer's own files aren't the drive's.
-            if (source.layer && layerHides(child))
+            // A layer's own files aren't the drive's, nor what it hides.
+            if (source.layer && (layerHides(child) || choiceHides(*source.layer, child)))
                 continue;
             seen.insert(lower(child.back()));
             out.push_back({child.back(), e.path()});

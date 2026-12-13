@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -22,10 +23,33 @@ struct ContentSearchLayer {
     std::filesystem::path folder;
     /** The mod's metadata; null for official content. */
     const ModInfo *mod = nullptr;
+    /**
+     * Normalized names this layer leaves out because a per-resource choice
+     * picked a layer below it (applyResourceChoices); empty until then.
+     */
+    std::set<std::string> hidden;
 };
 
 /** The layers `session` adds, official content first, each in increasing priority. */
 std::vector<ContentSearchLayer> contentSearchLayers(const ContentSession &session);
+
+/**
+ * Whether a layer has a file by its normalized name; null `layer` asks
+ * about the game's own release, its install and official layers.
+ */
+using ContentLayerSupplies = std::function<bool(const ContentSearchLayer *layer, std::string_view name)>;
+
+/**
+ * Apply `session`'s per-resource choices to its `layers` (as
+ * contentSearchLayers gives them): for each choice whose chosen mod or
+ * release has the file, every layer above the chosen one gets the name in
+ * its `hidden`. A choice of a mod the session doesn't mount (a native mod
+ * not selected) does nothing, as the mod supplies nothing.
+ * @return The choices left as they were because the chosen one hasn't got
+ *         the file, in plain words; the usual order decides those.
+ */
+std::vector<std::string> applyResourceChoices(const ContentSession &session, std::vector<ContentSearchLayer> &layers,
+                                              const ContentLayerSupplies &supplies);
 
 /** An archive an engine opened from one layer, and its rank within it (0 lowest). */
 struct ContentLayerArchive {
@@ -61,10 +85,14 @@ std::unique_ptr<Archive> hideContentNames(std::unique_ptr<Archive> archive,
  * so an archive's rank must be below layerSpan. An official layer's
  * deletions and renames become a view over everything below it, archives
  * the engine adds there later included; renames all happen at once, so
- * two names can swap. Nothing is added on failure.
+ * two names can swap. The profile's per-resource choices are applied
+ * (applyResourceChoices) to the archives the layers open, the release's
+ * being what `set` then has. Nothing is added on failure.
+ * @param unmet Where the choices not applied are told, if given.
  */
 Error mountContentSession(const ContentSession &session, SearchSet &set, int firstPriority, int layerSpan,
-                          const ContentLayerOpener &open = openLooseContentLayer);
+                          const ContentLayerOpener &open = openLooseContentLayer,
+                          std::vector<std::string> *unmet = nullptr);
 
 /** The layers `official` adds, named and ordered as contentSearchLayers names them. */
 std::vector<ContentSearchLayer> officialSearchLayers(const std::vector<OfficialContent> &official);

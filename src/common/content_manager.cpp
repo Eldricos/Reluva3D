@@ -322,7 +322,30 @@ Error ContentManager::setEnabled(std::string_view profileId, std::string_view lo
             mods.erase(it);
             if (choices.nativeMod == localId)
                 choices.nativeMod.clear();
+            // A disabled mod supplies nothing, so its choices go with it.
+            std::erase_if(choices.resourceChoices, [&](const auto &choice) { return choice.second == localId; });
         }
+        return Error::success();
+    });
+}
+
+Error ContentManager::chooseResource(std::string_view profileId, std::string_view name, std::string_view localId) {
+    const std::string key = normalizeArchiveName(name);
+    return editProfile(profileId, [&](ContentProfile &choices) {
+        if (!localId.empty() &&
+            std::find(choices.enabledMods.begin(), choices.enabledMods.end(), localId) == choices.enabledMods.end())
+            return Error::fail("Mod is not enabled in this profile");
+        if (!validResourceChoiceName(key))
+            return Error::fail("Not a file a profile can choose: " + std::string(name));
+        choices.resourceChoices[key] = localId;
+        return Error::success();
+    });
+}
+
+Error ContentManager::unchooseResource(std::string_view profileId, std::string_view name) {
+    const std::string key = normalizeArchiveName(name);
+    return editProfile(profileId, [&](ContentProfile &choices) {
+        choices.resourceChoices.erase(key);
         return Error::success();
     });
 }
@@ -458,15 +481,24 @@ Error ContentManager::importProfile(const ContentProfileImport &import, const st
     if (leaveOutEmpty) {
         portable.mods.clear();
         portable.nativeIndex.reset();
+        portable.resourceChoices.clear();
         chosen.clear();
+        std::map<size_t, size_t> kept; // slot in the import -> slot kept
         for (size_t i = 0; i < selected.size(); ++i) {
             if (selected[i].empty())
                 continue;
             if (import.portable.nativeIndex == i)
                 portable.nativeIndex = portable.mods.size();
+            kept.emplace(i, portable.mods.size());
             portable.mods.push_back(import.portable.mods[i]);
             chosen.push_back(selected[i]);
         }
+        // A mod left out supplies nothing, so its choices go with it.
+        for (const auto &[name, slot] : import.portable.resourceChoices)
+            if (!slot)
+                portable.resourceChoices.emplace(name, slot);
+            else if (const auto it = kept.find(*slot); it != kept.end())
+                portable.resourceChoices.emplace(name, it->second);
     }
     Config main;
     if (Error e = loadMain(main))

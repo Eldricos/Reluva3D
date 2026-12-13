@@ -194,7 +194,8 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
                            entry.rank});
         return Error::success();
     };
-    if (Error err = mountContentSession(session, next, 2 * kPrioritiesPerGameDir, kPrioritiesPerGameDir, open))
+    if (Error err =
+            mountContentSession(session, next, 2 * kPrioritiesPerGameDir, kPrioritiesPerGameDir, open, &warnings))
         return err;
     const std::string mod = content.current();
     if (!mod.empty() && !home.empty())

@@ -16,6 +16,7 @@
 // it instead (nfs2se/status_page.h). The data viewer is reluva-viewer's
 // (pages/viewer.cpp).
 
+#include "common/log.h"
 #include "engines/engine.h"
 #include "engines/nfs/folders.h"
 #include "engines/nfs/games.h"
@@ -40,9 +41,12 @@ public:
 
     Error run() override {
         // A mod profile's folders, over the install for the game itself.
-        std::vector<std::filesystem::path> layers;
-        if (Error err = nfs::startContent(_target, layers))
+        std::vector<ContentFolderLayer> layers;
+        std::vector<std::string> unmet;
+        if (Error err = nfs::startContent(_target, layers, &unmet))
             return err;
+        for (const std::string &line : unmet)
+            log::warning("Mod profile: %s", line.c_str());
         auto makePages = [this, &layers](nfs::GameFolders folders, audio::Mixer *mixer) {
             folders.layers = layers;
             std::vector<std::unique_ptr<nfs::Page>> pages;

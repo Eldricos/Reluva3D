@@ -4,6 +4,7 @@
 #include "common/content_profile.h"
 #include "common/content_transfer.h"
 
+#include "common/archive.h"
 #include "common/config.h"
 
 #include "common/content_names.h"
@@ -70,6 +71,15 @@ Error validateProfile(const ContentProfile &profile) {
         if (!found)
             return Error::fail("Native selection is not enabled: " + profile.nativeMod);
     }
+    if (profile.resourceChoices.size() > kMaxResourceChoices)
+        return Error::fail("Too many per-resource choices");
+    for (const auto &[name, id] : profile.resourceChoices) {
+        if (!validResourceChoiceName(name))
+            return Error::fail("Invalid per-resource choice: " + name);
+        if (!id.empty() &&
+            std::find(profile.enabledMods.begin(), profile.enabledMods.end(), id) == profile.enabledMods.end())
+            return Error::fail("Per-resource choice of a mod that isn't enabled: " + name);
+    }
     return Error::success();
 }
 
@@ -123,6 +133,10 @@ Error resolveOfficial(const ContentProfile &profile, const std::vector<OfficialC
 
 } // namespace
 
+bool validResourceChoiceName(std::string_view name) {
+    return validContentName(name) && normalizeArchiveName(name) == name && !isContentManagementName(name);
+}
+
 Error loadContentProfile(const Config &config, const std::string &target, const std::string &profileId,
                          ContentProfile &out) {
     if (!validTarget(config, target, profileId))
@@ -157,6 +171,8 @@ Error storeContentProfile(Config &config, const std::string &target, const std::
         return Error::fail("Invalid content target or profile ID");
     if (Error e = validateProfile(profile))
         return e;
+    if (!profile.resourceChoices.empty())
+        return Error::fail("Per-resource choices are kept only in a profile's own file");
     const auto key = prefix(profileId);
     config.set(target, key + "schema", "1");
     config.set(target, key + "mods", joinList(profile.enabledMods));
@@ -190,9 +206,60 @@ Error contentProfilePath(const std::filesystem::path &root, std::string_view tar
 
 namespace {
 
+// Per-resource choices sit in their own section, which names them as a
+// required feature so that a Reluva without them refuses the profile rather
+// than playing it without its choices.
+constexpr const char *kChoicesSection = "resources";
+constexpr const char *kChoicesFeature = "resource-choices";
+constexpr std::string_view kReleaseChoice = "release";
+
+Error decodeResourceChoices(const Config &file, std::map<std::string, std::string> &out) {
+    if (!file.hasSection(kChoicesSection))
+        return Error::success();
+    auto values = file.values(kChoicesSection);
+    const auto feature = values.find("required_features");
+    if (feature == values.end() || feature->second != kChoicesFeature)
+        return Error::fail("Unsupported per-resource choices");
+    values.erase(feature);
+    if (values.empty() || values.size() > kMaxResourceChoices)
+        return Error::fail("Invalid per-resource choice count");
+    std::map<std::string, std::string> choices;
+    for (size_t i = 1; i <= values.size(); ++i) {
+        const auto value = values.find(std::to_string(i));
+        if (value == values.end())
+            return Error::fail("Per-resource choices aren't numbered from 1");
+        const auto colon = value->second.find(':');
+        if (colon == std::string::npos)
+            return Error::fail("Invalid per-resource choice " + value->first);
+        std::string layer = value->second.substr(0, colon);
+        if (layer == kReleaseChoice)
+            layer.clear();
+        else if (!validLocalContentId(layer))
+            return Error::fail("Invalid per-resource choice " + value->first);
+        if (!choices.emplace(value->second.substr(colon + 1), std::move(layer)).second)
+            return Error::fail("Repeated per-resource choice " + value->first);
+    }
+    out = std::move(choices);
+    return Error::success();
+}
+
+void encodeResourceChoices(Config &file, const std::map<std::string, std::string> &choices) {
+    file.removeSection(kChoicesSection);
+    if (choices.empty())
+        return;
+    file.set(kChoicesSection, "required_features", kChoicesFeature);
+    size_t i = 0;
+    for (const auto &[name, layer] : choices)
+        file.set(kChoicesSection, std::to_string(++i),
+                 (layer.empty() ? std::string(kReleaseChoice) : layer) + ":" + name);
+}
+
 Error decodeStoredProfile(const Config &file, std::string_view targetId, std::string_view profileId,
                           StoredContentProfile &out) {
-    if (Error e = file.checkRequiredFeatures())
+    Config features = file;
+    if (features.hasSection(kChoicesSection) && features.get(kChoicesSection, "required_features") == kChoicesFeature)
+        features.unset(kChoicesSection, "required_features");
+    if (Error e = features.checkRequiredFeatures())
         return e;
     if (file.get("profile", "schema") != "1" || file.get("profile", "target") != targetId ||
         file.get("profile", "id") != profileId || file.get("profile", "name").empty() || !file.has("content", "mods") ||
@@ -210,6 +277,8 @@ Error decodeStoredProfile(const Config &file, std::string_view targetId, std::st
     if (Error e = parseList(file.get("content", "official"), next.choices.officialContent))
         return e;
     next.choices.nativeMod = file.get("content", "native");
+    if (Error e = decodeResourceChoices(file, next.choices.resourceChoices))
+        return e;
     if (Error e = validateProfile(next.choices))
         return e;
     for (const auto &id : next.choices.enabledMods)
@@ -271,6 +340,7 @@ ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &
     file.set("content", "mods", joinList(profile.choices.enabledMods));
     file.set("content", "official", joinList(profile.choices.officialContent));
     file.set("content", "native", profile.choices.nativeMod);
+    encodeResourceChoices(file, profile.choices.resourceChoices);
     auto result = file.saveRecoverableDetailed(
         fault,
         [&](const Config &generation) {
@@ -423,6 +493,7 @@ ContentSelection inspectContentSelection(const Config &config, const std::string
     if (temporaryVanilla) {
         result.profile.choices.enabledMods.clear();
         result.profile.choices.nativeMod.clear();
+        result.profile.choices.resourceChoices.clear();
         result.state = ContentSelectionState::kTemporaryVanilla;
     }
     return result;
@@ -1414,10 +1485,7 @@ Error migrateContentProfile(Config &config, const std::string &target, const std
         StoredContentProfile existing;
         if (Error e = readStoredContentProfile(root, profile.targetId, profile.profileId, existing))
             return e;
-        if (state != "complete" &&
-            (existing.name != profile.name || existing.choices.enabledMods != choices.enabledMods ||
-             existing.choices.officialContent != choices.officialContent ||
-             existing.choices.nativeMod != choices.nativeMod))
+        if (state != "complete" && (existing.name != profile.name || existing.choices != choices))
             return Error::fail("Reserved profile differs from migration evidence");
         profile = std::move(existing);
     } else {
@@ -2073,6 +2141,7 @@ Error resolveContent(const ContentProfile &profile, const std::vector<OfficialCo
             plan._availableNativeMods.push_back(mod);
     }
     plan._nativeMod = profile.nativeMod;
+    plan._resourceChoices = profile.resourceChoices;
     out = std::move(plan);
     return Error::success();
 }
@@ -2161,6 +2230,7 @@ Error resolveInstalledNativeContent(const OfficialReleaseGraph &graph, const Off
             next._availableNativeMods.push_back(mod);
     }
     next._nativeMod = profile.nativeMod;
+    next._resourceChoices = profile.resourceChoices;
     next._installedReview = selected->second;
     for (const auto &id : selected->second.group.proposedOrder) {
         const auto &catalog = selected->second.group.catalog;

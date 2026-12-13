@@ -22,7 +22,24 @@ struct ContentProfile {
     std::vector<std::string> enabledMods;     // lowest priority first
     std::vector<std::string> officialContent; // dependency order
     std::string nativeMod;                    // empty for the base game
+    /**
+     * Per-resource choices (E7): by normalized resource name, the enabled
+     * mod that supplies it however the mods are ordered, or empty for the
+     * game's own release (its install and official layers). Applied only
+     * while the chosen one has the file; contentSearchLayers says how.
+     */
+    std::map<std::string, std::string> resourceChoices;
+    bool operator==(const ContentProfile &) const = default;
 };
+
+/** How many per-resource choices a profile may hold. */
+inline constexpr size_t kMaxResourceChoices = 10000;
+
+/**
+ * Whether `name` can be a per-resource choice's key: a valid resource name
+ * as normalizeArchiveName gives it, and not one of RMS's own.
+ */
+bool validResourceChoiceName(std::string_view name);
 
 /** Reads only the target's own profile keys, never inherited settings. */
 Error loadContentProfile(const Config &config, const std::string &target, const std::string &profileId,
@@ -598,6 +615,8 @@ public:
     bool allowsNative(std::string_view id) const;
     /** Selected native mod ID, empty for the base game. */
     const std::string &nativeMod() const { return _nativeMod; }
+    /** The profile's per-resource choices (ContentProfile::resourceChoices), frozen. */
+    const std::map<std::string, std::string> &resourceChoices() const { return _resourceChoices; }
 
 private:
     friend Error resolveContent(const ContentProfile &, const std::vector<OfficialContent> &,
@@ -626,6 +645,7 @@ private:
     std::vector<ModInfo> _availableNativeMods;
     std::vector<ModInfo> _mountedMods;
     std::string _nativeMod;
+    std::map<std::string, std::string> _resourceChoices;
     std::map<std::string, std::string> _nativeFailures;
     std::map<std::string, ReviewFailure> _nativeFailureEvidence;
 };

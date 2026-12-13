@@ -22,15 +22,24 @@ void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::
     std::filesystem::copy_file(shared / settings, own / settings, ec);
 }
 
-Error contentLayers(const ContentSession &session, std::vector<std::filesystem::path> &out) {
-    std::vector<std::filesystem::path> layers;
-    for (const ContentSearchLayer &layer : contentSearchLayers(session)) {
+Error contentLayers(const ContentSession &session, const std::filesystem::path &install,
+                    std::vector<ContentFolderLayer> &out, std::vector<std::string> *unmet) {
+    auto search = contentSearchLayers(session);
+    for (const ContentSearchLayer &layer : search)
         if (!layer.mod ||
             (layer.kind != ContentKind::kCommunityOverlay && layer.kind != ContentKind::kCompatibilityPatch))
             return Error::fail("Need for Speed can't play " + layer.id + ": only mods that add or replace files");
-        layers.push_back(layer.folder);
-    }
+    auto notes = applyResourceChoices(session, search, [&](const ContentSearchLayer *layer, std::string_view name) {
+        // As the program finds it: whatever the case, and never a layer's
+        // own manifest, which a choice can't name.
+        return fs::findFile(layer ? layer->folder : install, name).has_value();
+    });
+    std::vector<ContentFolderLayer> layers;
+    for (ContentSearchLayer &layer : search)
+        layers.push_back({layer.folder, std::move(layer.hidden)});
     out = std::move(layers);
+    if (unmet)
+        unmet->insert(unmet->end(), notes.begin(), notes.end());
     return Error::success();
 }
 
@@ -139,11 +148,11 @@ std::vector<std::string> filesWithExtension(const stdfs::path &dir, const char *
     return out;
 }
 
-Error startContent(const GameTarget &target, std::vector<std::filesystem::path> &layers) {
+Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers, std::vector<std::string> *unmet) {
     layers.clear();
     if (!target.content)
         return Error::success();
-    if (Error err = contentLayers(*target.content, layers))
+    if (Error err = contentLayers(*target.content, target.path, layers, unmet))
         return err;
     startSettingsFrom(target.savePath, target.gameSavePath);
     return Error::success();

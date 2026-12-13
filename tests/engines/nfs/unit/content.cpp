@@ -14,6 +14,7 @@
 #include "tests/support/content_fixture.h"
 
 #include <map>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -39,7 +40,7 @@ struct Guest {
     std::unique_ptr<nfs::GameHost> host;
     std::vector<std::string> said;
 
-    Guest(const stdfs::path &install, const stdfs::path &cd, std::vector<stdfs::path> layers,
+    Guest(const stdfs::path &install, const stdfs::path &cd, std::vector<ContentFolderLayer> layers,
           const stdfs::path &saves) {
         nfs::GameFolders folders;
         folders.install = install;
@@ -125,9 +126,9 @@ void makeInstall(const ContentFixture &fixture, const stdfs::path &tmp) {
     writeFile(fixture.mods / "Story" / "asset", "MARKER story");
 }
 
-std::vector<stdfs::path> sessionLayers(const ContentSession &session) {
-    std::vector<stdfs::path> layers;
-    CHECK(succeeded(nfs::contentLayers(session, layers)));
+std::vector<ContentFolderLayer> sessionLayers(const ContentSession &session, const stdfs::path &install) {
+    std::vector<ContentFolderLayer> layers;
+    CHECK(succeeded(nfs::contentLayers(session, install, layers)));
     return layers;
 }
 
@@ -136,16 +137,16 @@ void testLayers(const stdfs::path &tmp) {
     const auto session = fixture.start({true, false});
     if (!session)
         return;
-    const auto layers = sessionLayers(*session);
-    CHECK(layers.size() == 2 && stdfs::equivalent(layers[0], fixture.mods / "alpha") &&
-          stdfs::equivalent(layers[1], fixture.mods / "beta"));
+    const auto layers = sessionLayers(*session, fixture.game);
+    CHECK(layers.size() == 2 && stdfs::equivalent(layers[0].folder, fixture.mods / "alpha") &&
+          stdfs::equivalent(layers[1].folder, fixture.mods / "beta"));
     // A native mod is none of the game's; one in a session fails.
     CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.campaign, true)));
     CHECK(succeeded(fixture.manager.setNative(fixture.profile, fixture.campaign)));
     CHECK(!fixture.start({true, false}));
     if (const auto native = fixture.start({true, true})) {
-        std::vector<stdfs::path> out{tmp};
-        CHECK(nfs::contentLayers(*native, out) && out.size() == 1);
+        std::vector<ContentFolderLayer> out{{tmp, {}}};
+        CHECK(nfs::contentLayers(*native, fixture.game, out) && out.size() == 1);
     }
 }
 
@@ -155,7 +156,7 @@ void testReads(const stdfs::path &tmp) {
     const auto session = fixture.start({true, false});
     if (!session)
         return;
-    Guest guest(fixture.game, tmp / "cd", sessionLayers(*session), tmp / "saves");
+    Guest guest(fixture.game, tmp / "cd", sessionLayers(*session, fixture.game), tmp / "saves");
     // beta over alpha over the install, by any case.
     CHECK(guest.read("C:\\ASSET") == "beta" && guest.read("C:\\maps\\Alpha.map") == "alpha");
     CHECK(guest.read("C:\\only-base") == "base" && guest.read("C:\\maps\\base.map") == "base");
@@ -195,7 +196,7 @@ void testWrites(const stdfs::path &tmp) {
     if (!session)
         return;
     const auto sources = snapshotFiles({fixture.game, fixture.mods, tmp / "cd"});
-    Guest guest(fixture.game, tmp / "cd", sessionLayers(*session), tmp / "saves");
+    Guest guest(fixture.game, tmp / "cd", sessionLayers(*session, fixture.game), tmp / "saves");
     const uint32_t handle = guest.call("CreateFileA", {guest.text("C:\\MAPS\\ALPHA.MAP"), 0xc0000000u, 0, 0, 3, 0, 0});
     CHECK(handle != kInvalid);
     const uint32_t bytes = guest.text("A");
@@ -217,7 +218,7 @@ void testChanges(const stdfs::path &tmp) {
     const auto session = fixture.start({true, false});
     if (!session)
         return;
-    const auto layers = sessionLayers(*session);
+    const auto layers = sessionLayers(*session, fixture.game);
     writeFile(fixture.game / "glide.dll", "code");
     const auto before = snapshotFiles({tmp});
     {
@@ -315,7 +316,7 @@ void testObligations(const stdfs::path &tmp) {
     CHECK(succeeded(fixture.manager.createProfile("Empty", empty)));
     CHECK(succeeded(fixture.manager.select(empty)));
     if (const auto session = fixture.start({true, false})) {
-        Guest none(fixture.game, tmp / "cd", sessionLayers(*session), tmp / "empty");
+        Guest none(fixture.game, tmp / "cd", sessionLayers(*session, fixture.game), tmp / "empty");
         CHECK(none.files(problems) == plain);
     } else {
         fail("no session for an empty profile");
@@ -325,7 +326,7 @@ void testObligations(const stdfs::path &tmp) {
     const auto session = fixture.start({true, false});
     if (!session)
         return;
-    Guest guest(fixture.game, tmp / "cd", sessionLayers(*session), tmp / "saves");
+    Guest guest(fixture.game, tmp / "cd", sessionLayers(*session, fixture.game), tmp / "saves");
     const auto seen = guest.files(problems);
     expectNone(problems, "coherent enumeration");
     for (const auto &[name, bytes] : seen)
@@ -362,9 +363,9 @@ void testContentStart(const stdfs::path &tmp) {
     const stdfs::path settings = stdfs::path("game") / "FeData" / "config" / "config.dat";
     writeFile(launched->gameSavePath / settings, "game settings");
     // What the engine's start does with the launcher's target.
-    std::vector<stdfs::path> layers{tmp / "stale"};
+    std::vector<ContentFolderLayer> layers{{tmp / "stale", {}}};
     CHECK(succeeded(nfs::startContent(*launched, layers)));
-    CHECK(layers == sessionLayers(*launched->content) && layers.size() == 2);
+    CHECK(layers == sessionLayers(*launched->content, launched->path) && layers.size() == 2);
     CHECK(fileText(launched->savePath / settings) == "game settings");
     GameTarget plain = target;
     CHECK(succeeded(nfs::startContent(plain, layers)) && layers.empty());
@@ -376,10 +377,46 @@ void testContentStart(const stdfs::path &tmp) {
     CHECK(!stdfs::exists(tmp / "fresh") && !stdfs::exists(settings));
 }
 
+// Per-resource choices (P6.1) as the program finds and lists its files.
+void testResourceChoices(const stdfs::path &tmp) {
+    ContentFixture fixture = makeFixture(tmp);
+    makeInstall(fixture, tmp);
+    writeFile(fixture.mods / "beta" / "maps" / "alpha.map", "beta");
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "asset", fixture.alpha)));
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "maps/alpha.map", "")));
+    const auto session = fixture.start({true, false});
+    if (!session)
+        return;
+    std::vector<ContentFolderLayer> layers;
+    std::vector<std::string> unmet;
+    CHECK(succeeded(nfs::contentLayers(*session, fixture.game, layers, &unmet)));
+    // The install hasn't got alpha.map: the order decides it, and it's told.
+    CHECK(unmet.size() == 1 && layers.size() == 2 && layers[1].hidden == std::set<std::string>{"asset"});
+    Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
+    CHECK(guest.read("C:\\ASSET") == "alpha" && guest.read("C:\\maps\\alpha.map") == "beta");
+    std::vector<std::string> names;
+    for (const auto &[name, isFolder] : guest.list("C:"))
+        names.push_back(name);
+    // Spelled as the chosen layer has it, once.
+    CHECK((names == std::vector<std::string>{"asset", "maps", "nfs3.dll", "only-base"}));
+
+    // The install's own, over both mods.
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "asset", "")));
+    const auto again = fixture.start({true, false});
+    if (!again)
+        return;
+    Guest released(fixture.game, tmp / "cd", sessionLayers(*again, fixture.game), tmp / "saves2");
+    CHECK(released.read("C:\\Asset") == "base");
+    std::vector<std::string> problems;
+    const auto files = released.files(problems);
+    CHECK(problems.empty() && files.count("C:\\asset") == 1 && files.at("C:\\asset") == "base");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("nfs.unit.content", {
                                                                 {"layers", testLayers},
+                                                                {"resource choices", testResourceChoices},
                                                                 {"reads", testReads},
                                                                 {"writes", testWrites},
                                                                 {"changes", testChanges},

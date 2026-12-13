@@ -169,7 +169,7 @@ int cmdContentCheck(int argc, char **argv) {
     const FileDigests modsBefore = tool::digestFiles(scratch / "mods");
     for (const bool withMod : {false, true}) {
         GameTarget target;
-        std::vector<std::filesystem::path> layers;
+        std::vector<ContentFolderLayer> layers;
         if (Error err = check.launch(*meta, withMod, target); err || (err = nfs::startContent(target, layers)))
             return fail(err);
         nfs::GameFolders profile = folders;

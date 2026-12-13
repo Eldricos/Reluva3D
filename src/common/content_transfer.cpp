@@ -24,8 +24,12 @@ Error validatePortable(const PortableContentProfile &profile) {
     if (!validContentId(profile.engine) || !validContentId(profile.game) || profile.name.empty() ||
         profile.mods.size() > kMaxPortableMods || profile.officialContent.size() > kMaxPortableMods ||
         !validContentIds(profile.officialContent) ||
-        (profile.nativeIndex && *profile.nativeIndex >= profile.mods.size()))
+        (profile.nativeIndex && *profile.nativeIndex >= profile.mods.size()) ||
+        profile.resourceChoices.size() > kMaxResourceChoices)
         return Error::fail("Invalid portable profile");
+    for (const auto &[name, slot] : profile.resourceChoices)
+        if (!validResourceChoiceName(name) || (slot && *slot >= profile.mods.size()))
+            return Error::fail("Invalid portable per-resource choice: " + name);
     for (const auto &mod : profile.mods)
         if (mod.name.empty() || (!mod.packageId.empty() && !validContentId(mod.packageId)))
             return Error::fail("Invalid portable mod reference");
@@ -98,6 +102,16 @@ Error exportContentProfile(const StoredContentProfile &profile, std::string_view
     }
     if (!profile.choices.nativeMod.empty() && !next.nativeIndex)
         return Error::fail("Native selection is not enabled");
+    for (const auto &[name, id] : profile.choices.resourceChoices) {
+        std::optional<size_t> slot;
+        if (!id.empty()) {
+            const auto it = std::find(profile.choices.enabledMods.begin(), profile.choices.enabledMods.end(), id);
+            if (it == profile.choices.enabledMods.end())
+                return Error::fail("Per-resource choice of a mod that isn't enabled: " + name);
+            slot = static_cast<size_t>(it - profile.choices.enabledMods.begin());
+        }
+        next.resourceChoices.emplace(name, slot);
+    }
     if (Error e = validatePortable(next))
         return e;
     out = std::move(next);
@@ -213,14 +227,56 @@ Error importContentProfile(const PortableContentProfile &profile, std::string_vi
     next.choices.officialContent = profile.officialContent;
     if (profile.nativeIndex)
         next.choices.nativeMod = selected[*profile.nativeIndex];
+    for (const auto &[name, slot] : profile.resourceChoices)
+        next.choices.resourceChoices.emplace(name, slot ? selected[*slot] : std::string());
     out = std::move(next);
     return Error::success();
 }
 
 namespace {
 
+// As in a stored profile: their own section, named as a required feature,
+// so that a Reluva without them refuses the file.
+constexpr const char *kChoicesSection = "resources";
+constexpr const char *kChoicesFeature = "resource-choices";
+constexpr std::string_view kReleaseChoice = "release";
+
+Error decodePortableChoices(const Config &file, PortableContentProfile &out) {
+    if (!file.hasSection(kChoicesSection))
+        return Error::success();
+    auto values = file.values(kChoicesSection);
+    const auto feature = values.find("required_features");
+    if (feature == values.end() || feature->second != kChoicesFeature)
+        return Error::fail("Unsupported per-resource choices");
+    values.erase(feature);
+    if (values.empty() || values.size() > kMaxResourceChoices)
+        return Error::fail("Invalid per-resource choice count");
+    for (size_t i = 1; i <= values.size(); ++i) {
+        const auto value = values.find(std::to_string(i));
+        if (value == values.end())
+            return Error::fail("Per-resource choices aren't numbered from 1");
+        const auto colon = value->second.find(':');
+        if (colon == std::string::npos)
+            return Error::fail("Invalid per-resource choice " + value->first);
+        const std::string who = value->second.substr(0, colon);
+        std::optional<size_t> slot;
+        if (who != kReleaseChoice) {
+            size_t index = 0;
+            if (!parseIndex(who, index))
+                return Error::fail("Invalid per-resource choice " + value->first);
+            slot = index;
+        }
+        if (!out.resourceChoices.emplace(value->second.substr(colon + 1), slot).second)
+            return Error::fail("Repeated per-resource choice " + value->first);
+    }
+    return Error::success();
+}
+
 Error decodePortable(const Config &file, PortableContentProfile &out, bool draft = false) {
-    if (Error e = file.checkRequiredFeatures())
+    Config features = file;
+    if (features.hasSection(kChoicesSection) && features.get(kChoicesSection, "required_features") == kChoicesFeature)
+        features.unset(kChoicesSection, "required_features");
+    if (Error e = features.checkRequiredFeatures())
         return e;
     if (file.get("portable", "schema") != "1" || !file.has("portable", "native"))
         return Error::fail("Unsupported or incomplete portable profile");
@@ -229,7 +285,8 @@ Error decodePortable(const Config &file, PortableContentProfile &out, bool draft
     if (!parseIndex(file.get("portable", "mods"), count) || count > kMaxPortableMods ||
         !parseIndex(file.get("portable", "official"), officialCount) || officialCount > kMaxPortableMods)
         return Error::fail("Invalid portable profile counts");
-    if (file.sections().size() != 1 + count + officialCount + (draft ? 1 : 0))
+    if (file.sections().size() !=
+        1 + count + officialCount + (draft ? 1 : 0) + (file.hasSection(kChoicesSection) ? 1 : 0))
         return Error::fail("Unexpected portable profile sections");
     PortableContentProfile next;
     next.engine = file.get("portable", "engine");
@@ -254,8 +311,10 @@ Error decodePortable(const Config &file, PortableContentProfile &out, bool draft
     }
     for (size_t i = 0; i < officialCount; ++i)
         next.officialContent.push_back(file.get("official:" + std::to_string(i), "id"));
+    if (Error e = decodePortableChoices(file, next))
+        return e;
     for (const auto &section : file.sections()) {
-        if (draft && section == "draft")
+        if ((draft && section == "draft") || section == kChoicesSection)
             continue;
         for (const auto &[key, value] : file.values(section))
             if (key.starts_with("meta."))
@@ -285,6 +344,14 @@ void encodePortable(Config &file, const PortableContentProfile &profile) {
     }
     for (size_t i = 0; i < profile.officialContent.size(); ++i)
         file.set("official:" + std::to_string(i), "id", profile.officialContent[i]);
+    file.removeSection(kChoicesSection);
+    if (!profile.resourceChoices.empty()) {
+        file.set(kChoicesSection, "required_features", kChoicesFeature);
+        size_t i = 0;
+        for (const auto &[name, slot] : profile.resourceChoices)
+            file.set(kChoicesSection, std::to_string(++i),
+                     (slot ? std::to_string(*slot) : std::string(kReleaseChoice)) + ":" + name);
+    }
     for (const auto &[section, values] : profile.metadata)
         for (const auto &[key, value] : values)
             file.set(section, key, value);
@@ -583,9 +650,7 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
         StoredContentProfile existing;
         if (Error e = readStoredContentProfile(root, current.targetId, candidate.profileId, existing))
             return e;
-        if (existing.name != candidate.name || existing.choices.enabledMods != candidate.choices.enabledMods ||
-            existing.choices.officialContent != candidate.choices.officialContent ||
-            existing.choices.nativeMod != candidate.choices.nativeMod)
+        if (existing.name != candidate.name || existing.choices != candidate.choices)
             return Error::fail("Reserved import profile differs from draft choices");
         candidate = std::move(existing);
     } else {
@@ -599,9 +664,7 @@ Error materializeImportDraft(const std::filesystem::path &root, const ContentImp
     if (Error e = readStoredContentProfile(root, candidate.targetId, candidate.profileId, verified))
         return e;
     if (verified.revision != candidate.revision || verified.name != candidate.name ||
-        verified.choices.enabledMods != candidate.choices.enabledMods ||
-        verified.choices.officialContent != candidate.choices.officialContent ||
-        verified.choices.nativeMod != candidate.choices.nativeMod)
+        verified.choices != candidate.choices)
         return Error::fail("Import profile changed before completion");
     if (config)
         if (Error e = checkImportTarget(*config, target, current, root))

@@ -4,6 +4,7 @@
 #include "gui/launcher.h"
 
 #include "backends/platform/sdl3/sdl_system.h"
+#include "common/archive.h"
 #include "common/settings.h"
 #include "common/content_names.h"
 #include "engines/registry.h"
@@ -11,6 +12,7 @@
 #include <imgui.h>
 #include <algorithm>
 #include <map>
+#include <set>
 #include <utility>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
@@ -1525,23 +1527,68 @@ void Launcher::drawModsOrder(const StoredContentProfile &editing) {
 
     drawModsAdvice(editing);
 
+    const auto &chosen = editing.choices.resourceChoices;
     const std::string header = "Conflicts (" + std::to_string(_modsConflicts.size()) + ")###conflicts";
-    if (_modsConflicts.empty() || !ImGui::CollapsingHeader(header.c_str()))
+    if ((_modsConflicts.empty() && chosen.empty()) || !ImGui::CollapsingHeader(header.c_str()))
         return;
     const auto name = [this](const std::string &layer) {
         const std::string id = layer.rfind("mod:", 0) == 0 ? layer.substr(4) : layer;
         const RegisteredModObservation *mod = _mods.findMod(id);
         return mod ? modLabel(*mod) : id;
     };
+    ImGui::TextWrapped("Each file goes to the mod highest in the order, unless you choose which one supplies it. "
+                       "A choice is used while the chosen mod, or the game, has the file.");
+    // Which one supplies `file`: the order, one of `layers`, or the game's own.
+    const auto choose = [&](const std::string &file, const std::vector<std::string> &layers, const std::string &order) {
+        const std::string key = normalizeArchiveName(file);
+        const auto it = chosen.find(key);
+        const std::string current = it == chosen.end()   ? "The order (" + order + ")"
+                                    : it->second.empty() ? std::string("The game's own")
+                                                         : name("mod:" + it->second);
+        ImGui::PushID(key.c_str());
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
+        if (ImGui::BeginCombo("##from", current.c_str())) {
+            if (ImGui::Selectable(("The order (" + order + ")").c_str(), it == chosen.end()))
+                modsLater([this, profile = editing.profileId, key] { return _mods.unchooseResource(profile, key); },
+                          file + " goes by the order");
+            for (const std::string &layer : layers) {
+                const std::string id = layer.rfind("mod:", 0) == 0 ? layer.substr(4) : std::string();
+                if (id.empty())
+                    continue;
+                if (ImGui::Selectable(name(layer).c_str(), it != chosen.end() && it->second == id))
+                    modsLater(
+                        [this, profile = editing.profileId, key, id] { return _mods.chooseResource(profile, key, id); },
+                        file + " comes from " + name(layer));
+            }
+            if (ImGui::Selectable("The game's own", it != chosen.end() && it->second.empty()))
+                modsLater([this, profile = editing.profileId, key] { return _mods.chooseResource(profile, key, ""); },
+                          file + " comes from the game");
+            ImGui::EndCombo();
+        }
+        ImGui::PopID();
+        ImGui::SameLine();
+        ImGui::TextUnformatted(file.c_str());
+    };
+    std::set<std::string> shown;
     for (const ContentConflict &conflict : _modsConflicts) {
         if (conflict.layers.empty())
             continue;
         const ContentContribution &winner = conflict.layers.back();
-        std::string others;
-        for (size_t i = 0; i + 1 < conflict.layers.size(); ++i)
-            others += (others.empty() ? "" : ", ") + name(conflict.layers[i].id);
-        ImGui::BulletText(winner.deleted ? "%s: %s removes it, over %s" : "%s: %s's copy is used, over %s",
-                          conflict.name.c_str(), name(winner.id).c_str(), others.c_str());
+        std::vector<std::string> layers;
+        for (const ContentContribution &contribution : conflict.layers)
+            if (!contribution.deleted)
+                layers.push_back(contribution.id);
+        choose(conflict.name, layers, winner.deleted ? name(winner.id) + " removes it" : name(winner.id));
+        shown.insert(normalizeArchiveName(conflict.name));
+    }
+    // Choices for files no longer in conflict: kept, and can be dropped.
+    for (const auto &[file, id] : chosen) {
+        if (shown.count(file))
+            continue;
+        std::vector<std::string> layers;
+        if (!id.empty())
+            layers.push_back("mod:" + id);
+        choose(file, layers, "no other mod has it");
     }
 }
 

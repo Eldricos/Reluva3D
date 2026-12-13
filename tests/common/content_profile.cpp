@@ -3082,10 +3082,17 @@ void testResolution() {
     const std::vector<OfficialContent> official{patch, expansion};
     const std::vector<ModInfo> mods{first, second, overlay};
     ContentProfile profile{{"first", "second", "overlay"}, {"patch", "expansion"}, "first"};
+    profile.resourceChoices = {{"maps/a.map", "overlay"}, {"b.wav", ""}};
     ContentLaunchPlan plan;
     CHECK(!plan.valid());
     CHECK(!resolveContent(profile, official, mods, "1.0", "test", "game", plan));
-    CHECK(plan.valid());
+    CHECK(plan.valid() && plan.resourceChoices() == profile.resourceChoices);
+    // A choice of a mod the profile doesn't enable is refused.
+    auto unenabled = profile;
+    unenabled.resourceChoices = {{"c", "missing"}};
+    ContentLaunchPlan refused;
+    CHECK(resolveContent(unenabled, official, mods, "1.0", "test", "game", refused) && !refused.valid());
+    profile.resourceChoices.clear();
     auto invalidOfficial = official;
     invalidOfficial[0].deletions = {"../escape"};
     CHECK(resolveContent(profile, invalidOfficial, mods, "1.0", "test", "game", plan));
@@ -3396,10 +3403,90 @@ void testOfficialGraph(const std::filesystem::path &) {
 
 } // namespace
 
+// Per-resource choices in a profile's own file (P6.1): kept, refused when
+// damaged, and named as a required feature so a Reluva without them
+// refuses the profile.
+void testResourceChoiceFile(const std::filesystem::path &tmp) {
+    const auto root = std::filesystem::absolute(tmp);
+    const std::string mod(32, 'c');
+    StoredContentProfile profile{std::string(32, 'a'), std::string(32, 'b'), "Chosen", {}, {}};
+    profile.choices.enabledMods = {mod};
+    profile.choices.resourceChoices = {{"maps/a.map", mod}, {"sound/b.wav", ""}};
+    std::filesystem::path path;
+    CHECK(!contentProfilePath(root, profile.targetId, profile.profileId, path));
+    std::filesystem::create_directories(path.parent_path());
+    CHECK(!writeStoredContentProfile(root, profile));
+    StoredContentProfile read;
+    CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, read));
+    CHECK(read.choices == profile.choices);
+    Config file;
+    CHECK(!file.loadStrict(path, false, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(file.get("resources", "required_features") == "resource-choices");
+    CHECK(file.get("resources", "1") == mod + ":maps/a.map" && file.get("resources", "2") == "release:sound/b.wav");
+    // As a Reluva without choices reads it.
+    CHECK(file.checkRequiredFeatures());
+
+    // Damaged choices refuse the profile rather than play without them.
+    std::string original;
+    {
+        std::ifstream in(path, std::ios::binary);
+        original.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    // The file with the line for `key` in [resources] set to `value`, or
+    // taken out when empty.
+    const auto damaged = [&](const std::string &key, const std::string &value) {
+        std::string text = original;
+        const auto section = text.find("[resources]");
+        CHECK(section != std::string::npos);
+        auto line = text.find("\n" + key + "=", section);
+        if (line == std::string::npos)
+            line = text.find("\n" + key + " =", section);
+        const std::string replacement = value.empty() ? "" : "\n" + key + "=" + value;
+        if (line == std::string::npos)
+            text.insert(text.find('\n', section), replacement);
+        else
+            text.replace(line, text.find('\n', line + 1) - line, replacement);
+        std::ofstream(path, std::ios::binary | std::ios::trunc) << text;
+        StoredContentProfile out;
+        return bool(readStoredContentProfile(root, profile.targetId, profile.profileId, out));
+    };
+    CHECK(damaged("required_features", "resource-choices,other"));
+    CHECK(damaged("required_features", ""));
+    CHECK(damaged("2", "release"));
+    CHECK(damaged("2", "nobody:sound/b.wav"));
+    CHECK(damaged("2", std::string(32, 'd') + ":sound/b.wav"));
+    CHECK(damaged("2", mod + ":MAPS/A.MAP"));
+    CHECK(damaged("2", mod + ":maps/a.map"));
+    CHECK(damaged("2", "release:../b.wav"));
+    CHECK(damaged("4", "release:c.wav"));
+    CHECK(!damaged("2", "release:c.wav"));
+    std::ofstream(path, std::ios::binary | std::ios::trunc) << original;
+
+    // Choices of a mod not enabled, or of a name not normalized, aren't saved.
+    CHECK(!readStoredContentProfile(root, profile.targetId, profile.profileId, read));
+    read.choices.resourceChoices = {{"x", std::string(32, 'd')}};
+    CHECK(writeStoredContentProfile(root, read));
+    read.choices.resourceChoices = {{"Maps/A.map", mod}};
+    CHECK(writeStoredContentProfile(root, read));
+    read.choices.resourceChoices = {{"reluva.mod.ini", ""}};
+    CHECK(writeStoredContentProfile(root, read));
+    // Nor in the old embedded keys, which can't hold them.
+    Config main;
+    main.set("Game", "engine", "e");
+    CHECK(storeContentProfile(main, "Game", "p1", profile.choices));
+    // Clearing them leaves no section behind.
+    read.choices.resourceChoices.clear();
+    CHECK(!writeStoredContentProfile(root, read));
+    Config cleared;
+    CHECK(!cleared.loadStrict(path, false, kProfileIniLimit, IniValueEncoding::kManaged));
+    CHECK(!cleared.hasSection("resources"));
+}
+
 static const reluva::test::Suite
     kSuite("common.unit.content_profile",
            {
                {"profile persistence", testProfiles},
+               {"resource choice file", testResourceChoiceFile},
                {"atomic profile persistence", testAtomic},
                {"dedicated profile persistence", testStoredProfiles},
                {"profile lifecycle", testProfileLifecycle},

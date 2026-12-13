@@ -38,6 +38,12 @@ struct PortableContentProfile {
     std::vector<PortableModReference> mods;
     std::vector<std::string> officialContent;
     std::optional<size_t> nativeIndex;
+    /**
+     * Per-resource choices (ContentProfile::resourceChoices) by normalized
+     * name: the index in `mods` of the one that supplies it, or none for
+     * the game's own release.
+     */
+    std::map<std::string, std::optional<size_t>> resourceChoices;
     // Inert portable metadata, scoped to the original section.
     std::map<std::string, std::map<std::string, std::string>> metadata;
     bool operator==(const PortableContentProfile &) const = default;

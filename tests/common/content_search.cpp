@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <fstream>
 #include <limits>
+#include <map>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -443,6 +444,77 @@ void testKeptLayers(const std::filesystem::path &tmp) {
     CHECK(succeeded(mountOfficialContent(vanilla, set, 100, 10)) && readFile(set, "patch-only") == "patch");
 }
 
+// Per-resource choices (P6.1): a chosen layer supplies its file whatever
+// the order, only while it has it.
+void testResourceChoices(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    writeFile(fixture.mods / "beta" / "beta-only", "beta");
+    writeFile(fixture.mods / "beta" / "maps" / "alpha.map", "beta");
+    auto &manager = fixture.manager;
+    CHECK(succeeded(manager.chooseResource(fixture.profile, "ASSET", fixture.alpha)));
+    CHECK(succeeded(manager.chooseResource(fixture.profile, "maps\\Alpha.map", "")));
+    CHECK(succeeded(manager.chooseResource(fixture.profile, "beta-only", fixture.alpha)));
+    CHECK(succeeded(manager.chooseResource(fixture.profile, "only-base", fixture.beta)));
+    const auto *saved = manager.findProfile(fixture.profile);
+    CHECK(saved && (saved->choices.resourceChoices == std::map<std::string, std::string>{
+                                                          {"asset", fixture.alpha},
+                                                          {"beta-only", fixture.alpha},
+                                                          {"maps/alpha.map", ""},
+                                                          {"only-base", fixture.beta},
+                                                      }));
+    const auto session = fixture.start();
+    if (!session)
+        return;
+    SearchSet set;
+    fixture.base(set);
+    std::vector<std::string> unmet;
+    CHECK(succeeded(mountContentSession(*session, set, 100, 10, openLooseContentLayer, &unmet)));
+    // alpha's under beta's, the release's under both.
+    CHECK(readFile(set, "asset") == "alpha");
+    // The release hasn't got alpha.map, nor alpha beta-only, nor beta
+    // only-base: those stay as the order has them, and are told.
+    CHECK(readFile(set, "maps/alpha.map") == "beta" && readFile(set, "beta-only") == "beta" &&
+          readFile(set, "only-base") == "base");
+    CHECK(unmet.size() == 3);
+    const auto names = set.list();
+    CHECK((names == std::vector<std::string>{"asset", "beta-only", "maps/alpha.map", "only-base"}));
+
+    // The release, chosen for a file it has, over both mods.
+    CHECK(succeeded(manager.chooseResource(fixture.profile, "asset", "")));
+    if (const auto again = fixture.start()) {
+        SearchSet released;
+        fixture.base(released);
+        CHECK(succeeded(mountContentSession(*again, released, 100, 10)));
+        CHECK(readFile(released, "asset") == "base" && readFile(released, "maps/alpha.map") == "beta");
+    }
+
+    // Only an enabled mod, and a file's name, can be chosen.
+    CHECK(manager.chooseResource(fixture.profile, "asset", fixture.unused));
+    CHECK(manager.chooseResource(fixture.profile, "../asset", fixture.alpha));
+    CHECK(manager.chooseResource(fixture.profile, "reluva.mod.ini", fixture.alpha));
+    CHECK(manager.chooseResource(fixture.profile, "", fixture.alpha));
+    // A native mod the session doesn't mount supplies nothing: its choice
+    // does nothing, and isn't told.
+    CHECK(succeeded(manager.setEnabled(fixture.profile, fixture.campaign, true)));
+    CHECK(succeeded(manager.chooseResource(fixture.profile, "asset", fixture.campaign)));
+    if (const auto native = fixture.start()) {
+        SearchSet plain;
+        fixture.base(plain);
+        std::vector<std::string> told;
+        CHECK(succeeded(mountContentSession(*native, plain, 100, 10, openLooseContentLayer, &told)));
+        CHECK(readFile(plain, "asset") == "beta" && told.size() == 3);
+    }
+    // Disabling a mod takes its choices with it; the others stay.
+    CHECK(succeeded(manager.setEnabled(fixture.profile, fixture.campaign, false)));
+    CHECK(succeeded(manager.setEnabled(fixture.profile, fixture.alpha, false)));
+    saved = manager.findProfile(fixture.profile);
+    CHECK(saved && (saved->choices.resourceChoices ==
+                    std::map<std::string, std::string>{{"maps/alpha.map", ""}, {"only-base", fixture.beta}}));
+    CHECK(succeeded(manager.unchooseResource(fixture.profile, "Only-Base")));
+    saved = manager.findProfile(fixture.profile);
+    CHECK(saved && saved->choices.resourceChoices.size() == 1);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_search", {
@@ -454,4 +526,5 @@ static const reluva::test::Suite kSuite("common.unit.content_search", {
                                                                           {"views", testViews},
                                                                           {"stored layers", testStoredLayers},
                                                                           {"kept layers", testKeptLayers},
+                                                                          {"resource choices", testResourceChoices},
                                                                       });

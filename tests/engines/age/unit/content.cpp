@@ -78,6 +78,27 @@ void testSessionMount(const std::filesystem::path &tmp) {
     CHECK(succeeded(mountContentGame(set, fixture.game, *session, warnings)) && warnings.size() == 1);
 }
 
+// Per-resource choices (P6.1), inside the archives the game reads: a
+// member of alpha's archive chosen over beta, the install's over alpha's.
+void testResourceChoices(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp, "age", "mm2", "Midtown Madness 2");
+    makeInstall(fixture);
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "asset", fixture.alpha)));
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "tune/a.txt", "")));
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "texture/sky.tex", fixture.beta)));
+    const auto session = fixture.start({true, false});
+    if (!session)
+        return;
+    std::vector<std::string> warnings;
+    SearchSet set;
+    CHECK(succeeded(mountContentGame(set, fixture.game, *session, warnings)));
+    // alpha's loose asset over its archive's still, as the game reads a
+    // folder; and the release's tune over alpha's, mm2tex.ar's over mm2core.ar's.
+    CHECK(readFile(set, "asset") == "alpha" && readFile(set, "tune/a.txt") == "tex");
+    // beta hasn't got sky.tex: the install's stays, and that is told.
+    CHECK(readFile(set, "texture/sky.tex") == "sky" && warnings.size() == 1);
+}
+
 // The game has no mods of its own to switch between: a native mod can't
 // be chosen, and one that got into a session isn't mounted.
 void testNativeRefused(const std::filesystem::path &tmp) {
@@ -291,6 +312,7 @@ void testAddOns(const std::filesystem::path &tmp) {
 
 static const reluva::test::Suite kSuite("age.unit.content", {
                                                                 {"session mount", testSessionMount},
+                                                                {"resource choices", testResourceChoices},
                                                                 {"native refused", testNativeRefused},
                                                                 {"adapter obligations", testObligations},
                                                                 {"content start", testContentStart},

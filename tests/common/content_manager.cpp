@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <fstream>
+#include <map>
 
 using namespace reluva;
 
@@ -265,6 +266,8 @@ void testProfileTransfer(const std::filesystem::path &tmp) {
     CHECK(ok(manager.setEnabled(profile, alpha, true)));
     CHECK(ok(manager.setEnabled(profile, campaign, true)));
     CHECK(ok(manager.setNative(profile, campaign)));
+    CHECK(ok(manager.chooseResource(profile, "asset", alpha)));
+    CHECK(ok(manager.chooseResource(profile, "sound/x.wav", "")));
 
     const auto out = tmp / "out";
     std::filesystem::create_directories(out);
@@ -299,6 +302,9 @@ void testProfileTransfer(const std::filesystem::path &tmp) {
     if (imported) {
         CHECK(imported->choices.enabledMods == manager.findProfile(profile)->choices.enabledMods);
         CHECK(imported->choices.nativeMod == campaign);
+        // Choices name the copy chosen for their slot, or the release.
+        CHECK((imported->choices.resourceChoices ==
+               std::map<std::string, std::string>{{"asset", alpha}, {"sound/x.wav", ""}}));
     }
 
     // A profile for another game is refused before anything is matched.
@@ -343,6 +349,9 @@ void testImportDrafts(const std::filesystem::path &tmp) {
     CHECK(ok(manager.setEnabled(profile, campaign, true)));
     CHECK(ok(manager.setEnabled(profile, alpha, true)));
     CHECK(ok(manager.setNative(profile, campaign)));
+    CHECK(ok(manager.chooseResource(profile, "from-pack", packId)));
+    CHECK(ok(manager.chooseResource(profile, "from-alpha", alpha)));
+    CHECK(ok(manager.chooseResource(profile, "from-release", "")));
     const auto file = tmp / "shared.ini";
     CHECK(ok(manager.exportProfile(profile, file)));
     CHECK(manager.missingMods(profile).empty());
@@ -378,7 +387,7 @@ void testImportDrafts(const std::filesystem::path &tmp) {
     CHECK(ok(manager.importProfile(reopened, selected, copy)));
     CHECK(manager.drafts().empty() && draftFiles(fixture.data) == 0);
     const auto *imported = manager.findProfile(copy);
-    CHECK(imported && imported->choices.enabledMods == manager.findProfile(profile)->choices.enabledMods);
+    CHECK(imported && imported->choices == manager.findProfile(profile)->choices);
 
     // Imported without the missing mod, once the player has confirmed it.
     std::filesystem::rename(away, pack);
@@ -392,6 +401,9 @@ void testImportDrafts(const std::filesystem::path &tmp) {
     if (imported) {
         CHECK((imported->choices.enabledMods == std::vector<std::string>{campaign, alpha}));
         CHECK(imported->choices.nativeMod == campaign);
+        // The left-out mod's choice goes with it; the others follow their slots.
+        CHECK((imported->choices.resourceChoices ==
+               std::map<std::string, std::string>{{"from-alpha", alpha}, {"from-release", ""}}));
     }
     CHECK(manager.drafts().empty());
 

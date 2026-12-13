@@ -174,6 +174,16 @@ public:
     Error applyOrder(std::string_view profileId, const std::vector<std::string> &order);
 
     /**
+     * Have the profile take `name` from `localId`, one of its enabled mods,
+     * whatever their order; empty for the game's own release (its install
+     * and official layers). Replaces any choice for the name. Applied at a
+     * launch only while the chosen one has the file.
+     */
+    Error chooseResource(std::string_view profileId, std::string_view name, std::string_view localId);
+    /** Drop the profile's choice for `name`, so the mods' order decides it again. */
+    Error unchooseResource(std::string_view profileId, std::string_view name);
+
+    /**
      * Files that more than one of the profile's enabled mods supplies, each
      * with its suppliers in increasing priority (layer IDs `mod:<local ID>`).
      * Mods whose folder is not available are left out; it reads no file's bytes.

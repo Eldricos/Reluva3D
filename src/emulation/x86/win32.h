@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_folder_layer.h"
 #include "common/pe.h"
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
@@ -357,9 +358,9 @@ public:
         /**
          * Folders read over `root`, lowest first, each as if its files were
          * the drive's (a mod profile's layers); a layer's Reluva manifest
-         * and staging names are never seen.
+         * and staging names, and the names it hides, are never seen.
          */
-        std::vector<std::filesystem::path> layers;
+        std::vector<ContentFolderLayer> layers;
     };
     /**
      * Adds a drive, in place of any of its letter. With the first, mapPath

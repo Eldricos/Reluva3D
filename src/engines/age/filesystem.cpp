@@ -126,7 +126,7 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
             return Error::fail("Midtown Madness 2 can't play " + layer.id + " as its own kind of mod");
         return openGameFolder(layer.folder, layer.mod != nullptr, warnings, out);
     };
-    if (Error err = mountContentSession(session, next, kPrioritiesPerFolder, kPrioritiesPerFolder, open))
+    if (Error err = mountContentSession(session, next, kPrioritiesPerFolder, kPrioritiesPerFolder, open, &warnings))
         return err;
     set = std::move(next);
     return Error::success();

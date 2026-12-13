@@ -1,12 +1,12 @@
 # Reluva: integrated mod and content system
 
 Status: Phase 1 (rounds R1 to R8), Phase 2 (the launcher's Mods
-window), Phase 3 (the generic launch path and the first engine adapter)
-and Phase 4 (official releases) accepted; Phase 5, engine adapters,
-done and awaiting the owner's acceptance. Elite Force (id Tech 3), Midtown Madness 2 (the Angel Game
-Engine) and Need for Speed III load mods through it and pass the
-adapter obligation checks on synthetic data; none has run a profile
-with the real game. A mod's
+window), Phase 3 (the generic launch path and the first engine
+adapter), Phase 4 (official releases) and Phase 5 (engine adapters)
+accepted; Phase 6, advanced content, in progress. Elite Force (id Tech
+3), Midtown Madness 2 (the Angel Game Engine) and Need for Speed III
+load mods through it, pass the adapter obligation checks on synthetic
+data, and have run mod profiles with the real games. A mod's
 game code runs only after the
 player agrees to it at launch, and each profile has its own save
 folder. Code: `src/common/content_*`,
@@ -41,9 +41,10 @@ writes apart from its read-only sources.
 ## What Reluva supports
 
 All of the following is the shared layer, tested with synthetic data
-(`tests/common/content_*.cpp`, `tests/common/mod_*.cpp`). No game runs
-with it: an engine claims RMS support only once its adapter passes the
-acceptance checks in [Adapter obligations](#adapter-obligations).
+(`tests/common/content_*.cpp`, `tests/common/mod_*.cpp`). An engine
+claims RMS support only once its adapter passes the acceptance checks
+in [Adapter obligations](#adapter-obligations), as Elite Force's,
+Midtown Madness 2's and Need for Speed III's do.
 
 - **Storage:** platform roots, separate save, settings, redirected,
   cache and session folders per target, profile and engine-defined
@@ -63,7 +64,8 @@ acceptance checks in [Adapter obligations](#adapter-obligations).
   eligibility and a frozen `ContentLaunchPlan`.
 - **Resources:** last-layer-wins lookup, file and subtree whiteouts,
   merged enumeration and attributes, archive-member containers,
-  provenance and overlap reports, bounded streaming reads.
+  provenance and overlap reports, a profile's per-resource choice of
+  who supplies a file, bounded streaming reads.
 - **Writes:** exclusive creation, checked replacement, a copy-on-write
   overlay with virtual create, delete, rename and edit mappings.
 - **Integrity:** SHA-256 identities of layers and members, cache keys
@@ -80,9 +82,8 @@ acceptance checks in [Adapter obligations](#adapter-obligations).
   enabled mods supply. See [Phase 2 status](#phase-2-status) and
   [Phase 4 status](#phase-4-status).
 
-Not done: any engine adapter (so every start still plays the game as
-it is), official release importers, guest filesystem interception,
-generated archive writers and scripting.
+Not done: the rest of Phase 6, among it generated archive writers and
+scripting ([Phase 6 status](#phase-6-status)).
 
 ## How it works
 
@@ -499,7 +500,10 @@ edits through `ContentManager`:
   highest priority first. A native mod can be chosen only among the
   enabled mods of the native kind.
 - Conflicts list each file that more than one available enabled mod
-  supplies, with the mod whose copy is used. Only names are read.
+  supplies, with the mod whose copy is used. Only names are read. Each
+  has a choice of who supplies it (P6.1): the order, one of the mods
+  that have it, or the game's own; a choice for a file no longer in
+  conflict stays listed until it is dropped.
 - Under the load order, `ContentManager::review` gives the manifests'
   advice for the enabled mods mounted together: a missing requirement
   or hard conflict, versions that don't match, soft conflicts, and the
@@ -1301,14 +1305,82 @@ Need for Speed III (the retail program in Reluva's emulator):
 - Not done: NFS II SE shares NFS III's host and start, and hasn't been
   tried under a profile.
 
+Phase 5 was accepted as it stands on 2026-12-13. Carried forward:
+NFS II SE, which shares NFS III's host and start, untried under a
+profile; and NFS III's `survey`, `formats`, `host` and `host_glide`
+game-files records, which differ from main's own output with the same
+CD (its file listing and last frames still match), to be made again on
+main.
+
+### Phase 6 status
+
+Phase 6 adds what the design left for last (groups E to G). Each round
+is generic and tested on synthetic data first, then taken up by the
+engines that need it; dependencies come first, and the two that need
+the owner's decisions come last:
+
+| Round | What | State |
+|---|---|---|
+| P6.1 | Per-resource choices (E7): a profile picks which of its enabled mods, or the game's own release, supplies a file several supply; every adapter keeps to it; the Mods window offers it | done |
+| P6.2 | Safe mode: a launch with the profile's mods and their code left out, chosen by the player or offered after a start that failed; it saves nothing to the profile | planned |
+| P6.3 | Multiplayer fingerprints (D7): one identity for what a session plays (release, layers, choices, bytes), to compare with the other players' before a network game | planned |
+| P6.4 | Package import (G8): a mod's archive unpacked, with bounded extraction and the path rules, into the managed library and registered | planned |
+| P6.5 | Deduplication: files identical across managed copies and official layers kept once | planned |
+| P6.6 | Generated containers (E5): a physical archive built from a session's layers for an engine that can read only one, in the derived cache | planned |
+| P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | planned |
+| P6.8 | Restricted scripting (G5): waits for the owner's decisions on the language and the capabilities a script may have | planned |
+| P6.9 | Optional distribution (G8): waits for the owner's decisions on sources and trust | planned |
+| P6.10 | Acceptance: each feature held to the adapter obligations, with the real games where owned | planned |
+
+P6.1, `content_profile.*`, `content_search.*`, `content_transfer.*`,
+`content_manager.*`, `content_folder_layer.h` and the adapters:
+
+- `ContentProfile::resourceChoices` maps a normalized resource name to
+  an enabled mod's local ID, or to empty for the game's own release
+  (its install and official layers). Official layers keep their
+  dependency order: a choice can't put one over another, only pick the
+  release over the mods. A choice must name an enabled mod and a valid
+  resource name in normalized form, never RMS's own names, at most
+  10,000 of them. Disabling a mod, or importing without it, takes its
+  choices with it, by the player's own action.
+- A profile's file keeps them in a `[resources]` section, numbered from
+  1, each `<local ID or release>:<name>`, with `required_features =
+  resource-choices`: a Reluva that predates them refuses the profile
+  rather than playing it without its choices. The old keys embedded in
+  `reluva.ini` can't hold them and refuse to. A portable profile keeps
+  them the same way by slot (`<index>:<name>`), so an import maps each
+  to the copy chosen for its slot.
+- The launch plan freezes them (`ContentLaunchPlan::resourceChoices`).
+  `applyResourceChoices` lays them on a session's layers: a choice whose
+  chosen mod or release has the file hides the name in every mod layer
+  above the chosen one; a choice whose chosen one hasn't got the file
+  is left out, so the order decides, and is told; a choice of a native
+  mod the session doesn't run does nothing, as that mod supplies
+  nothing. Whether a layer has the file is the engine's question
+  (`ContentLayerSupplies`), so names inside archives count as the game
+  sees them.
+- `mountContentSession` applies them to the archives each layer opens,
+  the release being what the search set has once the official layers
+  are in, and passes what wasn't applied to the engine's warnings:
+  Elite Force's and Midtown Madness 2's adapters, whose choices name
+  archive members (`tune/a.txt` in an `.ar`). Need for Speed III's
+  drive takes `ContentFolderLayer`s, folders with the names they hide;
+  the emulated Windows neither finds nor lists a hidden name in that
+  layer, and the release is the install's own files.
+- Tests: `common.unit.content_search` (chosen mod, release, missing
+  file, unmounted native mod, refusals, disabling), `content_profile`
+  (the file, damaged and unknown choices, the old keys), `content_transfer`
+  and `content_manager` (export, import, drafts, a slot left out),
+  `age.unit.content` (archive members) and `nfs.unit.content` (reads
+  and listings in the emulated program). Each was shown to fail with the
+  code it guards broken. Not done: the Mods window's choice hasn't been
+  tried in the launcher, and choices haven't been played with the real
+  games.
+
 ### Later phases
 
 - **Phase 5, beyond its rounds:** each further engine is audited
   before support is claimed.
-- **Phase 6, advanced:** generated containers, binary and guest code
-  patches with JIT invalidation, restricted scripting, package import,
-  per-resource choices, safe mode, multiplayer fingerprints,
-  deduplication and optional distribution.
 
 Each phase is tested on its own; committed tests use synthetic data
 and real game files stay local. A feature is not marked supported

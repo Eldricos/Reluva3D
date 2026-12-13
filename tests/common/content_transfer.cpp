@@ -7,6 +7,7 @@
 #include "tests/support/test.h"
 
 #include <fstream>
+#include <iterator>
 
 using namespace reluva;
 
@@ -465,8 +466,53 @@ void testTransfer(const std::filesystem::path &tmp) {
     CHECK(loaded == portable);
 }
 
+// A portable profile's per-resource choices (P6.1): by slot or release,
+// kept through the file, refused when damaged.
+void testPortableChoices(const std::filesystem::path &tmp) {
+    PortableContentProfile portable;
+    portable.engine = "engine";
+    portable.game = "game";
+    portable.name = "Chosen";
+    portable.mods = {{"pack", "1", "Pack"}, {"", "", "Legacy"}};
+    portable.resourceChoices = {{"maps/a.map", 1}, {"sound/b.wav", std::nullopt}};
+    const auto path = tmp / "chosen.ini";
+    CHECK(!writePortableContentProfile(path, portable));
+    PortableContentProfile loaded;
+    CHECK(!readPortableContentProfile(path, loaded));
+    CHECK(loaded == portable);
+    std::string original;
+    {
+        std::ifstream in(path, std::ios::binary);
+        original.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    // The file with `from` changed to `to`; whether it is refused.
+    const auto refused = [&](const std::string &from, const std::string &to) {
+        std::string text = original;
+        const auto at = text.find(from);
+        CHECK(at != std::string::npos);
+        if (at != std::string::npos)
+            text.replace(at, from.size(), to);
+        const auto changed = tmp / "changed.ini";
+        std::filesystem::remove(changed);
+        std::ofstream(changed, std::ios::binary) << text;
+        PortableContentProfile out;
+        return bool(readPortableContentProfile(changed, out));
+    };
+    CHECK(refused("1:maps/a.map", "2:maps/a.map"));
+    CHECK(refused("1:maps/a.map", "x:maps/a.map"));
+    CHECK(refused("1:maps/a.map", "1:../a.map"));
+    CHECK(refused("1:maps/a.map", "release:sound/b.wav"));
+    CHECK(refused("resource-choices", "resource-choices,more"));
+    CHECK(!refused("1:maps/a.map", "0:maps/a.map"));
+
+    // A slot past the mods isn't written.
+    portable.resourceChoices = {{"a", 2}};
+    CHECK(writePortableContentProfile(tmp / "bad.ini", portable));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_transfer", {
                                                                             {"portable profile transfer", testTransfer},
+                                                                            {"portable choices", testPortableChoices},
                                                                         });

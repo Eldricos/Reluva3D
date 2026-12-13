@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_folder_layer.h"
 #include "common/content_session.h"
 #include "common/types.h"
 #include "engines/engine.h"
@@ -28,16 +29,20 @@ struct GameFolders {
      * A mod profile's folders, read over the install as if their files
      * were its own, lowest first; never over the CD.
      */
-    std::vector<std::filesystem::path> layers;
+    std::vector<ContentFolderLayer> layers;
 };
 
 /**
  * The folders `session`'s layers read over the install (GameFolders::
- * layers), lowest first. The game has no mods of its own and Reluva
- * keeps no official layers for it, so only a community mod's folder can
- * be one; anything else fails the start.
+ * layers), lowest first, each with the names the profile's per-resource
+ * choices leave out of it (applyResourceChoices; the release is the
+ * install's own files). The game has no mods of its own and Reluva keeps
+ * no official layers for it, so only a community mod's folder can be one;
+ * anything else fails the start.
+ * @param unmet Where the choices not applied are told, if given.
  */
-Error contentLayers(const ContentSession &session, std::vector<std::filesystem::path> &out);
+Error contentLayers(const ContentSession &session, const std::filesystem::path &install,
+                    std::vector<ContentFolderLayer> &out, std::vector<std::string> *unmet = nullptr);
 
 /**
  * A mod profile's first start: its save folder (`own`) gets a copy of
@@ -55,7 +60,8 @@ void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::
  * the install (contentLayers), and the profile's settings started as the
  * game's (startSettingsFrom). Nothing without a profile.
  */
-Error startContent(const GameTarget &target, std::vector<std::filesystem::path> &layers);
+Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers,
+                   std::vector<std::string> *unmet = nullptr);
 
 /** Whether a folder holds the CD's music (.mus files in GameData/Audio/pc). */
 bool hasCdFiles(const std::filesystem::path &dir);

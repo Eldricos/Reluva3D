@@ -7,6 +7,7 @@
 #include "common/fs.h"
 #include "common/mod_directory_archive.h"
 
+#include <algorithm>
 #include <limits>
 #include <map>
 #include <optional>
@@ -152,7 +153,7 @@ std::unique_ptr<Archive> hideContentNames(std::unique_ptr<Archive> archive,
 std::vector<ContentSearchLayer> officialSearchLayers(const std::vector<OfficialContent> &official) {
     std::vector<ContentSearchLayer> layers;
     for (const auto &item : official)
-        layers.push_back({"official:" + item.id, item.kind, item.folder, nullptr});
+        layers.push_back({"official:" + item.id, item.kind, item.folder, nullptr, {}});
     return layers;
 }
 
@@ -161,7 +162,7 @@ std::vector<ContentSearchLayer> contentSearchLayers(const ContentSession &sessio
     // The folder observed when the session started, not the one in the
     // mod's metadata.
     for (const auto &mod : session.plan().mountedMods())
-        layers.push_back({"mod:" + mod.id, mod.kind, session.folder(mod.id), &mod});
+        layers.push_back({"mod:" + mod.id, mod.kind, session.folder(mod.id), &mod, {}});
     return layers;
 }
 
@@ -175,11 +176,45 @@ Error openLooseContentLayer(const ContentSearchLayer &layer, std::vector<Content
     return Error::success();
 }
 
+std::vector<std::string> applyResourceChoices(const ContentSession &session, std::vector<ContentSearchLayer> &layers,
+                                              const ContentLayerSupplies &supplies) {
+    std::vector<std::string> unmet;
+    // Official layers come first; the release is them and the install.
+    const auto firstMod = static_cast<size_t>(
+        std::find_if(layers.begin(), layers.end(), [](const ContentSearchLayer &layer) { return layer.mod; }) -
+        layers.begin());
+    for (const auto &[name, id] : session.plan().resourceChoices()) {
+        const ContentSearchLayer *chosen = nullptr;
+        size_t above = firstMod;
+        if (!id.empty()) {
+            const auto it = std::find_if(layers.begin(), layers.end(), [&id](const ContentSearchLayer &layer) {
+                return layer.mod && layer.mod->id == id;
+            });
+            if (it == layers.end())
+                continue;
+            chosen = &*it;
+            above = static_cast<size_t>(it - layers.begin()) + 1;
+        }
+        if (!supplies(chosen, name)) {
+            const std::string who = !chosen                     ? "the game's own release"
+                                    : chosen->mod->name.empty() ? chosen->id
+                                                                : chosen->mod->name;
+            unmet.push_back(name + ": " + who + " hasn't got it, so the mods' order decides it");
+            continue;
+        }
+        for (size_t i = above; i < layers.size(); ++i)
+            layers[i].hidden.insert(name);
+    }
+    return unmet;
+}
+
 namespace {
 
-// `layers` in order, the first official.size() of them `official`'s.
-Error mountLayers(const std::vector<ContentSearchLayer> &layers, const std::vector<OfficialContent> &official,
-                  SearchSet &set, int firstPriority, int layerSpan, const ContentLayerOpener &open) {
+// `layers` in order, the first official.size() of them `official`'s; with
+// `session`, its per-resource choices applied.
+Error mountLayers(std::vector<ContentSearchLayer> layers, const std::vector<OfficialContent> &official, SearchSet &set,
+                  int firstPriority, int layerSpan, const ContentLayerOpener &open, const ContentSession *session,
+                  std::vector<std::string> *unmet) {
     if (layerSpan < 1)
         return Error::fail("Invalid content layer span");
     const auto top = static_cast<int64_t>(firstPriority) + static_cast<int64_t>(layers.size()) * layerSpan;
@@ -202,8 +237,27 @@ Error mountLayers(const std::vector<ContentSearchLayer> &layers, const std::vect
         if (i < official.size() && (!official[i].deletions.empty() || !official[i].renames.empty()))
             if (Error e = set.addView(priority, officialChangesView(official[i])))
                 return e;
-        for (auto &entry : staged[i])
-            set.add(std::move(entry.archive), priority + entry.rank);
+        // The release is all in place once the last official layer is.
+        if (session && i == official.size()) {
+            auto notes =
+                applyResourceChoices(*session, layers, [&](const ContentSearchLayer *layer, std::string_view name) {
+                    if (!layer)
+                        return set.has(name);
+                    const auto &archives = staged[static_cast<size_t>(layer - layers.data())];
+                    return std::any_of(archives.begin(), archives.end(),
+                                       [name](const ContentLayerArchive &entry) { return entry.archive->has(name); });
+                });
+            if (unmet)
+                unmet->insert(unmet->end(), notes.begin(), notes.end());
+        }
+        for (auto &entry : staged[i]) {
+            auto archive = std::move(entry.archive);
+            if (!layers[i].hidden.empty())
+                archive = hideContentNames(std::move(archive), [hidden = layers[i].hidden](std::string_view name) {
+                    return hidden.count(std::string(name)) > 0;
+                });
+            set.add(std::move(archive), priority + entry.rank);
+        }
     }
     return Error::success();
 }
@@ -211,16 +265,16 @@ Error mountLayers(const std::vector<ContentSearchLayer> &layers, const std::vect
 } // namespace
 
 Error mountContentSession(const ContentSession &session, SearchSet &set, int firstPriority, int layerSpan,
-                          const ContentLayerOpener &open) {
+                          const ContentLayerOpener &open, std::vector<std::string> *unmet) {
     if (!session.plan().valid())
         return Error::fail("Content plan has not been resolved");
     return mountLayers(contentSearchLayers(session), session.plan().officialContent(), set, firstPriority, layerSpan,
-                       open);
+                       open, &session, unmet);
 }
 
 Error mountOfficialContent(const std::vector<OfficialContent> &official, SearchSet &set, int firstPriority,
                            int layerSpan, const ContentLayerOpener &open) {
-    return mountLayers(officialSearchLayers(official), official, set, firstPriority, layerSpan, open);
+    return mountLayers(officialSearchLayers(official), official, set, firstPriority, layerSpan, open, nullptr, nullptr);
 }
 
 Error contentExecutable(const ContentSession &session, std::string_view role, ContentExecutable &out) {
