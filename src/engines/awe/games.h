@@ -176,6 +176,14 @@ struct LightingRules {
      * light whose index is its own, and isn't added itself.
      */
     bool lightsReplace = false;
+    /** Late at night (time 2) lit as night everywhere; else only time 1 outdoors (Evil Under the Sun). */
+    bool lateNight = true;
+    /**
+     * A light's 30th field (+0x1024) set makes it a night light: on at
+     * night, when every other is off, and off otherwise (euts.exe
+     * 0x421ce0).
+     */
+    bool nightLights = false;
 };
 
 /**

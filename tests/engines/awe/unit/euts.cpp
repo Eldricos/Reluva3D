@@ -11,6 +11,7 @@
 #include "engines/awe/game/conditions.h"
 #include "engines/awe/game/dialogue.h"
 #include "engines/awe/games.h"
+#include "engines/awe/render/lighting.h"
 #include "tests/support/test.h"
 
 #include <filesystem>
@@ -103,6 +104,29 @@ void testSaves() {
     CHECK(back.act.timeOfDay == 1 && back.act.moving == 0 && back.act.event.empty());
 }
 
+void testNightLights() {
+    // A light and a night light outdoors: by day the first, in the
+    // evening the second; late at night is day indoors and out.
+    auto whole = [](uint32_t v) {
+        Ac2Value a;
+        a.raw = v;
+        return a;
+    };
+    Ac2Scene scene;
+    scene.records.push_back({"OUTD", {{"value", whole(1)}}, {}});
+    scene.records.push_back({"LITE", {{"type", whole(3)}}, {}});
+    scene.records.push_back({"LITE", {{"type", whole(1)}, {"1024", whole(1)}}, {}});
+    GameState state;
+    state.game = &euts::game();
+    SceneLighting lit = sceneLighting(scene, state);
+    CHECK(lit.lights.size() == 1 && lit.lights[0].type == SceneLight::Type::kDirectional);
+    state.values["time"] = 1;
+    lit = sceneLighting(scene, state);
+    CHECK(lit.lights.size() == 1 && lit.lights[0].type == SceneLight::Type::kPoint);
+    state.values["time"] = 2;
+    CHECK(!nightLighting(scene, 2, false) && nightLighting(scene, 2));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -110,6 +134,7 @@ static const reluva::test::Suite
                                 {"dialogue tables", [](const std::filesystem::path &) { testDialogueTables(); }},
                                 {"talk condition", [](const std::filesystem::path &) { testTalkCondition(); }},
                                 {"act condition", [](const std::filesystem::path &) { testActCondition(); }},
+                                {"night lights", [](const std::filesystem::path &) { testNightLights(); }},
                                 {"saves", [](const std::filesystem::path &) { testSaves(); }},
                                 {"shuffle", [](const std::filesystem::path &) { testShuffle(); }},
                             });

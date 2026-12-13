@@ -23,8 +23,8 @@ None yet.
   weight its strongest animation's, where the game adds them up; the
   gestures before an `anim` ease out over 0.3 seconds, not 0.25
   ([systems/characters.md](systems/characters.md)).
-- **The night lights and the movies' repeat** in the scenes are read and
-  not used ([formats/ac3.md](formats/ac3.md)).
+- **The movies' repeat** in the scenes is read and not used
+  ([formats/ac3.md](formats/ac3.md)).
 
 ## Additions outside the game
 

@@ -30,8 +30,13 @@ by the same code grown on. This page has what differs.
   (`0x402790`; `[0x499c7c]`, set from the scene at `0x424330`). In the
   dark it turns round: a light without the field is skipped, and every
   light when the scene shows `spotlight.tga` (`0x4373e1`). Set in 53 of
-  the 554 lights. Reluva reads it and doesn't use it yet: the game's
-  `texture` value isn't followed (phase 4).
+  the 554 lights. Orient Express's test (`motoe.exe` `0x420eb0`) has the
+  dark alone, all lights off in it unless the spotlight shows; and its
+  dark is time 2 anywhere as well as time 1 outdoors (`0x4027b0`).
+  The `texture` value is the act row's time of day (`0x424330`), saved
+  as `GLBT`: Reluva's `time`. Reluva lights so (`LightingRules::lateNight`
+  and `nightLights`); the spotlight, which no scene shows, isn't
+  followed.
 - **A movie object's `BNKX` has a sixth field**, a u16 to `+0xff0`
   (`0x406c53`), after Orient Express's five; 1 if absent (`0x406d2f`),
   and set in only 5 objects (2 to 30). Seconds between showings: the
@@ -109,5 +114,3 @@ the variant's number, and draws them at 1024×768 with their characters.
 
 - How `BNKX`'s sixth field meets the movie's `loop`
   ([../PLAN.md](../PLAN.md)).
-- Where the `texture` value the night lights follow comes from besides
-  the scene (`0x423bb2` copies the game's `+0x2ac`).

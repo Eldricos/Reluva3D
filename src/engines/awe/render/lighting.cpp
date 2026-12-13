@@ -41,10 +41,10 @@ Rgb rgb(const Ac2Record &r, const char *red, const char *green, const char *blue
 
 } // namespace
 
-bool nightLighting(const Ac2Scene &scene, int timeOfDay) {
+bool nightLighting(const Ac2Scene &scene, int timeOfDay, bool lateNight) {
     if (sceneFlag(scene, "NVNT"))
         return false;
-    return timeOfDay == 2 || (timeOfDay == 1 && sceneFlag(scene, "OUTD"));
+    return (lateNight && timeOfDay == 2) || (timeOfDay == 1 && sceneFlag(scene, "OUTD"));
 }
 
 bool nightPictureTint(const Ac2Scene &scene, const GameState &state, Rgb &tint) {
@@ -111,8 +111,8 @@ std::vector<bool> lightConditions(const Ac2Scene &scene, const GameState &state)
 SceneLighting sceneLighting(const Ac2Scene &scene, const GameState &state, const std::vector<bool> &conditions,
                             const std::map<const Ac2Record *, bool> &switched) {
     const auto time = state.values.find("time");
-    const bool night = nightLighting(scene, time == state.values.end() ? 0 : time->second);
     const LightingRules rules = state.game ? state.game->lighting : LightingRules{};
+    const bool night = nightLighting(scene, time == state.values.end() ? 0 : time->second, rules.lateNight);
     SceneLighting out;
     // The ambient light: the camera's (its constructor's grey without one);
     // at night a fixed blue, lighter outdoors (0x401100, 0x4010a0).
@@ -130,7 +130,7 @@ SceneLighting sceneLighting(const Ac2Scene &scene, const GameState &state, const
     // spares some: 0x41d760); otherwise each that's on, shown (its condition
     // holding) and not just for the shadows. Missing fields keep the LITE
     // constructor's values (0x420cb0).
-    if (night && !rules.nightSparesLights)
+    if (night && !rules.nightSparesLights && !rules.nightLights)
         return out;
     const bool outdoors = sceneFlag(scene, "OUTD");
     const std::vector<const Ac2Record *> objects = scene.objects();
@@ -143,7 +143,11 @@ SceneLighting sceneLighting(const Ac2Scene &scene, const GameState &state, const
         if (o->tag != "LITE" || !lit || o->i("shadowOnly") != 0 ||
             !(i < conditions.size() ? conditions[i] : testCondition(o->text("condition"), state)))
             continue;
-        if (night && !outdoors && !scene.fromAct(o) && o->i("b6c") == 0)
+        if (night && !outdoors && !scene.fromAct(o) && o->i("b6c") == 0 && rules.nightSparesLights)
+            continue;
+        // Evil Under the Sun's night lights (0x421ce0): on at night alone,
+        // the others off then.
+        if (rules.nightLights && (o->i("1024") != 0) != night)
             continue;
         const Ac2Value *type = o->field("type");
         const int t = type ? type->i() : 1;

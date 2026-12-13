@@ -63,9 +63,11 @@ struct Material {
 
 /**
  * Whether the scene is lit for the night (0x4027b0): unless it's marked
- * NVNT, at time of day 2, or 1 in a scene marked OUTD (outdoors).
+ * NVNT, at time of day 2, or 1 in a scene marked OUTD (outdoors); with
+ * `lateNight` false (Evil Under the Sun, euts.exe 0x402790), only the
+ * second.
  */
-bool nightLighting(const Ac2Scene &scene, int timeOfDay);
+bool nightLighting(const Ac2Scene &scene, int timeOfDay, bool lateNight = true);
 
 /**
  * The colour the scene's pictures are drawn in now, for a game that tints

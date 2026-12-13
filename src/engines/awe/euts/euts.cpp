@@ -52,7 +52,9 @@ const GameInfo &game() {
         // The rest as Orient Express's, to be compared in phase 3
         // (docs/engines/awe/games/euts/PLAN.md).
         .talk = {},
-        .lighting = {},
+        // Its night: evening outdoors alone, lit by its night lights
+        // (0x402790, 0x421ce0).
+        .lighting = {.lateNight = false, .nightLights = true},
         .fonts = {},
         .dialogueBox = {},
         // Its scenes and saves end .ac3 (Saved.Games\slot%d.ac3,
