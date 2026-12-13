@@ -162,7 +162,7 @@ did.
    brackets (`(!tag seatractor02), movie seatractor02, ..., (1)`);
    `topmenu` and `shuffle`; the conditions `fosvalid`, `notevalid` and
    `eventsleft`; the light's and the movie object's new fields.
-3. **What differs from Orient Express, in the table** (medium; in progress).
+3. **What differs from Orient Express, in the table** (medium; done).
    - `euts.exe` read against Orient Express's pages, function by
      function: the dialogue manager, the path-finder (`path-check`),
      lighting, shadows, the interface, saves. Where it does the same,
@@ -174,7 +174,7 @@ did.
    - The file names, the fonts, the dialogue tables' columns.
    - The movies' colour conversion, as `binkw32.dll` 1.8s does it
      ([bink.md](../../../../common/video/bink.md)).
-   In progress (13 December 2026). Done:
+   Done (13 December 2026):
    - The idles found by their two-digit names; the path-finder the
      game's own, every search the same (`path-check`: 212 scenes,
      84,800 searches).
@@ -195,8 +195,11 @@ did.
      the same (`bink-check`).
    - The dialogue box's choices in columns, and a line not skipped
      while its events walk someone.
-   Left: the smaller differences in
-   [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md).
+   - The gestures' and talking idles' eases; the layers over the body
+     summed, in fifteen slots.
+   - The movie objects shown every so many seconds; the movies'
+     subtitles coloured by the game's rules, apart from the
+     conversation.
    `fosvalid`, `notevalid`, `eventsleft` and `topmenu` need phase 4's
    cards, notebook and menu.
 4. **The game's own systems** (large).

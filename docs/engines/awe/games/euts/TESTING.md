@@ -16,6 +16,14 @@ The game is recognised and its files read, but not played yet
   `D3I1` formats, identity curves with no dimension, the quaternions'
   sum rounded as 2.7 does it (values where it differs from 2.6's), a
   curve played on past its last knot.
+- **`awe.unit.euts`**: where its rules differ from Orient Express's, on
+  tables and states made in the test: the dialogue tables without an
+  Act column, the manager's two players, goodbyes and `interrupt`, the
+  act 8 finale, the speakers' colours (movie subtitles too), the `talk`
+  and act conditions, the night lights, the saves' act row, `shuffle`.
+- **`awe.unit.characters`**: the gesture and talking idle eases, and the
+  layers over the body summed over fifteen slots, against Orient
+  Express's.
 
 ### The basic engine test
 
@@ -37,6 +45,8 @@ by hand, as phase 1 did:
     reluva-tool awe files-check <game> -text
     reluva-tool awe files-check <game> -ac2
     reluva-tool awe script-check <game>
+    reluva-tool awe path-check <game> -all
+    reluva-tool awe bink-check <game> <movie.bik>... -frames 12
     reluva-tool import <first CD> <dest> -patch <second CD> -patch <third CD>
 
 The results phase 1 had are in [PLAN.md](PLAN.md#phases).
@@ -47,4 +57,6 @@ Not yet possible.
 
 ## Last checked
 
-12 December 2026: the commands above, on the English release, Linux.
+13 December 2026: the commands above, on the English release, Linux;
+`bink-check` over all 85 movies' first 12 frames, every pixel the same
+as `binkw32.dll` 1.8s's.
