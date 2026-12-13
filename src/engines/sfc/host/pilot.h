@@ -251,7 +251,7 @@ private:
     std::optional<std::pair<float, float>> _via; ///< the place to pass first, till passed
     bool _arrived = false;                       ///< it has come up to the ship to approach
     std::vector<std::string> _attack;            ///< the ships to fight first, whatever their side
-    int _attacking = -1;                         ///< the one of them come up to and fought
+    std::set<std::string> _attackSeen;           ///< those of them seen standing
     float _standNear = 0;                        ///< standOff's ranges; 0 to close in
     float _standFar = 0;
     bool _opening = false; ///< running out to _standFar

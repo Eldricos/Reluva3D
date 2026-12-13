@@ -77,6 +77,8 @@ constexpr float kObstacle = 50.0f;
 constexpr float kLookAhead = 250.0f;
 constexpr float kCourseStep = 15.0f;
 constexpr float kArrived = 30.0f;
+// T picked Organia at range 88, not freighters 130 off.
+constexpr float kPickReach = 80.0f;
 
 // A hail (The Battle of Claw's Edge's relay, which answers "Target out of
 // range!" from 230): flown to at full speed, slowed to kHailSpeed within
@@ -937,7 +939,8 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _alertCheck = frame + kAlertCheck;
         _alertCharge = player->phaserCharge;
         _alertFirst = true;
-        if (!_escort.empty() || !_approach.empty() || !_board.empty() || !_hail.empty())
+        // A boarding put off till the ships to attack are gone fights first.
+        if (!_escort.empty() || !_approach.empty() || (!_board.empty() && _attack.empty()) || !_hail.empty())
             return {press(kRedAlert)};
         return {press(kRedAlert), press(kNearestEnemy)};
     }
@@ -953,8 +956,6 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     }
     if (!_escort.empty())
         return escorting(frame, *player, ships);
-    if (!_board.empty())
-        return boarding(frame, *player, ships, asteroids);
     if (!_bombard.empty())
         if (const Battle::Object *o = named(ships, _bombard); o && standing(*o))
             return bombarding(frame, *player, *o);
@@ -969,6 +970,17 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     }
     if (!_hail.empty() && _hailed < kHailClicks && frame >= _hail.front().from)
         return hailing(frame, *player, ships, asteroids);
+    // Boarded only once each is fought and gone, not before it comes:
+    // Massacre's station once the transport it launches is stopped.
+    bool fought = true;
+    for (const std::string &name : _attack)
+        if (const Battle::Object *o = named(ships, name); o && standing(*o)) {
+            _attackSeen.insert(name);
+            fought = false;
+        } else if (!_attackSeen.count(name))
+            fought = false;
+    if (!_board.empty() && fought)
+        return boarding(frame, *player, ships, asteroids);
     if (!_approach.empty() && !_arrived && !attacking)
         return approaching(frame, *player, ships, asteroids);
     if (!_capture.empty() && !attacking)
@@ -985,8 +997,11 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     for (const std::string &name : _attack)
         if (const Battle::Object *o = named(ships, name); o && standing(*o)) {
             const float range = Battle::range(*player, *o);
-            if ((range >= kArrived && o->id != _attacking) || across(*player, *o, asteroids)) {
-                // Flown to round what's in the way, as an approach is: the helm's follow would cross a planet.
+            // Flown by the view only from beyond T's reach, or to round what's
+            // in the way, as an approach is: the helm's follow would cross a
+            // planet. Otherwise the follow, since at Massacre the clicks didn't
+            // hold Talon's course and it circled the transport at 40 to 100.
+            if (_via || range >= kPickReach || across(*player, *o, asteroids)) {
                 if (passing(frame, *player, asteroids, out))
                     return out;
                 const float bearing = bearingOf(*player, *o);
@@ -999,7 +1014,6 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
                     _note = _lastNote = line;
                 return out;
             }
-            _attacking = o->id;
             if (aim(frame, *player, *o, out))
                 return out;
             return fight(frame, *player, *o, foes.size());

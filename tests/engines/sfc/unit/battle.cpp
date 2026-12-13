@@ -517,27 +517,30 @@ void testBombard() {
     CHECK(!pressed(outOfReach, 'z') && !marines(outOfReach));
 }
 
-// A ship to attack is flown to, picked with T and fought though the game
-// counts it neutral (the delegate, relation 5), before the enemy targeted;
-// with none of that name left, the enemy is fought.
+// A ship to attack is picked with T and fought though the game counts it
+// neutral (the delegate, relation 5), before the enemy targeted; with none
+// of that name left, the enemy is fought.
 void testAttack() {
     Fixture f;
     const uint32_t neutral = f.cpu.read32(kWorld + 0x30 + 4 * 1025);
     for (uint32_t i = 0; i < 7; ++i)
         f.cpu.write8(neutral + 0x13c + i, uint8_t("DefSat"[i]));
     const uint32_t me = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
-    // Far off and to one side, it's flown to by clicks, nothing targeted: the enemy held is let go.
-    sfc::Pilot far(f.cpu);
-    far.attack("DefSat");
-    const auto letGo = fly(far, 200);
-    CHECK(pressed(letGo, '\\') && !pressed(letGo, 't') && !pressed(letGo, 'z'));
-    f.cpu.write32(me + 0x28, 0xffffffff);
+    // Within T's reach and nothing in the way, the helm takes it there: no clicks on the view.
     writeFloat(f.cpu, neutral + 0x38, 300.0f);
     sfc::Pilot going(f.cpu);
     going.attack("DefSat");
     const auto steering = fly(going, 200);
-    CHECK(std::any_of(steering.begin(), steering.end(), [](const auto &a) { return a.key == 0; }));
-    CHECK(!pressed(steering, 't') && !pressed(steering, 'z'));
+    CHECK(pressed(steering, 't') && !pressed(steering, 'z'));
+    CHECK(std::none_of(steering.begin(), steering.end(), [](const auto &a) { return a.key == 0; }));
+    // Beyond T's reach, it's flown to by clicks, nothing targeted.
+    f.cpu.write32(me + 0x28, 0xffffffff);
+    writeFloat(f.cpu, neutral + 0x38, 1000.0f);
+    sfc::Pilot far(f.cpu);
+    far.attack("DefSat");
+    const auto clicked = fly(far, 200);
+    CHECK(std::any_of(clicked.begin(), clicked.end(), [](const auto &a) { return a.key == 0; }));
+    CHECK(!pressed(clicked, 't') && !pressed(clicked, 'z'));
     // Come up to, it's picked with T, and once targeted fought.
     writeFloat(f.cpu, neutral + 0x34, 4.0f);
     writeFloat(f.cpu, neutral + 0x38, 0.0f);
@@ -718,6 +721,36 @@ void testAttackBeforeCapture() {
     CHECK(engaged(fly(free, 200)));
 }
 
+// A ship to board waits until each ship to attack has come and gone:
+// Massacre's station, until the transport it launches is stopped.
+void testAttackBeforeBoard() {
+    Fixture f;
+    const uint32_t prize = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    for (uint32_t i = 0; i < 9; ++i)
+        f.cpu.write8(prize + 0x13c + i, uint8_t("ISC Tr #1"[i]));
+    writeFloat(f.cpu, prize + 0x34, 20.0f);
+    writeFloat(f.cpu, prize + 0x38, -10.0f);
+    const auto sent = [](const std::vector<sfc::Pilot::Action> &actions) {
+        return std::any_of(actions.begin(), actions.end(),
+                           [](const auto &a) { return a.key == 0 && a.x == 88 && a.y == 217; });
+    };
+    // Not yet come: not boarded.
+    sfc::Pilot early(f.cpu);
+    early.attack("Rapier");
+    early.board("ISC Tr #1");
+    CHECK(!sent(fly(early, 200)));
+    // Come, then gone: boarded.
+    const uint32_t guard = f.cpu.read32(kWorld + 0x30 + 4 * 1025);
+    for (uint32_t i = 0; i < 7; ++i)
+        f.cpu.write8(guard + 0x13c + i, uint8_t("Rapier"[i]));
+    sfc::Pilot later(f.cpu);
+    later.attack("Rapier");
+    later.board("ISC Tr #1");
+    CHECK(!sent(fly(later, 200)));
+    f.cpu.write32(kWorld + 0x30 + 4 * 1025, 0);
+    CHECK(sent(fly(later, 200)));
+}
+
 // A body to orbit is picked with T and orbited (the keypad's .), and the
 // enemy fought from there; once that enemy dies the body is fired on at
 // any charge, as Orion Moon's base is open just after.
@@ -871,6 +904,7 @@ static const reluva::test::Suite
                {"hail", [](const std::filesystem::path &) { testHail(); }},
                {"attack first", [](const std::filesystem::path &) { testAttackFirst(); }},
                {"attack before capture", [](const std::filesystem::path &) { testAttackBeforeCapture(); }},
+               {"attack before board", [](const std::filesystem::path &) { testAttackBeforeBoard(); }},
                {"orbit", [](const std::filesystem::path &) { testOrbit(); }},
                {"turn astern", [](const std::filesystem::path &) { testTurnAstern(); }},
                {"red alert again", [](const std::filesystem::path &) { testRedAlertAgain(); }},

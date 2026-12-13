@@ -1997,7 +1997,8 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     15,500, MISSIONS (53, 277) at 16,000, the mission (544, 203) at
     16,500, (598, 501) at 17,800 and 18,800; then 9 at 19,762 and
     `-pilot 19790`.
-- **Massacre** (`Mir_8Massacre`), as the Mirak, not won. Played from
+- **Massacre** (`Mir_8Massacre`), as the Mirak, not won, though its
+  transport was stopped. Played from
   the save after Desecration's win (Talon alone, 20,335 prestige,
   Dilithium Dance named next). Missions stayed dimmed when ships were
   bought before the first move; moved to (420, 365) first, ships bought
@@ -2084,6 +2085,47 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     0.77 and repaired to 0.89 while Talon fell. The debriefing:
     "Devastating Defeat", 6:27, −75 prestige, 619 damage scored and 912
     taken.
+  - The script, loaded at 0xcc0000 (lines from 0x10054db0): 0x12 the
+    transport launched, 0x13 and 0x14 friendly and enemy
+    reinforcements, 0x15 the transport destroyed, 0x16 the station
+    destroyed, 0x1c the station captured, 0x1d the transport escaped,
+    0x1e "We've done it". At the battle's start (0x10001ad0) it sets
+    three timers: 0x7d2 at 7.0 for the transport, 0x7d0 at 8.0 for the
+    friendly ships, 0x7d1 at 9.0 for the enemy's, all handled at
+    0x10001b20 *(from the code)*. The first fired between frames 26,000
+    and 28,000, the other two between 28,000 and 30,000 *(confirmed)*.
+  - What they bring, seen with `-survey`: the Evacuation Transport
+    (slot 6, relation 6) from the station, at (111, -26) by 27,500,
+    heading east at about 0.15 a frame toward the map's edge at
+    x 1,500, where it escapes. The friendly ships, Prey Horn, Rapier,
+    Death Howl and two Invasion Force (slot 1, relation 2), appear at
+    the player's start (897, -697) and go after it, and the enemy's, a
+    second Red Claw Sword and Jungle King with four fighters (slot 3),
+    near Talon *(confirmed)*. Held still, Talon was lost by 28,000:
+    "Devastating Defeat" at 6:41, the Lyrans having "allowed their key
+    personnel to escape".
+  - Sent after the transport (`-standoff 10 12 -attack "Evacuation
+    Transport"`), Talon circled it at range 40 to 100 and was lost
+    without coming nearer, in four runs, and with the pilot taking
+    over only at 26,000, never having pressed the helm's follow, too.
+    It turned on through the bearing wanted and round again; why
+    isn't traced *(seen, not traced)*. With the pilot now following with the helm
+    within range 80 (see [battle.md](battle.md)), T picked the
+    transport at range 59 and Talon reached it by 28,500; the
+    transport was gone near 32,400, Talon lost near 35,000. The
+    debriefing: "Defeat" at 8:43, 0 prestige, "The transport you
+    stopped contained key personnel ... Unfortunately, the station is
+    still under Lyran control". So the win needs the station taken as
+    well *(inferred)*.
+  - Boarding the station after the transport (`-board "Medical
+    Outpost" -unshield 8` added): Talon, at 0.69 health and speed 3 by
+    then, was lost at range 34 from it. Boarding it first, before the
+    transport came (`-unshield` 8 and 4): Talon reached it near 25,000
+    at 0.90 to 0.93; its facing shield read 0 at about 24,600 and was
+    back up to 9 to 15 when the marines went, and the station stayed
+    Lyran. Talon was lost by 29,000, the pilot flew Blood Urn on until
+    it too was lost by 35,000, and the transport escaped
+    *(confirmed)*.
   - The clicks, from that save: MAP (53, 254) at 10,000, the hex
     (420, 365) at 10,100, SHIPYARD (53, 346) at 13,000, the cruiser
     (180, 237) at 13,700, BUY (362, 438) at 13,800, (180, 211) at

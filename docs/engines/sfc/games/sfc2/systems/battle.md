@@ -215,9 +215,13 @@ frame left the speed at 1):
   until it's the target: J'Accuse's jamming platforms are neutral
   (relation 5), so the game's nearest enemy never picks them, and after
   an approach to one the pilot found nothing to fight and flew on out of
-  the system ("We have left the system") *(confirmed)*. It flies to each
-  as an approach does, by the place to pass if one is given, and T-picks
-  it within range 30; from far off T didn't reach it. Once none of that
+  the system ("We have left the system") *(confirmed)*. From beyond
+  range 80, by the place to pass if one is given, or with a body over
+  50 across the way, it flies to each as an approach does, by clicks on
+  the view: T reaches only what's near (below). Otherwise it picks it
+  with T and the helm follows it. Steered by clicks, Massacre's Talon
+  circled the transport at range 40 to 100 and never closed; followed,
+  it was picked at range 59 and reached *(confirmed)*. Once none of that
   name is left whole it approaches the ship to approach, if one is
   given (Organia, reached once its jammers are gone), and otherwise
   fights as usual.
@@ -257,7 +261,10 @@ frame left the speed at 1):
   of it, then stops. Given `-deliver <name>` too, it turns them toward
   that object instead: Insurrection's troop transport, held, was towed
   to its station at about 0.25 a frame (see [hosting.md](hosting.md)).
-- Told to board ships (`-board`, each one named in turn), it first
+- Told to board ships (`-board`, each one named in turn), it waits while
+  any ship named with `-attack` is yet to come or still whole, fighting
+  as told meanwhile: Massacre's station once its transport is stopped.
+  Then it first
   flies by the place to pass, if one is given (`-via`), steering by
   clicks as an approach does and with nothing targeted, since a target
   moves the camera the clicks are reckoned from; then it targets
