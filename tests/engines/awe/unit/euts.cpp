@@ -6,6 +6,7 @@
 
 #include "engines/awe/euts/euts.h"
 #include "engines/awe/euts/script.h"
+#include "engines/awe/formats/savegame.h"
 #include "engines/awe/formats/tables.h"
 #include "engines/awe/game/conditions.h"
 #include "engines/awe/game/dialogue.h"
@@ -82,6 +83,26 @@ void testShuffle() {
     CHECK(!euts::verb(state, {"talk", "gen_hints", "a"}, then));
 }
 
+void testSaves() {
+    // ACTI with the long load scripts and three completion cells: 4,170
+    // bytes with its tag (0x414052), 1,536 more than Orient Express's.
+    const SaveLayout layout = euts::game().saves.layout;
+    SaveGame s;
+    s.act.preLoad = std::string(400, 'p');
+    s.act.completion = "talk 3mfh a";
+    s.act.completion3 = "has typewriter";
+    s.act.music = "day";
+    s.act.timeOfDay = 1;
+    s.act.moving = 1;
+    const std::vector<uint8_t> theirs = writeSaveGame(s);
+    const std::vector<uint8_t> ours = writeSaveGame(s, layout);
+    CHECK(ours.size() == theirs.size() + 1536);
+    SaveGame back;
+    CHECK(!readSaveGame(ours, back, layout));
+    CHECK(back.act.preLoad == s.act.preLoad && back.act.completion3 == "has typewriter" && back.act.music == "day");
+    CHECK(back.act.timeOfDay == 1 && back.act.moving == 0 && back.act.event.empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -89,5 +110,6 @@ static const reluva::test::Suite
                                 {"dialogue tables", [](const std::filesystem::path &) { testDialogueTables(); }},
                                 {"talk condition", [](const std::filesystem::path &) { testTalkCondition(); }},
                                 {"act condition", [](const std::filesystem::path &) { testActCondition(); }},
+                                {"saves", [](const std::filesystem::path &) { testSaves(); }},
                                 {"shuffle", [](const std::filesystem::path &) { testShuffle(); }},
                             });

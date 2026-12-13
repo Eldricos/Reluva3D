@@ -57,8 +57,8 @@ const GameInfo &game() {
         .dialogueBox = {},
         // Its scenes and saves end .ac3 (Saved.Games\slot%d.ac3,
         // saved.games\quick.ac3, locations\%s\*.ac3); the saves'
-        // records still Orient Express's, to be compared.
-        .saves = {.layout = {}, .extension = ".ac3", .screen = {}, .last = nullptr},
+        // records Orient Express's but ACTI (0x413d80).
+        .saves = {.layout = {.longAct = true}, .extension = ".ac3", .screen = {}, .last = nullptr},
         .flow = {.scenes = ".ac3", .actLetters = false},
         .options = {},
         .yesNo = {},

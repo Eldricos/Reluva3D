@@ -50,6 +50,8 @@ struct SaveGame {
         std::string location;
         std::string postLoad;
         std::string completion;
+        std::string completion2; // Evil Under the Sun's two more (longAct)
+        std::string completion3;
         std::string event;
         std::string music;
         int weather = 0;
@@ -112,6 +114,10 @@ struct SaveLayout {
     // codes them: a number n as n + 0x19, a nest by its first character
     // alone; the saved game's own codes are Orient Express's either way.
     bool shortCodes = false;
+    // ACTI as Evil Under the Sun's (euts.exe 0x414052): PreLoad and Post
+    // Load in 512, three completion cells and no Event, the moving's s16
+    // whatever was on the stack (read and dropped, written 0).
+    bool longAct = false;
 };
 
 /** Reads a saved game; fails on a record it doesn't know or a short file. */

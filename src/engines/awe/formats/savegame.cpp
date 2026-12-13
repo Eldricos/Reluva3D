@@ -234,15 +234,23 @@ Error readSaveGame(const std::vector<uint8_t> &data, SaveGame &out, const SaveLa
             out.actMinor = r.s16();
         } else if (t == tag("ACTI")) {
             SaveGame::Act &a = out.act;
-            a.preLoad = r.text(256);
+            const size_t load = layout.longAct ? 512 : 256;
+            a.preLoad = r.text(load);
             a.location = r.text(32);
-            a.postLoad = r.text(256);
+            a.postLoad = r.text(load);
             a.completion = r.text(256);
-            a.event = r.text(256);
+            if (layout.longAct) {
+                a.completion2 = r.text(256);
+                a.completion3 = r.text(256);
+            } else {
+                a.event = r.text(256);
+            }
             a.music = r.text(256);
             a.weather = r.s16();
             a.timeOfDay = r.s16();
             a.moving = r.s16();
+            if (layout.longAct)
+                a.moving = 0;
         } else if (t == tag("CHAR")) {
             readPlacement(r, out.player.emplace());
         } else if (t == tag("FLLW")) {
@@ -328,15 +336,21 @@ std::vector<uint8_t> writeSaveGame(const SaveGame &s, const SaveLayout &layout) 
     w.s16(s.actMinor);
     if (layout.act) {
         w.u32(tag("ACTI"));
-        w.text(s.act.preLoad, 256);
+        const size_t load = layout.longAct ? 512 : 256;
+        w.text(s.act.preLoad, load);
         w.text(s.act.location, 32);
-        w.text(s.act.postLoad, 256);
+        w.text(s.act.postLoad, load);
         w.text(s.act.completion, 256);
-        w.text(s.act.event, 256);
+        if (layout.longAct) {
+            w.text(s.act.completion2, 256);
+            w.text(s.act.completion3, 256);
+        } else {
+            w.text(s.act.event, 256);
+        }
         w.text(s.act.music, 256);
         w.s16(s.act.weather);
         w.s16(s.act.timeOfDay);
-        w.s16(s.act.moving);
+        w.s16(layout.longAct ? 0 : s.act.moving);
     }
     if (s.player) {
         w.u32(tag("CHAR"));
