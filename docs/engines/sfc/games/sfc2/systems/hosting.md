@@ -2133,6 +2133,8 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     Victory!" at 17:35, 300 prestige, none lost, the debriefing up by
     46,000 and telling of a working Psionic Engine *(confirmed)*. The
     first icon with ENERGIZE ended nothing *(seen, not traced)*.
+  - Its Auto Save, after DONE at 46,500: 12,513 prestige, and
+    `Mir_11Wedding` named next at 500 *(confirmed)*.
 
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm
