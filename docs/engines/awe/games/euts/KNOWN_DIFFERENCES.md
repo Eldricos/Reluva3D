@@ -10,7 +10,11 @@ None yet.
 
 ## Bugs fixed
 
-None yet.
+- **`topmenu` left waiting.** The inventory window fully open while
+  `topmenu <slot>` shows a slot puts the drop-down up without letting the
+  script go on (`0x41a040`). Reluva lets it go
+  ([systems/dropdown.md](systems/dropdown.md)). The game's scripts don't
+  open the window then.
 
 ## Not yet as the original
 

@@ -397,7 +397,8 @@ bool ScenePage::gameKey(uint32_t key) {
         for (Character &c : _characters)
             if (c.player)
                 c.path.clear();
-        _runner->run(std::string("fade out, menu ") +
+        // Evil Under the Sun's puts its drop-down up first (0x419fcf).
+        _runner->run(std::string(dropDown() ? "fade out, topmenu hide, menu " : "fade out, menu ") +
                      (key == 'p'   ? "ingame"
                       : key == 's' ? "save"
                                    : "load") +

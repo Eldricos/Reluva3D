@@ -3720,6 +3720,8 @@ bool ScenePage::start(ScriptRunner &runner, const ScriptEvent &e, bool wait) {
         // (scene_interface.cpp: 0x417ba0, 0x418090).
         return startCard(runner, e);
     }
+    if (v == "topmenu" && dropDown())
+        return startTopMenu(runner, e);
     if (v == "interface") {
         // The interface (the bar along the top, the inventory) off or on
         // for a cutscene ([0x4986f4]).
@@ -4004,14 +4006,14 @@ void ScenePage::handleEvent(const Event &event) {
         // A game's own inventory: an item in hand used on what's clicked
         // (And Then There Were None's 0x416b9c -> 0x419380).
         if (_overlay && !_state.held.empty()) {
-            if (const Ac2Record *on = pickAllowed(ev.mouseY) ? pickAt(ev.mouseX, ev.mouseY) : nullptr)
+            if (const Ac2Record *on = pickAllowed(ev.mouseX, ev.mouseY) ? pickAt(ev.mouseX, ev.mouseY) : nullptr)
                 useItem(_state.held, *on);
             return;
         }
         // The object the game's pick finds there (0x41613c); one with
         // nothing to run is walked to like the floor. An item in hand was
         // used by the interface (interfaceEvent) before this.
-        const Ac2Record *picked = pickAllowed(ev.mouseY) ? pickAt(ev.mouseX, ev.mouseY) : nullptr;
+        const Ac2Record *picked = pickAllowed(ev.mouseX, ev.mouseY) ? pickAt(ev.mouseX, ev.mouseY) : nullptr;
         if (picked)
             hotspotPressed(*picked);
         if (picked && clickable(*picked)) {
@@ -4022,7 +4024,7 @@ void ScenePage::handleEvent(const Event &event) {
                 _resumeAfter = picked;
             }
             runScript(*picked);
-        } else if (pickAllowed(ev.mouseY)) {
+        } else if (pickAllowed(ev.mouseX, ev.mouseY)) {
             // The floor only where the pick could be (0x416300).
             walkTo(ev.mouseX, ev.mouseY);
         }

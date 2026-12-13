@@ -204,20 +204,21 @@ did.
    cards, notebook and menu.
 4. **The game's own systems** (large; in progress). In this order, each
    with what the ones before it give:
-   1. **The acts:** their names by number (`2`, `01A`), `acts.txt`'s
+   1. **The acts** (done): their names by number (`2`, `01A`), `acts.txt`'s
       columns, an act over once its Completion Conditions all hold,
       act 4's own step, `eventsleft`, `acthintcount`; the loading screens
       (`interface\loading\`), the start from the main menu.
-   2. **The frame story:** Hastings, the grey Poirot and Poirot as the
+   2. **The frame story** (done; no code of its own): Hastings, the grey Poirot and Poirot as the
       player (`models\hastings\`, `poirot_model_gray.gr2`), `setchar`;
       Poirot's flat and its hints (`com_flatfinger`).
-   3. **The interface bar:** six buttons shown by `interface_*` tags, the
-      drop-down menu, `topmenu`.
+   3. **The drop-down** (done): five slots shown by `interface_*` tags,
+      `topmenu`, the stopwatch's slot
+      ([systems/dropdown.md](systems/dropdown.md)).
    4. **The inventory, notebook and scrapbook** (`inventory\interface\`,
       `text\scrapbook\`), examining, `notevalid`.
    5. **Poirot's actions:** observe, eavesdrop, search, assist, and their
       cursors.
-   6. **The stopwatch:** timed walks (`<place>_timing`, `gen_timing`).
+   6. **The stopwatch:** timed walks, the slot done with the drop-down (`<place>_timing`, `gen_timing`).
    7. **The timeline:** `Text/Timeline.txt`, the pins and the clock's
       hands (`map_time`).
    8. **The suspects' cards:** `text\fos\act%d.txt`, the magnets,

@@ -685,6 +685,15 @@ private:
         // The bar: its alpha (0..255) and whether it's fully shown.
         float barAlpha = 0;
         bool barShown = false;
+        // Evil Under the Sun's drop-down (barAlpha how far down it is):
+        // its state (0 up or coming down, 1 down or going up, 2 and 3 the
+        // Hastings and Poirot icons crossfading to Poirot's or Hastings',
+        // 10 to 12 a slot shown by "topmenu"), the crossfade (0..255), the
+        // slot shown and the runner waiting for it.
+        int dropState = 0;
+        float swap = 0;
+        int reveal = -1;
+        ScriptRunner *revealRunner = nullptr;
         // The window: open; its page (0 items, 1 examine, 2 combine, 3 the
         // scrapbook, 4 passports, 5 fingerprint cards) and the page it's
         // fading from; the fade (0 none, 1 in, 2 out, 3 page to page) and
@@ -749,6 +758,14 @@ private:
     bool interfaceUpdate(float dt);
     void drawInterface();
     int barSection(int x, int y);
+    bool dropDown() const;
+    bool dropUpdate(float dt);
+    void drawDropDown();
+    bool dropSlotOn(int slot) const;
+    int dropSlotAt(int x, int y) const; // the slot under the mouse, the drop-down down; -1 none
+    void dropClick(int slot);
+    bool startTopMenu(ScriptRunner &runner, const ScriptEvent &e);
+    bool underBar(int x, int y) const; // where the bar keeps the mouse from the scene
     bool carOn(int car);
     bool inCar(int car) const;
     std::string carScene(int car) const; // "salon_01 1": where the car's section goes
@@ -1091,7 +1108,7 @@ private:
     bool canUseOn(const std::string &item, const Ac2Record &o);
     bool interfaceShown() const;
     bool cursorShown() const;
-    bool pickAllowed(int sy) const;
+    bool pickAllowed(int sx, int sy) const;
     int cursorUnder(int sx, int sy, const Ac2Record **under) const;
     void drawCursor();
     bool _cursorMoved = false; // to draw again

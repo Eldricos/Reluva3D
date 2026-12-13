@@ -293,6 +293,30 @@ void testSpeakerColours() {
     CHECK((got == std::vector<int>{9, 10, 10, 9, 10, 9}));
 }
 
+// The stopwatch: a remark where nothing's timed, the timing once, then
+// only the line; the ruins' tunnel once the ruins are timed.
+void testStopwatch() {
+    GameState state;
+    CHECK(euts::stopwatch(state, "").empty());
+    CHECK(euts::stopwatch(state, "Ext.Tennis_Court01.ac3") == std::string("talk gen_poirotadd 8"));
+    CHECK(euts::stopwatch(state, "Int.Hotel_Lobby01.ac3") == std::string("talk gen_poirotadd 8"));
+    state.tags["tennis_timing"] = 1;
+    CHECK(euts::stopwatch(state, "Ext.Tennis_Court01.ac3") ==
+          std::string("fade out, tag total_timing +1, tag tennis_timing +1, savescene this, scene "
+                      "ext.islandsummit_ladderdeck 3 0, fade in, talk gen_timing 5, fade out, gotoscene, fade in"));
+    state.tags["total_timing"] = 7;
+    CHECK(euts::stopwatch(state, "Ext.Tennis_Court01.ac3").ends_with(", talk gen_timing 10"));
+    state.tags["tennis_timing"] = 2;
+    CHECK(euts::stopwatch(state, "Ext.Tennis_Court01.ac3") == std::string("talk gen_timing 5"));
+    state.tags["ruins_timing"] = 2;
+    CHECK(euts::stopwatch(state, "Ext.Monastery_Interior.ac3") == std::string("talk gen_timing 7"));
+    state.tags["ruinstunnel_timing"] = 2;
+    CHECK(euts::stopwatch(state, "Ext.Monastery_Interior.ac3") == std::string("talk gen_timing 8"));
+    state.tags["pubtunnel_timing"] = 1;
+    CHECK(euts::stopwatch(state, "Ext.Tunnels_SmugglersEnd01.ac3").find("scene ext.tunnels_cutterscave01 3 0") !=
+          std::string::npos);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -307,4 +331,5 @@ static const reluva::test::Suite
                                 {"night lights", [](const std::filesystem::path &) { testNightLights(); }},
                                 {"saves", [](const std::filesystem::path &) { testSaves(); }},
                                 {"shuffle", [](const std::filesystem::path &) { testShuffle(); }},
+                                {"stopwatch", [](const std::filesystem::path &) { testStopwatch(); }},
                             });

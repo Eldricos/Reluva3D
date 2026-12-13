@@ -754,7 +754,7 @@ bool ScenePage::puzzleStep() {
         handleEvent(ev);
     };
     auto free = [&](int x, int y) {
-        const Ac2Record *o = pickAllowed(y) ? pickAt(x, y) : nullptr;
+        const Ac2Record *o = pickAllowed(x, y) ? pickAt(x, y) : nullptr;
         return !hotspotAt(x, y) && !(o && clickable(*o));
     };
     // The first point (every 3 pixels) that passes `test`.

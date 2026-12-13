@@ -7,6 +7,8 @@
 #include "engines/awe/game/conditions.h"
 
 #include <cstdlib>
+#include <tuple>
+#include <utility>
 
 namespace reluva::awe::euts {
 
@@ -44,6 +46,49 @@ bool condition(const GameState &state, const std::vector<std::string> &words, bo
     const int left = state.eventsLeft ? state.eventsLeft() : -1;
     holds = !a.empty() && a[0] == '<' ? left < n : !a.empty() && a[0] == '>' ? left > n : left == n;
     return true;
+}
+
+std::string stopwatch(const GameState &state, const std::string &scene) {
+    if (scene.empty())
+        return {};
+    const std::string s = fs::toLower(scene);
+    auto in = [&](const char *name) { return s.find(name) != std::string::npos; };
+    auto holds = [&](const std::string &c) { return testCondition(c, state); };
+    // The place's tags and its line in gen_timing, by the scene; timed to
+    // the summit's ladder, but the tunnels' to the cutters' cave.
+    std::string key;
+    int line = 0;
+    std::string to = "ext.islandsummit_ladderdeck 3 0";
+    if (in("ext.ledges_ledges01"))
+        key = "ledges", line = 2;
+    else if (in("ext.bathingbeach_beach01"))
+        key = "beach", line = 3;
+    else if (in("ext.entrance_entryway"))
+        key = "hotel", line = 4;
+    else if (in("ext.tennis_court01"))
+        key = "tennis", line = 5;
+    else if (in("ext.monastery_sanctuary"))
+        key = "sanctuary", line = 6;
+    else if (in("ext.monastery_interior"))
+        // The tunnel's, once the ruins are timed and it's begun.
+        std::tie(key, line) = holds("tag ruins_timing 2, tag ruinstunnel_timing >0") ? std::pair{"ruinstunnel", 8}
+                                                                                     : std::pair{"ruins", 7};
+    else if (in("ext.monastery_tunneldoor") || in("ext.tunnels_monastery01"))
+        key = "ruinstunnel", line = 8, to = "ext.tunnels_cutterscave01 3 0";
+    else if (in("int.smugglersend_basement01") || in("ext.tunnels_smugglersend01"))
+        key = "pubtunnel", line = 9, to = "ext.tunnels_cutterscave01 3 0";
+    const std::string timing = "tag " + key + "_timing ";
+    const std::string said = "talk gen_timing " + std::to_string(line);
+    if (!key.empty() && holds(timing + "2"))
+        return said; // timed already
+    if (key.empty() || !holds(timing + "1"))
+        return "talk gen_poirotadd 8";
+    // There and back, the seventh timing's remark after.
+    std::string run = "fade out, tag total_timing +1, " + timing + "+1, savescene this, scene " + to + ", fade in, " +
+                      said + ", fade out, gotoscene, fade in";
+    if (holds("tag total_timing 7"))
+        run += ", talk gen_timing 10";
+    return run;
 }
 
 } // namespace reluva::awe::euts

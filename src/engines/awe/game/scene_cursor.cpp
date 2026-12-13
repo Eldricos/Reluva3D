@@ -265,20 +265,20 @@ bool ScenePage::cursorShown() const {
     return _letterbox.mode == 0 && !(_dialogue->active() && _dialogue->wheelChoosing());
 }
 
-bool ScenePage::pickAllowed(int sy) const {
+bool ScenePage::pickAllowed(int sx, int sy) const {
     // 0x414400, 0x415fa0: not while the screen fades, a locked script
-    // runs, a conversation goes on or the letterbox is up; not over the
-    // interface bar (the top 60 pixels while it's down, else 5: 0x417580).
+    // runs, a conversation goes on or the letterbox is up; not under the
+    // interface bar.
     if (!_sceneShown || _movie || _load.screen || _fade != _fadeTarget || _runner->locked() || _dialogue->active() ||
         _letterbox.mode != 0)
         return false;
-    return sy >= (!_ui.barShown && _ui.barAlpha == 0 ? 5 : 60);
+    return !underBar(sx, sy);
 }
 
 int ScenePage::cursorUnder(int sx, int sy, const Ac2Record **under) const {
     // 0x4154f5: the cursor of the object under the mouse if it can be
     // clicked, else 0 (the arrow).
-    const Ac2Record *o = pickAllowed(sy) ? pickAt(sx, sy) : nullptr;
+    const Ac2Record *o = pickAllowed(sx, sy) ? pickAt(sx, sy) : nullptr;
     if (under)
         *under = o;
     return o && clickable(*o) ? cursorOf(*o) : 0;
@@ -301,7 +301,10 @@ void ScenePage::drawCursor() {
         t.x = float(px), t.y = float(py);
         drawSprite(_ctx.screen, picture(file), t, true);
     };
-    put(kCursors[cursor == 1 ? 1 : 0], x, y);
+    // The bright one over the drop-down's slots that can be used too
+    // (euts.exe 0x418436).
+    const int slot = dropDown() ? dropSlotAt(x, y) : -1;
+    put(kCursors[cursor == 1 || dropSlotOn(slot) ? 1 : 0], x, y);
     if (x + 62 > frameW())
         x = frameW() - 62;
     if (y + 62 > frameH())

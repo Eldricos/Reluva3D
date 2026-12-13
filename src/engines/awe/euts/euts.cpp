@@ -104,6 +104,8 @@ const GameInfo &game() {
         .yesNo = {},
         .inventory = {},
         .safe = {},
+        .dropDown = true,
+        .stopwatch = stopwatch,
         .exe = "euts.exe",
         // Its binkw32.dll is 1.8s (0x1801d000).
         .movieColours = bink::Movie::Rgb::kBinkw18,

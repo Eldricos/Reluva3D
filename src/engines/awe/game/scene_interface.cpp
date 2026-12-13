@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 namespace reluva::awe {
 
@@ -31,6 +33,18 @@ size_t letters(const std::string &s) {
 // hat; and the cars' words in a location's name (0x417760).
 constexpr int kBarEnds[7] = {75, 250, 422, 595, 771, 950, 1024};
 constexpr const char *kCars[5] = {"baggage", "restaurant", "salon", "calais", "athens"};
+
+// Evil Under the Sun's drop-down (euts.exe 0x416ec0): its left and right
+// (448 pixels across the middle), its slots' centres across it
+// (0x48ee2c), their icons.
+constexpr int kDropLeft = 288;
+constexpr int kDropRight = 736;
+constexpr int kDropHeight = 64;
+constexpr int kDropSlots[5] = {70, 146, 224, 300, 378};
+constexpr const char *kDropIcons[5] = {"interface/interface.menu.tga", "interface/interface.hastings.tga",
+                                       "interface/interface.inventory.tga", "interface/interface.notebook.tga",
+                                       "interface/interface.stopwatch.tga"};
+constexpr const char *kDropPoirot = "interface/interface.poirot.tga";
 
 // The window's top; its pages' pictures (0x41af10, 0x41a110, 0x4182f0,
 // 0x41e5e0, 0x41cea0, 0x41d6d0).
@@ -136,8 +150,11 @@ bool ScenePage::interfaceOn() const {
 bool ScenePage::canAct() const {
     // 0x415fa0: no fade, nothing loading, no locked script running, no
     // dialogue box, no message, no scrapbook picture full screen.
+    // Evil Under the Sun's: nor while its drop-down crossfades its icons
+    // leaving the flat or "topmenu" shows one (euts.exe 0x418de0).
     return _playing && _fade == _fadeTarget && !_load.state && !_movie && !(_runner->locked() && !_runner->idle()) &&
-           !_dialogue->boxShown() && _messageTime <= 0 && _ui.zoom.empty();
+           !_dialogue->boxShown() && _messageTime <= 0 && _ui.zoom.empty() &&
+           !(dropDown() && (_ui.dropState == 2 || _ui.dropState >= 10));
 }
 
 // Items.
@@ -366,7 +383,9 @@ bool ScenePage::interfaceUpdate(float dt) {
         changed = true;
     }
     // The bar (0x417120).
-    if (_ui.open && _ui.alpha >= 255) {
+    if (dropDown()) {
+        changed |= dropUpdate(dt);
+    } else if (_ui.open && _ui.alpha >= 255) {
         if (_ui.barAlpha != 0 || _ui.barShown)
             changed = true;
         _ui.barAlpha = 0;
@@ -731,12 +750,11 @@ bool ScenePage::interfaceEvent(const Event &ev) {
         if (onFrame)
             return true;
     }
-    // The scene's part of the screen: below the bar (0x417580).
-    const bool inScene = (!_ui.barShown && _ui.barAlpha == 0) ? y >= 5 : y >= 60;
+    const bool inScene = !underBar(x, y);
     // An item in hand: used on what's under it (0x419f10).
     if (!_state.held.empty()) {
         // What the game's pick finds there (0x41613c).
-        const Ac2Record *target = inScene && pickAllowed(y) ? pickAt(x, y) : nullptr;
+        const Ac2Record *target = inScene && pickAllowed(x, y) ? pickAt(x, y) : nullptr;
         if (target) {
             _runner->setFromCharacter(target->tag == "NPCX");
             if (target->tag == "NPCX")
@@ -746,6 +764,19 @@ bool ScenePage::interfaceEvent(const Event &ev) {
             logScript("use " + _state.held + ": (nothing there)");
             runFromInventory("talk gen_cantuse 1", true);
         }
+        return true;
+    }
+    if (dropDown()) {
+        // 0x418e50: the window shut; a slot that can't be used takes the
+        // click without a sound.
+        const int slot = on && !_ui.open ? dropSlotAt(x, y) : -1;
+        if (slot < 0)
+            return on && !inScene;
+        if (dropSlotOn(slot)) {
+            playSound("select1");
+            dropClick(slot);
+        }
+        draw();
         return true;
     }
     // The bar (0x4177f0); select1.wav.
@@ -771,6 +802,18 @@ bool ScenePage::interfaceEvent(const Event &ev) {
     playSound("select1");
     draw();
     return true;
+}
+
+bool ScenePage::underBar(int x, int y) const {
+    // 0x417580: the top 60 pixels while the bar's down, else 5. Evil
+    // Under the Sun's only right of the drop-down's left: its right end is
+    // compared with the mouse's y (0x41a768), so it has none.
+    if (dropDown()) {
+        if (x < kDropLeft)
+            return false;
+        return y < (_ui.dropState == 0 && _ui.barAlpha == 0 ? 5 : 60);
+    }
+    return y < (!_ui.barShown && _ui.barAlpha == 0 ? 5 : 60);
 }
 
 int ScenePage::barSection(int x, int y) {
@@ -1102,16 +1145,231 @@ void ScenePage::comparePrints() {
     }
 }
 
+// Evil Under the Sun's drop-down
+// (docs/engines/awe/games/euts/systems/interface.md).
+
+bool ScenePage::dropDown() const {
+    return _ctx.game && _ctx.game->dropDown;
+}
+
+bool ScenePage::dropUpdate(float dt) {
+    // 0x41a040, while the interface shows (0x417160). The window fully
+    // open puts it up at once; while it fades in, the drop-down stays.
+    if (!interfaceOn())
+        return false;
+    const float alpha = _ui.barAlpha;
+    const float swap = _ui.swap;
+    const int state = _ui.dropState;
+    auto finished = [&] {
+        if (ScriptRunner *r = _ui.revealRunner) {
+            _ui.revealRunner = nullptr;
+            r->finished("topmenu");
+        }
+    };
+    if (_ui.open) {
+        if (_ui.alpha >= 255) {
+            // The game leaves a "topmenu" waiting here; Reluva lets it go.
+            _ui.barAlpha = 0, _ui.dropState = 0, _ui.reveal = -1;
+            finished();
+        }
+    } else if (_ui.dropState == 2 || _ui.dropState == 3) {
+        // Hastings' and Poirot's icons crossfade in about a second, not
+        // while the screen fades or a location loads.
+        if (_fade == _fadeTarget && !_load.state) {
+            _ui.swap += dt * 250;
+            if (_ui.swap >= 255)
+                _ui.swap = 0, _ui.dropState = 1;
+        }
+    } else if (_ui.dropState == 10) {
+        // "topmenu": down, then barAlpha the clock as the icon fades in,
+        // then up, and the script goes on.
+        _ui.barAlpha += dt * 750;
+        if (_ui.barAlpha >= 255)
+            _ui.barAlpha = 0, _ui.dropState = 11;
+    } else if (_ui.dropState == 11) {
+        _ui.barAlpha += dt * 250;
+        if (_ui.barAlpha >= 255)
+            _ui.barAlpha = 255, _ui.dropState = 12;
+    } else if (_ui.dropState == 12) {
+        _ui.barAlpha -= dt * 750;
+        if (_ui.barAlpha <= 0) {
+            _ui.barAlpha = 0, _ui.dropState = 0, _ui.reveal = -1;
+            finished();
+        }
+    } else if (canAct() && _runner->idle()) {
+        // Down with the mouse at the top over it (y < 5), on down once
+        // started; up off it. Nothing moves it while a script runs.
+        const int mx = _lastMouseX;
+        const int my = _lastMouseY;
+        const bool over = mx >= kDropLeft && mx <= kDropRight && my <= 60;
+        if (over && (my < 5 || (my < 60 && _ui.barAlpha > 0 && _ui.barAlpha < 255))) {
+            if (_ui.dropState == 0 || _ui.barAlpha < 255) {
+                _ui.barAlpha += dt * 1000;
+                if (_ui.barAlpha >= 255)
+                    _ui.barAlpha = 255, _ui.dropState = 1;
+            }
+        } else if (!over && (_ui.dropState != 0 || _ui.barAlpha != 0)) {
+            _ui.barAlpha -= dt * 1000;
+            if (_ui.barAlpha <= 0)
+                _ui.barAlpha = 0, _ui.dropState = 0;
+        }
+    }
+    return alpha != _ui.barAlpha || swap != _ui.swap || state != _ui.dropState;
+}
+
+bool ScenePage::dropSlotOn(int slot) const {
+    // 0x41a890: in act 8 all but Hastings; in act 1 those the flat's
+    // scripts have given (0x41a8f8).
+    static constexpr const char *kGiven[4] = {"tag interface_hastings", "tag interface_inventory",
+                                              "tag interface_notebook", "tag interface_stopwatch"};
+    if (slot < 0 || slot > 4)
+        return false;
+    const int act = std::atoi(_state.act.c_str());
+    if (act == 8)
+        return slot != 1;
+    if (act <= 1 && slot > 0)
+        return testCondition(kGiven[slot - 1], _state);
+    return true;
+}
+
+int ScenePage::dropSlotAt(int x, int y) const {
+    // 0x41a7c0: only fully down; 50 pixels square about a slot's centre.
+    if (_ui.dropState == 0 || _ui.barAlpha != 255 || y > kDropHeight)
+        return -1;
+    for (int i = 0; i < 5; i++) {
+        const int cx = kDropLeft + kDropSlots[i];
+        if (inside(x, y, cx - 25, 7, cx + 25, 57))
+            return i;
+    }
+    return -1;
+}
+
+void ScenePage::dropClick(int slot) {
+    // 0x41a910.
+    const int act = std::atoi(_state.act.c_str());
+    switch (slot) {
+    case 0:
+        // The in-game menu, as P (0x419f60).
+        releaseHeld();
+        endFresh();
+        gameKey('p');
+        break;
+    case 1: {
+        // Poirot won't leave the flat in act 1 before he has the rest.
+        if (act <= 1 &&
+            !testCondition("tag interface_inventory, tag interface_notebook, tag interface_stopwatch", _state)) {
+            _runner->run("talk 0ahpf c");
+            break;
+        }
+        // From the flat, back to where he left (else the act's opening);
+        // from anywhere else, home, the place kept for coming back
+        // (0x41a9db).
+        _ui.swap = 0;
+        _runner->clear();
+        if (fs::toLower(_location).find("poirot.flat") != std::string::npos) {
+            _ui.dropState = 2;
+            const auto back = _state.texts.find("returnscene");
+            if (back != _state.texts.end() && !back->second.empty()) {
+                _runner->run("fade out, scene " + back->second + ", fade in");
+            } else if (act == 5) {
+                _runner->run("fade out, movie discovery, scene hotel.hercule_02 3 0, fade in");
+            } else {
+                char movie[16];
+                std::snprintf(movie, sizeof movie, "act%02dopen", act);
+                _runner->run(std::string("fade out, movie ") + movie +
+                             ", scene hotel.hercule_02 3 0, fade in, (chapter 1), talk com_flat 1");
+            }
+        } else {
+            _ui.dropState = 3;
+            std::string scene = _state.scene;
+            const std::string ext = _ctx.game->flow.scenes;
+            if (scene.size() > ext.size() && fs::toLower(scene.substr(scene.size() - ext.size())) == ext)
+                scene.resize(scene.size() - ext.size());
+            _runner->run("fade out, scene poirot.flat_01 1 0, fade in");
+            _state.texts["returnscene"] = scene + " -1 0";
+        }
+        break;
+    }
+    case 2:
+    case 3:
+        // TODO: the notebook's own window, with the inventory's (PLAN.md
+        // phase 4 step 4); till then both open Orient Express's.
+        toggleInventory();
+        break;
+    case 4:
+        if (_ctx.game->stopwatch) {
+            const std::string run = _ctx.game->stopwatch(_state, _state.scene);
+            if (!run.empty())
+                _runner->run(run);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+bool ScenePage::startTopMenu(ScriptRunner &runner, const ScriptEvent &e) {
+    // 0x40c64d: "topmenu hide" puts the drop-down up at once; "topmenu
+    // <slot>" brings it down, fades the slot's icon in (its tag is set
+    // after) and puts it up, the script waiting (0x41a010).
+    _ui.barAlpha = 0;
+    if (fs::toLower(e.arg(1)) == "hide") {
+        _ui.dropState = 0;
+        return false;
+    }
+    _ui.reveal = std::atoi(e.arg(1).c_str());
+    _ui.dropState = 10;
+    _ui.revealRunner = &runner;
+    return true;
+}
+
 // Drawing.
+
+void ScenePage::drawDropDown() {
+    // 0x41a340: it slides down from above the screen, not faded, no
+    // lower than the window fading in lets it be.
+    int a = int(_ui.barAlpha);
+    if (_ui.open && _ui.dropState == 1)
+        a = std::min(a, 255 - int(_ui.alpha));
+    if (_ui.dropState <= 0 && a <= 0)
+        return;
+    const int offset = a == 255 || _ui.dropState == 11 ? 0 : int(float(a) * (1.0f / 255) * 64 - 64);
+    blend(_ctx.screen, picture("interface/dropdownmenu.tga"), kDropLeft, offset, 255);
+    const bool home = fs::toLower(_location).find("poirot.flat") != std::string::npos;
+    for (int i = 0; i < 5; i++) {
+        // A slot that can't be used isn't drawn, but for the one
+        // "topmenu" shows, fading in.
+        const bool shown = i == _ui.reveal && _ui.dropState >= 11;
+        if (!shown && !dropSlotOn(i))
+            continue;
+        const int cx = kDropLeft + kDropSlots[i];
+        auto icon = [&](const char *file, int alpha) {
+            const image::Image &img = picture(file);
+            blend(_ctx.screen, img, cx - img.w / 2, 32 - img.h / 2 + offset, alpha);
+        };
+        const int alpha = shown && _ui.dropState == 11 ? int(_ui.barAlpha) : 255;
+        const int t = int(_ui.swap);
+        if (i != 1)
+            icon(kDropIcons[i], alpha);
+        else if (_ui.dropState == 2)
+            icon(kDropIcons[1], 255 - t), icon(kDropPoirot, t);
+        else if (_ui.dropState == 3)
+            icon(kDropPoirot, 255 - t), icon(kDropIcons[1], t);
+        else
+            icon(home ? kDropIcons[1] : kDropPoirot, alpha); // Hastings: to the hotel
+    }
+}
 
 void ScenePage::drawInterface() {
     if (!interfaceOn())
         return;
+    if (dropDown())
+        drawDropDown();
     // The bar (0x417290): no brighter than the window fading in lets it be.
     int barAlpha = int(_ui.barAlpha);
     if (_ui.open && _ui.barShown && _ui.alpha < 255)
         barAlpha = std::min(barAlpha, 255 - int(_ui.alpha));
-    if (barAlpha > 0) {
+    if (barAlpha > 0 && !dropDown()) {
         const image::Image &dark = picture("interface/topmenubar01.png");
         const image::Image &lit = picture("interface/topmenubar02.png");
         const int hover = barSection(_lastMouseX, _lastMouseY);

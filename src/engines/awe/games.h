@@ -500,6 +500,14 @@ struct GameInfo {
     YesNoLayout yesNo;             ///< its yes/no popup
     InventoryRules inventory;      ///< its items
     SafeRules safe;                ///< its safe's puzzle screen
+    /**
+     * Evil Under the Sun's drop-down along the top (euts.exe 0x41a040):
+     * the in-game menu, Hastings or Poirot, the inventory, the notebook
+     * and the stopwatch; false: Orient Express's bar of the train's cars.
+     */
+    bool dropDown = false;
+    /** What the drop-down's stopwatch runs in the scene shown (its file name). */
+    std::string (*stopwatch)(const GameState &state, const std::string &scene) = nullptr;
     /** Its own window over its scenes (the journal); null: none. */
     std::unique_ptr<GameOverlay> (*overlay)(OverlayHost &host) = nullptr;
     const char *exe = nullptr; ///< its executable, in the game's folder

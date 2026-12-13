@@ -14,6 +14,9 @@ None yet.
 
 ## Inferred
 
+- **The drop-down's hit test** ([systems/dropdown.md](systems/dropdown.md)):
+  whether the picture's own test (`0x4394f0`) is by its pixels. Reluva
+  takes the slots' squares alone, which lie inside the picture.
 - **Which systems in `euts.exe` are this game's own** and which are left
   over from another game's code: the survey lists what the strings name
   ([PLAN.md](PLAN.md#what-the-survey-found)); phase 4 settles each from

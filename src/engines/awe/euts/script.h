@@ -31,4 +31,13 @@ bool verb(GameState &state, const std::vector<std::string> &words, std::string &
  */
 bool condition(const GameState &state, const std::vector<std::string> &words, bool &holds);
 
+/**
+ * The drop-down bar's stopwatch (euts.exe 0x41ac30): in a place whose
+ * walk to the island's summit Poirot times, the timing run once, else
+ * a remark.
+ * @param scene The scene shown, by its file name.
+ * @return The commands to run; empty with no scene.
+ */
+std::string stopwatch(const GameState &state, const std::string &scene);
+
 } // namespace reluva::awe::euts
