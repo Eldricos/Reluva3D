@@ -162,7 +162,7 @@ did.
    brackets (`(!tag seatractor02), movie seatractor02, ..., (1)`);
    `topmenu` and `shuffle`; the conditions `fosvalid`, `notevalid` and
    `eventsleft`; the light's and the movie object's new fields.
-3. **What differs from Orient Express, in the table** (medium; next).
+3. **What differs from Orient Express, in the table** (medium; in progress).
    - `euts.exe` read against Orient Express's pages, function by
      function: the dialogue manager, the path-finder (`path-check`),
      lighting, shadows, the interface, saves. Where it does the same,
@@ -174,6 +174,22 @@ did.
    - The file names, the fonts, the dialogue tables' columns.
    - The movies' colour conversion, as `binkw32.dll` 1.8s does it
      ([bink.md](../../../../common/video/bink.md)).
+   In progress (13 December 2026). Done:
+   - The idles found by their two-digit names; the path-finder the
+     game's own, every search the same (`path-check`: 212 scenes,
+     84,800 searches).
+   - The dialogue tables without their Act column, the recordings by
+     Name01 and Name02, the three-word `talk` condition, acts compared
+     as numbers, `shuffle` ([systems/dialogue.md](systems/dialogue.md)).
+   - `head`, `eyes`, `face`, `pose`, `home` on layers of their own,
+     `anim`'s options ([systems/characters.md](systems/characters.md)).
+   - Scenes and saves named `.ac3` throughout.
+   - The light's and the movie object's new fields worked out
+     ([formats/ac3.md](formats/ac3.md)); not used yet.
+   Left: the dialogue manager and the saves' records against Orient
+   Express's; the fonts and the dialogue box; the movies' colours; the
+   night lights (with the `texture` value). `fosvalid`, `notevalid`,
+   `eventsleft` and `topmenu` need phase 4's cards, notebook and menu.
 4. **The game's own systems** (large).
    - Hastings and Poirot, the flat and the frame story.
    - The interface bar, the drop-down menu, the notebook and scrapbook,

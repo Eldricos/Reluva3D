@@ -19,7 +19,11 @@ it: the Granny 2.7 models and animations
 the movies, sounds, pictures and text, and all 355 scenes
 ([formats/ac3.md](formats/ac3.md)), which the data viewer draws at
 1024×768 with their characters. It's Orient Express's code grown on;
-phase 3 puts what differs from it in the game's table.
+phase 3, under way, puts what differs from it in the game's table: so
+far its dialogue tables and script words
+([systems/dialogue.md](systems/dialogue.md)), its characters' heads,
+eyes, faces and poses ([systems/characters.md](systems/characters.md)),
+its idles and its path-finder.
 
 ## Using it
 
@@ -34,6 +38,8 @@ disc..." for each of the other two), and open it in `reluva-viewer`.
 | This page | Where it stands |
 | [PLAN.md](PLAN.md) | The survey, the phases, the decisions |
 | [formats/ac3.md](formats/ac3.md) | The scene files |
+| [systems/dialogue.md](systems/dialogue.md) | The dialogue tables, `talk`, `act`, `shuffle` |
+| [systems/characters.md](systems/characters.md) | Heads, eyes, faces, poses, `anim` |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

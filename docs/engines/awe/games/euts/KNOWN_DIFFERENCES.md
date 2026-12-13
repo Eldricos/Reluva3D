@@ -19,6 +19,12 @@ None yet.
 - **The movies' colours** are converted as Orient Express's DLL does it,
   not as this game's `binkw32.dll` 1.8s does: off by up to 7 in nearly
   every pixel ([bink.md](../../../../common/video/bink.md)).
+- **A character's animations:** ten at once, not fifteen; a layer's
+  weight its strongest animation's, where the game adds them up; the
+  gestures before an `anim` ease out over 0.3 seconds, not 0.25
+  ([systems/characters.md](systems/characters.md)).
+- **The night lights and the movies' repeat** in the scenes are read and
+  not used ([formats/ac3.md](formats/ac3.md)).
 
 ## Additions outside the game
 
