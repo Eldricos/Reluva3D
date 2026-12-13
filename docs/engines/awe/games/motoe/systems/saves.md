@@ -123,7 +123,8 @@ OK and Cancel.
 - In the main menu, Escape asks "Quit program?". In the in-game menu,
   Escape resumes.
 - **F2** quick-saves to `quick.ac2`, outside the menus. **F3** loads the
-  quick save: `fade out, preload quick, load, fade in`.
+  quick save, outside the menus too (`0x4167b7`): `fade out, preload
+  quick, load, fade in`.
 
 **The quick save's message.** When F2's save succeeds, the screen shows
 "Save Game" (interface text `ingamemenu2`) for **1.5 s**:

@@ -541,8 +541,7 @@ private:
             std::string time;
             image::Image thumbnail;
         } rows[3];
-        int lastRow = -1;
-        float sinceClick = 10;
+        float sinceClick = 0; // since the last click, the opening or a scroll
     };
     std::unique_ptr<SlotMenu> _slots;
     // The options (scene_options.cpp): kept in Reluva's folder for the

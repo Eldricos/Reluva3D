@@ -1394,7 +1394,7 @@ void ScenePage::draw() {
                 if (const Ac2Record *thumb = [&]() -> const Ac2Record * {
                         int n = i;
                         for (const Ac2Record *x : objects)
-                            if (fs::toLower(fileNameOf(x->text("file"))) == "slider.jpg" && n-- == 0)
+                            if (fs::toLower(fileNameOf(x->text("file"))) == optionsLayout().thumb && n-- == 0)
                                 return x;
                         return nullptr;
                     }();

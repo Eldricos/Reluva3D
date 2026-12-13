@@ -1,6 +1,6 @@
 # Evil Under the Sun: saved games
 
-> **Status:** partial · **Code:** `src/engines/awe/formats/savegame.cpp` (shared, `SaveLayout::longAct`), `src/engines/awe/euts/euts.cpp` · **Checked against:** the code (`euts.exe` against `motoe.exe`); no saved game of the original's yet · **Confidence:** from the code
+> **Status:** done · **Code:** `src/engines/awe/formats/savegame.cpp` (shared, `SaveLayout::longAct`), `src/engines/awe/game/scene_saves.cpp` (the screens, shared), `src/engines/awe/game/scene_interface.cpp` (the I key), `src/engines/awe/euts/euts.cpp` · **Checked against:** the code (`euts.exe` against `motoe.exe`); a game saved from act 3 and the load screen drawn with `awe page-shot`; no saved game of the original's yet · **Confidence:** from the code
 
 ## Overview
 
@@ -36,15 +36,90 @@ The three completion cells are `acts.txt`'s "Completion Condition" and
 its two "Cont." columns, which the game joins with `", "` (`0x4251f0`).
 Its `acts.txt` has no Train Moving and no Event column.
 
+### The save and load screens
+
+The scenes `menu.save_01` and `menu.load_01` hold `PUZZ` `save` and
+`load`. Their objects run Orient Express's code again, nearly
+instruction for instruction; only the objects' offsets moved.
+
+| | Save | Load |
+|---|---|---|
+| Constructor, vtable | `0x435910`, `0x484014` | `0x4256e0`, `0x483b38` |
+| Draw | `0x435c80` | `0x425ae0` |
+| Mouse down | `0x436100` | `0x425d70` |
+| Keys | `0x435fd0` | none |
+| Verbs, conditions | `0x436210`, `0x436380` | `0x425e70`, `0x425f50` |
+| The rows read again | `0x435ab0` | `0x425910` |
+
+Both use the update `0x4258f0`, the double click's timer.
+
+**Three rows** at tops 63, 287 and 511 (`0x491dcc`, `0x490e78`); each is
+clicked in x 703 to 957, 190 high. In each row:
+- the thumbnail, `slot<n>.bmp` (256 × 192), at (704, top + 1), at alpha
+  255 if the row is picked and 92 if not;
+- the name, or "EMPTY", centred on x 624 (`0x435e39`), left of the
+  frames over the hat in the background;
+- the date from x 708 and the time ending at x 952, at the row's foot;
+- in font 7 ("save, load, and options screens"), "selected" for the
+  picked row and "grayed out" for the others.
+
+The glow goes over the picked row last, over its thumbnail and text
+(`0x435fbc`, `0x425d61`).
+
+**Scrolling** moves three slots. The pick goes to the lowest row with a
+save; on the save screen that can be the new slot.
+
+**A double click** is a click on the picked row within a third of a
+second of the last click, of the screen opening or of a scroll. It is OK.
+
+**The name** (save only, `0x435fd0`): A–Z (as capitals), 0–9 on either
+row of keys, and space, up to 31 characters and 125 pixels. Backspace and
+Delete take the last off. A `|` caret blinks every third of a second.
+
+**Saving over a used slot** asks "Overwrite?" (`0x434350("over", 2)`);
+Yes runs `action save confirmed`.
+
+**The thumbnail** is the screen as it was when the menu was opened from
+the game (Escape, P, S or L), shrunk to 256 × 192 (`0x4363e0`).
+
+**Loading** with no saves: OK is off. The screens play no sounds of their
+own, only their buttons', and set no tags. Each save or load also writes
+the settings to the registry ([menus.md](menus.md)).
+
+**Keys in the game** (`0x419669`): only outside the menus and with Ctrl
+up. P opens the in-game menu, S the save screen, L the load screen, I the
+inventory, F2 saves to `quick.ac3`, and F3 loads it (`0x4197f0`).
+
 ## In Reluva
 
 `SaveLayout::longAct` reads and writes `ACTI` so, its last s16 written
-as 0; the rest is Orient Express's layout. The three completion cells
+as 0; the rest is Orient Express's layout.
+
+The screens are the shared `scene_saves.cpp`, at `SlotLayout`'s
+defaults. Made to match this game's code, for every game, since Orient
+Express's is the same:
+- the glow drawn last;
+- the keypad's digits typed in a name;
+- a double click timed from the last click, the opening or a scroll;
+- F3 and I taken only outside the menus, so I can be typed in a name. The three completion cells
 are the act's row's ([acts.md](acts.md)), saved and restored with it.
 
 ## Sources and checks
+
+- **Pictures:** `awe page-shot` in act 3: S, a click on the first row,
+  "POIROT" typed, OK. That wrote `slot0.ac3` and a 147,510-byte
+  `slot0.bmp`, and went back to Poirot's flat. Then L showed the slot
+  with its picture, its name, its date and its time.
 
 - `euts.exe`'s and `motoe.exe`'s writers compared write by write (sizes
   and counts).
 - `tests/engines/awe/unit/euts.cpp`: an `ACTI` written and read back,
   1,536 bytes longer than Orient Express's.
+
+## Open questions
+
+- **The thumbnail's filter.** The game shrinks the screen with D3DX's
+  default filter; whether that matches Reluva's box average wasn't
+  compared.
+- **A slot that can't be read** shows an empty name and date in the game,
+  "EMPTY" in Reluva. No such slot was tried.

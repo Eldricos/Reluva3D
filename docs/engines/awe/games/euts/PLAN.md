@@ -242,7 +242,9 @@ did.
        Orient Express's prints are left in `euts.exe` but no character
        turns them on and the models aren't installed; the tracks at
        Smuggler's End are scene pictures.
-   12. **The menus**, saves and loads with their pictures, the options.
+   12. **The menus** (done: [systems/menus.md](systems/menus.md),
+       [systems/saves.md](systems/saves.md)), saves and loads with their
+       pictures, the options.
 
 5. **From a new game to the end** (large).
    - A route found by `awe game-run -solve`, then `game-check`: by the

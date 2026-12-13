@@ -710,9 +710,11 @@ bool ScenePage::interfaceEvent(const Event &ev) {
         draw();
         return true;
     }
-    if (ev.type == EventType::kKeyDown && (ev.key == 'i' || ev.key == 'I') && _playing && !(ev.mods & keymod::kShift)) {
+    if (ev.type == EventType::kKeyDown && (ev.key == 'i' || ev.key == 'I') && _playing && !(ev.mods & keymod::kShift) &&
+        !_slots && !inMenuScene() && _location.find("menu") == std::string::npos) {
         // I (0x416806): the window, with the interface there and no
-        // dialogue box.
+        // dialogue box; not in the menus, where the save screen's name
+        // takes it (euts.exe 0x419669).
         if (interfaceOn() && !_dialogue->boxShown())
             toggleInventory();
         draw();

@@ -102,7 +102,16 @@ const GameInfo &game() {
                  // Play ("act"); its "playover"s are the debug buttons.
                  .newGame = "playgameover",
                  .loadingByAct = "interface/loading/loading_act%d.jpg"},
-        .options = {},
+        // The options screen (0x42d900, draw 0x42db70): its labels in the
+        // background picture; the ticks at fixed places.
+        .options = {.thumbLeft = 692,
+                    .font = "font 7",
+                    .boxLabels = 938,
+                    .boxRows = {386, 446, 506, 566, 626, 686},
+                    .labels = false,
+                    .thumb = "slider.png",
+                    .tick = "check.jpg",
+                    .freezeB68 = true},
         .yesNo = {},
         // No passports or fingerprint cards; its four windows.
         // The item in hand's picture 31 in (0x4184c7).

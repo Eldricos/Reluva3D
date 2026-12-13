@@ -328,6 +328,14 @@ struct OptionsLayout {
     std::array<int, 3> sliderRows{}; ///< ... 35 above these
     int boxLabels = 0;               ///< the boxes' labels ending at this x, 3 below their rows; the tick at it
     std::array<int, 6> boxRows{};
+    bool labels = true;               ///< false: the labels are in the background picture, only the ticks drawn
+    const char *thumb = "slider.jpg"; ///< the sliders' thumbs, by file name
+    const char *tick = "check.tga";   ///< the tick, by file name, with `font`
+    /**
+     * "Animated Effects" off also stops the videos whose common field b68
+     * is set (euts.exe 0x406694), not only those with BNKX's effect.
+     */
+    bool freezeB68 = false;
 };
 
 /**

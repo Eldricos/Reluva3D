@@ -52,7 +52,8 @@ disc..." for each of the other two), and open it in `reluva-viewer`.
 | [systems/timeline.md](systems/timeline.md) | The timeline: the map's pins, the clock, `map_time` |
 | [systems/fingerboard.md](systems/fingerboard.md) | The Finger of Suspicion: the suspects' cards, Poirot's actions, `fosvalid` |
 | [systems/footprints.md](systems/footprints.md) | Footprints: Orient Express's, left unused; the tracks at Smuggler's End |
-| [systems/saves.md](systems/saves.md) | Saved games |
+| [systems/saves.md](systems/saves.md) | Saved games, the save and load screens |
+| [systems/menus.md](systems/menus.md) | The main and in-game menus, the options screen, the settings |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |

@@ -115,11 +115,12 @@ bool ScenePage::fogged(const Ac2Record &o) const {
 }
 
 bool ScenePage::frozen(const Ac2Record &o) const {
-    // "Animated Effects" off stops the videos flagged BNKX de4 (0x406230).
+    // "Animated Effects" off stops the videos flagged BNKX de4 (0x406230);
+    // Evil Under the Sun's, also those with b68 (0x406694).
     if (_options.get(GameOptions::kWater))
         return false;
     const Ac2Record *bnkx = o.part("BNKX");
-    return bnkx && bnkx->i("effect") != 0;
+    return bnkx && (bnkx->i("effect") != 0 || (optionsLayout().freezeB68 && o.i("b68") != 0));
 }
 
 // The options screen.
@@ -213,7 +214,7 @@ void ScenePage::drawOptions() {
         // the sliders' labels centred over their rows, the boxes' ending
         // at the tick's x.
         const TextStyle *s = _ctx.fonts ? _ctx.fonts->style(l.font) : nullptr;
-        const Ac2Record *tick = objectWithFile("check.tga", 0);
+        const Ac2Record *tick = objectWithFile(l.tick, 0);
         for (int i = 0; i < 9; i++) {
             const std::string label = interfaceText("options" + std::to_string(i + 1));
             const int w = s && s->font ? s->font->width(label, s->pixels) : 0;
@@ -222,9 +223,9 @@ void ScenePage::drawOptions() {
                 const bool on = i == 3 ? m.staged[3] != 0 : _options.values[GameOptions::kShadows + i - 4] != 0;
                 if (on && tick)
                     image::blitOver(_ctx.screen, picture(tick->text("file")), l.boxLabels, row);
-                if (s && s->font)
+                if (s && s->font && l.labels)
                     _ctx.fonts->draw(_ctx.screen, *s, l.boxLabels - w, row + 3, label, dialogueColour(l.colour));
-            } else if (s && s->font) {
+            } else if (s && s->font && l.labels) {
                 _ctx.fonts->draw(_ctx.screen, *s, l.sliderLabels + (200 - w) / 2, l.sliderRows[size_t(i)] - 35, label,
                                  dialogueColour(l.colour));
             }
@@ -242,7 +243,7 @@ void ScenePage::drawOptions() {
         const int h = style && style->font ? style->font->lineHeight(style->pixels) : 0;
         if (i < 3) {
             const Ac2Record *track = objectWithFile("sliderbar.jpg", i);
-            const Ac2Record *thumb = objectWithFile("slider.jpg", i);
+            const Ac2Record *thumb = objectWithFile(l.thumb, i);
             if (!track || !thumb || !style || !style->font)
                 continue;
             const int tw = picture(track->text("file")).w;

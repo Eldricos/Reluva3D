@@ -412,8 +412,10 @@ bool ScenePage::gameKey(uint32_t key) {
         return true;
     }
     if (key == key::kF1 + 2) {
-        // F3: the quick save, loaded.
-        if (std::filesystem::exists(savesFolder() / ("quick" + saveExtension()))) {
+        // F3: the quick save, loaded, out of the menus (euts.exe 0x4197f0,
+        // after the menu tests at 0x419669; Orient Express's 0x4167b7).
+        if (!atMainMenu() && !inMenu && _location.find("menu") == std::string::npos &&
+            std::filesystem::exists(savesFolder() / ("quick" + saveExtension()))) {
             _runner->clear();
             _runner->run("fade out, preload quick, load, fade in");
         }
@@ -478,8 +480,10 @@ void ScenePage::slotAction(const std::string &word, const std::string &second) {
     const int last = m.save ? m.count : m.count - 1;
     if (word == "up" && m.page > 0) {
         m.page -= 3, m.row = 2;
+        m.sinceClick = 0; // a click soon after a scroll is a double one (0x4258f0)
     } else if (word == "down") {
         m.page += 3;
+        m.sinceClick = 0;
         m.row = 0;
         if (m.page < last) {
             m.row = 1;
@@ -541,8 +545,10 @@ bool ScenePage::slotClick(int x, int y) {
         const int slot = m.page + r;
         if (m.save ? slot > m.count : slot >= m.count)
             return true;
-        if (r == m.row && m.lastRow == r && m.sinceClick < 0.33f) {
-            // A double click is OK.
+        if (r == m.row && m.sinceClick < 0.33f) {
+            // A double click is OK: the picked row clicked within a third
+            // of a second of the last click, the screen opening or a
+            // scroll (0x4258f0).
             gameKey(key::kReturn);
             return true;
         }
@@ -551,7 +557,6 @@ bool ScenePage::slotClick(int x, int y) {
             if (m.save)
                 m.name = m.rows[r].exists ? m.rows[r].description : std::string();
         }
-        m.lastRow = r;
         m.sinceClick = 0;
         draw();
         return true;
@@ -560,8 +565,9 @@ bool ScenePage::slotClick(int x, int y) {
 }
 
 void ScenePage::slotKey(uint32_t key) {
-    // 0x434ee0: A-Z (as capitals), digits and space, up to 31 and 125
-    // pixels; Backspace or Delete take the last off.
+    // 0x434ee0 (euts.exe 0x435fd0): A-Z (as capitals), digits from
+    // either row and space, up to 31 and 125 pixels; Backspace or Delete
+    // take the last off.
     SlotMenu &m = *_slots;
     if (!m.save)
         return;
@@ -575,6 +581,8 @@ void ScenePage::slotKey(uint32_t key) {
         c = char(std::toupper(int(key)));
     else if (key < 128 && (std::isdigit(int(key)) || key == ' '))
         c = char(key);
+    else if (key >= key::kKp0 && key < key::kKp0 + 10)
+        c = char('0' + (key - key::kKp0)); // 0x436053
     if (!c || m.name.size() >= 31)
         return;
     m.name += c;
@@ -601,12 +609,6 @@ void ScenePage::drawSlots() {
     const Color other = l.other      ? dialogueColour(l.other)
                         : _ctx.fonts ? _ctx.fonts->colour("save, load, and options grayed out", {230, 170, 75})
                                      : Color{230, 170, 75};
-    // The glow on the picked row.
-    if (m.save || m.count > 0) {
-        const image::Image &glow = picture(m.save ? l.glowSave : l.glowLoad);
-        if (glow.w)
-            image::blitOver(_ctx.screen, glow, l.left, l.rows[size_t(m.row)]);
-    }
     for (int r = 0; r < 3; r++) {
         const SlotMenu::Row &row = m.rows[r];
         const int top = l.rows[size_t(r)];
@@ -643,6 +645,13 @@ void ScenePage::drawSlots() {
             _ctx.fonts->draw(_ctx.screen, *style, l.timeEnd - style->font->width(row.time, style->pixels),
                              top + l.height - h, row.time, on ? picked : other);
         }
+    }
+    // The glow on the picked row, last, over its thumbnail and text
+    // (euts.exe 0x435fbc, 0x425d61).
+    if (m.save || m.count > 0) {
+        const image::Image &glow = picture(m.save ? l.glowSave : l.glowLoad);
+        if (glow.w)
+            image::blitOver(_ctx.screen, glow, l.left, l.rows[size_t(m.row)]);
     }
 }
 
