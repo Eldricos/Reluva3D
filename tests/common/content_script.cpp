@@ -229,7 +229,8 @@ assert(not pcall(math.randomseed))
     // Lua's compiled form is refused.
     ContentScriptResult out;
     const auto request = ContentScriptRun{ContentScriptLevel::kContent, limits(), nullptr, {}};
-    CHECK(runContentScript(bytes("\x1bLua"), "reluva.mod.lua", request, out));
+    const Error compiled = runContentScript(bytes("\x1bLua"), "reluva.mod.lua", request, out);
+    CHECK(compiled.message.find("attempt to load a binary chunk") != std::string::npos);
     CHECK(runContentScript(bytes("x = 1"), "reluva.mod.lua", {ContentScriptLevel::kNone, limits(), nullptr, {}}, out));
 
     // A table is walked the same way every time.
