@@ -136,6 +136,15 @@ frame left the speed at 1):
   they armed and fired ([hosting.md](hosting.md), Desecration as the
   Mirak) *(confirmed)*. The pilot doesn't overload them: a run does,
   with a key bound to `AllWeaponsOverload`.
+- Told to hold off (`-standoff <near> <far>`), it fights ships from
+  between the two ranges: within `near` it lets its target go and runs
+  away by the helm, back in once 2 beyond it; it fires only within
+  `far`; and it picks its target itself, the nearest ship over any
+  fighter (3 across, against a destroyer's 3.9), with T. Once no ship
+  is left it fights as it would otherwise. Against Massacre's Lyrans,
+  as fast as the battleship, the range never opened past 15.5 while it
+  ran; held off from 10 it fired more than twice as often as from 15,
+  but didn't win ([hosting.md](hosting.md), Massacre as the Mirak).
 - Told to escort a ship (`-escort`), it keeps 4 from it instead,
   targeting it by T and following it, its speed that ship's and 2 more
   for each unit of range beyond. Once it or that ship has been hurt, it

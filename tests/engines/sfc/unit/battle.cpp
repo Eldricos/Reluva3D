@@ -300,6 +300,39 @@ void testDisruptors() {
     CHECK(pressed(fly(pilot, 20), 'z'));
 }
 
+// Held off between 15 and 30: within 15 it lets the target go to run
+// out; between, it fires; beyond 30 it holds fire. A fighter nearer is
+// passed over for a ship farther off, picked with T.
+void testStandOff() {
+    const auto place = [](Fixture &f, uint32_t id, float x, float radius) {
+        const uint32_t a = f.cpu.read32(kWorld + 0x30 + 4 * id);
+        writeFloat(f.cpu, a + 0x2c, radius);
+        writeFloat(f.cpu, a + 0x34, x);
+        writeFloat(f.cpu, a + 0x38, 0.0f);
+    };
+    const auto keys = [&](float x) {
+        Fixture f;
+        place(f, 1026, x, 15.0f);
+        sfc::Pilot pilot(f.cpu);
+        pilot.standOff(15.0f, 30.0f);
+        return fly(pilot, 40);
+    };
+    const auto close = keys(100.0f);
+    CHECK(pressed(close, '\\') && !pressed(close, 'z'));
+    CHECK(pressed(keys(200.0f), 'z'));
+    CHECK(!pressed(keys(400.0f), 'z'));
+    Fixture f;
+    place(f, 1026, 200.0f, 15.0f);
+    f.ship(1027, 2, 170.0f, 0.0f, 1024);
+    place(f, 1027, 170.0f, 3.0f);
+    const uint32_t me = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
+    f.cpu.write32(me + 0x28, 1027);
+    sfc::Pilot pilot(f.cpu);
+    pilot.standOff(15.0f, 30.0f);
+    const auto passedOver = fly(pilot, 40);
+    CHECK(pressed(passedOver, 't') && !pressed(passedOver, 'z'));
+}
+
 // An enemy close astern: the aft shield reinforced, the speed lowered to
 // turn tighter, and no photon fired, its tubes bearing forward.
 void testAstern() {
@@ -828,6 +861,7 @@ static const reluva::test::Suite
                {"hellbore arming", [](const std::filesystem::path &) { testHellboreArming(); }},
                {"disruptors", [](const std::filesystem::path &) { testDisruptors(); }},
                {"astern", [](const std::filesystem::path &) { testAstern(); }},
+               {"stand off", [](const std::filesystem::path &) { testStandOff(); }},
                {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                {"capture", [](const std::filesystem::path &) { testCapture(); }},
                {"tow", [](const std::filesystem::path &) { testTow(); }},

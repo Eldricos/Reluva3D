@@ -76,6 +76,17 @@ public:
      */
     void orbit(const std::string &body) { _orbit = body; }
     /**
+     * Fights ships from between two ranges, not close in: within `nearest`
+     * it turns away and runs till a little beyond it, then comes back; it
+     * fires only within `farthest`, and leaves fighters alone while a ship
+     * is in reach. For drone ships against ESGs, which destroy drones
+     * launched close by.
+     */
+    void standOff(float nearest, float farthest) {
+        _standNear = nearest;
+        _standFar = farthest;
+    }
+    /**
      * Before all else, flies to the object of this name, slowing as it
      * nears, and hails it: targets it, then clicks the communications
      * icon, HAIL and the first offer (The Battle of Claw's Edge's relay
@@ -175,6 +186,11 @@ private:
                                     const std::vector<Battle::Object> &ships,
                                     const std::vector<Battle::Object> &asteroids);
     /** Following and firing on this enemy, one of so many hostile. */
+    /** The fight from standOff's ranges, at the nearest ship among `foes`; none when no ship is left. */
+    std::optional<std::vector<Action>> holdingOff(uint64_t frame, const Battle::Object &player,
+                                                  const std::vector<Battle::Object> &ships,
+                                                  const std::vector<Battle::Object> &asteroids,
+                                                  const std::set<int> &foes);
     std::vector<Action> fight(uint64_t frame, const Battle::Object &player, const Battle::Object &target,
                               size_t hostile);
     /** Orbiting this body and firing from there. */
@@ -236,10 +252,13 @@ private:
     bool _arrived = false;                       ///< it has come up to the ship to approach
     std::vector<std::string> _attack;            ///< the ships to fight first, whatever their side
     int _attacking = -1;                         ///< the one of them come up to and fought
-    std::string _orbit;                          ///< the body to circle
-    int _orbited = -1;                           ///< the body the orbit was pressed on
-    int _foe = -1;                               ///< the ship last fired on from the orbit
-    uint64_t _window = 0;                        ///< till when the body is fired on at every chance
+    float _standNear = 0;                        ///< standOff's ranges; 0 to close in
+    float _standFar = 0;
+    bool _opening = false; ///< running out to _standFar
+    std::string _orbit;    ///< the body to circle
+    int _orbited = -1;     ///< the body the orbit was pressed on
+    int _foe = -1;         ///< the ship last fired on from the orbit
+    uint64_t _window = 0;  ///< till when the body is fired on at every chance
     std::string _capture;
     bool _tractored = false; ///< J and ENGAGE pressed on the ship to capture
     uint64_t _towFrom = 0;   ///< the frame the tow's turning begins

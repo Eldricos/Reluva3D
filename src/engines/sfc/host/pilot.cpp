@@ -188,6 +188,10 @@ constexpr float kTurnArc = 60.0f;
 constexpr float kTurnSpeed = 0.5f;
 // A nearer enemy is taken when it's this much nearer than the one held.
 constexpr float kNearer = 0.7f;
+// Fighters are kFighter or less across (3, a destroyer 3.9, a cruiser 15).
+constexpr float kFighter = 3.5f;
+// standOff turns back in once the range is this much beyond its nearest.
+constexpr float kStandMargin = 2.0f;
 
 // What the ship's weapons reach: the photons', the phasers', and whether
 // it has weapons whose reach isn't known (then any range will do).
@@ -349,6 +353,9 @@ void Pilot::fire(uint64_t frame, const Battle::Object &player, const Battle::Obj
     // A body is orbited from beyond kDisruptorClose, so nothing would fire.
     const bool disruptors = player.disruptorsArmed > 0;
     if (player.disruptorsOverloaded > 0 && range > kDisruptorClose && target.radius <= kObstacle)
+        return;
+    // Drones fired from beyond it flew past Massacre's Lyrans and off the map.
+    if (_standFar > 0 && range > _standFar)
         return;
     if (frame >= _nextFire && (photons || phasers || hellbores || disruptors)) {
         _nextFire = frame + kFireSettle;
@@ -997,6 +1004,9 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
                 return out;
             return fight(frame, *player, *o, foes.size());
         }
+    if (_standFar > 0)
+        if (std::optional<std::vector<Action>> held = holdingOff(frame, *player, ships, asteroids, foes))
+            return *held;
     const bool held = foes.count(player->target) != 0;
     const Battle::Object *target = nullptr;
     const Battle::Object *nearest = nullptr;
@@ -1017,6 +1027,51 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         return out;
 
     return fight(frame, *player, *target, foes.size());
+}
+
+std::optional<std::vector<Pilot::Action>> Pilot::holdingOff(uint64_t frame, const Battle::Object &player,
+                                                            const std::vector<Battle::Object> &ships,
+                                                            const std::vector<Battle::Object> &asteroids,
+                                                            const std::set<int> &foes) {
+    std::vector<Action> out;
+    // Its own nearest, not the game's: that takes fighters, and from 24,877
+    // Massacre's took the station's while the Lyrans fired on the ship.
+    const Battle::Object *nearest = nullptr;
+    bool ship = false;
+    for (const Battle::Object &s : ships) {
+        if (!foes.count(s.id) || s.radius > kObstacle)
+            continue;
+        const bool big = s.radius > kFighter;
+        if (!nearest || (big && !ship) || (big == ship && Battle::range(player, s) < Battle::range(player, *nearest))) {
+            nearest = &s;
+            ship = big;
+        }
+    }
+    if (!nearest)
+        return std::nullopt;
+    const float range = Battle::range(player, *nearest);
+    // Back in once kStandMargin beyond the nearest range, not the farthest:
+    // Massacre's Lyrans kept pace at 12 to 15 while it ran, and never let
+    // the range open to 30.
+    if (range < _standNear)
+        _opening = true;
+    else if (range > _standNear + kStandMargin)
+        _opening = false;
+    if (_opening) {
+        float away = bearingOf(player, *nearest) + 180.0f;
+        if (away > 180.0f)
+            away -= 360.0f;
+        const float course = travel(frame, player, asteroids, away, out);
+        char line[200];
+        std::snprintf(line, sizeof line, "pilot: ship %d health %.2f, opening from %d at range %.1f, steering %.0f",
+                      player.id, double(player.health), nearest->id, double(range), double(course));
+        if (_lastNote != line)
+            _note = _lastNote = line;
+        return out;
+    }
+    if (aim(frame, player, *nearest, out))
+        return out;
+    return fight(frame, player, *nearest, foes.size());
 }
 
 } // namespace reluva::sfc

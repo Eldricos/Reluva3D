@@ -2071,6 +2071,14 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
       Lyrans fired on it: Talon fell from 0.93 to 0.39 by 26,103.
     - Blood Urn, flown by the game, fired only at the station from range
       76 until 27,833.
+  - Held off (`-standoff`, the pilot's own target choice passing over
+    the fighters): from 15, with the range to open to before turning
+    back first 30 and then 17, Talon ran from 23,250 on and the Lyrans
+    kept pace at 12 to 15.5; it hardly fired (151 shots), lasted to
+    32,390 and the battle ended at 7:58, "Devastating Defeat", −75.
+    From 10, turning back at 12, it fired 397 times and lasted to
+    35,762, the longest yet, but the Lyrans ended at 0.97 and 0.98:
+    "Devastating Defeat" at 9:32, −75.
   - Talon alone against Jungle King, attacked first, from the start or
     after waiting: lost both times. Jungle King was worn to 0.74 to
     0.77 and repaired to 0.89 while Talon fell. The debriefing:
