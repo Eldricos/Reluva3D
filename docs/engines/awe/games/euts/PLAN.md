@@ -225,8 +225,8 @@ did.
       [systems/dropdown.md](systems/dropdown.md)): the timed walks are the
       slot's script (`<place>_timing`, `gen_timing`, `euts.exe`
       `0x41ac30`); nothing else in the game times them.
-   7. **The timeline:** `Text/Timeline.txt`, the pins and the clock's
-      hands (`map_time`).
+   7. **The timeline** (done: [systems/timeline.md](systems/timeline.md)):
+      `Text/Timeline.txt`, the pins and the clock's hands (`map_time`).
    8. **The suspects' cards** (done:
       [systems/fingerboard.md](systems/fingerboard.md)):
       `text\fos\act%d.txt`, the magnet, `fosvalid`.

@@ -14,6 +14,10 @@ None yet.
 
 ## Inferred
 
+- **The map's moved pins' depth**
+  ([systems/timeline.md](systems/timeline.md)): the game sets a moved
+  pin's z to its y; whether that reorders them wasn't traced. Reluva keeps
+  each pin's own.
 - **The chemist's tube in hand under a hotspot's cursor**
   ([systems/chemistry.md](systems/chemistry.md)): read as hidden there
   (`0x4185ed`); not seen in the original.

@@ -67,6 +67,7 @@ struct DepositBox;
 namespace euts {
 struct ChemistrySet;
 struct FingerBoard;
+struct Timeline;
 } // namespace euts
 
 /**
@@ -434,6 +435,7 @@ private:
         float waited = 0;
         bool showing = false;
         bool off = false;
+        bool paused = false; // held on its frame (BinkPause)
     };
     void load();
     void loadLoops();
@@ -442,6 +444,10 @@ private:
     // Advances the loops to `time` seconds; whether any frame changed.
     bool advanceLoops(float time);
     float _loopsAt = 0; // the time advanceLoops last had
+    // A loop held on its frame or let go on from it; rewound, to its first
+    // frame and held (a Bink's BinkGoto 1 and BinkPause).
+    void pauseLoop(const Ac2Record *o, bool pause);
+    void rewindLoop(const Ac2Record *o);
     bink::Movie::Rgb movieColours() const;
     void loadCharacters();
     void draw();
@@ -570,9 +576,12 @@ private:
     // Suspicion.
     std::unique_ptr<euts::FingerBoard> _finger;
     std::unique_ptr<euts::ChemistrySet> _chemistry;
+    std::unique_ptr<euts::Timeline> _timeline;
     unsigned _puzzleSeed = 1; // the game's rand()
     int puzzleRand();
-    bool puzzleActive() const { return _torn || _safe || _box || _bookcase || _deposit || _finger || _chemistry; }
+    bool puzzleActive() const {
+        return _torn || _safe || _box || _bookcase || _deposit || _finger || _chemistry || _timeline;
+    }
     void openPuzzle(const std::string &kind);
     void closePuzzle();
     void puzzleClick(int x, int y);
@@ -612,6 +621,16 @@ private:
     void chemistryAction(const std::string &word, const std::string &arg);
     bool chemistryCondition(const std::string &word) const;
     void showTube(int tube, bool shown);
+    // The map.
+    void openTimeline();
+    void setTime(int column);
+    int timelinePin(int x, int y) const;
+    void timelineClick(int x, int y);
+    void timelineUpdate(float seconds);
+    void timelineAction(const std::string &word);
+    bool timelineCondition(const std::string &word) const;
+    void drawTimeline();
+    std::string timelinePortrait() const;
     // Safe.
     const SafeRules &safeRules() const;
     void turnDial(int direction);

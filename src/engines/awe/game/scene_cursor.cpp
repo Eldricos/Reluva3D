@@ -335,6 +335,12 @@ void ScenePage::drawCursor() {
         // The chemist's tube in hand, where an item would be (euts.exe
         // 0x407980).
         put("locations/leather.chemist/cutouts/curtesttube.png", x + 31, y + 31);
+    // The person's portrait over a pin on the map (euts.exe 0x426fe0).
+    if (_timeline) {
+        const std::string person = timelinePortrait();
+        if (!person.empty())
+            put(person, x, y);
+    }
     // A suspect's portrait over his or her name in the notebook (0x4186b5).
     const std::string portrait = notePortrait();
     if (!portrait.empty())

@@ -1037,7 +1037,7 @@ bool ScenePage::advanceLoops(float time) {
                 changed = true;
             }
         }
-        if (loop.off)
+        if (loop.off || (loop.paused && !loop.frame.rgba.empty()))
             continue;
         // "Animated Effects" off: the flagged videos stay on their frame.
         if (frozen(*o) && !loop.frame.rgba.empty())
@@ -1052,7 +1052,8 @@ bool ScenePage::advanceLoops(float time) {
         // last frame (0x4061d8).
         const Ac2Record *bnkx = o->part("BNKX");
         const bool once = bnkx && bnkx->field("loop") && bnkx->i("loop") == 0;
-        const size_t want = once || loop.showing ? std::min(played, count - 1) : played % count;
+        // (Held with no frame yet: rewound, at its first.)
+        const size_t want = loop.paused ? 0 : once || loop.showing ? std::min(played, count - 1) : played % count;
         if (want + 1 == loop.next && !loop.frame.rgba.empty())
             continue;
         // Frames build on the one before: from the start again when it
@@ -1072,6 +1073,32 @@ bool ScenePage::advanceLoops(float time) {
         changed = true;
     }
     return changed;
+}
+
+void ScenePage::pauseLoop(const Ac2Record *o, bool pause) {
+    const auto it = _loops.find(o);
+    if (it == _loops.end() || it->second.paused == pause)
+        return;
+    Loop &loop = it->second;
+    loop.paused = pause;
+    if (!pause) {
+        // On from the frame it was held on.
+        const bink::Movie &m = *loop.movie;
+        const double fps = m.rateDenominator() ? double(m.rateNumerator()) / m.rateDenominator() : 0;
+        if (fps > 0)
+            loop.start = _loopsAt - float(double(loop.next > 0 ? loop.next - 1 : 0) / fps);
+    }
+}
+
+void ScenePage::rewindLoop(const Ac2Record *o) {
+    const auto it = _loops.find(o);
+    if (it == _loops.end())
+        return;
+    Loop &loop = it->second;
+    loop.paused = true;
+    loop.start = _loopsAt;
+    loop.next = 0;
+    loop.frame.rgba.clear(); // decoded once more, at its first frame
 }
 
 void ScenePage::loadCharacters() {
@@ -1636,6 +1663,8 @@ void ScenePage::draw() {
     // A puzzle's own pictures, right after the scene's (euts.exe 0x40306b).
     if (_finger && !_load.screen && !_movie)
         drawFinger();
+    if (_timeline && !_load.screen && !_movie)
+        drawTimeline();
     // The bar and the inventory window, then a card held up (0x415227,
     // 0x418040): under the dialogue box.
     if (_drawing && !_load.screen && !_actLoad.phase && !_movie) {

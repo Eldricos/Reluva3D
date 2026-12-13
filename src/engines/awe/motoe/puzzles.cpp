@@ -194,6 +194,8 @@ void ScenePage::openPuzzle(const std::string &kind) {
         openFinger(); // Evil Under the Sun's (euts.exe 0x43808c)
     } else if (kind == "chemistry") {
         _chemistry = std::make_unique<euts::ChemistrySet>(); // likewise (0x438107)
+    } else if (kind == "map") {
+        openTimeline(); // likewise (0x438171)
     }
 }
 
@@ -211,6 +213,7 @@ void ScenePage::closePuzzle() {
         stopSound("finger"); // 0x40e289
     _finger.reset();
     _chemistry.reset();
+    _timeline.reset();
     _overrides.clear();
 }
 
@@ -228,6 +231,8 @@ bool ScenePage::puzzleCondition(const std::string &word) const {
         return word == "open" ? _safe->entered == 3 : true;
     if (_chemistry)
         return chemistryCondition(word);
+    if (_timeline)
+        return timelineCondition(word);
     if (_finger)
         // euts.exe 0x40f240: the magnet can't be taken while the finger
         // turns or points.
@@ -497,6 +502,10 @@ void ScenePage::puzzleClick(int x, int y) {
         fingerClick(x, y);
         return;
     }
+    if (_timeline) {
+        timelineClick(x, y);
+        return;
+    }
     if (_deposit) {
         depositClick(x, y);
         return;
@@ -686,6 +695,8 @@ void ScenePage::puzzleRelease(int x, int y) {
 void ScenePage::puzzleUpdate(float seconds) {
     if (_finger)
         fingerUpdate(seconds);
+    if (_timeline)
+        timelineUpdate(seconds);
     if (_deposit) {
         depositUpdate(seconds);
         placeDepositLetters(); // as the drawers stand, whatever "update" made of their conditions
@@ -726,6 +737,10 @@ void ScenePage::puzzleAction(const std::string &word, const std::string &arg) {
     }
     if (_chemistry) {
         chemistryAction(word, arg);
+        return;
+    }
+    if (_timeline) {
+        timelineAction(word);
         return;
     }
     if (_torn && _torn->selected >= 0) {

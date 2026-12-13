@@ -6,6 +6,7 @@
 #include "engines/awe/formats/ac2.h"
 
 #include <array>
+#include <string>
 #include <vector>
 
 // Evil Under the Sun's puzzle screens: what each keeps while it's open.
@@ -70,6 +71,37 @@ struct FingerBoard {
  */
 struct ChemistrySet {
     int tube = 0; ///< 1..10, 0 for none
+};
+
+/**
+ * The map in Poirot's flat (euts.exe 0x425fd0; PUZZ "map"): the
+ * suspects' pins where each was at one of Timeline.txt's times, the
+ * clock's hands at it, keys stepping it back or on.
+ */
+struct Timeline {
+    static constexpr int kTimes = 21;
+    static constexpr int kRows = 20;
+
+    struct Row {
+        std::string name;
+        std::string condition; ///< the pin moves only while it holds
+        std::array<float, kTimes> x{};
+        std::array<float, kTimes> y{};
+        const Ac2Record *pin = nullptr; ///< the scene's pin_<colour>, or null
+        int card = 0;                   ///< 0 hidden, 1 growing, 2 shown, 3 shrinking
+        float scale = 0;                ///< the card's, 0..0.5
+    };
+    std::vector<Row> rows;
+    std::array<int, kTimes> hours{};
+    std::array<int, kTimes> minutes{};
+    int now = 0;       ///< the time shown, its column; tag map_time
+    int target = 0;    ///< the time being wound to
+    int selected = -1; ///< the row whose card shows
+    float timer = 0;   ///< the winding's, 1 down to 0 over a second
+    const Ac2Record *minuteHand = nullptr;
+    const Ac2Record *hourHand = nullptr;
+    const Ac2Record *leftKey = nullptr;
+    const Ac2Record *rightKey = nullptr;
 };
 
 } // namespace reluva::awe::euts

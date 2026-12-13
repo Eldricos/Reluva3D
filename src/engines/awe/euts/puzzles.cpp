@@ -5,8 +5,10 @@
 // ScenePage's puzzle hooks: the Finger of Suspicion in Poirot's flat
 // (euts.exe 0x40e100), where the finger points at the action to take
 // with the suspect whose card is put in its dish; the chemist's bench
-// (0x407610), where a sample's tube is put to a chapter of the book. See
-// docs/engines/awe/games/euts/systems/fingerboard.md and chemistry.md.
+// (0x407610), where a sample's tube is put to a chapter of the book; the
+// map (0x425fd0), where the suspects' pins move to a time of the
+// morning. See docs/engines/awe/games/euts/systems/fingerboard.md,
+// chemistry.md and timeline.md.
 
 #include "engines/awe/euts/puzzles.h"
 
@@ -26,6 +28,7 @@ namespace reluva::awe {
 
 using euts::ChemistrySet;
 using euts::FingerBoard;
+using euts::Timeline;
 using interface_draw::blend;
 
 namespace {
@@ -489,6 +492,259 @@ void ScenePage::chemistryAction(const std::string &word, const std::string &arg)
             script += ", tag act5chemtest +1";
         _runner->run(script);
     }
+}
+
+// The map.
+
+namespace {
+
+// A row's pin where it stands now: moved, or where the scene put it.
+template<typename Overrides>
+void pinPlace(const Overrides &overrides, const Ac2Record &pin, float &x, float &y) {
+    if (const auto it = overrides.find(&pin); it != overrides.end())
+        x = it->second.x, y = it->second.y;
+    else
+        x = pin.f("x"), y = pin.f("y");
+}
+
+// The minute hand's angle, the hour hand's, at a time, in degrees
+// clockwise from twelve (0x426e10).
+float minuteAngle(const Timeline &t, int column) {
+    return float(t.minutes[size_t(column)]) * 6;
+}
+float hourAngle(const Timeline &t, int column) {
+    return float(t.minutes[size_t(column)]) * 0.5f + float(t.hours[size_t(column)]) * 30;
+}
+
+} // namespace
+
+void ScenePage::openTimeline() {
+    // 0x425fd0, on each visit.
+    _timeline = std::make_unique<Timeline>();
+    Timeline &t = *_timeline;
+    auto withName = [&](const std::string &name, int n = 0) -> const Ac2Record * {
+        for (const Ac2Record *o : _scene.objects())
+            if (fs::toLower(o->text("file")).find(name) != std::string::npos && n-- == 0)
+                return o;
+        return nullptr;
+    };
+    t.minuteHand = withName("minutehand");
+    t.hourHand = withName("hourhand");
+    t.leftKey = withName("leftkey");
+    t.rightKey = withName("rightkey");
+    for (const Ac2Record *hand : {t.minuteHand, t.hourHand}) {
+        if (!hand)
+            continue;
+        // Turned about their middles (146 by 146: 73, 73).
+        const image::Image &img = picture(hand->text("file"));
+        PictureOverride p;
+        p.x = hand->f("x"), p.y = hand->f("y");
+        p.depth = hand->f("depth") != 0 ? hand->f("depth") : hand->f("z");
+        p.cx = float(img.w / 2), p.cy = float(img.h / 2);
+        _overrides[hand] = p;
+    }
+    // The keys still, at their first frames.
+    rewindLoop(t.leftKey);
+    rewindLoop(t.rightKey);
+    const auto tag = _state.tags.find("map_time");
+    t.now = tag == _state.tags.end() ? 0 : tag->second;
+    // Timeline.txt (0x426890): after Name, Color and Condition, the
+    // header's 21 times "H:MM"; each row's 21 places "x, y". Each row's
+    // pin is the scene's next of its colour.
+    const Table &table = itemTable("Timeline.txt");
+    for (size_t c = 0; c < Timeline::kTimes; c++) {
+        const std::string &time = c + 3 < table.headings.size() ? table.headings[c + 3] : std::string();
+        if (const size_t colon = time.find(':'); colon != std::string::npos) {
+            t.hours[c] = std::atoi(time.c_str());
+            t.minutes[c] = std::atoi(time.c_str() + colon + 1);
+        }
+    }
+    std::map<std::string, int> ofColour;
+    for (size_t r = 0; r < table.rows.size() && t.rows.size() < Timeline::kRows; r++) {
+        Timeline::Row row;
+        row.name = table.cell(r, 0);
+        row.condition = table.cell(r, 2);
+        for (int c = 0; c < Timeline::kTimes; c++) {
+            const std::string &place = table.cell(r, c + 3);
+            const size_t comma = place.find(',');
+            row.x[size_t(c)] = float(std::atoi(place.c_str()));
+            row.y[size_t(c)] = comma == std::string::npos ? 0 : float(std::atoi(place.c_str() + comma + 1));
+        }
+        const std::string colour = fs::toLower(table.cell(r, 1));
+        if (colour == "red" || colour == "green" || colour == "blue" || colour == "yellow" || colour == "black")
+            row.pin = withName("pin_" + colour, ofColour[colour]++);
+        t.rows.push_back(std::move(row));
+    }
+    // Before act 5 the pins wait in the frame's row, the hands at twelve.
+    if (std::atoi(_state.act.c_str()) >= 5)
+        setTime(t.now);
+}
+
+void ScenePage::setTime(int column) {
+    // 0x426e10: the pins of the people whose whereabouts are known, the
+    // hands, and the tag.
+    Timeline &t = *_timeline;
+    column = std::clamp(column, 0, Timeline::kTimes - 1);
+    for (const Timeline::Row &row : t.rows) {
+        if (!row.pin || !testCondition(row.condition, _state))
+            continue;
+        PictureOverride &p = _overrides[row.pin];
+        p.x = row.x[size_t(column)], p.y = row.y[size_t(column)];
+        p.depth = row.pin->f("depth") != 0 ? row.pin->f("depth") : row.pin->f("z");
+    }
+    t.now = column;
+    if (t.minuteHand)
+        _overrides[t.minuteHand].roll = minuteAngle(t, column) * kDegree;
+    if (t.hourHand)
+        _overrides[t.hourHand].roll = hourAngle(t, column) * kDegree;
+    _state.tags["map_time"] = column;
+}
+
+int ScenePage::timelinePin(int x, int y) const {
+    // 0x426f20: the middle 16 by 16 of a pin's 32, whether it has moved
+    // or not.
+    const Timeline &t = *_timeline;
+    for (size_t r = 0; r < t.rows.size(); r++) {
+        if (!t.rows[r].pin)
+            continue;
+        float px = 0;
+        float py = 0;
+        pinPlace(_overrides, *t.rows[r].pin, px, py);
+        if (x >= int(px + 8) && x < int(px + 24) && y >= int(py + 8) && y < int(py + 24))
+            return int(r);
+    }
+    return -1;
+}
+
+bool ScenePage::timelineCondition(const std::string &word) const {
+    // 0x426810: the keys from act 5 on, not while winding, to the ends.
+    const Timeline &t = *_timeline;
+    if (t.timer > 0 || std::atoi(_state.act.c_str()) < 5)
+        return false;
+    if (word == "prev")
+        return t.now > 0;
+    if (word == "next")
+        return t.now < Timeline::kTimes - 1;
+    return false;
+}
+
+void ScenePage::timelineAction(const std::string &word) {
+    // 0x426750: the key turns while the clock winds a second.
+    Timeline &t = *_timeline;
+    if (word != "prev" && word != "next")
+        return;
+    pauseLoop(word == "prev" ? t.leftKey : t.rightKey, false);
+    t.target = t.now + (word == "prev" ? -1 : 1);
+    t.timer = 1;
+    playSound("winding");
+}
+
+void ScenePage::timelineClick(int x, int y) {
+    // 0x426620: a pin's card shown, the one shown put away.
+    Timeline &t = *_timeline;
+    if (t.timer > 0)
+        return;
+    const int hit = timelinePin(x, y);
+    if (t.selected >= 0)
+        t.rows[size_t(t.selected)].card = 3;
+    if (hit >= 0 && hit != t.selected) {
+        t.selected = hit;
+        t.rows[size_t(hit)].card = 1;
+        t.rows[size_t(hit)].scale = 0;
+        playSound("card1");
+    } else {
+        t.selected = -1;
+    }
+    draw();
+}
+
+void ScenePage::timelineUpdate(float seconds) {
+    // 0x426240.
+    Timeline &t = *_timeline;
+    bool changed = false;
+    if (t.timer != 0) {
+        t.timer -= seconds;
+        if (t.timer <= 0) {
+            t.timer = 0;
+            pauseLoop(t.target < t.now ? t.leftKey : t.rightKey, true);
+            setTime(t.target);
+        } else {
+            const float k = t.timer;
+            const size_t from = size_t(t.now);
+            const size_t to = size_t(std::clamp(t.target, 0, Timeline::kTimes - 1));
+            auto mix = [&](float a, float b) { return (1 - k) * b + k * a; };
+            for (const Timeline::Row &row : t.rows) {
+                if (!row.pin || !testCondition(row.condition, _state))
+                    continue;
+                PictureOverride &p = _overrides[row.pin];
+                p.x = mix(row.x[from], row.x[to]), p.y = mix(row.y[from], row.y[to]);
+                p.depth = row.pin->f("depth") != 0 ? row.pin->f("depth") : row.pin->f("z");
+            }
+            // The minute hand the short way over the hour, or a whole
+            // turn for an hour's step.
+            float a = minuteAngle(t, int(from));
+            float b = minuteAngle(t, int(to));
+            if (a == b) {
+                if (to < from)
+                    a += 360;
+                else
+                    b = a + 360;
+            } else if (b == 0 && to > from) {
+                b = 360;
+            } else if (a == 0 && to < from) {
+                a = 360;
+            }
+            if (t.minuteHand)
+                _overrides[t.minuteHand].roll = mix(a, b) * kDegree;
+            if (t.hourHand)
+                _overrides[t.hourHand].roll = mix(hourAngle(t, int(from)), hourAngle(t, int(to))) * kDegree;
+        }
+        changed = true;
+    }
+    // The cards grow to half size and shrink, a quarter second each way.
+    for (Timeline::Row &row : t.rows) {
+        if (row.card == 1) {
+            row.scale += 2 * seconds;
+            if (row.scale >= 0.5f)
+                row.scale = 0.5f, row.card = 2;
+            changed = true;
+        } else if (row.card == 3) {
+            row.scale -= 2 * seconds;
+            if (row.scale <= 0)
+                row.scale = 0, row.card = 0;
+            changed = true;
+        }
+    }
+    if (changed)
+        draw();
+}
+
+void ScenePage::drawTimeline() {
+    // 0x426520: a card from its pin's middle, the later rows on top.
+    const Timeline &t = *_timeline;
+    for (const Timeline::Row &row : t.rows) {
+        if (row.card == 0 || !row.pin)
+            continue;
+        const image::Image &img = picture("locations/poirot.flat/cutouts/card_" + fs::toLower(row.name) + ".png");
+        float px = 0;
+        float py = 0;
+        pinPlace(_overrides, *row.pin, px, py);
+        SpriteTransform s;
+        s.x = float(int(float(int(px + 16)) - float(img.w) * row.scale * 0.5f));
+        s.y = float(int(float(int(py + 16)) - float(img.h) * row.scale * 0.5f));
+        s.scaleX = s.scaleY = row.scale;
+        drawSprite(_ctx.screen, img, s, false);
+    }
+}
+
+std::string ScenePage::timelinePortrait() const {
+    // 0x426fe0: not while winding.
+    const Timeline &t = *_timeline;
+    if (t.timer != 0)
+        return {};
+    const int r = timelinePin(_lastMouseX, _lastMouseY);
+    return r < 0 ? std::string()
+                 : "locations/poirot.flat/cutouts/cursor_" + fs::toLower(t.rows[size_t(r)].name) + ".tga";
 }
 
 } // namespace reluva::awe
