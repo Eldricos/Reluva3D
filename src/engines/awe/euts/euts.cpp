@@ -102,7 +102,9 @@ const GameInfo &game() {
                  .loadingByAct = "interface/loading/loading_act%d.jpg"},
         .options = {},
         .yesNo = {},
-        .inventory = {},
+        // No passports or fingerprint cards; its four windows.
+        // The item in hand's picture 31 in (0x4184c7).
+        .inventory = {.cards = false, .cursorAt = {31, 31}, .itemColumns = {5, 3, 6}, .windows = true},
         .safe = {},
         .dropDown = true,
         .stopwatch = stopwatch,

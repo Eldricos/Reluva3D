@@ -214,7 +214,8 @@ did.
    3. **The drop-down** (done): five slots shown by `interface_*` tags,
       `topmenu`, the stopwatch's slot
       ([systems/dropdown.md](systems/dropdown.md)).
-   4. **The inventory, notebook and scrapbook** (`inventory\interface\`,
+   4. **The inventory, notebook and scrapbook** (done:
+      [systems/inventory.md](systems/inventory.md); `inventory\interface\`,
       `text\scrapbook\`), examining, `notevalid`.
    5. **Poirot's actions:** observe, eavesdrop, search, assist, and their
       cursors.

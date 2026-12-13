@@ -37,6 +37,11 @@ bool verb(GameState &state, const std::vector<std::string> &words, std::string &
 }
 
 bool condition(const GameState &state, const std::vector<std::string> &words, bool &holds) {
+    if (!words.empty() && words[0] == "notevalid") {
+        // 0x408cbd: an instruction in the notebook not done yet.
+        holds = state.notesLeft && state.notesLeft();
+        return true;
+    }
     if (words.empty() || words[0] != "eventsleft")
         return false;
     // The number read from the whole word, so 0 after a '<' or '>', as

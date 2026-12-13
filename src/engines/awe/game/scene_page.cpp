@@ -121,6 +121,7 @@ ScenePage::ScenePage(ViewerContext &ctx, std::string gameTitle) : Page(ctx), _ga
             _story->setActs(readActs(parseTable(decodeText(data)), ctx.game ? &ctx.game->flow : nullptr));
     }
     _state.eventsLeft = [this] { return _story->conditionsLeft(); };
+    _state.notesLeft = [this] { return instructionsLeft(); };
     _story->onActTables = [this](const std::string &) { loadDialogue(); };
     _story->onLoadLocation = [this](const std::string &location, bool flush) {
         // Reluva reads scenes as they're shown: loading a location only
@@ -758,9 +759,11 @@ void ScenePage::newGame() {
     auto canTalk = std::move(_state.canTalk);
     auto onTest = std::move(_state.onTest);
     auto eventsLeft = std::move(_state.eventsLeft);
+    auto notesLeft = std::move(_state.notesLeft);
     const GameInfo *game = _state.game;
     _state = GameState{};
     _state.eventsLeft = std::move(eventsLeft);
+    _state.notesLeft = std::move(notesLeft);
     _state.game = game;
     _state.partTold = std::move(partTold);
     _state.action = std::move(action);

@@ -694,6 +694,13 @@ private:
         float swap = 0;
         int reveal = -1;
         ScriptRunner *revealRunner = nullptr;
+        // Evil Under the Sun's windows (`page` the one shown, `fromPage`
+        // the one before): the slot the item in hand came from and the
+        // seconds since; the notebook's section, by its row in
+        // contents.txt (-1 none), with `level`, `at` and `entry`.
+        int heldFrom = -1;
+        float heldFor = 0;
+        int note = -1;
         // The window: open; its page (0 items, 1 examine, 2 combine, 3 the
         // scrapbook, 4 passports, 5 fingerprint cards) and the page it's
         // fading from; the fade (0 none, 1 in, 2 out, 3 page to page) and
@@ -766,6 +773,52 @@ private:
     void dropClick(int slot);
     bool startTopMenu(ScriptRunner &runner, const ScriptEvent &e);
     bool underBar(int x, int y) const; // where the bar keeps the mouse from the scene
+    // Evil Under the Sun's windows (scene_windows.cpp).
+    struct NoteRow {
+        std::string name;   // Sub-Heading: the suspect, the document, the route
+        std::string entry;  // the text, a suspect's label, a document's picture
+        std::string entry2; // a suspect's fact
+        std::string event;  // run as a document is read
+        bool shown = false;
+        bool ticked = false; // an instruction done; a route timed twice
+    };
+    // A line of the notebook's right page: on which page, where, what, and
+    // what a click on it opens.
+    struct NoteLine {
+        int page = 0;
+        int l = 0, t = 0, r = 0, b = 0;
+        int font = 4;
+        int colour = 13;
+        int flags = 0;
+        std::string text;
+        std::string opens;
+    };
+    bool windows() const;
+    const image::Image &windowPicture(int window);
+    int windowLeft(int window);
+    void toggleWindow(int window);
+    void switchWindow(int window);
+    bool windowClick(int x, int y);
+    bool windowRightClick();
+    void windowDrag(int x);
+    void drawWindow();
+    bool inventoryClick(int x, int y);
+    void drawInventory(int alpha);
+    int combineRow(const std::string &held, const std::string &target);
+    void combineOnto(const std::string &target, int slot);
+    std::string inventoryItemAt(int x, int y, int *slot = nullptr);
+    void examineFirst();
+    bool canMagnify();
+    bool examineClick(int x, int y);
+    void drawExamine(int alpha);
+    bool lineClick(int x, int y, int count, int &at, bool widened);
+    void drawLine(int count, int at, int alpha);
+    std::vector<NoteRow> noteRows(int section);
+    std::vector<NoteLine> noteLines(int &pages);
+    bool notebookClick(int x, int y);
+    void drawNotebook(int alpha);
+    std::string notePortrait();
+    bool instructionsLeft();
     bool carOn(int car);
     bool inCar(int car) const;
     std::string carScene(int car) const; // "salon_01 1": where the car's section goes

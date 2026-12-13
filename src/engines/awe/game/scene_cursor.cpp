@@ -311,7 +311,12 @@ void ScenePage::drawCursor() {
         y = frameH() - 62;
     const std::string &item = itemInHand();
     if (!item.empty()) {
-        if (under && canUseOn(item, *under)) {
+        // Evil Under the Sun's: or over an item in the inventory it would
+        // be combined with (0x41b600).
+        int slot = -1;
+        const std::string other =
+            windows() && _ui.open && _ui.page == 0 ? inventoryItemAt(_lastMouseX, _lastMouseY, &slot) : std::string();
+        if ((under && canUseOn(item, *under)) || (!other.empty() && combineRow(item, other) >= 0)) {
             put(kCursors[kCursorOperate], x, y);
             return;
         }
@@ -325,6 +330,10 @@ void ScenePage::drawCursor() {
     }
     if (cursor > 1 && cursor < kCursorCount)
         put(kCursors[cursor], x, y);
+    // A suspect's portrait over his or her name in the notebook (0x4186b5).
+    const std::string portrait = notePortrait();
+    if (!portrait.empty())
+        put(portrait, _lastMouseX, _lastMouseY);
 }
 
 void ScenePage::updateHotspots() {

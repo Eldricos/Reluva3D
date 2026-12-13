@@ -58,7 +58,8 @@ nothing in the game names them.
     (Poirot won't go yet).
   - **The icon:** while the scene changes, Hastings' and Poirot's icons
     crossfade at 250 a second (`0x41a16a`), and the player can't act.
-  - **Inventory and notebook:** open and close the window on its page.
+  - **Inventory and notebook:** open their windows, or close the one
+    open ([inventory.md](inventory.md)).
   - **Stopwatch** (`0x41ac30`): picks the place by the scene's name.
     - Ledges, beach, hotel, tennis, sanctuary, ruins and the ruins'
       tunnel are timed to the island's summit. The ruins' tunnel from its
@@ -87,8 +88,8 @@ nothing in the game names them.
   Both are set for `euts`.
 - As the original, the right-end bug included. It differs where
   [../KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md) says.
-- Not yet: the notebook slot opens the inventory window until the
-  notebook comes with phase 4's step 4.
+- The inventory and notebook slots open the windows of
+  [inventory.md](inventory.md).
 
 ## Sources and checks
 

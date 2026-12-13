@@ -385,6 +385,18 @@ struct InventoryRules {
     /** The states a save writes for Reluva's (1 just taken, 2 in the bag, 3 in hand, 4 used...), by index. */
     std::array<int, 8> saveStates{0, 1, 2, 3, 4, 5, 6, 7};
     int perPage = 16; ///< items a page, for a save's page numbers
+    /**
+     * itemlist.txt's Examine Event's, Examine Description's and the
+     * back's description's columns, each description's translation after
+     * it (Evil Under the Sun swaps the first two: euts.exe 0x4218a0).
+     */
+    std::array<int, 3> itemColumns{3, 4, 6};
+    /**
+     * Evil Under the Sun's four windows, one shown at a time (euts.exe
+     * 0x41afc0): the inventory, examine, the notebook and the
+     * instructions; false: Orient Express's one window and its pages.
+     */
+    bool windows = false;
 };
 
 /** A game's saved games. Orient Express's are the defaults (motoe.exe 0x411230). */

@@ -39,6 +39,7 @@ reluva_add_engine(awe
         game/scene_autoplay.cpp
         game/scene_cursor.cpp
         game/scene_interface.cpp
+        game/scene_windows.cpp
         game/scene_inventory.cpp
         game/scene_options.cpp
         game/scene_outdoors.cpp

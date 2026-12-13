@@ -317,6 +317,18 @@ void testStopwatch() {
           std::string::npos);
 }
 
+// "notevalid" asks the notebook; without one, nothing is left.
+void testNoteValid() {
+    GameState state;
+    state.game = &euts::game();
+    CHECK(!testCondition("notevalid", state));
+    bool left = true;
+    state.notesLeft = [&] { return left; };
+    CHECK(testCondition("notevalid", state));
+    left = false;
+    CHECK(testCondition("!notevalid", state));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -332,4 +344,5 @@ static const reluva::test::Suite
                                 {"saves", [](const std::filesystem::path &) { testSaves(); }},
                                 {"shuffle", [](const std::filesystem::path &) { testShuffle(); }},
                                 {"stopwatch", [](const std::filesystem::path &) { testStopwatch(); }},
+                                {"notevalid", [](const std::filesystem::path &) { testNoteValid(); }},
                             });

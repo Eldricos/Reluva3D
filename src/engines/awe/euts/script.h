@@ -26,7 +26,9 @@ bool verb(GameState &state, const std::vector<std::string> &words, std::string &
 
 /**
  * "`eventsleft [<|>]<n>`" (euts.exe 0x408ba3): how many of the act's
- * Completion Conditions don't hold yet, against n.
+ * Completion Conditions don't hold yet, against n; "notevalid"
+ * (0x408cbd): whether an instruction in the notebook is shown and not
+ * ticked.
  * @return False if the word isn't one of the game's own.
  */
 bool condition(const GameState &state, const std::vector<std::string> &words, bool &holds);

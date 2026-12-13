@@ -9,6 +9,8 @@
 
 #include "engines/awe/game/scene_page.h"
 
+#include "engines/awe/game/interface_draw.h"
+
 #include "common/fs.h"
 #include "engines/awe/formats/tables.h"
 
@@ -19,15 +21,74 @@
 
 namespace reluva::awe {
 
-namespace {
+namespace interface_draw {
 
-// The letters in UTF-8 text (the game counts its UTF-16 characters).
+bool inside(int x, int y, int l, int t, int r, int b) {
+    return x >= l && x < r && y >= t && y < b;
+}
+
+void blend(Surface &dst, const image::Image &img, int x, int y, int alpha, int clipL, int clipR) {
+    if (img.w <= 0 || alpha <= 0)
+        return;
+    const int x0 = std::max({0, clipL - x});
+    const int x1 = std::min({img.w, clipR - x, dst.w - x});
+    for (int sy = std::max(0, -y); sy < img.h && y + sy < dst.h; sy++) {
+        uint8_t *row = dst.row(y + sy);
+        for (int sx = x0; sx < x1; sx++) {
+            const uint8_t *s = img.pixel(sx, sy);
+            uint8_t *d = row + (x + sx) * 4;
+            const int a = s[3] * std::min(alpha, 255) / 255;
+            const int da = d[3] * (255 - a) / 255;
+            const int out = a + da;
+            if (out == 0)
+                continue;
+            for (int c = 0; c < 3; c++)
+                d[c] = uint8_t((s[c] * a + d[c] * da) / out);
+            d[3] = uint8_t(out);
+        }
+    }
+}
+
+void darken(Surface &dst, int alpha) {
+    for (int y = 0; y < dst.h; y++) {
+        uint8_t *row = dst.row(y);
+        for (int x = 0; x < dst.w; x++) {
+            uint8_t *d = row + x * 4;
+            for (int c = 0; c < 3; c++)
+                d[c] = uint8_t(d[c] * (255 - alpha) / 255);
+            d[3] = uint8_t(alpha + d[3] * (255 - alpha) / 255);
+        }
+    }
+}
+
 size_t letters(const std::string &s) {
     size_t n = 0;
     for (unsigned char c : s)
         n += (c & 0xc0) != 0x80;
     return n;
 }
+
+std::string unquoted(std::string s) {
+    if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
+        s = s.substr(1, s.size() - 2);
+    return s;
+}
+
+std::string translated(const Table &t, size_t r, int col) {
+    const std::string tr = unquoted(t.cell(r, col + 1));
+    return tr.empty() || tr == "0" ? unquoted(t.cell(r, col)) : tr;
+}
+
+} // namespace interface_draw
+
+using interface_draw::blend;
+using interface_draw::darken;
+using interface_draw::inside;
+using interface_draw::letters;
+using interface_draw::translated;
+using interface_draw::unquoted;
+
+namespace {
 
 // The bar's sections' right ends (0x48d650): the bag, the five cars, the
 // hat; and the cars' words in a location's name (0x417760).
@@ -77,58 +138,6 @@ constexpr int kArrowOn[4] = {435, 29, 464, 44};
 constexpr int kBlipLeft = 78;
 constexpr int kBlipSpan = 342;
 
-bool inside(int x, int y, int l, int t, int r, int b) {
-    return x >= l && x < r && y >= t && y < b;
-}
-
-// A picture over the screen, faded by `alpha`, between columns clipL and
-// clipR; the screen's alpha kept (it may be an overlay on the 3D).
-void blend(Surface &dst, const image::Image &img, int x, int y, int alpha, int clipL = 0, int clipR = kScreenW) {
-    if (img.w <= 0 || alpha <= 0)
-        return;
-    const int x0 = std::max({0, clipL - x});
-    const int x1 = std::min({img.w, clipR - x, dst.w - x});
-    for (int sy = std::max(0, -y); sy < img.h && y + sy < dst.h; sy++) {
-        uint8_t *row = dst.row(y + sy);
-        for (int sx = x0; sx < x1; sx++) {
-            const uint8_t *s = img.pixel(sx, sy);
-            uint8_t *d = row + (x + sx) * 4;
-            const int a = s[3] * std::min(alpha, 255) / 255;
-            const int da = d[3] * (255 - a) / 255;
-            const int out = a + da;
-            if (out == 0)
-                continue;
-            for (int c = 0; c < 3; c++)
-                d[c] = uint8_t((s[c] * a + d[c] * da) / out);
-            d[3] = uint8_t(out);
-        }
-    }
-}
-
-void darken(Surface &dst, int alpha) {
-    for (int y = 0; y < dst.h; y++) {
-        uint8_t *row = dst.row(y);
-        for (int x = 0; x < dst.w; x++) {
-            uint8_t *d = row + x * 4;
-            for (int c = 0; c < 3; c++)
-                d[c] = uint8_t(d[c] * (255 - alpha) / 255);
-            d[3] = uint8_t(alpha + d[3] * (255 - alpha) / 255);
-        }
-    }
-}
-
-std::string unquoted(std::string s) {
-    if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
-        s = s.substr(1, s.size() - 2);
-    return s;
-}
-
-// A cell, or its translation in the next column if that has one (not "0").
-std::string translated(const Table &t, size_t r, int col) {
-    const std::string tr = unquoted(t.cell(r, col + 1));
-    return tr.empty() || tr == "0" ? unquoted(t.cell(r, col)) : tr;
-}
-
 bool startsWith(const std::string &s, const char *p) {
     return s.rfind(p, 0) == 0;
 }
@@ -162,16 +171,18 @@ bool ScenePage::canAct() const {
 ScenePage::ItemInfo ScenePage::itemInfo(const std::string &item) const {
     // Text\itemlist.txt (0x420a70): Item Name, In-game Item Description,
     // Translation, Examine Event, Examine Description, Translation,
-    // Flipped Description, Translation; "0" is none.
+    // Flipped Description, Translation; "0" is none. The last three by
+    // the game's columns (InventoryRules::itemColumns).
     ItemInfo info;
+    const std::array<int, 3> c = _ctx.game ? _ctx.game->inventory.itemColumns : InventoryRules{}.itemColumns;
     const Table &t = itemTable("itemlist.txt");
     for (size_t r = 0; r < t.rows.size(); r++)
         if (fs::toLower(unquoted(t.cell(r, 0))) == item) {
             auto none = [](const std::string &s) { return s == "0" ? std::string() : s; };
             info.description = none(translated(t, r, 1));
-            info.event = none(unquoted(t.cell(r, 3)));
-            info.examine = none(translated(t, r, 4));
-            info.flipped = none(translated(t, r, 6));
+            info.event = none(unquoted(t.cell(r, c[0])));
+            info.examine = none(translated(t, r, c[1]));
+            info.flipped = none(translated(t, r, c[2]));
             break;
         }
     return info;
@@ -312,6 +323,10 @@ void ScenePage::talkStarting(const std::string &name) {
 
 void ScenePage::toggleInventory() {
     // 0x4194d0. Closed with an item in hand: only the item put back.
+    if (windows()) {
+        toggleWindow(0);
+        return;
+    }
     if (_ui.open) {
         closeInventory();
         return;
@@ -422,7 +437,8 @@ bool ScenePage::interfaceUpdate(float dt) {
         }
         // The button under the mouse (0x419a29): mouseover2.wav as it
         // changes.
-        if (_ui.zoom.empty()) {
+        _ui.heldFor += dt;
+        if (_ui.zoom.empty() && !windows()) {
             const int b = pageButton(mx, my);
             if (b != _ui.hover) {
                 _ui.hover = b;
@@ -642,7 +658,7 @@ bool ScenePage::interfaceEvent(const Event &ev) {
     const int x = ev.mouseX;
     const int y = ev.mouseY;
     if (ev.type == EventType::kMouseMove) {
-        if (_ui.dragging) {
+        if (_ui.dragging && !windows()) {
             // The blip follows the mouse to the nearest place (0x41afd0).
             const int wx = (kScreenW - picture("inventory/interface/windowblank.png").w) / 2;
             const int bw = picture("inventory/interface/blip.png").w;
@@ -688,6 +704,8 @@ bool ScenePage::interfaceEvent(const Event &ev) {
         // The blip let go (0x419d10).
         if (!_ui.dragging)
             return false;
+        if (windows())
+            windowDrag(x);
         _ui.dragging = 0;
         draw();
         return true;
@@ -703,8 +721,11 @@ bool ScenePage::interfaceEvent(const Event &ev) {
     if (ev.type != EventType::kMouseDown || !_playing)
         return false;
     if (!_ui.zoom.empty() && (ev.button == MouseButton::kLeft || ev.button == MouseButton::kRight)) {
-        // A scrapbook picture full screen: any click puts it away (0x41fa70).
+        // A scrapbook picture full screen: any click puts it away (0x41fa70);
+        // an examined item's back, its front shown again (0x41c610).
         _ui.zoom.clear();
+        if (windows() && _ui.page == 1)
+            _ui.back = false;
         draw();
         return true;
     }
@@ -713,15 +734,24 @@ bool ScenePage::interfaceEvent(const Event &ev) {
         // back.
         if (!canAct())
             return false;
-        toggleInventory();
+        if (windows())
+            windowRightClick();
+        else
+            toggleInventory();
         draw();
         return true;
     }
     if (ev.button != MouseButton::kLeft || !canAct())
         return false;
     const bool on = interfaceOn();
+    if (on && _ui.open && windows()) {
+        if (windowClick(x, y)) {
+            draw();
+            return true;
+        }
+    }
     // The window (0x419d30): its page, its tabs; any click on it is its.
-    if (on && _ui.open) {
+    if (on && _ui.open && !windows()) {
         const image::Image &frame = picture("inventory/interface/windowblank.png");
         const int wx = (kScreenW - frame.w) / 2;
         const bool onFrame =
@@ -759,7 +789,10 @@ bool ScenePage::interfaceEvent(const Event &ev) {
             _runner->setFromCharacter(target->tag == "NPCX");
             if (target->tag == "NPCX")
                 _resumeAfter = target;
-            useItem(_state.held, *target);
+            // Evil Under the Sun's examine goes back to the inventory
+            // (0x41b63b).
+            if (useItem(_state.held, *target) && windows() && _ui.page == 1)
+                switchWindow(0);
         } else {
             logScript("use " + _state.held + ": (nothing there)");
             runFromInventory("talk gen_cantuse 1", true);
@@ -1146,7 +1179,7 @@ void ScenePage::comparePrints() {
 }
 
 // Evil Under the Sun's drop-down
-// (docs/engines/awe/games/euts/systems/interface.md).
+// (docs/engines/awe/games/euts/systems/dropdown.md).
 
 bool ScenePage::dropDown() const {
     return _ctx.game && _ctx.game->dropDown;
@@ -1291,10 +1324,10 @@ void ScenePage::dropClick(int slot) {
         break;
     }
     case 2:
+        toggleWindow(0);
+        break;
     case 3:
-        // TODO: the notebook's own window, with the inventory's (PLAN.md
-        // phase 4 step 4); till then both open Orient Express's.
-        toggleInventory();
+        toggleWindow(2); // the notebook
         break;
     case 4:
         if (_ctx.game->stopwatch) {
@@ -1389,6 +1422,10 @@ void ScenePage::drawInterface() {
     // before), the highlight on the button under the mouse.
     if (!_ui.open)
         return;
+    if (windows()) {
+        drawWindow();
+        return;
+    }
     const image::Image &frame = picture("inventory/interface/windowblank.png");
     const int wx = (kScreenW - frame.w) / 2;
     const int a = int(_ui.alpha);

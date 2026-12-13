@@ -14,6 +14,9 @@ None yet.
 
 ## Inferred
 
+- **A click that closes a window** ([systems/inventory.md](systems/inventory.md)):
+  whether it also reaches the scene (`0x41b490`). Reluva takes it as the
+  window's.
 - **The drop-down's hit test** ([systems/dropdown.md](systems/dropdown.md)):
   whether the picture's own test (`0x4394f0`) is by its pixels. Reluva
   takes the slots' squares alone, which lie inside the picture.
