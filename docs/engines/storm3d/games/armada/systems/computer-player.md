@@ -349,7 +349,16 @@ all (0x4142e0).
   between, 9 to 14 each, a defend goal and explore goals; only the
   first four bid for the attack on the Klingon start, 138 of the 1416
   it needed, so it wasn't sent. Why the latest had them all isn't
-  known. After a load every squad is new *(inferred)*.
+  known. After a load every squad is new *(inferred)*. In To the Gates
+  of Sto'Vo'Kor, read in the program's memory as its first Cube is
+  built and sent, it's paired with one attack at its yard, then that or
+  another attack and five resource goals by the Klingon mining, which
+  it goes for; never an escort *(confirmed)*. An escort goal is one
+  goal from its ship's coming to its going, wherever the ship is, so
+  its pairings last as the ship goes from cell to cell, and it's never
+  bare to a later squad *(confirmed)*: taking it as a new goal at each
+  new cell kept Reluva's Cube escorting at home, the attacks it was
+  paired with wanting two ships, till about 380 seconds.
 - **A plan** lets every commitment go and makes each squad's bid for
   each goal it is paired with: its utility the whole average of its
   ships' (0x413a30, 0x412150); the bids sorted best first.

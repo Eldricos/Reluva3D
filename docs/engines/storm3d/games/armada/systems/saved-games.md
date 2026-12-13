@@ -269,23 +269,21 @@ fields, and there was no saved game of the program's to check one on.
   raid's cruisers all destroyed by 387, and the mining station only by
   1359.8, the freighter not at all. The program's Borg had
   destroyed the station by 342.7 and the freighter by 397.3, for one
-  cannon, by 451.9. With an attack found done at a plan giving its
-  ships a squad of their own ([computer player](computer-player.md)),
-  Reluva's Borg go on from the cannons to the station and the
-  freighter: the station is theirs, with 205 crew, by 587.5, and the
-  freighter, hull and crew gone, is counted theirs by 637.8. The
-  program's crewless station fell derelict and was shot apart
-  *(confirmed)*. The rules are the same in both: an assimilator takes
-  crew only, leaving a unit without any derelict, and only a party
-  that lands takes it over ([combat](combat.md)). It's the Cube, with
-  its holding beam, that boards. The program's first Cube, built by
-  178.9, left by 233.5 and was shot apart by the cannons at (3340,
-  770), some 2,400 from the station, by 320.4, before any party
-  could go over *(confirmed)*. Reluva's, built by 182.9, waited at
-  home till about 400, went round by the east and reached the station
-  at 563 to 587. Its parties of 20 fought the station's last 40 crew
-  and the freighter's 69 and took both *(confirmed)*. Why Reluva's
-  computer keeps its Cube home some 170 seconds longer isn't known. Neither
+  cannon, by 451.9. The rules for taking a unit are the same in both:
+  an assimilator takes crew only, leaving a unit without any derelict,
+  and only a party that lands takes it over ([combat](combat.md));
+  it's the Cube, with its holding beam, that boards. The program's
+  first Cube, built by 178.9, left by 233.5 and was shot apart by the
+  cannons at (3340, 770), some 2,400 from the station, by 320.4,
+  before any party could go over *(confirmed)*. With an escort goal
+  keeping its pairings as its ship moves
+  ([computer player](computer-player.md)), Reluva's, built by 182.9,
+  leaves by 286, goes round by the east to the same cannons and is
+  shot apart there by 487 *(confirmed)*. Reluva's cruisers leave the
+  station 40.5 crew from 386 on, where the program's took them all,
+  and a second Cube, built by 587.5, takes the station by 919; the
+  freighter is destroyed by 1,210. The program's Borg had destroyed
+  both by 397.3. Neither
   side's base is in danger, and without the player's orders the Borg
   are never all destroyed, so the mission doesn't end.
 - **Enemy Within, in both games:** played from the start with no
