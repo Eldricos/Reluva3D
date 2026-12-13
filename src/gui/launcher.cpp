@@ -1694,8 +1694,9 @@ void Launcher::handleMaintenancePick(const std::string &path) {
                 _status = "Library folder already registered.";
                 return;
             }
+        const auto previous = _libraryFolders;
         _libraryFolders.push_back(folder.string());
-        saveLibraryFolders();
+        saveLibraryFolders(previous, _defaultLibrary);
         return;
     }
     if (_pickFor == Pick::kScanGames) {
@@ -1716,7 +1717,8 @@ void Launcher::handleMaintenancePick(const std::string &path) {
                 _duplicateTarget = existing;
                 return;
             }
-            const auto old = _config.values(target);
+            // All of it: setInstallPath can add a portable_path the game didn't have.
+            const auto before = _config;
             if (!maintenance::sameFolder(_config.get(target, "path"), path))
                 _config.unset(target, "import_owned");
             desktop::setInstallPath(_config, target, path, _libraryDir.parent_path());
@@ -1724,8 +1726,7 @@ void Launcher::handleMaintenancePick(const std::string &path) {
             _config.set(target, "language", game.language);
             _config.set(target, "platform", game.platform);
             if (Error err = _config.save()) {
-                for (const auto &[key, value] : old)
-                    _config.set(target, key, value);
+                _config = before;
                 _maintenanceMessage = err.message;
             } else {
                 _selected = target;
@@ -2206,8 +2207,7 @@ void Launcher::drawOptions() {
             if (ImGui::BeginCombo(("##" + o.key).c_str(), shown.c_str())) {
                 for (const auto &[v, text] : o.choices)
                     if (ImGui::Selectable(text.c_str(), v == value)) {
-                        _config.set(_gameSettingsTarget, o.key, v);
-                        _config.save();
+                        saveSetting(_gameSettingsTarget, o.key, v);
                         _listOptions.erase(_gameSettingsTarget);
                     }
                 ImGui::EndCombo();
@@ -2216,8 +2216,7 @@ void Launcher::drawOptions() {
         }
         bool on = _config.get(_gameSettingsTarget, o.key, o.defaultOn ? "1" : "0") != "0";
         if (ImGui::Checkbox(o.label.c_str(), &on)) {
-            _config.set(_gameSettingsTarget, o.key, on ? "1" : "0");
-            _config.save();
+            saveSetting(_gameSettingsTarget, o.key, on ? "1" : "0");
             _listOptions.erase(_gameSettingsTarget);
         }
         if (!o.tooltip.empty() && ImGui::IsItemHovered())
@@ -4259,13 +4258,11 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
     ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo(("##" + section + o.key).c_str(), shown.c_str())) {
         if (ImGui::Selectable(inheritedText.c_str(), !set)) {
-            _config.unset(section, o.key);
-            _config.save();
+            saveSetting(section, o.key, std::nullopt);
         }
         for (const auto &[v, text] : o.choices)
             if (ImGui::Selectable((text + "##" + v).c_str(), set && _config.get(section, o.key) == v)) {
-                _config.set(section, o.key, v);
-                _config.save();
+                saveSetting(section, o.key, v);
             }
         ImGui::EndCombo();
     }
@@ -4477,8 +4474,7 @@ void Launcher::drawGameContext(const std::string &target) {
     ImGui::EndDisabled();
     ImGui::Separator();
     if (ImGui::MenuItem(isFavourite(_config, target) ? "Remove from favourites" : "Add to favourites")) {
-        _config.set(target, "favourite", isFavourite(_config, target) ? "0" : "1");
-        _config.save();
+        saveSetting(target, "favourite", isFavourite(_config, target) ? "0" : "1");
     }
     if (ImGui::BeginMenu("Collections")) {
         auto memberships = decodeCollections(_config.get(target, "collections"));
@@ -4489,8 +4485,7 @@ void Launcher::drawGameContext(const std::string &target) {
                     memberships.erase(it);
                 else
                     memberships.push_back(collection);
-                _config.set(target, "collections", encodeCollections(memberships));
-                _config.save();
+                saveSetting(target, "collections", encodeCollections(memberships));
             }
         }
         if (ImGui::MenuItem("Manage collections..."))
@@ -4862,7 +4857,8 @@ void Launcher::setLibraryDir(std::filesystem::path dir) {
         _defaultLibrary = _libraryDir.string();
 }
 
-void Launcher::saveLibraryFolders() {
+void Launcher::saveLibraryFolders(const std::vector<std::string> &previous, const std::string &previousDefault) {
+    const auto before = _config;
     auto stored = [&](const std::string &folder) {
         std::error_code ec;
         const auto relative = std::filesystem::relative(folder, _libraryDir.parent_path(), ec);
@@ -4875,8 +4871,14 @@ void Launcher::saveLibraryFolders() {
         folders.push_back(stored(folder));
     _config.set(Config::kGlobalSection, "library_folders", encodeCollections(folders));
     _config.set(Config::kGlobalSection, "default_library", stored(_defaultLibrary));
-    if (Error err = _config.save())
+    if (Error err = _config.save()) {
+        // A folder left off the list no longer guards its games from
+        // uninstall, so the list goes back too.
+        _config = before;
+        _libraryFolders = previous;
+        _defaultLibrary = previousDefault;
         _status = err.message;
+    }
 }
 
 void Launcher::drawLibraryFolders() {
@@ -4898,8 +4900,9 @@ void Launcher::drawLibraryFolders() {
             ImGui::PushID(static_cast<int>(i));
             const bool selected = maintenance::sameFolder(folder, _defaultLibrary);
             if (ImGui::RadioButton("Default", selected)) {
+                const auto previousDefault = _defaultLibrary;
                 _defaultLibrary = folder;
-                saveLibraryFolders();
+                saveLibraryFolders(_libraryFolders, previousDefault);
             }
             ImGui::SameLine();
             std::error_code ec;
@@ -4912,10 +4915,12 @@ void Launcher::drawLibraryFolders() {
             ImGui::PopID();
         }
         if (remove >= 0) {
+            const auto previous = _libraryFolders;
+            const auto previousDefault = _defaultLibrary;
             if (maintenance::sameFolder(_libraryFolders[remove], _defaultLibrary))
                 _defaultLibrary = _libraryDir.string();
             _libraryFolders.erase(_libraryFolders.begin() + remove);
-            saveLibraryFolders();
+            saveLibraryFolders(previous, previousDefault);
         }
         if (ImGui::Button("Add library folder..."))
             pickMaintenance(Pick::kAddLibraryFolder);
@@ -5275,6 +5280,25 @@ void Launcher::saveDiagnosticReport(const std::string &target) {
         _maintenanceFolder = written.parent_path();
     }
     _maintenanceResultOpen = true;
+}
+
+bool Launcher::saveSetting(const std::string &section, const std::string &key,
+                           const std::optional<std::string> &value) {
+    const bool had = _config.has(section, key);
+    const auto old = _config.get(section, key);
+    if (value)
+        _config.set(section, key, *value);
+    else
+        _config.unset(section, key);
+    if (Error err = _config.save()) {
+        if (had)
+            _config.set(section, key, old);
+        else
+            _config.unset(section, key);
+        _status = "Not saved: " + err.message;
+        return false;
+    }
+    return true;
 }
 
 void Launcher::drawSystemInformation() {
@@ -5722,7 +5746,7 @@ void Launcher::drawPortableMigration(bool &quit) {
                 "Copy the current profile, saves, cached icons and internally stored games to portable data? External games stay linked. Original data is retained.");
             if (ImGui::Button("Migrate existing data")) {
                 saveLibraryFilters();
-                saveLibraryFolders();
+                saveLibraryFolders(_libraryFolders, _defaultLibrary);
                 for (const auto &[key, width] : _columnWidths)
                     _config.set(Config::kGlobalSection, "column_width_" + key, std::to_string(width));
                 if (Error err = _config.save()) {
@@ -5730,6 +5754,8 @@ void Launcher::drawPortableMigration(bool &quit) {
                 } else {
                     _portableChoiceOpen = false;
                     _portableMigrationRunning = true;
+                    // A save during the copy would be missing from it, or fail its check.
+                    _config.freeze("Settings can't be changed while they're copied to portable data.");
                     _portableCancel = false;
                     _portableDone = false;
                     _portableError.clear();
@@ -5749,6 +5775,7 @@ void Launcher::drawPortableMigration(bool &quit) {
                         ImGui::CloseCurrentPopup();
                     } catch (const std::exception &e) {
                         _portableMigrationRunning = false;
+                        _config.thaw();
                         _portableChoiceOpen = true;
                         _status = e.what();
                     }
@@ -5779,9 +5806,12 @@ void Launcher::drawPortableMigration(bool &quit) {
                     _portableThread.join();
                 _portableMigrationRunning = false;
                 _portableDone = false;
-                if (_portableError.empty())
+                if (_portableError.empty()) {
                     _portableRestartRequired = true;
-                else {
+                    // The portable copy is the one the next start reads.
+                    _config.freeze("Restart Reluva to change settings: they now live in the portable data.");
+                } else {
+                    _config.thaw();
                     _maintenanceMessage = _portableError;
                     _maintenanceResultOpen = true;
                 }
@@ -6050,10 +6080,8 @@ void Launcher::drawDesktopSettings() {
     if (kDeveloperKeys) {
         bool developer = developerMode();
         if (ImGui::Checkbox("Developer mode", &developer)) {
-            setDeveloperMode(developer);
-            _config.set(Config::kGlobalSection, "developer_mode", developer ? "1" : "0");
-            if (Error err = _config.save())
-                _status = err.message;
+            if (saveSetting(Config::kGlobalSection, "developer_mode", developer ? "1" : "0"))
+                setDeveloperMode(developer);
             // Engines list their Developer: settings only in developer mode.
             _listOptions.clear();
         }
@@ -6070,8 +6098,7 @@ void Launcher::drawDesktopSettings() {
     bool updates = _config.get(Config::kGlobalSection, "check_updates", "1") == "1";
     ImGui::BeginDisabled(!desktop::updateCheckAvailable());
     if (ImGui::Checkbox("Automatically check for updates", &updates)) {
-        _config.set(Config::kGlobalSection, "check_updates", updates ? "1" : "0");
-        _config.save();
+        saveSetting(Config::kGlobalSection, "check_updates", updates ? "1" : "0");
     }
     ImGui::EndDisabled();
     ImGui::BeginDisabled(_updateRunning || !desktop::updateCheckAvailable());
@@ -6095,8 +6122,7 @@ void Launcher::drawDesktopSettings() {
     bool presence = _config.get(Config::kGlobalSection, "discord_presence", "0") == "1" && discord::available();
     ImGui::BeginDisabled(!discord::available());
     if (ImGui::Checkbox("Discord Rich Presence", &presence)) {
-        _config.set(Config::kGlobalSection, "discord_presence", presence ? "1" : "0");
-        _config.save();
+        saveSetting(Config::kGlobalSection, "discord_presence", presence ? "1" : "0");
     }
     ImGui::EndDisabled();
     if (!discord::available())
@@ -6108,13 +6134,11 @@ void Launcher::drawDesktopSettings() {
         ImGui::BeginDisabled(!presence);
         bool showTitle = _config.get(Config::kGlobalSection, "discord_title", "1") == "1";
         if (ImGui::Checkbox("Show game title", &showTitle)) {
-            _config.set(Config::kGlobalSection, "discord_title", showTitle ? "1" : "0");
-            _config.save();
+            saveSetting(Config::kGlobalSection, "discord_title", showTitle ? "1" : "0");
         }
         bool elapsed = _config.get(Config::kGlobalSection, "discord_elapsed", "1") == "1";
         if (ImGui::Checkbox("Show elapsed play time", &elapsed)) {
-            _config.set(Config::kGlobalSection, "discord_elapsed", elapsed ? "1" : "0");
-            _config.save();
+            saveSetting(Config::kGlobalSection, "discord_elapsed", elapsed ? "1" : "0");
         }
         ImGui::EndDisabled();
     }

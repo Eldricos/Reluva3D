@@ -145,7 +145,9 @@ private:
     void drawMoveGame();
     void startMoveGame();
     void finishMoveGame();
-    void saveLibraryFolders();
+    /** Saves the library folders; puts them back as `previous` and
+     * `previousDefault` say, settings too, if saving fails. */
+    void saveLibraryFolders(const std::vector<std::string> &previous, const std::string &previousDefault);
     void startUpdateCheck(bool manual);
     void finishUpdateCheck();
     void drawDesktopSettings();
@@ -162,6 +164,12 @@ private:
     void drawScreenshotGallery();
     void drawLogViewer();
     void drawSystemInformation();
+    /**
+     * Sets a player's choice and saves it; if the save fails, puts the old
+     * value back (none, if it had none) and says why.
+     * @param value None unsets the key.
+     */
+    bool saveSetting(const std::string &section, const std::string &key, const std::optional<std::string> &value);
     /** Saves a diagnostic report, about `target`'s game too unless it's empty, and says where. */
     void saveDiagnosticReport(const std::string &target);
     bool _systemInfoOpen = false;
