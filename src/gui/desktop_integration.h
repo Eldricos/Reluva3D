@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace reluva::desktop {
 
@@ -41,11 +42,16 @@ std::filesystem::path menuFolder();
 Error createMenuEntry(const std::string &target, const std::string &description, bool viewer,
                       const std::filesystem::path &icon = {}, std::filesystem::path *written = nullptr);
 /**
- * Deletes a shortcut Reluva wrote and recorded, if it's still a file there,
- * or still an app bundle holding only what writeAppBundle put in it.
- * One that's gone already is no error.
+ * Deletes a shortcut Reluva wrote and recorded, if it's still one: in one
+ * of `folders`, named "Reluva - ..." with a shortcut's extension, and a
+ * .desktop entry, a .lnk, or an app bundle holding only what
+ * writeAppBundle put in it. A recorded path can be edited, or come back
+ * from elsewhere, so anything else is left as it is. One that's gone
+ * already is no error.
  */
-Error removeShortcut(const std::filesystem::path &shortcut);
+Error removeShortcut(const std::filesystem::path &shortcut, const std::vector<std::filesystem::path> &folders);
+/** Where removeShortcut may delete: the desktop and menuFolder(). */
+std::vector<std::filesystem::path> shortcutFolders();
 /**
  * Writes a shortcut that starts `program` with `target` into `folder`,
  * named for `description` ("Reluva - <description>" with what a file name

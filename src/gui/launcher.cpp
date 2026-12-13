@@ -1806,6 +1806,14 @@ void Launcher::drawMaintenance() {
             // game can offer to delete it.
             const auto makeShortcut = [&](const char *key, bool menu) {
                 std::filesystem::path written;
+                // One recorded at a time, so Remove can always find it.
+                const std::filesystem::path recorded = _config.get(_moreTarget, key);
+                std::error_code exists;
+                if (!recorded.empty() && std::filesystem::exists(std::filesystem::symlink_status(recorded, exists))) {
+                    _maintenanceMessage = "Reluva already made one: " + recorded.string() + ".";
+                    _maintenanceResultOpen = true;
+                    return;
+                }
                 const auto description = _config.get(_moreTarget, "description", _moreTarget);
                 const bool viewer = _purpose == LauncherPurpose::kView;
                 std::error_code ec;
@@ -1815,8 +1823,14 @@ void Launcher::drawMaintenance() {
                 Error err = menu ? desktop::createMenuEntry(_moreTarget, description, viewer, icon, &written)
                                  : desktop::createShortcut(_moreTarget, description, viewer, icon, &written);
                 if (!err) {
+                    const auto before = _config;
                     _config.set(_moreTarget, key, written.string());
                     err = _config.save();
+                    if (err) {
+                        // Unrecorded, it could never be removed with the game.
+                        _config = before;
+                        desktop::removeShortcut(written, desktop::shortcutFolders());
+                    }
                 }
                 _maintenanceMessage = err ? err.message : "Created " + written.string() + ".";
                 _maintenanceResultOpen = true;
@@ -5565,8 +5579,13 @@ void Launcher::drawRemoveConfirmation() {
     for (const char *key : {"desktop_shortcut", "menu_entry"})
         if (const auto recorded = _config.get(target, key); !recorded.empty() && fs::exists(fs::path(recorded), ec))
             shortcuts.push_back(fs::path(recorded));
-    if (!shortcuts.empty())
-        ImGui::Checkbox("Also delete the shortcuts Reluva made for it", &_removeShortcuts);
+    if (!shortcuts.empty()) {
+        ImGui::Checkbox("Also delete the shortcuts Reluva made for it:", &_removeShortcuts);
+        ImGui::Indent();
+        for (const auto &shortcut : shortcuts)
+            ImGui::TextWrapped("%s", shortcut.string().c_str());
+        ImGui::Unindent();
+    }
     const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
                       _pickState->pending || _importPlan.has_value();
     ImGui::BeginDisabled(busy);
@@ -5624,10 +5643,6 @@ void Launcher::drawRemoveConfirmation() {
                 return;
             }
         }
-        if (_removeShortcuts)
-            for (const auto &shortcut : shortcuts)
-                if (Error err = desktop::removeShortcut(shortcut))
-                    SDL_Log("%s", err.message.c_str());
         const auto before = _config;
         // Retain a non-library record for reattaching the saved target ID later.
         const auto section = Config::engineSection("removed-targets");
@@ -5647,13 +5662,21 @@ void Launcher::drawRemoveConfirmation() {
             }
         } else {
             std::string cleanupWarning;
+            // Only once the game is gone from the settings, so a failed save
+            // leaves its shortcuts as well as its entry.
+            if (_removeShortcuts)
+                for (const auto &shortcut : shortcuts)
+                    if (Error err = desktop::removeShortcut(shortcut, desktop::shortcutFolders())) {
+                        SDL_Log("%s", err.message.c_str());
+                        cleanupWarning += " " + err.message + ".";
+                    }
             if (uninstall) {
                 ec.clear();
                 fs::remove_all(recovery / "installation", ec);
                 if (!ec)
                     ec = cleanRecovery();
                 if (ec)
-                    cleanupWarning = " Uninstall cleanup incomplete; remaining files at " + recovery.string();
+                    cleanupWarning += " Uninstall cleanup incomplete; remaining files at " + recovery.string();
             }
             // Keep textures alive until the frame has finished; the target ID can be reused.
             _available.erase(target);

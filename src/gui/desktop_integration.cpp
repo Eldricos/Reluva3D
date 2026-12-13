@@ -587,21 +587,55 @@ Error writeIconFile(const fs::path &png, const fs::path &ico) {
     return Error::success();
 }
 
-Error removeShortcut(const fs::path &shortcut) {
+std::vector<fs::path> shortcutFolders() {
+    std::vector<fs::path> folders;
+    if (const char *desktop = SDL_GetUserFolder(SDL_FOLDER_DESKTOP))
+        folders.push_back(fs::u8path(desktop));
+    if (auto menu = menuFolder(); !menu.empty())
+        folders.push_back(std::move(menu));
+    return folders;
+}
+
+namespace {
+
+// A file Reluva could have written: its kind's first bytes.
+bool startsWith(const fs::path &file, std::string_view head) {
+    std::ifstream in(file, std::ios::binary);
+    std::string start(head.size(), '\0');
+    return in.read(start.data(), static_cast<std::streamsize>(start.size())) && start == head;
+}
+
+} // namespace
+
+Error removeShortcut(const fs::path &shortcut, const std::vector<fs::path> &folders) {
     std::error_code ec;
     const auto status = fs::symlink_status(shortcut, ec);
     if (ec == std::errc::no_such_file_or_directory || status.type() == fs::file_type::not_found)
         return Error::success();
     if (ec)
         return Error::fail("Cannot check " + shortcut.string() + ": " + ec.message());
-    if (isOurBundle(shortcut)) {
+    const auto kept = [&] { return Error::fail(shortcut.string() + " isn't a shortcut Reluva made; left as it is"); };
+    const bool inFolder = std::any_of(folders.begin(), folders.end(), [&](const fs::path &folder) {
+        return maintenance::sameFolder(shortcut.parent_path(), folder);
+    });
+    const auto name = shortcut.filename().u8string();
+    if (!inFolder || name.rfind(u8"Reluva - ", 0) != 0)
+        return kept();
+    const auto extension = shortcut.extension();
+    if (extension == ".app") {
+        if (!isOurBundle(shortcut))
+            return kept();
         if (fs::remove_all(shortcut, ec) == static_cast<std::uintmax_t>(-1) || ec)
             return Error::fail("Cannot delete " + shortcut.string() + ": " + ec.message());
         return Error::success();
     }
-    // Only a file: never a folder or a link that a recorded path came to name.
-    if (status.type() != fs::file_type::regular)
-        return Error::fail(shortcut.string() + " isn't a shortcut file; left as it is");
+    // A .lnk's header begins with its size, 0x4c; a .desktop entry with its group.
+    static constexpr std::string_view kLinkHeader("\x4c\0\0\0", 4);
+    const bool ours = status.type() == fs::file_type::regular &&
+                      ((extension == ".lnk" && startsWith(shortcut, kLinkHeader)) ||
+                       (extension == ".desktop" && startsWith(shortcut, "[Desktop Entry]\n")));
+    if (!ours)
+        return kept();
     if (!fs::remove(shortcut, ec) || ec)
         return Error::fail("Cannot delete " + shortcut.string() + ": " + ec.message());
     return Error::success();
@@ -681,11 +715,17 @@ Error writeShortcut(const fs::path &folder, const fs::path &program, const std::
     if (!icon.empty() && icon.is_absolute() && iconPath.find_first_of("\r\n") == std::string::npos)
         out << "Icon=" << iconPath << '\n';
     out.close();
+    // The file is ours from here: a failure takes it away again.
+    const auto fail = [&](const std::string &message) {
+        std::error_code ignored;
+        fs::remove(shortcut, ignored);
+        return Error::fail(message);
+    };
     if (!out)
-        return Error::fail("Cannot write shortcut");
+        return fail("Cannot write shortcut");
     fs::permissions(shortcut, fs::perms::owner_exec, fs::perm_options::add, ec);
     if (ec)
-        return Error::fail("Cannot make shortcut executable: " + ec.message());
+        return fail("Cannot make shortcut executable: " + ec.message());
     if (written)
         *written = shortcut;
     return Error::success();

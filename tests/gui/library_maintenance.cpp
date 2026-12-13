@@ -552,12 +552,26 @@ void testShortcut(const fs::path &tmp) {
     CHECK(desktop::writeShortcut(folder, program, "../escape", "Other"));
     CHECK(desktop::writeShortcut(folder, tmp / "missing", "stvef", "Missing program"));
 
-    // Removing deletes the file it made; one gone already is no error, and
-    // a folder at a recorded path is left alone.
-    CHECK(!desktop::removeShortcut(written) && !fs::exists(written));
-    CHECK(!desktop::removeShortcut(written));
-    fs::create_directories(folder / "kept");
-    CHECK(desktop::removeShortcut(folder / "kept") && fs::is_directory(folder / "kept"));
+    // Removing deletes the file it made; one gone already is no error. A
+    // recorded path can be edited, so anything that isn't a Reluva shortcut
+    // in a shortcut folder is left alone: a folder, a file of the player's,
+    // a file named like a shortcut but not one, a shortcut elsewhere.
+    const std::vector<fs::path> folders{folder};
+    const auto elsewhere = tmp / "elsewhere";
+    fs::create_directories(elsewhere);
+    fs::copy_file(written, elsewhere / written.filename());
+    CHECK(desktop::removeShortcut(elsewhere / written.filename(), folders) &&
+          fs::exists(elsewhere / written.filename()));
+    CHECK(!desktop::removeShortcut(written, folders) && !fs::exists(written));
+    CHECK(!desktop::removeShortcut(written, folders));
+    fs::create_directories(folder / "Reluva - kept.desktop");
+    CHECK(desktop::removeShortcut(folder / "Reluva - kept.desktop", folders) &&
+          fs::is_directory(folder / "Reluva - kept.desktop"));
+    std::ofstream(folder / "thesis.odt") << "work";
+    CHECK(desktop::removeShortcut(folder / "thesis.odt", folders) && fs::exists(folder / "thesis.odt"));
+    std::ofstream(folder / "Reluva - notes.desktop") << "not an entry";
+    CHECK(desktop::removeShortcut(folder / "Reluva - notes.desktop", folders) &&
+          fs::exists(folder / "Reluva - notes.desktop"));
 
     // Windows's shortcut icon: the PNG inside a one-image .ico, with 0 for 256.
     const auto png = [&](uint32_t size) {
@@ -602,10 +616,10 @@ void testShortcut(const fs::path &tmp) {
     // Finder's .DS_Store doesn't stop the removal; anything else Reluva
     // didn't write does.
     std::ofstream(bundle / "Contents" / ".DS_Store") << "";
-    CHECK(!desktop::removeShortcut(bundle) && !fs::exists(bundle));
+    CHECK(!desktop::removeShortcut(bundle, {folder}) && !fs::exists(bundle));
     CHECK(!desktop::writeAppBundle(folder, program, "ds9_fallen", "Fallen & <Co>", &bundle));
     std::ofstream(bundle / "Contents" / "notes.txt") << "";
-    CHECK(desktop::removeShortcut(bundle) && fs::exists(bundle / "Contents" / "notes.txt"));
+    CHECK(desktop::removeShortcut(bundle, {folder}) && fs::exists(bundle / "Contents" / "notes.txt"));
 #endif
 
 #if !defined(_WIN32) && !defined(__APPLE__)
@@ -1240,6 +1254,7 @@ void testRestore(const fs::path &tmp) {
     config.set("game", "path", "/original");
     config.set("game", "import_owned", "1");
     config.set("game", "volume", "40");
+    config.set("game", "desktop_shortcut", "/elsewhere/Reluva - Game.desktop");
     CHECK(!config.save());
     CHECK(!maintenance::backupGame(config, "game", saves, exports));
     fs::path backup;
@@ -1250,8 +1265,11 @@ void testRestore(const fs::path &tmp) {
         return;
     std::ofstream(saves / "game" / "slot", std::ios::trunc) << "newer";
     config.set("game", "volume", "80");
+    config.set("game", "desktop_shortcut", "/here/Reluva - Game.desktop");
     CHECK(!maintenance::restoreGame(config, "game", saves, backup));
     CHECK(config.get("game", "volume") == "40");
+    // A backup's shortcut records were another computer's, or anything.
+    CHECK(config.get("game", "desktop_shortcut") == "/here/Reluva - Game.desktop");
     CHECK(config.get("game", "path") == "/original");
     CHECK(config.get("game", "import_owned") == "1");
     CHECK(fs::file_size(saves / "game" / "slot") == 3);

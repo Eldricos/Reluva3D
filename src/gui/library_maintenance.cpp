@@ -90,10 +90,14 @@ Error copyTree(const fs::path &from, const fs::path &to) {
     return copyVerifiedInstall(from, to, cancel);
 }
 
+// What a backup neither keeps nor restores: the entry's identity and
+// install on this computer, its history, and the shortcuts made here, which
+// a backup from elsewhere could otherwise point at any file.
 bool identityKey(const std::string &key) {
     return key == "engine" || key == "gameid" || key == "path" || key == "description" || key == "language" ||
            key == "platform" || key == "import_owned" || key == "portable_path" || key == "last_played" ||
-           key == "play_seconds" || key == "launch_count" || key == "date_added";
+           key == "play_seconds" || key == "launch_count" || key == "date_added" || key == "desktop_shortcut" ||
+           key == "menu_entry";
 }
 
 fs::path uniqueChild(const fs::path &parent, const std::string &prefix) {
@@ -252,8 +256,7 @@ void mergeStats(Config &config, const std::string &fromSection, const std::strin
 std::vector<std::string> resetGameSettings(Config &config, const std::string &target) {
     std::vector<std::string> removed;
     for (const auto &[key, value] : config.values(target))
-        if (!identityKey(key) && key != "favourite" && key != "collections" && key != "desktop_shortcut" &&
-            key != "menu_entry")
+        if (!identityKey(key) && key != "favourite" && key != "collections")
             removed.push_back(key);
     for (const auto &key : removed)
         config.unset(target, key);
