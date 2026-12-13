@@ -77,8 +77,11 @@ struct Stores {
 
 void testShares(const std::filesystem::path &tmp) {
     Stores stores(tmp);
+#if !defined(_WIN32)
+    // Windows has only a read-only flag, and never clones (so never replaces).
     std::filesystem::permissions(stores.b / "layer" / "files" / "same", std::filesystem::perms::owner_read,
                                  std::filesystem::perm_options::replace);
+#endif
     // Neither a link nor a file with two names is touched.
     std::error_code ec;
     std::filesystem::create_symlink(stores.a / "one" / "same", stores.b / "link", ec);
@@ -97,9 +100,11 @@ void testShares(const std::filesystem::path &tmp) {
          {stores.a / "one" / "same", stores.a / "two" / "deep" / "same", stores.b / "layer" / "files" / "same"})
         CHECK(text(path) == bytes('x') && plain(path));
     CHECK(text(stores.b / "other") == bytes('y'));
+#if !defined(_WIN32)
     // Each keeps its permissions.
     CHECK(std::filesystem::status(stores.b / "layer" / "files" / "same").permissions() ==
           std::filesystem::perms::owner_read);
+#endif
     CHECK(!leftovers(tmp) && std::filesystem::exists(stores.a / ".rms-stage-kept" / "same"));
     CHECK(text(tmp / "outside") == bytes('x'));
 
@@ -112,8 +117,8 @@ void testShares(const std::filesystem::path &tmp) {
     // Missing stores are nothing to share.
     CHECK(succeeded(dedupContentStores({tmp / "missing"}, report, kMin, std::ref(cloner))) && report.files == 0);
     // Smaller files count from the size given.
-    CopyCloner small;
-    CHECK(succeeded(dedupContentStores(stores.all(), report, 100, std::ref(small))));
+    CopyCloner smaller;
+    CHECK(succeeded(dedupContentStores(stores.all(), report, 100, std::ref(smaller))));
     CHECK(report.files == 6 && report.shared == 3 && report.bytes == 2 * 2048 + 100);
 }
 
