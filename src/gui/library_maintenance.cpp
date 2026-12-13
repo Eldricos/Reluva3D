@@ -9,6 +9,7 @@
 #include <ctime>
 #include <limits>
 #include <array>
+#include <charconv>
 #include <algorithm>
 
 namespace reluva::maintenance {
@@ -217,6 +218,52 @@ bool targetTaken(const Config &config, const std::string &name, bool includeRemo
             if (fold(target) == key)
                 return true;
     return config.hasSection(name);
+}
+
+namespace {
+
+constexpr std::array kPlayStats{"last_played", "play_seconds", "launch_count"};
+
+std::string historySection() {
+    return Config::engineSection("play-history");
+}
+
+long long statNumber(const std::string &text) {
+    long long value = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    return error == std::errc() && end == text.data() + text.size() && value > 0 ? value : 0;
+}
+
+// Two sets of one game's statistics as one: the later date, the sums.
+void mergeStats(Config &config, const std::string &fromSection, const std::string &fromPrefix,
+                const std::string &toSection, const std::string &toPrefix) {
+    for (const std::string stat : kPlayStats) {
+        const auto from = statNumber(config.get(fromSection, fromPrefix + stat));
+        if (from == 0)
+            continue;
+        const auto to = statNumber(config.get(toSection, toPrefix + stat));
+        const auto merged = stat == "last_played" ? std::max(from, to) : from + to;
+        config.set(toSection, toPrefix + stat, std::to_string(merged));
+    }
+}
+
+} // namespace
+
+void keepPlayHistory(Config &config, const std::string &target) {
+    const auto engine = config.get(target, "engine");
+    const auto game = config.get(target, "gameid");
+    if (engine.empty() || game.empty())
+        return;
+    mergeStats(config, target, "", historySection(), engine + "/" + game + "/");
+}
+
+void restorePlayHistory(Config &config, const std::string &target) {
+    const auto prefix = config.get(target, "engine") + "/" + config.get(target, "gameid") + "/";
+    mergeStats(config, historySection(), prefix, target, "");
+    for (const std::string stat : kPlayStats)
+        config.unset(historySection(), prefix + stat);
+    if (config.values(historySection()).empty())
+        config.removeSection(historySection());
 }
 
 bool sameFolder(const fs::path &a, const fs::path &b) {

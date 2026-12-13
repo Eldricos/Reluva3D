@@ -424,6 +424,42 @@ void testLayoutSweep(const fs::path &) {
     }
 }
 
+// A removed game's play statistics come back when it's added again, under
+// any target name, added to whatever the new one has.
+void testPlayHistory(const fs::path &) {
+    Config config;
+    const auto add = [&](const std::string &target, const std::string &engine) {
+        config.set(target, "engine", engine);
+        config.set(target, "gameid", "game");
+    };
+    add("first", "test");
+    config.set("first", "last_played", "1000");
+    config.set("first", "play_seconds", "600");
+    config.set("first", "launch_count", "3");
+    maintenance::keepPlayHistory(config, "first");
+    config.removeSection("first");
+    CHECK(config.targets().empty());
+
+    add("second", "test");
+    config.set("second", "last_played", "2000");
+    config.set("second", "play_seconds", "60");
+    maintenance::keepPlayHistory(config, "second");
+    config.removeSection("second");
+
+    // Another engine's game of the same id keeps its own.
+    add("other", "elsewhere");
+    maintenance::restorePlayHistory(config, "other");
+    CHECK(!config.has("other", "play_seconds"));
+
+    add("again", "test");
+    config.set("again", "play_seconds", "bad");
+    maintenance::restorePlayHistory(config, "again");
+    CHECK(config.get("again", "last_played") == "2000");
+    CHECK(config.get("again", "play_seconds") == "660");
+    CHECK(config.get("again", "launch_count") == "3");
+    CHECK(!config.hasSection(Config::engineSection("play-history")));
+}
+
 // A shortcut starts Reluva with the game's target, is named for the game,
 // and never replaces a file.
 void testShortcut(const fs::path &tmp) {
@@ -1320,6 +1356,7 @@ static const reluva::test::Suite
                {"verify an empty folder", testVerifyEmpty},
                {"game documents", testDocuments},
                {"shortcut files", testShortcut},
+               {"play history outlives removal", testPlayHistory},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
                {"Testbed frame interval history", testFrameHistory},

@@ -22,6 +22,17 @@ std::vector<SavedGameInfo> normalizeSaves(std::vector<SavedGameInfo> saves);
 bool safeTarget(const std::string &name);
 /** Check portable target identity, including removed targets unless explicitly excluded. */
 bool targetTaken(const Config &config, const std::string &name, bool includeRemoved = true);
+/**
+ * Keeps a target's play statistics (last played, time played, launches)
+ * for its game, by engine and game id, so they outlive its removal: kept
+ * ones are added to, the latest last-played date winning.
+ */
+void keepPlayHistory(Config &config, const std::string &target);
+/**
+ * Gives a target its game's kept play statistics, added to its own, and
+ * forgets them; nothing when none were kept.
+ */
+void restorePlayHistory(Config &config, const std::string &target);
 /** Compare paths, resolving existing symlinks and redundant components. */
 bool sameFolder(const std::filesystem::path &a, const std::filesystem::path &b);
 /** Whether one path contains the other, including equality. */

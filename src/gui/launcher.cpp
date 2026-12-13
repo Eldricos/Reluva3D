@@ -1965,6 +1965,7 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
     _config.set(name, "language", game.language);
     _config.set(name, "platform", game.platform);
     desktop::setInstallPath(_config, name, path, _libraryDir.parent_path());
+    maintenance::restorePlayHistory(_config, name);
     if (Error err = _config.save()) {
         _config = before;
         _status = err.message;
@@ -5273,7 +5274,7 @@ void Launcher::drawRemoveConfirmation() {
     if (!ImGui::BeginPopupModal("Remove game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     ImGui::TextWrapped("%s", _config.get(target, "description", target).c_str());
-    ImGui::TextWrapped("Saved games will not be deleted.");
+    ImGui::TextWrapped("Saved games will not be deleted, and its play time comes back if it's added again.");
     if (owned)
         ImGui::TextWrapped("Reluva imported this installation. You may also delete its installed files.");
     std::vector<fs::path> shortcuts;
@@ -5348,6 +5349,7 @@ void Launcher::drawRemoveConfirmation() {
         const auto section = Config::engineSection("removed-targets");
         _config.set(section, target,
                     encodeCollections({_config.get(target, "engine"), _config.get(target, "gameid"), path.string()}));
+        maintenance::keepPlayHistory(_config, target);
         _config.removeSection(target);
         if (Error err = _config.save()) {
             _config = before;
