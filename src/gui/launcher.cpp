@@ -411,7 +411,7 @@ void Launcher::drawResumePicker(std::optional<GameTarget> &launch, bool busy) {
     const bool eligible = !busy && _config.hasSection(_resumePickerTarget) &&
                           maintenance::safeTarget(_resumePickerTarget) && gameAvailable(_resumePickerTarget);
     if (eligible) {
-        auto target = targetFromConfig(_resumePickerTarget);
+        auto target = targetFromConfig(_config, _resumePickerTarget);
         target.savePath = _libraryDir.parent_path() / "games" / target.target;
         refreshResumeSaves(target, false);
         ImGui::TextWrapped("%s", target.description.c_str());
@@ -562,8 +562,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             return _sortAscending ? cmp < 0 : cmp > 0;
         });
     };
-    const bool canLaunch = !_importRunning && !_maintenanceRunning && !_moveRunning && !_portableMigrationRunning &&
-                           !_pickState->pending && !_importPlan;
+    const bool canLaunch = !libraryBusy();
     // Enter and Delete act on the selection only from a row, or with no
     // item focused, so Enter on a toolbar button still presses it.
     bool rowFocused = false;
@@ -778,8 +777,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
-    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
-                      _pickState->pending || _importPlan.has_value();
+    const bool busy = libraryBusy();
     const bool locating = haveSelection && !gameAvailable(_selected);
     if (haveSelection)
         ImGui::TextWrapped("%s", listLabel(_selected).c_str());
@@ -796,7 +794,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     }
     ImGui::EndDisabled();
     if (!viewing && haveSelection) {
-        auto target = targetFromConfig(_selected);
+        auto target = targetFromConfig(_config, _selected);
         const auto *meta = findEngine(target.engineId);
         const bool supported = meta && meta->gameplayCapabilities(target.gameId).resume;
         const bool eligible = supported && !busy && gameAvailable(_selected) && maintenance::safeTarget(target.target);
@@ -1003,6 +1001,11 @@ void SDLCALL Launcher::pickFolderCallback(void *userdata, const char *const *fil
         // Never allow an exception to cross SDL's callback boundary.
     }
     state->pending = false;
+}
+
+bool Launcher::libraryBusy() const {
+    return _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickState->pending ||
+           _importPlan.has_value();
 }
 
 void Launcher::handlePickedFolder() {
@@ -1285,7 +1288,7 @@ GameTarget Launcher::launchTarget(const std::string &name) {
             _config.save();
             break;
         }
-    return targetFromConfig(name);
+    return targetFromConfig(_config, name);
 }
 
 void Launcher::pickPatch(Pick purpose) {
@@ -1330,14 +1333,14 @@ void Launcher::setLibraryDir(std::filesystem::path dir) {
         _defaultLibrary = _libraryDir.string();
 }
 
-GameTarget Launcher::targetFromConfig(const std::string &name) const {
+GameTarget targetFromConfig(const Config &config, const std::string &name) {
     return GameTarget{name,
-                      _config.get(name, "engine"),
-                      _config.get(name, "gameid"),
-                      _config.get(name, "description", name),
-                      _config.get(name, "path"),
+                      config.get(name, "engine"),
+                      config.get(name, "gameid"),
+                      config.get(name, "description", name),
+                      config.get(name, "path"),
                       {},
-                      _config.settingsFor(name)};
+                      config.settingsFor(name)};
 }
 
 } // namespace reluva

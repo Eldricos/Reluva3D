@@ -655,8 +655,7 @@ void Launcher::drawSettingsWindow() {
     drawAppearanceSettings();
     drawDesktopSettings();
     ImGui::SeparatorText("Library transfer");
-    ImGui::BeginDisabled(_pickState->pending || _importRunning || _maintenanceRunning || _moveRunning ||
-                         _portableMigrationRunning || _importPlan.has_value());
+    ImGui::BeginDisabled(libraryBusy());
     if (ImGui::Button("Export Library..."))
         pickMaintenance(Pick::kExportLibrary);
     if (ImGui::GetContentRegionAvail().x > 150 * scale)
@@ -959,8 +958,7 @@ bool Launcher::hideToTray() {
     if (_trayHidden)
         return true;
     // Do not hide the only way to cancel an ongoing file operation.
-    if (_pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
-        _portableRestartRequired || _importPlan)
+    if (libraryBusy() || _portableRestartRequired || _importPlan)
         return false;
     SDL_Surface *icon = SDL_CreateSurface(24, 24, SDL_PIXELFORMAT_RGBA32);
     if (icon) {
@@ -1013,8 +1011,7 @@ void Launcher::drawDesktopSettings() {
     if (!ImGui::CollapsingHeader("Desktop and updates"))
         return;
     bool portable = desktop::portableMode();
-    ImGui::BeginDisabled(_portableMigrationRunning || _portableRestartRequired || _pickState->pending ||
-                         _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value());
+    ImGui::BeginDisabled(_portableRestartRequired || libraryBusy());
     if (ImGui::Checkbox("Portable mode (restart required)", &portable)) {
         if (portable && !_portableAtStartup)
             _portableChoiceOpen = true;

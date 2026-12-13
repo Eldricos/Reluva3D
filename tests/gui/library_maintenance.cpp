@@ -554,6 +554,18 @@ void testShortcut(const fs::path &tmp) {
 #endif
     CHECK(desktop::writeShortcut(folder, program, "stvef", "Elite Force: \"Holo\" 1/2"));
     CHECK(desktop::writeShortcut(folder, program, "../escape", "Other"));
+
+    // A long name is cut on a whole character: "é" is two bytes, and the
+    // 100-byte limit falls in the middle of the 50th.
+    std::string accents;
+    for (int i = 0; i < 60; ++i)
+        accents += "\xc3\xa9";
+    fs::path cut;
+    CHECK(!desktop::writeShortcut(folder, program, "cut", " " + accents, {}, &cut));
+#ifndef __APPLE__
+    const auto cutName = cut.stem().u8string();
+    CHECK(cutName.size() == std::string("Reluva - ").size() + 99 && static_cast<unsigned char>(cutName.back()) == 0xa9);
+#endif
     CHECK(desktop::writeShortcut(folder, tmp / "missing", "stvef", "Missing program"));
 
     // Removing deletes the file it made; one gone already is no error. A

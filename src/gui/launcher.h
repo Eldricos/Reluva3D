@@ -97,8 +97,10 @@ private:
     std::string _resumeChoice;
     bool _resumePickerOpen = false;
     void handlePickedFolder();
+    // A copy, import, move, migration or folder pick is under way, so the
+    // library must stay as it is: no launching, adding or maintenance.
+    bool libraryBusy() const;
     void addGame(const DetectedGame &game, const std::string &path);
-    GameTarget targetFromConfig(const std::string &name) const;
     // The target as stored, its description first brought up to date with
     // what's in its folder now (a patch added since, say).
     GameTarget launchTarget(const std::string &name);
@@ -426,5 +428,8 @@ private:
     std::string inheritedValue(const std::string &section, const std::string &engineId, const GameOption &option,
                                std::string *from = nullptr) const;
 };
+
+/** A configured game as the engines take it, its settings merged (Config::settingsFor); no save folder yet. */
+GameTarget targetFromConfig(const Config &config, const std::string &name);
 
 } // namespace reluva

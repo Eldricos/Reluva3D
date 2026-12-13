@@ -48,8 +48,13 @@ std::string safeFilename(const std::string &description) {
         else
             name += static_cast<char>(c);
     }
-    if (name.size() > 100)
-        name.resize(100);
+    if (name.size() > 100) {
+        // Cut on a character's first byte, so the name stays valid UTF-8.
+        size_t end = 100;
+        while (end > 0 && (static_cast<unsigned char>(name[end]) & 0xc0) == 0x80)
+            --end;
+        name.resize(end);
+    }
     return "Reluva - " + name;
 }
 
@@ -651,15 +656,14 @@ Error writeShortcut(const fs::path &folder, const fs::path &program, const std::
     if (!maintenance::safeTarget(target))
         return Error::fail("Invalid game target");
     const auto name = safeFilename(description);
-    const auto &exe = program;
     std::error_code ec;
 #ifdef _WIN32
     const auto shortcut = folder / fs::u8path(name + ".lnk");
 #else
     const auto shortcut = folder / fs::u8path(name + ".desktop");
 #endif
-    if (!fs::is_regular_file(exe, ec))
-        return Error::fail("Reluva executable not found: " + exe.string());
+    if (!fs::is_regular_file(program, ec))
+        return Error::fail("Reluva executable not found: " + program.string());
     const auto status = fs::symlink_status(shortcut, ec);
     if (fs::exists(status) || (ec && ec != std::errc::no_such_file_or_directory))
         return Error::fail("A shortcut with this name already exists or cannot be checked");
@@ -672,7 +676,7 @@ Error writeShortcut(const fs::path &folder, const fs::path &program, const std::
     HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
                                   reinterpret_cast<void **>(&link));
     if (SUCCEEDED(hr)) {
-        hr = link->SetPath(exe.c_str());
+        hr = link->SetPath(program.c_str());
         if (SUCCEEDED(hr))
             hr = link->SetArguments(fs::u8path(target).c_str());
         if (SUCCEEDED(hr))
@@ -707,7 +711,7 @@ Error writeShortcut(const fs::path &folder, const fs::path &program, const std::
     std::string display = name;
     std::replace(display.begin(), display.end(), '\n', ' ');
     std::replace(display.begin(), display.end(), '\r', ' ');
-    out << "[Desktop Entry]\nType=Application\nName=" << display << "\nExec=" << desktopExec(exe.string()) << ' '
+    out << "[Desktop Entry]\nType=Application\nName=" << display << "\nExec=" << desktopExec(program.string()) << ' '
         << desktopExec(target) << "\nTerminal=false\n";
     // An absolute path is a valid Icon value; one with a line break would
     // end the entry's line, so it's left out.

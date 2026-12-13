@@ -26,9 +26,10 @@ void Launcher::drawControllerProfiles() {
         _profilePreview = {};
         return;
     }
-    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(520, ImGui::GetMainViewport()->WorkSize.x),
-                                    layout::dialogExtent(630, ImGui::GetMainViewport()->WorkSize.y)),
-                             ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(
+        ImVec2(layout::dialogExtent(520 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x),
+               layout::dialogExtent(630 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
+        ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Controller profiles", &_controllerProfilesOpen)) {
         auto names = decodeCollections(_config.get(Config::kGlobalSection, "controller_profiles"));
         ImGui::InputText("New profile", _newProfileName, sizeof(_newProfileName));
@@ -728,9 +729,10 @@ void Launcher::drawAssignedInputMonitor() {
     }
     if (!keys[0].empty() && keys[0] == keys[1] && keys[0] != "disabled")
         keys[1].clear();
-    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(560, ImGui::GetMainViewport()->WorkSize.x),
-                                    layout::dialogExtent(650, ImGui::GetMainViewport()->WorkSize.y)),
-                             ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(
+        ImVec2(layout::dialogExtent(560 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x),
+               layout::dialogExtent(650 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
+        ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Assigned controller monitor", &_assignedMonitorOpen)) {
         ImGui::TextWrapped(
             "Saved game settings. Automatic selections are estimates. Reconnect readiness shows whether the current sample could arm; it is not live gameplay arming state. Force effects are not applied.");
@@ -1076,9 +1078,10 @@ void Launcher::drawInputBindings() {
         cancelCapture();
         _bindingError.clear();
     };
-    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(560, ImGui::GetMainViewport()->WorkSize.x),
-                                    layout::dialogExtent(500, ImGui::GetMainViewport()->WorkSize.y)),
-                             ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(
+        ImVec2(layout::dialogExtent(560 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x),
+               layout::dialogExtent(500 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
+        ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Game controls", &_inputBindingsOpen)) {
         ImGui::TextWrapped(
             "Add alternative bindings with a key or controller button, or choose an input from the list. Escape cancels capture.");

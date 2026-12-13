@@ -23,7 +23,7 @@ namespace reluva {
 using namespace launcher_parts;
 
 void Launcher::pickMaintenance(Pick purpose) {
-    if (_pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan)
+    if (libraryBusy())
         return;
     _pickFor = purpose;
     if (purpose == Pick::kBackupGame || purpose == Pick::kRestoreGame)
@@ -258,8 +258,7 @@ void Launcher::handleMaintenancePick(const std::string &path) {
 }
 
 void Launcher::drawMaintenance() {
-    const bool busy =
-        _pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+    const bool busy = libraryBusy();
     if (_moreOpen && !_config.hasSection(_moreTarget))
         _moreOpen = false;
     if (_moreOpen) {
@@ -1071,8 +1070,7 @@ void Launcher::drawRemoveConfirmation() {
             ImGui::TextWrapped("%s", shortcut.string().c_str());
         ImGui::Unindent();
     }
-    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
-                      _pickState->pending || _importPlan.has_value();
+    const bool busy = libraryBusy();
     ImGui::BeginDisabled(busy);
     const bool entryOnly = ImGui::Button("Remove from library only");
     bool uninstall = false;

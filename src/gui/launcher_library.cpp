@@ -272,8 +272,7 @@ void Launcher::drawGameContext(const std::string &target) {
     if (!ImGui::BeginPopupContextItem("game_context"))
         return;
     _selected = target;
-    const bool busy = _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning ||
-                      _pickState->pending || _importPlan.has_value();
+    const bool busy = libraryBusy();
     ImGui::BeginDisabled(busy);
     if (ImGui::MenuItem("Game Settings...")) {
         _gameSettingsTarget = target;
@@ -582,8 +581,7 @@ void Launcher::drawLibraryFolders() {
         ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Library folders", &_libraryFoldersOpen)) {
         ImGui::TextWrapped("All registered games appear together. Choose the default for new imports.");
-        const bool busy =
-            _pickState->pending || _importRunning || _maintenanceRunning || _moveRunning || _importPlan.has_value();
+        const bool busy = libraryBusy();
         ImGui::BeginDisabled(busy);
         int remove = -1;
         for (size_t i = 0; i < _libraryFolders.size(); ++i) {
