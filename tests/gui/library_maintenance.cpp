@@ -457,6 +457,26 @@ void testSystemInformation(const fs::path &tmp) {
     CHECK(std::string((std::istreambuf_iterator<char>(saved)), {}) == report);
 }
 
+// Resetting a game's settings removes its settings, never what isn't one.
+void testResetSettings(const fs::path &) {
+    Config config;
+    const std::vector<std::pair<std::string, std::string>> kept = {
+        {"engine", "test"},        {"gameid", "game"},          {"path", "/games/game"},
+        {"description", "A game"}, {"play_seconds", "60"},      {"date_added", "100"},
+        {"favourite", "1"},        {"collections", "Shooters"}, {"desktop_shortcut", "/d/Reluva - A game.lnk"}};
+    for (const auto &[key, value] : kept)
+        config.set("game", key, value);
+    config.set("game", "fps_limit", "60");
+    config.set("game", "game_window_w", "800");
+    config.set("game", "bind_fire", "SPACE");
+    CHECK(maintenance::resetGameSettings(config, "game") ==
+          std::vector<std::string>({"bind_fire", "fps_limit", "game_window_w"}));
+    CHECK(config.values("game").size() == kept.size());
+    for (const auto &[key, value] : kept)
+        CHECK(config.get("game", key) == value);
+    CHECK(maintenance::resetGameSettings(config, "game").empty());
+}
+
 // A removed game's play statistics come back when it's added again, under
 // any target name, added to whatever the new one has.
 void testPlayHistory(const fs::path &) {
@@ -1413,6 +1433,7 @@ static const reluva::test::Suite
                {"shortcut files", testShortcut},
                {"play history outlives removal", testPlayHistory},
                {"system information", testSystemInformation},
+               {"reset a game's settings", testResetSettings},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
                {"Testbed frame interval history", testFrameHistory},

@@ -1378,6 +1378,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawMoveGame();
     drawPortableMigration(quit);
     drawRemoveConfirmation();
+    drawResetConfirmation();
     drawScreenshotGallery();
     drawLogViewer();
     drawSystemInformation();
@@ -1834,6 +1835,8 @@ void Launcher::drawMaintenance() {
                 _screenshotDelete = false;
                 _screenshotsOpen = true;
             }
+            if (ImGui::Button("Reset Settings...", ImVec2(-1, 0)))
+                _resetTarget = _moreTarget;
             if (ImGui::Button("Save Diagnostic Report", ImVec2(-1, 0)))
                 saveDiagnosticReport(_moreTarget);
             if (_purpose == LauncherPurpose::kPlay && ImGui::Button("View Logs...", ImVec2(-1, 0))) {
@@ -5493,6 +5496,49 @@ void Launcher::drawScreenshotGallery() {
         }
     }
     ImGui::End();
+}
+
+void Launcher::drawResetConfirmation() {
+    if (_resetTarget.empty())
+        return;
+    if (!_config.hasSection(_resetTarget)) {
+        _resetTarget.clear();
+        return;
+    }
+    ImGui::OpenPopup("Reset settings?");
+    const float width =
+        layout::dialogExtent(480 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, FLT_MAX));
+    if (!ImGui::BeginPopupModal("Reset settings?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::TextWrapped("%s", _config.get(_resetTarget, "description", _resetTarget).c_str());
+    ImGui::TextWrapped("Its settings, controls, window size and controller choices go back to the defaults: the "
+                       "engine's and Reluva's own.");
+    ImGui::TextWrapped("Kept: where it's installed, its play time and when it was added, favourite and collections, "
+                       "and the shortcuts made for it. Its saved games and its own settings files aren't touched.");
+    if (ImGui::Button("Reset")) {
+        const auto before = _config;
+        const auto removed = maintenance::resetGameSettings(_config, _resetTarget);
+        if (Error err = _config.save()) {
+            _config = before;
+            _status = "Settings were not reset: " + err.message;
+        } else {
+            _status = removed.empty()
+                          ? "Nothing to reset: " + _resetTarget + " already uses the defaults."
+                          : "Reset " + std::to_string(removed.size()) + " settings of " + _resetTarget + ".";
+            _listOptions.erase(_resetTarget);
+            if (_bindingsTarget == _resetTarget)
+                _pendingBindings.clear();
+        }
+        _resetTarget.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        _resetTarget.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 void Launcher::drawRemoveConfirmation() {

@@ -96,6 +96,12 @@ Audited December 2026:
    their defaults, after a confirmation that lists what stays: its
    identity and install path, play history, shortcuts recorded, saved
    games (never touched). Undone if saving the settings fails.
+
+   Done: *Reset Settings...* in More. `maintenance::resetGameSettings`
+   removes every key of the game's section but its identity and install
+   (the keys a backup's restore keeps), favourite, collections and
+   recorded shortcuts; the save is undone in memory if it fails, and the
+   game's cached options and unsaved bindings are dropped.
 8. **Developer mode.** A launcher switch (Settings, off by default) that
    shows the *Developer:* settings and lets the games' debug keys work. In
    a build without `RELUVA_DEVELOPER_KEYS` it isn't there at all, as now:

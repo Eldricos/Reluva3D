@@ -249,6 +249,17 @@ void mergeStats(Config &config, const std::string &fromSection, const std::strin
 
 } // namespace
 
+std::vector<std::string> resetGameSettings(Config &config, const std::string &target) {
+    std::vector<std::string> removed;
+    for (const auto &[key, value] : config.values(target))
+        if (!identityKey(key) && key != "favourite" && key != "collections" && key != "desktop_shortcut" &&
+            key != "menu_entry")
+            removed.push_back(key);
+    for (const auto &key : removed)
+        config.unset(target, key);
+    return removed;
+}
+
 void keepPlayHistory(Config &config, const std::string &target) {
     const auto engine = config.get(target, "engine");
     const auto game = config.get(target, "gameid");

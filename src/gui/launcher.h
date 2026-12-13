@@ -157,6 +157,8 @@ private:
     bool hideToTray();
     void destroyTray();
     void drawRemoveConfirmation();
+    void drawResetConfirmation();
+    std::string _resetTarget; ///< The game whose settings Reset is asking about; empty for none.
     void drawScreenshotGallery();
     void drawLogViewer();
     void drawSystemInformation();

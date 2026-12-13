@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <string>
+#include <vector>
 #include <atomic>
 
 namespace reluva::maintenance {
@@ -33,6 +34,14 @@ void keepPlayHistory(Config &config, const std::string &target);
  * forgets them; nothing when none were kept.
  */
 void restorePlayHistory(Config &config, const std::string &target);
+/**
+ * Returns a game's own settings to their defaults, the engine's and
+ * Reluva's then applying: every key of its section but what isn't a
+ * setting (its identity and install, play history, date added,
+ * favourite, collections, recorded shortcuts). Its files are untouched.
+ * @return The keys removed, sorted.
+ */
+std::vector<std::string> resetGameSettings(Config &config, const std::string &target);
 /** Compare paths, resolving existing symlinks and redundant components. */
 bool sameFolder(const std::filesystem::path &a, const std::filesystem::path &b);
 /** Whether one path contains the other, including equality. */
