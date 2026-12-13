@@ -64,6 +64,7 @@ protected:
 
 private:
     Error mountFiles(const std::string &mod, const std::vector<std::string> &skip, std::vector<std::string> &warnings);
+    std::string contentFingerprint();
     void startSettings(PageContext &ctx);
     Error runPages(PageContext &ctx, const std::string &resume, std::string &switchedFrom);
 
@@ -75,6 +76,10 @@ private:
     NativeContentBridge _content;
     ShaderLibrary _shaders;
     Surface _screen;
+    // The mod played without a profile (fs_game), and the files' fingerprint
+    // once worked out; both for what mountFiles last mounted.
+    std::string _mod;
+    std::optional<std::string> _fingerprint;
 };
 
 } // namespace reluva::idtech3

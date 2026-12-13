@@ -1323,7 +1323,7 @@ the owner's decisions come last:
 |---|---|---|
 | P6.1 | Per-resource choices (E7): a profile picks which of its enabled mods, or the game's own release, supplies a file several supply; every adapter keeps to it; the Mods window offers it | done |
 | P6.2 | Safe mode: a launch with the profile's mods and their code left out, chosen by the player or offered after a start that failed; it saves nothing to the profile | done |
-| P6.3 | Multiplayer fingerprints (D7): one identity for what a session plays (release, layers, choices, bytes), to compare with the other players' before a network game | planned |
+| P6.3 | Multiplayer fingerprints (D7): one identity for what a session plays (release, layers, choices, bytes), to compare with the other players' before a network game | done |
 | P6.4 | Package import (G8): a mod's archive unpacked, with bounded extraction and the path rules, into the managed library and registered | planned |
 | P6.5 | Deduplication: files identical across managed copies and official layers kept once | planned |
 | P6.6 | Generated containers (E5): a physical archive built from a session's layers for an engine that can read only one, in the derived cache | planned |
@@ -1407,6 +1407,55 @@ P6.2, `content_launch.*`, `content_manager.*`,
   untouched). Each check was shown to fail with the code it guards
   broken. Not done: `main.cpp`'s recording and the launcher's question
   have no automated test and haven't been tried in the launcher.
+
+P6.3, `content_fingerprint.*` and Elite Force's network play:
+
+- A fingerprint is a SHA-256 over what a game plays, in order: each
+  official layer, each mod the session mounts, the profile's
+  per-resource choices, and the game code the player approved. Each is
+  a part with its own digest and a name for messages. Nothing local
+  goes in, so two machines playing the same files get the same digest:
+  no paths, local mod IDs, profile names or a layer's ID in its store.
+  It starts with a schema line, so a later Reluva that counts more
+  never matches an older one by chance.
+- A stored official layer counts by its manifest: each file's name,
+  size and SHA-256, sealed when it was stored. The sizes are checked
+  again, as before each launch; the bytes are the store's own check's
+  to find (`checkOfficialLayer` with `kHashes`), so a fingerprint
+  doesn't read hundreds of megabytes. A layer from elsewhere counts by
+  its files. Both also count what the layer does below it: its kind,
+  releases, deletions, renames and programs.
+- A mod counts by its kind and every file's name, size and SHA-256,
+  read through `ModDirectoryArchive` (no links, the Reluva manifest
+  left out) within a budget: 16 GiB in all by default, read 1 MiB at a
+  time. A choice counts by the file's name and the chosen mod's place
+  in the order, or the release. A choice of a mod the session doesn't
+  mount changes nothing, so it isn't counted. Approved code counts by
+  the bytes approved (`ContentSession::approvedCodeDigests`), not where
+  they were found.
+- The game's own install counts only through the engine and game IDs.
+  Its files are the engine's to check, as Elite Force's pure servers
+  do with their pak checksums. A game played without a profile
+  (`fingerprintGameContent`), with the same layers and the same mod
+  folders, gets the same digest as a profile enabling them.
+- Elite Force: the session works it out the first time it's needed
+  (hosting or joining), not at every start, as it reads every mod's
+  files. A Reluva server puts it in its server info and its `getinfo`
+  answer as `reluva_content`, and a Reluva client sends its own in its
+  user info. A player whose files differ is let in, and the server's
+  console says so; at `sv_contentMatch 1` the server refuses them. The
+  joining player is told once a join, on the console. The original's
+  servers and clients pass over a key they don't know, and a side that
+  says nothing is never compared
+  ([network.md](../engines/idtech3/games/stvef/systems/network.md)).
+- Tests: `common.unit.content_fingerprint` (the same files under other
+  paths and IDs, without a profile, a changed byte, name, file or
+  order, the manifest left out, official layers stored under other
+  IDs, layers not from a store, choices, approved code, budgets) and
+  `idtech3.unit.network` (`getinfo`, the server info, a player with
+  the same files, other files and none, and `sv_contentMatch`). Each
+  check was shown to fail with the code it guards broken. Not done: the network warning hasn't been tried between
+  two machines, and the other engines' network play has none.
 
 ### Later phases
 

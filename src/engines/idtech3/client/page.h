@@ -105,6 +105,10 @@ struct PageContext {
     // starts from. homePath with no profile.
     std::filesystem::path gamePath = {};
     std::function<bool(const std::string &mod)> modAllowed = nullptr;
+    // What the game's files are, as a digest (content_fingerprint.h) to
+    // compare with a server's or a joining player's; empty if it can't be
+    // had. Worked out when first asked, as it reads every mod's files.
+    std::function<std::string()> contentFingerprint = nullptr;
 };
 
 /**

@@ -719,6 +719,83 @@ static void testPureCheck(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
 }
 
+// What a Reluva server plays (its content fingerprint): in its info for
+// players to compare; a player playing other files told of, or refused
+// at sv_contentMatch 1; one saying nothing (the original's client) let in.
+static void testContentFingerprint(const std::filesystem::path &tmp) {
+    namespace ef = eliteforce;
+    std::filesystem::remove_all(tmp);
+    test::writeFile(
+        tmp / "BaseEF" / "pak0.pk3",
+        test::buildZip({{"vm/qagame.qvm", std::vector<uint8_t>(std::begin(kFakeGameQvm), std::end(kFakeGameQvm)), {}},
+                        {"maps/borg2.bsp", {7, 8, 9}, {}}}));
+    SearchSet set;
+    std::vector<std::string> warnings;
+    CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+    CvarStore cvars;
+    ef::GameHost game(set, cvars);
+    CHECK(!game.load());
+    auto map = collisionMap();
+    map->entities = "{\n\"classname\" \"worldspawn\"\n}\n{\n\"classname\" \"info_player_deathmatch\"\n"
+                    "\"origin\" \"0 0 300\"\n}\n";
+    if (game.startLevel("borg2", map, 9)) {
+        CHECK(false);
+        return;
+    }
+    auto network = net::LoopbackNetwork::create();
+    ef::NetServer server(game, cvars, network->open(27960));
+    std::string printed;
+    server.print = [&](const std::string &text) { printed += text; };
+    server.setFiles(&set);
+    server.setContentFingerprint("ours");
+    server.levelStarted();
+
+    // The server list's answer has it.
+    auto asker = network->open(0);
+    const std::string ask = "\xff\xff\xff\xffgetinfo xxx";
+    asker->send({0x7f000001u, 27960}, std::vector<uint8_t>(ask.begin(), ask.end()));
+    CHECK(!server.receive(500));
+    net::Address from;
+    std::vector<uint8_t> data;
+    CHECK(asker->receive(from, data) &&
+          infoValue(reluva::idtech3::ServerBrowser::infoFromResponse(data), ef::NetServer::kContentKey) == "ours");
+
+    uint64_t now = 1000;
+    auto join = [&](const std::string &userinfo, uint16_t port, uint16_t qport) {
+        auto client =
+            std::make_unique<ef::NetClient>(network->open(port), net::Address{0x7f000001u, 27960}, userinfo, qport);
+        for (int i = 0; i < 40 && client->state() != ef::NetClient::State::kPrimed &&
+                        client->state() != ef::NetClient::State::kDisconnected;
+             ++i) {
+            client->frame(now);
+            CHECK(!server.receive(now));
+            CHECK(!game.runFrame());
+            CHECK(!server.frame(now));
+            now += 50;
+        }
+        return client;
+    };
+    // The same files, and none said: in, nothing told.
+    auto same = join("\\name\\Same\\reluva_content\\ours", 30001, 81);
+    CHECK(same->state() == ef::NetClient::State::kPrimed && same->configstrings().count(0) &&
+          infoValue(same->configstrings().at(0), ef::NetServer::kContentKey) == "ours");
+    auto original = join("\\name\\Original", 30002, 82);
+    CHECK(original->state() == ef::NetClient::State::kPrimed);
+    CHECK(printed.find("other files") == std::string::npos);
+    // Other files: in, and told.
+    auto other = join("\\name\\Other\\reluva_content\\theirs", 30003, 83);
+    CHECK(other->state() == ef::NetClient::State::kPrimed);
+    CHECK(printed.find("Other plays other files") != std::string::npos);
+    // Refused when the server asks for its own.
+    cvars.set("sv_contentMatch", "1");
+    auto refused = join("\\name\\Refused\\reluva_content\\theirs", 30004, 84);
+    CHECK(refused->state() != ef::NetClient::State::kPrimed &&
+          refused->message().find("other files") != std::string::npos);
+    auto allowed = join("\\name\\Allowed\\reluva_content\\ours", 30005, 85);
+    CHECK(allowed->state() == ef::NetClient::State::kPrimed);
+    std::filesystem::remove_all(tmp);
+}
+
 static void testServerBrowser() {
     using reluva::idtech3::ServerBrowser;
     auto network = net::LoopbackNetwork::create();
@@ -777,19 +854,20 @@ static void testServerBrowser() {
     CHECK(ServerBrowser::infoFromResponse(q3) == "\\hostname\\Q3");
 }
 
-static const reluva::test::Suite
-    kSuite("idtech3.unit.network",
-           {
-               {"messages", [](const std::filesystem::path &) { testNetMessages(); }},
-               {"deltas", [](const std::filesystem::path &) { testNetDeltas(); }},
-               {"pure check", [](const std::filesystem::path &tmp) { testPureCheck(tmp / "pure"); }},
-               {"server browser", [](const std::filesystem::path &) { testServerBrowser(); }},
-               {"downloads", [](const std::filesystem::path &tmp) { testDownloads(tmp / "downloads"); }},
-               {"pure server", [](const std::filesystem::path &tmp) { testPureServer(tmp / "pure"); }},
-               {"snapshot culling", [](const std::filesystem::path &tmp) { testSnapshotCulling(tmp / "culling"); }},
-               {"network play", [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay", false); }},
-               {"network play over sockets",
-                [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay-udp", true); }},
-               {"network play at a rate",
-                [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay-rate", false, true); }},
-           });
+static const reluva::test::Suite kSuite(
+    "idtech3.unit.network",
+    {
+        {"messages", [](const std::filesystem::path &) { testNetMessages(); }},
+        {"deltas", [](const std::filesystem::path &) { testNetDeltas(); }},
+        {"pure check", [](const std::filesystem::path &tmp) { testPureCheck(tmp / "pure"); }},
+        {"server browser", [](const std::filesystem::path &) { testServerBrowser(); }},
+        {"downloads", [](const std::filesystem::path &tmp) { testDownloads(tmp / "downloads"); }},
+        {"pure server", [](const std::filesystem::path &tmp) { testPureServer(tmp / "pure"); }},
+        {"content fingerprint", [](const std::filesystem::path &tmp) { testContentFingerprint(tmp / "fingerprint"); }},
+        {"snapshot culling", [](const std::filesystem::path &tmp) { testSnapshotCulling(tmp / "culling"); }},
+        {"network play", [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay", false); }},
+        {"network play over sockets",
+         [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay-udp", true); }},
+        {"network play at a rate",
+         [](const std::filesystem::path &tmp) { testNetworkPlay(tmp / "netplay-rate", false, true); }},
+    });

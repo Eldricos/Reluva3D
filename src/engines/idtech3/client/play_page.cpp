@@ -485,6 +485,10 @@ std::string PlayPage::userinfo() const {
         if (infoValue(info, key).empty())
             setInfoValue(info, key, value);
     };
+    // What this game's files are, for a Reluva server to compare.
+    if (const std::string content = _ctx.contentFingerprint ? _ctx.contentFingerprint() : std::string();
+        !content.empty())
+        setInfoValue(info, eliteforce::NetServer::kContentKey, content);
     fallback("name", "Reluva");
     fallback("model", _ctx.game.playerModel.c_str());
     fallback("handicap", "100");
@@ -516,6 +520,8 @@ void PlayPage::startHosting() {
     _server->resolveHost = [this](const std::string &host, uint32_t &ip) { return _ctx.sys.resolveHost(host, ip); };
     _server->reserve(0);
     _server->setFiles(&_ctx.files);
+    if (_ctx.contentFingerprint)
+        _server->setContentFingerprint(_ctx.contentFingerprint());
     _server->levelStarted();
     addPrint("Open to other players on port " + std::to_string(_server->port()) + "\n", false);
 }
@@ -538,6 +544,7 @@ void PlayPage::connect(const std::string &address) {
     const auto qport = uint16_t(_ctx.sys.getMillis() * 2654435761u >> 16);
     _serverAddress = address;
     _joinStartMs = _ctx.sys.getMillis();
+    _otherContentTold = false;
     _joinState = eliteforce::NetClient::State::kDisconnected;
     addPrint("Joining " + address + "\n", false);
     _client = std::make_unique<eliteforce::NetClient>(std::move(socket), net::Address{ip, port}, userinfo(), qport);
@@ -647,6 +654,20 @@ void PlayPage::runRemote(uint64_t nowMs, int32_t dt) {
                 _client.reset();
                 return;
             }
+        }
+        // A Reluva server playing other files than this player's: told,
+        // not refused, as the game itself may still agree (a pure
+        // server's checksums are its own check).
+        if (!_client->playingDemo() && _ctx.contentFingerprint && !_otherContentTold) {
+            const auto &info = _client->configstrings();
+            const std::string theirs =
+                info.count(0) ? infoValue(info.at(0), eliteforce::NetServer::kContentKey) : std::string();
+            const std::string ours = _ctx.contentFingerprint();
+            _otherContentTold = !theirs.empty() && !ours.empty() && theirs != ours;
+            if (_otherContentTold)
+                addPrint("This server plays other files than yours (official layers, mods or their files): what you "
+                         "see may differ from what the others see\n",
+                         false);
         }
         // Paks the server uses that this player hasn't: downloaded first
         // (the level loads when the server sends its game state again).

@@ -118,6 +118,8 @@ public:
     std::shared_ptr<const std::vector<uint8_t>> approvedCode(std::string_view container, std::string_view name) const;
     /** Whether any code was approved. */
     bool hasApprovedCode() const { return !_code.empty(); }
+    /** The SHA-256 of each approved file's bytes, sorted: what was approved, without where. */
+    std::vector<std::string> approvedCodeDigests() const;
 
 private:
     friend Error approveContentCode(ContentCodeReview &, const ContentSession &, ContentSession &);

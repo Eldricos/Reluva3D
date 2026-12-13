@@ -3,6 +3,8 @@
 
 #include "common/content_session.h"
 
+#include "common/sha256.h"
+
 #include <algorithm>
 #include <set>
 
@@ -185,6 +187,17 @@ std::shared_ptr<const std::vector<uint8_t>> ContentSession::approvedCode(std::st
                                                                          std::string_view name) const {
     const auto it = _code.find({std::string(container), normalizeArchiveName(name)});
     return it == _code.end() ? nullptr : it->second;
+}
+
+std::vector<std::string> ContentSession::approvedCodeDigests() const {
+    std::vector<std::string> digests;
+    for (const auto &[where, bytes] : _code) {
+        Sha256 hash;
+        hash.update(bytes->data(), bytes->size());
+        digests.push_back(hash.hexDigest());
+    }
+    std::sort(digests.begin(), digests.end());
+    return digests;
 }
 
 Error ContentSession::selectNative(std::string_view localId, ContentSession &out, ReviewFailure *failure) const {

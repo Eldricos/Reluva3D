@@ -4,6 +4,8 @@
 #include "engines/idtech3/client/session.h"
 
 #include "audio/mixer.h"
+#include "common/content_fingerprint.h"
+#include "common/fs.h"
 #include "common/log.h"
 #include "common/settings.h"
 #include "common/zip.h"
@@ -112,6 +114,7 @@ Error Session::run() {
         return Error::success();
     };
     ctx.gamePath = sharedSavePath(_target);
+    ctx.contentFingerprint = [this] { return contentFingerprint(); };
     if (_content.active()) {
         ctx.modList = listContentMods(_content);
         ctx.modAllowed = [this](const std::string &name) { return _content.allows(name); };
@@ -174,11 +177,33 @@ Error Session::mountFiles(const std::string &mod, const std::vector<std::string>
                                       : mountGame(_files, _target.path, _target.savePath, _game.baseDir, mod, warnings,
                                                   skip, _target.official))
         return err;
+    _mod = mod;
+    _fingerprint.reset();
     std::printf("Game files: %s%s\n", _game.baseDir.c_str(), mod.empty() ? "" : (" and the mod " + mod).c_str());
     _shaders.load(_files, &warnings);
     for (size_t i = before; i < warnings.size(); i++)
         log::warning("%s", warnings[i].c_str());
     return Error::success();
+}
+
+std::string Session::contentFingerprint() {
+    if (_fingerprint)
+        return *_fingerprint;
+    ContentFingerprint fingerprint;
+    Error err;
+    if (_content.active()) {
+        err = fingerprintContentSession(*_content.session(), fingerprint);
+    } else {
+        std::vector<ContentFingerprintFolder> mods;
+        // Its folder in the install, as mountGame finds it.
+        if (const auto folder = _mod.empty() ? std::nullopt : fs::findDirectory(_target.path, _mod))
+            mods.push_back({_mod, ContentKind::kNativeMod, *folder});
+        err = fingerprintGameContent(_target.engineId, _target.gameId, _target.official, mods, fingerprint);
+    }
+    if (err)
+        log::warning("Can't tell what the game's files are, to compare with other players': %s", err.message.c_str());
+    _fingerprint = fingerprint.digest;
+    return *_fingerprint;
 }
 
 // The settings for the files mounted (settingsFolder), saved to the

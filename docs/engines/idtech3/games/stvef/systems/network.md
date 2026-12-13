@@ -899,6 +899,23 @@ Against [syscalls.md](syscalls.md) and
 - Configstrings and the game state: agree (1024 configstrings, 16,000
   characters, Quake III's numbering).
 
+### Reluva's content key
+
+Reluva's own addition, not the original's. A Reluva server puts the
+fingerprint of its files
+([content system](../../../../../common/content-system.md), P6.3) in
+its server info, so in configstring 0 and its `getinfo` answer, as
+`reluva_content`: 64 hexadecimal characters. A Reluva client sends its
+own under the same key in its user info. When both sides give one and
+they differ, the server lets the player in and says so on its console,
+or refuses them with a `print` at `sv_contentMatch 1` (archived,
+default 0). The client says so on its console once a join. A side that
+gives none, such as the original's, is never compared. The original's
+server and client are expected to pass over a key they don't know, as
+Quake III's info strings allow; this hasn't been tried against the
+retail game. The key adds 80 characters to the server info, which
+stays far below the 1,024 an info string may have.
+
 ## Sources and checks
 
 Sources: Lilium Voyager (a GPL ioquake3 fork that plays Elite Force

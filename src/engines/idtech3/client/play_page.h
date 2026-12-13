@@ -192,6 +192,7 @@ private:
     std::unique_ptr<eliteforce::NetClient> _client; // or: playing on another machine's server
     std::string _serverAddress;
     uint64_t _joinStartMs = 0;
+    bool _otherContentTold = false; // once a join, not at every level
     eliteforce::NetClient::State _joinState = eliteforce::NetClient::State::kDisconnected;
     std::unique_ptr<eliteforce::CgameHost> _cgame;
     Surface _overlay;

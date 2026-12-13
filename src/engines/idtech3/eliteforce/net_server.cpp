@@ -69,6 +69,8 @@ std::vector<std::string> configstringCommands(const std::map<int32_t, std::strin
 NetServer::NetServer(GameHost &game, CvarStore &cvars, std::unique_ptr<reluva::net::UdpSocket> socket)
     : _game(game), _cvars(cvars), _socket(std::move(socket)) {
     _cvars.create("sv_timeout", "200", 0);
+    // 1: players whose files aren't the server's (kContentKey) are refused.
+    _cvars.create("sv_contentMatch", "0", CvarStore::kArchive);
     _clients.resize(64);
     _random ^= uint32_t(reinterpret_cast<uintptr_t>(this));
 }
@@ -284,7 +286,14 @@ std::string NetServer::infoString(const std::string &challenge) const {
     setInfoValue(info, "sv_maxclients", std::to_string(maxClients));
     setInfoValue(info, "gametype", std::to_string(_cvars.integer("g_gametype")));
     setInfoValue(info, "pure", _pure ? "1" : "0");
+    if (const std::string content = _cvars.string(kContentKey); !content.empty())
+        setInfoValue(info, kContentKey, content);
     return info;
+}
+
+void NetServer::setContentFingerprint(const std::string &digest) {
+    _cvars.create(kContentKey, "", CvarStore::kServerInfo | CvarStore::kReadOnly);
+    _cvars.set(kContentKey, digest, true);
 }
 
 void NetServer::noteServerId() {
@@ -398,6 +407,15 @@ void NetServer::connect(const reluva::net::Address &from, const std::string &use
             return;
         }
     }
+    // Only when both sides say what they play: an original client says nothing.
+    const std::string ours = _cvars.string(kContentKey);
+    const std::string theirs = infoValue(userinfo, kContentKey);
+    const bool otherContent = !ours.empty() && !theirs.empty() && theirs != ours;
+    if (otherContent && _cvars.integer("sv_contentMatch") == 1) {
+        sendText(from, "print\nThis server plays other files than yours: its official layers, mods or their "
+                       "files differ. Join with the same mod profile.\n");
+        return;
+    }
     const auto qport = uint16_t(std::atoi(infoValue(userinfo, "qport").c_str()));
     // A player connecting again (the same address and qport) keeps their slot.
     int32_t number = -1;
@@ -453,8 +471,11 @@ void NetServer::connect(const reluva::net::Address &from, const std::string &use
     slot->lastReceived = now;
     applyUserinfo(*slot);
     sendText(from, "connectResponse");
-    if (print)
+    if (print) {
         print(slot->name + " connected from " + from.toString() + "\n");
+        if (otherContent)
+            print(slot->name + " plays other files than this server's: what they see may differ\n");
+    }
 }
 
 void NetServer::applyUserinfo(Client &c) {

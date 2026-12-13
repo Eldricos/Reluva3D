@@ -67,6 +67,18 @@ public:
     void setFiles(const SearchSet *files) { _files = files; }
     /** Whether this level checks players' paks (sv_pure 1 when it started). */
     bool pure() const { return _pure; }
+    /**
+     * What the server's files are (content_fingerprint.h), in its server
+     * info as kContentKey for players to compare with theirs. A player
+     * sending another is told of in `print`, or refused at
+     * sv_contentMatch 1. Empty: none told, none compared.
+     */
+    void setContentFingerprint(const std::string &digest);
+    /**
+     * Reluva's own server-info and user-info key for the fingerprint; the
+     * original's servers and clients pass over keys they don't know.
+     */
+    static constexpr const char *kContentKey = "reluva_content";
     /** Slots the network mustn't give out (the page's own player). */
     void reserve(int32_t clientNum) { _reserved.insert(clientNum); }
     /**
