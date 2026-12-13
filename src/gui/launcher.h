@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "gui/system_info.h"
+
 #include "common/config.h"
 #include "common/settings.h"
 #include "backends/platform/sdl3/sdl_system.h"
@@ -156,6 +158,9 @@ private:
     void drawRemoveConfirmation();
     void drawScreenshotGallery();
     void drawLogViewer();
+    void drawSystemInformation();
+    bool _systemInfoOpen = false;
+    std::vector<sysinfo::Section> _systemInfo; ///< Gathered on opening and on Refresh.
     bool _logsOpen = false;
     std::string _logsTarget;
     std::filesystem::path _logChosen;

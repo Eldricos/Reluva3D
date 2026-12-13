@@ -73,6 +73,12 @@ Audited December 2026:
    SDL's video and audio drivers, the GPU and its Vulkan or Metal device,
    displays, controllers, the data folder and whether it's portable.
    *Copy* puts it on the clipboard.
+
+   Done: *System Information...* beside the version in Settings opens
+   a window of sections (Reluva, System, Graphics, Controllers) with
+   *Copy* and *Refresh*. `gui/system_info` gathers it, without a window
+   too, and `hideHome` writes the home folder as `~` for item 6. SDL
+   names the system but not its release; Linux adds os-release's name.
 6. **Diagnostic report.** *Save Diagnostic Report* writes one text file
    for a bug report: the system information, the chosen game's settings
    and detection result, and its newest log. Paths under the user's home

@@ -1380,6 +1380,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawRemoveConfirmation();
     drawScreenshotGallery();
     drawLogViewer();
+    drawSystemInformation();
     drawControllerProfiles();
     drawAssignedInputMonitor();
     drawInputBindings();
@@ -5193,6 +5194,42 @@ void Launcher::finishUpdateCheck() {
         _status = "Could not save update history: " + err.message;
 }
 
+void Launcher::drawSystemInformation() {
+    if (!_systemInfoOpen)
+        return;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(620 * scale, ImGui::GetMainViewport()->WorkSize.x),
+                                    layout::dialogExtent(520 * scale, ImGui::GetMainViewport()->WorkSize.y)),
+                             ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("System Information", &_systemInfoOpen)) {
+        if (ImGui::Button("Copy"))
+            SDL_SetClipboardText(sysinfo::text(_systemInfo).c_str());
+        ImGui::SameLine();
+        // Controllers and displays come and go while the launcher is open.
+        if (ImGui::Button("Refresh"))
+            _systemInfo = sysinfo::gather(_sys.renderer(), _libraryDir.parent_path());
+        if (ImGui::BeginChild("system_info", ImVec2(0, 0), ImGuiChildFlags_Borders)) {
+            for (const auto &section : _systemInfo) {
+                ImGui::SeparatorText(section.title.c_str());
+                if (ImGui::BeginTable(section.title.c_str(), 2, ImGuiTableFlags_SizingStretchProp)) {
+                    ImGui::TableSetupColumn("label", ImGuiTableColumnFlags_WidthFixed, 150 * scale);
+                    ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+                    for (const auto &[label, value] : section.fields) {
+                        ImGui::TableNextRow();
+                        ImGui::TableSetColumnIndex(0);
+                        ImGui::TextDisabled("%s", label.c_str());
+                        ImGui::TableSetColumnIndex(1);
+                        ImGui::TextWrapped("%s", value.c_str());
+                    }
+                    ImGui::EndTable();
+                }
+            }
+        }
+        ImGui::EndChild();
+    }
+    ImGui::End();
+}
+
 void Launcher::drawLogViewer() {
     if (!_logsOpen || !maintenance::safeTarget(_logsTarget))
         return;
@@ -5873,6 +5910,11 @@ void Launcher::drawDesktopSettings() {
     if (portable != _portableAtStartup)
         ImGui::TextWrapped("Restart required. Current session continues using its original data directory.");
     ImGui::Text("Version: %s", desktop::version());
+    ImGui::SameLine();
+    if (ImGui::SmallButton("System Information...")) {
+        _systemInfo = sysinfo::gather(_sys.renderer(), _libraryDir.parent_path());
+        _systemInfoOpen = true;
+    }
     bool updates = _config.get(Config::kGlobalSection, "check_updates", "1") == "1";
     ImGui::BeginDisabled(!desktop::updateCheckAvailable());
     if (ImGui::Checkbox("Automatically check for updates", &updates)) {

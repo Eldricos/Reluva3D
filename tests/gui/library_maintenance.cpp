@@ -13,6 +13,7 @@
 #include <thread>
 #include "gui/desktop_integration.h"
 #include "gui/discord_presence.h"
+#include "gui/system_info.h"
 #include "tests/support/test.h"
 
 #include <atomic>
@@ -422,6 +423,20 @@ void testLayoutSweep(const fs::path &) {
             CHECK(dialog >= 1 && dialog <= height - 16);
         }
     }
+}
+
+// System information gathers without a window, and a report written from
+// it names no account: the home folder becomes ~, and only as a whole.
+void testSystemInformation(const fs::path &tmp) {
+    const auto sections = sysinfo::gather(nullptr, tmp / "data");
+    CHECK(sections.size() == 4 && sections[0].title == "Reluva");
+    const auto text = sysinfo::text(sections);
+    CHECK(text.rfind("Reluva\n  Version: " + std::string(desktop::version()) + "\n", 0) == 0);
+    CHECK(text.find("  Data folder: " + (tmp / "data").string() + "\n") != std::string::npos);
+    CHECK(text.find("\nControllers\n") != std::string::npos);
+    CHECK(sysinfo::hideHome("/home/al/x and /home/alex/y and /home/al", "/home/al/") == "~/x and /home/alex/y and ~");
+    CHECK(sysinfo::hideHome("C:\\Users\\Al\\AppData", "C:\\Users\\Al") == "~\\AppData");
+    CHECK(sysinfo::hideHome("/", "/") == "/");
 }
 
 // A removed game's play statistics come back when it's added again, under
@@ -1379,6 +1394,7 @@ static const reluva::test::Suite
                {"game documents", testDocuments},
                {"shortcut files", testShortcut},
                {"play history outlives removal", testPlayHistory},
+               {"system information", testSystemInformation},
                {"responsive library geometry", testLibraryLayout},
                {"Testbed diagnostic histories", testDiagnosticHistory},
                {"Testbed frame interval history", testFrameHistory},
