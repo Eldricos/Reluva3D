@@ -221,7 +221,10 @@ did.
       Talk, observe, eavesdrop, search and assist are where a suspect's
       card points on the board in the flat (`text\fos\act%d.txt`'s Action,
       `euts.exe` `0x40f740`). There are no cursors of their own.
-   6. **The stopwatch:** timed walks, the slot done with the drop-down (`<place>_timing`, `gen_timing`).
+   6. **The stopwatch** (done with the drop-down:
+      [systems/dropdown.md](systems/dropdown.md)): the timed walks are the
+      slot's script (`<place>_timing`, `gen_timing`, `euts.exe`
+      `0x41ac30`); nothing else in the game times them.
    7. **The timeline:** `Text/Timeline.txt`, the pins and the clock's
       hands (`map_time`).
    8. **The suspects' cards** (done:
