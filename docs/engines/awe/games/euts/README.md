@@ -51,6 +51,7 @@ disc..." for each of the other two), and open it in `reluva-viewer`.
 | [systems/puzzles.md](systems/puzzles.md) | The other puzzle screens: the telephone, the sea tractor, the letter, the ring box |
 | [systems/timeline.md](systems/timeline.md) | The timeline: the map's pins, the clock, `map_time` |
 | [systems/fingerboard.md](systems/fingerboard.md) | The Finger of Suspicion: the suspects' cards, Poirot's actions, `fosvalid` |
+| [systems/footprints.md](systems/footprints.md) | Footprints: Orient Express's, left unused; the tracks at Smuggler's End |
 | [systems/saves.md](systems/saves.md) | Saved games |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
