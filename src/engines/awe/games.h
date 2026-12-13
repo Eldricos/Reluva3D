@@ -72,6 +72,8 @@ struct DialogueTables {
     std::vector<const char *> always = {"text/dialogue/gen_antoinette.txt", "text/dialogue/gen_comments.txt",
                                         "text/dialogue/gen_characters.txt"};
     const char *acts = "text/dialogue/act";
+    /** An act's table by its number alone ("08"), not its whole name. */
+    bool actsByNumber = false;
     /** Folders whose every table is loaded too. */
     std::vector<const char *> folders;
     /**

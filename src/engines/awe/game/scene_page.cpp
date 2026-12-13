@@ -3321,7 +3321,7 @@ void ScenePage::loadDialogue() {
                 if (std::find(files.begin(), files.end(), f) == files.end())
                     files.push_back(f);
         if (!_state.act.empty())
-            files.push_back(tables.acts + _state.act + ".txt");
+            files.push_back(tables.acts + (tables.actsByNumber ? _state.act.substr(0, 2) : _state.act) + ".txt");
         else
             for (const std::string &f : listFiles(_ctx.files, {tables.acts}, {".txt"}))
                 files.push_back(f);

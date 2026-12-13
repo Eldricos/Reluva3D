@@ -54,6 +54,7 @@ const GameInfo &game() {
                      .always = {"text/dialogue/gen_poirot.txt", "text/dialogue/gen_comments.txt",
                                 "text/dialogue/gen_characters.txt"},
                      .acts = "text/dialogue/act",
+                     .actsByNumber = true,
                      .folders = {},
                      .characters = nullptr,
                      .places = nullptr,

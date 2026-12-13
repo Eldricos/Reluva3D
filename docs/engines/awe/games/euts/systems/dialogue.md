@@ -143,6 +143,9 @@ game's rules (`SpeakerColours`); Orient Express's reset isn't followed.
 - `DialogueTables::actColumn` false: the columns after the name read one
   to the left, and the act made as the game makes it, so the event files
   and the conditions find it.
+- `DialogueTables::actsByNumber`: the act's table by the act's number
+  (`act08.txt`), as `0x423e78` names it, not by Reluva's whole act name
+  (`08a`), which no file has.
 - `DialogueTables::voiceColumns`: the 17th and 18th columns the
   recording's name (`DialogueLine::voice`).
 - The `talk` condition with three words takes the act its tables give
