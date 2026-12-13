@@ -2000,9 +2000,8 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
 - **Massacre** (`Mir_8Massacre`), as the Mirak, not won. Played from
   the save after Desecration's win (Talon alone, 20,335 prestige,
   Dilithium Dance named next). Missions stayed dimmed when ships were
-  bought before the first move; moved to (420, 365) first, the heavy
-  cruiser Skin of Sea bought then, MISSIONS offered Massacre *(seen, not
-  traced)*. The briefing: capture the Lyran station, the "Medical
+  bought before the first move; moved to (420, 365) first, ships bought
+  then (below), MISSIONS offered Massacre *(seen, not traced)*. The briefing: capture the Lyran station, the "Medical
   Outpost" (1029, relation 6, it launches fighters), or destroy it, and
   don't let the transport (1028) carry the staff away; reinforcements
   will come. Two Lyran ships (Red Claw Sword and Hunter's Domain) guard
@@ -2018,6 +2017,24 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
   - Boarding (`-board "Medical Outpost" -unshield 6`): one party of
     marines went across near frame 25,000 once its facing shield was
     down, and the station stayed Lyran; Talon lost near 31,500.
+  - Holding Talon still until the Lyrans came out, then attacking them
+    by name before the station (`-pilot 25000`), overloaded: they came
+    within range 19 by 25,000, and Talon lost, Red Claw Sword left at
+    0.95 after 5,000 frames at range 0 to 5. With the pilot no longer
+    holding normal disruptor shots for range 9: lost the same way, the
+    Lyran closing to range 1 to 3 at speed 15 to 22 against Talon's 6.
+  - The purchase: the clicks above, read from screenshots, bought the
+    Z-DN (3,644; prestige 20,335 to 16,691), then the Z-BC+ (1,425; to
+    15,266), which is Skin of Sea, a heavy cruiser in `shiplist.txt`
+    with two disruptors. The Z-DN never showed in the fleet. Bought
+    alone, the prestige was taken and Talon went into Massacre by
+    itself *(seen, not traced)*. The mission then sent one Lyran,
+    Jungle King, not two.
+  - Talon alone against Jungle King, attacked first, from the start or
+    after waiting: lost both times. Jungle King was worn to 0.74 to
+    0.77 and repaired to 0.89 while Talon fell. The debriefing:
+    "Devastating Defeat", 6:27, −75 prestige, 619 damage scored and 912
+    taken.
   - The clicks, from that save: MAP (53, 254) at 10,000, the hex
     (420, 365) at 10,100, SHIPYARD (53, 346) at 13,000, the cruiser
     (180, 237) at 13,700, BUY (362, 438) at 13,800, (180, 211) at
