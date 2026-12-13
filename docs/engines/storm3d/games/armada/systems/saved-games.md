@@ -275,7 +275,17 @@ fields, and there was no saved game of the program's to check one on.
   freighter: the station is theirs, with 205 crew, by 587.5, and the
   freighter, hull and crew gone, is counted theirs by 637.8. The
   program's crewless station fell derelict and was shot apart
-  *(confirmed)*. Neither
+  *(confirmed)*. The rules are the same in both: an assimilator takes
+  crew only, leaving a unit without any derelict, and only a party
+  that lands takes it over ([combat](combat.md)). It's the Cube, with
+  its holding beam, that boards. The program's first Cube, built by
+  178.9, left by 233.5 and was shot apart by the cannons at (3340,
+  770), some 2,400 from the station, by 320.4, before any party
+  could go over *(confirmed)*. Reluva's, built by 182.9, waited at
+  home till about 400, went round by the east and reached the station
+  at 563 to 587. Its parties of 20 fought the station's last 40 crew
+  and the freighter's 69 and took both *(confirmed)*. Why Reluva's
+  computer keeps its Cube home some 170 seconds longer isn't known. Neither
   side's base is in danger, and without the player's orders the Borg
   are never all destroyed, so the mission doesn't end.
 - **Enemy Within, in both games:** played from the start with no
