@@ -56,8 +56,8 @@ What each game offers today:
    save format's page and tested with a made-up save.
 3. **Verify Game Files per engine.** Replace detection-only checks with each
    engine's own: the files it needs to run, and that its archives open and
-   their directories parse. Names and structure only, never hashes or data
-   from retail files. Results name each missing or damaged file. A unit
+   their directories parse. File names, sizes and structure, and hashes
+   only as detection already uses them; no data from retail files. Results name each missing or damaged file. A unit
    test per engine on a made-up install.
 4. **Compatibility review.** Recheck each game's status and notes against
    what now works (Stage 4 acceptance, item 2); add the two values in use
