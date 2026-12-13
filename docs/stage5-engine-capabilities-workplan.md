@@ -116,6 +116,14 @@ What each game offers today:
    source can be cited in the record; leave the rest empty, as the guide
    says.
 
+   Done (December 2026): ESRB from the ESRB's own pages for ds9fallen,
+   ds9harbinger, nfs3, botf, clue, legoalphateam and newworlds (each
+   cited in its record); maximum players from our docs for nfs2se,
+   newworlds and clue; languages from the releases our docs record.
+   Still blank, no source found: ESRB for nfs2se (only Need for Speed
+   II's listing) and stgenerations; maximum players for mm2, botf,
+   stvef, nfs3, jk and mots.
+
 Each item ends with build, tests and the style tools, and its own commits.
 Retail checks by the maintainer where a step reads or starts real games:
 items 2, 3 and 6.
