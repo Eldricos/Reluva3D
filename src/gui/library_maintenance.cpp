@@ -93,7 +93,7 @@ Error copyTree(const fs::path &from, const fs::path &to) {
 bool identityKey(const std::string &key) {
     return key == "engine" || key == "gameid" || key == "path" || key == "description" || key == "language" ||
            key == "platform" || key == "import_owned" || key == "portable_path" || key == "last_played" ||
-           key == "play_seconds" || key == "launch_count";
+           key == "play_seconds" || key == "launch_count" || key == "date_added";
 }
 
 fs::path uniqueChild(const fs::path &parent, const std::string &prefix) {

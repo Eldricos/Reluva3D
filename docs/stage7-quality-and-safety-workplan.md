@@ -37,6 +37,9 @@ Audited December 2026:
    library import keeps the record's own. A *Date Added* column, sortable,
    off by default as the other optional columns are. Games added before
    this show a blank, not a made-up date.
+
+   Done: the column, the details panel's *Added to the library* line, and
+   `date_added` among the keys a backup's restore leaves as they are.
 2. **Launcher keys.** In the library: Enter starts the selected game,
    Delete opens Remove's confirmation (never removes by itself), Ctrl+F
    puts the cursor in the search box. None while a text field or a dialog

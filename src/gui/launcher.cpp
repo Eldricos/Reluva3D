@@ -137,6 +137,18 @@ long long statValue(const Config &config, const std::string &name, const char *k
     }
 }
 
+// Games added before the date was recorded show a blank, which sorts last.
+std::string addedDate(long long value) {
+    if (!value)
+        return {};
+    const std::time_t stamp = static_cast<std::time_t>(value);
+    char date[32]{};
+    const auto *local = std::localtime(&stamp);
+    if (!local || !std::strftime(date, sizeof(date), "%Y-%m-%d", local))
+        return {};
+    return date;
+}
+
 std::string playedDate(long long value) {
     if (!value)
         return "Never";
@@ -338,6 +350,8 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
     if (ImGui::CollapsingHeader("Play statistics", ImGuiTreeNodeFlags_DefaultOpen)) {
         field("Total play time", playDuration(statValue(config, target, "play_seconds")));
         field("Times launched", std::to_string(statValue(config, target, "launch_count")));
+        if (const auto added = addedDate(statValue(config, target, "date_added")); !added.empty())
+            field("Added to the library", added);
         if (!config.has(target, "launch_count"))
             ImGui::TextDisabled("Launch counting begins with this update.");
     }
@@ -356,6 +370,7 @@ enum LibraryColumn {
     kEsrb,
     kLanguage,
     kVersion,
+    kDateAdded,
     kColumnCount
 };
 struct ColumnInfo {
@@ -375,7 +390,8 @@ constexpr std::array<ColumnInfo, kColumnCount> kColumns = {{{"Name", "name", tru
                                                             {"Theme", "theme", false, 150},
                                                             {"ESRB", "esrb", false, 70},
                                                             {"Language", "language", false, 100},
-                                                            {"Version", "version", false, 100}}};
+                                                            {"Version", "version", false, 100},
+                                                            {"Date Added", "date_added", false, 100}}};
 
 std::string languageName(const std::string &code) {
     static const std::map<std::string, std::string> kNames = {
@@ -946,6 +962,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             row[kVersion] = it->second.version;
         row[kLastPlayed] = playedDate(statValue(_config, name, "last_played"));
         row[kPlayTime] = playDuration(statValue(_config, name, "play_seconds"));
+        row[kDateAdded] = addedDate(statValue(_config, name, "date_added"));
         if (auto it = _installSizes.find(name); it != _installSizes.end() && gameAvailable(name))
             row[kInstallSize] = sizeLabel(it->second);
     }
@@ -958,8 +975,10 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             if (av.empty() != bv.empty())
                 return !av.empty(); // unknown values stay last in either direction
             int cmp = 0;
-            if (_sortColumn == kLastPlayed || _sortColumn == kPlayTime) {
-                const char *key = _sortColumn == kLastPlayed ? "last_played" : "play_seconds";
+            if (_sortColumn == kLastPlayed || _sortColumn == kPlayTime || _sortColumn == kDateAdded) {
+                const char *key = _sortColumn == kLastPlayed ? "last_played"
+                                  : _sortColumn == kPlayTime ? "play_seconds"
+                                                             : "date_added";
                 const auto x = statValue(_config, a, key);
                 const auto y = statValue(_config, b, key);
                 cmp = (x > y) - (x < y);
@@ -1065,7 +1084,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                 flags |=
                     ImGuiTableColumnFlags_DefaultSort | (_sortAscending ? ImGuiTableColumnFlags_PreferSortAscending
                                                                         : ImGuiTableColumnFlags_PreferSortDescending);
-            else if (i == kLastPlayed || i == kPlayTime || i == kInstallSize || i == kReleaseYear)
+            else if (i == kLastPlayed || i == kPlayTime || i == kInstallSize || i == kReleaseYear || i == kDateAdded)
                 flags |= ImGuiTableColumnFlags_PreferSortDescending;
             ImGui::TableSetupColumn(kColumns[i].label, flags,
                                     _columnWidths.at(kColumns[i].key) * ImGui::GetStyle().FontScaleDpi,
@@ -1961,6 +1980,10 @@ void Launcher::addGame(const DetectedGame &game, const std::string &path) {
 
     _config.set(name, "engine", game.engineId);
     _config.set(name, "gameid", game.gameId);
+    _config.set(name, "date_added",
+                std::to_string(std::chrono::duration_cast<std::chrono::seconds>(
+                                   std::chrono::system_clock::now().time_since_epoch())
+                                   .count()));
     _config.set(name, "description", game.description);
     _config.set(name, "language", game.language);
     _config.set(name, "platform", game.platform);
