@@ -96,7 +96,160 @@ Server Info on one.
 
 ## A playthrough by hand
 
-Not playable yet.
+Each item says what to do and what should happen. Where something
+differs from the original game, note:
+
+- the release (1.02a, 1.03 or 1.04) and the system;
+- the level, menu or match, and a `viewpos` where it helps;
+- what the original does, and what Reluva does.
+
+Reluva's console (Shift+\`) and a screenshot or short recording of
+both games help. Running both at 800 x 600 in a window makes
+screenshots easiest to compare.
+
+### Getting the game in
+
+1. **Import Game...** from the English CD (or a disc image): gives
+   1.02a.
+2. **Add Game...** on an install made by the game's own setup: gives
+   1.02a, and also with the 1.03 patch on it, then 1.04. The launcher's
+   description names the release.
+3. **Import Game...** from an install, with saved games and recordings:
+   they're copied, and the saves show in the single player's Load menu.
+4. Picking the install's folder, its `GameData` and the CD's root each
+   finds the game.
+
+### Single player: the story
+
+1. **The main menu:** the logo, music and every page (New Game, Load,
+   Setup, Controls). New Game, a difficulty, then Begin: the opening
+   crawl, then `kejim_post`'s opening scene with subtitles and
+   widescreen bars.
+2. **Play every level in order**, and the cinematics and cutscenes
+   between them:
+   - Kejim: `kejim_post`, `kejim_base`;
+   - Artus: `artus_mine`, `artus_detention`, `artus_topside`;
+   - `valley`, then Yavin: `yavin_temple`, `yavin_trial` (the
+     lightsaber and the first Force powers);
+   - Nar Shaddaa: `ns_streets`, `ns_hideout`, `ns_starpad`;
+   - Bespin: `bespin_undercity`, `bespin_streets`, `bespin_platform`;
+   - Cairn: `cairn_bay`, `cairn_assembly`, `cairn_reactor`,
+     `cairn_dock1`;
+   - Doomgiver: `doom_comm`, `doom_detention`, `doom_shields`;
+   - Yavin again: `yavin_swamp`, `yavin_canyon`, `yavin_courtyard`,
+     `yavin_final`, to the end credits.
+
+   Watch for scripted scenes that stall (a door that won't open, a
+   character who won't move, a cutscene that doesn't end), wrong or
+   missing sounds, music that doesn't change with the action, and
+   effects drawn wrongly.
+3. **Every weapon,** primary and alternate fire, and the thermal
+   detonator, trip mine and detonation pack.
+4. **The saber:** each style, throwing it, blocking shots, and
+   saber-locks with Desann's and Tavion's sabers.
+5. **Every Force power** as it's earned, at each level of it: push,
+   pull, speed, jump, sense, mind trick, grip, heal, lightning.
+6. **The datapad:** mission, weapons and Force pages, and the inventory
+   items (bacta, sentry, seeker, goggles, binoculars).
+7. **Saving and loading:**
+   - saving from the in-game menu: the save's picture and description
+     show in the Load menu, and loading returns to the same place with
+     the same health, shields, weapons and Force powers;
+   - F12 to save quickly and F9 to load it;
+   - the autosave as each level starts;
+   - dying, then loading from the menu it offers;
+   - a save made by the original loads in Reluva, and one made in
+     Reluva loads in the original.
+8. **Changing level** keeps health, shields, weapons, ammunition and
+   Force powers.
+9. **Setup:** video, sound and controls (rebinding keys and mouse
+   buttons). Settings should still apply after quitting and starting
+   again.
+10. **The console** (Shift+\`) over the menus and in play: a command
+    typed with no `/` runs; `devmap kejim_post` shows "CHEATS ARE
+    ENABLED" on the loading screen as the original does.
+
+### Single player: patch 1.03
+
+1. Everything above again, briefly, on 1.03: the console's version line
+   says 1.03.
+2. **Force feedback** (`use_ff 1`, a controller with force feedback or
+   rumble): the saber turning on and swinging, weapons firing, landing,
+   being hit, Force powers, and the menus' focus effects. `ff_info
+   devices` lists the controller.
+3. **Force feedback on 1.02a** too: the same, with the older, built-in
+   effects.
+
+### Single player: EAX
+
+With `s_UseOpenAL 1` set in the console, then a level loaded (1.02a or
+1.03):
+
+1. Walking from room to room, the reverb changes, blending over about a
+   second: a small room, a corridor, a big hall, outside.
+2. A sound in the next room (a door, gunfire, a voice) is muffled
+   through the wall; one behind a crate in the same room is a little
+   duller than in plain sight.
+3. With the head under water (`yavin_swamp`, the canyon's river), every
+   sound is muffled and echoes; coming up, the room's sound returns at
+   once.
+4. `s_UseOpenAL 0`, and a level loaded again: no reverb.
+
+Only a sound card with EAX 3.0 gives the original's for comparison;
+without one, note anything that sounds wrong on its own.
+
+### Multiplayer
+
+1. **The menus:** the main menu, Setup (player, model and colours,
+   video, sound), Controls, Create Server and Join Server, with the
+   menus' music.
+2. **A match against bots** from Create Server, in each game type the
+   menu offers: the force power menu on joining, choosing powers and a
+   side, the HUD and the scoreboard.
+3. **The saber and Force powers in a match,** third person (`p`),
+   duels, and bots added from the console (`addbot tavion`).
+4. **The level changing** at the end of a match, and `map_restart`:
+   everyone stays in.
+5. **Over a network,** each with another machine:
+   - Reluva hosting, a retail player joining; a retail host, Reluva
+     joining from Join Server's local list;
+   - the same with 1.03 and 1.04 on both sides;
+   - a player without the level's paks joining with
+     `cl_allowDownload 1`: they download and the level loads;
+   - a match running an hour or more;
+   - chat, team chat, votes, and the in-game menu;
+   - the host leaving: its players see "Connection Interrupted", then
+     time out.
+6. **Join Server's lists:** Get New List with Source: Internet,
+   a favourite added and kept after restarting, and Server Info on one.
+7. **Demos:** `demo JK2FFA` plays the recording in `assets0.pk3`, and
+   one recorded by the original (`record` there) plays in Reluva.
+
+### Input
+
+1. A joystick or gamepad: moving, looking, the buttons, and binding them
+   in Controls.
+2. The mouse: sensitivity, invert, smoothing, free look, and the wheel
+   changing weapon.
+
+### Looks, against the original
+
+Screenshots of both games at the same `setviewpos`:
+
+1. Snow and misty fog in single player (and rain's wind changing).
+2. Yavin's grass and ferns (surface sprites), flickering lights and
+   one-shot animated textures.
+3. Shadows with `cg_shadows` 2 and 3.
+4. The videos and their sound, and Mon Mothma's screens in
+   `kejim_post`.
+
+### Other systems
+
+1. **Linux:** import from the CD (or a disc image), then play single
+   player and multiplayer.
+2. **macOS (on a real Mac):** the same. The Metal renderer passes the
+   render check on GitHub's Mac runners, but hasn't been played on.
+3. **High refresh rates and fullscreen,** at the desktop's resolution.
 
 ## Last checked
 
