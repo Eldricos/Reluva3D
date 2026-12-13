@@ -8,6 +8,7 @@
 // verbs and conditions. See docs/engines/awe/games/motoe/systems/puzzles.md.
 
 #include "engines/awe/attwn/puzzles.h"
+#include "engines/awe/euts/puzzles.h"
 #include "engines/awe/motoe/puzzles.h"
 
 #include "engines/awe/game/scene_page.h"
@@ -189,7 +190,13 @@ void ScenePage::openPuzzle(const std::string &kind) {
         _bookcase = true; // And Then There Were None's (0x42db5b)
     } else if (kind == "depositbox") {
         openDepositBox(); // likewise (0x42db90)
+    } else if (kind == "finger") {
+        openFinger(); // Evil Under the Sun's (euts.exe 0x43808c)
     }
+}
+
+int ScenePage::puzzleRand() {
+    return msvcRand(_puzzleSeed);
 }
 
 void ScenePage::closePuzzle() {
@@ -198,6 +205,9 @@ void ScenePage::closePuzzle() {
     _box.reset();
     _bookcase = false;
     _deposit.reset();
+    if (_finger)
+        stopSound("finger"); // 0x40e289
+    _finger.reset();
     _overrides.clear();
 }
 
@@ -213,6 +223,10 @@ bool ScenePage::puzzleCondition(const std::string &word) const {
     if (_safe)
         // 0x4345f0: "open" once the three numbers are in.
         return word == "open" ? _safe->entered == 3 : true;
+    if (_finger)
+        // euts.exe 0x40f240: the magnet can't be taken while the finger
+        // turns or points.
+        return word != "magnet" || _finger->spin == 0;
     // The bookcase's holds for every word (0x408460); the puzzle box and
     // the deposit boxes have none.
     return _bookcase;
@@ -474,6 +488,10 @@ void ScenePage::drawPuzzleBox() {
 // Input.
 
 void ScenePage::puzzleClick(int x, int y) {
+    if (_finger) {
+        fingerClick(x, y);
+        return;
+    }
     if (_deposit) {
         depositClick(x, y);
         return;
@@ -627,7 +645,10 @@ int ScenePage::boxPieceAt(int x, int y) const {
 }
 
 void ScenePage::puzzleRelease(int x, int y) {
-    (void)x, (void)y;
+    if (_finger) {
+        fingerRelease(x, y);
+        return;
+    }
     if (_torn && _torn->selected >= 0 && _torn->dragging) {
         // 0x43ee40: dropped, snapped, kept, checked.
         _torn->dragging = false;
@@ -658,6 +679,8 @@ void ScenePage::puzzleRelease(int x, int y) {
 }
 
 void ScenePage::puzzleUpdate(float seconds) {
+    if (_finger)
+        fingerUpdate(seconds);
     if (_deposit) {
         depositUpdate(seconds);
         placeDepositLetters(); // as the drawers stand, whatever "update" made of their conditions
@@ -690,6 +713,10 @@ void ScenePage::puzzleUpdate(float seconds) {
 void ScenePage::puzzleAction(const std::string &word, const std::string &arg) {
     if (_bookcase) {
         bookcaseAction(word, arg);
+        return;
+    }
+    if (_finger) {
+        fingerAction(word);
         return;
     }
     if (_torn && _torn->selected >= 0) {

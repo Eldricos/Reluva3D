@@ -15,6 +15,12 @@ None yet.
   script go on (`0x41a040`). Reluva lets it go
   ([systems/dropdown.md](systems/dropdown.md)). The game's scripts don't
   open the window then.
+- **A finger that never stops.** With no row of the act's table holding
+  for the card in the dish, the Finger of Suspicion's last swing can end
+  past 359 degrees, where its whole degrees never arrive (`0x40f740`).
+  Reluva wraps the end into 0..359
+  ([systems/fingerboard.md](systems/fingerboard.md)). A row's condition
+  would have to change between dealing and the spin.
 
 ## Not yet as the original
 

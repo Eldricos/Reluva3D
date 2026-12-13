@@ -18,6 +18,7 @@ reluva_add_engine(awe
         attwn/script.cpp
         awe.cpp
         euts/euts.cpp
+        euts/puzzles.cpp
         euts/script.cpp
         formats/ac2.cpp
         formats/bink_dll.cpp

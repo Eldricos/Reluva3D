@@ -42,6 +42,11 @@ bool condition(const GameState &state, const std::vector<std::string> &words, bo
         holds = state.notesLeft && state.notesLeft();
         return true;
     }
+    if (!words.empty() && words[0] == "fosvalid") {
+        // 0x408c3f: the Finger of Suspicion has a hint to give.
+        holds = state.fingerHints && state.fingerHints();
+        return true;
+    }
     if (words.empty() || words[0] != "eventsleft")
         return false;
     // The number read from the whole word, so 0 after a '<' or '>', as

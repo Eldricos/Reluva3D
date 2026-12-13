@@ -4,6 +4,7 @@
 #include "engines/awe/game/scene_page.h"
 
 #include "engines/awe/attwn/puzzles.h"
+#include "engines/awe/euts/puzzles.h"
 #include "engines/awe/motoe/puzzles.h"
 
 #include "audio/decode.h"
@@ -122,6 +123,7 @@ ScenePage::ScenePage(ViewerContext &ctx, std::string gameTitle) : Page(ctx), _ga
     }
     _state.eventsLeft = [this] { return _story->conditionsLeft(); };
     _state.notesLeft = [this] { return instructionsLeft(); };
+    _state.fingerHints = [this] { return fingerHints(); };
     _story->onActTables = [this](const std::string &) { loadDialogue(); };
     _story->onLoadLocation = [this](const std::string &location, bool flush) {
         // Reluva reads scenes as they're shown: loading a location only
@@ -760,10 +762,12 @@ void ScenePage::newGame() {
     auto onTest = std::move(_state.onTest);
     auto eventsLeft = std::move(_state.eventsLeft);
     auto notesLeft = std::move(_state.notesLeft);
+    auto fingerHints = std::move(_state.fingerHints);
     const GameInfo *game = _state.game;
     _state = GameState{};
     _state.eventsLeft = std::move(eventsLeft);
     _state.notesLeft = std::move(notesLeft);
+    _state.fingerHints = std::move(fingerHints);
     _state.game = game;
     _state.partTold = std::move(partTold);
     _state.action = std::move(action);
@@ -1629,6 +1633,9 @@ void ScenePage::draw() {
     }
     g_perf.layers += FramePerf::ms(layersStart);
     drawOverlays(objects);
+    // A puzzle's own pictures, right after the scene's (euts.exe 0x40306b).
+    if (_finger && !_load.screen && !_movie)
+        drawFinger();
     // The bar and the inventory window, then a card held up (0x415227,
     // 0x418040): under the dialogue box.
     if (_drawing && !_load.screen && !_actLoad.phase && !_movie) {

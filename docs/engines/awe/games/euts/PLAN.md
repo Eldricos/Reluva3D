@@ -217,15 +217,16 @@ did.
    4. **The inventory, notebook and scrapbook** (done:
       [systems/inventory.md](systems/inventory.md); `inventory\interface\`,
       `text\scrapbook\`), examining, `notevalid`.
-   5. **Poirot's actions** (with step 8): not a system of their own.
+   5. **Poirot's actions** (done, with step 8): not a system of their own.
       Talk, observe, eavesdrop, search and assist are where a suspect's
       card points on the board in the flat (`text\fos\act%d.txt`'s Action,
       `euts.exe` `0x40f740`). There are no cursors of their own.
    6. **The stopwatch:** timed walks, the slot done with the drop-down (`<place>_timing`, `gen_timing`).
    7. **The timeline:** `Text/Timeline.txt`, the pins and the clock's
       hands (`map_time`).
-   8. **The suspects' cards:** `text\fos\act%d.txt`, the magnets,
-      `fosvalid`.
+   8. **The suspects' cards** (done:
+      [systems/fingerboard.md](systems/fingerboard.md)):
+      `text\fos\act%d.txt`, the magnet, `fosvalid`.
    9. **The chemist's tests** (`chemtest%02d`, the tubes).
    10. **The puzzles:** the telephone dial, the rings, the puzzle box, the
        safe, the torn letter, the sea tractor, the gramophone, the radios,

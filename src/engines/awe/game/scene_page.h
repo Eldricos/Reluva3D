@@ -64,6 +64,9 @@ struct PuzzleBox;
 namespace attwn {
 struct DepositBox;
 } // namespace attwn
+namespace euts {
+struct FingerBoard;
+} // namespace euts
 
 /**
  * The game: its scenes (`Locations/<location>/<scene>.ac2`) shown and
@@ -562,8 +565,12 @@ private:
     // which keeps nothing but its tags; the deposit boxes.
     bool _bookcase = false;
     std::unique_ptr<attwn::DepositBox> _deposit;
+    // Evil Under the Sun's (euts/puzzles.h, .cpp): the Finger of
+    // Suspicion.
+    std::unique_ptr<euts::FingerBoard> _finger;
     unsigned _puzzleSeed = 1; // the game's rand()
-    bool puzzleActive() const { return _torn || _safe || _box || _bookcase || _deposit; }
+    int puzzleRand();
+    bool puzzleActive() const { return _torn || _safe || _box || _bookcase || _deposit || _finger; }
     void openPuzzle(const std::string &kind);
     void closePuzzle();
     void puzzleClick(int x, int y);
@@ -587,6 +594,18 @@ private:
     void depositUpdate(float seconds);
     bool depositSolved() const;
     bool depositStep();
+    // The Finger of Suspicion.
+    mutable std::map<int, Table> _fingerTables; // text/fos/act<n>.txt, by the act's number
+    const Table &fingerTable() const;
+    bool fingerHints() const;
+    void openFinger();
+    void fingerClick(int x, int y);
+    void fingerRelease(int x, int y);
+    void fingerUpdate(float seconds);
+    void fingerAction(const std::string &word);
+    void fingerAnswer();
+    void endSpin();
+    void drawFinger();
     // Safe.
     const SafeRules &safeRules() const;
     void turnDial(int direction);
@@ -786,7 +805,10 @@ private:
     // what a click on it opens.
     struct NoteLine {
         int page = 0;
-        int l = 0, t = 0, r = 0, b = 0;
+        int l = 0;
+        int t = 0;
+        int r = 0;
+        int b = 0;
         int font = 4;
         int colour = 13;
         int flags = 0;

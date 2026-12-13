@@ -14,6 +14,14 @@ None yet.
 
 ## Inferred
 
+- **The Finger of Suspicion's turning sense**
+  ([systems/fingerboard.md](systems/fingerboard.md)): that angles grow
+  clockwise, from the actions' angles matching the dial's labels; the
+  magnet's `act 5`, taken as act 5 alone.
+- **`act6.txt`'s stray characters**
+  ([systems/fingerboard.md](systems/fingerboard.md)): each line ends in
+  CR LF NUL CR LF NUL; how the game's condition reader takes the two
+  characters that leaves wasn't traced. Reluva drops them.
 - **A click that closes a window** ([systems/inventory.md](systems/inventory.md)):
   whether it also reaches the scene (`0x41b490`). Reluva takes it as the
   window's.

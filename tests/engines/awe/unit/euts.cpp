@@ -329,6 +329,18 @@ void testNoteValid() {
     CHECK(testCondition("!notevalid", state));
 }
 
+// "fosvalid" asks the Finger of Suspicion's table; without one, no hint.
+void testFosValid() {
+    GameState state;
+    state.game = &euts::game();
+    CHECK(!testCondition("fosvalid", state));
+    bool hint = true;
+    state.fingerHints = [&] { return hint; };
+    CHECK(testCondition("fosvalid", state));
+    hint = false;
+    CHECK(testCondition("!fosvalid", state));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -345,4 +357,5 @@ static const reluva::test::Suite
                                 {"shuffle", [](const std::filesystem::path &) { testShuffle(); }},
                                 {"stopwatch", [](const std::filesystem::path &) { testStopwatch(); }},
                                 {"notevalid", [](const std::filesystem::path &) { testNoteValid(); }},
+                                {"fosvalid", [](const std::filesystem::path &) { testFosValid(); }},
                             });

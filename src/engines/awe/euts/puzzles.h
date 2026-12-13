@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "engines/awe/formats/ac2.h"
+
+#include <array>
+#include <vector>
+
+// Evil Under the Sun's puzzle screens: what each keeps while it's open.
+// ScenePage's puzzle hooks run them (euts/puzzles.cpp). See
+// docs/engines/awe/games/euts/systems/fingerboard.md.
+
+namespace reluva::awe::euts {
+
+/**
+ * The Finger of Suspicion (euts.exe 0x40e100; the scene's PUZZ "finger"):
+ * the suspects' cards in two piles, a dish whose finger spins to the
+ * action to take with the one put in it, and a magnet that turns it.
+ * Angles are in degrees, 0 pointing right, growing clockwise.
+ */
+struct FingerBoard {
+    static constexpr int kCards = 21;
+
+    std::array<const Ac2Record *, kCards> cards{}; ///< by the fixed order of names
+    const Ac2Record *dish = nullptr;
+    const Ac2Record *magnet = nullptr;     ///< magnet01, on the desk
+    const Ac2Record *magnetHeld = nullptr; ///< magnet02, drawn while dragged
+    std::array<std::vector<int>, 2> piles; ///< A (lower) and B (upper), the top last
+    int onDish = -1;                       ///< the card in the dish, or -1
+    int held = -1;                         ///< the card under the mouse, or -1
+    int from = 0;                          ///< the pile the card last lifted came from
+    float grabX = 0;                       ///< the mouse from the held thing's corner
+    float grabY = 0;
+
+    /** A card sliding to a pile or the dish, or the magnet back. */
+    struct Move {
+        int card = -1; ///< -1: nothing moving
+        int to = 0;    ///< 0 pile A, 1 pile B, 2 the dish
+        float fromX = 0;
+        float fromY = 0;
+        float toX = 0;
+        float toY = 0;
+        float t = 0;     ///< 1 at the start, down to 0
+        float speed = 0; ///< t per second
+        float turn = 0;  ///< degrees turned on arrival
+    };
+    Move move;
+
+    int spin = 0;      ///< 0 still, 1 spinning, 2 pointing (a click takes the card back)
+    float angle = 0;   ///< the finger's
+    float target = 0;  ///< where this swing stops
+    float steps = 0;   ///< whole degrees owed to the next one
+    float speed = 0;   ///< degrees per second
+    int swings = 0;    ///< left before the answer's
+    int clockwise = 0; ///< 1: the angle grows
+    int length = 0;    ///< this swing's degrees
+    int done = 0;      ///< of them
+    float fade = 0;    ///< 255 down to 0: the dish's card crossfading to its pile
+
+    int magnetState = 0; ///< 0 on the desk, 1 held, 2 flying back
+    Move magnetMove;
+};
+
+} // namespace reluva::awe::euts
