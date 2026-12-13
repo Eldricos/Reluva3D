@@ -567,11 +567,11 @@ uint32_t GameHost::newObject(uint32_t vtable) {
     return object;
 }
 
-uint32_t GameHost::makeVtable(const std::string &interface, const std::vector<Method> &methods) {
+uint32_t GameHost::makeVtable(const std::string &interfaceName, const std::vector<Method> &methods) {
     const uint32_t vtable = _process->memory().alloc(uint32_t(methods.size()) * 4);
     for (size_t i = 0; i < methods.size(); ++i) {
         const Method &m = methods[i];
-        const std::string name = interface + "::" + m.name;
+        const std::string name = interfaceName + "::" + m.name;
         auto fn = m.fn;
         if (!fn)
             fn = [this, name](Cpu &) {

@@ -429,10 +429,10 @@ private:
         int args;
         std::function<uint32_t(x86::Cpu &)> fn; // empty: logs and returns E_NOTIMPL
     };
-    uint32_t makeVtable(const std::string &interface, const std::vector<Method> &methods);
+    uint32_t makeVtable(const std::string &interfaceName, const std::vector<Method> &methods);
     uint32_t newObject(uint32_t vtable);
-    uint32_t makeObject(const std::string &interface, const std::vector<Method> &methods) {
-        return newObject(makeVtable(interface, methods));
+    uint32_t makeObject(const std::string &interfaceName, const std::vector<Method> &methods) {
+        return newObject(makeVtable(interfaceName, methods));
     }
     // IDirectSound3DBuffer and IDirectSound3DListener (directx.cpp), their
     // methods made safe for the audio thread by `locked`.
