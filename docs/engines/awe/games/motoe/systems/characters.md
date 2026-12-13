@@ -191,8 +191,10 @@ grows as the character turns to its own left. A model at heading θ faces
 #### `turn`: the head
 
 1. If the target is within 2° of the body's heading, nothing happens.
-2. Otherwise the shorter way is chosen. `Δ` is the angle that way, capped
-   at 45°.
+2. Otherwise the game counts a degree at a time each way, from the
+   body's heading until within 2° of the target (wrapping at 360°;
+   0x441314, 0x44136c): `Δ` is the smaller count, capped at 45, and a
+   tie goes right. A 30° turn counts 29.
 3. `headleft` or `headright` plays on the head layer, looping, eased in
    over 0.5 s, at weight `Δ/90`. With `up` or `down` it is
    `headleftup`, `headrightdown` and so on.

@@ -257,10 +257,11 @@ void testActor() {
     for (int i = 0; i < 20; i++)
         a.update(0.1f, heading);
     CHECK(done.size() == 1 && done[0] == "worried1");
-    // The head: the shorter way, a degree in 90 of weight; nothing within 2.
+    // The head: the shorter way, a degree in 90 of weight, counted until
+    // within 2 (30 counts 29); nothing within 2.
     a.turnHead(30, 0, 0);
     const Animator::Slot *h = a.animator().find("headleft");
-    CHECK(h && std::abs(h->mask[2] - 30.0f / 90) < 1e-4f);
+    CHECK(h && std::abs(h->mask[2] - 29.0f / 90) < 1e-4f);
     a.turnHead(300, 0, 0);
     CHECK(a.animator().find("headright") && !a.animator().find("headleft"));
     a.headHome();

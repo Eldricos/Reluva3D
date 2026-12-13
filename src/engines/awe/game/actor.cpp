@@ -180,12 +180,29 @@ std::string Actor::anim(std::string_view name, float weight, int loops, float ea
 }
 
 void Actor::turnHead(float heading, float body, int upDown, float ease) {
-    // 0x4412b0: the shorter way, a weight of a degree in 90 (at most 45).
-    float left;
-    float right;
-    steps(body, normalizeDegrees(heading), left, right);
-    if (std::min(left, right) < 2)
+    // 0x4412b0 (euts.exe 0x442620): nothing within 2 degrees; else the
+    // degrees counted one at a time each way until within 2 of the heading
+    // (so 30 counts 29), the fewer the way (a tie: right), at most 45, a
+    // degree in 90 of weight.
+    const float target = normalizeDegrees(heading);
+    auto within = [&](float a) { return std::abs(int(a - target)) < 2; };
+    if (within(body))
         return;
+    auto count = [&](float step) {
+        float a = body;
+        int n = 0;
+        do {
+            n++;
+            a += step;
+            if (a > 360)
+                a -= 360;
+            if (a < 0)
+                a += 360;
+        } while (!within(a) && n < 720);
+        return float(n);
+    };
+    const float left = count(1);
+    const float right = count(-1);
     const bool toLeft = left < right;
     const float delta = std::min(toLeft ? left : right, 45.0f);
     std::string name = toLeft ? "headleft" : "headright";

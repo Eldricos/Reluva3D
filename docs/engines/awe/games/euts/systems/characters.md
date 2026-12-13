@@ -35,8 +35,8 @@ option is blanked, so the words around it read as if it weren't there
 
 The turn itself (`0x442620`) is Orient Express's: the shorter way round,
 `headleft` or `headright` (with `up` or `down` added) at a weight of a
-degree in 90, at most 45 degrees; within 2 degrees of the body nothing
-changes. It eases in over `t=`, else 0.25 seconds, not 0.5; `w=` has no
+degree in 90 counted until within 2 degrees (30 counts 29), at most 45;
+within 2 degrees of the body nothing changes. It eases in over `t=`, else 0.25 seconds, not 0.5; `w=` has no
 effect on a turn.
 
 ### `eyes`, `face`, `pose`
