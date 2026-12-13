@@ -14,6 +14,9 @@ None yet.
 
 ## Inferred
 
+- **The chemist's tube in hand under a hotspot's cursor**
+  ([systems/chemistry.md](systems/chemistry.md)): read as hidden there
+  (`0x4185ed`); not seen in the original.
 - **The Finger of Suspicion's turning sense**
   ([systems/fingerboard.md](systems/fingerboard.md)): that angles grow
   clockwise, from the actions' angles matching the dial's labels; the

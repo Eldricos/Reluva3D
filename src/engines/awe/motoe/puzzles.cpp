@@ -192,6 +192,8 @@ void ScenePage::openPuzzle(const std::string &kind) {
         openDepositBox(); // likewise (0x42db90)
     } else if (kind == "finger") {
         openFinger(); // Evil Under the Sun's (euts.exe 0x43808c)
+    } else if (kind == "chemistry") {
+        _chemistry = std::make_unique<euts::ChemistrySet>(); // likewise (0x438107)
     }
 }
 
@@ -208,6 +210,7 @@ void ScenePage::closePuzzle() {
     if (_finger)
         stopSound("finger"); // 0x40e289
     _finger.reset();
+    _chemistry.reset();
     _overrides.clear();
 }
 
@@ -223,6 +226,8 @@ bool ScenePage::puzzleCondition(const std::string &word) const {
     if (_safe)
         // 0x4345f0: "open" once the three numbers are in.
         return word == "open" ? _safe->entered == 3 : true;
+    if (_chemistry)
+        return chemistryCondition(word);
     if (_finger)
         // euts.exe 0x40f240: the magnet can't be taken while the finger
         // turns or points.
@@ -717,6 +722,10 @@ void ScenePage::puzzleAction(const std::string &word, const std::string &arg) {
     }
     if (_finger) {
         fingerAction(word);
+        return;
+    }
+    if (_chemistry) {
+        chemistryAction(word, arg);
         return;
     }
     if (_torn && _torn->selected >= 0) {

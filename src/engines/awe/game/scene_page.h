@@ -65,6 +65,7 @@ namespace attwn {
 struct DepositBox;
 } // namespace attwn
 namespace euts {
+struct ChemistrySet;
 struct FingerBoard;
 } // namespace euts
 
@@ -568,9 +569,10 @@ private:
     // Evil Under the Sun's (euts/puzzles.h, .cpp): the Finger of
     // Suspicion.
     std::unique_ptr<euts::FingerBoard> _finger;
+    std::unique_ptr<euts::ChemistrySet> _chemistry;
     unsigned _puzzleSeed = 1; // the game's rand()
     int puzzleRand();
-    bool puzzleActive() const { return _torn || _safe || _box || _bookcase || _deposit || _finger; }
+    bool puzzleActive() const { return _torn || _safe || _box || _bookcase || _deposit || _finger || _chemistry; }
     void openPuzzle(const std::string &kind);
     void closePuzzle();
     void puzzleClick(int x, int y);
@@ -606,6 +608,10 @@ private:
     void fingerAnswer();
     void endSpin();
     void drawFinger();
+    // The chemist's bench.
+    void chemistryAction(const std::string &word, const std::string &arg);
+    bool chemistryCondition(const std::string &word) const;
+    void showTube(int tube, bool shown);
     // Safe.
     const SafeRules &safeRules() const;
     void turnDial(int direction);

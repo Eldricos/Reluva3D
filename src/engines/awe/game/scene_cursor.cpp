@@ -7,6 +7,7 @@
 // docs/engines/awe/games/motoe/formats/ac2.md.
 
 #include "engines/awe/game/scene_page.h"
+#include "engines/awe/euts/puzzles.h"
 
 #include "common/fs.h"
 #include "engines/awe/game/picking.h"
@@ -330,6 +331,10 @@ void ScenePage::drawCursor() {
     }
     if (cursor > 1 && cursor < kCursorCount)
         put(kCursors[cursor], x, y);
+    else if (_chemistry && _chemistry->tube > 0)
+        // The chemist's tube in hand, where an item would be (euts.exe
+        // 0x407980).
+        put("locations/leather.chemist/cutouts/curtesttube.png", x + 31, y + 31);
     // A suspect's portrait over his or her name in the notebook (0x4186b5).
     const std::string portrait = notePortrait();
     if (!portrait.empty())

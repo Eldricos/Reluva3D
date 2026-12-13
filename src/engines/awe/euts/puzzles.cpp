@@ -4,8 +4,9 @@
 // Evil Under the Sun's puzzle screens (a scene's PUZZ record), run by
 // ScenePage's puzzle hooks: the Finger of Suspicion in Poirot's flat
 // (euts.exe 0x40e100), where the finger points at the action to take
-// with the suspect whose card is put in its dish. See
-// docs/engines/awe/games/euts/systems/fingerboard.md.
+// with the suspect whose card is put in its dish; the chemist's bench
+// (0x407610), where a sample's tube is put to a chapter of the book. See
+// docs/engines/awe/games/euts/systems/fingerboard.md and chemistry.md.
 
 #include "engines/awe/euts/puzzles.h"
 
@@ -18,16 +19,22 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 
 namespace reluva::awe {
 
+using euts::ChemistrySet;
 using euts::FingerBoard;
 using interface_draw::blend;
 
 namespace {
 
 constexpr float kDegree = 0.0174533f;
+
+// Each tube's right chapter of The Chemist's Friend, by the tube's number
+// (0x48ce12).
+constexpr int kChapters[11] = {0, 3, 2, 5, 3, 1, 2, 3, 4, 2, 5};
 
 // The cards' order, which the table's names are looked up in (0x40ed20).
 const char *const kSuspects[FingerBoard::kCards] = {
@@ -420,6 +427,67 @@ void ScenePage::drawFinger() {
             blend(_ctx.screen, img, int(m.t * m.fromX + (1 - m.t) * m.toX), int(m.t * m.fromY + (1 - m.t) * m.toY),
                   255);
         }
+    }
+}
+
+// The chemist's bench.
+
+void ScenePage::showTube(int tube, bool shown) {
+    char name[16];
+    std::snprintf(name, sizeof name, "tube%02d_full", tube);
+    for (const Ac2Record *o : _scene.objects())
+        if (fs::toLower(o->text("file")).find(name) != std::string::npos) {
+            _shownNow[o] = shown;
+            return;
+        }
+}
+
+bool ScenePage::chemistryCondition(const std::string &word) const {
+    // 0x407910: a tube taken up one at a time, put to a chapter without
+    // an item in hand; no other word holds.
+    const ChemistrySet &c = *_chemistry;
+    if (word == "tube")
+        return c.tube == 0;
+    if (word == "chapter")
+        return c.tube > 0 && _state.held.empty();
+    return false;
+}
+
+void ScenePage::chemistryAction(const std::string &word, const std::string &arg) {
+    // 0x407740.
+    ChemistrySet &c = *_chemistry;
+    const int n = std::atoi(arg.c_str());
+    if (word == "tube") {
+        c.tube = n;
+        if (n > 0) {
+            showTube(n, false);
+            playSound(puzzleRand() & 1 ? "testtube1" : "testtube2");
+        }
+        draw();
+    } else if (word == "chapter" && c.tube > 0 && c.tube <= 10) {
+        const int tube = c.tube;
+        c.tube = 0;
+        if (n != kChapters[tube]) {
+            // "Not in that chapter": the tube back on the rack, to be
+            // tried again.
+            showTube(tube, true);
+            _runner->run("talk gen_tests 2");
+            draw();
+            return;
+        }
+        // Tested: the tube gone from the rack, Poirot's verdict, and the
+        // act's count for the tests it needs (act 6 the powder; act 5
+        // six of the others).
+        char run[160];
+        std::snprintf(run, sizeof run,
+                      "tag chemtest%02d +1, fade out, update, movie poirottests inscene, fade in, talk gen_tests %d",
+                      tube, tube + 2);
+        std::string script = run;
+        if (tube == 1)
+            script += ", tag act6chemtest +1";
+        else if (tube != 5 && tube != 8 && tube != 10)
+            script += ", tag act5chemtest +1";
+        _runner->run(script);
     }
 }
 

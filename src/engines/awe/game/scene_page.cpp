@@ -3844,8 +3844,11 @@ bool ScenePage::start(ScriptRunner &runner, const ScriptEvent &e, bool wait) {
     }
     if (v == "update") {
         // The scene's objects looked at again, for conditions now holding
-        // (0x40b4be: 0x436280).
+        // (0x40b4be: 0x436280); the chemist's tube in hand kept off
+        // the rack (euts.exe 0x4079d0).
         retestObjects();
+        if (_chemistry && _chemistry->tube > 0)
+            showTube(_chemistry->tube, false);
         draw();
         return false;
     }

@@ -230,7 +230,9 @@ did.
    8. **The suspects' cards** (done:
       [systems/fingerboard.md](systems/fingerboard.md)):
       `text\fos\act%d.txt`, the magnet, `fosvalid`.
-   9. **The chemist's tests** (`chemtest%02d`, the tubes).
+   9. **The chemist's tests** (done:
+      [systems/chemistry.md](systems/chemistry.md)): `chemtest%02d`, the
+      tubes, the book's chapters.
    10. **The puzzles:** the telephone dial, the rings, the puzzle box, the
        safe, the torn letter, the sea tractor, the gramophone, the radios,
        the projector, the apple press.

@@ -63,4 +63,13 @@ struct FingerBoard {
     Move magnetMove;
 };
 
+/**
+ * The chemist's bench (euts.exe 0x407610; PUZZ "chemistry"): the scene's
+ * scripts fill the tubes and run the tests; the puzzle keeps the tube
+ * taken up, to be put to a chapter of the book.
+ */
+struct ChemistrySet {
+    int tube = 0; ///< 1..10, 0 for none
+};
+
 } // namespace reluva::awe::euts
