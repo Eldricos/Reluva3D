@@ -79,9 +79,9 @@ items 2, 3 and 6.
 ## Left for later stages
 
 Stage 6 (desktop integrations): Start menu and applications-folder entries;
-a macOS app bundle instead of a `.command` script; launch a chosen game when
-Reluva starts; Discord presence needs an application id in release builds;
-update checks need libcurl in release builds.
+a macOS app bundle instead of a `.command` script; Discord presence needs an application id in release builds;
+update checks need libcurl in release builds. Launching a chosen game when
+Reluva starts is off the roadmap for now, by the maintainer's decision.
 
 Not yet placed (stage 6 or 7): a "date added" column (no add date is
 stored); launcher shortcuts (Enter to start, Delete to remove, Ctrl+F to
