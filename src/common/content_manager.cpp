@@ -167,6 +167,18 @@ Error ContentManager::importPackage(const std::filesystem::path &package, std::s
     return addModFolder(folder, localId);
 }
 
+Error ContentManager::shareIdenticalFiles(ContentDedupReport &report) const {
+    if (_packageRoot.empty())
+        return Error::fail("No game is open for mods");
+    return dedupContentStores(managedStores(), report);
+}
+
+std::vector<std::filesystem::path> ContentManager::managedStores() const {
+    if (_packageRoot.empty())
+        return {};
+    return {_packageRoot, _addOnRoot, _officialRoot};
+}
+
 Error ContentManager::addModFolder(const std::filesystem::path &folder, std::string &localId) {
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(folder, ec);

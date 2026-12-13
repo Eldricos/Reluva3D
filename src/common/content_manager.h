@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_addon.h"
+#include "common/content_dedup.h"
 #include "common/content_launch.h"
 #include "common/content_official.h"
 #include "common/content_package.h"
@@ -85,6 +86,15 @@ public:
      */
     Error importPackage(const std::filesystem::path &package, std::string &localId,
                         const ContentPackageLimits &limits = {});
+    /**
+     * Let identical files in Reluva's own stores, every game's (packages,
+     * add-ons, official layers), share their disk blocks
+     * (dedupContentStores). Mods registered from a player's own folders
+     * are never touched.
+     */
+    Error shareIdenticalFiles(ContentDedupReport &report) const;
+    /** Those stores, for sharing their files away from the manager (on a thread of its own). */
+    std::vector<std::filesystem::path> managedStores() const;
     /** Where packages are unpacked, shared by every game. */
     const std::filesystem::path &packageStore() const { return _packageRoot; }
     /**

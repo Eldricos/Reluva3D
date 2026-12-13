@@ -56,7 +56,8 @@ Midtown Madness 2's and Need for Speed III's do.
 - **Mods:** a registry of installed copies with stable local IDs,
   per-copy discovery diagnostics, optional `reluva.mod.ini`, package
   versions, dependencies, conflicts and suggested order; a mod's .zip
-  package unpacked, checked and bounded, into Reluva's own folder.
+  package unpacked, checked and bounded, into Reluva's own folder;
+  identical files in Reluva's own folders sharing their disk blocks.
 - **Profiles:** dedicated profile files with stable IDs, explicit
   vanilla, migration from the old embedded keys, rename, duplicate,
   retire, portable export and import drafts.
@@ -1327,7 +1328,7 @@ the owner's decisions come last:
 | P6.2 | Safe mode: a launch with the profile's mods and their code left out, chosen by the player or offered after a start that failed; it saves nothing to the profile | done |
 | P6.3 | Multiplayer fingerprints (D7): one identity for what a session plays (release, layers, choices, bytes), to compare with the other players' before a network game | done |
 | P6.4 | Package import (G8): a mod's archive unpacked, with bounded extraction and the path rules, into the managed library and registered | done |
-| P6.5 | Deduplication: files identical across managed copies and official layers kept once | planned |
+| P6.5 | Deduplication: files identical across managed copies and official layers kept once | done |
 | P6.6 | Generated containers (E5): a physical archive built from a session's layers for an engine that can read only one, in the derived cache | planned |
 | P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | planned |
 | P6.8 | Restricted scripting (G5): waits for the owner's decisions on the language and the capabilities a script may have | planned |
@@ -1505,6 +1506,46 @@ launcher:
   ignores case, which the tests' isn't. Not done: other archive formats (7-Zip, RAR) and Zip64,
   which `ZipArchive` doesn't read; removing a mod leaves its unpacked
   folder; the button hasn't been tried in the launcher.
+
+P6.5, `content_dedup.*`, `content_manager.*` and the launcher:
+
+- Identical files in Reluva's own stores share their disk blocks: the
+  unpacked packages, the kept add-ons and every game's official
+  layers. A player's own mod folders are never touched; Reluva didn't
+  make them, and the player may change them.
+- Hard links would keep one file under two names, but the content
+  readers refuse a file with more than one name (`plainContentFile`),
+  so a mod can't name a protected file that way. That rule stands.
+  Instead each duplicate becomes a copy-on-write clone of the first:
+  its own file, with one name and its own permissions, sharing the
+  first's blocks until either is written. Linux's `FICLONE` does it on
+  Btrfs, XFS and bcachefs, and macOS's `clonefile` on APFS. Windows
+  isn't asked yet (ReFS block cloning is another call). On a disk that
+  can't, nothing changes and the report says how many files were left.
+- `dedupContentStores` lists the stores' plain files of 64 KiB and
+  more, leaving out links, files with more than one name and staging
+  folders. It reads only the files whose size another has, groups them
+  by SHA-256, and clones the first by name into a staging name beside
+  each other one. The clone is checked against the digest, and so is
+  the file it replaces, so a file written meanwhile keeps what was
+  written. The clone gets the file's permissions and takes its place in
+  one rename. Any failure leaves the file as it was and is told. Running
+  it again is harmless.
+- **Share Identical Files** in the Mods window runs it on a thread of
+  its own and tells how many files and megabytes are shared.
+- Tests: `common.unit.content_dedup`. A copy stands in for a clone to
+  check the choosing, checking and replacing on any disk: the first by
+  name, sizes and digests, the smallest size, links, a file with two
+  names, staging folders, permissions, a wrong clone, a failed one, a
+  file written meanwhile, a disk that can't. Real clones are tried on
+  the disk the tests run on, shared or told; and, given
+  `RELUVA_TEST_CLONE_DIR` on a disk that clones, shared, with writing
+  one leaving the other. That was checked on XFS made with
+  `reflink=1`; CI's disks can't clone, so it isn't checked there. Each
+  check was shown to fail with the code it guards broken, but reading
+  only the files whose size another has, which only spares reading.
+  Not done:
+  Windows, and a game's own install, whose files aren't Reluva's.
 
 ### Later phases
 

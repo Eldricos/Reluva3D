@@ -11,6 +11,7 @@
 
 #include <imgui.h>
 #include <algorithm>
+#include <chrono>
 #include <map>
 #include <set>
 #include <utility>
@@ -1495,6 +1496,33 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
     ImGui::SameLine();
     if (ImGui::Button("Refresh"))
         modsLater([this] { return _mods.refresh(); }, "Mods checked again");
+    ImGui::SameLine();
+    // Reading every file of the stores can take a while: away from the window.
+    if (_sharing.valid() && _sharing.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        const ContentDedupReport report = _sharing.get();
+        _status = report.shared ? std::to_string(report.shared) +
+                                      " files now share their disk space with an identical "
+                                      "one (" +
+                                      std::to_string(report.bytes / (1024 * 1024)) + " MiB)"
+                                : "No files shared";
+        if (report.unsupported)
+            _status += "; " + std::to_string(report.unsupported) + " identical files left, as their disk can't";
+        if (!report.problems.empty())
+            _status += "; " + report.problems.front();
+    }
+    ImGui::BeginDisabled(_sharing.valid());
+    if (ImGui::Button(_sharing.valid() ? "Sharing..." : "Share Identical Files")) {
+        _sharing = std::async(std::launch::async, [stores = _mods.managedStores()] {
+            ContentDedupReport report;
+            if (Error err = dedupContentStores(stores, report))
+                report.problems.push_back(err.message);
+            return report;
+        });
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Let identical files in Reluva's own mod and layer folders share disk space, where the disk "
+                          "can (Btrfs, XFS, APFS); your own mod folders aren't touched");
 }
 
 void Launcher::drawModDetails(const RegisteredModObservation &mod) {

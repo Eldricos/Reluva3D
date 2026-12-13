@@ -13,6 +13,7 @@
 #include <functional>
 #include <atomic>
 #include <filesystem>
+#include <future>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -133,6 +134,8 @@ private:
     // Importing: what was found and where it goes; then the copying, on a
     // thread of its own, and how it ended.
     std::filesystem::path _libraryDir;
+    // Sharing identical files in Reluva's own stores, while it runs.
+    std::future<ContentDedupReport> _sharing;
     std::optional<ImportPlan> _importPlan;
     std::vector<ImportPlan> _importLanguages;
     size_t _importLanguage = 0;
