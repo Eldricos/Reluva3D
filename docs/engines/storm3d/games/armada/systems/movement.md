@@ -453,7 +453,14 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
     program's graph links them. Were the first step allowed, a way out of
     the Romulan home would go round the end of its wall off the map;
     were the second not, a wave ship stopped in the wall would find no
-    way out, as Reluva did from the program's save *(confirmed)*;
+    way out, as Reluva did from the program's save *(confirmed)*. Of
+    the twenty missions played from the start without orders, Reluva's
+    runs with the rule and without are alike to the end in all but
+    three. In Assimilation the Romulan home ships stay home, as the
+    program's do ([saved games](saved-games.md)). In the two parts of
+    The Alpha and the Omega a ship stops a few units off from 818 and
+    889 seconds, and the fights after go a little otherwise
+    *(confirmed)*;
   - **as it flies,** each moving ship picks its way from the ten, as
     above (`Movement::avoid`), each unit's size its ring's half side,
     and turns and climbs by it;
