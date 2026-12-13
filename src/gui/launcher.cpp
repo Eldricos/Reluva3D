@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/launcher.h"
+#include "common/log.h"
 #include "gui/library_layout.h"
 #include "gui/game_metadata.h"
 #include "gui/game_icon.h"
@@ -1378,6 +1379,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawPortableMigration(quit);
     drawRemoveConfirmation();
     drawScreenshotGallery();
+    drawLogViewer();
     drawControllerProfiles();
     drawAssignedInputMonitor();
     drawInputBindings();
@@ -1830,6 +1832,12 @@ void Launcher::drawMaintenance() {
                 _screenshotSelected.clear();
                 _screenshotDelete = false;
                 _screenshotsOpen = true;
+            }
+            if (_purpose == LauncherPurpose::kPlay && ImGui::Button("View Logs...", ImVec2(-1, 0))) {
+                _logsTarget = _moreTarget;
+                _logChosen.clear();
+                _logLoaded.clear();
+                _logsOpen = true;
             }
             ImGui::SeparatorText("Backup and restore");
             if (ImGui::Button("Backup Game...", ImVec2(-1, 0)))
@@ -5183,6 +5191,99 @@ void Launcher::finishUpdateCheck() {
     desktop::recordUpdateCheck(_config, now, _updateMessage, _updateSuccess);
     if (Error err = _config.save())
         _status = "Could not save update history: " + err.message;
+}
+
+void Launcher::drawLogViewer() {
+    if (!_logsOpen || !maintenance::safeTarget(_logsTarget))
+        return;
+    namespace fs = std::filesystem;
+    const auto folder = _libraryDir.parent_path() / "logs" / _logsTarget;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(760 * scale, ImGui::GetMainViewport()->WorkSize.x),
+                                    layout::dialogExtent(500 * scale, ImGui::GetMainViewport()->WorkSize.y)),
+                             ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Logs", &_logsOpen)) {
+        ImGui::TextWrapped("%s", _config.get(_logsTarget, "description", _logsTarget).c_str());
+        const auto logs = runLogs(folder);
+        if (logs.empty()) {
+            ImGui::TextDisabled("No logs yet. Each time the game is played it writes one; the newest five are kept.");
+            ImGui::End();
+            return;
+        }
+        if (std::find(logs.begin(), logs.end(), _logChosen) == logs.end())
+            _logChosen = logs.front();
+        // 2026-12-13_20-05-09-2 reads as "2026-12-13 20:05:09 (2)".
+        const auto label = [&](const fs::path &log) {
+            auto stem = log.stem().string();
+            std::string text = stem.substr(0, 10) + " " + stem.substr(11, 8);
+            std::replace(text.begin() + 11, text.end(), '-', ':');
+            if (stem.size() > 19)
+                text += " (" + stem.substr(20) + ")";
+            return log == logs.front() ? text + ", the latest" : text;
+        };
+        ImGui::SetNextItemWidth(260 * scale);
+        if (ImGui::BeginCombo("Run", label(_logChosen).c_str())) {
+            for (const auto &log : logs)
+                if (ImGui::Selectable(label(log).c_str(), log == _logChosen))
+                    _logChosen = log;
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Refresh"))
+            _logLoaded.clear();
+        if (_logChosen != _logLoaded) {
+            // Enough for any ordinary run; Open Folder has the rest of a huge one.
+            constexpr size_t kShownBytes = 4 * 1024 * 1024;
+            const auto text = readLogTail(_logChosen, kShownBytes, &_logCut);
+            _logLines.clear();
+            for (size_t start = 0; start < text.size();) {
+                auto end = text.find('\n', start);
+                if (end == std::string::npos)
+                    end = text.size();
+                auto line = text.substr(start, end - start);
+                if (!line.empty() && line.back() == '\r')
+                    line.pop_back();
+                _logLines.push_back(std::move(line));
+                start = end + 1;
+            }
+            _logLoaded = _logChosen;
+            _logFilterApplied = "\n"; // no filter is this, so it's made again
+        }
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputTextWithHint("##log_filter", "Show only lines with...", _logFilter, sizeof(_logFilter));
+        if (_logFilterApplied != _logFilter) {
+            _logFilterApplied = _logFilter;
+            _logVisible.clear();
+            for (size_t i = 0; i < _logLines.size(); ++i)
+                if (!_logFilter[0] || SDL_strcasestr(_logLines[i].c_str(), _logFilter))
+                    _logVisible.push_back(i);
+        }
+        if (ImGui::Button("Copy")) {
+            std::string copied;
+            for (const auto i : _logVisible)
+                copied += _logLines[i] + "\n";
+            SDL_SetClipboardText(copied.c_str());
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Open Folder"))
+            if (Error err = maintenance::openFolder(folder))
+                _status = err.message;
+        ImGui::SameLine();
+        if (_logCut)
+            ImGui::TextDisabled("A long log: only its end is shown here.");
+        else
+            ImGui::TextDisabled("%zu of %zu lines", _logVisible.size(), _logLines.size());
+        if (ImGui::BeginChild("log_text", ImVec2(0, 0), ImGuiChildFlags_Borders,
+                              ImGuiWindowFlags_HorizontalScrollbar)) {
+            ImGuiListClipper clipper;
+            clipper.Begin(static_cast<int>(_logVisible.size()));
+            while (clipper.Step())
+                for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
+                    ImGui::TextUnformatted(_logLines[_logVisible[static_cast<size_t>(row)]].c_str());
+        }
+        ImGui::EndChild();
+    }
+    ImGui::End();
 }
 
 void Launcher::drawScreenshotGallery() {

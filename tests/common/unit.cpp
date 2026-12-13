@@ -1488,6 +1488,13 @@ void testRunLogs(const std::filesystem::path &dir) {
     listed = runLogs(runs);
     CHECK(listed.size() == 2 && !fs::exists(first) && fs::exists(second));
     CHECK(fs::exists(runs / "notes.log") && fs::exists(runs / "one.log"));
+
+    // The viewer's reading: whole when it fits, else the end from a line.
+    std::ofstream(dir / "long.log", std::ios::binary) << "first line\nsecond\nthird\n";
+    bool cut = true;
+    CHECK(readLogTail(dir / "long.log", 100, &cut) == "first line\nsecond\nthird\n" && !cut);
+    CHECK(readLogTail(dir / "long.log", 10, &cut) == "third\n" && cut);
+    CHECK(readLogTail(dir / "missing.log", 10, &cut).empty() && !cut);
 }
 
 static const reluva::test::Suite kFilesSuite(

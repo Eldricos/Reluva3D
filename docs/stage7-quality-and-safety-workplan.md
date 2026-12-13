@@ -62,6 +62,12 @@ Audited December 2026:
    first, shown read-only in a scrolling window with a filter box and
    *Open Folder*, *Copy*. Large logs are read in a bounded size from the
    end.
+
+   Done: *View Logs...* under More opens a Logs window: a run picked from
+   the game's logs (newest first), a filter, *Refresh*, *Copy* (the lines
+   shown) and *Open Folder*. Up to 4 MB from the end of a log is read
+   (`readLogTail`), from a line's start; a longer one says only its end
+   is shown.
 5. **System information.** A window under Settings: Reluva's version and
    build options (developer keys, update checks, Discord), the system,
    SDL's video and audio drivers, the GPU and its Vulkan or Metal device,

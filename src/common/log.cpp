@@ -10,6 +10,7 @@
 #include <charconv>
 #include <cstdio>
 #include <ctime>
+#include <fstream>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -299,6 +300,28 @@ std::vector<std::filesystem::path> runLogs(const std::filesystem::path &folder) 
             logs.push_back(it->path());
     std::sort(logs.begin(), logs.end(), [](const auto &a, const auto &b) { return runBefore(b, a); });
     return logs;
+}
+
+std::string readLogTail(const std::filesystem::path &file, size_t limit, bool *cut) {
+    if (cut)
+        *cut = false;
+    std::ifstream in(file, std::ios::binary | std::ios::ate);
+    if (!in)
+        return {};
+    const auto size = static_cast<size_t>(std::max<std::streamoff>(0, in.tellg()));
+    const size_t start = size > limit ? size - limit : 0;
+    in.seekg(static_cast<std::streamoff>(start));
+    std::string text(size - start, '\0');
+    in.read(text.data(), static_cast<std::streamsize>(text.size()));
+    text.resize(static_cast<size_t>(std::max<std::streamsize>(0, in.gcount())));
+    if (start > 0) {
+        // A partial first line, and a UTF-8 sequence cut in two, go with it.
+        const auto line = text.find('\n');
+        text.erase(0, line == std::string::npos ? text.size() : line + 1);
+        if (cut)
+            *cut = true;
+    }
+    return text;
 }
 
 void pruneRunLogs(const std::filesystem::path &folder, size_t keep) {

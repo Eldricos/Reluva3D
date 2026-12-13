@@ -155,6 +155,16 @@ private:
     void destroyTray();
     void drawRemoveConfirmation();
     void drawScreenshotGallery();
+    void drawLogViewer();
+    bool _logsOpen = false;
+    std::string _logsTarget;
+    std::filesystem::path _logChosen;
+    std::filesystem::path _logLoaded;
+    std::vector<std::string> _logLines;
+    bool _logCut = false; ///< Whether the loaded log's start was left out, being large.
+    char _logFilter[128]{};
+    std::string _logFilterApplied;   ///< The filter _logVisible was made for.
+    std::vector<size_t> _logVisible; ///< Indexes of _logLines that match the filter.
     bool _screenshotsOpen = false;
     std::string _screenshotsTarget;
     std::filesystem::path _screenshotSelected;

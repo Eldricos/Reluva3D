@@ -6,6 +6,7 @@
 #include <ctime>
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace reluva::log {
@@ -81,6 +82,11 @@ std::filesystem::path runLogPath(const std::filesystem::path &folder, std::time_
  * as runLogPath names them, so nothing else there is touched.
  */
 void pruneRunLogs(const std::filesystem::path &folder, size_t keep);
+/**
+ * A log's text, the last `limit` bytes of it at most, starting at a line;
+ * `cut` says whether the start was left out. Empty if it can't be read.
+ */
+std::string readLogTail(const std::filesystem::path &file, size_t limit, bool *cut = nullptr);
 /** The run logs in `folder`, newest first. */
 std::vector<std::filesystem::path> runLogs(const std::filesystem::path &folder);
 
