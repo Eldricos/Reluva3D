@@ -431,3 +431,11 @@ and list when it changes; an Easy one stays as it starts.
   second holds on any machine; a campaign's run as fast as it draws.
 - How a computer's ship sent off to explore picks its point while it
   fights (0x429050).
+- How the program pairs Assimilation's second Romulan wave with a goal.
+  Each wave ship is a squad of one from when it's built (0x419d10), the
+  script holding it then; the script lets each go by the wormhole's far
+  mouth. In Reluva the goals that would pair them, the attack on the
+  Borg fleet among them, are there plan after plan and keep their
+  pairings, so the second and third waves stay at the mouth; the
+  program's second wave goes on to the fleet
+  ([saved games](saved-games.md)).
