@@ -85,6 +85,14 @@ What each game offers today:
 4. **Compatibility review.** Recheck each game's status and notes against
    what now works (Stage 4 acceptance, item 2); add the two values in use
    but undocumented, `viewer_only` and `diagnostic`, to GAME_METADATA.md.
+
+   Done (December 2026), against each game's own docs, with the
+   maintainer: attwn to playable (a new game to the credits, all four
+   endings), mots to playable (the same evidence as jk), botf to
+   detection_only (no game starts after setup), mm2 to partial (no
+   playthrough by hand recorded); harbinger's and nfs3's notes made
+   exact. None is complete: no game's docs record a whole playthrough by
+   a person in Reluva.
 5. **Known issues and supported features.** Each record may name its
    engine's docs page; the details panel links to it. The supported-features
    list is built from the capabilities, not free text.

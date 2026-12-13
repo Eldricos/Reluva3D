@@ -82,7 +82,7 @@ public:
         caps.minimumSafeFps = 30;
         caps.maximumSafeFps = caps.resume ? 60 : 0;
         if (gameId == "attwn") {
-            caps.resumeRestriction = "And Then There Were None can't be played yet.";
+            caps.resumeRestriction = "Not yet checked for And Then There Were None.";
             caps.pauseRestriction = caps.resumeRestriction;
             caps.fpsRestriction = caps.resumeRestriction;
         }
