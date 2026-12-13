@@ -279,7 +279,8 @@ over each part of the map in a quadtree (`A_Star_Graph_Map`), over the
 map and 500 past each edge (0x408d38), split down to
 `HIGHEST_QUADTREE_GRID_RESOLUTION` (50); each part costs
 `DEFAULT_TERRAIN_VALUE` (100) but where an object marks a square
-(0x4097c0, its middle and a half side, the square kept within the map):
+(0x4097c0, its middle and a half side, the square kept within the
+quadtree, 0x40983a):
 
 | What | Its square, each way | Its cost |
 |---|---|---|
@@ -336,6 +337,20 @@ the computer player's other goals, fails, each about a second, and
 the ship is stopped again *(confirmed)*. Reluva stops a moving
 formation where its leader's plan fails *(inferred: each of the
 program's ships plans its own way)*.
+
+The program's graph in Assimilation's memory, read after loading its
+save at 1433.3 s, shows how the home is shut in: links go one way at a
+wall. A part that is impassable, or off the map in the 500 past each
+edge, is linked out to its neighbours, at 1,000,000 a link where the
+next part is such a part too; an open part has no link into either.
+The fields' wall ends at the map's left edge, by a field at x 1.4, and
+the margin past it is there and linked; yet without the wormhole's
+parts the 538 parts reached from the home all lie within x 200 to
+4,325 and z 6,875 to 9,875. The script's waves, made off the map at
+(-276, 8021), leave by two such links onto the map and go on through
+the wormhole, as the program's saves show them do *(confirmed)*.
+`OFF_MAP_PATHING_COST` is read and stored (0x442d15) but nothing uses
+it *(from the code)*.
 
 That the black hole's and wormhole's sizes are their models' is
 *(guessed)*: the program's fields for them aren't named. These squares are the grid's that stations are placed by, too
@@ -431,7 +446,14 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
     unit it would come too near, nearest first, on the side away from it.
     For a player with wormhole leave, the planner may also take a linked
     pair's link, at 500, and its way then ends at the wormhole
-    ([wormholes](wormholes.md#in-reluva));
+    ([wormholes](wormholes.md#in-reluva)). A step from an open cell into
+    an impassable one or one off the map is never taken; from one such
+    cell to another it is, at `OFF_MAP_PATHING_COST` (90,000) a cell, so
+    a ship off the map or caught in a field works its way out, as the
+    program's graph links them. Were the first step allowed, a way out of
+    the Romulan home would go round the end of its wall off the map;
+    were the second not, a wave ship stopped in the wall would find no
+    way out, as Reluva did from the program's save *(confirmed)*;
   - **as it flies,** each moving ship picks its way from the ten, as
     above (`Movement::avoid`), each unit's size its ring's half side,
     and turns and climbs by it;

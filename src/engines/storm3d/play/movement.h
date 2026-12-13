@@ -98,13 +98,14 @@ public:
     /**
      * The way across `terrain` from `from` to `to`: an A* search over its
      * cells, a step its length times the two cells' mean cost over the
-     * default, into any but an impassable one, and through any of `links`;
+     * default, and through any of `links`; never from an open cell into
+     * an impassable one or one off the map, but from one such to another;
      * then the corners cut where the straight line costs no more
      * (PERFORM_RUBBER_BANDING).
      * @param through set to the link the way takes first, if it takes one
      * @return the points it passes, `from` left out, `to` last, or the
      *         first link's mouth when it takes one; none when `to` is
-     *         impassable or impassable cells wall it off
+     *         impassable or off the map, or such cells wall it off
      */
     static std::optional<std::vector<gfx::Vec3>> plan(const Terrain &terrain, const gfx::Vec3 &from,
                                                       const gfx::Vec3 &to, const std::vector<Link> &links = {},

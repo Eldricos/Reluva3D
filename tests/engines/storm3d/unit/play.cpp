@@ -726,6 +726,16 @@ void testPlan() {
     CHECK(round.size() >= 2 && inGas < 150);
     // Off the map costs OFF_MAP_PATHING_COST.
     CHECK(open.at(-200, 1000) == Terrain::kOffMap && open.at(10, 10) == Terrain::kDefault);
+    // A wall that ends at the map's edge isn't gone round off the map, as
+    // the Romulan home's isn't; a ship off the map, or in the wall, finds
+    // its way out through it.
+    Terrain edge = open;
+    for (float x = 25; x <= 2000; x += 50)
+        edge.mark({x, 0, 1000}, 30, Terrain::kImpassable);
+    CHECK(!Movement::plan(edge, {1000, 0, 1500}, {1000, 0, 500}));
+    CHECK(Movement::plan(edge, {-300, 0, 1500}, {1000, 0, 1500}).has_value());
+    CHECK(Movement::plan(edge, {125, 0, 1000}, {1000, 0, 1500}).has_value());
+    CHECK(!Movement::plan(open, {1000, 0, 1000}, {-300, 0, 1000}));
 }
 
 void testSettled() {

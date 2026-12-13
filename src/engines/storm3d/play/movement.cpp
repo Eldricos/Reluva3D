@@ -377,24 +377,34 @@ std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, con
     };
     // A dear part only costs more: nothing in the search compares a cost
     // with CANNOT_PATH_INTO_COST, which the program only stores (0x408d2d).
-    auto enterable = [&](int c) { return terrain.cost[size_t(c)] != Terrain::kImpassable; };
+    // An impassable part or one off the map is shut: the program's graph
+    // links it out to its neighbours, but nothing open into it, so a ship
+    // in one works its way out through others and none goes in.
+    auto shut = [&](int c) {
+        const int v = terrain.cost[size_t(c)];
+        return v == Terrain::kImpassable || v >= Terrain::kOffMap;
+    };
+    auto weight = [&](int c) { return shut(c) ? double(Terrain::kOffMap) : double(terrain.cost[size_t(c)]); };
     auto middleOf = [&](int c) {
         return gfx::Vec3{terrain.x0 + (float(c % terrain.across) + 0.5f) * cell, from[1],
                          terrain.z0 + (float(c / terrain.across) + 0.5f) * cell};
     };
     // The cost of the straight line between two points, by the cells it
-    // crosses, a step a quarter cell; infinite through an impassable one.
+    // crosses, a step a quarter cell; infinite back into a shut one once
+    // it's out.
     auto lineCost = [&](const gfx::Vec3 &a, const gfx::Vec3 &b) {
         const float length = std::hypot(b[0] - a[0], b[2] - a[2]);
         const int steps = std::max(1, int(std::ceil(length / (cell / 4))));
+        bool out = !shut(cellOf(a));
         double sum = 0;
         for (int k = 0; k < steps; ++k) {
             const float t = (float(k) + 0.5f) / float(steps);
             const gfx::Vec3 p{a[0] + (b[0] - a[0]) * t, a[1], a[2] + (b[2] - a[2]) * t};
             const int c = cellOf(p);
-            if (k > 0 && !enterable(c) && c != cellOf(a))
+            if (shut(c) && out)
                 return std::numeric_limits<double>::infinity();
-            sum += double(length) / steps * terrain.cost[size_t(c)] / Terrain::kDefault;
+            out = out || !shut(c);
+            sum += double(length) / steps * weight(c) / Terrain::kDefault;
         }
         return sum;
     };
@@ -448,13 +458,13 @@ std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, con
                 if (nx < 0 || nz < 0 || nx >= terrain.across || nz >= terrain.down)
                     continue;
                 const int next = nz * terrain.across + nx;
-                if (!enterable(next))
+                if (shut(next) && !shut(c))
                     continue;
                 // Its length times the two cells' mean cost: a link from a
                 // plain cell into a 2000 nebula's weighs 50 x 1050 in the
                 // program's graph.
-                const double step = (dx && dz ? std::numbers::sqrt2 : 1.0) * cell *
-                                    (terrain.cost[size_t(c)] + terrain.cost[size_t(next)]) / 2.0 / Terrain::kDefault;
+                const double step = (dx && dz ? std::numbers::sqrt2 : 1.0) * cell * (weight(c) + weight(next)) / 2.0 /
+                                    Terrain::kDefault;
                 if (best[size_t(c)] + step < best[size_t(next)]) {
                     best[size_t(next)] = best[size_t(c)] + step;
                     cameFrom[size_t(next)] = c;
@@ -464,7 +474,7 @@ std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, con
             }
         for (size_t l = 0; l < linkCells.size(); ++l) {
             const auto [in, out] = linkCells[l];
-            if (in != c || !enterable(out) || best[size_t(c)] + kLinkCost >= best[size_t(out)])
+            if (in != c || shut(out) || best[size_t(c)] + kLinkCost >= best[size_t(out)])
                 continue;
             best[size_t(out)] = best[size_t(c)] + kLinkCost;
             cameFrom[size_t(out)] = c;
