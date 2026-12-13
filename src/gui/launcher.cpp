@@ -5226,8 +5226,18 @@ void Launcher::saveDiagnosticReport(const std::string &target) {
     std::vector<sysinfo::ReportPart> parts;
     if (!target.empty() && _config.hasSection(target)) {
         std::string settings;
+        // The launcher's own state (searches, collections, window places)
+        // says nothing about a game's problem, and can be personal.
+        const auto launcherState = [](const std::string &key) {
+            for (const char *prefix :
+                 {"library_", "filter_", "launcher_", "last_selected", "sidebar_", "update_", "column_", "discord_"})
+                if (key.rfind(prefix, 0) == 0)
+                    return true;
+            return false;
+        };
         for (const auto &[key, value] : _config.settingsFor(target))
-            settings += "  " + key + " = " + value + "\n";
+            if (!launcherState(key))
+                settings += "  " + key + " = " + value + "\n";
         parts.push_back({"Game settings (" + target + ")", settings});
         std::string detection;
         const auto engine = _config.get(target, "engine");
@@ -5260,8 +5270,8 @@ void Launcher::saveDiagnosticReport(const std::string &target) {
         _maintenanceFolder.clear();
     } else {
         _maintenanceMessage = "Saved " + written.string() +
-                              ". It holds no account name, and nothing was sent anywhere: attach it to a bug report "
-                              "yourself.";
+                              ". Your home folder and account name are hidden in it, and nothing was sent anywhere: "
+                              "read it, then attach it to a bug report yourself.";
         _maintenanceFolder = written.parent_path();
     }
     _maintenanceResultOpen = true;

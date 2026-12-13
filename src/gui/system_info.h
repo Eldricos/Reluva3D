@@ -31,8 +31,10 @@ std::vector<Section> gather(SDL_Renderer *renderer, const std::filesystem::path 
 /** The sections as plain text, for the clipboard or a report. */
 std::string text(const std::vector<Section> &sections);
 /**
- * `text` with the user's home folder written `~`, so a report names no
- * account; `home` empty leaves it as it is.
+ * `text` with the user's home folder written `~`, and the account name
+ * (the home folder's own name) written `<user>` wherever it's a whole
+ * folder name, so a report names no account; `home` empty leaves it as
+ * it is.
  */
 std::string hideHome(std::string text, const std::string &home);
 

@@ -449,6 +449,10 @@ void testSystemInformation(const fs::path &tmp) {
     CHECK(sysinfo::hideHome("C:\\Users\\Al\\AppData", "C:\\Users\\Al") == "~\\AppData");
     CHECK(sysinfo::hideHome("/", "/") == "/");
     CHECK(sysinfo::hideHome("c:/users/al/x", "C:\\Users\\Al\\") == "~/x");
+    CHECK(sysinfo::hideHome("at C:\\Users\\Al: and (/home/al) or /home/al.", "/home/al") ==
+          "at C:\\Users\\<user>: and (~) or ~.");
+    CHECK(sysinfo::hideHome("/run/media/al/Games and /run/media/alex and al", "/home/al") ==
+          "/run/media/<user>/Games and /run/media/alex and al");
 
     // A report: the information, then each part, the home folder hidden in
     // all of it; saved beside any earlier one, never over it.

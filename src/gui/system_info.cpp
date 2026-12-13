@@ -132,31 +132,43 @@ std::string hideHome(std::string text, const std::string &home) {
         folder.pop_back();
     if (folder.size() < 2)
         return text;
+    const auto separator = [](char c) { return c == '/' || c == '\\'; };
     // Windows paths are written with either slash and in any case.
-    const auto same = [](char a, char b) {
-        if (a == '\\')
-            a = '/';
-        if (b == '\\')
-            b = '/';
-        return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+    const auto same = [&](char a, char b) {
+        return separator(a)
+                   ? separator(b)
+                   : std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
     };
-    std::string out;
-    size_t at = 0;
-    while (at < text.size()) {
-        const bool found =
-            text.size() - at >= folder.size() &&
-            std::equal(folder.begin(), folder.end(), text.begin() + static_cast<std::ptrdiff_t>(at), same);
-        const auto after = at + folder.size();
-        // Only the whole folder: /home/al isn't in /home/alex.
-        if (found &&
-            (after == text.size() || std::string_view("/\\\n \"'").find(text[after]) != std::string_view::npos)) {
-            out += '~';
-            at = after;
-        } else {
-            out += text[at++];
+    // Only whole names: /home/al isn't in /home/alex.
+    const auto ends = [&](const std::string &in, size_t at) {
+        return at == in.size() || !std::isalnum(static_cast<unsigned char>(in[at]));
+    };
+    const auto replace = [&](const std::string &in, const std::string &what, const std::string &with,
+                             bool afterSeparator) {
+        std::string out;
+        size_t at = 0;
+        while (at < in.size()) {
+            const bool found =
+                in.size() - at >= what.size() &&
+                std::equal(what.begin(), what.end(), in.begin() + static_cast<std::ptrdiff_t>(at), same) &&
+                ends(in, at + what.size()) && (!afterSeparator || (at > 0 && separator(in[at - 1])));
+            if (found) {
+                out += with;
+                at += what.size();
+            } else {
+                out += in[at++];
+            }
         }
-    }
-    return out;
+        return out;
+    };
+    text = replace(text, folder, "~", false);
+    // The account name, as the home folder's own name, also names folders
+    // outside it: removable drives at /run/media/<name>, other users' paths.
+    const auto slash = folder.find_last_of("/\\");
+    const auto account = slash == std::string::npos ? std::string() : folder.substr(slash + 1);
+    if (account.size() >= 2)
+        text = replace(text, account, "<user>", true);
+    return text;
 }
 
 std::string report(const std::vector<Section> &sections, const std::vector<ReportPart> &parts,
