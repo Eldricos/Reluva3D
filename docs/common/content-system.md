@@ -1772,8 +1772,10 @@ launcher:
   script changed since or not allowed) and `nfs.unit.content` (a start
   with a script at each level: its files as the game reads them, a mod
   above still winning, an archive member it wrote, the settings and
-  kept data across starts, `check()` and an error failing the start).
-  With the real game (`nfs.gamedata.content`, Classics): the test
+  kept data across starts, a file the player took from a mod below
+  hidden from the script and its files alike, `check()` and an error
+  failing the start, the names a script may never write). Each check
+  was shown to fail with the code it guards broken. With the real game (`nfs.gamedata.content`, Classics): the test
   mod's script, at the settings level, writes a file made from the
   mod's readme and writes a front-end text file again, which the game
   then reads from the script's folder.

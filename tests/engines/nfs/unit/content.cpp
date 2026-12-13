@@ -699,6 +699,8 @@ function build()
     reluva.write("GameData/CarModel/Diab/car.viv/carp.txt", "grip " .. grip)
     reluva.write("scripted.txt", reluva.read("asset") .. (reluva.exists("shadowed.txt") and " sees above" or ""))
     reluva.write("shadowed.txt", "script")
+    reluva.write("seen.txt", reluva.read("chosen.txt"))
+    reluva.write("chosen.txt", "script")
     if reluva.level == "settings" then
         reluva.store("runs", tostring(tonumber(reluva.stored("runs") or "0") + 1))
     end
@@ -707,6 +709,15 @@ end
 )";
 
 void testScripts(const stdfs::path &tmp) {
+    // What a script may never give the game: code, and names Windows can't keep.
+    const auto writable = nfs::scriptLimits().writable;
+    CHECK(writable("gamedata/carmodel/diab/car.viv/carp.txt") && writable(std::string(200, 'a')));
+    for (const std::string &name : std::vector<std::string>{
+             "nfs3.exe", "fedata/a.dll", "nfs3.exe.rpatch", "x.lua", std::string(201, 'a'), std::string("a<b"),
+             std::string("a?"), std::string("dir./x"), std::string("dir /x"), std::string("x."),
+             std::string("a\x01"
+                         "b")})
+        CHECK(!writable(name));
     ContentFixture fixture = makeFixture(tmp);
     makeInstall(fixture, tmp);
     writeFile(fixture.game / "GameData" / "CarModel" / "Diab" / "car.viv",
@@ -715,12 +726,16 @@ void testScripts(const stdfs::path &tmp) {
     writeFile(fixture.mods / "scripted" / "reluva.mod.lua", kScript);
     writeFile(fixture.mods / "above" / "reluva.mod.ini", "[mod]\nschema=1\nname=Above\n");
     writeFile(fixture.mods / "above" / "shadowed.txt", "above");
+    // The player takes chosen.txt from Beta, under the script's mod: the script's own goes too.
+    writeFile(fixture.mods / "beta" / "chosen.txt", "beta");
+    writeFile(fixture.mods / "scripted" / "chosen.txt", "scripted");
     std::string scripted;
     std::string above;
     CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "scripted", scripted)));
     CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, scripted, true)));
     CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "above", above)));
     CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, above, true)));
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "chosen.txt", fixture.beta)));
     const MetaEngine *meta = findEngine("nfs");
     CHECK(meta && meta->contentScriptLimits());
     if (!meta)
@@ -769,6 +784,8 @@ void testScripts(const stdfs::path &tmp) {
         Guest guest(fixture.game, tmp / "cd", layers, tmp / "saves");
         CHECK(guest.read("C:\\scripted.txt") == "beta");
         CHECK(guest.read("C:\\shadowed.txt") == "above");
+        CHECK(guest.read("C:\\chosen.txt") == "beta");
+        CHECK(guest.read("C:\\seen.txt") == "beta");
         CHECK((members(guest.read("C:\\GameData\\CarModel\\Diab\\car.viv")) ==
                Members{{"carp.txt", "grip 1"}, {"car.fce", "base fce"}}));
     }

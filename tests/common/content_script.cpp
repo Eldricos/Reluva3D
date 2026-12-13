@@ -394,6 +394,17 @@ void testReview(const std::filesystem::path &tmp) {
     }
     CHECK(approved.approvedCodeDigests() == std::vector<std::string>{digest(kScript)});
 
+    // A script that asks for its files only can't be given its settings.
+    writeFile(fixture.mods / "scripted" / "Reluva.Mod.Lua", "-- reluva-script 1\n-- level content\n");
+    if (const auto content = fixture.startWithScripts()) {
+        review = {};
+        CHECK(succeeded(reviewContentScripts(*content, 4096, review)));
+        CHECK(review.items().size() == 1 && review.allowed(0) == ContentScriptLevel::kContent);
+        review.allow(0, ContentScriptLevel::kSettings);
+        CHECK(review.allowed(0) == ContentScriptLevel::kContent);
+    }
+    writeFile(fixture.mods / "scripted" / "Reluva.Mod.Lua", kScript);
+
     // Too large, and the game doesn't run scripts.
     review = {};
     CHECK(succeeded(reviewContentScripts(*session, 10, review)));
