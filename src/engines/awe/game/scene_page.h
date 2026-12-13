@@ -425,6 +425,11 @@ private:
         image::Image frame;
         size_t next = 0; // the frame to decode next
         float start = 0; // when it started (shown), in the page's seconds
+        // Evil Under the Sun's showings every BNKX "every" seconds: the
+        // seconds waited, whether a showing is on, and hidden between.
+        float waited = 0;
+        bool showing = false;
+        bool off = false;
     };
     void load();
     void loadLoops();
@@ -432,6 +437,7 @@ private:
     void drawParticles(const ParticleSystem &system, bool keepAlpha);
     // Advances the loops to `time` seconds; whether any frame changed.
     bool advanceLoops(float time);
+    float _loopsAt = 0; // the time advanceLoops last had
     bink::Movie::Rgb movieColours() const;
     void loadCharacters();
     void draw();

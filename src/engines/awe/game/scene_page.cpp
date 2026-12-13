@@ -981,8 +981,12 @@ void ScenePage::loadLoops() {
             _error = o->text("file") + ": " + e.message;
             continue;
         }
+        // Those shown every so often start hidden (0x4065b0).
+        const Ac2Record *bnkx = o->part("BNKX");
+        loop.off = bnkx && bnkx->field("every") && bnkx->i("every") > 0;
         _loops.emplace(o, std::move(loop));
     }
+    _loopsAt = 0;
     advanceLoops(0);
 }
 
@@ -993,7 +997,36 @@ bink::Movie::Rgb ScenePage::movieColours() const {
 
 bool ScenePage::advanceLoops(float time) {
     bool changed = false;
+    const float elapsed = std::max(0.0f, time - _loopsAt);
+    _loopsAt = time;
     for (auto &[o, loop] : _loops) {
+        // Evil Under the Sun's BNKX "every" (0x4065b0): while the object is
+        // shown, every that many seconds the movie, if its condition holds,
+        // is shown from its first frame; at its last frame it's hidden and
+        // the wait starts again. 0, as in all but five, plays as it is.
+        const Ac2Record *every = o->part("BNKX");
+        const int seconds = every && every->field("every") ? every->i("every") : 0;
+        if (seconds > 0 && objectShown(*o)) {
+            if (!loop.showing) {
+                loop.waited += elapsed;
+                if (loop.waited >= float(seconds)) {
+                    loop.waited = 0;
+                    const std::string c = conditionOf(*o);
+                    if (c.empty() || testCondition(c, _state)) {
+                        loop.showing = true;
+                        loop.off = false;
+                        loop.start = time;
+                    }
+                }
+            } else if (loop.next >= loop.movie->frameCount()) { // shown its last frame
+                loop.showing = false;
+                loop.waited = 0;
+                loop.off = true;
+                changed = true;
+            }
+        }
+        if (loop.off)
+            continue;
         // "Animated Effects" off: the flagged videos stay on their frame.
         if (frozen(*o) && !loop.frame.rgba.empty())
             continue;
@@ -1007,7 +1040,7 @@ bool ScenePage::advanceLoops(float time) {
         // last frame (0x4061d8).
         const Ac2Record *bnkx = o->part("BNKX");
         const bool once = bnkx && bnkx->field("loop") && bnkx->i("loop") == 0;
-        const size_t want = once ? std::min(played, count - 1) : played % count;
+        const size_t want = once || loop.showing ? std::min(played, count - 1) : played % count;
         if (want + 1 == loop.next && !loop.frame.rgba.empty())
             continue;
         // Frames build on the one before: from the start again when it
@@ -1227,6 +1260,8 @@ void ScenePage::draw() {
     std::vector<const Ac2Record *> pictures;
     for (const Ac2Record *o : objects) {
         if (!objectShown(*o) || fogged(*o))
+            continue;
+        if (const auto lp = _loops.find(o); lp != _loops.end() && lp->second.off)
             continue;
         if (_particles.count(o)) {
             // "Particle Effects" off: none drawn (0x42d4be).

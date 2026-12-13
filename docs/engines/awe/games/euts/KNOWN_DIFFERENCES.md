@@ -16,8 +16,6 @@ None yet.
 
 - **It isn't played yet** ([PLAN.md](PLAN.md)): its files are read, its
   scenes not yet.
-- **The movies' repeat** in the scenes is read and not used
-  ([formats/ac3.md](formats/ac3.md)).
 
 ## Additions outside the game
 

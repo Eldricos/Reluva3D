@@ -270,9 +270,10 @@ const FieldSpec kHotspot[] = {{"name", F::kStr},
 const FieldSpec kAnimSprite[] = {{"flags", F::kU32},         {"fps", F::kF32},    {"delay", F::kF32},
                                  {"loops", F::kU16},         {"frames", F::kU16}, {"startFrame", F::kU16},
                                  {"soundDirection", F::kU16}};
-// BNKX; .ac3's has a sixth, not read yet (euts.exe 0x406c53, to +0xff0).
+// BNKX; .ac3's has a sixth, the seconds between showings (euts.exe
+// 0x406c53, to +0xff0; ScenePage::advanceLoops).
 const FieldSpec kBink[] = {{"effect", F::kU32}, {"yaw", F::kF32},  {"pitch", F::kF32},
-                           {"roll", F::kF32},   {"loop", F::kU32}, {"ff0", F::kU16}};
+                           {"roll", F::kF32},   {"loop", F::kU32}, {"every", F::kU16}};
 const FieldSpec kItem[] = {{"name", F::kStr32}, {"description", F::kStr}, {"1610", F::kU16}, {"1612", F::kU16}};
 // MODL: the shadow flag (+0xda0), models attached at load, breath
 // (+0xe30) and footprints outdoors (+0xe34), the track mask of a pose

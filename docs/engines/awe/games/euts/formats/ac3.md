@@ -37,13 +37,17 @@ by the same code grown on. This page has what differs.
   as `GLBT`: Reluva's `time`. Reluva lights so (`LightingRules::lateNight`
   and `nightLights`); the spotlight, which no scene shows, isn't
   followed.
-- **A movie object's `BNKX` has a sixth field**, a u16 to `+0xff0`
-  (`0x406c53`), after Orient Express's five; 1 if absent (`0x406d2f`),
-  and set in only 5 objects (2 to 30). Seconds between showings: the
-  movie's update (`0x4065b0`) counts them up, then, if the object's
-  condition holds, plays the movie through and waits again. How that
-  meets the `loop` field and the movie objects that never stop isn't
-  worked out, so Reluva doesn't use it yet.
+- **A movie object's `BNKX` has a sixth field**, `every`, a u16 to
+  `+0xff0` (`0x406c53`), after Orient Express's five; 0 if absent (the
+  constructor, `0x405dbc`), and set in only 5 objects (2 to 30). Seconds
+  between showings: while the object is shown, the movie's update
+  (`0x4065b0`) counts them up; at that many it starts again, and if the
+  object's condition holds (or it has none) shows the movie from its
+  first frame (`0x4064a0`) with its sound. At the movie's last frame it
+  hides it and stops the sound, and counts again. Hidden in between, as
+  it is before the first showing: it's drawn only while both shown and
+  showing. Reluva's `ScenePage::advanceLoops` follows it; with 0 the
+  movie plays as in Orient Express.
 - **`LOAD`** is in every scene, a u16 as in `.ac2`, its value 1 in all.
   The place's loader peeks at it before loading a scene (`0x4369e0`:
   `SCEN`, its name, then `LOAD`'s value, 1 if there's none), and counts
