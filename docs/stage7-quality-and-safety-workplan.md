@@ -159,6 +159,30 @@ Audited December 2026:
     details, maintenance dialogs, settings, bindings) into files of their
     own, with no change in behaviour, the tests passing before and after.
 
+    Done: `launcher.cpp` (6,300 lines) is now `launcher.cpp` (start-up,
+    the main frame, adding games, icons), `launcher_details.cpp`,
+    `launcher_library.cpp`, `launcher_input.cpp`, `launcher_settings.cpp`
+    and `launcher_maintenance.cpp`, with what they share declared in
+    `launcher_parts.h`; every line moved unchanged. A review of those
+    files and the launcher's helpers then found:
+    - Bugs, fixed: `reluva <target>` looped forever when the game's
+      engine wasn't in the build; three of the "library busy" tests left
+      out the portable migration; three input windows ignored the
+      display scale; a long shortcut name could be cut mid-character.
+    - Repeated code, each step now one helper: the saves folder, the
+      personal-data overlap test, the folder picker, column widths,
+      "save or put the settings back", the library filters, collection
+      names, import folder names, working-folder names, and the JSON
+      reader the update check and Discord each had.
+    - Dead code, stale or repeating comments, private members in
+      Doxygen, missing Doxygen in four headers, and `kEsrb`.
+
+    Left as they are, each shorter to read in place than through a
+    helper: the three library views' row handling (each view lays its
+    rows out differently), the wheel calibration's resets of its state,
+    the Discord exchange's three receive loops (each answers its own
+    step), and the small `setting` and `meter` lambdas.
+
 Each item ends with build, tests and the style tools, and its own commits.
 Retail checks by the maintainer on Windows for items 1 to 8.
 
