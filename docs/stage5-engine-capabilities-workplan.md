@@ -54,6 +54,16 @@ What each game offers today:
    find the newest save and start the game in it without touching the
    game's program; otherwise item 1's reason. Each one documented in its
    save format's page and tested with a made-up save.
+
+   Findings so far: mm2 has no saved games, and botf's play after a new
+   game's setup isn't implemented, so both keep item 1's reason.
+   legoalphateam keeps each Adventure's mission in `Game.txt`; resuming
+   one means driving its own menu. jk and mots write `.jks` saves whose
+   header is known (`formats/jks.md`), so the newest can be listed, but
+   no way to start the hosted program in one is known: no command-line
+   option for it is recorded, and calling the loader (`0x4dab70`)
+   needs the code path from *Load Game* traced first. Whether nfs3 and
+   nfs2se save anything to resume isn't recorded.
 3. **Verify Game Files per engine.** Replace detection-only checks with each
    engine's own: the files it needs to run, and that its archives open and
    their directories parse. File names, sizes and structure, and hashes
@@ -83,7 +93,7 @@ a macOS app bundle instead of a `.command` script; Discord presence needs an app
 update checks need libcurl in release builds. Launching a chosen game when
 Reluva starts is off the roadmap for now, by the maintainer's decision.
 
-Not yet placed (stage 6 or 7): a "date added" column (no add date is
+Stage 7, by the maintainer's choice: a "date added" column (no add date is
 stored); launcher shortcuts (Enter to start, Delete to remove, Ctrl+F to
 search); per-game logs and a log viewer; a system information window; a
 diagnostic report for bug submissions; reset one game's settings; a
