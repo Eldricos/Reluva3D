@@ -509,19 +509,23 @@ fields, and there was no saved game of the program's to check one on.
   ([movement](movement.md#the-path-planner)). The Borg wear down the
   player's sensor arrays and turrets alike: 8 sensors down to 1 by
   about 590 in the program and by 839 in Reluva, and 39 turrets down
-  to 12 in the program by 914, to 20 in Reluva. The program
+  to 12 in the program by 914, to 16 in Reluva by 968. The program
   lost a battleship, two cruisers, a destroyer and a special ship by
-  860, Reluva a destroyer by 177 and a scout by 558. Both players kept their three
-  mining stations and three freighters, Reluva's once an attack found
-  done at a plan gives its ships a squad of their own
-  ([computer player](computer-player.md)) *(confirmed)*. Both computers built six Diamonds, the program's by
+  860; Reluva, with the computer leaving a beam on ([combat](combat.md)),
+  a destroyer by 177, a special ship by 689, a battleship and a cruiser
+  by 839 and another cruiser by 860 *(confirmed)*. Both players kept
+  their three freighters. The program's kept its three mining
+  stations; Reluva's Borg, their Assimilators now running till a
+  station's crew is gone, drain `fmining0` from 250 and take it by
+  457.7 with a Cube beside it *(confirmed)*. Both computers built six Diamonds, the program's by
   860 and Reluva's by 689, and the program pods one to nine (Reluva
   builds them too but leaves them out of its saves).
   The shipyards end differently. In the program, `fyard2`'s shields
   fell from 1,596 to none and its crew from 247 to 0.8, and it was the
   Borg's by 805: a boarding party's fight leaves such a remnant
-  *(inferred)*. Reluva's shipyards are all still the player's at
-  1,120 *(confirmed)*. Which Borg
+  *(inferred)*. In Reluva the Borg take a different yard, `Shipyard2`,
+  by 839.4, its crew down to 10.8 and its shields to none
+  *(confirmed)*. Which Borg
   weapon took it in the program isn't known: an Assimilator was
   beside it, and the Cubes carry holding beams, which board. Without
   orders the mission doesn't end in either game *(confirmed)*.
