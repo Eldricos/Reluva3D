@@ -776,7 +776,9 @@ ScenePage::HandInput ScenePage::handStepWindows(HandGoal &goal) {
         return std::nullopt;
     };
     // The item's box clicked, its page turned to first.
+    bool onBox = false; // box()'s click is on the box, not a page arrow
     auto box = [&](const std::string &item) -> In {
+        onBox = false;
         int slot = item == _state.held ? _ui.heldFrom : -1;
         for (int k = 0; k < itemPages() * 16 && slot < 0; k++)
             if (itemInSlot(k) == item)
@@ -789,6 +791,7 @@ ScenePage::HandInput ScenePage::handStepWindows(HandGoal &goal) {
             return _state.itemPage < slot / 16 ? click(wx + kOn[2] - 4, kTop + (kOn[1] + kOn[3]) / 2)
                                                : click(wx + kBack[0] + 4, kTop + (kBack[1] + kBack[3]) / 2);
         const int b = slot % 16;
+        onBox = true;
         return click(wx + kGridLeft + 112 * (b % 4) + 48, kTop + kGridTop + 112 * (b / 4) + 48);
     };
     switch (goal.kind) {
@@ -823,8 +826,9 @@ ScenePage::HandInput ScenePage::handStepWindows(HandGoal &goal) {
             return *in;
         if (_state.held != goal.items[0])
             return box(goal.items[0]);
-        goal.done = true;
-        return box(goal.items[1]);
+        const In in = box(goal.items[1]);
+        goal.done = onBox;
+        return in;
     }
     case HandGoal::Kind::kFlip: {
         // Examined by a double click on its box, turned over by the
