@@ -861,6 +861,13 @@ private:
     // Gives a window the focus as SetFocus does: WM_KILLFOCUS to the one
     // that had it, WM_SETFOCUS to it. The one before.
     uint32_t setFocus(uint32_t h);
+    // A window just hidden that holds the focus, or whose child does, gives
+    // it up as Windows does: a child to its parent, a top-level window to
+    // its owner or the main window, the one Windows activates instead.
+    void moveFocusFrom(uint32_t hidden);
+    // Moves the mouse's capture to h (0 releases it) and returns the window
+    // that held it; that window gets WM_CAPTURECHANGED, as on Windows.
+    uint32_t setCapture(uint32_t h);
     // Whether a timer is due; the one due soonest (of a window's, or any if
     // 0) as its WM_TIMER, its next due time set, or nothing.
     bool timerDue() const;

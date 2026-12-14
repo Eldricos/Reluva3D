@@ -120,6 +120,30 @@ Seen running in Reluva (`reluva-tool legoloco run`):
   Windows' pointer is whatever was set last *(from the code)*; seen in
   Reluva, it's hidden on the board and the front screen, and the arrow
   shows over the board's scroll bars.
+- **The pointer and the capture:** switched on, the game's pointer takes
+  the mouse for the main window (`SetCapture`, `0x411ecc`); switched off,
+  it lets it go (`0x411f4a`). The main window's `WM_CAPTURECHANGED`
+  (`0x46299d`) switches it off, Windows' shown, when the capture goes
+  to a window other than the main one or `0x4fd38c`'s. A bubble or box
+  (the base at `0x413d10`) takes the capture and hides Windows' pointer
+  as it shows (`0x414290(0)`), and its own `WM_CAPTURECHANGED`
+  (`0x41499f`) marks it let go when another window takes it
+  (`0x414290(1)`: `+0x58` set, `ReleaseCapture` if it still holds it,
+  the game's pointer off) *(from the code)*. The stand-ins sent no
+  `WM_CAPTURECHANGED` before; they do now. With the welcome bubble the
+  calls came out the same either way *(seen, not traced)*; a pointer
+  left free after closing a bubble, as seen in a clip, hasn't been
+  made to happen in Reluva yet.
+- **The leave box** (Escape, `WM_KEYDOWN` at `0x461f86`, posts
+  `WM_CLOSE` to the main window; `0x461dd1` shows the object at
+  `0x485258`, class `MSGBOXWINDOWCLASS`) is a popup put at the screen's
+  middle. Shown, it takes the capture (`0x413d10`), then
+  `ShowWindow(SW_SHOWNORMAL)`, `SetFocus` on itself and a 200 ms timer;
+  hidden (`0x436f70`, `0x413c10`), it lets the capture go and hides
+  itself, and gives the focus back to no one *(from the code)*. On
+  Windows hiding it moves the focus; until the stand-ins did too, the
+  next Escape went to the hidden box and only every other one showed it
+  *(seen, not traced)*.
 - **The Toybox** (the LEGO case, top left), its buttons as their
   pictures show them: track, buildings, scenery, the eraser, the bomb,
   undo; loading and saving, backdrops, the bulldozer; the windowed mode,

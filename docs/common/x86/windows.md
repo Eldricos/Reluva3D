@@ -89,7 +89,18 @@ C++ library have pages of their own ([directx.md](directx.md),
   controls' procedure the dialogs' items have (`win32_dialogs.cpp`).
   Showing it first activates it (`WM_ACTIVATEAPP`, `WM_ACTIVATE`,
   `WM_SETFOCUS`) and gives it the focus. `SetFocus` sends `WM_KILLFOCUS`
-  to the window that had it and `WM_SETFOCUS` to the new one.
+  to the window that had it and `WM_SETFOCUS` to the new one. Hidden
+  (`SW_HIDE`), a window holding the focus, or whose child does, gives it
+  up: to its parent or owner if that's shown, else to the main window.
+  Microsoft's `ShowWindow` page says `SW_HIDE` hides the window "and
+  activates another window"; which one is *(inferred)*. Left on the
+  hidden window, the keys went there unseen: LEGO Loco's leave box took
+  the next Escape while hidden, so only every other one showed it.
+  `SetCapture` and `ReleaseCapture` send `WM_CAPTURECHANGED` to the window
+  losing the capture, its lParam the one gaining it (0 when let go), as
+  Microsoft's `WM_CAPTURECHANGED` page says, even when the window lets
+  it go itself; sent after the change *(inferred)*. Taking the capture a
+  window already holds sends nothing *(inferred)*.
   `SetWindowTextA` sends `WM_SETTEXT`, which `DefWindowProcA` keeps as the
   window's text. Other pieces:
   - places as Windows keeps them: a window's on the screen, a child's
@@ -392,7 +403,10 @@ executable's entry point on the main thread until it ends the process.
   `DefWindowProcA`'s hit-test and a non-client move, `WM_MOVE` and
   `WM_SIZE`, a timer peeked, an owner's closing taking its popup and
   timer, the painting when a window is shown or destroyed, and
-  `LoadCursorFromFileA`.
+  `LoadCursorFromFileA`. Its `focus and capture` case hides a popup
+  whose child has the focus (the focus to its owner, the keys with it),
+  hides one without it (nothing sent), and checks `WM_CAPTURECHANGED`
+  for a capture taken, taken again and let go.
 - `tests/common/windows_kernel.cpp` (`common.unit.windows_kernel`)
   reads and writes an INI file on a drive (the writes kept apart), and
   checks the locale's answers, string comparison, global memory, a

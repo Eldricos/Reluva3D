@@ -791,9 +791,11 @@ void Win32Process::addUserStandIns() {
         }
         if (show && !was)
             paintShown(handle);
-        if (!show && was)
+        if (!show && was) {
             if (const auto area = windowArea(handle))
                 uncover(*area);
+            moveFocusFrom(handle);
+        }
         return was ? 1u : 0u;
     });
     stdcall(u, "UpdateWindow", 1, [this](Cpu &c) { return _windows.count(c.arg(0)) ? 1u : 0u; });

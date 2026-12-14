@@ -11,6 +11,7 @@
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
 
+#include <array>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -361,6 +362,55 @@ void testPlaces(const std::filesystem::path &tmp) {
     CHECK(f.user("SetCursor", {cursor}) == arrow && f.user("GetCursor", {}) == cursor);
 }
 
+void testFocusAndCapture() {
+    Fixture f;
+    // The messages each window is sent: window, message, wParam, lParam.
+    std::vector<std::array<uint32_t, 4>> sent;
+    f.process.provideStdcall("TEST", "Proc", 4, [&](x86::Cpu &c) {
+        if (c.arg(1) == 0x0007 || c.arg(1) == 0x0008 || c.arg(1) == 0x0215)
+            sent.push_back({c.arg(0), c.arg(1), c.arg(2), c.arg(3)});
+        return c.arg(1) == 0x81 ? 1u : 0u;
+    });
+    const uint32_t cls = f.mem + 256;
+    for (uint32_t i = 0; i < 40; i += 4)
+        f.cpu.write32(cls + i, 0);
+    f.cpu.write32(cls + 4, f.process.standIn("TEST", "Proc"));
+    f.cpu.write32(cls + 36, f.str(300, "Watched"));
+    CHECK(f.user("RegisterClassA", {cls}) != 0);
+    const uint32_t main = f.user("CreateWindowExA", {0, f.mem + 300, 0, 0x90000000, 0, 0, 800, 600, 0, 0, 0, 0});
+    const uint32_t box = f.user("CreateWindowExA", {0, f.mem + 300, 0, 0x90000000, 300, 200, 200, 100, main, 0, 0, 0});
+    const uint32_t button = f.user("CreateWindowExA", {0, f.mem + 300, 0, 0x50000000, 10, 10, 20, 20, box, 0, 0, 0});
+    // A popup hidden with the focus on its child: the focus goes to its
+    // owner, so keys aren't sent to a window no one sees.
+    f.user("SetFocus", {button});
+    sent.clear();
+    f.user("ShowWindow", {box, 0});
+    CHECK((sent == std::vector<std::array<uint32_t, 4>>{{button, 0x0008, main, 0}, {main, 0x0007, button, 0}}));
+    // Keys go to the focus window.
+    auto keyTo = [&] {
+        while (f.user("PeekMessageA", {f.mem + 600, 0, 0, 0, 1}))
+            ;
+        f.process.key(0x41, 0x1e, true);
+        f.process.key(0x41, 0x1e, false);
+        return f.user("PeekMessageA", {f.mem + 600, 0, 0x100, 0x100, 1}) ? f.cpu.read32(f.mem + 600) : 0u;
+    };
+    CHECK(keyTo() == main);
+    // Hiding a window without the focus leaves it be.
+    f.user("ShowWindow", {box, 5});
+    f.user("SetFocus", {main});
+    sent.clear();
+    f.user("ShowWindow", {box, 0});
+    CHECK(sent.empty() && keyTo() == main);
+    // The window losing the capture is told who gains it, 0 when it's let go;
+    // taking it again tells no one.
+    f.user("SetCapture", {main});
+    sent.clear();
+    CHECK(f.user("SetCapture", {box}) == main);
+    CHECK(f.user("SetCapture", {box}) == box);
+    CHECK(f.user("ReleaseCapture", {}) == 1 && f.user("GetCapture", {}) == 0);
+    CHECK((sent == std::vector<std::array<uint32_t, 4>>{{main, 0x0215, 0, box}, {box, 0x0215, 0, 0}}));
+}
+
 void testWsprintf() {
     Fixture f;
     // wsprintfA is cdecl: the caller takes its arguments off.
@@ -372,10 +422,12 @@ void testWsprintf() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.windows_dialogs",
-                                        {
-                                            {"dialog", [](const std::filesystem::path &) { testDialog(); }},
-                                            {"windows", [](const std::filesystem::path &) { testWindows(); }},
-                                            {"places", [](const std::filesystem::path &tmp) { testPlaces(tmp); }},
-                                            {"wsprintf", [](const std::filesystem::path &) { testWsprintf(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("common.unit.windows_dialogs",
+           {
+               {"dialog", [](const std::filesystem::path &) { testDialog(); }},
+               {"windows", [](const std::filesystem::path &) { testWindows(); }},
+               {"places", [](const std::filesystem::path &tmp) { testPlaces(tmp); }},
+               {"focus and capture", [](const std::filesystem::path &) { testFocusAndCapture(); }},
+               {"wsprintf", [](const std::filesystem::path &) { testWsprintf(); }},
+           });

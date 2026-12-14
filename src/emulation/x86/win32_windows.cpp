@@ -40,6 +40,33 @@ uint32_t Win32Process::setFocus(uint32_t h) {
     return before;
 }
 
+uint32_t Win32Process::setCapture(uint32_t h) {
+    const uint32_t before = _capture;
+    if (h == before)
+        return before;
+    _capture = h;
+    // The loser is told, with the gainer or 0, after the change, so
+    // GetCapture there already answers the gainer.
+    if (before && _windows.count(before))
+        sendMessage(before, 0x0215, 0, h); // WM_CAPTURECHANGED
+    return before;
+}
+
+void Win32Process::moveFocusFrom(uint32_t hidden) {
+    bool inside = false;
+    for (uint32_t h = _focus; h && !inside; h = window(h) ? window(h)->parent : 0)
+        inside = h == hidden;
+    if (!inside)
+        return;
+    // Keys go to the focus window only, so one left on a hidden window
+    // would take them unseen.
+    const Window *w = window(hidden);
+    uint32_t next = w ? w->parent : 0;
+    if (!next || !shown(next))
+        next = mainWindow();
+    setFocus(next && next != hidden && shown(next) ? next : 0);
+}
+
 uint64_t Win32Process::timerFires(uint64_t dueMs) {
     // Windows NT and XP look at their timers on each tick of the system
     // clock, 64 a second (15.625 ms, in eighths of a millisecond), so a
@@ -95,13 +122,9 @@ void Win32Process::addWindowStandIns() {
     for (const char *name : {"BringWindowToTop", "SetForegroundWindow"})
         stdcall(u, name, 1, [found](Cpu &c) { return found(c.arg(0)) ? 1u : 0u; });
     stdcall(u, "SetFocus", 1, [this](Cpu &c) { return setFocus(c.arg(0)); });
-    stdcall(u, "SetCapture", 1, [this](Cpu &c) {
-        const uint32_t before = _capture;
-        _capture = c.arg(0);
-        return before;
-    });
+    stdcall(u, "SetCapture", 1, [this](Cpu &c) { return setCapture(c.arg(0)); });
     stdcall(u, "ReleaseCapture", 0, [this](Cpu &) {
-        _capture = 0;
+        setCapture(0);
         return 1u;
     });
     stdcall(u, "GetCapture", 0, [this](Cpu &) { return _capture; });
