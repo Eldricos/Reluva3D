@@ -1041,6 +1041,7 @@ private:
     const std::vector<std::vector<gfx::Vec3>> &
     attackPathsOf(const std::string &odf); // ships whose target is out of their weapons' reach fly after it
     bool usable(size_t unit, const Combat::Special &special) const;     // researched, made, charged and ready
+    bool on(size_t unit, const Combat::Special &special) const;         // a cloak up, a beam held, a toggle running
     bool researched(size_t unit, const Combat::Special &special) const; // its pod's, if it wants one
     bool yardReady(const std::string &podTooltip) const; // whether the yard of the ship a pod refits can be built
     void useSpecial(const std::string &button,

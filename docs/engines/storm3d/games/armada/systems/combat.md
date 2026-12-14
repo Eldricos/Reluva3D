@@ -702,6 +702,14 @@ From the same run's frames and draws:
   whose class has `alwaysUseSpecialWeapons` (Species 9341's entities)
   doesn't bid: it fires its own best at once, whenever one scores, with
   neither the timer nor the shields' half again (0x4285d7, 0x4288ee).
+  A ship with a beam, point defence, the reflector or regeneration on
+  (the weapon's +0x31; the cloaks keep no such flag) neither bids nor
+  fires: the pass stops at it (0x4286a4, 0x42867b, 0x4288c8), so the
+  computer never turns its own beam off *(from the code)*. Reluva's
+  computer, choosing a beam already on, turned it off: Sto'Vo'Kor's
+  Borg cruisers' assimilators ran five seconds in ten, one at a time,
+  and left the Klingon mining station 40.5 crew where the program's
+  took them all *(confirmed)*.
   Not made: the transwarp drive's score, the defensive score of a
   retreat, a bid locked a frame before it's fired, a ship's pass while
   it flies to an object or with its group (0x426bc0, 0x427340), and

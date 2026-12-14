@@ -1530,6 +1530,14 @@ void MissionView::fireSpecials(Computer &c, double seconds) {
         // A hunt's own find isn't commanded: Sto'Vo'Kor's Borg cruisers
         // assimilated the mining station's crew, guns on a cannon.
         const bool commanded = hunting && order->second.target > 0 && !order->second.found;
+        // One with a beam or a toggle on (+0x31; not a cloak, whose class
+        // keeps no such flag) fires nor bids none, so never turns its own
+        // off (0x4286a4, 0x4288c8): Sto'Vo'Kor's Borg cruisers' assimilators
+        // drain a station's crew to none.
+        if (std::any_of(_specials[i].begin(), _specials[i].end(), [&](const Combat::Special &sp) {
+                return sp.kind != "cloakingdevice" && sp.kind != "phasecloakdevice" && on(i, sp);
+            }))
+            continue;
         float own = 0;
         Combat::Special *ownChosen = nullptr;
         int ownAim = -1;
@@ -4519,11 +4527,8 @@ bool MissionView::usable(size_t unit, const Combat::Special &special) const {
     const bool cloak = kind == "cloakingdevice" || kind == "phasecloakdevice";
     if (unit >= _vitals.size() || _dead[unit] || special.ready > 0 || _selfDestructAt.count(unit))
         return false;
-    // One on comes off for nothing: a cloak, a beam, regeneration.
-    const bool on = (cloak && unit < _cloaked.size() && _cloaked[unit]) || _running.count(std::pair{unit, kind}) ||
-                    (kind == "toggleweapon" &&
-                     std::any_of(_holds.begin(), _holds.end(), [unit](const Hold &h) { return h.unit == unit; }));
-    if (!on && _vitals[unit].energy < special.energy)
+    // One on comes off for nothing.
+    if (!on(unit, special) && _vitals[unit].energy < special.energy)
         return false;
     if (!researched(unit, special))
         return false;
@@ -4535,6 +4540,14 @@ bool MissionView::usable(size_t unit, const Combat::Special &special) const {
            ((kind == "cannon" || kind == "launcher") && special.damage > 0) || cloak || kind == "selfdestruct" ||
            kind == "regeneration" || (kind == "toggleweapon" && shot == "holding_bm") ||
            (kind == "areamissile" && (shot == "micro" || shot == "shieldh" || shot == "myotron")) || madeKind(special);
+}
+
+bool MissionView::on(size_t unit, const Combat::Special &special) const {
+    const std::string &kind = special.kind;
+    const bool cloak = kind == "cloakingdevice" || kind == "phasecloakdevice";
+    return (cloak && unit < _cloaked.size() && _cloaked[unit]) || _running.count(std::pair{unit, kind}) ||
+           (kind == "toggleweapon" &&
+            std::any_of(_holds.begin(), _holds.end(), [unit](const Hold &h) { return h.unit == unit; }));
 }
 
 bool MissionView::researched(size_t unit, const Combat::Special &special) const {
