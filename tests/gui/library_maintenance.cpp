@@ -298,6 +298,15 @@ void testMetadata(const fs::path &) {
     CHECK(!metadata::valid(metadata::parse("[game]\ntitle=a\n")));
 }
 
+// The engine `id` if this build has it. A build can leave any engine out
+// (engines.cfg), so its checks are skipped; a name that isn't an engine
+// at all is a mistake in the test.
+const MetaEngine *builtEngine(const char *id) {
+    if (!fs::is_directory(fs::path(RELUVA_SOURCE_DIR) / "src" / "engines" / id))
+        test::fail(std::string(id) + " isn't an engine");
+    return findEngine(id);
+}
+
 // The group each title's own key configuration is in, with the reasons in
 // docs/gameplay-integration.md ("Stage 4 native controls: groups, rules and
 // decisions").
@@ -325,8 +334,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"nfs", "nfs3", Group::kSynced},
     };
     for (const auto &title : titles) {
-        const auto *meta = findEngine(title.engine);
-        CHECK(meta);
+        const auto *meta = builtEngine(title.engine);
         if (!meta)
             continue;
         const auto caps = meta->gameplayCapabilities(title.game);
@@ -360,8 +368,7 @@ void testCapabilityReasons(const fs::path &) {
         {"newworlds", "newworlds"},
     };
     for (const auto &title : titles) {
-        const auto *meta = findEngine(title.engine);
-        CHECK(meta);
+        const auto *meta = builtEngine(title.engine);
         if (!meta)
             continue;
         const auto caps = meta->gameplayCapabilities(title.game);
@@ -376,15 +383,19 @@ void testCapabilityReasons(const fs::path &) {
 void testDocuments(const fs::path &tmp) {
     for (const auto &[engine, game] : std::vector<std::pair<const char *, const char *>>{
              {"age", "mm2"}, {"botf", "botf"}, {"newworlds", "newworlds"}, {"idtech3", "stvef"}}) {
-        const auto *meta = findEngine(engine);
-        CHECK(meta && !meta->documents(game).empty());
-        if (meta)
-            for (const auto &document : meta->documents(game))
-                CHECK(!document.file.empty() && fs::path(document.file).is_relative() && !document.label.empty());
+        const auto *meta = builtEngine(engine);
+        if (!meta)
+            continue;
+        CHECK(!meta->documents(game).empty());
+        for (const auto &document : meta->documents(game))
+            CHECK(!document.file.empty() && fs::path(document.file).is_relative() && !document.label.empty());
     }
-    const auto help = findEngine("age")->documents("mm2");
-    CHECK(help.size() == 1 && !help[0].reader.empty());
-    CHECK(findEngine("sith")->documents("jk").empty());
+    if (const auto *age = builtEngine("age")) {
+        const auto help = age->documents("mm2");
+        CHECK(help.size() == 1 && !help[0].reader.empty());
+    }
+    if (const auto *sith = builtEngine("sith"))
+        CHECK(sith->documents("jk").empty());
     CHECK(maintenance::openFile(tmp / "missing.pdf"));
     fs::create_directories(tmp / "folder.pdf");
     CHECK(maintenance::openFile(tmp / "folder.pdf"));
@@ -405,8 +416,8 @@ void testVerifyEmpty(const fs::path &tmp) {
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
                                                             {"newworlds", "newworlds"}}) {
-        const auto *meta = findEngine(engine);
-        CHECK(meta && meta->verifyGameFiles(game, tmp / "empty"));
+        if (const auto *meta = builtEngine(engine))
+            CHECK(meta->verifyGameFiles(game, tmp / "empty"));
     }
 }
 

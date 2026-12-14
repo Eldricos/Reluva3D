@@ -4,6 +4,7 @@
 #include "gui/library_maintenance.h"
 #include "tests/support/test.h"
 
+#include <chrono>
 #include <fstream>
 
 namespace {
@@ -86,14 +87,17 @@ void testFolderState(const fs::path &tmp) {
     CHECK(before && !before->empty());
     CHECK(maintenance::folderState(dir) == before);
 
+    // Rewritten at the same size: only its time tells. Set by hand, as a
+    // file system may not move the time on for a quick rewrite.
+    const auto when = fs::last_write_time(dir / "Episode" / "JK1.GOB");
     writeText(dir / "Episode" / "JK1.GOB", "episodE");
+    fs::last_write_time(dir / "Episode" / "JK1.GOB", when + std::chrono::seconds(10));
     CHECK(maintenance::folderState(dir) != before);
-    fs::last_write_time(dir / "Episode" / "JK1.GOB", fs::last_write_time(dir / "JK.EXE"));
-    const auto rewritten = maintenance::folderState(dir);
-    fs::last_write_time(dir / "Episode" / "JK1.GOB", fs::last_write_time(dir / "JK.EXE") + std::chrono::seconds(10));
-    CHECK(maintenance::folderState(dir) != rewritten);
 
     auto state = maintenance::folderState(dir);
+    writeText(dir / "Episode" / "JK1.GOB", "a longer episode");
+    CHECK(maintenance::folderState(dir) != state);
+    state = maintenance::folderState(dir);
     writeText(dir / "SAVE" / "game1.jks", "saved");
     CHECK(maintenance::folderState(dir) != state);
     state = maintenance::folderState(dir);

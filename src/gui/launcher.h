@@ -234,7 +234,8 @@ private:
     bool _portableMigrationRunning = false;
     bool _portableRestartRequired = false;
     std::thread _portableThread;
-    std::atomic<bool> _portableDone{false}, _portableCancel{false};
+    std::atomic<bool> _portableDone{false};
+    std::atomic<bool> _portableCancel{false};
     std::string _portableError;
     std::vector<std::string> _libraryFolders;
     std::string _defaultLibrary;
@@ -242,9 +243,12 @@ private:
     bool _moveOpen = false;
     std::string _moveTarget;
     std::string _moveLibrary;
-    std::filesystem::path _moveSource, _moveDestination;
+    std::filesystem::path _moveSource;
+    std::filesystem::path _moveDestination;
     std::thread _moveThread;
-    std::atomic<bool> _moveRunning{false}, _moveDone{false}, _moveCancel{false};
+    std::atomic<bool> _moveRunning{false};
+    std::atomic<bool> _moveDone{false};
+    std::atomic<bool> _moveCancel{false};
     std::string _moveError;
     // Whether the move may delete the old copy: Reluva made it (checked again
     // once copied), and how it was when copying began.
