@@ -215,7 +215,13 @@ for what they take from Armada.exe.
     second wave to a "Moonspot" its map hasn't; `Stop`; `Attack` (order 5) and `AI_Attack` (the
     computer's, 7) keep their target while it's a living unit as hostile
     as it was and chase it anywhere, or go to a point, within their
-    reach less 50 of it (0x425f2e, 0x42e160), by the path planner's
+    reach less 50 of it (0x425f2e, 0x42e160): the distance there, in
+    three dimensions, less the ship's own radius, against the longer of
+    its class's two reaches, so a ship stops its radius further out
+    than its middle's reach (0x427fca to 0x428081) *(from the code)*.
+    Sto'Vo'Kor's Borg cruisers, of radius 31.4 and reach 300 in the
+    program's memory, stopped 274 from the mining station's point
+    *(confirmed)*. They go by the path planner's
     way, as Federation 2's Son'a come round the Metreon gas to the base
     in the program's saves *(confirmed)*; then `Attack` stops,
     fighting where it is, and `AI_Attack` hunts on, for the first unit

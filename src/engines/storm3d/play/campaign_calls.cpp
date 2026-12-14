@@ -202,7 +202,14 @@ void MissionView::runScriptOrders() {
                 else
                     o.target = 0, _targets[unit] = -1;
             }
-            if (o.point && !o.atPoint && across(ship.at, *o.point) <= std::max(0.0f, reachOf(unit) - 50)) {
+            // The point's 3D distance less the ship's own radius is what's
+            // within reach less 50 (0x427fca, 0x428073): Sto'Vo'Kor's Borg
+            // cruisers, of radius 31.4 and reach 300, stopped 274 from the
+            // mining station, out of its cannons' reach.
+            if (o.point && !o.atPoint &&
+                std::hypot(ship.at[0] - (*o.point)[0], ship.at[1] - (*o.point)[1], ship.at[2] - (*o.point)[2]) -
+                        units[unit].radius() <=
+                    std::max(0.0f, reachOf(unit) - 50)) {
                 ship.goal.reset();
                 o.atPoint = true;
             }
