@@ -2361,33 +2361,63 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
   icon at 52,500 and ENERGIZE at 52,540: "The ambassador has been
   transported", "Astounding Victory!" at 17:06, 300 prestige
   *(confirmed)*.
-- **The Wheel of Pain** (`Mir_6Wheel`), as the Mirak: not won. Talon
-  starts at (-1,000, 1,000) by the Wheel Freighter (1028, relation 4,
-  at (-754, 1,164)); IKV Inviolable (1026) and IKV Invincible (1027),
-  relation 5, near (-880, 240); the planet 1029 (radius 150) at
-  (700, -400). The battle closes when the Klingons destroy the
-  freighter, near 25,400: "Mission incomplete" *(confirmed)*. The debriefing's lines for it: "why you failed to
-  save that freighter" *(from the code)*.
-  - The freighter hailed (`-reach 30 -hail 'Wheel Freighter'`, deep
-    scanners on) gave the recording. IKV Inviolable hailed from 21,000
-    (`-hail-at 21000 'IKV Inviolable'`), reached at 29.5 by 23,079,
-    and the first offer was "Why are you attacking an unmanned
-    freighter?". The panel then offered EXPLAIN (85, 210), clicked at
-    23,400 with the pilot held from 23,190: "This planet was once a
-    world of the U-Ianna... We'll need to take control of the planet
-    before they can". No YES followed, as the Federation's Bloodsport
-    offered: the panel went back to HAIL, and the Klingons stayed
-    relation 5 and went on to the freighter *(confirmed)*.
-  - Hailed again at 23,900, the first offer turned them to relation 6.
-    So did targeting IKV Inviolable at 23,900 with a click on the log
-    at (85, 212) *(confirmed)*. Turned on Talon, they left the
-    freighter, which lived and made for the planet (at (199, 315) by
-    32,000).
-  - Fought by the pilot then (`-attack` both, overloaded), Talon was
-    lost by 28,000. Run for the planet instead (`-hail-at 24000
-    '#1029'`), it was chased, at 0.30 by 33,804, and lost by 40,000.
-    Not won: taking the planet, the script's way on, wants Talon alive
-    there with both Klingons hostile.
+- **The Wheel of Pain** (`Mir_6Wheel`), as the Mirak: won with a
+  third battleship. Talon starts at (-1,000, 1,000) by the Wheel
+  Freighter (relation 4, at (-754, 1,164)); the Klingons (relation 5)
+  near (-880, 240); the planet (radius 150) at (700, -400). The battle
+  closes when the freighter is destroyed: "Devastating Defeat", "why
+  you failed to save that freighter" *(confirmed)*.
+  - With Talon and Blood Urn: IKV Inviolable (1026) and IKV Invincible
+    (1027). The freighter (1028) hailed (`-reach 30 -hail 'Wheel
+    Freighter'`, deep scanners on) gave the recording. IKV Inviolable
+    hailed from 21,000 (`-hail-at 21000 'IKV Inviolable'`), reached at
+    29.5 by 23,079: "Why are you attacking an unmanned freighter?",
+    then EXPLAIN (85, 210), clicked at 23,400 with the pilot held from
+    23,190: "This planet was once a world of the U-Ianna... We'll need
+    to take control of the planet before they can". The panel went
+    back to HAIL, and the Klingons stayed relation 5 and destroyed the
+    freighter near 25,400 *(confirmed)*.
+  - Hailed again at 23,900, or targeted with a click at (85, 212), the
+    Klingons turned to relation 6 and left the freighter for Talon,
+    which they destroyed, fought (by 28,000) or fleeing (by 40,000)
+    *(confirmed)*. That click was likely NO on a menu like the one
+    below *(inferred)*.
+  - A third Z-BB, Hunt King, bought at the start hex's shipyard before
+    the first move (SHIPYARD (53, 346) at 10,100, the Z-BB (180, 211)
+    at 10,900, BUY (362, 438) at 11,000, then MAP at 11,500, the hex
+    (420, 365) at 11,600, MISSIONS (53, 277) at 14,500 and the mission
+    (544, 203) at 15,100): it joined, 4,092 prestige left. The Z-BB
+    is the Mirak's largest class (BPV 376; the dreadnoughts 225 to 263)
+    *(confirmed)*. Against three ships the mission sends three
+    Klingons, IKV Invulnerable too; the freighter is 1030, the planet
+    1031.
+    - All three attacked from the start: IKV Invincible slipped by to
+      the freighter, Devastating Defeat at 4:32. Escorting the freighter
+      (`-escort`), the pilot held its fire, the Klingons being neutral,
+      and the freighter was lost as before; firing on IKV Invincible as
+      it came, at 25,200, was too late.
+    - The same two hails: IKV Inviolable's done at 22,702, and this time
+      its first answer was the explanation, with YES (85, 188) and NO
+      (85, 212). YES at 23,000, with the pilot held from 22,703 (a
+      later hail turning to its target at once closed the menu): all
+      three Klingons relation 2, allied *(confirmed)*.
+    - Flown for the planet straight after, the allies following Talon
+      destroyed the freighter on the way (4:11). Held still instead,
+      the freighter made the planet, three Cult Ships (relation 4) came
+      by 30,000 and the allies destroyed them: "All Wheel forces have
+      been destroyed" by 35,000 *(confirmed)*.
+    - Held to 45,000, then the planet hailed from 19.5 of its middle
+      (`-hail-within 19.5 '#1031' -hail-slow 25`): reached at 19.3 by
+      50,571 at speed 2. Held from 50,710 with A ten times, the planet
+      targeted at 50,850: "a small, concentrated group of lifeforms...
+      those coordinates will be the target for our marines"
+      *(confirmed)*.
+    - The security strip (183, 75), CAPTURE (45, 43) and ALL MARINES
+      (88, 217) every 1,300 frames from 52,000: the controlling race
+      gauge went from 18 against 6 to 0 against 13 by the fifth send.
+      "Objective complete. Target Captured", "The planet is secure", the
+      battle ended at 58,320: "Astounding Victory!" at 20:47, 300
+      prestige, none of ours lost *(confirmed)*.
 - **The Gates of Hell** (`Mir_7Gates`), as the Mirak: won. Lu-Ese
   (1030, radius 150, relation 2) at (700, 100); Talon and Blood Urn
   start at (-700, 100). IKV Inviolable and IKV Invincible near (70, 560)
