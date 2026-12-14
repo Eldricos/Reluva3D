@@ -368,7 +368,8 @@ short of the budget from one root, may be done from another. A tag the game has
 been seen to take away again is a switch, not a reason to climb (Evil
 Under the Sun's engine caps, open and shut by a click). A new root that meets no more of the act's completion conditions
 than the root before waits, still new, while the level looks on, half
-of its budget, for one that does (Evil Under the Sun's act 4 asks nothing of
+of its budget, for one that does, and else takes the nearest the root of
+those it put off (Evil Under the Sun's act 4 asks nothing of
 the chemist's bench, nearer than Will's ride to the island). A tag's value counts as new only up to the highest number the game
 compares it with. A new act starts afresh. Two things keep it quick: an action that changed nothing before
 is skipped where every clause of the conditions it had tested

@@ -1660,9 +1660,14 @@ int aweCommandSolve(int argc, char **argv) {
                     newToAct.push_back(storyOf(x));
             bool further = climb && !newToAct.empty() && !deadEndHas(outlineOf(f));
             if (further && player.goalsMet() <= rootGoals) {
-                // Put off, and still new: not had till it's climbed to.
+                // Put off, and still new: not had till it's climbed to. Of
+                // those put off, the nearest the root (the engine's parts, a
+                // use each, before a tube across the village).
+                std::vector<Action> more = pathOf(at);
                 if (!candidate.set)
-                    candidate = {true, player.snapshot(), pathOf(at), newToAct, actStory, levelExpansions};
+                    candidate = {true, player.snapshot(), std::move(more), newToAct, actStory, levelExpansions};
+                else if (more.size() < candidate.more.size())
+                    candidate = {true, player.snapshot(), std::move(more), newToAct, actStory, candidate.found};
                 further = false;
                 newToAct.clear();
             }
