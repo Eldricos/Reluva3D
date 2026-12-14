@@ -1719,7 +1719,8 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   destroyed... it's reappeared", an enemy captain's "Surrender? I...",
   then "some kind of warp field is enveloping the [ship]... we're being
   pulled out of the system". So a surrender the enemy hears, likely
-  from hailing range, is the way out *(inferred)*. Not won.
+  from hailing range, is the way out *(inferred)*. Not won; the
+  Mirak's surrender from about 22 out won (below).
 - **In Search of...** (`Uni_10Search`), the same way: put a survey team
   on the U-Ianna homeworld. HMS Zenith and HMS Dependable start at
   (-1,100, 100); the Paladin of Thought (1026, relation 5) waits at
@@ -2270,6 +2271,153 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
   - So the Federation's try (above) probably stopped too soon: its one
     item beamed down at 55,400 and the run was watched to 78,244, but
     what its script answers wasn't traced *(inferred)*.
+- **Dance to Gates as the Mirak:** the story missions between
+  Desecration and Massacre, each named at 1,000 in the save after The
+  Battle of Claw's Edge (Talon and Blood Urn, 12,213 prestige) and
+  started with White Wedding's clicks. Talon leads in each; the
+  disruptors are overloaded (9 at 19,762) where it fights.
+- **Dilithium Dance** (`Mir_2Dance`), as the Mirak: won. The
+  Federation's Dance with Mirak ships: Ally Ship #1 to #3 (1026 at
+  (300, 900), 1027 at (300, 400), 1028 at (300, -100), relation 2),
+  Pride's Claw (1029) and the Pulsar (1030), relation 6, at
+  (700, -700) and (600, 400). Talon starts at (-100, 700). Slot 4's
+  four boxes (1031 to 1034, about (0, -300)) hold dilithium, slot 5's
+  six (1035 to 1040) explosives.
+  - Each box hailed in turn by the pilot (`-hail-at`, `-reach 3`, the
+    deep scanners on at 19,800) and held on reaching it with A ten
+    times; targeted again 200 frames on, and named "Dilithium" by
+    about 950. Its icon under BEAM IN (160, 435) and ENERGIZE (60, 395)
+    took it aboard, and boxes can be carried together. Each ally the
+    same way with the second BEAM OUT icon (37, 435): boxes 1031, 1034
+    and 1033 from 24,060, the allies from 34,480, 38,920 and 43,480.
+    Each said "they're making repairs and preparing to leave"
+    *(confirmed)*.
+  - The pulse came at about 48,570, catching Talon and the last ally:
+    "Victory!" at 17:35, 225 prestige, "You saved two of the crippled
+    ships". The Federation's pulse at 2:18 didn't come in the Mirak's
+    *(confirmed)*.
+  - Two of the pilot's ways came from it. The hail's slowing starts
+    nearer its reach with `-hail-slow`, since from kHailSlow the ship
+    crawled the short hops at speed 3. A small object is followed by the
+    helm, not flown to by clicks: the clicks were reckoned from a view
+    still turned to a target held before, and Talon circled the second
+    box *(confirmed)*.
+- **Tug of War** (`Mir_3Tug`), as the Mirak: won. Tow the Tiburon
+  Freighter (1030, relation 3, at (100, 100)) home. Talon starts at
+  (1,200, 1,200); the Lyrans Jungle King and Red Claw Sword are near
+  (-780, 450), the Klingons IKV Invulnerable and IKV Inviolable near
+  (-780, -780).
+  - The guards attacked first left Talon at 0.49 to 0.56. The
+    freighter, held in the tractor beam after, never moved: the
+    Federation's tractor panel clicks fall on the Mirak's banner. The
+    Mirak's ENGAGE is at (68, 392), HOLD and REPEL below it, BEAM
+    STRENGTH 1 to 5 along y 455, and ROTATE a dial at about (163, 432)
+    *(seen, not traced)*. Flown with those (`-mirak`) but still after
+    the guards, the tow circled and Talon left without it: "Devastating
+    Defeat" at 23:32, -75.
+  - Taken first (`-key 19762 9 -pilot 19790 -mirak -capture "Tiburon
+    Freighter"`): held at 27,227 with Talon run in to 2.0 (on the
+    tractor's reach itself it stalled at 3.1), towed east off the map
+    at x 2,371 by 35,820. "Victory!" at 8:19, 225 prestige, none lost;
+    "it would have been nice if you had scanned" the ship or taken its
+    logs *(confirmed)*.
+- **Playtime** (`Mir_4Playtime`), as the Mirak: won as the Federation's.
+  Talon at (-1,000, 1,000), the Astro-Miner and Sunglider (relation 4),
+  the planet 1028 at (100, 200) (radius 70) and an Asteroid (1029). The
+  planet hailed from 10.5 of its middle (`-key 19800 i -pilot 19790
+  -hail '#1028' -reach 10.5`), held from 47,895 with A ten times; N at
+  48,000, the second BEAM OUT icon at 48,400 and ENERGIZE at 48,440:
+  "Survey team away", "Mission complete". "Victory!" at 14:50, 225
+  prestige, none lost; the debriefing said the asteroids had been worth
+  a closer look *(confirmed)*.
+- **What's So Funny, Part I** (`Mir_5AFunny1`), as the Mirak: won.
+  Pick up the Mirak ambassador from the planet 1029 (radius 150, at
+  (0, 700), relation 2) beside the Battle Station (1028, at (-300, 600),
+  relation 2). Talon starts at (-700, 1,100); Jungle King and Red Claw
+  Sword (relation 6) at about (-300, -330).
+  - The pilot on both by name (`-key 19762 9 -pilot 19790 -attack
+    "Jungle King" -attack "Red Claw Sword"`): both destroyed by about
+    31,000, "All Lyran forces have been destroyed", Talon at 0.58
+    *(confirmed)*.
+  - A hail of the planet queued from the start (`-hail-at`) kept the
+    pilot from pressing for the nearest enemy, so it never fought and
+    the base was lost; the pilot now starts as usual before a later
+    hail. With the deep scanners on from 19,800 the game had nearly
+    stopped drawing by 30,405 *(seen, not traced)*; on at 33,900 they
+    were fine.
+  - The planet hailed from 34,000 (`-hail-at 34000 '#1029' -reach
+    19.5`), crawled to at speed 2.8, reached at 19.2 by 39,000. Held
+    from 39,050 with A ten times, N at 39,200, BEAM IN (160, 435) and
+    ENERGIZE at 39,800 and 39,840: "I've located the ambassador", "The
+    ambassador is aboard", "Mission complete". The battle ended at
+    39,990: "Astounding Victory!" at 12:54, 300 prestige *(confirmed)*.
+- **What's So Funny, Part II** (`Mir_5BFunny2`), as the Mirak: won. The
+  four delegations' planets, 1026 at (500, 1,600), 1027 at (1,400,
+  1,200), 1028 at (1,400, -700) and 1029 at (500, -1,400) (radius 80,
+  relation 2), and the player's own 1030 at (300, 100). The third,
+  likely the Hydran delegation's by the script's team order
+  *(inferred)*, hailed from 15 (`-hail '#1028' -reach 15`) and reached
+  at 52,050; held from 52,090 with A, N at 52,200, the second BEAM OUT
+  icon at 52,500 and ENERGIZE at 52,540: "The ambassador has been
+  transported", "Astounding Victory!" at 17:06, 300 prestige
+  *(confirmed)*.
+- **The Wheel of Pain** (`Mir_6Wheel`), as the Mirak: not won. Talon
+  starts at (-1,000, 1,000) by the Wheel Freighter (1028, relation 4,
+  at (-754, 1,164)); IKV Inviolable (1026) and IKV Invincible (1027),
+  relation 5, near (-880, 240); the planet 1029 (radius 150) at
+  (700, -400). The battle closes when the Klingons destroy the
+  freighter, near 25,400: "Mission incomplete" *(confirmed)*. The debriefing's lines for it: "why you failed to
+  save that freighter" *(from the code)*.
+  - The freighter hailed (`-reach 30 -hail 'Wheel Freighter'`, deep
+    scanners on) gave the recording. IKV Inviolable hailed from 21,000
+    (`-hail-at 21000 'IKV Inviolable'`), reached at 29.5 by 23,079,
+    and the first offer was "Why are you attacking an unmanned
+    freighter?". The panel then offered EXPLAIN (85, 210), clicked at
+    23,400 with the pilot held from 23,190: "This planet was once a
+    world of the U-Ianna... We'll need to take control of the planet
+    before they can". No YES followed, as the Federation's Bloodsport
+    offered: the panel went back to HAIL, and the Klingons stayed
+    relation 5 and went on to the freighter *(confirmed)*.
+  - Hailed again at 23,900, the first offer turned them to relation 6.
+    So did targeting IKV Inviolable at 23,900 with a click on the log
+    at (85, 212) *(confirmed)*. Turned on Talon, they left the
+    freighter, which lived and made for the planet (at (199, 315) by
+    32,000).
+  - Fought by the pilot then (`-attack` both, overloaded), Talon was
+    lost by 28,000. Run for the planet instead (`-hail-at 24000
+    '#1029'`), it was chased, at 0.30 by 33,804, and lost by 40,000.
+    Not won: taking the planet, the script's way on, wants Talon alive
+    there with both Klingons hostile.
+- **The Gates of Hell** (`Mir_7Gates`), as the Mirak: won. Lu-Ese
+  (1030, radius 150, relation 2) at (700, 100); Talon and Blood Urn
+  start at (-700, 100). IKV Inviolable and IKV Invincible near (70, 560)
+  and Red Claw Sword and Jungle King near (90, -450) are relation 5 at
+  the start and 6 by 26,000, fighting Blood Urn.
+  - Stopping by the planet *(confirmed)*:
+    - Hailed at full speed (`-hail '#1030' -reach 19.5 -hail-slow 3`,
+      and 8), Talon was at 21.6 of its middle at 25,394 at speed 27 to
+      30, and lost by 26,000, flown into it.
+    - With the moon's slowing, it crawled from 69 out at 1.5 to 2.8 and
+      was worn to 0.08 by 30,132.
+    - A ten times at 24,700 barely slowed it (26.1 at 25,300, 20.9 at
+      25,600), and it was lost again.
+    - Held from 24,600 with A 35 times, 8 frames apart, it stopped at
+      18.9 by 26,500. Let go there, the pilot crept to 16.6 and Talon
+      was lost by 27,700, so it stayed held.
+  - The planet targeted at 26,600, the deep scanners on since 19,800. N
+    at 27,400, the second BEAM OUT icon at 27,700 and ENERGIZE at 27,740
+    sent the landing party; their icon moved under BEAM IN. BEAM IN and
+    ENERGIZE at 34,200 and 34,240 brought them back: "'Lu-Ese' means
+    'prisoner'... the only way to escape this system is to 'embrace
+    peace at all costs'" *(confirmed)*.
+  - IKV Invincible targeted at 34,700, about 22 out, and the comms
+    (183, 114) at 34,750: the panel offered HAIL (85, 188) and WE
+    SURRENDER (85, 212). WE SURRENDER at 34,900: "We surrender.",
+    "Enemy Captain: Surrender? I...", "some kind of warp field is
+    enveloping the Talon... we're being pulled out of the system",
+    "Mission complete". "Astounding Victory!" at 8:35, 300 prestige
+    *(confirmed)*. So the Federation's surrender from 50 out went
+    unheard for its range *(inferred)*.
 
 The ISC War of Pacification (`ISC_1Peace`) was begun with New Campaign,
 the frigate Stipulation and 50 prestige. The save was given The Firm
