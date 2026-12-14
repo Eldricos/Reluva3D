@@ -1269,16 +1269,21 @@ int aweCommandSolve(int argc, char **argv) {
     // before in the act, whichever way it was reached) becomes the root,
     // the way there kept; the roots before are kept to go back to if a
     // root leads to nothing new within the level's budget. Going back, what
-    // was new is new again, but the dead end's story (its tags and items),
-    // or any part of it, isn't climbed to again.
+    // was new is new again but for what the dead end was climbed to for,
+    // and the dead end's story (its tags and items), or any part of it,
+    // isn't climbed to again.
     struct Level {
         std::vector<Action> committed;
         std::vector<uint8_t> save;
         std::set<std::string> actStory;
+        std::vector<std::string> climbedFor; // what was new at the root above
     };
     std::vector<Level> levels;
     std::set<std::string> actStory; // the story features had in the act
     std::vector<std::set<std::string>> deadEnds;
+    // What a dead end was climbed to for (a tube filled), not new again in
+    // the act whatever comes with it.
+    std::set<std::string> deadStory;
     // Nothing a dead end hadn't: the chemist's ten tubes, filled in any
     // order, are thousands of outlines, each smaller one of them as far.
     auto deadEndHas = [&](const std::set<std::string> &outline) {
@@ -1374,6 +1379,7 @@ int aweCommandSolve(int argc, char **argv) {
             levels.pop_back();
             committed = std::move(l.committed);
             actStory = std::move(l.actStory);
+            deadStory.insert(l.climbedFor.begin(), l.climbedFor.end());
             player.restore(l.save);
             reset();
             continue;
@@ -1576,6 +1582,7 @@ int aweCommandSolve(int argc, char **argv) {
                 levels.clear();
                 actStory.clear();
                 deadEnds.clear();
+                deadStory.clear();
                 reset();
                 advanced = true;
                 break;
@@ -1583,11 +1590,11 @@ int aweCommandSolve(int argc, char **argv) {
             noteTested(player.tested);
             std::vector<std::string> newToAct;
             for (const std::string &x : f)
-                if (storyFeature(x) && !actStory.count(storyOf(x)))
+                if (storyFeature(x) && !actStory.count(storyOf(x)) && !deadStory.count(storyOf(x)))
                     newToAct.push_back(storyOf(x));
             const bool further = climb && !newToAct.empty() && !deadEndHas(outlineOf(f));
             if (further)
-                levels.push_back({committed, rootSave, actStory});
+                levels.push_back({committed, rootSave, actStory, newToAct});
             actStory.insert(newToAct.begin(), newToAct.end());
             if (further) {
                 // Further on: the new root.
