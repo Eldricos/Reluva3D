@@ -1085,16 +1085,8 @@ void Launcher::handlePickedFolder() {
     }
 }
 
-std::string Launcher::duplicateTarget(const DetectedGame &game, const std::string &path) const {
-    for (const auto &name : _config.targets())
-        if (_config.get(name, "engine") == game.engineId && _config.get(name, "gameid") == game.gameId &&
-            maintenance::sameFolder(_config.get(name, "path"), path))
-            return name;
-    return {};
-}
-
 void Launcher::addGame(const DetectedGame &game, const std::string &path) {
-    if (const auto existing = duplicateTarget(game, path); !existing.empty()) {
+    if (const auto existing = maintenance::duplicateTarget(_config, game, path); !existing.empty()) {
         _duplicateTarget = existing;
         return;
     }

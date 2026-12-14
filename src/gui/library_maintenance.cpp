@@ -2,6 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "engines/registry.h"
+#include "gui/desktop_integration.h"
 
 #include <SDL3/SDL.h>
 #include <fstream>
@@ -568,4 +570,58 @@ Error importLibrary(Config &config, const fs::path &source, size_t &added, size_
     }
     return Error::success();
 }
+std::string duplicateTarget(const Config &config, const DetectedGame &game, const std::string &path) {
+    for (const auto &name : config.targets())
+        if (config.get(name, "engine") == game.engineId && config.get(name, "gameid") == game.gameId &&
+            sameFolder(config.get(name, "path"), path))
+            return name;
+    return {};
+}
+
+LocateResult locateGame(Config &config, const std::string &target, const fs::path &path, const fs::path &dataDir) {
+    const auto engine = config.get(target, "engine");
+    const auto id = config.get(target, "gameid");
+    for (const auto &game : detectGames(path)) {
+        if (game.engineId != engine || game.gameId != id)
+            continue;
+        const auto existing = duplicateTarget(config, game, path.string());
+        if (!existing.empty() && existing != target)
+            return {LocateResult::Outcome::kOtherTarget, existing};
+        if (!sameFolder(config.get(target, "path"), path))
+            config.unset(target, "import_owned");
+        desktop::setInstallPath(config, target, path, dataDir);
+        config.set(target, "description", game.description);
+        config.set(target, "language", game.language);
+        config.set(target, "platform", game.platform);
+        return {LocateResult::Outcome::kLocated, {}};
+    }
+    return {};
+}
+
+std::vector<std::pair<DetectedGame, std::string>> scanForGames(const fs::path &root, const std::atomic<bool> &cancel,
+                                                               std::string &problem) {
+    std::vector<std::pair<DetectedGame, std::string>> found;
+    problem.clear();
+    auto check = [&](const fs::path &dir) {
+        for (const auto &game : detectGames(dir)) {
+            if (cancel)
+                break;
+            found.emplace_back(game, dir.string());
+        }
+    };
+    std::error_code ec;
+    check(root);
+    fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec);
+    for (; !ec && it != fs::recursive_directory_iterator() && !cancel; it.increment(ec)) {
+        const auto st = it->symlink_status(ec);
+        if (ec)
+            break;
+        if (fs::is_directory(st))
+            check(it->path());
+    }
+    if (ec)
+        problem = "Scan ended early: " + ec.message();
+    return found;
+}
+
 } // namespace reluva::maintenance

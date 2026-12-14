@@ -130,7 +130,6 @@ private:
     void startVerification();
     bool _maintenanceIsScan = false;
     bool _maintenanceResultOpen = false;
-    std::string duplicateTarget(const DetectedGame &game, const std::string &path) const;
     void openGameFolder(bool saves);
     bool _moreOpen = false;
     std::string _moreTarget;

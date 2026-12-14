@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include <atomic>
+#include <utility>
 
 namespace reluva::maintenance {
 
@@ -67,5 +68,36 @@ Error restoreGame(Config &config, const std::string &target, const std::filesyst
 Error exportLibrary(const Config &config, const std::filesystem::path &destination);
 /** Merge new library entries without overwriting existing targets. */
 Error importLibrary(Config &config, const std::filesystem::path &source, size_t &added, size_t &skipped);
+
+/** The target that already has `game` in the folder `path`, or "" if none has. */
+std::string duplicateTarget(const Config &config, const DetectedGame &game, const std::string &path);
+
+/** What Locate Game found in a folder. */
+struct LocateResult {
+    enum class Outcome {
+        kLocated,     ///< the game is there: the target points at it now
+        kOtherTarget, ///< the game is there, but another target already has that folder
+        kNotThere     ///< the folder doesn't hold the target's game
+    } outcome = Outcome::kNotThere;
+    std::string otherTarget; ///< for kOtherTarget
+};
+/**
+ * Points `target` at `path` when the folder holds its game (same engine
+ * and game id): the path (portable_path too, under `dataDir`), and the
+ * description, language and platform found there. A target that changes
+ * folder loses import_owned, so Remove won't delete a folder Reluva didn't
+ * make. Leaves `config` unsaved, and unchanged unless located.
+ */
+LocateResult locateGame(Config &config, const std::string &target, const std::filesystem::path &path,
+                        const std::filesystem::path &dataDir);
+
+/**
+ * Every game found in `root` and the folders below it, with the folder it
+ * was found in. Links to folders aren't followed, so a loop or another
+ * drive isn't walked. Stops early when `cancel` is set, keeping what was
+ * found; `problem` says why if the walk couldn't finish.
+ */
+std::vector<std::pair<DetectedGame, std::string>> scanForGames(const std::filesystem::path &root,
+                                                               const std::atomic<bool> &cancel, std::string &problem);
 
 } // namespace reluva::maintenance

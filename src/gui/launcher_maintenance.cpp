@@ -67,27 +67,7 @@ void Launcher::startLibraryScan(const std::filesystem::path &root) {
     try {
         _maintenanceThread = std::thread([this, root] {
             try {
-                auto check = [&](const std::filesystem::path &dir) {
-                    for (const auto &game : detectGames(dir)) {
-                        if (_maintenanceCancel)
-                            break;
-                        _scanResults.emplace_back(game, dir.string());
-                    }
-                };
-                std::error_code ec;
-                check(root);
-                std::filesystem::recursive_directory_iterator it(
-                    root, std::filesystem::directory_options::skip_permission_denied, ec);
-                std::filesystem::recursive_directory_iterator end;
-                for (; !ec && it != end && !_maintenanceCancel; it.increment(ec)) {
-                    const auto st = it->symlink_status(ec);
-                    if (ec)
-                        break;
-                    if (std::filesystem::is_directory(st))
-                        check(it->path());
-                }
-                if (ec)
-                    _maintenanceResult = "Scan ended early: " + ec.message();
+                _scanResults = maintenance::scanForGames(root, _maintenanceCancel, _maintenanceResult);
             } catch (const std::exception &e) {
                 _maintenanceResult = std::string("Scan failed: ") + e.what();
             } catch (...) {
@@ -144,8 +124,9 @@ void Launcher::updateMaintenance() {
     _maintenanceRunning = false;
     _maintenanceDone = false;
     if (_maintenanceIsScan) {
-        std::erase_if(_scanResults,
-                      [&](const auto &entry) { return !duplicateTarget(entry.first, entry.second).empty(); });
+        std::erase_if(_scanResults, [&](const auto &entry) {
+            return !maintenance::duplicateTarget(_config, entry.first, entry.second).empty();
+        });
         _scanSelected.assign(_scanResults.size(), true);
         _scanOpen = true;
         if (_maintenanceCancel)
@@ -185,24 +166,14 @@ void Launcher::handleMaintenancePick(const std::string &path) {
         const auto target = _pickedGameTarget;
         if (!_config.hasSection(target))
             return;
-        const auto engine = _config.get(target, "engine");
-        const auto id = _config.get(target, "gameid");
-        for (const auto &game : detectGames(path)) {
-            if (game.engineId != engine || game.gameId != id)
-                continue;
-            const auto existing = duplicateTarget(game, path);
-            if (!existing.empty() && existing != target) {
-                _duplicateTarget = existing;
-                return;
-            }
-            // All of it: setInstallPath can add a portable_path the game didn't have.
-            const auto before = _config;
-            if (!maintenance::sameFolder(_config.get(target, "path"), path))
-                _config.unset(target, "import_owned");
-            desktop::setInstallPath(_config, target, path, _libraryDir.parent_path());
-            _config.set(target, "description", game.description);
-            _config.set(target, "language", game.language);
-            _config.set(target, "platform", game.platform);
+        // All of it: setInstallPath can add a portable_path the game didn't have.
+        const auto before = _config;
+        const auto found = maintenance::locateGame(_config, target, path, _libraryDir.parent_path());
+        if (found.outcome == maintenance::LocateResult::Outcome::kOtherTarget) {
+            _duplicateTarget = found.otherTarget;
+            return;
+        }
+        if (found.outcome == maintenance::LocateResult::Outcome::kLocated) {
             if (saveOrRestore(before, _maintenanceMessage)) {
                 _selected = target;
                 forgetFolderFacts(target);
@@ -384,7 +355,8 @@ void Launcher::drawMaintenance() {
             ImGui::BeginDisabled(std::none_of(_scanSelected.begin(), _scanSelected.end(), [](bool v) { return v; }));
             if (ImGui::Button("Add selected")) {
                 for (size_t i = 0; i < _scanResults.size(); ++i)
-                    if (_scanSelected[i] && duplicateTarget(_scanResults[i].first, _scanResults[i].second).empty())
+                    if (_scanSelected[i] &&
+                        maintenance::duplicateTarget(_config, _scanResults[i].first, _scanResults[i].second).empty())
                         addGame(_scanResults[i].first, _scanResults[i].second);
                 _scanOpen = false;
                 ImGui::CloseCurrentPopup();
@@ -1455,7 +1427,7 @@ void Launcher::finishImport() {
     // Added as the folder it went to, as detected there.
     for (const DetectedGame &g : detectGames(_importDest))
         if (g.engineId == plan.game.engineId && g.gameId == plan.game.gameId) {
-            const auto existing = duplicateTarget(g, _importDest.string());
+            const auto existing = maintenance::duplicateTarget(_config, g, _importDest.string());
             addGame(g, _importDest.string());
             if (existing.empty() && maintenance::sameFolder(_config.get(_selected, "path"), _importDest)) {
                 // Ownership belongs to this target and installation, not to the library root.
