@@ -193,13 +193,11 @@ public:
         return unreal::detect(id(), dir);
     }
 
-    // Detection's files, then each package in the folders the game's
+    // The release's files, then each package in the folders the game's
     // [Core.System] Paths name by default, opened as far as its tables.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
-        if (Error err = MetaEngine::verifyGameFiles(gameId, dir))
-            return err;
         const auto package = opensTest<unreal::Package>();
-        std::vector<FileCheck> checks;
+        std::vector<FileCheck> checks = unreal::releaseFiles(gameId, dir);
         for (const auto &[folder, extensions] :
              std::vector<std::pair<const char *, std::vector<std::string>>>{{"System", {".u"}},
                                                                             {"Maps", {".unr", ".dsm"}},

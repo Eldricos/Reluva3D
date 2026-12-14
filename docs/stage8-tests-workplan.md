@@ -53,9 +53,10 @@ Audited December 2026:
    tested in `tests/gui/library_scan.cpp`, including a missing root.
 3. `test::checkVerifyGameFiles` (`tests/support/verify.h`) runs the
    three steps; each engine's `engine.cpp` has a "verify game files"
-   case (sith's stays in its detection tests). Two exceptions:
-   - Unreal checks detection first, so a missing file is only seen as
-     not the game; a damaged package is named in a second install.
+   case (sith's stays in its detection tests). Unreal's Verify went
+   through detection, so a missing file was only "not the game"; it now
+   names the release's files (`unreal::releaseFiles`), and an unknown
+   Unreal Engine 1 game's Core.u and Engine.u. One exception:
    - New Worlds knows its release only by `glblgame.cat`'s hash, so a
      made-up install can't pass; its test (`newworlds.unit.archives`)
      checks that the missing program, the wrong `glblgame.cat` and a

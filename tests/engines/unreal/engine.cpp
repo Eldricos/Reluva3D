@@ -93,25 +93,23 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/unreal/engine.cpp");
 }
 
-// Verify Game Files checks what detection does, then that each package
-// opens. Without Core.u the game isn't found, and the message names no file.
+// Verify Game Files checks the release's files, then that each package
+// opens. A game Reluva doesn't know is checked for the engine's own
+// packages.
 void verifyTest(const std::filesystem::path &tmp) {
-    const auto makeInstall = [](const std::filesystem::path &dir) {
+    const auto makeInstall = [](const std::filesystem::path &dir, const char *ini) {
         const std::vector<uint8_t> empty = test_data::PackageWriter().build();
         write(dir / "System" / "Core.u", empty);
         write(dir / "System" / "Engine.u", empty);
-        writeText(dir / "System" / "DS9.ini", "[Core.System]\r\nPaths=*.u\r\nPaths=../Textures/*.utx\r\n");
+        writeText(dir / "System" / ini, "[Core.System]\r\nPaths=*.u\r\nPaths=../Textures/*.utx\r\n");
         write(dir / "Textures" / "Walls.utx", test_data::texturePackage());
         write(dir / "Textures" / "Floors.utx", test_data::texturePackage());
     };
-    makeInstall(tmp / "a");
-    test::checkVerifyGameFiles("unreal", "ds9fallen", tmp / "a", "System/Core.u");
-
-    makeInstall(tmp / "b");
-    std::ofstream(tmp / "b" / "Textures" / "Walls.utx", std::ios::binary) << "Not what the game wrote here.";
-    const Error err = findEngine("unreal")->verifyGameFiles("ds9fallen", tmp / "b");
-    CHECK(err && err.message.find("Textures/Walls.utx: ") != std::string::npos);
-    CHECK(err.message.find("Floors.utx") == std::string::npos);
+    makeInstall(tmp / "fallen", "DS9.ini");
+    test::checkVerifyGameFiles("unreal", "ds9fallen", tmp / "fallen", "System/Core.u", "Textures/Walls.utx",
+                               "Floors.utx");
+    makeInstall(tmp / "other", "Default.ini");
+    test::checkVerifyGameFiles("unreal", "ue1", tmp / "other", "System/Engine.u", "Textures/Walls.utx", "Floors.utx");
 }
 
 } // namespace
