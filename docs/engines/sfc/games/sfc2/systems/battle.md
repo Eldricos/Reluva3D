@@ -189,7 +189,9 @@ frame left the speed at 1):
   the relay's moon, the battleship ran into it; slowed from 80 out it
   reached the moon at 13, from 130 it was at speed 3 by range 44.
   Given a range to hail from (`-reach`), it closes to that instead of
-  50, slowing to speed 3 from 80 farther out: Homeworld Bound's
+  50, slowing to speed 3 from 80 farther out (or as far as
+  `-hail-slow` says, for short hops: at speed 3, Dilithium Dance's
+  nearest cargo, 73 off, was still 53 off after 8,000 frames): Homeworld Bound's
   Romulans answer a hail from 47 with "Hail us when you get in
   transporter range", and lower their shields to one from 21
   *(confirmed)*. Given more than one, it hails each in turn: Temple In

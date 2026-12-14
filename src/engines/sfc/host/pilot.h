@@ -112,6 +112,12 @@ public:
      * Romulans lower their shields only to a hail from transporter range.
      */
     void hailFrom(float range) { _hailReach = range; }
+    /**
+     * Slows for a hail this far out from its reach rather than the moon's
+     * braking distance: Dilithium Dance's cargo, a few hops of 15 to 70 each,
+     * was crawled to at kHailSpeed from the start.
+     */
+    void hailSlowFrom(float range) { _hailSlow = range; }
     /** Flies by this place, in the world's units, on the way to the ship to approach, board or attack. */
     void via(float x, float y) { _via = {x, y}; }
     /**
@@ -253,6 +259,7 @@ private:
     std::deque<Hail> _hail;                      ///< the objects to hail first, in turn
     int _hailed = 0;                             ///< the hail's clicks given
     float _hailReach = 0;                        ///< the range to hail from; 0 for kHailReach
+    float _hailSlow = 0;                         ///< how far beyond the reach a hail slows; 0 for the moon's
     uint64_t _nextHail = 0;                      ///< the frame the next may be
     std::optional<std::pair<float, float>> _via; ///< the place to pass first, till passed
     bool _arrived = false;                       ///< it has come up to the ship to approach

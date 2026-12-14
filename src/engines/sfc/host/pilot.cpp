@@ -666,7 +666,7 @@ std::vector<Pilot::Action> Pilot::hailing(uint64_t frame, const Battle::Object &
     const float range = Battle::range(player, *to);
     const float reach = _hail.front().reach > 0 ? _hail.front().reach : _hailReach > 0 ? _hailReach : kHailReach;
     // Slowed as far out from a nearer reach as from kHailReach: the braking seen to keep off the moon.
-    const float slow = reach + (kHailSlow - kHailReach);
+    const float slow = reach + (_hailSlow > 0 ? _hailSlow : kHailSlow - kHailReach);
     if (range > reach && _hailed == 0) {
         // Not the clear way: that leads round the body being flown to.
         const float bearing = bearingOf(player, *to);
