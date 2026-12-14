@@ -209,6 +209,7 @@ std::vector<std::string> gameIconCandidates(const std::string &engine, const std
         {{"awe", "attwn"}, {"ac.exe"}},
         {{"awe", "motoe"}, {"motoe.exe", "ac.ico"}},
         {{"idtech3", "stvef"}, {"stvoy.exe"}},
+        {{"legoisland", "legoisland"}, {"ISLE.EXE"}},
         {{"botf", "botf"}, {"trek.exe"}},
         {{"clue", "clue"}, {"Clue.exe"}},
         {{"netimmerse", "legoalphateam"}, {"LEGOATeam.exe"}},
@@ -220,6 +221,10 @@ std::vector<std::string> gameIconCandidates(const std::string &engine, const std
         {{"stgenerations", "stgenerations"}, {"sgens.exe"}},
         {{"stharbinger", "ds9harbinger"}, {"DEEP.EXE", "SSE/DEEP.EXE"}},
         {{"unreal", "ds9fallen"}, {"System/DS9.exe"}},
+        // An import keeps the game in YAHTZEE/, one edition's program in it.
+        {{"yahtzee", "yahtzee"},
+         {"YAHTZEE/YAHTZEE.EXE", "YAHTZEE/FYAHTZEE.EXE", "YAHTZEE/DYAHTZEE.EXE", "YAHTZEE.EXE", "FYAHTZEE.EXE",
+          "DYAHTZEE.EXE"}},
     };
     auto it = kPaths.find({engine, game});
     return it == kPaths.end() ? std::vector<std::string>{} : it->second;

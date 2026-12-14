@@ -1978,6 +1978,50 @@ library does with a player's games:
 Each Verify test was seen to fail with Verify's damage check, and the
 detection-only default, broken.
 
+## LEGO Island and Ultimate Yahtzee in the launcher
+
+Both came from `main` before the launcher checklist
+([ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md#launcher-integration-checklist-every-new-game))
+applied to them, and were brought in line in December 2026:
+
+- **Game details:** `metadata/legoisland.ini` and `metadata/yahtzee.ini`,
+  each value with its source. Ultimate Yahtzee's developer is blank, as
+  sources disagree; LEGO Island's languages are blank, as Reluva knows
+  only the English 1.0 release.
+- **Icons:** `ISLE.EXE`; the edition's program in `YAHTZEE/`, where an
+  import puts it, or at the top of a game folder added as it is.
+- **Window title:** the game's name, and LEGO Island's 1.0 where its
+  files are 1.0's; the language comes from detection.
+- **Capabilities:** none offered, each with its reason: both run the
+  game's own program in the x86 interpreter, which keeps its own saves,
+  and pausing it or capping its frames hasn't been tested. LEGO Island
+  has its own frame rate setting. Neither has launcher action bindings,
+  so their native-controls group stays unreviewed.
+- **Documents:** Ultimate Yahtzee's readme and rules for each edition;
+  the rules are read from the game's Help menu. LEGO Island has none
+  recorded.
+- **Verify Game Files:** LEGO Island checks its release's files and
+  `ISLE.EXE`, and for 1.0 the CD's SI archives an import copies to
+  `lego/Scripts/`; Ultimate Yahtzee checks the edition's files by size
+  and hash. The tests use made-up files, so the 1.0 scripts check and a
+  whole Yahtzee install are left to the game-files tests.
+
+## Deferred items
+
+Known, and left for later by the maintainer's decision (December 2026):
+
+- The Fallen's mouse, joystick and keypad bindings need key tokens
+  before they can be launcher actions.
+- NFS II SE's `config.dat` key layout isn't recorded, so its controls
+  stay Limited.
+- NFS III's Controls menu hasn't been checked for Ctrl, Alt, Enter,
+  Backspace, Period, Minus, Slash and the keys beside the keypad.
+- Discord activity needs a registered application id
+  (`RELUVA_DISCORD_APP_ID`).
+- macOS hasn't been built or run; it waits for hardware.
+- Retail discs and real controllers and wheels are to be tested by the
+  maintainer when there is time.
+
 ## Practical certification execution register
 
 Use the latest combined-branch baseline recorded below for initial runs. Do not use irreplaceable

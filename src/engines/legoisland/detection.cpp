@@ -97,6 +97,19 @@ std::vector<DetectedGame> detectGame(const std::string &engineId, const std::fil
     return found.empty() ? detectFromTable(engineId, kFallback, dir) : found;
 }
 
+bool knownRelease(const std::filesystem::path &dir) {
+    return !detectFromTable(kGameId, kVariants, dir).empty();
+}
+
+std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir) {
+    std::vector<FileCheck> checks = releaseChecks(kVariants, kFallback, kGameId, dir);
+    checks.push_back({"ISLE.EXE", {}});
+    if (knownRelease(dir))
+        for (const std::string &name : cdScripts())
+            checks.push_back({kScriptsFolder + name, {}});
+    return checks;
+}
+
 const std::vector<std::string> &cdScripts() {
     static const std::vector<std::string> kScripts = {
         "ACT2/ACT2MAIN.SI",     "ACT3/ACT3.SI",         "BUILD/COPTER.SI",      "BUILD/DUNECAR.SI",

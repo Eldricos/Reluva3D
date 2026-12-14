@@ -256,6 +256,7 @@ void testMetadata(const fs::path &) {
                                                             {"clue", "clue"},
                                                             {"clue", "clue-uk"},
                                                             {"idtech3", "stvef"},
+                                                            {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
@@ -264,7 +265,8 @@ void testMetadata(const fs::path &) {
                                                             {"sith", "mots"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
-                                                            {"unreal", "ds9fallen"}}) {
+                                                            {"unreal", "ds9fallen"},
+                                                            {"yahtzee", "yahtzee"}}) {
         const auto record = metadata::lookup(engine, game);
         const auto page = record.find("known_issues");
         CHECK(page != record.end() && fs::is_regular_file(fs::path(RELUVA_SOURCE_DIR) / page->second));
@@ -366,6 +368,8 @@ void testCapabilityReasons(const fs::path &) {
         {"nfs", "nfs2se"},
         {"nfs", "nfs3"},
         {"newworlds", "newworlds"},
+        {"legoisland", "legoisland"},
+        {"yahtzee", "yahtzee"},
     };
     for (const auto &title : titles) {
         const auto *meta = builtEngine(title.engine);
@@ -381,8 +385,11 @@ void testCapabilityReasons(const fs::path &) {
 // The documents engines name are relative to the install, and only one
 // Reluva shows itself has a reader; a file that isn't there won't open.
 void testDocuments(const fs::path &tmp) {
-    for (const auto &[engine, game] : std::vector<std::pair<const char *, const char *>>{
-             {"age", "mm2"}, {"botf", "botf"}, {"newworlds", "newworlds"}, {"idtech3", "stvef"}}) {
+    for (const auto &[engine, game] : std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
+                                                                                         {"botf", "botf"},
+                                                                                         {"newworlds", "newworlds"},
+                                                                                         {"idtech3", "stvef"},
+                                                                                         {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)
             continue;
@@ -415,7 +422,9 @@ void testVerifyEmpty(const fs::path &tmp) {
                                                             {"sith", "mots"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
-                                                            {"newworlds", "newworlds"}}) {
+                                                            {"newworlds", "newworlds"},
+                                                            {"legoisland", "legoisland"},
+                                                            {"yahtzee", "yahtzee"}}) {
         if (const auto *meta = builtEngine(engine))
             CHECK(meta->verifyGameFiles(game, tmp / "empty"));
     }

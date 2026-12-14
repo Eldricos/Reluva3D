@@ -75,6 +75,12 @@ page.
   world, Up/Down the animation (PageUp/PageDown, Home/End); its fields
   and models, and a map from above of where each animation plays.
 
+**In the launcher:** its details, icon (from `ISLE.EXE`), window title
+and Verify Game Files, which for 1.0 asks for the CD's scripts too.
+Continue Game, manual pause and the shared frame cap aren't offered yet,
+each with its reason in the details panel
+([gameplay-integration.md](../../gameplay-integration.md#lego-island-and-ultimate-yahtzee-in-the-launcher)).
+
 ## This folder
 
 | Page | What's in it |

@@ -141,6 +141,32 @@ public:
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
 
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        return verifyFiles(dir, gameFileChecks(dir));
+    }
+
+    // The language comes from detection; only 1.0 is known by its files.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return {};
+        return {"LEGO Island", "", knownRelease(dir) ? "1.0" : "", ""};
+    }
+
+    // Nothing here is offered yet: the game's own program runs in the x86
+    // interpreter, and the shared features haven't been tried with it.
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kGameId)
+            return caps;
+        caps.resumeRestriction = "The game keeps its own saved games (History.gsi, Players.gsi) and loads them itself.";
+        caps.pauseRestriction = "Pausing the game's own program, run in Reluva's x86 interpreter, hasn't been tested.";
+        caps.fpsRestriction = "Use the engine's own Frame rate setting: with turning by frame, the frame rate sets "
+                              "how fast the player turns.";
+        return caps;
+    }
+
     // The game turns the player a set amount each frame it shows, however
     // long the frame took (systems/running.md): Reluva turns it by time
     // instead, unless the original's way is chosen, when the frame rate is

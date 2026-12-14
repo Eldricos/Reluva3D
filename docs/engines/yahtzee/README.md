@@ -67,6 +67,12 @@ and illustrations in the retail Help files. Select a category and asset
 with the mouse or use Tab and Up and Down. Use Left and Right for RLE
 frames and Space for media playback. [RLE artwork](formats/rle.md)
 
+**In the launcher:** its details, icon, window title, readme and rules
+for each edition, and Verify Game Files, which checks the edition's
+files by size and hash. Continue Game, manual pause and the shared frame
+cap aren't offered yet, each with its reason in the details panel
+([gameplay-integration.md](../../gameplay-integration.md#lego-island-and-ultimate-yahtzee-in-the-launcher)).
+
 ## This folder
 
 | Page | What's in it |
