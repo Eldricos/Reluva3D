@@ -36,8 +36,29 @@ std::string slashes(std::string name) {
     return name;
 }
 
+// The names `files` would have in the mod's folder, as content names that
+// can all be written: no two the same ignoring case, and no file where
+// another's folder is.
+Error checkNames(const std::string &where, const std::vector<PackageFile> &files, const ContentPackageLimits &limits) {
+    std::set<std::string> names;
+    for (const auto &file : files) {
+        if (!validContentName(file.name) || isContentStageName(file.name))
+            return Error::fail(where + " has a file that can't be unpacked safely: " + file.entry->name);
+        if (std::count(file.name.begin(), file.name.end(), '/') > limits.depth)
+            return Error::fail(where + ": " + file.entry->name + " is in too many folders");
+        if (!names.insert(normalizeArchiveName(file.name)).second)
+            return Error::fail(where + " has two files named " + file.name + ", ignoring case");
+    }
+    for (const auto &name : names)
+        for (auto slash = name.find('/'); slash != std::string::npos; slash = name.find('/', slash + 1))
+            if (names.count(name.substr(0, slash)))
+                return Error::fail(where + " has " + name.substr(0, slash) + " as both a file and a folder");
+    return Error::success();
+}
+
 Error plan(const ZipArchive &zip, const std::filesystem::path &package, const ContentPackageLimits &limits,
-           ContentPackageInfo &info, std::vector<PackageFile> &files) {
+           const std::map<std::string, std::string> *placement, ContentPackageInfo &info,
+           std::vector<PackageFile> &files) {
     const std::string where = utf8(package.filename());
     if (!zip.repeated().empty())
         return Error::fail(where + " has two files named " + zip.repeated().front() + ", ignoring case");
@@ -48,31 +69,23 @@ Error plan(const ZipArchive &zip, const std::filesystem::path &package, const Co
         return Error::fail(where + " has more than " + std::to_string(limits.files) + " files");
     ContentPackageInfo next;
     std::vector<PackageFile> found;
-    std::set<std::string> names;
     for (const auto &entry : entries) {
-        const std::string name = slashes(entry.name);
-        if (!validContentName(name) || isContentStageName(name))
-            return Error::fail(where + " has a file that can't be unpacked safely: " + entry.name);
-        if (std::count(name.begin(), name.end(), '/') > limits.depth)
-            return Error::fail(where + ": " + entry.name + " is in too many folders");
         if (entry.size > limits.fileBytes)
             return Error::fail(where + ": " + entry.name + " is too large to unpack");
         if (entry.size > limits.totalBytes - next.bytes)
             return Error::fail(where + " is too large to unpack");
         next.bytes += entry.size;
-        names.insert(normalizeArchiveName(name));
-        found.push_back({&entry, name});
+        found.push_back({&entry, slashes(entry.name)});
     }
-    // A file can't be where another file's folder is.
-    for (const auto &name : names)
-        for (auto slash = name.find('/'); slash != std::string::npos; slash = name.find('/', slash + 1))
-            if (names.count(name.substr(0, slash)))
-                return Error::fail(where + " has " + name.substr(0, slash) + " as both a file and a folder");
+    if (Error e = checkNames(where, found, limits))
+        return e;
     // One folder holding everything is the package's wrapping, not the mod's.
     const std::string first = found.front().name.substr(0, found.front().name.find('/') + 1);
     const bool wrapped = !first.empty() && first.back() == '/' && std::all_of(found.begin(), found.end(), [&](auto &f) {
         return normalizeArchiveName(f.name.substr(0, first.size())) == normalizeArchiveName(first);
     });
+    for (const auto &file : found)
+        next.names.push_back(file.name);
     if (wrapped) {
         next.wrapper = first.substr(0, first.size() - 1);
         for (auto &file : found)
@@ -81,6 +94,22 @@ Error plan(const ZipArchive &zip, const std::filesystem::path &package, const Co
     next.files = found.size();
     next.manifest = std::any_of(found.begin(), found.end(), [](auto &f) { return isContentManifestName(f.name); });
     next.name = wrapped ? next.wrapper : utf8(package.stem());
+    if (placement) {
+        // Placed by the names the package has, its wrapping too.
+        for (size_t i = 0; i < found.size(); ++i)
+            found[i].name = next.names[i];
+        std::vector<PackageFile> placed;
+        for (const auto &file : found)
+            if (const auto to = placement->find(file.name); to != placement->end())
+                placed.push_back({file.entry, to->second});
+        if (placed.size() != placement->size())
+            return Error::fail(where + " isn't the package its files were placed for");
+        if (placed.empty())
+            return Error::fail(where + ": none of its files was placed");
+        if (Error e = checkNames(where, placed, limits))
+            return e;
+        found = std::move(placed);
+    }
     info = std::move(next);
     files = std::move(found);
     return Error::success();
@@ -158,17 +187,18 @@ Error inspectContentPackage(const std::filesystem::path &package, const ContentP
     if (Error e = zip.open(package))
         return e;
     std::vector<PackageFile> files;
-    return plan(zip, package, limits, out, files);
+    return plan(zip, package, limits, nullptr, out, files);
 }
 
 Error importContentPackage(const std::filesystem::path &store, const std::filesystem::path &package,
-                           const ContentPackageLimits &limits, std::filesystem::path &folder) {
+                           const ContentPackageLimits &limits, std::filesystem::path &folder,
+                           const std::map<std::string, std::string> *placement) {
     ZipArchive zip;
     if (Error e = zip.open(package))
         return e;
     ContentPackageInfo info;
     std::vector<PackageFile> files;
-    if (Error e = plan(zip, package, limits, info, files))
+    if (Error e = plan(zip, package, limits, placement, info, files))
         return e;
     std::error_code ec;
     std::filesystem::create_directories(store, ec);

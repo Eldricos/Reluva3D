@@ -154,6 +154,18 @@ std::vector<std::string> carFolders(const stdfs::path &install) {
     return out;
 }
 
+ContentLayout nfs3ContentLayout(const stdfs::path &install) {
+    ContentLayout layout;
+    layout.game = "Need for Speed III";
+    layout.folders = {"GameData", "FeData"};
+    // Car mods come as a car's folder, to go in GameData/CarModel, and track
+    // mods as a track's, in place of one of the game's: the game's own
+    // tracks are the folders it knows by number.
+    layout.slots.push_back({"car", "GameData/CarModel", "car.viv", carFolders(install), {"Traffic"}, true});
+    layout.slots.push_back({"track", "GameData/Tracks", "*.frd", trackFolders(install), {}, false});
+    return layout;
+}
+
 std::vector<std::string> filesWithExtension(const stdfs::path &dir, const char *relative, const char *extension) {
     std::vector<std::string> out;
     if (dir.empty())

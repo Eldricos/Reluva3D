@@ -101,6 +101,11 @@ public:
         return Error::success();
     }
     std::optional<ContentScriptLimits> contentScriptLimits() const override { return nfs::scriptLimits(); }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        if (target.gameId != "nfs3")
+            return std::nullopt;
+        return nfs::nfs3ContentLayout(target.path);
+    }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), nfs::detectionTable(), dir);

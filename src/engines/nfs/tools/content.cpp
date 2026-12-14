@@ -34,6 +34,7 @@ using reluva::tool::FileDigests;
 
 constexpr uint32_t kInvalid = 0xffffffffu;
 constexpr uint32_t kChunk = 1u << 20;
+constexpr const char *kAddedCar = "gamedata/carmodel/rluv/car.viv";
 
 // The game's Windows, without running the game: what its own functions
 // find on C:.
@@ -118,6 +119,35 @@ private:
     }
 };
 
+// `car`'s archive as another car's: the serial number in each language's
+// front-end file (fedata.<language>, a 32-bit number at 0x18), which the
+// game compares to tell its cars apart (0x439d20), made 99, which none of
+// its own has.
+Error addedCar(const nfs::VivArchive &car, std::string &out) {
+    std::vector<std::vector<uint8_t>> bytes;
+    for (const auto &entry : car.entries()) {
+        std::vector<uint8_t> member;
+        if (Error err = car.read(entry.name, member))
+            return err;
+        const std::string name = lowerAscii(entry.name);
+        if (name.starts_with("fedata.") && name != "fedata.fsh") {
+            if (member.size() < 0x1c)
+                return Error::fail(entry.name + " is too short to have a serial number");
+            member[0x18] = 99;
+            std::fill_n(member.begin() + 0x19, 3, 0);
+        }
+        bytes.push_back(std::move(member));
+    }
+    std::vector<nfs::VivFile> files;
+    for (size_t i = 0; i < bytes.size(); ++i)
+        files.push_back({car.entries()[i].name, bytes[i]});
+    std::vector<uint8_t> archive;
+    if (Error err = nfs::writeViv(files, archive))
+        return err;
+    out.assign(archive.begin(), archive.end());
+    return Error::success();
+}
+
 FileDigests viewFiles(const nfs::GameFolders &folders, const std::filesystem::path &saves, int &problems) {
     View view(folders, saves);
     FileDigests out;
@@ -175,6 +205,11 @@ int cmdContentCheck(int argc, char **argv) {
         testFiles[archive + "/" + viv.entries()[0].name] = std::string(member.begin(), member.end());
         rebuilt = archive;
         std::printf("a member of %s in the test mod: %s\n", archive.c_str(), viv.entries()[0].name.c_str());
+        // And a car of its own (P6.9d's layout lets a mod add one): a copy of
+        // that one under another serial number, as two cars with one stop
+        // the game ("Duplicate cars found in carmodel folder!").
+        if (Error err = addedCar(viv, testFiles[kAddedCar]))
+            return fail(err);
     }
     // And a patch to the program (P6.7): the first of the network dialog's
     // stores GameHost::choosePositionalUpdates changes, where the program
@@ -251,7 +286,7 @@ int cmdContentCheck(int argc, char **argv) {
         }
         problems += tool::compareDigests(
             vanilla, seen, "the game's files with the test mod, against none",
-            {"readme.txt", "reluva-check.txt", "nfs3.exe.rpatch", "reluva.mod.lua", "reluva-script.txt"});
+            {"readme.txt", "reluva-check.txt", "nfs3.exe.rpatch", "reluva.mod.lua", "reluva-script.txt", kAddedCar});
         if (seen.count("readme.txt") == 0 || seen.at("readme.txt") != tool::digestBytes(testFiles["readme.txt"]) ||
             seen.count("reluva-check.txt") == 0) {
             std::printf("  the test mod's files aren't the game's\n");
@@ -277,7 +312,12 @@ int cmdContentCheck(int argc, char **argv) {
         options.instructionsPerMs = 50000;
         options.commandLine = "nfs3.exe -nomovie";
         nfs::GameHost host(profile, options);
-        host.log = [](const std::string &) {};
+        // What the game tells the player, its stops among it.
+        std::vector<std::string> boxes;
+        host.log = [&](const std::string &line) {
+            if (line.find("message box") != std::string::npos)
+                boxes.push_back(line.substr(0, line.find_last_not_of("\r\n") + 1));
+        };
         int opened = 0;
         std::set<std::string> fromMod;
         std::set<std::string> fromCache;
@@ -306,12 +346,23 @@ int cmdContentCheck(int argc, char **argv) {
             err = host.run(exitCode);
         std::printf("the game run with the test mod: %s, %d files opened, %zu of them the mod's\n",
                     err ? err.message.c_str() : "ok", opened, fromMod.size());
+        for (const std::string &box : boxes)
+            std::printf(" %s\n", box.c_str());
+        // The menus wait for the player: a program that ends by itself has stopped.
+        if (!err) {
+            std::printf("  the game stopped with the test mod\n");
+            ++problems;
+        }
         for (const std::string &name : fromMod)
             std::printf("  from the mod: %s\n", name.c_str());
         for (const std::string &name : fromCache)
             std::printf("  from the cache: %s\n", name.c_str());
         if (fromMod.empty() && !copied.empty()) {
             std::printf("  none of the mod's files was read\n");
+            ++problems;
+        }
+        if (!rebuilt.empty() && fromMod.count(kAddedCar) == 0) {
+            std::printf("  the car the mod adds wasn't read\n");
             ++problems;
         }
         for (const auto &[name, digest] : tool::digestFiles(scratch / "saves")) {
@@ -335,7 +386,8 @@ const tool::Commands kCommands("nfs", {
                                            "Need for Speed III under mod profiles of a scratch content system, "
                                            "started as the launcher starts them: the files its own Windows "
                                            "functions find with an empty profile and a test mod (with a car's "
-                                           "archive rebuilt, a patch to the program and a script) against none, its "
+                                           "archive rebuilt, a car added, a patch to the program and a script) "
+                                           "against none, its "
                                            "program run with the mod (3,000,000,000 instructions unless told), and "
                                            "the install, CD and mods unchanged after",
                                            cmdContentCheck},

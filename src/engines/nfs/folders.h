@@ -5,6 +5,7 @@
 
 #include "common/content_code.h"
 #include "common/content_folder_layer.h"
+#include "common/content_layout.h"
 #include "common/content_session.h"
 #include "common/types.h"
 #include "engines/engine.h"
@@ -114,6 +115,14 @@ void startSettingsFrom(const std::filesystem::path &own, const std::filesystem::
  */
 Error startContent(const GameTarget &target, std::vector<ContentFolderLayer> &layers,
                    std::vector<std::string> *unmet = nullptr);
+
+/**
+ * Where Need for Speed III's mods put their files (P6.9d): under its
+ * GameData and FeData, a car as a folder of GameData/CarModel with its
+ * car.viv (replacing one of `install`'s, or under a name of its own), a
+ * track as one of `install`'s GameData/Tracks/trkNNN with its .frd.
+ */
+ContentLayout nfs3ContentLayout(const std::filesystem::path &install);
 
 /** Whether a folder holds the CD's music (.mus files in GameData/Audio/pc). */
 bool hasCdFiles(const std::filesystem::path &dir);

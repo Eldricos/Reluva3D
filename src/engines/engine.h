@@ -5,6 +5,7 @@
 
 #include "common/content_addon.h"
 #include "common/content_code.h"
+#include "common/content_layout.h"
 #include "common/content_official.h"
 #include "common/content_session.h"
 #include "common/detection.h"
@@ -190,6 +191,12 @@ public:
      * runs no scripts.
      */
     virtual std::optional<ContentScriptLimits> contentScriptLimits() const { return std::nullopt; }
+    /**
+     * Where `target`'s game keeps its files, for a mod's package to be
+     * checked against before it's unpacked (checkContentLayout); none for
+     * an engine that unpacks a package as it is.
+     */
+    virtual std::optional<ContentLayout> contentLayout(const GameTarget & /*target*/) const { return std::nullopt; }
     /** The game in `target`, ready to run; `system` must outlive it. */
     virtual std::unique_ptr<Engine> create(System &system, const GameTarget &target) const = 0;
 };

@@ -8,7 +8,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <string>
+#include <vector>
 
 namespace reluva {
 
@@ -30,6 +32,8 @@ struct ContentPackageInfo {
     uint64_t bytes = 0; ///< unpacked
     /** Whether it has its own Reluva manifest (reluva.mod.ini) at its top. */
     bool manifest = false;
+    /** Its files' names as it has them, `wrapper` and all, '/' separated. */
+    std::vector<std::string> names{};
     bool operator==(const ContentPackageInfo &) const = default;
 };
 
@@ -53,8 +57,14 @@ Error inspectContentPackage(const std::filesystem::path &package, const ContentP
  * store that holds the same files already is used instead. Nothing is
  * left in `store` on failure.
  * @param folder The mod's folder in `store`.
+ * @param placement Where each file goes in the mod's folder, by its name
+ *     in ContentPackageInfo::names (placeContentPackage), in place of
+ *     leaving out a wrapping folder; a file it doesn't name is left out.
+ *     Each name it gives is checked as the package's are, and one naming
+ *     a file the package hasn't fails.
  */
 Error importContentPackage(const std::filesystem::path &store, const std::filesystem::path &package,
-                           const ContentPackageLimits &limits, std::filesystem::path &folder);
+                           const ContentPackageLimits &limits, std::filesystem::path &folder,
+                           const std::map<std::string, std::string> *placement = nullptr);
 
 } // namespace reluva

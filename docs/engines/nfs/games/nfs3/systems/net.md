@@ -798,6 +798,18 @@ from the code, not `fedata`: 0x20 for a car whose make is `Ferrari` or
 `Mercedes` (`0x43a22e`, `0x43a255`); 0x08, a car left out of the lists
 (`0x439109`).
 
+The key a car is offered by (car +0x31C, 16 bytes) is copied from its
+`fedata` file at +0x18 (`0x43a0a2`), the car's serial number as a 32-bit
+number and zeros (the Aston Martin's 23, as in its `carp.txt`). At the
+start the game compares every two cars' keys (`0x439d20`) and stops
+with "Duplicate cars found in carmodel folder!" if two are the same, so
+an added car needs a serial number no other car has. Seen with the real
+game in December 2026 (`nfs content-check`): a copy of the Aston
+Martin's `car.viv` in a folder of its own stopped the game at that
+message; the same copy with 99 at +0x18 of each language's `fedata`
+was read with the game's cars, and the run went on as without it. Its `carp.txt`
+serial number, left at 23, made no difference to that.
+
 **The car lists.** `0x43a6e0` takes a mask: bit 8 picks the `cars`
 list, bit 4 the `opcars` list, the other bits what to clear in them
 (0x2000 the cars with flag 0x20, `0x43aa56`; 0x4000 the police cars,

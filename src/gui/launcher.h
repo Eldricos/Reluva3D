@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/config.h"
+#include "common/content_layout.h"
 #include "common/content_manager.h"
 #include "common/detection.h"
 #include "engines/content_start.h"
@@ -242,6 +243,23 @@ private:
     // What the last package import has to tell the player: a signer changed (P6.9b).
     std::vector<std::string> _importWarnings;
     void drawImportWarnings();
+    // A package being added (P6.9d): where the game's layout says its files
+    // go, and the player's choices where it can't tell.
+    struct PackageLayout {
+        std::string package;
+        ContentLayout layout;
+        ContentLayoutCheck check;
+        std::vector<ContentLayoutChoice> choices;
+        std::vector<std::vector<char>> names; // each slot's name as it is typed
+        bool forImport = false;               // for the profile import's slot `_importLocating`
+        std::string error;
+    };
+    std::optional<PackageLayout> _packageLayout;
+    // Adds the package at `path`, checked against the game's layout first;
+    // asks the player where it can't tell where its files go.
+    void addPackage(const std::string &path, bool forImport);
+    void unpackPackage(const std::string &path, const std::map<std::string, std::string> *placement, bool forImport);
+    void drawPackageLayout();
     // The import's slot `i`: its package and where to get it, and how the copy chosen compares.
     void drawImportSource(size_t i);
     // A mod just added for the import's slot `_importLocating`: chosen there if it's the one.

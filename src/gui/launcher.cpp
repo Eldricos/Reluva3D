@@ -9,6 +9,7 @@
 #include "common/content_names.h"
 #include "common/content_read.h"
 #include "common/fs.h"
+#include "common/text.h"
 #include "engines/registry.h"
 
 #include <imgui.h>
@@ -441,15 +442,13 @@ void Launcher::handlePickedFolder() {
     if (_pickFor == Pick::kLocateImportMod || _pickFor == Pick::kImportModPackage) {
         if (!_profileImport || _importLocating >= _importChoice.size())
             return;
+        if (_pickFor == Pick::kImportModPackage) {
+            addPackage(*folder, true);
+            return;
+        }
         std::string id;
         const std::string from = std::filesystem::path(*folder).filename().string();
-        if (_pickFor == Pick::kLocateImportMod) {
-            modsChanged(_mods.addModFolder(*folder, id), "Added " + from);
-        } else {
-            std::vector<std::string> warnings;
-            modsChanged(_mods.importPackage(*folder, id, warnings), "Unpacked " + from);
-            _importWarnings = std::move(warnings);
-        }
+        modsChanged(_mods.addModFolder(*folder, id), "Added " + from);
         takeForImport(id, from);
         return;
     }
@@ -465,11 +464,7 @@ void Launcher::handlePickedFolder() {
         return;
     }
     if (_pickFor == Pick::kModPackage) {
-        std::string id;
-        std::vector<std::string> warnings;
-        modsChanged(_mods.importPackage(*folder, id, warnings),
-                    "Unpacked " + std::filesystem::path(*folder).filename().string());
-        _importWarnings = std::move(warnings);
+        addPackage(*folder, false);
         return;
     }
     if (_pickFor == Pick::kPatchForImport || _pickFor == Pick::kPatchForGame) {
@@ -1228,6 +1223,7 @@ void Launcher::drawModsWindow() {
     drawProfileImport();
     drawSelectConfirm();
     drawImportWarnings();
+    drawPackageLayout();
     drawScriptSettings();
     if (_modsAction) {
         const auto action = std::exchange(_modsAction, nullptr);
@@ -2252,6 +2248,155 @@ void Launcher::drawProfileImport() {
     if (close) {
         _profileImport.reset();
         _importChoice.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void Launcher::addPackage(const std::string &path, bool forImport) {
+    const std::string from = std::filesystem::path(path).filename().string();
+    const MetaEngine *meta = findEngine(_config.get(_selected, "engine"));
+    std::optional<ContentLayout> layout = meta ? meta->contentLayout(targetFromConfig(_selected)) : std::nullopt;
+    if (!layout) {
+        unpackPackage(path, nullptr, forImport);
+        return;
+    }
+    ContentPackageInfo info;
+    if (Error err = inspectContentPackage(path, {}, info)) {
+        _status = from + ": " + err.message;
+        return;
+    }
+    // Its author laid it out for Reluva.
+    if (info.manifest) {
+        unpackPackage(path, nullptr, forImport);
+        return;
+    }
+    PackageLayout pending{path, std::move(*layout), {}, {}, {}, forImport, {}};
+    pending.check = checkContentLayout(pending.layout, info.names);
+    if (pending.check.verdict == ContentLayoutVerdict::kAsIs) {
+        std::map<std::string, std::string> placed;
+        if (Error err = placeContentPackage(pending.layout, pending.check, {}, placed)) {
+            _status = from + ": " + err.message;
+            return;
+        }
+        unpackPackage(path, &placed, forImport);
+        return;
+    }
+    // A car or track goes in under its own folder's name unless the player says otherwise.
+    for (const ContentLayoutGroup &group : pending.check.groups) {
+        pending.choices.push_back({group.slots >= 0, group.named});
+        std::vector<char> name(64, '\0');
+        std::copy_n(group.named.begin(), std::min(group.named.size(), name.size() - 1), name.begin());
+        pending.names.push_back(std::move(name));
+    }
+    _packageLayout = std::move(pending);
+}
+
+void Launcher::unpackPackage(const std::string &path, const std::map<std::string, std::string> *placement,
+                             bool forImport) {
+    std::string id;
+    std::vector<std::string> warnings;
+    const std::string from = std::filesystem::path(path).filename().string();
+    modsChanged(_mods.importPackage(path, id, warnings, {}, placement), "Unpacked " + from);
+    _importWarnings = std::move(warnings);
+    if (forImport)
+        takeForImport(id, from);
+}
+
+void Launcher::drawPackageLayout() {
+    if (!_packageLayout)
+        return;
+    PackageLayout &pending = *_packageLayout;
+    const bool manual = pending.check.verdict == ContentLayoutVerdict::kManual;
+    const char *title = manual ? "This package can't be added as it is" : "Where this package's files go";
+    ImGui::OpenPopup(title);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::PushTextWrapPos(460 * scale);
+    ImGui::TextWrapped("%s", std::filesystem::path(pending.package).filename().string().c_str());
+    if (manual) {
+        for (const std::string &reason : pending.check.reasons)
+            ImGui::BulletText("%s", reason.c_str());
+        ImGui::TextWrapped("If you know where its files go, unpack it yourself, put them where %s's own are, and "
+                           "add that folder with Add Mod Folder...",
+                           pending.layout.game.c_str());
+        ImGui::PopTextWrapPos();
+        if (ImGui::Button("OK")) {
+            _packageLayout.reset();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+        return;
+    }
+    if (pending.check.alternatives)
+        ImGui::TextWrapped("It has more than one way to lay out %s's files. Its readme may say which to use; "
+                           "choose one.",
+                           pending.layout.game.c_str());
+    else
+        ImGui::TextWrapped("Say what each one is: one of the game's to replace, or a new one where the game takes "
+                           "them. Untick any you don't want.");
+    for (size_t i = 0; i < pending.check.groups.size(); ++i) {
+        const ContentLayoutGroup &group = pending.check.groups[i];
+        ContentLayoutChoice &choice = pending.choices[i];
+        ImGui::PushID(static_cast<int>(i));
+        const std::string where = group.root.empty() ? "its top" : group.root;
+        const std::string files = std::to_string(group.files.size()) + (group.files.size() == 1 ? " file" : " files");
+        if (group.slots < 0) {
+            if (ImGui::RadioButton((where + " (" + files + ")").c_str(), choice.take))
+                for (size_t j = 0; j < pending.choices.size(); ++j)
+                    pending.choices[j].take = j == i;
+            ImGui::PopID();
+            continue;
+        }
+        const ContentLayoutSlots &slots = pending.layout.slots[static_cast<size_t>(group.slots)];
+        ImGui::Checkbox(("A " + slots.kind + " from " + where + " (" + files + ")").c_str(), &choice.take);
+        ImGui::BeginDisabled(!choice.take);
+        ImGui::Indent();
+        ImGui::SetNextItemWidth(160 * scale);
+        auto &name = pending.names[i];
+        if (ImGui::InputTextWithHint("##slot", slots.added ? "a new name" : "which one", name.data(), name.size()))
+            choice.slot = name.data();
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(160 * scale);
+        if (ImGui::BeginCombo("##existing", ("Replace one of the game's " + slots.kind + "s").c_str(),
+                              ImGuiComboFlags_NoArrowButton)) {
+            for (const std::string &existing : slots.existing)
+                if (ImGui::Selectable(existing.c_str(), text::equalsIgnoreCase(existing, choice.slot))) {
+                    choice.slot = existing;
+                    std::fill(name.begin(), name.end(), '\0');
+                    std::copy_n(existing.begin(), std::min(existing.size(), name.size() - 1), name.begin());
+                }
+            ImGui::EndCombo();
+        }
+        ImGui::TextDisabled("Goes in %s/%s", slots.folder.c_str(), choice.slot.empty() ? "..." : choice.slot.c_str());
+        ImGui::Unindent();
+        ImGui::EndDisabled();
+        ImGui::PopID();
+    }
+    if (!pending.check.readmes.empty())
+        ImGui::TextDisabled("Its readmes and pictures are kept in the mod's %s folder.",
+                            std::string(kContentReadmeFolder).c_str());
+    if (!pending.error.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+        ImGui::TextWrapped("%s", pending.error.c_str());
+        ImGui::PopStyleColor();
+    }
+    ImGui::PopTextWrapPos();
+    if (ImGui::Button("Add")) {
+        std::map<std::string, std::string> placed;
+        if (Error err = placeContentPackage(pending.layout, pending.check, pending.choices, placed)) {
+            pending.error = err.message;
+        } else {
+            const PackageLayout done = std::move(pending);
+            _packageLayout.reset();
+            ImGui::CloseCurrentPopup();
+            unpackPackage(done.package, &placed, done.forImport);
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        _packageLayout.reset();
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();

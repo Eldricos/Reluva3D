@@ -193,7 +193,8 @@ std::string signerText(const ContentSigner &signer) {
 } // namespace
 
 Error ContentManager::importPackage(const std::filesystem::path &package, std::string &localId,
-                                    std::vector<std::string> &warnings, const ContentPackageLimits &limits) {
+                                    std::vector<std::string> &warnings, const ContentPackageLimits &limits,
+                                    const std::map<std::string, std::string> *placement) {
     if (_packageRoot.empty())
         return Error::fail("No game is open for mods");
     ContentPackageSource source;
@@ -226,7 +227,7 @@ Error ContentManager::importPackage(const std::filesystem::path &package, std::s
         source.signature = std::move(check);
     }
     std::filesystem::path folder;
-    if (Error e = importContentPackage(_packageRoot, package, limits, folder))
+    if (Error e = importContentPackage(_packageRoot, package, limits, folder, placement))
         return e;
     // The record has to name the package that was unpacked, not one put in its place meanwhile.
     ContentPackageSource after;

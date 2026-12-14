@@ -1355,7 +1355,7 @@ a mod's source says how sure it is. Its parts, in order:
 | P6.9a | Provenance on import: the package's SHA-256, file name and import time, the browser's download mark where the system kept one (shown as the browser's claim), and the player's own note | done |
 | P6.9b | Author signatures: a signed package's key checked and kept with the mod; a later package signed by another key warned about; unsigned mods marked, never refused | done |
 | P6.9c | Shared profiles name each mod's SHA-256 and where to get it, so an import can tell the right package from another | done |
-| P6.9d | Layout check: each engine says where its files go; a package installs as is, needs the player's choice (root, option, slot), or can't be installed automatically, with the reason | planned |
+| P6.9d | Layout check: each engine says where its files go; a package installs as is, needs the player's choice (root, option, slot), or can't be installed automatically, with the reason | done |
 | P6.9e | 7-Zip and RAR packages; what a reader can't read falls to "can't install automatically" | planned |
 | P6.9f | Installers read without running them: self-extracting archives, Inno Setup and NSIS | planned |
 | P6.9g | Installs patched outside Reluva: files that match no known release found, kept as a captured mod over verified originals from imported releases and patches, and the originals still missing named | planned |
@@ -1956,6 +1956,74 @@ P6.9c, `content_transfer.*`, `content_provenance.*`,
   shown to fail with the code it guards broken. Not done: the
   import dialog's slots and **Add Package...** were built, not drawn
   in a test.
+
+P6.9d, `content_layout.*`, `content_package.*`, `content_manager.*`,
+`engines/engine.h`, the Need for Speed engine and the launcher:
+
+- An engine says where its game keeps its files (`MetaEngine::
+  contentLayout`, a `ContentLayout`): the folders at the game's top,
+  and the kinds of thing its mods add one folder each (cars, tracks),
+  each with the file that marks one, the game's own, names that aren't
+  one, and whether a mod may add one or only replace one. An engine
+  without one unpacks packages as P6.4 does.
+- `checkContentLayout` looks at a package's names alone, as the
+  package has them (a wrapping folder included, as it can be a car's
+  name), and finds one of three things:
+  - **As is**: its files are under the game's folders, from its top or
+    from one folder of it, which is left out.
+  - **The player chooses**: either more than one folder of it holds
+    the game's folders (other ways to lay it out, of which one is
+    taken), or none does and it has cars or tracks (each a folder with
+    its marker, holding everything under it but a deeper one's). For
+    each car or track the player says which of the game's it replaces,
+    or names a new one where the game takes new ones; its own
+    folder's name is offered where it can be one. Any can be left out.
+  - **It can't be installed automatically**, with each reason: it has
+    programs in it (Reluva never runs them, so what they'd do isn't
+    done); it has other packages in it; none of its files is in the
+    game's folders or a car or track; some of its files are where
+    nothing tells where they go; a folder is both a car and a track.
+  Text and pictures beside the game's files (by extension) are kept in
+  the mod's `Readme` folder, where the game never looks. A package with
+  its own `reluva.mod.ini` was laid out by its author for Reluva, and is
+  unpacked as it is, as before.
+- `placeContentPackage` turns the check and the player's choices into
+  each file's name in the mod, refusing a name the game can't take (up
+  to 32 letters, digits, `-` and `_` for a new one; one of the game's
+  for what can only be replaced), two parts in one place, or nothing
+  taken. `importContentPackage` takes that placement in place of
+  leaving out a wrapping folder, checks every name it gives as it checks
+  a package's, and fails on one naming a file the package hasn't.
+- Need for Speed III's (`nfs3ContentLayout`): `GameData` and `FeData`;
+  a car is a folder of `GameData/CarModel` with its `car.viv`, replacing
+  one of the install's or under a name of its own (`Traffic` isn't a
+  car); a track is one of the install's `GameData/Tracks/trkNNN` with
+  its `.frd`, replaced only, as the game knows its tracks by number.
+  NFS II SE has none yet.
+- That the game takes a car added under a name of its own was seen with
+  the real game (`nfs content-check`, whose test mod now adds one): it
+  reads every car folder's `car.viv` at its start, the added one among
+  them. Two cars with one serial number stop it ("Duplicate cars found
+  in carmodel folder!", [net.md](../engines/nfs/games/nfs3/systems/net.md),
+  Car download), as a copy of one of the game's cars would; nothing
+  checks that before the game starts yet.
+- In the launcher, **Add Mod Package...** and an import's **Add
+  Package...** check the package first: as is, it's added; otherwise a
+  dialog asks for the choices, or says why it can't be added, and how
+  to add it by hand (unpack it, lay it out as the game's files are, and
+  add the folder).
+- Tests: `common.unit.content_layout` (as is from the top or a folder,
+  spelt either way; readmes; other ways to lay it out and choosing one;
+  cars and tracks, their names offered and refused, one left out, one
+  in another; each reason it can't be installed, and each kind of
+  program and package), `common.unit.content_package` (a placement
+  unpacked, and each name it gives refused as a package's would be),
+  `nfs.unit.detection` (Need for Speed III's layout from an install;
+  none for NFS II SE) and `nfs.gamedata.content` (the added car read,
+  and the run counted as failed if the game stops). Each check was
+  shown to fail with the code it guards broken. Not done: the dialog
+  was built, not drawn in a test; other engines' layouts; whether a
+  track mod's other files (its pictures in `FeData`) are needed.
 
 ### Later phases
 

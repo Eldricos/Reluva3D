@@ -3,12 +3,15 @@
 
 #include "common/content_package.h"
 
+#include "common/content_layout.h"
+
 #include "tests/support/content_fixture.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -51,7 +54,8 @@ void testUnpack(const std::filesystem::path &tmp) {
                                               file("pack/Sounds\\boom.wav", "boom")});
     ContentPackageInfo info;
     CHECK(succeeded(inspectContentPackage(pack, {}, info)));
-    CHECK((info == ContentPackageInfo{"Pack", "Pack", 3, 14, false}));
+    CHECK((info == ContentPackageInfo{
+                       "Pack", "Pack", 3, 14, false, {"Pack/readme.txt", "Pack/maps/x.map", "pack/Sounds/boom.wav"}}));
     // Inspecting writes nothing.
     CHECK(!std::filesystem::exists(store));
 
@@ -84,7 +88,7 @@ void testUnpack(const std::filesystem::path &tmp) {
     // Without a wrapping folder, the package's own name.
     const auto loose = package(tmp / "in" / "Loose Files!.zip", {file("a.txt", "a"), file("dir/b.txt", "b")});
     CHECK(succeeded(inspectContentPackage(loose, {}, info)));
-    CHECK((info == ContentPackageInfo{"Loose Files!", "", 2, 2, false}));
+    CHECK((info == ContentPackageInfo{"Loose Files!", "", 2, 2, false, {"a.txt", "dir/b.txt"}}));
     std::filesystem::path plain;
     CHECK(succeeded(importContentPackage(store, loose, {}, plain)) && plain == store / "loose-files-");
     CHECK(text(plain / "a.txt") == "a" && text(plain / "reluva.mod.ini") == "[mod]\nschema=1\nname=Loose Files!\n");
@@ -208,6 +212,54 @@ void testDamaged(const std::filesystem::path &tmp) {
     CHECK(folders(store).empty());
 }
 
+void testPlacement(const std::filesystem::path &tmp) {
+    const auto store = tmp / "store";
+    const auto pack =
+        package(tmp / "in" / "Cars.zip", {file("Cars/viper/car.viv", "viper"), file("Cars/viper/readme.txt", "about"),
+                                          file("Cars/other/car.viv", "other"), file("Cars/readme.txt", "read me")});
+    ContentPackageInfo info;
+    CHECK(succeeded(inspectContentPackage(pack, {}, info)));
+    ContentLayout layout;
+    layout.game = "Racer";
+    layout.folders = {"GameData"};
+    layout.slots.push_back({"car", "GameData/CarModel", "car.viv", {"Amd7"}, {}, true});
+    const auto check = checkContentLayout(layout, info.names);
+    std::map<std::string, std::string> placed;
+    CHECK(succeeded(placeContentPackage(layout, check, {{false, ""}, {true, "amd7"}}, placed)));
+    std::filesystem::path folder;
+    CHECK(succeeded(importContentPackage(store, pack, {}, folder, &placed)));
+    CHECK(folder == store / "cars");
+    CHECK(text(folder / "GameData" / "CarModel" / "Amd7" / "car.viv") == "viper" &&
+          text(folder / "GameData" / "CarModel" / "Amd7" / "readme.txt") == "about" &&
+          text(folder / "Readme" / "Cars" / "readme.txt") == "read me" &&
+          text(folder / "reluva.mod.ini") == "[mod]\nschema=1\nname=Cars\n");
+    CHECK(!std::filesystem::exists(folder / "other") && !std::filesystem::exists(folder / "viper") &&
+          !std::filesystem::exists(folder / "GameData" / "CarModel" / "other"));
+
+    // A placement is checked as the package's names are, and must be this package's.
+    const auto refused = [&](const std::map<std::string, std::string> &placement, const std::string &message) {
+        std::filesystem::path none;
+        const Error e = importContentPackage(store, pack, {}, none, &placement);
+        CHECK(e && e.message == message && none.empty());
+    };
+    refused({{"Cars/viper/car.viv", "a"}, {"elsewhere", "b"}}, "Cars.zip isn't the package its files were placed for");
+    refused({}, "Cars.zip: none of its files was placed");
+    refused({{"Cars/viper/car.viv", "../a"}}, "Cars.zip has a file that can't be unpacked safely: Cars/viper/car.viv");
+    refused({{"Cars/viper/car.viv", "a/b/c"}, {"Cars/other/car.viv", "a/b/c/d"}},
+            "Cars.zip has a/b/c as both a file and a folder");
+    refused({{"Cars/viper/car.viv", "x/A"}, {"Cars/other/car.viv", "X/a"}},
+            "Cars.zip has two files named X/a, ignoring case");
+    refused({{"Cars/viper/car.viv", ".rms-stage-x/a"}},
+            "Cars.zip has a file that can't be unpacked safely: Cars/viper/car.viv");
+    ContentPackageLimits shallow;
+    shallow.depth = 1;
+    std::map<std::string, std::string> deep{{"Cars/viper/car.viv", "a/b/c"}};
+    std::filesystem::path none;
+    const Error e = importContentPackage(store, pack, shallow, none, &deep);
+    CHECK(e && e.message == "Cars.zip: Cars/viper/car.viv is in too many folders");
+    CHECK((folders(store) == std::vector<std::string>{"cars"}));
+}
+
 void testManager(const std::filesystem::path &tmp) {
     std::vector<std::string> warnings;
     ContentFixture fixture(tmp);
@@ -228,6 +280,14 @@ void testManager(const std::filesystem::path &tmp) {
     const auto bad = package(tmp / "in" / "bad.zip", {file("../x", "x")});
     std::string none;
     CHECK(fixture.manager.importPackage(bad, none, warnings) && none.empty());
+    // Placed where the game's layout says.
+    const auto car = package(tmp / "in" / "car.zip", {file("viper/car.viv", "car")});
+    const std::map<std::string, std::string> placed{{"viper/car.viv", "GameData/CarModel/Viper/car.viv"}};
+    std::string placedId;
+    CHECK(succeeded(fixture.manager.importPackage(car, placedId, warnings, {}, &placed)));
+    const auto *carMod = fixture.manager.findMod(placedId);
+    CHECK(carMod && text(carMod->record.folder / "GameData" / "CarModel" / "Viper" / "car.viv") == "car" &&
+          !std::filesystem::exists(carMod->record.folder / "viper"));
 }
 
 } // namespace
@@ -238,5 +298,6 @@ static const reluva::test::Suite kSuite("common.unit.content_package", {
                                                                            {"path rules", testPathRules},
                                                                            {"limits", testLimits},
                                                                            {"damaged", testDamaged},
+                                                                           {"placement", testPlacement},
                                                                            {"manager", testManager},
                                                                        });

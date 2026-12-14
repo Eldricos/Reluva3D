@@ -15,6 +15,7 @@
 #include "common/content_transfer.h"
 #include "common/mod_catalog.h"
 
+#include <map>
 #include <memory>
 #include <optional>
 
@@ -94,9 +95,12 @@ public:
      * package ID or else its name, and a later package that isn't signed
      * by it is imported with its source marked and a warning.
      * @param warnings What the player has to be told: a signer changed.
+     * @param placement Where its files go, as importContentPackage takes
+     *     it; null to unpack them as they are.
      */
     Error importPackage(const std::filesystem::path &package, std::string &localId, std::vector<std::string> &warnings,
-                        const ContentPackageLimits &limits = {});
+                        const ContentPackageLimits &limits = {},
+                        const std::map<std::string, std::string> *placement = nullptr);
     /**
      * Accept that `localId`'s latest package isn't signed by the key its
      * earlier ones were: its signer is pinned in that key's place, if it

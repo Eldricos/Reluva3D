@@ -96,6 +96,26 @@ void testListings(const stdfs::path &tmp) {
     if (cars.size() == 2)
         CHECK(cars[0] == "Diab" && cars[1] == "f355");
 
+    // Where its mods' files go (P6.9d): a car under any plain name but
+    // Traffic's, a track only in place of one of the game's.
+    const MetaEngine *engine = findEngine("nfs");
+    GameTarget target;
+    target.gameId = "nfs3";
+    target.path = install;
+    const auto layout = engine ? engine->contentLayout(target) : std::nullopt;
+    CHECK(layout && layout->game == "Need for Speed III" &&
+          (layout->folders == std::vector<std::string>{"GameData", "FeData"}) && layout->slots.size() == 2);
+    if (layout && layout->slots.size() == 2) {
+        const auto &car = layout->slots[0];
+        CHECK(car.kind == "car" && car.folder == "GameData/CarModel" && car.marker == "car.viv" &&
+              car.existing == cars && (car.reserved == std::vector<std::string>{"Traffic"}) && car.added);
+        const auto &track = layout->slots[1];
+        CHECK(track.kind == "track" && track.folder == "GameData/Tracks" && track.marker == "*.frd" &&
+              track.existing == tracks && track.reserved.empty() && !track.added);
+    }
+    target.gameId = "nfs2se";
+    CHECK(engine && !engine->contentLayout(target));
+
     const stdfs::path cd = tmp / "listings-cd";
     makeCd(cd);
     auto music = filesWithExtension(cd, "GameData/Audio/pc", ".mus");
