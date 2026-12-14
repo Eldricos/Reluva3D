@@ -300,8 +300,17 @@ fields, and there was no saved game of the program's to check one on.
   program goes Reluva's way too: played on from its own save at 288.1,
   its pair went in to (1033, 606) and (960, 551), lost their shields by
   320.4 and were destroyed by 335.6, and the freighter was the player's
-  at 373.6 with 57.6 crew *(confirmed)*. Why the program's first run
-  stopped further out isn't known. Neither
+  at 373.6 with 57.6 crew *(confirmed)*. A ship sent at a point stops
+  its own radius further out in the program
+  ([mission scripts](mission-scripts.md)); so stopped, Reluva's pair
+  still come in under the cannons, one destroyed by 306.3 and the other
+  by 386.6, the station left 5 crew and the freighter untouched
+  *(confirmed)*. The way in differs: the program's planned way, read in
+  its memory, keeps the parts' middles (2000, 2000), (1500, 1150),
+  (1300, 700) and (1100, 500) before the station, east of the straight
+  line, where Reluva's smoothing leaves only (1975, 1975) and then the
+  station ([movement](movement.md#the-path-planner)) *(confirmed)*.
+  Neither
   side's base is in danger, and without the player's orders the Borg
   are never all destroyed, so the mission doesn't end.
 - **Enemy Within, in both games:** played from the start with no

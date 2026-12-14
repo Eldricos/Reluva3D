@@ -324,7 +324,16 @@ in the program's graph, a link between two plain parts 50 apart weighs
 5,000, and one from a plain part into a 2,000 nebula's 52,500, 50 ×
 1,050 *(confirmed)*. Reluva steps so between its cells, and smooths the
 way by going straight on from each point to the furthest the straight
-line reaches for no more than the way there costs *(inferred)*.
+line reaches for no more than the way there costs *(inferred)*. The
+program smooths less: in Sto'Vo'Kor its Borg cruisers' way from their
+yard at (2425, 2394) to the mining station at (966, 459), read in its
+memory, is (2300, 2350), (2100, 2000), (2000, 2000) twice, (1500,
+1150), (1300, 700), (1100, 500) and the station, parts' middles kept
+over open space a straight line would cross; Reluva's is (1975, 1975)
+and the station, and its ships come in 170 further west *(confirmed)*.
+The smoothing is at 0x40ab40, run only when `PERFORM_RUBBER_BANDING`
+is set (1 in `RTS_CFG.h`) and the way has three points or more
+*(from the code)*.
 
 A destination walled off by impassable parts finds no way either: the
 search runs out of parts and fails (0x4083c0 giving 1), and the ship
@@ -494,7 +503,7 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
 
 ## Open questions
 
-- What a step of the program's A* costs, and how its rubber banding smooths the way;
+- What a step of the program's A* costs, and how its rubber banding (0x40ab40) smooths the way;
   the fields its black holes' and wormholes' squares are sized by.
 - The program's banking, yaw servo and braking control by
   `fastphys.odf`'s constants worked through, rather than the turn fitted
