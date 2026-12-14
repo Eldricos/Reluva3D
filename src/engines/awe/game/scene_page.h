@@ -215,6 +215,8 @@ public:
 
     /** The story state. */
     const GameState &gameState() const { return _state; }
+    /** The act on, as acts.txt has it; null before the story begins. */
+    const ActRow *actRow() const { return _story ? _story->row() : nullptr; }
     /**
      * Every clause of a condition the game tests is told
      * (GameState::onTest); and whether a condition holds now, untold.

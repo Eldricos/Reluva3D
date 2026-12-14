@@ -243,6 +243,23 @@ public:
     }
     std::vector<std::string> &log() { return _log; }
     bool credits() const { return _credits; }
+    /** How many of the act's completion clauses hold now. */
+    int goalsMet() {
+        const ActRow *row = _page->actRow();
+        if (!row)
+            return 0;
+        int n = 0;
+        for (const std::string *cell : {&row->completion, &row->completion2, &row->completion3})
+            for (std::string clause : split(*cell, ',')) {
+                while (!clause.empty() && clause.front() == ' ')
+                    clause.erase(0, 1);
+                while (!clause.empty() && clause.back() == ' ')
+                    clause.pop_back();
+                if (!clause.empty() && clause != "0" && _page->holds(clause))
+                    n++;
+            }
+        return n;
+    }
     std::string problem;      // why the last action failed, if it did
     std::set<int> timerWaits; // the waits the timer's conditions so far ask for, in seconds
     // What could be clicked while the last action's scripts ran
@@ -1333,6 +1350,21 @@ int aweCommandSolve(int argc, char **argv) {
     std::set<std::string> rootOutline; // the dead end's, if it comes to that
     int rootProgress = 0;
     int levelExpansions = 0;
+    int rootGoals = 0;
+    // A new root that meets no more of the act's completion clauses than
+    // the root waits while the level looks on for one that does: Evil
+    // Under the Sun's act 4 has the chemist's bench, ten tubes of story
+    // the act doesn't ask for, nearer than Will's ride to the island.
+    struct Candidate {
+        bool set = false;
+        std::vector<uint8_t> save;
+        std::vector<Action> more;
+        std::vector<std::string> newToAct;
+        std::set<std::string> actStory; // before them
+        int found = 0;
+    };
+    Candidate candidate;
+    const int lookahead = levelBudget / 10;
     auto reset = [&]() {
         frontier = decltype(frontier)(cmp);
         seenKeys.clear();
@@ -1346,6 +1378,8 @@ int aweCommandSolve(int argc, char **argv) {
         rootOutline = outlineOf(player.features(false));
         rootProgress = root.progress;
         levelExpansions = 0;
+        rootGoals = player.goalsMet();
+        candidate = Candidate();
         for (const std::string &x : player.features(false))
             if (storyFeature(x))
                 actStory.insert(storyOf(x));
@@ -1372,6 +1406,14 @@ int aweCommandSolve(int argc, char **argv) {
     double restoreTime = 0;
     double actTime = 0;
     while (expansions < budget) {
+        if (candidate.set && (frontier.empty() || levelExpansions - candidate.found >= lookahead)) {
+            // None better within the look ahead: the first.
+            levels.push_back({committed, rootSave, std::move(candidate.actStory), candidate.newToAct});
+            committed.insert(committed.end(), candidate.more.begin(), candidate.more.end());
+            player.restore(candidate.save);
+            reset();
+            continue;
+        }
         if ((frontier.empty() || (climb && levelExpansions >= levelBudget)) && !levels.empty()) {
             // A dead end: back to the root before.
             std::printf("  (nothing further from here: back)\n");
@@ -1596,7 +1638,12 @@ int aweCommandSolve(int argc, char **argv) {
             for (const std::string &x : f)
                 if (storyFeature(x) && !actStory.count(storyOf(x)) && !deadStory.count(storyOf(x)))
                     newToAct.push_back(storyOf(x));
-            const bool further = climb && !newToAct.empty() && !deadEndHas(outlineOf(f));
+            bool further = climb && !newToAct.empty() && !deadEndHas(outlineOf(f));
+            if (further && player.goalsMet() <= rootGoals) {
+                if (!candidate.set)
+                    candidate = {true, player.snapshot(), pathOf(at), newToAct, actStory, levelExpansions};
+                further = false;
+            }
             if (further)
                 levels.push_back({committed, rootSave, actStory, newToAct});
             actStory.insert(newToAct.begin(), newToAct.end());

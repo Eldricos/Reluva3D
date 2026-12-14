@@ -362,7 +362,10 @@ new is new again, except the story tags the dead end was climbed to for,
 which aren't new again in the act (its conversations, items and visits
 are); nor are the dead end's tags and items, or
 any part of them, climbed to again (Evil Under the Sun's ten test
-tubes, filled in any order, would otherwise be thousands of dead ends). A tag's value counts as new only up to the highest number the game
+tubes, filled in any order, would otherwise be thousands of dead ends). A new root that meets no more of the act's completion conditions
+than the root before waits while the level looks on, a tenth of its
+budget, for one that does (Evil Under the Sun's act 4 asks nothing of
+the chemist's bench, nearer than Will's ride to the island). A tag's value counts as new only up to the highest number the game
 compares it with. A new act starts afresh. Two things keep it quick: an action that changed nothing before
 is skipped where every clause of the conditions it had tested
 (`GameState::onTest`) comes out the same, and the inventory's actions and
