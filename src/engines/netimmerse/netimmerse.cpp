@@ -210,6 +210,7 @@ class NetImmerseMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "netimmerse"; }
     const char *name() const override { return "NetImmerse"; }
+    bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), kVariants, dir);

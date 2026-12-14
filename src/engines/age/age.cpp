@@ -228,6 +228,7 @@ class AgeMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "age"; }
     const char *name() const override { return "Angel Game Engine"; }
+    bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), detectionTable(), dir);

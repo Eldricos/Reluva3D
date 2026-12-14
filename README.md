@@ -273,8 +273,11 @@ Settings are kept at three levels, and a game takes the most specific one
 set:
 
 - **Every game:** **Settings...**, with *Every Game* chosen.
-- **An engine's games:** **Settings...**, with *All <engine> games* chosen.
-  An engine's own settings, where it has some, are here too.
+- **An engine's games:** **Settings...**, with *All <engine> Games* chosen,
+  for an engine made for several games (Sith's Jedi Knight and Mysteries
+  of the Sith, say). An engine's own settings, where it has some, are here
+  too, and with each of its games. An engine named for its one game (Clue,
+  Ultimate Yahtzee) isn't offered: its game's settings do the same.
 - **One game:** *This game's settings*, under the selected game's buttons.
 
 Each setting starts out unset: Reluva's default, or what's set at the

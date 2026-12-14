@@ -188,6 +188,7 @@ class UnrealMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "unreal"; }
     const char *name() const override { return "Unreal Engine 1"; }
+    bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return unreal::detect(id(), dir);

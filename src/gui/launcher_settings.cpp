@@ -629,6 +629,11 @@ void Launcher::drawSettingsWindow() {
         for (const MetaEngine *e : allEngines()) {
             if (std::string(e->id()) == "testbed")
                 continue;
+            // An engine with one game has only that game's settings, but
+            // any set for all its games before stay reachable, to change.
+            if (!e->runsSeveralGames() && _config.values(Config::engineSection(e->id())).empty() &&
+                _settingsEngine != e->id())
+                continue;
             if (ImGui::Selectable((std::string("All ") + e->name() + " Games").c_str(), engine == e))
                 _settingsEngine = e->id();
         }

@@ -106,6 +106,12 @@ Use the stable detection game ID, not the installation's target name.
   strings. Recheck after imports, patches and expansions. Additional discs
   needed to complete a base game are not expansions. The default is
   unsupported, so unimplemented actions stay disabled.
+- **Several games:** override `MetaEngine::runsSeveralGames()` to return
+  true when the engine is made to run more than one game, Reluva's yet or
+  not (id Tech 3, Unreal Engine 1). Only then does Settings offer *All
+  <engine> Games*; an engine named for its one game leaves it false.
+  gui.unit.library_maintenance fails an engine with two games' metadata
+  that says it runs one.
 - **Window title and list name:** implement `MetaEngine::titleInfo(gameId, dir)`
   returning a `GameTitleInfo` with a plain game name, installed expansion
   name, detected version and language where known. Keep version and

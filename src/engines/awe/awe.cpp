@@ -62,6 +62,7 @@ class AweMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "awe"; }
     const char *name() const override { return "AWE (Agatha Christie)"; }
+    bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return awe::detectGames(dir); }
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {

@@ -22,6 +22,8 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <set>
 #include <limits>
 #include <tuple>
 
@@ -428,6 +430,22 @@ void testVerifyEmpty(const fs::path &tmp) {
                                                             {"yahtzee", "yahtzee"}}) {
         if (const auto *meta = builtEngine(engine))
             CHECK(meta->verifyGameFiles(game, tmp / "empty"));
+    }
+}
+
+// Settings offers "All <engine> Games" only for an engine made for several
+// games; one with more than one game's record must say it is.
+void testSeveralGames(const fs::path &) {
+    const std::set<std::string> several = {"age", "awe", "idtech3", "netimmerse", "nfs", "sith", "unreal"};
+    std::map<std::string, std::set<std::string>> records;
+    for (const auto &[engine, game] : metadata::games())
+        records[engine].insert(game);
+    for (const MetaEngine *engine : allEngines()) {
+        const std::string id = engine->id();
+        if (engine->runsSeveralGames() != (several.count(id) != 0))
+            test::fail(id + ": runsSeveralGames() isn't as expected");
+        if (records[id].size() > 1 && !engine->runsSeveralGames())
+            test::fail(id + ": has " + std::to_string(records[id].size()) + " games but says it runs one");
     }
 }
 
@@ -1527,6 +1545,7 @@ static const reluva::test::Suite
                {"capability reasons", testCapabilityReasons},
                {"verify an empty folder", testVerifyEmpty},
                {"list titles", testListTitles},
+               {"engines with several games", testSeveralGames},
                {"game documents", testDocuments},
                {"shortcut files", testShortcut},
                {"play history outlives removal", testPlayHistory},

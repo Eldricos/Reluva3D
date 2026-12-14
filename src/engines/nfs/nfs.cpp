@@ -109,6 +109,7 @@ class NfsMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "nfs"; }
     const char *name() const override { return "Need for Speed"; }
+    bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), nfs::detectionTable(), dir);

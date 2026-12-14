@@ -387,6 +387,7 @@ class SithMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "sith"; }
     const char *name() const override { return "Sith"; }
+    bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGames(dir); }
 

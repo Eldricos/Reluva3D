@@ -2081,6 +2081,24 @@ it runs) isn't added to the library as it is.
   Is shown and adding the install. library_scan also checks Locate's
   bypass.
 
+## Settings For: engines with several games
+
+Settings' *Settings For* list had *All <engine> Games* for every engine,
+so a game with an engine of its own showed as "All Clue Games", one game
+under two names.
+
+- An engine says whether it's made to run several games
+  (`MetaEngine::runsSeveralGames`), whether or not Reluva runs more than
+  one of them yet: age, awe, idtech3, netimmerse, nfs, sith and unreal do.
+  Only those are listed. botf, clue, legoisland, newworlds,
+  stgenerations, stharbinger and yahtzee are named for their one game.
+- Nothing is lost for those: an engine's own settings are in each of its
+  games' Game Settings too, and the shared ones are there for every game.
+- An engine left out is listed after all when its section in reluva.ini
+  has something set (from before this), so what's set there, which its
+  games show as "(engine's)", can still be changed or unset.
+- Tested by gui.unit.library_maintenance's "engines with several games".
+
 ## Setting lists: each choice once
 
 A setting's list used to start with the value it follows, marked with

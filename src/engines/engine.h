@@ -136,6 +136,13 @@ public:
     virtual const char *id() const = 0;
     virtual const char *name() const = 0;
     ///@}
+    /**
+     * Whether the engine is made to run several games, Reluva's or not
+     * yet: the launcher's Settings offers settings for all its games only
+     * then. An engine named for its one game has no use for them beside
+     * the game's own.
+     */
+    virtual bool runsSeveralGames() const { return false; }
 
     /** Its games found in `dir`, each release that matches: none if there are none. */
     virtual std::vector<DetectedGame> detect(const std::filesystem::path &dir) const = 0;
