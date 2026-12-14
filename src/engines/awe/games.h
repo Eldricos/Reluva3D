@@ -247,6 +247,13 @@ struct GameFlow {
      */
     bool visitsByPart = false;
     /**
+     * Whether leaving a scene keeps where only its shown characters stand
+     * (euts.exe 0x44193f tests +0xd04 before 0x441990), so one hidden
+     * there comes back at its place in the scene's file; Orient Express
+     * keeps every character's (0x440993).
+     */
+    bool keepsShownPlaces = false;
+    /**
      * Evil Under the Sun's acts.txt (euts.exe 0x423e50): Music in the
      * seventh column, then three Completion Conditions, each a list; once
      * none of them is left unmet, as the main runner's queue runs dry, the

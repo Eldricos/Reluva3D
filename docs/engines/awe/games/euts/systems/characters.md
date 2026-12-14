@@ -74,6 +74,23 @@ A talking idle that another replaces eases out over its own ease in
 (`0x404588`, an ease of 0: `0x42bea0` then takes the slot's own);
 Orient Express's over 0.3 seconds (`0x4043af`).
 
+### Hidden, and where it comes back
+
+`hide` and `show` find their object as Orient Express's do: the first
+in the scene whose file has the word in it, in any case (`0x40b22b`
+calls `0x437750`, which tests each object's file at +0xd4 with
+`0x43fb40`). So `hide will` hides `models\will\will_model.gr2`; 10 of
+the 16 names hidden in the scenes and conversations are a character's
+short name like this.
+
+Leaving a scene keeps where its characters stand (`0x441990`, as Orient
+Express's `0x4409e0`), but only those shown: `0x44193f` tests +0xd04
+first, which Orient Express doesn't. One hidden there comes back where
+the scene's file puts it. Will, in act 4, walks off through the
+garage's back door at (900, −660) and hides; when `talk 4wjhg02 a`
+brings him back, he stands at (265, −390) again, on the screen, where
+Poirot can click him for the ride to the island.
+
 ### While dialogue fast-forwards
 
 `eyes`, `head` and `face` are logged and skipped (`0x40a9ab`).
@@ -87,6 +104,10 @@ are read in `ScenePage::bodyVerb`; `anim`'s words by
 `GameInfo::animOptions`, which also puts an `anim` at a weight of 1 in
 the base's slot. `GameInfo::gestureEase` (0.25) and `talkIdleEase` (−1,
 their own) reach the actors by `Actor::setEases`.
+
+`ScenePage::showObject` takes an object's own name or file first (for
+`hide this`), then the first file with the word in it.
+`GameFlow::keepsShownPlaces` keeps the places of shown characters only.
 
 `Animator::setLayerRules` (`GameInfo::animationSlots` 15,
 `summedLayers`) gives the 15 slots and the layers laid on as below.

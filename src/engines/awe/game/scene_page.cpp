@@ -2771,14 +2771,27 @@ void ScenePage::showObject(const std::string &name, bool show) {
     // "hide" and "show" (0x40a240, 0x436660): the scene's object by that
     // name, until the scene is entered again or "update" tests the
     // conditions. A video starts from its first frame when shown.
+    auto set = [&](const Ac2Record *o) {
+        _shownNow[o] = show;
+        if (const auto loop = _loops.find(o); show && loop != _loops.end())
+            loop->second.start = _time;
+    };
     for (const Ac2Record *o : _scene.objects())
         for (const std::string &key : objectKeys(*o))
             if (key == name) {
-                _shownNow[o] = show;
-                if (const auto loop = _loops.find(o); show && loop != _loops.end())
-                    loop->second.start = _time;
-                break;
+                set(o);
+                return;
             }
+    // Else the first whose file has the name in it, in any case (0x436660
+    // by 0x43e750; euts.exe 0x437750 by 0x43fb40): "hide will" for
+    // models\will\will_model.gr2.
+    if (name.empty())
+        return;
+    for (const Ac2Record *o : _scene.objects())
+        if (fs::toLower(o->text("file")).find(name) != std::string::npos) {
+            set(o);
+            return;
+        }
 }
 
 namespace {
@@ -2951,7 +2964,7 @@ bool ScenePage::changeScene(const std::string &name, int entry, bool walkIn) {
     for (const Character &c : _characters) {
         if (c.player)
             _positions[_state.scene] = {c.x, c.z, c.rotY};
-        else if (c.record)
+        else if (c.record && (!(_state.game && _state.game->flow.keepsShownPlaces) || objectShown(*c.record)))
             // The game keeps the scene, so its characters stay where they
             // are (and are saved there: POSI).
             _npcPositions[_state.scene + "|" + fs::toLower(fileNameOf(c.name))] = {{c.x, c.y, c.z}, {0, c.rotY, 0}};
