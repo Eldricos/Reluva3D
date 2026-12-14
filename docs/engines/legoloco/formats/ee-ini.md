@@ -118,6 +118,12 @@ Easter the board's backdrop green, the pond with eggs and the Toybox's
 handle striped; at Halloween the backdrop dark, the handle a bone,
 skulls in the pond.
 
+Because the swap is by resource, it reaches the backdrop a board falls
+back to ([sav.md](sav.md#the-backdrop)) too: in December a network
+game's area boards, which name none, show winter's backdrop, in a
+recording of the original on Windows XP and in Reluva alike *(seen,
+not traced)*.
+
 ### The season on the command line
 
 The game's command line (`0x406790`, from `WinMain` at `0x46308c`) may
