@@ -124,6 +124,18 @@ std::string shownValue(const GameOption &o, const std::string &value) {
 
 } // namespace
 
+std::vector<SettingEntry> launcher_parts::settingEntries(const GameOption &o, const std::string &inherited,
+                                                         const std::string &inheritedText) {
+    std::vector<SettingEntry> entries;
+    const bool listed =
+        std::any_of(o.choices.begin(), o.choices.end(), [&](const auto &c) { return c.first == inherited; });
+    if (!listed)
+        entries.push_back({inherited, inheritedText, true});
+    for (const auto &[v, text] : o.choices)
+        entries.push_back(v == inherited ? SettingEntry{v, inheritedText, true} : SettingEntry{v, text, false});
+    return entries;
+}
+
 void Launcher::drawOptions() {
     if (_optionsFor != _gameSettingsTarget) {
         _optionsFor = _gameSettingsTarget;
@@ -576,22 +588,21 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
     const std::string inherited = inheritedValue(section, engineId, o, from);
     // Unset, it's what the level above has: shown with where that is.
     const std::string inheritedText = shownValue(o, inherited) + " (" + from + ")";
-    const std::string shown = set ? shownValue(o, _config.get(section, o.key)) : inheritedText;
+    const std::string value = _config.get(section, o.key);
+    // Set here to what the level above has: shown as the one entry for it.
+    const std::string shown = set && value != inherited ? shownValue(o, value) : inheritedText;
     ImGui::TextUnformatted(o.label.c_str());
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s%s", o.tooltip.empty() ? "" : (o.tooltip + "\n\n").c_str(),
-                          set ? "Set here; the first choice in the list takes the level above's again."
+                          set ? "Set here; the choice marked with where it comes from takes the level above's again."
                               : "Not set here: as the level above has it (engine's: all this engine's games; "
                                 "every game's: Settings..., Every game).");
     ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo(("##" + section + o.key).c_str(), shown.c_str())) {
-        if (ImGui::Selectable(inheritedText.c_str(), !set)) {
-            saveSetting(section, o.key, std::nullopt);
-        }
-        for (const auto &[v, text] : o.choices)
-            if (ImGui::Selectable((text + "##" + v).c_str(), set && _config.get(section, o.key) == v)) {
-                saveSetting(section, o.key, v);
-            }
+        const std::string current = set ? value : inherited;
+        for (const SettingEntry &entry : settingEntries(o, inherited, inheritedText))
+            if (ImGui::Selectable((entry.text + "##" + entry.value).c_str(), entry.value == current))
+                saveSetting(section, o.key, entry.inherit ? std::nullopt : std::optional<std::string>(entry.value));
         ImGui::EndCombo();
     }
 }

@@ -86,10 +86,28 @@ void testEngines(const std::filesystem::path &tmp) {
     }
 }
 
+// A setting's dropdown has each value once: the level above's is the
+// entry that follows it, not a second one that sets the same value here.
+void testSettingEntries(const std::filesystem::path &) {
+    GameOption option;
+    option.choices = {{"0", "Off"}, {"1", "On"}};
+    auto texts = [](const std::vector<launcher_parts::SettingEntry> &entries) {
+        std::string out;
+        for (const auto &e : entries)
+            out += (out.empty() ? "" : "|") + e.text + (e.inherit ? "*" : "");
+        return out;
+    };
+    CHECK(texts(launcher_parts::settingEntries(option, "0", "Off (default)")) == "Off (default)*|On");
+    CHECK(texts(launcher_parts::settingEntries(option, "1", "On (every game's)")) == "Off|On (every game's)*");
+    // A value that's no longer a choice, from an older reluva.ini.
+    CHECK(texts(launcher_parts::settingEntries(option, "2", "2 (engine's)")) == "2 (engine's)*|Off|On");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("gui.unit.labels", {
                                                                {"the rule", testRule},
                                                                {"shared settings", testShared},
                                                                {"engines", testEngines},
+                                                               {"setting entries", testSettingEntries},
                                                            });

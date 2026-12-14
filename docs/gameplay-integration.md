@@ -2081,6 +2081,24 @@ it runs) isn't added to the library as it is.
   Is shown and adding the install. library_scan also checks Locate's
   bypass.
 
+## Setting lists: each choice once
+
+A setting's list used to start with the value it follows, marked with
+where it comes from ("Off (default)"), then every choice again ("Off",
+"On"): the second Off set Off at this level, so it stayed Off if the
+level above changed. Two entries for one value read as a mistake, and
+the difference is seldom wanted.
+
+- Each choice is listed once, in the option's order. The one that is
+  the level above's value carries where it comes from, and picking it
+  unsets the setting (`launcher_parts::settingEntries`).
+- To keep a game's setting whatever the level above does, set it while
+  the level above differs; one already set to the same value as the
+  level above shows as that one entry.
+- A followed value that isn't a choice any more (an older reluva.ini's)
+  is listed first, on its own, so it can still be picked back.
+- Tested by gui.unit.labels' "setting entries".
+
 ## Deferred items
 
 Known, and left for later by the maintainer's decision (December 2026):

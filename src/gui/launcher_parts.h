@@ -24,6 +24,21 @@ using namespace library;
 
 /** The settings every engine has (common/settings.h), as the launcher shows them; each one's first choice is Reluva's default. */
 const std::vector<GameOption> &sharedSettings();
+/** One line of a setting's dropdown (settingEntries). */
+struct SettingEntry {
+    std::string value; ///< the value it sets; for `inherit`, the level above's
+    std::string text;  ///< what it shows
+    bool inherit;      ///< picking it unsets the setting here, to follow the level above
+};
+/**
+ * A setting's dropdown: each of `o`'s choices once, in its order, the one
+ * that is the level above's value (`inherited`) shown as `inheritedText`
+ * and following it rather than setting it here. An inherited value that
+ * isn't a choice (one an older Reluva wrote) comes first, on its own.
+ * `o` has choices (a checkbox's are made for it).
+ */
+std::vector<SettingEntry> settingEntries(const GameOption &o, const std::string &inherited,
+                                         const std::string &inheritedText);
 /** A heading over a group of fields, in the details panel's style. */
 void heading(const char *label);
 /** The day a game was added, or "" for one added before the date was recorded (it sorts last). */

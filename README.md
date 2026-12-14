@@ -278,7 +278,10 @@ set:
 - **One game:** *This game's settings*, under the selected game's buttons.
 
 Each setting starts out unset: Reluva's default, or what's set at the
-level above (the list shows which). The settings every engine has:
+level above. Its list has each choice once, the one it has now marked
+with where that comes from ("Off (default)", "On (every game's)");
+picking that one leaves it unset, following the level above if that
+changes. The settings every engine has:
 
 | Setting | Choices | Default |
 |---|---|---|
