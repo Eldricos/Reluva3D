@@ -113,7 +113,10 @@ in the game's state object (`0x499da4`):
 So a save made after Will hid holds him at the back door, but he comes
 back in by his walk point: the garage is entered from
 `Leather.Garage_Interior01` by `scene leather.garage_interior02 1`, and
-Will's one walk point is number 1, at (265, −390).
+Will's one walk point is number 1, at (265, −390). A longplay of the
+English release shows the same: once the engine is mended, Will meets
+Poirot outside the village garage, and when Poirot goes back in, Will
+stands by the red car to be asked for the ride.
 
 ### While dialogue fast-forwards
 
