@@ -110,6 +110,10 @@ constexpr int kHailClicks = 3;
 constexpr int kEngageX = 57;
 constexpr int kEngageY = 380;
 constexpr float kTractorReach = 3.0f;
+// Closed on as if to this, inside kTractorReach: run in on the reach
+// itself, the speed asked for fell below a press's worth and Talon stayed
+// at 3.1 from Tug of War's freighter for 100,000 frames.
+constexpr float kTractorClose = 2.0f;
 // A tow is turned by the tractor panel's ROTATE: held to the right or
 // left, the ship and what it holds go round in circles that way (Nor Iron
 // Bars A Cage, some 150 across, a quarter turn in about 1,000 frames), its
@@ -623,7 +627,7 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
     const float range = Battle::range(player, *prize);
     // Towed at its most: at the freighter's own speed it hardly moved, at
     // 19 to 28 a battleship towed it 800 toward the map's side.
-    steer(frame, player, *prize, _tractored ? player.maxSpeed : prize->speed + kCatchUp * (range - kTractorReach), out);
+    steer(frame, player, *prize, _tractored ? player.maxSpeed : prize->speed + kCatchUp * (range - kTractorClose), out);
     if (range <= kTractorReach && !_tractored) {
         _tractored = true;
         _towFrom = frame + kTowSettle;
