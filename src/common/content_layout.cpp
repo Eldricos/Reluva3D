@@ -141,7 +141,7 @@ void slotGroups(const ContentLayout &layout, const std::vector<std::string> &nam
             auto group = std::find_if(out.groups.begin(), out.groups.end(),
                                       [&](const ContentLayoutGroup &g) { return equalsIgnoreCase(g.root, root); });
             if (group == out.groups.end()) {
-                const std::string own = root.empty() ? std::string() : slotName(layout.slots[k], lastPart(root));
+                const std::string own = slotName(layout.slots[k], lastPart(root));
                 out.groups.push_back({root, static_cast<int>(k), own, {}});
             } else if (group->slots != static_cast<int>(k)) {
                 reasons.push_back((root.empty() ? std::string("Its top") : root) + " is both a " +

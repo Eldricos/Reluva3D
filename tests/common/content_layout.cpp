@@ -128,6 +128,7 @@ void testSlots(const std::filesystem::path &) {
 
     // A car at the package's top has no name of its own; its readme isn't the car's.
     check = checkContentLayout(layout(), {"car.viv", "car.fsh", "readme.txt"});
+    CHECK(check.verdict == ContentLayoutVerdict::kChoose && !check.alternatives);
     CHECK((check.groups == std::vector<ContentLayoutGroup>{{"", 0, "", {"car.viv", "car.fsh"}}}));
     CHECK((check.readmes == Names{"readme.txt"}));
     CHECK((place(check, {{true, "Mine"}}) == Placed{{"car.viv", "GameData/CarModel/Mine/car.viv"},
@@ -193,7 +194,7 @@ void testManual(const std::filesystem::path &) {
            Names{"Where some of its files go can't be told (Vipers/x.dat)."}));
     CHECK((manual({"Amd7/car.viv", "a", "b", "c", "d"}) ==
            Names{"Where some of its files go can't be told (a, b, c and 1 more)."}));
-    CHECK((manual({"x/car.viv", "x/t.frd"}) == Names{"x is both a car and a track."}));
+    CHECK((manual({"x/car.viv", "X/t.frd", "x/u.frd"}) == Names{"X is both a car and a track."}));
     CHECK((manual({"t.frd", "car.viv"}) == Names{"Its top is both a track and a car."}));
 
     ContentLayout bare = layout();
