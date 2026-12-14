@@ -60,6 +60,12 @@ Found deviceInput(const Device &rest, const Device &now, int player, bool wholeA
  */
 std::string bindingName(const std::string &token, bool driving);
 
+/** The standard pad buttons held in `buttons` (GamepadState::buttons), by name; "None" when none are. */
+std::string padButtonsHeld(uint32_t buttons);
+
+/** A device's physical buttons held, numbered as bindings number them ("Button 0, Button 3"); "None" when none are. */
+std::string deviceButtonsHeld(uint32_t buttons);
+
 /** An action context's id as a heading: "virtual-joysticks" is "Virtual Joysticks". */
 std::string contextName(const std::string &context);
 

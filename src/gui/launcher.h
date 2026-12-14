@@ -512,7 +512,9 @@ private:
     void drawSettingsWindow();
     // One setting kept in `section`: its value there, or the one above it
     // (`engineId`'s, then every game's, then the default) when unset.
-    void drawSetting(const std::string &section, const std::string &engineId, const GameOption &option);
+    // `button`, if given, goes beside the dropdown; returns whether it was pressed.
+    bool drawSetting(const std::string &section, const std::string &engineId, const GameOption &option,
+                     const char *button = nullptr);
     // `option` with choices (asChoices); `from`: where its value comes from
     // ("default", "every game's", "engine's").
     std::string inheritedValue(const std::string &section, const std::string &engineId, const GameOption &option,

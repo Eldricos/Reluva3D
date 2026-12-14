@@ -288,9 +288,11 @@ void Launcher::drawControllerSettings(const std::string &section, const std::str
         if (!saved.empty() && std::none_of(device.choices.begin(), device.choices.end(),
                                            [&](const auto &choice) { return choice.first == saved; }))
             device.choices.emplace_back(saved, saved + " (disconnected)");
-        drawSetting(section, engineId, device);
         ImGui::PushID(player);
-        if (ImGui::SmallButton("Identify Controller...")) {
+        const bool identify = drawSetting(section, engineId, device, "Identify...");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Choose a controller by pressing a button on it.");
+        if (identify) {
             _identifySection = section;
             _identifyKey = device.key;
             _identifyArmed = false;
@@ -683,7 +685,8 @@ std::string Launcher::inheritedValue(const std::string &section, const std::stri
     return o.choices.front().first;
 }
 
-void Launcher::drawSetting(const std::string &section, const std::string &engineId, const GameOption &option) {
+bool Launcher::drawSetting(const std::string &section, const std::string &engineId, const GameOption &option,
+                           const char *button) {
     const GameOption o = asChoices(option);
     const bool set = _config.has(section, o.key);
     std::string from;
@@ -698,6 +701,9 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
                           set ? "Set here; the choice marked with where it comes from takes the level above's again."
                               : "Not set here: as the level above has it (engine's: all this engine's games; "
                                 "every game's: Settings..., Every game).");
+    const ImGuiStyle &style = ImGui::GetStyle();
+    if (button)
+        ImGui::SetNextItemWidth(-(ImGui::CalcTextSize(button).x + 2 * style.FramePadding.x + style.ItemSpacing.x));
     if (ImGui::BeginCombo(("##" + section + o.key).c_str(), shown.c_str())) {
         const std::string current = set ? value : inherited;
         for (const SettingEntry &entry : settingEntries(o, inherited, inheritedText))
@@ -705,6 +711,10 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
                 saveSetting(section, o.key, entry.inherit ? std::nullopt : std::optional<std::string>(entry.value));
         ImGui::EndCombo();
     }
+    if (!button)
+        return false;
+    ImGui::SameLine();
+    return ImGui::Button(button);
 }
 
 void Launcher::drawSettingsWindow() {
@@ -962,8 +972,12 @@ void Launcher::drawAppearanceSettings() {
         {"accent", _customAccent}, {"background", _customBackground}, {"text", _customText},
         {"panel", _customPanel},   {"selection", _customSelection},   {"button", _customButton}};
     if (_theme == "custom") {
-        for (const auto &[key, rgb] : palette)
-            changed |= ImGui::ColorEdit3(key, rgb);
+        // In the palette's order; the palette's keys name the saved values.
+        const char *names[] = {"Accent", "Background", "Text", "Panel", "Selection", "Button"};
+        for (size_t i = 0; i < std::size(palette); ++i) {
+            labelRow(names[i]);
+            changed |= ImGui::ColorEdit3((std::string("##") + palette[i].first).c_str(), palette[i].second);
+        }
         const float ratio =
             std::min({layout::contrast(_customText, _customBackground), layout::contrast(_customText, _customPanel),
                       layout::contrast(_customText, _customButton), layout::contrast(_customText, _customSelection)});

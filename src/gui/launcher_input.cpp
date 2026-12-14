@@ -206,7 +206,10 @@ void Launcher::drawControllerProfiles() {
                     meter(preview.wheel ? "Accelerator" : "Right Trigger", preview.axes[5], false);
                     if (preview.wheel)
                         meter("Clutch", preview.clutch, false);
-                    ImGui::Text("Standardized buttons: 0x%08x", unsigned(preview.buttons));
+                    ImGui::TextWrapped("Buttons held: %s", capture::padButtonsHeld(preview.buttons).c_str());
+                    // The raw bits, for checking a backend's mapping.
+                    if (developerMode() && ImGui::IsItemHovered())
+                        ImGui::SetTooltip("0x%08x", unsigned(preview.buttons));
                     if (ImGui::TreeNode("Before Response Curves and Dead Zones")) {
                         const auto &before = _profilePreview.uncalibrated;
                         for (int i = 0; i < 6; ++i)
@@ -786,7 +789,10 @@ void Launcher::drawAssignedInputMonitor() {
                     for (int i = 0; i < aux.axisCount; ++i)
                         aux.axes[i] = raw[i];
                     aux.buttons = buttons;
-                    ImGui::Text("Physical buttons: 0x%08x", unsigned(buttons));
+                    ImGui::TextWrapped("Buttons held: %s", capture::deviceButtonsHeld(buttons).c_str());
+                    // The raw bits, for checking a backend's mapping.
+                    if (developerMode() && ImGui::IsItemHovered())
+                        ImGui::SetTooltip("0x%08x", unsigned(buttons));
                     ImGui::TextDisabled("Reconnect readiness: %s",
                                         settings::auxiliaryNeutralForArming(aux, role ? nullptr : &pedalProfile)
                                             ? "Neutral; ready to arm"
@@ -882,7 +888,10 @@ void Launcher::drawAssignedInputMonitor() {
                 ImGui::Text("Transmission: %s", transmission.mode == settings::TransmissionMode::kSequential
                                                     ? "Sequential"
                                                     : "Game Defaults");
-            ImGui::Text("Standardized buttons: 0x%08x", unsigned(sample.buttons));
+            ImGui::TextWrapped("Buttons held: %s", capture::padButtonsHeld(sample.buttons).c_str());
+            // The raw bits, for checking a backend's mapping.
+            if (developerMode() && ImGui::IsItemHovered())
+                ImGui::SetTooltip("0x%08x", unsigned(sample.buttons));
             if ((primaryConnected || sample.pedals.connected) && ImGui::TreeNode("Calibrated Versus Filtered Output")) {
                 ImGui::TextDisabled("Primary raw / calibrated incl. pedals / filtered");
                 const auto &before = _assignedPreview[player].uncalibrated;
@@ -1520,23 +1529,28 @@ void Launcher::drawInputBindings() {
                             continue;
                         ImGui::PushID(key.c_str());
                         ImGui::TextUnformatted(action.label.c_str());
-                        const auto l = input::encodeBindings(review.launcher.at(key));
-                        const auto n = input::encodeBindings(review.native.at(key));
-                        ImGui::TextWrapped("Launcher: %s | Native: %s", l.empty() ? "Unbound" : l.c_str(),
-                                           n.empty() ? "Unbound" : n.c_str());
-                        if (ImGui::Button("Keep Launcher")) {
+                        auto names = [&](const std::vector<std::string> &tokens) {
+                            std::string joined;
+                            for (const auto &token : tokens)
+                                joined += (joined.empty() ? "" : ", ") +
+                                          capture::bindingName(token, capabilities.drivingControls);
+                            return joined.empty() ? std::string("Unbound") : joined;
+                        };
+                        ImGui::TextWrapped("Launcher: %s. The game: %s.", names(review.launcher.at(key)).c_str(),
+                                           names(review.native.at(key)).c_str());
+                        if (ImGui::Button("Keep the Launcher's")) {
                             review.choices[key] = input::BindingSyncAuthority::kLauncher;
                             review.confirmed = false;
                         }
                         ImGui::SameLine();
-                        if (ImGui::Button("Keep Native")) {
+                        if (ImGui::Button("Keep the Game's")) {
                             review.choices[key] = input::BindingSyncAuthority::kNative;
                             review.confirmed = false;
                         }
                         if (const auto choice = review.choices.find(key); choice != review.choices.end())
                             ImGui::TextUnformatted(choice->second == input::BindingSyncAuthority::kLauncher
-                                                       ? "Selected: launcher"
-                                                       : "Selected: native");
+                                                       ? "Keeping the launcher's."
+                                                       : "Keeping the game's.");
                         ImGui::PopID();
                     }
                     if (ImGui::Button("Clear Conflict Choices")) {

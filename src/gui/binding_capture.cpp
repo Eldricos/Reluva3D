@@ -249,6 +249,22 @@ std::string bindingName(const std::string &token, bool driving) {
     return token;
 }
 
+std::string padButtonsHeld(uint32_t buttons) {
+    std::string held;
+    for (int i = 0; i < kPadButtons; ++i)
+        if (buttons & (1u << i))
+            held += (held.empty() ? "" : ", ") + std::string(kPadNames[i]);
+    return held.empty() ? "None" : held;
+}
+
+std::string deviceButtonsHeld(uint32_t buttons) {
+    std::string held;
+    for (int i = 0; i < 32; ++i)
+        if (buttons & (1u << i))
+            held += (held.empty() ? "Button " : ", Button ") + std::to_string(i);
+    return held.empty() ? "None" : held;
+}
+
 std::string contextName(const std::string &context) {
     std::string name;
     bool start = true;

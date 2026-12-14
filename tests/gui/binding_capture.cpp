@@ -154,6 +154,13 @@ void testContextNames(const std::filesystem::path &) {
             test::fail(std::string(id) + " is headed \"" + capture::contextName(id) + "\", not \"" + name + "\"");
 }
 
+void testButtonsHeld(const std::filesystem::path &) {
+    CHECK(capture::padButtonsHeld(0) == "None");
+    CHECK(capture::padButtonsHeld((1u << kPadSouth) | (1u << kPadStart)) == "South Button (A / Cross), Start");
+    CHECK(capture::deviceButtonsHeld(0) == "None");
+    CHECK(capture::deviceButtonsHeld((1u << 0) | (1u << 31)) == "Button 0, Button 31");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("gui.unit.binding_capture", {
@@ -162,4 +169,5 @@ static const reluva::test::Suite kSuite("gui.unit.binding_capture", {
                                                                         {"whole axis", testWholeAxis},
                                                                         {"binding names", testNames},
                                                                         {"context names", testContextNames},
+                                                                        {"buttons held", testButtonsHeld},
                                                                     });
