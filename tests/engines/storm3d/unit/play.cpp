@@ -655,7 +655,8 @@ void testPlan() {
     // Open space: straight there.
     Terrain open = Terrain::over(0, 0, 2000, 2000);
     CHECK(Movement::plan(open, from, to)->size() == 1);
-    // An impassable square between: round it, every leg clear of it.
+    // An impassable square between, its cells from 700 to 1350 each way:
+    // round it by its corners, every leg along its sides at the nearest.
     Terrain hole = open;
     hole.mark({1000, 0, 1000}, 300, Terrain::kImpassable);
     const auto way = Movement::plan(hole, from, to).value_or(std::vector<reluva::gfx::Vec3>{});
@@ -664,7 +665,9 @@ void testPlan() {
     for (const reluva::gfx::Vec3 &p : way) {
         for (int k = 1; k < 100; ++k) {
             const float t = float(k) / 100;
-            CHECK(hole.at(at[0] + (p[0] - at[0]) * t, at[2] + (p[2] - at[2]) * t) != Terrain::kImpassable);
+            const float x = at[0] + (p[0] - at[0]) * t;
+            const float z = at[2] + (p[2] - at[2]) * t;
+            CHECK(!(x > 700.5f && x < 1349.5f && z > 700.5f && z < 1349.5f));
         }
         at = p;
     }
@@ -704,28 +707,29 @@ void testPlan() {
     field.mark({1000, 0, 1000}, 300, 800);
     const auto into = Movement::plan(field, from, {1000, 0, 1000}).value_or(std::vector<reluva::gfx::Vec3>{});
     CHECK(!into.empty() && into.back()[0] == 1000 && into.back()[2] == 1000);
-    // From inside one, out by the cheapest way, not on through it to a
-    // goal in it: Federation 2's Son'a, sent along paths whose points lie
-    // in the Metreon gas's margin, keep clear of the gas.
+    // From inside one, out by its nearest side, round by its edges and
+    // back in to a goal in it, not across it: its cells 800 to 1200 each
+    // way.
     Terrain gas = open;
     gas.mark({1000, 0, 1000}, 180, 2000);
     const reluva::gfx::Vec3 inA{1150, 0, 1000};
     const reluva::gfx::Vec3 inB{850, 0, 1000};
     const auto round = Movement::plan(gas, inA, inB).value_or(std::vector<reluva::gfx::Vec3>{});
-    float inGas = 0; // the length of the way in it
+    CHECK(round.size() >= 2);
     at = inA;
     for (const reluva::gfx::Vec3 &p : round) {
-        const float step = std::hypot(p[0] - at[0], p[2] - at[2]) / 100;
         for (int k = 0; k < 100; ++k) {
             const float t = (float(k) + 0.5f) / 100;
-            if (gas.at(at[0] + (p[0] - at[0]) * t, at[2] + (p[2] - at[2]) * t) == 2000)
-                inGas += step;
+            const float x = at[0] + (p[0] - at[0]) * t;
+            const float z = at[2] + (p[2] - at[2]) * t;
+            CHECK(std::abs(x - 1000) > 150 || z >= 1200 || z <= 800);
         }
         at = p;
     }
-    CHECK(round.size() >= 2 && inGas < 150);
-    // Off the map costs OFF_MAP_PATHING_COST.
-    CHECK(open.at(-200, 1000) == Terrain::kOffMap && open.at(10, 10) == Terrain::kDefault);
+    // The map's last 100 and all past it is impassable.
+    CHECK(open.at(-200, 1000) == Terrain::kImpassable && open.at(99, 1000) == Terrain::kImpassable);
+    CHECK(open.at(100, 1000) == Terrain::kDefault && open.at(1899, 1000) == Terrain::kDefault);
+    CHECK(open.at(1900, 1000) == Terrain::kImpassable && open.at(1000, 2500) == Terrain::kImpassable);
     // A wall that ends at the map's edge isn't gone round off the map, as
     // the Romulan home's isn't; a ship off the map, or in the wall, finds
     // its way out through it.

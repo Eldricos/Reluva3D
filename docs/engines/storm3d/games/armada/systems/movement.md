@@ -290,7 +290,13 @@ quadtree, 0x40983a):
 | A black hole | its size × `BLACKHOLE_PATHING_SAFETY_COEFFICIENT` (1.5) (0x44dd25) | `BLACKHOLE_PATHING_COST`, impassable |
 | A wormhole | its size and 80 (0x451415) | 500 |
 
-Off the map costs `OFF_MAP_PATHING_COST` (90,000). A dear part only
+Along each outer edge of the quadtree a strip 550 deep (500 and
+`HIGHEST_QUADTREE_GRID_RESOLUTION`) is marked impassable, with every
+cell it touches (0x408f83 to 0x40900b, by 0x40c5c0), so the outer 600
+is impassable and the map open only from 100 inside its edges, where
+`MAP_EDGE_BUFFER` (100) keeps where ships are sent (0x448180) *(from
+the code)*: Sto'Vo'Kor's quadtree in the program's memory has 12 such
+cells along each side *(confirmed)*. A dear part only
 costs more: the search shuts out nothing but wormhole links it isn't
 allowed (0x4079ba), and `CANNOT_PATH_INTO_COST` (200) is only stored
 (0x408d2d) and gives a nebula with no `pathing_cost` its 199 *(from the
@@ -314,26 +320,72 @@ is only a dear cell: out of it, or into it, by the cheapest way
 *(from the code)*. Federation 2 shows it: the hidden Son'a, sent along
 paths whose points lie in the Metreon gas's margin, keep mostly
 clear of the gas in the program's saves, at worst grazing its edge
-(82 from a cloud's middle, a few shields lost), as Reluva's now do
-from the same save; with no way into a dear part from outside, and a
+(82 from a cloud's middle, a few shields lost). Reluva's, from the
+same save, keep as clear but for a few moments at the gas's edge, 43
+from a middle at the nearest; with no way into a dear part from
+outside, and a
 ship in one let only through such parts, Reluva's flew through the gas
 and died in it *(confirmed)*.
 
-A step's cost is its length times the mean of the two parts' costs:
-in the program's graph, a link between two plain parts 50 apart weighs
-5,000, and one from a plain part into a 2,000 nebula's 52,500, 50 ×
-1,050 *(confirmed)*. Reluva steps so between its cells, and smooths the
-way by going straight on from each point to the furthest the straight
-line reaches for no more than the way there costs *(inferred)*. The
-program smooths less: in Sto'Vo'Kor its Borg cruisers' way from their
-yard at (2425, 2394) to the mining station at (966, 459), read in its
-memory, is (2300, 2350), (2100, 2000), (2000, 2000) twice, (1500,
-1150), (1300, 700), (1100, 500) and the station, parts' middles kept
-over open space a straight line would cross; Reluva's is (1975, 1975)
-and the station, and its ships come in 170 further west *(confirmed)*.
-The smoothing is at 0x40ab40, run only when `PERFORM_RUBBER_BANDING`
-is set (1 in `RTS_CFG.h`) and the way has three points or more
-*(from the code)*.
+The parts the search goes by are the quadtree's leaves: the cells are
+put in a pyramid of squares, each level half the one below, rounded up,
+squares past the grid's far sides left out, and a leaf is the largest
+square whose cells all cost the same, its full size even where it runs
+past the grid *(inferred)*. Built so from its cells' costs, all 3,091
+leaves of Sto'Vo'Kor's quadtree in the program's memory come out as
+they are there *(confirmed)*. Two leaves sharing a side are linked
+each way, but no open leaf to an impassable one; a link weighs the
+straight line between their middles, the length of it in each leaf
+times that leaf's cost, the impassable's -1 too, and 1,000,000 between
+two impassable leaves. In that memory all 13,553 links are those, and
+the 10,910 out of open leaves weigh so *(confirmed)*; a link between
+two plain parts 50 apart weighs 5,000, one from a plain part into a
+2,000 nebula's 52,500 *(confirmed)*. The order of a leaf's links
+follows how the quadtree was split and isn't known: Reluva takes its
+sides low x, high x, low z, high z, each from its low end
+*(inferred)*. It matters only between ways that cost the same: of 60
+plans across Sto'Vo'Kor's graph, a fixed order of either axis first
+finds another way than the memory's own order in 2 *(confirmed)*.
+
+The search (0x4083c0) goes from the start's leaf to the goal's, a
+leaf's guess its middle's straight distance to the goal leaf's times
+100, its values kept as 32-bit floats. The start is gone through first
+and left in the heap (0x408800). Then the node of least f is taken from
+the heap, the standard library's, which reads each node's f as it is
+now, and closed, and each link out of it tried (0x408520): a node not
+yet reached gets its g, f and parent; one closed already is reached
+again if more cheaply, bettered and put back in the heap; but one still
+open is never bettered, so the way found need not be the cheapest. It
+ends when the goal's leaf is taken, and fails when the heap runs out
+*(from the code)*. Searching Sto'Vo'Kor's graph so gives the program's
+own way in each of four plans read in its memory *(confirmed)*.
+
+With start and goal in one leaf, the way is straight there, and with
+`PERFORM_RUBBER_BANDING` cleared too (0x40a458). Otherwise, when the
+way passes three leaves or more and that flag is set (1 in
+`RTS_CFG.h`), it is rubber-banded (0x40ab40): for each pair of leaves
+passed, the opening between them, on the side of the next the line
+between their middles comes in by, x or z by which differs more, and
+its two ends, the overlap of the two leaves' sides (0x40a8e0); the
+start linked to both ends of the first opening, each end to both of
+the next, the last two to the goal, a link its length times the cost
+of the leaf it crosses; and the same search along those. Then, from the
+start, a funnel (0x40b780): on along the band while each next point
+lies within the openings passed since the last corner, the funnel
+narrowed by each, and the corner short of the opening; where one
+doesn't, the last that did is a corner, and on from it. The goal's leaf
+is counted once more at the end, so the last step is checked against
+the funnel but no opening *(from the code)*. The way is then the start,
+the corners and the goal (0x40a6e7), a corner at times twice. Rebuilt
+so from the leaves the program's first search passed, the band is the
+program's own in six plans read in its memory, and the corners are the
+way it kept, the ship's own, in seven plans read fourteen times
+*(confirmed)*. In Sto'Vo'Kor
+its Borg cruisers' way from their yard at (2425, 2394) to the mining
+station at (966, 459) is (2300, 2350), (2100, 2000), (2000, 2000)
+twice, (1500, 1150), (1300, 700), (1100, 500) and the station
+*(confirmed)*. A way through a wormhole isn't banded: it is the
+leaves' middles (0x40a4e0) *(from the code)*.
 
 A destination walled off by impassable parts finds no way either: the
 search runs out of parts and fails (0x4083c0 giving 1), and the ship
@@ -349,8 +401,8 @@ program's ships plans its own way)*.
 
 The program's graph in Assimilation's memory, read after loading its
 save at 1433.3 s, shows how the home is shut in: links go one way at a
-wall. A part that is impassable, or off the map in the 500 past each
-edge, is linked out to its neighbours, at 1,000,000 a link where the
+wall. A part that is impassable, inside the map or in the strips along its
+edges, is linked out to its neighbours, at 1,000,000 a link where the
 next part is such a part too; an open part has no link into either.
 The fields' wall ends at the map's left edge, by a field at x 1.4, and
 the margin past it is there and linked; yet without the wormhole's
@@ -358,8 +410,8 @@ parts the 538 parts reached from the home all lie within x 200 to
 4,325 and z 6,875 to 9,875. The script's waves, made off the map at
 (-276, 8021), leave by two such links onto the map and go on through
 the wormhole, as the program's saves show them do *(confirmed)*.
-`OFF_MAP_PATHING_COST` is read and stored (0x442d15) but nothing uses
-it *(from the code)*.
+`OFF_MAP_PATHING_COST` (90,000) is read and stored (0x442d15) but
+nothing uses it *(from the code)*.
 
 That the black hole's and wormhole's sizes are their models' is
 *(guessed)*: the program's fields for them aren't named. These squares are the grid's that stations are placed by, too
@@ -448,35 +500,34 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   scaled too, where the program's are not.
 - **Keeping clear,** by the program's collision avoidance and
   `RTS_CFG.h`'s pathing settings:
-  - **the way,** set as a ship's sent, by the planner below
-    (`Movement::plan`) over the map's terrain (`Movement::Terrain`), cells
-    of 50 rather than the program's quadtree, which comes to the same
-    cells at its finest; each leg of it then goes round each standing
-    unit it would come too near, nearest first, on the side away from it.
-    For a player with wormhole leave, the planner may also take a linked
-    pair's link, at 500, and its way then ends at the wormhole
-    ([wormholes](wormholes.md#in-reluva)). A step from an open cell into
-    an impassable one or one off the map is never taken; from one such
-    cell to another it is, at `OFF_MAP_PATHING_COST` (90,000) a cell, so
-    a ship off the map or caught in a field works its way out, as the
-    program's graph links them. Were the first step allowed, a way out of
-    the Romulan home would go round the end of its wall off the map;
-    were the second not, a wave ship stopped in the wall would find no
-    way out, as Reluva did from the program's save *(confirmed)*. Of
-    the twenty missions played from the start without orders, Reluva's
-    runs with the rule and without are alike to the end in all but
-    three. In Assimilation the Romulan home ships stay home, as the
-    program's do ([saved games](saved-games.md)). In the two parts of
-    The Alpha and the Omega a ship stops a few units off from 818 and
-    889 seconds, and the fights after go a little otherwise
+  - **the way,** set as a ship's sent, by the program's planner
+    (`Movement::plan`) over the map's terrain (`Movement::Terrain`), its
+    cells of 50 with the edge strips impassable: the quadtree's leaves
+    built from them, the search, the rubber band and the funnel as above,
+    the leaves' links in Reluva's own order. Each leg of the way then
+    goes round each standing unit it would come too near, nearest first,
+    on the side away from it. For a player with wormhole leave, the
+    planner may also take a linked pair's link, at 500 a step's length
+    over open space, and its way then ends at the wormhole
+    ([wormholes](wormholes.md#in-reluva)), the leaves' middles to it
+    *(inferred)*; the program links a wormhole's own nodes into its
+    graph (0x40bc00), not yet read. Given
+    each plan's cell costs, start and goal from Sto'Vo'Kor's memory,
+    Reluva's planner makes the way the program kept in each *(confirmed)*.
+    A ship off the map or caught in a field works its way out by the
+    impassable leaves' links; were there links into them, a way out of
+    Assimilation's Romulan home would go round the end of its wall past
+    the map, and were there none out, a wave ship stopped in the wall
+    would find no way out, as Reluva did from the program's save
     *(confirmed)*;
   - **as it flies,** each moving ship picks its way from the ten, as
     above (`Movement::avoid`), each unit's size its ring's half side,
     and turns and climbs by it;
   - **the map's edge:** ships and where they're sent, each point of
-    their way too, kept 100 inside it (`MAP_EDGE_BUFFER`). The planner's
-    cells reach to the edge, so a way along it can pass within the 100;
-    unmoved, such a point would hold Vendetta's Worf against the edge.
+    their way too, kept 100 inside it (`MAP_EDGE_BUFFER`). A way along
+    the edge strips comes to the 100 at their leaves' corners; were
+    such a point a little outside, it would hold Vendetta's Worf against
+    the edge.
     A ship a script puts past the edge isn't pulled in while it's out
     there *(inferred)*: Finale 6 builds its heroes 100 to 240 outside
     the map, by the far end of a conduit opened there, and sends them
@@ -503,8 +554,10 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
 
 ## Open questions
 
-- What a step of the program's A* costs, and how its rubber banding (0x40ab40) smooths the way;
-  the fields its black holes' and wormholes' squares are sized by.
+- The order of a leaf's links in the planner's graph, which decides
+  between ways that cost the same; how a wormhole's own nodes are
+  linked into it (0x40bc00); the fields its black holes' and wormholes'
+  squares are sized by.
 - The program's banking, yaw servo and braking control by
   `fastphys.odf`'s constants worked through, rather than the turn fitted
   to one flight; whether a freighter does turn in place off its dock.

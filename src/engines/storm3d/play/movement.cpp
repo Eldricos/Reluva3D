@@ -7,7 +7,6 @@
 #include <array>
 #include <cmath>
 #include <limits>
-#include <queue>
 #include <numbers>
 #include <utility>
 
@@ -330,18 +329,19 @@ Movement::Terrain Movement::Terrain::over(float x0, float z0, float x1, float z1
     t.across = std::max(1, int(std::ceil((x1 - x0 + 2 * kMargin) / kCell)));
     t.down = std::max(1, int(std::ceil((z1 - z0 + 2 * kMargin) / kCell)));
     t.cost.assign(size_t(t.across) * size_t(t.down), kDefault);
-    // Past the map's own edges, off the map.
+    // A strip 550 deep along each outer edge, marked impassable with every
+    // cell it touches (0x408f83), so 600 of cells: none but the last 100
+    // of the map is open to a way.
+    constexpr int kStrip = 12;
     for (int z = 0; z < t.down; ++z)
-        for (int x = 0; x < t.across; ++x) {
-            const float cx = t.x0 + (float(x) + 0.5f) * kCell;
-            const float cz = t.z0 + (float(z) + 0.5f) * kCell;
-            if (cx < x0 || cx > x1 || cz < z0 || cz > z1)
-                t.cost[size_t(z) * size_t(t.across) + size_t(x)] = kOffMap;
-        }
+        for (int x = 0; x < t.across; ++x)
+            if (x < kStrip || z < kStrip || x >= t.across - kStrip || z >= t.down - kStrip)
+                t.cost[size_t(z) * size_t(t.across) + size_t(x)] = kImpassable;
     return t;
 }
 
 void Movement::Terrain::mark(const gfx::Vec3 &middle, float half, int price) {
+    tree.reset();
     const int xa = std::max(0, int(std::floor((middle[0] - half - x0) / kCell)));
     const int xb = std::min(across - 1, int(std::floor((middle[0] + half - x0) / kCell)));
     const int za = std::max(0, int(std::floor((middle[2] - half - z0) / kCell)));
@@ -359,9 +359,312 @@ int Movement::Terrain::at(float x, float z) const {
     const int cx = int(std::floor((x - x0) / kCell));
     const int cz = int(std::floor((z - z0) / kCell));
     if (cx < 0 || cz < 0 || cx >= across || cz >= down)
-        return kOffMap;
+        return kImpassable;
     return cost[size_t(cz) * size_t(across) + size_t(cx)];
 }
+
+// The planner's quadtree (0x408d38): the cells in a pyramid, each square
+// of it halving down to the cells, the squares off the grid's far sides
+// left out; a leaf the largest square whose cells all cost the same; and
+// a link each way between leaves that share a side, but none from an open
+// leaf into an impassable one.
+struct Movement::Terrain::Tree {
+    // A square of the planner's quadtree with no finer split: in the
+    // terrain's own frame, from its corner.
+    struct Leaf {
+        float x0 = 0;
+        float z0 = 0;
+        float x1 = 0;
+        float z1 = 0;
+        int cost = 0;
+        float midX() const { return (x0 + x1) / 2; }
+        float midZ() const { return (z0 + z1) / 2; }
+    };
+
+    // A graph the planner searches: points, and the links out of each.
+    struct Graph {
+        std::vector<std::pair<float, float>> points;
+        std::vector<std::vector<std::pair<int, float>>> links;
+    };
+
+    std::vector<Leaf> leaves;
+    std::vector<int> leafOf; // by cell
+    Graph graph;             // the leaves' middles and links
+};
+
+namespace {
+
+using Leaf = Movement::Terrain::Tree::Leaf;
+using Graph = Movement::Terrain::Tree::Graph;
+
+// What the impassable cost and a link between two impassable leaves
+// come to in the planner (0x6170e8 +4, +8).
+constexpr int kShut = Movement::Terrain::kImpassable;
+constexpr float kShutLink = 1e6f;
+// The search's guess: the straight distance to the goal times
+// DEFAULT_TERRAIN_VALUE (the graph's +0x20).
+constexpr double kGuessScale = Movement::Terrain::kDefault;
+
+// The length of the line from (ax, az) to (bx, bz) inside a leaf.
+double lengthIn(const Leaf &l, double ax, double az, double bx, double bz) {
+    double t0 = 0;
+    double t1 = 1;
+    const std::array<std::array<double, 4>, 2> axes{{{l.x0, l.x1, ax, bx - ax}, {l.z0, l.z1, az, bz - az}}};
+    for (const auto &[lo, hi, a, d] : axes) {
+        if (d == 0)
+            continue;
+        const double ta = (lo - a) / d;
+        const double tb = (hi - a) / d;
+        t0 = std::max(t0, std::min(ta, tb));
+        t1 = std::min(t1, std::max(ta, tb));
+    }
+    return std::max(0.0, t1 - t0) * std::hypot(bx - ax, bz - az);
+}
+
+// The planner's A* (0x4083c0) as the program runs it: an open node is
+// never bettered by a cheaper link into it, only a closed one is, and put
+// back to be gone through again (0x408520); its heap compares the nodes'
+// f as it stands, not as it was when they went in. Returns the nodes from
+// `start` to `goal`, or none when it runs out.
+std::optional<std::vector<int>> search(const Graph &g, int start, int goal) {
+    struct Node {
+        float f = 0;
+        float g = 0;
+        bool closed = false;
+        int parent = -1;
+    };
+    std::vector<Node> nodes(g.points.size());
+    std::vector<int> heap;
+    auto above = [&](int a, int b) { return nodes[size_t(a)].f > nodes[size_t(b)].f; };
+    auto push = [&](int n) {
+        heap.push_back(n);
+        size_t hole = heap.size() - 1;
+        while (hole > 0) {
+            const size_t up = (hole - 1) / 2;
+            if (!above(heap[up], n))
+                break;
+            heap[hole] = heap[up];
+            hole = up;
+        }
+        heap[hole] = n;
+    };
+    // The STL's pop_heap: the hole taken down by the lesser child to the
+    // bottom, then the last entry put up from there.
+    auto pop = [&] {
+        const int top = heap.front();
+        const int last = heap.back();
+        heap.pop_back();
+        const size_t count = heap.size();
+        if (count == 0)
+            return top;
+        size_t hole = 0;
+        size_t child = 2;
+        while (child < count) {
+            if (above(heap[child], heap[child - 1]))
+                --child;
+            heap[hole] = heap[child];
+            hole = child;
+            child = 2 * child + 2;
+        }
+        if (child == count) {
+            heap[hole] = heap[count - 1];
+            hole = count - 1;
+        }
+        while (hole > 0) {
+            const size_t up = (hole - 1) / 2;
+            if (!above(heap[up], last))
+                break;
+            heap[hole] = heap[up];
+            hole = up;
+        }
+        heap[hole] = last;
+        return top;
+    };
+    const auto [gx, gz] = g.points[size_t(goal)];
+    auto guess = [&](int n) {
+        const auto [x, z] = g.points[size_t(n)];
+        const double dx = float(x - gx);
+        const double dz = float(z - gz);
+        return float(std::sqrt(dx * dx + dz * dz) * kGuessScale);
+    };
+    auto relax = [&](int n, int from, float weight) {
+        Node &node = nodes[size_t(n)];
+        const double base = nodes[size_t(from)].g;
+        if (node.closed) {
+            const double h = double(node.f) - double(node.g);
+            const double f = base + h + double(weight);
+            if (!(double(node.f) > f))
+                return;
+            node.g = float(f - h);
+            node.f = float(f);
+        } else {
+            if (node.f != 0)
+                return;
+            node.g = float(base + double(weight));
+            node.f = float(double(node.g) + double(guess(n)));
+        }
+        node.parent = from;
+        push(n);
+    };
+    auto expand = [&](int n) {
+        for (const auto &[to, weight] : g.links[size_t(n)])
+            relax(to, n, weight);
+    };
+    // The start is closed and gone through, but left in the heap
+    // (0x408800).
+    relax(start, start, 0);
+    nodes[size_t(start)].closed = true;
+    expand(start);
+    for (int at = start; at != goal;) {
+        if (heap.empty())
+            return std::nullopt;
+        at = pop();
+        nodes[size_t(at)].closed = true;
+        expand(at);
+    }
+    std::vector<int> way{goal};
+    while (way.back() != start)
+        way.push_back(nodes[size_t(way.back())].parent);
+    std::reverse(way.begin(), way.end());
+    return way;
+}
+
+// The opening from leaf `a` into leaf `b` (0x40a8e0): which side of `b`
+// it's on, by the way between their middles, and its two ends, as the
+// band links them; `same` when they're one leaf.
+struct Portal {
+    enum Side { kLowZ, kHighZ, kLowX, kHighX, kSame } side = kSame;
+    std::pair<float, float> first{};
+    std::pair<float, float> second{};
+};
+
+Portal portal(const Leaf &a, const Leaf &b, bool same) {
+    if (same)
+        return {};
+    const float dx = b.midX() - a.midX();
+    const float dz = b.midZ() - a.midZ();
+    if (std::abs(dz) < std::abs(dx)) {
+        const float x = dx > 0 ? b.x0 : b.x1;
+        return {dx > 0 ? Portal::kLowX : Portal::kHighX, {x, std::min(a.z1, b.z1)}, {x, std::max(a.z0, b.z0)}};
+    }
+    const float z = dz < 0 ? b.z1 : b.z0;
+    return {dz < 0 ? Portal::kHighZ : Portal::kLowZ, {std::min(a.x1, b.x1), z}, {std::max(a.x0, b.x0), z}};
+}
+
+} // namespace
+
+namespace {
+
+std::shared_ptr<const Movement::Terrain::Tree> grow(const Movement::Terrain &t) {
+    using Terrain = Movement::Terrain;
+    auto tree = std::make_shared<Terrain::Tree>();
+    // The pyramid's sizes, finest first, each half the one before, rounded
+    // up, to the single square.
+    std::vector<std::pair<int, int>> sizes{{t.across, t.down}};
+    while (sizes.back().first > 1 || sizes.back().second > 1)
+        sizes.emplace_back((sizes.back().first + 1) / 2, (sizes.back().second + 1) / 2);
+    // Each square's cost where all its cells share it, else mixed.
+    constexpr int kMixed = std::numeric_limits<int>::min();
+    std::vector<std::vector<int>> uniform(sizes.size());
+    uniform[0] = t.cost;
+    for (size_t k = 1; k < sizes.size(); ++k) {
+        const auto [w, h] = sizes[k];
+        const auto [cw, ch] = sizes[k - 1];
+        uniform[k].assign(size_t(w) * size_t(h), kMixed);
+        for (int z = 0; z < h; ++z)
+            for (int x = 0; x < w; ++x) {
+                int same = kMixed;
+                bool mixed = false;
+                for (int dz = 0; dz < 2 && !mixed; ++dz)
+                    for (int dx = 0; dx < 2 && !mixed; ++dx) {
+                        const int sx = 2 * x + dx;
+                        const int sz = 2 * z + dz;
+                        if (sx >= cw || sz >= ch)
+                            continue;
+                        const int c = uniform[k - 1][size_t(sz) * size_t(cw) + size_t(sx)];
+                        mixed = c == kMixed || (same != kMixed && c != same);
+                        same = c;
+                    }
+                if (!mixed)
+                    uniform[k][size_t(z) * size_t(w) + size_t(x)] = same;
+            }
+    }
+    tree->leafOf.assign(t.cost.size(), -1);
+    // Down from the top, a leaf at each square all one cost.
+    std::vector<std::array<int, 3>> todo{{int(sizes.size()) - 1, 0, 0}};
+    while (!todo.empty()) {
+        const auto [k, x, z] = todo.back();
+        todo.pop_back();
+        const auto [w, h] = sizes[size_t(k)];
+        const int c = uniform[size_t(k)][size_t(z) * size_t(w) + size_t(x)];
+        if (c == kMixed) {
+            const auto [cw, ch] = sizes[size_t(k) - 1];
+            for (int dz = 1; dz >= 0; --dz)
+                for (int dx = 1; dx >= 0; --dx)
+                    if (2 * x + dx < cw && 2 * z + dz < ch)
+                        todo.push_back({k - 1, 2 * x + dx, 2 * z + dz});
+            continue;
+        }
+        const int span = 1 << k;
+        const float side = Terrain::kCell * float(span);
+        const int index = int(tree->leaves.size());
+        tree->leaves.push_back({float(x) * side, float(z) * side, float(x + 1) * side, float(z + 1) * side, c});
+        for (int cz = z * span; cz < std::min(t.down, (z + 1) * span); ++cz)
+            for (int cx = x * span; cx < std::min(t.across, (x + 1) * span); ++cx)
+                tree->leafOf[size_t(cz) * size_t(t.across) + size_t(cx)] = index;
+    }
+    // Links out of each leaf, side by side, low x, high x, low z, high z,
+    // each side's neighbours along it from its low end.
+    Graph &g = tree->graph;
+    for (const Leaf &l : tree->leaves)
+        g.points.emplace_back(l.midX(), l.midZ());
+    g.links.resize(tree->leaves.size());
+    auto cellAt = [&](int cx, int cz) {
+        return cx < 0 || cz < 0 || cx >= t.across || cz >= t.down
+                   ? -1
+                   : tree->leafOf[size_t(cz) * size_t(t.across) + size_t(cx)];
+    };
+    for (size_t i = 0; i < tree->leaves.size(); ++i) {
+        const Leaf &a = tree->leaves[i];
+        const int cx0 = int(a.x0 / Terrain::kCell);
+        const int cx1 = int(a.x1 / Terrain::kCell);
+        const int cz0 = int(a.z0 / Terrain::kCell);
+        const int cz1 = int(a.z1 / Terrain::kCell);
+        std::vector<int> near;
+        auto add = [&](int n) {
+            if (n >= 0 && (near.empty() || near.back() != n))
+                near.push_back(n);
+        };
+        for (int cz = cz0; cz < cz1; ++cz)
+            add(cellAt(cx0 - 1, cz));
+        for (int cz = cz0; cz < cz1; ++cz)
+            add(cellAt(cx1, cz));
+        for (int cx = cx0; cx < cx1; ++cx)
+            add(cellAt(cx, cz0 - 1));
+        for (int cx = cx0; cx < cx1; ++cx)
+            add(cellAt(cx, cz1));
+        for (int n : near) {
+            const Leaf &b = tree->leaves[size_t(n)];
+            if (a.cost != kShut && b.cost == kShut)
+                continue;
+            // The line between their middles, the length of it in each
+            // times that leaf's cost; impassable's -1 makes a way out of
+            // one cheaper.
+            float weight = kShutLink;
+            if (a.cost != kShut || b.cost != kShut) {
+                const double ax = a.midX();
+                const double az = a.midZ();
+                const double bx = b.midX();
+                const double bz = b.midZ();
+                weight = float(lengthIn(a, ax, az, bx, bz) * a.cost + lengthIn(b, ax, az, bx, bz) * b.cost);
+            }
+            g.links[i].emplace_back(n, weight);
+        }
+    }
+    return tree;
+}
+
+} // namespace
 
 std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, const gfx::Vec3 &from, const gfx::Vec3 &to,
                                                      const std::vector<Link> &links, std::optional<size_t> *through) {
@@ -369,170 +672,196 @@ std::optional<std::vector<gfx::Vec3>> Movement::plan(const Terrain &terrain, con
         through->reset();
     if (terrain.cost.empty())
         return std::vector<gfx::Vec3>{to};
-    const float cell = Terrain::kCell;
-    auto cellOf = [&](const gfx::Vec3 &p) {
-        const int x = std::clamp(int(std::floor((p[0] - terrain.x0) / cell)), 0, terrain.across - 1);
-        const int z = std::clamp(int(std::floor((p[2] - terrain.z0) / cell)), 0, terrain.down - 1);
-        return z * terrain.across + x;
+    if (!terrain.tree)
+        terrain.tree = grow(terrain);
+    const Terrain::Tree &tree = *terrain.tree;
+    // Points in the planner's frame, kept on the grid (0x40a334).
+    const float width = Terrain::kCell * float(terrain.across);
+    const float depth = Terrain::kCell * float(terrain.down);
+    auto local = [&](const gfx::Vec3 &p) {
+        return std::pair{std::clamp(p[0] - terrain.x0, 0.0f, width), std::clamp(p[2] - terrain.z0, 0.0f, depth)};
     };
-    // A dear part only costs more: nothing in the search compares a cost
-    // with CANNOT_PATH_INTO_COST, which the program only stores (0x408d2d).
-    // An impassable part or one off the map is shut: the program's graph
-    // links it out to its neighbours, but nothing open into it, so a ship
-    // in one works its way out through others and none goes in.
-    auto shut = [&](int c) {
-        const int v = terrain.cost[size_t(c)];
-        return v == Terrain::kImpassable || v >= Terrain::kOffMap;
+    auto leafAt = [&](std::pair<float, float> p) {
+        const int x = std::min(terrain.across - 1, int(p.first / Terrain::kCell));
+        const int z = std::min(terrain.down - 1, int(p.second / Terrain::kCell));
+        return tree.leafOf[size_t(z) * size_t(terrain.across) + size_t(x)];
     };
-    auto weight = [&](int c) { return shut(c) ? double(Terrain::kOffMap) : double(terrain.cost[size_t(c)]); };
-    auto middleOf = [&](int c) {
-        return gfx::Vec3{terrain.x0 + (float(c % terrain.across) + 0.5f) * cell, from[1],
-                         terrain.z0 + (float(c / terrain.across) + 0.5f) * cell};
-    };
-    // The cost of the straight line between two points, by the cells it
-    // crosses, a step a quarter cell; infinite back into a shut one once
-    // it's out.
-    auto lineCost = [&](const gfx::Vec3 &a, const gfx::Vec3 &b) {
-        const float length = std::hypot(b[0] - a[0], b[2] - a[2]);
-        const int steps = std::max(1, int(std::ceil(length / (cell / 4))));
-        bool out = !shut(cellOf(a));
-        double sum = 0;
-        for (int k = 0; k < steps; ++k) {
-            const float t = (float(k) + 0.5f) / float(steps);
-            const gfx::Vec3 p{a[0] + (b[0] - a[0]) * t, a[1], a[2] + (b[2] - a[2]) * t};
-            const int c = cellOf(p);
-            if (shut(c) && out)
-                return std::numeric_limits<double>::infinity();
-            out = out || !shut(c);
-            sum += double(length) / steps * weight(c) / Terrain::kDefault;
-        }
-        return sum;
-    };
-    const int start = cellOf(from);
-    const int goal = cellOf(to);
-    auto flat = [](const gfx::Vec3 &a, const gfx::Vec3 &b) { return double(std::hypot(b[0] - a[0], b[2] - a[2])); };
-    // The least a way from a point could cost: straight there, or straight
-    // to a link and on straight from its far end.
-    auto least = [&](const gfx::Vec3 &p) {
-        double most = flat(p, to);
-        for (const Link &l : links)
-            most = std::min(most, flat(p, l.in) + kLinkCost + flat(l.out, to));
-        return most;
-    };
-    // Clear all the way, and no link shorter: straight there.
-    const double straight = flat(from, to);
-    if (std::isfinite(lineCost(from, to)) && lineCost(from, to) <= straight + 1e-3 && least(from) >= straight - 1e-3)
+    const std::pair<float, float> start = local(from);
+    const std::pair<float, float> goal = local(to);
+    const int startLeaf = leafAt(start);
+    const int goalLeaf = leafAt(goal);
+    // No way into what can't be entered (0x40a30c); the ship is then
+    // stopped (0x42c6dc).
+    if (tree.leaves[size_t(goalLeaf)].cost == Terrain::kImpassable)
+        return std::nullopt;
+    // In one leaf: straight there (0x40a458).
+    if (startLeaf == goalLeaf)
         return std::vector<gfx::Vec3>{to};
-    std::vector<std::pair<int, int>> linkCells; // in, out
-    for (const Link &l : links)
-        linkCells.emplace_back(cellOf(l.in), cellOf(l.out));
-    // A* over the cells, eight ways and through the links, the least a
-    // way could cost its guess.
-    const size_t n = terrain.cost.size();
-    std::vector<double> best(n, std::numeric_limits<double>::infinity());
-    std::vector<int> cameFrom(n, -1);
-    std::vector<int> byLink(n, -1); // the link a cell's best way came through, if any
-    using Entry = std::pair<double, int>;
-    std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
-    auto guess = [&](int c) { return least(middleOf(c)); };
-    best[size_t(start)] = 0;
-    open.push({guess(start), start});
-    bool reached = false;
-    while (!open.empty()) {
-        const auto [f, c] = open.top();
-        open.pop();
-        if (f - guess(c) > best[size_t(c)] + 1e-6)
-            continue;
-        if (c == goal) {
-            reached = true;
-            break;
+    // The links a wormhole gives, as one more from the leaf at its mouth.
+    Graph linked;
+    std::vector<std::pair<int, int>> linkLeaves; // in, out
+    for (const Link &l : links) {
+        if (linked.points.empty())
+            linked = tree.graph;
+        const int in = leafAt(local(l.in));
+        const int out = leafAt(local(l.out));
+        linkLeaves.emplace_back(in, out);
+        if (tree.leaves[size_t(out)].cost != Terrain::kImpassable)
+            linked.links[size_t(in)].emplace_back(out, kLinkCost * Terrain::kDefault);
+    }
+    const Graph &g = links.empty() ? tree.graph : linked;
+    const std::optional<std::vector<int>> found = search(g, startLeaf, goalLeaf);
+    if (!found)
+        return std::nullopt;
+    const std::vector<int> &leaves = *found;
+    auto world = [&](std::pair<float, float> p) {
+        return gfx::Vec3{p.first + terrain.x0, from[1], p.second + terrain.z0};
+    };
+    // Through a wormhole, no banding (0x40a4e0): the leaves' middles, as
+    // far as its mouth; the rest is planned again from the far side.
+    for (size_t i = 1; i < leaves.size(); ++i)
+        for (size_t l = 0; l < linkLeaves.size(); ++l) {
+            if (linkLeaves[l] != std::pair{leaves[i - 1], leaves[i]})
+                continue;
+            std::vector<gfx::Vec3> way;
+            for (size_t k = 1; k + 1 < i; ++k)
+                way.push_back(world(g.points[size_t(leaves[k])]));
+            way.push_back(links[l].in);
+            if (through)
+                *through = l;
+            return way;
         }
-        const int cx = c % terrain.across;
-        const int cz = c / terrain.across;
-        for (int dz = -1; dz <= 1; ++dz)
-            for (int dx = -1; dx <= 1; ++dx) {
-                if (!dx && !dz)
-                    continue;
-                const int nx = cx + dx;
-                const int nz = cz + dz;
-                if (nx < 0 || nz < 0 || nx >= terrain.across || nz >= terrain.down)
-                    continue;
-                const int next = nz * terrain.across + nx;
-                if (shut(next) && !shut(c))
-                    continue;
-                // Its length times the two cells' mean cost: a link from a
-                // plain cell into a 2000 nebula's weighs 50 x 1050 in the
-                // program's graph.
-                const double step = (dx && dz ? std::numbers::sqrt2 : 1.0) * cell * (weight(c) + weight(next)) / 2.0 /
-                                    Terrain::kDefault;
-                if (best[size_t(c)] + step < best[size_t(next)]) {
-                    best[size_t(next)] = best[size_t(c)] + step;
-                    cameFrom[size_t(next)] = c;
-                    byLink[size_t(next)] = -1;
-                    open.push({best[size_t(next)] + guess(next), next});
+    // Two leaves: straight there (0x40ab40 bands three or more).
+    if (leaves.size() < 3)
+        return std::vector<gfx::Vec3>{to};
+    // The rubber band (0x40ab40): from the start, both ends of each
+    // opening between the leaves the way passes, linked to both of the
+    // next, then to the goal, a link its length times the cost of the leaf
+    // it crosses; and the cheapest way along those.
+    Graph band;
+    band.points.push_back(start);
+    band.links.emplace_back();
+    std::vector<int> ends{0};
+    auto linkTo = [&](int n, int leaf) {
+        const auto [x, z] = band.points[size_t(n)];
+        for (int e : ends) {
+            const auto [ex, ez] = band.points[size_t(e)];
+            const double dx = float(ex - x);
+            const double dz = float(ez - z);
+            const float length = float(std::sqrt(dx * dx + dz * dz));
+            band.links[size_t(e)].emplace_back(n, length * float(tree.leaves[size_t(leaf)].cost));
+        }
+    };
+    for (size_t i = 1; i < leaves.size(); ++i) {
+        const Portal p = portal(tree.leaves[size_t(leaves[i - 1])], tree.leaves[size_t(leaves[i])], false);
+        const int first = int(band.points.size());
+        band.points.push_back(p.first);
+        band.points.push_back(p.second);
+        band.links.resize(band.points.size());
+        linkTo(first, leaves[i - 1]);
+        linkTo(first + 1, leaves[i - 1]);
+        ends = {first, first + 1};
+    }
+    const int end = int(band.points.size());
+    band.points.push_back(goal);
+    band.links.emplace_back();
+    linkTo(end, leaves.back());
+    const std::optional<std::vector<int>> banded = search(band, 0, end);
+    if (!banded)
+        return std::vector<gfx::Vec3>{to};
+    std::vector<std::pair<float, float>> chain;
+    for (int n : *banded)
+        chain.push_back(band.points[size_t(n)]);
+    // The funnel (0x40b780): along the band from a corner, on while each
+    // next point stays within the openings passed since, narrowed by each;
+    // where one doesn't, a new corner at the last that did. The goal's
+    // leaf comes once more, so its last step is checked against no
+    // opening.
+    std::vector<int> cells(leaves.begin(), leaves.end());
+    cells.push_back(leaves.back());
+    using Point = std::pair<float, float>;
+    auto cross = [](const Point &a, const Point &p, const Point &q) {
+        return double(p.first - a.first) * double(q.second - a.second) -
+               double(q.first - a.first) * double(p.second - a.second);
+    };
+    std::vector<Point> corners{chain.front()};
+    Point apex = chain.front();
+    size_t apexAt = 0;
+    int prev = cells[0];
+    Point left{};
+    Point right{};
+    Point lastGood{};
+    size_t lastGoodAt = 0;
+    size_t i = 1;
+    while (i < chain.size()) {
+        bool ok = true;
+        while (i < chain.size()) {
+            const Point &next = chain[i];
+            const int cell = cells[i];
+            const Portal p = portal(tree.leaves[size_t(prev)], tree.leaves[size_t(cell)], prev == cell);
+            Point a = p.first;
+            Point b = p.second;
+            // Its ends ordered by which side of the corner they're on (0x40b3b0).
+            if (p.side != Portal::kSame && cross(apex, a, b) >= 0)
+                std::swap(a, b);
+            if (i == apexAt + 1) {
+                left = a;
+                right = b;
+            } else {
+                if (p.side != Portal::kSame) {
+                    // The corner has to be short of the opening.
+                    const bool before = (p.side == Portal::kLowZ && apex.second < a.second) ||
+                                        (p.side == Portal::kHighZ && apex.second > a.second) ||
+                                        (p.side == Portal::kLowX && apex.first < a.first) ||
+                                        (p.side == Portal::kHighX && apex.first > a.first);
+                    if (!before) {
+                        ok = false;
+                        break;
+                    }
+                    // Narrowed by it (0x40b540).
+                    if (cross(apex, left, a) < 0) {
+                        if (cross(apex, right, a) > 0) {
+                            left = a;
+                        } else {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (cross(apex, right, b) > 0) {
+                        if (cross(apex, left, b) < 0) {
+                            right = b;
+                        } else {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                if (cross(apex, left, next) > 0 || cross(apex, right, next) < 0) {
+                    ok = false;
+                    break;
                 }
             }
-        for (size_t l = 0; l < linkCells.size(); ++l) {
-            const auto [in, out] = linkCells[l];
-            if (in != c || shut(out) || best[size_t(c)] + kLinkCost >= best[size_t(out)])
-                continue;
-            best[size_t(out)] = best[size_t(c)] + kLinkCost;
-            cameFrom[size_t(out)] = c;
-            byLink[size_t(out)] = int(l);
-            open.push({best[size_t(out)] + guess(out), out});
+            lastGood = next;
+            lastGoodAt = i;
+            prev = cell;
+            ++i;
         }
-    }
-    // No way there: an impassable destination fails at once (0x40a30c),
-    // and a search that runs out of cells (0x4083c0) fails too; the ship
-    // is then stopped (0x42c6dc).
-    if (!reached)
-        return std::nullopt;
-    std::vector<int> cells;
-    for (int c = goal; c != -1 && c != start; c = cameFrom[size_t(c)])
-        cells.push_back(c);
-    std::reverse(cells.begin(), cells.end());
-    // As far as the first link's mouth, if it takes one: the rest is
-    // planned again from the far side.
-    std::vector<gfx::Vec3> points;
-    int taken = -1;
-    for (int c : cells) {
-        if (byLink[size_t(c)] >= 0) {
-            taken = byLink[size_t(c)];
+        if (ok) {
+            corners.push_back(chain.back());
             break;
         }
-        points.push_back(middleOf(c));
+        corners.push_back(lastGood);
+        apex = lastGood;
+        apexAt = lastGoodAt;
+        prev = cells[apexAt];
+        i = apexAt + 1;
     }
-    if (taken >= 0) {
-        if (through)
-            *through = size_t(taken);
-        points.push_back(links[size_t(taken)].in);
-    } else if (!points.empty()) {
-        points.back() = to;
-    } else {
-        points.push_back(to);
-    }
-    // Rubber banding: from each point, on to the furthest the straight line
-    // reaches for no more than the way there costs.
+    // The way from the start to the goal themselves (0x40a6e7), the
+    // corners between.
     std::vector<gfx::Vec3> way;
-    gfx::Vec3 at = from;
-    size_t i = 0;
-    while (i < points.size()) {
-        size_t far = i;
-        double along = 0;
-        gfx::Vec3 prev = at;
-        for (size_t j = i; j < points.size(); ++j) {
-            along += lineCost(prev, points[j]);
-            prev = points[j];
-            const double straight = lineCost(at, points[j]);
-            if (!std::isfinite(straight))
-                break;
-            if (straight <= along + 1e-3)
-                far = j;
-        }
-        way.push_back(points[far]);
-        at = points[far];
-        i = far + 1;
-    }
+    for (size_t k = 1; k + 1 < corners.size(); ++k)
+        way.push_back(world(corners[k]));
+    way.push_back(to);
     return way;
 }
 

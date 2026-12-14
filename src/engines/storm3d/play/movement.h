@@ -6,6 +6,7 @@
 #include "engines/storm3d/formats/odf.h"
 #include "graphics/gfx3d.h"
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -74,18 +75,23 @@ public:
         static constexpr int kDefault = 100;
         static constexpr int kImpassable = -1;
         static constexpr int kCannotEnter =
-            200;                              // CANNOT_PATH_INTO_COST: only a nebula's cost without its own, less one
-        static constexpr int kOffMap = 90000; // OFF_MAP_PATHING_COST
+            200; // CANNOT_PATH_INTO_COST: only a nebula's cost without its own, less one
         float x0 = 0;
         float z0 = 0;
         int across = 0;
         int down = 0;
         std::vector<int> cost; // by cell, row by row
-        /** One over the map's area (x from `x0` to `x1`, z from `z0` to `z1`), 500 more each side off the map. */
+        /** The planner's quadtree over `cost`, made when a plan first wants it. */
+        struct Tree;
+        mutable std::shared_ptr<const Tree> tree;
+        /**
+         * One over the map's area (x from `x0` to `x1`, z from `z0` to
+         * `z1`) and 500 past each edge, the outer 600 of it impassable.
+         */
         static Terrain over(float x0, float z0, float x1, float z1);
         /** A square `half` each way from `middle` marked at `price`, the dearer kept where squares meet (impassable the dearest). */
         void mark(const gfx::Vec3 &middle, float half, int price);
-        /** The cost of the cell under a point; off the grid, off the map. */
+        /** The cost of the cell under a point; impassable off the grid. */
         int at(float x, float z) const;
     };
     /** A wormhole's link a way may take: in at one mouth, out at its partner. */
@@ -96,16 +102,15 @@ public:
     /** What a link costs to take, as a step that long over open space. */
     static constexpr float kLinkCost = 500;
     /**
-     * The way across `terrain` from `from` to `to`: an A* search over its
-     * cells, a step its length times the two cells' mean cost over the
-     * default, and through any of `links`; never from an open cell into
-     * an impassable one or one off the map, but from one such to another;
-     * then the corners cut where the straight line costs no more
-     * (PERFORM_RUBBER_BANDING).
+     * The way across `terrain` from `from` to `to`, as the program plans
+     * it (0x40a1d0): an A* search over the quadtree's leaves, and through
+     * any of `links`; then, unless it takes a link, a second search across
+     * the openings between the leaves it passed (the rubber band,
+     * 0x40ab40) and the corners that way can cut left out (0x40b780).
      * @param through set to the link the way takes first, if it takes one
      * @return the points it passes, `from` left out, `to` last, or the
      *         first link's mouth when it takes one; none when `to` is
-     *         impassable or off the map, or such cells wall it off
+     *         impassable, or impassable cells wall it off
      */
     static std::optional<std::vector<gfx::Vec3>> plan(const Terrain &terrain, const gfx::Vec3 &from,
                                                       const gfx::Vec3 &to, const std::vector<Link> &links = {},
