@@ -46,7 +46,8 @@ Error walk(const std::filesystem::path &root, const ContentPackageLimits *limits
         if (ec)
             break;
         // Lexically: relative() would follow a link to name where it leads.
-        const std::string name = text(it->path().lexically_relative(contentLongPath(root)));
+        const auto relative = it->path().lexically_relative(contentLongPath(root));
+        const std::string name = text(relative);
         if (!plainContentEntry(it->path(), status)) {
             if (!limits) {
                 // Not needed to skip a link; there for Windows' junctions.
@@ -71,7 +72,8 @@ Error walk(const std::filesystem::path &root, const ContentPackageLimits *limits
         const uint64_t size = std::filesystem::file_size(it->path(), ec);
         if (ec)
             break;
-        found.push_back({name, it->path(), size});
+        // Not the long form, whose root hashContentFile can't open on Windows.
+        found.push_back({name, root / relative, size});
     }
     if (ec)
         return Error::fail("Can't read " + text(root) + ": " + ec.message());
@@ -91,7 +93,7 @@ Error walk(const std::filesystem::path &root, const ContentPackageLimits *limits
 }
 
 bool isProgram(const std::filesystem::path &path) {
-    std::ifstream in(path, std::ios::binary);
+    std::ifstream in(contentLongPath(path), std::ios::binary);
     std::array<char, 2> head{};
     return in.read(head.data(), head.size()) && head[0] == 'M' && head[1] == 'Z';
 }
@@ -193,7 +195,7 @@ Error surveyContentCapture(const std::filesystem::path &install, const std::vect
             continue;
         }
         if (const auto it = known.find(key); it != known.end()) {
-            const auto md5 = fs::md5File(file.path, kDetectionHashBytes);
+            const auto md5 = fs::md5File(contentLongPath(file.path), kDetectionHashBytes);
             if (md5 && std::any_of(it->second.begin(), it->second.end(), [&](const FileSignature *signature) {
                     return static_cast<uint64_t>(signature->size) == kept.size && signature->md5 == *md5;
                 })) {
@@ -227,13 +229,16 @@ Error takeContentCapture(const std::filesystem::path &store, const ContentCaptur
     if (survey.kept.empty())
         return Error::fail(text(survey.install) + " has no changes to keep");
     std::error_code ec;
-    for (std::filesystem::directory_iterator it(contentLongPath(store), ec), end; !ec && it != end; it.increment(ec))
+    for (std::filesystem::directory_iterator it(contentLongPath(store), ec), end; !ec && it != end; it.increment(ec)) {
+        // Not the long form, which holds() can't hash from.
+        const auto dir = store / it->path().filename();
         // Staging folders start with a dot; links are never followed.
-        if (!text(it->path().filename()).starts_with('.') && std::filesystem::is_directory(it->symlink_status(ec)) &&
-            holds(it->path(), survey.kept)) {
-            folder = it->path();
+        if (!text(dir.filename()).starts_with('.') && std::filesystem::is_directory(it->symlink_status(ec)) &&
+            holds(dir, survey.kept)) {
+            folder = dir;
             return Error::success();
         }
+    }
     std::filesystem::create_directories(contentLongPath(store), ec);
     if (ec)
         return Error::fail("Can't make " + text(store) + ": " + ec.message());

@@ -98,7 +98,7 @@ void testSurvey(const std::filesystem::path &tmp) {
     // An official file with other bytes is the install's own.
     put(s.install / "official.pak", "an official pak, changed");
     CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, s.official, survey)));
-    CHECK(survey.missing.empty() && keptNames(survey).front() == "DATA/B.BIN*" && survey.kept.size() == 5);
+    CHECK(survey.missing.empty() && survey.kept.size() == 5 && keptNames(survey).front() == "DATA/B.BIN*");
     // Both the size and the first bytes have to match.
     put(s.install / "official.pak", "AN OFFICIAL PAK");
     put(tmp / "known" / "big.pak", std::string(kDetectionHashBytes, 'x') + "1");
@@ -114,7 +114,7 @@ void testSurvey(const std::filesystem::path &tmp) {
     // A program is a file that starts with MZ.
     put(s.install / "readme.txt", "Mostly");
     CHECK(succeeded(surveyContentCapture(s.install, {s.release, s.layer}, s.official, survey)));
-    CHECK(survey.programs.size() == 1 && keptNames(survey).back() == "readme.txt*");
+    CHECK(survey.programs.size() == 1 && !survey.kept.empty() && keptNames(survey).back() == "readme.txt*");
     put(s.install / "readme.txt", "1.2");
     // Without the layer, its files are the install's.
     CHECK(succeeded(surveyContentCapture(s.install, {s.release}, {}, survey)));
