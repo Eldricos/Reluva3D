@@ -797,16 +797,6 @@ bool storyTag(const std::string &feature) {
     return feature.rfind("tag ", 0) == 0 && std::count(feature.begin(), feature.end(), ' ') == 2;
 }
 
-// The story as far as tags and items go (a dead end's, not climbed to
-// again).
-std::set<std::string> outlineOf(const std::set<std::string> &f) {
-    std::set<std::string> out;
-    for (const std::string &s : f)
-        if (storyTag(s) || s.rfind("item ", 0) == 0 || s.rfind("act ", 0) == 0)
-            out.insert(s);
-    return out;
-}
-
 // How far on a state is: the story tags and items it has, then the
 // conversations heard.
 int progressOf(const std::set<std::string> &f) {
@@ -1338,6 +1328,16 @@ int aweCommandSolve(int argc, char **argv) {
             return x.substr(0, value);
         return x.substr(0, value + 1) + std::to_string(std::min(std::atoi(x.c_str() + value + 1), it->second + 1));
     };
+    // A dead end's story: its tags and items, and its conversations' progress
+    // and visits too (the island's talks are new where its tags, the sea
+    // tractor's way, were had before).
+    auto storyOutline = [&](const std::set<std::string> &f) {
+        std::set<std::string> out;
+        for (const std::string &x : f)
+            if (storyFeature(x))
+                out.insert(storyOf(x));
+        return out;
+    };
     auto noteTested = [&](const std::map<std::string, bool> &tested) {
         for (const auto &[clause, held] : tested) {
             std::string c = clause;
@@ -1383,7 +1383,7 @@ int aweCommandSolve(int argc, char **argv) {
         steps.clear();
         Node root = rootNode();
         rootSave = root.save;
-        rootOutline = outlineOf(player.features(false));
+        rootOutline = storyOutline(player.features(false));
         rootProgress = root.progress;
         levelExpansions = 0;
         rootGoals = player.goalsMet();
@@ -1658,7 +1658,7 @@ int aweCommandSolve(int argc, char **argv) {
                 if (storyFeature(x) && !actStory.count(storyOf(x)) && !deadStory.count(storyOf(x)) &&
                     !(storyTag(x) && switches.count(tagName(x))))
                     newToAct.push_back(storyOf(x));
-            bool further = climb && !newToAct.empty() && !deadEndHas(outlineOf(f));
+            bool further = climb && !newToAct.empty() && !deadEndHas(storyOutline(f));
             if (further && player.goalsMet() <= rootGoals) {
                 // Put off, and still new: not had till it's climbed to. Of
                 // those put off, the nearest the root (the engine's parts, a

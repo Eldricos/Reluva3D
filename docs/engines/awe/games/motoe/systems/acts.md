@@ -360,8 +360,9 @@ new root: an enforced hill climb. A root that leads to nothing new within 5,000 
 dead end, and the search goes back to the root before, where what was
 new is new again, except the story tags the dead end was climbed to for,
 which aren't new again from that root or below (its conversations,
-items and visits are); nor are the dead end's tags and items, or any
-part of them, climbed to again from there (Evil Under the Sun's ten
+items and visits are); nor is the dead end's story (its tags, items,
+conversations and visits), or any part of it, climbed to again from
+there (Evil Under the Sun's ten
 test tubes, filled in any order, would otherwise be thousands of dead
 ends). Backing off further forgets them: one of the engine's parts,
 short of the budget from one root, may be done from another. A tag the game has
