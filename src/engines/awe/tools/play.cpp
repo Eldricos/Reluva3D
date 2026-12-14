@@ -38,6 +38,7 @@
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/archive.h"
+#include "common/fs.h"
 #include "audio/mixer.h"
 #include "engines/awe/game/story.h"
 #include "engines/awe/game/scene_page.h"
@@ -250,6 +251,11 @@ public:
     // The clauses of conditions the last action had tested, and what each
     // was the first time.
     std::map<std::string, bool> tested;
+    // The scenes conditions have asked whether they were visited in the
+    // act ("beenthere ext.tennis_court01"): their visits are story to the
+    // search, as tags are (George comes to the beach once Poirot has
+    // been to the tennis court).
+    std::set<std::string> visitsAsked;
 
     // Runs the game till it settles: nothing running, nothing said, for 3
     // s. False if it sticks (an event that doesn't end) or runs past the
@@ -580,6 +586,9 @@ public:
             out.insert("item " + item + (n > 1 ? " x2+" : ""));
         for (const auto &[key, t] : s.talks)
             out.insert("talk " + key + " " + std::to_string(t.status) + " " + std::to_string(t.nest));
+        for (const std::string &scene : visitsAsked)
+            if (_page->holds("beenthere " + scene))
+                out.insert("been " + scene);
         for (const auto &[name, v] : s.texts)
             if (name.rfind("savedscene", 0) != 0 && withSeen)
                 out.insert("seen " + name);
@@ -1271,7 +1280,7 @@ int aweCommandSolve(int argc, char **argv) {
     std::set<std::string> actStory; // the story features had in the act
     std::set<std::string> deadEnds;
     auto storyFeature = [](const std::string &x) {
-        return storyTag(x) || x.rfind("item ", 0) == 0 || x.rfind("talk ", 0) == 0;
+        return storyTag(x) || x.rfind("item ", 0) == 0 || x.rfind("talk ", 0) == 0 || x.rfind("been ", 0) == 0;
     };
     // The tags whose values the game compares ("tag alibis >9"), as the
     // conditions tested so far show, and the highest number each is
@@ -1296,6 +1305,8 @@ int aweCommandSolve(int argc, char **argv) {
             while (!c.empty() && (c[0] == '!' || c[0] == ' '))
                 c.erase(0, 1);
             const std::vector<std::string> w = split(c, ' ');
+            if (w.size() == 2 && (w[0] == "beenthere" || w[0] == "beenhere") && w[1] != "this")
+                player.visitsAsked.insert(fs::toLower(w[1]));
             if (w.size() >= 3 && w[0] == "tag" && !w[2].empty() &&
                 (std::isdigit(uint8_t(w[2][0])) || w[2][0] == '<' || w[2][0] == '>' || w[2][0] == '-')) {
                 const int n = std::atoi(w[2].c_str() + (w[2][0] == '<' || w[2][0] == '>'));

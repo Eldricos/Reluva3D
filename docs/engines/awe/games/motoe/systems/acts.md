@@ -354,8 +354,9 @@ tags) before those with nothing new, then those where an item can be
 used, then the furthest on. A state with something new to the act's story
 (a story tag, an item's state or a conversation's progress never had in
 the act; of a tag's value only if the game compares it, `tag alibis >9`,
-as the conditions tested so far show) becomes the new root: an enforced
-hill climb. A root that leads to nothing new within 5,000 states is a
+as the conditions tested so far show; a visit in the act to a scene a
+tested condition asks about, `beenthere ext.tennis_court01`) becomes the
+new root: an enforced hill climb. A root that leads to nothing new within 5,000 states is a
 dead end, and the search goes back to the root before, where what was
 new is new again but the dead end's tags and items aren't climbed to
 again. A tag's value counts as new only up to the highest number the game
