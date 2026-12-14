@@ -1364,7 +1364,7 @@ int aweCommandSolve(int argc, char **argv) {
         int found = 0;
     };
     Candidate candidate;
-    const int lookahead = levelBudget / 10;
+    const int lookahead = levelBudget / 2;
     auto reset = [&]() {
         frontier = decltype(frontier)(cmp);
         seenKeys.clear();
