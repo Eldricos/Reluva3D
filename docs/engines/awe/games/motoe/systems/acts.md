@@ -364,7 +364,9 @@ items and visits are); nor are the dead end's tags and items, or any
 part of them, climbed to again from there (Evil Under the Sun's ten
 test tubes, filled in any order, would otherwise be thousands of dead
 ends). Backing off further forgets them: one of the engine's parts,
-short of the budget from one root, may be done from another. A new root that meets no more of the act's completion conditions
+short of the budget from one root, may be done from another. A tag the game has
+been seen to take away again is a switch, not a reason to climb (Evil
+Under the Sun's engine caps, open and shut by a click). A new root that meets no more of the act's completion conditions
 than the root before waits, still new, while the level looks on, half
 of its budget, for one that does (Evil Under the Sun's act 4 asks nothing of
 the chemist's bench, nearer than Will's ride to the island). A tag's value counts as new only up to the highest number the game

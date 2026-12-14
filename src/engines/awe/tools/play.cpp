@@ -1307,6 +1307,10 @@ int aweCommandSolve(int argc, char **argv) {
     // items or visits, which may be the way on from somewhere else (Will's
     // return, which leads to the island).
     std::set<std::string> deadStory;
+    // Tags the game has been seen to take away again (the engine's caps,
+    // open and shut by a click): switches, not a reason to climb.
+    std::set<std::string> switches;
+    auto tagName = [](const std::string &x) { return x.substr(4, x.find(' ', 4) - 4); };
     // Nothing a dead end hadn't: the chemist's ten tubes, filled in any
     // order, are thousands of outlines, each smaller one of them as far.
     auto deadEndHas = [&](const std::set<std::string> &outline) {
@@ -1642,9 +1646,17 @@ int aweCommandSolve(int argc, char **argv) {
                 break;
             }
             noteTested(player.tested);
+            for (const std::string &x : split(node.key, '\n'))
+                if (storyTag(x) && !f.count(x)) {
+                    const std::string name = tagName(x);
+                    if (std::none_of(f.begin(), f.end(),
+                                     [&](const std::string &y) { return storyTag(y) && tagName(y) == name; }))
+                        switches.insert(name);
+                }
             std::vector<std::string> newToAct;
             for (const std::string &x : f)
-                if (storyFeature(x) && !actStory.count(storyOf(x)) && !deadStory.count(storyOf(x)))
+                if (storyFeature(x) && !actStory.count(storyOf(x)) && !deadStory.count(storyOf(x)) &&
+                    !(storyTag(x) && switches.count(tagName(x))))
                     newToAct.push_back(storyOf(x));
             bool further = climb && !newToAct.empty() && !deadEndHas(outlineOf(f));
             if (further && player.goalsMet() <= rootGoals) {
