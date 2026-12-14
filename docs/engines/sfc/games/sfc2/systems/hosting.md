@@ -1491,6 +1491,32 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   2:44: "Your forces were destroyed", -75 prestige. A new ship was
   given (HMS Hurtle, a heavy cruiser) and the rank went from Lt.
   Commander to Lieutenant. What turned the Mirak isn't known.
+- Won with the H-FSML HMS Ascendent alone (bought at the yard hex
+  (375, 400), the heavy cruiser traded in) *(confirmed)*:
+  - The script's lines say a scan needs range 7 of the asteroid, an
+    odd reading on one means cutting an object free with the phasers,
+    and the object is then transported aboard. A Mirak captain warns
+    the player off the planet: "If you come within range 50, we will
+    open fire."
+  - The pilot's hail of each asteroid from 12 out (`-hail-within 12`)
+    drew nothing; from 8.5 (`-hail-within 8.5`, the HUD about 6), the
+    scan answered. Asteroids 4, 2 and 1: "Nothing unusual detected".
+    Asteroid 3, scanned last, at about frame 41,100: "an odd energy
+    reading", an object embedded in a crater, "Weapons, standby to
+    fire".
+  - The pilot left the ship creeping at speed 2 after its last hail,
+    and it flew into Asteroid 3: "Your forces were destroyed" at
+    15:19. Held from 41,800 with A pressed ten times, it stopped 3.3
+    from the asteroid.
+  - Asteroid 3 targeted (`-target`) and Z pressed: "The object is now
+    exposed... I think we should transport it aboard". N showed the
+    Alien Artifact under BEAM IN; BEAM IN (150, 435) and ENERGIZE
+    (62, 380) at 44,500 and 44,600 ended the battle: "Astounding
+    Victory!" at 16:19, 300 prestige, no shot fired at us. The
+    debriefing calls the object a likely U-Ianna artifact.
+  - The Mirak stayed neutral throughout; the nearest asteroid to the
+    planet (Asteroid 1) is about 70 from its middle. Why the frigate's
+    first try turned them wasn't traced.
 - **The story after a loss:** the save after Desecration's defeat named
   `Uni_2Dance` with 400, not the 350 the main line's wins write
   ([sds.md](../formats/sds.md)), and the first move in the same run
