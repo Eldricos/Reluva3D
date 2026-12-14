@@ -107,7 +107,9 @@ Use the stable detection game ID, not the installation's target name.
   defaults to detection. Override it when a game can check additional required
   files or archive integrity, returning a useful error identifying missing,
   corrupt or unsupported data. Keep it read-only and safe to call on a worker
-  thread. Store saves and game-specific mutable state under
+  thread; name each file at fault (`common/verify.h` does). Test it on
+  the engine test's made-up install with `test::checkVerifyGameFiles`
+  ([DEVELOPMENT.md](DEVELOPMENT.md#adding-them-to-a-new-engine)). Store saves and game-specific mutable state under
   `GameTarget::savePath` so the shared backup and restore tools can include
   them; document any original-game saves stored elsewhere.
 - **Gameplay capabilities:** consult [Gameplay integration](gameplay-integration.md)

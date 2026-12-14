@@ -227,6 +227,39 @@ render check and troubleshooting.
 - **Keys** in the list: Enter starts the selected game, Delete asks
   whether to remove it, Ctrl+F goes to the search box.
 
+### The library
+
+- **Views:** *Details* (columns), *Compact list* or *Large icons*, under
+  *View*. *Customize columns...* picks the columns, among them Date
+  Added, Last Played and Time Spent Playing; a column's header sorts by
+  it, with blanks last.
+- **Finding a game:** the search box matches names; the filters narrow by
+  genre, developer, publisher, release year, theme, engine and whether
+  it's installed; *Favourites only* and a
+  collection show just those. *Favourites first* keeps favourites at the
+  top whatever the order. *Manage collections...* adds, renames and
+  deletes collections.
+- **Scan for Games...** looks through a folder and every folder below it
+  and offers each game found that isn't in the list yet.
+- **A game whose folder has gone** shows *Locate Game...* in place of
+  *Start*: pick where it is now, and it keeps its settings and history.
+
+A game's *More* menu:
+
+- **Verify Game Files** checks the files the game needs, and names any
+  that are missing or damaged.
+- **Move Game...** copies the game to another folder, checks the copy,
+  and plays it from there. The old folder is left for you to delete.
+- **Backup Game...** and **Restore Backup...** save and bring back its
+  settings and saved games. A restore keeps the saves it replaces.
+- **Create Desktop Shortcut** starts the game from the desktop or the
+  system's menu of programs.
+- **View Logs...**, **Save Diagnostic Report**, **Reset Settings...**
+  (its settings back to the defaults; its saves, history and install are
+  kept), and the game's folders.
+- **Remove...** takes the game off the list. A game Reluva imported can
+  be uninstalled with it; any other install is left where it is.
+
 ### Settings
 
 Settings are kept at three levels, and a game takes the most specific one
@@ -312,6 +345,11 @@ In it:
   in a game's *More* or in *System Information*, to attach to a bug
   report: the system, the game's settings and logs, with the home folder
   written `~`. Reluva sends nothing itself.
+
+**Portable mode** (*Settings*, restart required) keeps all of this in
+`reluva-data/` beside the program instead, for a copy of Reluva on a
+removable drive; a `portable.flag` file beside the program turns it on.
+Turning it on offers to copy the existing data over first.
 
 ## Repository layout
 

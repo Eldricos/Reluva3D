@@ -1892,6 +1892,83 @@ which optional integrations it has.
 - Discord presence stays out of every build until the project registers
   a Discord application id.
 
+## Stage 7 launcher additions and data safety: rules and decisions
+
+Stage 7 of the launcher roadmap (December 2026) added what a player needs
+to report a problem or start over, then read the launcher against two
+rules: it never loses or damages a player's data, and it reads as
+CODING_GUIDE.md asks.
+
+### Rules
+
+- **Additions:** `date_added` (Unix seconds) when a game is added, kept
+  by a library import, blank for games added before; launcher keys
+  (Enter, Delete asks, Ctrl+F), only while the game list or nothing has
+  the keyboard; a log per run (`logs/<target>/`, the newest five, pruned
+  by name only) and *View Logs...*, which reads at most 4 MB from a log's
+  end; *System Information*; *Save Diagnostic Report*, with the home
+  folder and the account name hidden and the launcher's own state left
+  out; *Reset Settings...*, which keeps a game's identity, install,
+  history, favourite, collections and recorded shortcuts; *Developer
+  mode*, off unless set, and absent from builds without
+  `RELUVA_DEVELOPER_KEYS`.
+- **Settings are saved whole or not at all:** written, flushed, renamed
+  into place and the folder synced (`Config::save`). A change that can't
+  be saved goes back to what it was and says so; Locate Game, the
+  library folders and a move roll back whole. After a portable move the
+  settings are frozen until Reluva restarts.
+- **Nothing is deleted on a value alone:** an install only when Reluva
+  made it (`import_owned`, inside a library folder) or the player asked;
+  a shortcut only when it is in the desktop or menu folder, named
+  "Reluva - ...", and our kind of file, and only once the settings are
+  saved. Backups don't carry shortcut paths.
+- **A failure leaves what was there:** an import or patch sets aside each
+  file it replaces until the whole plan has worked, and can't write
+  outside its folder; a new import that fails leaves nothing. A restore
+  sets the old saves aside in a dot folder. A move keeps the original.
+- **The launcher's code** is `src/gui/launcher*.cpp`, one file a window
+  (library, details, input, settings, maintenance), sharing
+  `launcher_parts.h`. What can be tested without a window lives outside
+  `Launcher`: `library_view.h` (search, filters, favourites, collections,
+  order) and `library_maintenance.h` (backup, restore, shortcuts,
+  reports, locate, scan).
+
+### Decisions
+
+- Kept as they are, on purpose: play time and window placement that fail
+  to save stay in memory and go with the next save; settings values lose
+  spaces at either end on reload (nothing that deletes trusts a value
+  alone); the library's view is saved with the next save, not on its own.
+- Left in place rather than shared, each shorter to read where it is:
+  the three library views' row handling, the wheel calibration's resets,
+  the Discord exchange's three receive loops.
+- Player builds don't carry the debug keys (the maintainer's decision).
+- Items 1 to 8 checked by the maintainer on Windows.
+
+## Stage 8 launcher and Verify Game Files tests
+
+Stage 8 (December 2026) tested, without a window or a game, what the
+library does with a player's games:
+
+- `gui.unit.library_view`: search, each filter, favourites only and
+  first, a collection's members, renaming and deleting one across every
+  game, and the order by each kind of column with blanks last.
+- `gui.unit.library_scan`: Locate Game to the game, another game, an
+  empty folder, and a folder another game has; Scan for Games through
+  subfolders, not following folder links, leaving out games already
+  added, stopping when cancelled, and on a missing folder.
+- Verify Game Files for every engine on its made-up install, through
+  `test::checkVerifyGameFiles` (`tests/support/verify.h`): a whole
+  install passes; a missing file and a damaged archive are named, a
+  whole one isn't. awe, clue and stharbinger, which check what
+  detection does, get the pass and the missing case. New Worlds knows
+  its release only by `glblgame.cat`'s hash, so its test checks only
+  what is named. Unreal's Verify now names the release's files
+  (`unreal::releaseFiles`) where it said only "not the game".
+
+Each Verify test was seen to fail with Verify's damage check, and the
+detection-only default, broken.
+
 ## Practical certification execution register
 
 Use the latest combined-branch baseline recorded below for initial runs. Do not use irreplaceable

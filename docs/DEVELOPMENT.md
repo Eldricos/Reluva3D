@@ -261,8 +261,8 @@ unreal engines have theirs).
 ## Tests
 
 - **Names.** Tests come in suites named `<area>.<kind>.<topic>`: the area is
-  `common` (the shared code), `devtools` (the developer programs) or an
-  engine, the kind is `unit`, `engine` or `gamedata`. For example
+  `common` (the shared code), `devtools` (the developer programs), `gui`
+  (the launcher's library, without a window) or an engine, the kind is `unit`, `engine` or `gamedata`. For example
   `common.unit.audio`, `idtech3.unit.collision`, `idtech3.engine` (the
   basic engine test, below) and `idtech3.gamedata.maps`. An engine running
   several games names the game after the engine where the tests are one
@@ -290,6 +290,7 @@ unreal engines have theirs).
   ```
   tests/support/           the framework (test.h) and reluva-tests' main
   tests/common/            the shared code's tests and their data
+  tests/gui/               the launcher's: library view, locate and scan, maintenance
   tests/engines/<engine>/  each engine's: unit/, engine.cpp, gamedata.cmake, data/
   tests/render/            the render check's reference frames
   ```
@@ -511,10 +512,15 @@ already. Then:
        SCRIPT ${tests}/gamedata.cmake
        STEPS release maps ...)
    ```
-3. **Make runs repeatable.** Any clock or random seed the game's code sees
+3. **Verify Game Files.** Add a "verify game files" case to `engine.cpp`
+   that runs `test::checkVerifyGameFiles` (`tests/support/verify.h`) on
+   the made-up install, naming a file of the release to delete and an
+   archive to damage. It checks a whole install passes and both are
+   named.
+4. **Make runs repeatable.** Any clock or random seed the game's code sees
    must be fixed for the tests (as `-fixedclock` does), or the records
    won't repeat.
-4. **Make the first records.** Run with `--update` or
+5. **Make the first records.** Run with `--update` or
    `RELUVA_GAMEDATA_UPDATE=1`, and check that a second run passes. Then
    prove the test catches something: change a constant in code the engine
    uses, and see a step fail.
