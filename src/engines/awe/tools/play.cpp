@@ -1409,6 +1409,7 @@ int aweCommandSolve(int argc, char **argv) {
         if (candidate.set && (frontier.empty() || levelExpansions - candidate.found >= lookahead)) {
             // None better within the look ahead: the first.
             levels.push_back({committed, rootSave, std::move(candidate.actStory), candidate.newToAct});
+            actStory.insert(candidate.newToAct.begin(), candidate.newToAct.end());
             committed.insert(committed.end(), candidate.more.begin(), candidate.more.end());
             player.restore(candidate.save);
             reset();
@@ -1640,9 +1641,11 @@ int aweCommandSolve(int argc, char **argv) {
                     newToAct.push_back(storyOf(x));
             bool further = climb && !newToAct.empty() && !deadEndHas(outlineOf(f));
             if (further && player.goalsMet() <= rootGoals) {
+                // Put off, and still new: not had till it's climbed to.
                 if (!candidate.set)
                     candidate = {true, player.snapshot(), pathOf(at), newToAct, actStory, levelExpansions};
                 further = false;
+                newToAct.clear();
             }
             if (further)
                 levels.push_back({committed, rootSave, actStory, newToAct});
