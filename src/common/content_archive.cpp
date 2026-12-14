@@ -175,17 +175,17 @@ std::optional<uint64_t> innoTable(std::ifstream &in, uint64_t end) {
     for (uint64_t at = 0; at < end; at += kStep) {
         in.clear();
         in.seekg(static_cast<std::streamoff>(at));
-        in.read(chunk.data(), static_cast<std::streamsize>(std::min<uint64_t>(chunk.size(), end - at)));
+        in.read(chunk.data(), static_cast<std::streamsize>((std::min<uint64_t>)(chunk.size(), end - at)));
         const auto size = static_cast<size_t>(in.gcount());
-        for (size_t i = 0; i < std::min(size, kStep); ++i) {
-            const auto *found = static_cast<const char *>(std::memchr(&chunk[i], 'r', std::min(size, kStep) - i));
+        for (size_t i = 0; i < (std::min)(size, kStep); ++i) {
+            const auto *found = static_cast<const char *>(std::memchr(&chunk[i], 'r', (std::min)(size, kStep) - i));
             if (!found)
                 break;
             i = static_cast<size_t>(found - chunk.data());
             if (isInnoTable(reinterpret_cast<const uint8_t *>(found), size - i))
                 return at + i;
         }
-        if (size < std::min<uint64_t>(chunk.size(), end - at))
+        if (size < (std::min<uint64_t>)(chunk.size(), end - at))
             break;
     }
     return std::nullopt;
