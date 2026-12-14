@@ -125,6 +125,15 @@ constexpr int kRotateLeftX = 132;
 constexpr int kRotateStopX = 165;
 constexpr int kRotateRightX = 181;
 constexpr int kRotateY = 447;
+// The Mirak's panel, from a screenshot of it in Tug of War: ENGAGE under
+// the banner, where the Federation's place hits the banner, and ROTATE a
+// dial whose sides and middle stand for the Federation's three.
+constexpr int kMirakEngageX = 68;
+constexpr int kMirakEngageY = 392;
+constexpr int kMirakRotateLeftX = 148;
+constexpr int kMirakRotateStopX = 163;
+constexpr int kMirakRotateRightX = 178;
+constexpr int kMirakRotateY = 432;
 constexpr uint64_t kTowSettle = 300;
 constexpr float kTowOnCourse = 15.0f;
 constexpr uint64_t kTurnSettle = 60;
@@ -633,7 +642,7 @@ std::vector<Pilot::Action> Pilot::capturing(uint64_t frame, const Battle::Object
         _tractored = true;
         _towFrom = frame + kTowSettle;
         out.push_back(press(kTractor));
-        out.push_back(click(kEngageX, kEngageY));
+        out.push_back(_mirak ? click(kMirakEngageX, kMirakEngageY) : click(kEngageX, kEngageY));
     }
     if (_tractored && frame >= _towFrom) {
         // Insurrection's transport, towed to its station past the rebels
@@ -838,7 +847,13 @@ void Pilot::tow(uint64_t frame, const Battle::Object &player, float dx, float dy
         return;
     _turning = turning;
     _nextTurn = frame + kTurnSettle;
-    out.push_back(click(turning > 0 ? kRotateRightX : turning < 0 ? kRotateLeftX : kRotateStopX, kRotateY));
+    if (_mirak)
+        out.push_back(click(turning > 0   ? kMirakRotateRightX
+                            : turning < 0 ? kMirakRotateLeftX
+                                          : kMirakRotateStopX,
+                            kMirakRotateY));
+    else
+        out.push_back(click(turning > 0 ? kRotateRightX : turning < 0 ? kRotateLeftX : kRotateStopX, kRotateY));
 }
 
 std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &player, const Battle::Object &target,
@@ -966,8 +981,11 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _alertCheck = frame + kAlertCheck;
         _alertCharge = player->phaserCharge;
         _alertFirst = true;
-        // A boarding put off till the ships to attack are gone fights first.
-        if (!_escort.empty() || !_approach.empty() || (!_board.empty() && _attack.empty()) || !_hail.empty())
+        // A boarding put off till the ships to attack are gone fights first,
+        // and so does a hail given a frame: What's So Funny's Lyrans, left
+        // unpicked for one, took the base.
+        if (!_escort.empty() || !_approach.empty() || (!_board.empty() && _attack.empty()) ||
+            (!_hail.empty() && _hail.front().from == 0))
             return {press(kRedAlert)};
         return {press(kRedAlert), press(kNearestEnemy)};
     }

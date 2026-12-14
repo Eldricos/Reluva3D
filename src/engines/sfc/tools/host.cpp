@@ -129,7 +129,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -171,6 +171,7 @@ int cmdHost(int argc, char **argv) {
     std::vector<Hail> hails;
     float hailFrom = 0; // -reach: the range it hails from; 0 for the pilot's own
     float hailSlow = 0; // -hail-slow: how far beyond the reach it slows; 0 for the pilot's own
+    bool mirak = false; // -mirak: the panels laid out as the Mirak's
     std::string orbit;  // -orbit: the body the pilot circles, firing from there
     std::optional<std::pair<float, float>> standOff; // -standoff: the ranges the pilot fights from
     std::vector<std::string> boards;                 // -board: the ships the pilot boards, in turn
@@ -264,6 +265,8 @@ int cmdHost(int argc, char **argv) {
                 hailFrom = std::strtof(args[++a].c_str(), nullptr);
             else if (arg == "-hail-slow" && a + 1 < n)
                 hailSlow = std::strtof(args[++a].c_str(), nullptr);
+            else if (arg == "-mirak")
+                mirak = true;
             else if (arg == "-standoff" && a + 2 < n) {
                 standOff = {std::strtof(args[a + 1].c_str(), nullptr), std::strtof(args[a + 2].c_str(), nullptr)};
                 a += 2;
@@ -508,6 +511,8 @@ int cmdHost(int argc, char **argv) {
             pilot->hailFrom(hailFrom);
         if (hailSlow > 0)
             pilot->hailSlowFrom(hailSlow);
+        if (mirak)
+            pilot->mirakPanels();
         pilot->orbit(orbit);
         if (standOff)
             pilot->standOff(standOff->first, standOff->second);
@@ -570,6 +575,7 @@ int cmdHost(int argc, char **argv) {
             hails.clear();
             hailFrom = 0;
             hailSlow = 0;
+            mirak = false;
             orbit.clear();
             capture.clear();
             unshield = 0;
@@ -1153,7 +1159,7 @@ const Commands kCommands(
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
          "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...",
+         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-board name]... [-unshield range] [-bombard name range] [-via x y] [-target frame name]... [-follow frame name]...",
          "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
          "given at frames it shows",
          cmdHost},

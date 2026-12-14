@@ -210,7 +210,9 @@ frame left the speed at 1):
   pilot fighting as asked meanwhile: Bomber Men's freighter, told to
   orbit Asteroid A from its comms menu, takes the second base's order
   (ORBIT ASTEROID B in the same place) only once its bomb is off
-  *(confirmed)*.
+  *(confirmed)*. Till then the pilot starts as it would without it, the
+  nearest enemy picked: left unpicked, What's So Funny, Part I's Lyrans
+  took the base by 5:55 *(confirmed)*.
   A hail given its own range (`-hail-within <range> <name>`) closes to
   that one, the others to `-reach`'s or 50: The Wheel of Pain's planet,
   radius 150, has to be hailed from beyond 15, and with `-reach 17`
@@ -494,7 +496,11 @@ Federation, gave a Patrol.
   ("pilot: orbiting 1025, health 0.51, firing on 1106 health 0.26 at
   range 10"); `-attack <name>`, given once for each name, to fight those
   first though they aren't enemies; `-attack-after <name>` to fight
-  it once the boardings are done; `-capture <name>` to capture it,
+  it once the boardings are done; `-mirak` for the Mirak's tractor
+  panel, laid out apart from the Federation's (ENGAGE at (68, 392),
+  ROTATE a dial at (163, 432)), where the Federation's ENGAGE hit the
+  banner and Tug of War's freighter was never held *(seen, not
+  traced)*; `-capture <name>` to capture it,
   and tow it to the object `-deliver` names if one is given ("pilot:
   health 0.77, capturing 1030 (health 1.00) at range 2.4, tractored, at 626 617, turning 0",
   where it is on the map, and ROTATE held: 1 right, -1 left, 0 not);

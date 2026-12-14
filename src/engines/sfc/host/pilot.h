@@ -118,6 +118,11 @@ public:
      * was crawled to at kHailSpeed from the start.
      */
     void hailSlowFrom(float range) { _hailSlow = range; }
+    /**
+     * Uses the Mirak's tractor panel, laid out apart from the Federation's:
+     * ENGAGE below its banner, ROTATE a dial beside BEAM STRENGTH.
+     */
+    void mirakPanels() { _mirak = true; }
     /** Flies by this place, in the world's units, on the way to the ship to approach, board or attack. */
     void via(float x, float y) { _via = {x, y}; }
     /**
@@ -260,6 +265,7 @@ private:
     int _hailed = 0;                             ///< the hail's clicks given
     float _hailReach = 0;                        ///< the range to hail from; 0 for kHailReach
     float _hailSlow = 0;                         ///< how far beyond the reach a hail slows; 0 for the moon's
+    bool _mirak = false;                         ///< the tractor panel laid out as the Mirak's
     uint64_t _nextHail = 0;                      ///< the frame the next may be
     std::optional<std::pair<float, float>> _via; ///< the place to pass first, till passed
     bool _arrived = false;                       ///< it has come up to the ship to approach
