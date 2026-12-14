@@ -93,7 +93,12 @@ From the code *(from the code)*:
   A craft's test of a unit as its target passes over a derelict, but
   for a player whose flag 0x434b70 sets (0x42e127), taken for the
   computer's *(inferred)*: Worf's guns, picking their own target,
-  destroyed the derelict he was sent to crew.
+  destroyed the derelict he was sent to crew. The alert tests the target
+  it holds by the same test each time (0x42e5ce calls 0x42e070), so a
+  player's ship lets go of one left derelict *(from the code)*: in A
+  Good Day to Die the program's player's base and destroyers stand
+  idle by the crewless rebel destroyer in every save from 406.3
+  seconds to the end, none of them with a target *(confirmed)*.
 - **The roll** (0x461930): a whole number from 0 to 99, less each
   system's `HitPercent` in turn, engines, life support, weapons, the
   shield generator, sensors, then the hull's; it lands where it first

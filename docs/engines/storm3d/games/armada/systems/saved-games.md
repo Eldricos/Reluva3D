@@ -372,7 +372,26 @@ fields, and there was no saved game of the program's to check one on.
   seconds to 1189.9, Reluva's rebels take the yard by 928.8 and then
   reach the moon: the mining station by 1059.3, the freighter by
   1079.5 and the sensor by 1159.8 *(confirmed)*, where the program's
-  player loses nothing to 1116. Why they go there isn't traced.
+  player loses nothing to 1116. The runs part at about 300 seconds.
+  In both, two rebel destroyers go through the wormhole by their home
+  and on to the player's base. The program's first is left there with
+  no crew at 351.7 (`8001001d`, at 2264, 870) and its partner
+  destroyed. Reluva's both die, the first with 24 of its 40 crew left
+  *(confirmed)*. Which of a hull's hits and its crew's runs out first
+  is down to the rolls. Left as the program's, crewless and no longer
+  hit (a change made only for the test), in a run saved each 60
+  seconds to 1129.8, Reluva's player keeps every station: two rebel
+  cruisers come at about 928 and die, and nothing more comes
+  *(confirmed)*. That run let go of derelict targets as below; in a
+  first try without that, the player's base and destroyers fired at the
+  derelict from then on, where the program's go idle. The alert tests
+  the target it holds as it tests one it picks (0x42e070), and that
+  test passes over a derelict for a player not taken for a computer
+  ([combat](combat.md)), so Reluva now lets go of one too. Without the
+  derelict, the rebels' scheduler sends five ships at about 851 to the
+  attack on the player's lone sensor array at (3400, 600) (3,625, its
+  value, no strength wanted), and they take the yard on the way,
+  then the moon's stations *(confirmed)*.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays

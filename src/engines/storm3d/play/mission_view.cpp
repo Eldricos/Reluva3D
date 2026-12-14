@@ -1706,14 +1706,17 @@ void MissionView::engage() {
         return bool(it->second[j]);
     };
     for (size_t i = 0; i < units.size() && i < _targets.size(); ++i) {
-        // One it took up itself, no longer an enemy, no longer seen or
-        // out of reach, is let go and another looked for, as the alert
-        // checks its own each time (0x42e5ce, 0x42e633).
+        // One it took up itself, no longer an enemy, no longer seen, out
+        // of reach, or derelict but to a computer, is let go and another
+        // looked for: the alert tests its own each time as it picks one
+        // (0x42e5ce, 0x42e070, 0x42e633).
         if (_targets[i] >= 0) {
             const auto t = size_t(_targets[i]);
             auto picked = _picked.find(i);
+            const bool computer = std::any_of(_computers.begin(), _computers.end(),
+                                              [&](const Computer &c) { return c.slot == units[i].slot; });
             if (_dead[i] || picked == _picked.end() || picked->second != _targets[i] ||
-                (hostileTo(i, t) && sees(units[i].slot, t) && apart(i, t) <= reachOf(i)))
+                (hostileTo(i, t) && sees(units[i].slot, t) && apart(i, t) <= reachOf(i) && (computer || !disabled(t))))
                 continue;
             _targets[i] = -1;
             _picked.erase(picked);
