@@ -13,7 +13,7 @@ namespace {
 constexpr int kMaxGroups = 6;
 constexpr int kMaxCodeLength = 20;
 constexpr int kGroupSize = 50;       // symbols coded with one table before the next selector
-constexpr int kMaxBlock = 900000;    // NSIS's bzip2 level 9: 100,000 times the level
+constexpr int kMaxBlock = 900000;    // level 9's: 100,000 bytes times the level
 constexpr int kMaxSelectors = 18002; // as many as a full block's groups, and a little more
 
 class BitReader {
@@ -87,7 +87,7 @@ Error damaged() {
     return Error::fail("Damaged bzip2 data");
 }
 
-// One block, after its 0x31: its bytes, the transform undone, appended to `block`.
+// One block, after its start: its bytes, the transform undone, appended to `block`.
 Error readBlock(BitReader &in, std::vector<uint8_t> &block) {
     uint32_t origin = 0;
     if (!in.bits(24, origin))
@@ -242,7 +242,51 @@ Error readBlock(BitReader &in, std::vector<uint8_t> &block) {
     return Error::success();
 }
 
+// bzip2's CRC-32: the polynomial 0x04C11DB7, highest bit first.
+uint32_t blockCrc(const std::vector<uint8_t> &bytes, size_t from) {
+    uint32_t crc = 0xffffffff;
+    for (size_t i = from; i < bytes.size(); ++i) {
+        crc ^= static_cast<uint32_t>(bytes[i]) << 24;
+        for (int bit = 0; bit < 8; ++bit)
+            crc = crc & 0x80000000 ? crc << 1 ^ 0x04c11db7 : crc << 1;
+    }
+    return ~crc;
+}
+
 } // namespace
+
+Error decodeBzip2(const uint8_t *data, size_t size, std::vector<uint8_t> &out, size_t maxSize) {
+    if (size < 4 || data[0] != 'B' || data[1] != 'Z' || data[2] != 'h' || data[3] < '1' || data[3] > '9')
+        return damaged();
+    BitReader in(data + 4, size - 4);
+    std::vector<uint8_t> result;
+    uint32_t streamCrc = 0;
+    for (;;) {
+        uint32_t high = 0;
+        uint32_t low = 0;
+        uint32_t crc = 0;
+        if (!in.bits(24, high) || !in.bits(24, low) || !in.bits(32, crc))
+            return damaged();
+        if (high == 0x177245 && low == 0x385090) {
+            if (crc != streamCrc)
+                return damaged();
+            break;
+        }
+        uint32_t randomised = 0;
+        if (high != 0x314159 || low != 0x265359 || !in.bits(1, randomised) || randomised)
+            return damaged();
+        const size_t from = result.size();
+        if (Error e = readBlock(in, result))
+            return e;
+        if (blockCrc(result, from) != crc)
+            return damaged();
+        streamCrc = (streamCrc << 1 | streamCrc >> 31) ^ crc;
+        if (result.size() > maxSize)
+            return Error::fail("bzip2 data comes to more than " + std::to_string(maxSize) + " bytes");
+    }
+    out = std::move(result);
+    return Error::success();
+}
 
 Error decodeNsisBzip2(const uint8_t *data, size_t size, std::vector<uint8_t> &out, size_t &consumed, size_t maxSize) {
     BitReader in(data, size);

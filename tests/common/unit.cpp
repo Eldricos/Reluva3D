@@ -32,6 +32,9 @@
 #include "common/installshield_z.h"
 #include "common/md4.h"
 #include "common/md5.h"
+#include "common/sha1.h"
+#include "common/bzip2.h"
+#include "common/lzma_raw.h"
 #include "common/net.h"
 #include "graphics/palette.h"
 #include "common/serializer.h"
@@ -94,6 +97,80 @@ static void testMd5() {
     CHECK(hex(hmacMd5(key.data(), key.size(), "Hi There", 8)) == "9294727a3638bb1c13f48ef8158bfc9d");
     const std::string jefe = "what do ya want for nothing?";
     CHECK(hex(hmacMd5("Jefe", 4, jefe.data(), jefe.size())) == "750c783e6ab0b503eaa86e310a5db738");
+}
+
+static std::vector<uint8_t> fromHex(std::string_view hex) {
+    std::vector<uint8_t> out;
+    for (size_t i = 0; i + 1 < hex.size(); i += 2)
+        out.push_back(static_cast<uint8_t>(std::stoi(std::string(hex.substr(i, 2)), nullptr, 16)));
+    return out;
+}
+
+static std::string sha1Of(const std::string &s) {
+    Sha1 h;
+    h.update(s.data(), s.size());
+    std::string out;
+    for (const uint8_t byte : h.digest())
+        out += text::format("%02x", byte);
+    return out;
+}
+
+// SHA-1: FIPS 180-4's examples and the usual vectors (checked against Python's hashlib).
+static void testSha1() {
+    CHECK(sha1Of("") == "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+    CHECK(sha1Of("abc") == "a9993e364706816aba3e25717850c26c9cd0d89d");
+    CHECK(sha1Of("The quick brown fox jumps over the lazy dog") == "2fd4e1c67a2d28fced849ee1bb76e7391b93eb12");
+    // A block exactly, so the padding takes a block of its own.
+    CHECK(sha1Of(std::string(64, 'a')) == "0098ba824b5c16427bd7a1122a5a442a25ec644d");
+    // In pieces of every size against at once.
+    const std::string million(1000000, 'a');
+    Sha1 pieces;
+    for (size_t at = 0, n = 1; at < million.size(); at += n, n = n % 97 + 1)
+        pieces.update(million.data() + at, std::min(n, million.size() - at));
+    std::string hex;
+    for (const uint8_t byte : pieces.digest())
+        hex += text::format("%02x", byte);
+    CHECK(hex == "34aa973cd4c4daa4f61eeb2bdbad27316534016f");
+    CHECK(sha1Of(million) == hex);
+}
+
+// bzip2 as bzip2 writes it, and raw LZMA2 (Python's bz2 and lzma made both).
+static void testBzip2AndLzma2() {
+    const std::vector<uint8_t> bz = fromHex(
+        "425a6831314159265359f14b8b270061a30100300020003080291942505aa1282e6282b24ca6b35b83225400271902006000400041481064"
+        "a151a285471772453850904f568765");
+    std::string twice;
+    for (int i = 0; i < 60000; ++i)
+        twice += "ab";
+    std::vector<uint8_t> out;
+    // Level 1: two blocks of 100,000 bytes at most.
+    CHECK(!decodeBzip2(bz.data(), bz.size(), out, 1 << 20));
+    CHECK(std::string(out.begin(), out.end()) == twice);
+    CHECK(decodeBzip2(bz.data(), bz.size(), out, 1000).message == "bzip2 data comes to more than 1000 bytes");
+    // Each byte changed is found, by a CRC if by nothing else; and each length short of it.
+    for (size_t i = 0; i < bz.size(); ++i) {
+        std::vector<uint8_t> bad = bz;
+        bad[i] ^= 0x10;
+        CHECK(decodeBzip2(bad.data(), bad.size(), out, 1 << 20).message == "Damaged bzip2 data");
+        CHECK(decodeBzip2(bz.data(), i, out, 1 << 20).message == "Damaged bzip2 data");
+    }
+
+    // Its dictionary size first (16: 1 MiB), then the stream.
+    const std::vector<uint8_t> lz =
+        fromHex("10e00167001c5d0029194987894195b40bf15be777fdce484b7901c7a0b9db817348000000");
+    std::string text;
+    for (int i = 0; i < 20; ++i)
+        text += "Reluva LZMA2 test ";
+    CHECK(!decodeLzma(LzmaKind::kLzma2, lz.data(), lz.size(), 1000, LzmaEnd::kMarker, out));
+    CHECK(std::string(out.begin(), out.end()) == text);
+    // Up to a limit, as Inno Setup reads: what's asked for and no more, or what there is.
+    CHECK(!decodeLzma(LzmaKind::kLzma2, lz.data(), lz.size(), 10, LzmaEnd::kLimit, out));
+    CHECK(std::string(out.begin(), out.end()) == text.substr(0, 10));
+    CHECK(!decodeLzma(LzmaKind::kLzma2, lz.data(), lz.size(), 1000, LzmaEnd::kLimit, out));
+    CHECK(out.size() == text.size());
+    CHECK(decodeLzma(LzmaKind::kLzma2, lz.data(), lz.size(), 10, LzmaEnd::kMarker, out).message ==
+          "LZMA data comes to more than 10 bytes");
+    CHECK(decodeLzma(LzmaKind::kLzma2, lz.data(), 0, 10, LzmaEnd::kLimit, out).message == "Damaged LZMA data");
 }
 
 static void testFsAndDetection(const std::filesystem::path &tmp) {
@@ -1447,6 +1524,7 @@ static const reluva::test::Suite kHashesSuite("common.unit.hashes",
                                               {
                                                   {"md5", [](const std::filesystem::path &) { testMd5(); }},
                                                   {"md4", [](const std::filesystem::path &) { testMd4(); }},
+                                                  {"sha1", [](const std::filesystem::path &) { testSha1(); }},
                                               });
 
 // BMPs keeping their palette indices (image/bmp.h): 8-bit stored bottom
@@ -1603,6 +1681,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
+        {"bzip2 and lzma2", [](const std::filesystem::path &) { testBzip2AndLzma2(); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
         {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},
     });

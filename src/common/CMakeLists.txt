@@ -71,6 +71,8 @@ add_library(reluva_common STATIC
     crypto.cpp
     meeting.cpp
     md5.cpp
+    lzma_raw.cpp
+    sha1.cpp
     sha256.cpp
     net.cpp
     nsis.cpp

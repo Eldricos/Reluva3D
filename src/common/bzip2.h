@@ -23,4 +23,13 @@ namespace reluva {
  */
 Error decodeNsisBzip2(const uint8_t *data, size_t size, std::vector<uint8_t> &out, size_t &consumed, size_t maxSize);
 
+/**
+ * Decodes one bzip2 stream as bzip2 itself writes it (as Inno Setup keeps
+ * its files): "BZh" and the block size, each block after its 48-bit magic
+ * and CRC, the stream's own CRC at its end. Each CRC is checked.
+ * A block marked randomised (bzip2 before 0.9.5) is refused as damaged.
+ * @return An error on damaged data, or past `maxSize` bytes out.
+ */
+Error decodeBzip2(const uint8_t *data, size_t size, std::vector<uint8_t> &out, size_t maxSize);
+
 } // namespace reluva

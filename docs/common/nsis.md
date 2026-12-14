@@ -5,8 +5,9 @@
 The installers the Nullsoft Scriptable Install System (NSIS) makes: a
 small Windows program with the installer's data after it, which holds a
 compiled script and the files it unpacks. Many game mods came as one.
-`common/nsis.cpp` (`NsisInstaller`) reads them without running them, and
-`common/bzip2.cpp` decodes the form of bzip2 they use.
+`common/nsis.cpp` (`NsisInstaller`) reads them without running them,
+`common/bzip2.cpp` decodes the form of bzip2 they use, and
+`common/lzma_raw.cpp` their LZMA.
 
 ## What Reluva supports
 
@@ -61,7 +62,8 @@ as solid, its first 4 bytes unpacked being the header's size.
 
 - **zlib:** raw deflate (RFC 1951), no zlib wrapper.
 - **LZMA:** 5 property bytes, then the stream (LZMA1, with an end marker),
-  decoded with xz's liblzma.
+  decoded with xz's liblzma (`decodeLzma`, shared with Inno Setup's
+  reader).
 - **bzip2:** NSIS's own bzlib, writing the standard blocks with less
   around them. There is no `BZh` stream header, and a block starts with
   the byte 0x31 rather than the 6-byte block magic. There is no block or

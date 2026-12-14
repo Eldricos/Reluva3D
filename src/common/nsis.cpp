@@ -11,10 +11,9 @@
 
 #include "common/bzip2.h"
 #include "common/inflate.h"
+#include "common/lzma_raw.h"
 #include "common/text.h"
 #include "common/zip.h"
-
-#include <lzma.h>
 
 #include <algorithm>
 #include <array>
@@ -24,7 +23,6 @@
 #include <fstream>
 #include <map>
 #include <optional>
-#include <memory>
 #include <set>
 
 namespace reluva {
@@ -124,40 +122,6 @@ void appendUtf8(std::string &out, uint32_t c) {
         out += static_cast<char>(0x80 | ((c >> 6) & 0x3f));
         out += static_cast<char>(0x80 | (c & 0x3f));
     }
-}
-
-Error decodeLzma(const uint8_t *data, size_t size, size_t maxSize, std::vector<uint8_t> &out) {
-    // NSIS writes the coder's 5 bytes of properties, then the stream to its end marker.
-    if (size < 5)
-        return Error::fail("Damaged LZMA data");
-    lzma_filter filters[2] = {{LZMA_FILTER_LZMA1, nullptr}, {LZMA_VLI_UNKNOWN, nullptr}};
-    if (lzma_properties_decode(&filters[0], nullptr, data, 5) != LZMA_OK)
-        return Error::fail("Damaged LZMA data");
-    lzma_stream stream = LZMA_STREAM_INIT;
-    const lzma_ret started = lzma_raw_decoder(&stream, filters);
-    free(filters[0].options); // NOLINT(cppcoreguidelines-no-malloc): liblzma allocated it with malloc
-    if (started != LZMA_OK)
-        return Error::fail("Can't unpack LZMA data");
-    std::unique_ptr<lzma_stream, void (*)(lzma_stream *)> end(&stream, lzma_end);
-    std::vector<uint8_t> result;
-    std::array<uint8_t, 64 * 1024> chunk{};
-    stream.next_in = data + 5;
-    stream.avail_in = size - 5;
-    for (;;) {
-        stream.next_out = chunk.data();
-        stream.avail_out = chunk.size();
-        const lzma_ret got = lzma_code(&stream, LZMA_RUN);
-        result.insert(result.end(), chunk.data(), stream.next_out);
-        if (result.size() > maxSize)
-            return Error::fail("LZMA data comes to more than " + std::to_string(maxSize) + " bytes");
-        if (got == LZMA_STREAM_END)
-            break;
-        // Out of input, liblzma says so itself (LZMA_BUF_ERROR).
-        if (got != LZMA_OK)
-            return Error::fail("Damaged LZMA data");
-    }
-    out = std::move(result);
-    return Error::success();
 }
 
 // Where a path from the script starts: a variable Reluva knows, the
@@ -640,7 +604,8 @@ Error NsisInstaller::unpack(const uint8_t *data, size_t size, size_t maxSize, st
     size_t used = 0;
     switch (_method) {
     case Method::kLzma:
-        return decodeLzma(data, size, maxSize, out);
+        // NSIS writes the coder's 5 bytes of properties, then the stream to its end marker.
+        return decodeLzma(LzmaKind::kLzma1, data, size, maxSize, LzmaEnd::kMarker, out);
     case Method::kBzip2:
         return decodeNsisBzip2(data, size, out, used, maxSize);
     case Method::kDeflate:
