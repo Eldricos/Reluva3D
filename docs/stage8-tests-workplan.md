@@ -46,5 +46,23 @@ Audited December 2026:
    named. Engines that only use detection get the pass and the missing
    case.
 
+## Done
+
+1. `gui/library_view.h`, tested in `tests/gui/library_view.cpp`.
+2. `maintenance::locateGame`, `scanForGames` and `duplicateTarget`,
+   tested in `tests/gui/library_scan.cpp`, including a missing root.
+3. `test::checkVerifyGameFiles` (`tests/support/verify.h`) runs the
+   three steps; each engine's `engine.cpp` has a "verify game files"
+   case (sith's stays in its detection tests). Two exceptions:
+   - Unreal checks detection first, so a missing file is only seen as
+     not the game; a damaged package is named in a second install.
+   - New Worlds knows its release only by `glblgame.cat`'s hash, so a
+     made-up install can't pass; its test (`newworlds.unit.archives`)
+     checks that the missing program, the wrong `glblgame.cat` and a
+     damaged `.cat` are named and a whole one isn't.
+
+   Each test was seen to fail with Verify's damage check, and the
+   detection-only default, broken.
+
 Each item ends with build, tests and the style tools, and its own commits.
 No retail checks are needed: the tests run on every platform's CI.
