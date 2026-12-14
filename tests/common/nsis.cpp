@@ -813,12 +813,12 @@ void testDamaged(const std::filesystem::path &tmp) {
     auto tiny = installer(kV3Zlib);
     set32(tiny, 0x600 + 24, 28 + 3);
     CHECK(refusal(put(tmp / "tiny.exe", tiny)) == "tiny.exe is a damaged NSIS installer");
-    auto small = installer(kV3Zlib);
-    set32(small, 0x600 + 20, 4 + 8 * 8 - 1);
-    CHECK(refusal(put(tmp / "small.exe", small)) == "small.exe is a damaged NSIS installer");
-    auto large = installer(kV3Zlib);
-    set32(large, 0x600 + 20, 64 * 1024 * 1024 + 1);
-    CHECK(refusal(put(tmp / "large.exe", large)) == "large.exe is a damaged NSIS installer");
+    auto undersized = installer(kV3Zlib);
+    set32(undersized, 0x600 + 20, 4 + 8 * 8 - 1);
+    CHECK(refusal(put(tmp / "small.exe", undersized)) == "small.exe is a damaged NSIS installer");
+    auto oversized = installer(kV3Zlib);
+    set32(oversized, 0x600 + 20, 64 * 1024 * 1024 + 1);
+    CHECK(refusal(put(tmp / "large.exe", oversized)) == "large.exe is a damaged NSIS installer");
     // The header's size, as its block unpacks, has to be what the firstheader says.
     auto size = installer(kV3Zlib);
     set32(size, 0x600 + 20, le32(size, 0x600 + 20) + 1);

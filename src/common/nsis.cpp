@@ -289,7 +289,7 @@ public:
         std::replace(rest.begin(), rest.end(), '\\', '/');
         std::string clean;
         for (size_t start = 0; start <= rest.size();) {
-            const size_t slash = std::min(rest.find('/', start), rest.size());
+            const size_t slash = (std::min)(rest.find('/', start), rest.size());
             const std::string part = rest.substr(start, slash - start);
             start = slash + 1;
             if (part.empty() || part == ".")
