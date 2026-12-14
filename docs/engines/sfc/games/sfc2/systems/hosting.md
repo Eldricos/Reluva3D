@@ -1956,8 +1956,30 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
     script's message router (0x10017a70, at 0xcd7a70 loaded) got no
     message at all from 61,579 on: the game never told the script of
     the beam, so the handler's "on the planet" case (+0x150 of the
-    person being 2) was never reached. Why the game sends it for the
-    Mirak and not here wasn't traced.
+    person being 2) was never reached.
+  - Why, read in the code and watched with `-watch` *(confirmed)*:
+    - The game tells a script of an event through 0x40fbf1, called on
+      the ship with the event's type. It sends only when the type's
+      bit is set in the ship's notify mask (+0x6c), and for any type
+      but 0x20002 clears the bit as it sends (0x40fc0c), so each
+      notice is armed once. The script arms it again with message
+      0x10000 (its 0x1001d170, which ORs the type into its own copy).
+    - A transport is type 0x10000, sent for the ship that started it:
+      from a transfer event (0x418754) or from the transporters
+      themselves (0x44f4bb, modes 5 and 6).
+    - The transport handler re-arms it only for a person (kind 9) beamed
+      aboard while the Admiral flag (+0x104c0) is clear (0x10002def).
+      Zenith's own marines, sent at 24,327 (kind 6), used Zenith's
+      notice: its mask went from 0x30007 to 0x20007. At the planetoid
+      beam the transporters' call to 0x40fbf1 (from 0x44f4a7) found the
+      bit clear and sent nothing.
+    - In the Mirak's (below), Talon's pilot never got close enough for
+      its marines to go across, so Talon's mask stayed 0x30007 to the
+      capture. Blood Urn's boarding party (kind 1) used Blood Urn's
+      notice, not Talon's, and Talon's was left for the Admiral.
+    - So the Hydran's can be won only if Zenith beams nothing before the
+      Admiral: the allies board the flagship while Zenith only brings
+      its shields down *(inferred)*.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,
@@ -2517,6 +2539,10 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
   - So the Federation's try (above) probably stopped too soon: its one
     item beamed down at 55,400 and the run was watched to 78,244, but
     what its script answers wasn't traced *(inferred)*.
+  - Talon's transport notice was armed (mask 0x30007) to the beam: its
+    marines never went across. The one transport notice before it,
+    at 28,882, was Blood Urn's (0x401, mask 0x30107, kind 1). Why that
+    matters is under the Hydran's White Wedding *(confirmed)*.
 - **Dance to Gates as the Mirak:** the story missions between
   Desecration and Massacre, each named at 1,000 in the save after The
   Battle of Claw's Edge (Talon and Blood Urn, 12,213 prestige) and
