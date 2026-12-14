@@ -97,6 +97,7 @@ const GameInfo &game() {
                  .actLetters = false,
                  .visitsByPart = true,
                  .keepsShownPlaces = true,
+                 .actForgetsReturn = true,
                  .countedCompletion = true,
                  .actStep = "act 4, !tag act4b, talk 4lmrl f, talk 4crhl b, talk 4asbb b, tag barryenginedone, "
                             "tag chemistryset",

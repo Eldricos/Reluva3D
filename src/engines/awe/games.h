@@ -254,6 +254,13 @@ struct GameFlow {
      */
     bool keepsShownPlaces = false;
     /**
+     * Whether `act` forgets the scenes kept for coming back, `savedscene`
+     * and `returnscene` (euts.exe 0x40ab49 calls 0x4233b0), so the
+     * portrait from the flat opens the new act instead of going back to
+     * the last act's place.
+     */
+    bool actForgetsReturn = false;
+    /**
      * Evil Under the Sun's acts.txt (euts.exe 0x423e50): Music in the
      * seventh column, then three Completion Conditions, each a list; once
      * none of them is left unmet, as the main runner's queue runs dry, the

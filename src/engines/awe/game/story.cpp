@@ -110,6 +110,8 @@ Story::Story(GameState &state, ScriptRunner &main) : _state(state), _main(main) 
 }
 
 bool Story::startAct(std::string_view arg, bool start) {
+    if (_state.game && _state.game->flow.actForgetsReturn)
+        _state.texts.erase("savedscene"), _state.texts.erase("returnscene");
     // A bare "act" (the main menu's Play) starts the act there is.
     int major;
     int minor;

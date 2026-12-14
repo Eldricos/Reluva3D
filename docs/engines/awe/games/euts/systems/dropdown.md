@@ -54,6 +54,11 @@ nothing in the game names them.
       `talk com_flat 1`.
   - **Poirot, anywhere else:** `poirot.flat_01`. `returnscene` is set to
     this scene's name with ` -1 0`, which means its kept position.
+  - **A new act** forgets `returnscene` and `savedscene`: the script
+    command `act` calls `0x4233b0`, which removes both before the act
+    starts (`0x40ab49`). So from the flat at an act's start, Hastings'
+    portrait plays the act's opening on the island, wherever Poirot was
+    when the last act ended. Orient Express's `act` keeps `savedscene`.
   - **In act 1:** before he has the other three, `talk 0ahpf c`
     (Poirot won't go yet).
   - **The icon:** while the scene changes, Hastings' and Poirot's icons
@@ -86,6 +91,7 @@ nothing in the game names them.
 - `GameInfo::dropDown` gives a game the drop-down in place of Orient
   Express's bar, and `GameInfo::stopwatch` gives the stopwatch's script.
   Both are set for `euts`.
+- `GameFlow::actForgetsReturn` has `Story::startAct` forget both scenes.
 - As the original, the right-end bug included. It differs where
   [../KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md) says.
 - The inventory and notebook slots open the windows of
