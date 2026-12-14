@@ -19,6 +19,7 @@
 #include "tests/engines/unreal/support.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <fstream>
 
@@ -92,9 +93,31 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/unreal/engine.cpp");
 }
 
+// Verify Game Files checks what detection does, then that each package
+// opens. Without Core.u the game isn't found, and the message names no file.
+void verifyTest(const std::filesystem::path &tmp) {
+    const auto makeInstall = [](const std::filesystem::path &dir) {
+        const std::vector<uint8_t> empty = test_data::PackageWriter().build();
+        write(dir / "System" / "Core.u", empty);
+        write(dir / "System" / "Engine.u", empty);
+        writeText(dir / "System" / "DS9.ini", "[Core.System]\r\nPaths=*.u\r\nPaths=../Textures/*.utx\r\n");
+        write(dir / "Textures" / "Walls.utx", test_data::texturePackage());
+        write(dir / "Textures" / "Floors.utx", test_data::texturePackage());
+    };
+    makeInstall(tmp / "a");
+    test::checkVerifyGameFiles("unreal", "ds9fallen", tmp / "a", "System/Core.u");
+
+    makeInstall(tmp / "b");
+    std::ofstream(tmp / "b" / "Textures" / "Walls.utx", std::ios::binary) << "Not what the game wrote here.";
+    const Error err = findEngine("unreal")->verifyGameFiles("ds9fallen", tmp / "b");
+    CHECK(err && err.message.find("Textures/Walls.utx: ") != std::string::npos);
+    CHECK(err.message.find("Floors.utx") == std::string::npos);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("unreal.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

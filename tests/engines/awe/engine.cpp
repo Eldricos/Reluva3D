@@ -28,6 +28,7 @@
 #include "tests/support/installshield_writer.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -418,10 +419,17 @@ void importTest(const std::filesystem::path &tmp) {
     CHECK(found.size() == 1 && found[0].gameId == "attwn");
 }
 
+// Verify Game Files checks what detection does.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp);
+    test::checkVerifyGameFiles("awe", "motoe", tmp, "motoe.exe");
+}
+
 } // namespace
 
 static const reluva::test::Suite
     kSuite("awe.engine", {
                              {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
                              {"import from CD", [](const std::filesystem::path &tmp) { importTest(tmp); }},
+                             {"verify game files", verifyTest},
                          });
