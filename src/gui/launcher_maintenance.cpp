@@ -16,9 +16,11 @@
 #include <map>
 #include <ctime>
 #include <exception>
+#include <functional>
 #include <fstream>
 #include <imgui.h>
 #include <utility>
+#include <vector>
 
 namespace reluva {
 
@@ -246,68 +248,89 @@ void Launcher::drawMaintenance() {
                 _maintenanceMessage = err ? err.message : "Created " + written.string() + ".";
                 _maintenanceResultOpen = true;
             };
-            // Side by side while the window is wide enough, else one under the other.
-            const int columns =
-                layout::labelsBeside(ImGui::GetContentRegionAvail().x, ImGui::GetStyle().FontScaleDpi) ? 2 : 1;
-            // A window sized to its content gives a table no width of its own to stretch to.
-            if (ImGui::BeginTable("more", columns, ImGuiTableFlags_SizingStretchSame,
-                                  ImVec2(ImGui::GetContentRegionAvail().x, 0))) {
-                ImGui::TableNextColumn();
-                ImGui::SeparatorText("Game Files");
-                std::error_code ec;
-                ImGui::BeginDisabled(!std::filesystem::is_directory(_config.get(_moreTarget, "path"), ec));
-                if (ImGui::Button("Open Game Folder", ImVec2(-1, 0)))
-                    openGameFolder(false);
-                if (ImGui::Button("Move Game...", ImVec2(-1, 0))) {
-                    _moveTarget = _moreTarget;
-                    _moveLibrary.clear();
-                    _moveOwned = maintenance::ownedInstall(_config, _moveTarget, _config.get(_moveTarget, "path"),
-                                                           _libraryDir, _libraryFolders);
-                    _moveOpen = true;
-                }
-                ImGui::EndDisabled();
-                if (ImGui::Button("Open Save Folder", ImVec2(-1, 0)))
-                    openGameFolder(true);
-                if (ImGui::Button("Verify Game Files", ImVec2(-1, 0)))
-                    startVerification();
-                if (_purpose == LauncherPurpose::kPlay && ImGui::Button("Screenshots...", ImVec2(-1, 0))) {
+            auto heading = [](const char *text) { return [text] { ImGui::SeparatorText(text); }; };
+            auto button = [](const char *label, std::function<void()> act) {
+                return [label, act = std::move(act)] {
+                    if (ImGui::Button(label, ImVec2(-1, 0)))
+                        act();
+                };
+            };
+            std::error_code ec;
+            const bool installed = std::filesystem::is_directory(_config.get(_moreTarget, "path"), ec);
+            auto needsInstall = [installed](std::function<void()> draw) {
+                return [installed, draw = std::move(draw)] {
+                    ImGui::BeginDisabled(!installed);
+                    draw();
+                    ImGui::EndDisabled();
+                };
+            };
+            std::vector<std::function<void()>> left;
+            left.push_back(heading("Game Files"));
+            left.push_back(needsInstall(button("Open Game Folder", [&] { openGameFolder(false); })));
+            left.push_back(needsInstall(button("Move Game...", [&] {
+                _moveTarget = _moreTarget;
+                _moveLibrary.clear();
+                _moveOwned = maintenance::ownedInstall(_config, _moveTarget, _config.get(_moveTarget, "path"),
+                                                       _libraryDir, _libraryFolders);
+                _moveOpen = true;
+            })));
+            left.push_back(button("Open Save Folder", [&] { openGameFolder(true); }));
+            left.push_back(button("Verify Game Files", [&] { startVerification(); }));
+            if (_purpose == LauncherPurpose::kPlay)
+                left.push_back(button("Screenshots...", [&] {
                     _screenshotsTarget = _moreTarget;
                     _screenshotSelected.clear();
                     _screenshotDelete = false;
                     _screenshotsOpen = true;
-                }
-                ImGui::SeparatorText("Diagnostics");
-                if (_purpose == LauncherPurpose::kPlay && ImGui::Button("View Logs...", ImVec2(-1, 0))) {
+                }));
+            left.push_back(heading("Diagnostics"));
+            if (_purpose == LauncherPurpose::kPlay)
+                left.push_back(button("View Logs...", [&] {
                     _logsTarget = _moreTarget;
                     _logChosen.clear();
                     _logLoaded.clear();
                     _logsOpen = true;
-                }
-                if (ImGui::Button("Save Diagnostic Report", ImVec2(-1, 0)))
-                    saveDiagnosticReport(_moreTarget);
-                ImGui::TableNextColumn();
-                ImGui::SeparatorText("Shortcuts");
-                if (ImGui::Button("Create Desktop Shortcut", ImVec2(-1, 0)))
-                    makeShortcut("desktop_shortcut", false);
+                }));
+            left.push_back(button("Save Diagnostic Report", [&] { saveDiagnosticReport(_moreTarget); }));
 #ifdef _WIN32
-                const char *menuLabel = "Add to Start Menu";
+            const char *menuLabel = "Add to Start Menu";
 #else
-                const char *menuLabel = "Add to Applications Menu";
+            const char *menuLabel = "Add to Applications Menu";
 #endif
-                if (ImGui::Button(menuLabel, ImVec2(-1, 0)))
-                    makeShortcut("menu_entry", true);
-                ImGui::SeparatorText("Backup and Restore");
-                if (ImGui::Button("Backup Game...", ImVec2(-1, 0)))
-                    pickMaintenance(Pick::kBackupGame);
-                if (ImGui::Button("Restore Backup...", ImVec2(-1, 0)))
-                    pickMaintenance(Pick::kRestoreGame);
-                ImGui::TextWrapped(
-                    "Backups include Reluva-managed saves and per-game settings, not original game files.");
-                ImGui::SeparatorText("Settings");
-                if (ImGui::Button("Reset Settings...", ImVec2(-1, 0)))
-                    _resetTarget = _moreTarget;
+            std::vector<std::function<void()>> right;
+            right.push_back(heading("Shortcuts"));
+            right.push_back(button("Create Desktop Shortcut", [&] { makeShortcut("desktop_shortcut", false); }));
+            right.push_back(button(menuLabel, [&] { makeShortcut("menu_entry", true); }));
+            right.push_back(heading("Backup and Restore"));
+            right.push_back(button("Backup Game...", [&] { pickMaintenance(Pick::kBackupGame); }));
+            right.push_back(button("Restore Backup...", [&] { pickMaintenance(Pick::kRestoreGame); }));
+            right.push_back(button("Reset Settings...", [&] { _resetTarget = _moreTarget; }));
+            // Side by side while the window is wide enough, else one under the
+            // other. Side by side, the columns share rows, so buttons line up.
+            const bool beside = layout::labelsBeside(ImGui::GetContentRegionAvail().x, ImGui::GetStyle().FontScaleDpi);
+            // A window sized to its content gives a table no width of its own to stretch to.
+            if (ImGui::BeginTable("more", beside ? 2 : 1, ImGuiTableFlags_SizingStretchSame,
+                                  ImVec2(ImGui::GetContentRegionAvail().x, 0))) {
+                if (beside)
+                    for (size_t row = 0; row < std::max(left.size(), right.size()); ++row) {
+                        ImGui::TableNextRow();
+                        ImGui::PushID(static_cast<int>(row));
+                        if (ImGui::TableNextColumn() && row < left.size())
+                            left[row]();
+                        if (ImGui::TableNextColumn() && row < right.size())
+                            right[row]();
+                        ImGui::PopID();
+                    }
+                else {
+                    ImGui::TableNextColumn();
+                    for (const auto &draw : left)
+                        draw();
+                    for (const auto &draw : right)
+                        draw();
+                }
                 ImGui::EndTable();
             }
+            ImGui::TextWrapped("Backups include Reluva-managed saves and per-game settings, not original game files.");
             ImGui::EndDisabled();
         }
         ImGui::End();

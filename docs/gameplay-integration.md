@@ -2222,9 +2222,10 @@ mostly empty. Nothing behind them needs using while one is open.
   A game with actions in more than one context (Generations' away team and
   starship) has a heading for each, which folds. Save and Cancel stay
   below the list, and a binding message above it, wherever it's scrolled.
-- More puts Game Files and Diagnostics beside Shortcuts, Backup and
-  Restore and Settings; Library Columns lists its columns two to a row;
-  each falls back to one column when it's too narrow.
+- More puts Game Files and Diagnostics beside Shortcuts and Backup and
+  Restore (with Reset Settings), the two columns sharing rows so their
+  buttons line up; Library Columns lists its columns two to a row. Each
+  falls back to one column when it's too narrow.
 - The controller monitor pairs its meters (a stick's X beside its Y, the
   brake beside the accelerator) and, when the window is wide enough for
   two panes of about 400 (scaled), shows Live Action Preview beside them
