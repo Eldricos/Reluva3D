@@ -212,6 +212,9 @@ struct Copy {
             say("%s\n", err.message.c_str());
             return 1;
         }
+        // As in the player, the game's windowed mode is the player's own
+        // window: here it's only noted.
+        game.takeWindowedSwitch([&] { say("the game switched its windowed mode\n"); });
         std::string missing;
         for (const std::string &m : game.process().missingImports())
             missing += " " + m;

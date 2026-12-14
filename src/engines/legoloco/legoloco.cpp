@@ -123,6 +123,9 @@ private:
         };
         player.openUrl = [this](const std::string &url) { return _sys.openUrl(url); };
         player.minimize = [this] { _sys.minimizeWindow(); };
+        // The game's windowed mode is Reluva's own window, not a frame
+        // drawn inside it.
+        player.switchWindow = [this] { _sys.toggleFullscreen(); };
         player.start();
         Cursor pointer;
         bool pointerShown = false;

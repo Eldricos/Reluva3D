@@ -77,6 +77,14 @@ public:
      * game back. Unset, the button does nothing. Before start().
      */
     std::function<void()> minimize;
+    /**
+     * Switches the player's window between the whole screen and a window,
+     * for the game's windowed mode (its W key, the Toybox's button), on
+     * the engine's thread, in serve(); the game stays full size in it.
+     * Unset, the game frames its own window inside the player's, as on
+     * Windows. Before start().
+     */
+    std::function<void()> switchWindow;
     /** Does what the game has asked of the engine's thread (its dialogs): call it often. */
     void serve();
     /** Starts the game's thread, which loads and runs the program; call once. */

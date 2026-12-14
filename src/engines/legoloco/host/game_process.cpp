@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 
+#include <array>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -111,6 +112,25 @@ Error GameProcess::load() {
     std::ifstream in(*path, std::ios::binary);
     const std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     return _process->load(kProgram, file, _exe);
+}
+
+bool GameProcess::takeWindowedSwitch(std::function<void()> fn) {
+    // The switch (0x407d00) frames the main window, or fills the screen
+    // with it again, by the windowed flag (0x485210); both the W key
+    // (0x461f2b) and the Toybox's button (0x44a8e4) call it. Opening the
+    // post office or the editor uses the switch's own halves, not it.
+    constexpr uint32_t kSwitch = 0x407d00;
+    constexpr std::array<uint8_t, 8> kBytes{0xa0, 0x10, 0x52, 0x48, 0x00, 0x84, 0xc0, 0x75};
+    for (size_t i = 0; i < kBytes.size(); i++)
+        if (_cpu->read8(kSwitch + uint32_t(i)) != kBytes[i])
+            return false;
+    const uint32_t native = _cpu->addNative("windowed switch", [fn = std::move(fn)](x86::Cpu &) {
+        fn();
+        return 0u;
+    });
+    _cpu->write8(kSwitch, 0xe9);
+    _cpu->write32(kSwitch + 1, native - (kSwitch + 5));
+    return true;
 }
 
 Error GameProcess::run(uint32_t &exitCode) {

@@ -210,6 +210,13 @@ void Player::work() {
         }
     }
     Error e = game.load();
+    if (!e && switchWindow)
+        game.takeWindowedSwitch([this] {
+            ask<bool>([this](const std::function<void(bool)> &done) {
+                switchWindow();
+                done(true);
+            });
+        });
     uint32_t exitCode = 0;
     if (!e)
         e = game.run(exitCode);

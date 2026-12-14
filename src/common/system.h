@@ -142,6 +142,8 @@ public:
     virtual void setVideoMode(int width, int height, bool fullscreen) { (void)width, (void)height, (void)fullscreen; }
     /** Puts the window away (minimises it), for a game's own minimise button. */
     virtual void minimizeWindow() {}
+    /** Switches the window between the whole screen and a window, as Alt+Enter does, for a game's own switch. */
+    virtual void toggleFullscreen() {}
     /**
      * The desktop's own mode, on the display the window is on (or the
      * primary): its size and bits per pixel. False when not known.

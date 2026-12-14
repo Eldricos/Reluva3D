@@ -350,8 +350,7 @@ bool SdlSystem::pollEvent(Event &out) {
             }
             // Alt+Enter toggles fullscreen.
             if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_ALT)) {
-                bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
-                SDL_SetWindowFullscreen(_window, !fs);
+                toggleFullscreen();
                 continue;
             }
             out.type = ev.type == SDL_EVENT_KEY_DOWN ? EventType::kKeyDown : EventType::kKeyUp;
@@ -810,6 +809,11 @@ bool SdlSystem::resolveHost(const std::string &host, uint32_t &ip) {
 void SdlSystem::minimizeWindow() {
     if (_window)
         SDL_MinimizeWindow(_window);
+}
+
+void SdlSystem::toggleFullscreen() {
+    if (_window)
+        SDL_SetWindowFullscreen(_window, (SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN) == 0);
 }
 
 std::vector<uint32_t> SdlSystem::broadcastAddresses() {

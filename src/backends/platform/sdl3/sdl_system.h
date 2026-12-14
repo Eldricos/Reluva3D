@@ -62,6 +62,7 @@ public:
     void setMouseCursor(const Cursor *cursor) override;
     void setVideoMode(int width, int height, bool fullscreen) override;
     void minimizeWindow() override;
+    void toggleFullscreen() override;
     bool desktopMode(int &width, int &height, int &bits) override;
     void setRelativeMouse(bool on) override;
     bool readGamepad(GamepadState &out) override;

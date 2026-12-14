@@ -206,10 +206,19 @@ Seen running in Reluva (`reluva-tool legoloco run`):
   at the next start.
 - **The windowed mode** (`SetWindowPos` at `0x407e0a`) makes the main window framed, with
   scroll bars (style `0x92ff0000`), at 700 by 500, and back to filling
-  the screen. In Reluva, on a desktop of 1024 by 768, it's framed as
-  Windows 98 frames it, the game's icon (101, the LEGO logo) and "LEGO
-  LOCO" in its caption with its three buttons, on the teal desktop
-  *(seen, not traced)*; its minimize button minimizes Reluva's window.
+  the screen. Its switch (`0x407d00`) goes one way or the other by the
+  windowed flag (`0x485210`), from the W key (`0x461f2b`) and the
+  Toybox's button (`0x44a8e4`); the post office and the Postcard Editor
+  fill the screen for a while with its halves (`0x407d20`, from
+  `0x450240`), and the board takes the frame back after (`0x450b98`)
+  *(from the code)*. In Reluva the switch is the player's own window's:
+  the engine has the switch call it (`GameProcess::takeWindowedSwitch`,
+  where the switch's first bytes are the release's), and the player's
+  window goes between the whole screen and a window, as Alt+Enter does,
+  the game filling it either way; the run tool only notes it. Left to
+  the game, as on Windows, it's framed as Windows 98 frames it, the
+  game's icon (101, the LEGO logo) and "LEGO LOCO" in its caption with
+  its three buttons, on the teal desktop *(seen, not traced)*.
 - **Leaving** (the front screen's arrow): the game closes its main window
   (`WM_CLOSE`), which takes its other windows with it, and posts
   `WM_QUIT`; the process ends with code 0.
@@ -509,7 +518,7 @@ the station master's bubbles, the Toybox and its panels, a loop of
 track laid with a depot, a train started on it and one built in the
 depot, the post office, a postcard made and posted, one received and
 filed in the album, a layout saved and
-loaded again, the windowed mode and back, and leaving. For example, past the movies to the board, its
+loaded again, the windowed mode's switch (noted), and leaving. For example, past the movies to the board, its
 welcome closed:
 
 ```bash

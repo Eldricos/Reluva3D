@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -39,6 +40,14 @@ public:
      * folders made C:'s, and loads Exe/Loco.exe.
      */
     Error load();
+    /**
+     * Has the game's windowed-mode switch (its W key and the Toybox's
+     * button) call `fn` instead of framing its window, after load(): the
+     * player's own window switches instead. Leaves the game as it is when
+     * its code isn't the release this knows.
+     * @return Whether the switch was taken over.
+     */
+    bool takeWindowedSwitch(std::function<void()> fn);
     /**
      * Runs the program until it ends the process.
      * @param exitCode Set to the code it exited with.

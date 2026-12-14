@@ -81,10 +81,11 @@ None yet.
 - **The window:** the original runs on the desktop, in windows filling
   it; Reluva shows its desktop as the game's window, with nothing of
   Windows around it ([systems/running.md](systems/running.md)).
-- **The windowed mode:** its frame is painted as Windows 98 paints an
-  active window's, always active. Its minimize button minimizes
-  Reluva's own window, which the system's taskbar or dock brings back,
-  rather than leaving a button on a Windows taskbar.
+- **The windowed mode:** the original frames its window inside Windows'
+  desktop, at 700 by 500; in Reluva its switch (the W key, the Toybox's
+  button) puts Reluva's own window between the whole screen and a
+  window instead, the game filling it either way, so the game's frame
+  isn't shown ([systems/running.md](systems/running.md)).
 
 ## Additions outside the game
 
