@@ -1076,18 +1076,18 @@ void testDamaged(const std::filesystem::path &tmp) {
         set32(bb.bytes, block + header, crc32(&bb.bytes[block + header + 4], piece));
         return refusal(bb.bytes);
     };
-    Spec small = basic(k6401);
-    small.files.resize(1);
-    const size_t fixedAt = (32 + 4) * 4;                           // past the header's empty Strings and AnsiStrings
-    CHECK(entries(small, fixedAt + 7 * 4, 0xffffffff) == damaged); // a count below 0
-    CHECK(entries(small, fixedAt + 7 * 4, 0x10000000) == damaged); // more files than fit
-    CHECK(entries(small, fixedAt + 8 * 4, 2) == damaged);          // locations not the block's size
-    CHECK(entries(small, fixedAt + 160, 5) == damaged);            // a compressor it doesn't have
-    CHECK(entries(small, 0, 0x7fffffff) == damaged);               // a String past the block's end
-    CHECK(entries(small, 0, 7, true).empty());                     // the location's first slice
-    CHECK(entries(small, 8, 0x100000, true) == damaged);           // a chunk past the file's end
-    CHECK(entries(small, 28, 0xfffff, true) == damaged);           // a chunk past the file's end
-    CHECK(entries(small, 20, 1000, true) == damaged);              // a file past its chunk's end
+    Spec oneFile = basic(k6401);
+    oneFile.files.resize(1);
+    const size_t fixedAt = (32 + 4) * 4;                             // past the header's empty Strings and AnsiStrings
+    CHECK(entries(oneFile, fixedAt + 7 * 4, 0xffffffff) == damaged); // a count below 0
+    CHECK(entries(oneFile, fixedAt + 7 * 4, 0x10000000) == damaged); // more files than fit
+    CHECK(entries(oneFile, fixedAt + 8 * 4, 2) == damaged);          // locations not the block's size
+    CHECK(entries(oneFile, fixedAt + 160, 5) == damaged);            // a compressor it doesn't have
+    CHECK(entries(oneFile, 0, 0x7fffffff) == damaged);               // a String past the block's end
+    CHECK(entries(oneFile, 0, 7, true).empty());                     // the location's first slice
+    CHECK(entries(oneFile, 8, 0x100000, true) == damaged);           // a chunk past the file's end
+    CHECK(entries(oneFile, 28, 0xfffff, true) == damaged);           // a chunk past the file's end
+    CHECK(entries(oneFile, 20, 1000, true) == damaged);              // a file past its chunk's end
     // A file's location past those there are.
     Spec loc = basic(k6401);
     loc.files.resize(1);
@@ -1097,28 +1097,28 @@ void testDamaged(const std::filesystem::path &tmp) {
     loc.files.back().stored = 1;
     CHECK(run(tmp, loc).empty());
     // A compressor it doesn't have, where no chunk is compressed.
-    Spec storedSmall = small;
-    storedSmall.method = 0;
-    CHECK(entries(storedSmall, fixedAt + 160, 5) == damaged);
+    Spec storedOneFile = oneFile;
+    storedOneFile.method = 0;
+    CHECK(entries(storedOneFile, fixedAt + 160, 5) == damaged);
     // A chunk said to be compressed where nothing is: its bytes, zlib's
     // of a thousand a's, are left as they are.
-    storedSmall.files[0].bytes =
+    storedOneFile.files[0].bytes =
         std::string("\x78\xda\x4b\x4c\x1c\x05\xa3\x60\x14\x0c\x77\x00\x00\xf9\xd8\x7a\xf8", 17);
-    CHECK(entries(storedSmall, 81, 0x80000000, true) == damaged);
+    CHECK(entries(storedOneFile, 81, 0x80000000, true) == damaged);
     // A chunk's start past 4 GiB, from 6.5.2.
     Spec wide = basic(k6502);
     wide.files.resize(1);
     CHECK(entries(wide, 12, 1, true) == damaged);
     // A block's last piece too short for its CRC.
-    small.compressBlocks = false;
-    Built shortPiece = build(small);
+    oneFile.compressBlocks = false;
+    Built shortPiece = build(oneFile);
     const size_t at = shortPiece.locationsAt;
     shortPiece.bytes[at + 4] += 3; // one location, 91 bytes stored: the low byte holds the size
     set32(shortPiece.bytes, at, crc32(&shortPiece.bytes[at + 4], 5));
     shortPiece.bytes.insert(shortPiece.bytes.end(), 3, 0);
     CHECK(refusal(shortPiece.bytes) == damaged);
     // zlib's header: deflate, a window up to 32 KiB, its check, no dictionary.
-    Spec zlib = small;
+    Spec zlib = oneFile;
     zlib.method = 1;
     const Built z = build(zlib);
     const auto header = [&](uint8_t cmf, uint8_t flags, bool fix = true) {
