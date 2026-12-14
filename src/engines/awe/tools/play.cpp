@@ -1025,7 +1025,10 @@ int aweCommandSolve(int argc, char **argv) {
     int budget = 1000000;
     int levelBudget = 5000;
     bool climb = true;
-    double limit = 900;
+    // Seconds of game time one action may take: Evil Under the Sun's
+    // last click in act 7 runs the act 8 summation, about 18 minutes with
+    // sound, as in a longplay of the original.
+    double limit = 1800;
     bool reloadEach = false;
     Wander wanderer;
     bool verbose = false;
