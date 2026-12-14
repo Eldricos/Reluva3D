@@ -279,11 +279,14 @@ fields, and there was no saved game of the program's to check one on.
   keeping its pairings as its ship moves
   ([computer player](computer-player.md)), Reluva's, built by 182.9,
   leaves by 286, goes round by the east to the same cannons and is
-  shot apart there by 487 *(confirmed)*. Reluva's cruisers leave the
-  station 40.5 crew from 386 on, where the program's took them all,
-  and a second Cube, built by 587.5, takes the station by 919; the
-  freighter is destroyed by 1,210. The program's Borg had destroyed
-  both by 397.3. Neither
+  shot apart there by 487 *(confirmed)*. With a beam that is on left
+  on ([combat](combat.md)), Reluva's cruisers drain the station from
+  250 crew at 256.1 to 46.8 at 306.3, and it is destroyed by 336.3, as
+  the program's by 342.7; the Cube, that run, reaches the cannons by
+  563.2 and is shot apart by 637.8 *(confirmed)*. The freighter,
+  drained to 31 crew and docked where the station was, is still the
+  player's at 1359.8, where the program's Borg destroyed it by 397.3;
+  why they leave it isn't known. Neither
   side's base is in danger, and without the player's orders the Borg
   are never all destroyed, so the mission doesn't end.
 - **Enemy Within, in both games:** played from the start with no
