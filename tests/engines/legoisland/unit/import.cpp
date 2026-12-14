@@ -80,7 +80,7 @@ void testFromCd(const std::filesystem::path &tmp) {
 }
 
 // An install without the CD: imported, with a note that the CD's scripts
-// are wanted; the CD added after, as "Add CD or installed game..." does.
+// are wanted; the CD added after, as "Add CD or Installed Game..." does.
 void testInstallThenCd(const std::filesystem::path &tmp) {
     writeInstall(tmp / "install", "lego", "data");
     touch(tmp / "install" / "save" / "History.gsi");

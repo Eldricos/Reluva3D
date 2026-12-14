@@ -41,7 +41,7 @@ skateboard is ridden, and the jet-ski is built and ridden. The plan is in
 
 *Import Game...* in the launcher, with the CD (or a copy of it), copies
 everything the game needs, 520 MB, into a folder of its own; started from
-an install folder, *Add CD or installed game...* adds the CD. *Add
+an install folder, *Add CD or Installed Game...* adds the CD. *Add
 Game...* recognises an install folder as it is, but without the CD's
 scripts the game won't be able to run from it.
 

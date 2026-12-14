@@ -138,8 +138,9 @@ program (another lays code out differently):
   viewer's labels (buttons, menus, tabs, headers, columns, checkboxes,
   the details panel's fields, the viewers' page names and window titles)
   that aren't in Title Case, with what each should be; `--fix` rewrites
-  them, a popup's id with its title. It reads `src/gui/`, `src/devtools/`
-  and the engines' pages; the labels engines give the launcher (settings, their
+  them, a popup's id with its title. It reads `src/gui/`, `src/devtools/`,
+  the engines' pages and the Import Game buttons engines name
+  (`addFolderLabel`, `addPatchLabel`); the labels engines give the launcher (settings, their
   choices, game actions) are checked by the `gui.unit.labels` test, by
   the same rule (`src/gui/title_case.h`).
 

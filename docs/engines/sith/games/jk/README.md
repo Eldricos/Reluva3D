@@ -70,7 +70,7 @@ Add the game's install in the launcher (*Add Game...*), or make one from
 the CDs with *Import Game...* on CD 1, a copy of it, or a folder holding
 its image (a cue sheet and its `.bin` files, or an `.iso`): it copies
 what the game's installer does, and CD 1's cut scenes into `cd1`; *Add
-other disc...* adds CD 2's, from the CD, a copy or an image, into `cd2`. `reluva-tool import <CD 1> <folder>
+Other Disc...* adds CD 2's, from the CD, a copy or an image, into `cd2`. `reluva-tool import <CD 1> <folder>
 -patch <CD 2>` does the same. Reluva looks for each CD's files (for the
 cut scenes), the first of:
 

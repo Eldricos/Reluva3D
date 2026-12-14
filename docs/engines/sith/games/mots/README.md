@@ -65,7 +65,7 @@ Jedi Knight's CD 2, it asks for its own CD, and finds it once *Ok* is
 pressed *(confirmed)*.
 
 In Reluva, Jedi Knight's CD 2 is linked when the game is imported, with
-*Add other disc...* ([Using it](#using-it)): its marker is kept as the
+*Add Other Disc...* ([Using it](#using-it)): its marker is kept as the
 install's `cd2`, and the CD check (hooked at `0x410db0`) puts it in
 drive D when the game asks for it, and the game's own CD the rest of the
 time; it also has each search start from the first drive, so the game
@@ -80,7 +80,7 @@ The game keeps `InstallData` in its registry (the save folder's
 - **Import:** *Import Game...* makes an install from the CD, a copy of
   its files, or its image (the files taken off the image's data track),
   with its cut scenes and music; Jedi Knight's CD 2 is added with *Add
-  other disc...* for the game's check of it.
+  Other Disc...* for the game's check of it.
 - **The game:** played. The retail `JKM.EXE` runs in Reluva's x86
   emulator, as Jedi Knight's does, with nothing new in the emulator.
   Imported from the CD's image, its first start checks Jedi Knight's CD 2
@@ -207,7 +207,7 @@ copies are taken off it, its cut scenes go to `cd1`, and, from an image,
 its music (the cue sheet and the audio tracks' `.bin` files, not the
 data track's) goes with them.
 
-Then **link Jedi Knight's CD 2 with *Add other disc...*** before
+Then **link Jedi Knight's CD 2 with *Add Other Disc...*** before
 importing: the CD, a copy of its files, or its image. Mysteries of the
 Sith is an expansion, and asks once, on its first start, for *your
 original Jedi Knight CD number 2* ([Proof of owning Jedi

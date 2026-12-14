@@ -11,7 +11,7 @@ check this game too:
 |---|---|
 | `sith.unit.detection` | Its install recognised by its program and archives |
 | `sith.unit.folders` | Its CD and Jedi Knight's CD 2 told apart by their markers, as its CDs 1 and 2; found for its install |
-| `sith.unit.import` | Imported from its CD's image (a cue sheet, a raw data track and an audio track built in the test), Jedi Knight's CD 2 added with *Add other disc...*; what's made recognised, its CDs and music found |
+| `sith.unit.import` | Imported from its CD's image (a cue sheet, a raw data track and an audio track built in the test), Jedi Knight's CD 2 added with *Add Other Disc...*; what's made recognised, its CDs and music found |
 | `common.unit.files` | Disc images read: ISO 9660 on a raw track through a cue sheet and on an `.iso` |
 | `common.unit.video` (smush) | A SMUSH file built in the test: runs and a table of averages, blocks moved, filled and averaged, a palette fade, sound split across chunks, a subtitle |
 | `sith.unit.levels` (coloured light) | Surfaces with four lights a corner |

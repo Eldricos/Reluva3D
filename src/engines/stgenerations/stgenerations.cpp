@@ -177,7 +177,7 @@ public:
             addPartToImport(plan, part);
         noteImport(plan);
         plan.addPatchLabel.clear(); // the game had no patches
-        plan.addFolderLabel = "Add CD or installed game...";
+        plan.addFolderLabel = "Add CD or Installed Game...";
         plan.addFolderTooltip =
             "Copy one of the game's CDs too (or a copy of it), or the game as its setup installed it";
         return {plan};

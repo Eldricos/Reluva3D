@@ -67,7 +67,7 @@ the installer's files and the CD's, so the game needs no CD to run:
 | The CD's `LEGO\SCRIPTS\` | `lego/Scripts/`, beside the installer's `NOCD.SI`, its folders (`ISLE/`, `RACE/`...) as they are |
 
 A source may be the CD (or a copy of it), an install, or a folder with an
-install and a copy of the CD side by side; *Add CD or installed game...*
+install and a copy of the CD side by side; *Add CD or Installed Game...*
 adds the other part. The import's notes say what's still missing: the
 game's own files, the CD's scripts, or any of the 1.0 CD's 26 archives
 (`cdScripts()`). A file both parts hold (`NOCD.SI`) is copied once.

@@ -128,7 +128,7 @@ void addNotes(ImportPlan &plan, const std::vector<GamePart> &parts) {
     const bool disc2 = std::any_of(parts.begin(), parts.end(), [](const GamePart &p) { return p.disc == 1; });
     if (!disc1 || !disc2)
         plan.notes.push_back(std::string("Add disc ") + (disc1 ? "2" : "1") +
-                             " too (Add other disc...): the game needs both for all of its scenes.");
+                             " too (Add Other Disc...): the game needs both for all of its scenes.");
     if (!playable(parts))
         plan.notes.push_back("This isn't enough to play yet: the game needs disc 1 (its scene scripts) and the "
                              "data on the discs.");
@@ -216,7 +216,7 @@ public:
             addPart(plan, part);
         addNotes(plan, parts);
         plan.addPatchLabel.clear(); // the game had no patches
-        plan.addFolderLabel = "Add other disc...";
+        plan.addFolderLabel = "Add Other Disc...";
         plan.addFolderTooltip = "Copy the game's other CD too (or a copy of it)";
         return {plan};
     }

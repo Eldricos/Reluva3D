@@ -113,9 +113,9 @@ struct ImportPlan {
     // What else the person importing may add (MetaEngine::addToImport): a
     // patch's installer, and a folder (an expansion's CD, say), with how the
     // launcher offers them; an empty label offers none.
-    std::string addPatchLabel = "Add patch...";
+    std::string addPatchLabel = "Add Patch...";
     std::string addPatchTooltip = "Apply the game's patch (its installer, e.g. eliteforcepatch1_2.exe) as it's copied";
-    std::string addFolderLabel = "Add expansion...";
+    std::string addFolderLabel = "Add Expansion...";
     std::string addFolderTooltip = "Copy an expansion too, from its CD (or a folder it was installed to)";
     /** The bytes the files come to, for the import's progress. */
     uint64_t totalBytes() const {

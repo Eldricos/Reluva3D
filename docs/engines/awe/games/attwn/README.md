@@ -47,7 +47,7 @@ route from a new game to the credits plays by the mouse and by the hand
 
 Add the installed game's folder (the one holding `ac.exe`) in the
 launcher. Or import it from its two CDs, without installing: *Import
-Game...* (or *Add Game...*) on the first CD, then *Add other disc...*
+Game...* (or *Add Game...*) on the first CD, then *Add Other Disc...*
 for the second, copies the game's files out of their cabinets
 ([installshield.md](../../../../common/installshield.md)) into a folder
 of Reluva's, as the game's setup would install them: its "Program

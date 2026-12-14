@@ -18,7 +18,9 @@ What it reads:
     window): the first argument of the ImGui calls that take a label
     (LABEL_CALLS) and of the launcher's own helpers that do (HELPERS);
   - src/engines/: each page's name (Page::name), and in the viewers'
-    pages/ folders the fixed start of each window title.
+    pages/ folders the fixed start of each window title;
+  - the Import Game window's buttons an engine names (ImportPlan's
+    addFolderLabel and addPatchLabel), there and in src/common/detection.h.
 A label that's a variable isn't checked here; the labels the engines give
 the launcher (settings, their choices, game actions) are checked by the
 gui.unit.labels test, by the same rule (src/gui/title_case.h, which must
@@ -62,6 +64,8 @@ HELPERS = ["heading", "field", "percent", "toggle", "axis", "meter", "report"]
 # which goes on with what's shown ("Images 3/120: ...").
 NAME = re.compile(r"\bname\(\)\s*const(?:\s+override)?\s*\{\s*return\s*")
 TITLE = re.compile(r"\bsetWindowTitle\s*\(")
+# The buttons an engine gives the Import Game window (ImportPlan).
+IMPORT_BUTTON = re.compile(r"\b(?:addFolderLabel|addPatchLabel)\s*=\s*")
 CALL = re.compile(r"(?:ImGui::(%s)|\b(%s))\s*\(" % ("|".join(LABEL_CALLS), "|".join(HELPERS)))
 LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 
@@ -170,13 +174,14 @@ def sources():
         for name in sorted(os.listdir(folder)):
             if name.endswith((".cpp", ".h")):
                 yield os.path.join(folder, name), [(CALL, False)]
+    yield os.path.join(ROOT, "src", "common", "detection.h"), [(IMPORT_BUTTON, True)]
     engines = os.path.join(ROOT, "src", "engines")
     for top, _, names in sorted(os.walk(engines)):
         for name in sorted(names):
             if not name.endswith((".cpp", ".h")):
                 continue
             path = os.path.join(top, name)
-            looks = [(NAME, False)]
+            looks = [(NAME, False), (IMPORT_BUTTON, True)]
             if os.path.basename(top) == "pages":
                 looks.append((TITLE, True))
             yield path, looks

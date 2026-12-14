@@ -159,7 +159,7 @@ static void importWithBothCds() {
 }
 
 // Started from one CD, the rest added as the launcher's "Add CD or
-// installed game..." does.
+// Installed Game..." does.
 static void importPieceByPiece() {
     stgtest::TempDir t;
     writeInstall(t, "install/");

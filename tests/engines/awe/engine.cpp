@@ -397,7 +397,7 @@ void importTest(const std::filesystem::path &tmp) {
         return;
     ImportPlan &plan = plans[0];
     CHECK(plan.game.engineId == "awe" && plan.game.gameId == "attwn");
-    CHECK(plan.files.empty() && plan.notes.size() == 1 && plan.addFolderLabel == "Add other disc...");
+    CHECK(plan.files.empty() && plan.notes.size() == 1 && plan.addFolderLabel == "Add Other Disc...");
     const MetaEngine *engine = findEngine("awe");
     std::string message;
     CHECK(engine && !engine->addToImport(plan, tmp / "install", message) && !message.empty());

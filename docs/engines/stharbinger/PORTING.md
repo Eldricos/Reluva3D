@@ -62,7 +62,7 @@ for this one ([README.md](README.md#settings)):
 
 | STDS9H | Reluva |
 |---|---|
-| `stds9h --path DISC1 --path DISC2` | **Add Game...** (both CDs side by side, or a CD and **Add other disc...** when importing); `reluva <entry>` |
+| `stds9h --path DISC1 --path DISC2` | **Add Game...** (both CDs side by side, or a CD and **Add Other Disc...** when importing); `reluva <entry>` |
 | `--original`, `-o` | *Play Exactly as the Original* (`original=1`) |
 | `--debug` | *Developer: Debug Keys* (`debug=1`): F2, F10, the detailed title bar |
 | `--debug N` | *Developer: Console Output* (`debug_level=N`) |
@@ -92,7 +92,7 @@ STDS9H, without STDS9H's warning.
 - **Detection.** STDS9H took any folder holding part of the game and said
   what was missing. Reluva offers a folder only when it holds both disc 1's
   scripts and the data, so disc 2 alone isn't offered; importing disc 1 asks
-  for the other with **Add other disc...**. The game can't run without
+  for the other with **Add Other Disc...**. The game can't run without
   disc 1's scripts in either.
 - **The developer settings.** STDS9H refused `--scene`, `--mode` and
   `--info` unless `--debug` was given. In Reluva they are settings marked
