@@ -1719,6 +1719,38 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   BEAM OUT and ENERGIZE did nothing. The battle ran to frame 99,891
   without ending. Not won: the planet's 19 or so defenders want more
   marines across at once than these sends gave.
+- The Wheel of Pain won with HMS Zenith and HMS Dependable, the planet
+  bombarded before the marines went *(confirmed)*:
+  - The H-MNV (8,013) and then the H-NEC+ bought at the shipyard hex
+    (the second BUY took the row moved up), HMS Hurtle traded in:
+    Zenith, the player's, had its 48 marines already. Alone in Zenith
+    or with Hurtle, Bloodsport answered a hail only with "If you can't
+    see it for yourself then I don't have the time to waste explaining
+    it to you", and it and Blood Urn, starting beside the freighter,
+    destroyed it by 1:15. So the snapshot was taken at the battle's
+    start (20,450), without the speed raised.
+  - The deep scanners on at 20,700 and the freighter hailed from 15
+    (`-hail-within 15 'Wheel Freighter'`): "A recording?" Then
+    Bloodsport (`-hail-within 60`), hailed at 22,782: the U-Ianna
+    "psionic engine", with YES (85, 188) and NO. YES at 22,990, the
+    pilot held from 22,790 and A ten times: both Mirak relation 2. Held
+    still, the freighter was gone by 31,000 and three Cult Ships came;
+    the allies destroyed them by 39,000.
+  - Flown for the planet (1029) from 40,000 by the pilot's view clicks,
+    the ship circled 110 to 190 out and drew away; a hold left on the
+    hail had left the camera turned, and U and DeSelect, then keypad /,
+    didn't help *(seen, not traced)*. With `-follow 40100 '#1029'` (T
+    reaches the planet from 98 out) the helm took it in at speed 8.
+  - A ten times at 53,300 stopped it at 16.3 of the HUD's range, 33
+    from the middle: marines sent from there never crossed. Stopped at
+    55,600 instead, at 1.4, they crossed: the gauge went from 20
+    against 0 to 13 against 3, and then the marines were all spent.
+  - From the same place, Z every 150 frames from 56,600 to 64,000, the
+    planet targeted. Then the security strip (183, 75), CAPTURE (45, 43)
+    and ALL MARINES (88, 217) at 64,400: 1 against 5 after it, and the
+    battle ended at 66,061: "Astounding Victory!" at 21:40, 300
+    prestige, none lost. The gauge wasn't read between, so that the
+    fire wore the defenders down from 20 is *(inferred)*.
 - **The Gates of Hell** (`Uni_7Gates`), the same way: find the
   U-Ianna planet Lu-Ese (1034, radius 150, at (700, 100), relation 2).
   HMS Zenith and HMS Dependable start at (-700, 100). The Mirak
