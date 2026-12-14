@@ -39,6 +39,28 @@ struct SettingEntry {
  */
 std::vector<SettingEntry> settingEntries(const GameOption &o, const std::string &inherited,
                                          const std::string &inheritedText);
+/** Which controller settings a level of the settings offers. */
+struct ControllerScope {
+    int players = 1;      ///< 1 or 2
+    bool driving = false; ///< pedals, shifter and transmission
+};
+/**
+ * Player 2 where one of the games a level covers (`games`) has two local
+ * players; driving controls where one uses them and the level allows them
+ * (`drivingLevel`: not Every Game). Either stays where `saved`, the level's
+ * own values, already holds one of its settings, so it can be cleared.
+ */
+ControllerScope controllerScope(const std::vector<GameplayCapabilities> &games, bool drivingLevel,
+                                const std::map<std::string, std::string> &saved);
+/** A player's controller labels: plain for a game of one player, numbered for two. */
+struct ControllerLabels {
+    std::string profile;
+    std::string controller;
+    std::string pedals;
+    std::string shifter;
+    std::string transmission;
+};
+ControllerLabels controllerLabels(int player, int players);
 /** A heading over a group of fields, in the details panel's style. */
 void heading(const char *label);
 /** The day a game was added, or "" for one added before the date was recorded (it sorts last). */

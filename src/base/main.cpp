@@ -188,26 +188,33 @@ int main(int argc, char **argv) {
             }
         }
         system.setDisplayOptions(display);
+        // Settings the launcher doesn't offer for this game (a second player's,
+        // pedals for a game without driving) are left out, as if unset.
+        auto offered = target->settings;
+        std::erase_if(offered, [&](const auto &entry) {
+            return (capabilities.localPlayers < 2 && settings::secondPlayerSetting(entry.first)) ||
+                   (!capabilities.drivingControls && settings::drivingSetting(entry.first));
+        });
         for (int player = 0; player < 2; ++player) {
             const auto profile =
-                target->settings.find(player == 0 ? settings::kControllerProfile : settings::kSecondControllerProfile);
+                offered.find(player == 0 ? settings::kControllerProfile : settings::kSecondControllerProfile);
             const auto device =
-                target->settings.find(player == 0 ? settings::kControllerDevice : settings::kSecondControllerDevice);
+                offered.find(player == 0 ? settings::kControllerDevice : settings::kSecondControllerDevice);
             system.setControllerProfile(
                 player,
-                profile == target->settings.end() || profile->second.empty() || profile->second == "default"
+                profile == offered.end() || profile->second.empty() || profile->second == "default"
                     ? settings::ControllerProfile{}
                     : settings::controllerProfile(
                           config.values(Config::engineSection("controller-profile:" + profile->second))),
-                device == target->settings.end() ? "" : device->second);
+                device == offered.end() ? "" : device->second);
             system.setAutomaticDevicePreference(
                 player,
                 config.get(target->target, player == 0 ? "last_auto_controller" : "last_auto_controller_2", ""));
-            const auto pedals = target->settings.find(settings::kPedalDevice[player]);
-            const auto shifter = target->settings.find(settings::kShifterDevice[player]);
-            const std::string pedalDevice = pedals == target->settings.end() ? "" : pedals->second;
+            const auto pedals = offered.find(settings::kPedalDevice[player]);
+            const auto shifter = offered.find(settings::kShifterDevice[player]);
+            const std::string pedalDevice = pedals == offered.end() ? "" : pedals->second;
             system.setAuxiliaryDevices(
-                player, pedalDevice, shifter == target->settings.end() ? "" : shifter->second,
+                player, pedalDevice, shifter == offered.end() ? "" : shifter->second,
                 pedalDevice.empty() || pedalDevice == "disabled" || pedalDevice == "auto"
                     ? settings::PedalProfile{}
                     : settings::pedalProfile(config.values(Config::engineSection("pedal-device:" + pedalDevice))));

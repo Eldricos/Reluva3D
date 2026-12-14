@@ -172,6 +172,10 @@ std::string shifterPositionKey(int player, int selector);
 std::string shifterAxisKey(int player, int axis);
 std::string shifterAxisModeKey(int player);
 std::string shifterToleranceKey(int player);
+/** Whether a setting is for pedals, a shifter or the transmission. */
+bool drivingSetting(const std::string &key);
+/** Whether a controller setting is the second player's. */
+bool secondPlayerSetting(const std::string &key);
 /** Identity of the assigned hardware and selected axes, saved with each captured position. */
 std::string shifterCalibrationKey(int player, int selector);
 std::string shifterCalibrationIdentity(const std::map<std::string, std::string> &values, int player);

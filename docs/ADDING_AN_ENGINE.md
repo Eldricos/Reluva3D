@@ -145,6 +145,10 @@ Use the stable detection game ID, not the installation's target name.
   Enumerate native saved games through `savedGames(target)`, consume
   `GameTarget::resumeSave` on startup, and expose contextual actions through
   `inputActions(gameId)` when the corresponding engine input handling exists.
+  Set `localPlayers` to 2 only for a game where two people at one computer
+  each have their own controls (not one that takes turns on one set), and
+  `drivingControls` for one that uses pedals, a shifter and a transmission:
+  the launcher offers Player 2 and those devices only where they're set.
   Shared backend features must not be reimplemented in engines.
 - **Verify launcher behaviour:** check missing/restored game files,
   icon extraction and fallback, metadata, title options, supported and

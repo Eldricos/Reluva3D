@@ -103,6 +103,61 @@ void testSettingEntries(const std::filesystem::path &) {
     CHECK(texts(launcher_parts::settingEntries(option, "2", "2 (engine's)")) == "2 (engine's)*|Off|On");
 }
 
+// A player's controller labels: no number when the game has one player.
+void testControllerLabels(const std::filesystem::path &) {
+    for (int players = 1; players <= 2; ++players)
+        for (int player = 0; player < players; ++player) {
+            const auto l = launcher_parts::controllerLabels(player, players);
+            for (const auto &label : {l.profile, l.controller, l.pedals, l.shifter, l.transmission})
+                if (labels::titleCase(label) != label)
+                    test::fail("\"" + label + "\" should be \"" + labels::titleCase(label) + "\"");
+        }
+    CHECK(launcher_parts::controllerLabels(0, 1).controller == "Controller");
+    CHECK(launcher_parts::controllerLabels(0, 1).profile == "Controller Profile");
+    CHECK(launcher_parts::controllerLabels(1, 2).controller == "Player 2 Controller");
+    CHECK(launcher_parts::controllerLabels(0, 2).pedals == "Player 1 Pedals");
+}
+
+// Player 2 only where a game has two local players, driving controls only
+// where a game uses them and not at Every Game; both while a value is saved.
+void testControllerScope(const std::filesystem::path &) {
+    GameplayCapabilities plain;
+    GameplayCapabilities driving;
+    driving.drivingControls = true;
+    GameplayCapabilities twoPlayers;
+    twoPlayers.localPlayers = 2;
+    auto scope = launcher_parts::controllerScope({plain}, true, {});
+    CHECK(scope.players == 1 && !scope.driving);
+    scope = launcher_parts::controllerScope({plain, driving}, true, {});
+    CHECK(scope.players == 1 && scope.driving);
+    scope = launcher_parts::controllerScope({plain, driving}, false, {});
+    CHECK(!scope.driving);
+    scope = launcher_parts::controllerScope({twoPlayers}, true, {});
+    CHECK(scope.players == 2);
+    scope = launcher_parts::controllerScope({plain}, false, {{"pedal_device", "pad"}});
+    CHECK(scope.driving && scope.players == 1);
+    scope = launcher_parts::controllerScope({plain}, false, {{"controller_device_2", "pad"}});
+    CHECK(scope.players == 2 && !scope.driving);
+    scope = launcher_parts::controllerScope({plain}, false, {{"shifter_position_3_p2", "0,1"}});
+    CHECK(scope.players == 2 && scope.driving);
+    scope = launcher_parts::controllerScope({plain}, false, {{"controller_device", "pad"}, {"pedal_device", ""}});
+    CHECK(scope.players == 1 && !scope.driving);
+}
+
+// The games that use pedals and a shifter say so: NFS and Midtown Madness 2,
+// and the testbed, which shows two players' devices to check them.
+void testDrivingGames(const std::filesystem::path &) {
+    const std::set<std::string> driving = {"age/mm2", "nfs/nfs2se", "nfs/nfs3", "testbed/testbed"};
+    for (const auto &[engineId, gameId] : metadata::games())
+        if (const MetaEngine *engine = findEngine(engineId)) {
+            const auto caps = engine->gameplayCapabilities(gameId);
+            if (caps.drivingControls != (driving.count(engineId + "/" + gameId) != 0))
+                test::fail(engineId + "/" + gameId + ": drivingControls isn't as expected");
+            if (caps.localPlayers != (engineId == "testbed" ? 2 : 1))
+                test::fail(engineId + "/" + gameId + ": no game has a second local player yet");
+        }
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("gui.unit.labels", {
@@ -110,4 +165,7 @@ static const reluva::test::Suite kSuite("gui.unit.labels", {
                                                                {"shared settings", testShared},
                                                                {"engines", testEngines},
                                                                {"setting entries", testSettingEntries},
+                                                               {"controller labels", testControllerLabels},
+                                                               {"controller settings shown", testControllerScope},
+                                                               {"driving games", testDrivingGames},
                                                            });

@@ -259,6 +259,7 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "mm2";
+        caps.drivingControls = caps.actionBindings;
         caps.manualPause = caps.actionBindings;
         if (caps.actionBindings)
             caps.nativeControls = NativeControls::kSynced;

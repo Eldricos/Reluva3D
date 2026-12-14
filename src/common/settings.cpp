@@ -389,6 +389,19 @@ std::string shifterCalibrationKey(int player, int selector) {
     return shifterPositionKey(player, selector) + "_identity";
 }
 
+bool drivingSetting(const std::string &key) {
+    for (const char *prefix : {"pedal_device", "shifter_", "transmission_mode", "clutch_", "gear_button_"})
+        if (key.starts_with(prefix))
+            return true;
+    return false;
+}
+
+bool secondPlayerSetting(const std::string &key) {
+    if (key == kSecondControllerProfile || key == kSecondControllerDevice)
+        return true;
+    return drivingSetting(key) && (key.ends_with("_2") || key.find("_p2") != std::string::npos);
+}
+
 std::string shifterCalibrationIdentity(const std::map<std::string, std::string> &s, int player) {
     if (player < 0 || player > 1)
         return {};

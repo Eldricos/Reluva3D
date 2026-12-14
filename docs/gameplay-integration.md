@@ -2117,6 +2117,37 @@ the difference is seldom wanted.
   is listed first, on its own, so it can still be picked back.
 - Tested by gui.unit.labels' "setting entries".
 
+## Controller assignments: players and driving devices
+
+Game Settings offered Player 2's controller, and pedals, a shifter and a
+transmission for both players, for every game, under labels like
+"Player 1 device". Most games have one player at the computer, and few
+drive.
+
+- A game says how many people at one computer have their own controls
+  (`GameplayCapabilities::localPlayers`, default 1). A game that takes
+  turns on one set, as Clue does, has 1. No game has 2 yet; the testbed
+  does, to check two controllers.
+- A game says whether it uses pedals, a shifter and a transmission
+  (`drivingControls`): NFS II SE, NFS III and Midtown Madness 2 do, and
+  the testbed, which shows them.
+- Game Settings shows a game what it has. *All <engine> Games* covers its
+  engine's games, so All Need for Speed Games has the driving devices
+  and the Angel Game Engine's too. Every Game never has them; it has Player 2 only
+  if a game (not the testbed, for developers) has two players.
+- Where a level has something saved for what it no longer shows (from
+  before this, or another game's), it's shown after all, so it can be
+  changed or unset. A game started from the launcher doesn't use what it
+  doesn't show: those values are left out as if unset (`src/base/main.cpp`).
+- One player's settings have no number: "Controller Profile",
+  "Controller", "Pedals", "Shifter", "Transmission Setup"; with two,
+  "Player 1 Controller" and so on (`launcher_parts::controllerLabels`).
+- The Controls window and the controller monitor follow the game: no
+  Player 2 choice, pedal or shifter capture, clutch meter or Choose Input
+  entries for what the game doesn't have.
+- Tested by gui.unit.labels' "controller labels", "controller settings
+  shown" and "driving games".
+
 ## Deferred items
 
 Known, and left for later by the maintainer's decision (December 2026):

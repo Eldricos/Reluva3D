@@ -451,6 +451,9 @@ public:
         caps.manualPause = true;
         caps.joystickEventMode = JoystickEventMode::kNormalized;
         caps.joystickEventPlayers = 2;
+        // It shows both players' controllers, pedals and shifters for checking them.
+        caps.localPlayers = 2;
+        caps.drivingControls = true;
         caps.minimumSafeFps = 15;
         caps.maximumSafeFps = 360; // diagnostic, wall-clock animation only
         caps.resumeRestriction = "The test bed has no saved games.";

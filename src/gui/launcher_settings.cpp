@@ -9,6 +9,7 @@
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
 #include "gui/discord_presence.h"
+#include "gui/game_metadata.h"
 #include "gui/library_layout.h"
 
 #include <algorithm>
@@ -136,6 +137,32 @@ std::vector<SettingEntry> launcher_parts::settingEntries(const GameOption &o, co
     return entries;
 }
 
+ControllerScope launcher_parts::controllerScope(const std::vector<GameplayCapabilities> &games, bool drivingLevel,
+                                                const std::map<std::string, std::string> &saved) {
+    ControllerScope scope;
+    for (const auto &game : games) {
+        if (game.localPlayers > 1)
+            scope.players = 2;
+        if (drivingLevel && game.drivingControls)
+            scope.driving = true;
+    }
+    for (const auto &[key, value] : saved) {
+        if (value.empty())
+            continue;
+        if (settings::secondPlayerSetting(key))
+            scope.players = 2;
+        if (settings::drivingSetting(key))
+            scope.driving = true;
+    }
+    return scope;
+}
+
+ControllerLabels launcher_parts::controllerLabels(int player, int players) {
+    const std::string prefix = players > 1 ? "Player " + std::to_string(player + 1) + " " : "";
+    return {prefix + "Controller Profile", prefix + "Controller", prefix + "Pedals", prefix + "Shifter",
+            prefix + "Transmission Setup"};
+}
+
 void Launcher::drawOptions() {
     if (_optionsFor != _gameSettingsTarget) {
         _optionsFor = _gameSettingsTarget;
@@ -185,10 +212,22 @@ void Launcher::drawOptions() {
 void Launcher::drawGameplaySettings(const std::string &section, const std::string &engineId,
                                     const GameplayCapabilities *capabilities) {
     ImGui::SeparatorText("Controller Assignments");
+    // A game's own capabilities, or those of every game the level covers;
+    // the testbed, for developers only, doesn't widen Every Game.
+    std::vector<GameplayCapabilities> covered;
+    if (capabilities)
+        covered.push_back(*capabilities);
+    else
+        for (const auto &[engine, game] : metadata::games())
+            if (engineId.empty() ? engine != "testbed" : engine == engineId)
+                if (const MetaEngine *meta = findEngine(engine))
+                    covered.push_back(meta->gameplayCapabilities(game));
+    const auto scope = controllerScope(covered, capabilities || !engineId.empty(), _config.values(section));
     const auto profiles = decodeCollections(_config.get(Config::kGlobalSection, "controller_profiles"));
-    for (int player = 0; player < 2; ++player) {
+    for (int player = 0; player < scope.players; ++player) {
+        const auto labels = controllerLabels(player, scope.players);
         GameOption profile{player == 0 ? settings::kControllerProfile : settings::kSecondControllerProfile,
-                           "Player " + std::to_string(player + 1) + " Profile",
+                           labels.profile,
                            "Reusable calibration; native defaults preserve existing controls.",
                            true,
                            {{"default", "Game Defaults"}}};
@@ -196,7 +235,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             profile.choices.emplace_back(name, name);
         drawSetting(section, engineId, profile);
         GameOption device{player == 0 ? settings::kControllerDevice : settings::kSecondControllerDevice,
-                          "Player " + std::to_string(player + 1) + " device",
+                          labels.controller,
                           "Explicit devices remain inactive when disconnected.",
                           true,
                           {{"auto", "Automatic"}, {"disabled", "Disabled"}}};
@@ -207,228 +246,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                                            [&](const auto &choice) { return choice.first == saved; }))
             device.choices.emplace_back(saved, saved + " (disconnected)");
         drawSetting(section, engineId, device);
-        for (const bool pedals : {true, false}) {
-            GameOption auxiliary{pedals ? settings::kPedalDevice[player] : settings::kShifterDevice[player],
-                                 "Player " + std::to_string(player + 1) + (pedals ? " pedals" : " shifter"),
-                                 "Explicit raw joystick assignment. Duplicate auxiliary assignments remain inactive.",
-                                 true,
-                                 {{"disabled", "Disabled"}}};
-            for (const auto &choice : SdlSystem::controllerDevices(true))
-                if (std::none_of(connected.begin(), connected.end(),
-                                 [&](const auto &primary) { return primary.first == choice.first; }))
-                    auxiliary.choices.push_back(choice);
-            const auto selected = _config.get(section, auxiliary.key);
-            if (!selected.empty() && std::none_of(auxiliary.choices.begin(), auxiliary.choices.end(),
-                                                  [&](const auto &choice) { return choice.first == selected; }))
-                auxiliary.choices.emplace_back(selected, selected + " (unavailable)");
-            drawSetting(section, engineId, auxiliary);
-        }
         ImGui::PushID(player);
-        if (ImGui::TreeNode("Transmission Setup")) {
-            if (player != 0 || (engineId != "age" && engineId != "nfs"))
-                ImGui::TextWrapped(
-                    "Shared profile only: this player/engine does not yet consume transmission settings.");
-            GameOption mode{settings::kTransmissionMode[player],
-                            "Transmission Mode",
-                            "Shared transmission configuration; engine support is being integrated.",
-                            true,
-                            {{"native", "Game Defaults"}, {"sequential", "Sequential"}, {"hpattern", "H-Pattern"}}};
-            drawSetting(section, engineId, mode);
-            const auto transmission = settings::transmissionProfile(_config.settingsFor(section), player);
-            if (engineId == "nfs" && player == 0) {
-                ImGui::TextWrapped(
-                    "The guest game must support and bind direct gear controls. Sequential/manual mode is selected in the game.");
-                if (transmission.mode == settings::TransmissionMode::kHPattern)
-                    ImGui::TextWrapped(
-                        "H-pattern reserves virtual button 1 (reverse), 2–9 (gears 1–8), and 12 (clutch switch). Existing bindings are retained but inactive. Buttons 10–11 and POV remain available. No new guest clutch physics are provided.");
-            }
-            if (transmission.mode == settings::TransmissionMode::kHPattern) {
-                GameOption clutch{settings::kClutchRequired[player],
-                                  "Require Clutch",
-                                  "Require calibrated clutch travel for a gear change in supporting engines.",
-                                  true,
-                                  {{"0", "No"}, {"1", "Yes"}}};
-                drawSetting(section, engineId, clutch);
-                GameOption threshold{settings::kClutchThreshold[player],
-                                     "Clutch Threshold",
-                                     "Minimum clutch depression for gear changes.",
-                                     true,
-                                     {{"0.25", "25%"}, {"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}}};
-                drawSetting(section, engineId, threshold);
-                GameOption selectorMode{settings::shifterAxisModeKey(player),
-                                        "Selector Type",
-                                        "Buttons or calibrated analogue positions.",
-                                        true,
-                                        {{"0", "Buttons"}, {"1", "Axes"}}};
-                drawSetting(section, engineId, selectorMode);
-                if (transmission.axisMode) {
-                    for (int a = 0; a < 2; ++a) {
-                        GameOption axis{settings::shifterAxisKey(player, a),
-                                        a ? "Second Selector Axis" : "First Selector Axis",
-                                        "Choose the physical shifter axis.",
-                                        true,
-                                        {{"-1", "Unassigned"}}};
-                        for (int i = 0; i < 32; ++i)
-                            axis.choices.emplace_back(std::to_string(i), "Axis " + std::to_string(i));
-                        drawSetting(section, engineId, axis);
-                    }
-                    drawSetting(
-                        section, engineId,
-                        {settings::shifterToleranceKey(player),
-                         "Position Tolerance",
-                         "Maximum distance from calibrated position on each axis.",
-                         true,
-                         {{"0.05", "0.05"}, {"0.1", "0.10"}, {"0.15", "0.15"}, {"0.2", "0.20"}, {"0.3", "0.30"}}});
-                    const auto effective = _config.settingsFor(section);
-                    const auto current = settings::transmissionProfile(effective, player);
-                    const auto it = effective.find(settings::kShifterDevice[player]);
-                    const auto shifter = it == effective.end() ? std::string{} : it->second;
-                    int uses = 0;
-                    for (int other = 0; other < 2; ++other)
-                        for (const auto *role : {settings::kPedalDevice[other], settings::kShifterDevice[other]}) {
-                            const auto found = effective.find(role);
-                            if (found != effective.end() && found->second == shifter)
-                                ++uses;
-                        }
-                    std::vector<float> axes;
-                    uint32_t buttons = 0;
-                    const int x = current.positionAxis[0];
-                    const int y = current.positionAxis[1];
-                    const bool ready = !shifter.empty() && shifter != "disabled" && shifter != "auto" && uses == 1 &&
-                                       std::none_of(connected.begin(), connected.end(),
-                                                    [&](const auto &d) { return d.first == shifter; }) &&
-                                       SdlSystem::inspectController(shifter, axes, buttons) && x >= 0 &&
-                                       x < int(axes.size()) && y < int(axes.size()) && x != y &&
-                                       std::isfinite(axes[x]) && (y < 0 || std::isfinite(axes[y]));
-                    const auto captureIdentity =
-                        section + "\n" + settings::shifterCalibrationIdentity(effective, player);
-                    const int frame = ImGui::GetFrameCount();
-                    auto &capture = _shifterCapture[player];
-                    if (!ready || _shifterCaptureIdentity[player] != captureIdentity ||
-                        _shifterCaptureFrame[player] != frame - 1)
-                        capture.reset();
-                    _shifterCaptureIdentity[player] = captureIdentity;
-                    _shifterCaptureFrame[player] = frame;
-                    if (ready)
-                        capture.sample(axes[x], y < 0 ? 0.0f : axes[y]);
-                    float captureX = 0;
-                    float captureY = 0;
-                    const bool stable = ready && capture.average(current.tolerance * .5f, captureX, captureY);
-                    ImGui::TextWrapped(
-                        "Hold each gear or neutral steady for eight samples before capturing. Recalibrate all positions after changing axes.");
-                    if (ready && !stable)
-                        ImGui::TextDisabled("Waiting for stable position...");
-                    for (int selector = 0; selector < 10; ++selector) {
-                        ImGui::PushID(selector);
-                        const auto key = settings::shifterPositionKey(player, selector);
-                        const auto label = selector == 9   ? std::string("Neutral")
-                                           : selector == 0 ? std::string("Reverse")
-                                                           : "Gear " + std::to_string(selector);
-                        ImGui::Text("%s: %s", label.c_str(),
-                                    current.positionSet[selector] ? "Calibrated" : "Unassigned");
-                        ImGui::SameLine();
-                        ImGui::BeginDisabled(!stable);
-                        if (ImGui::SmallButton("Capture Position")) {
-                            const auto before = _config;
-                            _config.set(section, key, std::to_string(captureX) + "," + std::to_string(captureY));
-                            _config.set(section, settings::shifterCalibrationKey(player, selector),
-                                        settings::shifterCalibrationIdentity(effective, player));
-                            saveOrRestore(before, _status);
-                        }
-                        ImGui::EndDisabled();
-                        ImGui::SameLine();
-                        if (ImGui::SmallButton("Clear Position")) {
-                            const auto before = _config;
-                            _config.set(section, key, "");
-                            _config.set(section, settings::shifterCalibrationKey(player, selector), "");
-                            saveOrRestore(before, _status);
-                        }
-                        ImGui::PopID();
-                    }
-                    if (!current.valid)
-                        ImGui::TextWrapped(
-                            "Incomplete, stale or overlapping positions: recapture or clear invalid positions.");
-                } else
-                    for (int selector = 0; selector < 9; ++selector) {
-                        const auto key = settings::gearButtonKey(player, selector);
-                        GameOption gear{
-                            key,
-                            selector ? "Gear " + std::to_string(selector) : "Reverse Gear",
-                            "Physical button on the assigned standalone shifter; duplicate buttons are invalid.",
-                            true,
-                            {{"-1", "Unassigned"}}};
-                        for (int button = 0; button < 32; ++button)
-                            gear.choices.emplace_back(std::to_string(button), "Button " + std::to_string(button));
-                        drawSetting(section, engineId, gear);
-                        ImGui::PushID(selector);
-                        const auto effective = _config.settingsFor(section);
-                        const auto assigned = effective.find(settings::kShifterDevice[player]);
-                        const std::string shifter = assigned == effective.end() ? "" : assigned->second;
-                        int uses = 0;
-                        for (int other = 0; other < 2; ++other)
-                            for (const auto *role : {settings::kPedalDevice[other], settings::kShifterDevice[other]}) {
-                                const auto it = effective.find(role);
-                                if (it != effective.end() && it->second == shifter)
-                                    ++uses;
-                            }
-                        const bool eligible = !shifter.empty() && shifter != "disabled" && shifter != "auto" &&
-                                              uses == 1 &&
-                                              std::none_of(connected.begin(), connected.end(),
-                                                           [&](const auto &d) { return d.first == shifter; });
-                        ImGui::BeginDisabled(!eligible);
-                        if (ImGui::SmallButton("Capture Gear Button...")) {
-                            _gearCaptureSection = section;
-                            _gearCaptureDevice = shifter;
-                            _gearCaptureSelector = selector;
-                            _gearCaptureArmed = false;
-                            _gearCaptureMessage.clear();
-                            ImGui::OpenPopup("Capture Gear");
-                        }
-                        ImGui::EndDisabled();
-                        if (ImGui::BeginPopupModal("Capture Gear", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-                            ImGui::TextWrapped("Return the assigned shifter to neutral, then engage the desired gear.");
-                            std::vector<float> axes;
-                            uint32_t buttons = 0;
-                            const bool ready = eligible && _gearCaptureSection == section &&
-                                               _gearCaptureDevice == shifter && _gearCaptureSelector == selector &&
-                                               SdlSystem::inspectController(shifter, axes, buttons);
-                            const int captured = settings::captureGearButton(ready, buttons, _gearCaptureArmed);
-                            if (!ready)
-                                ImGui::TextDisabled("Assigned shifter unavailable or changed.");
-                            else if (!_gearCaptureArmed)
-                                ImGui::TextDisabled("Waiting for neutral.");
-                            else
-                                ImGui::TextDisabled("Ready; engage a single gear.");
-                            if (captured >= 0) {
-                                bool duplicate = false;
-                                for (int other = 0; other < 9; ++other)
-                                    if (other != selector && transmission.gearButton[other] == captured)
-                                        duplicate = true;
-                                if (duplicate)
-                                    _gearCaptureMessage = "Button is assigned to another gear. Release and retry.";
-                                else {
-                                    const auto before = _config;
-                                    _config.set(section, key, std::to_string(captured));
-                                    if (saveOrRestore(before, _gearCaptureMessage))
-                                        ImGui::CloseCurrentPopup();
-                                }
-                            }
-                            if (!_gearCaptureMessage.empty())
-                                ImGui::TextWrapped("%s", _gearCaptureMessage.c_str());
-                            if (ImGui::Button("Cancel"))
-                                ImGui::CloseCurrentPopup();
-                            ImGui::EndPopup();
-                        }
-                        ImGui::PopID();
-                    }
-                if (!transmission.axisMode) {
-                    if (!transmission.valid)
-                        ImGui::TextWrapped("Duplicate gear buttons: selection disabled until corrected.");
-                    ImGui::TextDisabled("Release all assigned gear selectors for neutral.");
-                }
-            }
-            ImGui::TreePop();
-        }
         if (ImGui::SmallButton("Identify Controller...")) {
             _identifySection = section;
             _identifyKey = device.key;
@@ -449,6 +267,233 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             if (ImGui::Button("Cancel"))
                 ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
+        }
+        if (scope.driving) {
+            for (const bool pedals : {true, false}) {
+                GameOption auxiliary{
+                    pedals ? settings::kPedalDevice[player] : settings::kShifterDevice[player],
+                    pedals ? labels.pedals : labels.shifter,
+                    "Explicit raw joystick assignment. Duplicate auxiliary assignments remain inactive.",
+                    true,
+                    {{"disabled", "Disabled"}}};
+                for (const auto &choice : SdlSystem::controllerDevices(true))
+                    if (std::none_of(connected.begin(), connected.end(),
+                                     [&](const auto &primary) { return primary.first == choice.first; }))
+                        auxiliary.choices.push_back(choice);
+                const auto selected = _config.get(section, auxiliary.key);
+                if (!selected.empty() && std::none_of(auxiliary.choices.begin(), auxiliary.choices.end(),
+                                                      [&](const auto &choice) { return choice.first == selected; }))
+                    auxiliary.choices.emplace_back(selected, selected + " (unavailable)");
+                drawSetting(section, engineId, auxiliary);
+            }
+            if (ImGui::TreeNode(labels.transmission.c_str())) {
+                if (player != 0 || (engineId != "age" && engineId != "nfs"))
+                    ImGui::TextWrapped(
+                        "Shared profile only: this player/engine does not yet consume transmission settings.");
+                GameOption mode{settings::kTransmissionMode[player],
+                                "Transmission Mode",
+                                "Shared transmission configuration; engine support is being integrated.",
+                                true,
+                                {{"native", "Game Defaults"}, {"sequential", "Sequential"}, {"hpattern", "H-Pattern"}}};
+                drawSetting(section, engineId, mode);
+                const auto transmission = settings::transmissionProfile(_config.settingsFor(section), player);
+                if (engineId == "nfs" && player == 0) {
+                    ImGui::TextWrapped(
+                        "The guest game must support and bind direct gear controls. Sequential/manual mode is selected in the game.");
+                    if (transmission.mode == settings::TransmissionMode::kHPattern)
+                        ImGui::TextWrapped(
+                            "H-pattern reserves virtual button 1 (reverse), 2–9 (gears 1–8), and 12 (clutch switch). Existing bindings are retained but inactive. Buttons 10–11 and POV remain available. No new guest clutch physics are provided.");
+                }
+                if (transmission.mode == settings::TransmissionMode::kHPattern) {
+                    GameOption clutch{settings::kClutchRequired[player],
+                                      "Require Clutch",
+                                      "Require calibrated clutch travel for a gear change in supporting engines.",
+                                      true,
+                                      {{"0", "No"}, {"1", "Yes"}}};
+                    drawSetting(section, engineId, clutch);
+                    GameOption threshold{settings::kClutchThreshold[player],
+                                         "Clutch Threshold",
+                                         "Minimum clutch depression for gear changes.",
+                                         true,
+                                         {{"0.25", "25%"}, {"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}}};
+                    drawSetting(section, engineId, threshold);
+                    GameOption selectorMode{settings::shifterAxisModeKey(player),
+                                            "Selector Type",
+                                            "Buttons or calibrated analogue positions.",
+                                            true,
+                                            {{"0", "Buttons"}, {"1", "Axes"}}};
+                    drawSetting(section, engineId, selectorMode);
+                    if (transmission.axisMode) {
+                        for (int a = 0; a < 2; ++a) {
+                            GameOption axis{settings::shifterAxisKey(player, a),
+                                            a ? "Second Selector Axis" : "First Selector Axis",
+                                            "Choose the physical shifter axis.",
+                                            true,
+                                            {{"-1", "Unassigned"}}};
+                            for (int i = 0; i < 32; ++i)
+                                axis.choices.emplace_back(std::to_string(i), "Axis " + std::to_string(i));
+                            drawSetting(section, engineId, axis);
+                        }
+                        drawSetting(
+                            section, engineId,
+                            {settings::shifterToleranceKey(player),
+                             "Position Tolerance",
+                             "Maximum distance from calibrated position on each axis.",
+                             true,
+                             {{"0.05", "0.05"}, {"0.1", "0.10"}, {"0.15", "0.15"}, {"0.2", "0.20"}, {"0.3", "0.30"}}});
+                        const auto effective = _config.settingsFor(section);
+                        const auto current = settings::transmissionProfile(effective, player);
+                        const auto it = effective.find(settings::kShifterDevice[player]);
+                        const auto shifter = it == effective.end() ? std::string{} : it->second;
+                        int uses = 0;
+                        for (int other = 0; other < 2; ++other)
+                            for (const auto *role : {settings::kPedalDevice[other], settings::kShifterDevice[other]}) {
+                                const auto found = effective.find(role);
+                                if (found != effective.end() && found->second == shifter)
+                                    ++uses;
+                            }
+                        std::vector<float> axes;
+                        uint32_t buttons = 0;
+                        const int x = current.positionAxis[0];
+                        const int y = current.positionAxis[1];
+                        const bool ready = !shifter.empty() && shifter != "disabled" && shifter != "auto" &&
+                                           uses == 1 &&
+                                           std::none_of(connected.begin(), connected.end(),
+                                                        [&](const auto &d) { return d.first == shifter; }) &&
+                                           SdlSystem::inspectController(shifter, axes, buttons) && x >= 0 &&
+                                           x < int(axes.size()) && y < int(axes.size()) && x != y &&
+                                           std::isfinite(axes[x]) && (y < 0 || std::isfinite(axes[y]));
+                        const auto captureIdentity =
+                            section + "\n" + settings::shifterCalibrationIdentity(effective, player);
+                        const int frame = ImGui::GetFrameCount();
+                        auto &capture = _shifterCapture[player];
+                        if (!ready || _shifterCaptureIdentity[player] != captureIdentity ||
+                            _shifterCaptureFrame[player] != frame - 1)
+                            capture.reset();
+                        _shifterCaptureIdentity[player] = captureIdentity;
+                        _shifterCaptureFrame[player] = frame;
+                        if (ready)
+                            capture.sample(axes[x], y < 0 ? 0.0f : axes[y]);
+                        float captureX = 0;
+                        float captureY = 0;
+                        const bool stable = ready && capture.average(current.tolerance * .5f, captureX, captureY);
+                        ImGui::TextWrapped(
+                            "Hold each gear or neutral steady for eight samples before capturing. Recalibrate all positions after changing axes.");
+                        if (ready && !stable)
+                            ImGui::TextDisabled("Waiting for stable position...");
+                        for (int selector = 0; selector < 10; ++selector) {
+                            ImGui::PushID(selector);
+                            const auto key = settings::shifterPositionKey(player, selector);
+                            const auto label = selector == 9   ? std::string("Neutral")
+                                               : selector == 0 ? std::string("Reverse")
+                                                               : "Gear " + std::to_string(selector);
+                            ImGui::Text("%s: %s", label.c_str(),
+                                        current.positionSet[selector] ? "Calibrated" : "Unassigned");
+                            ImGui::SameLine();
+                            ImGui::BeginDisabled(!stable);
+                            if (ImGui::SmallButton("Capture Position")) {
+                                const auto before = _config;
+                                _config.set(section, key, std::to_string(captureX) + "," + std::to_string(captureY));
+                                _config.set(section, settings::shifterCalibrationKey(player, selector),
+                                            settings::shifterCalibrationIdentity(effective, player));
+                                saveOrRestore(before, _status);
+                            }
+                            ImGui::EndDisabled();
+                            ImGui::SameLine();
+                            if (ImGui::SmallButton("Clear Position")) {
+                                const auto before = _config;
+                                _config.set(section, key, "");
+                                _config.set(section, settings::shifterCalibrationKey(player, selector), "");
+                                saveOrRestore(before, _status);
+                            }
+                            ImGui::PopID();
+                        }
+                        if (!current.valid)
+                            ImGui::TextWrapped(
+                                "Incomplete, stale or overlapping positions: recapture or clear invalid positions.");
+                    } else
+                        for (int selector = 0; selector < 9; ++selector) {
+                            const auto key = settings::gearButtonKey(player, selector);
+                            GameOption gear{
+                                key,
+                                selector ? "Gear " + std::to_string(selector) : "Reverse Gear",
+                                "Physical button on the assigned standalone shifter; duplicate buttons are invalid.",
+                                true,
+                                {{"-1", "Unassigned"}}};
+                            for (int button = 0; button < 32; ++button)
+                                gear.choices.emplace_back(std::to_string(button), "Button " + std::to_string(button));
+                            drawSetting(section, engineId, gear);
+                            ImGui::PushID(selector);
+                            const auto effective = _config.settingsFor(section);
+                            const auto assigned = effective.find(settings::kShifterDevice[player]);
+                            const std::string shifter = assigned == effective.end() ? "" : assigned->second;
+                            int uses = 0;
+                            for (int other = 0; other < 2; ++other)
+                                for (const auto *role :
+                                     {settings::kPedalDevice[other], settings::kShifterDevice[other]}) {
+                                    const auto it = effective.find(role);
+                                    if (it != effective.end() && it->second == shifter)
+                                        ++uses;
+                                }
+                            const bool eligible = !shifter.empty() && shifter != "disabled" && shifter != "auto" &&
+                                                  uses == 1 &&
+                                                  std::none_of(connected.begin(), connected.end(),
+                                                               [&](const auto &d) { return d.first == shifter; });
+                            ImGui::BeginDisabled(!eligible);
+                            if (ImGui::SmallButton("Capture Gear Button...")) {
+                                _gearCaptureSection = section;
+                                _gearCaptureDevice = shifter;
+                                _gearCaptureSelector = selector;
+                                _gearCaptureArmed = false;
+                                _gearCaptureMessage.clear();
+                                ImGui::OpenPopup("Capture Gear");
+                            }
+                            ImGui::EndDisabled();
+                            if (ImGui::BeginPopupModal("Capture Gear", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                                ImGui::TextWrapped(
+                                    "Return the assigned shifter to neutral, then engage the desired gear.");
+                                std::vector<float> axes;
+                                uint32_t buttons = 0;
+                                const bool ready = eligible && _gearCaptureSection == section &&
+                                                   _gearCaptureDevice == shifter && _gearCaptureSelector == selector &&
+                                                   SdlSystem::inspectController(shifter, axes, buttons);
+                                const int captured = settings::captureGearButton(ready, buttons, _gearCaptureArmed);
+                                if (!ready)
+                                    ImGui::TextDisabled("Assigned shifter unavailable or changed.");
+                                else if (!_gearCaptureArmed)
+                                    ImGui::TextDisabled("Waiting for neutral.");
+                                else
+                                    ImGui::TextDisabled("Ready; engage a single gear.");
+                                if (captured >= 0) {
+                                    bool duplicate = false;
+                                    for (int other = 0; other < 9; ++other)
+                                        if (other != selector && transmission.gearButton[other] == captured)
+                                            duplicate = true;
+                                    if (duplicate)
+                                        _gearCaptureMessage = "Button is assigned to another gear. Release and retry.";
+                                    else {
+                                        const auto before = _config;
+                                        _config.set(section, key, std::to_string(captured));
+                                        if (saveOrRestore(before, _gearCaptureMessage))
+                                            ImGui::CloseCurrentPopup();
+                                    }
+                                }
+                                if (!_gearCaptureMessage.empty())
+                                    ImGui::TextWrapped("%s", _gearCaptureMessage.c_str());
+                                if (ImGui::Button("Cancel"))
+                                    ImGui::CloseCurrentPopup();
+                                ImGui::EndPopup();
+                            }
+                            ImGui::PopID();
+                        }
+                    if (!transmission.axisMode) {
+                        if (!transmission.valid)
+                            ImGui::TextWrapped("Duplicate gear buttons: selection disabled until corrected.");
+                        ImGui::TextDisabled("Release all assigned gear selectors for neutral.");
+                    }
+                }
+                ImGui::TreePop();
+            }
         }
         ImGui::PopID();
     }

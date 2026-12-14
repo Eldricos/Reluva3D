@@ -99,6 +99,10 @@ struct GameplayCapabilities {
     int minimumSafeFps = 30; ///< Minimum supported explicit limit; zero remains engine default.
     JoystickEventMode joystickEventMode = JoystickEventMode::kUnspecified;
     int joystickEventPlayers = 1;
+    /** Players at one computer who each need their own controls; turn-taking games share one set. */
+    int localPlayers = 1;
+    /** Whether the game uses pedals, a shifter and a transmission, so the launcher offers them. */
+    bool drivingControls = false;
     std::string fpsRestriction;    ///< Why the shared presentation cap is unavailable.
     std::string resumeRestriction; ///< Why Continue Game isn't offered, where it isn't.
     std::string pauseRestriction;  ///< Why manual pause isn't offered, where it isn't.

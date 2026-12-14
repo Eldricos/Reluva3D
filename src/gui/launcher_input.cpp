@@ -725,14 +725,19 @@ void Launcher::drawAssignedInputMonitor() {
         ImVec2(layout::dialogExtent(560 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x),
                layout::dialogExtent(650 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
         ImGuiCond_FirstUseEver);
+    const auto *meta = findEngine(_config.get(_assignedMonitorTarget, "engine"));
+    const auto gameId = _config.get(_assignedMonitorTarget, "gameid");
+    const auto caps = meta ? meta->gameplayCapabilities(gameId) : GameplayCapabilities{};
+    const int players = std::clamp(caps.localPlayers, 1, 2);
     if (ImGui::Begin("Assigned Controller Monitor", &_assignedMonitorOpen)) {
         ImGui::TextWrapped(
             "Saved game settings. Automatic selections are estimates. Reconnect readiness shows whether the current sample could arm; it is not live gameplay arming state. Force effects are not applied.");
         GamepadState samples[2];
         input::BindingAliases aliases;
-        for (int player = 0; player < 2; ++player) {
+        for (int player = 0; player < players; ++player) {
             ImGui::PushID(player);
-            ImGui::SeparatorText(player ? "Player 2" : "Player 1");
+            if (players > 1)
+                ImGui::SeparatorText(player ? "Player 2" : "Player 1");
             const auto profileName =
                 setting(player ? settings::kSecondControllerProfile : settings::kControllerProfile);
             const auto profile = profileName.empty() || profileName == "default"
@@ -759,7 +764,7 @@ void Launcher::drawAssignedInputMonitor() {
                                                                    : "Release buttons and calibrated controls");
             const auto pedalKey = setting(settings::kPedalDevice[player]);
             settings::PedalProfile pedalProfile;
-            for (int role = 0; role < 2; ++role) {
+            for (int role = 0; role < (caps.drivingControls ? 2 : 0); ++role) {
                 const auto key = role ? setting(settings::kShifterDevice[player]) : pedalKey;
                 auto &aux = role ? sample.shifter : sample.pedals;
                 int assignments = 0;
@@ -841,9 +846,10 @@ void Launcher::drawAssignedInputMonitor() {
             }
             meter("Brake / Left Trigger", sample.axes[4], false);
             meter("Accelerator / Right Trigger", sample.axes[5], false);
-            meter("Clutch", sample.clutch, false);
             const auto transmission = settings::transmissionProfile(effective, player);
-            if (transmission.mode == settings::TransmissionMode::kHPattern) {
+            if (caps.drivingControls)
+                meter("Clutch", sample.clutch, false);
+            if (caps.drivingControls && transmission.mode == settings::TransmissionMode::kHPattern) {
                 const auto selection = settings::selectedGear(transmission, sample.shifter, 8);
                 ImGui::Text("Transmission: H-pattern");
                 if (!selection.valid)
@@ -860,7 +866,7 @@ void Launcher::drawAssignedInputMonitor() {
                                 double(transmission.clutchThreshold * 100));
                 ImGui::TextDisabled(
                     "Selector preview only; vehicle gear limits, speed and runtime arming are not simulated.");
-            } else
+            } else if (caps.drivingControls)
                 ImGui::Text("Transmission: %s", transmission.mode == settings::TransmissionMode::kSequential
                                                     ? "Sequential"
                                                     : "Game Defaults");
@@ -880,9 +886,6 @@ void Launcher::drawAssignedInputMonitor() {
             }
             ImGui::PopID();
         }
-        const auto *meta = findEngine(_config.get(_assignedMonitorTarget, "engine"));
-        const auto gameId = _config.get(_assignedMonitorTarget, "gameid");
-        const auto caps = meta ? meta->gameplayCapabilities(gameId) : GameplayCapabilities{};
         if (caps.actionBindings && ImGui::CollapsingHeader("Live Action Preview", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::TextWrapped(
                 "Polled controller bindings use the filtered preview values. Keyboard, mouse, legacy joystick events and native game controls are not simulated. Each context is previewed separately.");
@@ -975,6 +978,7 @@ void Launcher::drawInputBindings() {
     }
     const auto actions = meta->inputActions(gameId);
     const auto effective = _config.settingsFor(_bindingsTarget);
+    const int players = std::clamp(capabilities.localPlayers, 1, 2);
     auto setting = [&](const char *key) {
         const auto it = effective.find(key);
         return it == effective.end() ? std::string{} : it->second;
@@ -1088,18 +1092,26 @@ void Launcher::drawInputBindings() {
             _bindingError.clear();
         }
         if (_bindingPhysicalCapture && !_bindingCapture.empty()) {
-            ImGui::TextWrapped(
-                "Choose a player and its assigned device. Release all buttons, rest the axes, then arm capture.");
+            ImGui::TextWrapped(players > 1 || capabilities.drivingControls
+                                   ? "Choose a player and its assigned device. Release all buttons, rest the axes, "
+                                     "then arm capture."
+                                   : "Release all buttons and rest the axes, then arm capture.");
             const int previousPlayer = _bindingPlayer;
             const int previousRole = _bindingRole;
-            ImGui::RadioButton("Player 1", &_bindingPlayer, 0);
-            ImGui::SameLine();
-            ImGui::RadioButton("Player 2", &_bindingPlayer, 1);
-            ImGui::RadioButton("Primary", &_bindingRole, 0);
-            ImGui::SameLine();
-            ImGui::RadioButton("Pedals", &_bindingRole, 1);
-            ImGui::SameLine();
-            ImGui::RadioButton("Shifter", &_bindingRole, 2);
+            if (players > 1) {
+                ImGui::RadioButton("Player 1", &_bindingPlayer, 0);
+                ImGui::SameLine();
+                ImGui::RadioButton("Player 2", &_bindingPlayer, 1);
+            } else
+                _bindingPlayer = 0;
+            if (capabilities.drivingControls) {
+                ImGui::RadioButton("Controller", &_bindingRole, 0);
+                ImGui::SameLine();
+                ImGui::RadioButton("Pedals", &_bindingRole, 1);
+                ImGui::SameLine();
+                ImGui::RadioButton("Shifter", &_bindingRole, 2);
+            } else
+                _bindingRole = 0;
             if (previousPlayer != _bindingPlayer || previousRole != _bindingRole) {
                 disarm();
                 _bindingDevice.clear();
@@ -1351,7 +1363,7 @@ void Launcher::drawInputBindings() {
                 _bindingErrorFor = key;
             }
             ImGui::SameLine();
-            if (ImGui::SmallButton("Capture Axis / Shifter")) {
+            if (ImGui::SmallButton(capabilities.drivingControls ? "Capture Axis / Shifter" : "Capture Axis")) {
                 disarm();
                 _bindingCapture = key;
                 _bindingPhysicalCapture = true;
@@ -1362,8 +1374,15 @@ void Launcher::drawInputBindings() {
             if (ImGui::SmallButton("Choose Input..."))
                 ImGui::OpenPopup("input_choices");
             if (ImGui::BeginPopup("input_choices")) {
+                // Only the inputs this game's players and devices can give.
+                auto offered = [&](const std::string &token) {
+                    const bool second = token.find("2:") != std::string::npos || token == "clutch:2";
+                    const bool driving =
+                        token.starts_with("pedal") || token.starts_with("shifter") || token.starts_with("clutch:");
+                    return (players > 1 || !second) && (capabilities.drivingControls || !driving);
+                };
                 auto option = [&](const std::string &token) {
-                    if (ImGui::MenuItem(token.c_str())) {
+                    if (offered(token) && ImGui::MenuItem(token.c_str())) {
                         cancelCapture();
                         _bindingCapture = key;
                         assign(token);
@@ -1376,7 +1395,7 @@ void Launcher::drawInputBindings() {
                 for (const auto *prefix :
                      {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:", "pedalaxis:",
                       "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
-                    if (ImGui::BeginMenu(prefix)) {
+                    if (offered(prefix) && ImGui::BeginMenu(prefix)) {
                         const int count = std::string(prefix).starts_with("axis") ? 6 : 32;
                         for (int axis = 0; axis < count; ++axis)
                             for (const auto *direction : {"", "+", "-"})
@@ -1384,7 +1403,7 @@ void Launcher::drawInputBindings() {
                         ImGui::EndMenu();
                     }
                 }
-                if (ImGui::BeginMenu("Raw Buttons / Shifter")) {
+                if (ImGui::BeginMenu(capabilities.drivingControls ? "Raw Buttons / Shifter" : "Raw Buttons")) {
                     for (int i = 0; i < 32; ++i) {
                         option("physical:" + std::to_string(i));
                         option("physical2:" + std::to_string(i));
@@ -1397,7 +1416,7 @@ void Launcher::drawInputBindings() {
                     }
                     ImGui::EndMenu();
                 }
-                if (ImGui::BeginMenu("Player 2 Buttons")) {
+                if (players > 1 && ImGui::BeginMenu("Player 2 Buttons")) {
                     for (const auto *name :
                          {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp", "GamepadBack",
                           "GamepadStart", "GamepadL1", "GamepadR1", "GamepadL3", "GamepadR3", "GamepadDpadUp",
