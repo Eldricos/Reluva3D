@@ -713,10 +713,9 @@ void testFound(const std::filesystem::path &tmp) {
     set32(version, kTableAt + 12, 3);
     CHECK((findContentArchive(put(tmp / "d.exe", version)) == Kind{ContentArchiveFormat::kProgram, 0}));
     // Only in the program's sections: one past them isn't a table of its own.
-    auto past = program(0x600);
+    auto past = join(program(0x600), std::vector<uint8_t>(64));
     std::copy(b.bytes.begin() + kTableAt, b.bytes.begin() + kTableAt + 44, past.begin() + 0x5e0);
-    CHECK((findContentArchive(put(tmp / "e.exe", join(past, std::vector<uint8_t>(64)))) ==
-           Kind{ContentArchiveFormat::kProgram, 0}));
+    CHECK((findContentArchive(put(tmp / "e.exe", past)) == Kind{ContentArchiveFormat::kProgram, 0}));
     // Across two of the steps it's looked for in, and after an ID that isn't one.
     auto across = program(0x200000);
     std::copy(b.bytes.begin() + kTableAt, b.bytes.begin() + kTableAt + 12, across.begin() + 0x1000);
