@@ -126,7 +126,8 @@ private:
         kMovedModFolder,
         kExportProfile,
         kImportProfile,
-        kLocateImportMod
+        kLocateImportMod,
+        kImportModPackage
     } _pickFor = Pick::kAddGame;
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
@@ -185,6 +186,7 @@ private:
     std::string _modsRelocating; // the local ID a Find... dialog is for
     std::string _modsDetail;     // the mod whose details are shown
     std::string _modsExporting;  // the profile an Export... dialog is for
+    bool _exportLinks = false;   // whether an export names where each mod's package came from
     std::optional<ContentProfileImport> _profileImport;
     std::vector<std::string> _importChoice; // the copy confirmed for each slot
     size_t _importLocating = 0;             // the slot a Locate... dialog is for
@@ -240,6 +242,10 @@ private:
     // What the last package import has to tell the player: a signer changed (P6.9b).
     std::vector<std::string> _importWarnings;
     void drawImportWarnings();
+    // The import's slot `i`: its package and where to get it, and how the copy chosen compares.
+    void drawImportSource(size_t i);
+    // A mod just added for the import's slot `_importLocating`: chosen there if it's the one.
+    void takeForImport(const std::string &id, const std::string &from);
     void openScriptSettings(const RegisteredModObservation &mod);
     void drawScriptSettings();
     // Shows what happened in the status bar; after a change, takes its keys.

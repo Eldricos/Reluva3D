@@ -136,9 +136,13 @@ public:
     Error retireProfile(std::string_view profileId);
     /**
      * Write the profile's choices as a portable profile at `destination`,
-     * replacing what is there. It names packages, never local paths.
+     * replacing what is there. It names packages, never local paths: for
+     * each mod imported from one, its latest package's SHA-256, file name
+     * and checked signer.
+     * @param links Also the page the player's browser said each package
+     *     came from (shareableContentLink), which is the player's to share.
      */
-    Error exportProfile(std::string_view profileId, const std::filesystem::path &destination) const;
+    Error exportProfile(std::string_view profileId, const std::filesystem::path &destination, bool links = false) const;
     /** Read a portable profile for this game and propose copies for each slot. */
     Error readProfileImport(const std::filesystem::path &source, ContentProfileImport &out) const;
     /** Propose copies for each slot again, after mods were added. */

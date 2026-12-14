@@ -1354,7 +1354,7 @@ a mod's source says how sure it is. Its parts, in order:
 |---|---|---|
 | P6.9a | Provenance on import: the package's SHA-256, file name and import time, the browser's download mark where the system kept one (shown as the browser's claim), and the player's own note | done |
 | P6.9b | Author signatures: a signed package's key checked and kept with the mod; a later package signed by another key warned about; unsigned mods marked, never refused | done |
-| P6.9c | Shared profiles name each mod's SHA-256 and where to get it, so an import can tell the right package from another | planned |
+| P6.9c | Shared profiles name each mod's SHA-256 and where to get it, so an import can tell the right package from another | done |
 | P6.9d | Layout check: each engine says where its files go; a package installs as is, needs the player's choice (root, option, slot), or can't be installed automatically, with the reason | planned |
 | P6.9e | 7-Zip and RAR packages; what a reader can't read falls to "can't install automatically" | planned |
 | P6.9f | Installers read without running them: self-extracting archives, Inno Setup and NSIS | planned |
@@ -1917,6 +1917,45 @@ P6.9b, `content_signature.*`, `content_provenance.*`,
   and where its padding may be, which a signature's or key's fixed
   size refuses first. Not done: the launcher's warning and its
   **Accept New Signer** were built, not drawn in a test.
+
+P6.9c, `content_transfer.*`, `content_provenance.*`,
+`content_manager.*` and the launcher:
+
+- An exported profile names, for each mod imported from a package,
+  its latest package: the SHA-256, the file name and its checked
+  signer (format, key ID and key). A signer that wasn't checked is
+  left out, so a profile never vouches for one. In the file these are
+  the mod's `source.sha256`, `source.file`, `source.signer`,
+  `source.signer_id`, `source.signer_key` and `source.link` keys,
+  each written only where known and checked on reading like the rest.
+- The page the browser said the package came from is added only when
+  the player ticks **With links** on export, since it's theirs to
+  share: the referrer, else the download's address, http or https
+  only, without a user and password, query or fragment (which can
+  hold a session or a token), at most 2,048 bytes.
+- On import, each copy the player has is compared with the package the
+  profile names: from that very package (any of its packages, not only
+  the latest), from other packages, or not known. A copy from that
+  package is a candidate whatever its name. A copy from another
+  package, or whose package wasn't signed by the signer named, is
+  shown in orange and never chosen for the player, even when it's the
+  only one; the same package is shown in green.
+- Each slot shows the named package, signer and link (with **Open**,
+  which leaves the choice to the browser), and a missing mod gets
+  **Add Package...**, which imports the package and offers it for
+  that slot.
+- A mod the sharer had lost (last-known) carries no source: Reluva
+  has no package for it to name. A draft keeps the sources as they
+  came.
+- Tests: `common.unit.content_transfer` (sources both ways, each key
+  refused when damaged, none written where none is known, a draft
+  keeping them, each kind of comparison and the signer's) and
+  `common.unit.content_provenance` (links: schemes, user and
+  password, query and fragment, limits; the manager's export with and
+  without links, and an unchecked signer not exported). Each check was
+  shown to fail with the code it guards broken. Not done: the
+  import dialog's slots and **Add Package...** were built, not drawn
+  in a test.
 
 ### Later phases
 

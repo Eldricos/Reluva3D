@@ -313,6 +313,27 @@ bool addContentPackageSource(ContentProvenance &provenance, ContentPackageSource
     return true;
 }
 
+std::string shareableContentLink(std::string_view url) {
+    std::string_view scheme;
+    for (const std::string_view known : {"https://", "http://"})
+        if (url.starts_with(known))
+            scheme = known;
+    if (scheme.empty())
+        return {};
+    std::string_view rest = url.substr(scheme.size());
+    rest = rest.substr(0, rest.find_first_of("?#"));
+    const size_t slash = rest.find('/');
+    std::string_view host = rest.substr(0, slash);
+    const std::string_view path = slash == rest.npos ? std::string_view() : rest.substr(slash);
+    if (const size_t at = host.rfind('@'); at != host.npos)
+        host.remove_prefix(at + 1);
+    std::string out = std::string(scheme) + std::string(host) + std::string(path);
+    if (host.empty() || out.find_first_of(" \"\\<>") != out.npos || out.size() > 2048 ||
+        !validContentProvenanceText(out, false))
+        return {};
+    return out;
+}
+
 std::filesystem::path contentProvenancePath(const std::filesystem::path &root, std::string_view localId) {
     return root / (std::string(localId) + ".txt");
 }

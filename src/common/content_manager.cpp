@@ -606,22 +606,46 @@ std::vector<PortableModCandidate> ContentManager::portableCatalog() const {
     std::vector<PortableModCandidate> catalog;
     // Registered for this game, so a manifest that names no engine or game
     // vouches for this one.
-    for (const auto &mod : _mods)
-        if (mod.metadataUsable && mod.folderState == LocalModFolderState::kAvailable && !mod.packageMismatch &&
-            (mod.observed.engine.empty() || mod.observed.engine == _engine) &&
-            (mod.observed.game.empty() || mod.observed.game == _gameId))
-            catalog.push_back(
-                {mod.record.id, mod.packageId, mod.observed.version, mod.observed.name, _engine, _gameId});
+    for (const auto &mod : _mods) {
+        if (!mod.metadataUsable || mod.folderState != LocalModFolderState::kAvailable || mod.packageMismatch ||
+            (!mod.observed.engine.empty() && mod.observed.engine != _engine) ||
+            (!mod.observed.game.empty() && mod.observed.game != _gameId))
+            continue;
+        PortableModCandidate candidate{mod.record.id,     mod.packageId, mod.observed.version,
+                                       mod.observed.name, _engine,       _gameId};
+        // A copy whose record can't be read is offered all the same, as one whose packages aren't known.
+        ContentProvenance provenance;
+        if (!loadContentProvenance(contentProvenancePath(_provenanceRoot, mod.record.id), provenance) &&
+            !provenance.packages.empty()) {
+            for (const auto &source : provenance.packages)
+                candidate.packages.push_back(source.sha256);
+            const auto &latest = provenance.packages.back();
+            candidate.source.sha256 = latest.sha256;
+            candidate.source.fileName = latest.fileName;
+            if (latest.signature && latest.signature->unchecked.empty())
+                candidate.source.signer = latest.signature->signer;
+            // The page it was linked from says more than a download address, which may not last.
+            if (latest.mark)
+                candidate.source.link = shareableContentLink(latest.mark->referrer).empty()
+                                            ? shareableContentLink(latest.mark->url)
+                                            : shareableContentLink(latest.mark->referrer);
+        }
+        catalog.push_back(std::move(candidate));
+    }
     return catalog;
 }
 
-Error ContentManager::exportProfile(std::string_view profileId, const std::filesystem::path &destination) const {
+Error ContentManager::exportProfile(std::string_view profileId, const std::filesystem::path &destination,
+                                    bool links) const {
     const auto *profile = findProfile(profileId);
     if (!profile)
         return Error::fail("Profile not found");
     PortableContentProfile portable;
     if (Error e = exportContentProfileWithRegistry(*profile, _engine, _gameId, portableCatalog(), _registry, portable))
         return e;
+    if (!links)
+        for (auto &mod : portable.mods)
+            mod.source.link.clear();
     // The managed writer leaves lock and backup files beside its output,
     // so it writes inside RMS storage and only the finished file is copied.
     std::error_code ec;

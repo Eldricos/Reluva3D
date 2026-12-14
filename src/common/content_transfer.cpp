@@ -7,6 +7,7 @@
 #include "common/content_identity.h"
 #include "common/content_names.h"
 #include "common/content_path_checks.h"
+#include "common/content_provenance.h"
 
 #include <algorithm>
 #include <charconv>
@@ -20,6 +21,20 @@ namespace {
 
 constexpr size_t kMaxPortableMods = 10000;
 
+// Every part as Reluva would have written it, so a shared file shows nothing else.
+bool validSource(const PortableModSource &source) {
+    const auto text = [](const std::string &value) { return validContentProvenanceText(value, false); };
+    const bool digest =
+        source.sha256.empty() ||
+        (source.sha256.size() == 64 && source.sha256.find_first_not_of("0123456789abcdef") == std::string::npos);
+    const auto &signer = source.signer;
+    const bool signed2 = signer.format.empty()
+                             ? signer.id.empty() && signer.key.empty()
+                             : (signer.format == "minisign" || signer.format == "SSH") && !signer.id.empty() &&
+                                   !signer.key.empty() && text(signer.id) && text(signer.key);
+    return digest && text(source.fileName) && signed2 && shareableContentLink(source.link) == source.link;
+}
+
 Error validatePortable(const PortableContentProfile &profile) {
     if (!validContentId(profile.engine) || !validContentId(profile.game) || profile.name.empty() ||
         profile.mods.size() > kMaxPortableMods || profile.officialContent.size() > kMaxPortableMods ||
@@ -31,7 +46,7 @@ Error validatePortable(const PortableContentProfile &profile) {
         if (!validResourceChoiceName(name) || (slot && *slot >= profile.mods.size()))
             return Error::fail("Invalid portable per-resource choice: " + name);
     for (const auto &mod : profile.mods)
-        if (mod.name.empty() || (!mod.packageId.empty() && !validContentId(mod.packageId)))
+        if (mod.name.empty() || (!mod.packageId.empty() && !validContentId(mod.packageId)) || !validSource(mod.source))
             return Error::fail("Invalid portable mod reference");
     std::set<std::string> knownSections{"portable"};
     for (size_t i = 0; i < profile.mods.size(); ++i)
@@ -55,7 +70,7 @@ Error indexCatalog(const std::vector<PortableModCandidate> &catalog,
     for (const auto &mod : catalog) {
         if (!validLocalContentId(mod.localId) || !validContentId(mod.engine) || !validContentId(mod.game) ||
             (!mod.packageId.empty() && !validContentId(mod.packageId)) || mod.name.empty() ||
-            !out.emplace(mod.localId, &mod).second)
+            !validSource(mod.source) || !out.emplace(mod.localId, &mod).second)
             return Error::fail("Invalid or duplicate installed-copy candidate");
     }
     return Error::success();
@@ -68,6 +83,16 @@ bool compatible(const PortableContentProfile &profile, const PortableModCandidat
 bool matches(const PortableModReference &reference, const PortableModCandidate &mod) {
     return !reference.packageId.empty() && reference.packageId == mod.packageId &&
            (reference.version.empty() || reference.version == mod.version);
+}
+
+PortableCandidateSource compareSource(const PortableModReference &reference, const PortableModCandidate &mod) {
+    PortableCandidateSource out;
+    if (!reference.source.sha256.empty() && !mod.packages.empty())
+        out.package = std::find(mod.packages.begin(), mod.packages.end(), reference.source.sha256) != mod.packages.end()
+                          ? PortableSourceMatch::kSame
+                          : PortableSourceMatch::kDifferent;
+    out.otherSigner = !reference.source.signer.format.empty() && !(mod.source.signer == reference.source.signer);
+    return out;
 }
 
 bool parseIndex(const std::string &value, size_t &out) {
@@ -98,7 +123,7 @@ Error exportContentProfile(const StoredContentProfile &profile, std::string_view
         const auto &mod = *it->second;
         if (id == profile.choices.nativeMod)
             next.nativeIndex = next.mods.size();
-        next.mods.push_back({mod.packageId, mod.version, mod.name});
+        next.mods.push_back({mod.packageId, mod.version, mod.name, false, mod.source});
     }
     if (!profile.choices.nativeMod.empty() && !next.nativeIndex)
         return Error::fail("Native selection is not enabled");
@@ -165,7 +190,9 @@ Error proposePortableMatches(const PortableContentProfile &profile, const std::v
         if (reference.packageId.empty()) {
             proposal.state = PortableMatchState::kManifestless;
             for (const auto &candidate : catalog)
-                if (compatible(profile, candidate) && reference.name == candidate.name)
+                if (compatible(profile, candidate) &&
+                    (reference.name == candidate.name ||
+                     compareSource(reference, candidate).package == PortableSourceMatch::kSame))
                     proposal.candidates.push_back(candidate.localId);
         } else {
             for (const auto &candidate : catalog)
@@ -175,6 +202,8 @@ Error proposePortableMatches(const PortableContentProfile &profile, const std::v
                              : proposal.candidates.size() == 1 ? PortableMatchState::kUnique
                                                                : PortableMatchState::kAmbiguous;
         }
+        for (const auto &id : proposal.candidates)
+            proposal.sources.push_back(compareSource(reference, *indexed.at(id)));
         proposals.push_back(std::move(proposal));
     }
     out = std::move(proposals);
@@ -306,8 +335,15 @@ Error decodePortable(const Config &file, PortableContentProfile &out, bool draft
         const auto evidence = file.get(section, "evidence");
         if (file.has(section, "evidence") && evidence != "last-known" && evidence != "observed")
             return Error::fail("Invalid portable reference evidence");
-        next.mods.push_back({file.get(section, "package"), file.get(section, "version"), file.get(section, "name"),
-                             evidence == "last-known"});
+        PortableModReference mod{file.get(section, "package"), file.get(section, "version"), file.get(section, "name"),
+                                 evidence == "last-known"};
+        // Where to tell and find the package (P6.9c); a Reluva without them reads the rest alike.
+        mod.source.sha256 = file.get(section, "source.sha256");
+        mod.source.fileName = file.get(section, "source.file");
+        mod.source.signer = {file.get(section, "source.signer"), file.get(section, "source.signer_id"),
+                             file.get(section, "source.signer_key")};
+        mod.source.link = file.get(section, "source.link");
+        next.mods.push_back(std::move(mod));
     }
     for (size_t i = 0; i < officialCount; ++i)
         next.officialContent.push_back(file.get("official:" + std::to_string(i), "id"));
@@ -341,6 +377,13 @@ void encodePortable(Config &file, const PortableContentProfile &profile) {
         file.set(section, "version", mod.version);
         file.set(section, "name", mod.name);
         file.set(section, "evidence", mod.lastKnown ? "last-known" : "observed");
+        const std::pair<const char *, const std::string *> sources[] = {
+            {"source.sha256", &mod.source.sha256},         {"source.file", &mod.source.fileName},
+            {"source.signer", &mod.source.signer.format},  {"source.signer_id", &mod.source.signer.id},
+            {"source.signer_key", &mod.source.signer.key}, {"source.link", &mod.source.link}};
+        for (const auto &[key, value] : sources)
+            if (!value->empty())
+                file.set(section, key, *value);
     }
     for (size_t i = 0; i < profile.officialContent.size(); ++i)
         file.set("official:" + std::to_string(i), "id", profile.officialContent[i]);

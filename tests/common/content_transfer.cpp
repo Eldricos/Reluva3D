@@ -510,9 +510,114 @@ void testPortableChoices(const std::filesystem::path &tmp) {
     CHECK(writePortableContentProfile(tmp / "bad.ini", portable));
 }
 
+void testPortableSources(const std::filesystem::path &tmp) {
+    const std::string a(32, 'a');
+    const std::string b(32, 'b');
+    const std::string c(32, 'c');
+    const std::string target(32, 'e');
+    const std::string shared(64, '1');
+    const std::string other(64, '2');
+    const ContentSigner signer{"minisign", "B2FF1E45E6228E8A", "RWSKji"};
+    const PortableModSource source{shared, "car pack.zip", signer, "https://mods.example/car"};
+    std::vector<PortableModCandidate> catalog{
+        {a, "car", "1", "Car", "engine", "game", {other, shared}, source},
+        {b, "car", "1", "Car", "engine", "game", {other}, {other, "car.zip", {}, ""}},
+        {c, "", "", "Renamed", "engine", "game", {shared}, {shared, "x.zip", signer, ""}},
+    };
+
+    // An export names the copy's package.
+    StoredContentProfile profile{target, a, "Shared", {{a}, {}, ""}, a};
+    PortableContentProfile portable;
+    CHECK(!exportContentProfile(profile, "engine", "game", catalog, portable));
+    CHECK(portable.mods.size() == 1 && portable.mods[0].source == source);
+
+    // Written and read back as it was; a file without them reads as before.
+    const auto path = tmp / "shared.ini";
+    CHECK(!writePortableContentProfile(path, portable));
+    PortableContentProfile read;
+    CHECK(!readPortableContentProfile(path, read) && read == portable);
+    {
+        std::ifstream in(path, std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(in), {}};
+        CHECK(text.find("source.sha256=" + shared) != std::string::npos &&
+              text.find("source.link=https://mods.example/car") != std::string::npos &&
+              text.find("source.signer_key=RWSKji") != std::string::npos);
+    }
+    auto plain = portable;
+    plain.mods[0].source = {};
+    CHECK(!writePortableContentProfile(tmp / "plain.ini", plain));
+    CHECK(!readPortableContentProfile(tmp / "plain.ini", read) && read == plain);
+    {
+        std::ifstream in(tmp / "plain.ini", std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(in), {}};
+        CHECK(text.find("source.") == std::string::npos);
+    }
+
+    // A draft keeps each mod's source.
+    const auto drafts = std::filesystem::canonical(tmp);
+    std::filesystem::create_directory(drafts / ("target-" + target));
+    ContentImportDraft draft{target, b, "", portable, {""}, {}, {}};
+    CHECK(!writeContentImportDraft(drafts, draft));
+    ContentImportDraft reopened;
+    CHECK(!readContentImportDraft(drafts, target, b, reopened));
+    CHECK(reopened.portable == portable);
+
+    // Each copy compared with the package named: the same, another, or not known.
+    std::vector<PortableMatchProposal> proposals;
+    catalog.push_back({std::string(32, 'd'), "car", "1", "Car", "engine", "game"});
+    CHECK(!proposePortableMatches(portable, catalog, proposals));
+    CHECK(proposals.size() == 1 && proposals[0].state == PortableMatchState::kAmbiguous);
+    const std::vector<std::string> cars{a, b, std::string(32, 'd')};
+    CHECK(proposals[0].candidates == cars);
+    CHECK((proposals[0].sources == std::vector<PortableCandidateSource>{{PortableSourceMatch::kSame, false},
+                                                                        {PortableSourceMatch::kDifferent, true},
+                                                                        {PortableSourceMatch::kUnknown, true}}));
+    // A profile that names no package compares nothing, and no signer, none.
+    CHECK(!proposePortableMatches(plain, catalog, proposals));
+    CHECK((proposals[0].sources == std::vector<PortableCandidateSource>(3)));
+
+    // Without a package ID, the very package is a candidate whatever its name.
+    auto legacy = portable;
+    legacy.mods[0].packageId.clear();
+    legacy.mods[0].version.clear();
+    legacy.mods[0].name = "Old name";
+    CHECK(!proposePortableMatches(legacy, catalog, proposals));
+    CHECK(proposals[0].state == PortableMatchState::kManifestless);
+    CHECK((proposals[0].candidates == std::vector<std::string>{a, c}));
+    CHECK((proposals[0].sources == std::vector<PortableCandidateSource>{{PortableSourceMatch::kSame, false},
+                                                                        {PortableSourceMatch::kSame, false}}));
+
+    // Only what Reluva writes is read: a part that isn't is a profile refused.
+    for (const auto &bad : std::vector<PortableModSource>{
+             {std::string(63, '1'), "", {}, ""},
+             {std::string(64, 'A'), "", {}, ""},
+             {"", "two\nlines", {}, ""},
+             {"", "", {"PGP", "x", "y"}, ""},
+             {"", "", {"SSH", "x", ""}, ""},
+             {"", "", {"", "x", ""}, ""},
+             {"", "", {}, "ftp://mods.example/car"},
+             {"", "", {}, "https://mods.example/car?token=secret"},
+             {"", "", {}, "https://user:pass@mods.example/car"},
+             {"", "", {}, "https://mods.example/car#part"},
+         }) {
+        auto refused = portable;
+        refused.mods[0].source = bad;
+        CHECK(writePortableContentProfile(tmp / "refused.ini", refused));
+        CHECK(proposePortableMatches(refused, catalog, proposals));
+        auto badCatalog = catalog;
+        badCatalog[0].source = bad;
+        CHECK(proposePortableMatches(portable, badCatalog, proposals));
+    }
+    std::ofstream(tmp / "edited.ini", std::ios::binary)
+        << "[portable]\nschema=1\nengine=engine\ngame=game\nname=Edited\nmods=1\nofficial=0\nnative=\n"
+           "[mod:0]\npackage=car\nversion=1\nname=Car\nsource.link=https://a.example/?id=1\n";
+    CHECK(readPortableContentProfile(tmp / "edited.ini", read));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_transfer", {
                                                                             {"portable profile transfer", testTransfer},
                                                                             {"portable choices", testPortableChoices},
+                                                                            {"portable sources", testPortableSources},
                                                                         });

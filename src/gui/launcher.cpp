@@ -426,7 +426,7 @@ void Launcher::handlePickedFolder() {
         return;
 
     if (_pickFor == Pick::kExportProfile) {
-        modsChanged(_mods.exportProfile(_modsExporting, *folder), "Exported to " + *folder);
+        modsChanged(_mods.exportProfile(_modsExporting, *folder, _exportLinks), "Exported to " + *folder);
         return;
     }
     if (_pickFor == Pick::kImportProfile) {
@@ -438,23 +438,19 @@ void Launcher::handlePickedFolder() {
         openImport(std::move(import), {});
         return;
     }
-    if (_pickFor == Pick::kLocateImportMod) {
+    if (_pickFor == Pick::kLocateImportMod || _pickFor == Pick::kImportModPackage) {
         if (!_profileImport || _importLocating >= _importChoice.size())
             return;
         std::string id;
-        modsChanged(_mods.addModFolder(*folder, id), "Added " + std::filesystem::path(*folder).filename().string());
-        if (id.empty() || _mods.rematchImport(*_profileImport))
-            return;
-        const PortableMatchProposal &match = _profileImport->matches[_importLocating];
-        const PortableModReference &wanted = _profileImport->portable.mods[_importLocating];
-        if (contains(match.candidates, id) || match.state == PortableMatchState::kManifestless) {
-            _importChoice[_importLocating] = id;
+        const std::string from = std::filesystem::path(*folder).filename().string();
+        if (_pickFor == Pick::kLocateImportMod) {
+            modsChanged(_mods.addModFolder(*folder, id), "Added " + from);
         } else {
-            const RegisteredModObservation *found = _mods.findMod(id);
-            _status = std::filesystem::path(*folder).filename().string() + " holds " + (found ? modLabel(*found) : id) +
-                      ", not " + (wanted.name.empty() ? wanted.packageId : wanted.name) +
-                      (wanted.version.empty() ? "" : " " + wanted.version);
+            std::vector<std::string> warnings;
+            modsChanged(_mods.importPackage(*folder, id, warnings), "Unpacked " + from);
+            _importWarnings = std::move(warnings);
         }
+        takeForImport(id, from);
         return;
     }
     if (_pickFor == Pick::kMovedModFolder) {
@@ -1306,7 +1302,13 @@ void Launcher::drawModsProfiles() {
         SDL_ShowSaveFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 1, nullptr);
     }
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Save this profile's mods and order to share; it names mods, not folders");
+        ImGui::SetTooltip("Save this profile's mods and order to share; it names mods, not folders, and each "
+                          "mod's package and signer where known");
+    ImGui::SameLine();
+    ImGui::Checkbox("With links", &_exportLinks);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Also name the web page your browser said each mod's package came from,\n"
+                          "without any part of its address that could be private");
     ImGui::EndDisabled();
     ImGui::EndDisabled();
     ImGui::SameLine();
@@ -2030,11 +2032,63 @@ std::string Launcher::modNames(const std::vector<std::string> &ids) const {
     return names;
 }
 
+void Launcher::takeForImport(const std::string &id, const std::string &from) {
+    if (id.empty() || _mods.rematchImport(*_profileImport))
+        return;
+    const PortableMatchProposal &match = _profileImport->matches[_importLocating];
+    const PortableModReference &wanted = _profileImport->portable.mods[_importLocating];
+    if (contains(match.candidates, id) || match.state == PortableMatchState::kManifestless) {
+        _importChoice[_importLocating] = id;
+    } else {
+        const RegisteredModObservation *found = _mods.findMod(id);
+        _status = from + " holds " + (found ? modLabel(*found) : id) + ", not " +
+                  (wanted.name.empty() ? wanted.packageId : wanted.name) +
+                  (wanted.version.empty() ? "" : " " + wanted.version);
+    }
+}
+
+void Launcher::drawImportSource(size_t i) {
+    const PortableModSource &source = _profileImport->portable.mods[i].source;
+    const PortableMatchProposal &match = _profileImport->matches[i];
+    ImGui::Indent();
+    if (!source.sha256.empty()) {
+        ImGui::TextDisabled("Package %s, SHA-256 %.16s...", source.fileName.c_str(), source.sha256.c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("SHA-256 %s\nA package with it holds exactly the bytes the sharer imported",
+                              source.sha256.c_str());
+    }
+    if (!source.signer.format.empty())
+        ImGui::TextDisabled("Signed by %s key %s", source.signer.format.c_str(), source.signer.id.c_str());
+    if (!source.link.empty()) {
+        ImGui::TextDisabled("The sharer's browser says it came from %s", source.link.c_str());
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Open"))
+            SDL_OpenURL(source.link.c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Open the page in your browser. It isn't checked: it's what the sharer's\n"
+                              "browser recorded, and the page may have changed or gone since.");
+    }
+    const std::string &chosen = _importChoice[i];
+    const auto it = std::find(match.candidates.begin(), match.candidates.end(), chosen);
+    if (!chosen.empty() && it != match.candidates.end()) {
+        const PortableCandidateSource &compared = match.sources[static_cast<size_t>(it - match.candidates.begin())];
+        const ImVec4 warn(1.0f, 0.6f, 0.4f, 1.0f);
+        if (compared.package == PortableSourceMatch::kSame)
+            ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.5f, 1.0f), "Your copy is from this very package");
+        else if (compared.package == PortableSourceMatch::kDifferent)
+            ImGui::TextColored(warn, "Your copy is from another package: it may be another build of the mod");
+        if (compared.otherSigner)
+            ImGui::TextColored(warn, "Your copy isn't signed by this key");
+    }
+    ImGui::Unindent();
+}
+
 void Launcher::openImport(ContentProfileImport import, std::vector<std::string> selected) {
-    // A single exact match is filled in; the player still confirms it.
+    // A single exact match is filled in, unless it's known to be from another package; the player still confirms it.
     selected.resize(import.matches.size());
     for (size_t i = 0; i < import.matches.size(); ++i)
-        if (selected[i].empty() && import.matches[i].state == PortableMatchState::kUnique)
+        if (selected[i].empty() && import.matches[i].state == PortableMatchState::kUnique &&
+            import.matches[i].sources.front().package != PortableSourceMatch::kDifferent)
             selected[i] = import.matches[i].candidates.front();
     _importChoice = std::move(selected);
     _profileImport = std::move(import);
@@ -2111,8 +2165,19 @@ void Launcher::drawProfileImport() {
             }
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Show where this mod is, if you have it");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Add Package...")) {
+                static const SDL_DialogFileFilter kFilters[] = {{"Mod packages", "zip"}, {"All files", "*"}};
+                _importLocating = i;
+                _pickInProgress = true;
+                _pickFor = Pick::kImportModPackage;
+                SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Unpack this mod's .zip, once you have it, and use it here");
             ImGui::EndDisabled();
         }
+        drawImportSource(i);
         ImGui::PopID();
     }
     if (import.portable.mods.empty())

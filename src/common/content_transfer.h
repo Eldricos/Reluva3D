@@ -5,11 +5,26 @@
 
 #include "common/content_profile.h"
 #include "common/content_identity.h"
+#include "common/content_signature.h"
 
 #include <optional>
 #include <set>
 
 namespace reluva {
+
+/**
+ * What tells a shared mod's package from another and where to find it:
+ * each part is empty where the sharer's Reluva didn't know it.
+ */
+struct PortableModSource {
+    std::string sha256; ///< of the whole package, lowercase hex
+    std::string fileName;
+    /** The package's checked signer; format empty for none. */
+    ContentSigner signer{};
+    /** A web page the sharer's browser said it came from (shareableContentLink); not checked. */
+    std::string link;
+    bool operator==(const PortableModSource &) const = default;
+};
 
 /** Metadata for an installed copy validated by the caller's discovery adapter. */
 struct PortableModCandidate {
@@ -19,6 +34,10 @@ struct PortableModCandidate {
     std::string name;
     std::string engine;
     std::string game;
+    /** The SHA-256 of each package the copy was imported from (content_provenance.h). */
+    std::vector<std::string> packages{};
+    /** Its latest package, as an export names it. */
+    PortableModSource source{};
 };
 
 /** A portable reference, with a display hint for manifestless mods. */
@@ -27,6 +46,7 @@ struct PortableModReference {
     std::string version;
     std::string name;
     bool lastKnown = false; // descriptive evidence, not a verified match
+    PortableModSource source{};
     bool operator==(const PortableModReference &) const = default;
 };
 
@@ -61,14 +81,33 @@ Error exportContentProfileWithRegistry(const StoredContentProfile &profile, std:
 /** Candidate proposal never grants activation or resolves a slot automatically. */
 enum class PortableMatchState { kMissing, kUnique, kAmbiguous, kManifestless };
 
+/** How a candidate's package compares with the one a shared profile names. */
+enum class PortableSourceMatch {
+    kUnknown,   ///< the profile or the copy doesn't say
+    kSame,      ///< imported from that very package
+    kDifferent, ///< from other packages: another build, or another mod
+};
+
+/** One candidate's package and signer against the reference's. */
+struct PortableCandidateSource {
+    PortableSourceMatch package = PortableSourceMatch::kUnknown;
+    /** The reference names a signer and the copy's latest package has another, or none. */
+    bool otherSigner = false;
+    bool operator==(const PortableCandidateSource &) const = default;
+};
+
 struct PortableMatchProposal {
     PortableMatchState state = PortableMatchState::kMissing;
     std::vector<std::string> candidates;
+    /** One for each of candidates. */
+    std::vector<PortableCandidateSource> sources{};
 };
 
 /** Classify every ordered slot, preserving ambiguous and missing references.
  * Manifestless candidates are descriptive exact display-name hints in catalog
- * order, never exact package matches or automatic selections.
+ * order, never exact package matches or automatic selections; a copy
+ * imported from the very package the reference names is one too, whatever
+ * its name. Each candidate's package is compared with the reference's.
  */
 Error proposePortableMatches(const PortableContentProfile &profile, const std::vector<PortableModCandidate> &catalog,
                              std::vector<PortableMatchProposal> &out);

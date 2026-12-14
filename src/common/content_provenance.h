@@ -90,6 +90,13 @@ std::optional<ContentDownloadMark> parseWhereFroms(std::span<const uint8_t> byte
  */
 bool addContentPackageSource(ContentProvenance &provenance, ContentPackageSource source);
 
+/**
+ * `url` as it may be shared: an http or https address without the parts
+ * that can hold what isn't meant to be (a user and password, a query,
+ * a fragment); empty if it's none.
+ */
+std::string shareableContentLink(std::string_view url);
+
 /** Where `localId`'s provenance is kept under `root`. */
 std::filesystem::path contentProvenancePath(const std::filesystem::path &root, std::string_view localId);
 

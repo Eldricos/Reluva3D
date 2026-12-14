@@ -4,6 +4,7 @@
 #include "common/content_provenance.h"
 
 #include "common/content_read.h"
+#include "common/content_manager.h"
 #include "tests/support/content_fixture.h"
 #include "tests/support/zip_writer.h"
 
@@ -224,6 +225,24 @@ void testFile(const std::filesystem::path &tmp) {
     for (size_t i = 0; i <= kMaxContentPackageSources; ++i)
         many += good;
     CHECK(broken(many));
+}
+
+void testLink(const std::filesystem::path &) {
+    CHECK(shareableContentLink("https://mods.example/car/page") == "https://mods.example/car/page");
+    CHECK(shareableContentLink("http://mods.example") == "http://mods.example");
+    // Parts that may be private are left out.
+    CHECK(shareableContentLink("https://mods.example/dl?token=abc#top") == "https://mods.example/dl");
+    CHECK(shareableContentLink("https://me:secret@mods.example/x") == "https://mods.example/x");
+    CHECK(shareableContentLink("https://mods.example/a@b") == "https://mods.example/a@b");
+    CHECK(shareableContentLink("https://x@y@mods.example/") == "https://mods.example/");
+    // Only web addresses, and only text.
+    for (const std::string bad :
+         {"", "ftp://mods.example/", "file:///home/me/x.zip", "about:internet", "HTTPS://mods.example/", "https://",
+          "https:///path", "https://me@/x", "https://mods.example/a b", "https://mods.example/\x01",
+          "javascript:alert(1)", "https://mods.example/\"x", "https://mods.example/<x>"})
+        CHECK(shareableContentLink(bad).empty());
+    CHECK(!shareableContentLink("https://a.example/" + std::string(2048 - 18, 'x')).empty());
+    CHECK(shareableContentLink("https://a.example/" + std::string(2048 - 17, 'x')).empty());
 }
 
 void testAdd(const std::filesystem::path &) {
@@ -510,6 +529,90 @@ void testSigned(const std::filesystem::path &tmp) {
     CHECK(warnings.size() == 1 && latest(idB).signerChanged);
 }
 
+void testShared(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    std::string key;
+    std::string publicKey;
+    CHECK(succeeded(makeContentSigningKey(key, publicKey)));
+    std::vector<std::string> warnings;
+    const auto manifest = [](const std::string &version) {
+        return zipOf("Car/reluva.mod.ini", "[mod]\nschema=1\nid=car\nname=Car\nversion=" + version + "\n");
+    };
+    const auto pack = signedZip(tmp / "in" / "car.zip", manifest("1"), key);
+    const bool marked =
+        markFile(pack, "https://cdn.example/f/car.zip?expires=1", "https://me:pw@mods.example/car#files");
+    std::string car;
+    CHECK(succeeded(fixture.manager.importPackage(pack, car, warnings)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, car, true)));
+    uint64_t size = 0;
+    std::string digest;
+    CHECK(succeeded(hashContentFile(pack, size, digest)));
+
+    // Exported: the package and its signer always; the page only when asked, and only what may be shared.
+    const auto text = [](const std::filesystem::path &path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::string{std::istreambuf_iterator<char>(in), {}};
+    };
+    const auto plain = tmp / "plain.ini";
+    CHECK(succeeded(fixture.manager.exportProfile(fixture.profile, plain)));
+    CHECK(text(plain).find("source.sha256=" + digest) != std::string::npos &&
+          text(plain).find("source.file=car.zip") != std::string::npos &&
+          text(plain).find("source.signer=minisign") != std::string::npos &&
+          text(plain).find("source.link") == std::string::npos);
+    const auto linked = tmp / "linked.ini";
+    CHECK(succeeded(fixture.manager.exportProfile(fixture.profile, linked, true)));
+    if (marked)
+        CHECK(text(linked).find("source.link=https://mods.example/car\n") != std::string::npos &&
+              text(linked).find("pw") == std::string::npos && text(linked).find("expires") == std::string::npos);
+    // Mods added from their folders name none.
+    const std::string exported = text(plain);
+    CHECK(exported.find("source.sha256") == exported.rfind("source.sha256"));
+
+    // Read back here: the copy is the very package.
+    ContentProfileImport import;
+    CHECK(succeeded(fixture.manager.readProfileImport(plain, import)));
+    const auto slot = std::find_if(import.portable.mods.begin(), import.portable.mods.end(),
+                                   [](const PortableModReference &mod) { return mod.packageId == "car"; });
+    CHECK(slot != import.portable.mods.end());
+    if (slot != import.portable.mods.end()) {
+        const auto &match = import.matches[static_cast<size_t>(slot - import.portable.mods.begin())];
+        CHECK(match.state == PortableMatchState::kUnique && match.candidates == std::vector<std::string>{car} &&
+              match.sources.size() == 1 && match.sources[0].package == PortableSourceMatch::kSame &&
+              !match.sources[0].otherSigner);
+    }
+    // Another build of the same version, unsigned: told apart.
+    std::string rebuilt;
+    auto files = manifest("1");
+    files.push_back(zipOf("Car/extra", "x")[0]);
+    CHECK(succeeded(fixture.manager.importPackage(signedZip(tmp / "other" / "car.zip", files, ""), rebuilt, warnings)));
+    CHECK(succeeded(fixture.manager.rematchImport(import)));
+    if (slot != import.portable.mods.end()) {
+        const auto &match = import.matches[static_cast<size_t>(slot - import.portable.mods.begin())];
+        const PortableCandidateSource same{PortableSourceMatch::kSame, false};
+        const PortableCandidateSource different{PortableSourceMatch::kDifferent, true};
+        for (size_t i = 0; i < match.candidates.size() && i < match.sources.size(); ++i)
+            CHECK(match.sources[i] == (match.candidates[i] == car ? same : different));
+    }
+    // A copy whose signature couldn't be checked names no signer, so isn't the signer named.
+    std::string keyless;
+    auto third = manifest("1");
+    third.push_back(zipOf("Car/third", "x")[0]);
+    const auto unchecked = signedZip(tmp / "keyless" / "car.zip", third, key);
+    {
+        const auto file = std::filesystem::path(unchecked) += ".minisig";
+        const std::string signature = text(file);
+        writeFile(file, "untrusted comment: no key here" + signature.substr(signature.find('\n')));
+    }
+    CHECK(succeeded(fixture.manager.importPackage(unchecked, keyless, warnings)));
+    CHECK(succeeded(fixture.manager.rematchImport(import)));
+    if (slot != import.portable.mods.end()) {
+        const auto &match = import.matches[static_cast<size_t>(slot - import.portable.mods.begin())];
+        const auto at = std::find(match.candidates.begin(), match.candidates.end(), keyless);
+        CHECK(at != match.candidates.end() && match.sources.size() == match.candidates.size() &&
+              match.sources[static_cast<size_t>(at - match.candidates.begin())].otherSigner);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_provenance", {
@@ -517,8 +620,10 @@ static const reluva::test::Suite kSuite("common.unit.content_provenance", {
                                                                               {"zone", testZone},
                                                                               {"where froms", testWhereFroms},
                                                                               {"file", testFile},
+                                                                              {"link", testLink},
                                                                               {"add", testAdd},
                                                                               {"read", testRead},
                                                                               {"manager", testManager},
                                                                               {"signed", testSigned},
+                                                                              {"shared", testShared},
                                                                           });
