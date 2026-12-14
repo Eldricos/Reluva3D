@@ -11,6 +11,7 @@
 
 #include <filesystem>
 #include <string>
+#include <utility>
 
 using namespace reluva;
 using capture::Found;
@@ -145,6 +146,14 @@ void testNames(const std::filesystem::path &) {
     }
 }
 
+void testContextNames(const std::filesystem::path &) {
+    for (const auto &[id, name] : {std::pair{"away", "Away"},
+                                   {"virtual-joysticks", "Virtual Joysticks"},
+                                   {"construction_yard", "Construction Yard"}})
+        if (capture::contextName(id) != name)
+            test::fail(std::string(id) + " is headed \"" + capture::contextName(id) + "\", not \"" + name + "\"");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("gui.unit.binding_capture", {
@@ -152,4 +161,5 @@ static const reluva::test::Suite kSuite("gui.unit.binding_capture", {
                                                                         {"pedals and shifter", testDevices},
                                                                         {"whole axis", testWholeAxis},
                                                                         {"binding names", testNames},
+                                                                        {"context names", testContextNames},
                                                                     });

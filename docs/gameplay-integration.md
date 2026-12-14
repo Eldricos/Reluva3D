@@ -2217,6 +2217,20 @@ mostly empty. Nothing behind them needs using while one is open.
   (at most 340, scaled), when the window is at least 520 wide (scaled) and
   the label fits; otherwise it sits above (`layout::labelsBeside`). Rows of
   buttons share a line while they fit.
+- Game Controls is a table, one row an action: its name, its bindings
+  (each with a button that removes it) and Add Binding, Clear and Default.
+  A game with actions in more than one context (Generations' away team and
+  starship) has a heading for each, which folds. Save and Cancel stay
+  below the list, and a binding message above it, wherever it's scrolled.
+- More puts Game Files and Diagnostics beside Shortcuts, Backup and
+  Restore and Settings; Library Columns lists its columns two to a row;
+  each falls back to one column when it's too narrow.
+- The controller monitor pairs its meters (a stick's X beside its Y, the
+  brake beside the accelerator) and, when the window is wide enough for
+  two panes of about 400 (scaled), shows Live Action Preview beside them
+  rather than under them, so moving a control shows both at once. It is
+  not a tab: the preview reads the samples the meters take in the same
+  frame.
 - Collections is for creating, renaming and deleting collections; games
   go in and out of them from the library's right-click menu, as before.
 - Tested by gui.unit.library_maintenance's "responsive library geometry"

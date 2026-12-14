@@ -727,6 +727,13 @@ void Launcher::drawAssignedInputMonitor() {
             "Saved game settings. Automatic selections are estimates. Reconnect readiness shows whether the current sample could arm; it is not live gameplay arming state. Force effects are not applied.");
         GamepadState samples[2];
         input::BindingAliases aliases;
+        // The meters and the actions they drive side by side, both in view
+        // while a control moves; two panes need about 400 each.
+        const bool panes =
+            caps.actionBindings && ImGui::GetContentRegionAvail().x >= 800 * ImGui::GetStyle().FontScaleDpi;
+        if (panes)
+            ImGui::BeginChild("controllers",
+                              ImVec2((ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2, 0));
         for (int player = 0; player < players; ++player) {
             ImGui::PushID(player);
             if (players > 1)
@@ -831,17 +838,29 @@ void Launcher::drawAssignedInputMonitor() {
                 std::snprintf(text, sizeof(text), "%s: %.3f", name, double(value));
                 ImGui::ProgressBar(std::clamp(bipolar ? (value + 1) / 2 : value, 0.0f, 1.0f), ImVec2(-1, 0), text);
             };
-            meter(sample.wheel ? "Steering" : "Left X", sample.axes[0], true);
-            if (!sample.wheel) {
-                meter("Left Y", sample.axes[1], true);
-                meter("Right X", sample.axes[2], true);
-                meter("Right Y", sample.axes[3], true);
+            // Two to a row: a stick's X beside its Y, the brake beside the accelerator.
+            if (ImGui::BeginTable("meters", 2)) {
+                ImGui::TableNextColumn();
+                meter(sample.wheel ? "Steering" : "Left X", sample.axes[0], true);
+                ImGui::TableNextColumn();
+                if (!sample.wheel) {
+                    meter("Left Y", sample.axes[1], true);
+                    ImGui::TableNextColumn();
+                    meter("Right X", sample.axes[2], true);
+                    ImGui::TableNextColumn();
+                    meter("Right Y", sample.axes[3], true);
+                }
+                ImGui::TableNextColumn();
+                meter(caps.drivingControls ? "Brake" : "Left Trigger", sample.axes[4], false);
+                ImGui::TableNextColumn();
+                meter(caps.drivingControls ? "Accelerator" : "Right Trigger", sample.axes[5], false);
+                if (caps.drivingControls) {
+                    ImGui::TableNextColumn();
+                    meter("Clutch", sample.clutch, false);
+                }
+                ImGui::EndTable();
             }
-            meter("Brake / Left Trigger", sample.axes[4], false);
-            meter("Accelerator / Right Trigger", sample.axes[5], false);
             const auto transmission = settings::transmissionProfile(effective, player);
-            if (caps.drivingControls)
-                meter("Clutch", sample.clutch, false);
             if (caps.drivingControls && transmission.mode == settings::TransmissionMode::kHPattern) {
                 const auto selection = settings::selectedGear(transmission, sample.shifter, 8);
                 ImGui::Text("Transmission: H-pattern");
@@ -879,7 +898,14 @@ void Launcher::drawAssignedInputMonitor() {
             }
             ImGui::PopID();
         }
-        if (caps.actionBindings && ImGui::CollapsingHeader("Live Action Preview", ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (panes) {
+            ImGui::EndChild();
+            ImGui::SameLine();
+            ImGui::BeginChild("preview");
+            ImGui::SeparatorText("Live Action Preview");
+        }
+        if (caps.actionBindings &&
+            (panes || ImGui::CollapsingHeader("Live Action Preview", ImGuiTreeNodeFlags_DefaultOpen))) {
             ImGui::TextWrapped(
                 "Polled controller bindings use the filtered preview values. Keyboard, mouse, legacy joystick events and native game controls are not simulated. Each context is previewed separately.");
             const auto actions = meta->inputActions(gameId);
@@ -905,7 +931,7 @@ void Launcher::drawAssignedInputMonitor() {
                 contexts.insert(action.context);
             for (const auto &context : contexts) {
                 ImGui::PushID(context.c_str());
-                ImGui::SeparatorText(context.c_str());
+                ImGui::SeparatorText(capture::contextName(context).c_str());
                 resolver.setContext(context);
                 for (int player = 0; player < 2; ++player)
                     resolver.controller(player, &samples[player]);
@@ -940,6 +966,8 @@ void Launcher::drawAssignedInputMonitor() {
                 ImGui::PopID();
             }
         }
+        if (panes)
+            ImGui::EndChild();
     }
     ImGui::End();
 }
@@ -1259,134 +1287,182 @@ void Launcher::drawInputBindings() {
         } else
             _bindingPlayer = 0;
         bool startCapture = false;
-        if (!_bindingError.empty())
+        // Above the list, so it shows wherever the list is scrolled.
+        if (!_bindingError.empty()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.35f, 1.0f));
             ImGui::TextWrapped("%s", _bindingError.c_str());
-        for (const auto &action : actions) {
-            const auto key = keyFor(action);
-            ImGui::PushID(key.c_str());
-            ImGui::Text("%s / %s", action.context.c_str(), action.label.c_str());
-            if (reserved(action)) {
-                ImGui::TextDisabled("Reserved by H-pattern; saved mappings retained but inactive.");
-                if (_bindingCapture == key)
-                    cancelCapture();
+            ImGui::PopStyleColor();
+        }
+        const ImGuiStyle &style = ImGui::GetStyle();
+        // Save and Cancel stay below the list, whatever its length.
+        ImGui::BeginChild("controls", ImVec2(0, -(ImGui::GetFrameHeight() + style.ItemSpacing.y)));
+        std::vector<std::string> contexts;
+        for (const auto &action : actions)
+            if (std::find(contexts.begin(), contexts.end(), action.context) == contexts.end())
+                contexts.push_back(action.context);
+        // Wide enough for the longest of the row's buttons.
+        float buttons = ImGui::CalcTextSize("Replace Binding").x + ImGui::CalcTextSize("Clear").x +
+                        ImGui::CalcTextSize("Default").x + 6 * style.FramePadding.x + 2 * style.ItemSpacing.x;
+        if (developerMode())
+            buttons += ImGui::CalcTextSize("Choose Input...").x + 2 * style.FramePadding.x + style.ItemSpacing.x;
+        for (const auto &context : contexts) {
+            ImGui::PushID(context.c_str());
+            if (contexts.size() > 1 &&
+                !ImGui::CollapsingHeader(capture::contextName(context).c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
                 ImGui::PopID();
                 continue;
             }
-            auto tokens = input::bindings(binding(action));
-            for (const auto &other : actions) {
-                if (reserved(other) || keyFor(other) == key || !input::actionsConflict(other, action))
-                    continue;
-                const auto others = input::bindings(binding(other));
-                if (std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
-                        return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
-                            return input::bindingsConflict(token, candidate, aliases);
-                        });
-                    }))
-                    ImGui::TextDisabled("Overlaps with %s", other.label.c_str());
-                else if (unknownEvents && std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
-                             return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
-                                 return input::bindingsConflict(token, candidate, eventAliases);
-                             });
-                         }))
-                    ImGui::TextDisabled("Possible overlap with %s (normalized joystick events)", other.label.c_str());
+            if (!ImGui::BeginTable("actions", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH)) {
+                ImGui::PopID();
+                continue;
             }
-            if (tokens.empty() && action.defaultBindings.empty() && !_pendingBindings.count(key))
-                ImGui::TextDisabled("Native game controls");
-            else if (tokens.empty())
-                ImGui::TextDisabled("Unbound");
-            for (size_t i = 0; i < tokens.size(); ++i) {
-                ImGui::PushID(static_cast<int>(i));
-                ImGui::TextUnformatted(capture::bindingName(tokens[i], capabilities.drivingControls).c_str());
-                if (developerMode() && ImGui::IsItemHovered())
-                    ImGui::SetTooltip("%s", tokens[i].c_str());
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Remove")) {
-                    const auto group = input::boundWith(action, tokens[i]);
-                    std::erase_if(tokens, [&](const std::string &token) {
-                        return std::find(group.begin(), group.end(), token) != group.end();
-                    });
-                    _pendingBindings[key] = input::encodeBindings(tokens);
+            ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthStretch, 2);
+            ImGui::TableSetupColumn("Bindings", ImGuiTableColumnFlags_WidthStretch, 3);
+            ImGui::TableSetupColumn("Change", ImGuiTableColumnFlags_WidthFixed, buttons);
+            for (const auto &action : actions) {
+                if (action.context != context)
+                    continue;
+                const auto key = keyFor(action);
+                ImGui::PushID(key.c_str());
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextWrapped("%s", action.label.c_str());
+                ImGui::TableNextColumn();
+                if (reserved(action)) {
+                    ImGui::TextDisabled("Reserved by H-pattern; saved mappings retained but inactive.");
+                    if (_bindingCapture == key)
+                        cancelCapture();
                     ImGui::PopID();
-                    break;
+                    continue;
+                }
+                auto tokens = input::bindings(binding(action));
+                if (tokens.empty() && action.defaultBindings.empty() && !_pendingBindings.count(key))
+                    ImGui::TextDisabled("Native Game Controls");
+                else if (tokens.empty())
+                    ImGui::TextDisabled("Unbound");
+                for (size_t i = 0; i < tokens.size(); ++i) {
+                    ImGui::PushID(static_cast<int>(i));
+                    const auto name = capture::bindingName(tokens[i], capabilities.drivingControls);
+                    const float width = ImGui::CalcTextSize(name.c_str()).x + ImGui::CalcTextSize("X").x +
+                                        2 * style.FramePadding.x + 2 * style.ItemSpacing.x;
+                    if (i > 0) {
+                        ImGui::SameLine(0, 2 * style.ItemSpacing.x);
+                        if (ImGui::GetContentRegionAvail().x < width)
+                            ImGui::NewLine();
+                    }
+                    // The remove button first: a name too long for the column is cut, the button never.
+                    const bool remove = ImGui::SmallButton("X");
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Remove %s", name.c_str());
+                    ImGui::SameLine(0, style.ItemSpacing.x / 2);
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextUnformatted(name.c_str());
+                    if (developerMode() && ImGui::IsItemHovered())
+                        ImGui::SetTooltip("%s", tokens[i].c_str());
+                    if (remove) {
+                        const auto group = input::boundWith(action, tokens[i]);
+                        std::erase_if(tokens, [&](const std::string &token) {
+                            return std::find(group.begin(), group.end(), token) != group.end();
+                        });
+                        _pendingBindings[key] = input::encodeBindings(tokens);
+                        ImGui::PopID();
+                        break;
+                    }
+                    ImGui::PopID();
+                }
+                for (const auto &other : actions) {
+                    if (reserved(other) || keyFor(other) == key || !input::actionsConflict(other, action))
+                        continue;
+                    const auto others = input::bindings(binding(other));
+                    if (std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
+                            return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
+                                return input::bindingsConflict(token, candidate, aliases);
+                            });
+                        }))
+                        ImGui::TextDisabled("Overlaps with %s", other.label.c_str());
+                    else if (unknownEvents && std::any_of(tokens.begin(), tokens.end(), [&](const auto &token) {
+                                 return std::any_of(others.begin(), others.end(), [&](const auto &candidate) {
+                                     return input::bindingsConflict(token, candidate, eventAliases);
+                                 });
+                             }))
+                        ImGui::TextDisabled("Possible overlap with %s (normalized joystick events)",
+                                            other.label.c_str());
+                }
+                ImGui::TableNextColumn();
+                if (ImGui::SmallButton(action.oneBinding ? "Replace Binding" : "Add Binding")) {
+                    cancelCapture();
+                    _bindingCapture = key;
+                    _bindingError.clear();
+                    _bindingErrorFor = key;
+                    startCapture = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Clear")) {
+                    _pendingBindings[key] = "";
+                    cancelCapture();
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Default")) {
+                    _pendingBindings.erase(key);
+                    cancelCapture();
+                }
+                // Every input by its token, for checking an engine's handling of
+                // each; Add Binding is how players bind.
+                if (developerMode()) {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Choose Input..."))
+                        ImGui::OpenPopup("input_choices");
+                }
+                if (ImGui::BeginPopup("input_choices")) {
+                    auto option = [&](const std::string &token) {
+                        if (ImGui::MenuItem(token.c_str())) {
+                            cancelCapture();
+                            _bindingCapture = key;
+                            assign(token);
+                        }
+                    };
+                    for (const auto *token : {"mouse:left", "mouse:right", "mouse:middle", "wheel:up", "wheel:down",
+                                              "motion:x", "motion:y", "clutch:1", "clutch:2", "hat2:up", "hat2:down",
+                                              "hat2:left", "hat2:right", "hat:up", "hat:down", "hat:left", "hat:right"})
+                        option(token);
+                    for (const auto *prefix :
+                         {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:", "pedalaxis:",
+                          "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
+                        if (ImGui::BeginMenu(prefix)) {
+                            const int count = std::string(prefix).starts_with("axis") ? 6 : 32;
+                            for (int axis = 0; axis < count; ++axis)
+                                for (const auto *direction : {"", "+", "-"})
+                                    option(std::string(prefix) + std::to_string(axis) + direction);
+                            ImGui::EndMenu();
+                        }
+                    }
+                    if (ImGui::BeginMenu("Raw Buttons / Shifter")) {
+                        for (int i = 0; i < 32; ++i) {
+                            option("physical:" + std::to_string(i));
+                            option("physical2:" + std::to_string(i));
+                            option("joybutton:" + std::to_string(i));
+                            option("joybutton2:" + std::to_string(i));
+                            option("pedalbutton:" + std::to_string(i));
+                            option("pedalbutton2:" + std::to_string(i));
+                            option("shifterbutton:" + std::to_string(i));
+                            option("shifterbutton2:" + std::to_string(i));
+                        }
+                        ImGui::EndMenu();
+                    }
+                    if (ImGui::BeginMenu("Player 2 Buttons")) {
+                        for (const auto *name :
+                             {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp", "GamepadBack",
+                              "GamepadStart", "GamepadL1", "GamepadR1", "GamepadL3", "GamepadR3", "GamepadDpadUp",
+                              "GamepadDpadDown", "GamepadDpadLeft", "GamepadDpadRight"})
+                            option(std::string("pad2:") + name);
+                        ImGui::EndMenu();
+                    }
+                    ImGui::EndPopup();
                 }
                 ImGui::PopID();
             }
-            // Beside the action too: the message at the top may be scrolled away.
-            if (!_bindingError.empty() && _bindingErrorFor == key) {
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.35f, 1.0f));
-                ImGui::TextWrapped("%s", _bindingError.c_str());
-                ImGui::PopStyleColor();
-            }
-            if (ImGui::Button(action.oneBinding ? "Replace Binding" : "Add Binding", ImVec2(160, 0))) {
-                cancelCapture();
-                _bindingCapture = key;
-                _bindingError.clear();
-                _bindingErrorFor = key;
-                startCapture = true;
-            }
-            // Every input by its token, for checking an engine's handling of
-            // each; Add Binding is how players bind.
-            if (developerMode()) {
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Choose Input..."))
-                    ImGui::OpenPopup("input_choices");
-            }
-            if (ImGui::BeginPopup("input_choices")) {
-                auto option = [&](const std::string &token) {
-                    if (ImGui::MenuItem(token.c_str())) {
-                        cancelCapture();
-                        _bindingCapture = key;
-                        assign(token);
-                    }
-                };
-                for (const auto *token : {"mouse:left", "mouse:right", "mouse:middle", "wheel:up", "wheel:down",
-                                          "motion:x", "motion:y", "clutch:1", "clutch:2", "hat2:up", "hat2:down",
-                                          "hat2:left", "hat2:right", "hat:up", "hat:down", "hat:left", "hat:right"})
-                    option(token);
-                for (const auto *prefix :
-                     {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:", "pedalaxis:",
-                      "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
-                    if (ImGui::BeginMenu(prefix)) {
-                        const int count = std::string(prefix).starts_with("axis") ? 6 : 32;
-                        for (int axis = 0; axis < count; ++axis)
-                            for (const auto *direction : {"", "+", "-"})
-                                option(std::string(prefix) + std::to_string(axis) + direction);
-                        ImGui::EndMenu();
-                    }
-                }
-                if (ImGui::BeginMenu("Raw Buttons / Shifter")) {
-                    for (int i = 0; i < 32; ++i) {
-                        option("physical:" + std::to_string(i));
-                        option("physical2:" + std::to_string(i));
-                        option("joybutton:" + std::to_string(i));
-                        option("joybutton2:" + std::to_string(i));
-                        option("pedalbutton:" + std::to_string(i));
-                        option("pedalbutton2:" + std::to_string(i));
-                        option("shifterbutton:" + std::to_string(i));
-                        option("shifterbutton2:" + std::to_string(i));
-                    }
-                    ImGui::EndMenu();
-                }
-                if (ImGui::BeginMenu("Player 2 Buttons")) {
-                    for (const auto *name :
-                         {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp", "GamepadBack",
-                          "GamepadStart", "GamepadL1", "GamepadR1", "GamepadL3", "GamepadR3", "GamepadDpadUp",
-                          "GamepadDpadDown", "GamepadDpadLeft", "GamepadDpadRight"})
-                        option(std::string("pad2:") + name);
-                    ImGui::EndMenu();
-                }
-                ImGui::EndPopup();
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Clear")) {
-                _pendingBindings[key] = "";
-                cancelCapture();
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Default")) {
-                _pendingBindings.erase(key);
-                cancelCapture();
-            }
+            ImGui::EndTable();
             ImGui::PopID();
         }
         if (startCapture)
@@ -1535,6 +1611,7 @@ void Launcher::drawInputBindings() {
                     : "Actions set here take over from the game's own controls menu, which still shows its own keys "
                       "for them.");
         }
+        ImGui::EndChild();
         if (ImGui::Button("Reset All Defaults")) {
             _pendingBindings.clear();
             cancelCapture();

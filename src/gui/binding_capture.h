@@ -60,4 +60,7 @@ Found deviceInput(const Device &rest, const Device &now, int player, bool wholeA
  */
 std::string bindingName(const std::string &token, bool driving);
 
+/** An action context's id as a heading: "virtual-joysticks" is "Virtual Joysticks". */
+std::string contextName(const std::string &context);
+
 } // namespace reluva::capture

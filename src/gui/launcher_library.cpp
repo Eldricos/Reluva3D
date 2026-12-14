@@ -343,9 +343,20 @@ void Launcher::drawLibraryIcon(const std::string &target, const std::string &lab
 void Launcher::drawColumnSettings() {
     if (!_columnsOpen)
         return;
-    if (beginWindow("Library Columns", &_columnsOpen, WindowSize::kFit, 380)) {
+    if (beginWindow("Library Columns", &_columnsOpen, WindowSize::kFit, 440)) {
         ImGui::TextWrapped("Choose the columns shown in the game list. Name is always visible.");
+        float widest = 0;
+        for (const auto &column : kColumns)
+            widest = std::max(widest, ImGui::CalcTextSize(column.label).x);
+        const ImGuiStyle &style = ImGui::GetStyle();
+        const float cell = ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + widest + style.CellPadding.x * 2;
+        const int columns = ImGui::GetContentRegionAvail().x >= 2 * cell ? 2 : 1;
+        if (!ImGui::BeginTable("columns", columns)) {
+            ImGui::End();
+            return;
+        }
         for (int i = 0; i < kColumnCount; ++i) {
+            ImGui::TableNextColumn();
             const auto &column = kColumns[i];
             ImGui::BeginDisabled(i == kName);
             bool &visible = _columnVisible[column.key];
@@ -364,6 +375,7 @@ void Launcher::drawColumnSettings() {
             }
             ImGui::EndDisabled();
         }
+        ImGui::EndTable();
         ImGui::TextDisabled("Version is display only.");
         if (ImGui::Button("Reset Column Widths")) {
             for (const auto &column : kColumns) {

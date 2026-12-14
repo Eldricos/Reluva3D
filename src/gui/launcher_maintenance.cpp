@@ -210,26 +210,9 @@ void Launcher::drawMaintenance() {
     if (_moreOpen && !_config.hasSection(_moreTarget))
         _moreOpen = false;
     if (_moreOpen) {
-        if (beginWindow("More", &_moreOpen, WindowSize::kFit, 440)) {
+        if (beginWindow("More", &_moreOpen, WindowSize::kFit, 600)) {
             ImGui::TextWrapped("%s", _config.get(_moreTarget, "description", _moreTarget).c_str());
             ImGui::BeginDisabled(busy);
-            ImGui::SeparatorText("Game Files");
-            std::error_code ec;
-            ImGui::BeginDisabled(!std::filesystem::is_directory(_config.get(_moreTarget, "path"), ec));
-            if (ImGui::Button("Open Game Folder", ImVec2(-1, 0)))
-                openGameFolder(false);
-            if (ImGui::Button("Move Game...", ImVec2(-1, 0))) {
-                _moveTarget = _moreTarget;
-                _moveLibrary.clear();
-                _moveOwned = maintenance::ownedInstall(_config, _moveTarget, _config.get(_moveTarget, "path"),
-                                                       _libraryDir, _libraryFolders);
-                _moveOpen = true;
-            }
-            ImGui::EndDisabled();
-            if (ImGui::Button("Open Save Folder", ImVec2(-1, 0)))
-                openGameFolder(true);
-            if (ImGui::Button("Verify Game Files", ImVec2(-1, 0)))
-                startVerification();
             // Each shortcut made is recorded with the game, so removing the
             // game can offer to delete it.
             const auto makeShortcut = [&](const char *key, bool menu) {
@@ -263,37 +246,68 @@ void Launcher::drawMaintenance() {
                 _maintenanceMessage = err ? err.message : "Created " + written.string() + ".";
                 _maintenanceResultOpen = true;
             };
-            if (ImGui::Button("Create Desktop Shortcut", ImVec2(-1, 0)))
-                makeShortcut("desktop_shortcut", false);
+            // Side by side while the window is wide enough, else one under the other.
+            const int columns =
+                layout::labelsBeside(ImGui::GetContentRegionAvail().x, ImGui::GetStyle().FontScaleDpi) ? 2 : 1;
+            // A window sized to its content gives a table no width of its own to stretch to.
+            if (ImGui::BeginTable("more", columns, ImGuiTableFlags_SizingStretchSame,
+                                  ImVec2(ImGui::GetContentRegionAvail().x, 0))) {
+                ImGui::TableNextColumn();
+                ImGui::SeparatorText("Game Files");
+                std::error_code ec;
+                ImGui::BeginDisabled(!std::filesystem::is_directory(_config.get(_moreTarget, "path"), ec));
+                if (ImGui::Button("Open Game Folder", ImVec2(-1, 0)))
+                    openGameFolder(false);
+                if (ImGui::Button("Move Game...", ImVec2(-1, 0))) {
+                    _moveTarget = _moreTarget;
+                    _moveLibrary.clear();
+                    _moveOwned = maintenance::ownedInstall(_config, _moveTarget, _config.get(_moveTarget, "path"),
+                                                           _libraryDir, _libraryFolders);
+                    _moveOpen = true;
+                }
+                ImGui::EndDisabled();
+                if (ImGui::Button("Open Save Folder", ImVec2(-1, 0)))
+                    openGameFolder(true);
+                if (ImGui::Button("Verify Game Files", ImVec2(-1, 0)))
+                    startVerification();
+                if (_purpose == LauncherPurpose::kPlay && ImGui::Button("Screenshots...", ImVec2(-1, 0))) {
+                    _screenshotsTarget = _moreTarget;
+                    _screenshotSelected.clear();
+                    _screenshotDelete = false;
+                    _screenshotsOpen = true;
+                }
+                ImGui::SeparatorText("Diagnostics");
+                if (_purpose == LauncherPurpose::kPlay && ImGui::Button("View Logs...", ImVec2(-1, 0))) {
+                    _logsTarget = _moreTarget;
+                    _logChosen.clear();
+                    _logLoaded.clear();
+                    _logsOpen = true;
+                }
+                if (ImGui::Button("Save Diagnostic Report", ImVec2(-1, 0)))
+                    saveDiagnosticReport(_moreTarget);
+                ImGui::TableNextColumn();
+                ImGui::SeparatorText("Shortcuts");
+                if (ImGui::Button("Create Desktop Shortcut", ImVec2(-1, 0)))
+                    makeShortcut("desktop_shortcut", false);
 #ifdef _WIN32
-            const char *menuLabel = "Add to Start Menu";
+                const char *menuLabel = "Add to Start Menu";
 #else
-            const char *menuLabel = "Add to Applications Menu";
+                const char *menuLabel = "Add to Applications Menu";
 #endif
-            if (ImGui::Button(menuLabel, ImVec2(-1, 0)))
-                makeShortcut("menu_entry", true);
-            if (_purpose == LauncherPurpose::kPlay && ImGui::Button("Screenshots...", ImVec2(-1, 0))) {
-                _screenshotsTarget = _moreTarget;
-                _screenshotSelected.clear();
-                _screenshotDelete = false;
-                _screenshotsOpen = true;
+                if (ImGui::Button(menuLabel, ImVec2(-1, 0)))
+                    makeShortcut("menu_entry", true);
+                ImGui::SeparatorText("Backup and Restore");
+                if (ImGui::Button("Backup Game...", ImVec2(-1, 0)))
+                    pickMaintenance(Pick::kBackupGame);
+                if (ImGui::Button("Restore Backup...", ImVec2(-1, 0)))
+                    pickMaintenance(Pick::kRestoreGame);
+                ImGui::TextWrapped(
+                    "Backups include Reluva-managed saves and per-game settings, not original game files.");
+                ImGui::SeparatorText("Settings");
+                if (ImGui::Button("Reset Settings...", ImVec2(-1, 0)))
+                    _resetTarget = _moreTarget;
+                ImGui::EndTable();
             }
-            if (ImGui::Button("Reset Settings...", ImVec2(-1, 0)))
-                _resetTarget = _moreTarget;
-            if (ImGui::Button("Save Diagnostic Report", ImVec2(-1, 0)))
-                saveDiagnosticReport(_moreTarget);
-            if (_purpose == LauncherPurpose::kPlay && ImGui::Button("View Logs...", ImVec2(-1, 0))) {
-                _logsTarget = _moreTarget;
-                _logChosen.clear();
-                _logLoaded.clear();
-                _logsOpen = true;
-            }
-            ImGui::SeparatorText("Backup and Restore");
-            if (ImGui::Button("Backup Game...", ImVec2(-1, 0)))
-                pickMaintenance(Pick::kBackupGame);
-            if (ImGui::Button("Restore Backup...", ImVec2(-1, 0)))
-                pickMaintenance(Pick::kRestoreGame);
-            ImGui::TextWrapped("Backups include Reluva-managed saves and per-game settings, not original game files.");
             ImGui::EndDisabled();
         }
         ImGui::End();

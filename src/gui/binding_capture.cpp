@@ -249,4 +249,19 @@ std::string bindingName(const std::string &token, bool driving) {
     return token;
 }
 
+std::string contextName(const std::string &context) {
+    std::string name;
+    bool start = true;
+    for (const char c : context) {
+        if (c == '-' || c == '_') {
+            name += ' ';
+            start = true;
+            continue;
+        }
+        name += start ? static_cast<char>(std::toupper(static_cast<unsigned char>(c))) : c;
+        start = false;
+    }
+    return name;
+}
+
 } // namespace reluva::capture
