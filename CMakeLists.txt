@@ -147,6 +147,9 @@ foreach(option MBEDTLS NETTLE OPENSSL LIBB2 LZ4 LZO ZSTD ZLIB BZip2 LIBXML2 EXPA
     set(ENABLE_${option} OFF CACHE BOOL "" FORCE)
 endforeach()
 set(ENABLE_LZMA ON CACHE BOOL "" FORCE)
+# Its regular expressions are for its tar and cpio programs only; looking
+# for a library of them fails on Windows, which has none.
+set(POSIX_REGEX_LIB NONE CACHE STRING "" FORCE)
 FetchContent_Declare(libarchive
     GIT_REPOSITORY https://github.com/libarchive/libarchive.git
     GIT_TAG v3.8.5
