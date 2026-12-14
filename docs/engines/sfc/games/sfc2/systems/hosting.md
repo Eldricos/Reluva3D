@@ -1582,6 +1582,24 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   first, Rapier first). Each time the battle ended near frame 18,000
   with the station gone, the battleship still at 0.97. At most one
   Mirak was destroyed, the Rapier, when it came first. Not won.
+- Massacre won with the smallest ship, as the Mirak's escort was seen
+  to grow with the fleet *(confirmed)*:
+  - From the save after Dance with `Uni_8Massacre` named at 1,000: MAP
+    and the shipyard hex (375, 400), which offered it; SHIPYARD at
+    13,000, OK (316, 383) at 13,700, the class at 14,300 and BUY at
+    14,400; SUPPLY (53, 323) at 15,000 and TRADE IN (196, 248) at
+    15,400, which traded HMS Hurtle in; MISSIONS at 17,700, the mission
+    (544, 203) at 18,100, (598, 501) at 19,400 and 20,400. The battle
+    began by 20,450.
+  - The H-GEN frigate (HMS Resolution) alone drew WolfPack and Foil,
+    at the station within some 1,400 frames: lost by 23,251.
+  - The H-FSML (HMS Ascendent, BPV 23, no phasers) alone drew Foil
+    and "Cargo IV", which started at (690, -510) and came at the slow
+    one's pace, near the station only by 24,000. The pilot circled
+    them; the station's fighters wore them down, one gone by 30,700.
+    "The Mirak forces have been stopped", "Astounding Victory!" at
+    5:05, 300 prestige: "the station didn't even need to launch an
+    evacuation transport".
 - **The Battle of Claw's Edge** (`Uni_9Edge`), offered at 1,000 on the
   shipyard move: take the fortified planet Claw's Edge (at (1,500,
   1,300)) with a strike force; a second task force can be called by
