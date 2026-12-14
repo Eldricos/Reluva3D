@@ -72,6 +72,15 @@ ContentReplaceResult replaceContentFile(const ContentWritablePaths &paths, bool 
                                         std::span<const uint8_t> expected, std::span<const uint8_t> bytes,
                                         uint64_t limit, const std::function<bool()> &beforePublish = {});
 
+/**
+ * Replace one of Reluva's own small records (a script's data, a mod's
+ * provenance; never a game's file) with `bytes` whole: written beside it
+ * under a staging name, then renamed over it, so a reader sees the old
+ * record or the new one. Its folders are made as needed, by Windows'
+ * long path form there.
+ */
+Error replaceContentRecord(const std::filesystem::path &file, std::string_view bytes);
+
 /** Atomically publish a new verified file without replacing an existing entry.
  * Uses the replacement result states; kReplaced means publication succeeded.
  * Caller excludes concurrent hierarchy mutation. Stages are retained on failure.

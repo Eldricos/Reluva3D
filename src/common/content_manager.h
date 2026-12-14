@@ -9,6 +9,7 @@
 #include "common/content_official.h"
 #include "common/content_package.h"
 #include "common/content_profile.h"
+#include "common/content_provenance.h"
 #include "common/content_session.h"
 #include "common/content_storage.h"
 #include "common/content_transfer.h"
@@ -82,10 +83,20 @@ public:
      * Unpack a mod's package into packageStore() (importContentPackage)
      * and register its folder for this game, as addModFolder does. A
      * package unpacked before is registered from its first folder. No
-     * profile enables it: that is the player's choice.
+     * profile enables it: that is the player's choice. The package is
+     * added to the mod's provenance, and refused if it changed while it
+     * was unpacked.
      */
     Error importPackage(const std::filesystem::path &package, std::string &localId,
                         const ContentPackageLimits &limits = {});
+    /**
+     * Where `localId` came from: each package it was imported from (its
+     * SHA-256, name, when, and the browser's download mark) and the
+     * player's note. Empty for a mod added from its folder, until noted.
+     */
+    Error provenance(std::string_view localId, ContentProvenance &out) const;
+    /** Replace the player's note on where `localId` came from; empty removes it. */
+    Error setProvenanceNote(std::string_view localId, std::string_view note);
     /**
      * Let identical files in Reluva's own stores, every game's (packages,
      * add-ons, official layers), share their disk blocks
@@ -252,6 +263,7 @@ private:
     std::filesystem::path _officialRoot;
     std::filesystem::path _addOnRoot;
     std::filesystem::path _packageRoot;
+    std::filesystem::path _provenanceRoot;
     std::filesystem::path _gamePath;
     std::string _target;
     std::string _gameId;

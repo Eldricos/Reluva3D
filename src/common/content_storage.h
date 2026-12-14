@@ -56,6 +56,8 @@ struct ContentManagementPaths {
     std::filesystem::path launches;
     /** Mods unpacked from their packages (content_package.h), one folder each, for every game. */
     std::filesystem::path packages;
+    /** Where each registered mod came from, as <local ID>.txt (content_provenance.h). */
+    std::filesystem::path provenance;
 };
 
 /** Writable paths for one target/profile/engine-defined compatibility namespace. */
@@ -107,6 +109,7 @@ inline Error contentManagementPaths(const ContentStorageRoots &roots, ContentMan
     next.addOns = roots.data / "rms" / "addons";
     next.launches = roots.state / "rms" / "launches";
     next.packages = roots.data / "rms" / "packages";
+    next.provenance = roots.config / "rms" / "provenance";
     out = std::move(next);
     return Error::success();
 }

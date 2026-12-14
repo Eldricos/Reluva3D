@@ -36,6 +36,7 @@ writes apart from its read-only sources.
 | `content_write.h`, `content_copy.h` | Checked writes, copy-on-write overlay, derived cache and transformations |
 | `content_authorization.h` | Consent for mod-supplied guest code: `ContentExecutableReview` |
 | `content_manager.h` | `ContentManager`: one target's mods and profiles as the launcher edits them |
+| `content_provenance.h` | Where each registered mod came from: its packages, the browser's download mark and the player's note |
 | `sha256.h` | SHA-256 for content identities |
 
 ## What Reluva supports
@@ -57,7 +58,8 @@ Midtown Madness 2's and Need for Speed III's do.
   per-copy discovery diagnostics, optional `reluva.mod.ini`, package
   versions, dependencies, conflicts and suggested order; a mod's .zip
   package unpacked, checked and bounded, into Reluva's own folder;
-  identical files in Reluva's own folders sharing their disk blocks.
+  identical files in Reluva's own folders sharing their disk blocks;
+  where each mod came from, each fact marked as certain or a claim.
 - **Profiles:** dedicated profile files with stable IDs, explicit
   vanilla, migration from the old embedded keys, rename, duplicate,
   retire, portable export and import drafts.
@@ -1347,7 +1349,7 @@ a mod's source says how sure it is. Its parts, in order:
 
 | Part | What | State |
 |---|---|---|
-| P6.9a | Provenance on import: the package's SHA-256, file name and import time, the browser's download mark where the system kept one (shown as the browser's claim), and the player's own note | planned |
+| P6.9a | Provenance on import: the package's SHA-256, file name and import time, the browser's download mark where the system kept one (shown as the browser's claim), and the player's own note | done |
 | P6.9b | Author signatures: a signed package's key checked and kept with the mod; a later package signed by another key warned about; unsigned mods marked, never refused | planned |
 | P6.9c | Shared profiles name each mod's SHA-256 and where to get it, so an import can tell the right package from another | planned |
 | P6.9d | Layout check: each engine says where its files go; a package installs as is, needs the player's choice (root, option, slot), or can't be installed automatically, with the reason | planned |
@@ -1807,6 +1809,53 @@ launcher:
   game (events and state in the rebuilt engines), which the owner may
   add later; the Settings dialog and the start question's choice were
   built, not drawn in a test.
+
+P6.9a, `content_provenance.*`, `content_manager.*` and the launcher:
+
+- A mod's provenance is kept apart from it, as
+  `<config>/rms/provenance/<local ID>.txt`, so a mod can't write its
+  own. It is removed with the mod's record.
+- `importPackage` adds the package to it: the SHA-256 and size of the
+  whole package, its file name and the time (UTC). The package is
+  hashed again once unpacked, and an import of a package that changed
+  meanwhile fails, so the record names the bytes unpacked. The same
+  package under the same name and mark adds nothing; under another,
+  it is said, up to 64 packages, the oldest dropped first.
+- The browser's download mark, where the system kept one: Windows'
+  `Zone.Identifier` stream (`HostUrl`, `ReferrerUrl`), macOS's
+  `kMDItemWhereFroms` (a binary property list, read only as far as
+  its strings, every offset and length checked) or the XDG attributes
+  Linux browsers write (`user.xdg.origin.url`,
+  `user.xdg.referrer.url`). An address that isn't text (UTF-8, at most
+  4,096 bytes, no control characters) is left out, and so is a
+  browser's `about:` placeholder. These marks were taken from the
+  systems' and browsers' own documentation of them; none comes from a
+  game.
+- The player's note on any mod, from a package or a folder: text of
+  at most 4,096 bytes, line breaks and tabs its only control
+  characters.
+- How sure each is, as the launcher's **Where it came from** (in a
+  mod's details) says: the SHA-256 is certain, the mark is what the
+  browser wrote ("not checked"), the note is the player's. A mod added
+  from its folder says Reluva doesn't know.
+- The file is `reluva-provenance 1`, then a `package` line for each
+  (SHA-256, size, time, name in hex, the mark's system or `-`, its
+  address and page in hex) and a `note` line. Every field is checked on
+  reading, and a file that fails is reported, not shown as empty.
+  Records like it are written by `replaceContentRecord`, which scripts'
+  data now uses too.
+- Tests: `common.unit.content_provenance` (text rules at and past each
+  limit; `Zone.Identifier` sections, line ends and placeholders;
+  property lists of each string kind, with every kind of damage; the
+  file both ways and each line it refuses; adding and the limit; a mark
+  read from a file's attributes, where the disk keeps them; the
+  manager: import, again, under another name, the note, a folder's
+  mod, a damaged record, removal). Each check was shown to fail with
+  the code it guards broken, but one no test can show: the second hash
+  of a package changed during its import.
+  Not done: the Windows and macOS marks are read here only from text
+  and bytes as their systems write them, not from a real download on
+  either system; the section was built, not drawn in a test.
 
 ### Later phases
 

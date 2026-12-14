@@ -35,6 +35,7 @@ add_library(reluva_common STATIC
     content_generated.cpp
     content_patch.cpp
     content_package.cpp
+    content_provenance.cpp
     content_launch.cpp
     content_manager.cpp
     content_session.cpp

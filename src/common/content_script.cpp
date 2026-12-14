@@ -4,10 +4,9 @@
 #include "common/content_script.h"
 
 #include "common/archive.h"
-#include "common/content_identity.h"
 #include "common/content_names.h"
-#include "common/content_path_checks.h"
 #include "common/content_read.h"
+#include "common/content_write.h"
 
 #include <lauxlib.h>
 #include <lua.h>
@@ -18,7 +17,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
-#include <fstream>
 #include <new>
 #include <set>
 #include <type_traits>
@@ -730,28 +728,7 @@ Error saveContentScriptData(const std::filesystem::path &file, const ContentScri
         text += "setting " + key + " " + hex(value) + "\n";
     for (const auto &[key, value] : data.stored)
         text += "stored " + key + " " + hex(value) + "\n";
-    const auto at = contentLongPath(file);
-    std::error_code ec;
-    std::filesystem::create_directories(at.parent_path(), ec);
-    std::string id;
-    if (Error e = newContentIdentity(id))
-        return e;
-    const auto stage = at.parent_path() / (".rms-stage-" + id);
-    {
-        std::ofstream stream(stage, std::ios::binary);
-        stream.write(text.data(), static_cast<std::streamsize>(text.size()));
-        stream.close();
-        if (!stream) {
-            std::filesystem::remove(stage, ec);
-            return Error::fail("Can't write " + file.generic_string());
-        }
-    }
-    std::filesystem::rename(stage, at, ec);
-    if (ec) {
-        std::filesystem::remove(stage, ec);
-        return Error::fail("Can't keep " + file.generic_string());
-    }
-    return Error::success();
+    return replaceContentRecord(file, text);
 }
 
 } // namespace reluva

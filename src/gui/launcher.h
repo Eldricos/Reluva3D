@@ -227,6 +227,16 @@ private:
     };
     std::optional<ScriptSettings> _scriptSettings;
     void drawModScript(const RegisteredModObservation &mod);
+    // Where the mod whose details are shown came from (P6.9a), read once,
+    // and the player's note as it is being edited.
+    struct ModSource {
+        std::string localId;
+        ContentProvenance provenance;
+        std::string problem;
+        std::vector<char> note;
+    };
+    ModSource _modSource;
+    void drawModSource(const RegisteredModObservation &mod);
     void openScriptSettings(const RegisteredModObservation &mod);
     void drawScriptSettings();
     // Shows what happened in the status bar; after a change, takes its keys.

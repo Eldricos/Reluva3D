@@ -4,9 +4,12 @@
 #include "common/content_manager.h"
 
 #include "common/content_mount.h"
+#include "common/content_path_checks.h"
+#include "common/content_read.h"
 #include "common/mod_directory_archive.h"
 
 #include <algorithm>
+#include <chrono>
 
 namespace reluva {
 
@@ -52,6 +55,7 @@ Error ContentManager::open(const ContentStorageRoots &roots, const std::filesyst
     _officialRoot = paths.official;
     _addOnRoot = paths.addOns;
     _packageRoot = paths.packages;
+    _provenanceRoot = paths.provenance;
     _gamePath = gamePath;
     _target = target;
     _gameId = gameId;
@@ -161,10 +165,57 @@ Error ContentManager::importPackage(const std::filesystem::path &package, std::s
                                     const ContentPackageLimits &limits) {
     if (_packageRoot.empty())
         return Error::fail("No game is open for mods");
+    ContentPackageSource source;
+    if (Error e = hashContentFile(package, source.bytes, source.sha256))
+        return e;
+    const auto name = package.filename().u8string();
+    source.fileName.assign(name.begin(), name.end());
+    if (!validContentProvenanceText(source.fileName, false))
+        source.fileName = "(a name that isn't text)";
+    source.importedAt =
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    source.mark = readContentDownloadMark(package);
     std::filesystem::path folder;
     if (Error e = importContentPackage(_packageRoot, package, limits, folder))
         return e;
-    return addModFolder(folder, localId);
+    // The record has to name the package that was unpacked, not one put in its place meanwhile.
+    ContentPackageSource after;
+    if (Error e = hashContentFile(package, after.bytes, after.sha256))
+        return e;
+    if (after.sha256 != source.sha256)
+        return Error::fail(source.fileName + " changed while it was unpacked");
+    std::string id;
+    if (Error e = addModFolder(folder, id))
+        return e;
+    localId = id;
+    const auto file = contentProvenancePath(_provenanceRoot, id);
+    ContentProvenance provenance;
+    if (Error e = loadContentProvenance(file, provenance))
+        return Error::fail("Added, but where it came from can't be kept: " + e.message);
+    if (addContentPackageSource(provenance, std::move(source)))
+        if (Error e = saveContentProvenance(file, provenance))
+            return Error::fail("Added, but where it came from can't be kept: " + e.message);
+    return Error::success();
+}
+
+Error ContentManager::provenance(std::string_view localId, ContentProvenance &out) const {
+    if (!findMod(localId))
+        return Error::fail("Mod is not registered for this game");
+    return loadContentProvenance(contentProvenancePath(_provenanceRoot, localId), out);
+}
+
+Error ContentManager::setProvenanceNote(std::string_view localId, std::string_view note) {
+    if (!findMod(localId))
+        return Error::fail("Mod is not registered for this game");
+    if (!validContentProvenanceText(note, true))
+        return Error::fail("A note is text of at most " + std::to_string(kMaxContentProvenanceText) +
+                           " bytes, without control characters");
+    const auto file = contentProvenancePath(_provenanceRoot, localId);
+    ContentProvenance provenance;
+    if (Error e = loadContentProvenance(file, provenance))
+        return e;
+    provenance.note = note;
+    return saveContentProvenance(file, provenance);
 }
 
 Error ContentManager::shareIdenticalFiles(ContentDedupReport &report) const {
@@ -249,8 +300,11 @@ Error ContentManager::removeMod(std::string_view localId) {
     std::filesystem::create_directories(_profileRoot, ec);
     if (ec)
         return Error::fail("Cannot create the profile folder: " + ec.message());
+    const std::string id = mod->record.id;
     if (Error e = removeUnreferencedLocalMod(_registryPath, _mainIni, _profileRoot, mod->record).error)
         return e;
+    // The ID is never given again, so a record left behind would only be clutter.
+    std::filesystem::remove(contentLongPath(contentProvenancePath(_provenanceRoot, id)), ec);
     return refresh();
 }
 

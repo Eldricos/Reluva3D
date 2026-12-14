@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <set>
@@ -1142,6 +1143,7 @@ void Launcher::openMods() {
 
 void Launcher::reviewMods() {
     _modScript = {};
+    _modSource = {};
     _modsConflicts.clear();
     _modsReview = {};
     _modsReleases.clear();
@@ -1606,6 +1608,7 @@ void Launcher::drawModDetails(const RegisteredModObservation &mod) {
     if (!mod.diagnostic.empty())
         ImGui::TextWrapped("%s", mod.diagnostic.c_str());
     drawModScript(mod);
+    drawModSource(mod);
     ImGui::TextDisabled("%s", mod.record.folder.string().c_str());
 
     ImGui::BeginDisabled(mod.folderState != LocalModFolderState::kAvailable);
@@ -1624,6 +1627,71 @@ void Launcher::drawModDetails(const RegisteredModObservation &mod) {
         ImGui::SetTooltip("Forget this mod; its folder isn't touched. Only once no profile uses it,\n"
                           "including the copy each profile keeps of its last version.");
     ImGui::EndChild();
+}
+
+namespace {
+
+// A time kept as seconds since 1970, in UTC, as the day and minute.
+std::string utcTime(int64_t seconds) {
+    const std::chrono::sys_seconds at{std::chrono::seconds(seconds)};
+    const auto day = std::chrono::floor<std::chrono::days>(at);
+    const std::chrono::year_month_day date{day};
+    const std::chrono::hh_mm_ss time{at - day};
+    char text[48];
+    std::snprintf(text, sizeof text, "%04d-%02u-%02u %02d:%02d UTC", static_cast<int>(date.year()),
+                  static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()),
+                  static_cast<int>(time.hours().count()), static_cast<int>(time.minutes().count()));
+    return text;
+}
+
+} // namespace
+
+void Launcher::drawModSource(const RegisteredModObservation &mod) {
+    if (_modSource.localId != mod.record.id) {
+        _modSource = {mod.record.id, {}, {}, {}};
+        if (Error e = _mods.provenance(mod.record.id, _modSource.provenance))
+            _modSource.problem = e.message;
+        _modSource.note.assign(kMaxContentProvenanceText + 1, '\0');
+        std::copy(_modSource.provenance.note.begin(), _modSource.provenance.note.end(), _modSource.note.begin());
+    }
+    if (!ImGui::TreeNode("Where it came from"))
+        return;
+    if (!_modSource.problem.empty())
+        ImGui::TextWrapped("Its record can't be read: %s", _modSource.problem.c_str());
+    if (_modSource.provenance.packages.empty())
+        ImGui::TextWrapped("Added from a folder: Reluva doesn't know where it came from.");
+    for (auto it = _modSource.provenance.packages.rbegin(); it != _modSource.provenance.packages.rend(); ++it) {
+        ImGui::PushID(&*it);
+        ImGui::TextWrapped("Unpacked from %s on %s", it->fileName.c_str(), utcTime(it->importedAt).c_str());
+        ImGui::TextDisabled("SHA-256 %s", it->sha256.c_str());
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Certain: a package with this SHA-256 holds exactly these bytes");
+        if (it->mark) {
+            if (!it->mark->url.empty())
+                ImGui::TextWrapped("Your browser says it was downloaded from %s", it->mark->url.c_str());
+            if (!it->mark->referrer.empty())
+                ImGui::TextWrapped("Your browser says it was linked from %s", it->mark->referrer.c_str());
+            ImGui::TextDisabled("Not checked: %s keeps what the browser wrote, which can be wrong",
+                                it->mark->system.c_str());
+        } else {
+            ImGui::TextDisabled("No download mark: the system kept none for this package");
+        }
+        ImGui::Separator();
+        ImGui::PopID();
+    }
+    ImGui::TextUnformatted("Your note");
+    ImGui::InputTextMultiline("##note", _modSource.note.data(), _modSource.note.size(),
+                              ImVec2(-1, ImGui::GetTextLineHeight() * 3));
+    if (ImGui::SmallButton("Save Note")) {
+        const std::string note(_modSource.note.data());
+        if (Error e = _mods.setProvenanceNote(mod.record.id, note)) {
+            _status = "Can't keep the note: " + e.message;
+        } else {
+            _modSource.provenance.note = note;
+            _status = "Note kept for " + modLabel(mod);
+        }
+    }
+    ImGui::TreePop();
 }
 
 void Launcher::drawModScript(const RegisteredModObservation &mod) {

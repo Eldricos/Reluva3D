@@ -2,7 +2,11 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "common/content_write.h"
+#include "common/content_identity.h"
+#include "common/content_path_checks.h"
 #include "common/sha256.h"
+
+#include <fstream>
 
 namespace reluva {
 
@@ -688,6 +692,31 @@ Error readReceiptedCache(const ContentStack &stack, const ContentCacheDescriptor
     if (bytes.size() != trusted.size)
         return Error::fail("Cache receipt output size mismatch");
     out = std::move(bytes);
+    return Error::success();
+}
+
+Error replaceContentRecord(const std::filesystem::path &file, std::string_view bytes) {
+    const auto at = contentLongPath(file);
+    std::error_code ec;
+    std::filesystem::create_directories(at.parent_path(), ec);
+    std::string id;
+    if (Error e = newContentIdentity(id))
+        return e;
+    const auto stage = at.parent_path() / (".rms-stage-" + id);
+    {
+        std::ofstream stream(stage, std::ios::binary);
+        stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        stream.close();
+        if (!stream) {
+            std::filesystem::remove(stage, ec);
+            return Error::fail("Can't write " + file.generic_string());
+        }
+    }
+    std::filesystem::rename(stage, at, ec);
+    if (ec) {
+        std::filesystem::remove(stage, ec);
+        return Error::fail("Can't keep " + file.generic_string());
+    }
     return Error::success();
 }
 
