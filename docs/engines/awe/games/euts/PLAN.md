@@ -248,10 +248,15 @@ did.
 
 5. **From a new game to the end** (large).
    - A route found by `awe game-run -solve`, then `game-check`: by the
-     mouse, by the hand, saved and loaded after every action.
+     mouse, by the hand, saved and loaded after every action (done:
+     1,639 actions, every way to the credits).
    - The game-files test: `awe.euts.gamedata` steps and records for the
-     English release.
-   - Compared with footage of the original.
+     English release (done: `route-search` and `route`,
+     [TESTING.md](TESTING.md)).
+   - Compared with footage of the original (begun): a longplay of the
+     English release, one file an act. So far act 4's garage (where
+     Will comes back, [systems/characters.md](systems/characters.md))
+     and the length of act 8's summation.
 
 ## Decisions
 

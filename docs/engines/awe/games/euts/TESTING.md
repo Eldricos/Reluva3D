@@ -42,11 +42,17 @@ naming the folder that holds `euts.exe`:
 | `awe.euts.gamedata.release` | What the game is (`detect`) |
 | `awe.euts.gamedata.files` | Every file read (`awe files-check`) |
 | `awe.euts.gamedata.scripts` | Every script's commands counted, and the verbs Reluva doesn't know (`awe script-check`) |
+| `awe.euts.gamedata.route-search` | A way from a new game to the credits, searched for once (`awe game-run -solve -mouse -characters`): 1,639 actions, in about 75 minutes |
+| `awe.euts.gamedata.route` | The whole game by it, four ways (`awe game-check -quick`): by the mouse with sound, by the hand alone, saved and loaded after every action, and wandering off it |
 | `awe.euts.gamedata.import` | The game imported from its three CDs (`import`, with `RELUVA_EUTS_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's; skipped without it |
 
-The records are in `tests/engines/awe/data/gamedata/euts-english/`. The
-route's steps, as the other two games have, come once the route search
-reaches the credits (phase 5).
+The records are in `tests/engines/awe/data/gamedata/euts-english/`. As
+Orient Express's, the route is kept in the build
+(`gamedata/awe.euts/route.txt`), as it names the game's files; the record
+holds its checksum. It is searched for by the mouse alone, so every
+click and use is where the game's pick finds it. Played with sound, the
+last click of act 7 takes about 18 minutes of game time: the cave scene
+and act 8's summation, as long as in a longplay of the original.
 
 ### What the automated checks don't cover
 
@@ -71,6 +77,10 @@ The results phase 1 had are in [PLAN.md](PLAN.md#phases).
 Not yet possible.
 
 ## Last checked
+
+14 December 2026: the route steps on the English release, Linux. The
+search found the same route as a search run apart from the test; the
+route played the four ways, each to the credits.
 
 13 December 2026: the commands above, on the English release, Linux;
 `bink-check` over all 85 movies' first 12 frames, every pixel the same
