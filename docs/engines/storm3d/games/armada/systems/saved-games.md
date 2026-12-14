@@ -207,7 +207,9 @@ fields, and there was no saved game of the program's to check one on.
   Since ships sent at a point stop their radius further out
   ([mission scripts](mission-scripts.md)), a Son'a battleship and a
   destroyer are still alive at 602.4, where the run ends, and the
-  player still has both scouts *(confirmed)*. The first
+  player still has both scouts *(confirmed)*. With the program's
+  quadtree planner, a Son'a battleship and two destroyers are alive at
+  the end, and the player keeps both scouts *(confirmed)*. The first
   wave sets off as the opening ends, which waits on five voices in
   turn. Each reads done a second after its sound in the program
   ([mission scripts](mission-scripts.md)), so the program's wave set
@@ -365,7 +367,12 @@ fields, and there was no saved game of the program's to check one on.
   *(confirmed)*. Taking each new cell of an escorted ship as a new goal,
   Reluva's rebels had their cruisers and scout, paired with the attack
   on the yard's cell at (2600, 1000), take a destroyer and the yard by
-  953.2.
+  953.2. With the program's path planner
+  ([movement](movement.md#the-path-planner)), in a run saved each 30
+  seconds to 1189.9, Reluva's rebels take the yard by 928.8 and then
+  reach the moon: the mining station by 1059.3, the freighter by
+  1079.5 and the sensor by 1159.8 *(confirmed)*, where the program's
+  player loses nothing to 1116. Why they go there isn't traced.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays
@@ -548,8 +555,14 @@ fields, and there was no saved game of the program's to check one on.
   lost a battleship, two cruisers, a destroyer and a special ship by
   860; Reluva only a special ship, by 427.8 *(confirmed)*. Both
   players kept their three freighters. The program's kept its three
-  mining stations; Reluva's loses `fmining1`, shot to pieces with all
-  its crew between 508.0 and 533.8 *(confirmed)*. Both computers built
+  mining stations; Reluva's lost `fmining1`, shot to pieces with all
+  its crew between 508.0 and 533.8, before its planner took the
+  program's quadtree and stations
+  ([movement](movement.md#the-path-planner)). With them Reluva's
+  player keeps all three mining stations and freighters to 1120.6, and
+  loses the special ship by 427.8, a cruiser by 658.7, a destroyer by
+  688.7, seven of its twelve `fturret2`s and all but one sensor by
+  839.4 *(confirmed)*. Both computers built
   six Diamonds, the program's by 860 and Reluva's by 689, and the
   program pods one to nine (Reluva builds them too but leaves them out
   of its saves).
