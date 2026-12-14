@@ -563,7 +563,8 @@ void testShared(const std::filesystem::path &tmp) {
     CHECK(succeeded(fixture.manager.exportProfile(fixture.profile, linked, true)));
     if (marked)
         CHECK(text(linked).find("source.link=https://mods.example/car\n") != std::string::npos &&
-              text(linked).find("pw") == std::string::npos && text(linked).find("expires") == std::string::npos);
+              text(linked).find("me:pw@") == std::string::npos && text(linked).find("?expires=") == std::string::npos &&
+              text(linked).find("#files") == std::string::npos);
     // Mods added from their folders name none.
     const std::string exported = text(plain);
     CHECK(exported.find("source.sha256") == exported.rfind("source.sha256"));
