@@ -96,11 +96,15 @@ Use the stable detection game ID, not the installation's target name.
   strings. Recheck after imports, patches and expansions. Additional discs
   needed to complete a base game are not expansions. The default is
   unsupported, so unimplemented actions stay disabled.
-- **Window title:** implement `MetaEngine::titleInfo(gameId, dir)`
+- **Window title and list name:** implement `MetaEngine::titleInfo(gameId, dir)`
   returning a `GameTitleInfo` with a plain game name, installed expansion
   name, detected version and language where known. Keep version and
-  language out of the name so the player's optional title fields work.
-  Unknown fields stay empty. FPS is measured by the backend, not by
+  language out of the name so the player's optional title fields work,
+  and so the library list, which shows the name and expansion, doesn't
+  repeat its Version and Language columns. Return the name by `gameId`
+  even when `dir` has none of the game's files: the list still shows a
+  game whose folder is gone. Without `titleInfo` the list shows the
+  detection description. Unknown fields stay empty. FPS is measured by the backend, not by
   individual games.
 - **Focus pause:** use `System::getMillis()` for game timing and poll
   events regularly. The shared setting defaults to Yes. Use

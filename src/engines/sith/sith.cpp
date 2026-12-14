@@ -390,6 +390,17 @@ public:
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGames(dir); }
 
+    // The table knows only the unpatched US releases, both 1.0.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const GameInfo *game = findGame(gameId);
+        if (!game)
+            return {};
+        const auto known = detectFromTable(id(), detectionTable(), dir);
+        const bool release =
+            std::any_of(known.begin(), known.end(), [&](const DetectedGame &g) { return g.gameId == gameId; });
+        return {game->title, "", release ? "1.0" : "", ""};
+    }
+
     // The release's files, and every archive the game reads its data from
     // (sith::GameFiles opens each in these two folders).
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {

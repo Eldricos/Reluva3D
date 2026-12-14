@@ -216,6 +216,10 @@ public:
         return found.empty() ? detectFromTable(id(), kFallback, dir) : found;
     }
 
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        return {gameId == "legoalphateam" ? "LEGO Alpha Team" : "", "", "", ""};
+    }
+
     // The release's files; the DLLs the program loads; and the archives its
     // DLLs read, every file in each read back. The voices' archive is the
     // language's (Locale_en.pac), so any is taken.

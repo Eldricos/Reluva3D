@@ -234,6 +234,10 @@ public:
         return found.empty() ? detectFromTable(id(), fallbackTable(), dir) : found;
     }
 
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        return {gameId == "mm2" ? "Midtown Madness 2" : "", "", "", ""};
+    }
+
     // Its Windows help file, which Help on the game's menus shows
     // (docs/engines/age/games/mm2/systems/menus.md).
     std::vector<GameDocument> documents(const std::string &gameId) const override {

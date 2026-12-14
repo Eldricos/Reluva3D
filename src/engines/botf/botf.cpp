@@ -526,6 +526,10 @@ public:
         return found;
     }
 
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        return {gameId == "botf" ? name() : "", "", "", ""};
+    }
+
     // What the installer copies besides the game
     // (docs/engines/botf/systems/game-files.md).
     std::vector<GameDocument> documents(const std::string &gameId) const override {

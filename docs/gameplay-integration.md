@@ -2006,6 +2006,29 @@ applied to them, and were brought in line in December 2026:
   and hash. The tests use made-up files, so the 1.0 scripts check and a
   whole Yahtzee install are left to the game-files tests.
 
+## The game's name in the library
+
+The library list (and the Compact List and Large Icons views) is the only
+place the launcher names a game: not above Start, nor at the top of the
+details panel. It shows the engine's structured title (`titleInfo`): the
+plain name, then an installed expansion in brackets, then any options
+turned from their defaults. The release and language that detection
+descriptions carry ("(US, 1.0)", "(2.2, CD)", "(German)", "(unknown
+release)") are left out, as the Version and Language columns show them.
+
+- Every engine with such a description gives a `titleInfo`: age, awe,
+  botf, clue, netimmerse, nfs, sith and unreal were added for this,
+  besides idtech3, legoisland and yahtzee. NFS III's Classics release is
+  its version; Clue's CD-or-install is left out, as it's where the game
+  runs from, not what it is.
+- A game whose folder is missing keeps its name, without the expansion
+  or version, which need its files.
+- Star Trek: Generations has no `titleInfo`: its description says when
+  the CDs are missing, which the list still needs to show. New Worlds and
+  Harbinger have plain descriptions.
+- The description is still used where the release matters: import
+  plans, duplicate and missing-game dialogs, errors.
+
 ## Deferred items
 
 Known, and left for later by the maintainer's decision (December 2026):

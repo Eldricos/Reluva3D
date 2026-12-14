@@ -1209,10 +1209,13 @@ void Launcher::refreshAvailability() {
                     break;
                 }
         _available[name] = found;
-        if (found && meta) {
-            _addons[name] = meta->addons(_config.get(name, "gameid"), path);
-            _columnTitles[name] = meta->titleInfo(_config.get(name, "gameid"), path);
+        if (meta) {
+            GameTitleInfo title = meta->titleInfo(_config.get(name, "gameid"), path);
+            // Without its files only the name still holds, for the list.
+            _columnTitles[name] = found ? title : GameTitleInfo{title.name, "", "", ""};
         }
+        if (found && meta)
+            _addons[name] = meta->addons(_config.get(name, "gameid"), path);
         if (found) {
             auto it = _gameIcons.find(name);
             if (it != _gameIcons.end() && !it->second)
@@ -1223,8 +1226,10 @@ void Launcher::refreshAvailability() {
 }
 
 std::string Launcher::listLabel(const std::string &name) {
-    // The description, and the options turned from their defaults (two
-    // entries for one folder, one without the Expansion Pack, told apart).
+    // The game's name and expansion, then the options turned from their
+    // defaults (two entries for one folder, one without the Expansion Pack,
+    // told apart). Version and language have their own columns; an engine
+    // without a structured title has only its description to give.
     auto it = _listOptions.find(name);
     if (it == _listOptions.end()) {
         const MetaEngine *meta = findEngine(_config.get(name, "engine"));
@@ -1233,7 +1238,12 @@ std::string Launcher::listLabel(const std::string &name) {
                                      : std::vector<GameOption>{})
                  .first;
     }
-    std::string label = _config.get(name, "description", name);
+    const auto title = _columnTitles.find(name);
+    std::string label = title == _columnTitles.end() || title->second.name.empty()
+                            ? _config.get(name, "description", name)
+                            : title->second.name;
+    if (title != _columnTitles.end() && !title->second.expansion.empty())
+        label += " (" + title->second.expansion + ")";
     for (const GameOption &o : it->second) {
         if (!o.choices.empty()) {
             const std::string value = _config.get(name, o.key, o.choices.front().first);

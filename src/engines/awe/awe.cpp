@@ -64,6 +64,11 @@ public:
     const char *name() const override { return "AWE (Agatha Christie)"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return awe::detectGames(dir); }
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        // The detection table's wording; GameInfo::title is the game window's own.
+        const awe::GameInfo *game = awe::findGame(gameId);
+        return {game && !game->variants.empty() ? game->variants.front().description : "", "", "", ""};
+    }
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return awe::planImport(source);
     }

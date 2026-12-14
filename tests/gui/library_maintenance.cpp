@@ -23,6 +23,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <tuple>
 
 namespace {
 using namespace reluva;
@@ -427,6 +428,36 @@ void testVerifyEmpty(const fs::path &tmp) {
                                                             {"yahtzee", "yahtzee"}}) {
         if (const auto *meta = builtEngine(engine))
             CHECK(meta->verifyGameFiles(game, tmp / "empty"));
+    }
+}
+
+// The list shows each game by its plain name: the version and language
+// have their own columns. Without the game's files there's no version.
+void testListTitles(const fs::path &tmp) {
+    fs::create_directories(tmp / "empty");
+    for (const auto &[engine, game, name] : std::vector<std::tuple<const char *, const char *, const char *>>{
+             {"idtech3", "stvef", "Star Trek: Voyager - Elite Force"},
+             {"age", "mm2", "Midtown Madness 2"},
+             {"awe", "motoe", "Agatha Christie: Murder on the Orient Express"},
+             {"awe", "attwn", "Agatha Christie: And Then There Were None"},
+             {"unreal", "ds9fallen", "Star Trek: Deep Space Nine - The Fallen"},
+             {"botf", "botf", "Star Trek: Birth of the Federation"},
+             {"netimmerse", "legoalphateam", "LEGO Alpha Team"},
+             {"sith", "jk", "Jedi Knight: Dark Forces II"},
+             {"sith", "mots", "Jedi Knight: Mysteries of the Sith"},
+             {"clue", "clue", "Clue: Murder at Boddy Mansion"},
+             {"clue", "clue-uk", "Cluedo: Murder at Blackwell Grange"},
+             {"nfs", "nfs2se", "Need for Speed II SE"},
+             {"nfs", "nfs3", "Need for Speed III: Hot Pursuit"},
+             {"legoisland", "legoisland", "LEGO Island"},
+             {"yahtzee", "yahtzee", "Ultimate Yahtzee"}}) {
+        if (const auto *meta = builtEngine(engine)) {
+            const GameTitleInfo title = meta->titleInfo(game, tmp / "empty");
+            CHECK(title.name == name);
+            CHECK(title.expansion.empty());
+            if (std::string(engine) != "idtech3")
+                CHECK(title.version.empty());
+        }
     }
 }
 
@@ -1495,6 +1526,7 @@ static const reluva::test::Suite
                {"native controls groups", testNativeControlsGroups},
                {"capability reasons", testCapabilityReasons},
                {"verify an empty folder", testVerifyEmpty},
+               {"list titles", testListTitles},
                {"game documents", testDocuments},
                {"shortcut files", testShortcut},
                {"play history outlives removal", testPlayHistory},

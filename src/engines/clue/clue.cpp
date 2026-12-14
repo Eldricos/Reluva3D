@@ -123,6 +123,14 @@ public:
         return found;
     }
 
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "clue" && gameId != "clue-uk")
+            return {};
+        const std::vector<DetectedGame> exe = detectFromTable(id(), kExecutables, dir);
+        return {clue::gameTitle(gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS), "",
+                exe.empty() ? "" : exe[0].description, ""};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.actionBindings = gameId == "clue" || gameId == "clue-uk";

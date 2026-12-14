@@ -29,6 +29,7 @@
 #include "engines/nfs/ui/page.h"
 #include "engines/nfs/ui/play_page.h"
 
+#include <algorithm>
 #include <set>
 #include <string>
 #include <vector>
@@ -119,6 +120,18 @@ public:
             if (found[i].gameId == found[i - 1].gameId)
                 found.erase(found.begin() + static_cast<std::ptrdiff_t>(i--));
         return found;
+    }
+
+    // NFS III's one known release is the Classics re-release: that is its version.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId == "nfs2se")
+            return {"Need for Speed II SE", "", "", ""};
+        if (gameId != "nfs3")
+            return {};
+        const auto known = detectFromTable(id(), nfs::detectionTable(), dir);
+        const bool classics =
+            std::any_of(known.begin(), known.end(), [](const DetectedGame &g) { return g.gameId == "nfs3"; });
+        return {"Need for Speed III: Hot Pursuit", "", classics ? "Classics" : "", ""};
     }
 
     // The release's files, and every .viv archive in the install's game

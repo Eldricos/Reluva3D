@@ -193,6 +193,11 @@ public:
         return unreal::detect(id(), dir);
     }
 
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        const unreal::GameInfo *game = unreal::findGame(gameId);
+        return {game ? game->name : "", "", "", ""};
+    }
+
     // The release's files, then each package in the folders the game's
     // [Core.System] Paths name by default, opened as far as its tables.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
