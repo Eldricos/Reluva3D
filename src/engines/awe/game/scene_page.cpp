@@ -1172,22 +1172,24 @@ void ScenePage::loadCharacters() {
         const Ac2Record *cond = o->part("COND");
         c.follower = !c.player && fllw && fllw->i("follow") != 0 &&
                      testCondition(cond ? cond->text("condition") : std::string(), _state);
-        // Arriving by "scene <name> <n>": at its walk point n, else its
-        // first; with -1 where they were when the scene was left
-        // (0x440690).
-        if ((c.player || c.follower) && _entryPoint >= 0) {
+        // Arriving by "scene <name> <n>": every character at its walk point
+        // n, else its first; with -1 where they were when the scene was
+        // left (0x4405d0, euts.exe 0x441560). A character with a point for
+        // that door stands there whatever position was kept for it.
+        bool atDoor = false;
+        if (_entryPoint >= 0) {
             if (const Ac2Record *w = o->part("WALK"); w && !w->parts.empty()) {
                 const Ac2Record *at = &w->parts.front();
                 for (const Ac2Record &pt : w->parts)
                     if (pt.i("id") == _entryPoint)
-                        at = &pt;
+                        at = &pt, atDoor = true;
                 c.x = at->f("x"), c.z = at->f("z"), c.rotY = at->f("rotY");
             }
         } else if (c.player && _playing) {
             if (const auto kept = _positions.find(_state.scene); kept != _positions.end())
                 c.x = kept->second[0], c.z = kept->second[1], c.rotY = kept->second[2];
         }
-        if (!c.player)
+        if (!c.player && !c.follower && !atDoor)
             if (const auto kept = _npcPositions.find(_state.scene + "|" + fs::toLower(fileNameOf(file)));
                 kept != _npcPositions.end()) {
                 const SaveGame::Placement &p = kept->second;

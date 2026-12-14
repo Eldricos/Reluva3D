@@ -91,6 +91,30 @@ garage's back door at (900, −660) and hides; when `talk 4wjhg02 a`
 brings him back, he stands at (265, −390) again, on the screen, where
 Poirot can click him for the ride to the island.
 
+The kept positions are a table of scene, character file and position,
+in the game's state object (`0x499da4`):
+
+- **Written** on leaving a scene, for those shown (above), and on saving
+  a game: `0x413d80` calls `0x4251c0`, which for every scene still held
+  calls `0x437ea0`, which writes every `NPCX` (`0x441990`), shown or
+  not. The table goes into the save and comes back from it (`0x414cc4`
+  calls `0x413910` for each entry read).
+- **Not written** while a save loads: its reader sets the state's
+  +0x2c0, `0x413910` writes nothing while it is set, and the `load` that
+  ends loading clears it (`0x423c9b`).
+- **Read** on entering a scene (`0x441620` with 1), after the walk
+  point: `0x441560` puts a character with walk points at the one with
+  the number the scene was entered by, and then the table isn't read
+  for it. Failing that, it is put at its first walk point and the
+  table, if it has an entry, moves it (`0x413a10`). A follower never
+  uses the table (`0x441000`); the player's entry is removed once used
+  (`0x413870`).
+
+So a save made after Will hid holds him at the back door, but he comes
+back in by his walk point: the garage is entered from
+`Leather.Garage_Interior01` by `scene leather.garage_interior02 1`, and
+Will's one walk point is number 1, at (265, −390).
+
 ### While dialogue fast-forwards
 
 `eyes`, `head` and `face` are logged and skipped (`0x40a9ab`).
@@ -108,6 +132,9 @@ their own) reach the actors by `Actor::setEases`.
 `ScenePage::showObject` takes an object's own name or file first (for
 `hide this`), then the first file with the word in it.
 `GameFlow::keepsShownPlaces` keeps the places of shown characters only.
+A save keeps every character of the scene, shown or not
+(`ScenePage::captureSave`), and entering by a walk point's number puts a
+character there before any kept position (`ScenePage::load`).
 
 `Animator::setLayerRules` (`GameInfo::animationSlots` 15,
 `summedLayers`) gives the 15 slots and the layers laid on as below.

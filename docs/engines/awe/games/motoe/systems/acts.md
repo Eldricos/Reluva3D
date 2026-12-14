@@ -119,9 +119,13 @@ location, the location is loaded first, behind a fade.
 
 #### Entering a scene
 
-1. The player and a following character are placed at their walk point
-   with the scene's number, or failing that at their first walk point.
-   With -1, a kept scene leaves them where they were.
+1. Every character with walk points is placed at its walk point with
+   the scene's number, or failing that at its first walk point
+   (`0x4405d0`, called first by the switch-on `0x440690`). With -1, a
+   kept scene leaves them where they were. A character placed at the
+   point with the scene's number stands there whatever position was kept
+   for it; one placed at its first point can still be moved by a kept
+   position.
 
    **Walking in.** With a non-zero flag (the default), they then walk in
    (`0x440808`):
