@@ -5,7 +5,9 @@
 #include "common/content_package.h"
 
 #include "tests/support/content_fixture.h"
+#include "tests/support/zip_writer.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -329,16 +331,124 @@ std::string refusal(const std::filesystem::path &path, size_t files = 100, uint6
     return unpack(path, ignored, files, fileBytes, totalBytes);
 }
 
-void testFormat(const std::filesystem::path &tmp) {
-    CHECK(contentArchiveFormat(put(tmp / "a.zip", kLzma2)) == ContentArchiveFormat::k7Zip);
-    CHECK(contentArchiveFormat(put(tmp / "b.7z", kRar4)) == ContentArchiveFormat::kRar);
-    CHECK(contentArchiveFormat(put(tmp / "c", kRar5)) == ContentArchiveFormat::kRar);
-    CHECK(contentArchiveFormat(put(tmp / "d.rar", {'P', 'K', 3, 4, 0, 0, 0, 0})) == ContentArchiveFormat::kOther);
-    CHECK(contentArchiveFormat(put(tmp / "e.7z", {'7', 'z'})) == ContentArchiveFormat::kOther);
-    CHECK(contentArchiveFormat(put(tmp / "f.rar", {'R', 'a', 'r', '!', 0, 0, 0, 0})) == ContentArchiveFormat::kOther);
-    CHECK(contentArchiveFormat(tmp / "missing.7z") == ContentArchiveFormat::kOther);
+ContentArchiveFormat formatOf(const std::filesystem::path &path) {
+    return findContentArchive(path).format;
 }
 
+void testFormat(const std::filesystem::path &tmp) {
+    CHECK(formatOf(put(tmp / "a.zip", kLzma2)) == ContentArchiveFormat::k7Zip);
+    CHECK(formatOf(put(tmp / "b.7z", kRar4)) == ContentArchiveFormat::kRar);
+    CHECK(formatOf(put(tmp / "c", kRar5)) == ContentArchiveFormat::kRar);
+    CHECK(formatOf(put(tmp / "d.rar", {'P', 'K', 3, 4, 0, 0, 0, 0})) == ContentArchiveFormat::kOther);
+    CHECK(formatOf(put(tmp / "e.7z", {'7', 'z'})) == ContentArchiveFormat::kOther);
+    CHECK(formatOf(put(tmp / "f.rar", {'R', 'a', 'r', '!', 0, 0, 0, 0})) == ContentArchiveFormat::kOther);
+    CHECK(formatOf(tmp / "missing.7z") == ContentArchiveFormat::kOther);
+    CHECK((findContentArchive(tmp / "a.zip") == ContentArchiveKind{ContentArchiveFormat::k7Zip, 0}));
+}
+
+// A Windows program of two sections, its last ending at `end`, padded to
+// `size`, as the stub of a self-extracting package is.
+std::vector<uint8_t> program(uint32_t end = 0x600, size_t size = 0) {
+    std::vector<uint8_t> out(std::max<size_t>(size, 0x400));
+    const auto put32 = [&](size_t at, uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            out[at + i] = static_cast<uint8_t>(v >> (8 * i));
+    };
+    out[0] = 'M';
+    out[1] = 'Z';
+    put32(0x3c, 0x80);
+    out[0x80] = 'P';
+    out[0x81] = 'E';
+    out[0x84] = 0x4c; // x86
+    out[0x85] = 0x01;
+    out[0x86] = 2;    // sections
+    out[0x94] = 0xe0; // optional header size
+    // The section table, after the optional header: the second section's data is last.
+    const size_t table = 0x80 + 24 + 0xe0;
+    put32(table + 16, 0x200);
+    put32(table + 20, 0x200);
+    put32(table + 40 + 16, end - 0x400);
+    put32(table + 40 + 20, 0x400);
+    out.resize(std::max<size_t>(out.size(), end));
+    return out;
+}
+
+std::vector<uint8_t> join(std::vector<uint8_t> a, const std::vector<uint8_t> &b) {
+    a.insert(a.end(), b.begin(), b.end());
+    return a;
+}
+
+void testPrograms(const std::filesystem::path &tmp) {
+    using Kind = ContentArchiveKind;
+    const auto stub = program();
+    CHECK((findContentArchive(put(tmp / "a.exe", join(stub, kLzma2))) == Kind{ContentArchiveFormat::k7Zip, 0x600}));
+    // 7-Zip's installer reads its settings from between the program and the package.
+    const std::string settings = ";!@Install@!UTF-8!\nTitle=\"Mod\"\n;!@InstallEnd@!";
+    const auto withSettings = join(join(stub, {settings.begin(), settings.end()}), kRar5Stored);
+    CHECK((findContentArchive(put(tmp / "b.exe", withSettings)) ==
+           Kind{ContentArchiveFormat::kRar, 0x600 + settings.size()}));
+    // A signature across two of the steps it's looked for in.
+    auto across = join(program(0x600, 0x600 + 64 * 1024 - 3), kRar4);
+    CHECK((findContentArchive(put(tmp / "c.exe", across)) == Kind{ContentArchiveFormat::kRar, 0x600 + 64 * 1024 - 3}));
+    // Up to a MiB past the program, not further.
+    const size_t mib = 1024 * 1024;
+    CHECK((findContentArchive(put(tmp / "d.exe", join(program(0x600, 0x600 + mib - 1), kLzma2))) ==
+           Kind{ContentArchiveFormat::k7Zip, 0x600 + mib - 1}));
+    CHECK((findContentArchive(put(tmp / "e.exe", join(program(0x600, 0x600 + mib), kLzma2))) ==
+           Kind{ContentArchiveFormat::kProgram, 0}));
+    // Inside the program's own sections it's the program's.
+    CHECK((findContentArchive(put(tmp / "f.exe", join(program(0x600 + kLzma2.size()), {}))) ==
+           Kind{ContentArchiveFormat::kProgram, 0}));
+    auto inside = program(0x600 + 0x400);
+    std::copy(kLzma2.begin(), kLzma2.end(), inside.begin() + 0x600);
+    CHECK((findContentArchive(put(tmp / "g.exe", inside)) == Kind{ContentArchiveFormat::kProgram, 0}));
+    CHECK((findContentArchive(put(tmp / "h.exe", stub)) == Kind{ContentArchiveFormat::kProgram, 0}));
+    // Only MZ isn't a program.
+    auto notPe = join(stub, kLzma2);
+    notPe[0x81] = 'X';
+    CHECK((findContentArchive(put(tmp / "i.exe", notPe)) == Kind{}));
+    auto notMz = join(stub, kLzma2);
+    notMz[1] = 'X';
+    CHECK((findContentArchive(put(tmp / "j.exe", notMz)) == Kind{}));
+    // The section whose data ends last, wherever it is in the table.
+    auto swapped = join(stub, kLzma2);
+    const size_t table = 0x80 + 24 + 0xe0;
+    std::swap_ranges(swapped.begin() + table, swapped.begin() + table + 40, swapped.begin() + table + 40);
+    std::copy_n(kLzma2.begin(), 8, swapped.begin() + 0x400);
+    CHECK((findContentArchive(put(tmp / "k.exe", swapped)) == Kind{ContentArchiveFormat::k7Zip, 0x600}));
+    // With no sections, after its headers.
+    auto bare = join(program(0x400), kLzma2);
+    bare[0x86] = 0;
+    CHECK((findContentArchive(put(tmp / "l.exe", bare)) == Kind{ContentArchiveFormat::k7Zip, 0x400}));
+
+    // Read from where it starts.
+    Files got;
+    CHECK(unpack(put(tmp / "a.exe", join(stub, kLzma2)), got).empty());
+    CHECK(got.size() == 3);
+    ContentArchive archive;
+    CHECK(succeeded(archive.open(tmp / "b.exe", 10, 100, 100, 0x600 + settings.size())));
+    CHECK(archive.entries().size() == 1);
+}
+
+void testProgramPackages(const std::filesystem::path &tmp) {
+    ContentPackageInfo info;
+    CHECK(succeeded(inspectContentPackage(put(tmp / "Mod.exe", join(program(), kLzma2)), {}, info)));
+    CHECK(info.names.size() == 3);
+    std::filesystem::path folder;
+    CHECK(succeeded(importContentPackage(tmp / "store", tmp / "Mod.exe", {}, folder)));
+    CHECK(readText(folder / "readme.txt") == "read me");
+
+    // A .zip after a program, its offsets from its own start or moved past the program.
+    const auto zip = buildZip({{"Car/car.viv", toBytes("viv"), {}}, {"readme.txt", toBytes("read me"), {}}});
+    CHECK(succeeded(inspectContentPackage(put(tmp / "Zip.exe", join(program(), zip)), {}, info)));
+    CHECK((info.names == std::vector<std::string>{"Car/car.viv", "readme.txt"}));
+    CHECK(succeeded(importContentPackage(tmp / "zips", tmp / "Zip.exe", {}, folder)));
+    CHECK(readText(folder / "Car" / "car.viv") == "viv");
+
+    CHECK(inspectContentPackage(put(tmp / "Setup.exe", program()), {}, info).message ==
+          "Setup.exe is a program with no package in it that Reluva can read, and Reluva never runs a mod's "
+          "programs");
+}
 void testRead(const std::filesystem::path &tmp) {
     const Files mod{{"Mod/Car/car.viv", "viv"}, {"Mod/café.txt", "caf"}, {"Mod/readme.txt", "read me"}};
     for (const auto *bytes : {&kLzma2, &kPpmd}) {
@@ -449,6 +559,8 @@ void testPackage(const std::filesystem::path &tmp) {
 
 static const reluva::test::Suite kSuite("common.unit.content_archive", {
                                                                            {"format", testFormat},
+                                                                           {"programs", testPrograms},
+                                                                           {"program packages", testProgramPackages},
                                                                            {"read", testRead},
                                                                            {"refusals", testRefusals},
                                                                            {"changed", testChanged},

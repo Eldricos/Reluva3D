@@ -1532,14 +1532,15 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
         ImGui::SetTooltip("Use a mod from the folder it's in; nothing is copied or changed");
     ImGui::SameLine();
     if (ImGui::Button("Add Mod Package...")) {
-        static const SDL_DialogFileFilter kFilters[] = {{"Mod packages", "zip;7z;rar"}, {"All files", "*"}};
+        static const SDL_DialogFileFilter kFilters[] = {{"Mod packages", "zip;7z;rar;exe"}, {"All files", "*"}};
         _pickInProgress = true;
         _pickFor = Pick::kModPackage;
         SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip(
-            "Unpack a mod's .zip, .7z or .rar into Reluva's own mod folder; the package is left as it was");
+            "Unpack a mod's .zip, .7z or .rar, or one that unpacks itself, into Reluva's own mod folder; the "
+            "package is left as it was, and never run");
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("Refresh"))
@@ -2164,14 +2165,14 @@ void Launcher::drawProfileImport() {
                 ImGui::SetTooltip("Show where this mod is, if you have it");
             ImGui::SameLine();
             if (ImGui::SmallButton("Add Package...")) {
-                static const SDL_DialogFileFilter kFilters[] = {{"Mod packages", "zip;7z;rar"}, {"All files", "*"}};
+                static const SDL_DialogFileFilter kFilters[] = {{"Mod packages", "zip;7z;rar;exe"}, {"All files", "*"}};
                 _importLocating = i;
                 _pickInProgress = true;
                 _pickFor = Pick::kImportModPackage;
                 SDL_ShowOpenFileDialog(pickFolderCallback, this, _sys.window(), kFilters, 2, nullptr, false);
             }
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Unpack this mod's .zip, .7z or .rar, once you have it, and use it here");
+                ImGui::SetTooltip("Unpack this mod's package, once you have it, and use it here");
             ImGui::EndDisabled();
         }
         drawImportSource(i);

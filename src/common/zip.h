@@ -18,7 +18,9 @@ namespace reluva {
  * A .zip archive (also .pk3 and the like), read from its central directory.
  * Files stored uncompressed or with deflate are supported, checked against
  * their CRC-32 when read; encrypted entries, multi-disk and Zip64 archives
- * are not. Folder entries are left out of list().
+ * are not. Folder entries are left out of list(). A zip after something
+ * else (a self-extracting program) is read whether its offsets count from
+ * the file's start or its own.
  *
  * Only the directory is read by open(): each file's data is read from the
  * archive on disk when asked for, so the file must stay where it is. Each

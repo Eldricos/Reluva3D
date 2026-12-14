@@ -1357,7 +1357,10 @@ a mod's source says how sure it is. Its parts, in order:
 | P6.9c | Shared profiles name each mod's SHA-256 and where to get it, so an import can tell the right package from another | done |
 | P6.9d | Layout check: each engine says where its files go; a package installs as is, needs the player's choice (root, option, slot), or can't be installed automatically, with the reason | done |
 | P6.9e | 7-Zip and RAR packages; what a reader can't read falls to "can't install automatically" | done |
-| P6.9f | Installers read without running them: self-extracting archives, Inno Setup and NSIS | planned |
+| P6.9f | Installers read without running them: self-extracting archives, Inno Setup and NSIS | in progress |
+| P6.9f1 | Self-extracting .zip, 7-Zip and RAR packages: the package after the program found and read, the program never run | done |
+| P6.9f2 | NSIS installers: the files they unpack and where, read from their script; what the script works out as it runs falls to "can't install automatically" | planned |
+| P6.9f3 | Inno Setup 5 and 6 installers, as NSIS's; older versions refused with the reason | planned |
 | P6.9g | Installs patched outside Reluva: files that match no known release found, kept as a captured mod over verified originals from imported releases and patches, and the originals still missing named | planned |
 
 Left for later: capture mode (the player runs a patcher on a scratch
@@ -2069,6 +2072,49 @@ launcher:
   list, the count after it refusing the package all the same. Not done:
   RAR in more than one part (only 7-Zip's was tried); old RAR 4 names in
   a DOS code page, which are refused if they aren't UTF-8.
+
+P6.9f1, `content_archive.*`, `zip.*`, `content_package.*` and the
+launcher:
+
+- A self-extracting package is a Windows program with the package after
+  it: the program unpacks what follows its own sections. Reluva never runs
+  it; it reads the program's headers (the PE section table, from
+  Microsoft's published PE/COFF specification) to find where its sections
+  end, and looks from there for a 7-Zip or RAR package's first bytes, up
+  to a MiB on, past whatever the program reads first (7-Zip's installer
+  keeps its settings, `;!@Install@!UTF-8!` to `;!@InstallEnd@!`, between
+  the two). libarchive is given the file from where the package starts.
+- A self-extracting .zip is found from its end, as any .zip is. Joining a
+  .zip to a program leaves its offsets counted from its own start unless
+  the tool that joined them moved them (`zip -A`); when the directory
+  isn't where the end record says, but just before the end record, the
+  offsets are moved by the difference.
+- A program with neither is refused: it is a program with no package in
+  it that Reluva can read, and Reluva never runs a mod's programs. NSIS and
+  Inno Setup installers are refused this way until P6.9f2 and P6.9f3.
+- The launcher's file pickers offer `.exe` with the packages.
+- Seen with real ones: 7-Zip 24.09's own installer (a 7-Zip package
+  after 36,864 bytes of program, 106 files); 7-Zip's `7zS2.sfx`, and
+  `7zSD.sfx` with its settings, before a 7-Zip package; and a .zip after
+  `7zS2.sfx` with its offsets as made and moved by `zip -A`. Not seen:
+  WinRAR's own self-extracting programs (WinRAR isn't free to use here),
+  which the tests stand in for with a RAR package after a program;
+  Microsoft's IExpress (a cabinet in the program's resources), which is
+  refused.
+- Tests: `common.unit.content_archive` (a package found after a made-up
+  program's sections, after settings, across two of the steps it's
+  looked for in, at the end of the MiB and past it, not in the program's
+  own sections, after a program's headers when it has no sections, from
+  the section whose data ends last whatever its place in the table, and
+  not in a file that only starts as a program; read from where it
+  starts; a self-extracting 7-Zip and .zip inspected and unpacked; a
+  program with neither refused). Each check was shown to fail with the
+  code it guards broken, but for four whose breaking no test can see:
+  the reads stopping at the file's end, which only saves reads of
+  nothing; libarchive being told where it is from the package's start,
+  as neither reader asks; the directory looked for before the end record
+  only when it isn't where the end record says, which is where it is in
+  a .zip as made; and offsets past 4 GiB, which need a file that large.
 
 ### Later phases
 

@@ -19,9 +19,30 @@ enum class ContentArchiveFormat {
     kOther, ///< a .zip, or not a package; ZipArchive says which
     k7Zip,
     kRar, ///< RAR 1.5 to 4, or RAR 5
+    /**
+     * A Windows program with no 7-Zip or RAR package after its code: one
+     * with a .zip at its end is a self-extracting .zip, which ZipArchive
+     * finds from there; any other isn't a package.
+     */
+    kProgram,
 };
 
-ContentArchiveFormat contentArchiveFormat(const std::filesystem::path &path);
+/** Where a package starts in its file, and what kind it is. */
+struct ContentArchiveKind {
+    ContentArchiveFormat format = ContentArchiveFormat::kOther;
+    /** Past the program of a self-extracting package; else 0. */
+    uint64_t offset = 0;
+    bool operator==(const ContentArchiveKind &) const = default;
+};
+
+/**
+ * Tells a package by its first bytes. A Windows program (a self-extracting
+ * package) is looked in past the end of its sections, where such programs
+ * keep what they unpack: a 7-Zip or RAR package starting in the first
+ * MiB there, after whatever the program reads first (7-Zip's installer
+ * settings, say), is the package.
+ */
+ContentArchiveKind findContentArchive(const std::filesystem::path &path);
 
 /**
  * A 7-Zip or RAR package's files, read with libarchive (P6.9e): only
@@ -42,8 +63,10 @@ public:
      * fails here, before anything is unpacked. Fails too on a link, a
      * device, a name that isn't text, a file whose size isn't stored, more
      * than `maxFiles` files, or a file or all of them past their limits.
+     * @param offset Where the package starts in the file (ContentArchiveKind).
      */
-    Error open(const std::filesystem::path &path, size_t maxFiles, uint64_t maxFileBytes, uint64_t maxTotalBytes);
+    Error open(const std::filesystem::path &path, size_t maxFiles, uint64_t maxFileBytes, uint64_t maxTotalBytes,
+               uint64_t offset = 0);
 
     const std::vector<Entry> &entries() const { return _entries; }
 
@@ -58,6 +81,7 @@ private:
                uint64_t maxTotalBytes, std::vector<Entry> &listed) const;
 
     std::filesystem::path _path;
+    uint64_t _offset = 0; ///< where the package starts in the file
     std::vector<Entry> _entries;
     size_t _maxFiles = 0;
     uint64_t _maxFileBytes = 0;

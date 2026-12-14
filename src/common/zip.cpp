@@ -155,15 +155,28 @@ Error ZipArchive::open(const std::filesystem::path &path) {
         return Error::fail(where + ": multi-disk zip archives are not supported");
     const uint16_t count = le16(end + 10);
     const uint32_t dirSize = le32(end + 12);
-    const uint32_t dirOffset = le32(end + 16);
+    uint64_t dirOffset = le32(end + 16);
     if (count == 0xffff || dirSize == 0xffffffff || dirOffset == 0xffffffff)
         return Error::fail(where + ": Zip64 archives are not supported");
-    if (uint64_t(dirOffset) + dirSize > fileSize)
+    if (dirOffset + dirSize > fileSize)
         return Error::fail(where + ": central directory runs past the end of the file");
 
     std::vector<uint8_t> dir(dirSize);
     if (dirSize && !readAt(in, dirOffset, dir.data(), dirSize))
         return Error::fail("Cannot read " + where);
+    // A zip put after something else (a self-extracting program) counts its
+    // offsets from its own start unless the tool that joined them moved them:
+    // then its directory is found just before its end record instead.
+    uint64_t shift = 0;
+    const uint64_t endAt = fileSize - tail + static_cast<uint64_t>(end - buf.data());
+    if (count && (dir.size() < 4 || le32(dir.data()) != kCentralSig) && endAt >= dirOffset + dirSize) {
+        std::vector<uint8_t> moved(dirSize);
+        if (readAt(in, endAt - dirSize, moved.data(), dirSize) && dirSize >= 4 && le32(moved.data()) == kCentralSig) {
+            shift = endAt - dirSize - dirOffset;
+            dirOffset += shift;
+            dir = std::move(moved);
+        }
+    }
     size_t at = 0;
     for (uint16_t n = 0; n < count; ++n) {
         if (at + kCentralSize > dir.size() || le32(&dir[at]) != kCentralSig)
@@ -181,7 +194,10 @@ Error ZipArchive::open(const std::filesystem::path &path) {
         e.crc = le32(h + 16);
         e.compressedSize = le32(h + 20);
         e.size = le32(h + 24);
-        e.localHeader = le32(h + 42);
+        const uint64_t local = uint64_t(le32(h + 42)) + shift;
+        if (local > 0xffffffff)
+            return Error::fail(where + ": damaged central directory");
+        e.localHeader = static_cast<uint32_t>(local);
         at += kCentralSize + nameLen + extraLen + commentLen;
 
         if (e.name.empty() || e.name.back() == '/')

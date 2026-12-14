@@ -38,16 +38,22 @@ struct PackageEntry {
 class PackageSource {
 public:
     Error open(const std::filesystem::path &package, const ContentPackageLimits &limits) {
-        _libarchive = contentArchiveFormat(package) != ContentArchiveFormat::kOther;
+        const ContentArchiveKind kind = findContentArchive(package);
+        _libarchive = kind.format == ContentArchiveFormat::k7Zip || kind.format == ContentArchiveFormat::kRar;
         if (_libarchive) {
-            if (Error e = _archive.open(package, limits.files, limits.fileBytes, limits.totalBytes))
+            if (Error e = _archive.open(package, limits.files, limits.fileBytes, limits.totalBytes, kind.offset))
                 return e;
             for (const auto &entry : _archive.entries())
                 _entries.push_back({entry.name, entry.size});
             return Error::success();
         }
-        if (Error e = _zip.open(package))
+        if (Error e = _zip.open(package)) {
+            if (kind.format == ContentArchiveFormat::kProgram)
+                return Error::fail(utf8(package.filename()) +
+                                   " is a program with no package in it that Reluva can read, and Reluva never "
+                                   "runs a mod's programs");
             return e;
+        }
         for (const auto &entry : _zip.entries())
             _entries.push_back({entry.name, entry.size});
         return Error::success();

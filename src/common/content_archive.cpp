@@ -13,7 +13,9 @@
 #endif
 #endif
 
+#include <algorithm>
 #include <array>
+#include <cstdio>
 #include <fstream>
 #include <memory>
 #include <string_view>
@@ -31,6 +33,41 @@ std::string why(archive *a) {
     const char *text = archive_error_string(a);
     return text ? text : "it can't be read";
 }
+
+// The package's bytes from where it starts in its file, as libarchive
+// reads them: a self-extracting package's program is never seen.
+struct PackageStream {
+    std::ifstream in;
+    uint64_t offset = 0;
+    std::array<char, 64 * 1024> buffer;
+
+    static la_ssize_t read(archive *, void *data, const void **out) {
+        auto &self = *static_cast<PackageStream *>(data);
+        self.in.read(self.buffer.data(), static_cast<std::streamsize>(self.buffer.size()));
+        *out = self.buffer.data();
+        return static_cast<la_ssize_t>(self.in.gcount());
+    }
+
+    static la_int64_t seek(archive *, void *data, la_int64_t to, int whence) {
+        auto &self = *static_cast<PackageStream *>(data);
+        self.in.clear();
+        if (whence == SEEK_SET)
+            self.in.seekg(static_cast<std::streamoff>(self.offset) + to, std::ios::beg);
+        else
+            self.in.seekg(to, whence == SEEK_CUR ? std::ios::cur : std::ios::end);
+        const std::streamoff at = self.in.tellg();
+        if (!self.in || at < static_cast<std::streamoff>(self.offset))
+            return ARCHIVE_FATAL;
+        return at - static_cast<std::streamoff>(self.offset);
+    }
+
+    static la_int64_t skip(archive *a, void *data, la_int64_t count) {
+        auto &self = *static_cast<PackageStream *>(data);
+        self.in.clear();
+        const std::streamoff from = self.in.tellg();
+        return seek(a, data, from - static_cast<std::streamoff>(self.offset) + count, SEEK_SET) < 0 ? 0 : count;
+    }
+};
 
 struct ArchiveFree {
     void operator()(archive *a) const { archive_read_free(a); }
@@ -70,22 +107,93 @@ private:
 
 } // namespace
 
-ContentArchiveFormat contentArchiveFormat(const std::filesystem::path &path) {
-    std::array<char, 8> head{};
-    std::ifstream in(path, std::ios::binary);
-    in.read(head.data(), head.size());
-    const std::string_view got(head.data(), static_cast<size_t>(in.gcount()));
-    if (got.starts_with(std::string_view("7z\xBC\xAF\x27\x1C", 6)))
+namespace {
+
+ContentArchiveFormat formatOf(std::string_view head) {
+    if (head.starts_with(std::string_view("7z\xBC\xAF\x27\x1C", 6)))
         return ContentArchiveFormat::k7Zip;
     // RAR 1.5 to 4 has 0 after these, RAR 5 has 1 0.
-    if (got.starts_with(std::string_view("Rar!\x1A\x07", 6)))
+    if (head.starts_with(std::string_view("Rar!\x1A\x07", 6)))
         return ContentArchiveFormat::kRar;
     return ContentArchiveFormat::kOther;
 }
 
+uint32_t le32(const char *p) {
+    return static_cast<uint32_t>(static_cast<uint8_t>(p[0])) | static_cast<uint32_t>(static_cast<uint8_t>(p[1])) << 8 |
+           static_cast<uint32_t>(static_cast<uint8_t>(p[2])) << 16 |
+           static_cast<uint32_t>(static_cast<uint8_t>(p[3])) << 24;
+}
+
+uint16_t le16(const char *p) {
+    return static_cast<uint16_t>(static_cast<uint8_t>(p[0]) | static_cast<uint8_t>(p[1]) << 8);
+}
+
+bool readAt(std::ifstream &in, uint64_t at, char *out, size_t size) {
+    in.clear();
+    in.seekg(static_cast<std::streamoff>(at));
+    in.read(out, static_cast<std::streamsize>(size));
+    return static_cast<size_t>(in.gcount()) == size;
+}
+
+// Where a PE image's sections end in its file (Microsoft's PE/COFF
+// specification: the section table after the optional header), or 0 if
+// it isn't one.
+uint64_t sectionsEnd(std::ifstream &in) {
+    std::array<char, 64> dos{};
+    if (!readAt(in, 0, dos.data(), dos.size()) || dos[0] != 'M' || dos[1] != 'Z')
+        return 0;
+    const uint32_t pe = le32(&dos[0x3c]);
+    std::array<char, 24> coff{};
+    if (!readAt(in, pe, coff.data(), coff.size()) || std::string_view(coff.data(), 4) != std::string_view("PE\0\0", 4))
+        return 0;
+    const uint16_t sections = le16(&coff[6]);
+    std::vector<char> table(static_cast<size_t>(sections) * 40);
+    if (!readAt(in, pe + 24 + le16(&coff[20]), table.data(), table.size()))
+        return 0;
+    uint64_t end = pe + 24 + le16(&coff[20]) + table.size();
+    for (uint16_t i = 0; i < sections; ++i) {
+        const char *section = &table[static_cast<size_t>(i) * 40];
+        end = std::max<uint64_t>(end, uint64_t(le32(section + 20)) + le32(section + 16));
+    }
+    return end;
+}
+
+} // namespace
+
+ContentArchiveKind findContentArchive(const std::filesystem::path &path) {
+    std::ifstream in(path, std::ios::binary);
+    std::array<char, 8> head{};
+    in.read(head.data(), head.size());
+    const std::string_view got(head.data(), static_cast<size_t>(in.gcount()));
+    if (const auto format = formatOf(got); format != ContentArchiveFormat::kOther)
+        return {format, 0};
+    const uint64_t end = sectionsEnd(in);
+    if (!end)
+        return {};
+    // Read in steps that overlap by a signature, so one across two is seen.
+    constexpr size_t kLook = 1024 * 1024;
+    constexpr size_t kStep = 64 * 1024;
+    constexpr size_t kSignature = 6;
+    std::vector<char> chunk(kStep + kSignature);
+    for (uint64_t at = end; at < end + kLook; at += kStep) {
+        in.clear();
+        in.seekg(static_cast<std::streamoff>(at));
+        in.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+        const auto size = static_cast<size_t>(in.gcount());
+        for (size_t i = 0; i < std::min(size, kStep); ++i)
+            if (const auto format = formatOf(std::string_view(&chunk[i], size - i));
+                format != ContentArchiveFormat::kOther)
+                return {format, at + i};
+        if (size < chunk.size())
+            break;
+    }
+    return {ContentArchiveFormat::kProgram, 0};
+}
+
 Error ContentArchive::open(const std::filesystem::path &path, size_t maxFiles, uint64_t maxFileBytes,
-                           uint64_t maxTotalBytes) {
+                           uint64_t maxTotalBytes, uint64_t offset) {
     _path = path;
+    _offset = offset;
     _maxFiles = maxFiles;
     _maxFileBytes = maxFileBytes;
     _maxTotalBytes = maxTotalBytes;
@@ -112,11 +220,15 @@ Error ContentArchive::pass(const std::function<Error(size_t, std::vector<uint8_t
     archive_read_support_format_7zip(a.get());
     archive_read_support_format_rar(a.get());
     archive_read_support_format_rar5(a.get());
-#ifdef _WIN32
-    const int opened = archive_read_open_filename_w(a.get(), _path.c_str(), 64 * 1024);
-#else
-    const int opened = archive_read_open_filename(a.get(), _path.c_str(), 64 * 1024);
-#endif
+    PackageStream stream{std::ifstream(_path, std::ios::binary), _offset, {}};
+    stream.in.seekg(static_cast<std::streamoff>(_offset));
+    if (!stream.in)
+        return Error::fail("Can't read " + where);
+    archive_read_set_callback_data(a.get(), &stream);
+    archive_read_set_read_callback(a.get(), PackageStream::read);
+    archive_read_set_seek_callback(a.get(), PackageStream::seek);
+    archive_read_set_skip_callback(a.get(), PackageStream::skip);
+    const int opened = archive_read_open1(a.get());
     if (opened != ARCHIVE_OK)
         return Error::fail("Can't read " + where + ": " + why(a.get()));
     // Folders count too, so a package of nothing but folders can't run on.
