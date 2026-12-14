@@ -4,6 +4,7 @@
 #include "gui/launcher.h"
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "common/developer.h"
 #include "common/settings.h"
 #include "engines/registry.h"
 #include "gui/library_layout.h"
@@ -951,17 +952,186 @@ void Launcher::drawAssignedInputMonitor() {
     ImGui::End();
 }
 
-void Launcher::drawInputBindings() {
-    auto disarm = [&] {
-        _bindingPhysicalArmed = false;
-        _bindingBaseline.clear();
-        _bindingBaselineButtons = 0;
-        _bindingModifierCandidate = 0;
+void Launcher::drawBindingCapture(const std::vector<InputAction> &actions, const GameplayCapabilities &capabilities,
+                                  int players, const std::function<void(const std::string &)> &assign,
+                                  const std::function<void()> &cancel) {
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(.5f, .5f));
+    // No keyboard or controller navigation: those are what it listens for.
+    if (!ImGui::BeginPopupModal("Add Binding", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNav))
+        return;
+    const auto action = std::find_if(actions.begin(), actions.end(), [&](const InputAction &a) {
+        return "binding." + a.context + "." + a.id == _bindingCapture;
+    });
+    if (_bindingCapture.empty() || action == actions.end() || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        cancel();
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    const int player = _bindingPlayer;
+    const bool whole = capture::wholeAxis(*action);
+    const auto effective = _config.settingsFor(_bindingsTarget);
+    auto setting = [&](const std::string &key) {
+        const auto it = effective.find(key);
+        return it == effective.end() ? std::string{} : it->second;
     };
+    auto explicitDevice = [](const std::string &key) { return !key.empty() && key != "auto" && key != "disabled"; };
+    const auto primary = setting(player ? settings::kSecondControllerDevice : settings::kControllerDevice);
+    const std::string whose = players > 1 ? "Player " + std::to_string(player + 1) + "'s" : "the";
+    ImGui::Text("%s", action->label.c_str());
+    ImGui::TextWrapped("Use a key, a mouse button or %s controller%s.", whose.c_str(),
+                       capabilities.drivingControls ? ", pedals or shifter" : "");
+    if (primary == "disabled")
+        ImGui::TextDisabled("The controller is turned off in Game Settings.");
+    if (!_bindingError.empty() && _bindingErrorFor == _bindingCapture) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.55f, 0.35f, 1.0f));
+        ImGui::TextWrapped("%s", _bindingError.c_str());
+        ImGui::PopStyleColor();
+    }
+    auto bind = [&](const std::string &token) {
+        assign(token);
+        // Not bound (it's taken): what's held now is the new rest, so it
+        // isn't refused again every frame while it's held.
+        if (!_bindingCapture.empty())
+            _bindingResting = false;
+    };
+    if (action->analogue) {
+        ImGui::TextUnformatted("Or the mouse's movement:");
+        const char *motions[][2] = {{"motion:x", "motion:y"}, {"motion:x-", "motion:x+"}, {"motion:y-", "motion:y+"}};
+        for (const auto &pair : whole ? std::vector{motions[0]} : std::vector{motions[1], motions[2]})
+            for (int i = 0; i < 2; ++i) {
+                if (i)
+                    ImGui::SameLine();
+                if (ImGui::Button(capture::bindingName(pair[i], capabilities.drivingControls).c_str()))
+                    bind(pair[i]);
+            }
+    }
+    const bool overButton = ImGui::IsAnyItemHovered();
+    if (ImGui::Button("Cancel")) {
+        cancel();
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    if (!overButton && !ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+        bind("mouse:left");
+    else if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
+        bind("mouse:right");
+    else if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
+        bind("mouse:middle");
+    else if (ImGui::GetIO().MouseWheel != 0)
+        bind(ImGui::GetIO().MouseWheel > 0 ? "wheel:up" : "wheel:down");
+    // A modifier by itself is taken when it's let go, so Ctrl, Shift and
+    // Alt can be held for a chord's main key first.
+    auto modifier = [](ImGuiKey k) {
+        return k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift || k == ImGuiKey_LeftCtrl ||
+               k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt || k == ImGuiKey_RightAlt;
+    };
+    if (!_bindingCapture.empty() && _bindingModifierCandidate &&
+        ImGui::IsKeyReleased(static_cast<ImGuiKey>(_bindingModifierCandidate))) {
+        const auto candidate = static_cast<ImGuiKey>(_bindingModifierCandidate);
+        _bindingModifierCandidate = 0;
+        bind(std::string("key:") + ImGui::GetKeyName(candidate));
+    }
+    for (int i = ImGuiKey_NamedKey_BEGIN; i < ImGuiKey_NamedKey_END && !_bindingCapture.empty(); ++i) {
+        const auto k = static_cast<ImGuiKey>(i);
+        if (!ImGui::IsKeyPressed(k, false))
+            continue;
+        if (modifier(k)) {
+            _bindingModifierCandidate = i;
+            continue;
+        }
+        if ((k >= ImGuiKey_A && k <= ImGuiKey_Z) || (k >= ImGuiKey_0 && k <= ImGuiKey_9) ||
+            (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || (k >= ImGuiKey_Keypad0 && k <= ImGuiKey_Keypad9) ||
+            k == ImGuiKey_Space || k == ImGuiKey_Enter || k == ImGuiKey_Tab || k == ImGuiKey_Backspace ||
+            k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow || k == ImGuiKey_RightArrow ||
+            k == ImGuiKey_Comma || k == ImGuiKey_Period || k == ImGuiKey_Minus || k == ImGuiKey_Equal ||
+            k == ImGuiKey_Slash || k == ImGuiKey_LeftBracket || k == ImGuiKey_RightBracket || k == ImGuiKey_Home ||
+            k == ImGuiKey_End || k == ImGuiKey_PageUp || k == ImGuiKey_PageDown || k == ImGuiKey_Insert ||
+            k == ImGuiKey_Delete) {
+            if (k == ImGuiKey_F11 || k == ImGuiKey_F12 || (k == ImGuiKey_F5 && ImGui::GetIO().KeyCtrl) ||
+                (k == ImGuiKey_Enter && ImGui::GetIO().KeyAlt)) {
+                _bindingError = "That's one of Reluva's own shortcuts.";
+                _bindingErrorFor = _bindingCapture;
+                break;
+            }
+            _bindingModifierCandidate = 0;
+            std::string value = "key:";
+            if (ImGui::GetIO().KeyCtrl)
+                value += "Ctrl+";
+            if (ImGui::GetIO().KeyShift)
+                value += "Shift+";
+            if (ImGui::GetIO().KeyAlt)
+                value += "Alt+";
+            bind(value + ImGui::GetKeyName(k));
+            break;
+        }
+    }
+    // The player's controller: the one assigned, or with Automatic any
+    // connected one the other player hasn't been given.
+    std::vector<std::string> controllers;
+    if (explicitDevice(primary))
+        controllers.push_back(primary);
+    else if (primary != "disabled") {
+        const auto other = players > 1
+                               ? setting(player ? settings::kControllerDevice : settings::kSecondControllerDevice)
+                               : std::string{};
+        for (const auto &[key, name] : SdlSystem::controllerDevices())
+            if (key != other)
+                controllers.push_back(key);
+    }
+    const auto profileName = setting(player ? settings::kSecondControllerProfile : settings::kControllerProfile);
+    const auto profile =
+        profileName.empty() || profileName == "default"
+            ? settings::ControllerProfile{}
+            : settings::controllerProfile(_config.values(Config::engineSection("controller-profile:" + profileName)));
+    const bool resting = _bindingResting;
+    capture::Found found;
+    for (const auto &key : controllers) {
+        GamepadState now;
+        if (!SdlSystem::previewController(key, profile, now, _bindingPreview[key]))
+            continue;
+        const auto rest = _bindingRest.find(key);
+        if (!resting || rest == _bindingRest.end())
+            _bindingRest[key] = now;
+        else if (found.token.empty() && found.error.empty())
+            found = capture::controllerInput(rest->second, now, player, whole);
+    }
+    if (capabilities.drivingControls)
+        for (const bool pedals : {true, false}) {
+            const auto key = setting(pedals ? settings::kPedalDevice[player] : settings::kShifterDevice[player]);
+            capture::Device now;
+            if (!explicitDevice(key) || !SdlSystem::inspectController(key, now.axes, now.buttons))
+                continue;
+            const auto calibration =
+                pedals ? settings::pedalProfile(_config.values(Config::engineSection("pedal-device:" + key)))
+                       : settings::PedalProfile{};
+            const auto id = (pedals ? "pedals:" : "shifter:") + key;
+            const auto rest = _bindingDeviceRest.find(id);
+            if (!resting || rest == _bindingDeviceRest.end() || rest->second.axes.size() != now.axes.size())
+                _bindingDeviceRest[id] = now;
+            else if (found.token.empty() && found.error.empty())
+                found = capture::deviceInput(rest->second, now, player, whole, pedals ? &calibration : nullptr);
+        }
+    _bindingResting = true;
+    if (!_bindingCapture.empty() && !found.error.empty()) {
+        _bindingError = found.error;
+        _bindingErrorFor = _bindingCapture;
+        _bindingResting = false;
+    } else if (!_bindingCapture.empty() && !found.token.empty())
+        bind(found.token);
+    if (_bindingCapture.empty())
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+void Launcher::drawInputBindings() {
     auto cancelCapture = [&] {
-        disarm();
         _bindingCapture.clear();
-        _bindingPhysicalCapture = false;
+        _bindingResting = false;
+        _bindingRest.clear();
+        _bindingDeviceRest.clear();
+        _bindingModifierCandidate = 0;
     };
     if (!_inputBindingsOpen) {
         cancelCapture();
@@ -1048,7 +1218,7 @@ void Launcher::drawInputBindings() {
         // An action binds some inputs only together, so each of them has to
         // be free, not only the one pressed.
         const auto group = input::boundWith(*selected, value);
-        auto name = [](const std::string &token) { return token.starts_with("key:") ? token.substr(4) : token; };
+        auto name = [&](const std::string &token) { return capture::bindingName(token, capabilities.drivingControls); };
         for (const auto &other : actions) {
             const auto tokens = input::bindings(binding(other));
             if (reserved(other) || keyFor(other) == _bindingCapture || !input::actionsConflict(other, *selected))
@@ -1079,223 +1249,28 @@ void Launcher::drawInputBindings() {
                layout::dialogExtent(500 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
         ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Game Controls", &_inputBindingsOpen)) {
-        ImGui::TextWrapped(
-            "Add alternative bindings with a key or controller button, or choose an input from the list. Escape cancels capture.");
+        ImGui::TextWrapped("Add Binding takes the next key, mouse button or controller input you use for the action.");
         if (capabilities.nativeControls == NativeControls::kLauncherOnly)
             ImGui::TextWrapped("The game has no key settings of its own: its controls are the ones set here.");
         else if (capabilities.nativeControls == NativeControls::kLimited)
             ImGui::TextWrapped("The game's own key settings can't follow these. %s",
                                capabilities.nativeControlsNotice.c_str());
-        const bool captureFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-        if (!_bindingCapture.empty() && (!captureFocused || ImGui::IsKeyPressed(ImGuiKey_Escape, false))) {
+        // Closing the popup any other way than by its own buttons stops listening.
+        if (!_bindingCapture.empty() && !ImGui::IsPopupOpen("Add Binding"))
             cancelCapture();
-            _bindingError.clear();
-        }
-        if (_bindingPhysicalCapture && !_bindingCapture.empty()) {
-            ImGui::TextWrapped(players > 1 || capabilities.drivingControls
-                                   ? "Choose a player and its assigned device. Release all buttons, rest the axes, "
-                                     "then arm capture."
-                                   : "Release all buttons and rest the axes, then arm capture.");
-            const int previousPlayer = _bindingPlayer;
-            const int previousRole = _bindingRole;
-            if (players > 1) {
-                ImGui::RadioButton("Player 1", &_bindingPlayer, 0);
-                ImGui::SameLine();
-                ImGui::RadioButton("Player 2", &_bindingPlayer, 1);
-            } else
-                _bindingPlayer = 0;
-            if (capabilities.drivingControls) {
-                ImGui::RadioButton("Controller", &_bindingRole, 0);
-                ImGui::SameLine();
-                ImGui::RadioButton("Pedals", &_bindingRole, 1);
-                ImGui::SameLine();
-                ImGui::RadioButton("Shifter", &_bindingRole, 2);
-            } else
-                _bindingRole = 0;
-            if (previousPlayer != _bindingPlayer || previousRole != _bindingRole) {
-                disarm();
-                _bindingDevice.clear();
+        if (players > 1) {
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted("Bindings For");
+            ImGui::SameLine();
+            const int before = _bindingPlayer;
+            ImGui::RadioButton("Player 1", &_bindingPlayer, 0);
+            ImGui::SameLine();
+            ImGui::RadioButton("Player 2", &_bindingPlayer, 1);
+            if (before != _bindingPlayer)
                 _bindingError.clear();
-            }
-            const auto primary = SdlSystem::controllerDevices();
-            auto devices = _bindingRole ? SdlSystem::controllerDevices(true) : primary;
-            if (_bindingRole)
-                devices.erase(std::remove_if(devices.begin(), devices.end(),
-                                             [&](const auto &device) {
-                                                 return std::any_of(primary.begin(), primary.end(), [&](const auto &p) {
-                                                     return p.first == device.first;
-                                                 });
-                                             }),
-                              devices.end());
-            const std::string assignment = setting(_bindingRole == 1   ? settings::kPedalDevice[_bindingPlayer]
-                                                   : _bindingRole == 2 ? settings::kShifterDevice[_bindingPlayer]
-                                                   : _bindingPlayer    ? settings::kSecondControllerDevice
-                                                                       : settings::kControllerDevice);
-            const bool automatic = !_bindingRole && (assignment.empty() || assignment == "auto");
-            const bool disabled =
-                assignment == "disabled" || (_bindingRole && (assignment.empty() || assignment == "auto"));
-            int duplicates = 0;
-            if (_bindingRole && !disabled)
-                for (int player = 0; player < 2; ++player)
-                    for (const auto *key : {settings::kPedalDevice[player], settings::kShifterDevice[player]})
-                        if (setting(key) == assignment)
-                            ++duplicates;
-            if (!automatic && _bindingDevice != assignment) {
-                _bindingDevice = assignment;
-                disarm();
-            }
-            std::string label = "Choose device";
-            for (const auto &[id, name] : devices)
-                if (id == _bindingDevice)
-                    label = name;
-            ImGui::BeginDisabled(!automatic);
-            if (ImGui::BeginCombo("Capture Device", label.c_str())) {
-                for (const auto &[id, name] : devices)
-                    if (ImGui::Selectable((name + "##" + id).c_str(), id == _bindingDevice)) {
-                        _bindingDevice = id;
-                        disarm();
-                        _bindingError.clear();
-                    }
-                ImGui::EndCombo();
-            }
-            ImGui::EndDisabled();
-            if (automatic)
-                ImGui::TextDisabled(
-                    "Automatic assignment may select another device. Assign this device explicitly for reliable raw bindings.");
-            else if (disabled)
-                ImGui::TextDisabled("This device role is disabled in controller assignments.");
-            else if (duplicates > 1)
-                ImGui::TextDisabled("This auxiliary device is assigned more than once. Resolve the duplicate first.");
-            std::vector<float> axes;
-            uint32_t buttons = 0;
-            const bool eligible = std::any_of(devices.begin(), devices.end(),
-                                              [&](const auto &device) { return device.first == _bindingDevice; });
-            const bool connected =
-                !disabled && duplicates <= 1 && eligible && SdlSystem::inspectController(_bindingDevice, axes, buttons);
-            const std::string suffix = _bindingPlayer ? "2:" : ":";
-            const std::string buttonPrefix = (_bindingRole == 1   ? "pedalbutton"
-                                              : _bindingRole == 2 ? "shifterbutton"
-                                                                  : "physical") +
-                                             suffix;
-            const std::string axisPrefix = (_bindingRole == 1   ? "pedalaxis"
-                                            : _bindingRole == 2 ? "shifteraxis"
-                                                                : "physicalaxis") +
-                                           suffix;
-            if (_bindingPhysicalArmed && (!connected || axes.size() != _bindingBaseline.size())) {
-                disarm();
-                _bindingError = "Device disconnected or changed. Re-arm after reconnecting.";
-            }
-            ImGui::BeginDisabled(!connected || buttons != 0);
-            if (ImGui::Button(_bindingPhysicalArmed ? "Re-arm Physical Capture" : "Arm Physical Capture")) {
-                _bindingBaseline = axes;
-                _bindingBaselineButtons = buttons;
-                _bindingPhysicalArmed = true;
-                _bindingError.clear();
-            }
-            ImGui::EndDisabled();
-            if (_bindingPhysicalArmed && connected) {
-                ImGui::TextDisabled("Armed: move one axis or press one button.");
-                const uint32_t pressed = buttons & ~_bindingBaselineButtons;
-                int button = -1;
-                int axis = -1;
-                int buttonCount = 0;
-                int axisCount = 0;
-                for (int i = 0; i < 32; ++i)
-                    if (pressed & (1u << i)) {
-                        button = i;
-                        ++buttonCount;
-                    }
-                for (size_t i = 0; i < axes.size(); ++i)
-                    if (std::abs(axes[i] - _bindingBaseline[i]) > .35f) {
-                        axis = static_cast<int>(i);
-                        ++axisCount;
-                    }
-                if (buttonCount + axisCount > 1) {
-                    disarm();
-                    _bindingError = "Multiple inputs moved. Release them and re-arm to capture one input.";
-                } else if (buttonCount == 1) {
-                    assign(buttonPrefix + std::to_string(button));
-                    if (!_bindingCapture.empty())
-                        disarm();
-                } else if (axisCount == 1) {
-                    // Raw axis tokens are relative to zero, not a pedal's resting
-                    // endpoint. Reject movements which cannot represent an
-                    // inactive-at-rest direction with the current token format.
-                    const bool positive = axes[axis] > _bindingBaseline[axis];
-                    const float rest = positive ? _bindingBaseline[axis] : -_bindingBaseline[axis];
-                    const float active = positive ? axes[axis] : -axes[axis];
-                    if (rest > .1f || active < .5f) {
-                        disarm();
-                        _bindingError =
-                            "This axis does not reach an inactive-at-rest raw direction. Use its calibrated pedal or clutch binding.";
-                    } else {
-                        assign(axisPrefix + std::to_string(axis) + (positive ? "+" : "-"));
-                        if (!_bindingCapture.empty())
-                            disarm();
-                    }
-                }
-            }
-            if (ImGui::Button("Cancel Physical Capture")) {
-                cancelCapture();
-                _bindingError.clear();
-            }
-        }
-        if (!_bindingPhysicalCapture && !_bindingCapture.empty() && captureFocused) {
-            // A modifier by itself is captured on release, allowing
-            // Ctrl/Shift/Alt to be pressed before the chord's main key.
-            auto modifier = [](ImGuiKey k) {
-                return k == ImGuiKey_LeftShift || k == ImGuiKey_RightShift || k == ImGuiKey_LeftCtrl ||
-                       k == ImGuiKey_RightCtrl || k == ImGuiKey_LeftAlt || k == ImGuiKey_RightAlt;
-            };
-            if (_bindingModifierCandidate && ImGui::IsKeyReleased(static_cast<ImGuiKey>(_bindingModifierCandidate))) {
-                const auto candidate = static_cast<ImGuiKey>(_bindingModifierCandidate);
-                _bindingModifierCandidate = 0;
-                assign(std::string("key:") + ImGui::GetKeyName(candidate));
-            }
-            if (ImGui::IsMouseClicked(ImGuiMouseButton_Right))
-                assign("mouse:right");
-            else if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
-                assign("mouse:middle");
-            else if (ImGui::GetIO().MouseWheel != 0)
-                assign(ImGui::GetIO().MouseWheel > 0 ? "wheel:up" : "wheel:down");
-            for (int i = ImGuiKey_NamedKey_BEGIN; i < ImGuiKey_NamedKey_END; ++i) {
-                const auto k = static_cast<ImGuiKey>(i);
-                if (_bindingCapture.empty() || !ImGui::IsKeyPressed(k, false))
-                    continue;
-                if (modifier(k)) {
-                    _bindingModifierCandidate = i;
-                    continue;
-                }
-                if ((k >= ImGuiKey_A && k <= ImGuiKey_Z) || (k >= ImGuiKey_0 && k <= ImGuiKey_9) ||
-                    (k >= ImGuiKey_F1 && k <= ImGuiKey_F12) || (k >= ImGuiKey_Keypad0 && k <= ImGuiKey_Keypad9) ||
-                    k == ImGuiKey_Space || k == ImGuiKey_Enter || k == ImGuiKey_Tab || k == ImGuiKey_Backspace ||
-                    k == ImGuiKey_UpArrow || k == ImGuiKey_DownArrow || k == ImGuiKey_LeftArrow ||
-                    k == ImGuiKey_RightArrow || k == ImGuiKey_Comma || k == ImGuiKey_Period || k == ImGuiKey_Minus ||
-                    k == ImGuiKey_Equal || k == ImGuiKey_Slash || k == ImGuiKey_LeftBracket ||
-                    k == ImGuiKey_RightBracket || k == ImGuiKey_Home || k == ImGuiKey_End || k == ImGuiKey_PageUp ||
-                    k == ImGuiKey_PageDown || k == ImGuiKey_Insert || k == ImGuiKey_Delete ||
-                    (k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3)) {
-                    if (k == ImGuiKey_F11 || k == ImGuiKey_F12 || (k == ImGuiKey_F5 && ImGui::GetIO().KeyCtrl) ||
-                        (k == ImGuiKey_Enter && ImGui::GetIO().KeyAlt)) {
-                        _bindingError = "Reserved frontend shortcut.";
-                        break;
-                    }
-                    _bindingModifierCandidate = 0;
-                    const bool pad = k >= ImGuiKey_GamepadFaceLeft && k <= ImGuiKey_GamepadR3;
-                    std::string value = pad ? "pad:" : "key:";
-                    if (!pad) {
-                        if (ImGui::GetIO().KeyCtrl)
-                            value += "Ctrl+";
-                        if (ImGui::GetIO().KeyShift)
-                            value += "Shift+";
-                        if (ImGui::GetIO().KeyAlt)
-                            value += "Alt+";
-                    }
-                    assign(value + ImGui::GetKeyName(k));
-                    break;
-                }
-            }
-        }
+        } else
+            _bindingPlayer = 0;
+        bool startCapture = false;
         if (!_bindingError.empty())
             ImGui::TextWrapped("%s", _bindingError.c_str());
         for (const auto &action : actions) {
@@ -1333,7 +1308,9 @@ void Launcher::drawInputBindings() {
                 ImGui::TextDisabled("Unbound");
             for (size_t i = 0; i < tokens.size(); ++i) {
                 ImGui::PushID(static_cast<int>(i));
-                ImGui::TextUnformatted(tokens[i].c_str());
+                ImGui::TextUnformatted(capture::bindingName(tokens[i], capabilities.drivingControls).c_str());
+                if (developerMode() && ImGui::IsItemHovered())
+                    ImGui::SetTooltip("%s", tokens[i].c_str());
                 ImGui::SameLine();
                 if (ImGui::SmallButton("Remove")) {
                     const auto group = input::boundWith(action, tokens[i]);
@@ -1352,37 +1329,23 @@ void Launcher::drawInputBindings() {
                 ImGui::TextWrapped("%s", _bindingError.c_str());
                 ImGui::PopStyleColor();
             }
-            if (ImGui::Button(_bindingCapture == key ? "Press Input..."
-                              : action.oneBinding    ? "Replace Binding"
-                                                     : "Add Binding",
-                              ImVec2(160, 0))) {
-                disarm();
+            if (ImGui::Button(action.oneBinding ? "Replace Binding" : "Add Binding", ImVec2(160, 0))) {
+                cancelCapture();
                 _bindingCapture = key;
-                _bindingPhysicalCapture = false;
                 _bindingError.clear();
                 _bindingErrorFor = key;
+                startCapture = true;
             }
-            ImGui::SameLine();
-            if (ImGui::SmallButton(capabilities.drivingControls ? "Capture Axis / Shifter" : "Capture Axis")) {
-                disarm();
-                _bindingCapture = key;
-                _bindingPhysicalCapture = true;
-                _bindingDevice.clear();
-                _bindingError.clear();
+            // Every input by its token, for checking an engine's handling of
+            // each; Add Binding is how players bind.
+            if (developerMode()) {
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Choose Input..."))
+                    ImGui::OpenPopup("input_choices");
             }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Choose Input..."))
-                ImGui::OpenPopup("input_choices");
             if (ImGui::BeginPopup("input_choices")) {
-                // Only the inputs this game's players and devices can give.
-                auto offered = [&](const std::string &token) {
-                    const bool second = token.find("2:") != std::string::npos || token == "clutch:2";
-                    const bool driving =
-                        token.starts_with("pedal") || token.starts_with("shifter") || token.starts_with("clutch:");
-                    return (players > 1 || !second) && (capabilities.drivingControls || !driving);
-                };
                 auto option = [&](const std::string &token) {
-                    if (offered(token) && ImGui::MenuItem(token.c_str())) {
+                    if (ImGui::MenuItem(token.c_str())) {
                         cancelCapture();
                         _bindingCapture = key;
                         assign(token);
@@ -1395,7 +1358,7 @@ void Launcher::drawInputBindings() {
                 for (const auto *prefix :
                      {"axis:", "axis2:", "joyaxis:", "joyaxis2:", "physicalaxis:", "physicalaxis2:", "pedalaxis:",
                       "pedalaxis2:", "shifteraxis:", "shifteraxis2:"}) {
-                    if (offered(prefix) && ImGui::BeginMenu(prefix)) {
+                    if (ImGui::BeginMenu(prefix)) {
                         const int count = std::string(prefix).starts_with("axis") ? 6 : 32;
                         for (int axis = 0; axis < count; ++axis)
                             for (const auto *direction : {"", "+", "-"})
@@ -1403,7 +1366,7 @@ void Launcher::drawInputBindings() {
                         ImGui::EndMenu();
                     }
                 }
-                if (ImGui::BeginMenu(capabilities.drivingControls ? "Raw Buttons / Shifter" : "Raw Buttons")) {
+                if (ImGui::BeginMenu("Raw Buttons / Shifter")) {
                     for (int i = 0; i < 32; ++i) {
                         option("physical:" + std::to_string(i));
                         option("physical2:" + std::to_string(i));
@@ -1416,7 +1379,7 @@ void Launcher::drawInputBindings() {
                     }
                     ImGui::EndMenu();
                 }
-                if (players > 1 && ImGui::BeginMenu("Player 2 Buttons")) {
+                if (ImGui::BeginMenu("Player 2 Buttons")) {
                     for (const auto *name :
                          {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp", "GamepadBack",
                           "GamepadStart", "GamepadL1", "GamepadR1", "GamepadL3", "GamepadR3", "GamepadDpadUp",
@@ -1438,6 +1401,9 @@ void Launcher::drawInputBindings() {
             }
             ImGui::PopID();
         }
+        if (startCapture)
+            ImGui::OpenPopup("Add Binding");
+        drawBindingCapture(actions, capabilities, players, assign, cancelCapture);
         if (capabilities.nativeControls == NativeControls::kSynced) {
             ImGui::SeparatorText("Native Controls (Experimental)");
             const char *scope =

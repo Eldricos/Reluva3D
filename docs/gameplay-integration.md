@@ -309,16 +309,13 @@ controller suite covers device polling and rumble. Run both alongside the
 engine-specific input tests before advertising a capability. These newly
 added tests have not been executed on the development branch.
 
-Stage 3 input capture: physical capture is explicitly armed, including
-button-only devices with no axes. Changing player/device, closing or
-unfocusing the binding editor, Escape, and disconnecting disarm capture.
-Simultaneous axis/button motion is rejected instead of guessing a binding.
+Input capture (Add Binding, see [Add Binding](#add-binding-one-way-to-bind)):
+simultaneous axis/button motion is rejected instead of guessing a binding.
 Raw directional axis capture requires a direction that is inactive at
 rest and crosses the digital activation threshold; calibrated pedal or
-clutch tokens should be used for other rest/full ranges. Explicit device
-assignments constrain capture; automatic assignments warn that a raw
-binding may refer to a different device. Modifier-only keys are captured
-on release to allow the main key of a keyboard chord to arrive first.
+clutch tokens are taken for a calibrated pedal. Modifier-only keys are
+captured on release to allow the main key of a keyboard chord to arrive
+first.
 
 Stage 3 calibration: the wheel wizard begins with a neutral sample, detects
 the steering axis from isolated motion, validates opposite steering endpoints
@@ -2143,10 +2140,49 @@ drive.
   "Controller", "Pedals", "Shifter", "Transmission Setup"; with two,
   "Player 1 Controller" and so on (`launcher_parts::controllerLabels`).
 - The Controls window and the controller monitor follow the game: no
-  Player 2 choice, pedal or shifter capture, clutch meter or Choose Input
-  entries for what the game doesn't have.
+  Player 2, pedals, shifter or clutch meter for what the game doesn't
+  have.
 - Tested by gui.unit.labels' "controller labels", "controller settings
   shown" and "driving games".
+
+## Add Binding: one way to bind
+
+Game Controls had three ways to bind an action: Add Binding took a key or
+the first gamepad's button; Capture Axis / Shifter, on every action, had
+a player and device chosen and capture armed by hand; Choose Input listed
+every raw token. Bindings were shown as tokens ("pad:GamepadFaceDown").
+
+- Add Binding opens a popup that takes the next input used: a key (with
+  Ctrl, Shift or Alt), a mouse button (left included: anywhere but on the
+  popup's buttons) or the wheel, or the player's controller, and for a
+  driving game their pedals and shifter. An analogue action offers the
+  mouse's movement as buttons, since moving the mouse to the popup's
+  Cancel would otherwise be taken. Escape or Cancel stops it.
+- The controller listened to is the one Game Settings gives the player;
+  with Automatic, any connected one the other player hasn't been given.
+  Inputs are sampled when the popup opens, and one held then (the button
+  that opened it) is ignored until let go and used again. More than one
+  input at once is refused.
+- What it saves is what every engine with bindings reads each frame
+  (`System::readGamepad`, through the action resolver), whatever its
+  joystick event mode: the standard layout's pad: and axis: where the
+  controller has them, physical: and physicalaxis: for the rest (a
+  wheel's extra buttons), a calibrated pedal as the axis it drives
+  (axis:5+, axis:4+, clutch:N), and pedal and shifter tokens otherwise.
+  The joystick event tokens (joyaxis:, joybutton:, hat:) aren't taken.
+- An analogue action whose defaults take a whole axis (steering: axis:0)
+  gets the whole axis; one that takes a direction (Pointer Left: axis:0-)
+  gets the direction moved (`capture::wholeAxis`).
+- A two-player game has one *Bindings For* choice of player above the
+  actions, rather than one in each capture.
+- Choose Input, every token in a list, is for developer mode only, for
+  checking an engine's handling of each.
+- Bindings are shown by name ("South Button (A / Cross)", "Left Stick
+  Up", "Ctrl+Left Arrow", "Player 2 Right Trigger"; a driving game's
+  axes as "Steering", "Brake (Left Trigger)"); developer mode shows the
+  token on hover (`capture::bindingName`).
+- Tested by gui.unit.binding_capture. Not yet tried with real
+  controllers, pedals or shifters.
 
 ## Deferred items
 

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "gui/binding_capture.h"
 #include "gui/library_view.h"
 #include "gui/system_info.h"
 
@@ -16,6 +17,7 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -403,6 +405,14 @@ private:
     void drawControllerProfiles();
     void drawAssignedInputMonitor();
     void drawInputBindings();
+    /**
+     * Add Binding's popup: listens for one input for the action
+     * _bindingCapture names, on the devices of the player _bindingPlayer,
+     * and binds it with `assign`. Escape or Cancel stops it with `cancel`.
+     */
+    void drawBindingCapture(const std::vector<InputAction> &actions, const GameplayCapabilities &capabilities,
+                            int players, const std::function<void(const std::string &)> &assign,
+                            const std::function<void()> &cancel);
     bool _controllerProfilesOpen = false;
     std::string _editingProfile;
     std::string _monitorDevice;
@@ -441,14 +451,14 @@ private:
     char _newProfileName[80]{};
     bool _inputBindingsOpen = false;
     std::string _bindingsTarget;
-    std::string _bindingCapture;
-    std::string _bindingDevice;
-    int _bindingPlayer = 0;
-    int _bindingRole = 0; // Primary, auxiliary pedals, or auxiliary shifter.
-    std::vector<float> _bindingBaseline;
-    uint32_t _bindingBaselineButtons = 0;
-    bool _bindingPhysicalCapture = false;
-    bool _bindingPhysicalArmed = false;
+    std::string _bindingCapture;  // the binding key Add Binding is listening for, "" when it isn't
+    int _bindingPlayer = 0;       // whose controllers Add Binding listens to
+    bool _bindingResting = false; // the devices' rest samples below are taken
+    // Each device's sample when listening began, by device key; what's held
+    // in it is ignored until it's let go and used again.
+    std::map<std::string, GamepadState> _bindingRest;
+    std::map<std::string, capture::Device> _bindingDeviceRest;
+    std::map<std::string, SdlSystem::ControllerPreview> _bindingPreview;
     int _bindingModifierCandidate = 0;
     std::string _bindingError;
     std::string _bindingErrorFor; // the binding key the error is about, shown beside it
