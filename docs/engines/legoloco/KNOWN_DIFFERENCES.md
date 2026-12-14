@@ -56,7 +56,8 @@ the original's way. -->
   ([common/graphics/cursors.md](../../common/graphics/cursors.md)). The
   busy pointer is the game's own file, as the original shows it.
 - **Windows' Open and Save dialogs:** where the game shows them (a
-  postcard's attachment, *(inferred)*), Reluva shows the system's own,
+  postcard's attachment, "Select Attachment", all files, as a recording
+  of the original shows), Reluva shows the system's own,
   and the folder of the file picked is the game's drive X:; Windows
   98's dialogs aren't Reluva's to draw
   ([common/x86/windows.md](../../common/x86/windows.md)).

@@ -106,7 +106,7 @@ is in [the first survey](research/first-survey.md).
    (the 28 ms tick agrees; the station master's talking, the first
    recording's machine being the slower; the balloon crossing; the
    frame sets' ticks and seconds; a train's speed). Left: a
-   recording of play on Windows 98 and of a network game.
+   recording of play on Windows 98.
 
 ## Decisions
 

@@ -226,12 +226,15 @@ calls named were seen made, from the addresses given:
   found the game of a host in another process and joined it; nothing
   typed, it found none.
 - **The places:** a grid of nine coloured places, the players' names on
-  those taken, "SEARCHING FOR GAMES..." and then "PLEASE SELECT AN AREA
-  THEN CLICK TO PROCEED"; under it binoculars (search again) and a
+  those taken, "SEARCHING FOR GAMES..." (the host's "SETTING UP
+  GAME...") and then "PLEASE SELECT AN AREA THEN CLICK TO PROCEED";
+  under it binoculars (search again) and a
   spanner (back to the protocol screen). The host's panel lists
   the arrangements of places (`3 X 3`, `2 X 2`, `2 X 1`, `3 X 1`,
   `3 X 2`, the [`.lay` files'](../formats/lay.md), the first chosen); a
-  joiner's lists the games found, as `3 X 3.Player` *(seen, not traced)*.
+  joiner's lists the games found, as `3 X 3.Player` *(seen, not traced)*;
+  the original shows them alike, in a recording of a network game on
+  Windows XP.
 - **Hosting** (`0x45fd80`): `Open` with `DPOPEN_CREATE` and
   `DPOPEN_RETURNSTATUS` (`0x82`), retried while it says
   `DPERR_CONNECTING`; the session's flags `0xa040` (keep-alive,
@@ -295,7 +298,8 @@ calls named were seen made, from the addresses given:
   for the joiner. The host leaving is the same for the other: it plays
   on with nothing shown and becomes the host, and the one that left
   can join its game again *(seen, not traced)*: by hand, on two
-  computers.
+  computers, and the original alike in a recording, the game still
+  listed under the old host's name and its place taken back.
 - **The `I.P.` field, hosting:** host and joiner build the same
   DirectPlay address: TCP/IP's provider, the field's text, and the port
   when one is set (`0x45f7f2`) *(from the code)*; a host needn't type
@@ -329,10 +333,13 @@ calls named were seen made, from the addresses given:
   players' places lit, each player's trains as dots of their colour
   moving along it, the list of players by colour, the trains' button
   (`map\mwtrains`) and a magnet with a train (`map\recall`), calling
-  trains home *(seen, not traced)*.
+  trains home *(seen, not traced)*: in the original's recording, the
+  free places' rows left empty, and the magnet bringing a player's
+  train away back in through their own gate.
 - **Trains crossing:** a train started from a depot runs to a gate and
   on through the places nobody has, shown on every copy's map, into
-  another player's board through its gate *(seen, not traced)*.
+  another player's board through its gate *(seen, not traced)*, in the
+  original's recording too.
 - **Postcards between players:** the back of a card made in the Postcard
   Editor lists the other players to send it to (a click on the address
   box shows the list, a double click picks one); posted, it's written to
@@ -342,7 +349,10 @@ calls named were seen made, from the addresses given:
   the sender's post office, and the card's gone from `Sort\Out`; where
   the train reaches the addressee's post office, the card arrives in
   their `Sort\In`, numbered from 10000, on the in-memory network and
-  over UDP alike *(seen, not traced)*. A lone
+  over UDP alike *(seen, not traced)*. The original's recording shows
+  the same: posted, the card waits at the sender's post office, its
+  hatch open with a mail sack, until a train comes by, and where the
+  train passes the addressee's post office the clerk holds the card up. A lone
   engine, the depot's quick start, collects none. The card's file goes
   between the copies in pieces (message `0x3fc`, `0x439df0`), from the
   sender's `Att_Out` when the other side asks for it (`0x439bcf`).
@@ -506,8 +516,8 @@ VERSION.dll's and USER32's ([windows.md](../../../common/x86/windows.md)),
 GDI32's ([gdi.md](../../../common/x86/gdi.md)), the movie window's and
 MCI's ([mci.md](../../../common/x86/mci.md)), and DirectSound's and
 `PlaySoundA` ([dsound.md](../../../common/x86/dsound.md)). Not tried
-yet: changing and deleting trains, the minifigures' and vehicles'
-doings, and a network game between two computers.
+yet: changing and deleting trains, and the minifigures' and vehicles'
+doings.
 
 ## Sources and checks
 
