@@ -1559,18 +1559,38 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
     it, then the box's BEAM OUT icon (50, 430) and ENERGIZE: Ally Ship
     #3 at about 28,800 and #2 at about 34,000 said they were "making
     repairs and preparing to leave the system" and moved off.
-  - Neither left. Ally Ship #3 ran east to about (5,020, -145) by
-    38,000 and stayed there, Scalping Knife following some 3,000
-    behind; #2 went north. No "warped safely out" came, and the pulse
+  - Ally Ship #3 ran east to about (5,020, -145) by 38,000, Scalping
+    Knife following some 3,000 behind; #2 went north. The pulse
     ended the battle at 16:28: "Your forces were destroyed", -75,
     allied losses 2,166. With the pilot set on Scalping Knife after
     the second delivery, it followed Ally Ship #2 instead.
-  - The script counts an escape in its handler at 0x10001e9b: a state
-    the game reports for the ship (0x1001f5c0) in the range it
-    switches on, then line 0x1e ("One of the repaired cruisers has
-    just warped safely out") or, when all are out, 0x16 *(from the
-    code)*. The game never reported it for the ally at the map's
-    edge. Why the Mirak's allies left and these didn't wasn't traced.
+  - Watched again from frame 29,576 with `-watch`, the escape did reach
+    the script, and so does the Mirak's *(confirmed)*:
+    - A ship on a map-edge tile (type 0x13) is told so: 0x420bbb sends
+      type 4 through 0x40fbf1 (0x420c4a), then turns the ship out of
+      the battle (0x420d76) if its AI order is 0xb. That posts event
+      0x37, whose handler (0x4187b3) sets +0xa8c on the ship. Speed is
+      then multiplied by 101.
+    - The script's type 4 handler (0x10001e30, slot +0x10) switches on
+      the ally's state (0x1001f5c0): 100 to 102 before its dilithium,
+      200 to 202 after. On 200 to 202 (0x10001ebd) it adds one to the
+      escapes (+0x104c4) and says line 0x1e ("One of the repaired
+      cruisers has just warped safely out"), or 0x16 when all are out.
+    - Ally Ship #3 reached an edge tile near 35,900, at about x 1,480:
+      state 202, line 0x1e said. It was counted out there; where it
+      stopped later, (5,146, -146), doesn't matter to the script.
+  - What lost it *(confirmed)*: the type 1 handler (0x10001bd0, slot
+    +8) sets a failure flag (+0x104d7, at 0x10001c4a) when an ally in
+    state 100 to 102 is lost. The pulse took Ally Ship #1, never
+    supplied, so the end (0x10001b5f) gave outcome 4 and line 0xa,
+    whatever the escapes. Otherwise the escapes decide it: three
+    outcome 0, two 1, one 2, none 4 *(from the code)*.
+  - The Mirak's was won because all three allies were supplied, by
+    43,480, and its pulse came at about 48,570: two escaped (states
+    202 and 201, at about 41,611 and 47,500) and the third was caught
+    already repaired *(confirmed)*. Here #3 was supplied at about
+    28,800 and #2 at 34,000, and the pulse came at 16:28, frame about
+    40,800, before #2 was out and with #1 still waiting.
 - **After Dance:** DONE, the first move offered Deep Space Encounter
   and Convoy Escort, then blank buttons: MISSIONS was clicked 900 frames
   after the move, and the match had ended (the race above). Eight more
