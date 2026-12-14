@@ -2056,16 +2056,19 @@ launcher:
   is, with the reason and how to add it by hand; the file pickers offer
   `.zip`, `.7z` and `.rar`.
 - Tests: `common.unit.content_archive`, with packages made with 7-Zip
-  (LZMA2, PPMd, BZip2, a password on the files and on the names, a
-  link) and RAR packages from libarchive's own tests (RAR 4 with a
-  link, RAR 5 compressed and stored, RAR 5 and RAR 4 behind a
-  password): which is which by first bytes; files and their bytes, a
-  name outside ASCII among them; each refusal; each limit at its edge;
-  damage and a package cut short; a package changed between reads; and
-  a 7-Zip package named `.zip` inspected, unpacked and placed. Each
-  check was shown to fail with the code it guards broken. Not done:
-  RAR in more than one part (only 7-Zip's was tried); old RAR 4 names
-  in a DOS code page, which are refused if they aren't UTF-8.
+  (LZMA2, PPMd, BZip2, a password on the files and on the names, a link)
+  and RAR packages from libarchive's own tests (RAR 4 with a link, RAR 5
+  compressed and stored, RAR 5 and RAR 4 behind a password): which is
+  which by first bytes; files and their bytes, a name outside ASCII
+  among them; each refusal, a name that is no character among them; each
+  limit at its edge; damage and a package cut short; a package changed
+  between reads (renamed, resized, a file more or fewer); and a 7-Zip
+  package named `.zip` inspected, unpacked and placed. Each check was
+  shown to fail with the code it guards broken, but one: the bound on a
+  package read again with a file more, whose absence only reads past a
+  list, the count after it refusing the package all the same. Not done:
+  RAR in more than one part (only 7-Zip's was tried); old RAR 4 names in
+  a DOS code page, which are refused if they aren't UTF-8.
 
 ### Later phases
 
