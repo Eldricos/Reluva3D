@@ -48,8 +48,9 @@ Each engine is a module that can run a family of games.
 
 - CMake 3.24 or later, Git, and a C++20 compiler: GCC, Clang, Visual Studio
   2022, or Apple's command line tools.
-- SDL3 and Dear ImGui are downloaded and built by CMake. The first configure
-  needs internet access and takes a few minutes.
+- SDL3, Dear ImGui, libarchive and xz's liblzma (for 7-Zip and RAR mod
+  packages) are downloaded and built by CMake. The first configure needs
+  internet access and takes a few minutes.
 - On Linux, the system headers SDL builds against (below).
 
 ## Building

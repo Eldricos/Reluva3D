@@ -38,19 +38,21 @@ struct ContentPackageInfo {
 };
 
 /**
- * Check a mod's package (a .zip) without unpacking it: every name a
- * relative content name (no absolute, drive or parent parts, no device
- * names), no two the same ignoring case, no file where another has a
- * folder, no Reluva staging name, and each size within `limits`. A
- * single folder holding everything is left out, as packages often wrap
- * a mod in one. Out is unchanged on failure.
+ * Check a mod's package (a .zip, 7-Zip or RAR package, told apart by its
+ * first bytes) without unpacking it: every name a relative content name
+ * (no absolute, drive or parent parts, no device names), no two the same
+ * ignoring case, no file where another has a folder, no Reluva staging
+ * name, and each size within `limits`. A 7-Zip or RAR package is read
+ * through once too (ContentArchive), so one that can't be unpacked fails
+ * here. A single folder holding everything is left out, as packages often
+ * wrap a mod in one. Out is unchanged on failure.
  */
 Error inspectContentPackage(const std::filesystem::path &package, const ContentPackageLimits &limits,
                             ContentPackageInfo &out);
 
 /**
  * Unpack `package` into a new folder of `store`, as inspectContentPackage
- * checks it: each file's bytes checked against the package's CRC-32,
+ * checks it: each file's bytes checked against the package's CRC,
  * written as a plain file (never a link, whatever the package says), the
  * folder checked as mod discovery checks it, then put in place whole. A
  * package without its own manifest gets one naming it. A folder of the

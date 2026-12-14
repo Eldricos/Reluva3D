@@ -17,8 +17,10 @@ Notes for developers. Building and running are covered in the
   launcher's *Developer:* settings (`src/common/developer.h`). They're on
   by default, for working on the engines and for the tests. The data
   viewer is never in `reluva` either way ([below](#the-data-viewer)).
-- **SDL and Dear ImGui** are fetched and built by CMake. The first configure
-  needs internet access and takes a few minutes; later ones reuse them.
+- **SDL and Dear ImGui** are fetched and built by CMake, and so are
+  **libarchive and xz's liblzma**, which read 7-Zip and RAR mod packages.
+  The first configure needs internet access and takes a few minutes; later
+  ones reuse them.
   `-DRELUVA_USE_SYSTEM_SDL=ON` uses an installed SDL3 instead, found through
   its CMake package (e.g. via `CMAKE_PREFIX_PATH`).
 
@@ -575,8 +577,9 @@ on. Keep it off.
 
 ## Troubleshooting
 
-- **The first configure fails while downloading.** CMake fetches SDL and
-  ImGui from GitHub, so it needs internet access the first time.
+- **The first configure fails while downloading.** CMake fetches SDL,
+  ImGui, libarchive and xz from GitHub, so it needs internet access the
+  first time.
 - **"Does not match the generator used previously".** The build folder was
   configured with another generator. Delete it, or use a new folder name.
 - **Linux: "Couldn't find dependency package for ...".** One of SDL's `-dev`

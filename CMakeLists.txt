@@ -114,6 +114,50 @@ add_library(imgui STATIC
 target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 target_link_libraries(imgui PUBLIC SDL3::SDL3)
 
+# --- libarchive and xz's liblzma: 7-Zip and RAR mod packages (P6.9e) ---------
+# Only what reading those two needs: liblzma for 7-Zip's LZMA and LZMA2;
+# libarchive reads RAR itself. Its other libraries (zlib, bzip2, crypto,
+# XML...) stay off, so nothing is looked for on the system and every
+# platform builds the same.
+set(XZ_NLS OFF CACHE BOOL "" FORCE)
+set(XZ_DOC OFF CACHE BOOL "" FORCE)
+set(XZ_THREADS no CACHE STRING "" FORCE)
+set(XZ_SANDBOX no CACHE STRING "" FORCE)
+foreach(tool XZ XZDEC LZMADEC LZMAINFO SCRIPTS SYMLINKS SYMLINKS_LZMA)
+    set(XZ_TOOL_${tool} OFF CACHE BOOL "" FORCE)
+endforeach()
+FetchContent_Declare(xz
+    GIT_REPOSITORY https://github.com/tukaani-project/xz.git
+    GIT_TAG v5.8.5
+    GIT_SHALLOW TRUE
+    EXCLUDE_FROM_ALL)
+# Its tests would join Reluva's in ctest.
+set(BUILD_TESTING OFF)
+FetchContent_MakeAvailable(xz)
+unset(BUILD_TESTING)
+# libarchive looks for liblzma with CMake's FindLibLZMA, which wants a built
+# library and checks it by linking: it's given the target, and the answers.
+set(LIBLZMA_INCLUDE_DIR "${xz_SOURCE_DIR}/src/liblzma/api" CACHE PATH "" FORCE)
+set(LIBLZMA_LIBRARY liblzma CACHE STRING "" FORCE)
+foreach(check AUTO_DECODER EASY_ENCODER LZMA_PRESET)
+    set(LIBLZMA_HAS_${check} TRUE CACHE BOOL "" FORCE)
+endforeach()
+foreach(option MBEDTLS NETTLE OPENSSL LIBB2 LZ4 LZO ZSTD ZLIB BZip2 LIBXML2 EXPAT WIN32_XMLLITE PCREPOSIX
+               PCRE2POSIX LIBGCC CNG TAR CPIO CAT UNZIP XATTR ACL ICONV TEST INSTALL WERROR)
+    set(ENABLE_${option} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(ENABLE_LZMA ON CACHE BOOL "" FORCE)
+FetchContent_Declare(libarchive
+    GIT_REPOSITORY https://github.com/libarchive/libarchive.git
+    GIT_TAG v3.8.5
+    GIT_SHALLOW TRUE
+    EXCLUDE_FROM_ALL)
+FetchContent_MakeAvailable(libarchive)
+# Its static library is built with LIBARCHIVE_STATIC; whatever includes
+# archive.h needs it too, or Windows looks for it in a DLL.
+target_compile_definitions(archive_static INTERFACE LIBARCHIVE_STATIC)
+target_include_directories(archive_static SYSTEM INTERFACE ${libarchive_SOURCE_DIR}/libarchive)
+
 # --- Warnings -----------------------------------------------------------------
 add_library(reluva_warnings INTERFACE)
 if(MSVC)
@@ -171,6 +215,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/content_search.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_fingerprint.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_package.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/content_archive.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_layout.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_provenance.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/content_signature.cpp
@@ -209,7 +254,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/crypto.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/meeting.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/truetype.cpp
-    TOPICS unit.content_manager unit.content_search unit.content_fingerprint unit.content_package unit.content_layout unit.content_provenance unit.content_signature unit.content_dedup unit.content_generated unit.content_patch unit.content_script unit.content_code unit.content_official unit.content_addon unit.vcdiff unit.content_native unit.content_acceptance unit.content_transfer unit.content_identity unit.content_mount unit.mod_directory_archive unit.content_profile unit.mod_catalog unit.content_stack unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
+    TOPICS unit.content_manager unit.content_search unit.content_fingerprint unit.content_package unit.content_archive unit.content_layout unit.content_provenance unit.content_signature unit.content_dedup unit.content_generated unit.content_patch unit.content_script unit.content_code unit.content_official unit.content_addon unit.vcdiff unit.content_native unit.content_acceptance unit.content_transfer unit.content_identity unit.content_mount unit.mod_directory_archive unit.content_profile unit.mod_catalog unit.content_stack unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
         unit.jit unit.windows unit.indeo unit.mdec unit.x86_more unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller
         unit.tracker unit.windows_resources unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting)

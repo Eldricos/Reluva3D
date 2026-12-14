@@ -1356,7 +1356,7 @@ a mod's source says how sure it is. Its parts, in order:
 | P6.9b | Author signatures: a signed package's key checked and kept with the mod; a later package signed by another key warned about; unsigned mods marked, never refused | done |
 | P6.9c | Shared profiles name each mod's SHA-256 and where to get it, so an import can tell the right package from another | done |
 | P6.9d | Layout check: each engine says where its files go; a package installs as is, needs the player's choice (root, option, slot), or can't be installed automatically, with the reason | done |
-| P6.9e | 7-Zip and RAR packages; what a reader can't read falls to "can't install automatically" | planned |
+| P6.9e | 7-Zip and RAR packages; what a reader can't read falls to "can't install automatically" | done |
 | P6.9f | Installers read without running them: self-extracting archives, Inno Setup and NSIS | planned |
 | P6.9g | Installs patched outside Reluva: files that match no known release found, kept as a captured mod over verified originals from imported releases and patches, and the originals still missing named | planned |
 
@@ -2024,6 +2024,48 @@ P6.9d, `content_layout.*`, `content_package.*`, `content_manager.*`,
   shown to fail with the code it guards broken. Not done: the dialog
   was built, not drawn in a test; other engines' layouts; whether a
   track mod's other files (its pictures in `FeData`) are needed.
+
+P6.9e, `content_archive.*`, `content_package.*`, the build and the
+launcher:
+
+- A package is told by its first bytes, not its name: 7-Zip
+  (`7z\xBC\xAF\x27\x1C`) and RAR (`Rar!\x1A\x07`, then 0 for RAR 1.5
+  to 4 or 1 0 for RAR 5) are read with libarchive 3.8.5, everything else
+  as a .zip by Reluva's own reader, which refuses what isn't one.
+  libarchive and xz's liblzma 5.8.5 are fetched and built by CMake with
+  every other library they could use turned off, so every platform
+  builds the same reader: 7-Zip's LZMA, LZMA2, PPMd and stored files,
+  and RAR 4 and 5.
+- `ContentArchive::open` reads every file through once when the
+  package is checked, so what can't be unpacked is known before the
+  player makes any choice: a way of compressing libarchive hasn't
+  (in 7-Zip, BZip2 and Deflate: "BZ2 codec is unsupported"), a
+  password (on the files, or on the names too), a link, damage (the
+  reader checks each file's CRC), a package in more than one part (read
+  as damaged, its first part ending early), a name that isn't text, or
+  a file whose size isn't stored. A file's data has to be the size it
+  says, so the package's limits (files, each file, all of them) hold
+  whatever it claims; folders count against the limit on files. It is
+  read a second time to unpack, and one that has changed in between
+  is refused.
+- libarchive gives 7-Zip's names (UTF-16) in the locale's charset,
+  which can't hold one outside ASCII in the "C" locale a program starts
+  in; the reading thread is given a UTF-8 locale while it reads.
+- In the launcher, a package that can't be read, for a game with a
+  layout, goes to the dialog of P6.9d that says it can't be added as it
+  is, with the reason and how to add it by hand; the file pickers offer
+  `.zip`, `.7z` and `.rar`.
+- Tests: `common.unit.content_archive`, with packages made with 7-Zip
+  (LZMA2, PPMd, BZip2, a password on the files and on the names, a
+  link) and RAR packages from libarchive's own tests (RAR 4 with a
+  link, RAR 5 compressed and stored, RAR 5 and RAR 4 behind a
+  password): which is which by first bytes; files and their bytes, a
+  name outside ASCII among them; each refusal; each limit at its edge;
+  damage and a package cut short; a package changed between reads; and
+  a 7-Zip package named `.zip` inspected, unpacked and placed. Each
+  check was shown to fail with the code it guards broken. Not done:
+  RAR in more than one part (only 7-Zip's was tried); old RAR 4 names
+  in a DOS code page, which are refused if they aren't UTF-8.
 
 ### Later phases
 

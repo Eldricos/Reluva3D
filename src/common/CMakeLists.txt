@@ -42,6 +42,7 @@ add_library(reluva_common STATIC
     content_generated.cpp
     content_patch.cpp
     content_package.cpp
+    content_archive.cpp
     content_layout.cpp
     content_provenance.cpp
     content_signature.cpp
@@ -83,7 +84,7 @@ add_library(reluva_common STATIC
     wise.cpp
     zip.cpp)
 target_include_directories(reluva_common PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(reluva_common PRIVATE reluva_warnings reluva_lua reluva_monocypher)
+target_link_libraries(reluva_common PRIVATE reluva_warnings reluva_lua reluva_monocypher archive_static)
 if(WIN32)
     target_link_libraries(reluva_common PRIVATE advapi32)
 endif()

@@ -3,6 +3,7 @@
 
 #include "common/content_package.h"
 
+#include "common/content_archive.h"
 #include "common/content_identity.h"
 #include "common/content_names.h"
 #include "common/content_read.h"
@@ -11,6 +12,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <set>
 #include <utility>
@@ -25,9 +27,66 @@ std::string utf8(const std::filesystem::path &path) {
     return {text.begin(), text.end()};
 }
 
+// A file of a package, whatever kind of package it is.
+struct PackageEntry {
+    std::string name; // as stored
+    uint64_t size = 0;
+};
+
+// A .zip through Reluva's own reader, a 7-Zip or RAR package through
+// libarchive: decided by its first bytes, as names often don't say.
+class PackageSource {
+public:
+    Error open(const std::filesystem::path &package, const ContentPackageLimits &limits) {
+        _libarchive = contentArchiveFormat(package) != ContentArchiveFormat::kOther;
+        if (_libarchive) {
+            if (Error e = _archive.open(package, limits.files, limits.fileBytes, limits.totalBytes))
+                return e;
+            for (const auto &entry : _archive.entries())
+                _entries.push_back({entry.name, entry.size});
+            return Error::success();
+        }
+        if (Error e = _zip.open(package))
+            return e;
+        for (const auto &entry : _zip.entries())
+            _entries.push_back({entry.name, entry.size});
+        return Error::success();
+    }
+
+    const std::vector<PackageEntry> &entries() const { return _entries; }
+    const std::vector<std::string> &repeated() const { return _libarchive ? _none : _zip.repeated(); }
+
+    // The bytes of each of `wanted` (indexes into entries()), in the package's order.
+    Error read(const std::vector<bool> &wanted,
+               const std::function<Error(size_t, std::vector<uint8_t> &)> &each) const {
+        if (_libarchive)
+            return _archive.read([&](size_t index, std::vector<uint8_t> &bytes) {
+                return wanted[index] ? each(index, bytes) : Error::success();
+            });
+        for (size_t i = 0; i < _entries.size(); ++i) {
+            if (!wanted[i])
+                continue;
+            std::vector<uint8_t> bytes;
+            if (Error e = _zip.read(_zip.entries()[i], bytes))
+                return e;
+            if (Error e = each(i, bytes))
+                return e;
+        }
+        return Error::success();
+    }
+
+private:
+    bool _libarchive = false;
+    ZipArchive _zip;
+    ContentArchive _archive;
+    std::vector<PackageEntry> _entries;
+    std::vector<std::string> _none;
+};
+
 // A file to unpack: its entry, and its name in the mod's folder ('/' separated).
 struct PackageFile {
-    const ZipArchive::Entry *entry = nullptr;
+    size_t index = 0; // in PackageSource::entries()
+    const PackageEntry *entry = nullptr;
     std::string name;
 };
 
@@ -56,7 +115,7 @@ Error checkNames(const std::string &where, const std::vector<PackageFile> &files
     return Error::success();
 }
 
-Error plan(const ZipArchive &zip, const std::filesystem::path &package, const ContentPackageLimits &limits,
+Error plan(const PackageSource &zip, const std::filesystem::path &package, const ContentPackageLimits &limits,
            const std::map<std::string, std::string> *placement, ContentPackageInfo &info,
            std::vector<PackageFile> &files) {
     const std::string where = utf8(package.filename());
@@ -69,13 +128,14 @@ Error plan(const ZipArchive &zip, const std::filesystem::path &package, const Co
         return Error::fail(where + " has more than " + std::to_string(limits.files) + " files");
     ContentPackageInfo next;
     std::vector<PackageFile> found;
-    for (const auto &entry : entries) {
+    for (size_t i = 0; i < entries.size(); ++i) {
+        const auto &entry = entries[i];
         if (entry.size > limits.fileBytes)
             return Error::fail(where + ": " + entry.name + " is too large to unpack");
         if (entry.size > limits.totalBytes - next.bytes)
             return Error::fail(where + " is too large to unpack");
         next.bytes += entry.size;
-        found.push_back({&entry, slashes(entry.name)});
+        found.push_back({i, &entry, slashes(entry.name)});
     }
     if (Error e = checkNames(where, found, limits))
         return e;
@@ -101,7 +161,7 @@ Error plan(const ZipArchive &zip, const std::filesystem::path &package, const Co
         std::vector<PackageFile> placed;
         for (const auto &file : found)
             if (const auto to = placement->find(file.name); to != placement->end())
-                placed.push_back({file.entry, to->second});
+                placed.push_back({file.index, file.entry, to->second});
         if (placed.size() != placement->size())
             return Error::fail(where + " isn't the package its files were placed for");
         if (placed.empty())
@@ -183,8 +243,8 @@ std::filesystem::path findSame(const std::filesystem::path &store, const std::fi
 
 Error inspectContentPackage(const std::filesystem::path &package, const ContentPackageLimits &limits,
                             ContentPackageInfo &out) {
-    ZipArchive zip;
-    if (Error e = zip.open(package))
+    PackageSource zip;
+    if (Error e = zip.open(package, limits))
         return e;
     std::vector<PackageFile> files;
     return plan(zip, package, limits, nullptr, out, files);
@@ -193,8 +253,8 @@ Error inspectContentPackage(const std::filesystem::path &package, const ContentP
 Error importContentPackage(const std::filesystem::path &store, const std::filesystem::path &package,
                            const ContentPackageLimits &limits, std::filesystem::path &folder,
                            const std::map<std::string, std::string> *placement) {
-    ZipArchive zip;
-    if (Error e = zip.open(package))
+    PackageSource zip;
+    if (Error e = zip.open(package, limits))
         return e;
     ContentPackageInfo info;
     std::vector<PackageFile> files;
@@ -220,20 +280,27 @@ Error importContentPackage(const std::filesystem::path &store, const std::filesy
     const auto mod = stage / base;
     if (!std::filesystem::create_directories(mod, ec) || ec)
         return Error::fail("Can't make " + utf8(mod));
+    std::vector<bool> wanted(zip.entries().size());
+    std::vector<const PackageFile *> byIndex(zip.entries().size());
     for (const auto &file : files) {
+        wanted[file.index] = true;
+        byIndex[file.index] = &file;
+    }
+    Error unpacked = zip.read(wanted, [&](size_t index, std::vector<uint8_t> &bytes) {
+        const PackageFile &file = *byIndex[index];
         const auto to = mod / std::filesystem::path(std::u8string(file.name.begin(), file.name.end()));
         std::filesystem::create_directories(to.parent_path(), ec);
         // A name the disk folds onto another (a case it ignores) is refused, never written over.
         if (ec || std::filesystem::exists(std::filesystem::symlink_status(to, ec)))
             return Error::fail("Can't unpack " + file.entry->name + " from " + utf8(package.filename()));
-        std::vector<uint8_t> bytes;
-        if (Error e = zip.read(*file.entry, bytes))
-            return e;
         std::ofstream out(to, std::ios::binary);
         out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         if (!out.flush())
             return Error::fail("Can't write " + utf8(to));
-    }
+        return Error::success();
+    });
+    if (unpacked)
+        return unpacked;
     if (!info.manifest) {
         std::ofstream manifest(mod / "reluva.mod.ini", std::ios::binary);
         manifest << "[mod]\nschema=1\nname=" << info.name << "\n";
