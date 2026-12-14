@@ -124,6 +124,9 @@ private:
     void drawDiscsNeeded();
     void addDiscForImport(const std::string &disc);
     void relocateToImport(const std::string &target);
+    // Locate Game's pick: `target` pointed at `path`, or Discs Needed opened
+    // when the game can't be played from there (unless !requireParts).
+    void locateTo(const std::string &target, const std::string &path, bool requireParts);
     // The target as stored, its description first brought up to date with
     // what's in its folder now (a patch added since, say).
     GameTarget launchTarget(const std::string &name);

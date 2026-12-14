@@ -130,9 +130,11 @@ struct LocateResult {
  * target that changes folder loses import_owned, so Remove won't delete a
  * folder Reluva didn't make. Leaves `config` unsaved, and unchanged unless
  * located.
+ * @param requireParts false to skip the engine's missingParts check: a
+ *        developer's choice (Discs Needed's Use Folder as It Is).
  */
 LocateResult locateGame(Config &config, const std::string &target, const std::filesystem::path &path,
-                        const std::filesystem::path &dataDir);
+                        const std::filesystem::path &dataDir, bool requireParts = true);
 
 /**
  * Every game found in `root` and the folders below it, with the folder it

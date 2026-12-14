@@ -72,9 +72,10 @@ Wine), or use an install made before.
   (`MetaEngine::missingParts`). Scan for Games lists an install without
   them unticked, with *Add Discs...* beside it; Locate Game asks the same
   way, and points the entry at the import, keeping its settings and play
-  history. An entry added before this, or written into `reluva.ini` by
-  hand, can still be given the CDs' folders there (`cd1=` and `cd2=`,
-  below), which Locate Game takes into account.
+  history. In developer mode the popup also offers *Add Folder as It Is*
+  (*Use Folder as It Is* for Locate Game), to play from the CDs where they
+  are: give their folders in `reluva.ini` (`cd1=` and `cd2=`, below),
+  which Locate Game also takes into account.
 
 ### Playing
 

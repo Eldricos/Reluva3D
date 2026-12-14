@@ -2061,18 +2061,25 @@ it runs) isn't added to the library as it is.
   the entry at the imported folder instead of adding a new one, so its
   settings, saves and play history stay. The folder is marked Reluva's
   (`import_owned` and the owner marker), as a new import's is.
+- **Developer mode** adds a third button to the popup: *Add Folder as It
+  Is* (from Add Game, Choose Game or Scan), or *Use Folder as It Is* (from
+  Locate Game). It adds or points the entry at the folder without the
+  check, for playing from the CDs where they are: the game then needs
+  `cd1=`/`cd2=` in the entry's `reluva.ini` section to find them (a
+  developer setting the launcher doesn't show). Without developer mode
+  the popup has only *Add Disc...* and *Cancel*.
 - **Not changed:** entries already in the library, until they're located
-  again. A developer who wants to play from the CDs where they are, with
-  `cd1=`/`cd2=`, writes the entry into `reluva.ini` by hand: Add Game has
-  no entry whose settings could name them yet.
+  again.
 - **Tested** by stgenerations.unit.detection's "add game asks for the CDs"
   (install alone asked for; one CD still incomplete; both importable; the
   import's folder passes; cd1/cd2 settings naming the CDs pass) and its
   piece-by-piece import, and gui.unit.library_scan's "locate game needs
   discs". The popup was checked rendered with made-up files: asked for,
   a wrong folder refused, one CD into Import Game with Import disabled,
-  both enabling it; and from Locate Game through to the entry pointed at
-  the import, its play time kept.
+  both enabling it; from Locate Game through to the entry pointed at
+  the import, its play time kept; and in developer mode, Add Folder as It
+  Is shown and adding the install. library_scan also checks Locate's
+  bypass.
 
 ## Deferred items
 

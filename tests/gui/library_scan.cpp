@@ -129,6 +129,12 @@ void testLocateNeedsDiscs(const fs::path &tmp) {
     CHECK(asked.missing.find("CDs") != std::string::npos && asked.game.gameId == "stgenerations");
     CHECK(config.values("stg") == before.values("stg"));
 
+    // Developer mode's Use Folder as It Is: located without the check.
+    Config asIs = before;
+    CHECK(maintenance::locateGame(asIs, "stg", install, tmp / "data", false).outcome ==
+          LocateResult::Outcome::kLocated);
+    CHECK(maintenance::sameFolder(asIs.get("stg", "path"), install));
+
     config.set("stg", "cd1", cd.string());
     CHECK(maintenance::locateGame(config, "stg", install, tmp / "data").outcome == LocateResult::Outcome::kLocated);
     CHECK(maintenance::sameFolder(config.get("stg", "path"), install));

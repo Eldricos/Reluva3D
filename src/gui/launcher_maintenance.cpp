@@ -4,6 +4,7 @@
 #include "gui/launcher.h"
 #include "gui/launcher_parts.h"
 #include "backends/platform/sdl3/sdl_system.h"
+#include "common/developer.h"
 #include "common/log.h"
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
@@ -171,33 +172,7 @@ void Launcher::handleMaintenancePick(const std::string &path) {
         return;
     }
     if (_pickFor == Pick::kLocateGame) {
-        const auto target = _pickedGameTarget;
-        if (!_config.hasSection(target))
-            return;
-        // All of it: setInstallPath can add a portable_path the game didn't have.
-        const auto before = _config;
-        const auto found = maintenance::locateGame(_config, target, path, _libraryDir.parent_path());
-        if (found.outcome == maintenance::LocateResult::Outcome::kOtherTarget) {
-            _duplicateTarget = found.otherTarget;
-            return;
-        }
-        if (found.outcome == maintenance::LocateResult::Outcome::kPartsMissing) {
-            _discsNeeded = DiscsNeeded{found.game, path, found.missing, {}, target};
-            return;
-        }
-        if (found.outcome == maintenance::LocateResult::Outcome::kLocated) {
-            if (saveOrRestore(before, _maintenanceMessage)) {
-                _selected = target;
-                forgetFolderFacts(target);
-                cacheGameIcon(target, path);
-                _status = "Game location updated; settings and play history retained.";
-                return;
-            }
-            _maintenanceResultOpen = true;
-            return;
-        }
-        _maintenanceMessage = "That folder does not contain the selected game.";
-        _maintenanceResultOpen = true;
+        locateTo(_pickedGameTarget, path, true);
         return;
     }
     if (_pickFor == Pick::kRestoreGame) {
@@ -1274,6 +1249,35 @@ void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &sou
     _importDest = freeGameFolder(root, _importPlan->game.gameId);
 }
 
+void Launcher::locateTo(const std::string &target, const std::string &path, bool requireParts) {
+    if (!_config.hasSection(target))
+        return;
+    // All of it: setInstallPath can add a portable_path the game didn't have.
+    const auto before = _config;
+    const auto found = maintenance::locateGame(_config, target, path, _libraryDir.parent_path(), requireParts);
+    if (found.outcome == maintenance::LocateResult::Outcome::kOtherTarget) {
+        _duplicateTarget = found.otherTarget;
+        return;
+    }
+    if (found.outcome == maintenance::LocateResult::Outcome::kPartsMissing) {
+        _discsNeeded = DiscsNeeded{found.game, path, found.missing, {}, target};
+        return;
+    }
+    if (found.outcome == maintenance::LocateResult::Outcome::kLocated) {
+        if (saveOrRestore(before, _maintenanceMessage)) {
+            _selected = target;
+            forgetFolderFacts(target);
+            cacheGameIcon(target, path);
+            _status = "Game location updated; settings and play history retained.";
+            return;
+        }
+        _maintenanceResultOpen = true;
+        return;
+    }
+    _maintenanceMessage = "That folder does not contain the selected game.";
+    _maintenanceResultOpen = true;
+}
+
 void Launcher::addFoundGame(const DetectedGame &game, const std::string &path) {
     const MetaEngine *meta = findEngine(game.engineId);
     // One already in the library is for addGame to point out.
@@ -1342,6 +1346,24 @@ void Launcher::drawDiscsNeeded() {
         openFolderDialog(Pick::kDiscForAdd);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("The disc's folder: the disc itself, a copy of it or a mounted image");
+    // For studying the game from its install with the CDs elsewhere, named
+    // by the entry's cd1=/cd2= in reluva.ini: not playable as it stands.
+    if (developerMode()) {
+        ImGui::SameLine();
+        const bool locating = !_discsNeeded->locateTarget.empty();
+        if (ImGui::Button(locating ? "Use Folder as It Is" : "Add Folder as It Is")) {
+            const DiscsNeeded request = std::move(*_discsNeeded);
+            _discsNeeded.reset();
+            if (locating)
+                locateTo(request.locateTarget, request.path, false);
+            else
+                addGame(request.game, request.path);
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Developer mode: %s the folder without the discs; the game won't play until\n"
+                              "cd1= and cd2= in its reluva.ini section name them",
+                              locating ? "use" : "add");
+    }
     ImGui::SameLine();
     if (ImGui::Button("Cancel")) {
         _discsNeeded.reset();

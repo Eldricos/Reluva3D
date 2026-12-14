@@ -698,7 +698,8 @@ std::string duplicateTarget(const Config &config, const DetectedGame &game, cons
     return {};
 }
 
-LocateResult locateGame(Config &config, const std::string &target, const fs::path &path, const fs::path &dataDir) {
+LocateResult locateGame(Config &config, const std::string &target, const fs::path &path, const fs::path &dataDir,
+                        bool requireParts) {
     const auto engine = config.get(target, "engine");
     const auto id = config.get(target, "gameid");
     for (const auto &game : detectGames(path)) {
@@ -707,7 +708,7 @@ LocateResult locateGame(Config &config, const std::string &target, const fs::pat
         const auto existing = duplicateTarget(config, game, path.string());
         if (!existing.empty() && existing != target)
             return {LocateResult::Outcome::kOtherTarget, existing, {}, {}};
-        if (const MetaEngine *meta = findEngine(engine))
+        if (const MetaEngine *meta = findEngine(engine); meta && requireParts)
             if (auto missing = meta->missingParts(id, path, config.values(target)); !missing.empty())
                 return {LocateResult::Outcome::kPartsMissing, {}, game, std::move(missing)};
         if (!sameFolder(config.get(target, "path"), path))
