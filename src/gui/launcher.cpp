@@ -870,6 +870,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     finishResumeScan();
     drawResumePicker(launch, busy);
+    drawDiscsNeeded();
     drawImport();
     drawSettingsWindow();
     drawColumnSettings();
@@ -912,7 +913,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             for (const DetectedGame &g : _pendingChoices) {
                 std::string label = g.description + " (" + g.language + ", " + g.platform + ")";
                 if (ImGui::Selectable(label.c_str())) {
-                    addGame(g, _pendingPath);
+                    addFoundGame(g, _pendingPath);
                     _pendingChoices.clear();
                     ImGui::CloseCurrentPopup();
                     break;
@@ -984,7 +985,7 @@ void Launcher::forgetFolderFacts(const std::string &target) {
 
 bool Launcher::libraryBusy() const {
     return _importRunning || _maintenanceRunning || _moveRunning || _portableMigrationRunning || _pickState->pending ||
-           _importPlan.has_value();
+           _importPlan.has_value() || _discsNeeded.has_value();
 }
 
 void Launcher::handlePickedFolder() {
@@ -1046,6 +1047,10 @@ void Launcher::handlePickedFolder() {
         }
         return;
     }
+    if (_pickFor == Pick::kDiscForAdd) {
+        addDiscForImport(*folder);
+        return;
+    }
     if (_pickFor == Pick::kImportDestination) {
         // A folder of the game's own inside the one chosen.
         if (_importPlan)
@@ -1070,7 +1075,7 @@ void Launcher::handlePickedFolder() {
         else
             _status = "No supported game found in " + *folder;
     } else if (found.size() == 1) {
-        addGame(found.front(), *folder);
+        addFoundGame(found.front(), *folder);
     } else {
         _pendingPath = *folder;
         _pendingChoices = std::move(found);

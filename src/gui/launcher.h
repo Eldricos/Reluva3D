@@ -118,6 +118,11 @@ private:
     // folder per target.
     std::filesystem::path savesRoot() const { return _libraryDir.parent_path() / "games"; }
     void addGame(const DetectedGame &game, const std::string &path);
+    // Adds a game found by Add Game or a scan, unless it can't be played
+    // from its folder as it is: then asks for its discs (Discs Needed).
+    void addFoundGame(const DetectedGame &game, const std::string &path);
+    void drawDiscsNeeded();
+    void addDiscForImport(const std::string &disc);
     // The target as stored, its description first brought up to date with
     // what's in its folder now (a patch added since, say).
     GameTarget launchTarget(const std::string &name);
@@ -147,6 +152,8 @@ private:
     std::atomic<bool> _maintenanceCancel{false};
     std::vector<std::pair<DetectedGame, std::string>> _scanResults;
     std::vector<bool> _scanSelected;
+    // Why each one found can't be added as it is (MetaEngine::missingParts), or "".
+    std::vector<std::string> _scanMissing;
     bool _scanOpen = false;
     std::string _maintenanceResult;
     std::map<std::string, uint64_t> _installSizes;
@@ -327,6 +334,16 @@ private:
     std::string _pendingPath;
     std::vector<DetectedGame> _pendingChoices;
 
+    // A game Add Game found that needs its discs to be played: the
+    // engine's reason, and what went wrong with a disc picked for it.
+    struct DiscsNeeded {
+        DetectedGame game;
+        std::string path;
+        std::string reason;
+        std::string problem;
+    };
+    std::optional<DiscsNeeded> _discsNeeded;
+
     // What the next folder picked is for.
     enum class Pick {
         kAddGame,
@@ -341,7 +358,8 @@ private:
         kRestoreGame,
         kExportLibrary,
         kImportLibrary,
-        kAddLibraryFolder
+        kAddLibraryFolder,
+        kDiscForAdd
     } _pickFor = Pick::kAddGame;
     std::string _pickedGameTarget; // the game the folder or file being picked is for
     void pickPatch(Pick purpose);

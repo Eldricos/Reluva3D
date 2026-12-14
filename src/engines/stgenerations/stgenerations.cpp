@@ -145,14 +145,22 @@ public:
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         std::vector<DetectedGame> found = detectInstall(id(), kVariants, dir);
         // Without its CDs the game has no story to play: say so.
-        if (!found.empty()) {
-            const std::vector<GamePart> parts = findGameParts(dir);
-            const bool cds =
-                std::any_of(parts.begin(), parts.end(), [](const GamePart &p) { return p.kind != GamePart::kInstall; });
-            if (!cds)
-                found.front().description += " (without its CDs: import it with them to play)";
-        }
+        if (!found.empty() && !missingParts(kGameId, dir).empty())
+            found.front().description += " (without its CDs: import it with them to play)";
         return found;
+    }
+
+    // As the game looks for its files when it starts: the install's, then
+    // its CDs' in the folder's disc1/ and disc2/, as an import keeps them.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kGameId)
+            return {};
+        ResourceManager resources;
+        resources.addSearchPaths(dir, {}, {});
+        if (resources.missingDataFiles().empty())
+            return {};
+        return "Star Trek: Generations reads its story, space combat, music and movies from its two CDs as it runs, "
+               "and their files aren't in this folder.";
     }
 
     // The release's files, and each data file the installer copies to

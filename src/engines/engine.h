@@ -153,6 +153,16 @@ public:
                 return Error::success();
         return Error::fail("Required detection files are missing, damaged or unrecognized");
     }
+    /**
+     * Why the game found in `dir` can't be played from there as it is (the
+     * files it reads from its CDs as it runs aren't there, say), as a
+     * sentence for the person adding it; empty when it can. The launcher
+     * won't add such a folder: it asks for what's missing, and imports the
+     * game with it (planImport, addToImport) instead.
+     */
+    virtual std::string missingParts(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
+        return {};
+    }
     /** Optional structured release information for the window title. */
     virtual GameTitleInfo titleInfo(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/) const {
         return {};

@@ -2024,10 +2024,44 @@ release)") are left out, as the Version and Language columns show them.
 - A game whose folder is missing keeps its name, without the expansion
   or version, which need its files.
 - Star Trek: Generations has no `titleInfo`: its description says when
-  the CDs are missing, which the list still needs to show. New Worlds and
-  Harbinger have plain descriptions.
+  the CDs are missing, which an entry added before Discs Needed (below)
+  still needs to show. New Worlds and Harbinger have plain descriptions.
 - The description is still used where the release matters: import
   plans, duplicate and missing-game dialogs, errors.
+
+## Discs Needed: games not added without their CDs
+
+A game whose install can't be played without its CDs (Star Trek:
+Generations reads its story, space combat, music and movies from them as
+it runs) isn't added to the library as it is.
+
+- **The rule** is the engine's (`MetaEngine::missingParts`): Generations
+  asks its resource search, the same the game makes when it starts,
+  whether every data file is in the folder or in its `disc1/` and
+  `disc2/`. An import's folder passes; an install alone doesn't.
+- **Add Game** on such a folder opens *Discs Needed*: the engine's reason,
+  then *Add Disc...* and *Cancel*. A disc that's accepted turns the
+  request into an import of the install with that disc (`planImport`,
+  `addToImport`), shown in the Import Game window, which adds the other
+  disc with its own button. A folder that isn't a disc of the game keeps
+  the popup open, with why.
+- **Import Game** won't start while the plan says it's incomplete
+  (`ImportPlan::incomplete`): for Generations, until the install and both
+  CDs' files are in it. The reason is shown under the plan's notes and on
+  the disabled Import button.
+- **Choose Game** (several games in one folder) goes the same way as Add
+  Game. **Scan for Games** lists such an install unticked and greyed,
+  with *Add Discs...* beside it, which closes the scan and opens Discs
+  Needed for it; Select All leaves it out.
+- **Not changed:** entries already in the library, and `cd1=`/`cd2=` in
+  `reluva.ini` for one written by hand (a developer's setting). Locate
+  Game, which moves an entry to a new folder, doesn't check either.
+- **Tested** by stgenerations.unit.detection's "add game asks for the CDs"
+  (install alone asked for; one CD still incomplete; both importable; the
+  import's folder passes) and its piece-by-piece import. The popup was
+  checked rendered with made-up files: asked for, a wrong folder
+  refused, one CD into Import Game with Import disabled, both enabling
+  it.
 
 ## Deferred items
 

@@ -58,6 +58,7 @@ void Launcher::startLibraryScan(const std::filesystem::path &root) {
         return;
     _scanResults.clear();
     _scanSelected.clear();
+    _scanMissing.clear();
     _maintenanceResult.clear();
     _maintenanceIsScan = true;
     _maintenanceCancel = false;
@@ -128,7 +129,13 @@ void Launcher::updateMaintenance() {
         std::erase_if(_scanResults, [&](const auto &entry) {
             return !maintenance::duplicateTarget(_config, entry.first, entry.second).empty();
         });
-        _scanSelected.assign(_scanResults.size(), true);
+        _scanMissing.clear();
+        _scanSelected.clear();
+        for (const auto &[game, path] : _scanResults) {
+            const MetaEngine *meta = findEngine(game.engineId);
+            _scanMissing.push_back(meta ? meta->missingParts(game.gameId, path) : std::string());
+            _scanSelected.push_back(_scanMissing.back().empty());
+        }
         _scanOpen = true;
         if (_maintenanceCancel)
             _maintenanceResult = "Scan cancelled; results found so far are shown.";
@@ -341,7 +348,8 @@ void Launcher::drawMaintenance() {
             if (!_maintenanceResult.empty())
                 ImGui::TextWrapped("%s", _maintenanceResult.c_str());
             if (ImGui::Button("Select All"))
-                _scanSelected.assign(_scanResults.size(), true);
+                for (size_t i = 0; i < _scanResults.size(); ++i)
+                    _scanSelected[i] = _scanMissing[i].empty();
             ImGui::SameLine();
             if (ImGui::Button("Select None"))
                 _scanSelected.assign(_scanResults.size(), false);
@@ -349,8 +357,21 @@ void Launcher::drawMaintenance() {
             for (size_t i = 0; i < _scanResults.size(); ++i) {
                 ImGui::PushID(static_cast<int>(i));
                 bool selected = _scanSelected[i];
+                const bool needsDiscs = !_scanMissing[i].empty();
+                ImGui::BeginDisabled(needsDiscs);
                 if (ImGui::Checkbox(_scanResults[i].first.description.c_str(), &selected))
                     _scanSelected[i] = selected;
+                ImGui::EndDisabled();
+                if (needsDiscs) {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Add Discs...")) {
+                        _discsNeeded = DiscsNeeded{_scanResults[i].first, _scanResults[i].second, _scanMissing[i], {}};
+                        _scanOpen = false;
+                        ImGui::CloseCurrentPopup();
+                    }
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("%s", _scanMissing[i].c_str());
+                }
                 ImGui::TextDisabled("%s", _scanResults[i].second.c_str());
                 ImGui::PopID();
             }
@@ -358,7 +379,7 @@ void Launcher::drawMaintenance() {
             ImGui::BeginDisabled(std::none_of(_scanSelected.begin(), _scanSelected.end(), [](bool v) { return v; }));
             if (ImGui::Button("Add Selected")) {
                 for (size_t i = 0; i < _scanResults.size(); ++i)
-                    if (_scanSelected[i] &&
+                    if (_scanSelected[i] && _scanMissing[i].empty() &&
                         maintenance::duplicateTarget(_config, _scanResults[i].first, _scanResults[i].second).empty())
                         addGame(_scanResults[i].first, _scanResults[i].second);
                 _scanOpen = false;
@@ -1247,6 +1268,76 @@ void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &sou
     _importDest = freeGameFolder(root, _importPlan->game.gameId);
 }
 
+void Launcher::addFoundGame(const DetectedGame &game, const std::string &path) {
+    const MetaEngine *meta = findEngine(game.engineId);
+    // One already in the library is for addGame to point out.
+    const std::string reason = meta && maintenance::duplicateTarget(_config, game, path).empty()
+                                   ? meta->missingParts(game.gameId, path)
+                                   : std::string();
+    if (reason.empty())
+        addGame(game, path);
+    else
+        _discsNeeded = DiscsNeeded{game, path, reason, {}};
+}
+
+void Launcher::addDiscForImport(const std::string &disc) {
+    if (!_discsNeeded)
+        return;
+    DiscsNeeded &request = *_discsNeeded;
+    const MetaEngine *meta = findEngine(request.game.engineId);
+    std::vector<ImportPlan> plans = meta ? meta->planImport(request.path) : std::vector<ImportPlan>{};
+    std::erase_if(plans, [&](const ImportPlan &plan) { return plan.game.gameId != request.game.gameId; });
+    if (plans.empty()) {
+        request.problem = "Reluva can't import the game from " + request.path + ".";
+        return;
+    }
+    std::string message;
+    if (!meta->addToImport(plans.front(), disc, message)) {
+        request.problem = std::filesystem::path(disc).filename().string() + ": " + message;
+        return;
+    }
+    // The Import Game window takes it from here, for the other disc.
+    const std::string source = request.path;
+    _discsNeeded.reset();
+    offerImport(std::move(plans), source);
+}
+
+void Launcher::drawDiscsNeeded() {
+    if (!_discsNeeded) {
+        // Cancelled, or gone on to the Import Game window: the popup goes.
+        if (ImGui::IsPopupOpen("Discs Needed") && ImGui::BeginPopupModal("Discs Needed")) {
+            ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        return;
+    }
+    if (!ImGui::IsPopupOpen("Discs Needed"))
+        ImGui::OpenPopup("Discs Needed");
+    ImGui::SetNextWindowSize(ImVec2(ImGui::GetMainViewport()->WorkSize.x * 0.6f, 0));
+    if (!ImGui::BeginPopupModal("Discs Needed", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::TextWrapped("%s", _discsNeeded->reason.c_str());
+    ImGui::TextDisabled("%s", _discsNeeded->path.c_str());
+    ImGui::Spacing();
+    ImGui::TextWrapped("Reluva won't add the folder as it is. Add one of the game's discs (or a copy of it) and "
+                       "Reluva will import the game into a folder of its own, with the discs' files.");
+    if (!_discsNeeded->problem.empty())
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1), "%s", _discsNeeded->problem.c_str());
+    ImGui::Spacing();
+    ImGui::BeginDisabled(_pickState->pending);
+    if (ImGui::Button("Add Disc..."))
+        openFolderDialog(Pick::kDiscForAdd);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("The disc's folder: the disc itself, a copy of it or a mounted image");
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        _discsNeeded.reset();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndDisabled();
+    ImGui::EndPopup();
+}
+
 void Launcher::drawImport() {
     if (!_importPlan) {
         // Done or given up: the window goes.
@@ -1287,8 +1378,12 @@ void Launcher::drawImport() {
     ImGui::TextUnformatted(plan.game.description.c_str());
     ImGui::TextDisabled("%s %s", patching ? "adding from" : "from", _importSource.c_str());
     ImGui::Spacing();
-    for (const std::string &note : plan.notes)
-        ImGui::BulletText("%s", note.c_str());
+    for (const std::string &note : plan.notes) {
+        ImGui::Bullet();
+        ImGui::TextWrapped("%s", note.c_str());
+    }
+    if (!plan.incomplete.empty())
+        ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1), "%s", plan.incomplete.c_str());
     ImGui::Spacing();
     ImGui::Text("%zu files, %.0f MB, %s:", plan.files.size(), double(plan.totalBytes()) / (1024 * 1024),
                 patching ? "written into the game's folder" : "copied to");
@@ -1311,10 +1406,12 @@ void Launcher::drawImport() {
             _importCancel = true;
         ImGui::EndDisabled();
     } else {
-        ImGui::BeginDisabled(plan.files.empty() || _pickState->pending);
+        ImGui::BeginDisabled(plan.files.empty() || !plan.incomplete.empty() || _pickState->pending);
         if (ImGui::Button(patching ? "Apply" : "Import"))
             startImport();
         ImGui::EndDisabled();
+        if (!plan.incomplete.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("%s", plan.incomplete.c_str());
         ImGui::BeginDisabled(_pickState->pending);
         if (!patching) {
             if (!plan.addPatchLabel.empty()) {

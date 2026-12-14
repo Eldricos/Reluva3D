@@ -173,17 +173,47 @@ static void importPieceByPiece() {
     ImportPlan plan = found[0];
     CHECK(plans(plan, "disc2/GENS/MUSIC.2") && plans(plan, "disc2/GENS/STELLAR.DAT"));
     CHECK(plan.notes.size() == 2); // no install; disc 1's files missing
+    CHECK(plan.incomplete.find("installed game") != std::string::npos);
     std::string message;
     CHECK(engine->addToImport(plan, t.path() / "install", message));
     CHECK(plans(plan, "sgens.exe") && plan.notes.size() == 1);
+    CHECK(plan.incomplete.find("CDs") != std::string::npos); // not imported without disc 1
     CHECK(engine->addToImport(plan, t.path() / "cd1", message));
     CHECK(plans(plan, "disc1/GENS/MUSIC.1") && !plans(plan, "disc1/GENS/STELLAR.DAT")); // from disc 2 already
     CHECK(plan.notes.size() == 1 && plan.notes[0].find("everything") != std::string::npos);
+    CHECK(plan.incomplete.empty());
     // Again, or something else: refused, saying why.
     CHECK(!engine->addToImport(plan, t.path() / "cd1", message) && !message.empty());
     stgtest::TempDir other;
     other.writeFile("x.txt", "x");
     CHECK(!engine->addToImport(plan, other.path(), message) && message.find("Generations") != std::string::npos);
+}
+
+// The launcher's Add Game on the installed game alone: it isn't added but
+// asked for its CDs (missingParts), and imported from that folder with
+// them, as the Discs Needed popup does; until both are added it can't be.
+static void addGameAsksForTheCds() {
+    stgtest::TempDir t;
+    writeInstall(t, "install/");
+    writeDisc(t, "cd1/", 1);
+    writeDisc(t, "cd2/", 2);
+    const MetaEngine *engine = findEngine("stgenerations");
+    CHECK(engine->missingParts("stgenerations", t.path() / "install").find("CDs") != std::string::npos);
+    CHECK(engine->missingParts("other", t.path() / "install").empty());
+    std::vector<ImportPlan> found = engine->planImport(t.path() / "install");
+    CHECK_EQUAL(found.size(), size_t(1));
+    if (found.empty())
+        return;
+    ImportPlan plan = found[0];
+    CHECK(!plan.incomplete.empty());
+    std::string message;
+    CHECK(engine->addToImport(plan, t.path() / "cd1", message) && !plan.incomplete.empty());
+    CHECK(engine->addToImport(plan, t.path() / "cd2", message) && plan.incomplete.empty());
+    stgtest::TempDir dest;
+    CHECK(!runImport(plan, dest.path() / "stg", [](uint64_t, uint64_t) { return true; }));
+    CHECK(engine->missingParts("stgenerations", dest.path() / "stg").empty());
+    // CDs beside the install aren't where the game looks: still asked for.
+    CHECK(!engine->missingParts("stgenerations", t.path()).empty());
 }
 
 // A CD copied with errors: the two CDs' STELLAR.DATs differ, and the
@@ -276,6 +306,7 @@ static const reluva::test::Suite
                {"releases", [](const std::filesystem::path &) { releases(); }},
                {"import with both cds", [](const std::filesystem::path &) { importWithBothCds(); }},
                {"import piece by piece", [](const std::filesystem::path &) { importPieceByPiece(); }},
+               {"add game asks for the CDs", [](const std::filesystem::path &) { addGameAsksForTheCds(); }},
                {"import takes the whole copy", [](const std::filesystem::path &) { importTakesTheWholeCopy(); }},
                {"import takes the whole installed file",
                 [](const std::filesystem::path &) { importTakesTheWholeInstalledFile(); }},

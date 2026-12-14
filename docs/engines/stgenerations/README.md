@@ -59,13 +59,20 @@ Wine), or use an install made before.
   library (the CDs' files in `disc1/` and `disc2/`). Pick a folder holding
   the install and both CDs (or copies of them) side by side, and all three
   are found at once; or start from any one of them and add the rest with
-  **Add CD or installed game...**. Where copies of an archive differ (one
+  **Add CD or Installed Game...**. Where copies of an archive differ (one
   read badly when it was copied), the whole one is copied: between the two
   CDs, and between the install and a CD for the archives the setup copied
   in (it still goes in the install's `DATA/`).
-- **Add Game...** on the install alone works too, but without the CDs
-  there's no story to play: the launcher says so. The CDs can then be given
-  in `reluva.ini` (`cd1=` and `cd2=`, below).
+- **Add Game...** on the install alone doesn't add it: without the CDs
+  there's no story to play. The launcher asks for them instead (*Discs
+  Needed*), and with the first one given goes on to Import Game, which
+  imports only once both are added. A folder that has the CDs' files in
+  `disc1/` and `disc2/`, as an import leaves them, is added as it is: the
+  check is the game's own search for its files when it starts
+  (`MetaEngine::missingParts`). Scan for Games lists an install without
+  them unticked, with *Add Discs...* beside it. An entry added before
+  this, or written into `reluva.ini` by hand, can still be given the CDs'
+  folders there (`cd1=` and `cd2=`, below).
 
 ### Playing
 

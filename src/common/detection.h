@@ -110,6 +110,8 @@ struct ImportPlan {
     // one: kept while the plan waits for its other volumes, too.
     std::shared_ptr<const InstallShieldCabinet> cabinet;
     std::vector<std::string> notes;
+    /** Why the game couldn't be played if it were imported now (its CDs not added yet, say); empty when it could. */
+    std::string incomplete;
     // What else the person importing may add (MetaEngine::addToImport): a
     // patch's installer, and a folder (an expansion's CD, say), with how the
     // launcher offers them; an empty label offers none.

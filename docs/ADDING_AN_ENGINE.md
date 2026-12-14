@@ -49,6 +49,15 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
   been checked.
 - **Copying from a CD or an installer** (*Import Game...*) is the
   `MetaEngine`'s `planImport`. See `src/engines/engine.h`.
+  Set `ImportPlan::incomplete` while the plan lacks something the game
+  can't be played without (a CD it reads as it runs): the launcher won't
+  import it until `addToImport` has added it.
+- **A game that can't be played from where it's found** (an install whose
+  CDs hold data it reads as it runs): implement `missingParts(gameId, dir)`
+  by the same search the game makes when it starts. Add Game and Scan for
+  Games won't add such a folder; the launcher asks for the discs (*Discs
+  Needed*) and imports the game with them, from `planImport(dir)` and
+  `addToImport`. Star Trek: Generations is the example.
   If the same source offers multiple install languages, return a separate
   plan for each language with the same engine, game ID, and platform
   and a distinct language code. Put the default first. The launcher
