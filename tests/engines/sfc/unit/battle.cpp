@@ -492,6 +492,25 @@ void testBoard() {
     CHECK(sent(fly(near, 400)) == std::make_pair(0, 0));
 }
 
+// A ship to board that has yet to come is waited for, not passed over:
+// boarded once it comes, as Massacre's transport from its station.
+void testBoardLater() {
+    Fixture f;
+    const uint32_t prize = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+    writeFloat(f.cpu, prize + 0x34, 20.0f);
+    writeFloat(f.cpu, prize + 0x38, -10.0f);
+    const auto sent = [](const std::vector<sfc::Pilot::Action> &actions) {
+        return std::any_of(actions.begin(), actions.end(),
+                           [](const auto &a) { return a.key == 0 && a.x == 88 && a.y == 217; });
+    };
+    sfc::Pilot pilot(f.cpu);
+    pilot.board("ISC Tr #1");
+    CHECK(!sent(fly(pilot, 200)));
+    for (uint32_t i = 0; i < 9; ++i)
+        f.cpu.write8(prize + 0x13c + i, uint8_t("ISC Tr #1"[i]));
+    CHECK(sent(fly(pilot, 200)));
+}
+
 // A ship bombarded is fired on only from about the range given, never
 // boarded: the planet and starbase that destroy what comes closer.
 void testBombard() {
@@ -940,6 +959,7 @@ static const reluva::test::Suite
                {"capture", [](const std::filesystem::path &) { testCapture(); }},
                {"tow", [](const std::filesystem::path &) { testTow(); }},
                {"board", [](const std::filesystem::path &) { testBoard(); }},
+               {"board later", [](const std::filesystem::path &) { testBoardLater(); }},
                {"bombard", [](const std::filesystem::path &) { testBombard(); }},
                {"attack", [](const std::filesystem::path &) { testAttack(); }},
                {"hail", [](const std::filesystem::path &) { testHail(); }},

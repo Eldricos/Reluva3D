@@ -273,6 +273,9 @@ frame left the speed at 1):
 - Told to board ships (`-board`, each one named in turn), it waits while
   any ship named with `-attack` is yet to come or still whole, fighting
   as told meanwhile: Massacre's station once its transport is stopped.
+  It waits too for a ship to board that hasn't yet come, fighting as
+  told: Massacre's transport, launched from its station some 7,000
+  frames in, was boarded once it came (see [hosting.md](hosting.md)).
   Ships named with `-attack-after` instead are fought once every ship
   to board is taken: Massacre's transport, chased after its station
   fell. Given `-standoff` too, it holds off from the enemy as in a fight
@@ -522,7 +525,8 @@ Federation, gave a Patrol.
   photons fired once armed, a body orbited and fired on at any charge
   once the enemy fought from the orbit is gone, a tow turned toward the
   nearest side, a target bombarded fired on only from about its
-  range and never boarded, and a
+  range and never boarded, a ship to board waited for till it comes,
+  and a
   capture's tractor
   beam engaged within range 3 and not before.
 

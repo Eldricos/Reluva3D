@@ -1998,8 +1998,9 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     15,500, MISSIONS (53, 277) at 16,000, the mission (544, 203) at
     16,500, (598, 501) at 17,800 and 18,800; then 9 at 19,762 and
     `-pilot 19790`.
-- **Massacre** (`Mir_8Massacre`), as the Mirak, not won, though its
-  transport was stopped. Played from
+- **Massacre** (`Mir_8Massacre`), as the Mirak, won with two
+  battleships once a recorded game showed the transport boarded (the
+  last items). Played from
   the save after Desecration's win (Talon alone, 20,335 prestige,
   Dilithium Dance named next). Missions stayed dimmed when ships were
   bought before the first move; moved to (420, 365) first, ships bought
@@ -2097,8 +2098,8 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     and 28,000, the other two between 28,000 and 30,000 *(confirmed)*.
   - What they bring, seen with `-survey`: the Evacuation Transport
     (slot 6, relation 6) from the station, at (111, -26) by 27,500,
-    heading east at about 0.15 a frame toward the map's edge at
-    x 1,500, where it escapes. The friendly ships, Prey Horn, Rapier,
+    heading east at about 0.15 a frame; it leaves at 9:37 wherever it
+    has reached (below). The friendly ships, Prey Horn, Rapier,
     Death Howl and two Invasion Force (slot 1, relation 2), appear at
     the player's start (897, -697) and go after it, and the enemy's, a
     second Red Claw Sword and Jungle King with four fighters (slot 3),
@@ -2165,6 +2166,63 @@ begun the same way: the frigate Battle Roar and 50 prestige, raised to
     (180, 237) at 13,700, BUY (362, 438) at 13,800, (180, 211) at
     14,100 and BUY at 14,200, MISSIONS (53, 277) at 15,000,
     the mission (544, 203) at 15,600; then as for Desecration.
+  - A recording of the mission played by hand, a Z-CVE+ alone at a
+    low rank, showed the way *(seen, not traced)*. Its escort was one
+    L-POL. The player held the transport in the tractor beam at range
+    1.8 and sent marines across, never going near the station. The
+    station fell to the allied reinforcements' marines ("Marine
+    Commander: The station is ours", 3:16 on the mission's clock,
+    1:54 after the transport came out). Then the transport, boarded:
+    "The transport has exploded. They must have executed a
+    self-destruct", "Evacuation Transport has been destroyed!",
+    "Mission complete".
+  - Here the escort grows with the fleet *(seen, not traced)*. A Z-CC
+    alone (Talon traded in, 40 marines bought) met an L-BCPP, Hunter's
+    Domain. It was worn from 0.96 to 0.34 within 1,000 frames beside
+    the station, and lost near 28,000 whether it closed, held still or
+    held off. A Z-FF alone met a Lyran light cruiser.
+  - Talon alone, held off (`-standoff 10 12`), was at 0.86 when the
+    transport left at 9:37: "Devastating Defeat", −75, the allies
+    never taking the station. The transport left at 9:37 in a second
+    run too, chased to range 4 and boarded while its shield held at 7
+    (marines sent every 600 frames did nothing) *(confirmed)*. So the
+    leaving is by time, not place *(inferred)*.
+  - A ship to board that hasn't come is now waited for, the pilot
+    fighting meanwhile (see [battle.md](battle.md)). Chained from a
+    snapshot at 29,000 (Talon at 0.90 after holding off), with
+    `-board "Evacuation Transport" -unshield 3`, the transport's
+    facing went down at range 4, marines went three times, and it was
+    gone at 32,514 *(confirmed)*: the battle went on past 9:37. The
+    station boarded next was kept; Talon was lost at 12:46, "Defeat",
+    0 prestige ("The transport you stopped ... the station is still
+    under Lyran control"). Held off instead, Talon was lost at 12:28,
+    the allies again not taking it. Attacked rather than boarded
+    (`-attack`), the transport stayed at range 20, Talon making 17 to
+    19 against its 20.
+  - Won: Talon and a second Z-BB, Blood Urn, Talon's marines bought up
+    to 72, its most, flown with `-pilot 19790 -standoff 10 12 -board
+    "Evacuation Transport" -board "Medical Outpost" -unshield 3`. The
+    transport was gone by 30,412. Talon was lost by 32,500 and the
+    pilot went on in Blood Urn, which sent marines to the station at
+    33,362 and 35,048. The station was the player's by 36,852:
+    "Astounding Victory!" at 9:59, 300 prestige, "Not only did you
+    deal with the base, but you stopped the transport before it could
+    escape" *(confirmed)*. Talon alone with 72 marines had the
+    transport by 32,671, but at 0.50, and was lost before reaching
+    the station.
+  - The purchase: MAP (53, 254) at 10,000, the hex (420, 365) at
+    10,100, SHIPYARD (53, 346) at 13,000. Then the list's down arrow
+    (621, 415) six times, 100 frames apart, from 13,300. It scrolls
+    one row a click and stops at six; at 60 frames apart it didn't
+    move. Then the Z-BB (180, 341) at 14,300 and BUY (362, 438) at
+    14,500. A row clicked 200 frames after the scrolling wasn't taken
+    and BUY bought the row at the top. SUPPLY (53, 323) at 15,000,
+    MISC (145, 372) at 15,400, the marines' + (424, 300) 40 times, 30
+    frames apart, from 15,500, DONE (166, 456) at 16,800, MISSIONS
+    (53, 277) at 16,950 and the mission (544, 203) at 17,350
+    *(confirmed)*. A Z-CC, a Z-POL or a Z-BTSF+ bought first from this
+    save joined the fleet. A row click that wasn't taken would
+    explain the "first purchase lost" above *(inferred)*.
 - **The Battle of Claw's Edge** (`Mir_9Edge`), as the Mirak, the next
   in the campaign's list after Massacre (`Mirak - Mirak.mct`), named
   at 1,000 in the save after Desecration's win: won. The fleet bought as

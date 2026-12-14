@@ -738,6 +738,7 @@ std::vector<Pilot::Action> Pilot::boarding(uint64_t frame, const Battle::Object 
         _beamAgain = 0;
         _shieldDown = false;
         _boardClicks = 0;
+        _boardSeen = false;
         return out;
     }
     // Round by the place to pass before anything's targeted: the clicks
@@ -1024,7 +1025,10 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
             fought = false;
         } else if (!_attackSeen.count(name))
             fought = false;
-    if (!_board.empty() && fought)
+    // Massacre's transport comes from its station some 7,000 frames in.
+    if (!_board.empty() && !_boardSeen)
+        _boardSeen = named(ships, _board.front()) != nullptr;
+    if (!_board.empty() && fought && _boardSeen)
         return boarding(frame, *player, ships, asteroids);
     if (!_approach.empty() && !_arrived && !attacking)
         return approaching(frame, *player, ships, asteroids);

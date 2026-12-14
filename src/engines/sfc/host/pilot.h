@@ -138,7 +138,7 @@ public:
     /**
      * Boards the ship of this name, after any named before: closes on it
      * (by the place to pass first, if one is given), sends the marines across to capture it and goes on to the next once
-     * it's no longer the enemy's or gone; then fights as usual.
+     * it's no longer the enemy's or gone; then fights as usual. One yet to come is waited for, fighting meanwhile.
      */
     void board(const std::string &ship) { _board.push_back(ship); }
     /**
@@ -287,6 +287,7 @@ private:
     std::string _escort;
     std::string _deliver;
     std::deque<std::string> _board; ///< the ships still to board, the first now
+    bool _boardSeen = false;        ///< the first has come
     float _unshieldFrom = 0;        ///< the range to bring down a boarded ship's shield from; 0 not to
     bool _shieldDown = false;       ///< the first's shield facing the player was seen down since marines last went
     int _boardClicks = 0;           ///< the security panel's clicks given of three, 0 when none are owed
