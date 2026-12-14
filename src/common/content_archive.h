@@ -20,8 +20,9 @@ enum class ContentArchiveFormat {
     k7Zip,
     kRar,  ///< RAR 1.5 to 4, or RAR 5
     kNsis, ///< an NSIS installer; the offset is its firstheader's
+    kInno, ///< an Inno Setup installer; the offset is its offset table's
     /**
-     * A Windows program with no 7-Zip, RAR or NSIS package after its code: one
+     * A Windows program with no 7-Zip, RAR, NSIS or Inno Setup package: one
      * with a .zip at its end is a self-extracting .zip, which ZipArchive
      * finds from there; any other isn't a package.
      */
@@ -43,7 +44,8 @@ struct ContentArchiveKind {
  * MiB there, after whatever the program reads first (7-Zip's installer
  * settings, say), is the package. So is an NSIS installer's
  * firstheader there, which NSIS keeps at a multiple of 512 bytes from the
- * file's start.
+ * file's start. An Inno Setup installer is told first, by the offset table
+ * its loader keeps among its own resources, inside its sections.
  */
 ContentArchiveKind findContentArchive(const std::filesystem::path &path);
 

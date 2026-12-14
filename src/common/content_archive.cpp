@@ -3,6 +3,7 @@
 
 #include "common/content_archive.h"
 
+#include "common/inno.h"
 #include "common/nsis.h"
 
 // On Windows archive.h brings in windows.h, whose min and max macros the
@@ -20,8 +21,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 namespace reluva {
@@ -162,6 +165,32 @@ uint64_t sectionsEnd(std::ifstream &in) {
     return end;
 }
 
+// Where an Inno Setup loader's offset table is in its program, found by
+// its ID and checked by its CRC: it's among the resources, which can be
+// anywhere in the sections.
+std::optional<uint64_t> innoTable(std::ifstream &in, uint64_t end) {
+    constexpr size_t kStep = 1024 * 1024;
+    constexpr size_t kTable = 64; // the larger version's
+    std::vector<char> chunk(kStep + kTable);
+    for (uint64_t at = 0; at < end; at += kStep) {
+        in.clear();
+        in.seekg(static_cast<std::streamoff>(at));
+        in.read(chunk.data(), static_cast<std::streamsize>(std::min<uint64_t>(chunk.size(), end - at)));
+        const auto size = static_cast<size_t>(in.gcount());
+        for (size_t i = 0; i < std::min(size, kStep); ++i) {
+            const auto *found = static_cast<const char *>(std::memchr(&chunk[i], 'r', std::min(size, kStep) - i));
+            if (!found)
+                break;
+            i = static_cast<size_t>(found - chunk.data());
+            if (isInnoTable(reinterpret_cast<const uint8_t *>(found), size - i))
+                return at + i;
+        }
+        if (size < std::min<uint64_t>(chunk.size(), end - at))
+            break;
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 ContentArchiveKind findContentArchive(const std::filesystem::path &path) {
@@ -174,6 +203,8 @@ ContentArchiveKind findContentArchive(const std::filesystem::path &path) {
     const uint64_t end = sectionsEnd(in);
     if (!end)
         return {};
+    if (const auto table = innoTable(in, end))
+        return {ContentArchiveFormat::kInno, *table};
     // Read in steps that overlap by a signature, so one across two is seen.
     constexpr size_t kLook = 1024 * 1024;
     constexpr size_t kStep = 64 * 1024;

@@ -75,6 +75,7 @@ add_library(reluva_common STATIC
     sha1.cpp
     sha256.cpp
     net.cpp
+    inno.cpp
     nsis.cpp
     pe.cpp
     portmap.cpp

@@ -50,6 +50,8 @@ Laid out as `src/common/` is, a page per component:
   running them.
 - **[nsis.md](common/nsis.md):** NSIS installers, read from their
   script without running them.
+- **[inno.md](common/inno.md):** Inno Setup installers, read from
+  their entries without running them.
 - **[vcdiff.md](common/vcdiff.md):** VCDIFF binary differences, as a
   patch that ships them changes a release's files.
 - **[installshield.md](common/installshield.md):** InstallShield

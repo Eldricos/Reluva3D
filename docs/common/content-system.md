@@ -1357,10 +1357,10 @@ a mod's source says how sure it is. Its parts, in order:
 | P6.9c | Shared profiles name each mod's SHA-256 and where to get it, so an import can tell the right package from another | done |
 | P6.9d | Layout check: each engine says where its files go; a package installs as is, needs the player's choice (root, option, slot), or can't be installed automatically, with the reason | done |
 | P6.9e | 7-Zip and RAR packages; what a reader can't read falls to "can't install automatically" | done |
-| P6.9f | Installers read without running them: self-extracting archives, Inno Setup and NSIS | in progress |
+| P6.9f | Installers read without running them: self-extracting archives, Inno Setup and NSIS | done |
 | P6.9f1 | Self-extracting .zip, 7-Zip and RAR packages: the package after the program found and read, the program never run | done |
 | P6.9f2 | NSIS installers: the files they unpack and where, read from their script; what the script works out as it runs falls to "can't install automatically" | done |
-| P6.9f3 | Inno Setup 5 and 6 installers, as NSIS's; older versions refused with the reason | planned |
+| P6.9f3 | Inno Setup 5 and 6 installers, as NSIS's; older versions refused with the reason | done |
 | P6.9g | Installs patched outside Reluva: files that match no known release found, kept as a captured mod over verified originals from imported releases and patches, and the originals still missing named | planned |
 
 Left for later: capture mode (the player runs a patcher on a scratch
@@ -2090,9 +2090,8 @@ launcher:
   isn't where the end record says, but just before the end record, the
   offsets are moved by the difference.
 - A program with neither is refused: it is a program with no package in
-  it that Reluva can read, and Reluva never runs a mod's programs. Inno
-  Setup installers are refused this way until P6.9f3; NSIS installers
-  are read (P6.9f2).
+  it that Reluva can read, and Reluva never runs a mod's programs. NSIS
+  installers (P6.9f2) and Inno Setup installers (P6.9f3) are read.
 - The launcher's file pickers offer `.exe` with the packages.
 - Seen with real ones: 7-Zip 24.09's own installer (a 7-Zip package
   after 36,864 bytes of program, 106 files); 7-Zip's `7zS2.sfx`, and
@@ -2158,6 +2157,46 @@ P6.9f2, `nsis.*`, `bzip2.*`, `content_archive.*` and `content_package.*`
   changed between reads, and one imported as a package). Each check was
   shown to fail with the code it guards broken, but the few listed in
   [nsis.md](nsis.md#sources-and-checks).
+
+P6.9f3, `inno.*`, `lzma_raw.*`, `sha1.*`, `bzip2.*`, `content_archive.*`
+and `content_package.*` ([inno.md](inno.md) has the format):
+
+- An Inno Setup installer is found by the offset table its loader keeps
+  among its resources, inside the program's sections, its CRC checked;
+  this is looked for before anything after the sections. It is read by
+  Reluva's own reader, for every layout from 5.5.0 to 7.1.1, ANSI or
+  Unicode, its files stored or compressed with zlib, bzip2, LZMA or
+  LZMA2. Older installers and the 7.2 previews are refused with their
+  version.
+- Its entries are followed as Setup would on Windows 10, starting with
+  nothing from an earlier install: the components of its first setup
+  type, the tasks checked at first, entries for any of its languages,
+  each entry's Windows versions. The files it installs under `{app}` are
+  the package, named from there; each is unpacked once on inspection and
+  checked against its SHA-1 or SHA-256.
+- An installer that does anything else Reluva can't do for it is
+  refused, naming each thing: its own code ([Code]), a password,
+  encryption, its files in other files (disk spanning), registry, INI,
+  delete and run entries it would process, files registered with
+  Windows, downloaded, unpacked from archives, copied from outside it,
+  put outside the game's folder or where it works out as it runs, and
+  different files in one place. Icons, folders and what the uninstaller
+  does are left alone. The import then stops with that reason.
+- Unpacking again checks each file against its hash, and the installer's
+  size first, so one changed since it was inspected is refused.
+- Seen with real ones: installers from 26 builds of the compiler,
+  5.5 to 7.1.1, every layout but one prerelease's, each compressor and
+  each kind of script. Not seen: a real mod's Inno Setup installer (none
+  to hand here).
+- Tests: `common.unit.inno` (installers built by the test in every
+  layout, ANSI and Unicode, each compressor, solid or not, calls past
+  64 KiB, stored blocks; the table found in the program's sections and
+  across two steps, not past them; the components, tasks, languages,
+  expressions and Windows versions Setup chooses; where files go; each
+  refusal; each kind of damage; the limits; an installer changed between
+  reads; one imported as a package). Each check was shown to fail with
+  the code it guards broken, but the few listed in
+  [inno.md](inno.md#sources-and-checks).
 
 ### Later phases
 

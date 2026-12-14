@@ -8,6 +8,7 @@
 #include "common/content_names.h"
 #include "common/content_read.h"
 #include "common/mod_catalog.h"
+#include "common/inno.h"
 #include "common/nsis.h"
 #include "common/zip.h"
 
@@ -34,7 +35,7 @@ struct PackageEntry {
     uint64_t size = 0;
 };
 
-// A .zip or an NSIS installer through Reluva's own readers, a 7-Zip or RAR
+// A .zip, an NSIS or an Inno Setup installer through Reluva's own readers, a 7-Zip or RAR
 // package through libarchive: decided by its first bytes, as names often
 // don't say.
 class PackageSource {
@@ -57,6 +58,13 @@ public:
             for (const auto &file : _nsis.files())
                 _entries.push_back({file.name, file.size});
             return Error::success();
+        case ContentArchiveFormat::kInno:
+            _reader = Reader::kInno;
+            if (Error e = _inno.open(package, kind.offset, limits.files, limits.fileBytes, limits.totalBytes))
+                return e;
+            for (const auto &file : _inno.files())
+                _entries.push_back({file.name, file.size});
+            return Error::success();
         case ContentArchiveFormat::kOther:
         case ContentArchiveFormat::kProgram:
             break;
@@ -74,7 +82,7 @@ public:
     }
 
     const std::vector<PackageEntry> &entries() const { return _entries; }
-    // An NSIS installer refuses two files in one place as it's read.
+    // An installer refuses two files in one place as it's read.
     const std::vector<std::string> &repeated() const { return _reader == Reader::kZip ? _zip.repeated() : _none; }
 
     // The bytes of each of `wanted` (indexes into entries()), in the package's order.
@@ -87,6 +95,8 @@ public:
             return _archive.read(some);
         if (_reader == Reader::kNsis)
             return _nsis.read(some);
+        if (_reader == Reader::kInno)
+            return _inno.read(some);
         for (size_t i = 0; i < _entries.size(); ++i) {
             if (!wanted[i])
                 continue;
@@ -100,12 +110,13 @@ public:
     }
 
 private:
-    enum class Reader { kZip, kLibarchive, kNsis };
+    enum class Reader { kZip, kLibarchive, kNsis, kInno };
 
     Reader _reader = Reader::kZip;
     ZipArchive _zip;
     ContentArchive _archive;
     NsisInstaller _nsis;
+    InnoInstaller _inno;
     std::vector<PackageEntry> _entries;
     std::vector<std::string> _none;
 };
