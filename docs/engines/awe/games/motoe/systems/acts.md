@@ -358,8 +358,9 @@ as the conditions tested so far show; a visit in the act to a scene a
 tested condition asks about, `beenthere ext.tennis_court01`) becomes the
 new root: an enforced hill climb. A root that leads to nothing new within 5,000 states is a
 dead end, and the search goes back to the root before, where what was
-new is new again, except what the dead end was climbed to for, which
-isn't new again in the act; nor are the dead end's tags and items, or
+new is new again, except the story tags the dead end was climbed to for,
+which aren't new again in the act (its conversations, items and visits
+are); nor are the dead end's tags and items, or
 any part of them, climbed to again (Evil Under the Sun's ten test
 tubes, filled in any order, would otherwise be thousands of dead ends). A tag's value counts as new only up to the highest number the game
 compares it with. A new act starts afresh. Two things keep it quick: an action that changed nothing before

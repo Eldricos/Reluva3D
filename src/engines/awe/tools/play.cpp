@@ -1269,7 +1269,7 @@ int aweCommandSolve(int argc, char **argv) {
     // before in the act, whichever way it was reached) becomes the root,
     // the way there kept; the roots before are kept to go back to if a
     // root leads to nothing new within the level's budget. Going back, what
-    // was new is new again but for what the dead end was climbed to for,
+    // was new is new again but for the tags the dead end was climbed to for,
     // and the dead end's story (its tags and items), or any part of it,
     // isn't climbed to again.
     struct Level {
@@ -1281,8 +1281,10 @@ int aweCommandSolve(int argc, char **argv) {
     std::vector<Level> levels;
     std::set<std::string> actStory; // the story features had in the act
     std::vector<std::set<std::string>> deadEnds;
-    // What a dead end was climbed to for (a tube filled), not new again in
-    // the act whatever comes with it.
+    // The story tags a dead end was climbed to for (a tube filled), not new
+    // again in the act whatever comes with them; not its conversations,
+    // items or visits, which may be the way on from somewhere else (Will's
+    // return, which leads to the island).
     std::set<std::string> deadStory;
     // Nothing a dead end hadn't: the chemist's ten tubes, filled in any
     // order, are thousands of outlines, each smaller one of them as far.
@@ -1379,7 +1381,9 @@ int aweCommandSolve(int argc, char **argv) {
             levels.pop_back();
             committed = std::move(l.committed);
             actStory = std::move(l.actStory);
-            deadStory.insert(l.climbedFor.begin(), l.climbedFor.end());
+            for (const std::string &x : l.climbedFor)
+                if (storyTag(x))
+                    deadStory.insert(x);
             player.restore(l.save);
             reset();
             continue;
