@@ -782,11 +782,11 @@ bool storyTag(const std::string &feature) {
 
 // The story as far as tags and items go (a dead end's, not climbed to
 // again).
-std::string outlineOf(const std::set<std::string> &f) {
-    std::string out;
+std::set<std::string> outlineOf(const std::set<std::string> &f) {
+    std::set<std::string> out;
     for (const std::string &s : f)
         if (storyTag(s) || s.rfind("item ", 0) == 0 || s.rfind("act ", 0) == 0)
-            out += s + "\n";
+            out.insert(s);
     return out;
 }
 
@@ -1269,8 +1269,8 @@ int aweCommandSolve(int argc, char **argv) {
     // before in the act, whichever way it was reached) becomes the root,
     // the way there kept; the roots before are kept to go back to if a
     // root leads to nothing new within the level's budget. Going back, what
-    // was new is new again, but the dead end's story (its tags and items)
-    // isn't climbed to again.
+    // was new is new again, but the dead end's story (its tags and items),
+    // or any part of it, isn't climbed to again.
     struct Level {
         std::vector<Action> committed;
         std::vector<uint8_t> save;
@@ -1278,7 +1278,14 @@ int aweCommandSolve(int argc, char **argv) {
     };
     std::vector<Level> levels;
     std::set<std::string> actStory; // the story features had in the act
-    std::set<std::string> deadEnds;
+    std::vector<std::set<std::string>> deadEnds;
+    // Nothing a dead end hadn't: the chemist's ten tubes, filled in any
+    // order, are thousands of outlines, each smaller one of them as far.
+    auto deadEndHas = [&](const std::set<std::string> &outline) {
+        return std::any_of(deadEnds.begin(), deadEnds.end(), [&](const std::set<std::string> &d) {
+            return std::includes(d.begin(), d.end(), outline.begin(), outline.end());
+        });
+    };
     auto storyFeature = [](const std::string &x) {
         return storyTag(x) || x.rfind("item ", 0) == 0 || x.rfind("talk ", 0) == 0 || x.rfind("been ", 0) == 0;
     };
@@ -1316,7 +1323,7 @@ int aweCommandSolve(int argc, char **argv) {
         }
     };
     std::vector<uint8_t> rootSave;
-    std::string rootOutline; // the dead end's, if it comes to that
+    std::set<std::string> rootOutline; // the dead end's, if it comes to that
     int rootProgress = 0;
     int levelExpansions = 0;
     auto reset = [&]() {
@@ -1361,7 +1368,7 @@ int aweCommandSolve(int argc, char **argv) {
         if ((frontier.empty() || (climb && levelExpansions >= levelBudget)) && !levels.empty()) {
             // A dead end: back to the root before.
             std::printf("  (nothing further from here: back)\n");
-            deadEnds.insert(rootOutline);
+            deadEnds.push_back(rootOutline);
             writePlaythrough(solveTo + ".deadend", committed);
             Level l = std::move(levels.back());
             levels.pop_back();
@@ -1578,7 +1585,7 @@ int aweCommandSolve(int argc, char **argv) {
             for (const std::string &x : f)
                 if (storyFeature(x) && !actStory.count(storyOf(x)))
                     newToAct.push_back(storyOf(x));
-            const bool further = climb && !newToAct.empty() && !deadEnds.count(outlineOf(f));
+            const bool further = climb && !newToAct.empty() && !deadEndHas(outlineOf(f));
             if (further)
                 levels.push_back({committed, rootSave, actStory});
             actStory.insert(newToAct.begin(), newToAct.end());
