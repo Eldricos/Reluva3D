@@ -103,7 +103,7 @@ The game keeps `InstallData` in its registry (the save folder's
   them as it does Jedi Knight's; its levels drawn from the player's
   start, lit by their coloured light as the game's Direct3D lights them
 (or, with C, as its software renderer does). Its cut scenes play
-  on the Cut scenes page with their sound and subtitles: SMUSH, decoded
+  on the Cut Scenes page with their sound and subtitles: SMUSH, decoded
   by Reluva ([smush.md](../../../../common/video/smush.md)), each frame
   the same as the game shows it *(confirmed)*.
 
@@ -121,7 +121,7 @@ version 50 (`0x44f6df`) *(from the code)*: `00skyline.mat` is empty and
   it does: a sound class's flag written `x0` and a line missing its `#`
   ([snd.md](../jk/formats/snd.md#in-reluva)), and an animation with a
   stray line after its nodes ([key.md](../jk/formats/key.md#in-reluva)).
-- **Cut scenes:** SMUSH (`.san`), with codec 48 pictures, 640 by 350
+- **Cut Scenes:** SMUSH (`.san`), with codec 48 pictures, 640 by 350
   (the opening 640 by 300), 12 frames a second, and sound
   ([smush.md](../../../../common/video/smush.md)). Their subtitles are
   `COG_` strings, in `ui\jkstrings.uni` or the episode's

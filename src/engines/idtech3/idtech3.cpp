@@ -254,7 +254,7 @@ public:
         plan.game.description += " (" + patch + (expansion ? " + Expansion Pack" : "") + ")";
         std::erase_if(plan.notes, [](const std::string &n) {
             return n.rfind("Patch level", 0) == 0 || n.rfind("No single player", 0) == 0 ||
-                   n.rfind("Single player", 0) == 0;
+                   n.rfind("Single Player", 0) == 0;
         });
         // (Its DLLs are single player's 1.x code, beside any Expansion
         // Pack's.)

@@ -17,6 +17,8 @@ constexpr std::array<std::string_view, 22> kSmall = {"a",  "an",  "the",  "and",
                                                      "vs", "per", "from", "into", "onto", "with"};
 // Particles that are also adverbs: "Back Up Saves", "Turn off".
 constexpr std::array<std::string_view, 6> kEither = {"up", "off", "on", "in", "out", "over"};
+// Names written in lowercase, kept as they are.
+constexpr std::array<std::string_view, 2> kNames = {"ctest", "ctest's"};
 // After these a hyphenated word goes on in lowercase ("Re-arm").
 constexpr std::array<std::string_view, 9> kPrefixes = {"re", "pre", "non", "co", "anti", "multi", "sub", "un", "self"};
 
@@ -93,6 +95,8 @@ std::string titleCase(std::string_view label) {
                             (real[n] > 0 && !words[real[n] - 1].empty() && words[real[n] - 1].back() == ':') ||
                             lead > 0;
         const bool ends = n + 1 == real.size();
+        if (among(kNames, bare))
+            continue;
         if (among(kSmall, bare) && !starts && !ends) {
             word[lead] = char(std::tolower(static_cast<unsigned char>(word[lead])));
         } else if (among(kEither, bare) && !starts && !ends) {

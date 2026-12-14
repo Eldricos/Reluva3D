@@ -134,11 +134,12 @@ program (another lays code out differently):
 - **`python3 tools/check-headers.py`** lists source files without the
   license and copyright lines every file starts with; `--fix` adds them.
 
-- **`python3 tools/check-labels.py`** lists the launcher's labels
-  (buttons, menus, tabs, headers, columns, checkboxes, the details
-  panel's fields) that aren't in Title Case, with what each should be;
-  `--fix` rewrites them, a popup's id with its title. It reads
-  `src/gui/`; the labels engines give the launcher (settings, their
+- **`python3 tools/check-labels.py`** lists the launcher's and the data
+  viewer's labels (buttons, menus, tabs, headers, columns, checkboxes,
+  the details panel's fields, the viewers' page names and window titles)
+  that aren't in Title Case, with what each should be; `--fix` rewrites
+  them, a popup's id with its title. It reads `src/gui/`, `src/devtools/`
+  and the engines' pages; the labels engines give the launcher (settings, their
   choices, game actions) are checked by the `gui.unit.labels` test, by
   the same rule (`src/gui/title_case.h`).
 

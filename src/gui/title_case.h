@@ -13,7 +13,8 @@ namespace reluva::labels {
  * the small ones ("and", "of", "to"...), which stay lowercase unless they
  * come first or last, or start a phrase after a colon or bracket. Words
  * that start with a digit or hold other marks (file names, "%d") are left
- * as they are. tools/check-labels.py applies the same rule to the
+ * as they are, as are names written in lowercase (ctest).
+ * tools/check-labels.py applies the same rule to the
  * launcher's own source; keep the two alike.
  */
 std::string titleCase(std::string_view label);

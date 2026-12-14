@@ -43,6 +43,7 @@ void testRule(const std::filesystem::path &) {
         {"The game's own controls", "The Game's Own Controls"},
         {"Stop the music of the island", "Stop the Music of the Island"},
         {"60 a second", "60 a Second"},
+        {"Show ctest's output", "Show ctest's Output"},
         {"", ""},
     };
     for (const auto &c : cases)

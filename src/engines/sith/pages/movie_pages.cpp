@@ -116,7 +116,7 @@ public:
                    !_font.strip.cels.empty();
     }
 
-    const char *name() const override { return "Cut scenes"; }
+    const char *name() const override { return "Cut Scenes"; }
     size_t count() const override { return _cuts.size(); }
     const char *keys() const override { return "Left/Right, Space: play or pause, .: next frame, S: subtitles"; }
 

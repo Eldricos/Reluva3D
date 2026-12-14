@@ -2,28 +2,32 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Reluva contributors
 
-"""Checks that the launcher's labels are in Title Case.
+"""Checks that the launcher's and the data viewer's labels are in Title Case.
 
     python3 tools/check-labels.py [--github] [--fix]
 
-A label names something: a button, menu, tab, header, column, checkbox, or
-a field in the details panel. It is written in Title Case: every word
-starts with a capital but the small words below, which stay lowercase
-unless they come first or last ("Add to Collection", "Backup and
-Restore"). Sentences (tooltips, messages, notes, errors, a game's
-description) are left as they are written, and aren't checked.
+A label names something: a button, menu, tab, header, column, checkbox, a
+field in the details panel, a viewer's page. It is written in Title Case:
+every word starts with a capital but the small words below, which stay
+lowercase unless they come first or last ("Add to Collection", "Backup
+and Restore"). Sentences (tooltips, messages, notes, errors, key help, a
+game's description) are left as they are written, and aren't checked.
 
-What it reads: the first argument of the ImGui calls that take a label
-(LABEL_CALLS) and of the launcher's own helpers that do (HELPERS), in
-src/gui/. A label that's a variable isn't checked here; the labels the
-engines give the launcher (settings, their choices, game actions) are
-checked by the gui.unit.labels test, by the same rule
-(src/gui/title_case.h, which must stay alike). It prints each label that breaks the rule, with
-what it should be, and exits with 1 if there is any.
+What it reads:
+  - src/gui/ and src/devtools/ (the launcher, and the viewer's Tests
+    window): the first argument of the ImGui calls that take a label
+    (LABEL_CALLS) and of the launcher's own helpers that do (HELPERS);
+  - src/engines/: each page's name (Page::name), and in the viewers'
+    pages/ folders the fixed start of each window title.
+A label that's a variable isn't checked here; the labels the engines give
+the launcher (settings, their choices, game actions) are checked by the
+gui.unit.labels test, by the same rule (src/gui/title_case.h, which must
+stay alike). It prints each label that breaks the rule, with what it
+should be, and exits with 1 if there is any.
 
---fix rewrites them in place. An ImGui window or popup's title is also
-its id, so --fix changes every literal of it in src/gui, OpenPopup's
-included; look at the diff.
+--fix rewrites them in place, every literal of the same text in the files
+it reads: an ImGui window or popup's title is also its id, so OpenPopup's
+changes with it. Look at the diff.
 """
 
 import os
@@ -31,7 +35,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLDER = os.path.join(ROOT, "src", "gui")
+FOLDERS = [os.path.join(ROOT, "src", "gui"), os.path.join(ROOT, "src", "devtools")]
 
 # Kept lowercase inside a label. Particles that are also adverbs
 # (up, off, on, in, out, over) may be either: "Back Up Saves", "Turn off".
@@ -40,6 +44,8 @@ SMALL = {
     "per", "from", "into", "onto", "with",
 }
 EITHER = {"up", "off", "on", "in", "out", "over"}
+# Names written in lowercase, kept as they are.
+NAMES = {"ctest", "ctest's", "id"}
 # Prefixes after which a hyphenated word goes on in lowercase ("Re-arm").
 PREFIXES = {"re", "pre", "non", "co", "anti", "multi", "sub", "un", "self"}
 
@@ -51,6 +57,11 @@ LABEL_CALLS = (
 # The launcher's helpers that show their first argument as a label.
 HELPERS = ["heading", "field", "percent", "toggle", "axis", "meter", "report"]
 
+# In the engines (their data viewers' pages, and the pages a game shows
+# before it starts): a page's name, and the fixed start of a window title,
+# which goes on with what's shown ("Images 3/120: ...").
+NAME = re.compile(r"\bname\(\)\s*const(?:\s+override)?\s*\{\s*return\s*")
+TITLE = re.compile(r"\bsetWindowTitle\s*\(")
 CALL = re.compile(r"(?:ImGui::(%s)|\b(%s))\s*\(" % ("|".join(LABEL_CALLS), "|".join(HELPERS)))
 LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 
@@ -106,6 +117,8 @@ def title_case(label):
         # After a colon or an opening bracket a new phrase starts.
         starts = i == 0 or words[i - 1].endswith(":") or lead > 0
         ends = n == len(real) - 1
+        if bare in NAMES:
+            continue
         if bare in SMALL and not starts and not ends:
             out[i] = word[:lead] + core[0].lower() + core[1:]
         elif bare in EITHER and not starts and not ends:
@@ -142,12 +155,31 @@ CASES = [
     ("The game's own controls", "The Game's Own Controls"),
     ("Stop the music of the island", "Stop the Music of the Island"),
     ("60 a second", "60 a Second"),
+    ("Show ctest's output", "Show ctest's Output"),
     ("", ""),
 ]
 
 
 def unescaped(literal):
     return literal.replace('\\"', '"')
+
+
+def sources():
+    """Each file the labels are checked in, with what to look for in it."""
+    for folder in FOLDERS:
+        for name in sorted(os.listdir(folder)):
+            if name.endswith((".cpp", ".h")):
+                yield os.path.join(folder, name), [(CALL, False)]
+    engines = os.path.join(ROOT, "src", "engines")
+    for top, _, names in sorted(os.walk(engines)):
+        for name in sorted(names):
+            if not name.endswith((".cpp", ".h")):
+                continue
+            path = os.path.join(top, name)
+            looks = [(NAME, False)]
+            if os.path.basename(top) == "pages":
+                looks.append((TITLE, True))
+            yield path, looks
 
 
 def main():
@@ -159,35 +191,30 @@ def main():
     fix = "--fix" in sys.argv
     problems = []
     renames = {}
-    for name in sorted(os.listdir(FOLDER)):
-        if not name.endswith((".cpp", ".h")):
-            continue
-        path = os.path.join(FOLDER, name)
+    for path, looks in sources():
         with open(path, encoding="utf-8") as f:
             text = f.read()
-        for call in CALL.finditer(text):
-            begin, end = first_argument(text, call.end())
-            for literal in LITERAL.finditer(text, begin, end):
-                label = shown(unescaped(literal.group(1)))
-                if not label.strip() or "%" in label:
-                    continue
-                wanted = title_case(label)
-                if wanted != label:
-                    line = text.count("\n", 0, literal.start()) + 1
-                    rel = os.path.relpath(path, ROOT)
-                    problems.append((rel, line, label, wanted))
-                    renames[literal.group(1)] = literal.group(1).replace(label.replace('"', '\\"'),
-                                                                         wanted.replace('"', '\\"'), 1)
+        for pattern, first_only in looks:
+            for call in pattern.finditer(text):
+                begin, end = first_argument(text, call.end())
+                for literal in list(LITERAL.finditer(text, begin, end))[:1 if first_only else None]:
+                    label = shown(unescaped(literal.group(1)))
+                    if not label.strip() or "%" in label:
+                        continue
+                    wanted = title_case(label)
+                    if wanted != label:
+                        line = text.count("\n", 0, literal.start()) + 1
+                        rel = os.path.relpath(path, ROOT)
+                        problems.append((rel, line, label, wanted))
+                        renames[literal.group(1)] = literal.group(1).replace(label.replace('"', '\\"'),
+                                                                             wanted.replace('"', '\\"'), 1)
     for rel, line, label, wanted in problems:
         if github:
             print(f"::error file={rel},line={line}::Label not in Title Case: \"{label}\" (\"{wanted}\")")
         else:
             print(f"{rel}:{line}: \"{label}\" should be \"{wanted}\"")
     if fix and renames:
-        for name in sorted(os.listdir(FOLDER)):
-            if not name.endswith((".cpp", ".h")):
-                continue
-            path = os.path.join(FOLDER, name)
+        for path, _ in sources():
             with open(path, encoding="utf-8") as f:
                 text = f.read()
             new = LITERAL.sub(lambda m: '"%s"' % renames.get(m.group(1), m.group(1)), text)

@@ -593,8 +593,9 @@ jobs:
         shell: bash
         run: python3 tools/check-headers.py | tee headers.txt
       - name: Launcher labels
-        # Every launcher file: a label in Title Case, as the rest
-        # (docs/CODING_GUIDE.md); the engines' labels are gui.unit.labels'.
+        # Every launcher and viewer file: a label in Title Case
+        # (docs/CODING_GUIDE.md); the engines' settings and actions are
+        # gui.unit.labels'.
         if: always()
         shell: bash
         run: python3 tools/check-labels.py --github | tee labels.txt

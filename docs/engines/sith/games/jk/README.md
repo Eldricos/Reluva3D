@@ -190,10 +190,10 @@ pages, Esc leaves it, and on each page Left/Right step through the files
 - **Strings:** every string table; Up/Down and PageUp/PageDown scroll.
 - **Sounds:** every `.wav` and its waveform. Space plays or stops it, A
   plays each as it's picked.
-- **Sound classes:** every `.snd`, its events, sounds and numbers.
+- **Sound Classes:** every `.snd`, its events, sounds and numbers.
   Up/Down pick an event, Space plays its sound.
 - **Episodes:** each episode's steps; Up/Down scroll.
-- **Cut scenes:** the cut scenes on the CDs found, each with the episode
+- **Cut Scenes:** the cut scenes on the CDs found, each with the episode
   steps that play it. Space plays or pauses one with its sound, `.` steps
   a frame while paused.
 

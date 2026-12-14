@@ -42,7 +42,7 @@ public:
      */
     explicit SpPlayPage(PageContext &ctx);
     ~SpPlayPage() override;
-    const char *name() const override { return "Single player"; }
+    const char *name() const override { return "Single Player"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
     /** Enumerate saves compatible with the selected installed single-player code. */
