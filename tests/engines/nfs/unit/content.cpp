@@ -15,6 +15,7 @@
 #include "tests/support/content_fixture.h"
 
 #include "common/sha256.h"
+#include <cstdio>
 #include <cstring>
 
 #include <map>
@@ -768,6 +769,9 @@ void testScripts(const stdfs::path &tmp) {
             *saves = launched->savePath;
         const Error e = nfs::startContent(*launched, layers);
         failure = e.message;
+        // So a failure that wasn't expected says why.
+        if (e)
+            std::printf("  the start failed: %s\n", failure.c_str());
         return !e;
     };
     std::vector<ContentFolderLayer> layers;
