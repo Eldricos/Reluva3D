@@ -1542,6 +1542,35 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   ship?" Cargo picked up and delivered at the best speed, one cruiser
   was supplied 75 seconds in; three, and leaving, in 2:18 wasn't
   managed. Not won.
+- Tried again from the save after Dance with `Uni_2Dance` named at
+  1,000, HMS Hurtle alone, and the game left at its own speed (the
+  runs above had `]` typed eight times) *(confirmed)*:
+  - Left alone, the pulse came at frame 43,470, about 16:15 of mission
+    time: 28,770 frames after the start, as in the Mirak's (below). So
+    2:18 was the game's speed, not the script's timer.
+  - Slot 4's boxes are 1030 to 1033, the allies 1025 to 1027 at (300,
+    900), (300, 400) and (300, -100), the Mirak Scalping Knife (1028)
+    at (700, -700). Each box was flown to by the pilot (`-hail-at
+    '#1030' -reach 3 -hail-slow 60`), held from about 8 out with A
+    pressed thirty times (it coasted to range 0), and targeted: named
+    "Dilithium". BEAM IN (150, 435) and ENERGIZE (62, 380) took it
+    aboard. Boxes 1030 and 1033 were aboard by 25,050.
+  - Each ally the same way, held from range 12 to stop about 4 from
+    it, then the box's BEAM OUT icon (50, 430) and ENERGIZE: Ally Ship
+    #3 at about 28,800 and #2 at about 34,000 said they were "making
+    repairs and preparing to leave the system" and moved off.
+  - Neither left. Ally Ship #3 ran east to about (5,020, -145) by
+    38,000 and stayed there, Scalping Knife following some 3,000
+    behind; #2 went north. No "warped safely out" came, and the pulse
+    ended the battle at 16:28: "Your forces were destroyed", -75,
+    allied losses 2,166. With the pilot set on Scalping Knife after
+    the second delivery, it followed Ally Ship #2 instead.
+  - The script counts an escape in its handler at 0x10001e9b: a state
+    the game reports for the ship (0x1001f5c0) in the range it
+    switches on, then line 0x1e ("One of the repaired cruisers has
+    just warped safely out") or, when all are out, 0x16 *(from the
+    code)*. The game never reported it for the ally at the map's
+    edge. Why the Mirak's allies left and these didn't wasn't traced.
 - **After Dance:** DONE, the first move offered Deep Space Encounter
   and Convoy Escort, then blank buttons: MISSIONS was clicked 900 frames
   after the move, and the match had ended (the race above). Eight more
@@ -1670,6 +1699,23 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   20. So REINFORCEMENTS can't bring the second task force here, and
   probably not in the original either *(inferred: nothing on the way
   fills the sender in)*. Not won.
+- Won without the second task force, from the save after Dance with
+  `Uni_9Edge` named at 1,000 *(confirmed)*:
+  - The H-FSML alone (bought at the yard hex, Hurtle traded in) still
+    drew all ten Mirak. Left at the start, it watched the five allies
+    bring them from 10 to 6 by frame 35,000, none of ours lost. But
+    two Mirak cruisers (Prey Horn and Rapier) turned back for the
+    freighter at the start, and the battle ended at 37,080. Following
+    an ally with the pilot (`-escort 'HMS Monarchy'`) instead lost it
+    at 36,390, the allies down to four.
+  - An H-MNV battleship instead (HMS Zenith, Hurtle traded in), the
+    pilot held from the start to 30,000 (`-pilot 20450 -hold 20450
+    30000`): the allies met the Mirak first, and the battleship fought
+    those that came back for it. The Mirak went from 10 to 8 by
+    30,000, 5 by 40,000 and 1 by 50,000, the allies from 5 to 3. The
+    last was destroyed with the battleship at 0.04: the battle ended
+    at 57,450, "Astounding Victory!" at 17:41, 300 prestige, no ship
+    of ours lost, "Outstanding work, Commander!"
 - **Playtime** (`Uni_4Playtime`), named in the save after Dance with
   1,000, on the shipyard move: investigate the system the Tiburon
   freighter's artifacts came from, beaming a survey team down, the
