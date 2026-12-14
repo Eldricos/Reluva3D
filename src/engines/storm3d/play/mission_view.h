@@ -676,7 +676,13 @@ private:
     std::vector<Spy> _spies;
     // The map's places ships path round: its asteroid fields and black
     // holes (RTS_CFG.h's pathing), as obstacles.
-    Movement::Terrain _terrain; // what the map's nebulae, fields and holes cost to path through
+    Movement::Terrain _openTerrain; // what the map's nebulae, fields and holes cost to path through
+    // _openTerrain with the standing units' boxes marked as the program
+    // marks them (0x4697c9), and the units it was marked for.
+    Movement::Terrain _terrain;
+    std::optional<std::vector<size_t>> _terrainStations;
+    /** What the map costs to path through, its stations as they stand now. */
+    const Movement::Terrain &terrain();
     // Crew: a unit transporting to another (boarding it, or reinforcing
     // an ally), going near enough first; parties on their way; ships sent
     // to be repaired, and stations recrewing from the pool.

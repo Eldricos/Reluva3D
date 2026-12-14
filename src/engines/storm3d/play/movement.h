@@ -89,8 +89,14 @@ public:
          * `z1`) and 500 past each edge, the outer 600 of it impassable.
          */
         static Terrain over(float x0, float z0, float x1, float z1);
-        /** A square `half` each way from `middle` marked at `price`, the dearer kept where squares meet (impassable the dearest). */
-        void mark(const gfx::Vec3 &middle, float half, int price);
+        /**
+         * The cells of a square `half` each way from `middle` marked at
+         * `price` (0x40c5c0): over the default, or a cheaper cost, or as
+         * impassable; never over impassable.
+         */
+        void mark(const gfx::Vec3 &middle, float half, int price) { mark(middle, half, half, price); }
+        /** The same for a box `halfX` and `halfZ` each way. */
+        void mark(const gfx::Vec3 &middle, float halfX, float halfZ, int price);
         /** The cost of the cell under a point; impassable off the grid. */
         int at(float x, float z) const;
     };

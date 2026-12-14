@@ -340,18 +340,19 @@ Movement::Terrain Movement::Terrain::over(float x0, float z0, float x1, float z1
     return t;
 }
 
-void Movement::Terrain::mark(const gfx::Vec3 &middle, float half, int price) {
+void Movement::Terrain::mark(const gfx::Vec3 &middle, float halfX, float halfZ, int price) {
     tree.reset();
-    const int xa = std::max(0, int(std::floor((middle[0] - half - x0) / kCell)));
-    const int xb = std::min(across - 1, int(std::floor((middle[0] + half - x0) / kCell)));
-    const int za = std::max(0, int(std::floor((middle[2] - half - z0) / kCell)));
-    const int zb = std::min(down - 1, int(std::floor((middle[2] + half - z0) / kCell)));
+    const int xa = std::max(0, int(std::floor((middle[0] - halfX - x0) / kCell)));
+    const int xb = std::min(across - 1, int(std::floor((middle[0] + halfX - x0) / kCell)));
+    const int za = std::max(0, int(std::floor((middle[2] - halfZ - z0) / kCell)));
+    const int zb = std::min(down - 1, int(std::floor((middle[2] + halfZ - z0) / kCell)));
     for (int z = za; z <= zb; ++z)
         for (int x = xa; x <= xb; ++x) {
             int &c = cost[size_t(z) * size_t(across) + size_t(x)];
-            if (c == kImpassable)
-                continue;
-            c = price == kImpassable ? kImpassable : std::max(c, price);
+            // Not a cheaper price over another's: 0x4097c0 always asks
+            // that it be kept (0x40c72f).
+            if (c != kImpassable && (price == kImpassable || price > c || c == kDefault))
+                c = price;
         }
 }
 

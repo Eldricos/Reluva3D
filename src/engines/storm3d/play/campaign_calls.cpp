@@ -295,7 +295,7 @@ void MissionView::runSearches() {
         for (int k = 0; k < kTries; ++k) {
             const gfx::Vec3 p{map.area[0] + kInset + random(map.area[1] - map.area[0] - 2 * kInset), Movement::kPlane,
                               map.area[4] + kInset + random(map.area[5] - map.area[4] - 2 * kInset)};
-            const int cost = _terrain.at(p[0], p[2]);
+            const int cost = terrain().at(p[0], p[2]);
             if (cost == Movement::Terrain::kImpassable || cost >= Movement::Terrain::kCannotEnter)
                 continue;
             s.point = p;

@@ -49,7 +49,7 @@ void MissionView::headFor(size_t unit, const gfx::Vec3 &point) {
     std::vector<size_t> holes;
     const std::vector<Movement::Link> links = linksFor(_scene.units()[unit].slot, holes);
     std::optional<size_t> through;
-    const std::optional<std::vector<gfx::Vec3>> way = Movement::plan(_terrain, ship.at, point, links, &through);
+    const std::optional<std::vector<gfx::Vec3>> way = Movement::plan(terrain(), ship.at, point, links, &through);
     if (!way) {
         ship.goal.reset();
         ship.route.clear();
@@ -72,7 +72,7 @@ void MissionView::moveGroup(const std::vector<int> &group, const gfx::Vec3 &poin
     if (!group.empty() && size_t(group[0]) < _scene.units().size())
         links = linksFor(_scene.units()[size_t(group[0])].slot, holes);
     std::vector<std::pair<size_t, size_t>> through;
-    sendTo(_ships, _scene.units(), group, _moves, point, _terrain, warps, formation, links, &through);
+    sendTo(_ships, _scene.units(), group, _moves, point, terrain(), warps, formation, links, &through);
     // A way through a wormhole: on to its mouth, in, and on from the far
     // side to where they were sent.
     for (const auto &[unit, link] : through)

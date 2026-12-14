@@ -671,10 +671,14 @@ void testPlan() {
         }
         at = p;
     }
-    // A nebula costing 2 is flown through; a dear one gone round.
+    // A nebula costing 2, its cells 700 to 1350 each way, is flown
+    // through; a dear one gone round.
     Terrain cheap = open;
     cheap.mark({1000, 0, 1000}, 300, 2);
-    CHECK(Movement::plan(cheap, from, to)->size() == 1);
+    const auto across = Movement::plan(cheap, from, to).value_or(std::vector<reluva::gfx::Vec3>{});
+    CHECK(std::any_of(across.begin(), across.end(), [](const reluva::gfx::Vec3 &p) {
+        return p[0] > 700 && p[0] < 1350 && p[2] >= 700 && p[2] <= 1350;
+    }));
     Terrain dear = open;
     dear.mark({1000, 0, 1000}, 100, 400);
     CHECK(Movement::plan(dear, from, to)->size() >= 2);
@@ -726,6 +730,18 @@ void testPlan() {
         }
         at = p;
     }
+    // A mark goes over the default, or a cheaper cost, but a cheaper one
+    // over a dearer is kept off; nothing goes over impassable.
+    Terrain marks = open;
+    marks.mark({500, 0, 500}, 10, 2);
+    marks.mark({1000, 0, 1000}, 10, 198);
+    marks.mark({1000, 0, 1000}, 10, 2);
+    marks.mark({1500, 0, 1500}, 10, 2);
+    marks.mark({1500, 0, 1500}, 10, 198);
+    CHECK(marks.at(500, 500) == 2 && marks.at(1000, 1000) == 198 && marks.at(1500, 1500) == 198);
+    marks.mark({1500, 0, 1500}, 10, Terrain::kImpassable);
+    marks.mark({1500, 0, 1500}, 10, 2000);
+    CHECK(marks.at(1500, 1500) == Terrain::kImpassable);
     // The map's last 100 and all past it is impassable.
     CHECK(open.at(-200, 1000) == Terrain::kImpassable && open.at(99, 1000) == Terrain::kImpassable);
     CHECK(open.at(100, 1000) == Terrain::kDefault && open.at(1899, 1000) == Terrain::kDefault);

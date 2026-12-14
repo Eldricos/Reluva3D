@@ -2580,6 +2580,30 @@ void MissionView::forget(size_t unit) {
             loseWormhole(i);
 }
 
+const Movement::Terrain &MissionView::terrain() {
+    std::vector<size_t> standing;
+    for (size_t i = 0; i < _moves.size() && i < _ships.size(); ++i)
+        if (!_moves[i] && (i >= _dead.size() || !_dead[i]))
+            standing.push_back(i);
+    if (_terrainStations == standing)
+        return _terrain;
+    // Each standing unit's box at 198, not widened (0x4697c9): the planner
+    // goes through a station's cells only at twice the cost of open space,
+    // and round it where that's cheaper. Its cells come back as the map
+    // had them when it goes (0x409940) *(inferred)*.
+    constexpr int kStationCost = 198;
+    _terrain = _openTerrain;
+    for (size_t i : standing)
+        if (const auto box = _scene.boxOf(_scene.units()[i].odf)) {
+            const gfx::Vec3 &at = _ships[i].at;
+            _terrain.mark(
+                {at[0] + (box->first[0] + box->second[0]) / 2, at[1], at[2] + (box->first[2] + box->second[2]) / 2},
+                (box->second[0] - box->first[0]) / 2, (box->second[2] - box->first[2]) / 2, kStationCost);
+        }
+    _terrainStations = std::move(standing);
+    return _terrain;
+}
+
 void MissionView::freeCells(size_t unit) {
     // A station's cells come free with it (its destructor, 0x45ef6e): one
     // may be built where it stood, as by Assimilation's dead Klingon mine.
@@ -3100,6 +3124,8 @@ Error MissionView::play(gfx::Renderer3D *renderer, const BznMap &parsed, const s
             _terrain.mark(o.position, sizeOf() + 80, 500);
         }
     }
+    _openTerrain = _terrain;
+    _terrainStations.reset();
     // The pods there are: what the starting units can build, and what that
     // can, on down. A special weapon a pod gives wants it researched.
     {
@@ -3769,6 +3795,8 @@ void MissionView::stop() {
     _repairingAt.clear();
     _decommissioning.clear();
     _terrain = {};
+    _openTerrain = {};
+    _terrainStations.reset();
     _missionScripts.reset();
     _scriptFault.clear();
     _paths.clear();
@@ -4261,7 +4289,7 @@ void MissionView::pursue() {
                 ship.route.clear();
             } else if (!_chasing[i] || !ship.goal ||
                        std::hypot((*ship.goal)[0] - (*point)[0], (*ship.goal)[2] - (*point)[2]) > reach) {
-                std::optional<std::vector<gfx::Vec3>> way = Movement::plan(_terrain, ship.at, *point);
+                std::optional<std::vector<gfx::Vec3>> way = Movement::plan(terrain(), ship.at, *point);
                 if (!way) {
                     ship.goal.reset();
                     ship.route.clear();

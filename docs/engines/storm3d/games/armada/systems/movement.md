@@ -289,6 +289,22 @@ quadtree, 0x40983a):
 | An asteroid field on no belt | 75, one square about its middle (0x44cfcd) | `IMPASSABLE_TERRAIN`, impassable: the planner's own value (0x44cff7) |
 | A black hole | its size × `BLACKHOLE_PATHING_SAFETY_COEFFICIENT` (1.5) (0x44dd25) | `BLACKHOLE_PATHING_COST`, impassable |
 | A wormhole | its size and 80 (0x451415) | 500 |
+| A standing unit whose definition's flag at +0x235 is set: every station | its model's box about where it stands, not widened (0x4697c9), taken off when it goes (0x409940) | 198 |
+
+One mark (0x4097c0) marks the placement grid too
+([building](building.md)), each by its own widening: a station's box
+by its `footprintBuffer` there, by nothing here. A cell takes a mark
+over the default, over a cheaper cost, or as impassable, never over
+impassable, and not a cheaper cost over another's, which every mark
+asks be kept (0x40c5c0, its last argument 1 from 0x4097c0) *(from the
+code)*. So the Metaphasic Nebula's 2 makes its cells cheaper than open
+space, and a station costs 198 to go through. In Sto'Vo'Kor's quadtree,
+read at 285 seconds, every station's cells cost 198, the mining
+station's three by three about it, and the cells of its nebula of
+`pathing_cost` 2 cost 2 *(confirmed)*; Reluva had marked neither, and
+its Borg cruisers took another way to the mining station than the
+program's. What a station's cells go back to when it goes, Reluva takes
+to be what the map's objects had made them *(inferred)*.
 
 Along each outer edge of the quadtree a strip 550 deep (500 and
 `HIGHEST_QUADTREE_GRID_RESOLUTION`) is marked impassable, with every
@@ -502,7 +518,9 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   `RTS_CFG.h`'s pathing settings:
   - **the way,** set as a ship's sent, by the program's planner
     (`Movement::plan`) over the map's terrain (`Movement::Terrain`), its
-    cells of 50 with the edge strips impassable: the quadtree's leaves
+    cells of 50 with the edge strips impassable and each standing
+    unit's box at 198, marked again as stations come and go: the
+    quadtree's leaves
     built from them, the search, the rubber band and the funnel as above,
     the leaves' links in Reluva's own order. Each leg of the way then
     goes round each standing unit it would come too near, nearest first,
