@@ -314,6 +314,10 @@ public:
         const bool expansion = setting == target.settings.end() || setting->second != "0";
         return idtech3::officialLayersIn(target.path, *game, expansion, played);
     }
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        const GameInfo *game = findGame(gameId);
+        return game ? idtech3::officialFiles(*game) : std::vector<FileSignature>{};
+    }
     // And what servers sent into the profile's save folder.
     Error reviewContentCode(const GameTarget &target, const ContentSession &session,
                             ContentCodeReview &out) const override {

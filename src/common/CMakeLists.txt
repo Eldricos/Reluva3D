@@ -55,6 +55,7 @@ add_library(reluva_common STATIC
     content_code.cpp
     content_official.cpp
     content_addon.cpp
+    content_capture.cpp
     content_script.cpp
     mod_catalog.cpp
     mod_directory_archive.cpp

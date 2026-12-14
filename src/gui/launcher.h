@@ -128,7 +128,8 @@ private:
         kExportProfile,
         kImportProfile,
         kLocateImportMod,
-        kImportModPackage
+        kImportModPackage,
+        kCaptureInstall
     } _pickFor = Pick::kAddGame;
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
@@ -260,6 +261,14 @@ private:
     void addPackage(const std::string &path, bool forImport);
     void unpackPackage(const std::string &path, const std::map<std::string, std::string> *placement, bool forImport);
     void drawPackageLayout();
+    // A copy of the game patched outside Reluva (P6.9g), as compared with
+    // the game's own files, and the name its changes are to be kept under;
+    // offered only for a game Reluva imported, whose files are the originals.
+    bool _modsCanCapture = false;
+    std::optional<ContentCaptureSurvey> _capture;
+    std::vector<char> _captureName;
+    void surveyCapture(const std::string &folder);
+    void drawCapture();
     // The import's slot `i`: its package and where to get it, and how the copy chosen compares.
     void drawImportSource(size_t i);
     // A mod just added for the import's slot `_importLocating`: chosen there if it's the one.

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/content_addon.h"
+#include "common/content_capture.h"
 #include "common/content_dedup.h"
 #include "common/content_launch.h"
 #include "common/content_official.h"
@@ -217,6 +218,24 @@ public:
      * a profile that already enables one keeps it where it is.
      */
     Error takeAddOns(const std::vector<ContentAddOn> &addOns);
+    /** Where the mods captured from installs patched outside Reluva are kept; empty until it has a target ID. */
+    std::filesystem::path captureStore() const;
+    /**
+     * Compare `install`, a copy of this game patched outside Reluva, with
+     * its originals: the game's own folder, then each official layer
+     * stored for it (surveyContentCapture). Refused for the game's own
+     * folder, a folder in it or holding it, and Reluva's own stores.
+     * @param official The official files its engine knows (MetaEngine::officialFiles).
+     */
+    Error surveyInstall(const std::filesystem::path &install, const std::vector<FileSignature> &official,
+                        ContentCaptureSurvey &out) const;
+    /**
+     * Keep `survey`'s changes as a mod named `name`, copied into
+     * captureStore() (takeContentCapture) and registered for this game,
+     * with the install it was captured from in its provenance. No profile
+     * enables it: that is the player's choice.
+     */
+    Error captureInstall(const ContentCaptureSurvey &survey, std::string_view name, std::string &localId);
     /**
      * `game` as its engine describes it, with the official layers stored
      * for it (addOfficialLayers): the game launches resolve against.
@@ -284,6 +303,7 @@ private:
     std::filesystem::path _profileRoot;
     std::filesystem::path _officialRoot;
     std::filesystem::path _addOnRoot;
+    std::filesystem::path _captureRoot;
     std::filesystem::path _packageRoot;
     std::filesystem::path _provenanceRoot;
     std::filesystem::path _signersPath;

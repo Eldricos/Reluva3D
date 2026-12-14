@@ -7,6 +7,8 @@
 
 #include "common/fs.h"
 
+#include <span>
+
 namespace reluva::idtech3 {
 
 const std::vector<GameInfo> &games() {
@@ -102,6 +104,27 @@ const std::vector<PatchFile> &patchFiles(const GameInfo &game) {
         return files;
     }();
     return game.gameId == std::string("stvef") ? kEliteForce : kNone;
+}
+
+std::vector<FileSignature> officialFiles(const GameInfo &game) {
+    std::vector<FileSignature> out;
+    for (const GameVariant &variant : detectionTable())
+        if (variant.gameId == game.gameId)
+            out.insert(out.end(), variant.files.begin(), variant.files.end());
+    if (game.gameId != std::string("stvef"))
+        return out;
+    const auto add = [&](const KnownFile &f, std::string name) { out.push_back({std::move(name), f.md5, f.size}); };
+    for (const std::span<const KnownFile> list :
+         {std::span<const KnownFile>(kPatchPaks), std::span<const KnownFile>(kSpGameDlls),
+          std::span<const KnownFile>(kSpUiDlls)})
+        for (const KnownFile &f : list)
+            add(f, f.name);
+    add(kExpansionPakFile, kExpansionPakFile.name);
+    for (const KnownFile &f : kExpansionDlls) {
+        add(f, f.name);
+        add(f, std::string("expansion/") + f.name);
+    }
+    return out;
 }
 
 bool isExpansionPak(const std::filesystem::path &file) {

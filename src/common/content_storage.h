@@ -52,6 +52,8 @@ struct ContentManagementPaths {
     std::filesystem::path official;
     /** Copies of the add-ons each target's folder holds, as mods, in target-<target ID>. */
     std::filesystem::path addOns;
+    /** Mods captured from installs patched outside Reluva (content_capture.h), in target-<target ID>. */
+    std::filesystem::path captures;
     /** The last start of each target with a mod profile, as target-<target ID>.ini (content_launch.h). */
     std::filesystem::path launches;
     /** Mods unpacked from their packages (content_package.h), one folder each, for every game. */
@@ -109,6 +111,7 @@ inline Error contentManagementPaths(const ContentStorageRoots &roots, ContentMan
     next.logs = roots.state / "rms" / "logs";
     next.official = roots.data / "rms" / "official";
     next.addOns = roots.data / "rms" / "addons";
+    next.captures = roots.data / "rms" / "captures";
     next.launches = roots.state / "rms" / "launches";
     next.packages = roots.data / "rms" / "packages";
     next.provenance = roots.config / "rms" / "provenance";

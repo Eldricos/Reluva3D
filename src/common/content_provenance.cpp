@@ -364,6 +364,14 @@ Error loadContentProvenance(const std::filesystem::path &file, ContentProvenance
             first = false;
             continue;
         }
+        if (line[0] == "capture" && line.size() == 4 && !provenance.capture) {
+            ContentCaptureSource capture;
+            if (!number(line[1], capture.capturedAt) || !number(line[2], capture.files) ||
+                !unhex(line[3], capture.folder) || !validContentProvenanceText(capture.folder, false))
+                return bad();
+            provenance.capture = std::move(capture);
+            continue;
+        }
         if (line[0] == "note" && line.size() == 2 && !note) {
             if (!unhex(line[1], provenance.note) || !validContentProvenanceText(provenance.note, true))
                 return bad();
@@ -411,7 +419,8 @@ Error loadContentProvenance(const std::filesystem::path &file, ContentProvenance
 }
 
 Error saveContentProvenance(const std::filesystem::path &file, const ContentProvenance &provenance) {
-    if (provenance.packages.size() > kMaxContentPackageSources || !validContentProvenanceText(provenance.note, true))
+    if (provenance.packages.size() > kMaxContentPackageSources || !validContentProvenanceText(provenance.note, true) ||
+        (provenance.capture && !validContentProvenanceText(provenance.capture->folder, false)))
         return Error::fail("A mod's provenance can't be kept as it is");
     std::string text(kHeader);
     text += '\n';
@@ -434,6 +443,9 @@ Error saveContentProvenance(const std::filesystem::path &file, const ContentProv
         if (source.signerChanged)
             text += "signer-changed\n";
     }
+    if (const auto &capture = provenance.capture)
+        text += "capture " + std::to_string(capture->capturedAt) + " " + std::to_string(capture->files) + " " +
+                hex(capture->folder) + "\n";
     if (!provenance.note.empty())
         text += "note " + hex(provenance.note) + "\n";
     return replaceContentRecord(file, text);

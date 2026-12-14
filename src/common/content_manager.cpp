@@ -55,6 +55,7 @@ Error ContentManager::open(const ContentStorageRoots &roots, const std::filesyst
     _profileRoot = paths.profiles;
     _officialRoot = paths.official;
     _addOnRoot = paths.addOns;
+    _captureRoot = paths.captures;
     _packageRoot = paths.packages;
     _provenanceRoot = paths.provenance;
     _signersPath = paths.signers;
@@ -324,7 +325,7 @@ Error ContentManager::shareIdenticalFiles(ContentDedupReport &report) const {
 std::vector<std::filesystem::path> ContentManager::managedStores() const {
     if (_packageRoot.empty())
         return {};
-    return {_packageRoot, _addOnRoot, _officialRoot};
+    return {_packageRoot, _addOnRoot, _captureRoot, _officialRoot};
 }
 
 Error ContentManager::addModFolder(const std::filesystem::path &folder, std::string &localId) {
@@ -959,6 +960,75 @@ Error ContentManager::takeAddOns(const std::vector<ContentAddOn> &addOns) {
                 return Error::success();
             }))
             return e;
+    return Error::success();
+}
+
+std::filesystem::path ContentManager::captureStore() const {
+    if (_targetId.empty())
+        return {};
+    return _captureRoot / ("target-" + _targetId);
+}
+
+Error ContentManager::surveyInstall(const std::filesystem::path &install, const std::vector<FileSignature> &official,
+                                    ContentCaptureSurvey &out) const {
+    if (_packageRoot.empty())
+        return Error::fail("No game is open for mods");
+    // A folder in, or holding, one of these would compare the originals with themselves.
+    const auto within = [](const std::filesystem::path &inner, const std::filesystem::path &outer) {
+        std::error_code ec;
+        const auto a = std::filesystem::weakly_canonical(inner, ec);
+        const auto b = std::filesystem::weakly_canonical(outer, ec);
+        const auto rest = a.lexically_relative(b);
+        return !rest.empty() && *rest.begin() != "..";
+    };
+    if (within(install, _gamePath) || within(_gamePath, install))
+        return Error::fail("That's the game's own folder, or holds it or is in it: choose a copy patched outside "
+                           "Reluva");
+    for (const auto &store : {_packageRoot, _addOnRoot, _captureRoot, _officialRoot})
+        if (within(install, store) || within(store, install))
+            return Error::fail("That folder holds, or is in, Reluva's own copies");
+    std::vector<std::filesystem::path> originals{_gamePath};
+    if (const auto store = officialStore(); !store.empty()) {
+        std::vector<std::string> layers;
+        if (Error e = listOfficialLayers(store, layers))
+            return e;
+        for (const auto &id : layers)
+            originals.push_back(officialLayerFiles(store, id));
+    }
+    return surveyContentCapture(install, originals, official, out);
+}
+
+Error ContentManager::captureInstall(const ContentCaptureSurvey &survey, std::string_view name, std::string &localId) {
+    Config main;
+    if (Error e = loadMain(main))
+        return e;
+    if (Error e = prepareTarget(main))
+        return e;
+    std::filesystem::path folder;
+    if (Error e = takeContentCapture(captureStore(), survey, name, folder))
+        return e;
+    std::string id;
+    if (Error e = addModFolder(folder, id))
+        return e;
+    localId = id;
+    ContentCaptureSource source;
+    const auto text = survey.install.u8string();
+    source.folder.assign(text.begin(), text.end());
+    if (!validContentProvenanceText(source.folder, false))
+        source.folder = "(a folder whose name isn't text)";
+    source.capturedAt =
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    source.files = survey.kept.size();
+    const auto file = contentProvenancePath(_provenanceRoot, id);
+    ContentProvenance provenance;
+    if (Error e = loadContentProvenance(file, provenance))
+        return Error::fail("Added, but where it came from can't be kept: " + e.message);
+    // The first capture is where it came from; one made again of the same changes adds nothing.
+    if (!provenance.capture) {
+        provenance.capture = std::move(source);
+        if (Error e = saveContentProvenance(file, provenance))
+            return Error::fail("Added, but where it came from can't be kept: " + e.message);
+    }
     return Error::success();
 }
 

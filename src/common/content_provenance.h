@@ -47,6 +47,14 @@ struct ContentPackageSource {
     bool operator==(const ContentPackageSource &) const = default;
 };
 
+/** An install patched outside Reluva that a mod was captured from (content_capture.h). */
+struct ContentCaptureSource {
+    std::string folder;     ///< the install's, as the player had it
+    int64_t capturedAt = 0; ///< seconds since 1970, UTC
+    uint64_t files = 0;     ///< kept in the mod
+    bool operator==(const ContentCaptureSource &) const = default;
+};
+
 /**
  * What Reluva knows of where one registered mod came from. Kept beside
  * the registry, never in the mod's folder, so no mod can write its own.
@@ -56,11 +64,13 @@ struct ContentProvenance {
     std::vector<ContentPackageSource> packages;
     /** The player's own words on where they got it. */
     std::string note;
+    /** The install it was captured from, for a captured mod. */
+    std::optional<ContentCaptureSource> capture;
     bool operator==(const ContentProvenance &) const = default;
 };
 
 inline constexpr size_t kMaxContentPackageSources = 64;
-/** Bytes of a note, a mark's address or a package's file name. */
+/** Bytes of a note, a mark's address, a package's file name or an install's folder. */
 inline constexpr size_t kMaxContentProvenanceText = 4096;
 
 /**

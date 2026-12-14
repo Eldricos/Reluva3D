@@ -171,6 +171,13 @@ public:
      */
     virtual std::vector<ContentAddOn> addOnsIn(const GameTarget & /*target*/) const { return {}; }
     /**
+     * The files of `gameId`'s official releases and patches the engine
+     * knows, by signature: an install's file that matches one is official,
+     * though the player hasn't imported it (ContentManager::surveyInstall).
+     * Only signatures with an MD5 and a size count. None by default.
+     */
+    virtual std::vector<FileSignature> officialFiles(const std::string & /*gameId*/) const { return {}; }
+    /**
      * The game code `target` would run that it didn't ship with, under
      * `session` (its content, with its save paths set): its mods'
      * (reviewContentCode) and what it downloaded into its save folder

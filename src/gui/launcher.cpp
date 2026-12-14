@@ -467,6 +467,10 @@ void Launcher::handlePickedFolder() {
         addPackage(*folder, false);
         return;
     }
+    if (_pickFor == Pick::kCaptureInstall) {
+        surveyCapture(*folder);
+        return;
+    }
     if (_pickFor == Pick::kPatchForImport || _pickFor == Pick::kPatchForGame) {
         // A patch for the import shown, or for the selected game (a plan
         // of the patch's files alone, into its folder).
@@ -1145,8 +1149,10 @@ void Launcher::reviewMods() {
     _modsOfficialError.clear();
     _modsSplitLayers.clear();
     _modsAddOns.clear();
+    _modsCanCapture = false;
     if (const MetaEngine *meta = findEngine(_config.get(_selected, "engine"))) {
         const GameTarget target = targetFromConfig(_selected);
+        _modsCanCapture = importedFolder(target.path);
         if (importedFolder(target.path)) {
             std::vector<std::string> played;
             for (const OfficialLayerSplit &split : meta->officialLayersIn(target, played))
@@ -1224,6 +1230,7 @@ void Launcher::drawModsWindow() {
     drawSelectConfirm();
     drawImportWarnings();
     drawPackageLayout();
+    drawCapture();
     drawScriptSettings();
     if (_modsAction) {
         const auto action = std::exchange(_modsAction, nullptr);
@@ -1541,6 +1548,20 @@ void Launcher::drawModsList(const StoredContentProfile *editing) {
         ImGui::SetTooltip(
             "Unpack a mod's .zip, .7z or .rar, or one that unpacks itself, into Reluva's own mod folder; the "
             "package is left as it was, and never run");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!_modsCanCapture);
+    if (ImGui::Button("Keep a Patched Copy's Changes...")) {
+        _pickInProgress = true;
+        _pickFor = Pick::kCaptureInstall;
+        SDL_ShowOpenFolderDialog(pickFolderCallback, this, _sys.window(), nullptr, false);
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip(_modsCanCapture
+                              ? "Compare a copy of the game that was patched outside Reluva with the game's own "
+                                "files; what differs is kept as a mod, and the copy is left as it was"
+                              : "Only for a game Reluva imported, whose files are the originals a patched copy is "
+                                "compared with");
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("Refresh"))
@@ -1662,7 +1683,12 @@ void Launcher::drawModSource(const RegisteredModObservation &mod) {
         return;
     if (!_modSource.problem.empty())
         ImGui::TextWrapped("Its record can't be read: %s", _modSource.problem.c_str());
-    if (_modSource.provenance.packages.empty())
+    if (const auto &capture = _modSource.provenance.capture)
+        ImGui::TextWrapped("Kept from %s on %s: the %llu files there that differ from the game's own. Reluva "
+                           "doesn't know what changed them.",
+                           capture->folder.c_str(), utcTime(capture->capturedAt).c_str(),
+                           static_cast<unsigned long long>(capture->files));
+    else if (_modSource.provenance.packages.empty())
         ImGui::TextWrapped("Added from a folder: Reluva doesn't know where it came from.");
     for (auto it = _modSource.provenance.packages.rbegin(); it != _modSource.provenance.packages.rend(); ++it) {
         ImGui::PushID(&*it);
@@ -2307,6 +2333,94 @@ void Launcher::unpackPackage(const std::string &path, const std::map<std::string
     _importWarnings = std::move(warnings);
     if (forImport)
         takeForImport(id, from);
+}
+
+void Launcher::surveyCapture(const std::string &folder) {
+    const MetaEngine *meta = findEngine(_config.get(_selected, "engine"));
+    const GameTarget target = targetFromConfig(_selected);
+    ContentCaptureSurvey survey;
+    if (Error err = _mods.surveyInstall(
+            folder, meta ? meta->officialFiles(target.gameId) : std::vector<FileSignature>{}, survey)) {
+        _status = std::filesystem::path(folder).filename().string() + ": " + err.message;
+        return;
+    }
+    const std::string name = std::filesystem::path(folder).filename().string() + " (captured)";
+    _captureName.assign(128, '\0');
+    std::copy_n(name.begin(), (std::min)(name.size(), _captureName.size() - 1), _captureName.begin());
+    _capture = std::move(survey);
+}
+
+void Launcher::drawCapture() {
+    if (!_capture)
+        return;
+    const ContentCaptureSurvey &survey = *_capture;
+    constexpr const char *kTitle = "Keep a patched copy's changes";
+    ImGui::OpenPopup(kTitle);
+    if (!ImGui::BeginPopupModal(kTitle, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    ImGui::PushTextWrapPos(520 * scale);
+    ImGui::TextWrapped("%s", survey.install.string().c_str());
+    const auto names = [](const std::vector<std::string> &list) {
+        constexpr size_t kShown = 8;
+        for (size_t i = 0; i < list.size() && i < kShown; ++i)
+            ImGui::BulletText("%s", list[i].c_str());
+        if (list.size() > kShown)
+            ImGui::BulletText("and %zu more", list.size() - kShown);
+    };
+    ImGui::TextWrapped("%zu of its files are the same as the game's own, or its official layers', and are left "
+                       "to them.",
+                       survey.same);
+    if (!survey.kept.empty()) {
+        std::vector<std::string> kept;
+        size_t replacing = 0;
+        for (const auto &file : survey.kept) {
+            kept.push_back(file.name + (file.replaces ? " (in place of the game's)" : ""));
+            replacing += file.replaces ? 1 : 0;
+        }
+        ImGui::TextWrapped(
+            "%zu differ, %zu of them in place of the game's own, and would be kept as a mod:", kept.size(), replacing);
+        names(kept);
+    } else {
+        ImGui::TextWrapped("None of its files differ from the game's own in a way that can be kept as a mod.");
+    }
+    if (!survey.missing.empty()) {
+        ImGui::TextWrapped("Official files Reluva knows (by their size and first 5,000 bytes) but has no copy of; "
+                           "import their release or patch to have them. They aren't kept:");
+        names(survey.missing);
+    }
+    if (!survey.programs.empty()) {
+        ImGui::TextWrapped("The game's own programs, changed: never kept, as such a change can take out the game's "
+                           "disc check:");
+        names(survey.programs);
+    }
+    if (!survey.absent.empty()) {
+        ImGui::TextWrapped("The game's own files that the copy doesn't have; a mod can't take them away:");
+        names(survey.absent);
+    }
+    ImGui::PopTextWrapPos();
+    bool close = false;
+    if (!survey.kept.empty()) {
+        ImGui::InputText("Mod name", _captureName.data(), _captureName.size());
+        if (ImGui::Button("Keep as a Mod")) {
+            const std::string name(_captureName.data());
+            modsLater(
+                [this, survey, name] {
+                    std::string id;
+                    return _mods.captureInstall(survey, name, id);
+                },
+                "Kept " + name + " as a mod");
+            close = true;
+        }
+        ImGui::SameLine();
+    }
+    if (ImGui::Button(survey.kept.empty() ? "Close" : "Cancel"))
+        close = true;
+    if (close) {
+        _capture.reset();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
 }
 
 void Launcher::drawPackageLayout() {

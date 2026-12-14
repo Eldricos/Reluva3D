@@ -1343,7 +1343,7 @@ the owner's decisions come last:
 | P6.6 | Generated containers (E5): a physical archive built from a session's layers for an engine that can read only one, in the derived cache | done |
 | P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | done |
 | P6.8 | Restricted scripting (G5): a mod's Lua script, run at the level the player allows, within the engine's limits; Need for Speed III first | done |
-| P6.9 | Mod sources (G8), offline: where a mod came from and how sure that is, author signatures, packages and installers the player already has, and installs patched outside Reluva; in parts below | in progress |
+| P6.9 | Mod sources (G8), offline: where a mod came from and how sure that is, author signatures, packages and installers the player already has, and installs patched outside Reluva; in parts below | done |
 | P6.10 | Acceptance: each feature held to the adapter obligations, with the real games where owned | planned |
 
 P6.9's scope, as the owner decided it: Reluva stays offline, so it
@@ -1361,7 +1361,7 @@ a mod's source says how sure it is. Its parts, in order:
 | P6.9f1 | Self-extracting .zip, 7-Zip and RAR packages: the package after the program found and read, the program never run | done |
 | P6.9f2 | NSIS installers: the files they unpack and where, read from their script; what the script works out as it runs falls to "can't install automatically" | done |
 | P6.9f3 | Inno Setup 5 and 6 installers, as NSIS's; older versions refused with the reason | done |
-| P6.9g | Installs patched outside Reluva: files that match no known release found, kept as a captured mod over verified originals from imported releases and patches, and the originals still missing named | planned |
+| P6.9g | Installs patched outside Reluva: files that match no known release found, kept as a captured mod over verified originals from imported releases and patches, and the originals still missing named | done |
 
 Left for later: capture mode (the player runs a patcher on a scratch
 copy and the differences become a mod), known patchers offered as
@@ -1846,7 +1846,9 @@ P6.9a, `content_provenance.*`, `content_manager.*` and the launcher:
   from its folder says Reluva doesn't know.
 - The file is `reluva-provenance 1`, then a `package` line for each
   (SHA-256, size, time, name in hex, the mark's system or `-`, its
-  address and page in hex) and a `note` line. Every field is checked on
+  address and page in hex), a `capture` line for a mod kept from a
+  patched install (P6.9g: time, files kept, the install's folder in
+  hex) and a `note` line. Every field is checked on
   reading, and a file that fails is reported, not shown as empty.
   Records like it are written by `replaceContentRecord`, which scripts'
   data now uses too.
@@ -2197,6 +2199,75 @@ and `content_package.*` ([inno.md](inno.md) has the format):
   reads; one imported as a package). Each check was shown to fail with
   the code it guards broken, but the few listed in
   [inno.md](inno.md#sources-and-checks).
+
+P6.9g, `content_capture.*`, `content_manager.*`, `content_provenance.*`,
+`src/engines/engine.h`, Elite Force's `games.*` and the launcher:
+
+- A copy of the game that a patch or the player changed outside Reluva
+  is compared with the originals the player imported: the game's own
+  folder, as Reluva imported it, then each official layer stored for it
+  (`ContentManager::surveyInstall`, over `surveyContentCapture`). Reluva
+  has no digests of any release of its own (*Where trust comes from*,
+  above), so those are the only originals it can call verified. Each of
+  the copy's files, by name in any case:
+  - the same bytes (SHA-256) as an original of its name: left to the
+    original;
+  - otherwise, the size and first 5,000 bytes of an official file its
+    engine knows (`MetaEngine::officialFiles`, the signatures detection
+    uses, with an MD5 and a size): an original still missing, named so
+    the player can import its release or patch. It is never kept as a
+    mod, as official files aren't community content;
+  - otherwise, in place of an original that starts as a Windows program
+    does (`MZ`): the game's own program changed, named and never kept,
+    as such a change can take out the game's disc check, which Reluva
+    never does;
+  - otherwise kept: in place of an original, or new. A program of its
+    own (a DLL a patch added) is kept, and runs only as any mod's code
+    does (*Executable consent*).
+
+  The game's own files the copy lacks are named too, as a mod can't
+  take them away. The game's folder itself, a folder in it or holding
+  it, and Reluva's own stores are refused; so is a copy holding a link,
+  a name a mod can't hold (a Reluva manifest among them), two names that
+  differ only in case, or more than the package limits (files, bytes,
+  folders). The originals' links are only left out.
+- `takeContentCapture` copies what is kept into a new folder of the
+  target's capture store, `<data>/rms/captures/target-<target ID>`
+  (`ContentManager::captureStore`), with a manifest naming it; each
+  copy is checked against the survey, so a copy changed since is
+  refused, and nothing is left in the store. A folder there holding the
+  same files is used again. `ContentManager::captureInstall` registers
+  it as a mod, as an import does, and enables it in no profile; its
+  provenance says where it was kept from, when, and how many files, and
+  the launcher's **Where it came from** says Reluva doesn't know what
+  changed them. The store is one of those identical files share disk
+  space in (P6.5).
+- Elite Force's `officialFiles` are its releases' detection signatures,
+  the 1.1 and 1.2 paks, both releases' single-player DLLs and the
+  Expansion Pack's pak and DLLs, beside the game folder or in
+  `expansion/`. Other engines name none yet, so a file an official
+  patch changed in their games is kept as the copy's own.
+- The launcher's Mods window offers *Keep a Patched Copy's Changes...*
+  for a game Reluva imported (whose folder holds the originals): it
+  shows what is the same, what would be kept, the originals still
+  missing, the programs left out and the files the copy lacks, then
+  keeps the changes under the name the player gives.
+- Tests: `common.unit.content_capture` (a copy patched every way there
+  is, against a release and a layer: the same, changed in another
+  case, new, an official file with its bytes and with others, a program
+  changed and one added, a name-only signature, a file the copy lacks;
+  each refusal, links where the disk has them, two names by case where
+  it tells them apart, a pipe; a size or first bytes alone not enough; a copy made, found again, made beside it for
+  other changes, refused for a copy changed since with nothing left;
+  the manager: a stored layer as originals, each folder refused, the
+  mod registered and enabled nowhere, its provenance, the same changes
+  again; the `capture` line both ways and each it refuses; Elite
+  Force's official files). The launcher's window has no automated test.
+  Each check was shown to fail with the code it guards broken, but two
+  that change nothing a test can see: an original whose size differs is
+  never hashed, and a junction left out of the originals isn't walked
+  into, which only Windows' would be.
+  Not seen: an install a real patcher changed.
 
 ### Later phases
 

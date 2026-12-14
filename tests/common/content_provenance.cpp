@@ -133,7 +133,7 @@ void testWhereFroms(const std::filesystem::path &) {
 void testFile(const std::filesystem::path &tmp) {
     const auto file = contentProvenancePath(tmp / "provenance", "0123456789abcdef0123456789abcdef");
     CHECK(file == tmp / "provenance" / "0123456789abcdef0123456789abcdef.txt");
-    ContentProvenance none{{}, "kept"};
+    ContentProvenance none{{}, "kept", {}};
     CHECK(succeeded(loadContentProvenance(file, none)) && none == ContentProvenance{});
 
     const std::string digest(64, 'a');
@@ -188,7 +188,7 @@ void testFile(const std::filesystem::path &tmp) {
     // A file that isn't one, or that was edited by hand into something else, isn't read.
     const auto broken = [&](const std::string &text) {
         writeFile(file, text);
-        ContentProvenance out{{}, "untouched"};
+        ContentProvenance out{{}, "untouched", {}};
         return loadContentProvenance(file, out) && out.note == "untouched";
     };
     const std::string name = "61"; // "a"

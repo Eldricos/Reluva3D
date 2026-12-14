@@ -163,5 +163,11 @@ struct PatchFile {
  * games.
  */
 const std::vector<PatchFile> &patchFiles(const GameInfo &game);
+/**
+ * Every official file of the game Reluva knows, by its signature: its
+ * releases' (detectionTable()), its patches' and the Expansion Pack's,
+ * whose single-player DLLs are beside the game folder or in expansion/.
+ */
+std::vector<FileSignature> officialFiles(const GameInfo &game);
 
 } // namespace reluva::idtech3
