@@ -1086,8 +1086,7 @@ int ScenePage::chemistryToTest() const {
 }
 
 bool ScenePage::chemistryStep() {
-    // The book opened, the tube taken, then its chapter: each clicked
-    // where the game's pick finds the hotspot that runs it.
+    // The book opened, the tube taken, then its chapter.
     const euts::ChemistrySet &c = *_chemistry;
     if (!_runner->idle())
         return true;
@@ -1099,6 +1098,12 @@ bool ScenePage::chemistryStep() {
         want = "tag chemistfriendopen";
     else
         want = c.tube ? "action chapter " + std::to_string(kChapters[tube]) : "action tube " + std::to_string(tube);
+    return clickRunning(want);
+}
+
+bool ScenePage::clickRunning(const std::string &want) {
+    // Clicked where the game's pick finds the hotspot whose script holds
+    // `want`, or one of whose alternatives runs just it.
     const std::vector<const Ac2Record *> objects = clickableObjects();
     for (size_t i = 0; i < objects.size(); i++) {
         bool match = fs::toLower(objects[i]->text("script")).find(want) != std::string::npos;
@@ -1113,6 +1118,16 @@ bool ScenePage::chemistryStep() {
         }
     }
     return false;
+}
+
+bool ScenePage::phoneStep() {
+    // The code's next digit, once the dial is back at rest.
+    const euts::Phone &p = *_phone;
+    if (p.turning || !_runner->idle())
+        return true;
+    if (p.right >= 6)
+        return false;
+    return clickRunning("action dial " + std::to_string(kPhoneCode[p.right]));
 }
 
 bool ScenePage::ringStep() {

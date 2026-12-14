@@ -159,7 +159,8 @@ angles.
 
 - `euts::Phone` holds the count and the film. `ScenePage::openPhone`,
   `phoneAction` and `phoneUpdate` run it, through `pauseLoop`,
-  `rewindLoop`, `loopEnded` and `Loop::once`.
+  `rewindLoop`, `loopEnded` and `Loop::once`. With nothing drawn (the
+  tools) the film isn't loaded, and a turn ends at once.
 - `ScenePage::rideSeaTractor` queues the two scripts.
 - `euts::Letter` holds the cells and the swap. `ScenePage::openLetter`,
   `letterClick`, `letterUpdate` and `letterAction` run it. The sliding
@@ -173,7 +174,7 @@ angles.
 - `GameInfo::ringBox` sends `puzzlebox` to the ring box for this game,
   and to Orient Express's sliding box for the others.
 - `letterStep` and `ringStep` put each right for `awe game-run`'s
-  solver.
+  solver, and `phoneStep` dials the code, a digit a turn.
 
 ## Sources and checks
 

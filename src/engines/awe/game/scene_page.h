@@ -279,7 +279,7 @@ public:
     bool clickable() const { return !_runner->locked() && !_dialogue->active() && !_movie; }
     /**
      * The puzzle screen open ("tornletter", "puzzlebox", "depositbox",
-     * "chemistry", or the safe's SafeRules::kind; "" none), whether it's solved, and the
+     * "chemistry", "phone", or the safe's SafeRules::kind; "" none), whether it's solved, and the
      * next of a player's inputs that solve it, worked out from the
      * puzzle's own checks and made as the mouse makes them (false if
      * there's none to make now).
@@ -463,7 +463,7 @@ private:
     // frame and held (a Bink's BinkGoto 1 and BinkPause).
     void pauseLoop(const Ac2Record *o, bool pause);
     void rewindLoop(const Ac2Record *o);
-    // Whether a loop played once has shown its last frame.
+    // Whether a loop played once has shown its last frame, or isn't loaded.
     bool loopEnded(const Ac2Record *o) const;
     bink::Movie::Rgb movieColours() const;
     void loadCharacters();
@@ -675,6 +675,11 @@ private:
     // next click towards testing it.
     int chemistryToTest() const;
     bool chemistryStep();
+    // The telephone: a player's next digit of the code.
+    bool phoneStep();
+    // A click on what runs `want`, as the mouse makes it; false if
+    // nothing shown runs it.
+    bool clickRunning(const std::string &want);
     // Safe.
     const SafeRules &safeRules() const;
     void turnDial(int direction);

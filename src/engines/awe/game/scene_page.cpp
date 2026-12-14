@@ -1102,8 +1102,9 @@ void ScenePage::rewindLoop(const Ac2Record *o) {
 }
 
 bool ScenePage::loopEnded(const Ac2Record *o) const {
+    // One never loaded (nothing drawn: the tools) is over at once.
     const auto it = _loops.find(o);
-    return it != _loops.end() && it->second.next >= it->second.movie->frameCount();
+    return it == _loops.end() || it->second.next >= it->second.movie->frameCount();
 }
 
 void ScenePage::loadCharacters() {
