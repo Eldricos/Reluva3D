@@ -1918,14 +1918,23 @@ CODING_GUIDE.md asks.
   library folders and a move roll back whole. After a portable move the
   settings are frozen until Reluva restarts.
 - **Nothing is deleted on a value alone:** an install only when Reluva
-  made it (`import_owned`, inside a library folder) or the player asked;
+  made it (its `import_owned` setting and the folder's owner
+  marker agree) or the player asked;
   a shortcut only when it is in the desktop or menu folder, named
   "Reluva - ...", and our kind of file, and only once the settings are
   saved. Backups don't carry shortcut paths.
 - **A failure leaves what was there:** an import or patch sets aside each
   file it replaces until the whole plan has worked, and can't write
   outside its folder; a new import that fails leaves nothing. A restore
-  sets the old saves aside in a dot folder. A move keeps the original.
+  sets the old saves aside in a dot folder.
+- **A move deletes only what Reluva made, unchanged:** the copy is
+  checked, marked as Reluva's (`maintenance::markInstallOwner`) and
+  saved as the game's place; then the old folder is deleted only if it
+  is Reluva's (`maintenance::ownedInstall`, checked before and after the
+  copy) and still holds what it did when copying began
+  (`maintenance::folderState`). It is renamed aside before the
+  comparison and put back if it changed. A player's own install is only
+  copied; its copy is Reluva's, so Remove can uninstall it.
 - **The launcher's code** is `src/gui/launcher*.cpp`, one file a window
   (library, details, input, settings, maintenance), sharing
   `launcher_parts.h`. What can be tested without a window lives outside

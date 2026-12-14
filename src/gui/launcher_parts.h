@@ -39,7 +39,5 @@ std::string languageName(const std::string &code);
 std::string sizeLabel(uint64_t bytes);
 /** A folder in `root` for a game imported into it: `gameId`, or `gameId`-2, -3... when that's taken. */
 std::filesystem::path freeGameFolder(const std::filesystem::path &root, const std::string &gameId);
-/** Whether `path` is, holds or is inside the player's own data in `dataDir`: saves, icons or settings. */
-bool overlapsPersonalData(const std::filesystem::path &path, const std::filesystem::path &dataDir);
 
 } // namespace reluva::launcher_parts

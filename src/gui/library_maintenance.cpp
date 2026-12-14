@@ -7,6 +7,7 @@
 
 #include <SDL3/SDL.h>
 #include <fstream>
+#include <optional>
 #include <chrono>
 #include <ctime>
 #include <limits>
@@ -280,6 +281,125 @@ void restorePlayHistory(Config &config, const std::string &target) {
 fs::path uniqueChild(const fs::path &parent, const std::string &prefix) {
     const auto stamp = std::chrono::system_clock::now().time_since_epoch().count();
     return parent / (prefix + std::to_string(stamp));
+}
+
+bool overlapsPersonalData(const fs::path &path, const fs::path &dataDir) {
+    return overlaps(path, dataDir / "games") || overlaps(path, dataDir / "icons") ||
+           overlaps(path, dataDir / "reluva.ini");
+}
+
+bool ownedInstall(const Config &config, const std::string &target, const fs::path &path, const fs::path &libraryDir,
+                  const std::vector<std::string> &libraryFolders) {
+    std::error_code ec;
+    bool owned = !libraryDir.empty() && config.get(target, "import_owned") == "1" && safeTarget(target) &&
+                 !path.empty() && fs::is_directory(fs::symlink_status(path, ec)) && !ec;
+    if (owned) {
+        const auto marker = path / kOwnerMarker;
+        std::string recorded;
+        if (fs::is_regular_file(fs::symlink_status(marker, ec)) && !ec) {
+            std::ifstream in(marker);
+            std::getline(in, recorded);
+        }
+        owned = recorded == target;
+    }
+    if (owned) {
+        const auto canonical = fs::weakly_canonical(path, ec);
+        owned = !ec && canonical != canonical.root_path() && !overlapsPersonalData(path, libraryDir.parent_path()) &&
+                !sameFolder(path, libraryDir);
+        for (const auto &folder : libraryFolders) {
+            auto root = fs::weakly_canonical(folder, ec);
+            if (ec) {
+                owned = false;
+                break;
+            }
+            while (!root.empty()) {
+                if (sameFolder(path, root)) {
+                    owned = false;
+                    break;
+                }
+                if (root == root.root_path())
+                    break;
+                root = root.parent_path();
+            }
+        }
+        for (const auto &other : config.targets())
+            if (other != target && overlaps(path, config.get(other, "path")))
+                owned = false;
+        // Reject links and special files rather than risk deleting outside the installation.
+        if (owned) {
+            for (fs::recursive_directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec)) {
+                const auto st = it->symlink_status(ec);
+                if (ec || (!fs::is_regular_file(st) && !fs::is_directory(st))) {
+                    owned = false;
+                    break;
+                }
+            }
+            if (ec)
+                owned = false;
+        }
+    }
+    return owned;
+}
+
+Error markInstallOwner(const fs::path &dir, const std::string &target) {
+    std::ofstream out(dir / kOwnerMarker, std::ios::binary | std::ios::trunc);
+    out << target << '\n';
+    out.close();
+    if (!out)
+        return Error::fail("Cannot record the installation as Reluva's");
+    return Error::success();
+}
+
+std::optional<std::string> folderState(const fs::path &dir) {
+    std::vector<std::string> entries;
+    std::error_code ec;
+    for (fs::recursive_directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto st = it->symlink_status(ec);
+        if (ec)
+            break;
+        const auto name = fs::relative(it->path(), dir, ec).generic_string();
+        if (ec)
+            break;
+        if (fs::is_directory(st)) {
+            entries.push_back(name + "/");
+        } else if (fs::is_regular_file(st)) {
+            const auto size = it->file_size(ec);
+            const auto time = ec ? fs::file_time_type() : it->last_write_time(ec);
+            if (ec)
+                break;
+            entries.push_back(name + "\t" + std::to_string(size) + "\t" +
+                              std::to_string(time.time_since_epoch().count()));
+        } else {
+            return std::nullopt; // a link or a device: not something a copy can stand for
+        }
+    }
+    if (ec)
+        return std::nullopt;
+    std::sort(entries.begin(), entries.end());
+    std::string state;
+    for (const auto &entry : entries)
+        state += entry + "\n";
+    return state;
+}
+
+RemovedFolder removeUnchangedFolder(const fs::path &dir, const std::string &state) {
+    std::error_code ec;
+    const auto aside = uniqueChild(dir.parent_path(), ".reluva-moved-");
+    // Set aside first, so nothing can write to it between the comparison
+    // and the deletion through the path it had.
+    fs::rename(dir, aside, ec);
+    if (ec)
+        return {RemovedFolder::Outcome::kKept, "it can't be set aside: " + ec.message()};
+    if (folderState(aside) != state) {
+        fs::rename(aside, dir, ec);
+        if (ec)
+            return {RemovedFolder::Outcome::kKept, "it changed while it was copied; it is at " + aside.string()};
+        return {RemovedFolder::Outcome::kKept, "it changed while it was copied"};
+    }
+    fs::remove_all(aside, ec);
+    if (ec)
+        return {RemovedFolder::Outcome::kPartly, "what's left is at " + aside.string()};
+    return {RemovedFolder::Outcome::kRemoved, {}};
 }
 
 bool sameFolder(const fs::path &a, const fs::path &b) {

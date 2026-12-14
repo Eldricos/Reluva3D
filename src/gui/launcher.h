@@ -246,6 +246,11 @@ private:
     std::thread _moveThread;
     std::atomic<bool> _moveRunning{false}, _moveDone{false}, _moveCancel{false};
     std::string _moveError;
+    // Whether the move may delete the old copy: Reluva made it (checked again
+    // once copied), and how it was when copying began.
+    bool _moveOwned = false;
+    std::optional<std::string> _moveSourceState;
+    bool _moveMarked = false; // the copy holds its owner marker
     std::thread _updateThread;
     std::atomic<bool> _updateDone{false};
     std::atomic<bool> _updateCancel{false};

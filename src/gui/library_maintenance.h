@@ -7,6 +7,7 @@
 #include "engines/engine.h"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 #include <atomic>
@@ -45,6 +46,43 @@ void restorePlayHistory(Config &config, const std::string &target);
 std::vector<std::string> resetGameSettings(Config &config, const std::string &target);
 /** A name in `parent` for a working folder: `prefix` and the time, so it won't be one already there. */
 std::filesystem::path uniqueChild(const std::filesystem::path &parent, const std::string &prefix);
+/** The file in an installation Reluva made that names the target it made it for. */
+inline constexpr const char *kOwnerMarker = ".reluva-install-owner";
+/** Whether `path` is, holds or is inside the player's own data in `dataDir`: saves, icons or settings. */
+bool overlapsPersonalData(const std::filesystem::path &path, const std::filesystem::path &dataDir);
+/**
+ * Whether `path` is an installation Reluva made for `target`, and so may
+ * delete: the target's import_owned setting and the folder's owner
+ * marker both say so (an import can be made in any folder), and the
+ * folder is neither a library folder nor holds one, holds no one else's
+ * game or personal data, and holds no links or special files. Reads the
+ * whole folder.
+ */
+bool ownedInstall(const Config &config, const std::string &target, const std::filesystem::path &path,
+                  const std::filesystem::path &libraryDir, const std::vector<std::string> &libraryFolders);
+/** Records `dir`, which Reluva made, as `target`'s installation (the owner marker). */
+Error markInstallOwner(const std::filesystem::path &dir, const std::string &target);
+/**
+ * Every folder and file in `dir`, with each file's size and modification
+ * time, as one string to compare with a later one. None when the folder
+ * can't be read whole or holds a link or special file.
+ */
+std::optional<std::string> folderState(const std::filesystem::path &dir);
+/** How removeUnchangedFolder ended. */
+struct RemovedFolder {
+    enum class Outcome {
+        kRemoved, ///< all of it
+        kKept,    ///< none of it
+        kPartly   ///< some files couldn't be deleted
+    } outcome = Outcome::kKept;
+    std::string detail; ///< why, and where what's left is, for kKept and kPartly
+};
+/**
+ * Deletes `dir` only if it is still as `state` (folderState) recorded it:
+ * it is renamed aside, compared, then deleted, or renamed back if it
+ * changed.
+ */
+RemovedFolder removeUnchangedFolder(const std::filesystem::path &dir, const std::string &state);
 /** Compare paths, resolving existing symlinks and redundant components. */
 bool sameFolder(const std::filesystem::path &a, const std::filesystem::path &b);
 /** Whether one path contains the other, including equality. */

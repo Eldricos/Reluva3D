@@ -248,8 +248,11 @@ A game's *More* menu:
 
 - **Verify Game Files** checks the files the game needs, and names any
   that are missing or damaged.
-- **Move Game...** copies the game to another folder, checks the copy,
-  and plays it from there. The old folder is left for you to delete.
+- **Move Game...** copies the game to one of the library folders, checks
+  the copy, and plays it from there. A game Reluva imported is moved: the
+  old folder is deleted, unless anything in it changed while it was
+  copied. An install of your own is copied, and the original is left for
+  you to delete; Remove can uninstall the copy.
 - **Backup Game...** and **Restore Backup...** save and bring back its
   settings and saved games. A restore keeps the saves it replaces.
 - **Create Desktop Shortcut** starts the game from the desktop or the
