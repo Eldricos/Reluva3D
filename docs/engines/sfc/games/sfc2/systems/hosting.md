@@ -1670,6 +1670,20 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   Station"`), the Mirak shelled it from 60 to 160 out, where the
   orbit didn't answer: "The base has been destroyed", Devastating
   Defeat at 5:39, -75, the fleet untouched. Not won.
+- What's So Funny I won with the H-FSML alone, bought as for Massacre
+  (above) *(confirmed)*:
+  - The escort was Cargo VI and Scalping Knife, from about (-300,
+    -700); the base's own defences destroyed both by 40,000, the
+    Scalping Knife by 36,000.
+  - The H-FSML makes at most 4.5. The planet (1028 with this fleet)
+    hailed from 19.5 of its middle (`-key 20700 i -pilot 20450 -hail
+    '#1028' -reach 19.5 -hail-slow 8`), reached at 39,825: "We're a
+    little busy down here... You'll have to find the ambassador
+    yourself". Left alone the ship flew on into the planet and was
+    lost by 44,000.
+  - Held from 39,830 with A ten times, N at 40,000, BEAM IN (150, 435)
+    and ENERGIZE (62, 380) at 40,600 and 40,640: "Astounding Victory!"
+    at 9:14, 300 prestige, "Now proceed to Phase II".
 - **What's So Funny, Part II** (`Uni_5BFunny2`), the same way:
   deliver the ambassador to the conference, who leaves it to the
   player whom to negotiate with. Four unnamed planets, one for each
