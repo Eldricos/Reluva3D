@@ -131,17 +131,24 @@ bool testClause(std::string_view clause, const GameState &state) {
         // tag holds the acts it was visited in.
         std::string scene = fs::toLower(arg(1));
         const std::string when = fs::toLower(arg(2));
+        const bool byPart = state.game && state.game->flow.visitsByPart;
         if (scene == "this")
             scene = fs::toLower(state.scene);
-        else
+        else if (!byPart)
             scene += state.game ? state.game->flow.scenes : ".ac2";
-        const auto it = state.texts.find(scene);
-        if (it == state.texts.end())
+        bool found = false;
+        std::string acts;
+        for (const auto &[name, value] : state.texts)
+            if (byPart ? within(name, scene) : name == scene) {
+                found = true;
+                acts += value + " ";
+            }
+        if (!found)
             result = false;
         else if (when == "ever")
             result = true;
         else
-            result = within(it->second, when.empty() ? state.act : when);
+            result = within(acts, when.empty() ? state.act : when);
     } else if (word == "cantalk") {
         // A dry run of "talk" with the same words (0x407f24).
         std::vector<std::string> talk(w.begin() + 1, w.end());

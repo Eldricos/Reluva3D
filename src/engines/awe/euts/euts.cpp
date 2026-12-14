@@ -95,6 +95,7 @@ const GameInfo &game() {
         // are done (0x40a89a).
         .flow = {.scenes = ".ac3",
                  .actLetters = false,
+                 .visitsByPart = true,
                  .countedCompletion = true,
                  .actStep = "act 4, !tag act4b, talk 4lmrl f, talk 4crhl b, talk 4asbb b, tag barryenginedone, "
                             "tag chemistryset",

@@ -46,6 +46,16 @@ to n, or less or more with `<` or `>`. The number is read from the whole
 word, so it's 0 after a `<` or `>`; the one use is `eventsleft 1`
 (`Hotel.Upstairs_Hallway05_05`).
 
+**Visits** (`0x409431`). Entering a scene adds the act to the text tag
+named after its file, as in Orient Express (`0x437452`). But
+`beenthere <scene>` doesn't add `.ac3` and compare whole names: it joins
+the acts of every text tag whose name holds `<scene>`, ignoring case
+(`0x4137d0`, matched by `wcsstr` at `0x43fb40`). The act, or `ever`, is
+then looked for in that list. So a visit to an act's variant counts for
+the scene's plain name. George is on the beach in act 5 only once
+`beenthere ext.tennis_court01` holds, and in act 5 that court is
+`Ext.Tennis_Court01_05`.
+
 **The start** is Orient Express's (`0x4026d2`): `musica motoetheme,
 movie logos inscene`, then `scene menu.main_01 1 0`. The main menu's
 Play is the hotspot `playgameover` (`act`); its nine `playover` spots
@@ -70,6 +80,8 @@ and no wheels.
   script. `acthintcount` goes as the game's does.
 - `GameFlow::loadingByAct`: the loading screen for acts and saved games
   only, by the act's picture.
+- `GameFlow::visitsByPart` makes `beenthere` take every visit tag whose
+  name holds the scene's.
 - `GameFlow::newGame` is `playgameover`, for the tools that start a
   game by the mouse.
 
@@ -78,7 +90,8 @@ and no wheels.
 - The code at the addresses above, against `motoe.exe`'s acts.
 - `tests/engines/awe/unit/euts.cpp` ("acts"): a table made in the test,
   its rows, the conditions counted, the next act started, act 2 never
-  over.
+  over. "visits": a variant's visit counts for its plain name, and not
+  in Orient Express.
 - `reluva-tool awe game-run <game>`: all eight acts start, and run their
   scripts to the end; `-solve` starts a new game by the main menu's
   Play and walks about Poirot's flat.

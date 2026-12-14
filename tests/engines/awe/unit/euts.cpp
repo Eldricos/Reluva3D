@@ -180,6 +180,24 @@ void testActCondition() {
     CHECK(testCondition("act >06a", state) && !testCondition("act 06", state));
 }
 
+void testVisits() {
+    // A visit to the act's variant counts for the scene's name; Orient
+    // Express takes the name whole.
+    GameState state;
+    state.game = &euts::game();
+    state.act = "05";
+    state.scene = "ext.tennis_court01_05.ac3";
+    state.texts["ext.tennis_court01.ac3"] = "01";
+    state.texts["ext.tennis_court01_05.ac3"] = "05";
+    CHECK(testCondition("beenthere ext.tennis_court01", state) &&
+          testCondition("beenthere ext.tennis_court01 01", state));
+    CHECK(testCondition("beenhere this", state) && !testCondition("beenthere this 01", state));
+    CHECK(!testCondition("beenthere ext.tennis_court02", state));
+    state.game = nullptr;
+    state.texts = {{"salon_01_06a.ac2", "05"}};
+    CHECK(!testCondition("beenthere salon_01", state) && testCondition("beenthere salon_01_06a", state));
+}
+
 void testShuffle() {
     GameState state;
     state.partTold = [](const std::string &name, const std::string &, int part) {
@@ -352,6 +370,7 @@ static const reluva::test::Suite
                                 {"speaker colours", [](const std::filesystem::path &) { testSpeakerColours(); }},
                                 {"talk condition", [](const std::filesystem::path &) { testTalkCondition(); }},
                                 {"act condition", [](const std::filesystem::path &) { testActCondition(); }},
+                                {"visits", [](const std::filesystem::path &) { testVisits(); }},
                                 {"night lights", [](const std::filesystem::path &) { testNightLights(); }},
                                 {"saves", [](const std::filesystem::path &) { testSaves(); }},
                                 {"shuffle", [](const std::filesystem::path &) { testShuffle(); }},

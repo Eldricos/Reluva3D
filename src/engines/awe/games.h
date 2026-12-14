@@ -239,6 +239,14 @@ struct GameFlow {
      */
     bool actLetters = true;
     /**
+     * Whether "beenthere <scene>" takes every visit whose scene file's
+     * name holds `<scene>` (Evil Under the Sun, euts.exe 0x409431: "%s",
+     * then the text tags matched by wcsstr at 0x4137d0), so a visit to
+     * an act's variant counts; else only `<scene>` and `scenes` (Orient
+     * Express's "%s.ac2", compared whole).
+     */
+    bool visitsByPart = false;
+    /**
      * Evil Under the Sun's acts.txt (euts.exe 0x423e50): Music in the
      * seventh column, then three Completion Conditions, each a list; once
      * none of them is left unmet, as the main runner's queue runs dry, the
