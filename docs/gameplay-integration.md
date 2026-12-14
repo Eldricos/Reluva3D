@@ -2206,6 +2206,17 @@ mostly empty. Nothing behind them needs using while one is open.
   navigation. Escape closes it, once nothing in it is being edited or
   open. Questions and messages (Remove Game?, a maintenance result) still
   show over all of them.
+- Settings and Game Settings are on tabs, each scrolling under the tab
+  row. Settings has one tab for the selected engine's own options (when it
+  has any), Display and Sound, Controllers, Gameplay, Library and
+  Launcher; the first four start with Settings For, which says whose
+  settings they are. Game Settings has Game (the game's and its engine's
+  options, when there are any), Display and Sound, Controllers and
+  Gameplay.
+- A label sits beside its control, in a column 40% of the window across
+  (at most 340, scaled), when the window is at least 520 wide (scaled) and
+  the label fits; otherwise it sits above (`layout::labelsBeside`). Rows of
+  buttons share a line while they fit.
 - Collections is for creating, renaming and deleting collections; games
   go in and out of them from the library's right-click menu, as before.
 - Tested by gui.unit.library_maintenance's "responsive library geometry"

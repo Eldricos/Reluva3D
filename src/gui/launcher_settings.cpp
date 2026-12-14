@@ -123,6 +123,51 @@ std::string shownValue(const GameOption &o, const std::string &value) {
     return value;
 }
 
+// Where a setting's control starts, beside its label, from the left of the
+// window or page; 0 puts it under the label, on a narrow page or for a
+// label too long for the column.
+bool labelRow(const char *label) {
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    const float start = ImGui::GetCursorStartPos().x;
+    const float width = ImGui::GetWindowWidth() - 2 * start;
+    float column = 0;
+    if (layout::labelsBeside(width, scale))
+        column = start + std::min(width * .4f, 340 * scale);
+    // A label too long for its column goes above its control instead.
+    if (ImGui::GetCursorPosX() + ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemSpacing.x > column)
+        column = 0;
+    if (column > 0)
+        ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    const bool hovered = ImGui::IsItemHovered();
+    if (column > 0)
+        ImGui::SameLine(column);
+    ImGui::SetNextItemWidth(-1);
+    return hovered;
+}
+
+// Keeps a row of buttons on one line while the next one fits.
+void sameLineIfFits(const char *label) {
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const float width = ImGui::CalcTextSize(label).x + 2 * style.FramePadding.x;
+    ImGui::SameLine();
+    if (ImGui::GetContentRegionAvail().x < width)
+        ImGui::NewLine();
+}
+
+// A tab of a window's pages; the page scrolls under the tabs, which stay.
+bool beginPage(const char *name) {
+    if (!ImGui::BeginTabItem(name))
+        return false;
+    ImGui::BeginChild("page");
+    return true;
+}
+
+void endPage() {
+    ImGui::EndChild();
+    ImGui::EndTabItem();
+}
+
 } // namespace
 
 std::vector<SettingEntry> launcher_parts::settingEntries(const GameOption &o, const std::string &inherited,
@@ -163,7 +208,7 @@ ControllerLabels launcher_parts::controllerLabels(int player, int players) {
             prefix + "Transmission Setup"};
 }
 
-void Launcher::drawOptions() {
+void Launcher::loadOptions() {
     if (_optionsFor != _gameSettingsTarget) {
         _optionsFor = _gameSettingsTarget;
         _options.clear();
@@ -175,9 +220,10 @@ void Launcher::drawOptions() {
     const bool haveGame = _config.hasSection(_gameSettingsTarget) && _gameSettingsTarget != Config::kGlobalSection &&
                           !Config::isEngineSection(_gameSettingsTarget);
     if (!haveGame)
-        return;
-    if (!_options.empty())
-        ImGui::SeparatorText("Game Options");
+        _options.clear();
+}
+
+void Launcher::drawOptionList() {
     for (const GameOption &o : _options) {
         if (!o.choices.empty()) {
             const std::string value = _config.get(_gameSettingsTarget, o.key, o.choices.front().first);
@@ -185,10 +231,8 @@ void Launcher::drawOptions() {
             for (const auto &[v, text] : o.choices)
                 if (v == value)
                     shown = text;
-            ImGui::TextUnformatted(o.label.c_str());
-            if (!o.tooltip.empty() && ImGui::IsItemHovered())
+            if (labelRow(o.label.c_str()) && !o.tooltip.empty())
                 ImGui::SetTooltip("%s", o.tooltip.c_str());
-            ImGui::SetNextItemWidth(-1);
             if (ImGui::BeginCombo(("##" + o.key).c_str(), shown.c_str())) {
                 for (const auto &[v, text] : o.choices)
                     if (ImGui::Selectable(text.c_str(), v == value)) {
@@ -209,9 +253,8 @@ void Launcher::drawOptions() {
     }
 }
 
-void Launcher::drawGameplaySettings(const std::string &section, const std::string &engineId,
-                                    const GameplayCapabilities *capabilities) {
-    ImGui::SeparatorText("Controller Assignments");
+void Launcher::drawControllerSettings(const std::string &section, const std::string &engineId,
+                                      const GameplayCapabilities *capabilities) {
     // A game's own capabilities, or those of every game the level covers;
     // the testbed, for developers only, doesn't widen Every Game.
     std::vector<GameplayCapabilities> covered;
@@ -499,6 +542,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
     }
     if (ImGui::Button("Manage Controller Profiles..."))
         _controllerProfilesOpen = true;
+    sameLineIfFits("Monitor Assigned Controllers...");
     if (ImGui::Button("Monitor Assigned Controllers...")) {
         _assignedMonitorTarget = section;
         for (auto &filter : _assignedFilter)
@@ -507,7 +551,10 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
         _assignedPreview[1] = {};
         _assignedMonitorOpen = true;
     }
-    if (capabilities && capabilities->actionBindings && ImGui::Button("Configure Game Actions...")) {
+    const bool actions = capabilities && capabilities->actionBindings;
+    if (actions)
+        sameLineIfFits("Configure Game Actions...");
+    if (actions && ImGui::Button("Configure Game Actions...")) {
         _bindingsTarget = section;
         _pendingBindings.clear();
         _bindingCapture.clear();
@@ -520,7 +567,10 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             }
         _inputBindingsOpen = true;
     }
-    ImGui::SeparatorText("Gameplay and Audio Output");
+}
+
+void Launcher::drawGameplaySettings(const std::string &section, const std::string &engineId,
+                                    const GameplayCapabilities *capabilities) {
     drawSetting(section, engineId,
                 {settings::kScreenshotKey,
                  "Screenshot Shortcut",
@@ -584,24 +634,36 @@ void Launcher::drawGameSettingsWindow() {
         return;
     }
     if (beginWindow("Game Settings", &_gameSettingsOpen, WindowSize::kLarge)) {
-        ImGui::TextWrapped("%s", _config.get(_gameSettingsTarget, "description", _gameSettingsTarget).c_str());
-        drawOptions();
+        ImGui::TextWrapped("%s", listLabel(_gameSettingsTarget).c_str());
         const std::string engineId = _config.get(_gameSettingsTarget, "engine");
         const MetaEngine *meta = findEngine(engineId);
-        if (meta) {
-            const auto own = meta->engineOptions();
-            if (!own.empty()) {
-                ImGui::SeparatorText(meta->name());
-                for (const GameOption &o : own)
-                    drawSetting(_gameSettingsTarget, engineId, o);
-            }
-        }
-        ImGui::SeparatorText("Display and Sound");
-        for (const GameOption &o : sharedSettings())
-            drawSetting(_gameSettingsTarget, engineId, o);
+        const auto own = meta ? meta->engineOptions() : std::vector<GameOption>{};
         const auto capabilities =
             meta ? meta->gameplayCapabilities(_config.get(_gameSettingsTarget, "gameid")) : GameplayCapabilities{};
-        drawGameplaySettings(_gameSettingsTarget, engineId, &capabilities);
+        if (ImGui::BeginTabBar("pages")) {
+            // The game's own options and its engine's, where it has any.
+            loadOptions();
+            if ((!_options.empty() || !own.empty()) && beginPage("Game")) {
+                drawOptionList();
+                for (const GameOption &o : own)
+                    drawSetting(_gameSettingsTarget, engineId, o);
+                endPage();
+            }
+            if (beginPage("Display and Sound")) {
+                for (const GameOption &o : sharedSettings())
+                    drawSetting(_gameSettingsTarget, engineId, o);
+                endPage();
+            }
+            if (beginPage("Controllers")) {
+                drawControllerSettings(_gameSettingsTarget, engineId, &capabilities);
+                endPage();
+            }
+            if (beginPage("Gameplay")) {
+                drawGameplaySettings(_gameSettingsTarget, engineId, &capabilities);
+                endPage();
+            }
+            ImGui::EndTabBar();
+        }
     }
     ImGui::End();
 }
@@ -631,13 +693,11 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
     const std::string value = _config.get(section, o.key);
     // Set here to what the level above has: shown as the one entry for it.
     const std::string shown = set && value != inherited ? shownValue(o, value) : inheritedText;
-    ImGui::TextUnformatted(o.label.c_str());
-    if (ImGui::IsItemHovered())
+    if (labelRow(o.label.c_str()))
         ImGui::SetTooltip("%s%s", o.tooltip.empty() ? "" : (o.tooltip + "\n\n").c_str(),
                           set ? "Set here; the choice marked with where it comes from takes the level above's again."
                               : "Not set here: as the level above has it (engine's: all this engine's games; "
                                 "every game's: Settings..., Every game).");
-    ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo(("##" + section + o.key).c_str(), shown.c_str())) {
         const std::string current = set ? value : inherited;
         for (const SettingEntry &entry : settingEntries(o, inherited, inheritedText))
@@ -650,69 +710,90 @@ void Launcher::drawSetting(const std::string &section, const std::string &engine
 void Launcher::drawSettingsWindow() {
     if (!_settingsOpen)
         return;
-    const float scale = ImGui::GetStyle().FontScaleDpi;
     if (!beginWindow("Settings", &_settingsOpen, WindowSize::kLarge)) {
         ImGui::End();
         return;
     }
-    // Whose settings: every game's, or one engine's games' (those it has).
     const MetaEngine *engine = _settingsEngine.empty() ? nullptr : findEngine(_settingsEngine);
-    const std::string current = engine ? std::string("All ") + engine->name() + " Games" : "Every Game";
-    ImGui::TextUnformatted("Settings For");
-    ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##settingsfor", current.c_str())) {
-        if (ImGui::Selectable("Every Game", !engine))
-            _settingsEngine.clear();
-        for (const MetaEngine *e : allEngines()) {
-            if (std::string(e->id()) == "testbed")
-                continue;
-            // An engine with one game has only that game's settings, but
-            // any set for all its games before stay reachable, to change.
-            if (!e->runsSeveralGames() && _config.values(Config::engineSection(e->id())).empty() &&
-                _settingsEngine != e->id())
-                continue;
-            if (ImGui::Selectable((std::string("All ") + e->name() + " Games").c_str(), engine == e))
-                _settingsEngine = e->id();
-        }
-        ImGui::EndCombo();
-    }
-    ImGui::SeparatorText("Library Preferences");
-    if (ImGui::Checkbox("Remember Active Filters", &_rememberFilters))
-        saveLibraryFilters();
-    if (ImGui::Button("Customize Library Columns..."))
-        _columnsOpen = true;
-    if (ImGui::Button("Manage Collections..."))
-        _collectionsOpen = true;
-    if (ImGui::Button("Manage Library Folders..."))
-        _libraryFoldersOpen = true;
-    ImGui::SeparatorText("Launcher Preferences");
-    drawAppearanceSettings();
-    drawDesktopSettings();
-    ImGui::SeparatorText("Library Transfer");
-    ImGui::BeginDisabled(libraryBusy());
-    if (ImGui::Button("Export Library..."))
-        pickMaintenance(Pick::kExportLibrary);
-    if (ImGui::GetContentRegionAvail().x > 150 * scale)
-        ImGui::SameLine();
-    if (ImGui::Button("Import Library..."))
-        pickMaintenance(Pick::kImportLibrary);
-    ImGui::EndDisabled();
-    ImGui::TextWrapped(
-        "For individual games, select a game and open Game Settings. Use Tab or controller navigation to move between controls; activate Start to launch.");
-    ImGui::Separator();
     const std::string section = engine ? Config::engineSection(engine->id()) : Config::kGlobalSection;
-    if (engine) {
-        const auto own = engine->engineOptions();
-        if (!own.empty()) {
-            ImGui::SeparatorText(engine->name());
-            for (const GameOption &o : own)
-                drawSetting(section, engine->id(), o);
+    const std::string engineId = engine ? engine->id() : "";
+    // Whose settings the games' pages are: every game's, or one engine's games'.
+    auto settingsFor = [&] {
+        const std::string current = engine ? std::string("All ") + engine->name() + " Games" : "Every Game";
+        if (labelRow("Settings For"))
+            ImGui::SetTooltip("For one game's settings, select it in the library and open Game Settings.");
+        if (ImGui::BeginCombo("##settingsfor", current.c_str())) {
+            if (ImGui::Selectable("Every Game", !engine))
+                _settingsEngine.clear();
+            for (const MetaEngine *e : allEngines()) {
+                if (std::string(e->id()) == "testbed")
+                    continue;
+                // An engine with one game has only that game's settings, but
+                // any set for all its games before stay reachable, to change.
+                if (!e->runsSeveralGames() && _config.values(Config::engineSection(e->id())).empty() &&
+                    _settingsEngine != e->id())
+                    continue;
+                if (ImGui::Selectable((std::string("All ") + e->name() + " Games").c_str(), engine == e))
+                    _settingsEngine = e->id();
+            }
+            ImGui::EndCombo();
         }
+        ImGui::Separator();
+    };
+    if (ImGui::BeginTabBar("pages")) {
+        const auto own = engine ? engine->engineOptions() : std::vector<GameOption>{};
+        if (!own.empty() && beginPage(engine->name())) {
+            settingsFor();
+            for (const GameOption &o : own)
+                drawSetting(section, engineId, o);
+            endPage();
+        }
+        if (beginPage("Display and Sound")) {
+            settingsFor();
+            for (const GameOption &o : sharedSettings())
+                drawSetting(section, engineId, o);
+            endPage();
+        }
+        if (beginPage("Controllers")) {
+            settingsFor();
+            drawControllerSettings(section, engineId, nullptr);
+            endPage();
+        }
+        if (beginPage("Gameplay")) {
+            settingsFor();
+            drawGameplaySettings(section, engineId, nullptr);
+            endPage();
+        }
+        if (beginPage("Library")) {
+            ImGui::SeparatorText("Library Preferences");
+            if (ImGui::Checkbox("Remember Active Filters", &_rememberFilters))
+                saveLibraryFilters();
+            if (ImGui::Button("Customize Library Columns..."))
+                _columnsOpen = true;
+            sameLineIfFits("Manage Collections...");
+            if (ImGui::Button("Manage Collections..."))
+                _collectionsOpen = true;
+            sameLineIfFits("Manage Library Folders...");
+            if (ImGui::Button("Manage Library Folders..."))
+                _libraryFoldersOpen = true;
+            ImGui::SeparatorText("Library Transfer");
+            ImGui::BeginDisabled(libraryBusy());
+            if (ImGui::Button("Export Library..."))
+                pickMaintenance(Pick::kExportLibrary);
+            sameLineIfFits("Import Library...");
+            if (ImGui::Button("Import Library..."))
+                pickMaintenance(Pick::kImportLibrary);
+            ImGui::EndDisabled();
+            endPage();
+        }
+        if (beginPage("Launcher")) {
+            drawAppearanceSettings();
+            drawDesktopSettings();
+            ImGui::TextWrapped("Use Tab or controller navigation to move between controls; activate Start to launch.");
+            endPage();
+        }
+        ImGui::EndTabBar();
     }
-    ImGui::SeparatorText("Display and Sound");
-    for (const GameOption &o : sharedSettings())
-        drawSetting(section, engine ? engine->id() : "", o);
-    drawGameplaySettings(section, engine ? engine->id() : "", nullptr);
     ImGui::End();
 }
 
@@ -860,12 +941,17 @@ void Launcher::applyAppearance() {
 }
 
 void Launcher::drawAppearanceSettings() {
-    if (!ImGui::CollapsingHeader("Appearance"))
-        return;
+    ImGui::SeparatorText("Appearance");
     bool changed = false;
-    if (ImGui::BeginCombo("Theme", _theme.c_str())) {
-        for (const auto &[label, value] :
-             {std::pair{"Dark", "dark"}, {"Light", "light"}, {"System", "system"}, {"Custom", "custom"}})
+    const std::pair<const char *, const char *> themes[] = {
+        {"Dark", "dark"}, {"Light", "light"}, {"System", "system"}, {"Custom", "custom"}};
+    const char *themeShown = _theme.c_str();
+    for (const auto &[label, value] : themes)
+        if (_theme == value)
+            themeShown = label;
+    labelRow("Theme");
+    if (ImGui::BeginCombo("##theme", themeShown)) {
+        for (const auto &[label, value] : themes)
             if (ImGui::Selectable(label, _theme == value)) {
                 _theme = value;
                 changed = true;
@@ -893,7 +979,8 @@ void Launcher::drawAppearanceSettings() {
         }
     }
     int percent = static_cast<int>(_interfaceScale * 100 + 0.5f);
-    if (ImGui::SliderInt("Interface Scale", &percent, 75, 200, "%d%%")) {
+    labelRow("Interface Scale");
+    if (ImGui::SliderInt("##interfacescale", &percent, 75, 200, "%d%%")) {
         _interfaceScale = percent / 100.0f;
         changed = true;
     }
@@ -1038,8 +1125,7 @@ void Launcher::destroyTray() {
 }
 
 void Launcher::drawDesktopSettings() {
-    if (!ImGui::CollapsingHeader("Desktop and Updates"))
-        return;
+    ImGui::SeparatorText("Desktop and Updates");
     bool portable = desktop::portableMode();
     ImGui::BeginDisabled(_portableRestartRequired || libraryBusy());
     if (ImGui::Checkbox("Portable Mode (Restart Required)", &portable)) {

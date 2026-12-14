@@ -400,7 +400,9 @@ private:
     // the selection or its folder's contents may have changed.
     std::string _optionsFor;
     std::vector<GameOption> _options;
-    void drawOptions();
+    /** The selected game's own options, read again when Game Settings shows another game. */
+    void loadOptions();
+    void drawOptionList();
     void drawGameSettingsWindow();
     void drawControllerProfiles();
     void drawAssignedInputMonitor();
@@ -480,6 +482,9 @@ private:
     std::string _bindingError;
     std::string _bindingErrorFor; // the binding key the error is about, shown beside it
     std::map<std::string, std::string> _pendingBindings;
+    /** Controller assignments, profiles and actions for a level of the settings. */
+    void drawControllerSettings(const std::string &section, const std::string &engineId,
+                                const GameplayCapabilities *capabilities);
     void drawGameplaySettings(const std::string &section, const std::string &engineId,
                               const GameplayCapabilities *capabilities);
     bool _gameSettingsOpen = false;
