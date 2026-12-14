@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <optional>
 
 namespace reluva {
 
@@ -56,6 +57,7 @@ Error ContentManager::open(const ContentStorageRoots &roots, const std::filesyst
     _addOnRoot = paths.addOns;
     _packageRoot = paths.packages;
     _provenanceRoot = paths.provenance;
+    _signersPath = paths.signers;
     _gamePath = gamePath;
     _target = target;
     _gameId = gameId;
@@ -161,8 +163,37 @@ Error ContentManager::prepareTarget(Config &main) {
     return Error::success();
 }
 
+namespace {
+
+// A file beside a package, if it's there and small enough to be a signature or a key.
+std::optional<std::string> besideFile(const std::filesystem::path &file) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(contentLongPath(file), ec))
+        return std::nullopt;
+    std::vector<uint8_t> bytes;
+    if (readContentFile(file, 64 * 1024, bytes))
+        return std::nullopt;
+    return std::string(bytes.begin(), bytes.end());
+}
+
+// What names a mod across its versions, which each unpack to a folder of their own; empty if nothing does.
+std::string pinName(const RegisteredModObservation *mod) {
+    std::string name;
+    if (mod && !mod->packageId.empty())
+        name = "id:" + mod->packageId;
+    else if (mod && mod->metadataUsable && !mod->observed.name.empty())
+        name = "name:" + mod->observed.name;
+    return validContentProvenanceText(name, false) ? name : "";
+}
+
+std::string signerText(const ContentSigner &signer) {
+    return signer.format + " key " + signer.id;
+}
+
+} // namespace
+
 Error ContentManager::importPackage(const std::filesystem::path &package, std::string &localId,
-                                    const ContentPackageLimits &limits) {
+                                    std::vector<std::string> &warnings, const ContentPackageLimits &limits) {
     if (_packageRoot.empty())
         return Error::fail("No game is open for mods");
     ContentPackageSource source;
@@ -175,6 +206,25 @@ Error ContentManager::importPackage(const std::filesystem::path &package, std::s
     source.importedAt =
         std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     source.mark = readContentDownloadMark(package);
+    auto signatureFile = std::filesystem::path(package) += ".minisig";
+    auto signature = besideFile(signatureFile);
+    if (!signature) {
+        signatureFile = std::filesystem::path(package) += ".sig";
+        signature = besideFile(signatureFile);
+    }
+    if (signature) {
+        std::vector<std::string> keys;
+        for (const auto &key : {std::filesystem::path(package) += ".pub", package.parent_path() / "minisign.pub"})
+            if (auto text = besideFile(key))
+                keys.push_back(std::move(*text));
+        ContentSignatureCheck check;
+        if (Error e = checkContentSignature(package, *signature, keys, check)) {
+            const auto name = signatureFile.filename().u8string();
+            return Error::fail(e.message + ". To import it unsigned, move " + std::string(name.begin(), name.end()) +
+                               " away.");
+        }
+        source.signature = std::move(check);
+    }
     std::filesystem::path folder;
     if (Error e = importContentPackage(_packageRoot, package, limits, folder))
         return e;
@@ -188,6 +238,26 @@ Error ContentManager::importPackage(const std::filesystem::path &package, std::s
     if (Error e = addModFolder(folder, id))
         return e;
     localId = id;
+    if (const std::string pinned = pinName(findMod(id)); !pinned.empty()) {
+        ContentSignerPins pins;
+        if (Error e = loadContentSignerPins(_signersPath, pins))
+            return Error::fail("Added, but its signer can't be checked: " + e.message);
+        const auto pin = pins.find(pinned);
+        const bool checked = source.signature && source.signature->unchecked.empty();
+        if (pin == pins.end() && checked) {
+            pins.emplace(pinned, source.signature->signer);
+            if (Error e = saveContentSignerPins(_signersPath, pins))
+                return Error::fail("Added, but its signer can't be kept: " + e.message);
+        } else if (pin != pins.end() && !(checked && source.signature->signer == pin->second)) {
+            source.signerChanged = true;
+            const std::string now = !source.signature ? "this package isn't signed"
+                                    : checked         ? "this one is signed by " + signerText(source.signature->signer)
+                                                      : "this one's signature can't be checked";
+            warnings.push_back(source.fileName + ": earlier packages of this mod were signed by " +
+                               signerText(pin->second) + ", but " + now +
+                               ". Make sure it comes from the mod's author before you use it.");
+        }
+    }
     const auto file = contentProvenancePath(_provenanceRoot, id);
     ContentProvenance provenance;
     if (Error e = loadContentProvenance(file, provenance))
@@ -196,6 +266,32 @@ Error ContentManager::importPackage(const std::filesystem::path &package, std::s
         if (Error e = saveContentProvenance(file, provenance))
             return Error::fail("Added, but where it came from can't be kept: " + e.message);
     return Error::success();
+}
+
+Error ContentManager::acceptSigner(std::string_view localId) {
+    const auto *mod = findMod(localId);
+    if (!mod)
+        return Error::fail("Mod is not registered for this game");
+    const auto file = contentProvenancePath(_provenanceRoot, localId);
+    ContentProvenance provenance;
+    if (Error e = loadContentProvenance(file, provenance))
+        return e;
+    const auto latest = std::find_if(provenance.packages.rbegin(), provenance.packages.rend(),
+                                     [](const ContentPackageSource &source) { return source.signerChanged; });
+    if (latest == provenance.packages.rend())
+        return Error::fail("No package of this mod has a new signer");
+    const std::string pinned = pinName(mod);
+    if (latest->signature && latest->signature->unchecked.empty() && !pinned.empty()) {
+        ContentSignerPins pins;
+        if (Error e = loadContentSignerPins(_signersPath, pins))
+            return e;
+        pins[pinned] = latest->signature->signer;
+        if (Error e = saveContentSignerPins(_signersPath, pins))
+            return e;
+    }
+    for (auto &source : provenance.packages)
+        source.signerChanged = false;
+    return saveContentProvenance(file, provenance);
 }
 
 Error ContentManager::provenance(std::string_view localId, ContentProvenance &out) const {

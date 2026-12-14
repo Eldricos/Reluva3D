@@ -209,10 +209,11 @@ void testDamaged(const std::filesystem::path &tmp) {
 }
 
 void testManager(const std::filesystem::path &tmp) {
+    std::vector<std::string> warnings;
     ContentFixture fixture(tmp);
     const auto pack = package(tmp / "in" / "pack.zip", {file("Pack/asset", "packed")});
     std::string id;
-    CHECK(succeeded(fixture.manager.importPackage(pack, id)) && !id.empty());
+    CHECK(succeeded(fixture.manager.importPackage(pack, id, warnings)) && !id.empty());
     const auto *mod = fixture.manager.findMod(id);
     CHECK(mod && mod->metadataUsable && mod->observed.name == "Pack" &&
           std::filesystem::equivalent(mod->record.folder, fixture.manager.packageStore() / "pack"));
@@ -222,11 +223,11 @@ void testManager(const std::filesystem::path &tmp) {
                          profile->choices.enabledMods.end());
     // Again: the same mod.
     std::string again;
-    CHECK(succeeded(fixture.manager.importPackage(pack, again)) && again == id);
+    CHECK(succeeded(fixture.manager.importPackage(pack, again, warnings)) && again == id);
     // A package refused registers nothing.
     const auto bad = package(tmp / "in" / "bad.zip", {file("../x", "x")});
     std::string none;
-    CHECK(fixture.manager.importPackage(bad, none) && none.empty());
+    CHECK(fixture.manager.importPackage(bad, none, warnings) && none.empty());
 }
 
 } // namespace

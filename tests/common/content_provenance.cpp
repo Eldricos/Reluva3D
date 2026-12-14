@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -136,10 +137,16 @@ void testFile(const std::filesystem::path &tmp) {
 
     const std::string digest(64, 'a');
     ContentProvenance provenance;
-    provenance.packages.push_back({digest, 12, "car pack.zip", 1700000000, std::nullopt});
-    provenance.packages.push_back({std::string(64, 'b'), 0, "", -5, mark("XDG", "https://a.example/x y", "")});
-    provenance.packages.push_back({digest, 12, "Ünï.zip", 0, mark("macOS", "", "https://r.example/")});
+    provenance.packages.push_back({digest, 12, "car pack.zip", 1700000000, std::nullopt, std::nullopt, false});
+    provenance.packages.push_back(
+        {std::string(64, 'b'), 0, "", -5, mark("XDG", "https://a.example/x y", ""), std::nullopt, false});
+    provenance.packages.push_back(
+        {digest, 12, "Ünï.zip", 0, mark("macOS", "", "https://r.example/"), std::nullopt, false});
     provenance.note = "From a forum post.\n\tThe author's own upload.";
+    provenance.packages[0].signature = ContentSignatureCheck{{"minisign", "B2FF1E45E6228E8A", "RWSKji"}, "Mod 1.0", ""};
+    provenance.packages[1].signature = ContentSignatureCheck{{"SSH", "SHA256:x", ""}, "", "Reluva checks only Ed25519"};
+    provenance.packages[1].signerChanged = true;
+    provenance.packages[2].signerChanged = true;
     CHECK(succeeded(saveContentProvenance(file, provenance)));
     ContentProvenance read;
     CHECK(succeeded(loadContentProvenance(file, read)) && read == provenance);
@@ -162,6 +169,15 @@ void testFile(const std::filesystem::path &tmp) {
     CHECK(saveContentProvenance(file, refused));
     refused = provenance;
     refused.packages[1].mark = mark("XDG", "", "");
+    CHECK(saveContentProvenance(file, refused));
+    refused = provenance;
+    refused.packages[0].signature->signer.key.clear(); // checked, yet no key
+    CHECK(saveContentProvenance(file, refused));
+    refused = provenance;
+    refused.packages[0].signature->signer.format = "PGP";
+    CHECK(saveContentProvenance(file, refused));
+    refused = provenance;
+    refused.packages[0].signature->comment = "two\nlines";
     CHECK(saveContentProvenance(file, refused));
     refused = provenance;
     refused.packages.resize(kMaxContentPackageSources + 1, provenance.packages[0]);
@@ -193,6 +209,17 @@ void testFile(const std::filesystem::path &tmp) {
     CHECK(broken("reluva-provenance 1\nnote 61\nnote 62\n"));
     CHECK(broken("reluva-provenance 1\nnote 07\n"));
     CHECK(broken("reluva-provenance 1\nother\n"));
+    const std::string signature = "signature SSH 78 79 7a \n";
+    CHECK(!broken("reluva-provenance 1\n" + good + signature + "signer-changed\n"));
+    CHECK(broken("reluva-provenance 1\n" + signature + good));             // before its package
+    CHECK(broken("reluva-provenance 1\n" + good + signature + signature)); // twice
+    CHECK(broken("reluva-provenance 1\n" + good + "signer-changed\nsigner-changed\n"));
+    CHECK(broken("reluva-provenance 1\nsigner-changed\n" + good));
+    CHECK(broken("reluva-provenance 1\n" + good + "signature SSH 78   \n")); // checked, yet no key
+    CHECK(broken("reluva-provenance 1\n" + good + "signature SSH  79 7a \n"));
+    CHECK(broken("reluva-provenance 1\n" + good + "signature PGP 78 79 7a \n"));
+    CHECK(broken("reluva-provenance 1\n" + good + "signature SSH 78 79 0a \n"));
+    CHECK(broken("reluva-provenance 1\n" + good + "signature SSH 78 79 7a\n"));
     std::string many = "reluva-provenance 1\n";
     for (size_t i = 0; i <= kMaxContentPackageSources; ++i)
         many += good;
@@ -201,7 +228,7 @@ void testFile(const std::filesystem::path &tmp) {
 
 void testAdd(const std::filesystem::path &) {
     ContentProvenance provenance;
-    const ContentPackageSource first{std::string(64, 'a'), 1, "a.zip", 10, std::nullopt};
+    const ContentPackageSource first{std::string(64, 'a'), 1, "a.zip", 10, std::nullopt, std::nullopt, false};
     CHECK(addContentPackageSource(provenance, first));
     // The same package again, later: nothing new to say.
     auto later = first;
@@ -214,7 +241,10 @@ void testAdd(const std::filesystem::path &) {
     auto marked = first;
     marked.mark = mark("XDG", "https://a.example/", "");
     CHECK(addContentPackageSource(provenance, marked));
-    CHECK(provenance.packages.size() == 3 && provenance.packages[0].importedAt == 10);
+    auto signed2 = first;
+    signed2.signature = ContentSignatureCheck{{"SSH", "SHA256:x", "ssh-ed25519 A"}, "", ""};
+    CHECK(addContentPackageSource(provenance, signed2));
+    CHECK(provenance.packages.size() == 4 && provenance.packages[0].importedAt == 10);
     for (size_t i = 0; i < kMaxContentPackageSources; ++i) {
         auto other = first;
         other.fileName = std::to_string(i);
@@ -257,6 +287,7 @@ void testRead(const std::filesystem::path &tmp) {
 }
 
 void testManager(const std::filesystem::path &tmp) {
+    std::vector<std::string> warnings;
     ContentFixture fixture(tmp);
     const auto bytes = buildZip({{"Pack/asset", toBytes("packed"), {}}});
     const auto pack = tmp / "in" / "pack.zip";
@@ -274,7 +305,7 @@ void testManager(const std::filesystem::path &tmp) {
     };
     const auto before = now();
     std::string id;
-    CHECK(succeeded(fixture.manager.importPackage(pack, id)));
+    CHECK(succeeded(fixture.manager.importPackage(pack, id, warnings)));
     const auto after = now();
     ContentProvenance provenance;
     CHECK(succeeded(fixture.manager.provenance(id, provenance)));
@@ -288,9 +319,9 @@ void testManager(const std::filesystem::path &tmp) {
 
     // The same package again adds nothing; under another name, it's said.
     std::string again;
-    CHECK(succeeded(fixture.manager.importPackage(pack, again)) && again == id);
+    CHECK(succeeded(fixture.manager.importPackage(pack, again, warnings)) && again == id);
     std::filesystem::copy_file(pack, tmp / "in" / "copy.zip");
-    CHECK(succeeded(fixture.manager.importPackage(tmp / "in" / "copy.zip", again)) && again == id);
+    CHECK(succeeded(fixture.manager.importPackage(tmp / "in" / "copy.zip", again, warnings)) && again == id);
     CHECK(succeeded(fixture.manager.provenance(id, provenance)) && provenance.packages.size() == 2 &&
           provenance.packages.back().fileName == "copy.zip" && !provenance.packages.back().mark);
 
@@ -319,6 +350,166 @@ void testManager(const std::filesystem::path &tmp) {
     CHECK(!std::filesystem::exists(file));
 }
 
+// One file, `name`, holding `text`, as a package's contents.
+std::vector<ZipFile> zipOf(const std::string &name, const std::string &text) {
+    std::vector<ZipFile> files(1);
+    files[0].name = name;
+    files[0].data = toBytes(text);
+    return files;
+}
+
+// A package of `files` at `path`, signed by `secret` beside it (`as`) unless that's empty.
+std::filesystem::path signedZip(const std::filesystem::path &path, const std::vector<ZipFile> &files,
+                                const std::string &secret, const std::string &as = ".minisig") {
+    const auto bytes = buildZip(files);
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary)
+        .write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    if (!secret.empty()) {
+        std::string signature;
+        CHECK(succeeded(signContentFile(path, secret, "signed for a test", signature)));
+        writeFile(std::filesystem::path(path) += as, signature);
+    }
+    return path;
+}
+
+void testSigned(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    std::string keyA;
+    std::string publicA;
+    std::string keyB;
+    std::string publicB;
+    CHECK(succeeded(makeContentSigningKey(keyA, publicA)));
+    CHECK(succeeded(makeContentSigningKey(keyB, publicB)));
+    const auto version = [](const std::string &text) { return zipOf("Car/asset", text); };
+    const auto latest = [&](const std::string &id) {
+        ContentProvenance provenance;
+        CHECK(succeeded(fixture.manager.provenance(id, provenance)) && !provenance.packages.empty());
+        if (provenance.packages.empty())
+            provenance.packages.emplace_back();
+        return provenance.packages.back();
+    };
+    const auto pins = [&] {
+        ContentSignerPins out;
+        CHECK(succeeded(loadContentSignerPins(fixture.data / "rms" / "signers.txt", out)));
+        return out;
+    };
+
+    // The first signed package pins its key, by the mod's name: each version is a mod copy of its own.
+    std::vector<std::string> warnings;
+    std::string v1;
+    CHECK(succeeded(
+              fixture.manager.importPackage(signedZip(tmp / "in" / "car1.zip", version("1"), keyA), v1, warnings)) &&
+          warnings.empty());
+    const auto first = latest(v1);
+    CHECK(first.signature && first.signature->unchecked.empty() && first.signature->comment == "signed for a test" &&
+          publicA.find(first.signature->signer.key) != publicA.npos && !first.signerChanged);
+    CHECK(pins().size() == 1 && pins().count("name:Car") && pins().at("name:Car") == first.signature->signer);
+
+    std::string v2;
+    CHECK(succeeded(
+              fixture.manager.importPackage(signedZip(tmp / "in" / "car2.zip", version("2"), keyA), v2, warnings)) &&
+          warnings.empty() && v2 != v1 && !latest(v2).signerChanged);
+
+    // Another key: imported, marked, told; the pin stays.
+    std::string v3;
+    CHECK(
+        succeeded(fixture.manager.importPackage(signedZip(tmp / "in" / "car3.zip", version("3"), keyB), v3, warnings)));
+    CHECK(warnings.size() == 1 && warnings[0].find("car3.zip") == 0 &&
+          warnings[0].find("is signed by minisign key") != std::string::npos);
+    CHECK(latest(v3).signerChanged && pins().at("name:Car") == first.signature->signer);
+    // Unsigned, after signed ones: the same.
+    warnings.clear();
+    std::string v4;
+    CHECK(succeeded(fixture.manager.importPackage(signedZip(tmp / "in" / "car4.zip", version("4"), ""), v4, warnings)));
+    CHECK(warnings.size() == 1 && warnings[0].find("isn't signed") != std::string::npos && latest(v4).signerChanged &&
+          !latest(v4).signature);
+
+    // Accepted: the new key is pinned, the mark gone, and its next package is quiet.
+    CHECK(fixture.manager.acceptSigner(v2));
+    CHECK(succeeded(fixture.manager.acceptSigner(v3)));
+    CHECK(!latest(v3).signerChanged && pins().at("name:Car") == latest(v3).signature->signer);
+    CHECK(fixture.manager.acceptSigner(v3));
+    // Accepting an unsigned one leaves the pin as it was.
+    CHECK(succeeded(fixture.manager.acceptSigner(v4)));
+    CHECK(!latest(v4).signerChanged && pins().at("name:Car") == latest(v3).signature->signer);
+    warnings.clear();
+    std::string v5;
+    CHECK(succeeded(
+              fixture.manager.importPackage(signedZip(tmp / "in" / "car5.zip", version("5"), keyB), v5, warnings)) &&
+          warnings.empty());
+
+    // A signature that doesn't match refuses the package, and registers nothing.
+    const auto tampered = signedZip(tmp / "in" / "car6.zip", version("6"), keyB);
+    signedZip(tampered, version("6 changed"), "");
+    const auto count = fixture.manager.mods().size();
+    std::string none;
+    const Error refused = fixture.manager.importPackage(tampered, none, warnings);
+    CHECK(refused && refused.message.find("move car6.zip.minisig away") != std::string::npos && none.empty() &&
+          fixture.manager.mods().size() == count);
+    // .minisig comes first; a .sig alone is read as well.
+    writeFile(std::filesystem::path(tampered) += ".sig", "untrusted comment: x\n");
+    std::filesystem::remove(std::filesystem::path(tampered) += ".minisig");
+    CHECK(fixture.manager.importPackage(tampered, none, warnings) && none.empty());
+    const auto both = signedZip(tmp / "in" / "car7.zip", version("7"), keyB);
+    writeFile(std::filesystem::path(both) += ".sig", "untrusted comment: x\n");
+    std::string v7;
+    CHECK(succeeded(fixture.manager.importPackage(both, v7, warnings)) && latest(v7).signature);
+
+    // A minisign signature naming its key only by ID: checked with a key file beside it.
+    const auto bare = [&](const std::filesystem::path &zip) {
+        const auto file = std::filesystem::path(zip) += ".minisig";
+        std::ifstream in(file, std::ios::binary);
+        std::string text{std::istreambuf_iterator<char>(in), {}};
+        in.close();
+        writeFile(file, "untrusted comment: signature from minisign secret key" + text.substr(text.find('\n')));
+        return zip;
+    };
+    std::string v8;
+    CHECK(succeeded(fixture.manager.importPackage(bare(signedZip(tmp / "keyless" / "car8.zip", version("8"), keyB)), v8,
+                                                  warnings)));
+    CHECK(latest(v8).signature && !latest(v8).signature->unchecked.empty() && latest(v8).signerChanged);
+    // Accepting a signature that wasn't checked leaves the pin.
+    const auto pinned = pins().at("name:Car");
+    CHECK(succeeded(fixture.manager.acceptSigner(v8)) && pins().at("name:Car") == pinned);
+    // Nor is one that wasn't checked ever pinned first: the next checked one is.
+    std::string w1;
+    warnings.clear();
+    CHECK(succeeded(fixture.manager.importPackage(
+              bare(signedZip(tmp / "keyless" / "wheel1.zip", zipOf("Wheel/asset", "1"), keyA)), w1, warnings)) &&
+          warnings.empty() && !pins().count("name:Wheel"));
+    std::string w2;
+    CHECK(succeeded(fixture.manager.importPackage(signedZip(tmp / "in" / "wheel2.zip", zipOf("Wheel/asset", "2"), keyB),
+                                                  w2, warnings)) &&
+          warnings.empty() && pins().at("name:Wheel") == latest(w2).signature->signer);
+    writeFile(tmp / "named" / "car9.zip.pub", publicB);
+    std::string v9;
+    warnings.clear();
+    CHECK(succeeded(fixture.manager.importPackage(bare(signedZip(tmp / "named" / "car9.zip", version("9"), keyB)), v9,
+                                                  warnings)) &&
+          warnings.empty() && latest(v9).signature->unchecked.empty());
+    writeFile(tmp / "folder" / "minisign.pub", publicB);
+    std::string v10;
+    CHECK(succeeded(fixture.manager.importPackage(bare(signedZip(tmp / "folder" / "car10.zip", version("10"), keyB)),
+                                                  v10, warnings)) &&
+          warnings.empty() && latest(v10).signature->unchecked.empty());
+
+    // By package ID where the manifest gives one, whatever the name.
+    std::string idA;
+    CHECK(succeeded(fixture.manager.importPackage(
+        signedZip(tmp / "in" / "id1.zip", zipOf("One/reluva.mod.ini", "[mod]\nschema=1\nid=same-mod\nname=One\n"),
+                  keyA),
+        idA, warnings)));
+    CHECK(pins().count("id:same-mod"));
+    warnings.clear();
+    std::string idB;
+    CHECK(succeeded(fixture.manager.importPackage(
+        signedZip(tmp / "in" / "id2.zip", zipOf("Two/reluva.mod.ini", "[mod]\nschema=1\nid=same-mod\nname=Two\n"),
+                  keyB),
+        idB, warnings)));
+    CHECK(warnings.size() == 1 && latest(idB).signerChanged);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_provenance", {
@@ -329,4 +520,5 @@ static const reluva::test::Suite kSuite("common.unit.content_provenance", {
                                                                               {"add", testAdd},
                                                                               {"read", testRead},
                                                                               {"manager", testManager},
+                                                                              {"signed", testSigned},
                                                                           });

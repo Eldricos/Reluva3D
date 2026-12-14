@@ -37,6 +37,7 @@ writes apart from its read-only sources.
 | `content_authorization.h` | Consent for mod-supplied guest code: `ContentExecutableReview` |
 | `content_manager.h` | `ContentManager`: one target's mods and profiles as the launcher edits them |
 | `content_provenance.h` | Where each registered mod came from: its packages, the browser's download mark and the player's note |
+| `content_signature.h` | Checking packages' minisign and SSH signatures, signing them, and each mod's pinned signer |
 | `sha256.h` | SHA-256 for content identities |
 
 ## What Reluva supports
@@ -59,7 +60,9 @@ Midtown Madness 2's and Need for Speed III's do.
   versions, dependencies, conflicts and suggested order; a mod's .zip
   package unpacked, checked and bounded, into Reluva's own folder;
   identical files in Reluva's own folders sharing their disk blocks;
-  where each mod came from, each fact marked as certain or a claim.
+  where each mod came from, each fact marked as certain or a claim;
+  packages' minisign and SSH signatures checked, and a change of signer
+  warned about.
 - **Profiles:** dedicated profile files with stable IDs, explicit
   vanilla, migration from the old embedded keys, rename, duplicate,
   retire, portable export and import drafts.
@@ -1350,7 +1353,7 @@ a mod's source says how sure it is. Its parts, in order:
 | Part | What | State |
 |---|---|---|
 | P6.9a | Provenance on import: the package's SHA-256, file name and import time, the browser's download mark where the system kept one (shown as the browser's claim), and the player's own note | done |
-| P6.9b | Author signatures: a signed package's key checked and kept with the mod; a later package signed by another key warned about; unsigned mods marked, never refused | planned |
+| P6.9b | Author signatures: a signed package's key checked and kept with the mod; a later package signed by another key warned about; unsigned mods marked, never refused | done |
 | P6.9c | Shared profiles name each mod's SHA-256 and where to get it, so an import can tell the right package from another | planned |
 | P6.9d | Layout check: each engine says where its files go; a package installs as is, needs the player's choice (root, option, slot), or can't be installed automatically, with the reason | planned |
 | P6.9e | 7-Zip and RAR packages; what a reader can't read falls to "can't install automatically" | planned |
@@ -1856,6 +1859,64 @@ P6.9a, `content_provenance.*`, `content_manager.*` and the launcher:
   Not done: the Windows and macOS marks are read here only from text
   and bytes as their systems write them, not from a real download on
   either system; the section was built, not drawn in a test.
+
+P6.9b, `content_signature.*`, `content_provenance.*`,
+`content_manager.*`, the launcher and `reluva-tool`:
+
+- The owner chose minisign's format as the standard, with SSH Ed25519
+  signatures also accepted. A signature proves who holds a key, not
+  who they are: the launcher shows the key so a player can compare it
+  with the one the author posts.
+- **minisign** (from its own documentation, and checked against
+  minisign 0.11's keys and signatures): a `.minisig` file, its second
+  line the algorithm (`ED`, of the file's BLAKE2b-512, or `Ed`, of the
+  file itself), the key ID and the Ed25519 signature; then a trusted
+  comment and a second signature over the first and the comment. Both
+  must match. `Ed` signatures are checked as the file is read, never
+  holding it whole. A signature names its key only by ID, so the key
+  comes from a key file beside the package (`<package>.pub`,
+  `minisign.pub`) or from the signature's untrusted comment, where
+  Reluva's own signatures carry it; without one, it's "not checked".
+  Key IDs are shown as minisign shows them.
+- **SSH** (from OpenSSH's `PROTOCOL.sshsig`, and checked against
+  OpenSSH 9.6's `ssh-keygen -Y sign`): an armoured `SSHSIG` with the
+  key in it, so it needs nothing else. Only Ed25519 keys are checked
+  (another kind is shown, "not checked"), and only signatures made for
+  Reluva mods (`-n reluva-mod`); SHA-512 or SHA-256. The key is shown
+  as `ssh-keygen -l` shows it (`SHA256:...`) and as its public key line.
+- On import, `<package>.minisig`, else `<package>.sig`, is checked
+  before the package is unpacked (between the two hashes of P6.9a). One
+  that doesn't match refuses the package, saying which file to move
+  away to import it unsigned. One that can't be checked, or none, is
+  recorded as such; nothing is refused for being unsigned.
+- The first checked signer of a mod is pinned in
+  `<config>/rms/signers.txt`, by the mod's package ID or else its name,
+  since each version is a mod copy of its own. A later package not
+  signed by the pinned key (another key, one not checked, or unsigned)
+  is imported, its source marked, and the launcher warns at once and in
+  the mod's details, where **Accept New Signer** pins its key (an
+  unsigned package's acceptance leaves the pin).
+- For authors, with nothing else to install: `reluva-tool sign-keygen
+  <secret> <public>` (a minisign key without a password, written only
+  where no file is), `reluva-tool sign <secret> <package> [comment]`
+  (`<package>.minisig`, prehashed, as minisign makes), and
+  `reluva-tool sign-check <package> <signature> [public key]...`.
+  minisign itself verifies these signatures and signs with these keys;
+  its encrypted keys are refused, with a pointer to minisign.
+- The crypto is Monocypher's (`third_party/monocypher`, BSD or CC0).
+- Tests: `common.unit.content_signature` (minisign's and OpenSSH's own
+  signatures over the same bytes, each form; a key from a file, a line
+  or nowhere; Windows line ends; the file or the trusted comment
+  changed; strict base64; every damaged part; another SSH key kind and
+  purpose; signing, minisign's own key, keys refused; the pins file)
+  and `common.unit.content_provenance` (signatures in the record; a
+  mod's versions signed by one key, then another, then none; accepting
+  both; a signature that doesn't match; `.minisig` before `.sig`; key
+  files beside; pins by package ID). Each check was shown to fail with
+  the code it guards broken, but two no test can show: base64's length
+  and where its padding may be, which a signature's or key's fixed
+  size refuses first. Not done: the launcher's warning and its
+  **Accept New Signer** were built, not drawn in a test.
 
 ### Later phases
 

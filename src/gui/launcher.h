@@ -237,6 +237,9 @@ private:
     };
     ModSource _modSource;
     void drawModSource(const RegisteredModObservation &mod);
+    // What the last package import has to tell the player: a signer changed (P6.9b).
+    std::vector<std::string> _importWarnings;
+    void drawImportWarnings();
     void openScriptSettings(const RegisteredModObservation &mod);
     void drawScriptSettings();
     // Shows what happened in the status bar; after a change, takes its keys.

@@ -20,7 +20,10 @@ Written from the RFCs alone.
 
 Not here: signatures, certificates, or anything that says whose a public
 key is. An engine that needs to know who it's talking to has to bind the
-keys to something both sides know (a password, say).
+keys to something both sides know (a password, say). Mods' signatures
+are checked elsewhere, with Monocypher (`third_party/monocypher`), in
+`content_signature.cpp`: see P6.9b in
+[the content system's pages](content-system.md).
 
 ## How it works
 

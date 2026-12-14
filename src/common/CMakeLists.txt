@@ -18,6 +18,13 @@ add_library(reluva_lua STATIC ${RELUVA_LUA_SOURCES})
 target_include_directories(reluva_lua SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/third_party/lua)
 set_source_files_properties(${RELUVA_LUA_SOURCES} PROPERTIES LANGUAGE CXX)
 
+# Monocypher (third_party/monocypher, see its README): Ed25519, SHA-512
+# and BLAKE2b, to check mods' signatures; only content_signature.cpp
+# includes it.
+add_library(reluva_monocypher STATIC ${PROJECT_SOURCE_DIR}/third_party/monocypher/monocypher.c
+                                     ${PROJECT_SOURCE_DIR}/third_party/monocypher/monocypher-ed25519.c)
+target_include_directories(reluva_monocypher SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/third_party/monocypher)
+
 add_library(reluva_common STATIC
     archive.cpp
     config.cpp
@@ -36,6 +43,7 @@ add_library(reluva_common STATIC
     content_patch.cpp
     content_package.cpp
     content_provenance.cpp
+    content_signature.cpp
     content_launch.cpp
     content_manager.cpp
     content_session.cpp
@@ -74,7 +82,7 @@ add_library(reluva_common STATIC
     wise.cpp
     zip.cpp)
 target_include_directories(reluva_common PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(reluva_common PRIVATE reluva_warnings reluva_lua)
+target_link_libraries(reluva_common PRIVATE reluva_warnings reluva_lua reluva_monocypher)
 if(WIN32)
     target_link_libraries(reluva_common PRIVATE advapi32)
 endif()

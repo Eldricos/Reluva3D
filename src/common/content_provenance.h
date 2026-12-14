@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/content_signature.h"
 #include "common/types.h"
 
 #include <cstddef>
@@ -36,6 +37,13 @@ struct ContentPackageSource {
     std::string fileName;   ///< as the player had it; says nothing of its origin
     int64_t importedAt = 0; ///< seconds since 1970, UTC
     std::optional<ContentDownloadMark> mark;
+    /** Its signature, as checked when it was imported; none if it had none. */
+    std::optional<ContentSignatureCheck> signature;
+    /**
+     * Not signed by the key the mod's earlier packages were (unsigned, or
+     * another key), until the player accepts it.
+     */
+    bool signerChanged = false;
     bool operator==(const ContentPackageSource &) const = default;
 };
 
@@ -76,8 +84,8 @@ std::optional<ContentDownloadMark> parseZoneIdentifier(std::string_view text);
 std::optional<ContentDownloadMark> parseWhereFroms(std::span<const uint8_t> bytes);
 
 /**
- * Add `source` to `provenance`, unless the same package, name and mark is
- * there already; past kMaxContentPackageSources the oldest is dropped.
+ * Add `source` to `provenance`, unless the same package, name, mark and
+ * signature is there already; past kMaxContentPackageSources the oldest is dropped.
  * @return Whether it changed.
  */
 bool addContentPackageSource(ContentProvenance &provenance, ContentPackageSource source);

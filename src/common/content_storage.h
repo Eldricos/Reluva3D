@@ -58,6 +58,8 @@ struct ContentManagementPaths {
     std::filesystem::path packages;
     /** Where each registered mod came from, as <local ID>.txt (content_provenance.h). */
     std::filesystem::path provenance;
+    /** The key each mod's packages were first signed by, as signers.txt (content_signature.h). */
+    std::filesystem::path signers;
 };
 
 /** Writable paths for one target/profile/engine-defined compatibility namespace. */
@@ -110,6 +112,7 @@ inline Error contentManagementPaths(const ContentStorageRoots &roots, ContentMan
     next.launches = roots.state / "rms" / "launches";
     next.packages = roots.data / "rms" / "packages";
     next.provenance = roots.config / "rms" / "provenance";
+    next.signers = roots.config / "rms" / "signers.txt";
     out = std::move(next);
     return Error::success();
 }

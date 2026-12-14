@@ -197,6 +197,7 @@ void testRealClones(const std::filesystem::path &tmp) {
 }
 
 void testManager(const std::filesystem::path &tmp) {
+    std::vector<std::string> warnings;
     ContentFixture fixture(tmp);
     const std::string big = bytes('m', 100 * 1024);
     auto zip = [&](const std::string &name, const std::string &extra) {
@@ -209,8 +210,8 @@ void testManager(const std::filesystem::path &tmp) {
     };
     std::string one;
     std::string two;
-    CHECK(succeeded(fixture.manager.importPackage(zip("one", "a"), one)));
-    CHECK(succeeded(fixture.manager.importPackage(zip("two", "b"), two)));
+    CHECK(succeeded(fixture.manager.importPackage(zip("one", "a"), one, warnings)));
+    CHECK(succeeded(fixture.manager.importPackage(zip("two", "b"), two, warnings)));
     // A player's own folder with the same file is theirs, never touched.
     writeFile(fixture.mods / "alpha" / "big.pk3", big);
     ContentDedupReport report;

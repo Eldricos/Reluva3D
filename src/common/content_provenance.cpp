@@ -69,6 +69,14 @@ bool validSystem(std::string_view system) {
     return system == "Windows" || system == "macOS" || system == "XDG";
 }
 
+// A signature as checkContentSignature leaves it: a key whenever it was checked.
+bool validSignature(const ContentSignatureCheck &check) {
+    return (check.signer.format == "minisign" || check.signer.format == "SSH") && !check.signer.id.empty() &&
+           validContentProvenanceText(check.signer.id, false) && validContentProvenanceText(check.signer.key, false) &&
+           validContentProvenanceText(check.comment, false) && validContentProvenanceText(check.unchecked, false) &&
+           (!check.unchecked.empty() || !check.signer.key.empty());
+}
+
 // Every field between spaces, empty ones included.
 std::vector<std::string_view> fields(std::string_view line) {
     std::vector<std::string_view> out;
@@ -294,7 +302,8 @@ std::optional<ContentDownloadMark> readContentDownloadMark(const std::filesystem
 
 bool addContentPackageSource(ContentProvenance &provenance, ContentPackageSource source) {
     const auto same = [&](const ContentPackageSource &known) {
-        return known.sha256 == source.sha256 && known.fileName == source.fileName && known.mark == source.mark;
+        return known.sha256 == source.sha256 && known.fileName == source.fileName && known.mark == source.mark &&
+               known.signature == source.signature;
     };
     if (std::any_of(provenance.packages.begin(), provenance.packages.end(), same))
         return false;
@@ -340,6 +349,22 @@ Error loadContentProvenance(const std::filesystem::path &file, ContentProvenance
             note = true;
             continue;
         }
+        // A package's signature and whether its signer changed follow its own line, each once.
+        if (line[0] == "signature" && line.size() == 6 && !provenance.packages.empty() &&
+            !provenance.packages.back().signature) {
+            ContentSignatureCheck check;
+            check.signer.format = line[1];
+            if (!unhex(line[2], check.signer.id) || !unhex(line[3], check.signer.key) ||
+                !unhex(line[4], check.comment) || !unhex(line[5], check.unchecked) || !validSignature(check))
+                return bad();
+            provenance.packages.back().signature = std::move(check);
+            continue;
+        }
+        if (line[0] == "signer-changed" && line.size() == 1 && !provenance.packages.empty() &&
+            !provenance.packages.back().signerChanged) {
+            provenance.packages.back().signerChanged = true;
+            continue;
+        }
         ContentPackageSource source;
         std::string url;
         std::string referrer;
@@ -373,7 +398,8 @@ Error saveContentProvenance(const std::filesystem::path &file, const ContentProv
         const bool markUsable =
             !source.mark || (validSystem(source.mark->system) &&
                              keptMark(source.mark->system, source.mark->url, source.mark->referrer) == source.mark);
-        if (!validDigest(source.sha256) || !validContentProvenanceText(source.fileName, false) || !markUsable)
+        if (!validDigest(source.sha256) || !validContentProvenanceText(source.fileName, false) || !markUsable ||
+            (source.signature && !validSignature(*source.signature)))
             return Error::fail("A mod's provenance can't be kept as it is");
         text += "package " + source.sha256 + " " + std::to_string(source.bytes) + " " +
                 std::to_string(source.importedAt) + " " + hex(source.fileName) + " ";
@@ -381,6 +407,11 @@ Error saveContentProvenance(const std::filesystem::path &file, const ContentProv
             text += source.mark->system + " " + hex(source.mark->url) + " " + hex(source.mark->referrer) + "\n";
         else
             text += "-  \n"; // no system, then an empty address and referrer
+        if (const auto &check = source.signature)
+            text += "signature " + check->signer.format + " " + hex(check->signer.id) + " " + hex(check->signer.key) +
+                    " " + hex(check->comment) + " " + hex(check->unchecked) + "\n";
+        if (source.signerChanged)
+            text += "signer-changed\n";
     }
     if (!provenance.note.empty())
         text += "note " + hex(provenance.note) + "\n";

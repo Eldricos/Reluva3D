@@ -86,9 +86,23 @@ public:
      * profile enables it: that is the player's choice. The package is
      * added to the mod's provenance, and refused if it changed while it
      * was unpacked.
+     *
+     * A signature beside the package (`<package>.minisig`, else
+     * `<package>.sig`) is checked, with any minisign public key beside it
+     * (`<package>.pub`, `minisign.pub`); one that doesn't match refuses
+     * the package. The mod's first checked signer is pinned, by its
+     * package ID or else its name, and a later package that isn't signed
+     * by it is imported with its source marked and a warning.
+     * @param warnings What the player has to be told: a signer changed.
      */
-    Error importPackage(const std::filesystem::path &package, std::string &localId,
+    Error importPackage(const std::filesystem::path &package, std::string &localId, std::vector<std::string> &warnings,
                         const ContentPackageLimits &limits = {});
+    /**
+     * Accept that `localId`'s latest package isn't signed by the key its
+     * earlier ones were: its signer is pinned in that key's place, if it
+     * was checked, and its sources are no longer marked.
+     */
+    Error acceptSigner(std::string_view localId);
     /**
      * Where `localId` came from: each package it was imported from (its
      * SHA-256, name, when, and the browser's download mark) and the
@@ -264,6 +278,7 @@ private:
     std::filesystem::path _addOnRoot;
     std::filesystem::path _packageRoot;
     std::filesystem::path _provenanceRoot;
+    std::filesystem::path _signersPath;
     std::filesystem::path _gamePath;
     std::string _target;
     std::string _gameId;

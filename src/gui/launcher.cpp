@@ -470,7 +470,10 @@ void Launcher::handlePickedFolder() {
     }
     if (_pickFor == Pick::kModPackage) {
         std::string id;
-        modsChanged(_mods.importPackage(*folder, id), "Unpacked " + std::filesystem::path(*folder).filename().string());
+        std::vector<std::string> warnings;
+        modsChanged(_mods.importPackage(*folder, id, warnings),
+                    "Unpacked " + std::filesystem::path(*folder).filename().string());
+        _importWarnings = std::move(warnings);
         return;
     }
     if (_pickFor == Pick::kPatchForImport || _pickFor == Pick::kPatchForGame) {
@@ -1228,6 +1231,7 @@ void Launcher::drawModsWindow() {
     drawNamePrompt();
     drawProfileImport();
     drawSelectConfirm();
+    drawImportWarnings();
     drawScriptSettings();
     if (_modsAction) {
         const auto action = std::exchange(_modsAction, nullptr);
@@ -1666,6 +1670,37 @@ void Launcher::drawModSource(const RegisteredModObservation &mod) {
         ImGui::TextDisabled("SHA-256 %s", it->sha256.c_str());
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Certain: a package with this SHA-256 holds exactly these bytes");
+        if (const auto &check = it->signature) {
+            if (check->unchecked.empty())
+                ImGui::TextWrapped("Signed by %s key %s", check->signer.format.c_str(), check->signer.id.c_str());
+            else
+                ImGui::TextWrapped("Signed by %s key %s, but not checked: %s", check->signer.format.c_str(),
+                                   check->signer.id.c_str(), check->unchecked.c_str());
+            if (!check->signer.key.empty()) {
+                ImGui::TextDisabled("Key %s", check->signer.key.c_str());
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Compare it with the key the author posts: a signature proves who holds the "
+                                      "key, not who they are");
+            }
+            if (!check->comment.empty())
+                ImGui::TextWrapped("Signed comment: %s", check->comment.c_str());
+        } else {
+            ImGui::TextDisabled("Unsigned");
+        }
+        if (it->signerChanged) {
+            ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.4f, 1.0f), "Not signed by the key this mod was signed by before");
+            if (ImGui::SmallButton("Accept New Signer")) {
+                if (Error e = _mods.acceptSigner(mod.record.id)) {
+                    _status = "Can't accept it: " + e.message;
+                } else {
+                    _status = "Accepted the new signer of " + modLabel(mod);
+                    _modSource = {};
+                }
+            }
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Once you're sure this package comes from the mod's author: later packages are then "
+                                  "checked against its key");
+        }
         if (it->mark) {
             if (!it->mark->url.empty())
                 ImGui::TextWrapped("Your browser says it was downloaded from %s", it->mark->url.c_str());
@@ -2152,6 +2187,28 @@ void Launcher::drawProfileImport() {
     if (close) {
         _profileImport.reset();
         _importChoice.clear();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+void Launcher::drawImportWarnings() {
+    if (_importWarnings.empty())
+        return;
+    const char *title = "Check this mod's signer";
+    ImGui::OpenPopup(title);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return;
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.6f, 0.4f, 1.0f));
+    ImGui::PushTextWrapPos(420 * ImGui::GetStyle().FontScaleDpi);
+    for (const std::string &warning : _importWarnings)
+        ImGui::TextWrapped("%s", warning.c_str());
+    ImGui::TextWrapped("It was added, but no profile uses it. Its details show the key; once you're sure, accept "
+                       "the new signer there.");
+    ImGui::PopTextWrapPos();
+    ImGui::PopStyleColor();
+    if (ImGui::Button("OK")) {
+        _importWarnings.clear();
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();
