@@ -47,9 +47,9 @@ AI coding tools get the same rules, in brief, from [AGENTS.md](AGENTS.md).
 ## Adding a game
 
 Follow the [launcher integration checklist](docs/ADDING_AN_ENGINE.md#launcher-integration-checklist-every-new-game)
-for each game, even when adding it to an existing engine. It covers
-metadata, icons, patch and expansion availability, window titles and
-focus-pause behaviour.
+for each game, even when adding it to an existing engine. It covers every
+launcher feature, from metadata and icons to controls and capabilities,
+each explained in [docs/launcher-integration.md](docs/launcher-integration.md).
 
 ## Commits and pull requests
 

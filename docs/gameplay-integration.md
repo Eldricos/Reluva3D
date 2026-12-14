@@ -6,6 +6,11 @@ engine and target values through GameTarget::settings.
 
 ## Capability contract and implementation status
 
+To integrate a game, start from
+[launcher-integration.md](launcher-integration.md): every launcher
+feature, its hook and how to test it. This page holds the rules behind
+them and the record of how each came about.
+
 The declarations in src/engines/engine.h are opt-in contracts. The current
 implementation and automated verification baseline are summarized below; the
 later sections retain the historical integration notes. Retail runtime and

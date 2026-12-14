@@ -37,8 +37,8 @@ comments. In short, for comments:
 
 For every new game, including one added to an existing engine, follow the
 [launcher integration checklist](docs/ADDING_AN_ENGINE.md#launcher-integration-checklist-every-new-game).
-Supply the metadata record, icon sources, structured title and applicable
-patch/expansion detection; integrate focus-pause policies where needed.
+Each item, with its hook and test, is in
+[docs/launcher-integration.md](docs/launcher-integration.md).
 Never add original game assets. Document and test any unsupported cases.
 
 ## Commits
