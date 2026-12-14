@@ -6,8 +6,6 @@
 #include "common/content_official.h"
 #include "common/content_provenance.h"
 #include "common/fs.h"
-#include "engines/engine.h"
-#include "engines/registry.h"
 
 #include "tests/support/content_fixture.h"
 
@@ -322,23 +320,6 @@ void testProvenance(const std::filesystem::path &tmp) {
     CHECK(static_cast<bool>(saveContentProvenance(file, provenance)));
 }
 
-void testOfficialFiles(const std::filesystem::path &) {
-    const MetaEngine *idtech3 = findEngine("idtech3");
-    CHECK(idtech3 != nullptr);
-    if (!idtech3)
-        return;
-    const auto files = idtech3->officialFiles("stvef");
-    const auto has = [&](const std::string &name, int64_t size) {
-        return std::any_of(files.begin(), files.end(), [&](const FileSignature &f) {
-            return f.name == name && f.size == size && f.md5.size() == 32;
-        });
-    };
-    CHECK(has("baseEF/pak2.pk3", 12408486) && has("baseEF/pak1.pk3", 6492912));
-    CHECK(has("efgamex86.dll", 966732) && has("efgamex86.dll", 974924) && has("efuix86.dll", 376904));
-    CHECK(has("baseEF/pak3.pk3", 88885710) && has("expansion/efgamex86.dll", 999500) && has("efuix86.dll", 458824));
-    CHECK(idtech3->officialFiles("nothing").empty());
-}
-
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_capture", {
@@ -347,5 +328,4 @@ static const reluva::test::Suite kSuite("common.unit.content_capture", {
                                                                            {"take", testTake},
                                                                            {"manager", testManager},
                                                                            {"provenance", testProvenance},
-                                                                           {"official files", testOfficialFiles},
                                                                        });

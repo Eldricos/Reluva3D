@@ -2261,8 +2261,9 @@ P6.9g, `content_capture.*`, `content_manager.*`, `content_provenance.*`,
   other changes, refused for a copy changed since with nothing left;
   the manager: a stored layer as originals, each folder refused, the
   mod registered and enabled nowhere, its provenance, the same changes
-  again; the `capture` line both ways and each it refuses; Elite
-  Force's official files). The launcher's window has no automated test.
+  again; the `capture` line both ways and each it refuses) and
+  `idtech3.unit.content` (Elite Force's official files). The launcher's
+  window has no automated test.
   Each check was shown to fail with the code it guards broken, but two
   that change nothing a test can see: an original whose size differs is
   never hashed, and a junction left out of the originals isn't walked

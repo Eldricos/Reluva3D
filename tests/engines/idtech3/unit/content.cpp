@@ -14,6 +14,7 @@
 #include "tests/support/content_fixture.h"
 #include "tests/support/zip_writer.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 
@@ -689,6 +690,24 @@ void testSavePaths(const std::filesystem::path &tmp) {
     CHECK(target.savePath == target.gameSavePath / "profiles" / other && other != fixture.profile);
 }
 
+// Elite Force's releases and patches, for a copy patched outside Reluva (content_capture.h).
+void testOfficialFiles(const std::filesystem::path &) {
+    const MetaEngine *idtech3 = findEngine("idtech3");
+    CHECK(idtech3 != nullptr);
+    if (!idtech3)
+        return;
+    const auto files = idtech3->officialFiles("stvef");
+    const auto has = [&](const std::string &name, int64_t size) {
+        return std::any_of(files.begin(), files.end(), [&](const FileSignature &f) {
+            return f.name == name && f.size == size && f.md5.size() == 32;
+        });
+    };
+    CHECK(has("baseEF/pak2.pk3", 12408486) && has("baseEF/pak1.pk3", 6492912));
+    CHECK(has("efgamex86.dll", 966732) && has("efgamex86.dll", 974924) && has("efuix86.dll", 376904));
+    CHECK(has("baseEF/pak3.pk3", 88885710) && has("expansion/efgamex86.dll", 999500) && has("efuix86.dll", 458824));
+    CHECK(idtech3->officialFiles("nothing").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("idtech3.unit.content", {
@@ -703,4 +722,5 @@ static const reluva::test::Suite kSuite("idtech3.unit.content", {
                                                                     {"official mount", testOfficialMount},
                                                                     {"official session", testOfficialSession},
                                                                     {"official obligations", testOfficialObligations},
+                                                                    {"official files", testOfficialFiles},
                                                                 });

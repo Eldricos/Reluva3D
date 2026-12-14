@@ -40,7 +40,6 @@ Error walk(const std::filesystem::path &root, const ContentPackageLimits *limits
     if (!std::filesystem::is_directory(std::filesystem::symlink_status(contentLongPath(root), ec)))
         return Error::fail(text(root) + " isn't a folder");
     std::vector<Found> found;
-    std::set<std::string> folded;
     for (std::filesystem::recursive_directory_iterator it(contentLongPath(root), ec), end; !ec && it != end;
          it.increment(ec)) {
         const auto status = it->symlink_status(ec);
@@ -67,11 +66,6 @@ Error walk(const std::filesystem::path &root, const ContentPackageLimits *limits
                 continue;
             return Error::fail(text(root) + " holds " + name + ", which a mod's folder can't");
         }
-        if (!folded.insert(normalizeArchiveName(name)).second) {
-            if (!limits)
-                continue;
-            return Error::fail(text(root) + " holds two files named " + name + " but for their case");
-        }
         if (limits && found.size() == limits->files)
             return Error::fail(text(root) + " has more than " + std::to_string(limits->files) + " files");
         const uint64_t size = std::filesystem::file_size(it->path(), ec);
@@ -81,9 +75,18 @@ Error walk(const std::filesystem::path &root, const ContentPackageLimits *limits
     }
     if (ec)
         return Error::fail("Can't read " + text(root) + ": " + ec.message());
-    // In name order, so the survey's lists don't depend on the disk's order.
+    // In name order, so neither the survey's lists nor which of two names
+    // by case is refused depends on the disk's order.
     std::sort(found.begin(), found.end(), [](const Found &a, const Found &b) { return a.name < b.name; });
-    out = std::move(found);
+    std::set<std::string> folded;
+    std::vector<Found> unique;
+    for (Found &file : found) {
+        if (folded.insert(normalizeArchiveName(file.name)).second)
+            unique.push_back(std::move(file));
+        else if (limits)
+            return Error::fail(text(root) + " holds two files named " + file.name + " but for their case");
+    }
+    out = std::move(unique);
     return Error::success();
 }
 
