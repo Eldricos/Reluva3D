@@ -564,8 +564,8 @@ void testAttack() {
 
 // The object to hail: in reach and targeted, the communications icon
 // clicked, then the hail and its offer in their place, three clicks in
-// all and no nearest enemy chosen till then; out of reach, flown to if it
-// stands still.
+// all and no nearest enemy chosen till then; out of reach, flown to by
+// clicks if it's a body standing still, else followed by the helm.
 void testHail() {
     Fixture f;
     f.cpu.write32(f.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 1025);
@@ -587,6 +587,7 @@ void testHail() {
 
     Fixture g;
     const uint32_t relay = g.cpu.read32(kWorld + 0x30 + 4 * 1025);
+    writeFloat(g.cpu, relay + 0x2c, 70.0f);
     writeFloat(g.cpu, relay + 0x34, 3000.0f);
     writeFloat(g.cpu, g.cpu.read32(relay + 0xac8) + 0x754 + 0x18, 0.0f);
     g.cpu.write32(g.cpu.read32(kWorld + 0x30 + 4 * 1024) + 0x28, 0xffffffff);
@@ -609,6 +610,19 @@ void testHail() {
     h.cpu.write32(me + 0x28, 1025);
     const auto following = fly(chasing, 100);
     CHECK(pressed(following, key::kKpMultiply) && !pressed(following, '`'));
+
+    // One smaller than a body is followed too, standing still: Dilithium
+    // Dance's cargo, the view left turned by the box before.
+    Fixture c;
+    const uint32_t box = c.cpu.read32(kWorld + 0x30 + 4 * 1025);
+    writeFloat(c.cpu, box + 0x34, 3000.0f);
+    writeFloat(c.cpu, c.cpu.read32(box + 0xac8) + 0x754 + 0x18, 0.0f);
+    const uint32_t mine = c.cpu.read32(kWorld + 0x30 + 4 * 1024);
+    c.cpu.write32(mine + 0x28, 1025);
+    sfc::Pilot cargo(c.cpu);
+    cargo.hail("#1025");
+    const auto toBox = fly(cargo, 100);
+    CHECK(pressed(toBox, key::kKpMultiply) && !pressed(toBox, '`'));
 
     // Told to hail from nearer, for all hails or this one, it doesn't hail
     // from range 30, within kHailReach.
@@ -637,6 +651,7 @@ void testHail() {
         Fixture n;
         const uint32_t first = n.cpu.read32(kWorld + 0x30 + 4 * 1025);
         const uint32_t second = n.cpu.read32(kWorld + 0x30 + 4 * 1026);
+        writeFloat(n.cpu, second + 0x2c, 70.0f);
         writeFloat(n.cpu, second + 0x34, 3000.0f);
         writeFloat(n.cpu, n.cpu.read32(second + 0xac8) + 0x754 + 0x18, 0.0f);
         const uint32_t player = n.cpu.read32(kWorld + 0x30 + 4 * 1024);

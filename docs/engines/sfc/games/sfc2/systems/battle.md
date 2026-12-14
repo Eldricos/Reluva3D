@@ -191,7 +191,12 @@ frame left the speed at 1):
   Given a range to hail from (`-reach`), it closes to that instead of
   50, slowing to speed 3 from 80 farther out (or as far as
   `-hail-slow` says, for short hops: at speed 3, Dilithium Dance's
-  nearest cargo, 73 off, was still 53 off after 8,000 frames): Homeworld Bound's
+  nearest cargo, 73 off, was still 53 off after 8,000 frames). Anything
+  smaller than a body, a ship or a cargo box, is picked with T and
+  followed by the helm instead, closed on as if to 1 inside the reach:
+  steered by clicks after the first box, held targeted, the ship circled
+  the second, the clicks being reckoned from a view still turned toward
+  the first *(confirmed)*. Homeworld Bound's
   Romulans answer a hail from 47 with "Hail us when you get in
   transporter range", and lower their shields to one from 21
   *(confirmed)*. Given more than one, it hails each in turn: Temple In

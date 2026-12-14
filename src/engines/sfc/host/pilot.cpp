@@ -93,6 +93,7 @@ constexpr float kPickReach = 80.0f;
 constexpr float kHailSlow = 130.0f;
 constexpr float kHailReach = 50.0f;
 constexpr float kHailSpeed = 3.0f;
+constexpr float kHailInside = 1.0f;
 constexpr uint64_t kHailSettle = 60;
 constexpr int kCommsX = 183;
 constexpr int kCommsY = 114;
@@ -673,13 +674,20 @@ std::vector<Pilot::Action> Pilot::hailing(uint64_t frame, const Battle::Object &
         // Followed too while the helm follows what was hailed before: the
         // clicks don't steer then, and Temple In The Sky's ship circled
         // Sevrin's transport instead of making for the pulsar.
-        if (to->speed > kHailSpeed || (_followed >= 0 && _followed != to->id)) {
+        // And anything smaller than a body: the clicks are reckoned from the
+        // view, which a target held before leaves turned, and from Dilithium
+        // Dance's first cargo the ship circled the second.
+        const bool small = to->radius < kObstacle;
+        if (to->speed > kHailSpeed || small || (_followed >= 0 && _followed != to->id)) {
             // Followed by the helm, as an escort is: The Firm Hand Of
             // Diplomacy's transport, run in on at kHailSpeed by the view's
             // clicks, left the map first, and the clicks didn't turn a ship
             // the helm held in orbit round the planet it had fought over.
+            // Closed on as if to inside the reach when it's still, as for a
+            // tow: on the reach itself the speed asked for dies away short.
+            const float aimAt = to->speed > kHailSpeed ? reach : reach - kHailInside;
             if (!aim(frame, player, *to, out, to->friendly()))
-                steer(frame, player, *to, to->speed + kCatchUp * (range - reach), out);
+                steer(frame, player, *to, to->speed + kCatchUp * (range - aimAt), out);
         } else {
             travel(frame, player, {}, bearing, out, range > slow ? player.maxSpeed : kHailSpeed);
         }
