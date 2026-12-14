@@ -154,20 +154,20 @@ void PlayPage::say(const std::string &line) {
 }
 
 std::vector<input::Action> PlayPage::inputActions() {
-    std::vector<input::Action> actions = {{"steering", "Steering (X axis)", "controller", {"axis:0"}, true},
-                                          {"steer_left", "Steer left", "steering directions", {}, true},
-                                          {"steer_right", "Steer right", "steering directions", {}, true},
+    std::vector<input::Action> actions = {{"steering", "Steering (X Axis)", "controller", {"axis:0"}, true},
+                                          {"steer_left", "Steer Left", "steering directions", {}, true},
+                                          {"steer_right", "Steer Right", "steering directions", {}, true},
                                           {"brake", "Brake", "controller", {"axis:4"}, true},
                                           {"accelerator", "Accelerator", "controller", {"axis:5"}, true},
-                                          {"stick_y", "Stick Y (non-wheel)", "controller", {"axis:1"}, true},
-                                          {"rotation_x", "X rotation", "controller", {"axis:2"}, true},
-                                          {"rotation_y", "Y rotation", "controller", {"axis:3"}, true}};
+                                          {"stick_y", "Stick Y (Non-wheel)", "controller", {"axis:1"}, true},
+                                          {"rotation_x", "X Rotation", "controller", {"axis:2"}, true},
+                                          {"rotation_y", "Y Rotation", "controller", {"axis:3"}, true}};
     const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
                            "GamepadL1",       "GamepadR1",        "GamepadBack",     "GamepadStart",
                            "GamepadL3",       "GamepadR3",        "GamepadGuide"};
     for (int b = 0; b < 11; ++b)
         actions.push_back({"button" + std::to_string(b),
-                           "Virtual button " + std::to_string(b + 1) + " (assign in game)",
+                           "Virtual Button " + std::to_string(b + 1) + " (Assign in Game)",
                            "controller",
                            {std::string("pad:") + names[b]},
                            false});
@@ -180,7 +180,7 @@ std::vector<input::Action> PlayPage::inputActions() {
                            false});
     // The twelfth DirectInput button was advertised but unused. It can
     // carry a clutch switch or another physical shifter button.
-    actions.push_back({"button11", "Virtual button 12 (assign in game)", "controller", {}, false});
+    actions.push_back({"button11", "Virtual Button 12 (Assign in Game)", "controller", {}, false});
     for (auto &action : actions) {
         action.conflictContext = "controller";
         if (action.id == "steering" || action.id == "steer_left" || action.id == "steer_right")

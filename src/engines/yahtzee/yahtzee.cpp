@@ -493,10 +493,10 @@ public:
 
     std::vector<GameOption> engineOptions() const override {
         return {{kDisplayBits,
-                 "Display colors",
+                 "Display Colors",
                  "Color depth reported to the original game at startup.",
                  false,
-                 {{"8", "256 colors"}, {"16", "High Color (16-bit)"}}}};
+                 {{"8", "256 Colors"}, {"16", "High Color (16-bit)"}}}};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

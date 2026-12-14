@@ -30,10 +30,10 @@ void Launcher::drawControllerProfiles() {
         ImVec2(layout::dialogExtent(520 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x),
                layout::dialogExtent(630 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
         ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Controller profiles", &_controllerProfilesOpen)) {
+    if (ImGui::Begin("Controller Profiles", &_controllerProfilesOpen)) {
         auto names = decodeCollections(_config.get(Config::kGlobalSection, "controller_profiles"));
-        ImGui::InputText("New profile", _newProfileName, sizeof(_newProfileName));
-        if (ImGui::Button("Create profile")) {
+        ImGui::InputText("New Profile", _newProfileName, sizeof(_newProfileName));
+        if (ImGui::Button("Create Profile")) {
             const std::string name = _newProfileName;
             const bool valid =
                 !name.empty() && name != "default" &&
@@ -51,7 +51,7 @@ void Launcher::drawControllerProfiles() {
                 _newProfileName[0] = 0;
             }
         }
-        if (ImGui::BeginCombo("Edit profile", _editingProfile.empty() ? "Select a profile" : _editingProfile.c_str())) {
+        if (ImGui::BeginCombo("Edit Profile", _editingProfile.empty() ? "Select a profile" : _editingProfile.c_str())) {
             for (const auto &name : names)
                 if (ImGui::Selectable(name.c_str(), _editingProfile == name))
                     _editingProfile = name;
@@ -76,37 +76,37 @@ void Launcher::drawControllerProfiles() {
                 }
             };
             ImGui::SeparatorText("Gamepad");
-            percent("Stick dead zone", "dead_zone", p.deadZone, 0, 45);
+            percent("Stick Dead Zone", "dead_zone", p.deadZone, 0, 45);
             percent("Sensitivity", "sensitivity", p.sensitivity, 25, 200);
-            percent("Stick response curve", "stick_curve", p.stickCurve, 25, 400);
-            percent("Trigger dead zone", "trigger_dead_zone", p.triggerDeadZone, 0, 45);
-            percent("Analogue smoothing band", "analogue_smoothing", p.analogueSmoothing, 0, 10);
+            percent("Stick Response Curve", "stick_curve", p.stickCurve, 25, 400);
+            percent("Trigger Dead Zone", "trigger_dead_zone", p.triggerDeadZone, 0, 45);
+            percent("Analogue Smoothing Band", "analogue_smoothing", p.analogueSmoothing, 0, 10);
             ImGui::TextWrapped(
                 "Optional small-change smoothing for normalized axes. Zero disables it; raw bindings and clutch are unchanged.");
             percent("Vibration", "vibration", p.vibration, 0, 100);
-            toggle("Invert left Y", "invert_left_y", p.invertLeftY);
-            toggle("Invert right Y", "invert_right_y", p.invertRightY);
-            ImGui::SeparatorText("Racing wheel");
-            percent("Steering dead zone", "wheel_dead_zone", p.wheelDeadZone, 0, 45);
-            percent("Steering sensitivity", "wheel_sensitivity", p.wheelSensitivity, 25, 200);
-            percent("Pedal dead zone", "pedal_dead_zone", p.pedalDeadZone, 0, 45);
-            percent("Force feedback", "wheel_force", p.wheelForce, 0, 100);
-            if (ImGui::TreeNode("Individual force effects")) {
-                percent("Constant force", "wheel_constant_gain", p.wheelConstantGain, 0, 100);
+            toggle("Invert Left Y", "invert_left_y", p.invertLeftY);
+            toggle("Invert Right Y", "invert_right_y", p.invertRightY);
+            ImGui::SeparatorText("Racing Wheel");
+            percent("Steering Dead Zone", "wheel_dead_zone", p.wheelDeadZone, 0, 45);
+            percent("Steering Sensitivity", "wheel_sensitivity", p.wheelSensitivity, 25, 200);
+            percent("Pedal Dead Zone", "pedal_dead_zone", p.pedalDeadZone, 0, 45);
+            percent("Force Feedback", "wheel_force", p.wheelForce, 0, 100);
+            if (ImGui::TreeNode("Individual Force Effects")) {
+                percent("Constant Force", "wheel_constant_gain", p.wheelConstantGain, 0, 100);
                 percent("Spring", "wheel_spring_gain", p.wheelSpringGain, 0, 100);
                 percent("Damper", "wheel_damper_gain", p.wheelDamperGain, 0, 100);
-                percent("Periodic vibration", "wheel_vibration_gain", p.wheelVibrationGain, 0, 100);
-                toggle("Reverse constant force direction", "invert_force_feedback", p.invertForceFeedback);
+                percent("Periodic Vibration", "wheel_vibration_gain", p.wheelVibrationGain, 0, 100);
+                toggle("Reverse Constant Force Direction", "invert_force_feedback", p.invertForceFeedback);
                 ImGui::TextDisabled("Individual gains multiply the overall wheel strength.");
                 ImGui::TreePop();
             }
-            percent("Automatic centring strength", "wheel_auto_centre", p.wheelAutoCentre, 0, 100);
+            percent("Automatic Centring Strength", "wheel_auto_centre", p.wheelAutoCentre, 0, 100);
             ImGui::TextWrapped(
                 "Physical rotation range is configured in the wheel driver. The calibration wizard maps its measured endpoints to full steering.");
-            percent("Steering response curve", "steering_curve", p.steeringCurve, 25, 400);
-            percent("Pedal response curve", "pedal_curve", p.pedalCurve, 25, 400);
-            toggle("Combined pedals", "combined_pedals", p.combinedPedals);
-            toggle("Invert steering", "invert_steering", p.invertSteering);
+            percent("Steering Response Curve", "steering_curve", p.steeringCurve, 25, 400);
+            percent("Pedal Response Curve", "pedal_curve", p.pedalCurve, 25, 400);
+            toggle("Combined Pedals", "combined_pedals", p.combinedPedals);
+            toggle("Invert Steering", "invert_steering", p.invertSteering);
             auto axis = [&](const char *label, const char *key, int value, std::initializer_list<int> excluded,
                             bool automatic, const char *calibrated) {
                 const std::string current = value < 0 ? "Automatic" : std::to_string(value);
@@ -132,21 +132,21 @@ void Launcher::drawControllerProfiles() {
                     ImGui::EndCombo();
                 }
             };
-            axis("Steering axis", "steering_axis", p.steeringAxis, {p.acceleratorAxis, p.brakeAxis, p.clutchAxis},
+            axis("Steering Axis", "steering_axis", p.steeringAxis, {p.acceleratorAxis, p.brakeAxis, p.clutchAxis},
                  false, nullptr);
-            axis("Accelerator axis", "accelerator_axis", p.acceleratorAxis,
+            axis("Accelerator Axis", "accelerator_axis", p.acceleratorAxis,
                  {p.steeringAxis, p.clutchAxis, p.combinedPedals ? -1 : p.brakeAxis}, true, "accelerator_calibrated");
-            axis("Brake axis", "brake_axis", p.brakeAxis,
+            axis("Brake Axis", "brake_axis", p.brakeAxis,
                  {p.steeringAxis, p.clutchAxis, p.combinedPedals ? -1 : p.acceleratorAxis}, true, "brake_calibrated");
-            axis("Clutch axis", "clutch_axis", p.clutchAxis, {p.steeringAxis, p.acceleratorAxis, p.brakeAxis}, true,
+            axis("Clutch Axis", "clutch_axis", p.clutchAxis, {p.steeringAxis, p.acceleratorAxis, p.brakeAxis}, true,
                  "clutch_calibrated");
-            ImGui::SeparatorText("Live hardware input");
+            ImGui::SeparatorText("Live Hardware Input");
             const auto devices = SdlSystem::controllerDevices(true);
             std::string monitorLabel = "Select device";
             for (const auto &[id, label] : devices)
                 if (id == _monitorDevice)
                     monitorLabel = label;
-            if (ImGui::BeginCombo("Monitor device", monitorLabel.c_str())) {
+            if (ImGui::BeginCombo("Monitor Device", monitorLabel.c_str())) {
                 for (const auto &[id, label] : devices)
                     if (ImGui::Selectable((label + "##" + id).c_str(), id == _monitorDevice))
                         _monitorDevice = id;
@@ -172,7 +172,7 @@ void Launcher::drawControllerProfiles() {
             if (!connected && !_monitorDevice.empty())
                 ImGui::TextDisabled("Selected device disconnected; waiting for reconnection.");
             if (connected) {
-                ImGui::SeparatorText("Calibrated gameplay preview");
+                ImGui::SeparatorText("Calibrated Gameplay Preview");
                 const auto current = settings::controllerProfile(_config.values(section));
                 GamepadState preview;
                 bool available = false;
@@ -205,12 +205,12 @@ void Launcher::drawControllerProfiles() {
                     meter("Left Y", preview.axes[1], true);
                     meter("Right X", preview.axes[2], true);
                     meter("Right Y", preview.axes[3], true);
-                    meter(preview.wheel ? "Brake" : "Left trigger", preview.axes[4], false);
-                    meter(preview.wheel ? "Accelerator" : "Right trigger", preview.axes[5], false);
+                    meter(preview.wheel ? "Brake" : "Left Trigger", preview.axes[4], false);
+                    meter(preview.wheel ? "Accelerator" : "Right Trigger", preview.axes[5], false);
                     if (preview.wheel)
                         meter("Clutch", preview.clutch, false);
                     ImGui::Text("Standardized buttons: 0x%08x", unsigned(preview.buttons));
-                    if (ImGui::TreeNode("Before response curves and dead zones")) {
+                    if (ImGui::TreeNode("Before Response Curves and Dead Zones")) {
                         const auto &before = _profilePreview.uncalibrated;
                         for (int i = 0; i < 6; ++i)
                             ImGui::Text("Axis %d: %.3f -> %.3f", i, double(before.axes[i]), double(preview.axes[i]));
@@ -230,10 +230,10 @@ void Launcher::drawControllerProfiles() {
                 ImGui::TextDisabled(
                     "Preview uses the edited profile; gameplay arming and assignments are not applied.");
             }
-            if (connected && primary && ImGui::TreeNode("Force feedback capabilities")) {
+            if (connected && primary && ImGui::TreeNode("Force Feedback Capabilities")) {
                 // Explicit query only: do not repeatedly open haptic handles
                 // every frame while the input monitor is visible.
-                if (ImGui::Button("Inspect force feedback")) {
+                if (ImGui::Button("Inspect Force Feedback")) {
                     _forceCapabilityDevice = _monitorDevice;
                     _forceCapabilities = SdlSystem::inspectForceCapabilities(_monitorDevice);
                 }
@@ -243,14 +243,14 @@ void Launcher::drawControllerProfiles() {
                         ImGui::Text("%s: %s", name, supported ? "Supported" : "Not reported");
                     };
                     report("Rumble", caps.rumble);
-                    report("Haptic device", caps.haptic);
-                    report("Constant force", caps.constant);
+                    report("Haptic Device", caps.haptic);
+                    report("Constant Force", caps.constant);
                     report("Spring", caps.spring);
                     report("Damper", caps.damper);
                     report("Sine", caps.sine);
                     report("Square", caps.square);
-                    report("Automatic centring", caps.autoCentre);
-                    report("Hardware gain", caps.gain);
+                    report("Automatic Centring", caps.autoCentre);
+                    report("Hardware Gain", caps.gain);
                     ImGui::Text("Effect slots: %d", caps.effectSlots);
                     if (!caps.connected)
                         ImGui::TextDisabled("Device unavailable during inspection.");
@@ -259,23 +259,23 @@ void Launcher::drawControllerProfiles() {
                     ImGui::TextWrapped(
                         "Diagnostic pulse: keep hands clear of moving wheel parts. Release controls before testing.");
                     ImGui::BeginDisabled(_sys.forceTestActive() || (!caps.sine && !caps.rumble));
-                    if (ImGui::Button("Test vibration (250 ms, max 10%)")) {
+                    if (ImGui::Button("Test Vibration (250 ms, Max 10%)")) {
                         _forceTestMessage =
                             _sys.startForceTest(_monitorDevice, settings::controllerProfile(_config.values(section)));
                         _forceTestMessageDevice = _monitorDevice;
                     }
                     ImGui::EndDisabled();
                     ImGui::SameLine();
-                    if (ImGui::Button("Stop test"))
+                    if (ImGui::Button("Stop Test"))
                         _sys.stopForceTest();
                     if (_forceTestMessageDevice == _monitorDevice && !_forceTestMessage.empty())
                         ImGui::TextWrapped("%s", _forceTestMessage.c_str());
                     const auto history = _sys.forceReport(_monitorDevice);
                     if (!history.testStatus.empty())
                         ImGui::TextWrapped("%s", history.testStatus.c_str());
-                    ImGui::SeparatorText("Live force-feedback recovery");
-                    const char *channels[] = {"Constant force",     "Spring", "Damper",
-                                              "Periodic vibration", "Rumble", "Automatic centring"};
+                    ImGui::SeparatorText("Live Force-Feedback Recovery");
+                    const char *channels[] = {"Constant Force",     "Spring", "Damper",
+                                              "Periodic Vibration", "Rumble", "Automatic Centring"};
                     if (!history.liveHandle) {
                         ImGui::TextDisabled("No active force handle. Session warnings below are historical.");
                     } else {
@@ -301,13 +301,13 @@ void Launcher::drawControllerProfiles() {
                         if (history.diagnosticHandle)
                             ImGui::TextDisabled("Diagnostic handle: bounded pulse only.");
                     }
-                    ImGui::SeparatorText("Session force-feedback history");
+                    ImGui::SeparatorText("Session Force-Feedback History");
                     ImGui::TextWrapped(
                         "Historical driver failures, not current effect state. Active force retries use 100–1600 ms backoff; stop requests bypass it.");
-                    const char *warnings[] = {"Constant force",   "Spring",
-                                              "Damper",           "Periodic vibration",
-                                              "Rumble",           "Automatic centring",
-                                              "Haptic open",      "Hardware gain",
+                    const char *warnings[] = {"Constant Force",   "Spring",
+                                              "Damper",           "Periodic Vibration",
+                                              "Rumble",           "Automatic Centring",
+                                              "Haptic open",      "Hardware Gain",
                                               "Stop all haptics", "Stop automatic centring",
                                               "Stop rumble",      "Haptic handle recovery scheduled"};
                     if (!history.warnings)
@@ -316,7 +316,7 @@ void Launcher::drawControllerProfiles() {
                         if (history.warnings & (1u << i))
                             ImGui::TextWrapped("%s%s", warnings[i], i == 11 ? "" : ": failure reported");
                     ImGui::BeginDisabled(_sys.forceTestActive());
-                    if (ImGui::Button("Clear diagnostic history")) {
+                    if (ImGui::Button("Clear Diagnostic History")) {
                         _sys.clearForceReport(_monitorDevice);
                         if (_forceTestMessageDevice == _monitorDevice)
                             _forceTestMessage.clear();
@@ -328,7 +328,7 @@ void Launcher::drawControllerProfiles() {
             if (connected && !primary)
                 ImGui::TextDisabled("Auxiliary device: use standalone pedal calibration for a pedal set.");
             ImGui::BeginDisabled(!connected || raw.empty() || primary);
-            if (ImGui::Button("Calibrate standalone pedals...")) {
+            if (ImGui::Button("Calibrate Standalone Pedals...")) {
                 _calibrationStep = 0;
                 _calibrationDevice = _monitorDevice;
                 _calibrationValues.clear();
@@ -336,10 +336,10 @@ void Launcher::drawControllerProfiles() {
                 _calibrationError.clear();
                 _calibrationSamples.reset();
                 _calibrationSampleFrame = -1;
-                ImGui::OpenPopup("Standalone pedal calibration");
+                ImGui::OpenPopup("Standalone Pedal Calibration");
             }
             ImGui::EndDisabled();
-            if (ImGui::BeginPopupModal("Standalone pedal calibration", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            if (ImGui::BeginPopupModal("Standalone Pedal Calibration", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 const char *steps[] = {"Release every pedal", "Press accelerator fully",
                                        "Release accelerator and press brake fully",
                                        "Release brake and press clutch fully (optional)", "Release every pedal again"};
@@ -412,7 +412,7 @@ void Launcher::drawControllerProfiles() {
                     }
                 }
                 ImGui::EndDisabled();
-                if (_calibrationStep == 3 && ImGui::Button("Skip clutch")) {
+                if (_calibrationStep == 3 && ImGui::Button("Skip Clutch")) {
                     _calibrationValues["clutch_axis"] = "-1";
                     ++_calibrationStep;
                 }
@@ -421,7 +421,7 @@ void Launcher::drawControllerProfiles() {
                     ImGui::Text("Accelerator axis: %d; brake: %d; clutch: %d", parsed.axis[0], parsed.axis[1],
                                 parsed.axis[2]);
                     ImGui::BeginDisabled(!ready || held != 0 || parsed.axis[0] < 0 || parsed.axis[1] < 0);
-                    if (ImGui::Button("Save pedal calibration")) {
+                    if (ImGui::Button("Save Pedal Calibration")) {
                         const auto before = _config;
                         const auto destination = Config::engineSection("pedal-device:" + _calibrationDevice);
                         _config.removeSection(destination);
@@ -449,7 +449,7 @@ void Launcher::drawControllerProfiles() {
                 ImGui::EndPopup();
             }
             ImGui::BeginDisabled(!connected || raw.empty() || !primary);
-            if (ImGui::Button("Calibrate wheel...")) {
+            if (ImGui::Button("Calibrate Wheel...")) {
                 _calibrationStep = 0;
                 _calibrationSteeringAxis = -1;
                 _calibrationDevice = _monitorDevice;
@@ -459,10 +459,10 @@ void Launcher::drawControllerProfiles() {
                 _calibrationError.clear();
                 _calibrationSamples.reset();
                 _calibrationSampleFrame = -1;
-                ImGui::OpenPopup("Wheel calibration");
+                ImGui::OpenPopup("Wheel Calibration");
             }
             ImGui::EndDisabled();
-            if (ImGui::BeginPopupModal("Wheel calibration", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            if (ImGui::BeginPopupModal("Wheel Calibration", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 const char *steps[] = {"Centre wheel and release every pedal",
                                        "Turn fully left",
                                        "Turn fully right",
@@ -595,7 +595,7 @@ void Launcher::drawControllerProfiles() {
                     }
                 }
                 ImGui::EndDisabled();
-                if (_calibrationStep == 6 && ImGui::Button("Skip clutch")) {
+                if (_calibrationStep == 6 && ImGui::Button("Skip Clutch")) {
                     _calibrationValues["clutch_calibrated"] = "0";
                     _calibrationValues["clutch_axis"] = "-1";
                     ++_calibrationStep;
@@ -613,7 +613,7 @@ void Launcher::drawControllerProfiles() {
                     ImGui::Text("Brake axis: %s", _calibrationValues.at("brake_axis").c_str());
                     ImGui::Text("Clutch axis: %s", _calibrationValues.at("clutch_axis").c_str());
                     ImGui::BeginDisabled(!valid || !ready || !sameAxes);
-                    if (ImGui::Button("Save calibration")) {
+                    if (ImGui::Button("Save Calibration")) {
                         if (left > right) {
                             std::swap(_calibrationValues["steering_left"], _calibrationValues["steering_right"]);
                             _calibrationValues["invert_steering"] = "1";
@@ -648,7 +648,7 @@ void Launcher::drawControllerProfiles() {
                 }
                 ImGui::EndPopup();
             }
-            if (ImGui::Button("Reset calibration")) {
+            if (ImGui::Button("Reset Calibration")) {
                 _config.removeSection(section);
                 _config.set(section, "dead_zone", "0");
                 changed = true;
@@ -656,9 +656,9 @@ void Launcher::drawControllerProfiles() {
             if (changed)
                 if (Error err = _config.save())
                     _status = err.message;
-            if (ImGui::Button("Delete profile..."))
-                ImGui::OpenPopup("Delete controller profile?");
-            if (ImGui::BeginPopupModal("Delete controller profile?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            if (ImGui::Button("Delete Profile..."))
+                ImGui::OpenPopup("Delete Controller Profile?");
+            if (ImGui::BeginPopupModal("Delete Controller Profile?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 ImGui::TextWrapped("Assignments to this profile will use neutral defaults.");
                 if (ImGui::Button("Delete")) {
                     names.erase(std::remove(names.begin(), names.end(), _editingProfile), names.end());
@@ -725,7 +725,7 @@ void Launcher::drawAssignedInputMonitor() {
         ImVec2(layout::dialogExtent(560 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x),
                layout::dialogExtent(650 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
         ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Assigned controller monitor", &_assignedMonitorOpen)) {
+    if (ImGui::Begin("Assigned Controller Monitor", &_assignedMonitorOpen)) {
         ImGui::TextWrapped(
             "Saved game settings. Automatic selections are estimates. Reconnect readiness shows whether the current sample could arm; it is not live gameplay arming state. Force effects are not applied.");
         GamepadState samples[2];
@@ -739,7 +739,7 @@ void Launcher::drawAssignedInputMonitor() {
                                      ? settings::ControllerProfile{}
                                      : settings::controllerProfile(
                                            _config.values(Config::engineSection("controller-profile:" + profileName)));
-            ImGui::Text("Profile: %s", profileName.empty() ? "Game defaults" : profileName.c_str());
+            ImGui::Text("Profile: %s", profileName.empty() ? "Game Defaults" : profileName.c_str());
             auto &sample = samples[player];
             const bool primaryConnected =
                 SdlSystem::previewController(keys[player], profile, sample, _assignedPreview[player]);
@@ -839,8 +839,8 @@ void Launcher::drawAssignedInputMonitor() {
                 meter("Right X", sample.axes[2], true);
                 meter("Right Y", sample.axes[3], true);
             }
-            meter("Brake / left trigger", sample.axes[4], false);
-            meter("Accelerator / right trigger", sample.axes[5], false);
+            meter("Brake / Left Trigger", sample.axes[4], false);
+            meter("Accelerator / Right Trigger", sample.axes[5], false);
             meter("Clutch", sample.clutch, false);
             const auto transmission = settings::transmissionProfile(effective, player);
             if (transmission.mode == settings::TransmissionMode::kHPattern) {
@@ -863,9 +863,9 @@ void Launcher::drawAssignedInputMonitor() {
             } else
                 ImGui::Text("Transmission: %s", transmission.mode == settings::TransmissionMode::kSequential
                                                     ? "Sequential"
-                                                    : "Game defaults");
+                                                    : "Game Defaults");
             ImGui::Text("Standardized buttons: 0x%08x", unsigned(sample.buttons));
-            if ((primaryConnected || sample.pedals.connected) && ImGui::TreeNode("Calibrated versus filtered output")) {
+            if ((primaryConnected || sample.pedals.connected) && ImGui::TreeNode("Calibrated Versus Filtered Output")) {
                 ImGui::TextDisabled("Primary raw / calibrated incl. pedals / filtered");
                 const auto &before = _assignedPreview[player].uncalibrated;
                 for (int i = 0; i < 6; ++i) {
@@ -883,7 +883,7 @@ void Launcher::drawAssignedInputMonitor() {
         const auto *meta = findEngine(_config.get(_assignedMonitorTarget, "engine"));
         const auto gameId = _config.get(_assignedMonitorTarget, "gameid");
         const auto caps = meta ? meta->gameplayCapabilities(gameId) : GameplayCapabilities{};
-        if (caps.actionBindings && ImGui::CollapsingHeader("Live action preview", ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (caps.actionBindings && ImGui::CollapsingHeader("Live Action Preview", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::TextWrapped(
                 "Polled controller bindings use the filtered preview values. Keyboard, mouse, legacy joystick events and native game controls are not simulated. Each context is previewed separately.");
             const auto actions = meta->inputActions(gameId);
@@ -1074,7 +1074,7 @@ void Launcher::drawInputBindings() {
         ImVec2(layout::dialogExtent(560 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x),
                layout::dialogExtent(500 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
         ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Game controls", &_inputBindingsOpen)) {
+    if (ImGui::Begin("Game Controls", &_inputBindingsOpen)) {
         ImGui::TextWrapped(
             "Add alternative bindings with a key or controller button, or choose an input from the list. Escape cancels capture.");
         if (capabilities.nativeControls == NativeControls::kLauncherOnly)
@@ -1137,7 +1137,7 @@ void Launcher::drawInputBindings() {
                 if (id == _bindingDevice)
                     label = name;
             ImGui::BeginDisabled(!automatic);
-            if (ImGui::BeginCombo("Capture device", label.c_str())) {
+            if (ImGui::BeginCombo("Capture Device", label.c_str())) {
                 for (const auto &[id, name] : devices)
                     if (ImGui::Selectable((name + "##" + id).c_str(), id == _bindingDevice)) {
                         _bindingDevice = id;
@@ -1174,7 +1174,7 @@ void Launcher::drawInputBindings() {
                 _bindingError = "Device disconnected or changed. Re-arm after reconnecting.";
             }
             ImGui::BeginDisabled(!connected || buttons != 0);
-            if (ImGui::Button(_bindingPhysicalArmed ? "Re-arm physical capture" : "Arm physical capture")) {
+            if (ImGui::Button(_bindingPhysicalArmed ? "Re-arm Physical Capture" : "Arm Physical Capture")) {
                 _bindingBaseline = axes;
                 _bindingBaselineButtons = buttons;
                 _bindingPhysicalArmed = true;
@@ -1223,7 +1223,7 @@ void Launcher::drawInputBindings() {
                     }
                 }
             }
-            if (ImGui::Button("Cancel physical capture")) {
+            if (ImGui::Button("Cancel Physical Capture")) {
                 cancelCapture();
                 _bindingError.clear();
             }
@@ -1340,9 +1340,9 @@ void Launcher::drawInputBindings() {
                 ImGui::TextWrapped("%s", _bindingError.c_str());
                 ImGui::PopStyleColor();
             }
-            if (ImGui::Button(_bindingCapture == key ? "Press input..."
-                              : action.oneBinding    ? "Replace binding"
-                                                     : "Add binding",
+            if (ImGui::Button(_bindingCapture == key ? "Press Input..."
+                              : action.oneBinding    ? "Replace Binding"
+                                                     : "Add Binding",
                               ImVec2(160, 0))) {
                 disarm();
                 _bindingCapture = key;
@@ -1351,7 +1351,7 @@ void Launcher::drawInputBindings() {
                 _bindingErrorFor = key;
             }
             ImGui::SameLine();
-            if (ImGui::SmallButton("Capture axis / shifter")) {
+            if (ImGui::SmallButton("Capture Axis / Shifter")) {
                 disarm();
                 _bindingCapture = key;
                 _bindingPhysicalCapture = true;
@@ -1359,7 +1359,7 @@ void Launcher::drawInputBindings() {
                 _bindingError.clear();
             }
             ImGui::SameLine();
-            if (ImGui::SmallButton("Choose input..."))
+            if (ImGui::SmallButton("Choose Input..."))
                 ImGui::OpenPopup("input_choices");
             if (ImGui::BeginPopup("input_choices")) {
                 auto option = [&](const std::string &token) {
@@ -1384,7 +1384,7 @@ void Launcher::drawInputBindings() {
                         ImGui::EndMenu();
                     }
                 }
-                if (ImGui::BeginMenu("Raw buttons / shifter")) {
+                if (ImGui::BeginMenu("Raw Buttons / Shifter")) {
                     for (int i = 0; i < 32; ++i) {
                         option("physical:" + std::to_string(i));
                         option("physical2:" + std::to_string(i));
@@ -1397,7 +1397,7 @@ void Launcher::drawInputBindings() {
                     }
                     ImGui::EndMenu();
                 }
-                if (ImGui::BeginMenu("Player 2 buttons")) {
+                if (ImGui::BeginMenu("Player 2 Buttons")) {
                     for (const auto *name :
                          {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp", "GamepadBack",
                           "GamepadStart", "GamepadL1", "GamepadR1", "GamepadL3", "GamepadR3", "GamepadDpadUp",
@@ -1420,7 +1420,7 @@ void Launcher::drawInputBindings() {
             ImGui::PopID();
         }
         if (capabilities.nativeControls == NativeControls::kSynced) {
-            ImGui::SeparatorText("Native controls (experimental)");
+            ImGui::SeparatorText("Native Controls (Experimental)");
             const char *scope =
                 engineId == "unreal"
                     ? "Synchronize keyboard controls with the game's own Controls page on launch and return. The "
@@ -1475,12 +1475,12 @@ void Launcher::drawInputBindings() {
                         const auto n = input::encodeBindings(review.native.at(key));
                         ImGui::TextWrapped("Launcher: %s | Native: %s", l.empty() ? "Unbound" : l.c_str(),
                                            n.empty() ? "Unbound" : n.c_str());
-                        if (ImGui::Button("Keep launcher")) {
+                        if (ImGui::Button("Keep Launcher")) {
                             review.choices[key] = input::BindingSyncAuthority::kLauncher;
                             review.confirmed = false;
                         }
                         ImGui::SameLine();
-                        if (ImGui::Button("Keep native")) {
+                        if (ImGui::Button("Keep Native")) {
                             review.choices[key] = input::BindingSyncAuthority::kNative;
                             review.confirmed = false;
                         }
@@ -1490,12 +1490,12 @@ void Launcher::drawInputBindings() {
                                                        : "Selected: native");
                         ImGui::PopID();
                     }
-                    if (ImGui::Button("Clear conflict choices")) {
+                    if (ImGui::Button("Clear Conflict Choices")) {
                         review.choices.clear();
                         review.confirmed = false;
                     }
                     if (!conflicts.empty() && review.choices.size() == conflicts.size() &&
-                        ImGui::Button("Confirm resolution for next launch"))
+                        ImGui::Button("Confirm Resolution for Next Launch"))
                         review.confirmed = true;
                     if (review.confirmed)
                         ImGui::TextUnformatted("Resolution queued for next base-game launch.");
@@ -1513,12 +1513,12 @@ void Launcher::drawInputBindings() {
                     cancelCapture();
                 }
             };
-            if (ImGui::Button("Import native controls..."))
-                ImGui::OpenPopup("Confirm native controls");
-            if (ImGui::BeginPopupModal("Confirm native controls", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            if (ImGui::Button("Import Native Controls..."))
+                ImGui::OpenPopup("Confirm Native Controls");
+            if (ImGui::BeginPopupModal("Confirm Native Controls", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 ImGui::TextWrapped("On next launch, prefer supported native bindings over saved launcher bindings. "
                                    "Unsupported actions are preserved. Unsaved editor changes are discarded.");
-                if (ImGui::Button("Confirm import")) {
+                if (ImGui::Button("Confirm Import")) {
                     requestSync("native");
                     ImGui::CloseCurrentPopup();
                 }
@@ -1528,12 +1528,12 @@ void Launcher::drawInputBindings() {
                 ImGui::EndPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button("Export launcher controls..."))
-                ImGui::OpenPopup("Confirm launcher controls");
-            if (ImGui::BeginPopupModal("Confirm launcher controls", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            if (ImGui::Button("Export Launcher Controls..."))
+                ImGui::OpenPopup("Confirm Launcher Controls");
+            if (ImGui::BeginPopupModal("Confirm Launcher Controls", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                 ImGui::TextWrapped("On next launch, prefer explicitly saved target bindings for supported actions. "
                                    "Occupied or unsupported native keys cause rejection. Unsaved edits are discarded.");
-                if (ImGui::Button("Confirm export")) {
+                if (ImGui::Button("Confirm Export")) {
                     requestSync("launcher");
                     ImGui::CloseCurrentPopup();
                 }
@@ -1542,7 +1542,7 @@ void Launcher::drawInputBindings() {
                     ImGui::CloseCurrentPopup();
                 ImGui::EndPopup();
             }
-            if (enabled && ImGui::Button("Disable native synchronization")) {
+            if (enabled && ImGui::Button("Disable Native Synchronization")) {
                 const auto previous = _config;
                 _config.bindingConflictReviews.erase(_bindingsTarget);
                 _config.takeBindingAuthority(_bindingsTarget);
@@ -1554,7 +1554,7 @@ void Launcher::drawInputBindings() {
         if ((engineId == "unreal" || engineId == "stgenerations" || engineId == "nfs" || engineId == "sith") &&
             capabilities.nativeControls == NativeControls::kSynced &&
             _config.get(_bindingsTarget, "native_binding_sync") != "1") {
-            ImGui::SeparatorText("The game's own controls");
+            ImGui::SeparatorText("The Game's Own Controls");
             ImGui::TextWrapped(
                 "%s The rest keep the keys the game's own settings give them.",
                 engineId == "unreal"
@@ -1562,7 +1562,7 @@ void Launcher::drawInputBindings() {
                     : "Actions set here take over from the game's own controls menu, which still shows its own keys "
                       "for them.");
         }
-        if (ImGui::Button("Reset all defaults")) {
+        if (ImGui::Button("Reset All Defaults")) {
             _pendingBindings.clear();
             cancelCapture();
         }

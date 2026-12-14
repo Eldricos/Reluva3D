@@ -202,9 +202,9 @@ public:
 
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {
-            volumeOption(kMusicVolume, "Music volume", "The music, and the movies' soundtracks"),
-            volumeOption(kEffectsVolume, "Effects volume", "Every other sound"),
-            volumeOption(kSpeechVolume, "Speech volume",
+            volumeOption(kMusicVolume, "Music Volume", "The music, and the movies' soundtracks"),
+            volumeOption(kEffectsVolume, "Effects Volume", "Every other sound"),
+            volumeOption(kSpeechVolume, "Speech Volume",
                          "The crew's voices (the game's menu sets it with the effects)"),
             {kDifficulty,
              "Difficulty",
@@ -219,18 +219,18 @@ public:
             return options;
         options.insert(options.end(), {
                                           {kDebugLevel,
-                                           "Developer: console output",
+                                           "Developer: Console Output",
                                            "Messages on the console as the game runs",
                                            true,
                                            {{"0", "None"}, {"1", "Some"}, {"2", "More"}, {"3", "Everything"}}},
                                           {kDebugChannels,
-                                           "Developer: about",
+                                           "Developer: About",
                                            "Which topics the console output covers (with it on)",
                                            true,
-                                           {{"", "Warnings only"},
+                                           {{"", "Warnings Only"},
                                             {"resources,scripts,sound", "Everything"},
-                                            {"resources", "Files and archives"},
-                                            {"scripts", "The missions' scripts"},
+                                            {"resources", "Files and Archives"},
+                                            {"scripts", "The Missions' Scripts"},
                                             {"sound", "Sound"}}},
                                       });
         return options;

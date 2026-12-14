@@ -592,6 +592,12 @@ jobs:
         if: always()
         shell: bash
         run: python3 tools/check-headers.py | tee headers.txt
+      - name: Launcher labels
+        # Every launcher file: a label in Title Case, as the rest
+        # (docs/CODING_GUIDE.md); the engines' labels are gui.unit.labels'.
+        if: always()
+        shell: bash
+        run: python3 tools/check-labels.py --github | tee labels.txt
       - name: Summary
         if: always()
         run: |
@@ -608,6 +614,8 @@ jobs:
             tail -n 1 comments.txt 2> /dev/null || echo "not run"
             echo "### License lines (tools/check-headers.py)"
             tail -n 1 headers.txt 2> /dev/null || echo "not run"
+            echo "### Launcher labels (tools/check-labels.py)"
+            tail -n 1 labels.txt 2> /dev/null || echo "not run"
           } >> "$GITHUB_STEP_SUMMARY"
 
   commits:

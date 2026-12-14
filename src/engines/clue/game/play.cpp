@@ -1323,10 +1323,10 @@ void Play::openLoser() {
 // Clicks
 
 std::vector<input::Action> Play::inputActions() {
-    return {{"camera_left", "Camera left", "board", {"key:LeftArrow", "key:Shift+LeftArrow", "axis:0-"}, false},
-            {"camera_right", "Camera right", "board", {"key:RightArrow", "key:Shift+RightArrow", "axis:0+"}, false},
-            {"camera_up", "Camera up", "board", {"key:UpArrow", "key:Shift+UpArrow", "axis:1-"}, false},
-            {"camera_down", "Camera down", "board", {"key:DownArrow", "key:Shift+DownArrow", "axis:1+"}, false}};
+    return {{"camera_left", "Camera Left", "board", {"key:LeftArrow", "key:Shift+LeftArrow", "axis:0-"}, false},
+            {"camera_right", "Camera Right", "board", {"key:RightArrow", "key:Shift+RightArrow", "axis:0+"}, false},
+            {"camera_up", "Camera Up", "board", {"key:UpArrow", "key:Shift+UpArrow", "axis:1-"}, false},
+            {"camera_down", "Camera Down", "board", {"key:DownArrow", "key:Shift+DownArrow", "axis:1+"}, false}};
 }
 
 void Play::configureInput(const std::map<std::string, std::string> &settings) {

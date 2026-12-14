@@ -147,7 +147,7 @@ there are the US release's (`kPrograms`,
 
 - **The CD check** (`0x410db0`): the CD asked for put in drive D first
   ([Proof of owning Jedi Knight](#proof-of-owning-jedi-knight)).
-- **The world's moves** (*Frame rate* other than *As the game*): the
+- **The world's moves** (*Frame Rate* other than *As the Game*): the
   game moves its world only when more than 20 ms have passed since it
   last did, in each of its three kinds of frame (the checks at
   `0x403cd6`, `0x404302` and `0x40455f`, then `0x510b80`); Reluva makes
@@ -222,7 +222,7 @@ where the `cd1path` and `cd2path` settings say
 ([../jk/README.md](../jk/README.md#using-it)); here `cd2path` names Jedi
 Knight's CD 2. `reluva-tool sith folders <install>` shows what's found.
 
-*Level select*, as for Jedi Knight, shows the game's debug menus:
+*Level Select*, as for Jedi Knight, shows the game's debug menus:
 "(Debug)" on *Single Player*, to start any level of any episode, *Setup*'s
 *Advanced*, and *Cutscenes* on the main menu, which the game otherwise
 leaves out ([../jk/systems/hosting.md](../jk/systems/hosting.md), step

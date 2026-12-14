@@ -3,6 +3,8 @@
 #pragma once
 #include <map>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace reluva::metadata {
 /** A game's facts (developer, genre, ...), by key. */
@@ -13,6 +15,8 @@ Record parse(const std::string &text);
 bool valid(const Record &record);
 /** Return compiled metadata, including regional aliases. */
 Record lookup(const std::string &engine, const std::string &id);
+/** The engine and game id of every compiled record. */
+std::vector<std::pair<std::string, std::string>> games();
 /** Validate every compiled record and report invalid record identifiers. */
 std::string invalidRecords();
 } // namespace reluva::metadata

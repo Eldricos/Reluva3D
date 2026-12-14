@@ -108,7 +108,7 @@ on Windows, a new player has them disabled: in *Setup*, *Controls*,
 *Joystick*, untick *Disable joystick*; the first's left stick then
 turns and moves, and A and B fire. The second's controls are bound
 there too (*Edit*), as the game binds none by default. The launcher's
-*Game controller* setting leaves them out. A wheel's pedals are found as
+*Game Controller* setting leaves them out. A wheel's pedals are found as
 they rest; where they aren't, `wheelpedals=2,3` (the first controller's)
 or `wheel2pedals=2,3` (the second's) in the game's section of
 `reluva.ini` names its accelerator and brake axes.
@@ -120,18 +120,18 @@ Ctrl+F5 goes back to the launcher, after asking, since what isn't saved
 is lost. What the game writes (its players, saves and settings) goes to
 Reluva's folder for the game, never into the install.
 
-The launcher's *3D drawing* setting draws the game's 3D on the graphics
+The launcher's *3D Drawing* setting draws the game's 3D on the graphics
 card rather than in software, the gauges and menus over it as before.
 It turns on the game's own 3D acceleration (*Setup*, *Display*, *Enable
 3D Acceleration*) where it's off, at 640x480; a display mode chosen
 there with it on is kept. Software is the default, and what's
 used when there's no graphics card Reluva can draw with. On the graphics
-card, *Picture size* draws the 3D at 1 to 4 times the game's 640x480
+card, *Picture Size* draws the 3D at 1 to 4 times the game's 640x480
 (2 times by default): the same picture, finer; the menus and gauges are
 enlarged as they are. *Anti-aliasing* (4 samples a pixel by default, 2,
 or off) smooths the edges of its polygons.
 
-*Frame rate* is as the game had it by default: 60 frames a second, its
+*Frame Rate* is as the game had it by default: 60 frames a second, its
 world moved only every other one, as it was made to. 60, 75, 85 or 100
 move its world at every frame instead, smoother at the same speed; a
 display slower than the rate shows no more than its own.
@@ -156,7 +156,7 @@ Sith's is the same.
 `JK.EXE` on its command line, as a Windows shortcut would give it:
 `commandline=-windowGUI` plays it windowed, drawn through Windows' GDI
 rather than DirectDraw, which looks the same in Reluva's window.
-*Level select* (off by default) gives the game `-devMode` on its
+*Level Select* (off by default) gives the game `-devMode` on its
 command line, which shows its debug menus: "(Debug)" on *Single
 Player*, any level of any episode to start from, and *Advanced* in
 *Setup*'s display settings ([systems/hosting.md](systems/hosting.md),

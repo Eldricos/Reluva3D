@@ -68,9 +68,9 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
     if (ImGui::Button(filtered ? "Filters *" : "Filters"))
         ImGui::OpenPopup("library_filters");
     if (ImGui::BeginPopup("library_filters")) {
-        bool changed = ImGui::Checkbox("Favourites only", &_favouritesOnly);
-        if (ImGui::BeginCombo("Collection", _activeCollection.empty() ? "All games" : _activeCollection.c_str())) {
-            if (ImGui::Selectable("All games", _activeCollection.empty())) {
+        bool changed = ImGui::Checkbox("Favourites Only", &_favouritesOnly);
+        if (ImGui::BeginCombo("Collection", _activeCollection.empty() ? "All Games" : _activeCollection.c_str())) {
+            if (ImGui::Selectable("All Games", _activeCollection.empty())) {
                 _activeCollection.clear();
                 changed = true;
             }
@@ -104,7 +104,7 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
                 ImGui::EndCombo();
             }
         }
-        if (ImGui::Button("Clear filters")) {
+        if (ImGui::Button("Clear Filters")) {
             _libraryFilters.clear();
             _favouritesOnly = false;
             _activeCollection.clear();
@@ -119,7 +119,7 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
         ImGui::OpenPopup("library_view");
     if (ImGui::BeginPopup("library_view")) {
         for (const auto &[label, value] :
-             {std::pair{"Details", "details"}, {"Compact list", "compact"}, {"Large icons", "icons"}}) {
+             {std::pair{"Details", "details"}, {"Compact List", "compact"}, {"Large Icons", "icons"}}) {
             if (ImGui::MenuItem(label, nullptr, _libraryView == value)) {
                 _libraryView = value;
                 ++_tableRevision;
@@ -128,11 +128,11 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
             }
         }
         ImGui::Separator();
-        if (ImGui::MenuItem("Favourites first", nullptr, &_favouritesFirst)) {
+        if (ImGui::MenuItem("Favourites First", nullptr, &_favouritesFirst)) {
             _config.set(Config::kGlobalSection, "favourites_first", _favouritesFirst ? "1" : "0");
             _config.save();
         }
-        if (ImGui::BeginMenu("Sort by")) {
+        if (ImGui::BeginMenu("Sort By")) {
             for (int i = 0; i < kColumnCount; ++i) {
                 if (i == kVersion || !_columnVisible[kColumns[i].key])
                     continue;
@@ -157,9 +157,9 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
             }
             ImGui::EndMenu();
         }
-        if (ImGui::MenuItem("Customize columns..."))
+        if (ImGui::MenuItem("Customize Columns..."))
             _columnsOpen = true;
-        if (ImGui::MenuItem("Manage collections..."))
+        if (ImGui::MenuItem("Manage Collections..."))
             _collectionsOpen = true;
         ImGui::EndPopup();
     }
@@ -214,7 +214,7 @@ void Launcher::drawGameContext(const std::string &target) {
         _removeTarget = target;
     ImGui::EndDisabled();
     ImGui::Separator();
-    if (ImGui::MenuItem(isFavourite(_config, target) ? "Remove from favourites" : "Add to favourites")) {
+    if (ImGui::MenuItem(isFavourite(_config, target) ? "Remove from Favourites" : "Add to Favourites")) {
         saveSetting(target, "favourite", isFavourite(_config, target) ? "0" : "1");
     }
     if (ImGui::BeginMenu("Collections")) {
@@ -224,7 +224,7 @@ void Launcher::drawGameContext(const std::string &target) {
             if (ImGui::MenuItem(collection.c_str(), nullptr, member))
                 saveSetting(target, "collections", toggledMembership(_config, target, collection));
         }
-        if (ImGui::MenuItem("Manage collections..."))
+        if (ImGui::MenuItem("Manage Collections..."))
             _collectionsOpen = true;
         ImGui::EndMenu();
     }
@@ -264,12 +264,12 @@ void Launcher::drawCollectionsWindow() {
             ImGui::PopID();
         }
         ImGui::BeginDisabled(_collectionEdit.empty());
-        if (ImGui::Button("Rename selected collection")) {
+        if (ImGui::Button("Rename Selected Collection")) {
             _renameFrom = _collectionEdit;
             SDL_strlcpy(_renameCollection, _renameFrom.c_str(), sizeof(_renameCollection));
             _collectionError.clear();
         }
-        if (ImGui::Button("Delete selected collection")) {
+        if (ImGui::Button("Delete Selected Collection")) {
             const auto old = _collectionEdit;
             deleteCollection(_config, _collections, old);
             if (_activeCollection == old)
@@ -282,10 +282,10 @@ void Launcher::drawCollectionsWindow() {
         }
         ImGui::EndDisabled();
         if (!_renameFrom.empty()) {
-            ImGui::SeparatorText("Rename collection");
+            ImGui::SeparatorText("Rename Collection");
             ImGui::TextWrapped("Renaming %s", _renameFrom.c_str());
-            ImGui::InputText("New name", _renameCollection, sizeof(_renameCollection));
-            if (ImGui::Button("Save name")) {
+            ImGui::InputText("New Name", _renameCollection, sizeof(_renameCollection));
+            if (ImGui::Button("Save Name")) {
                 const std::string name = collectionName(_renameCollection, _collections, _renameFrom);
                 if (name.empty()) {
                     _collectionError = "Enter a unique, non-empty collection name.";
@@ -312,7 +312,7 @@ void Launcher::drawCollectionsWindow() {
                 }
             }
             ImGui::SameLine();
-            if (ImGui::Button("Cancel rename")) {
+            if (ImGui::Button("Cancel Rename")) {
                 _renameFrom.clear();
                 _collectionError.clear();
             }
@@ -353,7 +353,7 @@ void Launcher::drawColumnSettings() {
     ImGui::SetNextWindowSize(
         ImVec2(layout::dialogExtent(340 * scale, work.x), layout::dialogExtent(420 * scale, work.y)),
         ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Library columns", &_columnsOpen)) {
+    if (ImGui::Begin("Library Columns", &_columnsOpen)) {
         ImGui::TextWrapped("Choose the columns shown in the game list. Name is always visible.");
         for (int i = 0; i < kColumnCount; ++i) {
             const auto &column = kColumns[i];
@@ -375,7 +375,7 @@ void Launcher::drawColumnSettings() {
             ImGui::EndDisabled();
         }
         ImGui::TextDisabled("Version is display only.");
-        if (ImGui::Button("Reset column widths")) {
+        if (ImGui::Button("Reset Column Widths")) {
             for (const auto &column : kColumns) {
                 _columnWidths[column.key] = column.width;
                 _config.set(Config::kGlobalSection, std::string("column_width_") + column.key,
@@ -481,7 +481,7 @@ void Launcher::drawLibraryFolders() {
     ImGui::SetNextWindowSize(
         ImVec2(layout::dialogExtent(540 * scale, work.x), layout::dialogExtent(360 * scale, work.y)),
         ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Library folders", &_libraryFoldersOpen)) {
+    if (ImGui::Begin("Library Folders", &_libraryFoldersOpen)) {
         ImGui::TextWrapped("All registered games appear together. Choose the default for new imports.");
         const bool busy = libraryBusy();
         ImGui::BeginDisabled(busy);
@@ -499,7 +499,7 @@ void Launcher::drawLibraryFolders() {
             std::error_code ec;
             ImGui::TextWrapped("%s%s", folder.c_str(), std::filesystem::is_directory(folder, ec) ? "" : " (offline)");
             ImGui::BeginDisabled(maintenance::sameFolder(folder, _libraryDir));
-            if (ImGui::SmallButton("Remove from list"))
+            if (ImGui::SmallButton("Remove from List"))
                 remove = static_cast<int>(i);
             ImGui::EndDisabled();
             ImGui::Separator();
@@ -513,7 +513,7 @@ void Launcher::drawLibraryFolders() {
             _libraryFolders.erase(_libraryFolders.begin() + remove);
             saveLibraryFolders(previous, previousDefault);
         }
-        if (ImGui::Button("Add library folder..."))
+        if (ImGui::Button("Add Library Folder..."))
             pickMaintenance(Pick::kAddLibraryFolder);
         ImGui::TextDisabled("Removing a folder never deletes games or their files.");
         ImGui::EndDisabled();

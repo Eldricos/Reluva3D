@@ -307,17 +307,17 @@ times the frame's time and 20, so it turns as fast as at 20 frames a
 second (a tester found 20 right), a frame of a quarter second or longer
 counting as a quarter; only where `LEGO1.DLL`'s bytes are as expected.
 Its *Turning* setting gives back the original's way. The engine shows
-at most so many frames a second, its *Frame rate* setting (60 unless
+at most so many frames a second, its *Frame Rate* setting (60 unless
 set: 20, 30, 15, or as many as it draws). Its settings give the setup's choices that matter here: the
 island's model and texture quality, music, 3D sound, the game's own
 cursor, a joystick and the 3D device, each set in the registry when chosen,
-the others as the setup writes them (above). *3D drawn by* is the
-GPU unless set, *The processor* otherwise, both by the same rules
+the others as the setup writes them (above). *3D Drawn By* is the
+GPU unless set, *The Processor* otherwise, both by the same rules
 ([directx.md](../../../common/x86/directx.md#drawing-on-the-gpu)), and the
 program's output says which draws it, the processor where there's no GPU. With *Use a
 joystick*, the first one connected is the game's joystick 0
 (`UseJoystick` "YES", `JoystickIndex` left at the setup's -1), through WINMM's
-`joyGetPosEx`. The *3D device* is Direct3D's hardware device unless set,
+`joyGetPosEx`. The *3D Device* is Direct3D's hardware device unless set,
 its textures smoothed (`3D Device ID` `0 0x84e63de0 0x11cf46aa 0x00006f81
 0x6e1520c0`, `Direct3D HAL`, in the setup's form); *Software* is the
 setup's RGB Emulation. The registry's `savepath` is the install folder, as

@@ -146,7 +146,7 @@ the 3D view's **L** (lighting off) and **Shift+C** (walk through walls)
 with its readout of the position on the HUD's text line, are only in
 builds with `RELUVA_DEVELOPER_KEYS` on (the default; release builds turn
 it off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)), and with
-the launcher's *Developer mode* switched on:
+the launcher's *Developer Mode* switched on:
 
 | Setting | Where | What it does |
 |---|---|---|

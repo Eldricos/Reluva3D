@@ -259,15 +259,15 @@ public:
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {
             {kOriginal,
-             "Play exactly as the original",
+             "Play Exactly as the Original",
              "Leaves out what Reluva adds: Esc for the game menu (and back), Y/N/Enter/Esc for its\n"
              "questions, M to close the deck map too, the menu on the very first start, and the\n"
              "menu's own colours behind a saved game's picture.",
              false,
              {}},
-            volumeOption(kMusicVolume, "Music volume", "The action sequences' music and the videos' soundtracks"),
-            volumeOption(kSpeechVolume, "Speech volume", "The conversations and the action sequences' voices"),
-            volumeOption(kEffectsVolume, "Effects volume", "Every other sound"),
+            volumeOption(kMusicVolume, "Music Volume", "The action sequences' music and the videos' soundtracks"),
+            volumeOption(kSpeechVolume, "Speech Volume", "The conversations and the action sequences' voices"),
+            volumeOption(kEffectsVolume, "Effects Volume", "Every other sound"),
         };
         // Developer settings (docs/engines/stharbinger/README.md): not part
         // of the game, for studying it; in developer mode only.
@@ -276,13 +276,13 @@ public:
         options.insert(options.end(),
                        {
                            {kDebug,
-                            "Developer: debug keys",
+                            "Developer: Debug Keys",
                             "F2 shows the hotspots, F10 prints the variables that are set, and the title bar\n"
                             "names the scene, the hotspot under the mouse and anything skipped.",
                             false,
                             {}},
                            {kDebugLevel,
-                            "Developer: console output",
+                            "Developer: Console Output",
                             "How much the engine prints, with the debug keys on.",
                             true,
                             {{"0", "None"}, {"1", "Some"}, {"2", "More"}, {"3", "All"}}},

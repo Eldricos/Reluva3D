@@ -21,8 +21,8 @@ inline std::vector<input::Action> joystickActions() {
         const std::string context = player ? "joystick2" : "joystick1";
         const std::string axis = player ? "axis2:" : "axis:";
         const std::string pad = player ? "pad2:" : "pad:";
-        const char *axisNames[] = {"Left stick X",  "Left stick Y",         "Right stick X",
-                                   "Right stick Y", "Brake / left trigger", "Accelerator / right trigger"};
+        const char *axisNames[] = {"Left Stick X",  "Left Stick Y",         "Right Stick X",
+                                   "Right Stick Y", "Brake / Left Trigger", "Accelerator / Right Trigger"};
         for (int i = 0; i < 6; ++i)
             actions.push_back({"axis" + std::to_string(i), axisNames[i], context, {axis + std::to_string(i)}, true});
         const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",

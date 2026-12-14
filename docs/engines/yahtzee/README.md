@@ -48,8 +48,8 @@ numbered WAV or MP3 tracks beside the game executable or in `MUSIC`.
 [Audio](systems/audio.md)
 
 Open **This game's settings** for Ultimate Yahtzee in the launcher.
-Set **Display colors** to **High Color (16-bit)** for the next launch.
-The default is **256 colors**. In player setup, click the arrow beside a
+Set **Display Colors** to **High Color (16-bit)** for the next launch.
+The default is **256 Colors**. In player setup, click the arrow beside a
 name to choose a human or computer player, or click the name to type one.
 
 From a table, choose **Help → Yahtzee Rules** or press **F1** to open the

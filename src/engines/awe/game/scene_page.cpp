@@ -3772,12 +3772,12 @@ void ScenePage::line(int x0, int y0, int x1, int y1, Color c) {
 
 std::vector<input::Action> ScenePage::inputActions() {
     return {
-        {"inventory", "Toggle inventory", "adventure", {"key:I"}, false},
-        {"menu", "Game menu", "adventure", {"key:P"}, false},
-        {"save", "Save menu", "adventure", {"key:S"}, false},
-        {"load", "Load menu", "adventure", {"key:L"}, false},
-        {"quick_save", "Quick save", "adventure", {"key:F2"}, false},
-        {"quick_load", "Quick load", "adventure", {"key:F3"}, false},
+        {"inventory", "Toggle Inventory", "adventure", {"key:I"}, false},
+        {"menu", "Game Menu", "adventure", {"key:P"}, false},
+        {"save", "Save Menu", "adventure", {"key:S"}, false},
+        {"load", "Load Menu", "adventure", {"key:L"}, false},
+        {"quick_save", "Quick Save", "adventure", {"key:F2"}, false},
+        {"quick_load", "Quick Load", "adventure", {"key:F3"}, false},
     };
 }
 

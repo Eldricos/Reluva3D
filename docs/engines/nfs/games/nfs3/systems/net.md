@@ -62,7 +62,7 @@ and 0d are in the captures: 07 over serial and modem, 08 and 0e from the
 pause menu, 11 and 12 from a car download. 0b, 0c and 0d are sent only
 with `0x6fd50c` set (Positional updates, below).
 
-**Positional updates** (`0x6fd50c`). The texts the host dialog loads
+**Positional Updates** (`0x6fd50c`). The texts the host dialog loads
 (`0x43f325`, texts 27-34) name two pairs of choices: Peer-to-Peer or
 Client/Server (`0x7a22e4` 1 or 0) and "Positional Updates" ("best for
 slow network connections and Internet") or "Controller Updates" ("best

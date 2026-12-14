@@ -158,18 +158,18 @@ const std::vector<KeyControl> &keyControls() {
     // In the order of config.dat's records; each named by the input bit its
     // default key sets (net.md, The input word) and keypad 6 steering right.
     static const std::vector<KeyControl> kControls = {
-        {"steer_right", "Steer right", 0x4d},
-        {"steer_left", "Steer left", 0x4b},
+        {"steer_right", "Steer Right", 0x4d},
+        {"steer_left", "Steer Left", 0x4b},
         {"gas", "Gas", 0x48},
         {"brake", "Brake", 0x50},
         {"handbrake", "Handbrake", 0x39},
-        {"shift_up", "Shift up", 0x1e},
-        {"shift_down", "Shift down", 0x2c},
-        {"change_view", "Change view", 0x2e},
-        {"horn", "Horn or siren", 0x23},
-        {"look_back", "Look back", 0x30},
-        {"reset_car", "Reset car", 0x13},
-        {"spike_strip", "Spike strip (pursuit)", 0x1f},
+        {"shift_up", "Shift Up", 0x1e},
+        {"shift_down", "Shift Down", 0x2c},
+        {"change_view", "Change View", 0x2e},
+        {"horn", "Horn or Siren", 0x23},
+        {"look_back", "Look Back", 0x30},
+        {"reset_car", "Reset Car", 0x13},
+        {"spike_strip", "Spike Strip (Pursuit)", 0x1f},
         {"headlights", "Headlights", 0x26},
     };
     return kControls;

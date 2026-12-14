@@ -28,21 +28,21 @@ float setting(const CvarStore &cvars, const char *name, float fallback) {
 } // namespace
 
 std::vector<input::Action> PlayerInput::inputActions() {
-    return {{"forward", "Move forward", "gameplay", {}, false},
-            {"back", "Move backward", "gameplay", {}, false},
-            {"moveleft", "Strafe left", "gameplay", {}, false},
-            {"moveright", "Strafe right", "gameplay", {}, false},
-            {"moveup", "Jump / move up", "gameplay", {}, false},
-            {"movedown", "Crouch / move down", "gameplay", {}, false},
-            {"attack", "Primary attack", "gameplay", {}, false},
-            {"altattack", "Alternate attack", "gameplay", {}, false},
-            {"speed", "Walk / run modifier", "gameplay", {}, false},
-            {"left", "Turn left", "gameplay", {}, false},
-            {"right", "Turn right", "gameplay", {}, false},
-            {"lookup", "Look up", "gameplay", {}, false},
-            {"lookdown", "Look down", "gameplay", {}, false},
-            {"strafe", "Strafe modifier", "gameplay", {}, false},
-            {"mlook", "Mouse look modifier", "gameplay", {}, false}};
+    return {{"forward", "Move Forward", "gameplay", {}, false},
+            {"back", "Move Backward", "gameplay", {}, false},
+            {"moveleft", "Strafe Left", "gameplay", {}, false},
+            {"moveright", "Strafe Right", "gameplay", {}, false},
+            {"moveup", "Jump / Move Up", "gameplay", {}, false},
+            {"movedown", "Crouch / Move Down", "gameplay", {}, false},
+            {"attack", "Primary Attack", "gameplay", {}, false},
+            {"altattack", "Alternate Attack", "gameplay", {}, false},
+            {"speed", "Walk / Run Modifier", "gameplay", {}, false},
+            {"left", "Turn Left", "gameplay", {}, false},
+            {"right", "Turn Right", "gameplay", {}, false},
+            {"lookup", "Look Up", "gameplay", {}, false},
+            {"lookdown", "Look Down", "gameplay", {}, false},
+            {"strafe", "Strafe Modifier", "gameplay", {}, false},
+            {"mlook", "Mouse Look Modifier", "gameplay", {}, false}};
 }
 
 void PlayerInput::configureActions(const std::map<std::string, std::string> &settings) {

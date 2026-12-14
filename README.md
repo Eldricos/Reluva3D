@@ -233,15 +233,15 @@ render check and troubleshooting.
 
 ### The library
 
-- **Views:** *Details* (columns), *Compact list* or *Large icons*, under
-  *View*. *Customize columns...* picks the columns, among them Date
+- **Views:** *Details* (columns), *Compact List* or *Large Icons*, under
+  *View*. *Customize Columns...* picks the columns, among them Date
   Added, Last Played and Time Spent Playing; a column's header sorts by
   it, with blanks last.
 - **Finding a game:** the search box matches names; the filters narrow by
   genre, developer, publisher, release year, theme, engine and whether
-  it's installed; *Favourites only* and a
-  collection show just those. *Favourites first* keeps favourites at the
-  top whatever the order. *Manage collections...* adds, renames and
+  it's installed; *Favourites Only* and a
+  collection show just those. *Favourites First* keeps favourites at the
+  top whatever the order. *Manage Collections...* adds, renames and
   deletes collections.
 - **Scan for Games...** looks through a folder and every folder below it
   and offers each game found that isn't in the list yet.
@@ -272,7 +272,7 @@ A game's *More* menu:
 Settings are kept at three levels, and a game takes the most specific one
 set:
 
-- **Every game:** **Settings...**, with *Every game* chosen.
+- **Every game:** **Settings...**, with *Every Game* chosen.
 - **An engine's games:** **Settings...**, with *All <engine> games* chosen.
   An engine's own settings, where it has some, are here too.
 - **One game:** *This game's settings*, under the selected game's buttons.

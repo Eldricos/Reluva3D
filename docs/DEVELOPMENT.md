@@ -16,7 +16,7 @@ Notes for developers. Building and running are covered in the
   `-DRELUVA_DEVELOPER_KEYS=OFF` leaves out the games' debug keys and the
   launcher's *Developer:* settings (`src/common/developer.h`). They're on
   by default, for working on the engines and for the tests. In such a
-  build `reluva` still keeps them off until *Developer mode* is switched
+  build `reluva` still keeps them off until *Developer Mode* is switched
   on in the launcher's settings (`developer_mode` in `reluva.ini`); the
   data viewer and the tests have them on. The data viewer is never in
   `reluva` either way ([below](#the-data-viewer)).
@@ -32,14 +32,14 @@ each is built in (`Reluva update checks: ...`, `Reluva Discord presence:
 ...`) and, when it isn't, why; the launcher's settings say the same to
 the player.
 
-- **Update checks** ask GitHub for the latest release over HTTPS, through
+- **Update Checks** ask GitHub for the latest release over HTTPS, through
   libcurl. They're built in when CMake finds libcurl's development files:
   `libcurl4-openssl-dev` on Debian and Ubuntu, `libcurl-devel` on Fedora;
   macOS has libcurl already; on Windows, an installed curl found through
   `CMAKE_PREFIX_PATH` (vcpkg's `curl` package, for one). After installing
   it, configure again. `-DRELUVA_UPDATE_CHECKS=OFF` leaves them out even
   where libcurl is installed.
-- **Discord presence** needs the numeric id of an application registered
+- **Discord Presence** needs the numeric id of an application registered
   in Discord's developer portal: `-DRELUVA_DISCORD_APP_ID=<id>`. Without
   one it's left out, and the launcher's checkbox is greyed. The project
   hasn't registered one yet.
@@ -134,6 +134,14 @@ program (another lays code out differently):
 - **`python3 tools/check-headers.py`** lists source files without the
   license and copyright lines every file starts with; `--fix` adds them.
 
+- **`python3 tools/check-labels.py`** lists the launcher's labels
+  (buttons, menus, tabs, headers, columns, checkboxes, the details
+  panel's fields) that aren't in Title Case, with what each should be;
+  `--fix` rewrites them, a popup's id with its title. It reads
+  `src/gui/`; the labels engines give the launcher (settings, their
+  choices, game actions) are checked by the `gui.unit.labels` test, by
+  the same rule (`src/gui/title_case.h`).
+
 - **`python3 tools/comments.py`** flags comments that break the guide's
   Comments rules in ways a script can be sure of: commented-out code,
   history ("Fixed: …", "previously"), Doxygen tags that say only the
@@ -151,10 +159,10 @@ program (another lays code out differently):
 
 Before a pull request, run `format.py`, `tidy.py`, `split_members.py`,
 `comments.py` and `check-doxygen.py` with `--changed`, and
-`check-headers.py`, which looks at every file. CI's "Code style" job does
-the same, and fails on an unformatted file, a clang-tidy finding or
-members declared together in a changed file, or a file without its
-license lines; what `comments.py` flags shows as a warning on the pull
+`check-headers.py` and `check-labels.py`, which look at every file.
+CI's "Code style" job does the same, and fails on an unformatted file, a
+clang-tidy finding or members declared together in a changed file, a
+file without its license lines, or a label not in Title Case; what `comments.py` flags shows as a warning on the pull
 request's lines, without failing it. `check-doxygen.py` runs in the
 "Docs" job, its findings in changed headers warnings too.
 A name that has to stay as it is (see the guide's Naming: Exceptions)

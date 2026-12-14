@@ -22,6 +22,10 @@ namespace reluva::launcher_parts {
 // The library view's names are the launcher's too.
 using namespace library;
 
+/** The settings every engine has (common/settings.h), as the launcher shows them; each one's first choice is Reluva's default. */
+const std::vector<GameOption> &sharedSettings();
+/** A heading over a group of fields, in the details panel's style. */
+void heading(const char *label);
 /** The day a game was added, or "" for one added before the date was recorded (it sorts last). */
 std::string addedDate(long long value);
 /** When a game was last played, to the minute, or "Never". */

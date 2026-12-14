@@ -147,35 +147,35 @@ public:
             return o;
         };
         return {
-            choice("renderer", "Renderer the game is told of",
+            choice("renderer", "Renderer the Game Is Told Of",
                    "The game draws as for a Voodoo 2 (with fog) through Reluva's own THRASH; or as for its "
                    "Direct3D renderer; or its own Voodoo renderer runs on the Glide stand-in. Need for Speed "
                    "II SE: its 3dfx program on Glide, else its software program.",
                    {{"voodoo2", "Voodoo 2"}, {"direct3d", "Direct3D"}, {"glide", "Voodoo on Glide"}}),
-            choice("renderscale", "Picture size", "The game's 640x480 drawn at this many times its size on the GPU.",
+            choice("renderscale", "Picture Size", "The game's 640x480 drawn at this many times its size on the GPU.",
                    {{"2", "2x"}, {"1", "1x"}, {"3", "3x"}, {"4", "4x"}}),
             choice("texturefilter", "Textures", "Filtered as the game's renderers ask, or point-sampled.",
-                   {{"bilinear", "Filtered"}, {"point", "Point-sampled"}}),
+                   {{"bilinear", "Filtered"}, {"point", "Point-Sampled"}}),
             choice("surround", "Dolby Surround",
                    "The game's Dolby Surround mode through a model of a Pro Logic decoder: to a 4.0 or 5.1 "
                    "device, the passive matrix alone, or folded back to stereo for headphones.",
-                   {{"off", "Off (stereo as mixed)"},
+                   {{"off", "Off (Stereo as Mixed)"},
                     {"prologic", "Pro Logic"},
                     {"passive", "Passive"},
                     {"headphones", "Headphones"}}),
-            choice("joystick", "Game controller", "A controller connected when the game starts, offered to it.",
-                   {{"on", "Offered to the game"}, {"off", "Left out"}}),
-            choice("forcefeedback", "Force feedback", "The game's forces to a wheel's motor or a pad's rumble.",
+            choice("joystick", "Game Controller", "A controller connected when the game starts, offered to it.",
+                   {{"on", "Offered to the Game"}, {"off", "Left Out"}}),
+            choice("forcefeedback", "Force Feedback", "The game's forces to a wheel's motor or a pad's rumble.",
                    {{"on", "On"}, {"off", "Off"}}),
-            choice("network", "Network play",
+            choice("network", "Network Play",
                    "The game's network play over the machine's network. Turn off for local pause.",
                    {{"on", "On"}, {"off", "Off"}}),
-            choice("positionalupdates", "Positional updates",
+            choice("positionalupdates", "Positional Updates",
                    "Network races with the game's positional updates (for slow links); every player needs the "
                    "same.",
                    {{"off", "Off"}, {"on", "On"}}),
-            choice("movielines", "Movies' black lines", "The lines the game leaves black between a movie's.",
-                   {{"fill", "Filled in"}, {"keep", "Kept"}}),
+            choice("movielines", "Movies' Black Lines", "The lines the game leaves black between a movie's.",
+                   {{"fill", "Filled In"}, {"keep", "Kept"}}),
         };
     }
 

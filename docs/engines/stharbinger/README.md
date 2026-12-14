@@ -96,13 +96,13 @@ conveniences ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)): **Esc** also opens
 (and resumes from) the game menu, confirmations take **Y/N/Enter/Esc** as
 well as the mouse, **M** also closes the deck map, the menu appears on the
 very first start too, and it keeps its own colours behind a saved game's
-picture. *Play exactly as the original* turns these off.
+picture. *Play Exactly as the Original* turns these off.
 
 **Ctrl+F5** goes back to the launcher, **Alt+Enter** switches full screen.
 
 ### Settings
 
-Set for every game (**Settings...**, *Every game*), for all Harbinger games
+Set for every game (**Settings...**, *Every Game*), for all Harbinger games
 (*All Star Trek: Deep Space Nine - Harbinger games*) or for one (*This
 game's settings*). Reluva's own (display, master volume) are in the main
 [README](../../../README.md#settings). The engine's, kept in `reluva.ini` as:
@@ -124,7 +124,7 @@ They show in the launcher's lists with *Developer:* before them, and are off
 unless set. The launcher's two, and the keys they turn on, are only in
 builds with `RELUVA_DEVELOPER_KEYS` on (the default; release builds turn it
 off, [DEVELOPMENT.md](../../DEVELOPMENT.md#build-folders)), and with the
-launcher's *Developer mode* switched on.
+launcher's *Developer Mode* switched on.
 
 | Setting | `reluva.ini` key | What it does |
 |---|---|---|

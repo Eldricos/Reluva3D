@@ -17,10 +17,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   draws as for one, with fog; `renderer=direct3d` tells it of its Direct3D
   renderer instead, `renderer=glide` runs its own Voodoo 2 renderer on the
   Glide stand-in.
-- **Movies' black lines** between the picture's lines are filled in
+- **Movies' Black Lines** between the picture's lines are filled in
   (`movielines=keep` keeps them).
 - **Exit Game** goes back to the launcher.
-- **Network play** uses the machine's network: TCP on port 1030, IPX on the
+- **Network Play** uses the machine's network: TCP on port 1030, IPX on the
   local network, and serial and modem links as TCP connections between two
   machines (`serial=`, `modem=`).
 

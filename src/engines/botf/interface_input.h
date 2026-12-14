@@ -12,14 +12,14 @@
 namespace reluva::botf {
 // These are interface actions, not commands for unimplemented strategy play.
 inline std::vector<input::Action> interfaceActions() {
-    return {{"left", "Pointer left", "interface", {"axis:0-"}, true},
-            {"right", "Pointer right", "interface", {"axis:0+"}, true},
-            {"up", "Pointer up", "interface", {"axis:1-"}, true},
-            {"down", "Pointer down", "interface", {"axis:1+"}, true},
-            {"select", "Select / drag", "interface", {"pad:GamepadFaceDown"}, false},
-            {"accept", "Accept dialog", "interface", {"pad:GamepadStart"}, false},
-            {"cancel", "Cancel dialog", "interface", {"pad:GamepadFaceRight"}, false},
-            {"next_field", "Next text field", "interface", {"pad:GamepadR1"}, false}};
+    return {{"left", "Pointer Left", "interface", {"axis:0-"}, true},
+            {"right", "Pointer Right", "interface", {"axis:0+"}, true},
+            {"up", "Pointer Up", "interface", {"axis:1-"}, true},
+            {"down", "Pointer Down", "interface", {"axis:1+"}, true},
+            {"select", "Select / Drag", "interface", {"pad:GamepadFaceDown"}, false},
+            {"accept", "Accept Dialog", "interface", {"pad:GamepadStart"}, false},
+            {"cancel", "Cancel Dialog", "interface", {"pad:GamepadFaceRight"}, false},
+            {"next_field", "Next Text Field", "interface", {"pad:GamepadR1"}, false}};
 }
 
 class InterfaceInput {

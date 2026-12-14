@@ -391,11 +391,11 @@ bool Launcher::launchResume(const GameTarget &target, const std::string &id, std
 
 void Launcher::drawResumePicker(std::optional<GameTarget> &launch, bool busy) {
     if (_resumePickerOpen) {
-        ImGui::OpenPopup("Saved games");
+        ImGui::OpenPopup("Saved Games");
         _resumePickerOpen = false;
     }
     ImGui::SetNextWindowSize(ImVec2(480, 360), ImGuiCond_Appearing);
-    if (!ImGui::BeginPopupModal("Saved games", nullptr)) {
+    if (!ImGui::BeginPopupModal("Saved Games", nullptr)) {
         _resumePickerTarget.clear();
         return;
     }
@@ -433,7 +433,7 @@ void Launcher::drawResumePicker(std::optional<GameTarget> &launch, bool busy) {
         const bool selected = std::any_of(_resumeSaves.begin(), _resumeSaves.end(),
                                           [&](const auto &save) { return save.id == _resumeChoice; });
         ImGui::BeginDisabled(!selected || !_resumeError.empty() || _resumeThread.joinable() || _resumePendingRefresh);
-        if (ImGui::Button("Load selected") && launchResume(target, _resumeChoice, launch))
+        if (ImGui::Button("Load Selected") && launchResume(target, _resumeChoice, launch))
             ImGui::CloseCurrentPopup();
         ImGui::EndDisabled();
         ImGui::SameLine();
@@ -454,7 +454,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                      ImGuiWindowFlags_NoBringToFrontOnFocus);
 
     const bool viewing = _purpose == LauncherPurpose::kView;
-    ImGui::TextUnformatted(viewing ? "Reluva data viewer" : "Reluva");
+    ImGui::TextUnformatted(viewing ? "Reluva Data Viewer" : "Reluva");
     if (ImGui::GetContentRegionAvail().x > 550 * ImGui::GetStyle().FontScaleDpi) {
         ImGui::SameLine();
         ImGui::TextDisabled(viewing ? "Game data and engine diagnostics" : "Classic game engine reimplementations");
@@ -897,10 +897,10 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawAssignedInputMonitor();
     drawInputBindings();
     if (_updateNotice) {
-        ImGui::OpenPopup("Reluva updates");
-        if (ImGui::BeginPopupModal("Reluva updates", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::OpenPopup("Reluva Updates");
+        if (ImGui::BeginPopupModal("Reluva Updates", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextWrapped("%s", _updateMessage.c_str());
-            if (ImGui::Button("View releases"))
+            if (ImGui::Button("View Releases"))
                 SDL_OpenURL("https://github.com/Eldricos/Reluva3D/releases");
             ImGui::SameLine();
             if (ImGui::Button("Close")) {
@@ -915,8 +915,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
 
     // Several games matched one folder: let the user pick.
     if (!_pendingChoices.empty()) {
-        ImGui::OpenPopup("Choose game");
-        if (ImGui::BeginPopupModal("Choose game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::OpenPopup("Choose Game");
+        if (ImGui::BeginPopupModal("Choose Game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextUnformatted("Several games match this folder:");
             for (const DetectedGame &g : _pendingChoices) {
                 std::string label = g.description + " (" + g.language + ", " + g.platform + ")";
@@ -1276,7 +1276,7 @@ GameTarget Launcher::launchTarget(const std::string &name) {
 void Launcher::pickPatch(Pick purpose) {
     if (purpose == Pick::kPatchForGame)
         _pickedGameTarget = _selected;
-    static const SDL_DialogFileFilter kFilters[] = {{"Patch installers", "exe"}, {"All files", "*"}};
+    static const SDL_DialogFileFilter kFilters[] = {{"Patch Installers", "exe"}, {"All Files", "*"}};
     _pickState->pending = true;
     _pickFor = purpose;
     SDL_ShowOpenFileDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(), kFilters, 2,

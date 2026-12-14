@@ -51,21 +51,21 @@ std::vector<Section> gather(SDL_Renderer *renderer, const std::filesystem::path 
     const auto *presence = discord::missing();
     sections.push_back({"Reluva",
                         {{"Version", desktop::version()},
-                         {"Developer mode", !kDeveloperKeys   ? "left out of this build"
+                         {"Developer Mode", !kDeveloperKeys   ? "left out of this build"
                                             : developerMode() ? "on"
                                                               : "off"},
-                         {"Update checks", *updates ? updates : "built in"},
-                         {"Discord presence", *presence ? presence : "built in"},
-                         {"Data folder", dataFolder.string()},
+                         {"Update Checks", *updates ? updates : "built in"},
+                         {"Discord Presence", *presence ? presence : "built in"},
+                         {"Data Folder", dataFolder.string()},
                          {"Portable", desktop::portableMode() ? "yes" : "no"}}});
 
     sections.push_back({"System",
                         {{"System", systemName()},
-                         {"Processor cores", std::to_string(SDL_GetNumLogicalCPUCores())},
+                         {"Processor Cores", std::to_string(SDL_GetNumLogicalCPUCores())},
                          {"Memory", std::to_string(SDL_GetSystemRAM()) + " MB"},
                          {"SDL", versionText(SDL_GetVersion()) + " (" + orNone(SDL_GetRevision()) + ")"},
-                         {"Video driver", orNone(SDL_GetCurrentVideoDriver())},
-                         {"Audio driver", orNone(SDL_GetCurrentAudioDriver())}}});
+                         {"Video Driver", orNone(SDL_GetCurrentVideoDriver())},
+                         {"Audio Driver", orNone(SDL_GetCurrentAudioDriver())}}});
 
     Section graphics{"Graphics", {}};
     if (renderer) {
@@ -74,11 +74,11 @@ std::vector<Section> gather(SDL_Renderer *renderer, const std::filesystem::path 
             SDL_GetPointerProperty(SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_GPU_DEVICE_POINTER, nullptr));
         if (gpu) {
             const auto props = SDL_GetGPUDeviceProperties(gpu);
-            graphics.fields.emplace_back("GPU driver", orNone(SDL_GetGPUDeviceDriver(gpu)));
+            graphics.fields.emplace_back("GPU Driver", orNone(SDL_GetGPUDeviceDriver(gpu)));
             graphics.fields.emplace_back(
                 "GPU", orNone(SDL_GetStringProperty(props, SDL_PROP_GPU_DEVICE_NAME_STRING, nullptr)));
             graphics.fields.emplace_back(
-                "GPU driver version",
+                "GPU Driver Version",
                 orNone(SDL_GetStringProperty(props, SDL_PROP_GPU_DEVICE_DRIVER_INFO_STRING, nullptr)));
         } else {
             graphics.fields.emplace_back("GPU", "none: 3D games can't run");

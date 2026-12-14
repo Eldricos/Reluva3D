@@ -88,6 +88,12 @@ Record lookup(const std::string &engine, const std::string &id) {
     }
     return result;
 }
+std::vector<std::pair<std::string, std::string>> games() {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto &[key, value] : records())
+        out.emplace_back(key.substr(0, key.find('/')), key.substr(key.find('/') + 1));
+    return out;
+}
 std::string invalidRecords() {
     std::string result;
     for (const auto &[key, value] : records())

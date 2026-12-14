@@ -453,7 +453,7 @@ void testSystemInformation(const fs::path &tmp) {
     CHECK(sections.size() == 4 && sections[0].title == "Reluva");
     const auto text = sysinfo::text(sections);
     CHECK(text.rfind("Reluva\n  Version: " + std::string(desktop::version()) + "\n", 0) == 0);
-    CHECK(text.find("  Data folder: " + (tmp / "data").string() + "\n") != std::string::npos);
+    CHECK(text.find("  Data Folder: " + (tmp / "data").string() + "\n") != std::string::npos);
     CHECK(text.find("\nControllers\n") != std::string::npos);
 
     // Developer mode: on in the tests, as the build has it; the launcher's
@@ -462,7 +462,7 @@ void testSystemInformation(const fs::path &tmp) {
     setDeveloperMode(false);
     CHECK(!developerMode());
     CHECK(sysinfo::text(sysinfo::gather(nullptr, tmp))
-              .find(kDeveloperKeys ? "Developer mode: off\n" : "Developer mode: left out") != std::string::npos);
+              .find(kDeveloperKeys ? "Developer Mode: off\n" : "Developer Mode: left out") != std::string::npos);
     setDeveloperMode(true);
     CHECK(developerMode() == kDeveloperKeys);
     CHECK(sysinfo::hideHome("/home/al/x and /home/alex/y and /home/al", "/home/al/") == "~/x and /home/alex/y and ~");
@@ -478,9 +478,9 @@ void testSystemInformation(const fs::path &tmp) {
     // all of it; saved beside any earlier one, never over it.
     const std::string home = (tmp / "home").string();
     const auto report = sysinfo::report(
-        {{"Reluva", {{"Data folder", home + "/data"}}}},
+        {{"Reluva", {{"Data Folder", home + "/data"}}}},
         {{"Game settings (stvef)", "  path = " + home + "/games/stvef\n"}, {"Its latest run", ""}}, home);
-    CHECK(report == "Reluva diagnostic report\n\nReluva\n  Data folder: ~/data\n\nGame settings (stvef)\n"
+    CHECK(report == "Reluva diagnostic report\n\nReluva\n  Data Folder: ~/data\n\nGame settings (stvef)\n"
                     "  path = ~/games/stvef\n\nIts latest run\n  (none)\n");
     fs::path first;
     fs::path second;

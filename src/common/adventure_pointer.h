@@ -21,22 +21,22 @@ public:
     /** Common declarations, plus commands supported by the particular game. */
     static std::vector<Action> actions(bool generations) {
         std::vector<Action> result = {
-            {"pointer_left", "Pointer left", "interface", {"axis:0-"}, true},
-            {"pointer_right", "Pointer right", "interface", {"axis:0+"}, true},
-            {"pointer_up", "Pointer up", "interface", {"axis:1-"}, true},
-            {"pointer_down", "Pointer down", "interface", {"axis:1+"}, true},
-            {"left_click", "Left mouse button", "interface", {"pad:GamepadFaceDown"}, false},
-            {"right_click", "Right mouse button", "interface", {"pad:GamepadFaceRight"}, false},
+            {"pointer_left", "Pointer Left", "interface", {"axis:0-"}, true},
+            {"pointer_right", "Pointer Right", "interface", {"axis:0+"}, true},
+            {"pointer_up", "Pointer Up", "interface", {"axis:1-"}, true},
+            {"pointer_down", "Pointer Down", "interface", {"axis:1+"}, true},
+            {"left_click", "Left Mouse Button", "interface", {"pad:GamepadFaceDown"}, false},
+            {"right_click", "Right Mouse Button", "interface", {"pad:GamepadFaceRight"}, false},
             {"escape", "Escape", "interface", {"pad:GamepadBack"}, false},
             {"enter", "Enter", "interface", {"pad:GamepadStart"}, false}};
         if (generations) {
-            result.push_back({"middle_click", "Middle mouse button", "interface", {}, false});
-            result.push_back({"wheel_up", "Wheel up", "interface", {"pad:GamepadDpadUp"}, false});
-            result.push_back({"wheel_down", "Wheel down", "interface", {"pad:GamepadDpadDown"}, false});
+            result.push_back({"middle_click", "Middle Mouse Button", "interface", {}, false});
+            result.push_back({"wheel_up", "Wheel Up", "interface", {"pad:GamepadDpadUp"}, false});
+            result.push_back({"wheel_down", "Wheel Down", "interface", {"pad:GamepadDpadDown"}, false});
             result.push_back({"space", "Space", "interface", {"pad:GamepadFaceLeft"}, false});
-            result.push_back({"tab", "Tab / next target", "interface", {}, false});
+            result.push_back({"tab", "Tab / Next Target", "interface", {}, false});
         } else {
-            result.push_back({"deck_map", "Deck map (M)", "interface", {"pad:GamepadFaceUp"}, false});
+            result.push_back({"deck_map", "Deck Map (M)", "interface", {"pad:GamepadFaceUp"}, false});
         }
         return result;
     }

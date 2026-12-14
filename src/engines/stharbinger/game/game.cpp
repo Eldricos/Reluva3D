@@ -50,7 +50,7 @@ int Game::run(int startScene) {
         std::printf("%s", kHelp);
     // The game starts with its menu unless a scene was asked for. The original
     // skips the menu on its very first run and goes straight to the intro; so
-    // does "Play exactly as the original".
+    // does "Play Exactly as the Original".
     std::string base = _system->getSavePath();
     std::error_code ec;
     bool firstRun = !base.empty() && !std::filesystem::exists(std::filesystem::path(base) / "dlas.ds9", ec);

@@ -413,18 +413,18 @@ public:
     std::vector<GameOption> engineOptions() const override {
         GameOption joystick;
         joystick.key = "joystick";
-        joystick.label = "Game controller";
+        joystick.label = "Game Controller";
         joystick.tooltip = "Connected controllers offered to the game as its joysticks, two at most.";
-        joystick.choices = {{"on", "Offered to the game"}, {"off", "Left out"}};
+        joystick.choices = {{"on", "Offered to the Game"}, {"off", "Left Out"}};
         GameOption drawing;
         drawing.key = "drawing";
-        drawing.label = "3D drawing";
+        drawing.label = "3D Drawing";
         drawing.tooltip = "The game's Direct3D drawn in software, as the game draws it itself; or on the "
                           "graphics card, its menus and gauges over it.";
-        drawing.choices = {{"software", "In software"}, {"gpu", "On the graphics card"}};
+        drawing.choices = {{"software", "In Software"}, {"gpu", "On the Graphics Card"}};
         GameOption size;
         size.key = "renderscale";
-        size.label = "Picture size";
+        size.label = "Picture Size";
         size.tooltip = "With the 3D on the graphics card, the game's 640x480 (wider in widescreen) drawn at this "
                        "many times its size: the same picture with finer 3D. The menus and gauges are enlarged "
                        "as they are.";
@@ -438,11 +438,11 @@ public:
         smoothing.choices = {{"4", "4x"}, {"2", "2x"}, {"off", "Off"}};
         GameOption rate;
         rate.key = "framerate";
-        rate.label = "Frame rate";
+        rate.label = "Frame Rate";
         rate.tooltip = "As the game: 60 frames a second, its world moved only every other one. Or that many "
                        "frames a second, its world moved at each (100 at most, the game's limit). A display "
                        "slower than the rate shows no more than its own.";
-        rate.choices = {{"game", "As the game"}, {"60", "60"}, {"75", "75"}, {"85", "85"}, {"100", "100"}};
+        rate.choices = {{"game", "As the Game"}, {"60", "60"}, {"75", "75"}, {"85", "85"}, {"100", "100"}};
         GameOption widescreen;
         widescreen.key = "widescreen";
         widescreen.label = "Widescreen";
@@ -453,16 +453,16 @@ public:
         widescreen.choices = {{"off", "Off (4:3)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}};
         GameOption levels;
         levels.key = "levelselect";
-        levels.label = "Level select";
+        levels.label = "Level Select";
         levels.tooltip = "The game's own debug menus, as its -devMode option shows them: (Debug) on Single Player, "
                          "to start any level of any episode; Setup's Advanced display settings; in Mysteries of "
                          "the Sith, the Cutscenes button.";
         levels.choices = {{"off", "Off"}, {"on", "On"}};
         GameOption network;
         network.key = "network";
-        network.label = "Network play";
+        network.label = "Network Play";
         network.tooltip = "Disable network access to allow local manual and focus-loss suspension.";
-        network.choices = {{"on", "On"}, {"off", "Off (local pause available)"}};
+        network.choices = {{"on", "On"}, {"off", "Off (Local Pause Available)"}};
         return {joystick, drawing, size, smoothing, rate, widescreen, levels, network};
     }
 

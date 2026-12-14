@@ -66,7 +66,7 @@ struct LibraryFilter {
 inline constexpr std::array<LibraryFilter, 7> kLibraryFilters = {{{"Genre", "genre"},
                                                                   {"Developer", "developer"},
                                                                   {"Publisher", "publisher"},
-                                                                  {"Release year", "release_year"},
+                                                                  {"Release Year", "release_year"},
                                                                   {"Theme", "theme"},
                                                                   {"Engine", "engine"},
                                                                   {"Installation", "status"}}};

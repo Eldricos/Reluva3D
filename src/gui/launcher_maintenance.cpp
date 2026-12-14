@@ -230,7 +230,7 @@ void Launcher::drawMaintenance() {
         if (ImGui::Begin("More", &_moreOpen)) {
             ImGui::TextWrapped("%s", _config.get(_moreTarget, "description", _moreTarget).c_str());
             ImGui::BeginDisabled(busy);
-            ImGui::SeparatorText("Game files");
+            ImGui::SeparatorText("Game Files");
             std::error_code ec;
             ImGui::BeginDisabled(!std::filesystem::is_directory(_config.get(_moreTarget, "path"), ec));
             if (ImGui::Button("Open Game Folder", ImVec2(-1, 0)))
@@ -305,7 +305,7 @@ void Launcher::drawMaintenance() {
                 _logLoaded.clear();
                 _logsOpen = true;
             }
-            ImGui::SeparatorText("Backup and restore");
+            ImGui::SeparatorText("Backup and Restore");
             if (ImGui::Button("Backup Game...", ImVec2(-1, 0)))
                 pickMaintenance(Pick::kBackupGame);
             if (ImGui::Button("Restore Backup...", ImVec2(-1, 0)))
@@ -316,8 +316,8 @@ void Launcher::drawMaintenance() {
         ImGui::End();
     }
     if (_maintenanceRunning) {
-        ImGui::OpenPopup("Maintenance in progress");
-        if (ImGui::BeginPopupModal("Maintenance in progress", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::OpenPopup("Maintenance in Progress");
+        if (ImGui::BeginPopupModal("Maintenance in Progress", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextUnformatted(_maintenanceIsScan ? "Scanning folders for games..." : "Verifying game files...");
             if (_maintenanceIsScan) {
                 ImGui::BeginDisabled(_maintenanceCancel);
@@ -327,23 +327,23 @@ void Launcher::drawMaintenance() {
             }
             ImGui::EndPopup();
         }
-    } else if (ImGui::IsPopupOpen("Maintenance in progress") && ImGui::BeginPopupModal("Maintenance in progress")) {
+    } else if (ImGui::IsPopupOpen("Maintenance in Progress") && ImGui::BeginPopupModal("Maintenance in Progress")) {
         ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
     if (_scanOpen) {
-        ImGui::OpenPopup("Scan results");
+        ImGui::OpenPopup("Scan Results");
         ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(660, ImGui::GetMainViewport()->WorkSize.x),
                                         layout::dialogExtent(440, ImGui::GetMainViewport()->WorkSize.y)),
                                  ImGuiCond_FirstUseEver);
-        if (ImGui::BeginPopupModal("Scan results", nullptr)) {
+        if (ImGui::BeginPopupModal("Scan Results", nullptr)) {
             ImGui::Text("%zu new game installations found", _scanResults.size());
             if (!_maintenanceResult.empty())
                 ImGui::TextWrapped("%s", _maintenanceResult.c_str());
-            if (ImGui::Button("Select all"))
+            if (ImGui::Button("Select All"))
                 _scanSelected.assign(_scanResults.size(), true);
             ImGui::SameLine();
-            if (ImGui::Button("Select none"))
+            if (ImGui::Button("Select None"))
                 _scanSelected.assign(_scanResults.size(), false);
             ImGui::BeginChild("scan_results", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()), ImGuiChildFlags_Borders);
             for (size_t i = 0; i < _scanResults.size(); ++i) {
@@ -356,7 +356,7 @@ void Launcher::drawMaintenance() {
             }
             ImGui::EndChild();
             ImGui::BeginDisabled(std::none_of(_scanSelected.begin(), _scanSelected.end(), [](bool v) { return v; }));
-            if (ImGui::Button("Add selected")) {
+            if (ImGui::Button("Add Selected")) {
                 for (size_t i = 0; i < _scanResults.size(); ++i)
                     if (_scanSelected[i] &&
                         maintenance::duplicateTarget(_config, _scanResults[i].first, _scanResults[i].second).empty())
@@ -374,11 +374,11 @@ void Launcher::drawMaintenance() {
         }
     }
     if (!_duplicateTarget.empty()) {
-        ImGui::OpenPopup("Game already added");
-        if (ImGui::BeginPopupModal("Game already added", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::OpenPopup("Game Already Added");
+        if (ImGui::BeginPopupModal("Game Already Added", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextWrapped("This game installation is already in your library.");
             ImGui::TextUnformatted(_config.get(_duplicateTarget, "description", _duplicateTarget).c_str());
-            if (ImGui::Button("Select existing game")) {
+            if (ImGui::Button("Select Existing Game")) {
                 _selected = _duplicateTarget;
                 _duplicateTarget.clear();
                 ImGui::CloseCurrentPopup();
@@ -392,8 +392,8 @@ void Launcher::drawMaintenance() {
         }
     }
     if (!_restoreSource.empty()) {
-        ImGui::OpenPopup("Restore game backup?");
-        if (ImGui::BeginPopupModal("Restore game backup?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::OpenPopup("Restore Game Backup?");
+        if (ImGui::BeginPopupModal("Restore Game Backup?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextWrapped("Restore saved data and game-specific settings for %s? "
                                "The existing save directory will be retained beside the restored one.",
                                _config.get(_restoreTarget, "description", _restoreTarget).c_str());
@@ -419,14 +419,14 @@ void Launcher::drawMaintenance() {
         }
     }
     if (_maintenanceResultOpen) {
-        ImGui::OpenPopup("Maintenance result");
+        ImGui::OpenPopup("Maintenance Result");
         // Auto-resizing alone wraps the text at its narrowest; a fixed width,
         // and a list of problems scrolled once it's longer than the screen allows.
         const float scale = ImGui::GetStyle().FontScaleDpi;
         const auto work = ImGui::GetMainViewport()->WorkSize;
         const float width = layout::dialogExtent(560 * scale, work.x);
         ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, layout::dialogExtent(work.y, work.y)));
-        if (ImGui::BeginPopupModal("Maintenance result", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (ImGui::BeginPopupModal("Maintenance Result", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             const float wrap = width - 2 * ImGui::GetStyle().WindowPadding.x;
             const float textHeight = ImGui::CalcTextSize(_maintenanceMessage.c_str(), nullptr, false, wrap).y;
             const float most = work.y * .6f;
@@ -627,8 +627,8 @@ void Launcher::finishMoveGame() {
 
 void Launcher::drawMoveGame() {
     if (_moveOpen) {
-        ImGui::OpenPopup("Move game");
-        if (ImGui::BeginPopupModal("Move game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::OpenPopup("Move Game");
+        if (ImGui::BeginPopupModal("Move Game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextWrapped("Move %s to another library?",
                                _config.get(_moveTarget, "description", _moveTarget).c_str());
             ImGui::TextWrapped(
@@ -658,8 +658,8 @@ void Launcher::drawMoveGame() {
         }
     }
     if (_moveRunning) {
-        ImGui::OpenPopup("Moving game");
-        if (ImGui::BeginPopupModal("Moving game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::OpenPopup("Moving Game");
+        if (ImGui::BeginPopupModal("Moving Game", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextUnformatted("Copying and verifying files...");
             ImGui::BeginDisabled(_moveCancel);
             if (ImGui::Button("Cancel"))
@@ -667,7 +667,7 @@ void Launcher::drawMoveGame() {
             ImGui::EndDisabled();
             ImGui::EndPopup();
         }
-    } else if (ImGui::IsPopupOpen("Moving game") && ImGui::BeginPopupModal("Moving game")) {
+    } else if (ImGui::IsPopupOpen("Moving Game") && ImGui::BeginPopupModal("Moving Game")) {
         ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
@@ -851,13 +851,13 @@ void Launcher::drawScreenshotGallery() {
             _screenshotSelected = files.empty() ? fs::path{} : files.front();
             _screenshotDelete = false;
         }
-        if (ImGui::Button("Open folder")) {
+        if (ImGui::Button("Open Folder")) {
             if (Error err = maintenance::openFolder(folder))
                 _status = err.message;
         }
         ImGui::SameLine();
         ImGui::BeginDisabled(_screenshotSelected.empty());
-        if (ImGui::Button("Delete selected..."))
+        if (ImGui::Button("Delete Selected..."))
             _screenshotDelete = true;
         ImGui::EndDisabled();
         const float footer = 2 * ImGui::GetFrameHeightWithSpacing();
@@ -918,7 +918,7 @@ void Launcher::drawScreenshotGallery() {
         ImGui::EndChild();
         if (_screenshotDelete) {
             ImGui::TextUnformatted("Permanently delete this screenshot?");
-            if (ImGui::Button("Confirm deletion")) {
+            if (ImGui::Button("Confirm Deletion")) {
                 ec.clear();
                 if (std::find(files.begin(), files.end(), _screenshotSelected) != files.end() &&
                     fs::is_regular_file(fs::symlink_status(_screenshotSelected, ec)) && !ec &&
@@ -929,7 +929,7 @@ void Launcher::drawScreenshotGallery() {
                 _screenshotDelete = false;
             }
             ImGui::SameLine();
-            if (ImGui::Button("Cancel deletion"))
+            if (ImGui::Button("Cancel Deletion"))
                 _screenshotDelete = false;
         }
     }
@@ -943,11 +943,11 @@ void Launcher::drawResetConfirmation() {
         _resetTarget.clear();
         return;
     }
-    ImGui::OpenPopup("Reset settings?");
+    ImGui::OpenPopup("Reset Settings?");
     const float width =
         layout::dialogExtent(480 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x);
     ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, FLT_MAX));
-    if (!ImGui::BeginPopupModal("Reset settings?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (!ImGui::BeginPopupModal("Reset Settings?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     ImGui::TextWrapped("%s", _config.get(_resetTarget, "description", _resetTarget).c_str());
     ImGui::TextWrapped("Its settings, controls, window size and controller choices go back to the defaults: the "
@@ -991,8 +991,8 @@ void Launcher::drawRemoveConfirmation() {
     const fs::path path = _config.get(target, "path");
     std::error_code ec;
     const bool owned = maintenance::ownedInstall(_config, target, path, _libraryDir, _libraryFolders);
-    ImGui::OpenPopup("Remove game?");
-    if (!ImGui::BeginPopupModal("Remove game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    ImGui::OpenPopup("Remove Game?");
+    if (!ImGui::BeginPopupModal("Remove Game?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     ImGui::TextWrapped("%s", _config.get(target, "description", target).c_str());
     ImGui::TextWrapped("Saved games will not be deleted, and its play time comes back if it's added again.");
@@ -1003,7 +1003,7 @@ void Launcher::drawRemoveConfirmation() {
         if (const auto recorded = _config.get(target, key); !recorded.empty() && fs::exists(fs::path(recorded), ec))
             shortcuts.push_back(fs::path(recorded));
     if (!shortcuts.empty()) {
-        ImGui::Checkbox("Also delete the shortcuts Reluva made for it:", &_removeShortcuts);
+        ImGui::Checkbox("Also Delete Reluva's Shortcuts:", &_removeShortcuts);
         ImGui::Indent();
         for (const auto &shortcut : shortcuts)
             ImGui::TextWrapped("%s", shortcut.string().c_str());
@@ -1011,10 +1011,10 @@ void Launcher::drawRemoveConfirmation() {
     }
     const bool busy = libraryBusy();
     ImGui::BeginDisabled(busy);
-    const bool entryOnly = ImGui::Button("Remove from library only");
+    const bool entryOnly = ImGui::Button("Remove from Library Only");
     bool uninstall = false;
     if (owned)
-        uninstall = ImGui::Button("Uninstall game and remove from library");
+        uninstall = ImGui::Button("Uninstall Game and Remove from Library");
     ImGui::EndDisabled();
     if (entryOnly || uninstall) {
         stopResumeScan();
@@ -1126,11 +1126,11 @@ void Launcher::drawRemoveConfirmation() {
 
 void Launcher::drawPortableMigration(bool &quit) {
     if (_portableChoiceOpen) {
-        ImGui::OpenPopup("Enable portable mode");
-        if (ImGui::BeginPopupModal("Enable portable mode", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::OpenPopup("Enable Portable Mode");
+        if (ImGui::BeginPopupModal("Enable Portable Mode", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextWrapped(
                 "Copy the current profile, saves, cached icons and internally stored games to portable data? External games stay linked. Original data is retained.");
-            if (ImGui::Button("Migrate existing data")) {
+            if (ImGui::Button("Migrate Existing Data")) {
                 saveLibraryFilters();
                 saveLibraryFolders(_libraryFolders, _defaultLibrary);
                 storeColumnWidths();
@@ -1166,7 +1166,7 @@ void Launcher::drawPortableMigration(bool &quit) {
                     }
                 }
             }
-            if (ImGui::Button("Use portable data without migration")) {
+            if (ImGui::Button("Use Portable Data Without Migration")) {
                 if (Error err = desktop::setPortableMode(true))
                     _status = err.message;
                 else {
@@ -1183,8 +1183,8 @@ void Launcher::drawPortableMigration(bool &quit) {
         }
     }
     if (_portableMigrationRunning) {
-        ImGui::OpenPopup("Migrating portable data");
-        if (ImGui::BeginPopupModal("Migrating portable data", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::OpenPopup("Migrating Portable Data");
+        if (ImGui::BeginPopupModal("Migrating Portable Data", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextUnformatted("Copying and verifying data. Original files are retained.");
             if (_portableDone) {
                 if (_portableThread.joinable())
@@ -1211,8 +1211,8 @@ void Launcher::drawPortableMigration(bool &quit) {
         }
     }
     if (_portableRestartRequired) {
-        ImGui::OpenPopup("Restart required");
-        if (ImGui::BeginPopupModal("Restart required", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::OpenPopup("Restart Required");
+        if (ImGui::BeginPopupModal("Restart Required", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextWrapped(
                 "The data directory has been changed for the next startup. Close and reopen Reluva to continue.");
             if (ImGui::Button("Exit Reluva"))
@@ -1250,16 +1250,16 @@ void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &sou
 void Launcher::drawImport() {
     if (!_importPlan) {
         // Done or given up: the window goes.
-        if (ImGui::IsPopupOpen("Import game") && ImGui::BeginPopupModal("Import game")) {
+        if (ImGui::IsPopupOpen("Import Game") && ImGui::BeginPopupModal("Import Game")) {
             ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }
         return;
     }
-    if (!ImGui::IsPopupOpen("Import game"))
-        ImGui::OpenPopup("Import game");
+    if (!ImGui::IsPopupOpen("Import Game"))
+        ImGui::OpenPopup("Import Game");
     ImGui::SetNextWindowSize(ImVec2(ImGui::GetMainViewport()->WorkSize.x * 0.8f, 0));
-    if (!ImGui::BeginPopupModal("Import game", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (!ImGui::BeginPopupModal("Import Game", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     const bool patching = !_patchTarget.empty();
     if (!_importLanguages.empty()) {
@@ -1294,7 +1294,7 @@ void Launcher::drawImport() {
                 patching ? "written into the game's folder" : "copied to");
     ImGui::TextWrapped("%s", _importDest.string().c_str());
     if (!patching && !_importRunning &&
-        ImGui::BeginCombo("Library folder", _importDest.parent_path().string().c_str())) {
+        ImGui::BeginCombo("Library Folder", _importDest.parent_path().string().c_str())) {
         for (const auto &folder : _libraryFolders) {
             if (ImGui::Selectable(folder.c_str(), maintenance::sameFolder(folder, _importDest.parent_path()))) {
                 _importDest = freeGameFolder(folder, plan.game.gameId);
@@ -1332,7 +1332,7 @@ void Launcher::drawImport() {
                     ImGui::SetTooltip("%s", plan.addFolderTooltip.c_str());
             }
             ImGui::SameLine();
-            if (ImGui::Button("Change folder...")) {
+            if (ImGui::Button("Change Folder...")) {
                 openFolderDialog(Pick::kImportDestination);
             }
         }

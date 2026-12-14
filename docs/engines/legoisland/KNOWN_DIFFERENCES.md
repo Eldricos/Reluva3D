@@ -15,7 +15,7 @@ systems (a CD check, a mode the hardware no longer has). -->
   so on today's machines, drawing many more frames a second, far too
   fast (known among its players). Reluva turns it by time, as fast as
   at 20 frames a second, however many it draws; the *Turning* setting
-  gives back the original's way, with the *Frame rate* setting at 20 to
+  gives back the original's way, with the *Frame Rate* setting at 20 to
   match ([systems/running.md](systems/running.md#in-reluva)).
 
 ## Bugs fixed
@@ -39,7 +39,7 @@ None yet.
   8-bit surface: each shade matched to the palette, Retained Mode's
   shades (`SetShades`) and 8-bit textures, on the processor only, as the
   GPU draws 16- and 32-bit targets.
-- **3D drawn on the GPU** (the *3D drawn by* setting, the GPU unless
+- **3D drawn on the GPU** (the *3D Drawn By* setting, the GPU unless
   set; the processor where there's none): the same pictures as drawn by
   the processor but for a little rounding, about 1 pixel in 130 a colour
   step off on the island.

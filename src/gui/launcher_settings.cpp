@@ -21,39 +21,35 @@ namespace reluva {
 
 using namespace launcher_parts;
 
-namespace {
-
-// The settings every engine has (common/settings.h), as the launcher shows
-// them. Each one's first choice is Reluva's default.
-const std::vector<GameOption> &sharedSettings() {
+const std::vector<GameOption> &launcher_parts::sharedSettings() {
     static const std::vector<GameOption> kList = [] {
         std::vector<GameOption> v;
         v.push_back({settings::kFullscreen,
-                     "Start in",
+                     "Start In",
                      "Alt+Enter switches between the two in a game.",
                      true,
-                     {{"0", "A window"}, {"1", "Full screen"}}});
+                     {{"0", "A Window"}, {"1", "Full Screen"}}});
         v.push_back({settings::kFullscreenMode,
-                     "Fullscreen mode",
+                     "Fullscreen Mode",
                      "Borderless uses the desktop mode. Exclusive requests a supported display mode.",
                      true,
                      {{"borderless", "Borderless"}, {"exclusive", "Exclusive"}}});
         v.push_back({settings::kConfineMouse,
-                     "Confine mouse while focused",
+                     "Confine Mouse While Focused",
                      "Keep the visible pointer inside the focused game window; engines may release it for menus.",
                      false,
                      {}});
         v.push_back({settings::kRememberGameWindow,
-                     "Remember game window",
+                     "Remember Game Window",
                      "Restore the last windowed size and position for this installation.",
                      true,
                      {}});
         v.push_back({settings::kWindowScale,
-                     "Window size",
+                     "Window Size",
                      "The window's size for a game, as a multiple of the game's own picture.",
                      true,
-                     {{"", "As it is"},
-                      {"auto", "2x where it fits, else 1x"},
+                     {{"", "As It Is"},
+                      {"auto", "2x Where It Fits, Else 1x"},
                       {"1", "1x"},
                       {"2", "2x"},
                       {"3", "3x"},
@@ -63,40 +59,40 @@ const std::vector<GameOption> &sharedSettings() {
                      "Whole multiples keep every pixel sharp, with black borders.\n"
                      "They only show where the picture is scaled by an uneven amount (most full screens).",
                      true,
-                     {{"0", "Any size, letterboxed"}, {"1", "Whole multiples only"}}});
+                     {{"0", "Any Size, Letterboxed"}, {"1", "Whole Multiples Only"}}});
         v.push_back({settings::kSmooth,
                      "Pixels",
                      "Smoothing only shows where the picture is scaled by an uneven amount.",
                      true,
                      {{"0", "Sharp"}, {"1", "Smoothed"}}});
         v.push_back({settings::kVsync,
-                     "Vertical sync",
+                     "Vertical Sync",
                      "Wait for the display's refresh: no tearing.",
                      true,
                      {{"1", "On"}, {"0", "Off"}}});
         v.push_back(
             {settings::kPauseOnFocusLoss,
-             "Pause when window loses focus",
+             "Pause When Window Loses Focus",
              "Suspend gameplay and its clock when switching to another window. Games may hide their picture or disallow pausing during multiplayer.",
              true,
              {{"1", "Yes"}, {"0", "No"}}});
         v.push_back({settings::kTitleLanguage,
-                     "Window title: language",
+                     "Window Title: Language",
                      "Include the detected game language.",
                      false,
                      {{"0", "No"}, {"1", "Yes"}}});
         v.push_back({settings::kTitleVersion,
-                     "Window title: version",
+                     "Window Title: Version",
                      "Include the detected game release or patch version.",
                      false,
                      {{"0", "No"}, {"1", "Yes"}}});
         v.push_back({settings::kTitleFps,
-                     "Window title: FPS",
+                     "Window Title: FPS",
                      "Include the measured frame presentation rate in windowed mode.",
                      false,
                      {{"0", "No"}, {"1", "Yes"}}});
         GameOption volume{
-            settings::kMasterVolume, "Master volume", "Every sound, as a share of how the game plays it.", true, {}};
+            settings::kMasterVolume, "Master Volume", "Every sound, as a share of how the game plays it.", true, {}};
         volume.choices.push_back({"100", "100%"});
         for (int p = 0; p <= 200; p += 10)
             if (p != 100)
@@ -106,6 +102,8 @@ const std::vector<GameOption> &sharedSettings() {
     }();
     return kList;
 }
+
+namespace {
 
 // A checkbox option as a list, for showing it beside its inherited value.
 GameOption asChoices(const GameOption &o) {
@@ -140,7 +138,7 @@ void Launcher::drawOptions() {
     if (!haveGame)
         return;
     if (!_options.empty())
-        ImGui::SeparatorText("Game options");
+        ImGui::SeparatorText("Game Options");
     for (const GameOption &o : _options) {
         if (!o.choices.empty()) {
             const std::string value = _config.get(_gameSettingsTarget, o.key, o.choices.front().first);
@@ -174,14 +172,14 @@ void Launcher::drawOptions() {
 
 void Launcher::drawGameplaySettings(const std::string &section, const std::string &engineId,
                                     const GameplayCapabilities *capabilities) {
-    ImGui::SeparatorText("Controller assignments");
+    ImGui::SeparatorText("Controller Assignments");
     const auto profiles = decodeCollections(_config.get(Config::kGlobalSection, "controller_profiles"));
     for (int player = 0; player < 2; ++player) {
         GameOption profile{player == 0 ? settings::kControllerProfile : settings::kSecondControllerProfile,
-                           "Player " + std::to_string(player + 1) + " profile",
+                           "Player " + std::to_string(player + 1) + " Profile",
                            "Reusable calibration; native defaults preserve existing controls.",
                            true,
-                           {{"default", "Game defaults"}}};
+                           {{"default", "Game Defaults"}}};
         for (const auto &name : profiles)
             profile.choices.emplace_back(name, name);
         drawSetting(section, engineId, profile);
@@ -214,15 +212,15 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             drawSetting(section, engineId, auxiliary);
         }
         ImGui::PushID(player);
-        if (ImGui::TreeNode("Transmission setup")) {
+        if (ImGui::TreeNode("Transmission Setup")) {
             if (player != 0 || (engineId != "age" && engineId != "nfs"))
                 ImGui::TextWrapped(
                     "Shared profile only: this player/engine does not yet consume transmission settings.");
             GameOption mode{settings::kTransmissionMode[player],
-                            "Transmission mode",
+                            "Transmission Mode",
                             "Shared transmission configuration; engine support is being integrated.",
                             true,
-                            {{"native", "Game defaults"}, {"sequential", "Sequential"}, {"hpattern", "H-pattern"}}};
+                            {{"native", "Game Defaults"}, {"sequential", "Sequential"}, {"hpattern", "H-Pattern"}}};
             drawSetting(section, engineId, mode);
             const auto transmission = settings::transmissionProfile(_config.settingsFor(section), player);
             if (engineId == "nfs" && player == 0) {
@@ -234,19 +232,19 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             }
             if (transmission.mode == settings::TransmissionMode::kHPattern) {
                 GameOption clutch{settings::kClutchRequired[player],
-                                  "Require clutch",
+                                  "Require Clutch",
                                   "Require calibrated clutch travel for a gear change in supporting engines.",
                                   true,
                                   {{"0", "No"}, {"1", "Yes"}}};
                 drawSetting(section, engineId, clutch);
                 GameOption threshold{settings::kClutchThreshold[player],
-                                     "Clutch threshold",
+                                     "Clutch Threshold",
                                      "Minimum clutch depression for gear changes.",
                                      true,
                                      {{"0.25", "25%"}, {"0.5", "50%"}, {"0.75", "75%"}, {"1", "100%"}}};
                 drawSetting(section, engineId, threshold);
                 GameOption selectorMode{settings::shifterAxisModeKey(player),
-                                        "Selector type",
+                                        "Selector Type",
                                         "Buttons or calibrated analogue positions.",
                                         true,
                                         {{"0", "Buttons"}, {"1", "Axes"}}};
@@ -254,7 +252,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                 if (transmission.axisMode) {
                     for (int a = 0; a < 2; ++a) {
                         GameOption axis{settings::shifterAxisKey(player, a),
-                                        a ? "Second selector axis" : "First selector axis",
+                                        a ? "Second Selector Axis" : "First Selector Axis",
                                         "Choose the physical shifter axis.",
                                         true,
                                         {{"-1", "Unassigned"}}};
@@ -265,7 +263,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                     drawSetting(
                         section, engineId,
                         {settings::shifterToleranceKey(player),
-                         "Position tolerance",
+                         "Position Tolerance",
                          "Maximum distance from calibrated position on each axis.",
                          true,
                          {{"0.05", "0.05"}, {"0.1", "0.10"}, {"0.15", "0.15"}, {"0.2", "0.20"}, {"0.3", "0.30"}}});
@@ -318,7 +316,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                                     current.positionSet[selector] ? "Calibrated" : "Unassigned");
                         ImGui::SameLine();
                         ImGui::BeginDisabled(!stable);
-                        if (ImGui::SmallButton("Capture position")) {
+                        if (ImGui::SmallButton("Capture Position")) {
                             const auto before = _config;
                             _config.set(section, key, std::to_string(captureX) + "," + std::to_string(captureY));
                             _config.set(section, settings::shifterCalibrationKey(player, selector),
@@ -327,7 +325,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                         }
                         ImGui::EndDisabled();
                         ImGui::SameLine();
-                        if (ImGui::SmallButton("Clear position")) {
+                        if (ImGui::SmallButton("Clear Position")) {
                             const auto before = _config;
                             _config.set(section, key, "");
                             _config.set(section, settings::shifterCalibrationKey(player, selector), "");
@@ -343,7 +341,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                         const auto key = settings::gearButtonKey(player, selector);
                         GameOption gear{
                             key,
-                            selector ? "Gear " + std::to_string(selector) : "Reverse gear",
+                            selector ? "Gear " + std::to_string(selector) : "Reverse Gear",
                             "Physical button on the assigned standalone shifter; duplicate buttons are invalid.",
                             true,
                             {{"-1", "Unassigned"}}};
@@ -366,16 +364,16 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                                               std::none_of(connected.begin(), connected.end(),
                                                            [&](const auto &d) { return d.first == shifter; });
                         ImGui::BeginDisabled(!eligible);
-                        if (ImGui::SmallButton("Capture gear button...")) {
+                        if (ImGui::SmallButton("Capture Gear Button...")) {
                             _gearCaptureSection = section;
                             _gearCaptureDevice = shifter;
                             _gearCaptureSelector = selector;
                             _gearCaptureArmed = false;
                             _gearCaptureMessage.clear();
-                            ImGui::OpenPopup("Capture gear");
+                            ImGui::OpenPopup("Capture Gear");
                         }
                         ImGui::EndDisabled();
-                        if (ImGui::BeginPopupModal("Capture gear", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+                        if (ImGui::BeginPopupModal("Capture Gear", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
                             ImGui::TextWrapped("Return the assigned shifter to neutral, then engage the desired gear.");
                             std::vector<float> axes;
                             uint32_t buttons = 0;
@@ -419,13 +417,13 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             }
             ImGui::TreePop();
         }
-        if (ImGui::SmallButton("Identify controller...")) {
+        if (ImGui::SmallButton("Identify Controller...")) {
             _identifySection = section;
             _identifyKey = device.key;
             _identifyArmed = false;
-            ImGui::OpenPopup("Identify controller");
+            ImGui::OpenPopup("Identify Controller");
         }
-        if (ImGui::BeginPopupModal("Identify controller", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (ImGui::BeginPopupModal("Identify Controller", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextWrapped("Release all controller buttons, then press a button on the desired controller.");
             const auto detected = SdlSystem::identifyController();
             if (detected.empty())
@@ -442,9 +440,9 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
         }
         ImGui::PopID();
     }
-    if (ImGui::Button("Manage controller profiles..."))
+    if (ImGui::Button("Manage Controller Profiles..."))
         _controllerProfilesOpen = true;
-    if (ImGui::Button("Monitor assigned controllers...")) {
+    if (ImGui::Button("Monitor Assigned Controllers...")) {
         _assignedMonitorTarget = section;
         for (auto &filter : _assignedFilter)
             filter.reset();
@@ -452,7 +450,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
         _assignedPreview[1] = {};
         _assignedMonitorOpen = true;
     }
-    if (capabilities && capabilities->actionBindings && ImGui::Button("Configure game actions...")) {
+    if (capabilities && capabilities->actionBindings && ImGui::Button("Configure Game Actions...")) {
         _bindingsTarget = section;
         _pendingBindings.clear();
         _bindingCapture.clear();
@@ -465,18 +463,18 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
             }
         _inputBindingsOpen = true;
     }
-    ImGui::SeparatorText("Gameplay and audio output");
+    ImGui::SeparatorText("Gameplay and Audio Output");
     drawSetting(section, engineId,
                 {settings::kScreenshotKey,
-                 "Screenshot shortcut",
+                 "Screenshot Shortcut",
                  "Capture the displayed game frame as a PNG. The chosen shortcut is reserved by Reluva.",
                  true,
                  {{"F12", "F12"}, {"F11", "F11"}, {"PrintScreen", "Print Screen"}, {"off", "Disabled"}}});
     GameOption output{settings::kAudioDevice,
-                      "Playback device",
+                      "Playback Device",
                       "Applied at game startup. Missing or unavailable devices fall back to the system default.",
                       true,
-                      {{"", "System default"}}};
+                      {{"", "System Default"}}};
     int count = 0;
     if (auto *devices = SDL_GetAudioPlaybackDevices(&count)) {
         for (int i = 0; i < count; ++i) {
@@ -501,7 +499,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
     if (capabilities->manualPause)
         drawSetting(section, engineId,
                     {settings::kManualPause,
-                     "Manual pause (Pause/Break)",
+                     "Manual Pause (Pause/Break)",
                      "Suspend gameplay only when the engine permits it.",
                      false,
                      {}});
@@ -510,7 +508,7 @@ void Launcher::drawGameplaySettings(const std::string &section, const std::strin
                        "Maximum FPS",
                        "Presentation cap within the supported range; VSync and native pacing may run slower.",
                        true,
-                       {{"0", "Engine default"}}};
+                       {{"0", "Engine Default"}}};
         for (int rate : {15, 30, 45, 50, 60, 75, 85, 90, 100, 120, 144, 165, 240, 360})
             if (rate >= capabilities->minimumSafeFps && rate <= capabilities->maximumSafeFps)
                 fps.choices.emplace_back(std::to_string(rate), std::to_string(rate) + " FPS");
@@ -546,7 +544,7 @@ void Launcher::drawGameSettingsWindow() {
                     drawSetting(_gameSettingsTarget, engineId, o);
             }
         }
-        ImGui::SeparatorText("Display and sound");
+        ImGui::SeparatorText("Display and Sound");
         for (const GameOption &o : sharedSettings())
             drawSetting(_gameSettingsTarget, engineId, o);
         const auto capabilities =
@@ -611,33 +609,33 @@ void Launcher::drawSettingsWindow() {
     }
     // Whose settings: every game's, or one engine's games' (those it has).
     const MetaEngine *engine = _settingsEngine.empty() ? nullptr : findEngine(_settingsEngine);
-    const std::string current = engine ? std::string("All ") + engine->name() + " games" : "Every game";
-    ImGui::TextUnformatted("Settings for");
+    const std::string current = engine ? std::string("All ") + engine->name() + " Games" : "Every Game";
+    ImGui::TextUnformatted("Settings For");
     ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo("##settingsfor", current.c_str())) {
-        if (ImGui::Selectable("Every game", !engine))
+        if (ImGui::Selectable("Every Game", !engine))
             _settingsEngine.clear();
         for (const MetaEngine *e : allEngines()) {
             if (std::string(e->id()) == "testbed")
                 continue;
-            if (ImGui::Selectable((std::string("All ") + e->name() + " games").c_str(), engine == e))
+            if (ImGui::Selectable((std::string("All ") + e->name() + " Games").c_str(), engine == e))
                 _settingsEngine = e->id();
         }
         ImGui::EndCombo();
     }
-    ImGui::SeparatorText("Library preferences");
-    if (ImGui::Checkbox("Remember active filters", &_rememberFilters))
+    ImGui::SeparatorText("Library Preferences");
+    if (ImGui::Checkbox("Remember Active Filters", &_rememberFilters))
         saveLibraryFilters();
-    if (ImGui::Button("Customize library columns..."))
+    if (ImGui::Button("Customize Library Columns..."))
         _columnsOpen = true;
-    if (ImGui::Button("Manage collections..."))
+    if (ImGui::Button("Manage Collections..."))
         _collectionsOpen = true;
-    if (ImGui::Button("Manage library folders..."))
+    if (ImGui::Button("Manage Library Folders..."))
         _libraryFoldersOpen = true;
-    ImGui::SeparatorText("Launcher preferences");
+    ImGui::SeparatorText("Launcher Preferences");
     drawAppearanceSettings();
     drawDesktopSettings();
-    ImGui::SeparatorText("Library transfer");
+    ImGui::SeparatorText("Library Transfer");
     ImGui::BeginDisabled(libraryBusy());
     if (ImGui::Button("Export Library..."))
         pickMaintenance(Pick::kExportLibrary);
@@ -658,7 +656,7 @@ void Launcher::drawSettingsWindow() {
                 drawSetting(section, engine->id(), o);
         }
     }
-    ImGui::SeparatorText("Display and sound");
+    ImGui::SeparatorText("Display and Sound");
     for (const GameOption &o : sharedSettings())
         drawSetting(section, engine ? engine->id() : "", o);
     drawGameplaySettings(section, engine ? engine->id() : "", nullptr);
@@ -752,8 +750,8 @@ void Launcher::drawSystemInformation() {
             for (const auto &section : _systemInfo) {
                 ImGui::SeparatorText(section.title.c_str());
                 if (ImGui::BeginTable(section.title.c_str(), 2, ImGuiTableFlags_SizingStretchProp)) {
-                    ImGui::TableSetupColumn("label", ImGuiTableColumnFlags_WidthFixed, 150 * scale);
-                    ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+                    ImGui::TableSetupColumn("##label", ImGuiTableColumnFlags_WidthFixed, 150 * scale);
+                    ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
                     for (const auto &[label, value] : section.fields) {
                         ImGui::TableNextRow();
                         ImGui::TableSetColumnIndex(0);
@@ -836,7 +834,7 @@ void Launcher::drawAppearanceSettings() {
         ImGui::Text("Minimum text contrast: %.2f:1", ratio);
         if (ratio < 4.5f)
             ImGui::TextWrapped("Some custom colours may be difficult to read. Aim for at least 4.5:1 contrast.");
-        if (ImGui::Button("Reset custom colours")) {
+        if (ImGui::Button("Reset Custom Colours")) {
             const float defaults[][3] = {{.26f, .52f, .85f}, {.08f, .09f, .11f}, {.94f, .94f, .94f},
                                          {.12f, .13f, .16f}, {.19f, .36f, .62f}, {.20f, .30f, .45f}};
             for (size_t i = 0; i < 6; ++i)
@@ -845,16 +843,16 @@ void Launcher::drawAppearanceSettings() {
         }
     }
     int percent = static_cast<int>(_interfaceScale * 100 + 0.5f);
-    if (ImGui::SliderInt("Interface scale", &percent, 75, 200, "%d%%")) {
+    if (ImGui::SliderInt("Interface Scale", &percent, 75, 200, "%d%%")) {
         _interfaceScale = percent / 100.0f;
         changed = true;
     }
     ImGui::TextWrapped("Interface scale is relative to display DPI and does not change game resolution.");
-    if (ImGui::Button("Reset interface scale")) {
+    if (ImGui::Button("Reset Interface Scale")) {
         _interfaceScale = 1.0f;
         changed = true;
     }
-    if (ImGui::Button("Reset sidebar width")) {
+    if (ImGui::Button("Reset Sidebar Width")) {
         _sidebarWidth = 240.0f;
         changed = true;
     }
@@ -870,7 +868,7 @@ void Launcher::drawAppearanceSettings() {
         if (Error err = _config.save())
             _status = err.message;
     }
-    if (ImGui::Checkbox("Minimise launcher to system tray", &_minimizeToTray)) {
+    if (ImGui::Checkbox("Minimise Launcher to System Tray", &_minimizeToTray)) {
         _config.set(Config::kGlobalSection, "minimize_to_tray", _minimizeToTray ? "1" : "0");
         if (Error err = _config.save())
             _status = err.message;
@@ -990,11 +988,11 @@ void Launcher::destroyTray() {
 }
 
 void Launcher::drawDesktopSettings() {
-    if (!ImGui::CollapsingHeader("Desktop and updates"))
+    if (!ImGui::CollapsingHeader("Desktop and Updates"))
         return;
     bool portable = desktop::portableMode();
     ImGui::BeginDisabled(_portableRestartRequired || libraryBusy());
-    if (ImGui::Checkbox("Portable mode (restart required)", &portable)) {
+    if (ImGui::Checkbox("Portable Mode (Restart Required)", &portable)) {
         if (portable && !_portableAtStartup)
             _portableChoiceOpen = true;
         else {
@@ -1009,7 +1007,7 @@ void Launcher::drawDesktopSettings() {
         ImGui::TextWrapped("Restart required. Current session continues using its original data directory.");
     if (kDeveloperKeys) {
         bool developer = developerMode();
-        if (ImGui::Checkbox("Developer mode", &developer)) {
+        if (ImGui::Checkbox("Developer Mode", &developer)) {
             if (saveSetting(Config::kGlobalSection, "developer_mode", developer ? "1" : "0"))
                 setDeveloperMode(developer);
             // Engines list their Developer: settings only in developer mode.
@@ -1027,16 +1025,16 @@ void Launcher::drawDesktopSettings() {
     }
     bool updates = _config.get(Config::kGlobalSection, "check_updates", "1") == "1";
     ImGui::BeginDisabled(!desktop::updateCheckAvailable());
-    if (ImGui::Checkbox("Automatically check for updates", &updates)) {
+    if (ImGui::Checkbox("Automatically Check for Updates", &updates)) {
         saveSetting(Config::kGlobalSection, "check_updates", updates ? "1" : "0");
     }
     ImGui::EndDisabled();
     ImGui::BeginDisabled(_updateRunning || !desktop::updateCheckAvailable());
-    if (ImGui::Button("Check for updates"))
+    if (ImGui::Button("Check for Updates"))
         startUpdateCheck(true);
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("View releases"))
+    if (ImGui::Button("View Releases"))
         SDL_OpenURL("https://github.com/Eldricos/Reluva3D/releases");
     if (_updateRunning)
         ImGui::TextDisabled("Checking...");
@@ -1063,11 +1061,11 @@ void Launcher::drawDesktopSettings() {
             ImGui::TextWrapped("%s", discord::statusText());
         ImGui::BeginDisabled(!presence);
         bool showTitle = _config.get(Config::kGlobalSection, "discord_title", "1") == "1";
-        if (ImGui::Checkbox("Show game title", &showTitle)) {
+        if (ImGui::Checkbox("Show Game Title", &showTitle)) {
             saveSetting(Config::kGlobalSection, "discord_title", showTitle ? "1" : "0");
         }
         bool elapsed = _config.get(Config::kGlobalSection, "discord_elapsed", "1") == "1";
-        if (ImGui::Checkbox("Show elapsed play time", &elapsed)) {
+        if (ImGui::Checkbox("Show Elapsed Play Time", &elapsed)) {
             saveSetting(Config::kGlobalSection, "discord_elapsed", elapsed ? "1" : "0");
         }
         ImGui::EndDisabled();

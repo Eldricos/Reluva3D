@@ -629,6 +629,33 @@ HTML tag.
 
 ---
 
+## Launcher Text
+
+A **label** names something the player picks or reads a value by: a
+button, menu item, tab, header, column, filter, checkbox, a setting's
+name and each of its choices, a game action, a popup's title, a field in
+the details panel. Labels are in Title Case: every word capitalised but
+the small ones (a, an, the, and, but, or, nor, for, so, yet, as, at, by,
+of, to, via, vs, per, from, into, onto, with), which stay lowercase unless
+they come first or last or start a phrase after a colon or bracket.
+After a hyphen the word is capitalised too, but after a prefix ("Re-arm").
+"up", "off", "on", "in", "out" and "over" may be either, as they're
+particles as often as prepositions ("Back Up Saves", "Turn off").
+
+```cpp
+ImGui::Button("Add to Collection");
+ImGui::SeparatorText("Backup and Restore");
+choices = {{"time", "By Time"}, {"frame", "By Frame"}};
+```
+
+Everything that's a sentence keeps sentence case: tooltips, messages,
+errors, notes, a game's description and the status lines and values
+shown in the details panel ("Not reviewed", "None found in the install"),
+and the prompt in an empty dropdown ("Select device").
+`tools/check-labels.py` checks the launcher's own labels and the
+`gui.unit.labels` test the engines'
+([DEVELOPMENT.md](DEVELOPMENT.md)).
+
 ## Not decided yet
 
 The guide has no rule yet on these; until it has, follow the file you're

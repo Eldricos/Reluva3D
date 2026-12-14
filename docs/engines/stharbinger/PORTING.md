@@ -63,9 +63,9 @@ for this one ([README.md](README.md#settings)):
 | STDS9H | Reluva |
 |---|---|
 | `stds9h --path DISC1 --path DISC2` | **Add Game...** (both CDs side by side, or a CD and **Add other disc...** when importing); `reluva <entry>` |
-| `--original`, `-o` | *Play exactly as the original* (`original=1`) |
-| `--debug` | *Developer: debug keys* (`debug=1`): F2, F10, the detailed title bar |
-| `--debug N` | *Developer: console output* (`debug_level=N`) |
+| `--original`, `-o` | *Play Exactly as the Original* (`original=1`) |
+| `--debug` | *Developer: Debug Keys* (`debug=1`): F2, F10, the detailed title bar |
+| `--debug N` | *Developer: Console Output* (`debug_level=N`) |
 | `--scene NAME` | `start_scene=NAME` in the game's section of `reluva.ini` |
 | `--mode viewer`, `--mode video --scene DIR/NAME.SMK` | `reluva-viewer <entry>` (the scene viewer), with `start_mode=video` and `start_scene=DIR/NAME.SMK` in the game's section of `reluva.ini` for one video |
 | `--info` | `reluva-tool stharbinger info <game folder>`; `files` for the parts and files found |
@@ -78,9 +78,9 @@ with one exception:
 
 | `stds9h.ini` | Reluva |
 |---|---|
-| `[audio] master_volume` | *Master volume* (`master_volume`), one of the settings every engine has |
+| `[audio] master_volume` | *Master Volume* (`master_volume`), one of the settings every engine has |
 | `[audio] music_volume`, `speech_volume`, `effects_volume` | The engine's volumes, the same keys and the same 0–200% |
-| `[display] fullscreen`, `integer_scaling`, `smooth`, `vsync` | *Start in*, *Scaling*, *Pixels*, *Vertical sync*: the same keys and values |
+| `[display] fullscreen`, `integer_scaling`, `smooth`, `vsync` | *Start In*, *Scaling*, *Pixels*, *Vertical Sync*: the same keys and values |
 | `[display] window_scale=0` (2× where it fits, else 1×) | `window_scale=auto`; unset, Reluva leaves the window as it is |
 | `[display] window_scale=1`..`8` | The same (the launcher offers 1× to 4×) |
 
