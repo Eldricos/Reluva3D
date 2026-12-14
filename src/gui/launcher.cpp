@@ -451,7 +451,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     ImGui::SetNextWindowSize(vp->WorkSize);
     ImGui::Begin("Reluva", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
-                     ImGuiWindowFlags_NoBringToFrontOnFocus);
+                     ImGuiWindowFlags_NoBringToFrontOnFocus |
+                     (_windows.empty() ? ImGuiWindowFlags_None : ImGuiWindowFlags_NoNavFocus));
 
     const bool viewing = _purpose == LauncherPurpose::kView;
     ImGui::TextUnformatted(viewing ? "Reluva Data Viewer" : "Reluva");
@@ -904,6 +905,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     }
     if (_extension)
         _extension->drawWindows();
+    finishWindows();
 
     // Several games matched one folder: let the user pick.
     if (!_pendingChoices.empty()) {
@@ -928,6 +930,77 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     }
 
     ImGui::End();
+}
+
+bool Launcher::beginWindow(const char *name, bool *open, WindowSize size, float width) {
+    const ImGuiViewport *vp = ImGui::GetMainViewport();
+    const float scale = ImGui::GetStyle().FontScaleDpi;
+    _windowsDrawn.emplace_back(name);
+    if (std::find(_windows.begin(), _windows.end(), name) == _windows.end())
+        _windows.emplace_back(name);
+    const bool top = _windows.back() == name;
+    // Recentred every frame, so it follows the launcher being resized.
+    ImGui::SetNextWindowPos(vp->GetWorkCenter(), ImGuiCond_Always, ImVec2(.5f, .5f));
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+                             ImGuiWindowFlags_NoSavedSettings;
+    const float most = layout::largeWindowHeight(vp->WorkSize.y);
+    if (size == WindowSize::kLarge) {
+        ImGui::SetNextWindowSize(ImVec2(layout::largeWindowWidth(vp->WorkSize.x, scale), most), ImGuiCond_Always);
+    } else {
+        const float fixed = layout::dialogExtent(width * scale, vp->WorkSize.x);
+        ImGui::SetNextWindowSizeConstraints(ImVec2(fixed, 0), ImVec2(fixed, most));
+        flags |= ImGuiWindowFlags_AlwaysAutoResize;
+    }
+    if (!top)
+        flags |= ImGuiWindowFlags_NoNavFocus;
+    const bool shown = ImGui::Begin(name, open, flags);
+    // Escape stops an edit or closes a list first; only then the window.
+    if (top && open && *open && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
+        !ImGui::IsAnyItemActive() &&
+        !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) &&
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+        *open = false;
+    return shown;
+}
+
+void Launcher::finishWindows() {
+    std::erase_if(_windows, [&](const std::string &name) {
+        return std::find(_windowsDrawn.begin(), _windowsDrawn.end(), name) == _windowsDrawn.end();
+    });
+    _windowsDrawn.clear();
+    if (_windows.empty()) {
+        _windowsFront.clear();
+        return;
+    }
+    // A window over the launcher and every window but the newest: it dims
+    // them and takes the clicks meant for them.
+    const ImGuiViewport *vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(vp->Pos);
+    ImGui::SetNextWindowSize(vp->Size);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, .45f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0);
+    ImGui::Begin("##dim", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing |
+                     ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoScrollWithMouse);
+    if (ImGui::IsWindowHovered() &&
+        (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right)))
+        ImGui::SetWindowFocus(_windows.back().c_str());
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
+    // Only when the newest changes: every frame would put the window over
+    // its own open lists.
+    if (_windowsFront != _windows.back()) {
+        if (ImGuiWindow *dim = ImGui::FindWindowByName("##dim"))
+            ImGui::BringWindowToDisplayFront(dim);
+        if (ImGuiWindow *front = ImGui::FindWindowByName(_windows.back().c_str())) {
+            ImGui::BringWindowToDisplayFront(front);
+            ImGui::SetWindowFocus(_windows.back().c_str());
+        }
+        _windowsFront = _windows.back();
+    }
 }
 
 void Launcher::openFolderDialog(Pick purpose) {

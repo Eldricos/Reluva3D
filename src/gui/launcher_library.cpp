@@ -54,7 +54,7 @@ void Launcher::drawLibraryToolbar(const std::vector<std::string> &targets) {
     const bool wrapToolbar = ImGui::GetContentRegionAvail().x < 310 * scale;
     ImGui::SetNextItemWidth(wrapToolbar ? -1.0f
                                         : std::max(70.0f * scale, ImGui::GetContentRegionAvail().x - 155 * scale));
-    if (!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) &&
+    if (_windows.empty() && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) &&
         ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_F))
         ImGui::SetKeyboardFocusHere();
     ImGui::InputTextWithHint("##library_search", "Search games... (Ctrl+F)", _librarySearch, sizeof(_librarySearch));
@@ -234,14 +234,9 @@ void Launcher::drawGameContext(const std::string &target) {
 void Launcher::drawCollectionsWindow() {
     if (!_collectionsOpen)
         return;
-    const auto work = ImGui::GetMainViewport()->WorkSize;
-    const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(
-        ImVec2(layout::dialogExtent(400 * scale, work.x), layout::dialogExtent(340 * scale, work.y)),
-        ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Collections", &_collectionsOpen)) {
-        ImGui::TextWrapped("Create collections, then right-click games to add or remove them. "
-                           "Deleting a collection never removes games.");
+    if (beginWindow("Collections", &_collectionsOpen, WindowSize::kFit, 440)) {
+        ImGui::TextWrapped("Create, rename and delete collections here. To put a game in one or take it out, "
+                           "right-click the game in the library. Deleting a collection never removes its games.");
         ImGui::InputTextWithHint("##collection_name", "Collection name", _collectionName, sizeof(_collectionName));
         ImGui::SameLine();
         if (ImGui::Button("Add")) {
@@ -348,12 +343,7 @@ void Launcher::drawLibraryIcon(const std::string &target, const std::string &lab
 void Launcher::drawColumnSettings() {
     if (!_columnsOpen)
         return;
-    const auto work = ImGui::GetMainViewport()->WorkSize;
-    const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(
-        ImVec2(layout::dialogExtent(340 * scale, work.x), layout::dialogExtent(420 * scale, work.y)),
-        ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Library Columns", &_columnsOpen)) {
+    if (beginWindow("Library Columns", &_columnsOpen, WindowSize::kFit, 380)) {
         ImGui::TextWrapped("Choose the columns shown in the game list. Name is always visible.");
         for (int i = 0; i < kColumnCount; ++i) {
             const auto &column = kColumns[i];
@@ -476,12 +466,7 @@ void Launcher::saveLibraryFolders(const std::vector<std::string> &previous, cons
 void Launcher::drawLibraryFolders() {
     if (!_libraryFoldersOpen)
         return;
-    const auto work = ImGui::GetMainViewport()->WorkSize;
-    const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(
-        ImVec2(layout::dialogExtent(540 * scale, work.x), layout::dialogExtent(360 * scale, work.y)),
-        ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Library Folders", &_libraryFoldersOpen)) {
+    if (beginWindow("Library Folders", &_libraryFoldersOpen, WindowSize::kFit, 600)) {
         ImGui::TextWrapped("All registered games appear together. Choose the default for new imports.");
         const bool busy = libraryBusy();
         ImGui::BeginDisabled(busy);

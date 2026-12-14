@@ -27,11 +27,7 @@ void Launcher::drawControllerProfiles() {
         _profilePreview = {};
         return;
     }
-    ImGui::SetNextWindowSize(
-        ImVec2(layout::dialogExtent(520 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x),
-               layout::dialogExtent(630 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
-        ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Controller Profiles", &_controllerProfilesOpen)) {
+    if (beginWindow("Controller Profiles", &_controllerProfilesOpen, WindowSize::kFit, 560)) {
         auto names = decodeCollections(_config.get(Config::kGlobalSection, "controller_profiles"));
         ImGui::InputText("New Profile", _newProfileName, sizeof(_newProfileName));
         if (ImGui::Button("Create Profile")) {
@@ -722,15 +718,11 @@ void Launcher::drawAssignedInputMonitor() {
     }
     if (!keys[0].empty() && keys[0] == keys[1] && keys[0] != "disabled")
         keys[1].clear();
-    ImGui::SetNextWindowSize(
-        ImVec2(layout::dialogExtent(560 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x),
-               layout::dialogExtent(650 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
-        ImGuiCond_FirstUseEver);
     const auto *meta = findEngine(_config.get(_assignedMonitorTarget, "engine"));
     const auto gameId = _config.get(_assignedMonitorTarget, "gameid");
     const auto caps = meta ? meta->gameplayCapabilities(gameId) : GameplayCapabilities{};
     const int players = std::clamp(caps.localPlayers, 1, 2);
-    if (ImGui::Begin("Assigned Controller Monitor", &_assignedMonitorOpen)) {
+    if (beginWindow("Assigned Controller Monitor", &_assignedMonitorOpen, WindowSize::kLarge)) {
         ImGui::TextWrapped(
             "Saved game settings. Automatic selections are estimates. Reconnect readiness shows whether the current sample could arm; it is not live gameplay arming state. Force effects are not applied.");
         GamepadState samples[2];
@@ -1244,11 +1236,7 @@ void Launcher::drawInputBindings() {
         cancelCapture();
         _bindingError.clear();
     };
-    ImGui::SetNextWindowSize(
-        ImVec2(layout::dialogExtent(560 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.x),
-               layout::dialogExtent(500 * ImGui::GetStyle().FontScaleDpi, ImGui::GetMainViewport()->WorkSize.y)),
-        ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Game Controls", &_inputBindingsOpen)) {
+    if (beginWindow("Game Controls", &_inputBindingsOpen, WindowSize::kLarge)) {
         ImGui::TextWrapped("Add Binding takes the next key, mouse button or controller input you use for the action.");
         if (capabilities.nativeControls == NativeControls::kLauncherOnly)
             ImGui::TextWrapped("The game has no key settings of its own: its controls are the ones set here.");

@@ -35,6 +35,26 @@ inline float dialogExtent(float desired, float available) {
     return std::max(1.0f, std::min(desired, available - 16.0f));
 }
 
+/**
+ * A large window's width (Settings, Game Controls): most of the launcher's,
+ * so long pages need little scrolling, but no wider than reads well.
+ */
+inline float largeWindowWidth(float available, float scale) {
+    if (!std::isfinite(available) || !std::isfinite(scale))
+        return 1.0f;
+    return dialogExtent(std::min(available * 0.75f, 980.0f * std::max(0.5f, scale)), available);
+}
+/** A large window's height, and the most a window that fits its content grows to. */
+inline float largeWindowHeight(float available) {
+    if (!std::isfinite(available))
+        return 1.0f;
+    return dialogExtent(available * 0.88f, available);
+}
+/** Whether a setting's label fits beside its control, or goes above it. */
+inline bool labelsBeside(float width, float scale) {
+    return std::isfinite(width) && std::isfinite(scale) && width >= 520.0f * std::max(0.5f, scale);
+}
+
 /** Choose a single-pane layout when two usable panels cannot fit. */
 inline bool narrow(float width, float scale) {
     return !std::isfinite(width) || !std::isfinite(scale) || width < 580.0f * std::max(0.5f, scale);

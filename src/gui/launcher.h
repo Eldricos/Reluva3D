@@ -405,6 +405,20 @@ private:
     void drawControllerProfiles();
     void drawAssignedInputMonitor();
     void drawInputBindings();
+    /** How one of the launcher's own windows is sized. */
+    enum class WindowSize {
+        kLarge, ///< most of the launcher (layout::largeWindowWidth)
+        kFit,   ///< its content's height, at a given width
+    };
+    /**
+     * Begins one of the launcher's own windows: centred, its size set by
+     * `size`, over a dimmed launcher. Only the newest one open takes input;
+     * Escape closes it. Always followed by ImGui::End.
+     * @param width for kFit, unscaled
+     */
+    bool beginWindow(const char *name, bool *open, WindowSize size, float width = 0);
+    /** Drops the windows not drawn this frame and keeps the dimming under the newest. */
+    void finishWindows();
     /**
      * Add Binding's popup: listens for one input for the action
      * _bindingCapture names, on the devices of the player _bindingPlayer,
@@ -450,6 +464,9 @@ private:
     int _shifterCaptureFrame[2] = {-1, -1};
     char _newProfileName[80]{};
     bool _inputBindingsOpen = false;
+    std::vector<std::string> _windows;      // the launcher's own windows open, oldest first
+    std::vector<std::string> _windowsDrawn; // those begun this frame
+    std::string _windowsFront;              // the one the dimming was last put under
     std::string _bindingsTarget;
     std::string _bindingCapture;  // the binding key Add Binding is listening for, "" when it isn't
     int _bindingPlayer = 0;       // whose controllers Add Binding listens to

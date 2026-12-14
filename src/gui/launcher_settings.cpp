@@ -583,12 +583,7 @@ void Launcher::drawGameSettingsWindow() {
         _gameSettingsOpen = false;
         return;
     }
-    const float scale = ImGui::GetStyle().FontScaleDpi;
-    const auto work = ImGui::GetMainViewport()->WorkSize;
-    ImGui::SetNextWindowSize(
-        ImVec2(layout::dialogExtent(460 * scale, work.x), layout::dialogExtent(560 * scale, work.y)),
-        ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Game Settings", &_gameSettingsOpen)) {
+    if (beginWindow("Game Settings", &_gameSettingsOpen, WindowSize::kLarge)) {
         ImGui::TextWrapped("%s", _config.get(_gameSettingsTarget, "description", _gameSettingsTarget).c_str());
         drawOptions();
         const std::string engineId = _config.get(_gameSettingsTarget, "engine");
@@ -656,10 +651,7 @@ void Launcher::drawSettingsWindow() {
     if (!_settingsOpen)
         return;
     const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(460 * scale, ImGui::GetMainViewport()->WorkSize.x),
-                                    layout::dialogExtent(560 * scale, ImGui::GetMainViewport()->WorkSize.y)),
-                             ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Settings", &_settingsOpen)) {
+    if (!beginWindow("Settings", &_settingsOpen, WindowSize::kLarge)) {
         ImGui::End();
         return;
     }
@@ -794,10 +786,7 @@ void Launcher::drawSystemInformation() {
     if (!_systemInfoOpen)
         return;
     const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(620 * scale, ImGui::GetMainViewport()->WorkSize.x),
-                                    layout::dialogExtent(520 * scale, ImGui::GetMainViewport()->WorkSize.y)),
-                             ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("System Information", &_systemInfoOpen)) {
+    if (beginWindow("System Information", &_systemInfoOpen, WindowSize::kLarge)) {
         if (ImGui::Button("Copy"))
             SDL_SetClipboardText(sysinfo::text(_systemInfo).c_str());
         ImGui::SameLine();

@@ -210,10 +210,7 @@ void Launcher::drawMaintenance() {
     if (_moreOpen && !_config.hasSection(_moreTarget))
         _moreOpen = false;
     if (_moreOpen) {
-        ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(420, ImGui::GetMainViewport()->WorkSize.x),
-                                        layout::dialogExtent(330, ImGui::GetMainViewport()->WorkSize.y)),
-                                 ImGuiCond_FirstUseEver);
-        if (ImGui::Begin("More", &_moreOpen)) {
+        if (beginWindow("More", &_moreOpen, WindowSize::kFit, 440)) {
             ImGui::TextWrapped("%s", _config.get(_moreTarget, "description", _moreTarget).c_str());
             ImGui::BeginDisabled(busy);
             ImGui::SeparatorText("Game Files");
@@ -736,10 +733,7 @@ void Launcher::drawLogViewer() {
     namespace fs = std::filesystem;
     const auto folder = _libraryDir.parent_path() / "logs" / _logsTarget;
     const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(760 * scale, ImGui::GetMainViewport()->WorkSize.x),
-                                    layout::dialogExtent(500 * scale, ImGui::GetMainViewport()->WorkSize.y)),
-                             ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Logs", &_logsOpen)) {
+    if (beginWindow("Logs", &_logsOpen, WindowSize::kLarge)) {
         ImGui::TextWrapped("%s", _config.get(_logsTarget, "description", _logsTarget).c_str());
         const auto logs = runLogs(folder);
         if (logs.empty()) {
@@ -829,10 +823,7 @@ void Launcher::drawScreenshotGallery() {
     namespace fs = std::filesystem;
     const auto folder = savesRoot() / _screenshotsTarget / "screenshots";
     const float scale = ImGui::GetStyle().FontScaleDpi;
-    ImGui::SetNextWindowSize(ImVec2(layout::dialogExtent(720 * scale, ImGui::GetMainViewport()->WorkSize.x),
-                                    layout::dialogExtent(480 * scale, ImGui::GetMainViewport()->WorkSize.y)),
-                             ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Screenshots", &_screenshotsOpen)) {
+    if (beginWindow("Screenshots", &_screenshotsOpen, WindowSize::kLarge)) {
         ImGui::TextWrapped("%s", _config.get(_screenshotsTarget, "description", _screenshotsTarget).c_str());
         std::error_code ec;
         std::vector<fs::path> files;

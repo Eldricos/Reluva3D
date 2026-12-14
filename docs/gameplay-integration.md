@@ -2184,6 +2184,33 @@ every raw token. Bindings were shown as tokens ("pad:GamepadFaceDown").
 - Tested by gui.unit.binding_capture. Not yet tried with real
   controllers, pedals or shifters.
 
+## The launcher's windows
+
+Settings, Game Settings, More and the launcher's other windows opened at
+one spot over the game list, at sizes from before most of their content,
+and could be moved and resized: Game Controls held over five windows' worth
+of scrolling, Settings and Game Settings three, and the small ones were
+mostly empty. Nothing behind them needs using while one is open.
+
+- Each opens centred and stays centred if Reluva's window is resized; it
+  can't be moved, resized or collapsed (`Launcher::beginWindow`).
+- The long ones (Settings, Game Settings, Game Controls, the controller
+  monitor, Logs, Screenshots, System Information) take three quarters of
+  the launcher's width, at most 980 (scaled), and 88% of its height
+  (`layout::largeWindowWidth`, `largeWindowHeight`). The short ones (More,
+  Collections, Library Columns, Library Folders, Controller Profiles) are
+  their content's height, up to that.
+- While one is open the launcher is dimmed and takes no input; a window
+  opened from another (Game Controls from Game Settings) goes over it and
+  dims it too. Only the newest takes clicks, keys and controller
+  navigation. Escape closes it, once nothing in it is being edited or
+  open. Questions and messages (Remove Game?, a maintenance result) still
+  show over all of them.
+- Collections is for creating, renaming and deleting collections; games
+  go in and out of them from the library's right-click menu, as before.
+- Tested by gui.unit.library_maintenance's "responsive library geometry"
+  for the sizes; the rest was checked on screen.
+
 ## Deferred items
 
 Known, and left for later by the maintainer's decision (December 2026):

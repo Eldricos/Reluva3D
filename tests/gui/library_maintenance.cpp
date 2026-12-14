@@ -209,6 +209,15 @@ void testLibraryLayout(const fs::path &) {
     CHECK(layout::dialogExtent(800, 600) == 584);
     CHECK(layout::dialogExtent(300, 600) == 300);
     CHECK(layout::dialogExtent(300, 0) == 1);
+    // Large windows: three quarters of the launcher, at most 980 wide (scaled).
+    CHECK(layout::largeWindowWidth(1280, 1) == 960);
+    CHECK(layout::largeWindowWidth(1920, 1) == 980);
+    CHECK(layout::largeWindowWidth(1920, 1.5f) == 1440);
+    CHECK(layout::largeWindowWidth(400, 2) == 300);
+    CHECK(std::abs(layout::largeWindowHeight(800) - 704) < .01f);
+    CHECK(layout::largeWindowHeight(0) == 1);
+    CHECK(layout::labelsBeside(960, 1));
+    CHECK(!layout::labelsBeside(960, 2));
     CHECK(layout::stackedLibraryHeight(400, 1) == 180);
     CHECK(layout::stackedLibraryHeight(100, 2) <= 55.1f);
     CHECK(layout::stackedLibraryHeight(0, 1) == 1);
