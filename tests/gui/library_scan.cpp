@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "engines/registry.h"
 #include "gui/library_maintenance.h"
 #include "tests/support/test.h"
 
@@ -15,6 +16,12 @@ using maintenance::LocateResult;
 void touch(const fs::path &file) {
     fs::create_directories(file.parent_path());
     std::ofstream(file, std::ios::binary) << "x";
+}
+
+// These tests find games through sith's detection, so a build that leaves
+// sith out (engines.cfg) skips them.
+bool sithBuilt() {
+    return findEngine("sith") != nullptr;
 }
 
 // Made-up installs sith's detection knows by their files' names.
@@ -45,6 +52,8 @@ Config library(const fs::path &jkPath) {
 // settings and history; another game's folder, or one another target has,
 // changes nothing.
 void testLocate(const fs::path &tmp) {
+    if (!sithBuilt())
+        return;
     const auto moved = tmp / "games" / "Jedi Knight";
     makeJediKnight(moved);
     const auto data = tmp / "data";
@@ -92,6 +101,8 @@ void testLocate(const fs::path &tmp) {
 // each, without following links; games already added are found too (the
 // launcher leaves them out by duplicateTarget).
 void testScan(const fs::path &tmp) {
+    if (!sithBuilt())
+        return;
     const auto root = tmp / "drive";
     makeJediKnight(root / "Games" / "Jedi Knight");
     makeMysteries(root / "Games" / "LucasArts" / "Mysteries");
@@ -115,6 +126,8 @@ void testScan(const fs::path &tmp) {
     // The root itself can be the game.
     found = maintenance::scanForGames(root / "Games" / "Jedi Knight", cancel, problem);
     CHECK(found.size() == 1 && found[0].first.gameId == "jk");
+    if (found.empty())
+        return;
 
     // What the launcher leaves out: a game a target has already.
     Config config;
