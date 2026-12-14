@@ -244,6 +244,21 @@ and are left alone.
   listed with innoextract, which agreed. The suite `common.unit.inno`
   builds installers of every layout itself, as the compiler's licence
   asks that copies of its output keep its notices.
+- **Mutation:** each check was shown to fail with the code it guards
+  broken (the mutated file built with AddressSanitizer, so a read out of
+  bounds fails too), but for these, which no test can show:
+  - two in the scan for the offset table, looking past a step's end and
+    stopping at a short read: the next step finds the same table, and
+    the scan ends at the sections' end anyway;
+  - two that a later check makes for them: the setup data's start past
+    the file's end, which its read fails on, and a count below 0, which
+    is more entries than the block holds;
+  - a block's stored size over 256 MiB, which a test would have to
+    write;
+  - a block's last piece too short for its CRC, which `crc32()` (not
+    built with AddressSanitizer) would read past, and then refuse anyway;
+  - each chunk unpacked once for all its files, in chunk order: unpacked
+    again for each file, or out of order, it's only slower.
 - **Confidence:** published (the source), and confirmed on the installers
   named above. The 7.0.0.1 layout (two previews) is from the source alone.
 

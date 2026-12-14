@@ -624,8 +624,6 @@ bool isInnoTable(const uint8_t *head, size_t size) {
 
 Error InnoInstaller::chunk(std::ifstream &in, const Location &at, uint64_t need, std::vector<uint8_t> &out) const {
     const std::string damaged = _where + " is a damaged Inno Setup installer";
-    if (need > _maxFileBytes)
-        return Error::fail(_where + " is too large to unpack");
     const uint64_t from = _chunksAt + at.start;
     std::array<uint8_t, 4> id{};
     if (from > _fileSize || _fileSize - from < 4 + at.packed || !readAt(in, from, id.data(), id.size()) ||
@@ -986,10 +984,8 @@ Error InnoInstaller::open(const std::filesystem::path &path, uint64_t offset, si
     std::vector<size_t> sorted(_files.size());
     for (size_t i = 0; i < sorted.size(); ++i)
         sorted[i] = i;
-    std::stable_sort(sorted.begin(), sorted.end(), [&](size_t a, size_t b) {
-        return std::pair(_locations[a].start, _locations[a].offset) <
-               std::pair(_locations[b].start, _locations[b].offset);
-    });
+    std::stable_sort(sorted.begin(), sorted.end(),
+                     [&](size_t a, size_t b) { return _locations[a].start < _locations[b].start; });
     std::vector<File> filesSorted;
     std::vector<Location> locationsSorted;
     for (const size_t i : sorted) {

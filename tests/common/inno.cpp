@@ -147,6 +147,7 @@ struct ComponentSpec {
     std::string name;
     std::string types;
     Versions versions{};
+    std::string languages{};
 };
 
 struct TaskSpec {
@@ -445,7 +446,7 @@ Built build(const Spec &s) {
     }
     for (const auto &c : s.components) {
         Record r = record(5, 0, byteLevels ? 39 : 42);
-        r.strings = {c.name, "", c.types, "", ""};
+        r.strings = {c.name, "", c.types, c.languages, ""};
         c.versions.write(r.fixed, byteLevels ? 10 : 13);
         addRecord(entries, r, u);
     }
@@ -640,6 +641,10 @@ std::string machineCode(size_t size) {
     out[65534] = static_cast<char>(0xe8);
     out[100] = static_cast<char>(0xe8);
     out[104] = 0x12;
+    // A call in the last 5 bytes there are.
+    std::fill(out.end() - 9, out.end() - 5, static_cast<char>(0x90));
+    out[size - 5] = static_cast<char>(0xe8);
+    out[size - 1] = 0;
     return out;
 }
 
@@ -812,6 +817,7 @@ void testChoices(const std::filesystem::path &tmp) {
     CHECK(!onWindows10({6u << 24, 0, w10 | 19045}));
     CHECK(onWindows10({6u << 24, 0, w10 | 19045, 1}));
     CHECK(!onWindows10({6u << 24, 0, w10}));
+    CHECK(onWindows10({6u << 24, 0, w10, 1}));
     CHECK(onWindows10({6u << 24, 0, w10 | 1u << 16}));
     CHECK(!onWindows10({6u << 24, 0, w10 | 100}));
     // A task for another Windows isn't shown, nor its children.
@@ -830,6 +836,11 @@ void testChoices(const std::filesystem::path &tmp) {
     oldComponent.version = k6600;
     CHECK(run(tmp, oldComponent, got).empty());
     CHECK((got == Files{{"b.txt", "b"}}));
+    // Nor one for another language.
+    Spec otherLanguage = oldComponent;
+    otherLanguage.components = {{"a", "full", {}, "fr"}, {"b", "full", {}, "english"}};
+    CHECK(run(tmp, otherLanguage, got).empty());
+    CHECK((got == Files{{"b.txt", "b"}}));
 }
 
 void testPlaces(const std::filesystem::path &tmp) {
@@ -846,7 +857,7 @@ void testPlaces(const std::filesystem::path &tmp) {
     CHECK(place("{tmp}\\x.txt", got).empty() && got.size() == 1);
     CHECK(place("{TMP}\\x.txt", got).empty() && got.size() == 1);
     for (const std::string outside :
-         {"{sys}\\x.txt", "{app}\\..\\x.txt", "C:\\x.txt", "{{app}\\x.txt", "{userdocs}\\Mod\\x.txt"})
+         {"{sys}\\x.txt", "{app}\\..\\x.txt", "C:\\x.txt", "{{app}\\x.txt", "{{a:b}\\x.txt", "{userdocs}\\Mod\\x.txt"})
         CHECK(place(outside, got) == refused("puts files outside the game's folder (" + outside + ")"));
     for (const std::string computed :
          {"{app}\\{code:Dir}\\x.txt", "{code:Dir}\\x.txt", "{app}", "{app}\\.", "{reg", "{tmp"})
@@ -935,11 +946,15 @@ void testRefused(const std::filesystem::path &tmp) {
     CHECK(option(k7101, 31) == refused("unpacks archives as it installs ({app}\\b.dll)"));
     CHECK(option(k6403, 30).empty());
     // Not installed: deleted after installing, only for [Code], the uninstaller.
-    for (const unsigned bit : {3u, 19u})
-        CHECK(option(k6000, bit).empty());
+    Files got;
+    for (const unsigned bit : {3u, 19u}) {
+        Spec s = one();
+        s.version = k6000;
+        s.files.push_back({"{app}\\b.dll", "b", {}, {bit}});
+        CHECK(run(tmp, s, got).empty() && got.size() == 1);
+    }
     Spec uninstaller = one();
     uninstaller.files.push_back({"{app}\\b.exe", "b", {}, {}, -2, 1});
-    Files got;
     CHECK(run(tmp, uninstaller, got).empty() && got.size() == 1);
     // A file outside it, and one that's deleted after installing outside {app} besides.
     Spec external = one();
@@ -1081,6 +1096,45 @@ void testDamaged(const std::filesystem::path &tmp) {
     CHECK(run(tmp, loc) == damaged);
     loc.files.back().stored = 1;
     CHECK(run(tmp, loc).empty());
+    // A compressor it doesn't have, where no chunk is compressed.
+    Spec storedSmall = small;
+    storedSmall.method = 0;
+    CHECK(entries(storedSmall, fixedAt + 160, 5) == damaged);
+    // A chunk said to be compressed where nothing is: its bytes, zlib's
+    // of a thousand a's, are left as they are.
+    storedSmall.files[0].bytes =
+        std::string("\x78\xda\x4b\x4c\x1c\x05\xa3\x60\x14\x0c\x77\x00\x00\xf9\xd8\x7a\xf8", 17);
+    CHECK(entries(storedSmall, 81, 0x80000000, true) == damaged);
+    // A chunk's start past 4 GiB, from 6.5.2.
+    Spec wide = basic(k6502);
+    wide.files.resize(1);
+    CHECK(entries(wide, 12, 1, true) == damaged);
+    // A block's last piece too short for its CRC.
+    small.compressBlocks = false;
+    Built shortPiece = build(small);
+    const size_t at = shortPiece.locationsAt;
+    shortPiece.bytes[at + 4] += 3; // one location, 91 bytes stored: the low byte holds the size
+    set32(shortPiece.bytes, at, crc32(&shortPiece.bytes[at + 4], 5));
+    shortPiece.bytes.insert(shortPiece.bytes.end(), 3, 0);
+    CHECK(refusal(shortPiece.bytes) == damaged);
+    // zlib's header: deflate, a window up to 32 KiB, its check, no dictionary.
+    Spec zlib = small;
+    zlib.method = 1;
+    const Built z = build(zlib);
+    const auto header = [&](uint8_t cmf, uint8_t flags, bool fix = true) {
+        auto bytes = z.bytes;
+        if (fix)
+            flags = static_cast<uint8_t>((flags & 0xe0) | (31 - (cmf << 8 | (flags & 0xe0)) % 31) % 31);
+        bytes[z.chunksAt + 4] = cmf;
+        bytes[z.chunksAt + 5] = flags;
+        return refusal(bytes);
+    };
+    CHECK(header(0x78, 0x01, false).empty());
+    CHECK(header(0x78, 0xc0).empty());
+    CHECK(header(0x79, 0) == damaged);
+    CHECK(header(0x88, 0) == damaged);
+    CHECK(header(0x78, 0x02, false) == damaged);
+    CHECK(header(0x78, 0x20) == damaged);
 }
 
 void testLimits(const std::filesystem::path &tmp) {
@@ -1103,11 +1157,20 @@ void testLimits(const std::filesystem::path &tmp) {
     s.files[1].when.languages = "";
     s.files[0].when.languages = "fr";
     CHECK(run(tmp, s, got, 2, 5, 5) == "Mod.exe: b.txt is too large to unpack");
+    CHECK(run(tmp, s, got, 2, 4, 9) == "Mod.exe: b.txt is too large to unpack");
     s.method = 1;
     CHECK(run(tmp, s, got, 2, 8, 9) == "Mod.exe: b.txt is too large to unpack");
     s.files[0].when.languages = "";
     s.method = 4;
     CHECK(run(tmp, s, got, 2, 9, 9).empty());
+    // A chunk is unpacked as far as the furthest file in it, whatever their order.
+    Spec order;
+    order.solid = true;
+    order.method = 3;
+    order.files = {
+        {"{app}\\a.txt", "aaaa", {}, {}}, {"{app}\\b.txt", "bbbbbbbb", {}, {}}, {"{app}\\c.txt", "", {}, {}, 0}};
+    CHECK(run(tmp, order, got).empty());
+    CHECK((got == Files{{"a.txt", "aaaa"}, {"b.txt", "bbbbbbbb"}, {"c.txt", "aaaa"}}));
     // zlib's chunks, with what deflate can't be larger than.
     Spec z;
     z.method = 1;
