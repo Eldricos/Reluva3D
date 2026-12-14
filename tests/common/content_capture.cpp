@@ -278,7 +278,7 @@ void testManager(const std::filesystem::path &tmp) {
     const RegisteredModObservation *mod = fixture.manager.findMod(id);
     CHECK(mod != nullptr);
     if (mod) {
-        CHECK(mod->record.folder.parent_path() == fixture.manager.captureStore());
+        CHECK(std::filesystem::equivalent(mod->record.folder.parent_path(), fixture.manager.captureStore()));
         CHECK(readFile(mod->record.folder / "data" / "b.bin") == "b, changed");
     }
     ContentProvenance provenance;
