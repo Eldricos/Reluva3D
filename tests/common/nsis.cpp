@@ -1031,6 +1031,12 @@ public:
         return out;
     }
 
+    /** A file's offset in the data, compressed: deflate's stored blocks. */
+    int32_t packedData(const std::string &bytes) {
+        const std::vector<uint8_t> packed = deflateStored({bytes.begin(), bytes.end()});
+        return rawData(0x80000000u | static_cast<uint32_t>(packed.size()), {packed.begin(), packed.end()});
+    }
+
     /** Data with a length that may lie, for damage. */
     int32_t rawData(uint32_t length, const std::string &bytes) {
         const auto at = static_cast<int32_t>(_data.size());
@@ -1249,6 +1255,21 @@ void testBranches(const std::filesystem::path &tmp) {
               .empty());
     CHECK((got == Files{{"readme.txt", "read me"}, {"One/a.txt", "a"}, {"Two/a.txt", "a"}}));
 
+    // Two folders shown alike are still two: "$OUTDIR" in the text isn't the variable.
+    for (const bool literalFirst : {true, false}) {
+        CHECK(run(tmp, with([&](Script &s) {
+                      const int32_t at = s.at();
+                      s.op(Script::kStrCmp, {0, 0, 0, at + 3 + 1});
+                      s.setOutPath(literalFirst ? "$OUTDIR\\x" : "{22}\\x");
+                      s.op(Script::kJump, {at + 4 + 1});
+                      s.setOutPath(literalFirst ? "{22}\\x" : "$OUTDIR\\x");
+                      s.file("a.txt", "a");
+                  }),
+                  got)
+                  .empty());
+        CHECK((got == Files{{"readme.txt", "read me"}, {"$OUTDIR/x/a.txt", "a"}, {"x/a.txt", "a"}}));
+    }
+
     // Each section goes on from where the one before left $OUTDIR.
     Script two;
     from = two.at();
@@ -1436,6 +1457,14 @@ void testRefused(const std::filesystem::path &tmp) {
                   s.op(Script::kDelete, {s.text("x{0}")});
               })) == refused("deletes files (x$0)"));
     CHECK(run(tmp, with([](Script &s) { s.op(Script::kDelete, {s.text("{0}")}); })) == refused("deletes files ($0)"));
+    // A way that reaches the delete without naming the file is refused, whichever way is followed first.
+    for (const bool namedFirst : {true, false})
+        CHECK(run(tmp, with([&](Script &s) {
+                      const int32_t deletes = s.at() + 2 + 1;
+                      s.op(Script::kStrCmp, {0, 0, namedFirst ? 0 : deletes, namedFirst ? deletes : 0});
+                      s.op(Script::kTempName, {0, s.text("{25}")});
+                      s.op(Script::kDelete, {s.text("{0}")});
+                  })) == refused("deletes files ($0)"));
 
     // Each reason once, with what it names, three at most.
     CHECK(run(tmp, with([](Script &s) {
@@ -1475,11 +1504,18 @@ void testLimits(const std::filesystem::path &tmp) {
     CHECK(run(tmp, s, got, 3, 6) == "Mod.exe: readme.txt is too large to unpack");
     CHECK(run(tmp, s, got, 3, 7, 15) == "Mod.exe is too large to unpack");
     CHECK(run(tmp, s, got, 3, 7, 16).empty());
-    // Compressed, the same.
     Files mod;
     CHECK(unpack(put(tmp / "Zlib.exe", installer(kV3Zlib)), mod, 100, 7) ==
           "Zlib.exe: GameData/CarModel/Rluv/car.viv is too large to unpack");
     CHECK(unpack(put(tmp / "Zlib.exe", installer(kV3Zlib)), mod, 100, 8).empty());
+    // Compressed, the same: made here, as makensis keeps files this small as they are.
+    Script packed;
+    const int32_t packedFrom = packed.at();
+    packed.op(Script::kExtract, {0, packed.text("{21}\\a.txt"), packed.packedData("12345")});
+    packed.section(packedFrom);
+    CHECK(run(tmp, packed, got, 3, 4) == "Mod.exe: a.txt is too large to unpack");
+    CHECK(run(tmp, packed, got, 3, 5).empty());
+    CHECK((got == Files{{"a.txt", "12345"}}));
     // A stored file whose length goes past the end of the data.
     Script lying;
     int32_t lyingFrom = lying.at();

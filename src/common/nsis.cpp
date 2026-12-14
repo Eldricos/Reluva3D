@@ -454,7 +454,6 @@ struct Walk {
     // The section starting at `from`, from each of `starts`; the states it can end in.
     std::vector<WalkState> section(int32_t from, const std::vector<WalkState> &starts) {
         std::vector<WalkState> ends;
-        std::set<std::string> ended;
         std::set<std::pair<int32_t, std::string>> seen;
         std::vector<std::pair<int32_t, WalkState>> todo;
         for (const auto &start : starts)
@@ -472,7 +471,7 @@ struct Walk {
                 refuse("jumps outside its script", "");
                 continue;
             }
-            step(at, std::move(state), todo, ends, ended);
+            step(at, std::move(state), todo, ends);
         }
         return ends;
     }
@@ -486,15 +485,14 @@ struct Walk {
     }
 
     void step(int32_t at, WalkState state, std::vector<std::pair<int32_t, WalkState>> &todo,
-              std::vector<WalkState> &ends, std::set<std::string> &ended) {
+              std::vector<WalkState> &ends) {
         const auto e = script.entry(static_cast<uint32_t>(at));
         const int justNamed = state.tempVariable;
         state.tempVariable = e[0] == kTempFileName ? e[1] : -1;
         switch (e[0]) {
         case kRet:
             if (state.returns.empty()) {
-                if (ended.insert(state.key()).second)
-                    ends.push_back(std::move(state));
+                ends.push_back(std::move(state)); // the next section's walk drops repeats
             } else {
                 const int32_t back = state.returns.back();
                 state.returns.pop_back();
@@ -819,7 +817,7 @@ Error NsisInstaller::open(const std::filesystem::path &path, uint64_t offset, si
     // The sections run one after another, each from where the one before can end.
     Walk walk(script);
     std::vector<WalkState> states(1);
-    for (uint32_t i = 0; i < script.sectionCount() && !states.empty(); ++i) {
+    for (uint32_t i = 0; i < script.sectionCount(); ++i) {
         uint32_t sectionFlags = 0;
         int32_t code = 0;
         int32_t size = 0;
