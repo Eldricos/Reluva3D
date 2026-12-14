@@ -17,12 +17,12 @@ hardware certification remain separate from automated build and regression check
 | Continue Game | Select latest valid native save and pass resumeSave | Enumerate and validate saves; load during startup | Six engine integrations; offline regression coverage |
 | Manual pause | Backend pause, input release, clock/audio suspension | Test timers and input; forbid pause during live network play | Engine applicability reviewed; runtime certification pending |
 | Controller profiles | Store reusable device calibration and bindings | Implement action handling, axis semantics and contexts | Shared calibration, assignments and profile editor connected; opt-in calibrated event mode added; engine verification pending |
-| Keyboard remapping | Capture keys, conflicts, reset and storage | Register action IDs and consume bindings | Engine adapters implemented; native synchronization varies |
+| Keyboard remapping | Capture keys, mouse and controller input, conflicts, reset and storage | Register action IDs and consume bindings | Engine adapters implemented; Add Binding takes any input; native synchronization varies |
 | Mouse confinement | Backend focused window grab | Release in menus where appropriate | Backend and settings connected; tests pending |
-| Fullscreen | Backend desktop/exclusive modes | Check engine video-mode requests | Backend added; UI and testing pending |
+| Fullscreen | Backend desktop/exclusive modes | Check engine video-mode requests | Backend and settings (Start In, Fullscreen Mode) connected; tests pending |
 | Game window geometry | Per-target frontend persistence | Respect explicit geometry when engine requests a mode | Frontend geometry persistence connected; engine mode changes need verification |
 | FPS limiter | Shared frame pacing | Verify simulation timing and declare safe cap | Engine-specific ranges and runtime bypasses implemented |
-| Audio output | Enumerate SDL devices and fall back to default | Verify channel format, mixing and hotplug | Backend added; UI and testing pending |
+| Audio output | Enumerate SDL devices and fall back to default | Verify channel format, mixing and hotplug | Backend and Playback Device setting connected; tests pending |
 
 ## Screenshots
 
