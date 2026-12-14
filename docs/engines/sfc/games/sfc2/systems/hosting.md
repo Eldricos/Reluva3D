@@ -1883,6 +1883,35 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   *(seen, not traced)*. The script's "Sensors confirm the Admiral is
   aboard this vessel", a scan line, suggests he must be found on a
   ship and taken from there *(inferred)*.
+- Tried again as the Mirak's was won (below), from the save after
+  Dance with `Uni_11Wedding` named at 1,000, an H-MNV (HMS Zenith)
+  bought at the yard hex with Hurtle traded in, marines topped up to
+  34. Not won *(confirmed)*:
+  - The Mirak Admiral's Flagship is 1030 and the planetoid 1029
+    (radius 150, relation 4). The pilot's boarding (`-board "Mirak
+    Admiral's Flagship" -unshield 8`) took the flagship at 32,790; it
+    turned relation 2. The line "The Mirak Admiral has been
+    transported aboard" came, and N showed two icons under BEAM OUT:
+    the marines and a figure, as on the Mirak side.
+  - That line isn't the transport handler's: the script says it from
+    another handler (0x10001cd4), which on the capture sets the same
+    flag (+0x104c0) and creates the Admiral aboard through 0x10019980.
+    Watched from 20,450 to 33,000, the transport handler (0x10002db0,
+    loaded at 0xcc2db0) was called once, at 24,327, for the marines
+    sent across (kind 6).
+  - Held from 32,900, the pilot's hail of the planetoid from 33,100
+    (`-hail-at 33100 '#1029' -reach 19.5`) circled, then closed slowly,
+    reaching 19.5 at 61,519. A pressed ten times from 61,600 stopped
+    it, HUD range 2.4.
+  - N, the figure (52, 430) and ENERGIZE at 62,500 and 62,600 moved
+    the figure to BEAM IN. ENERGIZE at (62, 380) and at (60, 395), the
+    Mirak's, did the same.
+  - No line followed, and nothing happened to frame 79,000. The
+    script's message router (0x10017a70, at 0xcd7a70 loaded) got no
+    message at all from 61,579 on: the game never told the script of
+    the beam, so the handler's "on the planet" case (+0x150 of the
+    person being 2) was never reached. Why the game sends it for the
+    Mirak and not here wasn't traced.
 - **A battleship bought:** the hex at (375, 400) from the start has a
   shipyard. Its list holds the H-MNV battleship (BPV 371, 8,013
   prestige; six hellbores, four fusion beams), the H-BATSR, H-IRQ,
