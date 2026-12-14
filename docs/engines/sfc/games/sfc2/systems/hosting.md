@@ -1719,8 +1719,31 @@ begun at CAPTAIN in the middle era, its prestige set to 30,000 and
   destroyed... it's reappeared", an enemy captain's "Surrender? I...",
   then "some kind of warp field is enveloping the [ship]... we're being
   pulled out of the system". So a surrender the enemy hears, likely
-  from hailing range, is the way out *(inferred)*. Not won; the
-  Mirak's surrender from about 22 out won (below).
+  from hailing range, is the way out *(inferred)*.
+- Won with HMS Hurtle alone, as the Mirak's was won (below)
+  *(confirmed)*:
+  - From the save after Dance with `Uni_7Gates` named at 1,000, the
+    move to the shipyard hex (375, 400) offered it; nothing was bought,
+    so the player flew the heavy cruiser. With the fleet smaller the
+    ids moved: Lu-Ese was 1031, and a hail of `'#1034'` found nothing
+    and left the pilot idle.
+  - `-pilot 14700 -hail '#1031' -reach 19.5`, the deep scanners on at
+    15,000: the planet hailed at 17.5 by 18,220, held there from
+    18,225 with A ten times. N at 18,700, BEAM OUT and ENERGIZE at
+    18,800 and 18,840, BEAM IN and ENERGIZE at 25,200 and 25,240:
+    "embrace peace at all costs".
+  - The Mirak and Romulans fought each other some 18 to 30 out. The
+    pilot's hail of Horn Trophy (`-hail-within 22`, now 3550, a ship
+    come back) opened the communications panel at 25,782; HAIL
+    (85, 188) and WE SURRENDER (85, 212) showed, but the pilot's next
+    click never came. With the pilot held from 25,790 and WE SURRENDER
+    clicked at 25,850, about 30 out: "We surrender.", "Enemy Captain:
+    Surrender? I...", the warp field, "Mission complete". "Astounding
+    Victory!" at 5:49, 300 prestige, none lost. So it isn't 22 the
+    surrender needs; 50 was too far *(inferred)*.
+  - Targeted with `-target`, T never left the planet, the Mirak being
+    relation 5. Flown to Prey Horn by the pilot from 52,100, the
+    cruiser was drawn into their fight and lost.
 - **In Search of...** (`Uni_10Search`), the same way: put a survey team
   on the U-Ianna homeworld. HMS Zenith and HMS Dependable start at
   (-1,100, 100); the Paladin of Thought (1026, relation 5) waits at
