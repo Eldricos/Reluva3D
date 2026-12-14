@@ -285,8 +285,23 @@ fields, and there was no saved game of the program's to check one on.
   the program's by 342.7; the Cube, that run, reaches the cannons by
   563.2 and is shot apart by 637.8 *(confirmed)*. The freighter,
   drained to 31 crew and docked where the station was, is still the
-  player's at 1359.8, where the program's Borg destroyed it by 397.3;
-  why they leave it isn't known. Neither
+  player's at 1359.8, where the program's Borg destroyed it by 397.3.
+  It's the cruisers that differ. An assimilator costs its ship its 40
+  energy a second in both, and stops when the energy is gone (0x4d3be0)
+  *(from the code)*. Sent by the script at the station's point, the
+  program's pair stopped by 288.1 at (1218, 563) and (1237, 499), about
+  273 from it, then went round its north to (946, 362) and (838, 370) by
+  about 308, draining the freighter out of the cannons' reach, their
+  shields whole (memory read each 5 seconds) *(confirmed)*. Reluva's
+  stop at (1117, 633) and (1180, 561), 231 and 237 from it, on the
+  straight way in, under the cannons: one is destroyed by 306.3, the
+  other drains the station, then the freighter a second at a time as
+  its energy comes back, and is destroyed by 386.6 *(confirmed)*. The
+  program goes Reluva's way too: played on from its own save at 288.1,
+  its pair went in to (1033, 606) and (960, 551), lost their shields by
+  320.4 and were destroyed by 335.6, and the freighter was the player's
+  at 373.6 with 57.6 crew *(confirmed)*. Why the program's first run
+  stopped further out isn't known. Neither
   side's base is in danger, and without the player's orders the Borg
   are never all destroyed, so the mission doesn't end.
 - **Enemy Within, in both games:** played from the start with no
