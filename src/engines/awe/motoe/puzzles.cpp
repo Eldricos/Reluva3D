@@ -826,13 +826,15 @@ std::string ScenePage::puzzleOpen() const {
            : _box || _rings ? "puzzlebox"
            : _deposit       ? "depositbox"
            : _letter        ? "letter"
+           : _chemistry     ? "chemistry"
                             : "";
 }
 
 bool ScenePage::puzzleSolved() const {
     return (_torn && _torn->solved) || (_safe && _state.tags.count(safeRules().solved)) ||
            (_deposit && _state.tags.count("depositboxsolved")) || (_box && _box->solved) ||
-           (_letter && _letter->solved) || (_rings && _rings->solved);
+           (_letter && _letter->solved) || (_rings && _rings->solved) ||
+           (_chemistry && !_chemistry->tube && !chemistryToTest());
 }
 
 bool ScenePage::puzzleStep() {
@@ -886,6 +888,8 @@ bool ScenePage::puzzleStep() {
         return letterStep();
     if (_rings)
         return ringStep();
+    if (_chemistry)
+        return chemistryStep();
     if (_box) {
         // The move the solution asks for next.
         PuzzleBox &b = *_box;

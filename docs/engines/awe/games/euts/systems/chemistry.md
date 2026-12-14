@@ -120,6 +120,10 @@ taken out of the scene is back on the rack next time.
 - The "update" verb hides the tube in hand again.
 - `drawCursor` draws the tube.
 - rand() is `ScenePage::puzzleRand`, as for the other puzzles.
+- For the route search the bench is a puzzle (`puzzleStep`): it opens
+  the book, takes the first filled tube (`chemtestNN` 1), then clicks
+  its chapter. The tube in hand isn't saved, so the search can't take
+  the two clicks as separate actions.
 
 ## Sources and checks
 

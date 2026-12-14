@@ -1073,6 +1073,48 @@ bool ScenePage::letterStep() {
     return false;
 }
 
+int ScenePage::chemistryToTest() const {
+    // The first tube filled and not yet tested (chemtestNN 1).
+    for (int n = 1; n <= 10; n++) {
+        char tag[16];
+        std::snprintf(tag, sizeof tag, "chemtest%02d", n);
+        const auto it = _state.tags.find(tag);
+        if (it != _state.tags.end() && it->second == 1)
+            return n;
+    }
+    return 0;
+}
+
+bool ScenePage::chemistryStep() {
+    // The book opened, the tube taken, then its chapter: each clicked
+    // where the game's pick finds the hotspot that runs it.
+    const euts::ChemistrySet &c = *_chemistry;
+    if (!_runner->idle())
+        return true;
+    const int tube = c.tube ? c.tube : chemistryToTest();
+    if (!tube)
+        return false;
+    std::string want;
+    if (!testCondition("tag chemistfriendopen", _state))
+        want = "tag chemistfriendopen";
+    else
+        want = c.tube ? "action chapter " + std::to_string(kChapters[tube]) : "action tube " + std::to_string(tube);
+    const std::vector<const Ac2Record *> objects = clickableObjects();
+    for (size_t i = 0; i < objects.size(); i++) {
+        bool match = fs::toLower(objects[i]->text("script")).find(want) != std::string::npos;
+        if (const Ac2Value *alternatives = objects[i]->field("listB"))
+            for (const auto &[condition, run] : alternatives->pairs)
+                match |= fs::toLower(run) == want;
+        int x;
+        int y;
+        if (match && pointFor(i, x, y)) {
+            pressAt(*this, x, y);
+            return true;
+        }
+    }
+    return false;
+}
+
 bool ScenePage::ringStep() {
     // A ring not yet at its sign, clicked straight above the centre.
     RingBox &b = *_rings;

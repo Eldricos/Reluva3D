@@ -278,8 +278,8 @@ public:
     /** Whether clicks are taken now: the runner unlocked, no conversation or movie on. */
     bool clickable() const { return !_runner->locked() && !_dialogue->active() && !_movie; }
     /**
-     * The puzzle screen open ("tornletter", "puzzlebox", "depositbox", or
-     * the safe's SafeRules::kind; "" none), whether it's solved, and the
+     * The puzzle screen open ("tornletter", "puzzlebox", "depositbox",
+     * "chemistry", or the safe's SafeRules::kind; "" none), whether it's solved, and the
      * next of a player's inputs that solve it, worked out from the
      * puzzle's own checks and made as the mouse makes them (false if
      * there's none to make now).
@@ -671,6 +671,10 @@ private:
     void ringUpdate(float seconds);
     int ringAt(int x, int y) const;
     bool ringStep();
+    // The chemist's bench: the tube to test next (0 none), and a player's
+    // next click towards testing it.
+    int chemistryToTest() const;
+    bool chemistryStep();
     // Safe.
     const SafeRules &safeRules() const;
     void turnDial(int direction);
