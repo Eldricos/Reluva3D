@@ -309,12 +309,17 @@ fields, and there was no saved game of the program's to check one on.
   ([mission scripts](mission-scripts.md)); so stopped, Reluva's pair
   still come in under the cannons, one destroyed by 306.3 and the other
   by 386.6, the station left 5 crew and the freighter untouched
-  *(confirmed)*. The way in differs: the program's planned way, read in
-  its memory, keeps the parts' middles (2000, 2000), (1500, 1150),
-  (1300, 700) and (1100, 500) before the station, east of the straight
-  line, where Reluva's smoothing leaves only (1975, 1975) and then the
-  station ([movement](movement.md#the-path-planner)) *(confirmed)*.
-  Neither
+  *(confirmed)*. The way in differed: the program's planned way, read
+  in its memory, goes by (2000, 2000), (1500, 1150), (1300, 700) and
+  (1100, 500) to the station, east of the straight line. With the
+  program's planner, and its stations and cheap nebula marked in the
+  terrain as the program marks them
+  ([movement](movement.md#the-path-planner)), Reluva's cruisers come
+  that way: by 286.1 they stand at (1195, 587) and (1287, 585), east of
+  the station, as the program's by 288.1. The station is destroyed by
+  336.3, as the program's by 342.7; the freighter, drained to no crew
+  by 306.3, is the player's still at 1359.8, its crew grown back, where
+  the program's Borg destroyed it by 397.3 *(confirmed)*. Neither
   side's base is in danger, and without the player's orders the Borg
   are never all destroyed, so the mission doesn't end.
 - **Enemy Within, in both games:** played from the start with no
