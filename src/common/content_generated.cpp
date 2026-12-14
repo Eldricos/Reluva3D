@@ -5,6 +5,7 @@
 
 #include "common/content_identity.h"
 #include "common/content_names.h"
+#include "common/content_path_checks.h"
 #include "common/content_read.h"
 #include "common/content_stack.h"
 #include "common/sha256.h"
@@ -26,12 +27,13 @@ void hashText(Sha256 &hash, std::string_view text) {
 
 // Write `bytes` beside `file` and rename them into its place.
 Error keep(const std::filesystem::path &file, const std::vector<uint8_t> &bytes) {
+    const auto at = contentLongPath(file);
     std::error_code ec;
-    std::filesystem::create_directories(file.parent_path(), ec);
+    std::filesystem::create_directories(at.parent_path(), ec);
     std::string id;
     if (Error e = newContentIdentity(id))
         return e;
-    const auto stage = file.parent_path() / (".rms-stage-" + id);
+    const auto stage = at.parent_path() / (".rms-stage-" + id);
     {
         std::ofstream out(stage, std::ios::binary);
         out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
@@ -43,9 +45,9 @@ Error keep(const std::filesystem::path &file, const std::vector<uint8_t> &bytes)
     }
     // A folder in the way is the cache's own damage: it goes. A link is
     // replaced by the rename itself.
-    if (std::filesystem::is_directory(std::filesystem::symlink_status(file, ec)))
-        std::filesystem::remove_all(file, ec);
-    std::filesystem::rename(stage, file, ec);
+    if (std::filesystem::is_directory(std::filesystem::symlink_status(at, ec)))
+        std::filesystem::remove_all(at, ec);
+    std::filesystem::rename(stage, at, ec);
     if (ec) {
         std::filesystem::remove(stage, ec);
         return Error::fail("Can't keep " + file.generic_string());
@@ -151,13 +153,14 @@ Error keepContentFiles(ContentCacheDescriptor descriptor, const std::map<std::st
         return root / std::filesystem::path(std::u8string(name.begin(), name.end()));
     };
     // What else is there is damage: it goes first, so nothing is in a file's way.
+    const auto longRoot = contentLongPath(root);
     std::set<std::filesystem::path> wanted;
     for (const auto &[name, bytes] : files)
-        for (auto at = path(name); at != root && at.has_relative_path(); at = at.parent_path())
+        for (auto at = contentLongPath(path(name)); at != longRoot && at.has_relative_path(); at = at.parent_path())
             wanted.insert(at);
     std::error_code ec;
     std::vector<std::filesystem::path> extra;
-    for (auto it = std::filesystem::recursive_directory_iterator(root, ec);
+    for (auto it = std::filesystem::recursive_directory_iterator(longRoot, ec);
          !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
         if (!wanted.count(it->path())) {
             extra.push_back(it->path());
@@ -172,7 +175,7 @@ Error keepContentFiles(ContentCacheDescriptor descriptor, const std::map<std::st
             if (Error e = keep(file, bytes))
                 return e;
     }
-    std::filesystem::create_directories(root, ec);
+    std::filesystem::create_directories(longRoot, ec);
     folder = root;
     return Error::success();
 }

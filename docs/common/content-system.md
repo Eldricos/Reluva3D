@@ -1749,7 +1749,9 @@ launcher:
 - A script's files go into the derived cache (`keepContentFiles`), at
   `<cache>/<key>`, the key the game, the script's digest and every
   file's name and bytes, made every start and kept files used only if
-  the same.
+  the same. It and a script's data are written by Windows' long path
+  form, as a file deep in a profile's folder easily passes 260
+  characters there with its staging name.
 - NFS: the engine lists `content-script` and its limits
   (`nfs::scriptLimits`): a 256 KiB script, 64 MiB of memory, 200
   million steps (a few seconds), 64 MiB and 4,096 files read, 64 MiB
@@ -1779,7 +1781,9 @@ launcher:
   mod's script, at the settings level, writes a file made from the
   mod's readme and writes a front-end text file again, which the game
   then reads from the script's folder.
-  Not done: scripts in the other engines; the levels for a running
+  Not done: on Windows, a script's file whose path in the cache passes
+  260 characters is written, but the game's own reads of it may not
+  find it; scripts in the other engines; the levels for a running
   game (events and state in the rebuilt engines), which the owner may
   add later; the Settings dialog and the start question's choice were
   built, not drawn in a test.

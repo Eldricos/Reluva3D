@@ -28,6 +28,18 @@ inline std::wstring contentWindowsPath(const std::filesystem::path &path) {
 }
 #endif
 
+/**
+ * `path` as std::filesystem and the streams are to be given it to write:
+ * on Windows its long form, so a path past MAX_PATH (260) still works.
+ */
+inline std::filesystem::path contentLongPath(const std::filesystem::path &path) {
+#if defined(_WIN32)
+    return std::filesystem::path(contentWindowsPath(path));
+#else
+    return path;
+#endif
+}
+
 /** Reject links, including Windows junctions and other reparse points. */
 inline bool plainContentEntry(const std::filesystem::path &path, std::filesystem::file_status status) {
     if (std::filesystem::is_symlink(status))

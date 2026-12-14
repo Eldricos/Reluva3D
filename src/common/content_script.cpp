@@ -6,6 +6,7 @@
 #include "common/archive.h"
 #include "common/content_identity.h"
 #include "common/content_names.h"
+#include "common/content_path_checks.h"
 #include "common/content_read.h"
 
 #include <lauxlib.h>
@@ -729,12 +730,13 @@ Error saveContentScriptData(const std::filesystem::path &file, const ContentScri
         text += "setting " + key + " " + hex(value) + "\n";
     for (const auto &[key, value] : data.stored)
         text += "stored " + key + " " + hex(value) + "\n";
+    const auto at = contentLongPath(file);
     std::error_code ec;
-    std::filesystem::create_directories(file.parent_path(), ec);
+    std::filesystem::create_directories(at.parent_path(), ec);
     std::string id;
     if (Error e = newContentIdentity(id))
         return e;
-    const auto stage = file.parent_path() / (".rms-stage-" + id);
+    const auto stage = at.parent_path() / (".rms-stage-" + id);
     {
         std::ofstream stream(stage, std::ios::binary);
         stream.write(text.data(), static_cast<std::streamsize>(text.size()));
@@ -744,7 +746,7 @@ Error saveContentScriptData(const std::filesystem::path &file, const ContentScri
             return Error::fail("Can't write " + file.generic_string());
         }
     }
-    std::filesystem::rename(stage, file, ec);
+    std::filesystem::rename(stage, at, ec);
     if (ec) {
         std::filesystem::remove(stage, ec);
         return Error::fail("Can't keep " + file.generic_string());
