@@ -2200,7 +2200,8 @@ ScenePage::HandInput ScenePage::handWhileRunning() {
         for (const DialogueManager::ChoiceArea &a : _dialogue->choiceAreas())
             if (a.choice == pick && !a.picture) {
                 _autoChoices[_dialogue->choices()[size_t(pick)].text]++;
-                return In{In::Kind::kClick, 200, a.y + a.h / 2, 0};
+                // Its middle: Evil Under the Sun's choices stand in columns.
+                return In{In::Kind::kClick, a.x + a.w / 2, a.y + a.h / 2, 0};
             }
         return In{};
     }
