@@ -25,6 +25,8 @@
 #include <thread>
 #include <vector>
 
+struct ImVec2;
+
 namespace reluva {
 
 class SdlSystem;
@@ -275,7 +277,9 @@ private:
     std::string _renameFrom;
     // What the toolbar narrows the list to now.
     library::FilterState libraryFilter() const;
-    void drawLibraryIcon(const std::string &target, const std::string &label, float size, bool available);
+    // Draws with the draw list only, at pos, so the cursor stays where the caller's items left it.
+    void drawLibraryIcon(const std::string &target, const std::string &label, const ImVec2 &pos, float size,
+                         bool available);
     std::string _libraryView = "details";
     bool _favouritesFirst = false;
     bool _favouritesOnly = false;

@@ -552,10 +552,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                     if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)
                         _selected = name;
                     drawGameContext(name);
-                    const auto after = ImGui::GetCursorScreenPos();
-                    ImGui::SetCursorScreenPos(pos);
-                    drawLibraryIcon(name, label, size, available);
-                    ImGui::SetCursorScreenPos(after);
+                    drawLibraryIcon(name, label, pos, size, available);
                     if (!available)
                         ImGui::PopStyleColor();
                     ImGui::PopID();
@@ -583,17 +580,15 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
                         if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)
                             _selected = name;
                         drawGameContext(name);
-                        const auto after = ImGui::GetCursorScreenPos();
-                        ImGui::SetCursorScreenPos(
-                            ImVec2(pos.x + std::max(0.0f, (cellWidth - iconSize) / 2), pos.y + 4 * scale));
-                        drawLibraryIcon(name, label, iconSize, available);
+                        drawLibraryIcon(name, label,
+                                        ImVec2(pos.x + std::max(0.0f, (cellWidth - iconSize) / 2), pos.y + 4 * scale),
+                                        iconSize, available);
                         auto *draw = ImGui::GetWindowDrawList();
                         const ImVec2 textPos(pos.x + 3 * scale, pos.y + iconSize + 8 * scale);
                         const ImVec4 clip(pos.x, pos.y, pos.x + cellWidth, pos.y + 94 * scale);
                         draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos,
                                       ImGui::GetColorU32(available ? ImGuiCol_Text : ImGuiCol_TextDisabled),
                                       label.c_str(), nullptr, std::max(1.0f, cellWidth - 6 * scale), &clip);
-                        ImGui::SetCursorScreenPos(after);
                         ImGui::PopID();
                     }
                     ImGui::EndTable();
@@ -664,7 +659,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
             const std::string label = (isFavourite(_config, name) ? "* " : "") + cells.at(name)[kName];
             const auto iconPos = ImGui::GetCursorScreenPos();
             const float iconSize = ImGui::GetTextLineHeight();
-            drawLibraryIcon(name, label, iconSize, available);
+            drawLibraryIcon(name, label, iconPos, iconSize, available);
             ImGui::SetCursorScreenPos(ImVec2(iconPos.x + iconSize + ImGui::GetStyle().ItemInnerSpacing.x, iconPos.y));
             if (ImGui::Selectable((label + "##game").c_str(), _selected == name,
                                   ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {

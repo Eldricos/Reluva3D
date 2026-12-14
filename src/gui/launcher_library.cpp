@@ -321,8 +321,8 @@ void Launcher::drawCollectionsWindow() {
     ImGui::End();
 }
 
-void Launcher::drawLibraryIcon(const std::string &target, const std::string &label, float size, bool available) {
-    const auto pos = ImGui::GetCursorScreenPos();
+void Launcher::drawLibraryIcon(const std::string &target, const std::string &label, const ImVec2 &pos, float size,
+                               bool available) {
     auto *draw = ImGui::GetWindowDrawList();
     const ImVec2 end(pos.x + size, pos.y + size);
     if (auto *texture = gameIcon(target)) {
