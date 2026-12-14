@@ -2886,6 +2886,28 @@ bool ScenePage::objectAt(const std::string &name, float &x, float &z) const {
     return false;
 }
 
+void ScenePage::pauseRoutine(Character &c) {
+    if (!c.routine || c.paused)
+        return;
+    c.paused = true;
+    c.routine->restart();
+    if (c.waiting == c.routine.get())
+        c.waiting = nullptr;
+    c.path.clear();
+    c.actor->play("idle1", 0, 0);
+}
+
+void ScenePage::resumeAfter(const Ac2Record &clicked) {
+    // The main script started from a character stops its routine first
+    // (0x408c80 calls 0x4057f0), and it goes on once the script is over;
+    // else the routine's turns and walks take the character from the
+    // script's (Patrick on the ladder deck in 02A).
+    _resumeAfter = &clicked;
+    for (Character &c : _characters)
+        if (c.record == &clicked)
+            pauseRoutine(c);
+}
+
 void ScenePage::queueRoutine(Character &c) {
     // The first IDLE entry whose condition holds (0x44087d; "loop" queues
     // it again: 0x405940).
@@ -3263,13 +3285,8 @@ bool ScenePage::startCharacterVerb(ScriptRunner &runner, Character &c, const Scr
     if (v == "pause" || v == "resume") {
         // The character's routine stops, its walk or turn with it, and
         // starts its interrupted event again when resumed (0x4057f0).
-        if (v == "pause" && c.routine && !c.paused) {
-            c.paused = true;
-            c.routine->restart();
-            if (c.waiting == c.routine.get())
-                c.waiting = nullptr;
-            c.path.clear();
-            c.actor->play("idle1", 0, 0);
+        if (v == "pause") {
+            pauseRoutine(c);
         } else if (v == "resume") {
             c.paused = false;
         }
@@ -4076,7 +4093,7 @@ void ScenePage::handleEvent(const Event &event) {
                 // A character's own script: a talk then offers its generic
                 // lines and goodbyes (0x4162a3).
                 _runner->setFromCharacter(true);
-                _resumeAfter = picked;
+                resumeAfter(*picked);
             }
             runScript(*picked);
         } else if (pickAllowed(ev.mouseX, ev.mouseY)) {

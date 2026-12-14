@@ -790,7 +790,7 @@ bool ScenePage::interfaceEvent(const Event &ev) {
         if (target) {
             _runner->setFromCharacter(target->tag == "NPCX");
             if (target->tag == "NPCX")
-                _resumeAfter = target;
+                resumeAfter(*target);
             // Evil Under the Sun's examine goes back to the inventory
             // (0x41b63b).
             if (useItem(_state.held, *target) && windows() && _ui.page == 1)

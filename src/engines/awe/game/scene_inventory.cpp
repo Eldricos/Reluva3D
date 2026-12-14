@@ -229,6 +229,8 @@ bool ScenePage::useOn(const std::string &item, size_t i) {
         _runner->clear();
     releaseHeld();
     _runner->setFromCharacter(objects[i]->tag == "NPCX");
+    if (objects[i]->tag == "NPCX")
+        resumeAfter(*objects[i]);
     return useItem(item, *objects[i]);
 }
 

@@ -1023,6 +1023,10 @@ private:
     std::shared_ptr<GpuModel> propModel(const std::string &file);
     // A character's routine: its first IDLE entry whose condition holds.
     void queueRoutine(Character &c);
+    void pauseRoutine(Character &c); // "pause" (0x4057f0)
+    // A script started from a clicked character: its routine paused till
+    // the script's over.
+    void resumeAfter(const Ac2Record &clicked);
     void lineStarted(const std::string &speaker) override;
     void lineEnded(const std::string &speaker) override;
     void mouth(const std::string &speaker, bool on) override;

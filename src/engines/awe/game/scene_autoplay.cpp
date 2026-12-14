@@ -214,6 +214,8 @@ bool ScenePage::click(size_t i) {
         _runner->clear();
     releaseHeld(); // a click with nothing in hand
     _runner->setFromCharacter(objects[i]->tag == "NPCX");
+    if (objects[i]->tag == "NPCX")
+        resumeAfter(*objects[i]);
     runScript(*objects[i]);
     return true;
 }

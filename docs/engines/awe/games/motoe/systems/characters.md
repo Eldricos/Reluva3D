@@ -258,8 +258,12 @@ script runner, and it usually ends with `loop`. For example:
 anim think, wait 2, anim upset01, turn -40, wait 2, turn home, wait 3, loop
 ```
 
-The main script resumes the routine of a character it was started from
-(clicked) once it's over.
+A script the main runner starts from a character (clicked, or an item
+used on it) first pauses that character's routine, as `pause` does
+(`0x408c80` calls `0x4057f0`), and resumes it once it's over
+(`0x409cab`). Reluva once only resumed it: in Evil Under the Sun's 02A
+Patrick's routine went on turning him through his line's `rotate
+poirot`, and the conversation waited for ever.
 
 #### Walking a path
 
