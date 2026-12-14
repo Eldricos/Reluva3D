@@ -137,7 +137,6 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
     } else if (compatibility == "diagnostic") {
         status = "Diagnostic utility";
     }
-    ImGui::TextWrapped("%s", config.get(target, "description", target).c_str());
     ImGui::TextColored(colour, "%s", status);
     if (!value("compatibility_notes").empty())
         ImGui::TextWrapped("%s", value("compatibility_notes").c_str());
@@ -152,8 +151,7 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
         ImGui::TextDisabled("No validated metadata record is available.");
     const bool diagnostic = compatibility == "diagnostic";
     if (!diagnostic && ImGui::CollapsingHeader("Game Information", ImGuiTreeNodeFlags_DefaultOpen)) {
-        const std::pair<const char *, const char *> fields[] = {{"Original Title", "title"},
-                                                                {"Developer", "developer"},
+        const std::pair<const char *, const char *> fields[] = {{"Developer", "developer"},
                                                                 {"Publisher", "publisher"},
                                                                 {"Release Year", "release_year"},
                                                                 {"Genre", "genre"},

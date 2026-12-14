@@ -729,17 +729,13 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     // window makes the action group taller than the available sidebar.
     const float sidebarHeight = ImGui::GetContentRegionAvail().y;
     const float actionRow = ImGui::GetFrameHeightWithSpacing();
-    const float actionHeight = layout::actionHeight(sidebarHeight, actionRow, viewing ? 15.0f : 13.0f);
+    const float actionHeight = layout::actionHeight(sidebarHeight, actionRow, viewing ? 14.0f : 12.0f);
     ImGui::BeginChild("game_actions", ImVec2(0, actionHeight), ImGuiChildFlags_None);
     const ImVec2 bsize(-1, 0);
     const bool haveSelection = _config.hasSection(_selected) && _selected != Config::kGlobalSection;
 
     const bool busy = libraryBusy();
     const bool locating = haveSelection && !gameAvailable(_selected);
-    if (haveSelection)
-        ImGui::TextWrapped("%s", listLabel(_selected).c_str());
-    else
-        ImGui::TextDisabled("Select a game to see available actions.");
     ImGui::BeginDisabled(!haveSelection || busy);
     if (ImGui::Button(locating ? "Locate Game..." : viewing ? "View" : "Start", bsize)) {
         if (locating) {
