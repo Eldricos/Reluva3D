@@ -113,18 +113,23 @@ std::string duplicateTarget(const Config &config, const DetectedGame &game, cons
 /** What Locate Game found in a folder. */
 struct LocateResult {
     enum class Outcome {
-        kLocated,     ///< the game is there: the target points at it now
-        kOtherTarget, ///< the game is there, but another target already has that folder
-        kNotThere     ///< the folder doesn't hold the target's game
+        kLocated,      ///< the game is there: the target points at it now
+        kOtherTarget,  ///< the game is there, but another target already has that folder
+        kPartsMissing, ///< the game is there, but can't be played from there as it is (MetaEngine::missingParts)
+        kNotThere      ///< the folder doesn't hold the target's game
     } outcome = Outcome::kNotThere;
     std::string otherTarget; ///< for kOtherTarget
+    DetectedGame game;       ///< for kPartsMissing: the game found
+    std::string missing;     ///< for kPartsMissing: why, from the engine
 };
 /**
  * Points `target` at `path` when the folder holds its game (same engine
- * and game id): the path (portable_path too, under `dataDir`), and the
- * description, language and platform found there. A target that changes
- * folder loses import_owned, so Remove won't delete a folder Reluva didn't
- * make. Leaves `config` unsaved, and unchanged unless located.
+ * and game id) and the game can be played from there, by the engine and
+ * the target's own settings: the path (portable_path too, under
+ * `dataDir`), and the description, language and platform found there. A
+ * target that changes folder loses import_owned, so Remove won't delete a
+ * folder Reluva didn't make. Leaves `config` unsaved, and unchanged unless
+ * located.
  */
 LocateResult locateGame(Config &config, const std::string &target, const std::filesystem::path &path,
                         const std::filesystem::path &dataDir);

@@ -13,6 +13,7 @@
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
+#include <map>
 
 using namespace reluva;
 using namespace reluva::stgenerations;
@@ -198,8 +199,13 @@ static void addGameAsksForTheCds() {
     writeDisc(t, "cd1/", 1);
     writeDisc(t, "cd2/", 2);
     const MetaEngine *engine = findEngine("stgenerations");
-    CHECK(engine->missingParts("stgenerations", t.path() / "install").find("CDs") != std::string::npos);
-    CHECK(engine->missingParts("other", t.path() / "install").empty());
+    CHECK(engine->missingParts("stgenerations", t.path() / "install", {}).find("CDs") != std::string::npos);
+    CHECK(engine->missingParts("other", t.path() / "install", {}).empty());
+    // An entry whose cd1/cd2 point at the CDs where they are (Locate Game).
+    const std::map<std::string, std::string> cds = {{"cd1", (t.path() / "cd1").string()},
+                                                    {"cd2", (t.path() / "cd2").string()}};
+    CHECK(engine->missingParts("stgenerations", t.path() / "install", cds).empty());
+    CHECK(!engine->missingParts("stgenerations", t.path() / "install", {{"cd1", cds.at("cd1")}}).empty());
     std::vector<ImportPlan> found = engine->planImport(t.path() / "install");
     CHECK_EQUAL(found.size(), size_t(1));
     if (found.empty())
@@ -211,9 +217,9 @@ static void addGameAsksForTheCds() {
     CHECK(engine->addToImport(plan, t.path() / "cd2", message) && plan.incomplete.empty());
     stgtest::TempDir dest;
     CHECK(!runImport(plan, dest.path() / "stg", [](uint64_t, uint64_t) { return true; }));
-    CHECK(engine->missingParts("stgenerations", dest.path() / "stg").empty());
+    CHECK(engine->missingParts("stgenerations", dest.path() / "stg", {}).empty());
     // CDs beside the install aren't where the game looks: still asked for.
-    CHECK(!engine->missingParts("stgenerations", t.path()).empty());
+    CHECK(!engine->missingParts("stgenerations", t.path(), {}).empty());
 }
 
 // A CD copied with errors: the two CDs' STELLAR.DATs differ, and the

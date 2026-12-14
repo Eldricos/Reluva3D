@@ -123,6 +123,7 @@ private:
     void addFoundGame(const DetectedGame &game, const std::string &path);
     void drawDiscsNeeded();
     void addDiscForImport(const std::string &disc);
+    void relocateToImport(const std::string &target);
     // The target as stored, its description first brought up to date with
     // what's in its folder now (a patch added since, say).
     GameTarget launchTarget(const std::string &name);
@@ -334,13 +335,15 @@ private:
     std::string _pendingPath;
     std::vector<DetectedGame> _pendingChoices;
 
-    // A game Add Game found that needs its discs to be played: the
-    // engine's reason, and what went wrong with a disc picked for it.
+    // A game Add Game or Locate Game found that needs its discs to be
+    // played: the engine's reason, what went wrong with a disc picked for
+    // it, and for Locate Game the entry the import is to be pointed at.
     struct DiscsNeeded {
         DetectedGame game;
         std::string path;
         std::string reason;
         std::string problem;
+        std::string locateTarget;
     };
     std::optional<DiscsNeeded> _discsNeeded;
 
@@ -370,6 +373,9 @@ private:
     std::filesystem::path _libraryDir;
     std::optional<ImportPlan> _importPlan;
     std::vector<ImportPlan> _importLanguages;
+    // The library entry an import is for, from Locate Game's Discs Needed:
+    // pointed at the imported folder instead of a new entry added.
+    std::string _importLocateTarget;
     size_t _importLanguage = 0;
     std::string _importSource;
     std::filesystem::path _importDest;

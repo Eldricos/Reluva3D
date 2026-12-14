@@ -145,18 +145,24 @@ public:
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         std::vector<DetectedGame> found = detectInstall(id(), kVariants, dir);
         // Without its CDs the game has no story to play: say so.
-        if (!found.empty() && !missingParts(kGameId, dir).empty())
+        if (!found.empty() && !missingParts(kGameId, dir, {}).empty())
             found.front().description += " (without its CDs: import it with them to play)";
         return found;
     }
 
     // As the game looks for its files when it starts: the install's, then
-    // its CDs' in the folder's disc1/ and disc2/, as an import keeps them.
-    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir) const override {
+    // its CDs' where the entry's cd1/cd2 say, else in the folder's disc1/
+    // and disc2/, as an import keeps them.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> &settings) const override {
         if (gameId != kGameId)
             return {};
+        const auto cd = [&](const char *key) {
+            const auto it = settings.find(key);
+            return it == settings.end() ? std::filesystem::path() : std::filesystem::path(it->second);
+        };
         ResourceManager resources;
-        resources.addSearchPaths(dir, {}, {});
+        resources.addSearchPaths(dir, cd(kCd1), cd(kCd2));
         if (resources.missingDataFiles().empty())
             return {};
         return "Star Trek: Generations reads its story, space combat, music and movies from its two CDs as it runs, "

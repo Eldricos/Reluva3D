@@ -706,14 +706,17 @@ LocateResult locateGame(Config &config, const std::string &target, const fs::pat
             continue;
         const auto existing = duplicateTarget(config, game, path.string());
         if (!existing.empty() && existing != target)
-            return {LocateResult::Outcome::kOtherTarget, existing};
+            return {LocateResult::Outcome::kOtherTarget, existing, {}, {}};
+        if (const MetaEngine *meta = findEngine(engine))
+            if (auto missing = meta->missingParts(id, path, config.values(target)); !missing.empty())
+                return {LocateResult::Outcome::kPartsMissing, {}, game, std::move(missing)};
         if (!sameFolder(config.get(target, "path"), path))
             config.unset(target, "import_owned");
         desktop::setInstallPath(config, target, path, dataDir);
         config.set(target, "description", game.description);
         config.set(target, "language", game.language);
         config.set(target, "platform", game.platform);
-        return {LocateResult::Outcome::kLocated, {}};
+        return {LocateResult::Outcome::kLocated, {}, {}, {}};
     }
     return {};
 }

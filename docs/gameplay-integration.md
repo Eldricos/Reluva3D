@@ -2037,8 +2037,10 @@ it runs) isn't added to the library as it is.
 
 - **The rule** is the engine's (`MetaEngine::missingParts`): Generations
   asks its resource search, the same the game makes when it starts,
-  whether every data file is in the folder or in its `disc1/` and
-  `disc2/`. An import's folder passes; an install alone doesn't.
+  whether every data file is in the folder, in the CD folders the entry's
+  `cd1=`/`cd2=` name (for Locate Game, where there's an entry), or else in
+  the folder's `disc1/` and `disc2/`. An import's folder passes; an
+  install alone doesn't.
 - **Add Game** on such a folder opens *Discs Needed*: the engine's reason,
   then *Add Disc...* and *Cancel*. A disc that's accepted turns the
   request into an import of the install with that disc (`planImport`,
@@ -2053,15 +2055,24 @@ it runs) isn't added to the library as it is.
   Game. **Scan for Games** lists such an install unticked and greyed,
   with *Add Discs...* beside it, which closes the scan and opens Discs
   Needed for it; Select All leaves it out.
-- **Not changed:** entries already in the library, and `cd1=`/`cd2=` in
-  `reluva.ini` for one written by hand (a developer's setting). Locate
-  Game, which moves an entry to a new folder, doesn't check either.
+- **Locate Game** (an entry whose folder is gone, pointed at a new one)
+  checks the same, with the entry's settings: a folder without the discs
+  opens Discs Needed for that entry, and the import that follows points
+  the entry at the imported folder instead of adding a new one, so its
+  settings, saves and play history stay. The folder is marked Reluva's
+  (`import_owned` and the owner marker), as a new import's is.
+- **Not changed:** entries already in the library, until they're located
+  again. A developer who wants to play from the CDs where they are, with
+  `cd1=`/`cd2=`, writes the entry into `reluva.ini` by hand: Add Game has
+  no entry whose settings could name them yet.
 - **Tested** by stgenerations.unit.detection's "add game asks for the CDs"
   (install alone asked for; one CD still incomplete; both importable; the
-  import's folder passes) and its piece-by-piece import. The popup was
-  checked rendered with made-up files: asked for, a wrong folder
-  refused, one CD into Import Game with Import disabled, both enabling
-  it.
+  import's folder passes; cd1/cd2 settings naming the CDs pass) and its
+  piece-by-piece import, and gui.unit.library_scan's "locate game needs
+  discs". The popup was checked rendered with made-up files: asked for,
+  a wrong folder refused, one CD into Import Game with Import disabled,
+  both enabling it; and from Locate Game through to the entry pointed at
+  the import, its play time kept.
 
 ## Deferred items
 

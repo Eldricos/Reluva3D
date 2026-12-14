@@ -133,7 +133,7 @@ void Launcher::updateMaintenance() {
         _scanSelected.clear();
         for (const auto &[game, path] : _scanResults) {
             const MetaEngine *meta = findEngine(game.engineId);
-            _scanMissing.push_back(meta ? meta->missingParts(game.gameId, path) : std::string());
+            _scanMissing.push_back(meta ? meta->missingParts(game.gameId, path, {}) : std::string());
             _scanSelected.push_back(_scanMissing.back().empty());
         }
         _scanOpen = true;
@@ -179,6 +179,10 @@ void Launcher::handleMaintenancePick(const std::string &path) {
         const auto found = maintenance::locateGame(_config, target, path, _libraryDir.parent_path());
         if (found.outcome == maintenance::LocateResult::Outcome::kOtherTarget) {
             _duplicateTarget = found.otherTarget;
+            return;
+        }
+        if (found.outcome == maintenance::LocateResult::Outcome::kPartsMissing) {
+            _discsNeeded = DiscsNeeded{found.game, path, found.missing, {}, target};
             return;
         }
         if (found.outcome == maintenance::LocateResult::Outcome::kLocated) {
@@ -365,7 +369,8 @@ void Launcher::drawMaintenance() {
                 if (needsDiscs) {
                     ImGui::SameLine();
                     if (ImGui::SmallButton("Add Discs...")) {
-                        _discsNeeded = DiscsNeeded{_scanResults[i].first, _scanResults[i].second, _scanMissing[i], {}};
+                        _discsNeeded =
+                            DiscsNeeded{_scanResults[i].first, _scanResults[i].second, _scanMissing[i], {}, {}};
                         _scanOpen = false;
                         ImGui::CloseCurrentPopup();
                     }
@@ -1257,6 +1262,7 @@ const char *languageLabel(const std::string &language) {
 
 void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &source) {
     _patchTarget.clear();
+    _importLocateTarget.clear();
     _importLanguages.clear();
     _importLanguage = 0;
     for (size_t index : importLanguageChoices(plans))
@@ -1272,12 +1278,12 @@ void Launcher::addFoundGame(const DetectedGame &game, const std::string &path) {
     const MetaEngine *meta = findEngine(game.engineId);
     // One already in the library is for addGame to point out.
     const std::string reason = meta && maintenance::duplicateTarget(_config, game, path).empty()
-                                   ? meta->missingParts(game.gameId, path)
+                                   ? meta->missingParts(game.gameId, path, {})
                                    : std::string();
     if (reason.empty())
         addGame(game, path);
     else
-        _discsNeeded = DiscsNeeded{game, path, reason, {}};
+        _discsNeeded = DiscsNeeded{game, path, reason, {}, {}};
 }
 
 void Launcher::addDiscForImport(const std::string &disc) {
@@ -1298,8 +1304,10 @@ void Launcher::addDiscForImport(const std::string &disc) {
     }
     // The Import Game window takes it from here, for the other disc.
     const std::string source = request.path;
+    const std::string locateTarget = request.locateTarget;
     _discsNeeded.reset();
     offerImport(std::move(plans), source);
+    _importLocateTarget = locateTarget;
 }
 
 void Launcher::drawDiscsNeeded() {
@@ -1319,8 +1327,13 @@ void Launcher::drawDiscsNeeded() {
     ImGui::TextWrapped("%s", _discsNeeded->reason.c_str());
     ImGui::TextDisabled("%s", _discsNeeded->path.c_str());
     ImGui::Spacing();
-    ImGui::TextWrapped("Reluva won't add the folder as it is. Add one of the game's discs (or a copy of it) and "
-                       "Reluva will import the game into a folder of its own, with the discs' files.");
+    if (_discsNeeded->locateTarget.empty())
+        ImGui::TextWrapped("Reluva won't add the folder as it is. Add one of the game's discs (or a copy of it) and "
+                           "Reluva will import the game into a folder of its own, with the discs' files.");
+    else
+        ImGui::TextWrapped("Reluva won't point the game at the folder as it is. Add one of the game's discs (or a copy "
+                           "of it) and Reluva will import the game into a folder of its own, with the discs' files, "
+                           "and point it there: its settings and play history stay.");
     if (!_discsNeeded->problem.empty())
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1), "%s", _discsNeeded->problem.c_str());
     ImGui::Spacing();
@@ -1439,6 +1452,7 @@ void Launcher::drawImport() {
             _importPlan.reset();
             _importLanguages.clear();
             _patchTarget.clear();
+            _importLocateTarget.clear();
             ImGui::CloseCurrentPopup();
         }
     }
@@ -1489,6 +1503,44 @@ void Launcher::startImport() {
     }
 }
 
+// Locate Game's import done: the entry is pointed at the folder made for
+// it, which is Reluva's to remove with it, as a new import's would be.
+void Launcher::relocateToImport(const std::string &target) {
+    const std::string dest = _importDest.string();
+    if (!_config.hasSection(target)) {
+        _status = "Imported to " + dest + ", but the game it was for is no longer in the library";
+        return;
+    }
+    const auto before = _config;
+    if (maintenance::locateGame(_config, target, _importDest, _libraryDir.parent_path()).outcome !=
+        maintenance::LocateResult::Outcome::kLocated) {
+        _status = "Imported to " + dest + ", but the game isn't found there";
+        return;
+    }
+    const auto marker = _importDest / maintenance::kOwnerMarker;
+    std::error_code ec;
+    bool wroteMarker = false;
+    if (!std::filesystem::exists(marker, ec) && !ec) {
+        std::ofstream out(marker);
+        out << target << '\n';
+        out.close();
+        wroteMarker = bool(out);
+        if (wroteMarker)
+            _config.set(target, "import_owned", "1");
+    }
+    if (!saveOrRestore(before, _maintenanceMessage)) {
+        if (wroteMarker)
+            std::filesystem::remove(marker, ec);
+        _maintenanceResultOpen = true;
+        return;
+    }
+    _selected = target;
+    forgetFolderFacts(target);
+    cacheGameIcon(target, _importSource);
+    _status =
+        "Imported " + _config.get(target, "description") + " to " + dest + "; settings and play history retained.";
+}
+
 void Launcher::finishImport() {
     if (!_importDone)
         return;
@@ -1505,6 +1557,7 @@ void Launcher::finishImport() {
     const bool multilingual = !_importLanguages.empty();
     _importLanguages.clear();
     const std::string patched = std::exchange(_patchTarget, std::string());
+    const std::string locateTarget = std::exchange(_importLocateTarget, std::string());
     if (!error.empty()) {
         // runImport took back every file it added. The folder was empty or
         // missing at the start, so what's left of it is only the folders
@@ -1534,6 +1587,10 @@ void Launcher::finishImport() {
         // The game's description brought up to date ("... (1.2)").
         launchTarget(patched);
         _status = "Patched " + _config.get(patched, "description");
+        return;
+    }
+    if (!locateTarget.empty()) {
+        relocateToImport(locateTarget);
         return;
     }
     // Added as the folder it went to, as detected there.
