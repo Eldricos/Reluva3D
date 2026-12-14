@@ -1338,8 +1338,28 @@ the owner's decisions come last:
 | P6.6 | Generated containers (E5): a physical archive built from a session's layers for an engine that can read only one, in the derived cache | done |
 | P6.7 | Guest code patches (G4): a mod's reviewed patch to the guest program applied in memory, with the JIT's translations of the patched bytes thrown away | done |
 | P6.8 | Restricted scripting (G5): a mod's Lua script, run at the level the player allows, within the engine's limits; Need for Speed III first | done |
-| P6.9 | Optional distribution (G8): waits for the owner's decisions on sources and trust | planned |
+| P6.9 | Mod sources (G8), offline: where a mod came from and how sure that is, author signatures, packages and installers the player already has, and installs patched outside Reluva; in parts below | in progress |
 | P6.10 | Acceptance: each feature held to the adapter obligations, with the real games where owned | planned |
+
+P6.9's scope, as the owner decided it: Reluva stays offline, so it
+downloads nothing; the player brings the files. Everything shown about
+a mod's source says how sure it is. Its parts, in order:
+
+| Part | What | State |
+|---|---|---|
+| P6.9a | Provenance on import: the package's SHA-256, file name and import time, the browser's download mark where the system kept one (shown as the browser's claim), and the player's own note | planned |
+| P6.9b | Author signatures: a signed package's key checked and kept with the mod; a later package signed by another key warned about; unsigned mods marked, never refused | planned |
+| P6.9c | Shared profiles name each mod's SHA-256 and where to get it, so an import can tell the right package from another | planned |
+| P6.9d | Layout check: each engine says where its files go; a package installs as is, needs the player's choice (root, option, slot), or can't be installed automatically, with the reason | planned |
+| P6.9e | 7-Zip and RAR packages; what a reader can't read falls to "can't install automatically" | planned |
+| P6.9f | Installers read without running them: self-extracting archives, Inno Setup and NSIS | planned |
+| P6.9g | Installs patched outside Reluva: files that match no known release found, kept as a captured mod over verified originals from imported releases and patches, and the originals still missing named | planned |
+
+Left for later: capture mode (the player runs a patcher on a scratch
+copy and the differences become a mod), known patchers offered as
+built-in equivalents, and anything that downloads (catalogs, updates,
+sites' services). Reluva never runs a mod's program, and never applies
+a patch that removes a CD check.
 
 P6.1, `content_profile.*`, `content_search.*`, `content_transfer.*`,
 `content_manager.*`, `content_folder_layer.h` and the adapters:
