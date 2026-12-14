@@ -952,7 +952,8 @@ void SDLCALL Launcher::pickFolderCallback(void *userdata, const char *const *fil
         std::lock_guard lock(state->mutex);
         if (!files)
             state->error = std::string("Folder dialog failed: ") + SDL_GetError();
-        else if (files[0])
+        // Some SDL dialog backends report cancellation as an empty path.
+        else if (files[0] && *files[0])
             state->folder = files[0];
     } catch (...) {
         // Never allow an exception to cross SDL's callback boundary.
@@ -1261,8 +1262,10 @@ GameTarget Launcher::launchTarget(const std::string &name) {
     // A patch (or more of the game) may have been added to the folder since.
     const std::string engine = _config.get(name, "engine");
     const std::string gameId = _config.get(name, "gameid");
+    const std::string language = _config.get(name, "language");
     for (const DetectedGame &g : detectGames(_config.get(name, "path")))
-        if (g.engineId == engine && g.gameId == gameId && g.description != _config.get(name, "description")) {
+        if (g.engineId == engine && g.gameId == gameId && (language.empty() || g.language == language) &&
+            g.description != _config.get(name, "description")) {
             _config.set(name, "description", g.description);
             _config.save();
             break;

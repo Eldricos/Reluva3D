@@ -37,7 +37,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   this machine through `mapPath`, which the engine provides. These are
   stood in for:
   - handles: `CreateFileA`, `ReadFile`, `WriteFile`, `SetFilePointer`,
-    `GetFileSize`, `GetFileTime`, and the 16-bit era's `OpenFile`/`_lread`;
+    `GetFileSize`, `GetFileTime`, and the 16-bit era's `OpenFile`,
+    `_lread`, `_hread`, `_hwrite` and `_llseek`; every file opened is
+    reported (`fileOpened`), whichever way; `GetFileType` says a file is
+    on a disk (a C runtime closes a handle of no known type at once);
   - searches (`FindFirstFileA` with wildcards);
   - memory-mapped views: copies, as these programs only read them;
   - the current folder;
@@ -59,10 +62,16 @@ C++ library have pages of their own ([directx.md](directx.md),
 
   Throwing a C++ exception, or reaching an exception handler, ends the run
   naming the type thrown, since dispatching isn't done yet.
+- **Memory** (`win32.cpp`): `VirtualAlloc`'s blocks, which `VirtualQuery`
+  and `VirtualQueryEx` describe (a block's pages committed, a module's as
+  its image, other memory of the process committed, the rest free);
+  `VirtualLock` and `VirtualProtect` need nothing, as every page is
+  readable and writable and stays in memory.
 - **`win32_system.cpp`: the system.** System information (one Pentium
   II-class processor, 256 MB), the performance counter (microseconds),
-  `MulDiv`, the computer's name, and `GetDateFormatA`/`GetTimeFormatA` with
-  English (United States) pictures. The time and the time zone are the
+  `MulDiv`, the computer's name, `GetDateFormatA`/`GetTimeFormatA` with
+  English (United States) pictures, and `GetProfileStringA`: WIN.INI
+  holds nothing, so each key reads as its default. The time and the time zone are the
   host's (`GetLocalTime`, `GetSystemTime`, `GetTimeZoneInformation`,
   `FileTimeToLocalFileTime`, `FileTimeToSystemTime`). No console can be
   made; what's written to one goes to `output`. The environment stays
@@ -91,6 +100,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   - `DispatchMessageA` and `TranslateMessage` (a key that types makes
     `WM_CHAR`: letters, digits, the marks and the keypad's, unshifted, as
     on a US keyboard);
+  - window timers (`SetTimer`, `KillTimer`);
+  - no menu bar (`GetMenu`, `DrawMenuBar`); painting (`RedrawWindow`)
+    and the window's being at the front (`SetForegroundWindow`) need
+    nothing;
   - `DefWindowProcA` destroys a window it's asked to close;
   - frames and captions are Windows 98's sizes;
   - the mouse pointer, and the desktop's size and colour depth, which the
@@ -142,8 +155,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   desktop's (`GetDC(0)`) draws nowhere and reads as black. Fonts
   (`CreateFontA`) keep their height; `TextOutA` draws in Reluva's built-in
   bitmap font scaled to it, in the text colour, over the background colour
-  unless the mode is transparent, and `GetTextExtentPoint32A` measures in
-  the same font. The letters' shapes aren't the font's: no font of
+  unless the mode is transparent, as does `ExtTextOutA`, with its opaque
+  and clipping rectangle; `GetTextExtentPoint32A` and
+  `GetTextExtentPointA` measure in the same font. The letters' shapes aren't the font's: no font of
   Windows is at hand. Besides:
   - memory device contexts (`CreateCompatibleDC`, `DeleteDC`) draw into
     the bitmap selected into them;
@@ -170,6 +184,12 @@ C++ library have pages of their own ([directx.md](directx.md),
     desktop of 8 bits and none above, where `GetSystemPaletteUse` says
     SYSPAL_ERROR; at 8 bits it's SYSPAL_STATIC. A palette realized
     doesn't change how a DirectDraw surface's context matches colours.
+- **Other pieces:** `OpenFileMappingA` finds no mapping by name (they
+  have none), and `MapViewOfFileEx` maps a view as `MapViewOfFile` does
+  where no address is asked for; `OpenProcess` opens only the program's
+  own process, and `CreateProcessA` runs nothing (not found);
+  `MoveFileA` moves a file where writes go, or copies one from where
+  they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`).
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
   seeded with the installed locales. The engine can add an installer's
   values and hear of the program's writes. `RegDeleteKeyA` deletes a key
@@ -189,7 +209,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   - A method an object doesn't stand in for ends the run, naming it.
 - **Input** (`win32_user.cpp`): the engine passes the mouse and keyboard
   to the process with `mouseMoveTo`, `mouseButton`, `mouseWheel` and
-  `key`.
+  `key`; joysticks through `x86::Joysticks`
+  ([joystick.md](joystick.md)).
   - They become window messages to the main window (`WM_MOUSEMOVE`,
     button presses, double clicks for classes with `CS_DBLCLKS`,
     `WM_KEYDOWN`/`WM_KEYUP` with the scan code in lParam).
@@ -253,7 +274,9 @@ block; only the one holding the turn runs, and the processor's context
   instructions (`slice`), so that a thread polling a variable lets the
   others run.
 
-`useHostThreads` puts their stand-ins in place: threads, events, mutexes,
+`useHostThreads` puts their stand-ins in place: threads, events, mutexes
+(a named one is found again by `CreateMutexA` and `OpenMutexA`; no other
+program runs, so a name the program hasn't made isn't there), semaphores,
 critical sections, the waits, thread-local storage (the TLS array at the
 block's 0xE10, as Windows 95's), `Sleep`, `ExitProcess`, and the
 multimedia timer (`timeSetEvent`), whose callbacks run on one timer
@@ -299,6 +322,12 @@ executable's entry point on the main thread until it ends the process.
   messages it gets, the queue, frame sizes, and closing. It also checks
   the registry's keys, values, sizes and enumeration, and
   `CoCreateInstance`.
+- `testUserAndKernelMore` checks a window timer's `WM_TIMER` on a clock
+  the test sets, a window's style and user data, the work area,
+  `MoveWindow`, WIN.INI's defaults, and, with host threads, a semaphore
+  taken and released and a named mutex found again; a file read, moved
+  through and written with the 16-bit functions; `VirtualQuery` in a
+  block and beyond memory.
 - `testInput` checks the messages input becomes, double clicks, key
   states and `ClipCursor`. It also checks DirectInput's mouse (its state,
   its movement since the last read, its buffer) and keyboard.
@@ -315,6 +344,13 @@ executable's entry point on the main thread until it ends the process.
   `tests/common/windows_resources.cpp` (`common.unit.windows_resources`)
   loads a module with a string table and checks `LoadStringA`, and one
   with a dialog found by its name.
+- `testUserAndKernelMore` also checks a file moved, not onto one there
+  nor from one not; the locale's values and the room they need; no
+  mapping by name nor view at an address; the own process only; nothing
+  run; no MIDI device. `testDirectX` draws on a surface's device
+  context: text in a colour with nothing behind it, its size, and a
+  bottom-up bitmap stretched; and a flat-shaded triangle, its first
+  corner off the screen, still that corner's colour.
 - **Confidence:** published unless marked.
 
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
@@ -329,6 +365,8 @@ executable's entry point on the main thread until it ends the process.
   ([running.md](../../engines/netimmerse/games/legoalphateam/systems/running.md)).
 - **`awe`**: Murder on the Orient Express's `granny2.dll` and `binkw32.dll`,
   run by its tools to check Reluva's own decoders against them.
+- **`legoisland`**: LEGO Island's whole program, with host threads
+  ([running.md](../../engines/legoisland/systems/running.md)).
 - **`sith`**: Jedi Knight's whole program, on drives, with host threads,
   in a trial of how far it gets
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).

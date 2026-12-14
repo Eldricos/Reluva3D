@@ -175,6 +175,7 @@ struct DirectSound::State {
     std::set<Buffer *> buffers;
     Ds3dListener listenerNow;
     Ds3dListener listenerDeferred;
+    Rolloff rolloff = Rolloff::kInverse;
     bool listenerPending = false; // listenerDeferred holds settings to commit
     int32_t masterVolume = 0;
     size_t made = 0;
@@ -782,7 +783,7 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         double step = double(b->frequency) / double(rate);
         double muffle = 1; // the rear's low-pass coefficient: 1 passes all
         if (b->flags & kCtrl3d) {
-            const Ds3dResult placed = spatialize(listenerNow, b->place);
+            const Ds3dResult placed = spatialize(listenerNow, b->place, rolloff);
             left = gain * placed.left;
             right = gain * placed.right;
             step *= placed.doppler;
@@ -865,6 +866,11 @@ std::shared_ptr<audio::OutputStream> DirectSound::output() {
 size_t DirectSound::buffersMade() const {
     std::lock_guard<std::mutex> lock(_s->mutex);
     return _s->made;
+}
+
+void DirectSound::setRolloff(Rolloff rolloff) {
+    std::lock_guard<std::mutex> lock(_s->mutex);
+    _s->rolloff = rolloff;
 }
 
 size_t DirectSound::buffersPlaying() const {

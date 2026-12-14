@@ -97,6 +97,7 @@ inline std::vector<uint8_t> makeIsoImage(const std::vector<IsoEntry> &files, con
     pvd[6] = 1;
     std::fill_n(pvd + 40, 32, uint8_t(' '));
     std::copy(volume.begin(), volume.end(), pvd + 40);
+    pvd[129] = pvd[130] = 8; // 2048, little- and big-endian logical block size
     record(pvd + 156, folders[""].sector, kSector, true, std::string(1, '\0'));
     uint8_t *end = &image[17 * kSector];
     end[0] = 255;

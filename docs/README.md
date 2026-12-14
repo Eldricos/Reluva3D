@@ -6,6 +6,7 @@ requirements, building, running and contributing. The rest is here.
 | Folder | What's in it |
 |---|---|
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Notes for working on Reluva: build options, tests, the render check, shaders, IDEs, troubleshooting |
+| [ci-optimization.md](ci-optimization.md) | CI optimization plan and benchmark results |
 | [ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md) | Starting a new engine from the template, and taking it to a game that runs |
 | [CODING_GUIDE.md](CODING_GUIDE.md) | How Reluva's code is written: names, braces, spacing, comments |
 | [DOCUMENTATION_STANDARD.md](DOCUMENTATION_STANDARD.md) | How the docs are laid out, named and written |
@@ -23,7 +24,8 @@ Laid out as `src/common/` is, a page per component:
   Windows game code: [the processor](common/x86/cpu.md),
   [native code for it](common/x86/jit.md), the stand-ins for
   [Windows](common/x86/windows.md),
-  [DirectX](common/x86/directx.md) and [Aureal A3D](common/x86/a3d.md),
+  [DirectX](common/x86/directx.md), [DirectSound](common/x86/dsound.md),
+  [Direct3D Retained Mode](common/x86/d3drm.md) and [Aureal A3D](common/x86/a3d.md),
   [MSVCP60](common/x86/msvcp60.md), and
   [a disassembler](common/x86/disasm.md).
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
@@ -39,13 +41,16 @@ Laid out as `src/common/` is, a page per component:
   [SMUSH](common/video/smush.md),
   [Cinepak](common/video/cinepak.md),
   [AVI files](common/video/avi.md),
-  [Intel Indeo 5](common/video/indeo5.md) and
-  [MDEC frames](common/video/mdec.md).
+  [Intel Indeo 5](common/video/indeo5.md),
+  [MDEC frames](common/video/mdec.md) and
+  [FLIC animations](common/video/flic.md).
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.
 - **[installshield.md](common/installshield.md):** InstallShield
   cabinets (`data1.hdr`, `data1.cab`...), as games' CDs held their files.
+- **[installshield-z.md](common/installshield-z.md):** Early InstallShield
+  `.Z` archives with PKWARE DCL compression.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows
   draws them: their hinting programs run by Reluva's own interpreter.
 - **[winhelp.md](common/winhelp.md):** Windows Help files (`.hlp`): their
@@ -62,6 +67,9 @@ for every engine ([DOCUMENTATION_STANDARD.md](DOCUMENTATION_STANDARD.md)).
 
 Which engine runs which game, and how far each has got, is in the main
 README's [games table](../README.md#games).
+
+[Ultimate Yahtzee](engines/yahtzee/README.md) has notes on the retail
+executable and checks for recording all five game modes.
 
 ## Adding docs
 

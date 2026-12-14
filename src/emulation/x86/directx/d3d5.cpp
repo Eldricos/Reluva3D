@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // IDirect3D and IDirect3D2, the Direct3D of DirectX 3 and 5, on the same
-// DirectDraw object as IDirect3D7, and Direct3D 1's device, execute
-// buffers, viewports, materials, lights and textures, as the DirectX 5
-// documentation describes them. Structure layouts, opcodes and states are
+// DirectDraw object as IDirect3D7, Direct3D 1's device, execute buffers,
+// viewports, materials, lights and textures, and IDirect3DDevice2's own
+// methods, as the DirectX 5 documentation describes them. Structure layouts, opcodes and states are
 // the DirectX 5 SDK's (d3dcaps.h, d3dtypes.h). The device draws through a
 // Direct3D 7 Device on the same surface.
 
@@ -22,6 +22,9 @@ namespace {
 
 // DirectX 5's D3DDEVICEDESC; DirectX 3's is the first 172 bytes of it.
 constexpr uint32_t kDeviceDescSize = 204;
+// D3DFINDDEVICERESULT: its size, the device's GUID, its hardware and
+// software descriptions.
+constexpr uint32_t kFindResultSize = 4 + 16 + 2 * kDeviceDescSize;
 
 struct DeviceKind5 {
     const char *description;
@@ -819,6 +822,42 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
         s->process.memory().free(guid);
         return kDDOk;
     }
+    // FindDevice(D3DFINDDEVICESEARCH*, D3DFINDDEVICERESULT*): the first
+    // device of the GUID asked for (D3DFDS_GUID, 2) and hardware or not
+    // (D3DFDS_HARDWARE, 4), as asked.
+    if (m == "FindDevice") {
+        const uint32_t search = c.arg(1);
+        const uint32_t result = c.arg(2);
+        if (!c.valid(search, 32) || !c.valid(result, kFindResultSize))
+            return kDDErrInvalidParams;
+        const uint32_t flags = c.read32(search + 4);
+        const bool hardware = c.read32(search + 8) != 0;
+        const std::string guid = ComHost::guid(c, search + 16);
+        for (const DeviceKind5 &k : kLegacyDevices) {
+            if ((k.hardware && emulationOnly) || ((flags & 0x2) && guid != k.iid) ||
+                ((flags & 0x4) && hardware != k.hardware))
+                continue;
+            c.write32(result, kFindResultSize);
+            ComHost::writeGuid(c, result + 4, k.iid);
+            writeLegacyDesc(c, result + 20, k.hardware, true);
+            writeLegacyDesc(c, result + 20 + kDeviceDescSize, true, false);
+            return kDDOk;
+        }
+        return kDDErrNotFound;
+    }
+    // IDirect3D2::CreateDevice(class, render target, out): the device
+    // IDirect3D7 makes, as IDirect3DDevice2.
+    if (m == "CreateDevice") {
+        const std::string kind = ComHost::guid(c, c.arg(1));
+        std::shared_ptr<Surface> target = s->com.shared<Surface>(c.arg(2));
+        const uint32_t out = c.arg(3);
+        if (!target || !c.valid(out, 4))
+            return kDDErrInvalidParams;
+        if (kind != kIidHalDevice && kind != kIidRgbDevice && kind != kIidMmxDevice)
+            return kDDErrInvalidParams;
+        c.write32(out, s->com.pointer(std::make_shared<Device>(s, target), s->interfaces.device2));
+        return kDDOk;
+    }
     // CreateViewport, CreateMaterial, CreateLight(out, outer)
     if (m == "CreateViewport" || m == "CreateMaterial" || m == "CreateLight") {
         if (!c.valid(c.arg(1), 4))
@@ -843,6 +882,45 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
             f = &s->interfaces.light;
         }
         c.write32(c.arg(1), s->com.pointer(made, *f));
+        return kDDOk;
+    }
+    return std::nullopt;
+}
+
+std::optional<uint32_t> Device::invoke2(std::string_view m, Cpu &c) const {
+    // GetCaps(hardware desc*, software desc*): as the hardware device.
+    if (m == "GetCaps") {
+        if (c.valid(c.arg(1), kDeviceDescSize))
+            writeLegacyDesc(c, c.arg(1), true, true);
+        if (c.valid(c.arg(2), kDeviceDescSize))
+            writeLegacyDesc(c, c.arg(2), true, false);
+        return kDDOk;
+    }
+    // EnumTextureFormats(callback(DDSURFACEDESC*, context), context): each
+    // format in a surface description (108 bytes, its pixel format at 72).
+    if (m == "EnumTextureFormats") {
+        const uint32_t desc = s->process.memory().alloc(108);
+        if (!desc)
+            return kDDErrOutOfMemory;
+        for (const PixelFormat &f : textureFormats()) {
+            std::memset(c.memory().data() + desc, 0, 108);
+            c.write32(desc, 108);
+            c.write32(desc + 4, 0x1000); // DDSD_PIXELFORMAT
+            f.write(c, desc + 72);
+            uint32_t keepGoing = 0;
+            if (Error e = c.call(c.arg(1), {desc, c.arg(2)}, keepGoing))
+                break;
+            if (!keepGoing)
+                break;
+        }
+        s->process.memory().free(desc);
+        return kDDOk;
+    }
+    // GetDirect3D(out): the DirectDraw object's IDirect3D2.
+    if (m == "GetDirect3D") {
+        if (!c.valid(c.arg(1), 4) || !s->directDraw)
+            return kDDErrInvalidParams;
+        c.write32(c.arg(1), s->com.pointer(s->directDraw, s->interfaces.direct3d2));
         return kDDOk;
     }
     return std::nullopt;

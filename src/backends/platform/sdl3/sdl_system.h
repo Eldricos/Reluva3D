@@ -158,7 +158,8 @@ public:
     void setGamepadForce(int index, const GamepadForce &force) override;
     void setWheelPedals(int index, int accelerator, int brake) override;
     void setWheelPedals(int accelerator, int brake) override;
-    bool confirmQuit(const std::string &text, bool toLauncher) override;
+    bool confirmQuit(const std::string &text, bool toLauncher, const std::string &caption) override;
+    void showError(const std::string &title, const std::string &text) override;
     /** Recover after a cancelled native modal dialog; also usable by other platform dialogs. */
     void recoverModalInput();
     void setDisplayOptions(const DisplayOptions &options) override;

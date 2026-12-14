@@ -49,6 +49,12 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
   been checked.
 - **Copying from a CD or an installer** (*Import Game...*) is the
   `MetaEngine`'s `planImport`. See `src/engines/engine.h`.
+  If the same source offers multiple install languages, return a separate
+  plan for each language with the same engine, game ID, and platform
+  and a distinct language code. Put the default first. The launcher
+  shows a language selector when it receives two or more such plans.
+  Each plan should include the selected language's files and all shared
+  files needed to play.
 - **Settings.** A game's choices that depend on what's in its folder (an
   expansion, a mod) are the `MetaEngine`'s `options`. Settings for all its
   games, which each game can also set for itself (the engine's sound
@@ -140,6 +146,11 @@ structured title and add-on reporting in
   `src/audio/`, `src/video/`, `src/graphics/` (drawing, palettes, fonts,
   cursors, 3D), `src/image/`, and `src/emulation/x86/` to run a game's
   own Windows code.
+- **When the game can't go on**, `run()` returns the reason as an
+  `Error`: the launcher shows it in a message box
+  (`System::showError`) and on its status line, in words a player can
+  act on. A game the player left or that ended by itself returns
+  success.
 - **A mouse pointer of the game's own** goes to `System::setMouseCursor`
   (a `Cursor` from `src/graphics/cursor.h`, made from the game's palette
   indices with `cursor::fromIndexed`). The backend shows it as the

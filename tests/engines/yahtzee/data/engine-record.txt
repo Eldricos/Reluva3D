@@ -1,0 +1,7 @@
+# The record of yahtzee.engine (tests/engines/yahtzee/engine.cpp).
+# Written by `reluva-tests yahtzee.engine --update`; review its diff before committing.
+detect.games: 0
+launch.error: The Ultimate Yahtzee executable or retail data for this language is missing
+screen.width: 0
+screen.height: 0
+screen.frames: 0

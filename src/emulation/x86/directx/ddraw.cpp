@@ -208,6 +208,11 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         return invoke3d5(iface, index, c);
     s->finishDraws(); // seldom called, and some change the surfaces (the mode, restoring them)
     const std::string_view m = iface.methods[size_t(index)].name;
+    // Some change the surfaces (the mode, restoring them): what's drawn
+    // first. On the GPU, only for those, as the rest are called every frame.
+    if (s->owner.drawThreads != DirectX::DrawThreads::kGpu || m == "SetDisplayMode" || m == "RestoreDisplayMode" ||
+        m == "RestoreAllSurfaces" || m == "SetCooperativeLevel" || m == "FlipToGDISurface")
+        s->finishDraws();
     if (m == "CreateSurface")
         return createSurface(c, iface);
     if (m == "EnumDisplayModes")
@@ -354,10 +359,11 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
     };
     dx::Interfaces &i = s->interfaces;
     for (ComInterface *f :
-         {&i.directDraw, &i.directDraw2,   &i.directDraw4, &i.directDraw7, &i.surface,      &i.surface2,  &i.surface3,
-          &i.surface4,   &i.surface7,      &i.palette,     &i.clipper,     &i.gammaControl, &i.direct3d,  &i.direct3d2,
-          &i.device1,    &i.executeBuffer, &i.viewport,    &i.viewport2,   &i.material,     &i.material2, &i.light,
-          &i.texture,    &i.texture2,      &i.direct3d7,   &i.device7,     &i.vertexBuffer7})
+         {&i.directDraw, &i.directDraw2, &i.directDraw4,  &i.directDraw7,   &i.surface,  &i.surface2,
+          &i.surface3,   &i.surface4,    &i.surface7,     &i.palette,       &i.clipper,  &i.gammaControl,
+          &i.direct3d,   &i.direct3d2,   &i.device1,      &i.executeBuffer, &i.viewport, &i.viewport2,
+          &i.material,   &i.material2,   &i.light,        &i.texture,       &i.texture2, &i.direct3d7,
+          &i.device2,    &i.device7,     &i.vertexBuffer7})
         s->com.define(*f);
     const char *dll = "DDRAW.dll";
     Cpu &c = process.cpu();

@@ -21,7 +21,7 @@
 #include "engines/age/render/dashboard.h"
 #include "engines/age/ui/front_end.h"
 #include "engines/age/ui/game_menus.h"
-#include "engines/age/ui/help_viewer.h"
+#include "graphics/help_viewer.h"
 #include "engines/age/ui/hud_map.h"
 #include "engines/age/ui/hud_pictures.h"
 #include "engines/age/formats/lang.h"

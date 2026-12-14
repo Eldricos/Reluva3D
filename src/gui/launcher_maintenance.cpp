@@ -12,6 +12,7 @@
 #include "image/image.h"
 
 #include <algorithm>
+#include <map>
 #include <ctime>
 #include <exception>
 #include <fstream>
@@ -1221,9 +1222,25 @@ void Launcher::drawPortableMigration(bool &quit) {
     }
 }
 
+namespace {
+
+const char *languageLabel(const std::string &language) {
+    static const std::map<std::string, const char *> kNames = {
+        {"de", "German"}, {"en", "English"}, {"es", "Spanish"}, {"fr", "French"}, {"it", "Italian"},
+    };
+    const auto found = kNames.find(language);
+    return found == kNames.end() ? language.c_str() : found->second;
+}
+
+} // namespace
+
 void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &source) {
     _patchTarget.clear();
-    _importPlan = std::move(plans.front());
+    _importLanguages.clear();
+    _importLanguage = 0;
+    for (size_t index : importLanguageChoices(plans))
+        _importLanguages.push_back(std::move(plans[index]));
+    _importPlan = _importLanguages.empty() ? std::move(plans.front()) : _importLanguages.front();
     _importSource = source;
     // A new folder in the library, named after the game.
     const std::filesystem::path root = _defaultLibrary.empty() ? _libraryDir : std::filesystem::path(_defaultLibrary);
@@ -1239,12 +1256,34 @@ void Launcher::drawImport() {
         }
         return;
     }
-    ImGui::OpenPopup("Import game");
+    if (!ImGui::IsPopupOpen("Import game"))
+        ImGui::OpenPopup("Import game");
     ImGui::SetNextWindowSize(ImVec2(ImGui::GetMainViewport()->WorkSize.x * 0.8f, 0));
     if (!ImGui::BeginPopupModal("Import game", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
-    const ImportPlan &plan = *_importPlan;
     const bool patching = !_patchTarget.empty();
+    if (!_importLanguages.empty()) {
+        ImGui::BeginDisabled(_importRunning || _pickState->pending);
+        const float rows = float(std::min<size_t>(4, _importLanguages.size()));
+        const float height = rows * ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().FramePadding.y * 2;
+        if (ImGui::BeginListBox("Language", ImVec2(0, height))) {
+            for (size_t index = 0; index < _importLanguages.size(); ++index) {
+                const bool selected = index == _importLanguage;
+                ImGui::PushID(int(index));
+                if (ImGui::Selectable(languageLabel(_importLanguages[index].game.language), selected) && !selected) {
+                    _importLanguages[_importLanguage] = std::move(*_importPlan);
+                    _importPlan = _importLanguages[index];
+                    _importLanguage = index;
+                }
+                if (selected)
+                    ImGui::SetItemDefaultFocus();
+                ImGui::PopID();
+            }
+            ImGui::EndListBox();
+        }
+        ImGui::EndDisabled();
+    }
+    const ImportPlan &plan = *_importPlan;
     ImGui::TextUnformatted(plan.game.description.c_str());
     ImGui::TextDisabled("%s %s", patching ? "adding from" : "from", _importSource.c_str());
     ImGui::Spacing();
@@ -1301,6 +1340,7 @@ void Launcher::drawImport() {
         ImGui::SameLine();
         if (ImGui::Button("Cancel")) {
             _importPlan.reset();
+            _importLanguages.clear();
             _patchTarget.clear();
             ImGui::CloseCurrentPopup();
         }
@@ -1365,6 +1405,8 @@ void Launcher::finishImport() {
     }
     const ImportPlan plan = std::move(*_importPlan);
     _importPlan.reset();
+    const bool multilingual = !_importLanguages.empty();
+    _importLanguages.clear();
     const std::string patched = std::exchange(_patchTarget, std::string());
     if (!error.empty()) {
         // runImport took back every file it added. The folder was empty or
@@ -1399,7 +1441,8 @@ void Launcher::finishImport() {
     }
     // Added as the folder it went to, as detected there.
     for (const DetectedGame &g : detectGames(_importDest))
-        if (g.engineId == plan.game.engineId && g.gameId == plan.game.gameId) {
+        if (g.engineId == plan.game.engineId && g.gameId == plan.game.gameId &&
+            (!multilingual || (g.language == plan.game.language && g.platform == plan.game.platform))) {
             const auto existing = maintenance::duplicateTarget(_config, g, _importDest.string());
             addGame(g, _importDest.string());
             if (existing.empty() && maintenance::sameFolder(_config.get(_selected, "path"), _importDest)) {

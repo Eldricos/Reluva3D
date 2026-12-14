@@ -9,8 +9,24 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <set>
 
 namespace reluva {
+
+std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans) {
+    if (plans.empty() || plans.front().game.language.empty())
+        return {};
+    const DetectedGame &first = plans.front().game;
+    std::set<std::string> seen;
+    std::vector<size_t> choices;
+    for (size_t index = 0; index < plans.size(); ++index) {
+        const DetectedGame &game = plans[index].game;
+        if (game.engineId == first.engineId && game.gameId == first.gameId && game.platform == first.platform &&
+            !game.language.empty() && seen.insert(game.language).second)
+            choices.push_back(index);
+    }
+    return choices.size() > 1 ? choices : std::vector<size_t>{};
+}
 
 FileLookup folderLookup(const std::filesystem::path &dir) {
     return [dir](const std::string &name) -> std::optional<FoundFile> {
@@ -81,17 +97,37 @@ bool insideFolder(const std::string &relative) {
     return true;
 }
 
+// Where a file of the plan goes, under the folder. An installer
+// archive's names are UTF-8.
+std::filesystem::path relativePath(const ImportPlan::File &f) {
+    return f.archiveFile ? std::filesystem::path(std::u8string(f.to.begin(), f.to.end())) : std::filesystem::path(f.to);
+}
+
 // Writes one file of the plan to `part`; false from `progress` cancels.
 Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::filesystem::path &part,
                 std::vector<char> &buffer, uint64_t &done, uint64_t total,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress) {
     const auto cancelled = [&] { return progress && !progress(done, total); };
-    if (f.packed || f.cabinetFile) {
+    if (f.audioTrack) {
+        bool stopped = false;
+        const auto result = writeCueTrackWav(*f.audioTrack, part, [&](uint64_t written) {
+            stopped = progress && !progress(done + written, total);
+            return !stopped;
+        });
+        if (stopped)
+            return Error::fail("Import cancelled");
+        if (result)
+            return result;
+        done += f.size;
+        return Error::success();
+    }
+    if (f.packed || f.cabinetFile || f.archiveFile) {
         // Out of an installer or a cabinet: unpacked whole, then written.
         std::vector<uint8_t> bytes;
-        if (Error err = f.packed       ? extractWiseStream(f.from, *f.packed, bytes)
-                        : plan.cabinet ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
-                                       : Error::fail("No cabinet for " + f.to))
+        if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
+                        : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
+                        : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
+                                        : Error::fail("No cabinet for " + f.to))
             return err;
         std::ofstream out(part, std::ios::binary | std::ios::trunc);
         if (!out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size())))
@@ -180,7 +216,7 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
         return err;
     };
     for (const ImportPlan::File &f : plan.files) {
-        const fs::path to = dest / fs::path(f.to);
+        const fs::path to = dest / relativePath(f);
         std::error_code ec;
         fs::create_directories(to.parent_path(), ec);
         if (ec)
@@ -198,7 +234,7 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
                 fs::remove(part, ec);
                 return undo(Error::fail(to.string() + " isn't a file; left as it is"));
             }
-            const auto original = kept / fs::path(f.to);
+            const auto original = kept / relativePath(f);
             fs::create_directories(original.parent_path(), ec);
             if (!ec)
                 fs::rename(to, original, ec);

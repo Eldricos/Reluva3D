@@ -106,44 +106,6 @@ std::string sizeOrOrdinal(Cpu &c, uint32_t &at, bool isClass) {
 
 } // namespace
 
-uint32_t Win32Process::findResource(uint32_t module, uint32_t type, uint32_t name, uint32_t *size) {
-    const Module *m = moduleAt(module ? module : exeBase());
-    if (!m || !m->image.resourceRva)
-        return 0;
-    Cpu &c = _cpu;
-    const uint32_t resources = m->base + m->image.resourceRva;
-    // A directory's entry for an id, or a name matched ignoring case (an
-    // entry's id with its top bit set is the offset of the name: a length,
-    // then its 16-bit characters); or its first, for `any`.
-    const std::string wanted = name >= 0x10000 ? lowerText(c.string(name)) : std::string();
-    auto entry = [&](uint32_t directory, uint32_t id, bool byName, bool any) {
-        const uint32_t at = resources + (directory & 0x7fffffff);
-        const uint32_t count = uint32_t(c.read16(at + 12)) + c.read16(at + 14);
-        for (uint32_t i = 0; i < count && i < 4096; ++i) {
-            const uint32_t key = c.read32(at + 16 + i * 8);
-            bool match = any || (!byName && key == id);
-            if (byName && (key & 0x80000000)) {
-                const uint32_t s = resources + (key & 0x7fffffff);
-                std::string text;
-                for (uint32_t k = 0; k < c.read16(s); ++k)
-                    text += char(std::tolower(c.read16(s + 2 + 2 * k) & 0xff));
-                match = text == wanted;
-            }
-            if (match)
-                return c.read32(at + 20 + i * 8);
-        }
-        return 0u;
-    };
-    const uint32_t byType = entry(0, type, false, false);
-    const uint32_t byName = byType & 0x80000000 ? entry(byType, name, name >= 0x10000, false) : 0;
-    const uint32_t language = byName & 0x80000000 ? entry(byName, 0, false, true) : 0;
-    if (!language || language & 0x80000000)
-        return 0;
-    if (size)
-        *size = c.read32(resources + language + 4);
-    return m->base + c.read32(resources + language);
-}
-
 uint32_t Win32Process::makeDialog(uint32_t dialogTemplate, uint32_t parent, uint32_t proc, uint32_t param) {
     Cpu &c = _cpu;
     if (!c.valid(dialogTemplate, 18))
@@ -219,7 +181,7 @@ uint32_t Win32Process::makeDialog(uint32_t dialogTemplate, uint32_t parent, uint
         control.x = px(x), control.y = py(y), control.width = px(w), control.height = py(h);
         control.visible = cStyle & kWsVisible;
         control.parent = handle;
-        control.id = id;
+        control.controlId = id;
         if (lowerText(control.className) == "button" && (cStyle & kBsTypeMask) == kBsDefPushButton)
             _dialogs[handle].defaultButton = id;
         const uint32_t ch = _nextWindow;
@@ -243,7 +205,7 @@ uint32_t Win32Process::showDialog(uint32_t dialog, bool modal) {
         shown.defaultButton = d->second.defaultButton;
     for (const auto &[h, w] : _windows)
         if (w.parent == dialog && (w.style & kWsChild))
-            shown.controls.push_back({w.id, w.className, w.title});
+            shown.controls.push_back({w.controlId, w.className, w.title});
     if (dialogBox)
         return dialogBox(shown);
     if (output) {
@@ -258,6 +220,10 @@ uint32_t Win32Process::showDialog(uint32_t dialog, bool modal) {
 
 void Win32Process::addDialogStandIns() {
     const char *u = "USER32.dll";
+    const auto templateResource = [this](uint32_t instance, uint32_t name) {
+        const Module *module = moduleAt(instance ? instance : exeBase());
+        return module ? resourceData(*module, findModuleResource(*module, kRtDialog, name)).first : 0u;
+    };
     // A dialog's window procedure: its DLGPROC first; WM_CLOSE, which the
     // procedure didn't take, is IDCANCEL pressed.
     _dialogProc = _cpu.addNative("USER32.dll!DefDlgProc", [this](Cpu &c) {
@@ -303,10 +269,10 @@ void Win32Process::addDialogStandIns() {
                 result = uint32_t(w.title.size());
                 break;
             case kBmGetCheck:
-                result = w.checked;
+                result = w.checkState;
                 break;
             case kBmSetCheck:
-                w.checked = wp;
+                w.checkState = wp;
                 break;
             case kLbAddString:
             case kCbAddString:
@@ -356,7 +322,7 @@ void Win32Process::addDialogStandIns() {
     // The control `id` of `dialog`, 0 if there's none.
     auto control = [this](uint32_t dialog, uint32_t id) {
         for (const auto &[h, w] : _windows)
-            if (w.parent == dialog && (w.style & kWsChild) && w.id == id)
+            if (w.parent == dialog && (w.style & kWsChild) && w.controlId == id)
                 return h;
         return 0u;
     };
@@ -368,8 +334,8 @@ void Win32Process::addDialogStandIns() {
     // CreateDialogParamA(instance, template, parent, procedure, parameter),
     // the template a resource by name or id; CreateDialogIndirectParamA's
     // in memory. Modeless: the program runs it.
-    stdcall(u, "CreateDialogParamA", 5, [this](Cpu &c) {
-        const uint32_t t = findResource(c.arg(0), kRtDialog, c.arg(1), nullptr);
+    stdcall(u, "CreateDialogParamA", 5, [this, templateResource](Cpu &c) {
+        const uint32_t t = templateResource(c.arg(0), c.arg(1));
         if (!t) {
             setLastError(kErrorResourceNotFound);
             return 0u;
@@ -415,8 +381,8 @@ void Win32Process::addDialogStandIns() {
         }
         return result;
     };
-    stdcall(u, "DialogBoxParamA", 5, [this, modal](Cpu &c) {
-        const uint32_t t = findResource(c.arg(0), kRtDialog, c.arg(1), nullptr);
+    stdcall(u, "DialogBoxParamA", 5, [this, modal, templateResource](Cpu &c) {
+        const uint32_t t = templateResource(c.arg(0), c.arg(1));
         if (!t)
             setLastError(kErrorResourceNotFound);
         return modal(t, c.arg(2), c.arg(3), c.arg(4));
@@ -444,7 +410,7 @@ void Win32Process::addDialogStandIns() {
     });
     stdcall(u, "GetDlgCtrlID", 1, [this](Cpu &c) {
         const Window *w = window(c.arg(0));
-        return w ? w->id : 0u;
+        return w ? w->controlId : 0u;
     });
     // SendDlgItemMessageA(dialog, id, message, wParam, lParam).
     stdcall(u, "SendDlgItemMessageA", 5, [this, control](Cpu &c) {
@@ -485,18 +451,18 @@ void Win32Process::addDialogStandIns() {
         const uint32_t h = control(c.arg(0), c.arg(1));
         if (!h)
             return missing(c.arg(0));
-        _windows[h].checked = c.arg(2);
+        _windows[h].checkState = c.arg(2);
         return 1u;
     });
     stdcall(u, "IsDlgButtonChecked", 2, [this, control](Cpu &c) {
         const uint32_t h = control(c.arg(0), c.arg(1));
-        return h ? _windows[h].checked : 0u;
+        return h ? _windows[h].checkState : 0u;
     });
     // CheckRadioButton(dialog, first, last, id): `id` alone checked of them.
     stdcall(u, "CheckRadioButton", 4, [this](Cpu &c) {
         for (auto &[h, w] : _windows)
-            if (w.parent == c.arg(0) && (w.style & kWsChild) && w.id >= c.arg(1) && w.id <= c.arg(2))
-                w.checked = w.id == c.arg(3) ? 1 : 0;
+            if (w.parent == c.arg(0) && (w.style & kWsChild) && w.controlId >= c.arg(1) && w.controlId <= c.arg(2))
+                w.checkState = w.controlId == c.arg(3) ? 1 : 0;
         return 1u;
     });
     // IsDialogMessageA(dialog, message): a message for the dialog or its
@@ -555,12 +521,6 @@ void Win32Process::addDialogStandIns() {
         auto it = _windows.find(c.arg(0));
         return it == _windows.end() ? 0u : uint32_t(it->second.title.size());
     });
-    stdcall(u, "GetParent", 1, [this](Cpu &c) {
-        const Window *w = window(c.arg(0));
-        return w ? w->parent : 0u;
-    });
-    // EnableWindow(window, enable): whether it was disabled; nothing is.
-    stdcall(u, "EnableWindow", 2, [](Cpu &) { return 0u; });
 }
 
 } // namespace reluva::x86

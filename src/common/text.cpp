@@ -44,19 +44,35 @@ std::string utf16leToUtf8(const uint16_t *units, size_t count) {
     return out;
 }
 
+namespace {
+
+// Windows-1252 differs from Latin-1 at 0x80-0x9f.
+constexpr uint16_t k1252Extensions[32] = {0x20ac, 0xfffd, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021,
+                                          0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0xfffd, 0x017d, 0xfffd,
+                                          0xfffd, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+                                          0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0xfffd, 0x017e, 0x0178};
+
+} // namespace
+
 std::string windows1252ToUtf8(std::string_view s) {
-    // 0x80-0x9f; 0xa0-0xff are Latin-1's.
-    static const uint16_t k80[32] = {0x20ac, 0xfffd, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021,
-                                     0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0xfffd, 0x017d, 0xfffd,
-                                     0xfffd, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
-                                     0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0xfffd, 0x017e, 0x0178};
     std::string out;
     out.reserve(s.size());
     for (char ch : s) {
         const uint8_t c = uint8_t(ch);
-        appendUtf8(out, c >= 0x80 && c < 0xa0 ? k80[c - 0x80] : c);
+        appendUtf8(out, c >= 0x80 && c < 0xa0 ? k1252Extensions[c - 0x80] : c);
     }
     return out;
+}
+
+uint8_t toWindows1252(uint32_t codePoint) {
+    if (codePoint < 0x80 || (codePoint >= 0xa0 && codePoint <= 0xff))
+        return uint8_t(codePoint);
+    if (codePoint < 0xfffd) {
+        for (uint8_t index = 0; index < 32; ++index)
+            if (k1252Extensions[index] == codePoint)
+                return uint8_t(0x80 + index);
+    }
+    return '?';
 }
 
 uint32_t nextUtf8(std::string_view s, size_t &i) {
@@ -72,6 +88,31 @@ uint32_t nextUtf8(std::string_view s, size_t &i) {
         cp = cp << 6 | (b(i++) & 0x3fu);
     }
     return cp;
+}
+
+size_t utf8PrefixBytes(std::string_view s, size_t characters) {
+    size_t end = 0;
+    for (size_t n = 0; n < characters && end < s.size(); ++n)
+        nextUtf8(s, end);
+    return end;
+}
+
+std::string toLowerWesternUtf8(std::string_view s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size();) {
+        uint32_t cp = nextUtf8(s, i);
+        if ((cp >= 'A' && cp <= 'Z') || (cp >= 0xc0 && cp <= 0xd6) || (cp >= 0xd8 && cp <= 0xde))
+            cp += 0x20;
+        else if (cp == U'Œ' || cp == U'Š' || cp == U'Ž')
+            ++cp;
+        else if (cp == U'Ÿ')
+            cp = U'ÿ';
+        else if (cp == U'ẞ')
+            cp = U'ß';
+        appendUtf8(out, cp);
+    }
+    return out;
 }
 
 uint32_t toLatin1(uint32_t cp) {

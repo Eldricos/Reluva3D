@@ -5,6 +5,7 @@
 // documentation describes them. A surface's pixels are in the process's
 // memory, rows `pitch` bytes apart, in its pixel format.
 
+#include "emulation/x86/directx/gpu_raster.h"
 #include "emulation/x86/directx/device.h"
 #include "emulation/x86/directx/internal.h"
 
@@ -230,6 +231,8 @@ Rect Rect::read(Cpu &c, uint32_t p) {
 // Surfaces.
 
 Surface::~Surface() {
+    if (s && dc) // its device context drew into it
+        s->process.deleteDeviceContext(dc);
     if (s && d.memory) {
         s->process.memory().free(d.memory);
         if (d.caps[0] & kCapsVideoMemory)
@@ -334,9 +337,18 @@ std::optional<uint32_t> Surface::invoke(const ComInterface &iface, int index, Cp
     // draws still drawing.
     if (m == "Lock" || m == "Unlock" || m == "Blt" || m == "BltFast" || m == "BltBatch" || m == "Flip" ||
         m == "GetDC" || m == "ReleaseDC" || m == "Restore" || m == "SetPalette" || m == "SetColorKey" ||
-        m == "UpdateOverlay" || m == "AddAttachedSurface" || m == "DeleteAttachedSurface")
-        if (m != "Flip" || !s->owner.presentLate) // a late flip waits for less (flip)
-            s->finishDraws();
+        m == "UpdateOverlay" || m == "AddAttachedSurface" || m == "DeleteAttachedSurface") {
+        if (s->owner.drawThreads == DirectX::DrawThreads::kGpu && m != "Flip" && m != "Restore" &&
+            m != "AddAttachedSurface" && m != "DeleteAttachedSurface") {
+            // Only what's drawn into this surface (and a blt's source), on
+            // the GPU; a blt there waits for nothing if the GPU copies it
+            // (blt, bltFast).
+            if (m != "Blt" && m != "BltFast")
+                s->finishDrawsFor(this, nullptr);
+        } else if ((m != "Flip" && m != "Blt") || !s->owner.presentLate || !(d.caps[0] & kCapsPrimarySurface)) {
+            s->finishDraws(); // a late flip or blt waits for less (flip, blt)
+        }
+    }
     ComHost &com = s->com;
     // The interface this surface's own pointers are handed out as.
     auto pointerTo = [&](const std::shared_ptr<Surface> &other) { return com.pointer(other, iface); };
@@ -662,6 +674,21 @@ uint32_t Surface::blt(Cpu &c) {
     const uint32_t flags = c.arg(4);
     const uint32_t fx = c.arg(5);
     const Rect to = destRect ? Rect::read(c, destRect) : bounds();
+    if (s->owner.presentLate && (d.caps[0] & kCapsPrimarySurface)) {
+        if (!(flags & (kBltColorFill | kBltDepthFill)) && bltLate(s->com.as<Surface>(srcPtr), srcRect, to, flags, c))
+            return kDDOk;
+        s->finishDraws(); // as invoke would have
+    }
+    if (s->owner.drawThreads == DirectX::DrawThreads::kGpu) {
+        // A fill of what the GPU keeps, done there; else, as invoke would
+        // have, what's drawn into these alone first.
+        if ((flags & (kBltColorFill | kBltDepthFill)) && c.valid(fx, 84) && s->gpu &&
+            s->gpu->fill(*this, to, c.read32(fx + 80))) {
+            touched();
+            return kDDOk;
+        }
+        s->finishDrawsFor(this, flags & (kBltColorFill | kBltDepthFill) ? nullptr : s->com.as<Surface>(srcPtr));
+    }
     if (flags & (kBltColorFill | kBltDepthFill)) {
         if (!c.valid(fx, 84))
             return kDDErrInvalidParams;
@@ -683,11 +710,84 @@ uint32_t Surface::blt(Cpu &c) {
             keyed = true;
             lo = src->srcKeyLow, hi = src->srcKeyHigh;
         }
+        if (bltOnGpu(*src, from, to, keyed, lo, hi))
+            return kDDOk;
         copy(*src, from, to, keyed, lo, hi);
     }
     if (d.caps[0] & kCapsPrimarySurface)
         s->present();
     return kDDOk;
+}
+
+// With DirectX::presentLate, a plain copy to the primary from a surface a
+// device draws to: copied in turn with its draws, on their threads (each
+// row by the thread that draws it), after this frame's and before the
+// next's; the frame before is shown meanwhile, so each blt still shows
+// one. False, having done nothing, for any other.
+bool Surface::bltLate(Surface *src, uint32_t srcRect, const Rect &to, uint32_t flags, Cpu &c) {
+    if (!src || src == this || (flags & (kBltKeySrc | kBltKeySrcOverride)) || src->d.format != d.format ||
+        (d.format.flags & kPfPaletteIndexed8))
+        return false;
+    dx::Device *drawer = nullptr;
+    for (dx::Device *dev : s->devices) {
+        if (dev->target.get() == this)
+            return false; // drawn to itself: its own draws to keep in turn
+        if (dev->target.get() == src) {
+            if (drawer)
+                return false;
+            drawer = dev;
+        }
+    }
+    const Rect from = srcRect ? Rect::read(c, srcRect) : src->bounds();
+    if (!drawer || from.width() != to.width() || from.height() != to.height())
+        return false;
+    s->presentFrameBefore();
+    // Clipped to both surfaces; where they are now, as the draws queued
+    // draw where they were.
+    const int dx = from.left - to.left;
+    const int dy = from.top - to.top;
+    const int x0 = std::max({to.left, 0, -dx});
+    const int x1 = std::min({to.right, d.width, src->d.width - dx});
+    const int y0 = std::max({to.top, 0, -dy});
+    const int y1 = std::min({to.bottom, d.height, src->d.height - dy});
+    if (x0 < x1 && y0 < y1) {
+        uint8_t *mem = s->cpu.memory().data();
+        uint8_t *dst = mem + d.memory;
+        const uint8_t *from0 = mem + src->d.memory;
+        const int pitch = d.pitch;
+        const int srcPitch = src->d.pitch;
+        const uint32_t bytes = d.format.bytes();
+        auto rows = [=](int band, int bands) {
+            for (int y = y0; y < y1; ++y) {
+                if (bands > 1 && ((y + dy) >> 3) % bands != band) // drawn by another thread
+                    continue;
+                std::memcpy(dst + uint32_t(y * pitch) + uint32_t(x0) * bytes,
+                            from0 + uint32_t((y + dy) * srcPitch) + uint32_t(x0 + dx) * bytes, size_t(x1 - x0) * bytes);
+            }
+        };
+        drawer->queueRows(rows, double(x1 - x0) * double(y1 - y0));
+        touched();
+    }
+    s->lateDraws.clear();
+    for (dx::Device *dev : s->devices)
+        s->lateDraws[dev] = dev->drawsQueued();
+    s->latePending = true;
+    return true;
+}
+
+// With DirectX::DrawThreads::kGpu, a copy onto a surface the GPU keeps,
+// added there in its turn with the draws (GpuRaster::blit). Not onto the
+// primary, which is shown from its memory.
+bool Surface::bltOnGpu(const Surface &src, const Rect &from, const Rect &to, bool keyed, uint32_t keyLow,
+                       uint32_t keyHigh) {
+    if (s->owner.drawThreads != DirectX::DrawThreads::kGpu || !s->gpu || (d.caps[0] & kCapsPrimarySurface))
+        return false;
+    for (dx::Device *dev : s->devices)
+        dev->finishQueue();
+    if (!s->gpu->blit(*this, src, from, to, keyed, keyLow, keyHigh))
+        return false;
+    touched();
+    return true;
 }
 
 // BltFast(x, y, src, srcRect, flags): an unstretched copy; flag 1 keys it
@@ -700,7 +800,12 @@ uint32_t Surface::bltFast(Cpu &c) {
         return kDDErrInvalidObject;
     const Rect from = c.arg(4) ? Rect::read(c, c.arg(4)) : src->bounds();
     const bool keyed = (c.arg(5) & 1) && src->hasSrcKey;
-    copy(*src, from, {x, y, x + from.width(), y + from.height()}, keyed, src->srcKeyLow, src->srcKeyHigh);
+    const Rect to{x, y, x + from.width(), y + from.height()};
+    if (bltOnGpu(*src, from, to, keyed, src->srcKeyLow, src->srcKeyHigh))
+        return kDDOk;
+    if (s->owner.drawThreads == DirectX::DrawThreads::kGpu) // as invoke would have, for these alone
+        s->finishDrawsFor(this, src);
+    copy(*src, from, to, keyed, src->srcKeyLow, src->srcKeyHigh);
     if (d.caps[0] & kCapsPrimarySurface)
         s->present();
     return kDDOk;
@@ -712,17 +817,13 @@ uint32_t Surface::flip(Cpu &, const ComInterface &) {
     if (chain.size() < 2)
         return kDDErrNotFlippable;
     const bool late = s->owner.presentLate && (d.caps[0] & kCapsPrimarySurface);
+    // Late, the frame before, on the front buffer, is shown once the draws
+    // queued before its flip are done. This frame's go on meanwhile;
+    // they're in the back buffer, as are the draws to come.
     if (!late)
         s->finishDraws();
-    else if (s->latePending) {
-        // The frame before, on the front buffer: shown once the draws
-        // queued before its flip are done. This frame's go on meanwhile;
-        // they're in the back buffer, as are the draws to come.
-        for (dx::Device *dev : s->devices)
-            if (auto it = s->lateDraws.find(dev); it != s->lateDraws.end())
-                dev->finishDrawsThrough(it->second);
-        s->presentShown();
-    }
+    else if (s->latePending)
+        s->presentFrameBefore();
     const uint32_t first = chain[0]->d.memory;
     for (size_t i = 0; i + 1 < chain.size(); ++i)
         chain[i]->d.memory = chain[i + 1]->d.memory;
@@ -831,7 +932,15 @@ std::shared_ptr<dx::Surface> DirectX::State::makeSurface(int w, int h, const dx:
 // The frame is the primary surface; with a window (not fullscreen), the
 // window's client area of it.
 void DirectX::State::present() {
-    finishDraws();
+    finishDrawsFor(primary.lock().get(), nullptr); // on the GPU, only what's drawn there
+    presentShown();
+    latePending = false; // a late frame waiting is shown with it
+}
+
+void DirectX::State::presentFrameBefore() {
+    for (dx::Device *dev : devices)
+        if (auto it = lateDraws.find(dev); it != lateDraws.end())
+            dev->finishDrawsThrough(it->second);
     presentShown();
 }
 

@@ -43,7 +43,7 @@ double fromDecibels(double hundredths) {
 
 } // namespace
 
-Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source) {
+Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source, Rolloff rolloff) {
     Ds3dResult r;
     if (source.mode == 2) // DS3DMODE_DISABLE
         return r;
@@ -65,8 +65,9 @@ Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source) {
     const double minD = std::max<double>(source.minDistance, 1e-6);
     const double maxD = std::max<double>(source.maxDistance, minD);
     const double at = std::min(d, maxD);
+    const double factor = std::max<double>(listener.rolloffFactor, 0);
     if (at > minD)
-        gain = minD / (minD + std::max<double>(listener.rolloffFactor, 0) * (at - minD));
+        gain = rolloff == Rolloff::kPower ? std::pow(minD / at, factor) : minD / (minD + factor * (at - minD));
 
     // The cone, by the angle between where it points and the listener.
     if (source.outsideCone < 360 && d > 1e-9) {

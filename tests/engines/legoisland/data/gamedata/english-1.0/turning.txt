@@ -1,0 +1,23 @@
+turning: 74f2d0c9f9631d0b | stopped at frame 9501 after 3401292214 instructions, state 8d8f8610c1dd2e11
+Players.gsi: a53af3d5ddecddb0
+frame_00001.tga: 16dc43ade655176c
+frame_00501.tga: c8979af185c560b5
+frame_01001.tga: e3592bbc885cc823
+frame_01501.tga: b2cf8b26c6e86b36
+frame_02001.tga: 00f0e2192356bf6a
+frame_02501.tga: 282e970fd3709621
+frame_03001.tga: 9b7ae5b096fb6929
+frame_03501.tga: 54c36fee31932a80
+frame_04001.tga: bd763133ecd46ee4
+frame_04501.tga: bd763133ecd46ee4
+frame_05001.tga: 458ea63febdc4c1a
+frame_05501.tga: b9dacb78d277f5c9
+frame_06001.tga: ef89b660acd99785
+frame_06501.tga: 37b7569cc876c613
+frame_07001.tga: e4489adc3b5f625d
+frame_07501.tga: 647439bf093f7a9e
+frame_08001.tga: 7dd256b01c232dbb
+frame_08501.tga: 5b90481c92dbd762
+frame_09001.tga: affb6f558287e1de
+frame_09501.tga: 71e4b3c407f8638b
+turning by time: yes

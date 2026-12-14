@@ -186,14 +186,20 @@ public:
     }
     /**
      * After a Quit event (or, with `toLauncher`, a ReturnToLauncher one):
-     * asks the player whether to leave after all, showing `text`. True to
-     * leave; false keeps the game going and the event is forgotten. Without
-     * a way to ask, leaves.
+     * asks the player whether to leave after all, showing `text`. An empty
+     * `caption` uses the backend's default title. True to leave; false keeps
+     * the game going and the event is forgotten. Without a way to ask, leaves.
      */
-    virtual bool confirmQuit(const std::string &text, bool toLauncher = false) {
-        (void)text, (void)toLauncher;
+    virtual bool confirmQuit(const std::string &text, bool toLauncher = false, const std::string &caption = {}) {
+        (void)text, (void)toLauncher, (void)caption;
         return true;
     }
+    /**
+     * Tells the player a game stopped because of an error, showing `text`
+     * under `title`, and waits for them to read it. Without a way to show
+     * it, nothing: the launcher's status line still says it.
+     */
+    virtual void showError(const std::string &title, const std::string &text) { (void)title, (void)text; }
     /**
      * How the picture is shown (the player's display settings): taken up by
      * the next initGraphics() or init3D(); vsync at once. Backends without a
