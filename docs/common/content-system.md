@@ -1359,7 +1359,7 @@ a mod's source says how sure it is. Its parts, in order:
 | P6.9e | 7-Zip and RAR packages; what a reader can't read falls to "can't install automatically" | done |
 | P6.9f | Installers read without running them: self-extracting archives, Inno Setup and NSIS | in progress |
 | P6.9f1 | Self-extracting .zip, 7-Zip and RAR packages: the package after the program found and read, the program never run | done |
-| P6.9f2 | NSIS installers: the files they unpack and where, read from their script; what the script works out as it runs falls to "can't install automatically" | planned |
+| P6.9f2 | NSIS installers: the files they unpack and where, read from their script; what the script works out as it runs falls to "can't install automatically" | done |
 | P6.9f3 | Inno Setup 5 and 6 installers, as NSIS's; older versions refused with the reason | planned |
 | P6.9g | Installs patched outside Reluva: files that match no known release found, kept as a captured mod over verified originals from imported releases and patches, and the originals still missing named | planned |
 
@@ -2090,8 +2090,9 @@ launcher:
   isn't where the end record says, but just before the end record, the
   offsets are moved by the difference.
 - A program with neither is refused: it is a program with no package in
-  it that Reluva can read, and Reluva never runs a mod's programs. NSIS and
-  Inno Setup installers are refused this way until P6.9f2 and P6.9f3.
+  it that Reluva can read, and Reluva never runs a mod's programs. Inno
+  Setup installers are refused this way until P6.9f3; NSIS installers
+  are read (P6.9f2).
 - The launcher's file pickers offer `.exe` with the packages.
 - Seen with real ones: 7-Zip 24.09's own installer (a 7-Zip package
   after 36,864 bytes of program, 106 files); 7-Zip's `7zS2.sfx`, and
@@ -2115,6 +2116,45 @@ launcher:
   as neither reader asks; the directory looked for before the end record
   only when it isn't where the end record says, which is where it is in
   a .zip as made; and offsets past 4 GiB, which need a file that large.
+
+P6.9f2, `nsis.*`, `bzip2.*`, `content_archive.*` and `content_package.*`
+([nsis.md](nsis.md) has the format):
+
+- An NSIS installer is found by its firstheader at a multiple of 512
+  bytes in the MiB after the program's sections, where NSIS's own stub
+  finds it. It is read by Reluva's own reader, its LZMA through xz's
+  liblzma and its bzip2 through a decoder of NSIS's form of it.
+- Its script is followed, not run: the sections chosen when it starts,
+  and the functions they call, as straight lines. The files it unpacks
+  under `$INSTDIR` are the package, named from there; each is unpacked
+  once on inspection, so a damaged one is found before anything is
+  placed.
+- An installer that does anything else Reluva can't do for it is
+  refused, naming each thing and what it names: running programs,
+  plugins other than NSIS's own for its pages, deleting, renaming,
+  copying or writing to files, removing folders, files outside the
+  game's folder or where it works out as it runs, and different files in
+  one place. The import then stops with that reason, as for any package
+  that can't be read.
+- A choice in the script (an `If`, a section the user would tick) isn't
+  weighed: every instruction in a chosen section counts, and an
+  unchosen section isn't looked at. An installer whose tests choose
+  between two files for one place is refused rather than guessed at.
+- Unpacking again checks the file's size and CRC first, so an installer
+  changed since it was inspected is refused as changed.
+- Seen with real ones: makensis's own output, NSIS 3.09 and 2.46, with
+  each compressor and each kind of script; NSIS's own installers (3.10,
+  2.46), which, with the refusals set aside, give 7-Zip's list of files
+  and its bytes; and Notepad++'s, refused for what it does to its own
+  folder. Not seen: a real mod's NSIS installer (none to hand here).
+- Tests: `common.unit.nsis` (eight makensis installers, NSIS 3 and 2,
+  each compressor, solid or not, ANSI and Unicode, `File /r`, and bzip2
+  across three blocks; one found only at a multiple of 512; each kind of
+  damage; and scripts built by the test for each instruction followed,
+  each refusal, the `$PLUGINSDIR` start, `$_OUTDIR`, text with NSIS 2's
+  and 3's codes and past U+FFFF, the limits, a 64-bit installer's
+  sections, an installer changed between reads, and one imported as a
+  package).
 
 ### Later phases
 

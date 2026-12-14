@@ -8,6 +8,7 @@
 #include "common/content_names.h"
 #include "common/content_read.h"
 #include "common/mod_catalog.h"
+#include "common/nsis.h"
 #include "common/zip.h"
 
 #include <algorithm>
@@ -33,19 +34,32 @@ struct PackageEntry {
     uint64_t size = 0;
 };
 
-// A .zip through Reluva's own reader, a 7-Zip or RAR package through
-// libarchive: decided by its first bytes, as names often don't say.
+// A .zip or an NSIS installer through Reluva's own readers, a 7-Zip or RAR
+// package through libarchive: decided by its first bytes, as names often
+// don't say.
 class PackageSource {
 public:
     Error open(const std::filesystem::path &package, const ContentPackageLimits &limits) {
         const ContentArchiveKind kind = findContentArchive(package);
-        _libarchive = kind.format == ContentArchiveFormat::k7Zip || kind.format == ContentArchiveFormat::kRar;
-        if (_libarchive) {
+        switch (kind.format) {
+        case ContentArchiveFormat::k7Zip:
+        case ContentArchiveFormat::kRar:
+            _reader = Reader::kLibarchive;
             if (Error e = _archive.open(package, limits.files, limits.fileBytes, limits.totalBytes, kind.offset))
                 return e;
             for (const auto &entry : _archive.entries())
                 _entries.push_back({entry.name, entry.size});
             return Error::success();
+        case ContentArchiveFormat::kNsis:
+            _reader = Reader::kNsis;
+            if (Error e = _nsis.open(package, kind.offset, limits.files, limits.fileBytes, limits.totalBytes))
+                return e;
+            for (const auto &file : _nsis.files())
+                _entries.push_back({file.name, file.size});
+            return Error::success();
+        case ContentArchiveFormat::kOther:
+        case ContentArchiveFormat::kProgram:
+            break;
         }
         if (Error e = _zip.open(package)) {
             if (kind.format == ContentArchiveFormat::kProgram)
@@ -60,15 +74,19 @@ public:
     }
 
     const std::vector<PackageEntry> &entries() const { return _entries; }
-    const std::vector<std::string> &repeated() const { return _libarchive ? _none : _zip.repeated(); }
+    // An NSIS installer refuses two files in one place as it's read.
+    const std::vector<std::string> &repeated() const { return _reader == Reader::kZip ? _zip.repeated() : _none; }
 
     // The bytes of each of `wanted` (indexes into entries()), in the package's order.
     Error read(const std::vector<bool> &wanted,
                const std::function<Error(size_t, std::vector<uint8_t> &)> &each) const {
-        if (_libarchive)
-            return _archive.read([&](size_t index, std::vector<uint8_t> &bytes) {
-                return wanted[index] ? each(index, bytes) : Error::success();
-            });
+        const auto some = [&](size_t index, std::vector<uint8_t> &bytes) {
+            return wanted[index] ? each(index, bytes) : Error::success();
+        };
+        if (_reader == Reader::kLibarchive)
+            return _archive.read(some);
+        if (_reader == Reader::kNsis)
+            return _nsis.read(some);
         for (size_t i = 0; i < _entries.size(); ++i) {
             if (!wanted[i])
                 continue;
@@ -82,9 +100,12 @@ public:
     }
 
 private:
-    bool _libarchive = false;
+    enum class Reader { kZip, kLibarchive, kNsis };
+
+    Reader _reader = Reader::kZip;
     ZipArchive _zip;
     ContentArchive _archive;
+    NsisInstaller _nsis;
     std::vector<PackageEntry> _entries;
     std::vector<std::string> _none;
 };

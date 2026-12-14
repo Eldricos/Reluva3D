@@ -48,6 +48,8 @@ Laid out as `src/common/` is, a page per component:
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.
+- **[nsis.md](common/nsis.md):** NSIS installers, read from their
+  script without running them.
 - **[vcdiff.md](common/vcdiff.md):** VCDIFF binary differences, as a
   patch that ships them changes a release's files.
 - **[installshield.md](common/installshield.md):** InstallShield

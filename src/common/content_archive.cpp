@@ -3,6 +3,8 @@
 
 #include "common/content_archive.h"
 
+#include "common/nsis.h"
+
 // On Windows archive.h brings in windows.h, whose min and max macros the
 // (std::min) and (std::max) calls below step around.
 #include <archive.h>
@@ -175,17 +177,20 @@ ContentArchiveKind findContentArchive(const std::filesystem::path &path) {
     // Read in steps that overlap by a signature, so one across two is seen.
     constexpr size_t kLook = 1024 * 1024;
     constexpr size_t kStep = 64 * 1024;
-    constexpr size_t kSignature = 6;
+    constexpr size_t kSignature = 28; // NSIS's firstheader; 7-Zip's and RAR's are shorter
     std::vector<char> chunk(kStep + kSignature);
     for (uint64_t at = end; at < end + kLook; at += kStep) {
         in.clear();
         in.seekg(static_cast<std::streamoff>(at));
         in.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
         const auto size = static_cast<size_t>(in.gcount());
-        for (size_t i = 0; i < (std::min)(size, kStep); ++i)
+        for (size_t i = 0; i < (std::min)(size, kStep); ++i) {
             if (const auto format = formatOf(std::string_view(&chunk[i], size - i));
                 format != ContentArchiveFormat::kOther)
                 return {format, at + i};
+            if ((at + i) % 512 == 0 && isNsisHeader(reinterpret_cast<const uint8_t *>(&chunk[i]), size - i))
+                return {ContentArchiveFormat::kNsis, at + i};
+        }
         if (size < chunk.size())
             break;
     }

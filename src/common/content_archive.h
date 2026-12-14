@@ -18,9 +18,10 @@ namespace reluva {
 enum class ContentArchiveFormat {
     kOther, ///< a .zip, or not a package; ZipArchive says which
     k7Zip,
-    kRar, ///< RAR 1.5 to 4, or RAR 5
+    kRar,  ///< RAR 1.5 to 4, or RAR 5
+    kNsis, ///< an NSIS installer; the offset is its firstheader's
     /**
-     * A Windows program with no 7-Zip or RAR package after its code: one
+     * A Windows program with no 7-Zip, RAR or NSIS package after its code: one
      * with a .zip at its end is a self-extracting .zip, which ZipArchive
      * finds from there; any other isn't a package.
      */
@@ -40,7 +41,9 @@ struct ContentArchiveKind {
  * package) is looked in past the end of its sections, where such programs
  * keep what they unpack: a 7-Zip or RAR package starting in the first
  * MiB there, after whatever the program reads first (7-Zip's installer
- * settings, say), is the package.
+ * settings, say), is the package. So is an NSIS installer's
+ * firstheader there, which NSIS keeps at a multiple of 512 bytes from the
+ * file's start.
  */
 ContentArchiveKind findContentArchive(const std::filesystem::path &path);
 

@@ -42,6 +42,7 @@ add_library(reluva_common STATIC
     content_generated.cpp
     content_patch.cpp
     content_package.cpp
+    bzip2.cpp
     content_archive.cpp
     content_layout.cpp
     content_provenance.cpp
@@ -72,6 +73,7 @@ add_library(reluva_common STATIC
     md5.cpp
     sha256.cpp
     net.cpp
+    nsis.cpp
     pe.cpp
     portmap.cpp
     riff.cpp
@@ -84,7 +86,7 @@ add_library(reluva_common STATIC
     wise.cpp
     zip.cpp)
 target_include_directories(reluva_common PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(reluva_common PRIVATE reluva_warnings reluva_lua reluva_monocypher archive_static)
+target_link_libraries(reluva_common PRIVATE reluva_warnings reluva_lua reluva_monocypher archive_static liblzma)
 if(WIN32)
     target_link_libraries(reluva_common PRIVATE advapi32)
 endif()
