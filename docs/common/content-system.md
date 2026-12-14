@@ -2125,7 +2125,8 @@ P6.9f2, `nsis.*`, `bzip2.*`, `content_archive.*` and `content_package.*`
   finds it. It is read by Reluva's own reader, its LZMA through xz's
   liblzma and its bzip2 through a decoder of NSIS's form of it.
 - Its script is followed, not run: the sections chosen when it starts,
-  and the functions they call, as straight lines. The files it unpacks
+  and the functions they call, every way through, each test's every
+  outcome. The files it unpacks
   under `$INSTDIR` are the package, named from there; each is unpacked
   once on inspection, so a damaged one is found before anything is
   placed.
@@ -2137,8 +2138,8 @@ P6.9f2, `nsis.*`, `bzip2.*`, `content_archive.*` and `content_package.*`
   one place. The import then stops with that reason, as for any package
   that can't be read.
 - A choice in the script (an `If`, a section the user would tick) isn't
-  weighed: every instruction in a chosen section counts, and an
-  unchosen section isn't looked at. An installer whose tests choose
+  weighed: whatever any way through a chosen section reaches counts, and
+  an unchosen section isn't looked at. An installer whose tests choose
   between two files for one place is refused rather than guessed at.
 - Unpacking again checks the file's size and CRC first, so an installer
   changed since it was inspected is refused as changed.
@@ -2151,10 +2152,12 @@ P6.9f2, `nsis.*`, `bzip2.*`, `content_archive.*` and `content_package.*`
   each compressor, solid or not, ANSI and Unicode, `File /r`, and bzip2
   across three blocks; one found only at a multiple of 512; each kind of
   damage; and scripts built by the test for each instruction followed,
-  each refusal, the `$PLUGINSDIR` start, `$_OUTDIR`, text with NSIS 2's
-  and 3's codes and past U+FFFF, the limits, a 64-bit installer's
-  sections, an installer changed between reads, and one imported as a
-  package).
+  each jump of each instruction that jumps, each refusal, the
+  `$PLUGINSDIR` start, `$_OUTDIR`, text with NSIS 2's and 3's codes and
+  past U+FFFF, the limits, a 64-bit installer's sections, an installer
+  changed between reads, and one imported as a package). Each check was
+  shown to fail with the code it guards broken, but the few listed in
+  [nsis.md](nsis.md#sources-and-checks).
 
 ### Later phases
 

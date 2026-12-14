@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -42,14 +43,23 @@ constexpr uint32_t kSelected = 1; // a section's flag: chosen when the installer
 // The instructions Reluva looks at; their numbers are the same from NSIS 2.0 to 3.11.
 enum Op : int32_t {
     kRet = 1,
+    kJump = 2,
+    kAbort = 3,
+    kQuit = 4,
     kCall = 5,
     kCreateDir = 11,
+    kIfFileExists = 12,
+    kIfFlag = 14,
     kRename = 16,
     kTempFileName = 19,
     kExtractFile = 20,
     kDeleteFile = 21,
+    kMessageBox = 22,
     kRemoveDir = 23,
     kAssign = 25,
+    kStrCmp = 26,
+    kIntCmp = 28,
+    kIsWindow = 34,
     kShellExec = 40,
     kExecute = 41,
     kRegisterDll = 44,
@@ -66,6 +76,11 @@ constexpr int kPluginsDir = 26;
 constexpr int kSavedOutDir = 31;
 
 constexpr uint32_t kGenericWrite = 0x40000000;
+
+constexpr size_t kMaxCalls = 64;
+// Instructions followed, counting each again on each way through: far
+// more than a mod's installer needs, few enough to take a moment.
+constexpr size_t kMaxSteps = 1000000;
 
 // Plugins that only show pages or ask things, which change no files of the game's.
 constexpr std::array<std::string_view, 11> kPagePlugins = {
@@ -137,7 +152,8 @@ Error decodeLzma(const uint8_t *data, size_t size, size_t maxSize, std::vector<u
             return Error::fail("LZMA data comes to more than " + std::to_string(maxSize) + " bytes");
         if (got == LZMA_STREAM_END)
             break;
-        if (got != LZMA_OK || (stream.avail_in == 0 && stream.avail_out != 0))
+        // Out of input, liblzma says so itself (LZMA_BUF_ERROR).
+        if (got != LZMA_OK)
             return Error::fail("Damaged LZMA data");
     }
     out = std::move(result);
@@ -364,7 +380,34 @@ std::string listed(const std::vector<std::string> &names) {
     return out;
 }
 
-// What following the script finds: its files under $INSTDIR by data offset, and what Reluva can't do.
+// Where the installer unpacks to at a point in its script, and what's
+// called: what one way through the script carries along.
+struct WalkState {
+    ScriptPath outDir{Root::kOther, true, "", "$OUTDIR"}; // NSIS sets none before its sections run
+    std::optional<ScriptPath> savedOutDir;                // unset when it's what Reluva can't know
+    // The variable the instruction before named a new temporary file in:
+    // NSIS's own start for $PLUGINSDIR deletes that file next, to make a
+    // folder there.
+    int tempVariable = -1;
+    std::vector<int32_t> returns; // where each call returns to
+
+    std::string key() const {
+        std::string out = std::to_string(tempVariable);
+        for (const ScriptPath *p : {&outDir, savedOutDir ? &*savedOutDir : nullptr}) {
+            out += p ? "|" + std::to_string(static_cast<int>(p->root)) + (p->computed ? "c" : "") + p->rest + "|" +
+                           p->shown
+                     : "|-";
+        }
+        for (const int32_t at : returns)
+            out += "|" + std::to_string(at);
+        return out;
+    }
+};
+
+// What following the script finds: its files under $INSTDIR by data
+// offset, and what Reluva can't do. Every way through the sections chosen
+// when it starts is followed, whichever way its tests would go: each jump
+// and the instruction after it, into each function called and back.
 struct Walk {
     explicit Walk(const Script &s) : script(s) {}
 
@@ -373,13 +416,7 @@ struct Walk {
     std::vector<std::string> fileOrder;
     std::map<std::string, std::vector<std::string>> refused; // reason -> what it names
     std::vector<std::string> reasons;                        // in the order first found
-    std::set<int32_t> called;
-    ScriptPath outDir{Root::kInstDir, false, "", "$INSTDIR"};
-    std::optional<ScriptPath> savedOutDir; // unset when it's what Reluva can't know
-    // The variable the instruction before named a new temporary file in:
-    // NSIS's own start for $PLUGINSDIR deletes that file next, to make a
-    // folder there.
-    int tempVariable = -1;
+    size_t steps = 0;
 
     void refuse(const std::string &reason, const std::string &what) {
         auto &list = refused[reason];
@@ -390,15 +427,15 @@ struct Walk {
     }
 
     // A path as the folder it unpacks to at the time makes it.
-    ScriptPath resolve(ScriptPath p) const {
-        if (p.root == Root::kSavedOutDir && !savedOutDir) {
+    static ScriptPath resolve(ScriptPath p, const WalkState &state) {
+        if (p.root == Root::kSavedOutDir && !state.savedOutDir) {
             p.root = Root::kOther;
             p.computed = true;
             return p;
         }
         if (p.root != Root::kOutDir && p.root != Root::kSavedOutDir)
             return p;
-        const ScriptPath &dir = p.root == Root::kOutDir ? outDir : *savedOutDir;
+        const ScriptPath &dir = p.root == Root::kOutDir ? state.outDir : *state.savedOutDir;
         const std::string_view named = p.root == Root::kOutDir ? "$OUTDIR" : "$_OUTDIR";
         p.shown = p.shown.starts_with(named) ? dir.shown + p.shown.substr(named.size()) : dir.shown + "\\" + p.shown;
         p.root = dir.root;
@@ -408,118 +445,173 @@ struct Walk {
     }
 
     // A path the installer changes: refused unless it's in its own temporary folders.
-    void touches(int32_t offset, const std::string &reason) {
-        const ScriptPath p = resolve(script.path(offset));
+    void touches(int32_t offset, const WalkState &state, const std::string &reason) {
+        const ScriptPath p = resolve(script.path(offset), state);
         if (p.root == Root::kInstDir || p.root == Root::kOther)
             refuse(reason, p.shown);
     }
 
-    void run(int32_t from, int32_t count, bool function, int depth) {
-        if (depth > 64)
-            return refuse("calls code deeper than Reluva follows", "");
-        for (int32_t i = from;
-             i >= 0 && static_cast<uint32_t>(i) < script.entryCount() && (function || i < from + count); ++i) {
-            const auto e = script.entry(static_cast<uint32_t>(i));
-            const int32_t op = e[0];
-            if (op == kRet && function)
-                return;
-            const int justNamed = tempVariable;
-            tempVariable = op == kTempFileName ? e[1] : -1;
-            switch (op) {
-            case kCall: {
-                const int32_t target = e[1] - 1;
-                if (target < 0 || static_cast<uint32_t>(target) >= script.entryCount()) {
-                    refuse("calls code it works out as it runs", "");
-                    break;
-                }
-                if (called.insert(target).second)
-                    run(target, 0, true, depth + 1);
-                break;
+    // The section starting at `from`, from each of `starts`; the states it can end in.
+    std::vector<WalkState> section(int32_t from, const std::vector<WalkState> &starts) {
+        std::vector<WalkState> ends;
+        std::set<std::string> ended;
+        std::set<std::pair<int32_t, std::string>> seen;
+        std::vector<std::pair<int32_t, WalkState>> todo;
+        for (const auto &start : starts)
+            todo.emplace_back(from, start);
+        while (!todo.empty()) {
+            auto [at, state] = std::move(todo.back());
+            todo.pop_back();
+            if (!seen.emplace(at, state.key()).second)
+                continue;
+            if (++steps > kMaxSteps) {
+                refuse("has more ways through its script than Reluva follows", "");
+                return {};
             }
-            case kAssign:
-                if (e[1] == kSavedOutDir) {
-                    // Whole, as `File /r` copies it; any other value isn't followed.
-                    const ScriptPath from = script.path(e[2]);
-                    if (from.variable == kOutDir && !e[3] && !e[4])
-                        savedOutDir = outDir;
-                    else
-                        savedOutDir.reset();
-                }
-                break;
-            case kCreateDir: {
-                if (!e[2])
-                    break;
-                const ScriptPath p = resolve(script.path(e[1]));
-                outDir = p;
-                break;
+            if (at < 0 || static_cast<uint32_t>(at) >= script.entryCount()) {
+                refuse("jumps outside its script", "");
+                continue;
             }
-            case kExtractFile: {
-                const ScriptPath p = resolve(script.path(e[2]));
-                if (p.root == Root::kTemp || p.root == Root::kPlugins)
-                    break; // its own, for while it runs
-                if (p.root != Root::kInstDir) {
-                    refuse(p.computed ? "puts files where it works out as it runs"
-                                      : "puts files outside the game's folder",
-                           p.shown);
-                    break;
-                }
-                if (p.rest.empty()) {
-                    refuse("puts files where it works out as it runs", p.shown);
-                    break;
-                }
-                const std::string key = normalizeArchiveName(p.rest);
-                const auto [it, added] = files.try_emplace(key, p.rest, static_cast<uint32_t>(e[3]));
-                if (added)
-                    fileOrder.push_back(key);
-                else if (it->second.second != static_cast<uint32_t>(e[3]))
-                    refuse("puts different files in one place, as choices made while it runs decide",
-                           "$INSTDIR\\" + p.rest);
-                break;
-            }
-            case kDeleteFile:
-                if (justNamed < 0 || script.path(e[1]).variable != justNamed)
-                    touches(e[1], "deletes files");
-                break;
-            case kRename:
-                touches(e[1], "moves or renames files");
-                break;
-            case kRemoveDir:
-                touches(e[1], "removes folders");
-                break;
-            case kCopyFiles:
-                touches(e[2], "copies files");
-                break;
-            case kWriteIni:
-                touches(e[4], "writes settings into files");
-                break;
-            case kFileOpen:
-                if (static_cast<uint32_t>(e[2]) & kGenericWrite)
-                    touches(e[4], "writes to files");
-                break;
-            case kExecute:
-                refuse("runs programs as it installs", script.path(e[1]).shown);
-                break;
-            case kShellExec:
-                refuse("runs programs as it installs", script.path(e[2]).shown);
-                break;
-            case kRegisterDll: {
-                const ScriptPath p = resolve(script.path(e[1]));
-                std::string name = p.rest.substr(p.rest.rfind('/') == std::string::npos ? 0 : p.rest.rfind('/') + 1);
-                name = text::toLower(name);
-                if (name.ends_with(".dll"))
-                    name.resize(name.size() - 4);
-                if (p.root == Root::kPlugins &&
-                    std::find(kPagePlugins.begin(), kPagePlugins.end(), name) != kPagePlugins.end())
-                    break;
-                refuse(p.root == Root::kPlugins ? "uses plugins that may change files as it installs"
-                                                : "runs programs as it installs",
-                       p.root == Root::kPlugins ? name : p.shown);
-                break;
-            }
-            default:
-                break;
-            }
+            step(at, std::move(state), todo, ends, ended);
         }
+        return ends;
+    }
+
+    // Where a jump parameter goes: the next instruction for 0, else its address plus 1.
+    void jump(int32_t at, int32_t to, const WalkState &state, std::vector<std::pair<int32_t, WalkState>> &todo) {
+        if (to < 0)
+            refuse("jumps to code it works out as it runs", "");
+        else
+            todo.emplace_back(to == 0 ? at + 1 : to - 1, state);
+    }
+
+    void step(int32_t at, WalkState state, std::vector<std::pair<int32_t, WalkState>> &todo,
+              std::vector<WalkState> &ends, std::set<std::string> &ended) {
+        const auto e = script.entry(static_cast<uint32_t>(at));
+        const int justNamed = state.tempVariable;
+        state.tempVariable = e[0] == kTempFileName ? e[1] : -1;
+        switch (e[0]) {
+        case kRet:
+            if (state.returns.empty()) {
+                if (ended.insert(state.key()).second)
+                    ends.push_back(std::move(state));
+            } else {
+                const int32_t back = state.returns.back();
+                state.returns.pop_back();
+                todo.emplace_back(back, std::move(state));
+            }
+            return;
+        case kAbort:
+        case kQuit:
+            return; // the installation stops there
+        case kCall:
+            if (e[1] <= 0)
+                return refuse("calls code it works out as it runs", "");
+            if (state.returns.size() >= kMaxCalls)
+                return refuse("calls code deeper than Reluva follows", "");
+            state.returns.push_back(at + 1);
+            todo.emplace_back(e[1] - 1, std::move(state));
+            return;
+        case kJump:
+            return jump(at, e[1], state, todo);
+        case kIfFileExists:
+        case kIsWindow:
+            jump(at, e[2], state, todo);
+            return jump(at, e[3], state, todo);
+        case kIfFlag:
+            jump(at, e[1], state, todo);
+            return jump(at, e[2], state, todo);
+        case kStrCmp:
+            jump(at, e[3], state, todo);
+            return jump(at, e[4], state, todo);
+        case kIntCmp:
+            jump(at, e[3], state, todo);
+            jump(at, e[4], state, todo);
+            return jump(at, e[5], state, todo);
+        case kMessageBox: // one jump for each of two answers, the next instruction for any other
+            jump(at, e[4], state, todo);
+            jump(at, e[6], state, todo);
+            return jump(at, 0, state, todo);
+        case kAssign:
+            if (e[1] == kSavedOutDir) {
+                // Whole, as `File /r` copies it; any other value isn't followed.
+                const ScriptPath from = script.path(e[2]);
+                if (from.variable == kOutDir && !e[3] && !e[4])
+                    state.savedOutDir = state.outDir;
+                else
+                    state.savedOutDir.reset();
+            }
+            break;
+        case kCreateDir:
+            if (e[2])
+                state.outDir = resolve(script.path(e[1]), state);
+            break;
+        case kExtractFile: {
+            const ScriptPath p = resolve(script.path(e[2]), state);
+            if (p.root == Root::kTemp || p.root == Root::kPlugins)
+                break; // its own, for while it runs
+            if (p.root != Root::kInstDir) {
+                refuse(p.computed ? "puts files where it works out as it runs" : "puts files outside the game's folder",
+                       p.shown);
+                break;
+            }
+            if (p.rest.empty()) {
+                refuse("puts files where it works out as it runs", p.shown);
+                break;
+            }
+            const std::string key = normalizeArchiveName(p.rest);
+            const auto [it, added] = files.try_emplace(key, p.rest, static_cast<uint32_t>(e[3]));
+            if (added)
+                fileOrder.push_back(key);
+            else if (it->second.second != static_cast<uint32_t>(e[3]))
+                refuse("puts different files in one place, as choices made while it runs decide",
+                       "$INSTDIR\\" + p.rest);
+            break;
+        }
+        case kDeleteFile:
+            if (justNamed < 0 || script.path(e[1]).variable != justNamed)
+                touches(e[1], state, "deletes files");
+            break;
+        case kRename:
+            touches(e[1], state, "moves or renames files");
+            break;
+        case kRemoveDir:
+            touches(e[1], state, "removes folders");
+            break;
+        case kCopyFiles:
+            touches(e[2], state, "copies files");
+            break;
+        case kWriteIni:
+            touches(e[4], state, "writes settings into files");
+            break;
+        case kFileOpen:
+            if (static_cast<uint32_t>(e[2]) & kGenericWrite)
+                touches(e[4], state, "writes to files");
+            break;
+        case kExecute:
+            refuse("runs programs as it installs", script.path(e[1]).shown);
+            break;
+        case kShellExec:
+            refuse("runs programs as it installs", script.path(e[2]).shown);
+            break;
+        case kRegisterDll: {
+            const ScriptPath p = resolve(script.path(e[1]), state);
+            std::string name = p.rest.substr(p.rest.rfind('/') == std::string::npos ? 0 : p.rest.rfind('/') + 1);
+            name = text::toLower(name);
+            if (name.ends_with(".dll"))
+                name.resize(name.size() - 4);
+            if (p.root == Root::kPlugins &&
+                std::find(kPagePlugins.begin(), kPagePlugins.end(), name) != kPagePlugins.end())
+                break;
+            refuse(p.root == Root::kPlugins ? "uses plugins that may change files as it installs"
+                                            : "runs programs as it installs",
+                   p.root == Root::kPlugins ? name : p.shown);
+            break;
+        }
+        default:
+            break;
+        }
+        todo.emplace_back(at + 1, std::move(state));
     }
 
     std::string why() const {
@@ -589,7 +681,7 @@ Error NsisInstaller::stream(std::ifstream &in, std::vector<uint8_t> &out) const 
 }
 
 Error NsisInstaller::item(const std::vector<uint8_t> &solid, std::ifstream &in, uint32_t at, uint64_t maxSize,
-                          std::vector<uint8_t> &out) const {
+                          const std::string &name, std::vector<uint8_t> &out) const {
     const std::string damaged = _where + " is a damaged NSIS installer";
     if (_solid) {
         if (uint64_t(at) + 4 > solid.size())
@@ -607,8 +699,9 @@ Error NsisInstaller::item(const std::vector<uint8_t> &solid, std::ifstream &in, 
     const uint32_t size = le32(head.data()) & ~kCompressed;
     if (uint64_t(size) > _end - from - 4)
         return Error::fail(damaged);
+    const std::string tooLarge = _where + ": " + name + " is too large to unpack";
     if (!(le32(head.data()) & kCompressed) && size > maxSize)
-        return Error::fail(_where + ": a file is too large to unpack");
+        return Error::fail(tooLarge);
     std::vector<uint8_t> bytes(size);
     if (!readAt(in, from + 4, bytes.data(), size))
         return Error::fail("Can't read " + _where);
@@ -616,8 +709,12 @@ Error NsisInstaller::item(const std::vector<uint8_t> &solid, std::ifstream &in, 
         out = std::move(bytes);
         return Error::success();
     }
-    if (Error e = unpack(bytes.data(), bytes.size(), static_cast<size_t>(maxSize), out))
+    // A byte more than may be kept, to tell a file too large from damage.
+    const size_t cap = static_cast<size_t>(std::min<uint64_t>(maxSize, SIZE_MAX - 1)) + 1;
+    if (Error e = unpack(bytes.data(), bytes.size(), cap, out))
         return Error::fail("Can't unpack a file from " + _where + ": " + e.message);
+    if (out.size() > maxSize)
+        return Error::fail(tooLarge);
     return Error::success();
 }
 
@@ -673,7 +770,7 @@ Error NsisInstaller::open(const std::filesystem::path &path, uint64_t offset, si
     std::vector<uint8_t> solid;
     const uint32_t lead = le32(start.data());
     const uint64_t leadSize = lead & ~kCompressed;
-    if (lead == headerSize && _headerAt + 4 + leadSize <= _end) {
+    if (lead == headerSize) {
         header.resize(headerSize);
         if (!readAt(in, _headerAt + 4, header.data(), headerSize))
             return Error::fail(damaged);
@@ -719,14 +816,16 @@ Error NsisInstaller::open(const std::filesystem::path &path, uint64_t offset, si
     Script script(header, _where);
     if (Error e = script.parse())
         return e;
+    // The sections run one after another, each from where the one before can end.
     Walk walk(script);
-    for (uint32_t i = 0; i < script.sectionCount(); ++i) {
+    std::vector<WalkState> states(1);
+    for (uint32_t i = 0; i < script.sectionCount() && !states.empty(); ++i) {
         uint32_t sectionFlags = 0;
         int32_t code = 0;
         int32_t size = 0;
         script.section(i, sectionFlags, code, size);
         if (sectionFlags & kSelected)
-            walk.run(code, size, false, 0);
+            states = walk.section(code, states);
     }
     if (!walk.reasons.empty())
         return Error::fail(_where + " is an installer that " + walk.why() + ", which Reluva can't do for it");
@@ -739,10 +838,8 @@ Error NsisInstaller::open(const std::filesystem::path &path, uint64_t offset, si
     for (const auto &key : walk.fileOrder) {
         const auto &[name, at] = walk.files.at(key);
         std::vector<uint8_t> bytes;
-        if (Error e = item(solid, in, at, maxFileBytes, bytes))
+        if (Error e = item(solid, in, at, maxFileBytes, name, bytes))
             return e;
-        if (bytes.size() > maxFileBytes)
-            return Error::fail(_where + ": " + name + " is too large to unpack");
         if (bytes.size() > maxTotalBytes - total)
             return Error::fail(_where + " is too large to unpack");
         total += bytes.size();
@@ -773,7 +870,7 @@ Error NsisInstaller::read(const std::function<Error(size_t, std::vector<uint8_t>
     }
     for (size_t i = 0; i < _files.size(); ++i) {
         std::vector<uint8_t> bytes;
-        if (Error e = item(solid, in, _items[i], _maxFileBytes, bytes))
+        if (Error e = item(solid, in, _items[i], _maxFileBytes, _files[i].name, bytes))
             return e;
         if (bytes.size() != _files[i].size)
             return Error::fail(changed);

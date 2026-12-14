@@ -762,6 +762,14 @@ void testBzip2(const std::filesystem::path &) {
     CHECK(out.size() == headerSize && used == stream.size());
     CHECK(decodeNsisBzip2(stream.data(), stream.size(), out, used, headerSize - 1).message ==
           "bzip2 data comes to more than " + std::to_string(headerSize - 1) + " bytes");
+    // A block that starts otherwise, or uses no bytes.
+    auto marker = stream;
+    marker[0] = 0x32;
+    CHECK(decodeNsisBzip2(marker.data(), marker.size(), out, used, 1 << 20).message == "Damaged bzip2 data");
+    auto unused = stream;
+    unused[4] = 0;
+    unused[5] = 0;
+    CHECK(decodeNsisBzip2(unused.data(), unused.size(), out, used, 1 << 20).message == "Damaged bzip2 data");
     // Cut anywhere, it's damaged; changed anywhere, it never reads past its end or loops.
     bool allCut = true;
     for (size_t n = 0; n < stream.size(); ++n)
@@ -786,8 +794,8 @@ void testFound(const std::filesystem::path &tmp) {
            Kind{ContentArchiveFormat::kProgram, 0}));
     CHECK((findContentArchive(put(tmp / "c.exe", join(program(0x600, 0x800), kV3Zlib))) ==
            Kind{ContentArchiveFormat::kNsis, 0x800}));
-    // Across two of the steps it's looked for in.
-    CHECK((findContentArchive(put(tmp / "d.exe", join(program(0x600, 0x600 + 64 * 1024 - 0x200 + 0x200), kV3Zlib))) ==
+    // Across two of the steps it's looked for in, which start where the program's sections end.
+    CHECK((findContentArchive(put(tmp / "d.exe", join(program(0x610, 0x600 + 64 * 1024), kV3Zlib))) ==
            Kind{ContentArchiveFormat::kNsis, 0x600 + 64 * 1024}));
     auto flags = installer(kV3Zlib);
     flags[0x600] = 0x10; // a flag NSIS doesn't have
@@ -796,6 +804,9 @@ void testFound(const std::filesystem::path &tmp) {
     CHECK(nsis.open(tmp / "a.exe", 0x400, 100, 100, 100).message == "a.exe isn't an NSIS installer");
     CHECK(nsis.open(tmp / "missing.exe", 0x600, 100, 100, 100).message == "Can't read missing.exe");
     CHECK(!isNsisHeader(kV3Zlib.data(), 27));
+    auto signature = kV3Zlib;
+    signature[4] ^= 1;
+    CHECK(!isNsisHeader(signature.data(), signature.size()));
     CHECK(isNsisHeader(kV3Zlib.data(), 28));
 }
 
@@ -830,12 +841,26 @@ void testDamaged(const std::filesystem::path &tmp) {
     CHECK(refusal(put(tmp / "solid.exe", solid)) == "solid.exe is a damaged NSIS installer");
     // Too large for what may be unpacked: what the likeliest compressor says.
     CHECK(refusal(put(tmp / "big.exe", installer(kV2ZlibSolid)), 100, 1000).starts_with("Can't unpack big.exe: "));
+    CHECK(refusal(put(tmp / "big.exe", installer(kV3LzmaSolidAnsi)), 100, 1000) ==
+          "Can't unpack big.exe: LZMA data comes to more than 1000 bytes");
     std::vector<uint8_t> garbage(kV3Zlib.begin(), kV3Zlib.begin() + 28);
     add32(garbage, 0x80000010);
     garbage.insert(garbage.end(), 16, 0xa5);
     add32(garbage, 0);
     set32(garbage, 24, static_cast<uint32_t>(garbage.size()));
     CHECK(refusal(put(tmp / "garbage.exe", installer(garbage))).starts_with("Can't unpack garbage.exe: "));
+    // What the compressor its first byte suggests says.
+    for (const auto &[first, says] :
+         std::vector<std::pair<uint8_t, std::string>>{{0x5d, "Damaged LZMA data"}, {0x31, "Damaged bzip2 data"}}) {
+        auto guessed = garbage;
+        guessed[28] = first;
+        CHECK(refusal(put(tmp / "guessed.exe", installer(guessed))) == "Can't unpack guessed.exe: " + says);
+    }
+    std::vector<uint8_t> scrap(kV3Zlib.begin(), kV3Zlib.begin() + 28);
+    scrap.insert(scrap.end(), {0x5d, 0, 0});
+    add32(scrap, 0);
+    set32(scrap, 24, static_cast<uint32_t>(scrap.size()));
+    CHECK(refusal(put(tmp / "lzma.exe", installer(scrap))) == "Can't unpack lzma.exe: Damaged LZMA data");
 }
 
 // An NSIS script, laid out as makensis lays one out, with its header
@@ -844,14 +869,23 @@ class Script {
 public:
     enum Op : int32_t {
         kRet = 1,
+        kJump = 2,
+        kAbort = 3,
+        kQuit = 4,
         kCall = 5,
         kCreateDir = 11,
+        kIfFileExists = 12,
+        kIfFlag = 14,
         kRename = 16,
         kTempName = 19,
         kExtract = 20,
         kDelete = 21,
+        kMessageBox = 22,
         kRemoveDir = 23,
         kAssign = 25,
+        kStrCmp = 26,
+        kIntCmp = 28,
+        kIsWindow = 34,
         kShellExec = 40,
         kExec = 41,
         kRegisterDll = 44,
@@ -927,10 +961,17 @@ public:
     void setOutPath(std::string_view path) { op(kCreateDir, {text(path), 1}); }
     void file(std::string_view name, const std::string &bytes) { op(kExtract, {0, text(name), data(bytes)}); }
 
-    void section(int32_t from, uint32_t flags = 1) { _sections.push_back({flags, from, at() - from}); }
+    // As makensis ends one: a return after it, which its size leaves out.
+    void section(int32_t from, uint32_t flags = 1) {
+        _sections.push_back({flags, from, at() - from});
+        op(kRet);
+    }
 
-    /** From the firstheader on, `flags` its flags. */
-    std::vector<uint8_t> build(uint32_t flags = 0) const {
+    /**
+     * From the firstheader on, `flags` its flags; solid, everything after
+     * the firstheader is one deflate stream (of stored blocks).
+     */
+    std::vector<uint8_t> build(uint32_t flags = 0, bool solid = false) const {
         const size_t sectionSize = 24 + 1024 * (_unicode ? 2 : 1);
         std::vector<uint8_t> h(300);
         const auto block = [&](size_t i, size_t offset, size_t count) {
@@ -960,13 +1001,42 @@ public:
         out.insert(out.end(), {'N', 'u', 'l', 'l', 's', 'o', 'f', 't', 'I', 'n', 's', 't'});
         add32(out, static_cast<uint32_t>(h.size()));
         add32(out, 0);
-        add32(out, static_cast<uint32_t>(h.size()));
-        out.insert(out.end(), h.begin(), h.end());
-        out.insert(out.end(), _data.begin(), _data.end());
+        std::vector<uint8_t> rest;
+        add32(rest, static_cast<uint32_t>(h.size()));
+        rest.insert(rest.end(), h.begin(), h.end());
+        rest.insert(rest.end(), _data.begin(), _data.end());
+        if (solid)
+            rest = deflateStored(rest);
+        out.insert(out.end(), rest.begin(), rest.end());
         if (!(flags & 4))
             add32(out, 0);
         set32(out, 24, static_cast<uint32_t>(out.size()));
         return out;
+    }
+
+    /** Raw deflate (RFC 1951) of `in` in stored blocks. */
+    static std::vector<uint8_t> deflateStored(const std::vector<uint8_t> &in) {
+        std::vector<uint8_t> out;
+        size_t at = 0;
+        do {
+            const size_t n = std::min<size_t>(in.size() - at, 0xffff);
+            out.push_back(at + n == in.size() ? 1 : 0);
+            for (const size_t v : {n, n ^ 0xffff}) {
+                out.push_back(static_cast<uint8_t>(v));
+                out.push_back(static_cast<uint8_t>(v >> 8));
+            }
+            out.insert(out.end(), in.begin() + static_cast<ptrdiff_t>(at), in.begin() + static_cast<ptrdiff_t>(at + n));
+            at += n;
+        } while (at < in.size());
+        return out;
+    }
+
+    /** Data with a length that may lie, for damage. */
+    int32_t rawData(uint32_t length, const std::string &bytes) {
+        const auto at = static_cast<int32_t>(_data.size());
+        add32(_data, length);
+        _data.insert(_data.end(), bytes.begin(), bytes.end());
+        return at;
     }
 
 private:
@@ -1056,8 +1126,7 @@ void testScripts(const std::filesystem::path &tmp) {
     CHECK((got == Files{{"Called/f.txt", "f"}, {"Called/after.txt", "after"}}));
 
     CHECK(run(tmp, with([](Script &s) { s.op(Script::kCall, {0}); })) == refused("calls code it works out as it runs"));
-    CHECK(run(tmp, with([](Script &s) { s.op(Script::kCall, {1000}); })) ==
-          refused("calls code it works out as it runs"));
+    CHECK(run(tmp, with([](Script &s) { s.op(Script::kCall, {1000}); })) == refused("jumps outside its script"));
     // A chain of calls deeper than 64 isn't followed.
     Script deep;
     for (int32_t i = 0; i < 66; ++i) {
@@ -1084,6 +1153,140 @@ void testScripts(const std::filesystem::path &tmp) {
     CHECK(run(tmp, none) == "Mod.exe is an installer that puts no files in the game's folder");
     Script empty;
     CHECK(run(tmp, empty) == "Mod.exe is an NSIS installer with nothing to install");
+}
+
+// A section in which `op` jumps, by its parameter `slot`, to running
+// x.exe, and otherwise goes on to its end.
+Script branch(int32_t op, size_t slot) {
+    Script s;
+    const int32_t from = s.at();
+    s.setOutPath("{21}");
+    s.file("{22}\\readme.txt", "read me");
+    const int32_t at = s.at();
+    std::array<int32_t, 6> parms{};
+    if (slot < parms.size())
+        parms[slot] = at + 2 + 1;
+    s.op(op, parms);
+    s.op(Script::kJump, {at + 3 + 1});
+    s.op(Script::kExec, {s.text("x.exe")});
+    s.section(from);
+    return s;
+}
+
+void testBranches(const std::filesystem::path &tmp) {
+    const std::string runs = refused("runs programs as it installs (x.exe)");
+    // Each jump of each instruction that can jump, and with none, what comes next.
+    const std::vector<std::pair<int32_t, std::vector<size_t>>> jumps = {
+        {Script::kJump, {0}},          {Script::kIfFileExists, {1, 2}}, {Script::kIfFlag, {0, 1}},
+        {Script::kMessageBox, {3, 5}}, {Script::kStrCmp, {2, 3}},       {Script::kIntCmp, {2, 3, 4}},
+        {Script::kIsWindow, {1, 2}},
+    };
+    for (const auto &[op, slots] : jumps) {
+        for (const size_t slot : slots)
+            CHECK(run(tmp, branch(op, slot)) == runs);
+        CHECK(run(tmp, branch(op, 6)).empty());
+    }
+    // A message box goes on for any answer it has no jump for.
+    CHECK(run(tmp, with([](Script &s) {
+                  const int32_t at = s.at();
+                  s.op(Script::kMessageBox, {0, 0, 1, at + 2 + 1, 2, at + 2 + 1});
+                  s.op(Script::kExec, {s.text("x.exe")});
+              })) == runs);
+    // A jump to an address in a variable, or past the script.
+    CHECK(run(tmp, with([](Script &s) { s.op(Script::kJump, {-1}); })) ==
+          refused("jumps to code it works out as it runs"));
+    CHECK(run(tmp, with([](Script &s) { s.op(Script::kStrCmp, {0, 0, 1000, 0}); })) ==
+          refused("jumps outside its script"));
+    // What can't be reached isn't followed; Abort and Quit end the way through.
+    for (const int32_t end : {Script::kAbort, Script::kQuit})
+        CHECK(run(tmp, with([&](Script &s) {
+                      s.op(end);
+                      s.op(Script::kExec, {s.text("x.exe")});
+                  }))
+                  .empty());
+    // A loop is followed once round.
+    CHECK(run(tmp, with([](Script &s) {
+                  const int32_t at = s.at();
+                  s.file("a.txt", "a");
+                  s.op(Script::kStrCmp, {0, 0, at + 1, 0});
+              }))
+              .empty());
+
+    // A function's early return doesn't hide what follows it.
+    Script early;
+    const int32_t function = early.at();
+    early.op(Script::kStrCmp, {0, 0, 0, function + 2 + 1});
+    early.op(Script::kRet);
+    early.op(Script::kExec, {early.text("x.exe")});
+    early.op(Script::kRet);
+    int32_t from = early.at();
+    early.setOutPath("{21}");
+    early.file("a.txt", "a");
+    early.op(Script::kCall, {function + 1});
+    early.section(from);
+    CHECK(run(tmp, early) == runs);
+
+    // Two ways put different files in one place.
+    CHECK(run(tmp, with([](Script &s) {
+                  const int32_t at = s.at();
+                  s.op(Script::kStrCmp, {0, 0, 0, at + 3 + 1});
+                  s.file("a.txt", "one");
+                  s.op(Script::kJump, {at + 4 + 1});
+                  s.file("a.txt", "two");
+              })) ==
+          refused("puts different files in one place, as choices made while it runs decide ($INSTDIR\\a.txt)"));
+    // Two ways to where it unpacks: each is followed on.
+    Files got;
+    CHECK(run(tmp, with([](Script &s) {
+                  const int32_t at = s.at();
+                  s.op(Script::kStrCmp, {0, 0, 0, at + 3 + 1});
+                  s.setOutPath("{21}\\One");
+                  s.op(Script::kJump, {at + 4 + 1});
+                  s.setOutPath("{21}\\Two");
+                  s.file("a.txt", "a");
+              }),
+              got)
+              .empty());
+    CHECK((got == Files{{"readme.txt", "read me"}, {"One/a.txt", "a"}, {"Two/a.txt", "a"}}));
+
+    // Each section goes on from where the one before left $OUTDIR.
+    Script two;
+    from = two.at();
+    two.setOutPath("{21}\\Cars");
+    two.section(from);
+    from = two.at();
+    two.file("car.viv", "viv");
+    two.section(from);
+    CHECK(run(tmp, two, got).empty());
+    CHECK((got == Files{{"Cars/car.viv", "viv"}}));
+    // Before any SetOutPath, NSIS has set no $OUTDIR.
+    Script unset;
+    from = unset.at();
+    unset.file("car.viv", "viv");
+    unset.section(from);
+    CHECK(run(tmp, unset) == refused("puts files where it works out as it runs ($OUTDIR\\car.viv)"));
+    // A section that always stops ends the installation.
+    Script stops;
+    from = stops.at();
+    stops.setOutPath("{21}");
+    stops.file("a.txt", "a");
+    stops.op(Script::kAbort);
+    stops.section(from);
+    from = stops.at();
+    stops.op(Script::kExec, {stops.text("x.exe")});
+    stops.section(from);
+    CHECK(run(tmp, stops, got).empty());
+
+    // Each choice doubling the folders it can unpack to: too many ways through.
+    CHECK(run(tmp, with([](Script &s) {
+                  for (int i = 0; i < 20; ++i) {
+                      const int32_t at = s.at();
+                      s.op(Script::kStrCmp, {0, 0, 0, at + 3 + 1});
+                      s.setOutPath("{22}\\a");
+                      s.op(Script::kJump, {at + 4 + 1});
+                      s.setOutPath("{22}\\b");
+                  }
+              })) == refused("has more ways through its script than Reluva follows"));
 }
 
 void testPlaces(const std::filesystem::path &tmp) {
@@ -1155,6 +1358,11 @@ void testPlaces(const std::filesystem::path &tmp) {
               })) == refused("puts files where it works out as it runs ($_OUTDIR\\a.txt)"));
     CHECK(run(tmp, with([](Script &s) { s.file("{31}\\a.txt", "a"); })) ==
           refused("puts files where it works out as it runs ($_OUTDIR\\a.txt)"));
+    CHECK(run(tmp, with([](Script &s) {
+                  s.op(Script::kAssign, {Script::kSavedOutDir, s.text("{22}")});
+                  s.op(Script::kAssign, {Script::kSavedOutDir, s.text("{0}")});
+                  s.file("{31}\\a.txt", "a");
+              })) == refused("puts files where it works out as it runs ($_OUTDIR\\a.txt)"));
     // Another variable's value isn't followed, nor does it change $_OUTDIR's.
     CHECK(run(tmp, with([](Script &s) {
                   s.op(Script::kAssign, {Script::kSavedOutDir, s.text("{22}")});
@@ -1264,15 +1472,35 @@ void testLimits(const std::filesystem::path &tmp) {
     Files got;
     CHECK(run(tmp, s, got, 3, 7, 16).empty());
     CHECK(run(tmp, s, got, 2) == "Mod.exe has more than 2 files");
-    CHECK(run(tmp, s, got, 3, 6) == "Mod.exe: a file is too large to unpack");
+    CHECK(run(tmp, s, got, 3, 6) == "Mod.exe: readme.txt is too large to unpack");
     CHECK(run(tmp, s, got, 3, 7, 15) == "Mod.exe is too large to unpack");
     CHECK(run(tmp, s, got, 3, 7, 16).empty());
+    // Compressed, the same.
+    Files mod;
+    CHECK(unpack(put(tmp / "Zlib.exe", installer(kV3Zlib)), mod, 100, 7) ==
+          "Zlib.exe: GameData/CarModel/Rluv/car.viv is too large to unpack");
+    CHECK(unpack(put(tmp / "Zlib.exe", installer(kV3Zlib)), mod, 100, 8).empty());
+    // A stored file whose length goes past the end of the data.
+    Script lying;
+    int32_t lyingFrom = lying.at();
+    lying.op(Script::kExtract, {0, lying.text("{21}\\a.txt"), lying.rawData(100, "abc")});
+    lying.section(lyingFrom);
+    CHECK(run(tmp, lying) == "Mod.exe is a damaged NSIS installer");
     // A stored file past the end of the data.
     Script past;
     const int32_t from = past.at();
     past.op(Script::kExtract, {0, past.text("{21}\\a.txt"), 1000});
     past.section(from);
     CHECK(run(tmp, past) == "Mod.exe is a damaged NSIS installer");
+
+    // Solid: the same, and a file whose length goes past the stream's end.
+    Files solid;
+    CHECK(unpack(put(tmp / "Solid.exe", installer(s.build(0, true))), solid).empty());
+    CHECK((solid == Files{{"readme.txt", "read me"}, {"a.txt", "12345"}, {"b.txt", "1234"}}));
+    CHECK(unpack(put(tmp / "Solid.exe", installer(lying.build(0, true))), solid) ==
+          "Solid.exe is a damaged NSIS installer");
+    CHECK(unpack(put(tmp / "Solid.exe", installer(past.build(0, true))), solid) ==
+          "Solid.exe is a damaged NSIS installer");
 
     // Without a CRC (CRCCheck off): no CRC at its end either.
     Script unchecked = with([](Script &) {});
@@ -1289,6 +1517,11 @@ void testKinds(const std::filesystem::path &tmp) {
     set32(odd, odd.size() - 4, crc32(odd.data() + 512, odd.size() - 4 - 512));
     CHECK(refusal(put(tmp / "odd.exe", odd)) ==
           "odd.exe is an NSIS installer of a kind Reluva doesn't read (sections of 2080 bytes)");
+    // Two sections in a block whose size isn't twice one's.
+    auto split = installer(with([](Script &s) { s.section(s.at()); }).build());
+    set32(split, blocks + 8, le32(split, blocks + 8) - 1);
+    set32(split, split.size() - 4, crc32(split.data() + 512, split.size() - 4 - 512));
+    CHECK(refusal(put(tmp / "split.exe", split)) == "split.exe is a damaged NSIS installer");
     // Blocks that don't fit in the header.
     auto outside = installer(with([](Script &) {}).build());
     set32(outside, blocks + 32, 1 << 20);
@@ -1314,6 +1547,22 @@ void testChanged(const std::filesystem::path &tmp) {
     put(solid, installer(kV2Bzip2Solid));
     CHECK(nsis.read([](size_t, std::vector<uint8_t> &) { return Error::success(); }).message ==
           "Solid.exe has changed since it was checked");
+    // Without a CRC: the same size, a file shorter.
+    const auto withLength = [](const std::string &bytes, const std::string &more) {
+        Script s;
+        const int32_t from = s.at();
+        s.op(Script::kExtract, {0, s.text("{21}\\a.txt"), s.data(bytes)});
+        s.data(more);
+        s.section(from);
+        return installer(s.build(4));
+    };
+    const auto unchecked = put(tmp / "NoCrc.exe", withLength("abcdefgh", ""));
+    CHECK(succeeded(nsis.open(unchecked, 0x600, 100, 100, 100)));
+    put(unchecked, withLength("abcd", "abcd"));
+    CHECK(nsis.read([](size_t, std::vector<uint8_t> &) { return Error::success(); }).message ==
+          "NoCrc.exe has changed since it was checked");
+    nsis = NsisInstaller();
+    CHECK(succeeded(nsis.open(solid, 0x600, 100, 1 << 20, 1 << 20)));
     std::filesystem::remove(solid);
     CHECK(nsis.read([](size_t, std::vector<uint8_t> &) { return Error::success(); }).message == "Can't read Solid.exe");
 }
@@ -1342,6 +1591,7 @@ static const reluva::test::Suite kSuite("common.unit.nsis", {
                                                                 {"found", testFound},
                                                                 {"damaged", testDamaged},
                                                                 {"scripts", testScripts},
+                                                                {"branches", testBranches},
                                                                 {"places", testPlaces},
                                                                 {"refused", testRefused},
                                                                 {"text", testText},

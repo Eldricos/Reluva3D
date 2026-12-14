@@ -114,7 +114,7 @@ Error readBlock(BitReader &in, std::vector<uint8_t> &block) {
 
     uint32_t groups = 0;
     uint32_t selectorCount = 0;
-    if (!in.bits(3, groups) || groups < 2 || groups > kMaxGroups || !in.bits(15, selectorCount) || selectorCount < 1 ||
+    if (!in.bits(3, groups) || groups > kMaxGroups || !in.bits(15, selectorCount) || selectorCount < 1 ||
         selectorCount > kMaxSelectors)
         return damaged();
     // Each selector is a run of ones (a place in a move-to-front list of the tables) ended by a zero.

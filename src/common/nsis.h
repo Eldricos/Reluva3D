@@ -62,7 +62,7 @@ private:
     Error unpack(const uint8_t *data, size_t size, size_t maxSize, std::vector<uint8_t> &out) const;
     /** The data block's item at `at`, unpacked. */
     Error item(const std::vector<uint8_t> &solid, std::ifstream &in, uint32_t at, uint64_t maxSize,
-               std::vector<uint8_t> &out) const;
+               const std::string &name, std::vector<uint8_t> &out) const;
     Error stream(std::ifstream &in, std::vector<uint8_t> &out) const;
     /** Fails with no message when the CRC doesn't match. */
     Error checkCrc(std::ifstream &in) const;

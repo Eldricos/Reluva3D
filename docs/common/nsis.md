@@ -94,19 +94,30 @@ data. The rest of the header is settings Reluva doesn't read.
   26 `$PLUGINSDIR`, ... 31 `$_OUTDIR`.
 
 The instructions Reluva looks at, with their numbers, the same in NSIS 2
-and 3:
+and 3. A "where" is an instruction's place plus 1, or 0 for the next
+instruction; one below 0 is a place read from a variable as it runs
+(`exec.c` `resolveaddr`). A section's code ends with a return its size
+leaves out.
 
 | Number | Instruction | Parameters that matter |
 |---|---|---|
 | 1 | return | |
-| 5 | call | 0: where, plus 1 |
+| 2 | go to (Goto) | 0: where |
+| 3, 4 | abort, quit | |
+| 5 | call | 0: where |
 | 11 | create a folder | 0: path; 1: also make it `$OUTDIR` (SetOutPath) |
+| 12 | if a file exists | 1, 2: where, if it does and if not |
+| 14 | if a flag is set | 0, 1: where, if it is and if not |
 | 16 | rename | 0: from |
 | 19 | name a temporary file | 0: variable |
 | 20 | unpack a file | 1: path; 2: the file's offset in the data |
 | 21 | delete | 0: path |
+| 22 | message box | 3, 5: where, for each of two answers |
 | 23 | remove a folder | 0: path |
 | 25 | set a variable | 0: variable; 1: value; 2: most characters; 3: start |
+| 26 | compare strings | 2, 3: where, if equal and if not |
+| 28 | compare numbers | 2, 3, 4: where, if equal, less and more |
+| 34 | if a window exists | 1, 2: where, if it does and if not |
 | 40 | open a file with its program | 1: file |
 | 41 | run a program | 0: command |
 | 44 | call a DLL (also a plugin) | 0: the DLL |
@@ -117,13 +128,17 @@ and 3:
 ### Following the script
 
 Each section chosen when the installer starts is followed from its first
-instruction through its last, as a straight line: every instruction
-counts, whichever way the script's tests would go. Each function it calls
-is followed to its return, once. Callbacks such as `.onInit` aren't
+instruction to its return, every way through it: each test's every
+outcome, into each function called and back. What no way reaches doesn't
+count; what one way reaches does, whichever way the installer would take.
+Each way carries where files go along with it, and the sections run one
+after another, each from wherever the one before can leave `$OUTDIR`.
+Abort and Quit end a way through. Callbacks such as `.onInit` aren't
 followed, nor are sections the user would have to choose.
 
-- **Where files go:** `$OUTDIR` starts as `$INSTDIR` and follows each
-  SetOutPath. A file unpacked under `$INSTDIR` is one of the package's,
+- **Where files go:** NSIS sets no `$OUTDIR` before its sections, so
+  until a SetOutPath it is somewhere Reluva can't know; then it follows
+  each SetOutPath. A file unpacked under `$INSTDIR` is one of the package's,
   named from there. A file in `$TEMP` or `$PLUGINSDIR` is the installer's
   own, for while it runs, and is passed over. `File /r` keeps `$OUTDIR`
   in `$_OUTDIR` while it makes the folders it unpacks to, which is
@@ -143,7 +158,10 @@ followed, nor are sections the user would have to choose.
   - a file put where a variable or a language string decides;
   - two different files put in one place (an `If` choosing between
     them, say);
-  - calls more than 64 deep, or to a place it works out as it runs.
+  - calls more than 64 deep; a call or jump to a place it works out as it
+    runs, or outside the script;
+  - more ways through than a million steps follow (each choice that
+    changes where files go doubling them).
 - Writing to the registry, an uninstaller, shortcuts and the installer's
   pages aren't followed: they change nothing in the game's folder, and
   Reluva keeps its own record of what it installed.
@@ -169,6 +187,18 @@ followed, nor are sections the user would have to choose.
   installer are refused, for deleting and renaming files in `$INSTDIR`
   among other things. The suite `common.unit.nsis` embeds eight of
   makensis's installers and builds scripts of its own.
+- **Mutation:** each check was shown to fail with the code it guards
+  broken (the mutated file built with AddressSanitizer, so a read out of
+  bounds fails too), but for these, which no test here can show:
+  - a solid stream that unpacks with a header length other than the
+    firstheader's is refused as damaged with the check or without it;
+  - six bzip2 checks against data no encoder writes: a block using no
+    bytes, a code length of 0, a run past 900,000 bytes, a block past it
+    (checked twice, for runs and for single bytes), and a code below its
+    length's first. Each needs a bzip2 stream made by hand that decodes
+    that far;
+  - LZMA data under its 5 property bytes, which only liblzma (not built
+    with AddressSanitizer) would read past.
 - **Confidence:** published, and confirmed on the installers named above.
 
 ## Used by
