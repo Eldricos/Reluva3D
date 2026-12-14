@@ -1288,18 +1288,22 @@ int aweCommandSolve(int argc, char **argv) {
     // root leads to nothing new within the level's budget. Going back, what
     // was new is new again but for the tags the dead end was climbed to for,
     // and the dead end's story (its tags and items), or any part of it,
-    // isn't climbed to again.
+    // isn't climbed to again from that root or below.
     struct Level {
         std::vector<Action> committed;
         std::vector<uint8_t> save;
         std::set<std::string> actStory;
         std::vector<std::string> climbedFor; // what was new at the root above
+        std::set<std::string> deadStory;     // as it was at the root
+        size_t deadEndsAt = 0;               // the dead ends known then
     };
     std::vector<Level> levels;
     std::set<std::string> actStory; // the story features had in the act
     std::vector<std::set<std::string>> deadEnds;
     // The story tags a dead end was climbed to for (a tube filled), not new
-    // again in the act whatever comes with them; not its conversations,
+    // again from its root or below, whatever comes with them; from a root
+    // further back they may be (one of the engine's three parts, short of
+    // the budget from one place, done from another). Not its conversations,
     // items or visits, which may be the way on from somewhere else (Will's
     // return, which leads to the island).
     std::set<std::string> deadStory;
@@ -1408,7 +1412,8 @@ int aweCommandSolve(int argc, char **argv) {
     while (expansions < budget) {
         if (candidate.set && (frontier.empty() || levelExpansions - candidate.found >= lookahead)) {
             // None better within the look ahead: the first.
-            levels.push_back({committed, rootSave, std::move(candidate.actStory), candidate.newToAct});
+            levels.push_back(
+                {committed, rootSave, std::move(candidate.actStory), candidate.newToAct, deadStory, deadEnds.size()});
             actStory.insert(candidate.newToAct.begin(), candidate.newToAct.end());
             committed.insert(committed.end(), candidate.more.begin(), candidate.more.end());
             player.restore(candidate.save);
@@ -1418,12 +1423,14 @@ int aweCommandSolve(int argc, char **argv) {
         if ((frontier.empty() || (climb && levelExpansions >= levelBudget)) && !levels.empty()) {
             // A dead end: back to the root before.
             std::printf("  (nothing further from here: back)\n");
-            deadEnds.push_back(rootOutline);
             writePlaythrough(solveTo + ".deadend", committed);
             Level l = std::move(levels.back());
             levels.pop_back();
+            deadEnds.resize(l.deadEndsAt);
+            deadEnds.push_back(rootOutline);
             committed = std::move(l.committed);
             actStory = std::move(l.actStory);
+            deadStory = std::move(l.deadStory);
             for (const std::string &x : l.climbedFor)
                 if (storyTag(x))
                     deadStory.insert(x);
@@ -1648,7 +1655,7 @@ int aweCommandSolve(int argc, char **argv) {
                 newToAct.clear();
             }
             if (further)
-                levels.push_back({committed, rootSave, actStory, newToAct});
+                levels.push_back({committed, rootSave, actStory, newToAct, deadStory, deadEnds.size()});
             actStory.insert(newToAct.begin(), newToAct.end());
             if (further) {
                 // Further on: the new root.

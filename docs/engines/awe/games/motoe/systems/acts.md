@@ -359,12 +359,14 @@ tested condition asks about, `beenthere ext.tennis_court01`) becomes the
 new root: an enforced hill climb. A root that leads to nothing new within 5,000 states is a
 dead end, and the search goes back to the root before, where what was
 new is new again, except the story tags the dead end was climbed to for,
-which aren't new again in the act (its conversations, items and visits
-are); nor are the dead end's tags and items, or
-any part of them, climbed to again (Evil Under the Sun's ten test
-tubes, filled in any order, would otherwise be thousands of dead ends). A new root that meets no more of the act's completion conditions
-than the root before waits while the level looks on, half of its
-budget, for one that does (Evil Under the Sun's act 4 asks nothing of
+which aren't new again from that root or below (its conversations,
+items and visits are); nor are the dead end's tags and items, or any
+part of them, climbed to again from there (Evil Under the Sun's ten
+test tubes, filled in any order, would otherwise be thousands of dead
+ends). Backing off further forgets them: one of the engine's parts,
+short of the budget from one root, may be done from another. A new root that meets no more of the act's completion conditions
+than the root before waits, still new, while the level looks on, half
+of its budget, for one that does (Evil Under the Sun's act 4 asks nothing of
 the chemist's bench, nearer than Will's ride to the island). A tag's value counts as new only up to the highest number the game
 compares it with. A new act starts afresh. Two things keep it quick: an action that changed nothing before
 is skipped where every clause of the conditions it had tested
