@@ -3,6 +3,8 @@
 
 #include "common/content_archive.h"
 
+// On Windows archive.h brings in windows.h, whose min and max macros the
+// (std::min) and (std::max) calls below step around.
 #include <archive.h>
 #include <archive_entry.h>
 
@@ -153,7 +155,7 @@ uint64_t sectionsEnd(std::ifstream &in) {
     uint64_t end = pe + 24 + le16(&coff[20]) + table.size();
     for (uint16_t i = 0; i < sections; ++i) {
         const char *section = &table[static_cast<size_t>(i) * 40];
-        end = std::max<uint64_t>(end, uint64_t(le32(section + 20)) + le32(section + 16));
+        end = (std::max)(end, uint64_t(le32(section + 20)) + le32(section + 16));
     }
     return end;
 }
@@ -180,7 +182,7 @@ ContentArchiveKind findContentArchive(const std::filesystem::path &path) {
         in.seekg(static_cast<std::streamoff>(at));
         in.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
         const auto size = static_cast<size_t>(in.gcount());
-        for (size_t i = 0; i < std::min(size, kStep); ++i)
+        for (size_t i = 0; i < (std::min)(size, kStep); ++i)
             if (const auto format = formatOf(std::string_view(&chunk[i], size - i));
                 format != ContentArchiveFormat::kOther)
                 return {format, at + i};
