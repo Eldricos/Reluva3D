@@ -203,7 +203,11 @@ fields, and there was no saved game of the program's to check one on.
   still alive at 644.4 seconds and its win's scene had begun by about
   700; Reluva's last died between 602.3 and 617 seconds (617.6 before
   the standalone asteroid fields were made impassable), where it had
-  been about 545 before, the gap left in the last battleship (below). The first
+  been about 545 before, the gap left in the last battleship (below).
+  Since ships sent at a point stop their radius further out
+  ([mission scripts](mission-scripts.md)), a Son'a battleship and a
+  destroyer are still alive at 602.4, where the run ends, and the
+  player still has both scouts *(confirmed)*. The first
   wave sets off as the opening ends, which waits on five voices in
   turn. Each reads done a second after its sound in the program
   ([mission scripts](mission-scripts.md)), so the program's wave set
@@ -530,28 +534,28 @@ fields, and there was no saved game of the program's to check one on.
   and each 20 to 30 in Reluva to 1120.6, with units placed by their
   models' middles ([computer player](computer-player.md)) and the
   standalone asteroid fields impassable
-  ([movement](movement.md#the-path-planner)). The Borg wear down the
+  ([movement](movement.md#the-path-planner)), and ships sent at a
+  point stopping their radius further out
+  ([mission scripts](mission-scripts.md)). The Borg wear down the
   player's sensor arrays and turrets alike: 8 sensors down to 1 by
-  about 590 in the program and by 839 in Reluva, and 39 turrets down
+  about 590 in the program and by 809.5 in Reluva, and 39 turrets down
   to 12 in the program by 914, to 16 in Reluva by 968. The program
   lost a battleship, two cruisers, a destroyer and a special ship by
-  860; Reluva, with the computer leaving a beam on ([combat](combat.md)),
-  a destroyer by 177, a special ship by 689, a battleship and a cruiser
-  by 839 and another cruiser by 860 *(confirmed)*. Both players kept
-  their three freighters. The program's kept its three mining
-  stations; Reluva's Borg, their Assimilators now running till a
-  station's crew is gone, drain `fmining0` from 250 and take it by
-  457.7 with a Cube beside it *(confirmed)*. Both computers built six Diamonds, the program's by
-  860 and Reluva's by 689, and the program pods one to nine (Reluva
-  builds them too but leaves them out of its saves).
+  860; Reluva only a special ship, by 427.8 *(confirmed)*. Both
+  players kept their three freighters. The program's kept its three
+  mining stations; Reluva's loses `fmining1`, shot to pieces with all
+  its crew between 508.0 and 533.8 *(confirmed)*. Both computers built
+  six Diamonds, the program's by 860 and Reluva's by 689, and the
+  program pods one to nine (Reluva builds them too but leaves them out
+  of its saves).
   The shipyards end differently. In the program, `fyard2`'s shields
   fell from 1,596 to none and its crew from 247 to 0.8, and it was the
   Borg's by 805: a boarding party's fight leaves such a remnant
-  *(inferred)*. In Reluva the Borg take a different yard, `Shipyard2`,
-  by 839.4, its crew down to 10.8 and its shields to none
-  *(confirmed)*. Which Borg
-  weapon took it in the program isn't known: an Assimilator was
-  beside it, and the Cubes carry holding beams, which board. Without
+  *(inferred)*. Which Borg weapon took it isn't known: an Assimilator
+  was beside it, and the Cubes carry holding beams, which board. In
+  Reluva the Borg destroy two yards: `Shipyard2`, at full crew and
+  shields at 738.9, by 789.2, and `Shipyard1` (the `fyard2`), its crew
+  down to 310 at 859.7, by 914 *(confirmed)*. Without
   orders the mission doesn't end in either game *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
