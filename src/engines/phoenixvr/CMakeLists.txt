@@ -9,12 +9,14 @@ reluva_add_engine(phoenixvr
         detection.cpp
         formats/hotspots.cpp
         formats/script.cpp
+        formats/text.cpp
         formats/vr.cpp
         phoenixvr.cpp)
 
 # Its reluva-tool commands (reluva-tool help phoenixvr lists them).
 reluva_add_engine_tools(phoenixvr
     SOURCES
+        tools/assets.cpp
         tools/files.cpp
         tools/movies.cpp
         tools/scripts.cpp
@@ -29,10 +31,11 @@ reluva_add_engine_tests(phoenixvr
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/script.cpp
+        ${tests}/unit/text.cpp
         ${tests}/unit/vr.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.script unit.vr engine)
+        unit.detection unit.import unit.script unit.text unit.vr engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

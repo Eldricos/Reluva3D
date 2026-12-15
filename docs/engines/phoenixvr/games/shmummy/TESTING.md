@@ -12,6 +12,7 @@ files):
 |---|---|
 | `phoenixvr.unit.detection` | Recognising the game's releases, and a Phoenix VR folder not in the table |
 | `phoenixvr.unit.script` | Reading scripts (each mark, both comments, the errors) and hot spots |
+| `phoenixvr.unit.text` | The text lists' lines, and `display_message`'s numbers and counts |
 | `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand |
 | `phoenixvr.unit.import` | Importing from the CD's files or an install, the CD's leftovers left behind |
 
@@ -52,3 +53,4 @@ Not yet: the game doesn't run.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | English, Windows CD | Linux | The 36 movies: every frame and sample the same as `game.exe`'s decoders' (`compare.sh`); `4xm-check` decodes them all |
+| December 2026 | English, Windows CD | Linux | `files-check`: 429 pictures, 365 sounds and 10 text lists read, none failed; every `display_message` number in the scripts in its level's list |

@@ -58,6 +58,18 @@ decoders).
 | 0x463040 | The ADPCM's table: 89 × 16 differences, (step / 2 + (n & 7) × step) / 8, negative from 8 on; steps at 0x48906c, index moves at 0x48904c |
 | 0x462fb0 | One channel: nibbles low first from 32-bit words; the sample + the table's difference, wrapping at 16 bits; the index kept to 0..88 |
 
+## Text lists
+
+| Address | What |
+|---|---|
+| 0x407fb7.. | Makes the level's message list (+0x17c of the game object): `&` its separator (0x407fd9), `//` its comment mark (0x407fe6) |
+| 0x408344 | Loads `msgs.txt` into the lists at +0x1a4 and +0x17c, its path made by 0x40ab80 |
+| 0x40bd3e, 0x408d37, 0x408d56 | Name `items.txt`, `tips.txt`, `winmsgs.txt` |
+| 0x42df60 | Reads a list's file whole (fopen, fseek, ftell, malloc, fread), its size at +0x24, then 0x42e860 |
+| 0x42e860 | Splits it into lines (CR and the byte after it, or LF), a line at most 4,095 bytes in a stack buffer, unchecked; an empty line an empty entry (0x48b730); others split by strtok at the separator (+0x14, "" when none), parts starting with the comment mark (+0x20, +0x21) skipped |
+| 0x42e270 | Writes a number into an entry's part, as decimal text (itoa, base 10) |
+| 0x412740 | `display_message`: atoi of the number, the time a float (5.0 when left out), up to seven more numbers; 0 clears the text (0x412b10); otherwise entry *n* − 1 of +0x17c, its second part, when it has one, counted down (0x412847) |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"
