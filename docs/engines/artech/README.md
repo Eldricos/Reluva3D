@@ -1,0 +1,61 @@
+# The Artech engine
+
+Engine id `artech`, in `src/engines/artech/`, for games built on Artech
+Studios' own libraries: their data files start with the word `Artech`,
+and the program's messages name its parts `LE_*` and `LI_*`. First game:
+Wheel of Fortune 2003 (Infogrames, 2002), game id `wof2003`. It's meant
+for a family of games: Artech's other games of the time may be built on
+the same libraries *(guessed)*, so each game's pages are in `games/`.
+
+## Games
+
+| Game | Game id | Publisher, year | Platform | Releases recognised | State |
+|---|---|---|---|---|---|
+| [Wheel of Fortune 2003](games/wof2003/README.md) | `wof2003` | Infogrames, 2002 | Windows | None yet | Not yet recognised |
+
+A page goes in a game's folder when it was worked out from that game, and
+moves up to this folder once another game is found to share it. So far
+everything was read from Wheel of Fortune 2003.
+
+## Where it stands
+
+Started from the template: it recognises nothing yet, and shows an empty
+screen. The plan is the game's [PLAN.md](games/wof2003/PLAN.md).
+
+## Using it
+
+Each game's page says how to add it and play it:
+[Wheel of Fortune 2003](games/wof2003/README.md#using-it).
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The engine, its games, where its code goes, and its tests |
+| [games/wof2003/](games/wof2003/README.md) | Wheel of Fortune 2003: its plan, formats, systems, known differences, unconfirmed items, testing and how it was worked out |
+
+## Code
+
+| Path | What |
+|---|---|
+| `artech.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `tools/` | `reluva-tool artech` commands (`reluva-tool help artech` lists them) |
+
+What every game shares (the data archives, the sprites) will go in this
+folder's `formats/`, and what is one game's in a folder of its own, as
+[PLAN.md](games/wof2003/PLAN.md#decisions) says.
+
+## Tests
+
+- `reluva-tests artech` runs its unit tests and its engine test
+  (`tests/engines/artech/`).
+- A game-files test, when it has one: see
+  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
+- What they cover, and what to check by hand: each game's TESTING.md
+  ([Wheel of Fortune 2003](games/wof2003/TESTING.md)).
+
+## Terms
+
+- **LE, LI:** the prefixes of the names in Artech's libraries, as the
+  program's own messages give them (`LE_DATA_InitDatafile`,
+  `LI_FONTS_InitSystem`); what the letters stand for isn't known.

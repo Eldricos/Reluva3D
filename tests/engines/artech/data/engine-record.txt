@@ -1,0 +1,3 @@
+# The record of artech.engine (tests/engines/artech/engine.cpp).
+# Written by `reluva-tests artech.engine --update`; review its diff before committing.
+detect.games: 0
