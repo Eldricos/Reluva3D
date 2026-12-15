@@ -75,6 +75,8 @@ void Player::work() {
         if (_stopping)
             game.cpu().requestStop();
     }
+    if (_setup)
+        _setup(game);
     const audio::SoundHandle sound =
         _mixer ? _mixer->playOutput(game.directSound().output(), audio::SoundType::kEffects) : audio::kNoSound;
     Error e = game.load();

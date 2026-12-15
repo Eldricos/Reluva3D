@@ -32,10 +32,8 @@ draws and passes on the mouse and keys
 films and shows the title and the Sign In screen, where a name can be
 typed or clicked in; Quit and its *Quit?* screen work. Its sound plays
 through the mixer, by its levels in a run; nobody has listened to it
-yet. That is with a stand-in for `Mummy_01.MMF`, which the copy of the
-CD these pages were written from lacks and the game won't start
-without; Play goes no further with it. The plan is in
-[PLAN.md](PLAN.md).
+yet. Play on the Sign In screen does nothing yet, and why is still to
+be found. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 

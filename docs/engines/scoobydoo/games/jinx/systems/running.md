@@ -80,8 +80,7 @@ The table, which every file of the CD and the install matches:
 | `MM_TIMESTAMP_MMS_0000` | 0xae24fdb6 | `Mummy.mms` (its second value) |
 
 So the game has a fourth film file, `Mummy_01.MMF`, with the films
-numbered 1000 and up. The copy of the CD these pages were written from
-lacks it (see [game-files.md](game-files.md)).
+numbered 1000 and up, on the CD (see [game-files.md](game-files.md)).
 
 ### Starting up
 
@@ -141,13 +140,13 @@ the files opened, `-log` the stand-ins called, and `-shots <folder>`
 saves the frames drawn on the window. When the run fails, it says where,
 which stand-ins were called last, and what each thread is doing.
 
-Every function the program imports has a stand-in. With a test copy of
-the CD that has an empty `Mummy_01.MMF` (one made with no films and the
-program's own time stamp), the run gets through start-up and plays the
-three logos. It then draws the title, with the gang running across it,
-and the Sign In screen, where it waits for a name. 30 billion
-instructions take about two minutes. With the CD as it is, it stops at
-the missing film file.
+Every function the program imports has a stand-in. With the CD's files,
+the run gets through start-up and plays the three logos. It then draws
+the title, with the gang running across it, and the Sign In screen,
+where it waits for a name. 30 billion instructions take about two
+minutes. Without `Mummy_01.MMF`, it stops at the missing film file; an
+empty one, made with no films and the program's own time stamp, gets
+it as far as with the real one.
 
 ### Playing it
 
@@ -171,12 +170,20 @@ on a thread of its own, as its message loop never hands back control.
 
 `reluva-tool scoobydoo play <game folder>` plays it the same way with no
 window: `-click`, `-type` and `-key` give input at the seconds given,
-`-shot` saves the picture, and it says how loud the sound got. With the
-test copy above, a name typed shows on the Sign In screen, and a letter
-clicked adds itself. Quit brings the *Quit?* screen, with Scooby; Yes
-there ends the game. A click there has to hold the button a moment: one
-let go at once does nothing. Play lights its jar and nothing follows (see
-[UNCONFIRMED.md](../UNCONFIRMED.md)) *(confirmed)*.
+`-shot` saves the picture, and it says how loud the sound got; `-log`
+writes the files the program opens and the stand-ins it calls. A name
+typed shows on the Sign In screen, and a letter clicked adds itself.
+Quit brings the *Quit?* screen, with Scooby; Yes there ends the game. A
+click there has to hold the button a moment: one let go at once does
+nothing *(confirmed)*.
+
+Play lights its jar and nothing follows, with a name typed or clicked,
+picked on the scroll or not, and with the CD's `Mummy_01.MMF`. Pressing
+it takes the capture (`SetCapture`) and letting go gives it back, as for
+Quit; after that, Quit asks where the pointer is and goes on, and Play
+does nothing more, though the stand-ins answer as they should. So the
+game's own rules for the screen turn it down, which its scripts would
+say *(confirmed)*.
 
 ## Sources and checks
 
@@ -189,5 +196,5 @@ let go at once does nothing. Play lights its jar and nothing follows (see
 
 ## Open questions
 
-- What `Mummy_01.MMF` holds, and where it was: on this CD before it was
-  copied, or on a second disc.
+- Why Play on the Sign In screen does nothing: what the screen's
+  scripts (`Mummy.mms`) wait for before it starts a game.

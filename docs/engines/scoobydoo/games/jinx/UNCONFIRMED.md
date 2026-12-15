@@ -19,17 +19,16 @@ None yet.
 
 ## Guessed
 
-- **Play on the Sign In screen needs `Mummy_01.MMF`'s films.** With an
-  empty stand-in for that file, a click on Play lights the jar and
-  nothing follows, while Quit and its *Quit?* screen work. The films
-  numbered from 1000 are likely what comes next. A complete copy of the
-  CD would settle it
-  ([systems/running.md](systems/running.md#in-reluva)).
+None yet.
 
 ## Settled
 
 <!-- Items confirmed or corrected since: the date, and how. Once the page
 it belongs to says so, an item can go. -->
+- **Play on the Sign In screen didn't need `Mummy_01.MMF`'s films**
+  (December 2026). That had been the guess for why Play does nothing;
+  with the CD's own file it still does nothing, so the reason is
+  elsewhere ([systems/running.md](systems/running.md#playing-it)).
 - **The CD's volume name is `JINX`** (December 2026). The program
   compares each drive's label with its string 475, `JINX`, to find its
   CD, as a run of it showed

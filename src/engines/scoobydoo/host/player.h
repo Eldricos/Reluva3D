@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <string>
@@ -42,6 +43,11 @@ public:
     /** Stops the game and waits for its thread. */
     ~Player();
 
+    /**
+     * Called on the game's thread with the process set up, before the
+     * program loads: for tools to watch it. Before start().
+     */
+    void setSetup(std::function<void(GameProcess &)> setup) { _setup = std::move(setup); }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /**
@@ -81,6 +87,7 @@ private:
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
+    std::function<void(GameProcess &)> _setup;
     GameProcess *_game = nullptr;       // the game thread's, while it runs
     std::map<uint32_t, Drawn> _windows; // the game thread's
     std::vector<uint32_t> _picture;     // the game thread's

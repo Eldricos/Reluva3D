@@ -8,6 +8,7 @@
 #include "audio/mixer.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/scoobydoo/host/game_process.h"
 #include "engines/scoobydoo/host/player.h"
 #include "image/image.h"
 
@@ -59,18 +60,22 @@ void press(Player &player, uint32_t key, bool down) {
 
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-for seconds] "
-                             "[-shot seconds file.tga] [-click seconds x y] [-type seconds text] "
-                             "[-key seconds return|escape|backspace]\n");
+        std::fprintf(stderr,
+                     "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-for seconds] "
+                     "[-shot seconds file.tga] [-click seconds x y] [-type seconds text] "
+                     "[-key seconds return|escape|backspace]\n");
         return 2;
     }
     std::string saveDir;
+    std::string logFile;
     double seconds = 120;
     std::vector<Step> steps;
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         if (arg == "-save" && a + 1 < argc) {
             saveDir = argv[++a];
+        } else if (arg == "-log" && a + 1 < argc) {
+            logFile = argv[++a];
         } else if (arg == "-for" && a + 1 < argc) {
             seconds = std::atof(argv[++a]);
         } else if (arg == "-shot" && a + 2 < argc) {
@@ -105,6 +110,24 @@ int cmdPlay(int argc, char **argv) {
     int loudest = 0; // in all
     int lately = 0;  // since the last step
     Player player(argv[2], saveDir, &mixer);
+    // -log: the files the program opens and the stand-ins it calls, a run
+    // of the same one written once, with the seconds it began at.
+    std::FILE *log = logFile.empty() ? nullptr : std::fopen(logFile.c_str(), "w");
+    if (log) {
+        player.setSetup([log, start = std::chrono::steady_clock::now()](GameProcess &game) {
+            auto seconds = [start] {
+                return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            };
+            game.process().fileOpened = [log, seconds](const std::string &path, bool found) {
+                std::fprintf(log, "%.2f [file] %s%s\n", seconds(), path.c_str(), found ? "" : " (not found)");
+            };
+            game.cpu().nativeTrace = [log, seconds, last = std::string()](x86::Cpu &, const std::string &name) mutable {
+                if (name != last)
+                    std::fprintf(log, "%.2f %s\n", seconds(), name.c_str());
+                last = name;
+            };
+        });
+    }
     player.start();
     const auto start = std::chrono::steady_clock::now();
     std::vector<uint32_t> pixels(size_t(Player::kWidth) * Player::kHeight, 0);
@@ -172,15 +195,15 @@ int cmdPlay(int argc, char **argv) {
     }
 }
 
-const reluva::tool::Commands
-    kCommands("scoobydoo",
-              {
-                  {"play",
-                   "<game folder> [-save folder] [-for seconds] [-shot seconds file.tga] [-click seconds x y] "
-                   "[-type seconds text] [-key seconds return|escape|backspace]",
-                   "play the game as the engine does, with no window: input at the times given, the picture saved "
-                   "when asked",
-                   cmdPlay},
-              });
+const reluva::tool::Commands kCommands(
+    "scoobydoo",
+    {
+        {"play",
+         "<game folder> [-save folder] [-log file] [-for seconds] [-shot seconds file.tga] [-click seconds x y] "
+         "[-type seconds text] [-key seconds return|escape|backspace]",
+         "play the game as the engine does, with no window: input at the times given, the picture saved "
+         "when asked",
+         cmdPlay},
+    });
 
 } // namespace

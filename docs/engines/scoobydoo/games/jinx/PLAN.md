@@ -32,13 +32,11 @@ Each phase ends with something that runs, is tested and is committed.
    scoobydoo` commands list, extract and dump them. A `reluva-viewer`
    page shows pictures, plays sounds and films, and browses the scripts'
    objects.
-4. **A hosted spike, with a gate** (the gate met with a stand-in for
-   `Mummy_01.MMF`: the logos, the title and the Sign In screen drawn,
-   [systems/running.md](systems/running.md)): `Scooby.exe`
+4. **A hosted spike, with a gate** (the gate met: the logos, the title
+   and the Sign In screen drawn, [systems/running.md](systems/running.md)): `Scooby.exe`
    runs in the x86 interpreter, and `reluva-tool scoobydoo run` says how
    far it gets. The Windows stand-ins it lacks are added to the shared
-   code. Gate: the title screen drawn at the game's own speed. It needs
-   a complete copy of the CD, with `Mummy_01.MMF`.
+   code. Gate: the title screen drawn at the game's own speed.
 5. **Pictures, sound, movies and input** (in progress,
    [systems/running.md](systems/running.md#playing-it)): GDI and
    `DrawDib` frames shown by the `System`, with palettes. The game's
