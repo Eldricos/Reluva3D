@@ -107,7 +107,9 @@ the two chosen, picks the one shown (`Cursor_Item`'s choice too,
 given the item's state), and the sprite carried; `loadCursors` is
 `Load_Cursors` and `loadCursor` `Cursor_Load`; `pointerPlace`,
 `drawPointer` and `drawCarried` place and draw them, blended by their
-alpha. `Look::setFollowSensitivity` is `Cursor_Set_Speed`. The data viewer draws it looking round a panorama,
+alpha, with `drawPicture`, which draws the sprites too
+([sprites.md](sprites.md)); a sprite under the pointer shows the
+hot-spot pointer as a hot spot does. `Look::setFollowSensitivity` is `Cursor_Set_Speed`. The data viewer draws it looking round a panorama,
 the idle one over nothing and the hand over a hot spot.
 
 ## Sources and checks

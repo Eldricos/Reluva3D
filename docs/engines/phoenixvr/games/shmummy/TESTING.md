@@ -11,11 +11,12 @@ files):
 | Suite | What it checks |
 |---|---|
 | `phoenixvr.unit.detection` | Recognising the game's releases, and a Phoenix VR folder not in the table |
-| `phoenixvr.unit.game` | A level played without pictures: its first warp's deferred goto, one to where it is, a click's goto, `Go_Back`, the commands not known reported once |
-| `phoenixvr.unit.interpreter` | Running scripts: values and constants, assignments, conditions with each comparison, the counting commands, the ends, which of a test's parts runs when |
+| `phoenixvr.unit.game` | A level played without pictures: its first warp's deferred goto, one to where it is, a click's goto, `Go_Back`, the commands not known reported once; sprites loaded and shown, `Event`, a sprite's `[stest]` clicked, `Sprite_ScreenV` |
+| `phoenixvr.unit.interpreter` | Running scripts: values and constants, assignments, conditions with each comparison, the counting commands, the ends, which of a test's parts runs when, `Event`'s kinds, the sprites' clicks |
 | `phoenixvr.unit.look` | Looking round: the mode a still and a panorama take, each mode's pointer and turning, the clip, the keys and the zoom |
 | `phoenixvr.unit.panorama` | Drawing a panorama: each face where the angles say, and the direction under a point and back |
 | `phoenixvr.unit.pointers` | The game's pointers: which is shown and its fallbacks, `Load_Cursors`' five and their hot points, where and how one is drawn |
+| `phoenixvr.unit.sprites` | The sprites: loading, frames and hot points, the slots and emptying them, the frames' run and loop, drawing, what the pointer is over |
 | `phoenixvr.unit.script` | Reading scripts (each mark, a test's unmarked lines apart, each comparison, both comments, the errors) and hot spots |
 | `phoenixvr.unit.text` | The text lists' lines, and `display_message`'s numbers and counts |
 | `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand |
@@ -61,3 +62,4 @@ Not yet: the game doesn't run.
 | December 2026 | English, Windows CD | Linux | Level 1's hall drawn every 45°, up and down, with its hot spots (`vr-view --spots`): no seams, upright, the spots on what they're for |
 | December 2026 | English, Windows CD | Linux | The viewer looking round level 1's hall in modes 2 and 3: the view turns at the edge and follows the mouse, the pointer over the sphinx names its hot spot; the game's pipe over nothing and hand over the hot spots |
 | December 2026 | English, Windows CD | Linux | `files-check`: 429 pictures, 365 sounds and 10 text lists read, none failed; every `display_message` number in the scripts in its level's list |
+| December 2026 | English, Windows CD | Linux | Level 1's safe played: its sixteen tiles drawn in its windows, three clicks on the down arrow turning the first from 0 to 9, 8 and 7 |

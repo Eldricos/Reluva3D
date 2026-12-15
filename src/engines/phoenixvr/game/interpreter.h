@@ -78,21 +78,36 @@ public:
     Flow click(const Test &test);
 
     /**
-     * Forgets which hot spots the pointer was over; a warp just entered
-     * has it over none.
+     * Forgets which hot spots and sprites the pointer was over; a warp
+     * just entered has it over none.
      */
     void resetHover();
 
+    /** What a step of the pointer came to. */
+    struct Hovered {
+        Flow flow = Flow::kGoOn;
+        bool clickTaken = false; // a click found a test under the pointer, and goes no further
+    };
+
     /**
-     * One step of the pointer over a warp's hot spots (0x4497a0): the
-     * `[out]` of every spot it left, then the `[in]` of every one it came
-     * over, then, if `clicked`, the click of every spot it is over, until
-     * one stops.
+     * One step of the pointer over a warp's hot spots (0x4497a0), or its
+     * sprites (`sprites`, 0x43d650): the `[out]` of every one it left,
+     * then the `[in]` of every one it came over, then, if `clicked`, the
+     * click of every one it is over. A hot spot's click that ends its
+     * lines stops the others'; a sprite's doesn't.
      *
-     * @param inside Whether the pointer is over each hot spot, in the
-     *               `.tst`'s order; hot spot n is test n.
+     * @param inside Whether the pointer is over each one: hot spot n, in
+     *               the `.tst`'s order, is `[test]:n`; warp sprite slot n
+     *               is `[stest]:n`.
      */
-    Flow hover(const Warp &warp, const std::vector<bool> &inside, bool clicked);
+    Hovered hover(const Warp &warp, const std::vector<bool> &inside, bool clicked, bool sprites = false);
+
+    /**
+     * `Event(n[, kind])` (0x448830, 0x438fd0): test n of the warp, its
+     * `[in]` (kind 0), its `[out]` (1), or what a click on it runs (2, as
+     * when no kind is given) but whatever its other parts.
+     */
+    Flow event(const Warp &warp, int n, int kind);
 
     /** Reports a problem with a line, as the game logs one. */
     void report(int line, const std::string &message);
@@ -119,6 +134,7 @@ private:
     std::map<std::string, Command> _commands; // by lower-case name
     Command _unknown;
     std::vector<bool> _inside;
+    std::vector<bool> _insideSprites;
     std::vector<std::string> _reports;
     bool _ended = false;
 };

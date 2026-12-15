@@ -24,8 +24,10 @@ sounds are read too ([text.md](formats/text.md),
 draws them and looked round as it does, with its own pointers ([panorama.md](systems/panorama.md),
 [pointers.md](systems/pointers.md)). Its scripts run
 ([interpreter.md](systems/interpreter.md)): playing it starts level 1,
-and its warps can be walked by their hot spots, but most of the
-commands (sounds, movies, messages, the inventory) do nothing yet.
+and its warps can be walked by their hot spots, its sprites shown and
+clicked and its pictures' animations played
+([sprites.md](systems/sprites.md)), but most of the other commands
+(sounds, movies, messages, the inventory) do nothing yet.
 The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
@@ -46,7 +48,7 @@ lists and scripts, the lists numbered as the scripts number them.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files, a page each: [scripts](formats/script.md), [hot spots](formats/tst.md), [pictures](formats/vr.md), [movies](formats/4xm.md), [text lists](formats/text.md), [Targa pictures and WAV sounds](formats/tga-wav.md) |
-| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [the panorama view](systems/panorama.md), [the pointers](systems/pointers.md), [running the scripts](systems/interpreter.md) |
+| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [the panorama view](systems/panorama.md), [the pointers](systems/pointers.md), [running the scripts](systems/interpreter.md), [sprites and animations](systems/sprites.md) |
 | [research/](research/README.md) | Working notes: [game.exe's addresses](research/game-exe.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

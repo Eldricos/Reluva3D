@@ -144,6 +144,28 @@ decoders).
 | 0x43be43, 0x43beb1, 0x43bf1f | The script's reader marking a test's `[CLIC]`, `[IN]`, `[OUT]` (a test: id, unmarked lines, then the three, 0x24 bytes) |
 | 0x4497a0 | Each frame: the hot spots the pointer is over (0x44a690), the `[OUT]`s of those left, the `[IN]`s of those come over, and a click's tests |
 
+## Sprites and animations
+
+| Address | What |
+|---|---|
+| 0x447500, 0x43d8b0 | `Sprite_Load(name, file[, frame[, hotX, hotY]])`: the table at +0xa5b4 (256, 0x44 bytes: the name in upper case, then the picture object at +0x40); frame −1 (not given) loads it afresh; the hot point given if both are, else the middle; four arguments an error |
+| 0x43dc00 | `Sprite_Load(name)`: the sprite let go |
+| 0x447630, 0x43dd20 | `Sprite_Screen(slot, name, x, y, first, last, loop, rate)`: the renderer's screen record slot + 0x11 (+0xc8, 0x30 bytes each); defaults 0, 0, −1, 25; the name raw, `""` empties it, one unknown does nothing |
+| 0x447850, 0x43de50 | `Sprite_Warp`, the same at angles in degrees (×π/180), the warp record slot + 1 (+0x18c8); with nothing, every warp record emptied (+0x90) |
+| 0x434500 | `Sprite_LoadV`: loads as `Sprite_Load`, numbers the name in the list at 0x48ee38 (0x48ee3c of them), the variable of that name set to it |
+| 0x434820, 0x434a40 | `Sprite_WarpV`, `Sprite_ScreenV`: the name the list's at the value; none, `""` |
+| 0x44be50 | A record's frame: on by time × rate; rounded past `last`, back to `loop`; with `loop` < 0, still |
+| 0x44bf90 | Draws the records: warp 127 to 1, screen 15 to 0, screen 127 to 16, the pointer (warp 0), the carried sprite; sized by the window over 640 and 480 |
+| 0x44bbf0 | Whether a point is within a record's picture, at its point less its hot point, not sized |
+| 0x43d650 | The sprites' hover, after the hot spots' (0x43a9f1): warp slot *n* is test *n* + 0x2000; out, in, click as the hot spots', a click not stopping the others; any under the pointer sets +0xa5a8 |
+| 0x43bcbc | The script's reader keeping `[STEST]:n` as test *n* + 0x2000 |
+| 0x449b92 | A hot spot with a test under the pointer takes the click (+0x94a0 cleared) |
+| 0x438a30, 0x43d490 | Going to a warp: the clip let go, every warp sprite and what was under the pointer forgotten |
+| 0x448830, 0x438fd0 | `Event(n[, kind])`: kind 0 the first test *n* with an `[IN]`, 1 with an `[OUT]`, 2 (not given) the first's `[CLIC]` or unmarked lines; answers 0 |
+| 0x447410, 0x43c310 | `Play_Animbloc(name, var, value, rate)`: not if playing; the first frame at once; defaults 0 and 25 |
+| 0x43c550 | Each frame, an animation's next frame if 1/rate has passed (one at most); after the last, stopped and `var` set to `value` |
+| 0x447490, 0x43c4c0 | `Stop_Animbloc(name, _, flag)`: flag 0 stops it, else clears +0x38 |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

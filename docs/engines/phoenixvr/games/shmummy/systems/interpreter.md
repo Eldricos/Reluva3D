@@ -10,6 +10,7 @@ spots and clicks them. This page is how it runs them: the values, the
 conditions, the commands and when each of a test's parts runs. What the
 commands themselves do is on the pages of what they drive (the look,
 [panorama.md](panorama.md); the pointers, [pointers.md](pointers.md));
+the sprites and the picture's animations, [sprites.md](sprites.md);
 the rest is still to come.
 
 ## How it works
@@ -128,6 +129,12 @@ Each frame (0x4497a0), with the pointer's angles:
    `[test]:1` with only `sh_goto_warp (warpae.vr)` goes there, and a test
    with only `[in]` and `[out]` does nothing). A click that ends its
    lines ends the checking.
+5. **The sprites' `[stest]`s**, the same way round, for the sprites the
+   pointer is over, but only if no hot spot with a test took the click
+   ([sprites.md](sprites.md#its-script-stest)).
+
+`Event(n[, kind])` runs a test's part from another script
+([sprites.md](sprites.md#eventn-kind)).
 
 ## In Reluva
 
@@ -145,7 +152,8 @@ and the warp to go to, and the view and pointer drawn. Of the commands
 it knows the warps' (`Sh_Goto_Warp`, `Goto_Warp`, `Go_Back`), the look's
 (`Set_View_Clip`, `Cursor_Mode`, `Cursor_Set_Speed`) and the pointers'
 (`Load_Cursors`, `Cursor_Load`, `Cursor_Close`, `Cursor_Set`,
-`Sh_Cursor_Set`); any other is reported once and passed over. The
+`Sh_Cursor_Set`), the sprites' and animations' and `Event`
+([sprites.md](sprites.md#in-reluva)); any other is reported once and passed over. The
 engine plays level 1 with it, 30 steps a second, until Esc or its
 script's `End`.
 
@@ -170,8 +178,6 @@ script's `End`.
   a list of the game's own (+0x1d0 of 0x48e9ac) and, there, goes by its
   number (0x40c430) rather than by the event. Both are taken to come to
   the same *(inferred)*.
-- How `[stest]` is started, and whether a hot spot's test is ever an
-  `[stest]` (Reluva takes `[test]`s only) *(inferred)*.
 - How a still's hot spots are measured: Reluva tests them with the
   pointer's angles, as a panorama's.
 - The game steps as fast as it draws; Reluva's 30 steps a second is

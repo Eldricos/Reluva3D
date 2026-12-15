@@ -9,6 +9,8 @@
 #include "engines/phoenixvr/render/panorama.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <optional>
 #include <utility>
 
@@ -21,6 +23,16 @@ constexpr size_t kHistory = 10;
 
 // A chain of Sh_Goto_Warp longer than this is taken for a loop.
 constexpr int kMostGotos = 16;
+
+// An argument's value, or `otherwise` if it has none or isn't there, as the
+// sprite commands take theirs.
+float argOr(Interpreter &in, const Statement &st, size_t i, float otherwise) {
+    if (i >= st.args.size())
+        return otherwise;
+    return in.evaluate(st.args[i]).value_or(otherwise);
+}
+
+constexpr float kRadiansPerDegree = 3.14159265f / 180.0f;
 
 std::optional<int> wholeArg(Interpreter &in, const Statement &st, size_t i) {
     const std::optional<float> v = in.evaluate(st.args[i]);
@@ -50,6 +62,7 @@ Error Game::start(const std::filesystem::path &game, const std::string &level) {
     defineCommands();
     _look = Look{};
     _pointers = Pointers{};
+    _sprites = Sprites{};
     _warp = nullptr;
     _history.clear();
     goTo(_script.warps.front().picture);
@@ -70,6 +83,18 @@ void Game::defineCommands() {
             return Flow::kGoOn;
         goTo(st.args[0]);
         return Flow::kStop;
+    });
+    in.define("event", [this](Interpreter &i, const Statement &st) {
+        if (st.args.size() != 1 && st.args.size() != 2) {
+            i.report(st.line, st.name + " - number of parameters error (1 or 2)");
+            return Flow::kGoOn;
+        }
+        const std::optional<int> n = wholeArg(i, st, 0);
+        const std::optional<int> kind = st.args.size() == 2 ? wholeArg(i, st, 1) : std::optional<int>(2);
+        // What the test comes to doesn't end the lines Event is in (0x448918).
+        if (n && kind)
+            i.event(*_warp, *n, *kind);
+        return Flow::kGoOn;
     });
     in.define("go_back", [this](Interpreter &, const Statement &) {
         _goBack = true;
@@ -148,9 +173,140 @@ void Game::defineCommands() {
             _pointers.close(*n);
         return Flow::kGoOn;
     });
+    defineSpriteCommands();
     in.defineUnknown([this](Interpreter &i, const Statement &st) {
         if (_unknown.insert(fs::toLower(st.name)).second)
             i.report(st.line, "'" + st.name + "' isn't known yet, and is passed over");
+        return Flow::kGoOn;
+    });
+}
+
+void Game::defineSpriteCommands() {
+    Interpreter &in = _interpreter;
+    // Sprite_Load(name, file[, frame[, hotX, hotY]]); with the name alone, the sprite let go (0x447500).
+    const auto load = [this](Interpreter &i, const Statement &st, bool numbered) {
+        const size_t n = st.args.size();
+        if (n == 0 || n == 4 || n > 5 || (numbered && n == 1)) {
+            i.report(st.line, st.name + " - number of parameters error");
+            return Flow::kGoOn;
+        }
+        if (n == 1) {
+            _sprites.close(st.args[0]);
+            return Flow::kGoOn;
+        }
+        std::optional<int> frame;
+        if (n >= 3)
+            if (const int f = int(argOr(i, st, 2, -1)); f >= 0)
+                frame = f;
+        std::optional<std::pair<int, int>> hot;
+        if (n == 5) {
+            const int x = int(argOr(i, st, 3, -1));
+            const int y = int(argOr(i, st, 4, -1));
+            if (x != -1 && y != -1)
+                hot = std::pair(x, y);
+        }
+        if (Error err = _sprites.load(_level, st.args[0], st.args[1], frame, hot))
+            i.report(st.line, err.message);
+        // Sprite_LoadV numbers the name in the variable of that name (0x434639 to 0x43475b).
+        if (numbered && !i.setVariable(st.args[0], float(_sprites.number(st.args[0]))))
+            i.report(st.line, "unable to set '" + st.args[0] + "'");
+        return Flow::kGoOn;
+    };
+    in.define("sprite_load", [load](Interpreter &i, const Statement &st) { return load(i, st, false); });
+    in.define("sprite_loadv", [load](Interpreter &i, const Statement &st) { return load(i, st, true); });
+
+    // Sprite_Warp and Sprite_Screen(slot, sprite, x, y[, first[, last[, loop[, rate]]]]) (0x447850,
+    // 0x447630); the V ones name the sprite by Sprite_LoadV's number (0x434820, 0x434a40).
+    const auto show = [this](Interpreter &i, const Statement &st, bool inWarp, bool numbered) {
+        const size_t n = st.args.size();
+        if (n == 0 && inWarp) {
+            _sprites.hideWarp();
+            return Flow::kGoOn;
+        }
+        if (n == 0 || n == 2 || n > 8) {
+            i.report(st.line, st.name + " - number of parameters error");
+            return Flow::kGoOn;
+        }
+        const std::optional<float> slot = i.evaluate(st.args[0]);
+        if (!slot) {
+            i.report(st.line, "unknown token '" + st.args[0] + "'");
+            return Flow::kGoOn;
+        }
+        if (n == 1) {
+            _sprites.hide(inWarp, int(*slot));
+            return Flow::kGoOn;
+        }
+        Shown place;
+        const float unit = inWarp ? kRadiansPerDegree : 1.0f;
+        place.x = argOr(i, st, 2, 0) * unit;
+        place.y = argOr(i, st, 3, 0) * unit;
+        place.first = int(argOr(i, st, 4, 0));
+        place.last = int(argOr(i, st, 5, 0));
+        place.loop = int(argOr(i, st, 6, -1));
+        place.rate = argOr(i, st, 7, 25);
+        const std::string name = numbered ? _sprites.numbered(argOr(i, st, 1, -1)) : st.args[1];
+        if (!_sprites.show(inWarp, int(*slot), name, place))
+            i.report(st.line, "no sprite '" + name + "', or no slot " + st.args[0]);
+        return Flow::kGoOn;
+    };
+    in.define("sprite_warp", [show](Interpreter &i, const Statement &st) { return show(i, st, true, false); });
+    in.define("sprite_screen", [show](Interpreter &i, const Statement &st) { return show(i, st, false, false); });
+    in.define("sprite_warpv", [show](Interpreter &i, const Statement &st) { return show(i, st, true, true); });
+    in.define("sprite_screenv", [show](Interpreter &i, const Statement &st) { return show(i, st, false, true); });
+
+    // SH_Sprite_Cursor(sprite, dx, dy, a, first, c, rate), or with nothing, none (0x412fa0).
+    in.define("sh_sprite_cursor", [this](Interpreter &i, const Statement &st) {
+        if (st.args.empty()) {
+            _pointers.drop();
+            return Flow::kGoOn;
+        }
+        const Sprite *sprite = _sprites.find(st.args[0]);
+        const int frame = int(argOr(i, st, 4, 0));
+        if (!sprite || frame < 0 || size_t(frame) >= sprite->frames.size()) {
+            i.report(st.line, "no sprite '" + st.args[0] + "'");
+            return Flow::kGoOn;
+        }
+        _pointers.carry(sprite->frames[size_t(frame)], int(std::lround(argOr(i, st, 1, 0))),
+                        int(std::lround(argOr(i, st, 2, 0))));
+        return Flow::kGoOn;
+    });
+
+    // Play_Animbloc(animation, variable, value, rate): the picture's animation played at `rate`
+    // frames a second, and the variable set to `value` once its last frame is on (0x447410, 0x43c310).
+    in.define("play_animbloc", [this](Interpreter &i, const Statement &st) {
+        if (st.args.size() < 2) {
+            i.report(st.line, st.name + " - number of parameters error");
+            return Flow::kGoOn;
+        }
+        if (playing(st.args[0]))
+            return Flow::kGoOn;
+        const VrAnimation *frames = _vr.animation(st.args[0]);
+        if (!frames || frames->frames.empty()) {
+            i.report(st.line, "no animation '" + st.args[0] + "' in " + _warp->picture);
+            return Flow::kGoOn;
+        }
+        Animation a;
+        a.frames = frames;
+        a.variable = st.args[1];
+        a.value = argOr(i, st, 2, 0);
+        const float rate = argOr(i, st, 3, 25);
+        a.secondsPerFrame = rate != 0 ? 1.0f / rate : 0.0f;
+        // Its first frame goes on at once (0x43c468).
+        if (nextFrame(a))
+            _animations.push_back(std::move(a));
+        return Flow::kGoOn;
+    });
+    // Stop_Animbloc(animation, _, keep): no script calls it; with `keep` 0 it stops (0x43c4c0).
+    in.define("stop_animbloc", [this](Interpreter &i, const Statement &st) {
+        if (st.args.empty())
+            return Flow::kGoOn;
+        if (argOr(i, st, 2, 0) != 0)
+            return Flow::kGoOn;
+        for (size_t n = 0; n < _animations.size(); n++)
+            if (fs::toLower(_animations[n].frames->name) == fs::toLower(st.args[0])) {
+                _animations.erase(_animations.begin() + std::ptrdiff_t(n));
+                break;
+            }
         return Flow::kGoOn;
     });
 }
@@ -168,15 +324,19 @@ bool Game::goTo(const std::string &picture) {
     }
     _warp = to;
     _picture = {};
+    _vr = {};
+    _animations.clear();
+    _sprites.hideWarp();
+    _over = false;
     _spots.clear();
     std::vector<uint8_t> bytes;
-    VrFile vr;
     const std::optional<std::filesystem::path> vrPath = fs::findFile(_level, to->picture);
     if (!vrPath || !readFile(*vrPath, bytes)) {
         _reports.push_back("no picture " + to->picture);
-    } else if (Error err = parseVr(bytes, vr); err || (err = decodeVrPicture(vr, _picture))) {
+    } else if (Error err = parseVr(bytes, _vr); err || (err = decodeVrPicture(_vr, _picture))) {
         _reports.push_back(to->picture + ": " + err.message);
         _picture = {};
+        _vr = {};
     }
     if (!to->hotSpots.empty())
         if (const std::optional<std::filesystem::path> tst = fs::findFile(_level, to->hotSpots);
@@ -226,15 +386,54 @@ int Game::spotUnderPointer() const {
     return -1;
 }
 
-void Game::step(bool clicked) {
+void Game::step(bool clicked, float seconds) {
     if (!_warp)
         return;
     _look.step(still(), kWidth, kHeight);
     std::vector<bool> inside(_spots.size());
     for (size_t n = 0; n < _spots.size(); n++)
         inside[n] = _spots[n].contains(_look.pointerYaw(), _look.pointerPitch());
-    _interpreter.hover(*_warp, inside, clicked);
+    const Interpreter::Hovered spots = _interpreter.hover(*_warp, inside, clicked);
+    // The sprites come after the hot spots, and a click a hot spot took doesn't reach them (0x43a9f1).
+    const std::vector<bool> under =
+        _sprites.under(_look.view(), kWidth, kHeight, _look.pointerYaw(), _look.pointerPitch());
+    if (spots.flow != Flow::kStop)
+        _interpreter.hover(*_warp, under, clicked && !spots.clickTaken, true);
+    _over = std::find(inside.begin(), inside.end(), true) != inside.end() ||
+            std::find(under.begin(), under.end(), true) != under.end();
     goPending();
+    _sprites.step(seconds);
+    stepAnimations(seconds);
+}
+
+bool Game::playing(std::string_view name) const {
+    for (const Animation &a : _animations)
+        if (fs::toLower(a.frames->name) == fs::toLower(name))
+            return true;
+    return false;
+}
+
+bool Game::nextFrame(Animation &animation) {
+    if (Error err = applyVrFrame(animation.frames->frames[animation.next], _picture))
+        _reports.push_back(_warp->picture + ": " + err.message);
+    animation.next++;
+    animation.since = 0;
+    if (animation.next < animation.frames->frames.size())
+        return true;
+    _interpreter.setVariable(animation.variable, animation.value);
+    return false;
+}
+
+void Game::stepAnimations(float seconds) {
+    // At most a frame a step, the time since the last one counted afresh (0x43c550).
+    for (size_t i = 0; i < _animations.size();) {
+        Animation &a = _animations[i];
+        a.since += seconds;
+        if (a.since >= a.secondsPerFrame && !nextFrame(a))
+            _animations.erase(_animations.begin() + std::ptrdiff_t(i));
+        else
+            i++;
+    }
 }
 
 void Game::draw(Surface &out) const {
@@ -245,10 +444,11 @@ void Game::draw(Surface &out) const {
     } else {
         drawPanorama(_picture, _look.view(), out);
     }
+    _sprites.draw(out, _look.view());
     const auto place = pointerPlace(_look, out.w, out.h);
     if (!place)
         return;
-    if (const Pointer *pointer = _pointers.shown(spotUnderPointer() >= 0))
+    if (const Pointer *pointer = _pointers.shown(_over))
         drawPointer(out, *pointer, place->first, place->second);
     if (const Carried *carried = _pointers.carried())
         drawCarried(out, *carried, place->first, place->second);

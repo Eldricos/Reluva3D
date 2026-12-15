@@ -44,7 +44,7 @@ moves up to this folder once another game is found to share it.
 | `phoenixvr.cpp` | The `MetaEngine` and the `Engine` |
 | `detection.cpp`, `detection.h` | The detection table, and importing a game from its CD |
 | `formats/` | Reading the games' files: scripts, hot spots, pictures, text lists |
-| `game/` | Playing: the scripts run (`interpreter`), a level played (`game`), looking round (`look`), the pointers |
+| `game/` | Playing: the scripts run (`interpreter`), a level played (`game`), looking round (`look`), the pointers, the sprites |
 | `render/` | Drawing a panorama |
 | `tools/` | `reluva-tool phoenixvr` commands (`reluva-tool help phoenixvr` lists them) |
 

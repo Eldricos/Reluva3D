@@ -35,7 +35,7 @@ and a value.
 | `[var]` | `name` or `name = value` | A variable, with its value at the start (a whole number, or one with a fraction, `0.5`) or none |
 | `[warp]` | `picture.vr, hotspots.tst` | A place: its picture ([vr.md](vr.md)) and its hot spots ([tst.md](tst.md)); the menus' warps name a `.tst` that isn't there |
 | `[test]` | a number | The script of hot spot *n* (from 0, in the `.tst`'s order); test -1 is run on entering the warp. Its lines before any of `[clic]`, `[in]` and `[out]` are what a click does if it has none of them, or what entering does for test -1 without an `[in]` ([interpreter.md](../systems/interpreter.md#when-a-test-runs)) |
-| `[stest]` | a number | A script no click starts, run by number from other scripts *(inferred)* |
+| `[stest]` | a number | The script of the sprite in warp slot *n*: its `[in]`, `[out]` and `[clic]` run as the pointer comes over it, leaves and clicks it ([sprites.md](../systems/sprites.md#its-script-stest)) |
 | `[clic]` | (`:` and nothing, or nothing) | The test's lines a click runs |
 | `[in]`, `[out]` | none | The test's lines run when the pointer comes over the hot spot, and leaves it |
 | `[ifand]` | conditions, `,` between | The lines up to `[else]` or `[endif]` run if every condition holds |
@@ -70,18 +70,18 @@ there is so far.
 |---|---|---|
 | `sh_cursor_set` | 1,012 | a constant (`_ON_TEST`, `_ON_IDDLE`), a pointer's number |
 | `sh_goto_warp` | 601 | a picture: the warp to go to |
-| `play_animbloc` | 553 | an animation of the warp's picture, a variable, two numbers (`1,30`) |
+| `play_animbloc` | 553 | an animation of the warp's picture, a variable, the value it's set to when it ends, frames a second (`1,30`) |
 | `sh_play_sound` | 329 | a `.wav` |
 | `display_message` | 300 | a message's number, a number (seconds? *(guessed)*) |
-| `sprite_warp`, `sprite_load`, `sprite_loadv`, `sprite_screen`, `sprite_screenv` | 323, 289, 5, 11, 4 | a variable, a `.tga`, positions |
-| `event` | 214 | a number, sometimes a constant (`_OUT_EVENT`) |
+| `sprite_warp`, `sprite_load`, `sprite_loadv`, `sprite_screen`, `sprite_screenv` | 323, 289, 5, 11, 4 | a slot, a sprite's name, its place, its frames ([sprites.md](../systems/sprites.md)) |
+| `event` | 214 | a test's number, sometimes which part (`_OUT_EVENT`) |
 | `add_item`, `use_item`, `remove_item`, `add_invisible_item`, `drop_item`, `take_item`, `resurrect_item` | 199, 81, 48, 25, 23, 2, 1 | an item's variable, sometimes a number |
 | `set_view_clip` | 186 | two angles in degrees (`360,80`) |
 | `animate_items`, `cursor_item` | 125, 64 | |
 | `display` | 122 | numbers |
 | `add`, `sub`, `mul` | 116, 76, 3 | a variable, then the two operands |
 | `call` | 70 | a number |
-| `sh_sprite_cursor` | 62 | |
+| `sh_sprite_cursor` | 62 | a sprite and its frame for the pointer to carry, or nothing |
 | `sh_play_movie` | 37 | a `.4xm` ([4xm.md](4xm.md)) |
 | `sh_play_music`, `sh_stop_music`, `sh_stop_sound` | 27, 32, 32 | a `.wav`, a variable (the volume), a number |
 | `set_puzzle`, `item_puzzle`, `create_puzzle` | 28, 26, 15 | |
@@ -111,8 +111,6 @@ among those declared, and counts the commands.
 
 ## Open questions
 
-- What `[stest]` is for, and how it's started (`Event` or `Call`, by its
-  number?).
 - Whether the game's reader takes the forms Reluva's rejects (a line
   outside a test, an `[ifand]` not closed): no script has them.
 - What the menus' warps do for hot spots, having no `.tst`.

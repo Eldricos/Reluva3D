@@ -31,9 +31,9 @@ constexpr std::array<CursorFile, 5> kCursorFiles{{
     {"cursor_tool.tga", 1, 7},
 }};
 
-// Draws `from` sized to the window as on a 640 x 480 one, the point
-// (hotX, hotY) of it at (x, y) (0x44c150).
-void drawSized(Surface &out, const image::Image &from, int hotX, int hotY, float x, float y) {
+} // namespace
+
+void drawPicture(Surface &out, const image::Image &from, int hotX, int hotY, float x, float y) {
     if (from.w == 0 || from.h == 0)
         return;
     const int width = int(std::lround(float(out.w) / kScreenWidth * float(from.w)));
@@ -48,8 +48,6 @@ void drawSized(Surface &out, const image::Image &from, int hotX, int hotY, float
     const float sizedHotY = float(hotY) * float(height) / float(from.h);
     image::blit(out, sized, int(std::lround(x - sizedHotX)), int(std::lround(y - sizedHotY)));
 }
-
-} // namespace
 
 void Pointers::load(int n, image::Image picture) {
     if (n < 0 || n >= kCount)
@@ -149,13 +147,13 @@ std::optional<std::pair<float, float>> pointerPlace(const Look &look, int width,
 }
 
 void drawPointer(Surface &out, const Pointer &pointer, float x, float y) {
-    drawSized(out, pointer.picture, pointer.hotX, pointer.hotY, x, y);
+    drawPicture(out, pointer.picture, pointer.hotX, pointer.hotY, x, y);
 }
 
 void drawCarried(Surface &out, const Carried &carried, float x, float y) {
     // A sprite's hot point is its middle (0x44b760).
-    drawSized(out, carried.picture, carried.picture.w / 2, carried.picture.h / 2, x + float(carried.dx),
-              y + float(carried.dy));
+    drawPicture(out, carried.picture, carried.picture.w / 2, carried.picture.h / 2, x + float(carried.dx),
+                y + float(carried.dy));
 }
 
 } // namespace reluva::phoenixvr

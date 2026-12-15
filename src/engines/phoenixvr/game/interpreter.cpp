@@ -279,31 +279,57 @@ Flow Interpreter::click(const Test &test) {
 
 void Interpreter::resetHover() {
     _inside.clear();
+    _insideSprites.clear();
 }
 
-Flow Interpreter::hover(const Warp &warp, const std::vector<bool> &inside, bool clicked) {
-    _inside.resize(inside.size(), false);
+Interpreter::Hovered Interpreter::hover(const Warp &warp, const std::vector<bool> &inside, bool clicked, bool sprites) {
+    std::vector<bool> &was = sprites ? _insideSprites : _inside;
+    was.resize(inside.size(), false);
     std::vector<int> left;
     std::vector<int> entered;
     for (size_t i = 0; i < inside.size(); i++) {
-        if (_inside[i] && !inside[i])
+        if (was[i] && !inside[i])
             left.push_back(static_cast<int>(i));
-        if (!_inside[i] && inside[i])
+        if (!was[i] && inside[i])
             entered.push_back(static_cast<int>(i));
-        _inside[i] = inside[i];
+        was[i] = inside[i];
     }
-    // What [out] and [in] come to doesn't stop the other spots' (0x449a52, 0x449ac6).
+    // What [out] and [in] come to doesn't stop the others' (0x449a52, 0x449ac6).
     for (int i : left)
-        if (const Test *t = warp.test(i); t && t->hasLeave)
+        if (const Test *t = warp.test(i, sprites); t && t->hasLeave)
             run(t->leave);
     for (int i : entered)
-        if (const Test *t = warp.test(i); t && t->hasEnter)
+        if (const Test *t = warp.test(i, sprites); t && t->hasEnter)
             run(t->enter);
+    Hovered out;
     if (!clicked)
-        return Flow::kGoOn;
-    for (size_t i = 0; i < inside.size(); i++)
-        if (const Test *t = warp.test(static_cast<int>(i)); inside[i] && t && click(*t) == Flow::kStop)
-            return Flow::kStop;
+        return out;
+    for (size_t i = 0; i < inside.size(); i++) {
+        const Test *t = warp.test(static_cast<int>(i), sprites);
+        if (!inside[i] || !t)
+            continue;
+        // A test under the pointer takes the click, whether it runs anything (0x449b92, 0x43d82f).
+        out.clickTaken = true;
+        if (click(*t) == Flow::kStop && !sprites) {
+            out.flow = Flow::kStop;
+            return out;
+        }
+    }
+    return out;
+}
+
+Flow Interpreter::event(const Warp &warp, int n, int kind) {
+    // The first test numbered n with the part asked for; a click's, the first numbered n.
+    for (const Test &t : warp.tests) {
+        if (t.id != n || t.sub)
+            continue;
+        if (kind == 0 && t.hasEnter)
+            return run(t.enter);
+        if (kind == 1 && t.hasLeave)
+            return run(t.leave);
+        if (kind == 2)
+            return run(t.hasClick ? t.click : t.lines);
+    }
     return Flow::kGoOn;
 }
 

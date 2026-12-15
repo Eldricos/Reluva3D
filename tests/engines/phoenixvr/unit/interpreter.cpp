@@ -136,10 +136,33 @@ void testParts() {
     CHECK(r.said == std::vector<std::string>({"in2", "plain", "clic2"}));
 }
 
+void testEvents() {
+    const Script s = parsed("[warp]:a.vr\n"
+                            "[test]:7\nsay(unmarked)\n[out]\nsay(out)\n"
+                            "[test]:7\n[in]\nsay(in)\n"
+                            "[test]:8\nsay(eight)\n[clic]\nsay(clic)\n"
+                            "[stest]:0\ngoto(x)\n[stest]:1\nsay(sprite)\n");
+    Recorder r(s);
+    const Warp &w = s.warps[0];
+    r.in.event(w, 7, 2); // a click's, whatever [out] there is
+    r.in.event(w, 7, 0); // the first numbered 7 with an [in]
+    r.in.event(w, 7, 1);
+    r.in.event(w, 8, 2);
+    r.in.event(w, 9, 2);
+    r.in.event(w, 0, 2); // not an [stest]
+    CHECK(r.said == std::vector<std::string>({"unmarked", "in", "out", "clic"}));
+    r.said.clear();
+    // A sprite's click that ends its lines doesn't stop the next sprite's.
+    const Interpreter::Hovered h = r.in.hover(w, {true, true}, true, true);
+    CHECK(h.flow == Flow::kGoOn && h.clickTaken && r.said == std::vector<std::string>({"sprite"}));
+    CHECK(!r.in.hover(w, {false, false, true}, true, true).clickTaken);
+}
+
 void testStopsClicks() {
     const Script s = parsed("[warp]:a.vr\n[test]:0\ngoto(x)\n[test]:1\nsay(never)\n");
     Recorder r(s);
-    CHECK(r.in.hover(s.warps[0], {true, true}, true) == Flow::kStop && r.said.empty());
+    const Interpreter::Hovered h = r.in.hover(s.warps[0], {true, true}, true);
+    CHECK(h.flow == Flow::kStop && h.clickTaken && r.said.empty());
 }
 
 } // namespace
@@ -151,5 +174,6 @@ static const reluva::test::Suite kSuite("phoenixvr.unit.interpreter",
                                             {"conditions", [](const std::filesystem::path &) { testConditions(); }},
                                             {"end", [](const std::filesystem::path &) { testEnd(); }},
                                             {"parts", [](const std::filesystem::path &) { testParts(); }},
+                                            {"events", [](const std::filesystem::path &) { testEvents(); }},
                                             {"stops clicks", [](const std::filesystem::path &) { testStopsClicks(); }},
                                         });

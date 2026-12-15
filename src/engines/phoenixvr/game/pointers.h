@@ -110,10 +110,13 @@ Error loadCursor(const std::filesystem::path &level, int n, const std::string &f
 std::optional<std::pair<float, float>> pointerPlace(const Look &look, int width, int height);
 
 /**
- * Draws a pointer with its hot point at (x, y), blended by its alpha, sized
- * as the game sizes pictures: as on a 640 x 480 window stretched to the
- * surface's size (0x44c150).
+ * Draws a picture with its point (hotX, hotY) at (x, y), blended by its
+ * alpha, sized as the game sizes pictures: as on a 640 x 480 window
+ * stretched to the surface's size (0x44c040, 0x44c150).
  */
+void drawPicture(Surface &out, const image::Image &picture, int hotX, int hotY, float x, float y);
+
+/** Draws a pointer with its hot point at (x, y), as drawPicture draws. */
 void drawPointer(Surface &out, const Pointer &pointer, float x, float y);
 
 /**

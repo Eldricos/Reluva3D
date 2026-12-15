@@ -8,6 +8,7 @@
 
 #include "tests/support/test.h"
 
+#include <cmath>
 #include <cstring>
 #include <fstream>
 
@@ -76,9 +77,59 @@ void testWalk(const std::filesystem::path &tmp) {
     CHECK(g.start(tmp / "none", "level1"));
 }
 
+const char *const kSprites = "[var]:V\r\n"
+                             "[var]:HIT = 0\r\n"
+                             "[var]:EV = 0\r\n"
+                             "[warp]:s.vr\r\n"
+                             "[test]:-1\r\n"
+                             "\tSprite_Load(dot, dot.tga)\r\n"
+                             "\tSprite_LoadV(V, dot.tga)\r\n"
+                             "\tSprite_Warp(0, dot, 0, 90, 0, 0, 0, 15)\r\n"
+                             "\tSprite_ScreenV(3, V, 100, 100)\r\n"
+                             "\tSprite_Screen(4, nothing, 1, 1)\r\n"
+                             "\tEvent(5)\r\n"
+                             "\tEvent(5, _IN_EVENT)\r\n"
+                             "[test]:5\r\n"
+                             "\tadd(EV, EV, 1)\r\n"
+                             "[in]\r\n"
+                             "\tadd(EV, EV, 10)\r\n"
+                             "[stest]:0\r\n"
+                             "\tHIT = 1\r\n"
+                             "\tSprite_Warp(0)\r\n";
+
+// A 2 x 2 Targa picture, 32 bits, its rows from the top.
+std::vector<uint8_t> targa() {
+    std::vector<uint8_t> t = {0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 0x28};
+    for (int i = 0; i < 4; i++)
+        t.insert(t.end(), {0, 0, 255, 255});
+    return t;
+}
+
+void testSprites(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kSprites, std::strlen(kSprites));
+    const std::vector<uint8_t> dot = targa();
+    write(game / "level1" / "dot.tga", dot.data(), dot.size());
+    Game g;
+    CHECK(!g.start(game, "level1"));
+    CHECK(g.interpreter().variable("V") == 0.0f && g.interpreter().variable("EV") == 11.0f);
+    const Shown *warp = g.sprites().slot(true, 0);
+    CHECK(warp && warp->sprite >= 0 && std::abs(warp->y - 1.5707964f) < 1e-5f);
+    CHECK(g.sprites().slot(false, 3)->sprite >= 0 && g.sprites().slot(false, 4)->sprite == -1);
+    g.step(false);
+    CHECK(g.over() && g.interpreter().variable("HIT") == 0.0f);
+    g.step(true); // no hot spot, so the sprite's [stest] takes the click
+    CHECK(g.interpreter().variable("HIT") == 1.0f && g.sprites().slot(true, 0)->sprite == -1);
+    bool reported = false;
+    for (const std::string &r : g.takeReports())
+        reported = reported || r.find("no sprite 'nothing'") != std::string::npos;
+    CHECK(reported);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("phoenixvr.unit.game",
                                         {
                                             {"walk", [](const std::filesystem::path &tmp) { testWalk(tmp); }},
+                                            {"sprites", [](const std::filesystem::path &tmp) { testSprites(tmp); }},
                                         });
