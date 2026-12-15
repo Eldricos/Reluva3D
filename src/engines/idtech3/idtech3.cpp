@@ -288,13 +288,15 @@ public:
     // Mod folders and fs_game mods both, through a launch session
     // (mountContentGame, NativeContentBridge).
     ContentSupport contentSupport() const override { return {true, true}; }
-    // Holomatch runs mods' QVMs, and single player their patches to its
-    // DLLs, once the player has agreed to each. The release its folder is
-    // (its paks' signatures), which official layers then build on.
+    // Holomatch runs mods' QVMs, single player their patches to its DLLs,
+    // and the game their scripts as it starts, once the player has agreed
+    // to each. The release its folder is (its paks' signatures), which
+    // official layers then build on.
     ContentGame contentGame(const GameTarget &target) const override {
         ContentGame game = MetaEngine::contentGame(target);
         game.capabilities.emplace_back(kContentCodeCapability);
         game.capabilities.emplace_back(kContentPatchCapability);
+        game.capabilities.emplace_back(kContentScriptCapability);
         if (const GameInfo *info = findGame(target.gameId); info && info->gameId == "stvef") {
             const std::string release = releaseId(describeRelease(target.path, *info));
             game.release = release;
@@ -328,26 +330,29 @@ public:
         const GameInfo *game = findGame(target.gameId);
         return game ? idtech3::contentLayout(*game) : std::nullopt;
     }
-    // And what servers sent into the profile's save folder, and the
-    // patches to the DLLs single player would run.
+    // And what servers sent into the profile's save folder, the patches
+    // to the DLLs single player would run, and the mods' scripts.
     Error reviewContentCode(const GameTarget &target, const ContentSession &session,
                             ContentCodeReview &out) const override {
         const GameInfo *game = findGame(target.gameId);
-        if (!game)
-            return reviewGameCode(session, target.savePath, games().front().baseDir, out);
-        const auto setting = target.settings.find("expansion");
-        const bool expansion = setting == target.settings.end() || setting->second != "0";
-        std::filesystem::path singlePlayer;
         ContentCodeReview review;
-        if (Error e = reviewGameCode(session, target.savePath, game->baseDir, review);
-            e ||
-            (e = playedSinglePlayerDir(session.plan().officialContent(), target.path, *game, expansion,
-                                       singlePlayer)) ||
-            (e = reviewSinglePlayerPatches(session, singlePlayer, *game, review)))
+        if (Error e = reviewGameCode(session, target.savePath, game ? game->baseDir : games().front().baseDir, review))
+            return e;
+        if (game) {
+            const auto setting = target.settings.find("expansion");
+            const bool expansion = setting == target.settings.end() || setting->second != "0";
+            std::filesystem::path singlePlayer;
+            if (Error e = playedSinglePlayerDir(session.plan().officialContent(), target.path, *game, expansion,
+                                                singlePlayer);
+                e || (e = reviewSinglePlayerPatches(session, singlePlayer, *game, review)))
+                return e;
+        }
+        if (Error e = reviewContentScripts(session, scriptLimits().scriptBytes, review))
             return e;
         out = std::move(review);
         return Error::success();
     }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<Session>(system, target);

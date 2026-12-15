@@ -74,6 +74,8 @@ private:
     SearchSet _files;
     // The mod profile's choices (GameTarget::content); unbound without one.
     NativeContentBridge _content;
+    // What the profile's mods' scripts wrote as the game started.
+    ScriptFolders _scripts;
     ShaderLibrary _shaders;
     Surface _screen;
     // The mod played without a profile (fs_game), and the files' fingerprint

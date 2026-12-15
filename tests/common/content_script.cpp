@@ -6,11 +6,16 @@
 
 #include "common/content_code.h"
 #include "common/content_script.h"
+#include "common/mod_directory_archive.h"
+#include "common/zip.h"
 #include "common/sha256.h"
 
 #include "tests/support/content_fixture.h"
+#include "tests/support/zip_writer.h"
 
 #include <map>
+#include <memory>
+#include <optional>
 
 using namespace reluva;
 using namespace reluva::test;
@@ -438,6 +443,72 @@ void testNotAllowed(const std::filesystem::path &tmp) {
     }
 }
 
+// An archive's files only through readers, or only read whole.
+class OneWay : public Archive {
+public:
+    OneWay(std::unique_ptr<Archive> inner, bool readers) : _inner(std::move(inner)), _readers(readers) {}
+    std::vector<std::string> list() const override { return _inner->list(); }
+    bool has(std::string_view name) const override { return _inner->has(name); }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        return _readers ? Error::fail("read whole") : _inner->read(name, out);
+    }
+    Error openReader(std::string_view name, ContentReadBudget budget,
+                     std::unique_ptr<ContentReader> &out) const override {
+        return _readers ? _inner->openReader(name, budget, out) : Error::fail("no readers");
+    }
+    std::string describe() const override { return _inner->describe(); }
+
+private:
+    std::unique_ptr<Archive> _inner;
+    bool _readers;
+};
+
+// What a script reads of a search set: through a reader where the archive
+// gives one, so a file past the limit isn't read whole, else whole;
+// neither past the limit it reads with.
+void testSearchFiles(const std::filesystem::path &tmp) {
+    for (const bool readers : {true, false}) {
+        auto dir = std::make_unique<ModDirectoryArchive>();
+        writeFile(tmp / "one" / "big.txt", "12345");
+        CHECK(succeeded(dir->open(tmp / "one")));
+        auto set = std::make_shared<SearchSet>();
+        set->add(std::make_unique<OneWay>(std::move(dir), readers), 1);
+        const ContentScriptFiles files = contentScriptFiles(set);
+        std::optional<std::vector<uint8_t>> bytes;
+        CHECK(succeeded(files.read("big.txt", 5, bytes)) && bytes && *bytes == toBytes("12345"));
+        const Error over = files.read("big.txt", 4, bytes);
+        CHECK(over && over.message == "big.txt is larger than a script may read");
+    }
+    writeFile(tmp / "loose" / "maps" / "a.txt", "loose");
+    writeFile(tmp / "loose" / "top.txt", "top");
+    writeFile(tmp / "pak.zip", buildZip({{"maps/b/c.txt", toBytes("member"), {}}}));
+    auto set = std::make_shared<SearchSet>();
+    auto loose = std::make_unique<ModDirectoryArchive>();
+    auto zip = std::make_unique<ZipArchive>();
+    CHECK(succeeded(loose->open(tmp / "loose")) && succeeded(zip->open(tmp / "pak.zip")));
+    set->add(std::move(zip), 1);
+    set->add(std::move(loose), 2);
+    const ContentScriptFiles files = contentScriptFiles(set);
+    std::optional<std::vector<uint8_t>> bytes;
+    CHECK(succeeded(files.read("maps/a.txt", 5, bytes)) && bytes && *bytes == toBytes("loose"));
+    CHECK(files.read("maps/a.txt", 4, bytes));
+    CHECK(succeeded(files.read("maps/b/c.txt", 6, bytes)) && bytes && *bytes == toBytes("member"));
+    const Error over = files.read("maps/b/c.txt", 5, bytes);
+    CHECK(over && over.message == "maps/b/c.txt is larger than a script may read");
+    CHECK(succeeded(files.read("none.txt", 5, bytes)) && !bytes);
+    CHECK((files.list("") == std::vector<std::string>{"maps/", "top.txt"}));
+    CHECK((files.list("maps/") == std::vector<std::string>{"a.txt", "b/"}));
+}
+
+// The names a script may write anywhere a player keeps files.
+void testPortableNames(const std::filesystem::path &) {
+    CHECK(portableContentScriptName("a/b.txt") && portableContentScriptName(std::string(200, 'a')));
+    for (const std::string &name :
+         {std::string(201, 'a'), std::string("a<b"), std::string("a?"), std::string("a\\b"), std::string("dir./x"),
+          std::string("dir /x"), std::string("x."), std::string("a\x01b"), std::string("a\x1f")})
+        CHECK(!portableContentScriptName(name));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_script", {
@@ -449,4 +520,6 @@ static const reluva::test::Suite kSuite("common.unit.content_script", {
                                                                           {"data", testData},
                                                                           {"review", testReview},
                                                                           {"not allowed", testNotAllowed},
+                                                                          {"search files", testSearchFiles},
+                                                                          {"portable names", testPortableNames},
                                                                       });

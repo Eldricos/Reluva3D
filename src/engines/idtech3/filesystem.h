@@ -6,12 +6,14 @@
 #include "common/archive.h"
 #include "common/content_code.h"
 #include "common/content_native.h"
+#include "common/content_script.h"
 #include "common/content_search.h"
 #include "common/types.h"
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -47,7 +49,7 @@ Error mountGameDir(SearchSet &set, const std::filesystem::path &install, std::st
 /**
  * One game folder's archives, ranked within the folder as mountGameDir
  * places them: its .pk3 files from 1 up, in search order, and its loose
- * files at kPrioritiesPerGameDir - 1.
+ * files at kPrioritiesPerGameDir - 2, below a mod's script's files.
  * @param modFolder Read the loose files as a registered mod's
  *        (ModDirectoryArchive: its Reluva manifest hidden, links refused).
  */
@@ -117,6 +119,12 @@ NativeContentNamer nativeModNamer(std::string baseDir);
  */
 bool isGameCode(std::string_view name);
 /**
+ * The folders of files mods' scripts wrote (runContentScripts), by the
+ * layer of the mod whose script wrote each ("mod:<local ID>").
+ */
+using ScriptFolders = std::map<std::string, std::filesystem::path>;
+
+/**
  * mountGame for a launch session (docs/common/content-system.md): the base
  * game's folders as mountGame mounts them, then the session's layers, each
  * a game folder of its own from layer 2 in increasing priority, then the
@@ -124,10 +132,31 @@ bool isGameCode(std::string_view name);
  * leaves out is mounted, the install's other mod folders included. A
  * mod's game code (isGameCode) is left out too, unless the player agreed
  * to run it (approveContentCode): then it's read from what they agreed to.
+ * What a mod's script wrote (`scripts`) is read just above its mod's own
+ * files, so the mods above still win.
  */
 Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
                        std::string_view baseDir, const NativeContentBridge &content, std::vector<std::string> &warnings,
-                       const std::vector<std::string> &skip = {});
+                       const std::vector<std::string> &skip = {}, const ScriptFolders &scripts = {});
+/**
+ * What a mod's script may use in Elite Force (P7.2c): sized for its
+ * files (its largest, a pak's map, is under 16 MB), and never to write
+ * what runs as code or is read as a pak.
+ */
+ContentScriptLimits scriptLimits();
+/**
+ * Run the scripts the player let the session's mods run, lowest mod
+ * first, each reading the game's files as they are under its mod
+ * (mountContentGame up to its mod's layer, earlier scripts' files
+ * included). The files each writes are kept in a folder under `cache`
+ * (keepContentFiles), given in `out` for mountContentGame; a script's data
+ * is kept in `home` (contentScriptDataPath). Fails with the first script
+ * that does, or whose check() stops the start.
+ * @param log Where the scripts' printing goes, each line with its mod.
+ */
+Error runContentScripts(const NativeContentBridge &content, const std::filesystem::path &install,
+                        const std::filesystem::path &home, std::string_view baseDir, const std::filesystem::path &cache,
+                        ScriptFolders &out, std::vector<std::string> &log);
 /**
  * Where a mod's own files go in a game's save folder (its saves, settings,
  * screenshots): mods/`mod`; the save folder itself for none.

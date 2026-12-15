@@ -731,4 +731,55 @@ Error saveContentScriptData(const std::filesystem::path &file, const ContentScri
     return replaceContentRecord(file, text);
 }
 
+ContentScriptFiles contentScriptFiles(const std::shared_ptr<const SearchSet> &view) {
+    const auto read = [view](const std::string &name, uint64_t limit, std::optional<std::vector<uint8_t>> &out) {
+        const Archive *archive = view->find(name);
+        if (!archive) {
+            out.reset();
+            return Error::success();
+        }
+        std::vector<uint8_t> bytes;
+        std::unique_ptr<ContentReader> reader;
+        if (!archive->openReader(name, {limit, limit}, reader)) {
+            if (reader->size() > limit)
+                return Error::fail(name + " is larger than a script may read");
+            if (Error err = reader->read(reader->size(), bytes))
+                return err;
+        } else {
+            if (Error err = archive->read(name, bytes))
+                return err;
+            if (bytes.size() > limit)
+                return Error::fail(name + " is larger than a script may read");
+        }
+        out = std::move(bytes);
+        return Error::success();
+    };
+    const auto list = [view](const std::string &folder) {
+        std::set<std::string> names;
+        for (const std::string &file : view->list()) {
+            const std::string name = normalizeArchiveName(file);
+            if (!name.starts_with(folder))
+                continue;
+            const std::string rest = name.substr(folder.size());
+            const auto slash = rest.find('/');
+            names.insert(slash == std::string::npos ? rest : rest.substr(0, slash + 1));
+        }
+        return std::vector<std::string>(names.begin(), names.end());
+    };
+    return {read, list};
+}
+
+bool portableContentScriptName(std::string_view name) {
+    if (name.size() > 200 || name.find_first_of("<>:\"|?*\\") != std::string_view::npos)
+        return false;
+    for (size_t start = 0; start <= name.size();) {
+        const size_t end = (std::min)(name.find('/', start), name.size());
+        const std::string_view part = name.substr(start, end - start);
+        if (part.ends_with('.') || part.ends_with(' '))
+            return false;
+        start = end + 1;
+    }
+    return std::none_of(name.begin(), name.end(), [](char c) { return static_cast<unsigned char>(c) < 0x20; });
+}
+
 } // namespace reluva

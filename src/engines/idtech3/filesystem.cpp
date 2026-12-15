@@ -3,6 +3,7 @@
 
 #include "engines/idtech3/filesystem.h"
 
+#include "common/content_generated.h"
 #include "common/content_patch.h"
 #include "common/content_search.h"
 #include "common/fs.h"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <fstream>
 #include <memory>
+#include <set>
 
 namespace reluva::idtech3 {
 
@@ -75,7 +77,7 @@ Error openGameFolder(const std::filesystem::path &dir, bool modFolder, std::vect
     };
     std::sort(paks.begin(), paks.end(),
               [&](const auto &a, const auto &b) { return fs::windowsNameLess(name(a), name(b)); });
-    if (paks.size() >= kPrioritiesPerGameDir)
+    if (paks.size() >= kPrioritiesPerGameDir - 2)
         return Error::fail("Too many .pk3 files in " + dir.string());
 
     std::vector<ContentLayerArchive> opened;
@@ -103,7 +105,7 @@ Error openGameFolder(const std::filesystem::path &dir, bool modFolder, std::vect
             return err;
         loose = std::move(plain);
     }
-    opened.push_back({std::move(loose), kPrioritiesPerGameDir - 1});
+    opened.push_back({std::move(loose), kPrioritiesPerGameDir - 2});
     for (auto &entry : opened)
         out.push_back(std::move(entry));
     return Error::success();
@@ -233,13 +235,28 @@ void mountHomeDir(SearchSet &set, const std::filesystem::path &home, std::string
 
 } // namespace
 
-Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
-                       std::string_view baseDir, const NativeContentBridge &content, std::vector<std::string> &warnings,
-                       const std::vector<std::string> &skip) {
+namespace {
+
+// Above a game folder's loose files (openGameFolder).
+constexpr int kScriptRank = kPrioritiesPerGameDir - 1;
+
+// The session's files as mountContentGame mounts them; with `top`, only
+// the layers up to that one, and no save folder's mod above them.
+Error mountUpTo(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
+                std::string_view baseDir, const NativeContentBridge &content, std::vector<std::string> &warnings,
+                const std::vector<std::string> &skip, const ScriptFolders &scripts, const std::string *top) {
     if (!content.active())
         return Error::fail("No content session to mount");
     const auto &session = *content.session();
     const auto layers = contentSearchLayers(session).size();
+    std::set<std::string> shown;
+    for (const ContentSearchLayer &layer : contentSearchLayers(session)) {
+        shown.insert(layer.id);
+        if (top && layer.id == *top)
+            break;
+    }
+    if (top && !shown.contains(*top))
+        return Error::fail(*top + " isn't in the profile");
     // The home folder's mod above the session's layers, and downloads above that.
     if (static_cast<int64_t>(layers + 3) * kPrioritiesPerGameDir > kDownloadPriority)
         return Error::fail("Too many mods for one game");
@@ -249,6 +266,8 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
     if (!home.empty())
         mountHomeDir(next, home, baseDir, 1, warnings, session);
     const auto open = [&](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out) {
+        if (!shown.contains(layer.id))
+            return Error::success();
         // The game's own code, from what was imported: nothing to agree to.
         if (!layer.mod)
             return openOfficialLayer(layer, baseDir, warnings, out);
@@ -259,15 +278,98 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
             out.push_back({gateContentCode(std::move(entry.archive), session, contentCodeContainer(layer, entry.rank),
                                            isGameCode),
                            entry.rank});
+        if (const auto it = scripts.find(layer.id); it != scripts.end()) {
+            auto written = std::make_unique<ModDirectoryArchive>();
+            if (Error err = written->open(it->second))
+                return err;
+            out.push_back({std::move(written), kScriptRank});
+        }
         return Error::success();
     };
     if (Error err =
             mountContentSession(session, next, 2 * kPrioritiesPerGameDir, kPrioritiesPerGameDir, open, &warnings))
         return err;
     const std::string mod = content.current();
-    if (!mod.empty() && !home.empty())
+    if (!mod.empty() && !home.empty() && !top)
         mountHomeDir(next, home, mod, static_cast<int>(layers) + 2, warnings, session);
     set = std::move(next);
+    return Error::success();
+}
+
+} // namespace
+
+Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const std::filesystem::path &home,
+                       std::string_view baseDir, const NativeContentBridge &content, std::vector<std::string> &warnings,
+                       const std::vector<std::string> &skip, const ScriptFolders &scripts) {
+    return mountUpTo(set, install, home, baseDir, content, warnings, skip, scripts, nullptr);
+}
+
+ContentScriptLimits scriptLimits() {
+    ContentScriptLimits limits;
+    limits.scriptBytes = 256 * 1024;
+    limits.memoryBytes = 64 * 1024 * 1024;
+    // A few seconds' work at the start.
+    limits.steps = 200'000'000;
+    limits.readBytes = 64 * 1024 * 1024;
+    limits.readFiles = 4096;
+    limits.writeBytes = 64 * 1024 * 1024;
+    limits.writeFiles = 1024;
+    limits.options = 32;
+    limits.storedBytes = 64 * 1024;
+    limits.writable = [](std::string_view name) {
+        const std::string lower = fs::toLower(name);
+        // What runs as code, which only the player's agreement may add, and
+        // paks, which the game would list but never open from there.
+        for (const std::string_view kind :
+             {std::string_view(".exe"), std::string_view(".dll"), std::string_view(".qvm"), std::string_view(".pk3"),
+              std::string_view(".lua"), kContentPatchSuffix})
+            if (lower.ends_with(kind))
+                return false;
+        return portableContentScriptName(name);
+    };
+    return limits;
+}
+
+Error runContentScripts(const NativeContentBridge &content, const std::filesystem::path &install,
+                        const std::filesystem::path &home, std::string_view baseDir, const std::filesystem::path &cache,
+                        ScriptFolders &out, std::vector<std::string> &log) {
+    if (!content.active())
+        return Error::fail("No content session to run scripts in");
+    const ContentScriptLimits limits = scriptLimits();
+    ScriptFolders written;
+    std::vector<std::string> lines;
+    for (const ContentApprovedScript &script : content.session()->approvedScripts()) {
+        const std::string layer = "mod:" + script.localId;
+        std::vector<std::string> warnings;
+        auto view = std::make_shared<SearchSet>();
+        if (Error e = mountUpTo(*view, install, home, baseDir, content, warnings, {}, written, &layer))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        const ContentScriptFiles files = contentScriptFiles(view);
+        const auto dataFile = contentScriptDataPath(home, script.localId);
+        ContentScriptRun run{script.level, limits, &files, {}};
+        if (Error e = loadContentScriptData(dataFile, 4 * limits.storedBytes + 64 * 1024, run.data))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        ContentScriptResult result;
+        if (Error e = runContentScript(*script.bytes, std::string(kContentScriptName), run, result))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        for (const std::string &line : result.log)
+            lines.push_back(script.mod + ": " + line);
+        if (!result.problem.empty())
+            return Error::fail(script.mod + ": " + result.problem);
+        if (result.data != run.data)
+            if (Error e = saveContentScriptData(dataFile, result.data))
+                return Error::fail(script.mod + "'s script: " + e.message);
+        if (result.files.empty())
+            continue;
+        const ContentCacheDescriptor descriptor{"idtech3", "as installed", "1",           "script",
+                                                "1",       "files",        script.digest, {}};
+        std::filesystem::path kept;
+        if (Error e = keepContentFiles(descriptor, result.files, cache, kept))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        written[layer] = kept;
+    }
+    out = std::move(written);
+    log.insert(log.end(), lines.begin(), lines.end());
     return Error::success();
 }
 

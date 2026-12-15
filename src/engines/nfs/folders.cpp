@@ -358,22 +358,9 @@ ContentScriptLimits scriptLimits() {
     limits.storedBytes = 64 * 1024;
     limits.writable = [](std::string_view name) {
         // The guest's Windows finds a file within MAX_PATH (260) with the
-        // install's own folder before it; the host's Windows keeps none of
-        // these characters.
-        if (name.size() > 200 || name.find_first_of("<>:\"|?*\\") != std::string_view::npos)
-            return false;
-        for (size_t start = 0; start <= name.size();) {
-            const size_t end = std::min(name.find('/', start), name.size());
-            const std::string_view part = name.substr(start, end - start);
-            if (part.ends_with('.') || part.ends_with(' '))
-                return false;
-            start = end + 1;
-        }
-        for (const char c : name)
-            if (static_cast<unsigned char>(c) < 0x20)
-                return false;
-        return !name.ends_with(".exe") && !name.ends_with(".dll") && !name.ends_with(kContentPatchSuffix) &&
-               !name.ends_with(".lua");
+        // install's own folder before it, which the 200 bytes leave room for.
+        return portableContentScriptName(name) && !name.ends_with(".exe") && !name.ends_with(".dll") &&
+               !name.ends_with(kContentPatchSuffix) && !name.ends_with(".lua");
     };
     return limits;
 }

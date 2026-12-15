@@ -2428,7 +2428,7 @@ So P7.2's parts, a game each:
 |---|---|---|
 | P7.2a | Midtown Madness 2: its layout, its release's files for captured mods, scripts, and a fingerprint in its multiplayer's Join | done |
 | P7.2b | Need for Speed III: its release's files for captured mods, and a fingerprint exchanged beside the game's own protocol | done |
-| P7.2c | Elite Force: its layout, scripts, and code patches to single player's DLLs | to do |
+| P7.2c | Elite Force: its layout, scripts, and code patches to single player's DLLs | done |
 
 P7.2a, Midtown Madness 2, in the Angel Game Engine's `filesystem.*`, `age.cpp`
 and its content check (`src/engines/age/tools/play.cpp`):
@@ -2591,6 +2591,30 @@ P7.2c, Elite Force, in `src/engines/idtech3/`:
   Each check was shown to fail with the code it guards broken. The
   Single player page hands the hosts the session's patches; that step is
   not tested apart from the hosts.
+- **Scripts** (`scriptLimits`, `runContentScripts` in `filesystem.cpp`;
+  `client/session.cpp`): as Midtown Madness 2's (P7.2a), a mod's
+  `reluva.mod.lua` runs as the game starts, once the player has agreed,
+  reading the game's files as they are under its mod: the paks' members,
+  the player's choices, earlier scripts' files, but not the save
+  folder's copy of the fs_game mod played, which is above every mod.
+  What it writes is read just above its mod's own files, so the mods
+  above still win: a game folder's loose files take the rank below the
+  top of its span, the top being the script's, and a folder holds at
+  most 997 paks. It may not write code (`.qvm`, `.dll`, `.exe`, `.lua`,
+  patches) or paks, which the game would list but never open from there.
+  Reading a search set and the names a script may write are shared with
+  the other games' scripts (`contentScriptFiles`,
+  `portableContentScriptName`). Tests: `idtech3.unit.content` (what a
+  script reads and writes and where it's played, its settings and data,
+  each level, its check() and its error, the paks' span) and
+  `common.unit.content_script` (reading through a reader or whole,
+  within the limit; the names). With the real game, for each release: a
+  script in a mod above the test mods reads the two shader scripts they
+  change as the profile plays them, and the file it writes from their
+  sizes is played; agreed to again in a second content system, the
+  fingerprint is the same. Each check was shown to fail with the code it
+  guards broken. The session's running of the scripts as the game starts
+  is not tested apart from the content check, which mounts as it does.
 
 ### Later phases
 

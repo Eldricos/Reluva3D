@@ -172,47 +172,6 @@ Error mountUpTo(SearchSet &set, const std::filesystem::path &install, const Cont
     return Error::success();
 }
 
-// A file from `view`, at most `limit` bytes of it.
-Error readUpTo(const SearchSet &view, const std::string &name, uint64_t limit,
-               std::optional<std::vector<uint8_t>> &out) {
-    const Archive *archive = view.find(name);
-    if (!archive) {
-        out.reset();
-        return Error::success();
-    }
-    std::vector<uint8_t> bytes;
-    std::unique_ptr<ContentReader> reader;
-    const uint64_t budget = limit == UINT64_MAX ? limit : limit + 1;
-    if (!archive->openReader(name, {budget, budget}, reader)) {
-        if (reader->size() > limit)
-            return Error::fail(name + " is larger than a script may read");
-        if (Error err = reader->read(reader->size(), bytes))
-            return err;
-    } else {
-        // An archive's members are read whole; the largest is about 4 MB.
-        if (Error err = archive->read(name, bytes))
-            return err;
-        if (bytes.size() > limit)
-            return Error::fail(name + " is larger than a script may read");
-    }
-    out = std::move(bytes);
-    return Error::success();
-}
-
-// What's in `folder` ("" or ending in '/') of `view`: files, and folders ending in '/'.
-std::vector<std::string> listIn(const SearchSet &view, const std::string &folder) {
-    std::set<std::string> names;
-    for (const std::string &file : view.list()) {
-        const std::string name = normalizeArchiveName(file);
-        if (!name.starts_with(folder))
-            continue;
-        const std::string rest = name.substr(folder.size());
-        const auto slash = rest.find('/');
-        names.insert(slash == std::string::npos ? rest : rest.substr(0, slash + 1));
-    }
-    return {names.begin(), names.end()};
-}
-
 } // namespace
 
 Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
@@ -233,23 +192,9 @@ ContentScriptLimits scriptLimits() {
     limits.options = 32;
     limits.storedBytes = 64 * 1024;
     limits.writable = [](std::string_view name) {
-        // Kept as files on the player's disk, Windows' included, which keeps
-        // none of these characters.
-        if (name.size() > 200 || name.find_first_of("<>:\"|?*\\") != std::string_view::npos)
-            return false;
-        for (size_t start = 0; start <= name.size();) {
-            const size_t end = (std::min)(name.find('/', start), name.size());
-            const std::string_view part = name.substr(start, end - start);
-            if (part.ends_with('.') || part.ends_with(' '))
-                return false;
-            start = end + 1;
-        }
-        for (const char c : name)
-            if (static_cast<unsigned char>(c) < 0x20)
-                return false;
         // What runs as code, which only the player's agreement may add.
-        return !name.ends_with(".exe") && !name.ends_with(".dll") && !name.ends_with(kContentPatchSuffix) &&
-               !name.ends_with(".lua");
+        return portableContentScriptName(name) && !name.ends_with(".exe") && !name.ends_with(".dll") &&
+               !name.ends_with(kContentPatchSuffix) && !name.ends_with(".lua");
     };
     return limits;
 }
@@ -266,11 +211,7 @@ Error runContentScripts(const ContentSession &session, const std::filesystem::pa
         auto view = std::make_shared<SearchSet>();
         if (Error e = mountUpTo(*view, install, session, warnings, written, &layer))
             return Error::fail(script.mod + "'s script: " + e.message);
-        const ContentScriptFiles files{
-            [view](const std::string &name, uint64_t limit, std::optional<std::vector<uint8_t>> &bytes) {
-                return readUpTo(*view, name, limit, bytes);
-            },
-            [view](const std::string &folder) { return listIn(*view, folder); }};
+        const ContentScriptFiles files = contentScriptFiles(view);
         const auto dataFile = contentScriptDataPath(savePath, script.localId);
         ContentScriptRun run{script.level, limits, &files, {}};
         if (Error e = loadContentScriptData(dataFile, 4 * limits.storedBytes + 64 * 1024, run.data))

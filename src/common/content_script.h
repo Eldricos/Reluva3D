@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -97,6 +98,23 @@ struct ContentScriptFiles {
     /** What's in a folder ("" for the top, else ending in '/'): files, and folders ending in '/'. */
     std::function<std::vector<std::string>(const std::string &folder)> list;
 };
+
+class SearchSet;
+
+/**
+ * What a script reads of `view` (ContentScriptFiles): a loose file
+ * through a reader, so no more than allowed is read, an archive's member
+ * read whole, as archives give them.
+ */
+ContentScriptFiles contentScriptFiles(const std::shared_ptr<const SearchSet> &view);
+
+/**
+ * Whether a script may name a file it writes so: kept on the player's
+ * disk, Windows' included, so at most 200 bytes, without a character
+ * Windows keeps out of names or a control character, and no part ending
+ * in '.' or ' '.
+ */
+bool portableContentScriptName(std::string_view name);
 
 /** A mod's own data for its script, kept with the profile. */
 struct ContentScriptData {

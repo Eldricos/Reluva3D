@@ -6,6 +6,7 @@
 
 #include "engines/content_start.h"
 #include "common/content_patch.h"
+#include "common/content_script.h"
 #include "common/sha256.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
@@ -22,6 +23,7 @@
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -886,6 +888,169 @@ void testSinglePlayerPatches(const std::filesystem::path &tmp) {
     CHECK(!run(outside, game, true, result));
 }
 
+const std::string kScript = R"(-- reluva-script 1
+-- level settings
+local grip = reluva.option{id = "grip", kind = "number", default = 1, min = 1, max = 3}
+function check()
+    if reluva.stored("stop") then return "stopped by its data" end
+end
+function build()
+    if reluva.read("scripts/base.txt") == "fail" then error("asked to fail") end
+    reluva.write("scripts/loose.txt", reluva.read("scripts/loose.txt") .. " grip " .. grip)
+    reluva.write("scripted.txt", reluva.read("asset") .. (reluva.exists("shadowed.txt") and " sees above" or ""))
+    reluva.write("shadowed.txt", "script")
+    reluva.write("seen.txt", reluva.read("chosen.txt"))
+    reluva.write("chosen.txt", "script")
+    reluva.write("listed.txt", table.concat(reluva.list("scripts/"), ","))
+    reluva.write("own.txt", "script")
+    if reluva.level == "settings" then
+        reluva.store("runs", tostring(tonumber(reluva.stored("runs") or "0") + 1))
+    end
+    print("built at " .. reluva.level)
+    reluva.write("downloads.txt", tostring(reluva.exists("downloaded.txt")))
+end
+)";
+
+// A mod's script (P7.2c) at a start: it reads the game's files as they
+// are under its mod, the paks' members included, and what it writes is
+// played just above its mod's own files.
+void testScripts(const std::filesystem::path &tmp) {
+    // What a script may never give the game: code, paks, and names Windows can't keep.
+    const auto writable = scriptLimits().writable;
+    CHECK(writable("scripts/a.shader") && writable("autoexec.cfg") && writable(std::string(200, 'a')));
+    for (const std::string &name : std::vector<std::string>{
+             "vm/qagame.qvm", "vm/UI.QVM", "zz.pk3", "efgamex86.dll", "stvoy.exe", "efgamex86.dll.rpatch", "x.lua",
+             std::string(201, 'a'), std::string("a<b"), std::string("x.")})
+        CHECK(!writable(name));
+    ContentFixture fixture(tmp);
+    makeInstall(fixture);
+    writeFile(fixture.mods / "scripted" / "reluva.mod.ini", "[mod]\nschema=1\nname=Scripted\nversion=1\n");
+    writeFile(fixture.mods / "scripted" / "reluva.mod.lua", kScript);
+    writeFile(fixture.mods / "above" / "reluva.mod.ini", "[mod]\nschema=1\nname=Above\n");
+    writeFile(fixture.mods / "above" / "shadowed.txt", "above");
+    // The player takes chosen.txt from Beta, under the script's mod: the script's own goes too.
+    writeFile(fixture.mods / "beta" / "chosen.txt", "beta");
+    writeFile(fixture.mods / "scripted" / "chosen.txt", "scripted");
+    // Its own file, over which what it writes is played.
+    writeFile(fixture.mods / "scripted" / "own.txt", "mod");
+    std::string scripted;
+    std::string above;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "scripted", scripted)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, scripted, true)));
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "above", above)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, above, true)));
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "chosen.txt", fixture.beta)));
+    // The fs_game mod played, whose downloads in the save folder are above every mod.
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.campaign, true)));
+    CHECK(succeeded(fixture.manager.setNative(fixture.profile, fixture.campaign)));
+    const MetaEngine *meta = findEngine("idtech3");
+    CHECK(meta && meta->contentScriptLimits());
+    if (!meta)
+        return;
+    GameTarget target;
+    target.engineId = "idtech3";
+    target.gameId = "stvef";
+    target.description = "Elite Force";
+    target.target = fixture.target;
+    target.path = fixture.game;
+
+    // A start, its script allowed `level`; the files played, or why it fails.
+    const auto started = [&](ContentScriptLevel level, SearchSet &set, std::string &failure,
+                             std::filesystem::path *saves = nullptr) {
+        ContentStart start;
+        CHECK(start.begin(fixture.manager, *meta, target, tmp / "games") == ContentStart::Step::kCode);
+        if (start.step() != ContentStart::Step::kCode)
+            return false;
+        const auto &items = start.code()->items();
+        CHECK(items.size() == 1 && start.code()->refused().empty());
+        if (items.size() == 1)
+            CHECK(items[0].mod == "Scripted" && items[0].name == "reluva.mod.lua" &&
+                  items[0].wants == ContentScriptLevel::kSettings && items[0].digest == sha256(kScript));
+        start.allowScript(0, level);
+        CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
+        const auto launched = start.take();
+        if (!launched || !launched->content)
+            return false;
+        if (saves)
+            *saves = launched->savePath;
+        NativeContentBridge content;
+        CHECK(succeeded(content.bind(launched->content, nativeModNamer("baseEF"))) && content.current() == "campaign");
+        writeFile(launched->savePath / "campaign" / "downloaded.txt", "downloaded");
+        ScriptFolders scripts;
+        std::vector<std::string> printed;
+        std::vector<std::string> warnings;
+        Error e = runContentScripts(content, launched->path, launched->savePath, "baseEF", launched->savePath / "cache",
+                                    scripts, printed);
+        if (!e)
+            e = mountContentGame(set, launched->path, launched->savePath, "baseEF", content, warnings, {}, scripts);
+        failure = e.message;
+        // So a failure that wasn't expected says why.
+        if (e)
+            std::printf("  the start failed: %s\n", failure.c_str());
+        std::vector<std::string> said;
+        if (level != ContentScriptLevel::kNone)
+            said.push_back(std::string("Scripted: built at ") +
+                           (level == ContentScriptLevel::kSettings ? "settings" : "content"));
+        CHECK(e || printed == said);
+        return !e;
+    };
+    SearchSet set;
+    std::string failure;
+    std::filesystem::path saves;
+    CHECK(started(ContentScriptLevel::kSettings, set, failure, &saves));
+    const auto data = contentScriptDataPath(saves, scripted);
+    ContentScriptData kept;
+    CHECK(succeeded(loadContentScriptData(data, 4096, kept)));
+    CHECK((kept.stored == std::map<std::string, std::string>{{"runs", "1"}}));
+    // alpha's pak's member read, over the game's loose file.
+    CHECK(readFile(set, "scripts/loose.txt") == "alpha pak grip 1");
+    CHECK(readFile(set, "scripted.txt") == "beta" && readFile(set, "shadowed.txt") == "above");
+    CHECK(readFile(set, "chosen.txt") == "beta" && readFile(set, "seen.txt") == "beta");
+    CHECK(readFile(set, "listed.txt") == "base.txt,loose.txt");
+    CHECK(readFile(set, "own.txt") == "script");
+    CHECK(readFile(set, "downloads.txt") == "false" && readFile(set, "downloaded.txt") == "downloaded");
+
+    // The player's settings, and the script's data, are the profile's.
+    CHECK(succeeded(saveContentScriptData(data, {{{"grip", "2.5"}}, kept.stored})));
+    CHECK(started(ContentScriptLevel::kSettings, set, failure));
+    CHECK(succeeded(loadContentScriptData(data, 4096, kept)) && kept.stored.at("runs") == "2");
+    CHECK(readFile(set, "scripts/loose.txt") == "alpha pak grip 2.5");
+    // Files only: its defaults, and its data untouched.
+    CHECK(started(ContentScriptLevel::kContent, set, failure));
+    CHECK(succeeded(loadContentScriptData(data, 4096, kept)) && kept.stored.at("runs") == "2");
+    CHECK(readFile(set, "scripts/loose.txt") == "alpha pak grip 1");
+    // Not allowed: as if it had none.
+    CHECK(started(ContentScriptLevel::kNone, set, failure));
+    CHECK(readFile(set, "scripts/loose.txt") == "alpha pak" && !set.has("scripted.txt"));
+
+    // Its check() stops the start, and so does its error.
+    CHECK(succeeded(saveContentScriptData(data, {{}, {{"stop", "1"}}})));
+    CHECK(!started(ContentScriptLevel::kSettings, set, failure) && failure == "Scripted: stopped by its data");
+    CHECK(started(ContentScriptLevel::kContent, set, failure));
+    writePak(fixture.game / "baseEF" / "pak0.pk3", "scripts/base.txt", "fail");
+    CHECK(!started(ContentScriptLevel::kContent, set, failure) &&
+          failure == "Scripted's script: reluva.mod.lua:8: asked to fail");
+}
+
+// A game folder's paks, its loose files and a script's files each have a
+// rank in the folder's span: 997 paks fit, 998 don't.
+void testPakSpan(const std::filesystem::path &tmp) {
+    const auto dir = tmp / "many";
+    for (int i = 0; i < 997; ++i) {
+        char name[16];
+        std::snprintf(name, sizeof name, "p%03d.pk3", i);
+        writePak(dir / name, "scripts/many.txt", name);
+    }
+    std::vector<std::string> warnings;
+    std::vector<ContentLayerArchive> out;
+    CHECK(succeeded(openGameFolder(dir, true, warnings, {}, out)) && out.size() == 998 &&
+          out.back().rank == kPrioritiesPerGameDir - 2 && out[996].rank == 997);
+    writePak(dir / "zzz.pk3", "scripts/many.txt", "last");
+    out.clear();
+    const Error e = openGameFolder(dir, true, warnings, {}, out);
+    CHECK(e && e.message.find("Too many .pk3 files") != std::string::npos);
+}
+
 // Where a package's paks and loose files go: the game folder (P7.2c).
 void testLayout(const std::filesystem::path &) {
     const MetaEngine *idtech3 = findEngine("idtech3");
@@ -938,4 +1103,6 @@ static const reluva::test::Suite kSuite("idtech3.unit.content",
                                             {"official files", testOfficialFiles},
                                             {"layout", testLayout},
                                             {"single player's patches", testSinglePlayerPatches},
+                                            {"scripts", testScripts},
+                                            {"pak span", testPakSpan},
                                         });

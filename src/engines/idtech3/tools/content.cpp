@@ -167,15 +167,23 @@ std::string singlePlayerPatch(const Bytes &dll) {
 }
 
 // The game as `target` plays it: with a session as the engine mounts one
-// (its client's Session), else as the game is.
-Error mountTarget(const GameTarget &target, SearchSet &set, std::vector<std::string> &warnings) {
+// (its client's Session), its mods' scripts run first, else as the game
+// is. `scripts` is how many of them wrote files.
+Error mountTarget(const GameTarget &target, SearchSet &set, std::vector<std::string> &warnings,
+                  size_t *scripts = nullptr) {
     set.clear();
     if (!target.content)
         return idtech3::mountGame(set, target.path, target.savePath, kBaseDir, "", warnings, {}, target.official);
     NativeContentBridge content;
-    if (Error err = content.bind(target.content, idtech3::nativeModNamer(kBaseDir)))
+    idtech3::ScriptFolders written;
+    std::vector<std::string> printed;
+    if (Error err = content.bind(target.content, idtech3::nativeModNamer(kBaseDir));
+        err || (err = idtech3::runContentScripts(content, target.path, target.savePath, kBaseDir,
+                                                 target.savePath / "cache", written, printed)))
         return err;
-    return idtech3::mountContentGame(set, target.path, target.savePath, kBaseDir, content, warnings);
+    if (scripts)
+        *scripts = written.size();
+    return idtech3::mountContentGame(set, target.path, target.savePath, kBaseDir, content, warnings, {}, written);
 }
 
 std::string shortDigest(const ContentFingerprint &fingerprint) {
@@ -201,6 +209,7 @@ struct TestMods {
     std::string second; // another the rival changes, played as the release has it
     std::map<std::string, std::string> testPak;
     std::string spPatch; // to single player's game code (singlePlayerPatch)
+    std::string script;  // a mod's, above the rest
 };
 
 Error setUp(ContentCheck &check, const std::filesystem::path &scratch, const GameTarget &base, const TestMods &mods) {
@@ -236,6 +245,11 @@ Error setUp(ContentCheck &check, const std::filesystem::path &scratch, const Gam
         err = check.choose(mods.second, "");
     if (!err)
         err = check.addMod("unused", {{"unused.pk3", storedZip(unusedPak)}}, false);
+    // Code runs only from a mod with a version.
+    if (!err)
+        err = check.addMod(
+            "scripted",
+            {{"reluva.mod.ini", "[mod]\nschema=1\nname=Scripted\nversion=1\n"}, {"reluva.mod.lua", mods.script}}, true);
     return err;
 }
 
@@ -288,6 +302,19 @@ int cmdContentCheck(int argc, char **argv) {
     mods.testPak = {{mods.shader, changed}, {"reluva-check.txt", "added by the test mod"}};
     std::printf("the test mod changes %s; a rival above it, %s too and %s\n", mods.shader.c_str(), mods.shader.c_str(),
                 mods.second.c_str());
+    // A script above them reads both as the profile plays them (P7.2c).
+    mods.script =
+        "-- reluva-script 1\n-- level content\nfunction build()\n"
+        "    local first = reluva.read('" +
+        mods.shader + "')\n    local second = reluva.read('" + mods.second +
+        "')\n"
+        "    reluva.write('reluva-script.txt', 'written by a script from ' .. #first .. ' and ' .. #second .. "
+        "' bytes')\nend\n";
+    Bytes secondBytes;
+    if (Error err = set.read(mods.second, secondBytes))
+        return fail(err);
+    const std::string scriptFile = "written by a script from " + std::to_string(changed.size()) + " and " +
+                                   std::to_string(secondBytes.size()) + " bytes";
 
     // Single player's game code as the profile runs it: with no official
     // layers, the install's for the Expansion Pack setting's default.
@@ -319,8 +346,15 @@ int cmdContentCheck(int argc, char **argv) {
     ContentFingerprint moddedPrint;
     for (const bool withMod : {false, true}) {
         GameTarget target;
-        if (Error err = check.launch(*meta, withMod, target); err || (err = mountTarget(target, set, warnings)))
+        size_t scripts = 0;
+        if (Error err = check.launch(*meta, withMod, target);
+            err || (err = mountTarget(target, set, warnings, &scripts)))
             return fail(err);
+        if (target.content->approvedScripts().size() != (withMod ? 1u : 0u) || scripts != (withMod ? 1u : 0u)) {
+            std::printf("  %zu script(s) agreed to, %zu wrote files\n", target.content->approvedScripts().size(),
+                        scripts);
+            ++problems;
+        }
         const FileDigests played = playedFiles(set);
         const std::string run = runHolomatch(set);
         const std::string sp = runSinglePlayer(set, spDll, target.content->approvedPatches());
@@ -354,7 +388,11 @@ int cmdContentCheck(int argc, char **argv) {
                                    // A game folder's paks are among its loose files, as in the original.
                                    {mods.shader, "efgamex86.dll.rpatch", "reluva-check.txt", "reluva-loose.cfg",
                                     "reluva-rival.txt", "readme/reluva test mod/readme.txt", "zz-reluva-test.pk3",
-                                    "zzz-reluva-rival.pk3"});
+                                    "zzz-reluva-rival.pk3", "reluva.mod.lua", "reluva-script.txt"});
+        if (played.count("reluva-script.txt") == 0 || played.at("reluva-script.txt") != digestBytes(scriptFile)) {
+            std::printf("  the script's file isn't played as expected\n");
+            ++problems;
+        }
         if (played.count(mods.shader) == 0 || played.at(mods.shader) != digestBytes(changed) ||
             played.count("reluva-check.txt") == 0 || played.count("reluva-loose.cfg") == 0 ||
             played.count("readme/reluva test mod/readme.txt") == 0) {

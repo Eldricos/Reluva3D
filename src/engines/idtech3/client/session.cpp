@@ -43,9 +43,16 @@ Error Session::run() {
         expansion ? std::vector<std::string>{} : std::vector<std::string>{kExpansionPak};
     // The mod the entry plays (as the original's +set fs_game), if any; with
     // a mod profile, the profile's instead.
-    if (_target.content)
+    if (_target.content) {
         if (Error err = _content.bind(_target.content, nativeModNamer(_game.baseDir)))
             return err;
+        std::vector<std::string> printed;
+        if (Error err = runContentScripts(_content, _target.path, _target.savePath, _game.baseDir,
+                                          _target.savePath / "cache", _scripts, printed))
+            return err;
+        for (const std::string &line : printed)
+            log::warning("Mod script, %s", line.c_str());
+    }
     const auto modSetting = _target.settings.find("mod");
     std::string mod =
         startingMod(_content, modSetting == _target.settings.end() ? "" : modSetting->second, _game.baseDir);
@@ -172,7 +179,7 @@ Error Session::mountFiles(const std::string &mod, const std::vector<std::string>
                           std::vector<std::string> &warnings) {
     const size_t before = warnings.size();
     if (Error err = _content.active() ? mountContentGame(_files, _target.path, _target.savePath, _game.baseDir,
-                                                         _content, warnings, skip)
+                                                         _content, warnings, skip, _scripts)
                                       : mountGame(_files, _target.path, _target.savePath, _game.baseDir, mod, warnings,
                                                   skip, _target.official))
         return err;
