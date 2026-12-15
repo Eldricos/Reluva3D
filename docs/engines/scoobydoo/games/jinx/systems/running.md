@@ -1,6 +1,6 @@
 # Scooby-Doo! Jinx at the Sphinx: running the game's own program
 
-> **Status:** partial · **Code:** `src/engines/scoobydoo/host/game_process.cpp`, `src/engines/scoobydoo/tools/run.cpp`, `src/emulation/x86/mciwnd.cpp` · **Checked against:** runs of `Scooby.exe` in the x86 interpreter, and its code · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/scoobydoo/host/game_process.cpp`, `src/engines/scoobydoo/host/player.cpp`, `src/engines/scoobydoo/tools/run.cpp`, `src/engines/scoobydoo/tools/play.cpp`, `src/emulation/x86/mciwnd.cpp` · **Checked against:** runs of `Scooby.exe` in the x86 interpreter, and its code · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -149,11 +149,41 @@ and the Sign In screen, where it waits for a name. 30 billion
 instructions take about two minutes. With the CD as it is, it stops at
 the missing film file.
 
+### Playing it
+
+`scoobydoo::Player` is what the engine plays it with. The program runs
+on a thread of its own, as its message loop never hands back control.
+
+- **The picture.** Each window draws into a surface of its own. Each
+  time one is drawn on, the player puts the picture together again:
+  every window shown, at its place in the frame window's client area,
+  parents under their children. The frame window fills the 640 by 480
+  screen the program asks for.
+- **Input.** The engine queues the mouse and keys; the player hands them
+  to the program (`mouseMoveTo`, `mouseButton`, `key`) when it next looks
+  for a message and finds none, and after each drawing.
+- **Sound.** DirectSound's output and MCIWnd's films go to the engine's
+  mixer.
+- **Its end.** The program's exit code tells nothing: `WinMain` (0x401000)
+  returns 1 however it ends (0x401077), and 0 only when another copy is
+  running already. What stops it is shown in a message box first, so the
+  player reports the last one's text.
+
+`reluva-tool scoobydoo play <game folder>` plays it the same way with no
+window: `-click`, `-type` and `-key` give input at the seconds given,
+`-shot` saves the picture, and it says how loud the sound got. With the
+test copy above, a name typed shows on the Sign In screen, and a letter
+clicked adds itself. Quit brings the *Quit?* screen, with Scooby; Yes
+there ends the game. A click there has to hold the button a moment: one
+let go at once does nothing. Play lights its jar and nothing follows (see
+[UNCONFIRMED.md](../UNCONFIRMED.md)) *(confirmed)*.
+
 ## Sources and checks
 
 - **Where the facts come from:** `Scooby.exe`'s code at the addresses
   given, read with `reluva-tool pe-disasm`, and runs of it with
-  `reluva-tool scoobydoo run`, watching calls and stores.
+  `reluva-tool scoobydoo run` and `play`, watching calls, stores and
+  pictures.
 - **How it was checked:** each step in a run. The time stamp table was
   checked against the headers of all eight resource files.
 

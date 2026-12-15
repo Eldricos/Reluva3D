@@ -47,7 +47,7 @@ everything comes from Jinx at the Sphinx.
 | `scoobydoo.cpp` | The `MetaEngine` (name, recognising and importing, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The detection table, and importing from a CD, its image or an install |
 | `formats/` | The game's files: `mmfw.cpp`, the resource files' header and tables |
-| `host/` | `game_process.cpp`: the game's own program, run in the x86 interpreter ([running.md](games/jinx/systems/running.md)) |
+| `host/` | `game_process.cpp`: the game's own program, run in the x86 interpreter; `player.cpp`: it played on a thread of its own, its windows' pictures put together and input passed on ([running.md](games/jinx/systems/running.md)) |
 | `tools/` | `reluva-tool scoobydoo` commands (`reluva-tool help scoobydoo` lists them) |
 
 ## Tests

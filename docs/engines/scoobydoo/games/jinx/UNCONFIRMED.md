@@ -19,7 +19,12 @@ None yet.
 
 ## Guessed
 
-None yet.
+- **Play on the Sign In screen needs `Mummy_01.MMF`'s films.** With an
+  empty stand-in for that file, a click on Play lights the jar and
+  nothing follows, while Quit and its *Quit?* screen work. The films
+  numbered from 1000 are likely what comes next. A complete copy of the
+  CD would settle it
+  ([systems/running.md](systems/running.md#in-reluva)).
 
 ## Settled
 

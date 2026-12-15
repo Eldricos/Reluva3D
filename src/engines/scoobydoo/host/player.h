@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/events.h"
+
+#include <cstdint>
+#include <deque>
+#include <filesystem>
+#include <map>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace reluva::audio {
+class Mixer;
+} // namespace reluva::audio
+
+namespace reluva::scoobydoo {
+
+class GameProcess;
+
+/**
+ * Jinx at the Sphinx played: its program (GameProcess) on a thread of its
+ * own, as its message loop never hands back control. The engine's thread
+ * passes it events and takes its frames; every call here is for the
+ * engine's thread.
+ */
+class Player {
+public:
+    /** The picture's size: the program's frame window fills the screen. */
+    static constexpr int kWidth = 640;
+    static constexpr int kHeight = 480;
+
+    /**
+     * What it writes goes to `saveDir`; its sound goes to `mixer`, if
+     * there's one, which must outlive the player.
+     */
+    Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer = nullptr);
+    /** Stops the game and waits for its thread. */
+    ~Player();
+
+    /** Starts the game's thread, which loads and runs the program; call once. */
+    void start();
+    /**
+     * Queues an input event (the pointer where it is in the picture,
+     * buttons, keys); the game takes it when it next finds no message.
+     */
+    void input(const Event &event);
+    /**
+     * The picture, kWidth x kHeight, 0x00rrggbb.
+     * @return False, leaving `pixels` alone, if nothing was drawn since the last asked for.
+     */
+    bool frame(std::vector<uint32_t> &pixels);
+    /**
+     * Whether the program has stopped.
+     * @param ended Set to whether it stopped by itself, exiting.
+     * @param error Set to why it stopped otherwise, or, if it exited, what
+     *        its last message box said (the program shows one for what
+     *        stops it); empty if the player stopped it, or it quit.
+     */
+    bool finished(bool &ended, std::string &error);
+
+private:
+    // A window's client area as last drawn, in the program's memory.
+    struct Drawn {
+        const uint32_t *pixels = nullptr;
+        int width = 0;
+        int height = 0;
+    };
+
+    void work();
+    // On the game's thread: the picture made again from every window
+    // shown, parents under their children.
+    void compose();
+    // On the game's thread: the queued input given to the program.
+    void drain();
+
+    std::filesystem::path _dir;
+    std::filesystem::path _saveDir;
+    audio::Mixer *_mixer;
+    GameProcess *_game = nullptr;       // the game thread's, while it runs
+    std::map<uint32_t, Drawn> _windows; // the game thread's
+    std::vector<uint32_t> _picture;     // the game thread's
+    std::thread _thread;
+
+    std::mutex _mutex; // guards what follows
+    std::deque<Event> _events;
+    std::vector<uint32_t> _frame;
+    bool _fresh = false;
+    bool _stopping = false;
+    bool _finished = false;
+    bool _ended = false;
+    std::string _error;
+    std::string _lastMessage;
+};
+
+} // namespace reluva::scoobydoo

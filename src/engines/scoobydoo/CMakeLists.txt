@@ -9,13 +9,15 @@ reluva_add_engine(scoobydoo
         scoobydoo.cpp
         detection.cpp
         formats/mmfw.cpp
-        host/game_process.cpp)
+        host/game_process.cpp
+        host/player.cpp)
 
 # Its reluva-tool commands (reluva-tool help scoobydoo lists them).
 reluva_add_engine_tools(scoobydoo
     SOURCES
         tools/files.cpp
         tools/mmfw.cpp
+        tools/play.cpp
         tools/run.cpp)
 
 # Its tests (tests/engines/scoobydoo/), in reluva-tests: the unit tests by

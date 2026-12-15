@@ -39,13 +39,18 @@ Each phase ends with something that runs, is tested and is committed.
    far it gets. The Windows stand-ins it lacks are added to the shared
    code. Gate: the title screen drawn at the game's own speed. It needs
    a complete copy of the CD, with `Mummy_01.MMF`.
-5. **Pictures, sound, movies and input:** GDI and `DrawDib` frames shown
-   by the `System`, with palettes. The game's cursor through
-   `System::setMouseCursor`. DirectSound on the mixer. `MCIWnd`'s AVI
-   playback, with a Microsoft Video 1 decoder in `src/video/` (both
-   written, for phase 4: [mciwnd.md](../../../../common/x86/mciwnd.md),
-   [msvideo1.md](../../../../common/video/msvideo1.md)). Mouse and
-   keys.
+5. **Pictures, sound, movies and input** (in progress,
+   [systems/running.md](systems/running.md#playing-it)): GDI and
+   `DrawDib` frames shown by the `System`, with palettes. The game's
+   cursor through `System::setMouseCursor`. DirectSound on the mixer.
+   `MCIWnd`'s AVI playback, with a Microsoft Video 1 decoder in
+   `src/video/` ([mciwnd.md](../../../../common/x86/mciwnd.md),
+   [msvideo1.md](../../../../common/video/msvideo1.md)). Mouse and keys.
+   Done: the program's windows shown, the mouse and keys passed on, its
+   sound and films played through the mixer. The game draws its own
+   pointer into its pictures, as seen in a run; whether it hides
+   Windows' one hasn't been looked at. Left: palettes, and listening to
+   the sound.
 6. **The CD check, settings and saves:** the CD check met by the imported
    files, `Scooby.ini`, the save folder, and the game's choices as the
    engine's settings.

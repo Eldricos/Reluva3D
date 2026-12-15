@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/scoobydoo/host/player.h"
+
+#include "engines/scoobydoo/host/game_process.h"
+
+#include "audio/mixer.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace reluva::scoobydoo {
+
+Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer)
+    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer) {
+}
+
+Player::~Player() {
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _stopping = true;
+        if (_game)
+            _game->cpu().requestStop();
+    }
+    if (_thread.joinable())
+        _thread.join();
+}
+
+void Player::start() {
+    _thread = std::thread([this] { work(); });
+}
+
+void Player::input(const Event &event) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    _events.push_back(event);
+}
+
+bool Player::frame(std::vector<uint32_t> &pixels) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (!_fresh)
+        return false;
+    _fresh = false;
+    pixels = _frame;
+    return true;
+}
+
+bool Player::finished(bool &ended, std::string &error) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    ended = _ended;
+    error = _error;
+    return _finished;
+}
+
+void Player::work() {
+    GameProcess game(_dir, _saveDir);
+    x86::Win32Process &process = game.process();
+    game.movies().mixer = _mixer;
+    _picture.assign(size_t(kWidth) * kHeight, 0);
+    process.messageBox = [this](const std::string &caption, const std::string &text) {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _lastMessage = caption.empty() ? text : caption + ": " + text;
+    };
+    process.windowDrawn = [this](uint32_t window, const uint32_t *pixels, int width, int height) {
+        _windows[window] = {pixels, width, height};
+        compose();
+        drain();
+    };
+    // Its message loop never waits: when it finds no message, it moves the
+    // game on (running.md).
+    process.idle = [this] { drain(); };
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _game = &game;
+        if (_stopping)
+            game.cpu().requestStop();
+    }
+    const audio::SoundHandle sound =
+        _mixer ? _mixer->playOutput(game.directSound().output(), audio::SoundType::kEffects) : audio::kNoSound;
+    Error e = game.load();
+    if (!e) {
+        uint32_t exitCode = 0;
+        e = game.run(exitCode);
+    }
+    if (_mixer)
+        _mixer->stop(sound);
+    std::lock_guard<std::mutex> lock(_mutex);
+    _game = nullptr;
+    _finished = true;
+    _ended = !e || process.exited.has_value();
+    if (e && !_ended && !_stopping)
+        _error = e.message;
+    // Its exit code says nothing: WinMain returns 1 however it ends
+    // (0x401077). What went wrong is in a message box before it exits.
+    else if (_ended)
+        _error = _lastMessage;
+}
+
+void Player::compose() {
+    x86::Win32Process &p = _game->process();
+    int left = 0;
+    int top = 0;
+    if (const auto area = p.clientArea(p.mainWindow())) {
+        left = (*area)[0];
+        top = (*area)[1];
+    }
+    // A child is drawn over its parent: windows by how deep they are, then
+    // in the order they were made.
+    std::vector<std::pair<int, uint32_t>> order;
+    for (auto it = _windows.begin(); it != _windows.end();) {
+        const x86::Win32Process::Window *w = p.window(it->first);
+        if (!w) {
+            it = _windows.erase(it);
+            continue;
+        }
+        int depth = 0;
+        bool shown = w->visible;
+        for (const x86::Win32Process::Window *up = w; up && up->parent && depth < 16; ++depth) {
+            up = p.window(up->parent);
+            shown = shown && up && up->visible;
+        }
+        if (shown)
+            order.emplace_back(depth, it->first);
+        ++it;
+    }
+    std::sort(order.begin(), order.end());
+    std::fill(_picture.begin(), _picture.end(), 0);
+    for (const auto &[depth, handle] : order) {
+        const Drawn &d = _windows[handle];
+        const auto area = p.clientArea(handle);
+        // A surface made again since (a window resized) waits for its next drawing.
+        if (!area || (*area)[2] != d.width || (*area)[3] != d.height)
+            continue;
+        const int x = (*area)[0] - left;
+        const int y = (*area)[1] - top;
+        const int from = std::max(0, -x);
+        const int to = std::min(d.width, kWidth - x);
+        for (int row = std::max(0, -y); row < std::min(d.height, kHeight - y) && from < to; ++row)
+            std::memcpy(&_picture[size_t(y + row) * kWidth + size_t(x + from)],
+                        d.pixels + size_t(row) * size_t(d.width) + size_t(from), size_t(to - from) * 4);
+    }
+    std::lock_guard<std::mutex> lock(_mutex);
+    _frame = _picture;
+    _fresh = true;
+}
+
+void Player::drain() {
+    std::deque<Event> events;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        events.swap(_events);
+    }
+    if (!_game || events.empty())
+        return;
+    x86::Win32Process &p = _game->process();
+    int left = 0;
+    int top = 0;
+    if (const auto area = p.clientArea(p.mainWindow())) {
+        left = (*area)[0];
+        top = (*area)[1];
+    }
+    for (const Event &ev : events) {
+        switch (ev.type) {
+        case EventType::kMouseMove:
+            p.mouseMoveTo(left + ev.mouseX, top + ev.mouseY);
+            break;
+        case EventType::kMouseDown:
+        case EventType::kMouseUp: {
+            p.mouseMoveTo(left + ev.mouseX, top + ev.mouseY);
+            const int button = ev.button == MouseButton::kLeft     ? 0
+                               : ev.button == MouseButton::kRight  ? 1
+                               : ev.button == MouseButton::kMiddle ? 2
+                                                                   : -1;
+            if (button >= 0)
+                p.mouseButton(button, ev.type == EventType::kMouseDown);
+            break;
+        }
+        case EventType::kKeyDown:
+        case EventType::kKeyUp: {
+            uint32_t vk = 0;
+            uint32_t scan = 0;
+            if (x86::windowsKey(ev.key, vk, scan))
+                p.key(vk, scan, ev.type == EventType::kKeyDown);
+            break;
+        }
+        default:
+            break;
+        }
+    }
+}
+
+} // namespace reluva::scoobydoo

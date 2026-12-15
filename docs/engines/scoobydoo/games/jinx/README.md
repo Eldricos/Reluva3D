@@ -26,21 +26,24 @@ imported from its CD, a copy or an image of it, or an install with the
 CD added ([systems/game-files.md](systems/game-files.md)). Its resource
 files' headers and entries are read, and their checksums checked
 ([formats/mmfw.md](formats/mmfw.md)); what the entries hold isn't read
-yet. `Scooby.exe` runs in the x86 interpreter: it plays the three logos'
-films and draws the title and the Sign In screen, where it waits for the
-player ([systems/running.md](systems/running.md)). That is in the run
-tool, with a stand-in for `Mummy_01.MMF`, which the copy of the CD these
-pages were written from lacks and the game won't start without. It isn't
-playable yet: the engine shows an empty screen, and takes no input. The plan is in
+yet. The engine runs `Scooby.exe` in the x86 interpreter, shows what it
+draws and passes on the mouse and keys
+([systems/running.md](systems/running.md)). It plays the three logos'
+films and shows the title and the Sign In screen, where a name can be
+typed or clicked in; Quit and its *Quit?* screen work. Its sound plays
+through the mixer, by its levels in a run; nobody has listened to it
+yet. That is with a stand-in for `Mummy_01.MMF`, which the copy of the
+CD these pages were written from lacks and the game won't start
+without; Play goes no further with it. The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
 
-Not yet playable. To import it, choose **Import Game...** and select the
-CD, a copy of its files, the folder with its image, or the folder the
-game was installed to. An install needs its CD added too, with **Add CD
-or installed game...**: the game reads most of its pictures, sounds and
-films from the CD.
+Not yet playable past the Sign In screen. To import it, choose **Import
+Game...** and select the CD, a copy of its files, the folder with its
+image, or the folder the game was installed to. An install needs its CD
+added too, with **Add CD or installed game...**: the game reads most of
+its pictures, sounds and films from the CD.
 
 ## This folder
 

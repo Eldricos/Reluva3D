@@ -33,8 +33,9 @@ Running the game's own program, which the shared stand-ins' tests
 (`common.unit.windows_more`, `common.unit.video`) cover only in part.
 With an import of a complete CD,
 `reluva-tool scoobydoo run <game folder> -shots <folder>` says how far it
-gets and saves the frames it draws
-([systems/running.md](systems/running.md)).
+gets and saves the frames it draws, and `reluva-tool scoobydoo play`
+plays it as the engine does, with input at set times
+([systems/running.md](systems/running.md#playing-it)).
 
 ## A playthrough by hand
 
