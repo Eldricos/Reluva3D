@@ -1,0 +1,78 @@
+# The Mystery of the Mummy: sounds and music
+
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/sounds.cpp`, `src/engines/phoenixvr/game/game.cpp` · **Checked against:** game.exe's code · **Confidence:** confirmed unless marked
+
+## Overview
+
+The game plays its sounds (doors, steps, a clock, the river), its
+messages' voices and one music at a time, all WAV files
+([tga-wav.md](../formats/tga-wav.md)) in the level's folder. The scripts
+play them with the `SH_` commands, filled in at start-up (0x427180):
+`SH_Play_Sound`, `SH_Stop_Sound`, `SH_Play_Music`, `SH_Stop_Music`.
+
+## How it works
+
+### The channels
+
+The engine (0x43cd60) has 127 channels for sounds, each knowing its
+file's name in upper case and when it started: a new sound takes a free
+one, or, all taken, the one that started longest ago. Its count of
+times is kept; 0 plays it over and over (0x43ceb8). Stopping a sound by
+name (0x43cef0) stops the one of that name that started longest ago;
+stopping all (0x43cfe0) stops the 127. The music has a channel of its
+own (0x43d020): a new one stops the one before.
+
+### The scripts' commands
+
+- **`SH_Play_Sound(file[, volume[, loops]])`** (0x413270): the file in
+  the level's folder (`<game>\<level>\<file>`, 0x47dc8c); `volume` not
+  looked at, the game's sound volume (1 at start, 0x47cdf8) used
+  instead; `loops` read as `atoi` reads it, 1 when not given. The scripts
+  give `(file)` and, 7 times, `(file,100,0)`: the hum of electricity,
+  a fire, a magnet, boiling water. Through 0x411a60: a sound the scripts started over
+  and over (a list at 0x48b750) isn't started again until it's stopped;
+  one with `loops` 0 is added to it.
+- **`SH_Stop_Sound(file)`** (0x413360) stops it by name and takes it
+  off the list.
+- **`SH_Play_Music(file[, volume[, loops]])`** (0x413530, 0x413620):
+  `loops` 0 (over and over) when not given, the game's music volume
+  (0x47cdf4) the volume; the music played last (a list of one, 0x48b990)
+  isn't started again, even once it's over, until `SH_Stop_Music`; other
+  music stops it and takes its place. The scripts give `(file,MUSIC,0)`.
+- **`SH_Stop_Music(...)`** (0x413870) stops it, whatever its argument.
+- **A message's voice** ([messages.md](messages.md)) is played once on a
+  sound channel, the one before stopped by name.
+
+`Play_Sound`, `Stop_Sound`, `Play_Music` and `Stop_Music`, the engine's
+own (0x4491f0 to 0x449610), take their volume in hundredths and the file
+as given; the scripts use `Play_Sound` twice, in level 5.
+
+## In Reluva
+
+`src/engines/phoenixvr/game/sounds.cpp`: `Sounds` is the channels and
+the music over Reluva's mixer, the files found in any case and decoded
+once; the speech goes as the mixer's speech, the music as its music and
+the rest as its effects. `src/engines/phoenixvr/game/game.cpp` gives the
+`SH_` commands and the two lists. A count of times above 1 plays once
+*(inferred)*: the scripts give only 1 and 0. The engine opens the
+system's sound at start, and plays on silent without it.
+
+## Sources and checks
+
+- **Where the facts come from:** `game.exe`'s code, read with objdump,
+  at the addresses given ([research/game-exe.md](../research/game-exe.md#messages-and-sound));
+  the scripts, read.
+- **How it was checked:** the unit tests (`phoenixvr.unit.sounds`,
+  `phoenixvr.unit.game`): the channels taken and given way, a sound
+  stopped by name in any case, all stopped, the music in place of the
+  other; the lists: a sound played over and over not started again, the
+  music not started again until stopped. Not yet listened to against the
+  original.
+
+## Open questions
+
+- Whether sounds are stopped when the player goes to another warp or
+  level: nothing in `Goto_Warp` stops them.
+- What a count of times above 1 does.
+- What the voices' volume is against the sounds': the same, in the
+  game.

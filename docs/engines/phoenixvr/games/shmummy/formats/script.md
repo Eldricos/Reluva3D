@@ -71,8 +71,8 @@ there is so far.
 | `sh_cursor_set` | 1,012 | a constant (`_ON_TEST`, `_ON_IDDLE`), a pointer's number |
 | `sh_goto_warp` | 601 | a picture: the warp to go to |
 | `play_animbloc` | 553 | an animation of the warp's picture, a variable, the value it's set to when it ends, frames a second (`1,30`) |
-| `sh_play_sound` | 329 | a `.wav` |
-| `display_message` | 300 | a message's number, a number (seconds? *(guessed)*) |
+| `sh_play_sound` | 329 | a `.wav`, sometimes a volume not used and `0` to play it over and over ([sound.md](../systems/sound.md)) |
+| `display_message` | 300 | a message's number, the seconds it's shown ([messages.md](../systems/messages.md)) |
 | `sprite_warp`, `sprite_load`, `sprite_loadv`, `sprite_screen`, `sprite_screenv` | 323, 289, 5, 11, 4 | a slot, a sprite's name, its place, its frames ([sprites.md](../systems/sprites.md)) |
 | `event` | 214 | a test's number, sometimes which part (`_OUT_EVENT`) |
 | `add_item`, `use_item`, `remove_item`, `add_invisible_item`, `drop_item`, `take_item`, `resurrect_item` | 199, 81, 48, 25, 23, 2, 1 | an item's variable, sometimes a number |
@@ -83,7 +83,7 @@ there is so far.
 | `call` | 70 | a number |
 | `sh_sprite_cursor` | 62 | a sprite and its frame for the pointer to carry, or nothing |
 | `sh_play_movie` | 37 | a `.4xm` ([4xm.md](4xm.md)) |
-| `sh_play_music`, `sh_stop_music`, `sh_stop_sound` | 27, 32, 32 | a `.wav`, a variable (the volume), a number |
+| `sh_play_music`, `sh_stop_music`, `sh_stop_sound` | 27, 32, 32 | a `.wav`, a volume not used, `0` to play it over and over |
 | `set_puzzle`, `item_puzzle`, `create_puzzle` | 28, 26, 15 | |
 | `break` | 23 | |
 | `gauge_show`, `gauge_hide` | 10, 15 | |

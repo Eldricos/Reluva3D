@@ -180,6 +180,11 @@ const image::Image *Sprites::picture(const Shown &shown) const {
 }
 
 void Sprites::draw(Surface &out, const ViewAngles &view) const {
+    drawWarp(out, view);
+    drawScreen(out);
+}
+
+void Sprites::drawWarp(Surface &out, const ViewAngles &view) const {
     for (int i = kSlots - 1; i >= 0; i--) {
         const Shown &shown = _warp[size_t(i)];
         const image::Image *pic = picture(shown);
@@ -188,6 +193,9 @@ void Sprites::draw(Surface &out, const ViewAngles &view) const {
         if (pic && screenPoint(view, out.w, out.h, shown.x, shown.y, x, y))
             drawPicture(out, *pic, _sprites[size_t(shown.sprite)].hotX, _sprites[size_t(shown.sprite)].hotY, x, y);
     }
+}
+
+void Sprites::drawScreen(Surface &out) const {
     // The screen's are placed in the window as on a 640 x 480 one.
     const float sx = float(out.w) / 640.0f;
     const float sy = float(out.h) / 480.0f;

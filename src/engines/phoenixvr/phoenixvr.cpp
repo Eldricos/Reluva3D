@@ -5,6 +5,7 @@
 // importing them, making an Engine to run one) and its Engine, which so far
 // walks the first level's warps.
 
+#include "audio/mixer.h"
 #include "common/log.h"
 #include "engines/engine.h"
 #include "engines/phoenixvr/detection.h"
@@ -32,8 +33,16 @@ public:
         if (Error err = _sys.initGraphics(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32))
             return err;
         _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
-        if (Error err = _game.start(_target.path, "level1"))
-            return err;
+        audio::Mixer mixer(_sys.audioRate());
+        // Without sound the game plays on silent.
+        const bool heard = !audio::startMixerOutput(_sys, mixer);
+        _game.setMixer(heard ? &mixer : nullptr);
+        const Error started = _game.start(_target.path, "level1");
+        if (started) {
+            if (heard)
+                _sys.stopAudio();
+            return started;
+        }
         logReports();
         _sys.setRelativeMouse(true);
         Surface screen;
@@ -72,6 +81,9 @@ public:
             _sys.delayMillis(1);
         }
         _sys.setRelativeMouse(false);
+        _game.setMixer(nullptr);
+        if (heard)
+            _sys.stopAudio();
         return Error::success();
     }
 

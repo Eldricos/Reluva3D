@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstddef>
 #include <optional>
 #include <utility>
@@ -33,6 +35,12 @@ float argOr(Interpreter &in, const Statement &st, size_t i, float otherwise) {
 }
 
 constexpr float kRadiansPerDegree = 3.14159265f / 180.0f;
+
+// A word read as a whole number as `atoi` reads it, not as a value: the
+// message and sound commands take theirs so (0x412782, 0x4132ae).
+int atoiArg(const Statement &st, size_t i, int otherwise) {
+    return i < st.args.size() ? int(std::strtol(st.args[i].c_str(), nullptr, 10)) : otherwise;
+}
 
 std::optional<int> wholeArg(Interpreter &in, const Statement &st, size_t i) {
     const std::optional<float> v = in.evaluate(st.args[i]);
@@ -63,6 +71,16 @@ Error Game::start(const std::filesystem::path &game, const std::string &level) {
     _look = Look{};
     _pointers = Pointers{};
     _sprites = Sprites{};
+    _sounds = Sounds(_mixer);
+    _sounds.setFolder(_level);
+    _looping.clear();
+    _music.clear();
+    _voice.clear();
+    _messagesRead = _messages.load(game);
+    _messageList.clear();
+    // The English release's (the language's folder, 0x48b9b4).
+    if (const auto msgs = fs::findFile(_level, "data/EN/msgs.txt"); msgs && readFile(*msgs, bytes))
+        _messageList = parseMessages(bytes);
     _warp = nullptr;
     _history.clear();
     goTo(_script.warps.front().picture);
@@ -174,6 +192,8 @@ void Game::defineCommands() {
         return Flow::kGoOn;
     });
     defineSpriteCommands();
+    defineMessageCommands();
+    defineSoundCommands();
     in.defineUnknown([this](Interpreter &i, const Statement &st) {
         if (_unknown.insert(fs::toLower(st.name)).second)
             i.report(st.line, "'" + st.name + "' isn't known yet, and is passed over");
@@ -311,6 +331,79 @@ void Game::defineSpriteCommands() {
     });
 }
 
+void Game::defineMessageCommands() {
+    // Display_Message(n[, seconds[, colour[, font, x, y, width, height]]]) (0x412740): no script
+    // gives more than the time, and the font and the place are taken as not given.
+    _interpreter.define("display_message", [this](Interpreter &i, const Statement &st) {
+        if (st.args.empty())
+            return Flow::kGoOn;
+        const int n = atoiArg(st, 0, 0);
+        const MessageShown shown = showMessage(_messageList, n);
+        if (shown.kind == MessageShown::Kind::kClear)
+            _messages.clear();
+        if (shown.kind != MessageShown::Kind::kShow)
+            return Flow::kGoOn;
+        if (_messagesRead) {
+            i.report(st.line, _messagesRead.message);
+            _messagesRead = Error::success();
+        }
+        const float seconds = st.args.size() > 1 ? float(std::strtod(st.args[1].c_str(), nullptr)) : 5.0f;
+        _messages.show(*shown.text, seconds, messageColour(atoiArg(st, 2, 0)));
+        // Its voice, the one before stopped; most have none, and none is heard (0x412977 to 0x412afe).
+        if (!_voice.empty()) {
+            _sounds.stop(_voice);
+            _looping.erase(fs::toLower(_voice));
+        }
+        char voice[32];
+        std::snprintf(voice, sizeof voice, "data/EN/voice/%04d.wav", n);
+        _voice = voice;
+        (void)_sounds.play(_voice, 1, audio::SoundType::kSpeech);
+        return Flow::kGoOn;
+    });
+}
+
+void Game::defineSoundCommands() {
+    Interpreter &in = _interpreter;
+    // Sh_Play_Sound(file[, volume[, loops]]): the volume not used, `loops` 1 if not given and 0
+    // over and over; one played over and over isn't started again until it's stopped (0x413270, 0x411a60).
+    in.define("sh_play_sound", [this](Interpreter &i, const Statement &st) {
+        if (st.args.empty())
+            return Flow::kGoOn;
+        const int loops = atoiArg(st, 2, 1);
+        const std::string name = fs::toLower(st.args[0]);
+        if (_looping.count(name))
+            return Flow::kGoOn;
+        if (loops == 0)
+            _looping.insert(name);
+        if (Error err = _sounds.play(st.args[0], loops))
+            i.report(st.line, err.message);
+        return Flow::kGoOn;
+    });
+    in.define("sh_stop_sound", [this](Interpreter &, const Statement &st) {
+        if (st.args.empty())
+            return Flow::kGoOn;
+        _sounds.stop(st.args[0]);
+        _looping.erase(fs::toLower(st.args[0]));
+        return Flow::kGoOn;
+    });
+    // Sh_Play_Music(file[, volume[, loops]]): `loops` 0 if not given; the music it played last
+    // isn't started again, even once it's over, until Sh_Stop_Music (0x413530, 0x413620).
+    in.define("sh_play_music", [this](Interpreter &i, const Statement &st) {
+        if (st.args.empty() || _music == fs::toLower(st.args[0]))
+            return Flow::kGoOn;
+        _music = fs::toLower(st.args[0]);
+        if (Error err = _sounds.playMusic(st.args[0], atoiArg(st, 2, 0)))
+            i.report(st.line, err.message);
+        return Flow::kGoOn;
+    });
+    // Its argument isn't looked at (0x413870).
+    in.define("sh_stop_music", [this](Interpreter &, const Statement &) {
+        _sounds.stopMusic();
+        _music.clear();
+        return Flow::kGoOn;
+    });
+}
+
 bool Game::goTo(const std::string &picture) {
     const Warp *to = _script.warp(picture);
     if (!to) {
@@ -402,6 +495,7 @@ void Game::step(bool clicked, float seconds) {
     _over = std::find(inside.begin(), inside.end(), true) != inside.end() ||
             std::find(under.begin(), under.end(), true) != under.end();
     goPending();
+    _messages.step(seconds);
     _sprites.step(seconds);
     stepAnimations(seconds);
 }
@@ -444,7 +538,10 @@ void Game::draw(Surface &out) const {
     } else {
         drawPanorama(_picture, _look.view(), out);
     }
-    _sprites.draw(out, _look.view());
+    // The message is a screen sprite of the game's own, under the scripts' (0x44bf90).
+    _sprites.drawWarp(out, _look.view());
+    _messages.draw(out);
+    _sprites.drawScreen(out);
     const auto place = pointerPlace(_look, out.w, out.h);
     if (!place)
         return;

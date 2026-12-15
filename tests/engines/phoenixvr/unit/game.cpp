@@ -6,6 +6,8 @@
 
 #include "engines/phoenixvr/game/game.h"
 
+#include "audio/wav.h"
+
 #include "tests/support/test.h"
 
 #include <cmath>
@@ -126,10 +128,65 @@ void testSprites(const std::filesystem::path &tmp) {
     CHECK(reported);
 }
 
+const char *const kMessages = "[warp]:m.vr\r\n"
+                              "[test]:-1\r\n"
+                              "\tDisplay_Message(2, 1)\r\n"
+                              "\tsh_play_sound(drip.wav, 100, 0)\r\n"
+                              "\tsh_play_sound(DRIP.wav)\r\n" // played over and over already: not again
+                              "\tsh_play_music(m.wav, MUSIC, 0)\r\n"
+                              "[test]:7\r\n"
+                              "\tsh_stop_sound(drip.wav)\r\n"
+                              "\tsh_play_sound(drip.wav)\r\n"
+                              "\tsh_play_sound(drip.wav)\r\n"
+                              "\tsh_play_music(M.wav)\r\n" // the music it played last: not again
+                              "\tDisplay_Message(2)\r\n"   // shown once only
+                              "[test]:8\r\n"
+                              "\tsh_stop_music(x)\r\n"
+                              "\tsh_play_music(m.wav)\r\n"
+                              "\tDisplay_Message(1, 0)\r\n"
+                              "\tDisplay_Message(0)\r\n";
+
+void writeWav(const std::filesystem::path &file) {
+    audio::Sound sound;
+    sound.rate = 11025;
+    sound.channels = 1;
+    sound.samples.assign(100, 0);
+    const std::vector<uint8_t> wav = audio::encodePcmWav(sound);
+    write(file, wav.data(), wav.size());
+}
+
+void testMessagesAndSounds(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kMessages, std::strlen(kMessages));
+    const char msgs[] = "one\r\ntwo&1";
+    write(game / "level1" / "data" / "EN" / "msgs.txt", msgs, std::strlen(msgs));
+    writeWav(game / "level1" / "drip.wav");
+    writeWav(game / "level1" / "m.wav");
+    writeWav(game / "level1" / "data" / "EN" / "voice" / "0002.wav");
+    Game g;
+    CHECK(!g.start(game, "level1"));
+    CHECK(g.messages().shown() && g.sounds().playing("data/EN/voice/0002.wav") == 1);
+    CHECK(g.sounds().playing("drip.wav") == 1 && g.sounds().music() == "m.wav");
+    bool reported = false;
+    for (const std::string &r : g.takeReports())
+        reported = reported || r.find("Courier8_14.tga") != std::string::npos;
+    CHECK(reported); // the font isn't there; the message is shown all the same
+    g.step(false, 0.6f);
+    CHECK(g.messages().shown());
+    g.step(false, 0.6f);
+    CHECK(!g.messages().shown());
+    g.interpreter().event(*g.warp(), 7, 2);
+    CHECK(g.sounds().playing("drip.wav") == 2 && !g.messages().shown());
+    g.interpreter().event(*g.warp(), 8, 2);
+    CHECK(g.sounds().musicPlaying() && !g.messages().shown());
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("phoenixvr.unit.game",
-                                        {
-                                            {"walk", [](const std::filesystem::path &tmp) { testWalk(tmp); }},
-                                            {"sprites", [](const std::filesystem::path &tmp) { testSprites(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("phoenixvr.unit.game",
+           {
+               {"walk", [](const std::filesystem::path &tmp) { testWalk(tmp); }},
+               {"sprites", [](const std::filesystem::path &tmp) { testSprites(tmp); }},
+               {"messages and sounds", [](const std::filesystem::path &tmp) { testMessagesAndSounds(tmp); }},
+           });

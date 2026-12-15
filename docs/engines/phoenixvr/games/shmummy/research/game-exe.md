@@ -70,6 +70,28 @@ decoders).
 | 0x42e270 | Writes a number into an entry's part, as decimal text (itoa, base 10) |
 | 0x412740 | `display_message`: atoi of the number, the time a float (5.0 when left out), up to seven more numbers; 0 clears the text (0x412b10); otherwise entry *n* − 1 of +0x17c, its second part, when it has one, counted down (0x412847) |
 
+## Messages and sound
+
+| Address | What |
+|---|---|
+| 0x412740 | `Display_Message` (more than above): seconds > 0 restart the timer (0x48bbe8, 0x48bb40) and every time is kept (0x48c044); a line's text to the notebook (0x42c850); if messages are on (0x47cdf0), 0x40c7e0 and the voice `voice\%04d.wav` (0x47dda0) in `%s\%s\data\%s\%s` (0x47dbdc), the one before (0x48c174) stopped by name |
+| 0x40b2f6 | Each frame: a message whose time is above 0 and past taken away |
+| 0x409024 | Reads `data\AnimFrame\Frame0010TranspSmall.tga` as the sprite `FrameNotes` and the picture at 0x48b760 (its width, height, pixels) |
+| 0x40c7e0 | Shows a text in a game slot: the colour (0x40c830: white, black, 0xff, green, 0xff0000, grey, 0xffff, 0xff00ff, 0xffff00), the font (0x40c899: 8 x 14 `Courier8_14`, 12 x 14 `Arial12_14`, kept, 9 x 15 `Courier9_15`), the place (the frame's half plus 313 and 357), the size (the frame's); slot 0 written into the frame (0x405610, from 24, 42), made a sprite and shown (renderer +0x80, +0x8c); empty text, the slot emptied |
+| 0x4053c0, 0x405290 | A font: its picture cut into cells row by row; `!` to 255 |
+| 0x405710 | The picture written in: the frame copied, or cleared |
+| 0x4057e0 | Writes a text: spaces, `\n`, characters out of the font passed over, a line started where the rest of the word wouldn't fit, lines past the bottom left out; the ink (0x405977) |
+| 0x427180 | Fills in the game's `SH_` commands: `SH_Play_Sound` 0x413270, `SH_Stop_Sound` 0x413360, `SH_Play_Music` 0x413530, `SH_Stop_Music` 0x413870, `SH_Play_Movie` 0x4138c0 |
+| 0x413270, 0x411a60 | `SH_Play_Sound(file, _, loops)`: the level's file, the sound volume (0x47cdf8), `loops` 1 when not given; one in the list of those played over and over (0x48b750) not started, one with `loops` 0 added; the renderer's +0xc0 |
+| 0x413360 | `SH_Stop_Sound(file)`: +0xc4 by name, and off the list |
+| 0x413530, 0x413620 | `SH_Play_Music(file, _, loops)`: `loops` 0 when not given, the music volume (0x47cdf4); not if it's the one in the list at 0x48b990, else the music stopped (+0xd0), the list made its name alone, +0xcc |
+| 0x413870 | `SH_Stop_Music`: +0xd0, the list emptied |
+| 0x476314 | The engine's table of methods: +0xc0 0x43cd60, +0xc4 0x43cef0, +0xc8 0x43cfe0, +0xcc 0x43d020, +0xd0 0x43d100, +0xe4 0x438750 (a report), +0xf0 0x439950 (a value) |
+| 0x43cd60 | Plays a sound: a free channel of 127 (0x128 bytes each, from +0x2c0), else the one started longest ago; the name in upper case; `loops` 0 over and over (0x43ceb8) |
+| 0x43cef0, 0x43cfe0 | Stops the sound of that name started longest ago; stops all 127 |
+| 0x43d020, 0x43d100 | Plays the music on its own channel, the one before stopped; stops it |
+| 0x4491f0 to 0x449650 | The engine's `Play_Sound`, `Play_3DSound`, `Stop_Sound`, `Play_Music`, `Stop_Music`, `Set_Music_Volume`: volumes in hundredths (0x476658), angles in degrees |
+
 ## The panorama view
 
 | Address | What |

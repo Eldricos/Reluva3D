@@ -11,9 +11,12 @@
 #include "engines/phoenixvr/formats/hotspots.h"
 #include "engines/phoenixvr/formats/script.h"
 #include "engines/phoenixvr/formats/vr.h"
+#include "engines/phoenixvr/formats/text.h"
 #include "engines/phoenixvr/game/interpreter.h"
 #include "engines/phoenixvr/game/look.h"
+#include "engines/phoenixvr/game/messages.h"
 #include "engines/phoenixvr/game/pointers.h"
+#include "engines/phoenixvr/game/sounds.h"
 #include "engines/phoenixvr/game/sprites.h"
 #include "image/image.h"
 
@@ -42,6 +45,16 @@ public:
      * its first warp, as starting the level does.
      */
     Error start(const std::filesystem::path &game, const std::string &level);
+
+    /**
+     * Where the sounds are heard; none, they're kept count of but not
+     * heard. The sounds playing are forgotten.
+     */
+    void setMixer(audio::Mixer *mixer) {
+        _mixer = mixer;
+        _sounds = Sounds(mixer);
+        _sounds.setFolder(_level);
+    }
 
     /**
      * One step of the game, a frame's (0x43a9b5): the look, then the hot
@@ -80,6 +93,8 @@ public:
     const Look &look() const { return _look; }
     const Pointers &pointers() const { return _pointers; }
     const Sprites &sprites() const { return _sprites; }
+    const Messages &messages() const { return _messages; }
+    const Sounds &sounds() const { return _sounds; }
 
     /** The warp's picture as it is now, its animations' frames on it: a still, or a panorama's strip. */
     const image::Image &picture() const { return _picture; }
@@ -103,6 +118,8 @@ private:
 
     void defineCommands();
     void defineSpriteCommands();
+    void defineMessageCommands();
+    void defineSoundCommands();
     bool nextFrame(Animation &animation);
     void stepAnimations(float seconds);
     void goPending();
@@ -124,7 +141,15 @@ private:
     std::string _pending; // where Sh_Goto_Warp goes once its lines are done
     bool _goBack = false;
     bool _over = false;
-    std::set<std::string> _unknown; // commands not known yet, reported once
+    audio::Mixer *_mixer = nullptr;
+    Sounds _sounds;
+    std::set<std::string> _looping; // the sounds Sh_Play_Sound plays over and over (0x48b750), in lower case
+    std::string _music;             // what Sh_Play_Music played last (0x48b990), in lower case
+    std::string _voice;             // the message's voice playing (0x48c174)
+    Messages _messages;
+    Error _messagesRead;               // whether the font and frame were read
+    std::vector<Message> _messageList; // the level's (data/EN/msgs.txt)
+    std::set<std::string> _unknown;    // commands not known yet, reported once
     std::vector<std::string> _reports;
 };
 

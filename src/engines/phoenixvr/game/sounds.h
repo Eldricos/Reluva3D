@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// The game's sounds and music: WAV files played by name on 127 channels,
+// and one music. See docs/engines/phoenixvr/games/shmummy/systems/sound.md.
+
+#include "audio/mixer.h"
+#include "audio/sound.h"
+#include "common/types.h"
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+
+namespace reluva::phoenixvr {
+
+/**
+ * The sounds playing, by their files' names (0x43cd60): 127 channels, a
+ * new sound on a free one or, all taken, on the one playing longest; and
+ * the music on a channel of its own (0x43d020). Without a mixer nothing is
+ * heard, and a sound plays until it's stopped.
+ */
+class Sounds {
+public:
+    static constexpr int kChannels = 127;
+
+    explicit Sounds(audio::Mixer *mixer = nullptr) : _mixer(mixer) {}
+
+    /** The folder the files are named in: the level's. */
+    void setFolder(const std::filesystem::path &folder) { _folder = folder; }
+
+    /** Plays a WAV file, `loops` 0 over and over, else once (the game's count beyond 1 isn't known to be used). */
+    Error play(const std::string &file, int loops, audio::SoundType type = audio::SoundType::kEffects);
+
+    /** Stops the sound of that file playing longest, if one is (0x43cef0). */
+    void stop(const std::string &file);
+
+    /** Stops every sound but the music (0x43cfe0). */
+    void stopAll();
+
+    /** Plays a WAV file as the music, the music before stopped. */
+    Error playMusic(const std::string &file, int loops);
+
+    /** Stops the music (0x43d100). */
+    void stopMusic();
+
+    /** How many sounds of that file are playing. */
+    int playing(const std::string &file) const;
+
+    /** Whether the music is playing, and its file. */
+    ///@{
+    bool musicPlaying() const { return isPlaying(_music); }
+    const std::string &music() const { return _music.name; }
+    ///@}
+
+private:
+    struct Channel {
+        std::string name; // the file, in lower case: the game's, in upper, matched the same
+        audio::SoundHandle handle = audio::kNoSound;
+        uint64_t started = 0; // in the order the sounds started
+        bool used = false;
+    };
+
+    Error start(Channel &channel, const std::string &file, int loops, audio::SoundType type);
+    void halt(Channel &channel);
+    bool isPlaying(const Channel &channel) const;
+
+    audio::Mixer *_mixer;
+    std::filesystem::path _folder;
+    std::array<Channel, kChannels> _channels;
+    Channel _music;
+    uint64_t _started = 0;
+    std::map<std::string, std::shared_ptr<const audio::Sound>> _decoded;
+};
+
+} // namespace reluva::phoenixvr

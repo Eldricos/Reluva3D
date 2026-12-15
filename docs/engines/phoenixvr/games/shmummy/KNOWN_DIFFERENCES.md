@@ -18,8 +18,8 @@ None yet.
 
 - **It starts at level 1**, not at the logos and the main menu
   (`Script.lst`), and ends with it.
-- **Many commands do nothing:** sounds, music, movies, messages, the
-  inventory, the puzzles and the saves are passed over
+- **Many commands do nothing:** the movies, the inventory, the notebook,
+  the puzzles and the saves are passed over
   ([interpreter.md](systems/interpreter.md#in-reluva)).
 - **The game steps 30 times a second**, where the original steps as fast
   as it draws, its turning a step's

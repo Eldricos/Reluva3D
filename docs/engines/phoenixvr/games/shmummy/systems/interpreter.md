@@ -11,6 +11,7 @@ conditions, the commands and when each of a test's parts runs. What the
 commands themselves do is on the pages of what they drive (the look,
 [panorama.md](panorama.md); the pointers, [pointers.md](pointers.md));
 the sprites and the picture's animations, [sprites.md](sprites.md);
+the messages, [messages.md](messages.md); the sounds, [sound.md](sound.md);
 the rest is still to come.
 
 ## How it works
@@ -153,7 +154,9 @@ it knows the warps' (`Sh_Goto_Warp`, `Goto_Warp`, `Go_Back`), the look's
 (`Set_View_Clip`, `Cursor_Mode`, `Cursor_Set_Speed`) and the pointers'
 (`Load_Cursors`, `Cursor_Load`, `Cursor_Close`, `Cursor_Set`,
 `Sh_Cursor_Set`), the sprites' and animations' and `Event`
-([sprites.md](sprites.md#in-reluva)); any other is reported once and passed over. The
+([sprites.md](sprites.md#in-reluva)), `Display_Message`
+([messages.md](messages.md)) and the `SH_` sounds' and music's
+([sound.md](sound.md)); any other is reported once and passed over. The
 engine plays level 1 with it, 30 steps a second, until Esc or its
 script's `End`.
 

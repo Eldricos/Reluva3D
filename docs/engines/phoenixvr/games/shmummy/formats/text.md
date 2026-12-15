@@ -32,7 +32,8 @@ shown. 36 of levels 3 and 4's messages end in `&1`, thoughts said once
   `add_item` names line *n* of `items.txt`; `display_message(0)` takes
   the text away.
 - **`display_message(n, seconds, ...)`**: the time is a float, 5 when
-  it's left out; up to seven more numbers can follow, not yet known.
+  it's left out; up to five more numbers can follow: the colour, the
+  font and the place ([messages.md](../systems/messages.md)).
   A number past the list's end does nothing: the text on screen stays.
 - **Shown so many times:** a message's text is the part before its `&`.
   When the number after it is above 0, each showing counts it down, the
@@ -74,8 +75,6 @@ written as −1 *(confirmed)*. The scripts agree: using
 
 ## Open questions
 
-- What the numbers after `display_message`'s time do (where the text
-  goes, its colour?): settled with the interpreter, against the game.
 - Whether the messages' counts are saved with a game, or start again
   when a level is loaded: settled with the saves.
 - The list reader can also skip lines that start with a comment mark

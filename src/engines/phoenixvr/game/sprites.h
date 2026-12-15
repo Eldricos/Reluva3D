@@ -108,6 +108,12 @@ public:
      */
     void draw(Surface &out, const ViewAngles &view) const;
 
+    /** The warp's half of draw(), and the screen's. */
+    ///@{
+    void drawWarp(Surface &out, const ViewAngles &view) const;
+    void drawScreen(Surface &out) const;
+    ///@}
+
     /**
      * `Sprite_LoadV`'s number for a sprite's name (0x434500): its place in
      * a list of the names it has loaded, added at the end the first time.
