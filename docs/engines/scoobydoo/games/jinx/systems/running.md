@@ -169,14 +169,17 @@ on a thread of its own, as its message loop never hands back control.
   player reports the last one's text.
 
 `reluva-tool scoobydoo play <game folder>` plays it the same way with no
-window: `-move`, `-click`, `-drag`, `-type` and `-key` give input at the seconds given,
-`-shot` saves the picture, and it says how loud the sound got; `-wav`
-writes the sound to a file; `-log`
-writes the files the program opens and the stand-ins it calls. A name
-typed shows on the Sign In screen, and a letter clicked adds itself.
-Quit brings the *Quit?* screen, with Scooby; Yes there ends the game. A
-click there has to hold the button a moment: one let go at once does
-nothing *(confirmed)*.
+window: `-move`, `-click`, `-drag`, `-type` and `-key` give input at the
+seconds given, `-shot` saves the picture, and it says how loud the sound
+got; `-wav` writes the sound to a file; `-log` writes the files the
+program opens and the stand-ins it calls. `-commands` names a file whose
+lines, each of the same options, are taken as they are written to it,
+their seconds counted from then: for a puzzle laid out differently in
+each game, the next move can be chosen from the last shot. A name typed
+shows on the Sign In screen, and a letter clicked adds itself. Quit
+brings the *Quit?* screen, with Scooby; Yes there ends the game. A click
+there has to hold the button a moment: one let go at once does nothing
+*(confirmed)*.
 
 Play starts a game for the name typed: the difficulty screen, then the
 opening film, then Shaggy and Scooby in the desert *(confirmed)*. It
@@ -303,10 +306,7 @@ From the runs and their sound *(confirmed)*:
   where there's a way out, and an open hand over what can be clicked.
 - **The face:** "I don't want to get caught by old Bandage Face. Let's
   get outta here!"
-- **Left, the Sphinx's rear:** the gang finds tracks that "disappear
-  into the wall. There must be an opening of some kind." A woman
-  scolds them ("What are you doing? Leave that alone."), then sees the
-  tracks: "Great galaxies! You are right!"
+- **Left, the Sphinx's rear,** below.
 - **Right, the boat dock:** a boat with an *Out to Lunch* sign. "There's
   nothing here. Let's keep moving. We've got to find Velma's cousin."
 - **The save** made at the Sphinx brings the game back there. Between
@@ -317,6 +317,47 @@ From the runs and their sound *(confirmed)*:
   runtime's message *R6025 – pure virtual function call* (from 0x469d55),
   after the save was written. Six more runs of the same inputs quit
   cleanly; why it happened isn't known.
+
+### The Sphinx's rear, and the mini computer
+
+From the runs, their sound and the script's names *(confirmed)*:
+
+- **Arriving:** the tracks "lead right into the back of the Sphinx. The
+  tracks just disappear into the wall. There must be an opening of some
+  kind." A woman scolds them ("What are you doing? Leave that alone."),
+  then sees the tracks: "Great galaxies! You are right!" She is Starry
+  Skies, "UFO investigator extraordinaire", searching for the mummy
+  too, and asks for help with her mini computer first.
+- **The mini computer** is a game of putting eight landmarks in order,
+  tallest first. One is shown at a time, with its name and height, and
+  the arrows beside it go through them. A click picks the one shown up
+  and a click on one of the eight boxes below puts it there; one in a
+  box is picked up again the same way. *Test Data* checks the order.
+  Its pointer is the scene's own hand, drawn.
+- **Which landmarks** changes from game to game, as does the first one
+  shown. Two games had the Pyramid of the Magician (39 m), Borobudur
+  (32), the Great Temple of Tenochtitlan (30), the Pyramid of Kukulkan
+  (24), "Abut Simbel" (21, so spelled), the Great Sphinx (20),
+  Stonehenge (18), an obelisk (12), the Moai of Easter Island (10) and
+  the Great Wall of China (8). Whether the difficulty changes them, as
+  the script's `MiniComputerGameLevel` suggests, hasn't been seen
+  *(guessed)*.
+- **Solved,** Starry says "That's it! You did it!" and gives a clue
+  found in the bazaar, a patch: "This patch makes a lovely accessory.
+  Who could have dropped it?" The *Suspects and Clues* board comes up,
+  with Starry as the first of five suspects and the patch as the first
+  of five clues, beside a *Final Clue* post. The jar at its bottom right
+  goes back.
+- **Back at the rear,** Starry is gone: "we still don't know what those
+  symbols mean. There's got to be something around here that could help
+  us understand them." Clicking the symbols on the wall does nothing
+  more yet; the script's names say a stone is needed
+  (`SphinxRearClickWithPoinsettaStone`), and lead from there into the
+  Sphinx.
+- **The save** made at the rear after the mini computer brings the game
+  back there. Against the one made at the front, byte 123 went from 34
+  to 33, which fits it holding the place *(guessed)*. Bytes 64, 87, 94,
+  264 and 268 went from 0 to 1, and byte 203 from 0 to 2.
 
 ## Sources and checks
 
@@ -329,8 +370,8 @@ From the runs and their sound *(confirmed)*:
 
 ## Open questions
 
-- How far a game goes: it has been played as far as the Sphinx's rear
-  and the boat dock.
+- How far a game goes: it has been played as far as the first clue,
+  from the mini computer at the Sphinx's rear.
 - The fruit stall game's rules: what scores, what is lost, and how it
   ends.
 - Why quitting at the Sphinx once ended in *R6025*: a call through an

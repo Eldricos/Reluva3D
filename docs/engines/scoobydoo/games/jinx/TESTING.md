@@ -81,6 +81,12 @@ before the scene is ready does nothing, so give each step room.
     to its rear and the woman there; the right (`-click 125 620 250`) to
     the boat dock; the face (`-click 125 340 100`) for a line. Quit
     there and load again, and the game comes back at the Sphinx.
+12. At the Sphinx's rear, Starry's mini computer: with `-commands`,
+    page through the landmarks with the right arrow (536,240), then put
+    each in its box, tallest at the left (the landmark at 314,190, then
+    a box at 98 + 61 × its place from 0, 420), and press *Test Data*
+    (80,355). Starry gives the patch, and the *Suspects and Clues* board
+    shows it; its jar (605,445) goes back to the rear.
 
 ## Last checked
 

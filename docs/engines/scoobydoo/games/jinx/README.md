@@ -38,11 +38,12 @@ opening film and the first scene, where things can be picked up, and
 from there the market, its shops and its fruit stall's catching game. A
 game quit and started again comes back as it was left. A Scooby Snack
 given to Shaggy takes the gang on to the Sphinx, its rear and the boat
-dock. The plan is in [PLAN.md](PLAN.md).
+dock, and at the rear Starry Skies' mini computer game gives the first
+clue. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Not yet played past the Sphinx's rear and the boat dock. To import it,
+Not yet played past the first clue, at the Sphinx's rear. To import it,
 choose **Import Game...** and select the CD, a copy of its files, the
 folder with its image, or the folder the game was installed to. An
 install needs its CD added too, with **Add CD or installed game...**:
