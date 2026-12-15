@@ -44,7 +44,8 @@ Each phase ends with something that runs, is tested and is committed.
    [timers.md](systems/timers.md); the special items,
    [items.md](systems/items.md); level 5's picture grid,
    [puzzles.md](systems/puzzles.md#the-griddlers)), the five levels
-   played through and checked against recordings of the original, by the
+   played through (level 1 played to its end without a window, by
+   [TESTING.md](TESTING.md#a-playthrough-by-hand)'s moves) and checked against recordings of the original, by the
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand); the
    game-files test.
 9. **Other Phoenix VR games**, as copies are available to check.

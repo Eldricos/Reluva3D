@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// reluva-tool's Phoenix VR command that plays a level without a window,
+// from a list of moves: to walk through a level and see what it reports.
+
+#include "common/fs.h"
+#include "devtools/tool.h"
+#include "engines/phoenixvr/game/game.h"
+#include "image/image.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace reluva;
+using namespace reluva::phoenixvr;
+
+constexpr float kDegree = 3.14159265f / 180;
+
+// What a move changed, said after it: the warp, the panel, the message, the hand and the items.
+struct Seen {
+    std::string warp;
+    int panel = -2;
+    std::string message;
+    std::string held;
+    std::vector<std::string> items;
+};
+
+std::vector<std::string> itemNames(const Game &g) {
+    std::vector<std::string> names;
+    for (const Item &item : g.inventory().shown())
+        names.push_back(item.name);
+    return names;
+}
+
+void report(Game &g, Seen &seen) {
+    for (const std::string &r : g.takeReports())
+        std::printf("  ! %s\n", r.c_str());
+    const std::string warp = g.warp() ? g.warp()->picture : "";
+    if (warp != seen.warp)
+        std::printf("  -> %s\n", warp.c_str());
+    if (g.panels().current() != seen.panel)
+        std::printf("  panel %d\n", g.panels().current());
+    if (g.messages().text() != seen.message && !g.messages().text().empty())
+        std::printf("  \"%s\"\n", g.messages().text().c_str());
+    const Item *held = g.inventory().held();
+    const std::string hand = held ? held->name : "";
+    if (hand != seen.held)
+        std::printf("  hand: %s\n", hand.empty() ? "nothing" : hand.c_str());
+    const std::vector<std::string> items = itemNames(g);
+    for (const std::string &name : items)
+        if (std::find(seen.items.begin(), seen.items.end(), name) == seen.items.end())
+            std::printf("  + %s\n", name.c_str());
+    for (const std::string &name : seen.items)
+        if (std::find(items.begin(), items.end(), name) == items.end())
+            std::printf("  - %s\n", name.c_str());
+    seen = {warp, g.panels().current(), g.messages().text(), hand, items};
+}
+
+void run(Game &g, Seen &seen, float seconds) {
+    for (float t = 0; t < seconds && !g.ended(); t += Game::kStepSeconds)
+        g.step(false);
+    report(g, seen);
+}
+
+void click(Game &g, Seen &seen) {
+    g.setButtons(true, false);
+    g.step(true);
+    g.setButtons(false, false);
+    report(g, seen);
+    run(g, seen, 0.5f);
+}
+
+void listSpots(const Game &g) {
+    for (size_t n = 0; n < g.spots().size(); n++) {
+        const HotSpot &s = g.spots()[n];
+        const Test *test = g.warp() ? g.warp()->test(int(n)) : nullptr;
+        std::printf("  %zu: yaw %.0f to %.0f, pitch %.0f to %.0f%s\n", n, s.yaw0 / kDegree, s.yaw1 / kDegree,
+                    s.pitch0 / kDegree, s.pitch1 / kDegree, test ? "" : " (no test)");
+    }
+}
+
+bool spotMiddle(const HotSpot &s, float &yaw, float &pitch) {
+    float span = s.yaw1 - s.yaw0;
+    if (span < 0)
+        span += 2 * 3.14159265f;
+    yaw = std::fmod(s.yaw0 + span / 2, 2 * 3.14159265f);
+    pitch = (s.pitch0 + s.pitch1) / 2;
+    return true;
+}
+
+// Points at (x, y) on the screen, the view kept if it can be.
+void pointAtScreen(Game &g, float x, float y) {
+    float yaw = 0;
+    float pitch = 0;
+    viewDirection(g.look().view(), Game::kWidth, Game::kHeight, x, y, yaw, pitch);
+    g.pointAt(yaw, pitch);
+    g.step(false);
+}
+
+// Takes an item in the hand as a player does: the inventory opened by its button, wherever the panel
+// has it, the item's cell clicked, and the inventory closed by its own.
+bool hold(Game &g, Seen &seen, const std::string &name) {
+    const Item *item = g.inventory().find(name);
+    if (!item || item->cell < 0)
+        return false;
+    const Button *button = g.panels().findButton("inventory");
+    if (!button)
+        return false;
+    pointAtScreen(g, float(button->x), float(button->y));
+    click(g, seen);
+    if (g.panels().current() != Panels::kInventory)
+        return false;
+    const int slot = item->cell - g.inventory().scroll() * Inventory::kColumns;
+    const Inventory::Rect r = Inventory::slotRect(slot);
+    pointAtScreen(g, float(r.left + r.right) / 2, float(r.top + r.bottom) / 2);
+    click(g, seen);
+    if (g.spots().empty())
+        return false;
+    float yaw = 0;
+    float pitch = 0;
+    spotMiddle(g.spots()[0], yaw, pitch);
+    g.pointAt(yaw, pitch);
+    g.step(false);
+    click(g, seen);
+    return true;
+}
+
+bool writeShot(const Game &g, const std::string &file) {
+    Surface screen;
+    screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
+    g.draw(screen);
+    image::Image picture{screen.w, screen.h, screen.pixels};
+    const std::vector<uint8_t> png = image::encodePng(picture);
+    std::ofstream out(file, std::ios::binary);
+    out.write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size()));
+    return bool(out);
+}
+
+// One move; false if it isn't one.
+bool move(Game &g, Seen &seen, const std::string &line) {
+    std::istringstream in(line);
+    std::string verb;
+    in >> verb;
+    if (verb.empty() || verb[0] == '#')
+        return true;
+    std::printf("> %s\n", line.c_str());
+    if (verb == "spots") {
+        listSpots(g);
+    } else if (verb == "click") {
+        size_t n = 0;
+        if (!(in >> n) || n >= g.spots().size())
+            return false;
+        float yaw = 0;
+        float pitch = 0;
+        spotMiddle(g.spots()[n], yaw, pitch);
+        g.pointAt(yaw, pitch);
+        g.step(false);
+        if (g.spotUnderPointer() != int(n))
+            std::printf("  ! the pointer is over %d, not %zu\n", g.spotUnderPointer(), n);
+        click(g, seen);
+    } else if (verb == "point" || verb == "screen") {
+        float a = 0;
+        float b = 0;
+        std::string also;
+        if (!(in >> a >> b))
+            return false;
+        in >> also;
+        if (verb == "point") {
+            g.pointAt(a * kDegree, b * kDegree);
+            g.step(false);
+        } else {
+            pointAtScreen(g, a, b);
+        }
+        if (also == "click")
+            click(g, seen);
+        else
+            report(g, seen);
+    } else if (verb == "wait") {
+        float seconds = 0;
+        if (!(in >> seconds))
+            return false;
+        run(g, seen, seconds);
+    } else if (verb == "goto") {
+        std::string warp;
+        in >> warp;
+        if (!g.goTo(warp))
+            std::printf("  ! no warp %s\n", warp.c_str());
+        run(g, seen, 0.5f);
+    } else if (verb == "var") {
+        std::string name;
+        float value = 0;
+        in >> name;
+        if (in >> value)
+            g.interpreter().setVariable(name, value);
+        const std::optional<float> v = g.interpreter().variable(name);
+        if (v)
+            std::printf("  %s = %g\n", name.c_str(), double(*v));
+        else
+            std::printf("  ! no variable %s\n", name.c_str());
+    } else if (verb == "hold") {
+        std::string name;
+        in >> name;
+        if (!hold(g, seen, name))
+            std::printf("  ! couldn't take %s in the hand\n", name.c_str());
+    } else if (verb == "items") {
+        for (const Item &item : g.inventory().shown())
+            std::printf("  %s: cell %d, state %d\n", item.name.c_str(), item.cell, item.state);
+    } else if (verb == "shot") {
+        std::string file;
+        in >> file;
+        if (!writeShot(g, file))
+            std::printf("  ! couldn't write %s\n", file.c_str());
+    } else if (verb == "save" || verb == "load") {
+        int n = 0;
+        if (!(in >> n))
+            return false;
+        const Error err = verb == "save" ? g.save(n) : g.load(n);
+        if (err)
+            std::printf("  ! %s\n", err.message.c_str());
+        run(g, seen, 0.5f);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+int cmdPlay(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "play <game folder> <level> [moves file]\n");
+        return 2;
+    }
+    Game g;
+    const std::filesystem::path saves = std::filesystem::temp_directory_path() / "reluva-play-saves";
+    std::filesystem::create_directories(saves);
+    g.setSaveFolder(saves);
+    g.newGame();
+    if (Error err = g.start(argv[2], argv[3])) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    Seen seen;
+    run(g, seen, 1);
+    std::ifstream file;
+    if (argc > 4)
+        file.open(argv[4]);
+    std::istream &moves = argc > 4 ? static_cast<std::istream &>(file) : std::cin;
+    std::string line;
+    while (!g.ended() && std::getline(moves, line)) {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (!move(g, seen, line))
+            std::printf("  ! not a move: %s\n", line.c_str());
+    }
+    if (!g.ended()) {
+        std::printf("the level goes on\n");
+        return 0;
+    }
+    // What the next level starts with.
+    g.endLevel();
+    std::printf("the level ended; kept for the next:");
+    for (const std::string &name : itemNames(g))
+        std::printf(" %s", name.c_str());
+    std::printf("\n");
+    return 0;
+}
+
+const reluva::tool::Commands kCommands(
+    "phoenixvr",
+    {
+        {"play", "<game folder> <level> [moves file]",
+         "play a level without a window, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
+         "screen <x> <y> [click], wait <s>, hold <item>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
+         "<n>), saying what each changed",
+         cmdPlay},
+    });
+
+} // namespace

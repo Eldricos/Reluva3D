@@ -158,6 +158,12 @@ public:
      */
     bool goTo(const std::string &picture);
 
+    /** Puts the pointer on a direction at once, as Look::pointAt() does; for tools and tests. */
+    bool pointAt(float yaw, float pitch) { return _look.pointAt(yaw, pitch, kWidth, kHeight); }
+
+    /** The warp's hot spots, its `[test]:n` the nth. */
+    const std::vector<HotSpot> &spots() const { return _spots; }
+
     /** The warp the player is in, or nullptr before start(). */
     const Warp *warp() const { return _warp; }
 

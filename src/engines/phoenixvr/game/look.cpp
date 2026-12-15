@@ -151,6 +151,33 @@ void Look::step(bool still, int width, int height) {
     }
 }
 
+bool Look::pointAt(float yaw, float pitch, int width, int height) {
+    if (_mode == PointerMode::kSystem)
+        return false;
+    float x = 0;
+    float y = 0;
+    if (_mode == PointerMode::kFollow || !screenPoint(_view, width, height, yaw, pitch, x, y) || x < 0 ||
+        x > float(width) || y < 0 || y > float(height)) {
+        _view.yaw = yaw;
+        _view.pitch = pitch;
+        clip();
+        x = float(width) / 2;
+        y = float(height) / 2;
+        if (_mode != PointerMode::kFollow)
+            screenPoint(_view, width, height, yaw, pitch, x, y);
+    }
+    if (_mode == PointerMode::kFollow) {
+        _pointerYaw = _view.yaw;
+        _pointerPitch = _view.pitch;
+        _followYaw = _followPitch = 0;
+        return true;
+    }
+    _pointerX = x / float(width / 2) - 1;
+    _pointerY = y / float(height / 2) - 1;
+    movePointer(width, height);
+    return true;
+}
+
 void Look::movePointer(int width, int height) {
     _pointerX = std::clamp(_pointerX, -1.0f, 1.0f);
     _pointerY = std::clamp(_pointerY, -1.0f, 1.0f);

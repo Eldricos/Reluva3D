@@ -106,7 +106,9 @@ The panel at 0x42a5f0 has no buttons: the warp's script does it all. `Load_Lette
 (0x412650) loads the letters' pictures as sprites, 36 of them by the
 table at 0x47b950, from `data\EN\Sprites\Letters\<file>.tga`
 (0x40ab80); four show a file under another's name (`TEXT_BOOK_3` is
-`TEXT_MONTKALF_NOTE5`'s). The scripts number the letters (`L_<name>`,
+`TEXT_MONTKALF_NOTE5`'s). The table's last, `TEXT_JP`, isn't among the
+English release's files and no script names it; Reluva reports it
+missing and goes on. The scripts number the letters (`L_<name>`,
 1 up, `L_WRAP` one past the last), keep the one shown in `L_POS`, and set
 `TEXT_<name>` to 1 when Holmes has it. `letter_inventory.vr`'s script
 puts the one shown in warp sprite slot 0 (`Sprite_Warp(0, TEXT_<name>,

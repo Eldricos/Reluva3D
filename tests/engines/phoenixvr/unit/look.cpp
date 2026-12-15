@@ -149,6 +149,25 @@ void testKeys() {
     CHECK(near(look.view().fov, 100 * kDegree));
 }
 
+void testPointAt() {
+    Look look;
+    look.step(false, kWidth, kHeight);
+    // Following, the view turns to it, and stays there.
+    CHECK(look.pointAt(1, 1.2f, kWidth, kHeight) && near(look.view().yaw, 1) && near(look.pointerPitch(), 1.2f));
+    look.step(false, kWidth, kHeight);
+    CHECK(near(look.view().yaw, 1) && near(look.pointerYaw(), 1));
+    // On a still, the pointer goes to it, the view kept.
+    look.step(true, kWidth, kHeight);
+    CHECK(look.pointAt(1 + 10 * kDegree, kPi / 2, kWidth, kHeight) && near(look.view().yaw, 1));
+    CHECK(look.pointerX() > 0 && near(look.pointerYaw(), 1 + 10 * kDegree, 1e-3f));
+    // Out of sight, the view turns to it.
+    CHECK(look.pointAt(4, kPi / 2, kWidth, kHeight) && near(look.view().yaw, 4) && near(look.pointerX(), 0, 1e-3f));
+    // Windows' cursor isn't placed.
+    look.setDefaultMode(PointerMode::kSystem);
+    look.step(false, kWidth, kHeight);
+    CHECK(!look.pointAt(1, 1, kWidth, kHeight));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("phoenixvr.unit.look",
@@ -159,4 +178,5 @@ static const reluva::test::Suite kSuite("phoenixvr.unit.look",
                                             {"follow", [](const std::filesystem::path &) { testFollow(); }},
                                             {"clip", [](const std::filesystem::path &) { testClip(); }},
                                             {"keys", [](const std::filesystem::path &) { testKeys(); }},
+                                            {"point at", [](const std::filesystem::path &) { testPointAt(); }},
                                         });

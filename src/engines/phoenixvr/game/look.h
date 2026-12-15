@@ -66,6 +66,14 @@ public:
 
     const ViewAngles &view() const { return _view; }
 
+    /**
+     * Puts the pointer on the direction (yaw, pitch) at once, for tools and
+     * tests: following, the view turns to it; on a still or bound, the
+     * pointer moves to it if it's in sight, else the view turns to it too.
+     * False with Windows' cursor, which Reluva doesn't place.
+     */
+    bool pointAt(float yaw, float pitch, int width, int height);
+
     /** Where the pointer is, -1 at the view's left or top to 1 at its right or bottom. */
     float pointerX() const { return _pointerX; }
 

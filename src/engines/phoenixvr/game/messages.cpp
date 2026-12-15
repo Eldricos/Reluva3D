@@ -146,6 +146,7 @@ void Messages::show(std::string_view text, float seconds, uint32_t colour) {
     image::Image picture = _frame;
     drawText(picture, _font, text, colour, kTextLeft, kTextTop);
     _shown = std::move(picture);
+    _text = text;
     _seconds = seconds;
     _since = 0;
 }
@@ -163,6 +164,7 @@ void Messages::replace(std::string_view text, float seconds, uint32_t colour) {
 
 void Messages::clear() {
     _shown.reset();
+    _text.clear();
     _seconds = 0;
     _since = 0;
 }

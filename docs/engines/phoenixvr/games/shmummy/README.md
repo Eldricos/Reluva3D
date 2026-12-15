@@ -38,7 +38,8 @@ used ([menus.md](systems/menus.md)), and its games saved and loaded
 ([timers.md](systems/timers.md)), and its special items put to each
 other in the inventory, level 3's torches among them
 ([items.md](systems/items.md)), and level 5's picture grid played
-([puzzles.md](systems/puzzles.md#the-griddlers)).
+([puzzles.md](systems/puzzles.md#the-griddlers)). Level 1 plays from its
+start to its end ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
 The plan is in [PLAN.md](PLAN.md).
 
 ## Using it

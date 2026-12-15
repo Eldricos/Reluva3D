@@ -107,6 +107,9 @@ public:
     /** The current panel's button under a point of the screen, or nullptr. */
     const Button *buttonAt(int x, int y) const;
 
+    /** The current panel's button by its picture's name, shown or not, or nullptr. */
+    const Button *findButton(std::string_view name) const;
+
     /** An item's name, its line of items.txt. */
     const std::string &itemName(int number) const;
 

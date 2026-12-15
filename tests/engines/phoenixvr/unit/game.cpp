@@ -217,6 +217,9 @@ void testItems(const std::filesystem::path &tmp) {
     const Interpreter &in = g.interpreter();
     CHECK(in.variable("HELD") == 2.0f && in.variable("KEY") == 3.0f && in.variable("ROPE") == 1.0f);
     CHECK(g.panels().current() == Panels::kFrame && g.inventory().shown().size() == 1);
+    // The frame's buttons by name, where they are.
+    const Button *bag = g.panels().findButton("inventory");
+    CHECK(bag && bag->x == 65 && bag->y == 425 && !g.panels().findButton("b_newgame"));
     g.interpreter().event(*g.warp(), 7, 2);
     g.step(false);
     CHECK(g.warp()->picture == "room.vr" && g.panels().current() == 10);

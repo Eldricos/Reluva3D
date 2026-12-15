@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace reluva::phoenixvr {
@@ -85,10 +86,14 @@ public:
     /** The message's picture, or nullptr if none is shown. */
     const image::Image *shown() const { return _shown ? &*_shown : nullptr; }
 
+    /** The message's text, or "" if none is shown. */
+    const std::string &text() const { return _text; }
+
 private:
     Font _font;
     image::Image _frame;
     std::optional<image::Image> _shown;
+    std::string _text;
     float _seconds = 0; // how long it stays; not above 0 for always
     float _since = 0;
 };

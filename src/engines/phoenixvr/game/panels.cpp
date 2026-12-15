@@ -191,6 +191,15 @@ const Button *Panels::buttonAt(int x, int y) const {
     return nullptr;
 }
 
+const Button *Panels::findButton(std::string_view name) const {
+    if (_current < 0)
+        return nullptr;
+    for (const Button &b : _buttons[size_t(_current)])
+        if (b.name == name)
+            return &b;
+    return nullptr;
+}
+
 const std::string &Panels::itemName(int number) const {
     return textEntry(_items, number);
 }

@@ -92,12 +92,13 @@ void testInk() {
 void testShown() {
     Messages m;
     m.set(tiny(), solid(327, 122, 40, 255));
+    CHECK(m.text().empty());
     m.show("!", 2);
-    CHECK(m.shown() && m.shown()->w == 327 && inked(*m.shown(), 24, 42));
+    CHECK(m.shown() && m.shown()->w == 327 && inked(*m.shown(), 24, 42) && m.text() == "!");
     m.step(1.5f);
     CHECK(m.shown());
     m.step(0.6f);
-    CHECK(!m.shown());
+    CHECK(!m.shown() && m.text().empty());
     m.show("!", 0);
     m.step(100);
     CHECK(m.shown());

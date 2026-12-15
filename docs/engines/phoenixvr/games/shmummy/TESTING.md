@@ -16,8 +16,8 @@ files):
 | `phoenixvr.unit.interpreter` | Running scripts: values and constants, assignments, conditions with each comparison, the counting commands, the ends, which of a test's parts runs when, `Event`'s kinds, the sprites' clicks |
 | `phoenixvr.unit.inventory` | The inventory: each command's value, the uses, the cells taken and freed, the scroll, the cells' boxes, a click taking, putting back and moving an item, a lock; the special items' callbacks by their names, an old name kept used up, a use of one not in the hand, the callbacks and the parcel saved and read back |
 | `phoenixvr.unit.notebook` | The notebook: messages noted once, the lines' dates, a page's lines newest first, the pages kept going back and forth |
-| `phoenixvr.unit.look` | Looking round: the mode a still and a panorama take, each mode's pointer and turning, the clip, the keys and the zoom |
-| `phoenixvr.unit.messages` | The messages: the font's wrapping by words, the lines left out, the ink and the colours, the time shown, where it's drawn and its size |
+| `phoenixvr.unit.look` | Looking round: the mode a still and a panorama take, each mode's pointer and turning, the clip, the keys and the zoom, the pointer put on a direction |
+| `phoenixvr.unit.messages` | The messages: the font's wrapping by words, the lines left out, the ink and the colours, the time shown and its text, where it's drawn and its size |
 | `phoenixvr.unit.movie` | A movie played: its frames decoded by the clock, its end, drawn in the middle of the screen and cut to it |
 | `phoenixvr.unit.panorama` | Drawing a panorama: each face where the angles say, and the direction under a point and back |
 | `phoenixvr.unit.pointers` | The game's pointers: which is shown and its fallbacks, `Load_Cursors`' five and their hot points, where and how one is drawn |
@@ -56,11 +56,32 @@ Not yet.
 
 ### What the automated checks don't cover
 
-Everything a player sees and hears: nothing of the game runs yet.
+What a player sees and hears in a level beyond the pictures checked by
+hand below; the movies and sounds as they play in a level; levels 2 to
+5 played through.
 
 ## A playthrough by hand
 
-Not yet: the game doesn't run.
+`reluva-tool phoenixvr play <game folder> <level> [moves]` plays a level
+without a window, from a list of moves, one a line: `click <n>` on the
+warp's hot spot *n*, `hold <item>` to take an item in the hand through
+the inventory, `screen <x> <y> [click]`, `point <yaw> <pitch> [click]`,
+`wait <seconds>`, `spots`, `items`, `var <name> [value]`,
+`goto <warp>`, `shot <file.png>`, `save <n>` and `load <n>`. After
+each move it says what changed: the warp, the panel, the message, the
+hand, the items, and what the scripts reported. The movies are passed
+over. When the level ends, it says what is kept for the next.
+
+[`tests/engines/phoenixvr/playthroughs/level1.txt`](../../../../../tests/engines/phoenixvr/playthroughs/level1.txt)
+plays level 1 from the hall to the study's fire: the safe's dates, the
+key and the five seals, the tool box, the sarcophagus' lock, the oiled
+doors, the store room's box and cupboard, Elisabeth's photo, the door of
+four seals, and the stove. It ends the level with only the bandage kept,
+and nothing reported but the missing `TEXT_JP` letter
+([menus.md](systems/menus.md#the-letters-panel-8)).
+
+Still to do by hand, in the window: each level with its movies and
+sounds, against recordings of the original.
 
 ## Last checked
 
@@ -76,4 +97,5 @@ Not yet: the game doesn't run.
 | December 2026 | English, Windows CD | Linux | Level 1's intro: played at the hall's first visit, to its end into the hall; skipped with the space bar, the hall's message after it |
 | December 2026 | English, Windows CD | Linux | The logos, the main menu's six buttons, a new game to the hall; the frame's notebook button opening the general menu, the notebook's entry in black on its paper, the options' box ticked and unticked, Elisabeth's letter with its arrows |
 | December 2026 | English, Windows CD | Linux | A game saved in level 1's hall: the save menu's six frames, the slot's picture the hall in its hole with the level and the time; in a new run, the main menu's load menu listing it, the game loaded into the hall as it was, without the intro, the notebook's note kept |
+| December 2026 | English, Windows CD | Linux | Level 1 played through without a window (`play` with `playthroughs/level1.txt`): every puzzle done, the level ended; pictures taken of the safe set, the seal door, the stove and the inventory, each as it should be |
 | December 2026 | English, Windows CD | Linux | The gauge: a save of level 1's hall given a gauge of 20 seconds by hand, loaded from the main menu; the capsule on the screen's right edge, emptying a frame every two seconds |
