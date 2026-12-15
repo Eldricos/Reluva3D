@@ -202,7 +202,7 @@ did.
      conversation.
    `fosvalid`, `notevalid`, `eventsleft` and `topmenu` need phase 4's
    cards, notebook and menu.
-4. **The game's own systems** (large; in progress). In this order, each
+4. **The game's own systems** (large; done). In this order, each
    with what the ones before it give:
    1. **The acts** (done): their names by number (`2`, `01A`), `acts.txt`'s
       columns, an act over once its Completion Conditions all hold,
@@ -246,17 +246,19 @@ did.
        [systems/saves.md](systems/saves.md)), saves and loads with their
        pictures, the options.
 
-5. **From a new game to the end** (large).
+5. **From a new game to the end** (large; done).
    - A route found by `awe game-run -solve`, then `game-check`: by the
      mouse, by the hand, saved and loaded after every action (done:
      1,639 actions, every way to the credits).
    - The game-files test: `awe.euts.gamedata` steps and records for the
      English release (done: `route-search` and `route`,
      [TESTING.md](TESTING.md)).
-   - Compared with footage of the original (begun): a longplay of the
-     English release, one file an act. So far act 4's garage (where
-     Will comes back, [systems/characters.md](systems/characters.md))
-     and the length of act 8's summation.
+   - Compared with footage of the original (done): a longplay of the
+     English release, one file an act. Act 4's garage (where Will comes
+     back, [systems/characters.md](systems/characters.md)), the length
+     of act 8's summation, the opening to the second, and every movie in
+     the footage played by the route in the same act
+     ([TESTING.md](TESTING.md#against-a-longplay-of-the-original)).
 
 ## Decisions
 

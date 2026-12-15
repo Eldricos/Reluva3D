@@ -12,7 +12,7 @@ Game id `euts`, on the [AWE engine](../../README.md); its own code is in
 
 ## Where it stands
 
-Phases 1 to 4 of [PLAN.md](PLAN.md) are done: the game is recognised,
+Phases 1 to 5 of [PLAN.md](PLAN.md) are done: the game is recognised,
 imported from its three CDs, and every file is read as the game reads
 it: the Granny 2.7 models and animations
 ([../../formats/gr2.md](../../formats/gr2.md#granny-27-evil-under-the-sun)),
@@ -29,8 +29,8 @@ added its own systems: the drop-down, the inventory, notebook and
 scrapbook, the suspects' cards, the chemist's tests, the puzzles and the
 menus. In phase 5 the game is played from a new game to the credits, by
 the mouse and by the hand, in the game-files test
-([TESTING.md](TESTING.md)); comparing it with footage of the original
-has begun.
+([TESTING.md](TESTING.md)), and set against a longplay of the
+original: the same movies in the same acts, the opening to the second.
 
 ## Using it
 

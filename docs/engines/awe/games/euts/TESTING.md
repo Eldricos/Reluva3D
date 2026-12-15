@@ -54,6 +54,32 @@ click and use is where the game's pick finds it. Played with sound, the
 last click of act 7 takes about 18 minutes of game time: the cave scene
 and act 8's summation, as long as in a longplay of the original.
 
+### Against a longplay of the original
+
+A longplay of the English release, one file per act (a prologue, acts
+1 to 7, an epilogue; 960 by 720), was set against the route.
+
+- **The movies.** Every movie was fingerprinted with `ffmpeg`, two frames
+  a second at 16 by 12 in grey, and so was the footage. Each movie was
+  then found where its frames correlate best. 52 of the 54 movies are in
+  the footage, almost all scoring 0.95 to 1.00. The route plays every one
+  of them, in the same acts. Four aren't in the footage, and the route
+  doesn't play them either: `thesuspects` and `thechasecontinues` (only the
+  main menu's gallery has them), `emilyrows` and `establishingshot01`
+  (nothing plays them). The order inside an act differs only where the
+  player chooses the order.
+  - Where the counts differ, the route did something optional the
+    player didn't: darts in act 2 (`dartboard`, a general comment), and
+    the tower's binoculars again in act 6 (`periscope01`, `Hotel.Tower_02`).
+  - Where they agree: `bathtub` twice in act 2, and `poirottests` seven times
+    running in act 5.
+- **The clock.** `-play -times` gives the game's clock at every action,
+  the skipped movies counted at their length. With sound, the player has
+  the flat at 9:36 after the logos (the notebook opened at 9:41), where
+  the footage opens the book at 9:40. Each act takes the route 1.4 to 2
+  times as long as the footage: the search goes everywhere a player
+  needn't.
+
 ### What the automated checks don't cover
 
 What the game-files steps don't run, with your copy by hand, as phase 1
