@@ -108,7 +108,8 @@ With the shared stand-ins it needed added
   grid land as hits and misses, the computer answers each, ships sink,
   and when one side has lost its fleet the results show (who won, the
   ships each side sank and lost, each side's hit rate) and ask whether
-  to play again;
+  to play again: Yes starts a new game at the ship-placement board, No
+  goes back to Classic's first menu;
 - pauses on Escape (Exit To Menu, Exit To Windows, Resume Game), and
   Exit To Menu goes back to Classic's first menu.
 
