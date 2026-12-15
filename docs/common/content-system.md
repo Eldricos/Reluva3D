@@ -2413,7 +2413,7 @@ apply):
 | Feature | Midtown Madness 2 | Need for Speed III | Elite Force |
 |---|---|---|---|
 | Choices (P6.1), safe mode (P6.2) | has | has | has |
-| Fingerprints (P6.3) | needs: its multiplayer is Reluva's own protocol, whose Join already carries a version, so the fingerprint can go with it | needs a decision: network play is the original program's protocol, which other copies may speak, so a fingerprint would have to be an exchange of Reluva's beside it | has |
+| Fingerprints (P6.3) | needs: its multiplayer is Reluva's own protocol, whose Join already carries a version, so the fingerprint can go with it | needs: network play is the original program's protocol, which other copies may speak, so, as the owner decided, the fingerprint is an exchange of Reluva's beside it, between copies of Reluva, and the game's protocol stays the original's | has |
 | Package import, provenance, signatures, shared profiles (P6.4, P6.9a to c) | has | has | has |
 | Package layout (P6.9d) | needs: its files are archives at the game's top (`.ar`), which add-ons already join (`addOnsIn`); no layout yet, so a package unpacks as P6.4 does | has | needs: `baseEF/` and mod folders beside it, a pak's place told from its folder; no layout yet |
 | Rebuilt archives (P6.6) | no: Reluva is its program and reads members one by one, a mod's file above the archive's | has | no: as Midtown Madness 2, its paks read by Reluva, loose files above them |
@@ -2426,7 +2426,7 @@ So P7.2's parts, a game each:
 | Part | What | State |
 |---|---|---|
 | P7.2a | Midtown Madness 2: its layout, its release's files for captured mods, scripts, and a fingerprint in its multiplayer's Join | to do |
-| P7.2b | Need for Speed III: its release's files for captured mods; a fingerprint once the owner decides how | to do |
+| P7.2b | Need for Speed III: its release's files for captured mods, and a fingerprint exchanged beside the game's own protocol | to do |
 | P7.2c | Elite Force: its layout, scripts, and code patches to single player's DLLs | to do |
 
 ### Later phases
