@@ -9,6 +9,7 @@
 #include "engines/sparkal/formats/max.h"
 #include "engines/sparkal/formats/sc2.h"
 #include "engines/sparkal/formats/textures.h"
+#include "engines/sparkal/formats/tiles.h"
 #include "image/bmp.h"
 
 #include <array>
@@ -170,6 +171,35 @@ private:
     bool _opened = false;
     bool _rects = true;
     BitmapFont _font;
+    std::string _error;
+};
+
+/**
+ * SCURK's tile set: its tiles in the file's order, twice their size, in
+ * WinSCURK's palette, as many as fit a screen; the one picked framed and
+ * said in full.
+ *   Left/Right: previous/next tile   Up/Down (PageUp/PageDown): previous/next screen
+ *   Home/End: first/last
+ */
+class TilePage : public ViewerPage {
+public:
+    /**
+     * Reads `tiles`, the tile set (none if empty), and WinSCURK's palette
+     * from `exe`, its program; in greys without it.
+     */
+    TilePage(Surface &screen, const std::filesystem::path &tiles, const std::filesystem::path &exe);
+    size_t count() const override { return _set.tiles().size(); }
+    void activate() override { redraw(); }
+    void handleEvent(const Event &ev) override;
+
+private:
+    void redraw();
+
+    Surface &_screen;
+    TileSet _set;
+    std::array<Color, 256> _palette{};
+    std::vector<size_t> _pageStarts; // the first tile of each screenful
+    size_t _current = 0;
     std::string _error;
 };
 

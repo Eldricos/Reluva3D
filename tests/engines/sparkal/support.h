@@ -2,8 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // What the Sparkal engine's tests share: SimCity 2000 cities, Maxis
-// model and texture files, and bitmap fonts, built in the tests, laid
-// out as the game's files are.
+// model and texture files, bitmap fonts, and SCURK's tile set and the
+// program its palette is in, built in the tests, laid out as the game's
+// files are.
 
 #pragma once
 
@@ -336,6 +337,133 @@ inline std::string fontDef(const std::string &bitmap) {
            "[Detail 1]\r\nHeight=8\r\nLanguage=1\r\nCharacterSet=1\r\nStartCharacter=65\r\n"
            "CharacterCount=3\r\nFontImageFileName=" +
            bitmap + "\r\nRectChars=0,0,4,7,   4,0,8,7,  8,0,12,7,\r\n\r\n";
+}
+
+/** A tile for tileSet: its number, the size its entry gives, and its rows of pixels, 0 see-through. */
+struct TestTile {
+    uint16_t id = 0;
+    int width = 0;
+    int height = 0;
+    std::vector<std::vector<uint8_t>> rows;
+    /** Its end mark the last run of its last row, as some of the game's are, not a row of its own. */
+    bool endInRow = false;
+};
+
+/**
+ * A tile set of `tiles`, each row packed as SCURK's are: runs of
+ * see-through pixels skipped, runs of others given, an empty row a run
+ * of nothing.
+ */
+inline std::vector<uint8_t> tileSet(const std::vector<TestTile> &tiles) {
+    std::vector<uint8_t> out(2 + tiles.size() * 14, 0);
+    writeLE16(out.data(), uint16_t(tiles.size()));
+    for (size_t i = 0; i < tiles.size(); i++) {
+        const TestTile &t = tiles[i];
+        uint8_t *entry = out.data() + 2 + i * 10;
+        writeLE16(entry, t.id);
+        writeLE32(entry + 2, 0xdeadbeef); // as the game's, whatever was in memory
+        writeLE16(entry + 6, uint16_t(t.height));
+        writeLE16(entry + 8, uint16_t(t.width));
+        std::vector<uint8_t> data;
+        for (size_t y = 0; y < t.rows.size(); y++) {
+            const std::vector<uint8_t> &row = t.rows[y];
+            std::vector<uint8_t> runs;
+            size_t x = 0;
+            while (x < row.size()) {
+                size_t end = x;
+                const bool clear = row[x] == 0;
+                while (end < row.size() && (row[end] == 0) == clear)
+                    end++;
+                if (clear && end == row.size())
+                    break;
+                runs.push_back(uint8_t(end - x));
+                runs.push_back(clear ? 3 : 4);
+                if (!clear) {
+                    runs.insert(runs.end(), row.begin() + std::ptrdiff_t(x), row.begin() + std::ptrdiff_t(end));
+                    if ((end - x) % 2)
+                        runs.push_back(0);
+                }
+                x = end;
+            }
+            if (runs.empty())
+                runs = {0, 0};
+            const bool last = y + 1 == t.rows.size();
+            if (last && t.endInRow)
+                runs.insert(runs.end(), {0, 2});
+            data.push_back(uint8_t(runs.size()));
+            data.push_back(1);
+            data.insert(data.end(), runs.begin(), runs.end());
+        }
+        if (!t.endInRow)
+            data.insert(data.end(), {0, 2});
+        writeLE32(out.data() + 2 + tiles.size() * 10 + i * 4, uint32_t(data.size()));
+        out.insert(out.end(), data.begin(), data.end());
+    }
+    return out;
+}
+
+/**
+ * A program with two bitmaps, 124 of 2 colours and 125 of 256, its colour
+ * i red i, green 255 - i, blue i / 2, as WinSCURK.EXE holds the tiles'
+ * palette.
+ */
+inline std::vector<uint8_t> scurkProgram() {
+    std::vector<uint8_t> f(0x800, 0);
+    f[0] = 'M';
+    f[1] = 'Z';
+    writeLE32(f.data() + 0x3c, 0x80);
+    writeLE32(f.data() + 0x80, 0x00004550);
+    writeLE16(f.data() + 0x84, 0x14c);
+    writeLE16(f.data() + 0x86, 1);   // a section
+    writeLE16(f.data() + 0x94, 224); // the optional header's size
+    const size_t opt = 0x98;
+    writeLE16(f.data() + opt, 0x10b);
+    writeLE32(f.data() + opt + 32, 0x1000);
+    writeLE32(f.data() + opt + 36, 0x200);
+    writeLE32(f.data() + opt + 56, 0x2000);
+    writeLE32(f.data() + opt + 60, 0x200);
+    writeLE32(f.data() + opt + 92, 16);
+    writeLE32(f.data() + opt + 96 + 2 * 8, 0x1000); // the resources
+    writeLE32(f.data() + opt + 96 + 2 * 8 + 4, 0x400);
+    const size_t sec = opt + 224;
+    std::memcpy(f.data() + sec, ".rsrc", 5);
+    writeLE32(f.data() + sec + 8, 0x600);
+    writeLE32(f.data() + sec + 12, 0x1000);
+    writeLE32(f.data() + sec + 16, 0x600);
+    writeLE32(f.data() + sec + 20, 0x200);
+    // Type 2, then names 124 and 125, each one language.
+    uint8_t *r = f.data() + 0x200;
+    writeLE16(r + 14, 1);
+    writeLE32(r + 16, 2);
+    writeLE32(r + 20, 0x80000000 | 0x18);
+    writeLE16(r + 0x18 + 14, 2);
+    writeLE32(r + 0x18 + 16, 124);
+    writeLE32(r + 0x18 + 20, 0x80000000 | 0x38);
+    writeLE32(r + 0x18 + 24, 125);
+    writeLE32(r + 0x18 + 28, 0x80000000 | 0x50);
+    for (const size_t dir : {0x38, 0x50}) {
+        writeLE16(r + dir + 14, 1);
+        writeLE32(r + dir + 16, 1033);
+        writeLE32(r + dir + 20, uint32_t(dir == 0x38 ? 0x68 : 0x78));
+    }
+    writeLE32(r + 0x68, 0x1080); // bitmap 124: a header and 2 colours
+    writeLE32(r + 0x68 + 4, 48);
+    writeLE32(r + 0x78, 0x1100); // bitmap 125: a header and 256
+    writeLE32(r + 0x78 + 4, 40 + 1024);
+    for (const size_t at : {0x80, 0x100}) {
+        writeLE32(r + at, 40);
+        writeLE32(r + at + 4, 1);
+        writeLE32(r + at + 8, 1);
+        writeLE16(r + at + 12, 1);
+        writeLE16(r + at + 14, at == 0x80 ? 1 : 8);
+    }
+    for (int i = 0; i < 256; i++) {
+        uint8_t *c = r + 0x100 + 40 + i * 4;
+        c[0] = uint8_t(i / 2); // blue, green, red
+        c[1] = uint8_t(255 - i);
+        c[2] = uint8_t(i);
+    }
+    return f;
 }
 
 } // namespace reluva::sparkal::testdata

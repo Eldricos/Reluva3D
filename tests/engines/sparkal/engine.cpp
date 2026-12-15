@@ -88,7 +88,8 @@ Event mouseAt(int x, int y) {
 // layer; then the models: the pyramid, in wires, turned, and the
 // textured square, then without its texture; then the pictures: one that doesn't read, a texture file's
 // first two, and a Windows bitmap; then a font, with its characters'
-// rectangles and without; Esc leaves.
+// rectangles and without; then SCURK's tiles, the first picked, then the
+// second; Esc leaves.
 void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
     const MetaViewer *viewer = findViewer("sparkal");
     if (!viewer)
@@ -109,7 +110,9 @@ void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
                              {"viewer.next-texture", keyDown(key::kDown)},
                              {"viewer.bitmap", keyDown(key::kTab)},
                              {"viewer.font", keyDown('r')},
-                             {"viewer.font-plain", keyDown(key::kEscape)}});
+                             {"viewer.font-plain", keyDown(key::kTab)},
+                             {"viewer.tiles", keyDown(key::kRight)},
+                             {"viewer.next-tile", keyDown(key::kEscape)}});
     GameTarget target;
     target.engineId = "sparkal";
     target.gameId = "streets";
@@ -137,6 +140,12 @@ void engineTest(const std::filesystem::path &tmp) {
     if (!writeFile(cd / "FONTS" / "SANS.DEF", std::vector<uint8_t>(def.begin(), def.end())) ||
         !writeFile(cd / "FONTS" / "SANS.BMP", sparkal::testdata::windowsBitmap(12, 7)))
         return test::fail("can't write the font");
+    using sparkal::testdata::TestTile;
+    const TestTile block{7, 4, 3, {{1, 2, 3, 4}, {0, 200, 200}, {0, 0, 100, 100}}};
+    const TestTile dot{507, 2, 2, {{}, {0, 150}}, true};
+    if (!writeFile(cd / "exe" / "TILES.DB", sparkal::testdata::tileSet({block, dot})) ||
+        !writeFile(cd / "exe" / "WINSCURK.EXE", sparkal::testdata::scurkProgram()))
+        return test::fail("can't write SCURK's tiles");
     test::Record rec;
     const MetaEngine *engine = findEngine("sparkal");
     if (!engine)

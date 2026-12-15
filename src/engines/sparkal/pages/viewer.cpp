@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The Sparkal engine's data viewer, in reluva-viewer: so far the cities,
-// the models, the pictures and the fonts (see viewers.h for each page's
+// the models, the pictures, the fonts and SCURK's tiles (see viewers.h for each page's
 // keys). Tab goes to the next page; Esc leaves.
 
 #include "common/fs.h"
@@ -44,6 +44,7 @@ using sparkal::BitmapPage;
 using sparkal::CityPage;
 using sparkal::FontPage;
 using sparkal::ModelPage;
+using sparkal::TilePage;
 using sparkal::ViewerPage;
 
 // The cities: the game's own folder of them, then the one SCURK starts
@@ -112,12 +113,16 @@ public:
         pages.push_back(std::make_unique<ModelPage>(_screen, models, textures));
         pages.push_back(std::make_unique<BitmapPage>(_screen, findBitmaps(_target.path), palette));
         pages.push_back(std::make_unique<FontPage>(_screen, findFonts(_target.path)));
+        const auto tiles = fs::findFile(_target.path, "TILES.DB");
+        const auto scurk = fs::findFile(_target.path, "WINSCURK.EXE");
+        pages.push_back(std::make_unique<TilePage>(_screen, tiles ? *tiles : std::filesystem::path(),
+                                                   scurk ? *scurk : std::filesystem::path()));
         size_t current = 0;
         while (current < pages.size() && pages[current]->count() == 0)
             current++;
         if (current == pages.size())
             return Error::fail("Nothing to show in " + _target.path.string() +
-                               ": import the game from its CD for its cities, models, pictures and fonts");
+                               ": import the game from its CD for its cities, models, pictures, fonts and tiles");
         if (Error err = _sys.initGraphics(sparkal::kViewerW, sparkal::kViewerH, PixelFormat::kRGBA32))
             return err;
         _screen.create(sparkal::kViewerW, sparkal::kViewerH, PixelFormat::kRGBA32);

@@ -39,6 +39,10 @@ None yet.
   colour at its bitmap's top left, and each character after the last
   with nothing between, as the viewer draws them
   ([formats/fonts.md](formats/fonts.md#whats-drawn)).
+- **SCURK's tiles' palette:** WinSCURK's bitmap 125's, by how the
+  tiles look in it; SCURK's code hasn't been traced to say so, nor what
+  the 4 bytes after each tile's number are
+  ([formats/tiles.md](formats/tiles.md#the-palette)).
 - **The models' z axis** may run the other way to the viewer's, which
   would show them mirrored ([formats/max.md](formats/max.md#in-reluva)).
 - **The CD is a reissue with the first release's program:** its readme

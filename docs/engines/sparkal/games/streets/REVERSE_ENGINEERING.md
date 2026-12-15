@@ -61,6 +61,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool sparkal font <file.DEF>` | A bitmap font's keys and its characters' rectangles |
 | `reluva-tool sparkal models <file.MAX>` | A model file's models (number, names, points, faces), and its faces by type |
 | `reluva-tool sparkal textures <file.BMP> [<model file.MAX> <folder>]` | A texture file's pictures; with a model file's palette, each written as a PNG |
+| `reluva-tool sparkal tiles <TILES.DB> [<WINSCURK.EXE> <folder>]` | SCURK's tiles: each one's number, size and rows; with WinSCURK's palette, each written as a PNG |
 
 ## Working files not included
 

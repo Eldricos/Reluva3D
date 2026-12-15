@@ -11,7 +11,7 @@ in `src/engines/sparkal/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Streets of SimCity](games/streets/README.md) | `streets` | Maxis, 1997 | Windows | English 1.0 (`Streets.exe`, `geo/SIM3D1.MAX`); any other by those files' names, as an unknown release | Recognised and imported; nothing runs yet; a data viewer of its cities, models, pictures and fonts |
+| [Streets of SimCity](games/streets/README.md) | `streets` | Maxis, 1997 | Windows | English 1.0 (`Streets.exe`, `geo/SIM3D1.MAX`); any other by those files' names, as an unknown release | Recognised and imported; nothing runs yet; a data viewer of its cities, models, pictures, fonts and SCURK's tiles |
 | SimCopter | | Maxis, 1996 | Windows | | Not yet recognised: after Streets of SimCity runs |
 
 Streets of SimCity's readme calls its 3D engine "a derivative of the
@@ -52,7 +52,8 @@ everything was read from Streets of SimCity.
 | `formats/max.cpp` | The 3D models: the palette, each model's points and faces |
 | `formats/sc2.cpp` | SimCity 2000's cities: their chunks unpacked, their tiles' grids and labels |
 | `formats/textures.cpp` | Maxis's texture files: their pictures |
-| `pages/` | The data viewer (`reluva-viewer` only): `city_viewer.cpp`, the cities drawn from above; `model_viewer.cpp`, the models; `bitmap_viewer.cpp`, the pictures; `font_viewer.cpp`, the fonts |
+| `formats/tiles.cpp` | SCURK's tile set: its tiles unpacked, and WinSCURK's palette |
+| `pages/` | The data viewer (`reluva-viewer` only): `city_viewer.cpp`, the cities drawn from above; `model_viewer.cpp`, the models; `bitmap_viewer.cpp`, the pictures; `font_viewer.cpp`, the fonts; `tile_viewer.cpp`, SCURK's tiles |
 | `tools/` | `reluva-tool sparkal` commands (`reluva-tool help sparkal` lists them) |
 
 ## Tests
