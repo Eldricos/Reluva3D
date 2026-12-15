@@ -13,6 +13,12 @@ reluva_add_engine(phoenixvr
         formats/vr.cpp
         phoenixvr.cpp)
 
+# Its data viewer (reluva-viewer's, never the game's).
+reluva_add_engine_viewers(phoenixvr
+    ACCESSOR phoenixvrMetaViewer
+    SOURCES
+        pages/viewer.cpp)
+
 # Its reluva-tool commands (reluva-tool help phoenixvr lists them).
 reluva_add_engine_tools(phoenixvr
     SOURCES

@@ -180,3 +180,10 @@ frame in a folder.
   and frames looked at (the main menu, the hall's panorama, the cupboard
   opening in `level1\warpdd.vr`); the unit tests (`phoenixvr.unit.vr`) on
   blocks coded by hand.
+
+## Open questions
+
+- How fast an animation plays. The scripts' `Play_Animbloc(name,
+  variable, 1, n)` ends in 30 in 527 of 553 calls (25, 20, 50, 16, 15,
+  10 or a variable in the rest), likely frames a second *(inferred)*; the viewer
+  plays them at 30 until the command is read in `game.exe`.

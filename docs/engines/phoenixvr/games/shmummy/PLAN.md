@@ -18,7 +18,7 @@ Each phase ends with something that runs, is tested and is committed.
    copying the CD's game folder, which holds the game as loose files (its
    installer, `SHSetup.exe`, only copies them). Other Phoenix VR folders
    found by their files, as "(unknown release)".
-3. **The plain readers and a data viewer** (in progress: the readers done, [script.md](formats/script.md), [tst.md](formats/tst.md), [text.md](formats/text.md), [tga-wav.md](formats/tga-wav.md); the viewer pages to come): the Targa pictures (24- and
+3. **The plain readers and a data viewer** (done, [script.md](formats/script.md), [tst.md](formats/tst.md), [text.md](formats/text.md), [tga-wav.md](formats/tga-wav.md); the viewer in `src/engines/phoenixvr/pages/`): the Targa pictures (24- and
    32-bit), the WAV sounds, the hot spot files (`.tst`), the text files
    (`data/EN/*.txt`) and a parser for the scripts (`.lst`) that reads
    every one in the game without an error; `reluva-tool phoenixvr`

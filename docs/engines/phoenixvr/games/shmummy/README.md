@@ -29,6 +29,11 @@ Not playable yet. To add the game: *Add Game...* on its installed folder,
 or *Import Game...* on its CD (or a copy of it, or its image), which
 copies the game's folder to where it will run from.
 
+`reluva-viewer` shows what its files hold, a tab for each kind: the
+pictures (stills, a panorama's six faces, their animations played, the
+Targa pictures), the movies with their sound, the sounds, and the text
+lists and scripts, the lists numbered as the scripts number them.
+
 ## This folder
 
 | Page | What's in it |
