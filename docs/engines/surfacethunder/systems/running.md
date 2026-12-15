@@ -6,7 +6,8 @@
 
 How the game is run: `Battleship2.exe` and the game's own `binkw32.dll`
 run in Reluva's x86 interpreter, with Windows, DirectDraw and
-DirectSound stood in for ([PLAN.md](../PLAN.md) says why). This page is
+DirectSound stood in for, and Direct3D 6 for its 3D ([PLAN.md](../PLAN.md)
+says why). This page is
 how the process is set up, what the program asks of it, and how far it
 gets.
 
@@ -50,13 +51,21 @@ Seen in the stand-ins' log (`-log`) of the 1.0 release:
 2. DirectDraw through COM: `CoCreateInstance` of `CLSID_DirectDraw` for
    `IDirectDraw4`, then `Initialize`, `DirectDrawEnumerateExA` and the
    caps.
-3. It asks the DirectDraw object for `IDirect3D3`. Reluva has no DirectX
-   6 Direct3D yet, so it's refused, and the program chooses its own
-   software renderer: it writes `DisplaySettings.ini` with
-   `[Renderer] Type = 1`, `[VideoMode]` 640×480 at 16 bits, full
-   screen. *(inferred)*: that 1 is the software renderer, from the
-   pictures it then draws through DirectDraw alone; not yet traced in the
-   code.
+3. It tries its 3D device on a second DirectDraw object, made by
+   `DirectDrawCreate`: `IDirectDraw4`, `IDirect3D3`, the devices listed,
+   a render target and a device made on it (Direct3D 6's
+   `IDirect3DDevice3`), its caps and texture formats, a texture loaded,
+   and four short scenes whose states `ValidateDevice` is asked about.
+   Then it lets that object go, and writes `DisplaySettings.ini` to the
+   save folder: `[Renderer] Type = 2`, `RendererID = 1`, `[VideoMode]`
+   640×480 at 16 bits, full screen. It tries the device at every start,
+   but a file already there is kept, and it draws with the renderer that
+   names: `Type = 1` is its own software renderer, drawing through
+   DirectDraw alone. *(inferred)*:
+   that 2 is Direct3D and the ID the device's place in the list (1 the
+   HAL, the second), from what it draws with each; not yet traced in
+   the code. Without `IDirect3D3` the program writes `Type = 1`,
+   `RendererID = 0`.
 4. `CoCreateInstance` of DirectPlay's lobby (`IDirectPlayLobby3A`).
 5. Its flipping chain, walked with `EnumAttachedSurfaces`, then the
    intro: Bink plays the Meyer/Glass logo and the opening movie from
@@ -103,7 +112,12 @@ With the shared stand-ins it needed added
   Exit), which answers the mouse; Escape there quits, exit code 1;
 - goes through Classic Battleship's menus (local or multiplayer, then
   the players, grid, type and rank) to the board, where the ships are
-  placed, drawn by its software 3D renderer;
+  placed;
+- draws with the renderer it picks, Direct3D 6: the sea's texture, the
+  two layers of water scrolling over it (added on, at the vertices'
+  alpha), the lit and textured ships and the grids' glow. With
+  `Type = 1` in `DisplaySettings.ini` it draws with its own software
+  renderer instead;
 - plays Classic against the computer to its end, lost and won: shots
   at the target grid land as hits and misses, the computer answers
   each, ships sink, and when one side has lost its fleet the results show (who won, the
@@ -218,5 +232,5 @@ sound hasn't been listened to.
 
 ## Open questions
 
-- What the other renderer types in `DisplaySettings.ini` are, and how
-  the program picks one when Direct3D is there.
+- What `DisplaySettings.ini`'s renderer types and IDs are, read in the
+  code; and what the four test scenes at start decide.

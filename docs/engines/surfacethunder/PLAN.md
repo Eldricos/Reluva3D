@@ -42,11 +42,15 @@ Each phase ends with something that runs, is tested and is committed.
    has no saving in Classic, whatever `classic.kef` says
    ([systems/running.md](systems/running.md#how-far-it-gets)). Still to
    do: the engine test's record, with phase 9's game-files test.
-6. **DirectX 6's Direct3D** (shared code): `IDirect3D3`,
-   `IDirect3DDevice3`, `IDirect3DViewport3` and `IDirect3DTexture2`,
+6. **DirectX 6's Direct3D** (shared code; done, December 2026):
+   `IDirect3D3`, `IDirect3DDevice3`, `IDirect3DViewport3`,
+   `IDirect3DMaterial3`, `IDirect3DVertexBuffer` and `IDirect3DTexture2`,
    written from Microsoft's DirectX 6 documentation, on the Direct3D 7
-   device Reluva has ([directx.md](../../common/x86/directx.md)); then
-   the game in its default hardware mode.
+   device Reluva has ([directx.md](../../common/x86/directx.md)); and
+   DirectDraw's surfaces on the program's memory, which its textures
+   need. The game picks Direct3D, its default, and the board and the
+   battle draw in it
+   ([systems/running.md](systems/running.md#how-far-it-gets)).
 7. **Arcade Battleship**: officers, mission select, the missions, the
    music, the keyboard and gamepad controls.
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
@@ -62,3 +66,4 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | Run the game's own code in the x86 interpreter, with Windows and DirectX stood in for, as LEGO Island and NFS III are; a gate after the spike (phase 4) | `Battleship2.exe` is one small program (456 KB of code, a static C runtime, no MFC or other middleware but Bink) whose real-time 3D arcade mode, physics and compiled AI scripts would take years to rewrite from our own reverse engineering; hosting it plays as the original by construction. Most of what it calls is stood in for already |
 | December 2026 | The spike runs the game's own software renderer first | It needs only DirectDraw 4, which Reluva has; DirectX 6's Direct3D, which it hasn't, can come once the rest runs |
 | December 2026 | The CD's DirectX redistributable, `AUTOLOAD.EXE`, `EREG.EXE` and the setup program aren't run | Reluva stands in for DirectX itself, and imports the game's files without running setup |
+| December 2026 | Direct3D 6 as Direct3D 5 is: the Direct3D 7 device under its interface, with only the methods that differ its own | Its methods are Direct3D 7's but for a few (Direct3D 5's descriptions, viewports and light states, textures by `IDirect3DTexture2`, the vertex buffer's indexed draw), so it draws as the other versions do and gains what they gain |

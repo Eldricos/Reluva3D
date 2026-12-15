@@ -21,10 +21,11 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-- The game draws with its own software renderer, never Direct3D: Reluva
-  has no DirectX 6 Direct3D yet, so the program finds none and chooses
-  it. The original chooses hardware 3D where the machine has it
-  ([running.md](systems/running.md#what-the-program-does-at-start)).
+- Direct3D 6's "hardware" device is Reluva's software rasterizer, the
+  same one Direct3D 7's devices draw with
+  ([directx.md](../../common/x86/directx.md)): what a 3D card of the time
+  drew differently (its filtering, dithering, the precision of its
+  depth buffer) isn't reproduced.
 
 ## Additions outside the game
 
