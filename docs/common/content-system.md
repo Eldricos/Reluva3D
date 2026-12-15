@@ -2395,7 +2395,7 @@ where it is owned.
 | Round | What | State |
 |---|---|---|
 | P7.1 | Audit: each Phase 6 feature (choices, safe mode, fingerprints, packages, rebuilt archives, code patches, scripts, captured mods) against Midtown Madness 2, Need for Speed III and Elite Force: where it applies and what it needs, or why it doesn't | done |
-| P7.2 | The features P7.1 finds missing, game by game, held to the obligations with the real games; in parts below | to do |
+| P7.2 | The features P7.1 finds missing, game by game, held to the obligations with the real games; in parts below | done |
 | P7.3 | Need for Speed II SE: its layout and the obligations under the host it shares with NFS III | to do |
 | P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | to do |
 | P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter | to do |
@@ -2429,6 +2429,9 @@ So P7.2's parts, a game each:
 | P7.2a | Midtown Madness 2: its layout, its release's files for captured mods, scripts, and a fingerprint in its multiplayer's Join | done |
 | P7.2b | Need for Speed III: its release's files for captured mods, and a fingerprint exchanged beside the game's own protocol | done |
 | P7.2c | Elite Force: its layout, scripts, and code patches to single player's DLLs | done |
+
+With the three parts, each feature the audit marks *needs* is had by
+its game; the *no* cells stand for the reasons given.
 
 P7.2a, Midtown Madness 2, in the Angel Game Engine's `filesystem.*`, `age.cpp`
 and its content check (`src/engines/age/tools/play.cpp`):
