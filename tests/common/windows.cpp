@@ -2138,6 +2138,86 @@ static void testInput() {
     process.key(0x26, 0x148, true);
     CHECK(call(keyboard, 9, {256, state}) == 0 && cpu.read8(state + 0xc8) == 0x80 && cpu.read8(state + 0x48) == 0);
     process.key(0x26, 0x148, false);
+
+    // A joystick: listed only once it's plugged in, as a gamepad.
+    uint32_t listed = 0;
+    const uint32_t lastListed = process.memory().alloc(580);
+    const uint32_t enumerated = cpu.addNative("test!EnumDevices", [&](x86::Cpu &c) {
+        ++listed;
+        std::memcpy(c.memory().data() + lastListed, c.memory().data() + c.arg(0), 580);
+        c.reg[x86::Cpu::EAX] = 1; // DIENUM_CONTINUE
+        return 8u;
+    });
+    CHECK(call(di, 4, {4, enumerated, 0, 1}) == 0 && listed == 0); // EnumDevices: joysticks, attached
+    const x86::Joysticks::Device pad{"Pad", 5, 10, true};
+    directInput.connectJoystick(0, &pad);
+    CHECK(call(di, 4, {4, enumerated, 0, 1}) == 0 && listed == 1);
+    CHECK(cpu.read32(lastListed + 36) == 0x804 &&
+          std::string(reinterpret_cast<const char *>(cpu.memory().data() + lastListed + 40)) == "Pad");
+    CHECK(call(di, 4, {0, enumerated, 0, 0}) == 0 && listed == 4); // the mouse, the keyboard, the pad
+    CHECK(call(di, 3, {lastListed + 4, out, 0}) == 0);
+    const uint32_t stick = cpu.read32(out);
+    CHECK(call(stick, 0, {guid("{5944e682-c92e-11cf-bfc7-444553540000}"), out}) == 0); // IDirectInputDevice2A
+    const uint32_t stick2 = cpu.read32(out);
+    const uint32_t caps = process.memory().alloc(44);
+    cpu.write32(caps, 44);
+    CHECK(call(stick, 3, {caps}) == 0); // GetCapabilities
+    CHECK(cpu.read32(caps + 12) == 5 && cpu.read32(caps + 16) == 10 && cpu.read32(caps + 20) == 1);
+    // c_dfDIJoystick's format: eight axes (two of them sliders), four hats
+    // and 32 buttons, all optional, into DIJOYSTATE's 80 bytes.
+    const char *const joyAxes[8] = {"{a36d02e0-c9f3-11cf-bfc7-444553540000}", "{a36d02e1-c9f3-11cf-bfc7-444553540000}",
+                                    "{a36d02e2-c9f3-11cf-bfc7-444553540000}", "{a36d02f4-c9f3-11cf-bfc7-444553540000}",
+                                    "{a36d02f5-c9f3-11cf-bfc7-444553540000}", "{a36d02e3-c9f3-11cf-bfc7-444553540000}",
+                                    "{a36d02e4-c9f3-11cf-bfc7-444553540000}", "{a36d02e4-c9f3-11cf-bfc7-444553540000}"};
+    const uint32_t povGuid = guid("{a36d02f2-c9f3-11cf-bfc7-444553540000}");
+    const uint32_t joyObjects = process.memory().alloc(44 * 16);
+    for (uint32_t i = 0; i < 44; ++i) {
+        const uint32_t o = joyObjects + 16 * i;
+        cpu.write32(o, i < 8 ? guid(joyAxes[i]) : i < 12 ? povGuid : 0);
+        cpu.write32(o + 4, i < 12 ? 4 * i : 48 + (i - 12));
+        cpu.write32(o + 8, 0x80ffff00u | (i < 8 ? 0x3 : i < 12 ? 0x10 : 0xc));
+    }
+    const uint32_t joyFmt[6] = {24, 16, 1 /* absolute axes */, 80, 44, joyObjects};
+    for (uint32_t i = 0; i < 6; ++i)
+        cpu.write32(format + 4 * i, joyFmt[i]);
+    CHECK(call(stick, 11, {format}) == 0);
+    // X's range -100 to 100 (DIPROPRANGE, by offset); the sliders aren't there.
+    const uint32_t range = process.memory().alloc(24);
+    const uint32_t rangeProp[6] = {24, 16, 0, 1, uint32_t(-100), 100};
+    for (uint32_t i = 0; i < 6; ++i)
+        cpu.write32(range + 4 * i, rangeProp[i]);
+    CHECK(call(stick, 6, {4, range}) == 0);
+    cpu.write32(range + 8, 24);
+    CHECK(call(stick, 6, {4, range}) == 0x80070002u);
+    CHECK(call(stick2, 25, {}) == 0x8007000cu); // Poll before Acquire
+    CHECK(call(stick, 7, {}) == 0);
+    x86::Joysticks::State held;
+    held.axes[0] = 65535;
+    held.axes[1] = 0;
+    held.buttons = 1u << 2;
+    held.pov = 9000;
+    directInput.setJoystick(0, held);
+    CHECK(call(stick2, 25, {}) == 1); // DI_NOEFFECT: it needn't be polled
+    CHECK(call(stick, 9, {80, state}) == 0);
+    CHECK(int32_t(cpu.read32(state)) == 100 && cpu.read32(state + 4) == 0 && cpu.read32(state + 8) == 32767 &&
+          cpu.read32(state + 20) == 0 && cpu.read32(state + 32) == 9000 && cpu.read32(state + 36) == 0xffffffffu &&
+          cpu.read8(state + 50) == 0x80 && cpu.read8(state + 48) == 0 && cpu.read8(state + 58) == 0);
+    // A dead zone of half the way out, for every axis: a quarter of the way
+    // is the centre.
+    const uint32_t deadZone[5] = {20, 16, 0, 0, 5000};
+    for (uint32_t i = 0; i < 5; ++i)
+        cpu.write32(prop + 4 * i, deadZone[i]);
+    CHECK(call(stick, 6, {5, prop}) == 0);
+    held.axes[1] = 40960;
+    directInput.setJoystick(0, held);
+    CHECK(call(stick, 9, {80, state}) == 0 && cpu.read32(state + 4) == 32768);
+    // Unplugged, the device is lost, and stays so when it's plugged back in.
+    directInput.connectJoystick(0, nullptr);
+    CHECK(call(stick, 9, {80, state}) == 0x8007001eu);
+    directInput.connectJoystick(0, &pad);
+    CHECK(call(stick, 9, {80, state}) == 0x8007001eu);
+    call(stick2, 2, {});
+    call(stick, 2, {});
 }
 
 // DirectSound 3D's model (directx/sound3d.h): distance, pan, cone and Doppler.

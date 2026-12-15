@@ -140,6 +140,23 @@ the SDK headers' (`directx/interfaces.cpp`).
     mouse acquired exclusively: it reads the mouse's movement then, and
     Windows' pointer is hidden, so the engine holds the mouse in its
     window for it.
+  - Joysticks the engine plugs in (`DirectInput::connectJoystick`), a
+    game controller each as `Joysticks::fromGamepad` describes it
+    ([joystick.md](joystick.md)):
+    - listed by `EnumDevices` as gamepads (`DIDEVTYPE_JOYSTICK`, subtype
+      `DIDEVTYPEJOYSTICK_GAMEPAD`), under instance and product GUIDs of
+      Reluva's own, since Windows makes them up for each joystick;
+    - X, Y and Z, then the rotations about them (Rx, Ry, Rz) for
+      `Joysticks::State`'s R, U and V; its buttons; the hat as a POV;
+    - read through the program's data format (`c_dfDIJoystick`'s kind),
+      a hat it hasn't reading as centred (-1), a slider leaving 0;
+    - each axis's range (`DIPROP_RANGE`, 0 to 65535 at first), dead zone
+      and saturation (in ten-thousandths of the way from the centre to an
+      end), for one axis by its offset or identifier, or all;
+    - `Poll` answers `DI_NOEFFECT`, as it isn't needed, and takes the
+      state; `EnumObjects` lists the axes, hat and buttons;
+    - a device made for a joystick that is then unplugged is lost
+      (`DIERR_INPUTLOST`), even once it's plugged back in.
 
 ## How it works
 
@@ -309,6 +326,14 @@ use.
   come from Battleship: Surface Thunder, whose hardware renderer needs
   both: its textures' 8-bit sources are on its own memory (made at
   0x441f51), and it tries its 3D device on a second DirectDraw object.
+  DirectInput's joysticks are as the DirectX 7 documentation describes
+  them; what a program asks of one is Surface Thunder's: it lists the
+  attached joysticks, then for each (0x447d00) asks for
+  `IDirectInputDevice2A`, gives `c_dfDIJoystick`'s format, sets each
+  axis's range to 1 to 65535 and a dead zone, and later calls `Poll` and
+  `GetDeviceState` (0x447f90), acquiring it again when it's lost. That
+  an absent hat reads as centred is **inferred** from the documentation's
+  saying a centred POV reads -1.
 
 - `testDirectX` in `tests/common/windows.cpp` (`common.unit.windows`) checks these, called through
   the vtables: a clear, a Gouraud triangle, the depth test, a textured
@@ -341,8 +366,10 @@ use.
   indices.
 
 - `testInput` checks DirectInput's mouse (its state, its movement since
-  the last read, its buffer) and keyboard, and DirectInput made through
-  COM.
+  the last read, its buffer) and keyboard, DirectInput made through
+  COM, and a joystick: listed only once plugged in, its capabilities,
+  read through `c_dfDIJoystick`'s format with an axis's range and a
+  dead zone, and lost once unplugged.
 - **Confidence:** published unless marked.
 
 ## Used by
@@ -361,5 +388,5 @@ use.
 - **`surfacethunder`**: Battleship: Surface Thunder's DirectDraw 4, made
   through COM; Direct3D 6, for its hardware renderer, the one it picks;
   and DirectInput, also made through COM, from which alone it reads the
-  mouse's buttons
+  mouse's buttons and its joysticks
   ([running.md](../../engines/surfacethunder/systems/running.md)).
