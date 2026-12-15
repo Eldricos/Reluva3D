@@ -3,7 +3,8 @@
 Status: Phase 1 (rounds R1 to R8), Phase 2 (the launcher's Mods
 window), Phase 3 (the generic launch path and the first engine
 adapter), Phase 4 (official releases), Phase 5 (engine adapters) and
-Phase 6 (advanced content) accepted. Elite Force (id Tech
+Phase 6 (advanced content) accepted; Phase 7, more games, in
+progress. Elite Force (id Tech
 3), Midtown Madness 2 (the Angel Game Engine) and Need for Speed III
 load mods through it, pass the adapter obligation checks on synthetic
 data, and have run mod profiles with the real games. A mod's
@@ -95,7 +96,8 @@ Midtown Madness 2's and Need for Speed III's do.
   [Phase 4 status](#phase-4-status).
 
 Not done: what Phase 6's acceptance carried forward
-([Phase 6 status](#phase-6-status)).
+([Phase 6 status](#phase-6-status)), and Phase 7
+([Phase 7 status](#phase-7-status)).
 
 ## How it works
 
@@ -2379,6 +2381,27 @@ Not done, carried forward from the rounds:
 
 Phase 6 was accepted as it stands on 2026-12-15, with the items above
 carried forward.
+
+### Phase 7 status
+
+Phase 7 takes Phase 6's features to the other games already adapted,
+and the content system to more engines. As the owner decided it,
+Reluva stays offline: it downloads nothing, and catalogs and updates
+stay out of scope. Each engine is audited before support is claimed;
+each round is tested on synthetic data first, and with the real game
+where it is owned.
+
+| Round | What | State |
+|---|---|---|
+| P7.1 | Audit: each Phase 6 feature (choices, safe mode, fingerprints, packages, rebuilt archives, code patches, scripts, captured mods) against Midtown Madness 2, Need for Speed III and Elite Force: where it applies and what it needs, or why it doesn't | to do |
+| P7.2 | The features P7.1 finds missing, game by game, held to the obligations with the real games | to do |
+| P7.3 | Need for Speed II SE: its layout and the obligations under the host it shares with NFS III | to do |
+| P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | to do |
+| P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter | to do |
+| P7.6 | Star Trek: Generations and Deep Space Nine: Harbinger (native, over `SearchSet`): audit, then adapter | to do |
+| P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter | to do |
+| P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game | to do |
+| P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | to do |
 
 ### Later phases
 
