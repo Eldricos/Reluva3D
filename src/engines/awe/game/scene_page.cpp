@@ -4119,7 +4119,7 @@ void ScenePage::handleEvent(const Event &event) {
     }
     if (ev.type != EventType::kKeyDown)
         return;
-    if (_playing && gameKey(ev.key))
+    if (_playing && gameKey(ev.key, (ev.mods & keymod::kCtrl) != 0))
         return;
     viewerEvent(ev);
 }

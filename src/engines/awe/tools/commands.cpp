@@ -363,7 +363,8 @@ int cmdAweShot(int argc, char **argv) {
     if (argc < 5) {
         std::fprintf(stderr,
                      "usage: reluva-tool awe page-shot <game folder> <scenes|pictures|text|sounds|movies> <out.tga> "
-                     "[key...]\n  keys: left right up down pgup pgdn home end esc enter f1..f12, or one character;\n"
+                     "[key...]\n  keys: left right up down pgup pgdn home end esc enter f1..f12, or one character,\n"
+                     "  each with ctrl+ before it for Ctrl held;\n"
                      "  savedir:<folder> for the game\'s saves; ms:N lets N milliseconds pass;\n"
                      "  move:x,y, click:x,y and release:x,y move, click and let go of the mouse, rclick:x,y\n"
                      "  right-clicks; start:<act|slotN> starts a game there, run:<script> runs a script\n"
@@ -421,7 +422,7 @@ int cmdAweShot(int argc, char **argv) {
     std::printf("%zu items\n", page->count());
     page->activate();
     for (int i = 5; i < argc; i++) {
-        const std::string k = argv[i];
+        std::string k = argv[i];
         if (k.rfind("ms:", 0) == 0) {
             // Time passing, a frame each 10 ms.
             const uint64_t until = sys.now + std::strtoull(k.c_str() + 3, nullptr, 10);
@@ -477,6 +478,10 @@ int cmdAweShot(int argc, char **argv) {
             continue;
         }
         ev.type = reluva::EventType::kKeyDown;
+        if (k.size() > 5 && k.rfind("ctrl+", 0) == 0) {
+            ev.mods = reluva::keymod::kCtrl;
+            k = k.substr(5);
+        }
         namespace key = reluva::key;
         ev.key = k == "left"                   ? key::kLeft
                  : k == "right"                ? key::kRight

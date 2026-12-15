@@ -24,9 +24,6 @@ None yet.
 
 ## Not yet as the original
 
-- **Ctrl with the game's keys.** The game takes P, S, L, I, F2 and F3
-  only with Ctrl up (`0x419669`); Reluva takes them either way
-  ([systems/saves.md](systems/saves.md)).
 - **It isn't played yet** ([PLAN.md](PLAN.md)): its files are read, its
   scenes not yet.
 

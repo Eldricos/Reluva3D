@@ -351,7 +351,7 @@ void ScenePage::drawMessage() {
                      _ctx.fonts->colour("navigation text", {230, 170, 75}));
 }
 
-bool ScenePage::gameKey(uint32_t key) {
+bool ScenePage::gameKey(uint32_t key, bool ctrl) {
     // 0x4164e0. Escape and Enter first press the hotspot that has them
     // for its key (0x436110): the menus' Resume, OK and Cancel (the
     // options screen's OK has VK_ENTER, which matches nothing, so Enter
@@ -379,7 +379,10 @@ bool ScenePage::gameKey(uint32_t key) {
             escaped = true;
         }
     }
-    const bool letters = !_ctx.game || _ctx.game->flow.letterKeys;
+    // Escape's in-game menu comes before the Ctrl test; I, F2 and F3
+    // skip it (euts.exe 0x4196ae).
+    const bool letters =
+        (!_ctx.game || _ctx.game->flow.letterKeys) && !(ctrl && _ctx.game && _ctx.game->flow.lettersWithoutCtrl);
     if (((key == 'p' && (letters || escaped)) || (letters && (key == 's' || key == 'l'))) && !inMenu && !atMainMenu() &&
         _location.find("menu") == std::string::npos) {
         // 0x417080: the item in hand put back, the view kept for a

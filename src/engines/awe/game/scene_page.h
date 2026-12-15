@@ -528,7 +528,7 @@ private:
     void previous(bool toScene);
     // A game key: the in-game, save or load menu (the view kept for the
     // thumbnail), F2 quick save, F3 quick load. False if it isn't one.
-    bool gameKey(uint32_t key);
+    bool gameKey(uint32_t key, bool ctrl = false);
     bool quickSave();
     void saveLast();
     // The screen's message (0x4168c0): "Save Game" on the placard for 1.5

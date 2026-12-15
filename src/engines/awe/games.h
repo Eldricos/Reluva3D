@@ -286,6 +286,7 @@ struct GameFlow {
     const char *menu = "menu.%s_01";             ///< the scene "menu `<name>`" shows
     const char *mainMenu = "menu.main";          ///< the main menu's place
     bool letterKeys = true;           ///< P, S and L open the in-game, save and load menus (Escape does either way)
+    bool lettersWithoutCtrl = false;  ///< and only with Ctrl up (euts.exe 0x4196ae)
     const char *newGame = "playover"; ///< the main menu's hotspot that starts a new game
     /**
      * An act's change: the screen fades in from black to this picture,

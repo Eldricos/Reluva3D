@@ -86,9 +86,13 @@ the game (Escape, P, S or L), shrunk to 256 × 192 (`0x4363e0`).
 own, only their buttons', and set no tags. Each save or load also writes
 the settings to the registry ([menus.md](menus.md)).
 
-**Keys in the game** (`0x419669`): only outside the menus and with Ctrl
-up. P opens the in-game menu, S the save screen, L the load screen, I the
-inventory, F2 saves to `quick.ac3`, and F3 loads it (`0x4197f0`).
+**Keys in the game** (`0x419669`), only outside the menus: P opens the
+in-game menu, S the save screen and L the load screen, but not with Ctrl
+held (`0x4196ae`), where Ctrl and S, T, A or C flip four switches of the
+game's own, not followed here (`0x41948a`). I opens the inventory, F2 saves to `quick.ac3` and
+F3 loads it (`0x4197f0`), Ctrl or not. Escape opens the in-game menu
+before the Ctrl test (`0x4195a7`). Orient Express has no Ctrl test before
+its P, S and L (`motoe.exe` `0x4167e1`).
 
 ## In Reluva
 
@@ -101,11 +105,16 @@ Express's is the same:
 - the glow drawn last;
 - the keypad's digits typed in a name;
 - a double click timed from the last click, the opening or a scroll;
-- F3 and I taken only outside the menus, so I can be typed in a name. The three completion cells
+- F3 and I taken only outside the menus, so I can be typed in a name;
+- P, S and L not taken with Ctrl held (`GameFlow::lettersWithoutCtrl`),
+  for this game alone. The three completion cells
 are the act's row's ([acts.md](acts.md)), saved and restored with it.
 
 ## Sources and checks
 
+- **Ctrl:** `awe page-shot` in act 3: `ctrl+s` and `ctrl+p` leave the
+  game as it was, `s` opens the save screen and `esc` the in-game menu;
+  Orient Express's `ctrl+s` opens its save screen.
 - **Pictures:** `awe page-shot` in act 3: S, a click on the first row,
   "POIROT" typed, OK. That wrote `slot0.ac3` and a 147,510-byte
   `slot0.bmp`, and went back to Poirot's flat. Then L showed the slot
