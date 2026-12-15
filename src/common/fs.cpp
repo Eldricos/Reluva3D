@@ -107,6 +107,18 @@ std::optional<stdfs::path> findDirectory(const stdfs::path &dir, std::string_vie
     return found;
 }
 
+std::vector<std::string> listFiles(const stdfs::path &dir) {
+    std::vector<std::string> out;
+    std::error_code ec;
+    for (auto it = stdfs::recursive_directory_iterator(dir, ec); !ec && it != stdfs::recursive_directory_iterator();
+         it.increment(ec)) {
+        if (it->is_regular_file(ec))
+            out.push_back(stdfs::relative(it->path(), dir, ec).generic_string());
+    }
+    std::sort(out.begin(), out.end(), [](const std::string &a, const std::string &b) { return windowsNameLess(a, b); });
+    return out;
+}
+
 std::optional<std::string> md5File(const stdfs::path &file, uint64_t maxBytes) {
     std::ifstream in(file, std::ios::binary);
     if (!in)

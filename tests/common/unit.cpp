@@ -105,6 +105,12 @@ static void testFsAndDetection(const std::filesystem::path &tmp) {
     CHECK(found.has_value());
     CHECK(!fs::findFile(tmp, "data/missing.dat"));
     CHECK(fs::md5File(*found, kDetectionHashBytes) == "900150983cd24fb0d6963f7d28e17f72");
+    { std::ofstream(tmp / "Data" / "_more.dat", std::ios::binary) << "d"; }
+    { std::ofstream(tmp / "readme.txt", std::ios::binary) << "e"; }
+    CHECK((fs::listFiles(tmp) == std::vector<std::string>{"Data/GAME.DAT", "Data/_more.dat", "readme.txt"}));
+    CHECK(fs::listFiles(tmp / "missing").empty());
+    std::filesystem::remove(tmp / "Data" / "_more.dat");
+    std::filesystem::remove(tmp / "readme.txt");
 
     std::vector<GameVariant> table = {
         {"good", "Good", "en", "windows", {{"DATA/game.dat", "900150983cd24fb0d6963f7d28e17f72", 3}}},

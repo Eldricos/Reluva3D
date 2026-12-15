@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace reluva::fs {
 
@@ -38,6 +39,12 @@ std::string_view withoutIsoVersion(std::string_view name);
 std::optional<stdfs::path> findFile(const stdfs::path &dir, std::string_view relative);
 /** The same for a folder. */
 std::optional<stdfs::path> findDirectory(const stdfs::path &dir, std::string_view relative);
+
+/**
+ * Every file under `dir`, at any depth, as paths relative to it ('/'
+ * between folders), in windowsNameLess order; none if it can't be read.
+ */
+std::vector<std::string> listFiles(const stdfs::path &dir);
 
 /**
  * A path as a DOS game names it, for comparing: upper case, '/' between
