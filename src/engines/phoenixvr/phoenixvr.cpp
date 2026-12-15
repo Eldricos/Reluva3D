@@ -3,45 +3,87 @@
 
 // Phoenix VR: the engine's MetaEngine (its name, the releases it recognises,
 // importing them, making an Engine to run one) and its Engine, which so far
-// shows an empty screen.
+// walks the first level's warps.
 
+#include "common/log.h"
 #include "engines/engine.h"
 #include "engines/phoenixvr/detection.h"
+#include "engines/phoenixvr/game/game.h"
+
+#include <cmath>
 
 namespace reluva::phoenixvr {
 
 namespace {
 
+// The game steps as fast as it draws (0x43a9b5), and its turning speeds are
+// a step's; 30 steps a second is what it was made to look right at *(guessed)*.
+constexpr uint64_t kStepMs = 33;
+
 /**
- * The game running: for now an empty screen until the player quits.
+ * The game running: the first level, walked from warp to warp, until the
+ * player quits or its script ends.
  */
 class PhoenixvrEngine : public Engine {
 public:
     PhoenixvrEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
+        if (Error err = _sys.initGraphics(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32))
             return err;
         _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
+        if (Error err = _game.start(_target.path, "level1"))
+            return err;
+        logReports();
+        _sys.setRelativeMouse(true);
         Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
+        screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
+        uint64_t next = _sys.getMillis();
+        bool clicked = false;
+        float moveX = 0;
+        float moveY = 0;
+        for (bool running = true; running && !_game.ended();) {
             Event ev;
-            while (_sys.pollEvent(ev))
+            while (_sys.pollEvent(ev)) {
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
+                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape)) {
                     running = false;
-            _sys.updateScreen(screen);
+                } else if (ev.type == EventType::kMouseMove) {
+                    moveX += ev.moveX;
+                    moveY += ev.moveY;
+                    const float dx = std::trunc(moveX);
+                    const float dy = std::trunc(moveY);
+                    _game.moveMouse(int(dx), int(dy));
+                    moveX -= dx;
+                    moveY -= dy;
+                } else if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
+                    clicked = true;
+                }
+            }
+            const uint64_t now = _sys.getMillis();
+            if (now >= next) {
+                _game.step(clicked);
+                clicked = false;
+                logReports();
+                next = std::max(next + kStepMs, now);
+                _game.draw(screen);
+                _sys.updateScreen(screen);
+            }
             _sys.delayMillis(1);
         }
+        _sys.setRelativeMouse(false);
         return Error::success();
     }
 
 private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
+    void logReports() {
+        for (const std::string &r : _game.takeReports())
+            log::debug(1, "phoenixvr: %s", r.c_str());
+    }
+
     System &_sys;
     GameTarget _target;
+    Game _game;
 };
 
 /**

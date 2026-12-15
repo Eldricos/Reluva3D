@@ -122,6 +122,28 @@ decoders).
 | 0x44bf90 | Draws the pictures: those placed in the window, then the pointer placed by angles, last |
 | 0x44c040, 0x44c150 | Draws one, sized by the window over 640 x 480 (0x4767fc, 0x4767f8), its hot point at the place |
 
+## The scripts' runner
+
+| Address | What |
+|---|---|
+| 0x4390a0 | Runs a script's lines from one to another: an assignment, `[IFAND]`/`[IFOR]`, or a command from the engine's table then the game's; a command answering 1 ends the lines |
+| 0x43abf0 | A line of the script's text (+0xa108), by its number |
+| 0x43ac60 | A line's word n: runs of 0x43adc0's characters (letters, digits, `_ . + - [ ]`), of 0x43ad80's (`= ! < >`), or one of 0x43ada0's (`: , ( )`) |
+| 0x439950 | A word's value: a constant (0x480b90) if it starts with `_`, else a variable, else `sscanf("%f")` |
+| 0x439850, 0x4398d0 | A variable got, set: the list at +0xa114 (+0xa110 of them), 0x24 bytes each, the name (31 letters at most) then a float |
+| 0x4399f0, 0x439f50 | `[IFAND]`, `[IFOR]`: `:` and conditions, one word (not 0) or three (`=`, `!=`, `<`, `>`, `<=`, `>=`) |
+| 0x43a4b0, 0x43a5c0 | Runs a condition's lines up to its `[ELSE]` or `[ENDIF]`, or after `[ELSE]`; finds them, nested |
+| 0x480a18 | The engine's commands: name and handler, called (engine, line, count, words) |
+| 0x47ea10 | The game's commands (+0xf05c), the `SH_` sound, music and movie ones filled in at start-up by 0x427180 |
+| 0x446d50 | `End`, `End_Script`, `Quit_Script`: with no arguments, 0x43ab20 (the script ended, +8 cleared), and the lines end |
+| 0x446d90, 0x446de0 | `Goto_Warp`, `Go_Back`: 0x438af0, 0x438e00, and the lines end |
+| 0x448920 | `Break`: the lines end |
+| 0x448950 to 0x449110 | `Add`, `Sub`, `Mul`, `Div`, `And`, `Or` (whole numbers, by 0x45fa10), `Not` |
+| 0x412c40 | `SH_Goto_Warp`: the name to 0x48bf38 and event 3 (0x40ce00), unless the SH list has it (0x40c430, nothing if it's the warp the player is in); the lines go on |
+| 0x438af0 | Goes to a warp: found by name (+0xa11c, 32 bytes each), its picture and hot spots loaded, the warp before kept (ten, +0xa1d8), a still's view put straight, the clip let go (0x438a30), test -1's `[in]` or its unmarked lines run |
+| 0x43be43, 0x43beb1, 0x43bf1f | The script's reader marking a test's `[CLIC]`, `[IN]`, `[OUT]` (a test: id, unmarked lines, then the three, 0x24 bytes) |
+| 0x4497a0 | Each frame: the hot spots the pointer is over (0x44a690), the `[OUT]`s of those left, the `[IN]`s of those come over, and a click's tests |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

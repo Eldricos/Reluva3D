@@ -34,7 +34,7 @@ Each phase ends with something that runs, is tested and is committed.
 6. **The panorama view** (in progress: drawn as the game draws it, and looked round with the pointer's three modes, [panorama.md](systems/panorama.md), the game's own pointers drawn over it, [pointers.md](systems/pointers.md)): a warp drawn as the original draws it, looked
    around with the mouse, its hot spots under the pointer, the game's
    own pointers.
-7. **The script interpreter**: variables, conditions, the blocks run on
+7. **The script interpreter** (in progress: values, conditions, the counting commands, when a test runs, and level 1 walked warp to warp, [interpreter.md](systems/interpreter.md)): variables, conditions, the blocks run on
    entering, leaving and clicking, and the commands the game uses;
    inventory, sprites, sounds, music, movies, messages; the menus.
 8. **Saves and the whole game**: saving and loading, the five levels

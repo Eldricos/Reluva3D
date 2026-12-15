@@ -11,10 +11,12 @@ files):
 | Suite | What it checks |
 |---|---|
 | `phoenixvr.unit.detection` | Recognising the game's releases, and a Phoenix VR folder not in the table |
+| `phoenixvr.unit.game` | A level played without pictures: its first warp's deferred goto, one to where it is, a click's goto, `Go_Back`, the commands not known reported once |
+| `phoenixvr.unit.interpreter` | Running scripts: values and constants, assignments, conditions with each comparison, the counting commands, the ends, which of a test's parts runs when |
 | `phoenixvr.unit.look` | Looking round: the mode a still and a panorama take, each mode's pointer and turning, the clip, the keys and the zoom |
 | `phoenixvr.unit.panorama` | Drawing a panorama: each face where the angles say, and the direction under a point and back |
 | `phoenixvr.unit.pointers` | The game's pointers: which is shown and its fallbacks, `Load_Cursors`' five and their hot points, where and how one is drawn |
-| `phoenixvr.unit.script` | Reading scripts (each mark, both comments, the errors) and hot spots |
+| `phoenixvr.unit.script` | Reading scripts (each mark, a test's unmarked lines apart, each comparison, both comments, the errors) and hot spots |
 | `phoenixvr.unit.text` | The text lists' lines, and `display_message`'s numbers and counts |
 | `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand |
 | `phoenixvr.unit.import` | Importing from the CD's files or an install, the CD's leftovers left behind |

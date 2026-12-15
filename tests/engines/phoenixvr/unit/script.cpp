@@ -27,7 +27,7 @@ const char *const kScript = ";** a comment\r\n"
                             "\t\t[IFAND]:LOCK=0,SEEN!=2\r\n"
                             "\t\t\tsh_goto_warp (warpab.vr)\r\n"
                             "\t\t[ELSE]\r\n"
-                            "\t\t\t[ifor]:SEEN<1,SEEN>3\r\n"
+                            "\t\t\t[ifor]:SEEN<=1,SEEN>=3, LOCK\r\n"
                             "\t\t\t\tSEEN = 1.5\r\n"
                             "\t\t\t[endif]\r\n"
                             "\t\t[ENDIF]\r\n"
@@ -54,27 +54,33 @@ void testScript() {
     if (!w || w->tests.size() != 4)
         return;
     const Test *enter = w->test(-1);
-    CHECK(enter && enter->click.size() == 1 && enter->click[0].name == "Set_View_Clip" &&
-          enter->click[0].args == std::vector<std::string>({"360", "80"}));
+    CHECK(enter && enter->lines.size() == 1 && enter->lines[0].name == "Set_View_Clip" && !enter->hasClick &&
+          enter->lines[0].args == std::vector<std::string>({"360", "80"}));
 
     const Test *t0 = w->test(0);
-    CHECK(t0 && t0->click.size() == 1);
-    if (t0 && t0->click.size() == 1) {
-        const Statement &cond = t0->click[0];
+    CHECK(t0 && t0->lines.size() == 1 && t0->click.empty());
+    if (t0 && t0->lines.size() == 1) {
+        const Statement &cond = t0->lines[0];
         CHECK(cond.kind == Statement::Kind::kIf && !cond.any && cond.conditions.size() == 2);
         CHECK(cond.conditions[1].left == "SEEN" && cond.conditions[1].op == "!=" && cond.conditions[1].right == "2");
         CHECK(cond.then.size() == 1 && cond.then[0].args == std::vector<std::string>({"warpab.vr"}));
         CHECK(cond.otherwise.size() == 1 && cond.otherwise[0].any && cond.otherwise[0].then.size() == 1);
+        if (cond.otherwise.size() == 1 && cond.otherwise[0].conditions.size() == 3) {
+            const std::vector<Condition> &any = cond.otherwise[0].conditions;
+            CHECK(any[0].op == "<=" && any[0].right == "1" && any[1].op == ">=" && any[1].right == "3");
+            CHECK(any[2].left == "LOCK" && any[2].op.empty() && any[2].right.empty());
+        }
         if (cond.otherwise.size() == 1 && cond.otherwise[0].then.size() == 1) {
             const Statement &assign = cond.otherwise[0].then[0];
             CHECK(assign.kind == Statement::Kind::kAssign && assign.name == "SEEN" && assign.args[0] == "1.5");
         }
     }
     const Test *t1 = w->test(1);
-    CHECK(t1 && t1->enter.size() == 1 && t1->leave.size() == 1 && t1->click.size() == 1 &&
-          t1->click[0].name == "End_Script" && t1->click[0].args.empty());
+    CHECK(t1 && t1->enter.size() == 1 && t1->leave.size() == 1 && t1->click.size() == 1 && t1->hasClick &&
+          t1->hasEnter && t1->hasLeave && t1->lines.empty() && t1->click[0].name == "End_Script" &&
+          t1->click[0].args.empty());
     const Test *sub = w->test(1, true);
-    CHECK(sub && sub->sub && sub->click.size() == 1 && sub->click[0].name == "Event");
+    CHECK(sub && sub->sub && sub->lines.size() == 1 && sub->lines[0].name == "Event");
 }
 
 void testErrors() {
@@ -85,6 +91,8 @@ void testErrors() {
     CHECK(parseScript("Display(0)\n", s));
     CHECK(parseScript("[warp]:a.vr\n[test]:0\n[goto]\n", s));
     CHECK(parseScript("[warp]:a.vr\n[test]:x\n", s));
+    CHECK(parseScript("[warp]:a.vr\n[test]:0\n[ifand]:A=<1\n[endif]\n", s));
+    CHECK(parseScript("[warp]:a.vr\n[test]:0\n[ifand]:A=\n[endif]\n", s));
     const Error err = parseScript("[warp]:a.vr\n[test]:0\n\nnot a line\n", s);
     CHECK(err && err.message.find("line 4") != std::string::npos);
 }

@@ -34,17 +34,19 @@ and a value.
 |---|---|---|
 | `[var]` | `name` or `name = value` | A variable, with its value at the start (a whole number, or one with a fraction, `0.5`) or none |
 | `[warp]` | `picture.vr, hotspots.tst` | A place: its picture ([vr.md](vr.md)) and its hot spots ([tst.md](tst.md)); the menus' warps name a `.tst` that isn't there |
-| `[test]` | a number | The script of hot spot *n* (from 0, in the `.tst`'s order), what a click on it does; test -1 is run on entering the warp |
+| `[test]` | a number | The script of hot spot *n* (from 0, in the `.tst`'s order); test -1 is run on entering the warp. Its lines before any of `[clic]`, `[in]` and `[out]` are what a click does if it has none of them, or what entering does for test -1 without an `[in]` ([interpreter.md](../systems/interpreter.md#when-a-test-runs)) |
 | `[stest]` | a number | A script no click starts, run by number from other scripts *(inferred)* |
-| `[clic]` | (`:` and nothing, or nothing) | The test's lines a click runs; before any of `[clic]`, `[in]`, `[out]`, a test's lines are its click's |
+| `[clic]` | (`:` and nothing, or nothing) | The test's lines a click runs |
 | `[in]`, `[out]` | none | The test's lines run when the pointer comes over the hot spot, and leaves it |
 | `[ifand]` | conditions, `,` between | The lines up to `[else]` or `[endif]` run if every condition holds |
 | `[ifor]` | conditions | The same, if any holds |
 | `[else]` | none | The lines up to `[endif]` run if the conditions didn't hold |
 | `[endif]` | none | The end of an `[ifand]` or `[ifor]`; they nest |
 
-A condition is `left op right`, `op` one of `=`, `!=`, `<` and `>`, each
-side a variable or a number. `1=0` is used to switch a condition off.
+A condition is `left op right`, `op` one of `=`, `!=`, `<`, `>`, `<=`
+and `>=` (level 3's dials use the last two), each side a variable, a
+constant or a number; or a value alone, which holds if it isn't 0. `1=0`
+is used to switch a condition off.
 
 ### Lines
 
@@ -60,8 +62,9 @@ Between marks, each line is one of:
 ### The commands
 
 The commands the scripts use, by how often (in all six scripts). What
-each does is to be worked out as the interpreter is written; until then
-the names and arguments are all there is.
+the ones Reluva runs do is in [interpreter.md](../systems/interpreter.md)
+and the pages it links; for the others the names and arguments are all
+there is so far.
 
 | Command | Uses | Arguments as written |
 |---|---|---|
@@ -92,11 +95,12 @@ the names and arguments are all there is.
 
 `src/engines/phoenixvr/formats/script.cpp` reads a script into its
 variables, warps, tests and their lines, the conditions nested
-(`parseScript`), and fails, naming the line, on anything else. Nothing
-runs them yet. `reluva-tool phoenixvr script <script.lst>` prints a
-script as it was read, and `reluva-tool phoenixvr script-check <game
-folder>` reads every script, looks for each warp's files and counts the
-commands.
+(`parseScript`), and fails, naming the line, on anything else;
+`game/interpreter.cpp` runs them ([interpreter.md](../systems/interpreter.md)).
+`reluva-tool phoenixvr script <script.lst>` prints a script as it was
+read, and `reluva-tool phoenixvr script-check <game folder>` reads every
+script, looks for each warp's files and for each name used as a variable
+among those declared, and counts the commands.
 
 ## Sources and checks
 
@@ -109,4 +113,6 @@ commands.
 
 - What `[stest]` is for, and how it's started (`Event` or `Call`, by its
   number?).
+- Whether the game's reader takes the forms Reluva's rejects (a line
+  outside a test, an `[ifand]` not closed): no script has them.
 - What the menus' warps do for hot spots, having no `.tst`.

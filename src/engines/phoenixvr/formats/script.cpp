@@ -53,19 +53,23 @@ std::vector<std::string> splitList(std::string_view s) {
     }
 }
 
+// The game's reader takes a run of `=`, `!`, `<` and `>` as one word
+// (0x43ad80), so `a>=3` is `a`, `>=`, `3`.
 bool parseCondition(std::string_view s, Condition &out) {
-    size_t at = std::string_view::npos;
-    size_t width = 1;
-    if ((at = s.find("!=")) != std::string_view::npos)
-        width = 2;
-    else
-        at = s.find_first_of("=<>");
-    if (at == std::string_view::npos)
-        return false;
+    const size_t at = s.find_first_of("=!<>");
+    if (at == std::string_view::npos) {
+        out = {std::string(trim(s)), "", ""};
+        return !out.left.empty();
+    }
+    const size_t end = s.find_first_not_of("=!<>", at);
     out.left = trim(s.substr(0, at));
-    out.op = s.substr(at, width);
-    out.right = trim(s.substr(at + width));
-    return !out.left.empty() && !out.right.empty();
+    out.op = s.substr(at, end - at);
+    out.right = end == std::string_view::npos ? "" : trim(s.substr(end));
+    static const char *const kOps[] = {"=", "!=", "<", ">", "<=", ">="};
+    bool known = false;
+    for (const char *op : kOps)
+        known = known || out.op == op;
+    return known && !out.left.empty() && !out.right.empty();
 }
 
 class Parser {
@@ -178,7 +182,7 @@ private:
                 return fail("a test without its number");
             std::vector<Test> &tests = _out.warps.back().tests;
             tests.push_back(std::move(t));
-            _part = &tests.back().click;
+            _part = &tests.back().lines;
             return Error::success();
         }
         if (name == "clic" || name == "in" || name == "out") {
@@ -187,6 +191,8 @@ private:
             if (!_open.empty())
                 return fail("[" + name + "] inside an [ifand]");
             Test &t = _out.warps.back().tests.back();
+            bool &has = name == "clic" ? t.hasClick : name == "in" ? t.hasEnter : t.hasLeave;
+            has = true;
             _part = name == "clic" ? &t.click : name == "in" ? &t.enter : &t.leave;
             return Error::success();
         }
@@ -200,7 +206,7 @@ private:
             for (const std::string &c : splitList(value)) {
                 Condition cond;
                 if (!parseCondition(c, cond))
-                    return fail("a condition that isn't 'a=b', 'a!=b', 'a<b' or 'a>b'");
+                    return fail("a condition that isn't 'a', or 'a' and 'b' with =, !=, <, >, <= or >= between");
                 st.conditions.push_back(std::move(cond));
             }
             std::vector<Statement> &into = target();

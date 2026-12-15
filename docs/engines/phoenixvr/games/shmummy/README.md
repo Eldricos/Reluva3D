@@ -8,7 +8,7 @@ is "Phoenix VR 1.8p" by 4X Technologies.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows CD | `game.exe` and `Script.lst` ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; not playable yet |
+| English, Windows CD | `game.exe` and `Script.lst` ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; level 1's warps walked, little else yet |
 
 ## Where it stands
 
@@ -22,8 +22,10 @@ pictures, panoramas and their animations decoded
 sounds are read too ([text.md](formats/text.md),
 [tga-wav.md](formats/tga-wav.md)), and its panoramas drawn as the game
 draws them and looked round as it does, with its own pointers ([panorama.md](systems/panorama.md),
-[pointers.md](systems/pointers.md)), but nothing of the game
-runs yet.
+[pointers.md](systems/pointers.md)). Its scripts run
+([interpreter.md](systems/interpreter.md)): playing it starts level 1,
+and its warps can be walked by their hot spots, but most of the
+commands (sounds, movies, messages, the inventory) do nothing yet.
 The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
@@ -44,7 +46,7 @@ lists and scripts, the lists numbered as the scripts number them.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files, a page each: [scripts](formats/script.md), [hot spots](formats/tst.md), [pictures](formats/vr.md), [movies](formats/4xm.md), [text lists](formats/text.md), [Targa pictures and WAV sounds](formats/tga-wav.md) |
-| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [the panorama view](systems/panorama.md), [the pointers](systems/pointers.md) |
+| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [the panorama view](systems/panorama.md), [the pointers](systems/pointers.md), [running the scripts](systems/interpreter.md) |
 | [research/](research/README.md) | Working notes: [game.exe's addresses](research/game-exe.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

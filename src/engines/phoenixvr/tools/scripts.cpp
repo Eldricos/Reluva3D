@@ -8,6 +8,7 @@
 #include "devtools/tool.h"
 #include "engines/phoenixvr/formats/hotspots.h"
 #include "engines/phoenixvr/formats/script.h"
+#include "engines/phoenixvr/game/interpreter.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -15,6 +16,7 @@
 #include <set>
 #include <string>
 #include <system_error>
+#include <tuple>
 
 namespace {
 
@@ -56,7 +58,10 @@ void printStatements(const std::vector<Statement> &list, int depth) {
         case Statement::Kind::kIf: {
             std::string conds;
             for (const Condition &c : st.conditions)
-                conds += (conds.empty() ? "" : st.any ? " or " : " and ") + c.left + " " + c.op + " " + c.right;
+                conds += (conds.empty() ? ""
+                          : st.any      ? " or "
+                                        : " and ") +
+                         c.left + (c.op.empty() ? "" : " " + c.op + " " + c.right);
             std::printf("%sif %s\n", indent.c_str(), conds.c_str());
             printStatements(st.then, depth + 1);
             if (!st.otherwise.empty()) {
@@ -84,10 +89,13 @@ int cmdScript(int argc, char **argv) {
         std::printf("\nwarp %s, %s (line %d)\n", w.picture.c_str(), w.hotSpots.c_str(), w.line);
         for (const Test &t : w.tests) {
             std::printf("  %s %d\n", t.sub ? "stest" : "test", t.id);
-            const std::pair<const char *, const std::vector<Statement> *> parts[] = {
-                {"click", &t.click}, {"in", &t.enter}, {"out", &t.leave}};
-            for (const auto &[label, part] : parts) {
-                if (part->empty())
+            const std::tuple<const char *, const std::vector<Statement> *, bool> parts[] = {
+                {"unmarked", &t.lines, !t.lines.empty()},
+                {"click", &t.click, t.hasClick},
+                {"in", &t.enter, t.hasEnter},
+                {"out", &t.leave, t.hasLeave}};
+            for (const auto &[label, part, shown] : parts) {
+                if (!shown)
                     continue;
                 std::printf("    %s:\n", label);
                 printStatements(*part, 3);
@@ -106,8 +114,31 @@ void countCommands(const std::vector<Statement> &list, std::map<std::string, int
     }
 }
 
+// The names a script's lines use as variables that it doesn't declare (as
+// written: the game's names are matched in their case).
+void checkNames(const Interpreter &in, const std::vector<Statement> &list, std::set<std::pair<int, std::string>> &out) {
+    static const std::set<std::string> kSetters = {"add", "sub", "mul", "div", "and", "or", "not"};
+    for (const Statement &st : list) {
+        std::vector<std::string> words;
+        if (st.kind == Statement::Kind::kAssign) {
+            words = {st.name, st.args[0]};
+        } else if (st.kind == Statement::Kind::kIf) {
+            for (const Condition &c : st.conditions)
+                words.insert(words.end(), {c.left, c.right});
+        } else if (kSetters.count(fs::toLower(st.name))) {
+            words = st.args;
+        }
+        for (const std::string &w : words)
+            if (!w.empty() && !in.evaluate(w))
+                out.insert({st.line, w});
+        checkNames(in, st.then, out);
+        checkNames(in, st.otherwise, out);
+    }
+}
+
 // Every script under a game's folder read, each warp's files looked for,
-// and the commands they use counted.
+// the names its lines use as variables checked, and the commands they use
+// counted.
 int cmdScriptCheck(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool phoenixvr script-check <game folder>\n");
@@ -119,6 +150,7 @@ int cmdScriptCheck(int argc, char **argv) {
     int failed = 0;
     int missing = 0;
     int warps = 0;
+    int undeclared = 0;
     std::map<std::string, int> counts;
     for (const auto &entry : std::filesystem::recursive_directory_iterator(root, ec)) {
         if (!entry.is_regular_file() || fs::toLower(entry.path().filename().string()) != "script.lst")
@@ -130,9 +162,15 @@ int cmdScriptCheck(int argc, char **argv) {
             continue;
         }
         const std::filesystem::path dir = entry.path().parent_path();
+        Interpreter in;
+        in.load(script);
+        std::set<std::pair<int, std::string>> unknown;
         for (const Warp &w : script.warps) {
             warps++;
             for (const Test &t : w.tests) {
+                for (const auto *part : {&t.lines, &t.click, &t.enter, &t.leave})
+                    checkNames(in, *part, unknown);
+                countCommands(t.lines, counts);
                 countCommands(t.click, counts);
                 countCommands(t.enter, counts);
                 countCommands(t.leave, counts);
@@ -145,8 +183,13 @@ int cmdScriptCheck(int argc, char **argv) {
                 missing++;
             }
         }
+        for (const auto &[line, name] : unknown)
+            std::printf("%s line %d: no variable %s\n", entry.path().lexically_relative(root).generic_string().c_str(),
+                        line, name.c_str());
+        undeclared += static_cast<int>(unknown.size());
     }
-    std::printf("\n%d scripts, %d unreadable; %d warps, %d of their files missing\n", scripts, failed, warps, missing);
+    std::printf("\n%d scripts, %d unreadable; %d warps, %d of their files missing; %d names not declared\n", scripts,
+                failed, warps, missing, undeclared);
     for (const auto &[name, n] : counts)
         std::printf("%6d  %s\n", n, name.c_str());
     return failed ? 1 : 0;

@@ -11,6 +11,8 @@ reluva_add_engine(phoenixvr
         formats/script.cpp
         formats/text.cpp
         formats/vr.cpp
+        game/game.cpp
+        game/interpreter.cpp
         game/look.cpp
         game/pointers.cpp
         phoenixvr.cpp
@@ -38,7 +40,9 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/phoenixvr)
 reluva_add_engine_tests(phoenixvr
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/game.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/interpreter.cpp
         ${tests}/unit/look.cpp
         ${tests}/unit/panorama.cpp
         ${tests}/unit/pointers.cpp
@@ -47,7 +51,7 @@ reluva_add_engine_tests(phoenixvr
         ${tests}/unit/vr.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.look unit.panorama unit.pointers unit.script unit.text unit.vr engine)
+        unit.detection unit.game unit.import unit.interpreter unit.look unit.panorama unit.pointers unit.script unit.text unit.vr engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

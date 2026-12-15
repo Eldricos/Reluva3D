@@ -13,10 +13,14 @@
 
 namespace reluva::phoenixvr {
 
-/** One comparison of an `[ifand]` or `[ifor]`: `left op right`, each a variable's name or a number. */
+/**
+ * One condition of an `[ifand]` or `[ifor]`: `left op right`, each side a
+ * variable, a constant or a number; or `left` alone, which holds when it
+ * isn't 0.
+ */
 struct Condition {
     std::string left;
-    std::string op; // "=", "!=", "<" or ">"
+    std::string op; // "=", "!=", "<", ">", "<=", ">=", or "" for `left` alone
     std::string right;
 };
 
@@ -41,18 +45,24 @@ struct Statement {
 
 /**
  * A hot spot's script: a `[test]:n` (or a `[stest]:n`, which a click
- * doesn't start) and its three parts: what a click does (the lines before
- * any part's mark, or after `[clic]`), and what the pointer's coming over
- * it (`[in]`) and leaving it (`[out]`) do. Test -1 is run on entering the
- * warp.
+ * doesn't start), its lines before any part's mark, and its three parts:
+ * what a click does (`[clic]`), and what the pointer's coming over it
+ * (`[in]`) and leaving it (`[out]`) do. Test -1 is run on entering the
+ * warp. Which of the unmarked lines and the parts run when is the
+ * interpreter's to say (game/interpreter.h).
  */
 struct Test {
     int id = 0;
     bool sub = false; // a [stest]
     int line = 0;
+    std::vector<Statement> lines;
     std::vector<Statement> click;
     std::vector<Statement> enter;
     std::vector<Statement> leave;
+    // Whether each part's mark is there; a part can be marked but empty.
+    bool hasClick = false;
+    bool hasEnter = false;
+    bool hasLeave = false;
 };
 
 /** A place: its picture (.vr), its hot spots (.tst), and their scripts. */
