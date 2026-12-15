@@ -30,6 +30,16 @@ None yet.
   read by the game: by their text, the controls' names and keys
   ([game-files.md](systems/game-files.md#the-cd-and-the-install)).
 
+- `ultimate.kef`'s `JOY1_BUTTONn` is the joystick's button n - 1 as
+  DirectInput counts them, so a gamepad's A is `JOY1_BUTTON1`: by the
+  names alone. Pressing each button in a mission, or the code that
+  reads the key files, would settle it
+  ([running.md](systems/running.md#in-reluva)).
+- An officer's `.buc` file's chunks other than the name (0x81): what
+  they hold is unknown, from one new officer's file. Files after a
+  mission won, or the code that writes them, would settle it
+  ([running.md](systems/running.md#how-far-it-gets)).
+
 ## Guessed
 
 None yet.

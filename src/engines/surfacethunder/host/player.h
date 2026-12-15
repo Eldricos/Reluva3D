@@ -4,7 +4,9 @@
 #pragma once
 
 #include "common/events.h"
+#include "emulation/x86/joystick.h"
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -48,6 +50,12 @@ public:
      */
     void input(const Event &event);
     /**
+     * Controller `index` (below x86::Joysticks::kConnectable) as it is now,
+     * or unplugged (nullptr): offered to the game as a DirectInput
+     * joystick (x86::Joysticks::fromGamepad), taken as its input is.
+     */
+    void gamepad(int index, const GamepadState *pad);
+    /**
      * The newest frame shown, as 0xAARRGGBB.
      * @return False, leaving the arguments alone, if none was shown since the last asked for.
      */
@@ -67,7 +75,8 @@ public:
 
 private:
     void work();
-    void drain(); // on the game's thread: applies the queued input
+    void drain();     // on the game's thread: applies the queued input
+    void offerPads(); // on the game's thread: passes on the controllers
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
@@ -76,6 +85,15 @@ private:
     std::thread _thread;
     std::mutex _mutex;
     std::deque<Event> _events;
+    // The controllers as the engine last gave them, and (on the game's
+    // thread) as the game has been given them.
+    struct Pad {
+        bool connected = false;
+        GamepadState state;
+        bool given = false;
+        std::string givenName;
+    };
+    std::array<Pad, x86::Joysticks::kConnectable> _pads;
     // When each key and mouse button held was pressed (keys by their code,
     // the buttons as 0x10000 + button), on the game's thread.
     std::map<uint32_t, std::chrono::steady_clock::time_point> _pressedAt;

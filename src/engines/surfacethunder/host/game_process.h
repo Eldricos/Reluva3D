@@ -51,12 +51,13 @@ public:
      */
     Error run(uint32_t &exitCode);
 
-    /** The interpreter, the Windows process, and the DirectDraw and DirectSound stand-ins. */
+    /** The interpreter, the Windows process, and the DirectDraw, DirectSound and DirectInput stand-ins. */
     ///@{
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
     x86::DirectX &directX() { return *_directX; }
     x86::DirectSound &directSound() { return *_directSound; }
+    x86::DirectInput &directInput() { return *_directInput; }
     ///@}
 
 private:
@@ -66,7 +67,8 @@ private:
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::DirectX> _directX;
     std::unique_ptr<x86::DirectSound> _directSound;
-    // The mouse's buttons, which the game reads only from DirectInput.
+    // The mouse's buttons and the joysticks, which the game reads only
+    // from DirectInput.
     std::unique_ptr<x86::DirectInput> _directInput;
     const x86::Win32Process::Module *_dll = nullptr;
     const x86::Win32Process::Module *_exe = nullptr;

@@ -65,7 +65,7 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] "
-            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-dump frame@address,size,file]... [-fixed-clock instructions-per-ms] "
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-fixed-clock instructions-per-ms] "
             "[-until frame] [-args \"...\"]\n");
         return 2;
     }
@@ -107,6 +107,14 @@ int cmdRun(int argc, char **argv) {
         uint64_t letGoAt = 0; // in nowMs()
     };
     std::vector<KeyPress> keys;
+    struct PadPress {
+        uint64_t frame;
+        uint64_t frames;
+        float x;
+        float y;
+        unsigned buttons;
+    };
+    std::vector<PadPress> pads;
     // -dump: the process's memory from an address, written to a file when a
     // frame is shown, to find what the game keeps where.
     struct Dump {
@@ -171,6 +179,17 @@ int cmdRun(int argc, char **argv) {
             char file[512] = {};
             if (std::sscanf(argv[++a], "%llu@%x,%x,%511s", &frame, &address, &size, file) == 4)
                 dumps.push_back({frame, address, size, file});
+        } else if (arg == "-pad" && a + 1 < argc) {
+            // A gamepad's left stick (-1 to 1, +y down) and buttons
+            // (GamepadButton's bits) from a frame, for some frames.
+            PadPress k{};
+            unsigned long long frame = 0;
+            unsigned long long count = 1;
+            if (std::sscanf(argv[++a], "%llu@%f,%f,%x,%llu", &frame, &k.x, &k.y, &k.buttons, &count) >= 4) {
+                k.frame = frame;
+                k.frames = std::max<uint64_t>(1, count);
+                pads.push_back(k);
+            }
         } else if (arg == "-key" && a + 1 < argc) {
             unsigned long long frame = 0;
             unsigned long long count = 1;
@@ -188,6 +207,14 @@ int cmdRun(int argc, char **argv) {
     GameProcess game(argv[2], saveDir, memoryMb);
     if (!arguments.empty())
         game.setArguments(arguments);
+    // With -pad, a gamepad is plugged in from the start, as the game looks
+    // for joysticks only as it starts.
+    GamepadState pad;
+    pad.name = "Gamepad";
+    if (!pads.empty()) {
+        const x86::Joysticks::Device device = x86::Joysticks::fromGamepad(pad);
+        game.directInput().connectJoystick(0, &device);
+    }
     x86::Cpu &cpu = game.cpu();
     x86::Win32Process &process = game.process();
     cpu.setInstructionLimit(limit);
@@ -262,6 +289,16 @@ int cmdRun(int argc, char **argv) {
                     std::fclose(out);
                 }
                 std::printf("[dump] %x, %x bytes, frame %llu\n", d.address, d.size,
+                            static_cast<unsigned long long>(frames));
+            }
+        for (const PadPress &k : pads)
+            if (frames == k.frame || frames == k.frame + k.frames) {
+                const bool on = frames == k.frame;
+                pad.axes[0] = on ? k.x : 0;
+                pad.axes[1] = on ? k.y : 0;
+                pad.buttons = on ? k.buttons : 0;
+                game.directInput().setJoystick(0, x86::Joysticks::stateOf(pad));
+                std::printf("[pad] %.2f,%.2f buttons %x, frame %llu\n", pad.axes[0], pad.axes[1], pad.buttons,
                             static_cast<unsigned long long>(frames));
             }
         for (KeyPress &k : keys)
@@ -358,7 +395,8 @@ const reluva::tool::Commands kCommands(
     {
         {"run",
          "<game folder> [-log] [-files] [-limit instructions] [-calls count] [-memory MB] [-save folder] "
-         "[-shots folder] [-every frames] [-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-until frame] "
+         "[-shots folder] [-every frames] [-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... "
+         "[-pad frame@x,y,buttons,frames]... [-until frame] "
          "[-args \"...\"]",
          "run Battleship2.exe in the x86 interpreter, and say how far it gets: what nothing stands in for, "
          "the stand-ins called, the frames shown, where a failure was",

@@ -48,11 +48,22 @@ public:
             }
         } audioStop{_sys, audioOut};
         Player player(_target.path, _target.savePath, audioOut ? _mixer.get() : nullptr);
+        // The controllers, unless `joystick` is off (reluva.ini): the
+        // game's joysticks, which it looks for as it starts.
+        const auto joystick = _target.settings.find("joystick");
+        _pads = joystick == _target.settings.end() || joystick->second != "off";
+        pollPads(player);
         player.start();
         return play(player);
     }
 
 private:
+    void pollPads(Player &player) {
+        GamepadState pad;
+        for (int i = 0; i < x86::Joysticks::kConnectable; ++i)
+            player.gamepad(i, _pads && _sys.readGamepad(i, pad) ? &pad : nullptr);
+    }
+
     Error play(Player &player) {
         int width = 640;
         int height = 480;
@@ -75,6 +86,7 @@ private:
                 }
                 player.input(ev);
             }
+            pollPads(player);
             int w = 0;
             int h = 0;
             if (player.frame(pixels, w, h)) {
@@ -123,6 +135,7 @@ private:
     GameTarget _target;
     Surface _screen;
     std::unique_ptr<audio::Mixer> _mixer;
+    bool _pads = true; // the controllers offered to the game
 };
 
 /**

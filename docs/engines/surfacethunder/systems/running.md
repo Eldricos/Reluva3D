@@ -39,6 +39,18 @@ machine, from one folder an import made
   0x49b660, read at 0x4475b9). Without DirectInput it falls back to
   `GetCursorPos` for the pointer (0x447c7c) but sees no buttons: the
   menus answer, through messages, but the board ignores every click.
+- **Joysticks:** DirectInput's too. As it starts the program lists the
+  attached joysticks (`EnumDevices`, at 0x447ce0), up to 16, and for
+  each (0x447d00) asks for `IDirectInputDevice2A`, keeps its
+  capabilities, gives `c_dfDIJoystick`'s format, takes it exclusively
+  in the background, and sets each axis's range to 1 to 65535 with a
+  dead zone of 5. Each frame it polls them and reads their state
+  (0x447f90) into 0x49b680 on, 80 bytes each, acquiring one again when
+  it's lost. A control bound to a joystick (`JOY1` in the `.kef` key
+  files) reads an axis as pushed past the bounds at 0xcf1cd0 and
+  0xcf1cd4, a button by its 0x80, and the hat, only if the capabilities
+  say there is one, as pushed ahead when it reads 0 (0x4470b0). A
+  joystick plugged in later isn't seen until the game starts again.
 - `binkw32.dll` is loaded first, as the program imports from it, then
   the program.
 
@@ -130,7 +142,27 @@ With the shared stand-ins it needed added
   upper grid and player 2 at the lower, player 1's own waters. Played to
   "Player 1 wins!";
 - pauses on Escape (Exit To Menu, Exit To Windows, Resume Game), and
-  Exit To Menu goes back to Classic's first menu.
+  Exit To Menu goes back to Classic's first menu;
+- goes into Arcade Battleship: its Officers screen takes a new
+  officer's name, typed, and Accept makes them (rank Captain, high score
+  0, the first mission open), saved as the name with `.buc` in the save
+  folder (below); OK leads to mission select, which offers the first
+  mission, "Anchors Away" (rescue five life rafts);
+- plays that mission's start in Direct3D 6: the bay, the ship, the
+  health bar, score, the life rafts', flags' and ships' counts, and the
+  map. Its objective box closes on Return or Space, not a click. The
+  ship sails by the arrow keys or a gamepad's left stick, leaving a
+  wake, and a flag taken scores 5000. The mission starts a piece of
+  music of its own (a new streaming thread, as above).
+
+An officer's file, as Accept wrote it for a new officer named "eld"
+(72 bytes), is a list of chunks, each a 4-byte tag, a 4-byte size and
+that many bytes: tag 0x80, 12 bytes (`9d 2b f3 a7`, then 1, 2 and 3
+as 16-bit numbers, then 0); 0x81, the name, null-ended (4 bytes); 0x83,
+8 bytes of 0; 0x85, a 32-bit 1; 0x86, a 32-bit 0. What the tags mean,
+but the name's, isn't known yet: one file has been seen. The
+officers' list reads the save folder's `*.buc` (the pattern pushed at
+0x41a838) and an officer's file is named at 0x41b19c.
 
 The fleets are placed at random from the game's random numbers, which
 it seeds from the clock: `srand(GetTickCount())` at 0x40b412,
@@ -178,6 +210,10 @@ failure the last stand-ins called and where the program was.
   letter, `f1` to `f12`, `alt`, `escape`, `return`, `space` or an
   arrow) is let go after its count of frames, or as long as they'd
   take at 30 a second when no frames come.
+- `-pad <frame>@<x>,<y>,<buttons>,<count>`: a gamepad, plugged in from
+  the start: its left stick (-1 to 1, +y down) and buttons (a
+  hexadecimal mask of `GamepadButton`'s bits) from a frame, for a count
+  of frames, then let go.
 - `-fixed-clock <instructions per ms>`: the program's clock counts
   instructions, and each wait with every thread idle a millisecond, so
   a run repeats exactly; 400000 runs the game at about its own speed.
@@ -206,12 +242,26 @@ Started from the launcher, the engine plays the game (`Player`):
   buttons, the wheel and the keys, as window messages and to
   DirectInput's devices. The system's pointer shows while the game
   shows it (`ShowCursor`).
+- The player's first two game controllers are the game's joysticks,
+  through DirectInput, each as `Joysticks::fromGamepad` describes it:
+  the left stick X and Y, the triggers Z, the right stick the rotations
+  about X and Y, ten buttons and the D-pad as the hat. A controller has
+  to be connected when the game starts, as the game looks for joysticks
+  only then; `joystick=off` in the target's settings (`reluva.ini`)
+  offers none.
 - The sound card's output goes to Reluva's mixer, as effects, at the
   master volume.
 - What it writes (`DisplaySettings.ini`, saved games) goes to the
   target's save folder.
 - Closing the window, or Ctrl+F5, asks first, as a game in progress
   would be lost. When the game exits, the engine returns.
+
+A game controller's buttons reach the game as the joystick's buttons
+1 to 10 in the order `fromGamepad` gives (A, B, X, Y, the shoulders,
+Back, Start, the sticks' clicks), so `ultimate.kef`'s `JOY1_BUTTON1` to
+`JOY1_BUTTON8` (fire backward, use power-up, align view, fire forward,
+power-up select, the map, fire left, fire right) are A to Start
+*(inferred: that the key file counts from 1)*.
 
 Checked in a virtual display (December 2026): the intro plays, Escape
 skips it, the main menu answers a click, Classic's menus lead to the

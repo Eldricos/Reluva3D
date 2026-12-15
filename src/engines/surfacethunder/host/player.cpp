@@ -36,6 +36,15 @@ void Player::input(const Event &event) {
     _events.push_back(event);
 }
 
+void Player::gamepad(int index, const GamepadState *pad) {
+    if (index < 0 || index >= int(_pads.size()))
+        return;
+    std::lock_guard<std::mutex> lock(_mutex);
+    _pads[size_t(index)].connected = pad != nullptr;
+    if (pad)
+        _pads[size_t(index)].state = *pad;
+}
+
 bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
     std::lock_guard<std::mutex> lock(_mutex);
     if (_frameNumber == _frameTaken)
@@ -131,13 +140,38 @@ void Player::work() {
         _error = e.message;
 }
 
+void Player::offerPads() {
+    std::array<std::pair<bool, GamepadState>, x86::Joysticks::kConnectable> now;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        for (size_t i = 0; i < _pads.size(); ++i)
+            now[i] = {_pads[i].connected, _pads[i].state};
+    }
+    x86::DirectInput &input = _game->directInput();
+    for (size_t i = 0; i < now.size(); ++i) {
+        const auto &[connected, pad] = now[i];
+        Pad &p = _pads[i]; // given and givenName are the game thread's alone
+        if (connected != p.given || (connected && pad.name != p.givenName)) {
+            const x86::Joysticks::Device device = x86::Joysticks::fromGamepad(pad);
+            input.connectJoystick(int(i), connected ? &device : nullptr);
+            p.given = connected;
+            p.givenName = pad.name;
+        }
+        if (connected)
+            input.setJoystick(int(i), x86::Joysticks::stateOf(pad));
+    }
+}
+
 void Player::drain() {
     std::deque<Event> events;
     {
         std::lock_guard<std::mutex> lock(_mutex);
         events.swap(_events);
     }
-    if (!_game || events.empty())
+    if (!_game)
+        return;
+    offerPads();
+    if (events.empty())
         return;
     x86::Win32Process &p = _game->process();
     // The pointer is where it is in the game's picture, which fills its
