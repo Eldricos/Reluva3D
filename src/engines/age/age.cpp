@@ -111,6 +111,9 @@ public:
     // Mods are folders read as the game reads its own; it has no mods of its own to switch between.
     ContentSupport contentSupport() const override { return {true, false}; }
 
+    std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
+        return age::officialFiles(gameId);
+    }
     std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
         if (target.gameId != "mm2")
             return std::nullopt;

@@ -9,6 +9,7 @@
 #include "engines/age/formats/replay.h"
 #include "engines/age/game/options.h"
 #include "engines/age/game/record.h"
+#include "engines/age/games.h"
 #include "engines/content_start.h"
 #include "engines/registry.h"
 
@@ -417,6 +418,26 @@ void testLayout(const std::filesystem::path &tmp) {
     CHECK(!age->contentLayout(target));
 }
 
+// The files Midtown Madness 2 ships with, which a captured install's
+// copies of are left to the release (P6.9g); it keeps none of the player's.
+void testOfficialFiles(const std::filesystem::path &) {
+    const MetaEngine *age = findEngine("age");
+    CHECK(age != nullptr);
+    if (!age)
+        return;
+    const auto files = age->officialFiles("mm2");
+    CHECK(files.size() == 5);
+    for (const FileSignature &file : files)
+        CHECK(file.md5.size() == 32 && file.size > 0);
+    // Detection's signature among them.
+    const FileSignature &core = detectionTable().front().files.front();
+    CHECK(std::any_of(files.begin(), files.end(), [&](const FileSignature &f) {
+        return f.name == core.name && f.md5 == core.md5 && f.size == core.size;
+    }));
+    CHECK(age->officialFiles("other").empty());
+    CHECK(age->secretFiles("mm2").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("age.unit.content", {
@@ -429,4 +450,5 @@ static const reluva::test::Suite kSuite("age.unit.content", {
                                                                 {"add-ons", testAddOns},
                                                                 {"game writes", testGameWrites},
                                                                 {"layout", testLayout},
+                                                                {"official files", testOfficialFiles},
                                                             });

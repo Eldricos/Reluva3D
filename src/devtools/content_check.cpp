@@ -4,7 +4,9 @@
 #include "devtools/content_check.h"
 
 #include "common/config.h"
+#include "common/content_capture.h"
 #include "common/content_package.h"
+#include "common/content_provenance.h"
 #include "common/sha256.h"
 #include "common/zip.h"
 #include "engines/content_start.h"
@@ -23,6 +25,15 @@ Error writeText(const std::filesystem::path &path, const std::string &bytes) {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out.write(bytes.data(), std::streamsize(bytes.size()));
     return out ? Error::success() : Error::fail("Can't write " + path.string());
+}
+
+// What `list` holds, a line each, at most `most` of them.
+void printList(const char *what, const std::vector<std::string> &list, size_t most = 20) {
+    std::printf("%s: %zu\n", what, list.size());
+    for (size_t i = 0; i < list.size() && i < most; ++i)
+        std::printf("  %s\n", list[i].c_str());
+    if (list.size() > most)
+        std::printf("  and %zu more\n", list.size() - most);
 }
 
 } // namespace
@@ -230,6 +241,68 @@ int compareDigests(const FileDigests &before, const FileDigests &after, const st
     else
         std::printf("%s: the same, %zu files\n", what.c_str(), after.size());
     return found;
+}
+
+int captureCheck(const MetaEngine &meta, const GameTarget &base, const std::filesystem::path &copy,
+                 const std::filesystem::path &scratch) {
+    const auto fail = [](const Error &err) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    };
+    const std::filesystem::path &release = base.path;
+    const FileDigests releaseBefore = digestFiles(release);
+    const FileDigests copyBefore = digestFiles(copy);
+    std::printf("release: %zu files; the copy: %zu\n", releaseBefore.size(), copyBefore.size());
+    ContentCheck check;
+    if (Error err = check.open(scratch, base))
+        return fail(err);
+    ContentCaptureSurvey survey;
+    const ContentCaptureRules rules{meta.officialFiles(base.gameId), meta.secretFiles(base.gameId)};
+    if (Error err = check.manager().surveyInstall(copy, rules, survey))
+        return fail(err);
+    std::vector<std::string> kept;
+    for (const auto &file : survey.kept)
+        kept.push_back(file.name + " " + std::to_string(file.size) +
+                       (file.replaces ? ", in place of the release's" : ""));
+    std::printf("the same as the release's: %zu\n", survey.same);
+    printList("kept", kept);
+    printList("official, still missing", survey.missing);
+    printList("the game's own programs, changed, left out", survey.programs);
+    printList("the player's own (a CD key), left out", survey.secret);
+    printList("the release's, not in the copy", survey.absent);
+    int problems = 0;
+    if (survey.kept.empty()) {
+        std::printf("nothing to keep\n");
+    } else {
+        std::string id;
+        if (Error err = check.manager().captureInstall(survey, "Changed copy (captured)", id))
+            return fail(err);
+        const RegisteredModObservation *mod = check.manager().findMod(id);
+        const FileDigests captured = mod ? digestFiles(mod->record.folder) : FileDigests();
+        for (const auto &file : survey.kept)
+            if (!captured.count(file.name) || captured.at(file.name) != file.sha256) {
+                std::printf("  not kept as it was: %s\n", file.name.c_str());
+                ++problems;
+            }
+        // None of the player's own files, whatever its case.
+        for (const auto &[name, digest] : captured)
+            for (const std::string &secret : rules.secret)
+                if (normalizeArchiveName(name) == normalizeArchiveName(secret)) {
+                    std::printf("  the player's own file kept: %s\n", name.c_str());
+                    ++problems;
+                }
+        ContentProvenance provenance;
+        if (Error err = check.manager().provenance(id, provenance))
+            return fail(err);
+        const bool recorded = provenance.capture && provenance.capture->files == survey.kept.size();
+        std::printf("kept as a mod of %zu files, where they came from %s\n", captured.size() - 1,
+                    recorded ? "recorded" : "not recorded");
+        problems += recorded ? 0 : 1;
+    }
+    problems += compareDigests(releaseBefore, digestFiles(release), "the release after");
+    problems += compareDigests(copyBefore, digestFiles(copy), "the copy after");
+    std::printf("capture check: %d problem(s)\n", problems);
+    return problems ? 1 : 0;
 }
 
 } // namespace reluva::tool

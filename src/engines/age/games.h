@@ -32,5 +32,12 @@ const std::vector<GameVariant> &detectionTable();
  * yet; consulted only when nothing there matches.
  */
 const std::vector<GameVariant> &fallbackTable();
+/**
+ * The files a game's releases ship with, as Reluva knows them, for
+ * telling them from a mod's in a captured install (MetaEngine::
+ * officialFiles): Midtown Madness 2's four archives and its program. It
+ * has no patches, and no CD key or other file of the player's.
+ */
+std::vector<FileSignature> officialFiles(std::string_view gameId);
 
 } // namespace reluva::age

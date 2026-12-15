@@ -98,4 +98,16 @@ std::string digestBytes(const std::string &bytes);
 int compareDigests(const FileDigests &before, const FileDigests &after, const std::string &what,
                    const std::set<std::string> &expected = {});
 
+/**
+ * A copy of `base`'s game changed outside Reluva (`copy`) captured
+ * against `base`'s folder as its release, in a content system of its own
+ * in `scratch` (P6.9g): prints what is the same, what is kept, the
+ * official files still missing, the programs and the player's own files
+ * left out; checks the mod kept holds the files as they were and none of
+ * the player's, with where they came from, and that neither folder
+ * changed. The number of problems found, or 1 if it couldn't run.
+ */
+int captureCheck(const MetaEngine &meta, const GameTarget &base, const std::filesystem::path &copy,
+                 const std::filesystem::path &scratch);
+
 } // namespace reluva::tool

@@ -51,4 +51,15 @@ const std::vector<GameVariant> &fallbackTable() {
     return kTable;
 }
 
+std::vector<FileSignature> officialFiles(std::string_view gameId) {
+    if (gameId != "mm2")
+        return {};
+    // The English Windows release's, built with `reluva --hash`.
+    return {{"mm2core.ar", "8ba3c06f784f6f7abff1d4b902ef3440", 21430272},
+            {"mm2tex.ar", "27dd94a1e010c39bd7ad77ad82f4cb2b", 113573888},
+            {"mm2aud.ar", "887a50a3eaab9a2a0abc95ba52e19303", 119619584},
+            {"mm2audex.ar", "7a9747583573b41882867ae1cd13edaf", 144146432},
+            {"Midtown2.exe", "fbcb14ab668d8fbe4dac1dec8ae2d4ae", 348576}};
+}
+
 } // namespace reluva::age

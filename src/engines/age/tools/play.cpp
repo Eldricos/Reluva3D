@@ -364,6 +364,22 @@ int cmdViewerRun(int argc, char **argv) {
                      key::kDown, key::kDown, key::kDown, key::kReturn, key::kEscape, key::kTab, key::kEscape});
 }
 
+int cmdCaptureCheck(int argc, char **argv) {
+    if (argc != 4 && argc != 5) {
+        std::fprintf(stderr, "usage: reluva-tool age capture-check <release folder> <changed copy> [scratch folder]\n");
+        return 2;
+    }
+    const std::filesystem::path release = argv[2];
+    const std::filesystem::path scratch =
+        argc == 5 ? std::filesystem::path(argv[4]) : std::filesystem::temp_directory_path() / "reluva-age-capture";
+    std::vector<DetectedGame> found;
+    if (!findGame(release, found))
+        return 1;
+    const GameTarget base{
+        "Midtown Madness 2 (capture check)", "age", found[0].gameId, found[0].description, release, {}, {}, {}};
+    return captureCheck(*findEngine("age"), base, argv[3], scratch);
+}
+
 const Commands kCommands("age",
                          {
                              {"game-run", "<game folder>",
@@ -379,6 +395,11 @@ const Commands kCommands("age",
                               "starts them: what an empty profile and a test mod play against no profile, a run "
                               "with the mod, and the install and mods unchanged after",
                               cmdContentCheck},
+                             {"capture-check", "<release folder> <changed copy> [scratch folder]",
+                              "a copy of the game changed outside Reluva against a release: what is the same, what "
+                              "is kept as a mod, the official files still missing and the programs left out; the "
+                              "mod kept, and both folders unchanged after",
+                              cmdCaptureCheck},
                          });
 
 } // namespace

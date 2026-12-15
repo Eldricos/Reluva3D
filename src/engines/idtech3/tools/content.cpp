@@ -34,6 +34,7 @@ namespace {
 
 using namespace reluva;
 using reluva::tool::Bytes;
+using reluva::tool::captureCheck;
 using reluva::tool::compareDigests;
 using reluva::tool::ContentCheck;
 using reluva::tool::digestBytes;
@@ -312,82 +313,19 @@ int cmdContentCheck(int argc, char **argv) {
     return problems ? 1 : 0;
 }
 
-// What `list` holds, a line each, at most `most` of them.
-void printList(const char *what, const std::vector<std::string> &list, size_t most = 20) {
-    std::printf("%s: %zu\n", what, list.size());
-    for (size_t i = 0; i < list.size() && i < most; ++i)
-        std::printf("  %s\n", list[i].c_str());
-    if (list.size() > most)
-        std::printf("  and %zu more\n", list.size() - most);
-}
-
 int cmdCaptureCheck(int argc, char **argv) {
     if (argc != 4 && argc != 5) {
         std::fprintf(stderr,
                      "usage: reluva-tool idtech3 capture-check <release folder> <patched copy> [scratch folder]\n");
         return 2;
     }
-    const std::filesystem::path release = argv[2];
-    const std::filesystem::path copy = argv[3];
     const std::filesystem::path scratch =
         argc == 5 ? std::filesystem::path(argv[4]) : std::filesystem::temp_directory_path() / "reluva-idtech3-capture";
     GameTarget base;
     const MetaEngine *meta = findEngine("idtech3");
-    if (!meta || !findEliteForce(release, base))
+    if (!meta || !findEliteForce(argv[2], base))
         return 1;
-    const FileDigests releaseBefore = digestFiles(release);
-    const FileDigests copyBefore = digestFiles(copy);
-    std::printf("release: %zu files; the patched copy: %zu\n", releaseBefore.size(), copyBefore.size());
-    ContentCheck check;
-    if (Error err = check.open(scratch, base))
-        return fail(err);
-    ContentCaptureSurvey survey;
-    const ContentCaptureRules rules{meta->officialFiles(base.gameId), meta->secretFiles(base.gameId)};
-    if (Error err = check.manager().surveyInstall(copy, rules, survey))
-        return fail(err);
-    std::vector<std::string> kept;
-    for (const auto &file : survey.kept)
-        kept.push_back(file.name + " " + std::to_string(file.size) +
-                       (file.replaces ? ", in place of the release's" : ""));
-    std::printf("the same as the release's: %zu\n", survey.same);
-    printList("kept", kept);
-    printList("official, still missing", survey.missing);
-    printList("the game's own programs, changed, left out", survey.programs);
-    printList("the player's own (a CD key), left out", survey.secret);
-    printList("the release's, not in the copy", survey.absent);
-    int problems = 0;
-    if (survey.kept.empty()) {
-        std::printf("nothing to keep\n");
-    } else {
-        std::string id;
-        if (Error err = check.manager().captureInstall(survey, "Patched copy (captured)", id))
-            return fail(err);
-        const RegisteredModObservation *mod = check.manager().findMod(id);
-        const FileDigests captured = mod ? digestFiles(mod->record.folder) : FileDigests();
-        for (const auto &file : survey.kept)
-            if (!captured.count(file.name) || captured.at(file.name) != file.sha256) {
-                std::printf("  not kept as it was: %s\n", file.name.c_str());
-                ++problems;
-            }
-        // None of the player's own files, whatever its case.
-        for (const auto &[name, digest] : captured)
-            for (const std::string &secret : rules.secret)
-                if (normalizeArchiveName(name) == normalizeArchiveName(secret)) {
-                    std::printf("  the player's own file kept: %s\n", name.c_str());
-                    ++problems;
-                }
-        ContentProvenance provenance;
-        if (Error err = check.manager().provenance(id, provenance))
-            return fail(err);
-        const bool recorded = provenance.capture && provenance.capture->files == survey.kept.size();
-        std::printf("kept as a mod of %zu files, where they came from %s\n", captured.size() - 1,
-                    recorded ? "recorded" : "not recorded");
-        problems += recorded ? 0 : 1;
-    }
-    problems += compareDigests(releaseBefore, digestFiles(release), "the release after");
-    problems += compareDigests(copyBefore, digestFiles(copy), "the patched copy after");
-    std::printf("capture check: %d problem(s)\n", problems);
-    return problems ? 1 : 0;
+    return captureCheck(*meta, base, argv[3], scratch);
 }
 
 const reluva::tool::Commands kCommands(

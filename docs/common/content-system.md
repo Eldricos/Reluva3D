@@ -2449,6 +2449,19 @@ and its content check (`src/engines/age/tools/play.cpp`):
   test mod is a player's package, its files in a folder of their own
   with a readme, laid out by the layout as the launcher does; the game
   plays the mod's files, and the readme under the mod's `Readme`.
+- **Captured mods** (`age::officialFiles`): the release's files, by
+  their size and first bytes as detection takes them (`reluva --hash`):
+  its four archives and `Midtown2.exe`. It has no patches Reluva knows,
+  and nothing of the player's like a CD key. The capture check is now
+  every engine's (`captureCheck` in `src/devtools/content_check.*`),
+  and `age capture-check` runs it. Tests: `age.unit.content` (the five
+  files, detection's among them, none of the player's). With the real
+  game: the install captured against the CD's `GAME` folder as its
+  release keeps the 17 files the installer added (shortcuts, the
+  booklet, its own programs, which run only as any mod's code does),
+  with the 13 others the same; against a copy of that folder without
+  `mm2audex.ar`, the install's is named as an original still missing,
+  not kept, and neither folder changes.
 
 ### Later phases
 
