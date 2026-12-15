@@ -372,7 +372,9 @@ fields, and there was no saved game of the program's to check one on.
   seconds to 1189.9, Reluva's rebels take the yard by 928.8 and then
   reach the moon: the mining station by 1059.3, the freighter by
   1079.5 and the sensor by 1159.8 *(confirmed)*, where the program's
-  player loses nothing to 1116. The runs part at about 300 seconds.
+  player loses nothing to 1116. Letting go of a derelict target (below)
+  keeps the sensor to 1249.7, the run's end; nothing else changes
+  *(confirmed)*. The runs part at about 300 seconds.
   In both, two rebel destroyers go through the wormhole by their home
   and on to the player's base. The program's first is left there with
   no crew at 351.7 (`8001001d`, at 2264, 870) and its partner
