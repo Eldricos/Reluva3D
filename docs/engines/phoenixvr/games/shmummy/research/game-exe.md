@@ -293,6 +293,28 @@ decoders).
 | 0x420160 | `ST_HOT_LAMP` made: the torches put out, the gauge hidden |
 | 0x41d560 to 0x41df90 | The griddlers: 29 x 31 cells (pattern 0x47df14), `pieces.tga`, `piece0.tga` and `piece1.tga`; a click 5 empty, 6 full; solved, `Event(33)`; the cheat right when `rand() % 100` > 60 |
 
+## The special items
+
+| Address | What |
+|---|---|
+| 0x41f23c | An item's callback (+0x78) by its name, whatever its flags: `I_BAG` 0x41ffa0 (+0x20 2), `WINE_STICK` 0x41f6a0, `WINE_STICK2` 0x41fb20, `ST_LAMP` 0x420160, `I_AXE` 0x4205f0, `I_LAMP` and `I_LAMP1` 0x420700; `I_PACKAGE` its own kind (0x424c10) |
+| 0x41ee40 | `add(name, n, flags)`: state flags \| 1; with 4 or 8 not shown; the variable 1 for state 1 or 9, 3 with 4 |
+| 0x421a2e, 0x423260 | A click on an item had: its callback, if +0x78 and +0x20 aren't 0, given the item in the hand or none; bit 2 back takes the item out, bit 1 or the hand changed ends the click |
+| 0x423220, 0x425070 | The idle pointer 4 over an item with a callback; over the parcel with nothing in the hand |
+| 0x421150, 0x4211e0 | The item in the hand used once and the hand emptied; a use counted, used up at none left |
+| 0x406660, 0x4067a0, 0x47b720, 0x47b838 | The sticks' steps: `WINE_RAG`, `WINE_BOTTLWISK`, `W_MATCHES` (matched by `strstr`); `WINE_TORCH1`, 3, 5 and 2, 4, 6, line 54, frames 0, 0, 11 |
+| 0x41f727 | A stick refused while the other has its three steps and no warning has come (+0x522) |
+| 0x41f852 | The third step: the other torch put out, the gauge on `BOMB_TORCH` for +0x528 seconds, event −2, `warp_c_dead.vr`, callback 0x401640 (0x40cbe0), `BOMB_TORCH` 0, `TORCH_LIGHTED` 1 |
+| 0x40cbe0 | The torches' callback: −1 with none lit; past +0x528 − 120 the warning, row 18 of 0x47cbe0, red, 10 seconds; with `ST_HOT_LAMP` shown the torches put out, 1; past the end 2 |
+| 0x47cbe0, 0x4071b0 | The game's own texts, 19 rows of six languages, copied at start: the menus' words, the CD's, the warning |
+| 0x420160 | `ST_BOTTLE` on `ST_LAMP`: `ST_HOT_LAMP`, the gauge hidden, the torches' parts used up, `W_MATCHES` left one use |
+| 0x41ffa0, 0x420040 | The bag: `I_NOTE_BAG` (65) added with 0x420040; read, `TEXT_TREASURE_BAG` 1, `L_POS` = `L_TREASURE_BAG`, panel 8, row 5, the letter taken out |
+| 0x424c10, 0x4250b0, 0x47e668 | The parcel: `I_RIBBON` (30), `I_MOSAIC1` to 4 (29); opened with nothing in the hand, row 32 |
+| 0x4205f0, 0x420700 | `I_ROPE` on `I_AXE`: `I_AXE1`; `I_LAMP` and `I_LAMP1`: `I_LAMP2` |
+| 0x40c7e0 | A message put up with no voice, note or time, as the items' are |
+| 0x423720 | The second kind of item, only ever made by the save readers (0x42255d, 0x4229c7) |
+| 0x422631 | A saved item's callback, if not 0, put back by its name |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

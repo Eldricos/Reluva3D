@@ -11,9 +11,26 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reluva::phoenixvr {
+
+/**
+ * What a special item does when it's clicked in the inventory, the item in
+ * the hand put to it (+0x78, set by its name when it's made, 0x41f23c).
+ */
+enum class ItemCallback {
+    kNone,
+    kBag,     // I_BAG gives the letter in it (0x41ffa0)
+    kLetter,  // that letter, I_NOTE_BAG, read (0x420040)
+    kStick,   // WINE_STICK made a torch (0x41f6a0)
+    kStick2,  // WINE_STICK2 (0x41fb20)
+    kOilLamp, // ST_LAMP filled with oil, ST_HOT_LAMP (0x420160)
+    kAxe,     // I_AXE with the rope (0x4205f0)
+    kLamp,    // I_LAMP or I_LAMP1 with the other (0x420700)
+    kPackage, // I_PACKAGE opened, with nothing in the hand (0x4250b0)
+};
 
 /** A thing the scripts give Holmes, by the name of its variable and its sprite. */
 struct Item {
@@ -30,6 +47,9 @@ struct Item {
     int state = 0;
     int usesLeft = 1;
     int cell = -1; // in the grid, row by row five across; -1 when it isn't in it
+    int frame = 0; // its sprite's frame, in its cell and in the hand (+0x24)
+    ItemCallback callback = ItemCallback::kNone;
+    int combines = 1; // +0x20: the callback runs only while it isn't 0; the bag's is 2, which works as 1
 };
 
 /**
@@ -57,12 +77,19 @@ public:
         int bottom;
     };
 
+    /** How an item is added (0x41ee40's flags). */
+    enum class Added {
+        kShown,     // had, in the grid: 1
+        kInvisible, // `Add_Invisible_Item`: had, never shown: 1
+        kUsedUp,    // a special item's old name kept, used up: 3
+    };
+
     /**
      * `Add_Item(name, n)`, or `Add_Invisible_Item` (0x41ee40): nothing if
-     * it's had already; else had, in the first free cell or, invisible,
-     * in none.
+     * it's had already, shown or not; else had, in the first free cell or,
+     * not shown, in none. A special item gets its callback by its name.
      */
-    std::optional<Change> add(std::string_view name, int number, bool invisible = false);
+    std::optional<Change> add(std::string_view name, int number, Added how = Added::kShown);
 
     /** `Remove_Item` (0x420820): taken out, from the hand too. */
     std::optional<Change> remove(std::string_view name);
@@ -77,6 +104,12 @@ public:
      */
     std::optional<Change> use(std::string_view name, bool consume);
 
+    /**
+     * A use of an item shown, in the hand or not, as the special items count
+     * one (0x4211e0): with none left, used up and no longer shown.
+     */
+    std::optional<Change> useUp(std::string_view name);
+
     /** `Drop_Item` (0x4212d0): the item in the hand back. */
     std::optional<Change> drop();
 
@@ -88,6 +121,12 @@ public:
 
     /** An item, shown or not, or nullptr. */
     const Item *find(std::string_view name) const;
+
+    /**
+     * An item shown, to change as the special items' callbacks do, or
+     * nullptr. Renamed, its variable isn't set.
+     */
+    Item *shownItem(std::string_view name) { return findShown(name); }
 
     /** The item in the hand, or nullptr. */
     const Item *held() const;
@@ -112,13 +151,14 @@ public:
 
     /**
      * The items as a saved game holds them (0x422260): those shown, then the
-     * others; the one in the hand put back first, by drop().
+     * others; the one in the hand put back first, by drop(). The parcel is of
+     * the third kind, with its contents.
      */
     void save(std::vector<SavedItem> &shown, std::vector<SavedItem> &hidden) const;
 
     /**
      * The items of a saved game in place of these (0x4223a0), the first row
-     * shown; a parcel's or another kind's items are read as plain ones.
+     * shown; the second kind's are read as plain ones.
      */
     void load(const std::vector<SavedItem> &shown, const std::vector<SavedItem> &hidden);
 
@@ -132,7 +172,7 @@ public:
     /**
      * A click on the screen (0x421920): on an item's cell with nothing in
      * the hand, it's taken; with one, on its own cell or an empty one, it's
-     * put there.
+     * put there. A special item's callback is the game's to run first.
      */
     std::optional<Change> click(int x, int y);
 
@@ -143,6 +183,9 @@ public:
     ///@}
 
     const std::vector<Item> &shown() const { return _shown; }
+
+    /** What `I_PACKAGE` holds, each with its line of items.txt (0x47e668). */
+    static std::vector<std::pair<std::string, int>> packageContents();
 
 private:
     Item *findShown(std::string_view name);

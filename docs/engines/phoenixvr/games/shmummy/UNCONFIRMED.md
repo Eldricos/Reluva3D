@@ -12,6 +12,9 @@ What Reluva does that hasn't been checked against the running original.
   seen in Reluva, from a save edited by hand ([puzzles.md](systems/puzzles.md),
   [timers.md](systems/timers.md)). Settled by playing level 2's divan
   and level 4's bomb.
+- **The special items' callbacks.** Read from game.exe's code; none seen
+  in a level in Reluva yet ([items.md](systems/items.md)). Settled by
+  making level 3's torches and opening level 2's parcel.
 
 ## Seen running, not traced in the code
 

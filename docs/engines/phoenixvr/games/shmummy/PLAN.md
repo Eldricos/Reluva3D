@@ -41,7 +41,8 @@ Each phase ends with something that runs, is tested and is committed.
    file read and written whole, the context, the menus, a load into its
    level; [saves.md](systems/saves.md), [save.md](formats/save.md); the
    puzzles, the gauge and the timers, [puzzles.md](systems/puzzles.md),
-   [timers.md](systems/timers.md)), the five levels
+   [timers.md](systems/timers.md); the special items,
+   [items.md](systems/items.md)), the five levels
    played through and checked against recordings of the original, by the
    checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand); the
    game-files test.

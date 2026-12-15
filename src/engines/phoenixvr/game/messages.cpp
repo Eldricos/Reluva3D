@@ -150,6 +150,17 @@ void Messages::show(std::string_view text, float seconds, uint32_t colour) {
     _since = 0;
 }
 
+void Messages::replace(std::string_view text, float seconds, uint32_t colour) {
+    if (!_shown) {
+        show(text, seconds, colour);
+        return;
+    }
+    const float was = _seconds;
+    const float since = _since;
+    show(text, was, colour);
+    _since = since;
+}
+
 void Messages::clear() {
     _shown.reset();
     _seconds = 0;

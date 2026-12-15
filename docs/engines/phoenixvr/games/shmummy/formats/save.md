@@ -68,8 +68,12 @@ looked at.
   sets it back: a load takes whatever the last `Save_Context` of that run
   left (0x40f0c0).
 - **The callbacks are memory addresses**, meaningful only to the copy of
-  `game.exe` that wrote them; the gauge's is set to the game's own one when
-  read (0x410fce).
+  `game.exe` that wrote them: the jumps to the functions (the stick's
+  0x40178f). Read, the gauge's is set to the game's own one if it isn't
+  0 (0x410fce), and an item's by its name if it isn't, for the eight
+  special names (0x422631); a half-made torch keeps the address saved
+  ([items.md](../systems/items.md)). The second kind is never made in
+  this game: only the readers make it.
 
 ## In Reluva
 

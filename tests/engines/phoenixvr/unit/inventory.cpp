@@ -31,7 +31,7 @@ void testItems() {
     Inventory inv;
     CHECK(is(inv.add("KEY", 3), "KEY", 1));
     CHECK(!inv.add("KEY", 3)); // had already
-    CHECK(is(inv.add("SECRET", 4, true), "SECRET", 1));
+    CHECK(is(inv.add("SECRET", 4, Inventory::Added::kInvisible), "SECRET", 1));
     CHECK(inv.find("SECRET") && inv.find("SECRET")->state == (Item::kHad | Item::kInvisible));
     CHECK(inv.shown().size() == 1 && inv.find("KEY")->cell == 0);
     CHECK(!inv.take("SECRET")); // not in the grid
@@ -114,6 +114,41 @@ void testClicks() {
     CHECK(is(inv.click(x, y), "KEY", 1) && inv.find("KEY")->cell == 7); // its own cell
 }
 
+void testSpecial() {
+    Inventory inv;
+    CHECK(is(inv.add("WINE_STICK", 46), "WINE_STICK", 1) && inv.find("WINE_STICK")->callback == ItemCallback::kStick);
+    CHECK(inv.find("WINE_STICK")->combines == 1);
+    inv.add("I_BAG", 66);
+    CHECK(inv.find("I_BAG")->callback == ItemCallback::kBag && inv.find("I_BAG")->combines == 2);
+    inv.add("I_PACKAGE", 38);
+    inv.add("KEY", 1);
+    CHECK(inv.find("KEY")->callback == ItemCallback::kNone);
+    // An old name kept: not shown, used up, 3.
+    CHECK(is(inv.add("ST_LAMP", 55, Inventory::Added::kUsedUp), "ST_LAMP", 3));
+    CHECK(inv.find("ST_LAMP")->state == (Item::kHad | Item::kUsedUp) && inv.find("ST_LAMP")->cell == -1);
+    // A use of one not in the hand.
+    inv.add("W_MATCHES", 49);
+    CHECK(is(inv.useUp("W_MATCHES"), "W_MATCHES", 1) && inv.find("W_MATCHES")->usesLeft == 2);
+    CHECK(is(inv.useUp("KEY"), "KEY", 3) && !inv.shownItem("KEY"));
+    inv.shownItem("WINE_STICK")->name = "WINE_TORCH1";
+    inv.shownItem("WINE_TORCH1")->frame = 11;
+
+    // Saved with the game's own callbacks' addresses, the parcel of the third kind.
+    std::vector<SavedItem> shown;
+    std::vector<SavedItem> hidden;
+    inv.save(shown, hidden);
+    CHECK(shown[0].name == "WINE_TORCH1" && shown[0].frame == 11 && shown[0].callbacks[16] == 0x8f &&
+          shown[0].callbacks[17] == 0x17 && shown[0].callbacks[18] == 0x40);
+    CHECK(shown[1].combines == 2 && shown[2].tag == 3 && shown[2].parts.size() == 5 &&
+          shown[2].parts[0].name == "I_RIBBON" && shown[2].parts[0].number == 30);
+    CHECK(shown[3].callbacks[16] == 0 && shown[3].callbacks[28] == 0xff);
+    Inventory back;
+    back.load(shown, hidden);
+    CHECK(back.find("WINE_TORCH1")->callback == ItemCallback::kStick && back.find("WINE_TORCH1")->frame == 11);
+    CHECK(back.find("I_PACKAGE")->callback == ItemCallback::kPackage);
+    CHECK(back.find("W_MATCHES")->callback == ItemCallback::kNone);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("phoenixvr.unit.inventory",
@@ -122,4 +157,5 @@ static const reluva::test::Suite kSuite("phoenixvr.unit.inventory",
                                             {"uses", [](const std::filesystem::path &) { testUses(); }},
                                             {"grid", [](const std::filesystem::path &) { testGrid(); }},
                                             {"clicks", [](const std::filesystem::path &) { testClicks(); }},
+                                            {"special items", [](const std::filesystem::path &) { testSpecial(); }},
                                         });

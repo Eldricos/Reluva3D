@@ -533,6 +533,148 @@ void testPuzzlesAndGauge(const std::filesystem::path &tmp) {
     CHECK(g.puzzles().saved().empty() && !g.gauge().shown());
 }
 
+const char *const kCallbacks = "[var]:WINE_STICK = 0\r\n"
+                               "[var]:WINE_STICK2 = 0\r\n"
+                               "[var]:WINE_RAG = 0\r\n"
+                               "[var]:WINE_RAG2 = 0\r\n"
+                               "[var]:WINE_BOTTLWISK = 0\r\n"
+                               "[var]:W_MATCHES = 0\r\n"
+                               "[var]:WINE_TORCH1 = 0\r\n"
+                               "[var]:WINE_TORCH5 = 0\r\n"
+                               "[var]:BOMB_TORCH = 1\r\n"
+                               "[var]:TORCH_LIGHTED = 0\r\n"
+                               "[var]:ST_LAMP = 0\r\n"
+                               "[var]:ST_BOTTLE = 0\r\n"
+                               "[var]:I_PACKAGE = 0\r\n"
+                               "[var]:I_RIBBON = 0\r\n"
+                               "[var]:I_MOSAIC4 = 0\r\n"
+                               "[var]:I_BAG = 0\r\n"
+                               "[var]:I_NOTE_BAG = 0\r\n"
+                               "[var]:TEXT_TREASURE_BAG = 0\r\n"
+                               "[var]:L_POS = 0\r\n"
+                               "[var]:L_TREASURE_BAG = 25\r\n"
+                               "[warp]:room.vr\r\n"
+                               "[test]:-1\r\n"
+                               "\tCursor_Mode(_CURSOR_STATIC)\r\n"
+                               "\tAdd_Item(WINE_STICK, 46)\r\n"
+                               "\tAdd_Item(WINE_RAG, 47)\r\n"
+                               "\tAdd_Item(WINE_BOTTLWISK, 48)\r\n"
+                               "\tAdd_Item(W_MATCHES, 49)\r\n"
+                               "\tAdd_Item(WINE_STICK2, 46)\r\n"
+                               "\tAdd_Item(WINE_RAG2, 47)\r\n"
+                               "[test]:1\r\n"
+                               "\tDisplay(1, 7)\r\n"
+                               "[warp]:inventory.vr\r\n" // tests 2 and 3 run while it's open
+                               "[test]:-1\r\n"
+                               "\tCursor_Mode(_CURSOR_STATIC)\r\n"
+                               "[test]:0\r\n"
+                               "\tDisplay(0)\r\n"
+                               "[test]:2\r\n"
+                               "\tAdd_Item(ST_LAMP, 55)\r\n"
+                               "\tAdd_Item(ST_BOTTLE, 6)\r\n"
+                               "[test]:3\r\n"
+                               "\tAdd_Item(I_PACKAGE, 38)\r\n"
+                               "\tAdd_Item(I_BAG, 66)\r\n";
+
+// A click in the inventory on cell `slot` shown, the pointer moved there from where it was.
+struct Clicker {
+    Game &g;
+    int x = 320;
+    int y = 240;
+    void at(int slot) {
+        const Inventory::Rect r = Inventory::slotRect(slot);
+        const int tx = (r.left + r.right) / 2;
+        const int ty = (r.top + r.bottom) / 2;
+        pointTo(g, x, y, tx, ty);
+        x = tx;
+        y = ty;
+        g.step(true);
+    }
+};
+
+// The first stick made a torch and lit: cells 0 the stick, 1 the rag, 2 the whisky, 3 the matches.
+void makeTorch(Game &g, Clicker &c) {
+    const Interpreter &in = g.interpreter();
+    g.interpreter().event(*g.warp(), 1, 2);
+    g.step(false);
+    CHECK(g.panels().current() == Panels::kInventory);
+    c.at(1); // the rag in the hand
+    CHECK(in.variable("WINE_RAG") == 2.0f);
+    c.at(0); // to the stick
+    CHECK(in.variable("WINE_RAG") == 3.0f && in.variable("WINE_STICK") == 3.0f && !g.inventory().held());
+    const Item *torch = g.inventory().find("WINE_TORCH1");
+    CHECK(torch && torch->cell == 0 && torch->number == 54 && torch->callback == ItemCallback::kStick);
+    CHECK(in.variable("WINE_TORCH1") == 0.0f); // renamed, its variable not set
+    c.at(2);
+    c.at(0);
+    CHECK(in.variable("WINE_BOTTLWISK") == 1.0f && in.variable("WINE_TORCH1") == 3.0f); // a use left
+    c.at(3);
+    c.at(0);
+    torch = g.inventory().find("WINE_TORCH5");
+    CHECK(torch && torch->frame == 11 && torch->callback == ItemCallback::kNone);
+    CHECK(in.variable("W_MATCHES") == 1.0f && in.variable("TORCH_LIGHTED") == 1.0f);
+    CHECK(in.variable("BOMB_TORCH") == 0.0f && g.gauge().shown() && g.gauge().torches());
+    CHECK(g.gauge().warp() == "warp_c_dead.vr" && g.gauge().event() == -2);
+}
+
+void testCallbacks(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kCallbacks, std::strlen(kCallbacks));
+    {
+        Game g;
+        CHECK(!g.start(game, "level1"));
+        Clicker c{g};
+        makeTorch(g, c);
+        const Interpreter &in = g.interpreter();
+        // The second stick takes nothing while the first is made and there's been no warning.
+        c.at(5); // the second rag
+        c.at(4); // to the second stick
+        CHECK(g.inventory().held() && g.inventory().held()->name == "WINE_RAG2" && in.variable("WINE_STICK2") == 1.0f);
+        c.at(5); // put back
+        // Burnt out: the warning, then the gauge's warp.
+        g.interpreter().event(*g.warp(), 0, 2);
+        g.step(false);
+        CHECK(g.panels().current() == Panels::kFrame);
+        g.step(false, 2000);
+        CHECK(!g.gauge().shown() && g.torches().flags[2] == 1 && g.torches().flags[0] == 0);
+        bool dead = false;
+        for (const std::string &r : g.takeReports())
+            dead = dead || r.find("warp_c_dead.vr") != std::string::npos;
+        CHECK(dead);
+    }
+    {
+        Game g;
+        CHECK(!g.start(game, "level1"));
+        Clicker c{g};
+        makeTorch(g, c);
+        const Interpreter &in = g.interpreter();
+        // The oil lamp filled: the torches done with.
+        g.interpreter().event(*g.warp(), 2, 2);
+        const int bottle = g.inventory().find("ST_BOTTLE")->cell;
+        const int lamp = g.inventory().find("ST_LAMP")->cell;
+        c.at(bottle);
+        c.at(lamp);
+        const Item *hot = g.inventory().find("ST_HOT_LAMP");
+        CHECK(hot && hot->cell == lamp && in.variable("ST_LAMP") == 3.0f && in.variable("ST_BOTTLE") == 3.0f);
+        CHECK(!g.gauge().shown() && in.variable("WINE_TORCH5") == 3.0f && in.variable("WINE_BOTTLWISK") == 3.0f);
+        CHECK(g.inventory().find("W_MATCHES")->usesLeft == 1 && in.variable("WINE_STICK2") == 3.0f);
+
+        // The parcel opened with nothing in the hand, the bag's letter taken out and read.
+        g.interpreter().event(*g.warp(), 3, 2);
+        const int package = g.inventory().find("I_PACKAGE")->cell;
+        c.at(package);
+        CHECK(in.variable("I_PACKAGE") == 3.0f && in.variable("I_RIBBON") == 1.0f && in.variable("I_MOSAIC4") == 1.0f);
+        CHECK(!g.inventory().held());
+        const int bag = g.inventory().find("I_BAG")->cell;
+        c.at(bag);
+        CHECK(in.variable("I_NOTE_BAG") == 1.0f && !g.inventory().held() && in.variable("I_BAG") == 1.0f);
+        CHECK(g.inventory().find("I_BAG")->callback == ItemCallback::kNone);
+        c.at(g.inventory().find("I_NOTE_BAG")->cell);
+        CHECK(in.variable("I_NOTE_BAG") == 3.0f && in.variable("TEXT_TREASURE_BAG") == 1.0f);
+        CHECK(in.variable("L_POS") == 25.0f && g.panels().current() == Panels::kLetters);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -546,4 +688,5 @@ static const reluva::test::Suite
                {"menus", [](const std::filesystem::path &tmp) { testMenus(tmp); }},
                {"saves", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
                {"puzzles and gauge", [](const std::filesystem::path &tmp) { testPuzzlesAndGauge(tmp); }},
+               {"item callbacks", [](const std::filesystem::path &tmp) { testCallbacks(tmp); }},
            });

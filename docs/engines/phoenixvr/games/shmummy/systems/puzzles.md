@@ -77,8 +77,7 @@ Level 3's two torches are made with the items, not the scripts: a stick
 (`WINE_STICK`, `WINE_STICK2`) takes the rag, then the whisky, then the
 matches, the stick named afresh each time (`WINE_TORCH1`, 3, 5; 2, 4, 6),
 in the item's callbacks (0x41f6a0, 0x41fb20). Lit, it starts the gauge
-([timers.md](timers.md#the-torches)). These need the inventory's
-callbacks, which Reluva doesn't have yet.
+([items.md](items.md#the-torches)).
 
 ### The griddlers
 
@@ -101,8 +100,7 @@ Reluva doesn't have it yet.
 `src/engines/phoenixvr/game/puzzles.cpp`: `Puzzles` keeps the list,
 makes them and does the steps; `src/engines/phoenixvr/game/game.cpp`
 has the four commands, lets them go at a level's end and on a new game,
-and saves and loads them. The torches and the griddlers aren't there
-yet ([KNOWN_DIFFERENCES](../KNOWN_DIFFERENCES.md)).
+and saves and loads them. The griddlers aren't there yet ([KNOWN_DIFFERENCES](../KNOWN_DIFFERENCES.md)).
 
 ## Sources and checks
 

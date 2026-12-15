@@ -10,7 +10,7 @@
 
 namespace reluva::phoenixvr {
 
-void Gauge::show(const std::string &progress, float seconds, const std::string &warp, int event) {
+void Gauge::show(const std::string &progress, float seconds, const std::string &warp, int event, bool torches) {
     _state.shown = true;
     _state.progress = progress;
     _state.warp = warp;
@@ -20,10 +20,17 @@ void Gauge::show(const std::string &progress, float seconds, const std::string &
     _state.duration = seconds;
     _state.elapsed = 0;
     _state.callback = {};
+    // The function's jump, 0x401640, then its this 0 (0x41f9b5).
+    if (torches)
+        _state.callback = {0x40, 0x16, 0x40, 0x00};
     _sinceLast = 0;
 }
 
-Gauge::Tick Gauge::step(Interpreter &in, float seconds, bool paused) {
+bool Gauge::torches() const {
+    return std::any_of(_state.callback.begin(), _state.callback.begin() + 4, [](uint8_t b) { return b != 0; });
+}
+
+Gauge::Tick Gauge::step(Interpreter &in, float seconds, bool paused, const std::function<int(float)> &callback) {
     Tick tick;
     if (!_state.shown || paused) {
         _sinceLast = 0;
@@ -41,7 +48,8 @@ Gauge::Tick Gauge::step(Interpreter &in, float seconds, bool paused) {
     _sinceLast = 0;
     in.setVariable(_state.progress, v);
     tick.frame = int(10 * v);
-    tick.full = v == 1;
+    const int code = torches() && callback ? callback(_state.elapsed) : 0;
+    tick.full = v == 1 || code == 2;
     return tick;
 }
 

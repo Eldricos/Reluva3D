@@ -613,7 +613,7 @@ void Game::defineItemCommands() {
     // Its number isn't read: 1 (0x411c70).
     in.define("add_invisible_item", [this](Interpreter &, const Statement &st) {
         if (!st.args.empty())
-            apply(_inventory.add(st.args[0], 1, true));
+            apply(_inventory.add(st.args[0], 1, Inventory::Added::kInvisible));
         return Flow::kGoOn;
     });
     in.define("remove_item", [this](Interpreter &, const Statement &st) {
@@ -863,7 +863,8 @@ void Game::stepTimers(float seconds) {
     // but the frame, its button and the plain one, 10 (0x41c5a6); none shown is taken not to.
     const int panel = _panels.current();
     const bool paused = panel >= 0 && panel != Panels::kButton && panel != Panels::kFrame && panel != 10;
-    const Gauge::Tick tick = _gauge.step(_interpreter, seconds, paused);
+    const Gauge::Tick tick =
+        _gauge.step(_interpreter, seconds, paused, [this](float elapsed) { return torchesCallback(elapsed); });
     if (tick.empty) {
         _sprites.hide(false, Gauge::kSlot);
     } else if (tick.frame) {
@@ -1022,9 +1023,7 @@ SaveGame Game::saved() {
     if (!_music.empty())
         save.music.push_back({folder + _music, 1, uint32_t(_musicLoops)});
     save.gauge = _gauge.saved();
-    // Reluva has no torches yet: theirs as a game starts (0x408d82).
-    save.torches = {};
-    save.torches.limit = 1200;
+    save.torches = _torches;
     save.puzzles = _puzzles.saved();
     save.timesLeft.clear();
     for (const Message &m : _messageList)
@@ -1098,13 +1097,14 @@ Error Game::load(int n) {
         return Error::fail(file.string() + ": " + err.message);
     if (save.level >= uint32_t(kLevels))
         return Error::fail(file.string() + ": no level " + std::to_string(save.level + 1));
-    // The items, the notebook and the puzzles at once; the rest for Load_Context (0x4103d0).
+    // The items, the notebook, the puzzles and the torches at once; the rest for Load_Context (0x4103d0).
     _inventory.load(save.shown, save.hidden);
     carryHeld();
     _notebook.clear();
     for (const SavedNote &note : save.notebook)
         _notebook.add(int(note.message), timeOf(note));
     _puzzles.restore(save.puzzles);
+    _torches = save.torches;
     _levelVariables[save.level] = save.variables;
     _context = std::move(save);
     // The loading menu and the one under it closed (0x41141d).
@@ -1204,7 +1204,9 @@ void Game::carryHeld() {
     // The item in the hand is the sprite carried, 50 right of the pointer and 50 down (0x422180).
     const Item *held = _inventory.held();
     const Sprite *sprite = held ? _sprites.find(held->name) : nullptr;
-    if (sprite && !sprite->frames.empty())
+    if (sprite && size_t(held->frame) < sprite->frames.size())
+        _pointers.carry(sprite->frames[size_t(held->frame)], 50, 50);
+    else if (sprite && !sprite->frames.empty())
         _pointers.carry(sprite->frames[0], 50, 50);
     else
         _pointers.drop();
@@ -1218,9 +1220,15 @@ bool Game::clickPanel(bool clicked) {
     const int y = int(place->second);
     const int panel = _panels.current();
     if (panel == Panels::kInventory) {
-        // Over an item, or with one in the hand, the hand; else the pipe (0x421920).
+        // Over an item, or with one in the hand, the hand; else the pipe (0x421920). Over a special item, the
+        // hand with the wrench; over the parcel, only with nothing in the hand (0x423220, 0x425070).
         const Item *there = _inventory.inSlot(Inventory::slotAt(x, y));
-        _pointers.choose(Pointers::kOnIdle, _inventory.held() || (there && there->state == Item::kHad) ? 1 : 0);
+        const bool had = there && there->state == Item::kHad;
+        int idle = _inventory.held() || had ? 1 : 0;
+        if (had && there->callback != ItemCallback::kNone &&
+            (there->callback != ItemCallback::kPackage || !_inventory.held()))
+            idle = 4;
+        _pointers.choose(Pointers::kOnIdle, idle);
     } else if (panel == Panels::kMainMenu || panel == Panels::kGeneralMenu || panel == Panels::kOptions ||
                panel == Panels::kNotebook || panel == Panels::kLetters || panel == Panels::kLoad ||
                panel == Panels::kSave) {
@@ -1244,6 +1252,20 @@ bool Game::clickPanel(bool clicked) {
     }
     if (_panels.current() != Panels::kInventory || Inventory::slotAt(x, y) < 0)
         return false;
+    // An item had that has a callback runs it first, the item in the hand or none given to it; it may take
+    // the click, or the item clicked away, and the hand changed takes it too (0x421a2e, 0x423260).
+    if (const Item *there = _inventory.inSlot(Inventory::slotAt(x, y));
+        !_inventory.locked() && there && there->state == Item::kHad && there->combines != 0) {
+        const std::string name = there->name;
+        const Item *before = _inventory.held();
+        const std::string held = before ? before->name : "";
+        const int flags = runCallback(*there);
+        if (flags & 2)
+            apply(_inventory.remove(name));
+        const Item *after = _inventory.held();
+        if ((flags & 1) || held != (after ? after->name : ""))
+            return true;
+    }
     apply(_inventory.click(x, y));
     return true;
 }

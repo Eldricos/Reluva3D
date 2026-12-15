@@ -170,6 +170,7 @@ public:
     const Puzzles &puzzles() const { return _puzzles; }
     const Gauge &gauge() const { return _gauge; }
     const Timers &timers() const { return _timers; }
+    const SavedTorches &torches() const { return _torches; }
 
     /** The options' "Show Notes" (0x47cdf0): with it off, the messages aren't shown or heard, but are noted. */
     bool messagesOn() const { return _messagesOn; }
@@ -210,6 +211,10 @@ private:
     void defineMenuCommands();
     void defineSaveCommands();
     void definePuzzleCommands();
+    int runCallback(const Item &clicked);
+    int stickCallback(int stick, const std::string &clicked);
+    int torchesCallback(float elapsed);
+    void showRow(int row);
     void loadGauge();
     void showGauge(const std::string &progress, float seconds, const std::string &warp);
     void stepTimers(float seconds);
@@ -262,6 +267,9 @@ private:
     Notebook _notebook;
     Puzzles _puzzles;
     Gauge _gauge;
+    // Level 3's torches (engine +0x520), never reset: lit, the warning given and put out, the time they
+    // burn, each stick's steps made and the name it has now (0x408d82).
+    SavedTorches _torches{{}, 1200, {}, {}, {}};
     Timers _timers;
     image::Image _notebookPage; // the page shown, written
     size_t _notebookEnd = 0;    // where it ends

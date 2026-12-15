@@ -119,7 +119,8 @@ The menu stays open.
 A click on a slot with a game in the loading menu asks "Load game?".
 Then (0x433290, 0x4103d0):
 
-1. the file is read: the items, the notebook and the puzzles at once,
+1. the file is read: the items, the notebook, the puzzles and the
+   torches at once,
    the rest into the context;
 2. the loading menu and the one under it are taken away, the load set
    waiting, and the next level's end told not to reset anything;
@@ -146,10 +147,8 @@ there, and Reluva's can be copied to it. Not as the original:
 - neither menu asks first, before writing over a game or loading one;
 - the volumes and the filter are written as the game starts with them
   (1, 1 and 1), as Reluva has no sliders for them;
-- the torches aren't in Reluva yet: a save writes them as a game
-  starts, and a load passes them over;
-- a parcel and the second kind's items are read as plain items, and
-  written as such;
+- the second kind's items, which this game never makes, are read as
+  plain items;
 - a sound's path is written from the game's folder, `level1\<file>`.
   Read, only its file name is used;
 - the screen's picture is a pixel taken for each, the pointer on it, as

@@ -16,17 +16,17 @@ None yet.
 
 ## Not yet as the original
 
-- **Level 3's torches and level 5's picture grid aren't there**: the
-  torches are made through the items' callbacks, which Reluva doesn't
-  have yet ([timers.md](systems/timers.md#the-torches)), and the
-  griddlers' commands are passed over
-  ([puzzles.md](systems/puzzles.md#the-griddlers)).
+- **Level 5's picture grid isn't there**: the griddlers' commands are
+  passed over ([puzzles.md](systems/puzzles.md#the-griddlers)).
+- **The bag's and the parcel's messages stay 5 seconds** when no message
+  is shown, where the original's set no time of their own; a renamed
+  item's picture is drawn at once ([items.md](systems/items.md#in-reluva)).
 - **The gauge goes on with no panel shown at all**, which the original's
   would take as a menu; in a level the frame is always shown
   ([timers.md](systems/timers.md#in-reluva)).
 - **Saving and loading are partly there** ([saves.md](systems/saves.md#in-reluva)):
   neither menu asks first, before writing over a game or loading one; a
-  save writes the volumes, the filter and the torches as a game starts, and a parcel's items as plain ones; a sound's
+  save writes the volumes and the filter as a game starts; a sound's
   path is written from the game's folder; the games are kept in Reluva's
   folder for the game, not `C:\TMOTM\data\`.
 - **The inventory is partly there**

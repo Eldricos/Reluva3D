@@ -66,6 +66,13 @@ public:
      */
     void show(std::string_view text, float seconds, uint32_t colour = 0xffffff);
 
+    /**
+     * Shows `text` in the frame for what's left of the time of the message
+     * shown, as the items' messages do, setting no time (0x40c7e0); with
+     * none shown, for `seconds`.
+     */
+    void replace(std::string_view text, float seconds, uint32_t colour = 0xffffff);
+
     /** Takes the message away. */
     void clear();
 

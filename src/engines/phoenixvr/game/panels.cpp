@@ -235,7 +235,7 @@ void Panels::drawInventory(Surface &out, const PanelView &view) const {
     const Inventory &inventory = view.inventory;
     const float sx = float(out.w) / 640.0f;
     const float sy = float(out.h) / 480.0f;
-    // Each item as Sprite_Screen puts it, by its hot point at the cell's middle; the one
+    // Each item as Sprite_Screen puts it, its frame by its hot point at the cell's middle; the one
     // in the hand leaves its cell empty (0x421c70).
     for (int slot = 0; slot < Inventory::kColumns * Inventory::kRows; slot++) {
         const Item *item = inventory.inSlot(slot);
@@ -245,7 +245,8 @@ void Panels::drawInventory(Surface &out, const PanelView &view) const {
         if (!sprite || sprite->frames.empty())
             continue;
         const Inventory::Rect r = Inventory::slotRect(slot);
-        drawPicture(out, sprite->frames[0], sprite->hotX, sprite->hotY, float((r.left + r.right) / 2) * sx,
+        const size_t frame = size_t(item->frame) < sprite->frames.size() ? size_t(item->frame) : 0;
+        drawPicture(out, sprite->frames[frame], sprite->hotX, sprite->hotY, float((r.left + r.right) / 2) * sx,
                     float((r.top + r.bottom) / 2) * sy);
     }
     if (const Item *held = inventory.held()) {

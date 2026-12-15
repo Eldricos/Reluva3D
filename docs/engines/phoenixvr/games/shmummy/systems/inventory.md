@@ -63,7 +63,7 @@ Most items are used once. `WINE_BOTTLWISK` and `WINE_BATON` twice, and
 their own, with a callback for putting another to them in the inventory
 (0x423260): `I_BAG`, `WINE_STICK`, `WINE_STICK2`, `ST_LAMP`, `I_AXE`,
 `I_LAMP`, `I_LAMP1`; `I_PACKAGE` holds `I_RIBBON` and the four mosaics
-(0x424c10). Only `I_BANDAGE`, `I_RIBBON` and `I_CORR_CLOTH` are kept
+(0x424c10) ([items.md](items.md)). Only `I_BANDAGE`, `I_RIBBON` and `I_CORR_CLOTH` are kept
 from one level to the next (+0x8, 0x41eb40 at the level's end,
 0x40b778; [saves.md](saves.md#a-levels-end)).
 
@@ -121,8 +121,9 @@ or with one in the hand, else 0. A click, the button let go (0x40b240):
 
 - **Nothing in the hand**, on an item's cell: it's taken, as `Take_Item`.
 - **An item in the hand**, on its own cell or an empty one: it's put
-  there (value 1). On another item's cell, that item's callback runs if
-  it has one; else nothing.
+  there (value 1). On another item's cell, nothing.
+- **Before either**, an item had with a callback runs it, the item in the
+  hand or none given to it ([items.md](items.md#when-a-callback-runs)).
 - The arrows move the rows shown by one, while there are rows that way.
 
 ## In Reluva
@@ -138,8 +139,6 @@ spots. A new game's inventory starts empty; a level's end keeps only the
 bandage, the ribbon and the cloth (0x41eb40). A saved game keeps the
 items ([save.md](../formats/save.md)). Not here yet:
 
-- the special items' callbacks, so putting one thing to another does
-  nothing;
 - the plain panel 10: it can be shown, empty;
 - the screen sprites taken away when a panel is shown;
 - clicks are taken when the button is pressed, not let go.
@@ -160,7 +159,6 @@ items ([save.md](../formats/save.md)). Not here yet:
 ## Open questions
 
 - What the second of a panel's two numbers (0x47ce1c) is for.
-- What the items' other callback (+0x68) does.
 - What the events 3 and 5 are, beyond going to a warp and back.
 - Whether the item in the hand's sprite is drawn by its hot point, as
   the cells' are, or by its corner.

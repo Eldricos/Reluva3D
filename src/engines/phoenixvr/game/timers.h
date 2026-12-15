@@ -33,13 +33,20 @@ public:
     /** The event `Gauge_Show`'s gauge runs when full (0x41c9f5). */
     static constexpr int kShowEvent = 1000;
 
-    /** `Gauge_Show(progress, seconds[, warp])` (0x41c940): the variable isn't set. */
-    void show(const std::string &progress, float seconds, const std::string &warp, int event = kShowEvent);
+    /**
+     * `Gauge_Show(progress, seconds[, warp])` (0x41c940): the variable isn't
+     * set. The torches' gauge has their callback (0x41f895).
+     */
+    void show(const std::string &progress, float seconds, const std::string &warp, int event = kShowEvent,
+              bool torches = false);
 
     /** `Gauge_Hide`: it stays as it was, not shown. */
     void hide() { _state.shown = false; }
 
     bool shown() const { return _state.shown; }
+
+    /** Whether it has the torches' callback: saved as the function's address, any not 0 (0x410fce). */
+    bool torches() const;
 
     /** What a frame of the gauge comes to. */
     struct Tick {
@@ -52,9 +59,11 @@ public:
      * A frame (0x41c580): with `paused`, the time not counted. The time is
      * kept, but the variable only moves once 3 seconds' worth of the
      * times since the gauge last moved have been added up, which comes
-     * to a few tenths of a second after it's shown (0x41c62e).
+     * to a few tenths of a second after it's shown (0x41c62e). With the
+     * torches' callback, `callback` is given the seconds since shown and
+     * says 2 for the time out (0x41c707).
      */
-    Tick step(Interpreter &in, float seconds, bool paused);
+    Tick step(Interpreter &in, float seconds, bool paused, const std::function<int(float)> &callback = {});
 
     /** The event or the warp it ends in. */
     ///@{

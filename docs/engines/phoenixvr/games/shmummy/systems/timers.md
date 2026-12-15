@@ -77,18 +77,11 @@ load sets to the time then (0x40f3c0, [save.md](../formats/save.md)).
 Level 3's torches use the gauge (0x41f895): lit, `BOMB_TORCH` is set to
 0 and the gauge shown for 1200 seconds (engine +0x528, set when the game
 starts, 0x408d82), its event −2, its warp `warp_c_dead.vr` and its
-callback 0x40cbe0. `TORCH_LIGHTED` is set to 1. Lighting the second
-puts the first out. The callback, each frame:
-
-- with no torch lit and the gauge hidden, −1;
-- past 1080 seconds (120 before the end), once in a game, a warning
-  among the game's own texts, in colour 4;
-- with `ST_HOT_LAMP` had, the torches put out and the gauge hidden;
-- past 1200 seconds, 2: the gauge goes to `warp_c_dead.vr`.
-
-Making `ST_HOT_LAMP` (0x420160) puts them out too. Nothing of the
-torches is reset between levels or for a new game. *(inferred)* That
-seems not to matter, as only level 3 has them.
+callback 0x40cbe0, which gives the warning, puts the torches out once
+the oil lamp is made, and says 2 when the time is up
+([items.md](items.md#the-torches)). Nothing of the torches is reset
+between levels or for a new game. *(inferred)* That seems not to matter,
+as only level 3 has them.
 
 ### The timers
 
@@ -125,9 +118,8 @@ as the original counts them; `Timers` keeps the timers and runs their
 events through the game. `src/engines/phoenixvr/game/game.cpp` has the
 commands, shows the pictures, runs both after the hot spots each step,
 and saves and loads the gauge. With no panel shown at all the gauge goes
-on *(guessed)*: in a level the frame is always there. The torches
-aren't there yet, as the items' callbacks aren't
-([KNOWN_DIFFERENCES](../KNOWN_DIFFERENCES.md)).
+on *(guessed)*: in a level the frame is always there. The torches'
+callback is in `src/engines/phoenixvr/game/items.cpp`.
 
 ## Sources and checks
 
@@ -145,6 +137,5 @@ aren't there yet, as the items' callbacks aren't
 
 ## Open questions
 
-- The torches' warning's text, among the game's own.
 - Whether the frame's hook runs while a menu is shown: the timers don't
   stop for one, which Reluva follows.

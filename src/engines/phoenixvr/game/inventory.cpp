@@ -44,27 +44,82 @@ int usesOf(std::string_view name) {
     return 1;
 }
 
+// The special items, by their names (0x41ef09, 0x41f23c), whether they're added shown or not.
+ItemCallback callbackOf(std::string_view name) {
+    if (name == "I_BAG")
+        return ItemCallback::kBag;
+    if (name == "WINE_STICK")
+        return ItemCallback::kStick;
+    if (name == "WINE_STICK2")
+        return ItemCallback::kStick2;
+    if (name == "ST_LAMP")
+        return ItemCallback::kOilLamp;
+    if (name == "I_AXE")
+        return ItemCallback::kAxe;
+    if (name == "I_LAMP" || name == "I_LAMP1")
+        return ItemCallback::kLamp;
+    if (name == "I_PACKAGE")
+        return ItemCallback::kPackage;
+    return ItemCallback::kNone;
+}
+
+// Each callback as game.exe saves it, the address of the function's jump (0x41f23c); the parcel's is
+// its kind, not one of these.
+constexpr std::array<std::pair<ItemCallback, uint32_t>, 7> kCallbackAddresses{{
+    {ItemCallback::kBag, 0x4015f5},
+    {ItemCallback::kLetter, 0x40111d},
+    {ItemCallback::kStick, 0x40178f},
+    {ItemCallback::kStick2, 0x40145b},
+    {ItemCallback::kOilLamp, 0x401b27},
+    {ItemCallback::kAxe, 0x4013ed},
+    {ItemCallback::kLamp, 0x40167c},
+}};
+
+// The parcel's contents, each with its line of items.txt (0x47e668).
+constexpr std::array<std::pair<const char *, int>, 5> kPackage{{
+    {"I_RIBBON", 30},
+    {"I_MOSAIC1", 29},
+    {"I_MOSAIC2", 29},
+    {"I_MOSAIC3", 29},
+    {"I_MOSAIC4", 29},
+}};
+
 } // namespace
 
-std::optional<Inventory::Change> Inventory::add(std::string_view name, int number, bool invisible) {
+std::vector<std::pair<std::string, int>> Inventory::packageContents() {
+    std::vector<std::pair<std::string, int>> out;
+    for (const auto &[name, number] : kPackage)
+        out.emplace_back(name, number);
+    return out;
+}
+
+std::optional<Inventory::Change> Inventory::add(std::string_view name, int number, Added how) {
     if (find(name))
         return std::nullopt;
     Item item;
     item.name = std::string(name);
     item.number = number;
     item.usesLeft = usesOf(name);
-    if (invisible) {
-        item.state = Item::kHad | Item::kInvisible;
-        _hidden.push_back(std::move(item));
-    } else {
+    item.callback = callbackOf(name);
+    item.combines = name == "I_BAG" ? 2 : 1;
+    if (how == Added::kShown) {
         item.state = Item::kHad;
         item.cell = freeCell();
         _shown.push_back(std::move(item));
+        return Change{std::string(name), 1};
     }
-    return Change{std::string(name), 1};
+    if (how == Added::kInvisible) {
+        item.state = Item::kHad | Item::kInvisible;
+        _hidden.push_back(std::move(item));
+        return Change{std::string(name), 1};
+    }
+    item.state = Item::kHad | Item::kUsedUp;
+    _hidden.push_back(std::move(item));
+    return Change{std::string(name), 3};
 }
 
-std::optional<Inventory::Change> Inventory::remove(std::string_view name) {
+std::optional<Inventory::Change> Inventory::remove(std::string_view given) {
+    const std::string name(given);
     const auto gone = [&](std::vector<Item> &list) {
         const auto it = std::find_if(list.begin(), list.end(), [&](const Item &i) { return i.name == name; });
         if (it == list.end())
@@ -90,7 +145,9 @@ std::optional<Inventory::Change> Inventory::take(std::string_view name) {
     return Change{item->name, 2};
 }
 
-std::optional<Inventory::Change> Inventory::use(std::string_view name, bool consume) {
+std::optional<Inventory::Change> Inventory::use(std::string_view given, bool consume) {
+    // A copy: `given` may be the item's own name, which moves with it.
+    const std::string name(given);
     Item *item = findShown(name);
     if (!item || _held != name || !(item->state & Item::kInHand))
         return std::nullopt;
@@ -106,6 +163,24 @@ std::optional<Inventory::Change> Inventory::use(std::string_view name, bool cons
         _shown.erase(it);
     }
     return Change{std::string(name), value};
+}
+
+std::optional<Inventory::Change> Inventory::useUp(std::string_view given) {
+    const std::string name(given);
+    Item *item = findShown(name);
+    if (!item)
+        return std::nullopt;
+    if (_held == name)
+        _held.clear();
+    item->state &= ~Item::kInHand;
+    if (--item->usesLeft > 0)
+        return Change{std::string(name), 1};
+    item->state |= Item::kUsedUp;
+    item->cell = -1;
+    const auto it = std::find_if(_shown.begin(), _shown.end(), [&](const Item &i) { return i.name == name; });
+    _hidden.push_back(std::move(*it));
+    _shown.erase(it);
+    return Change{std::string(name), 3};
 }
 
 std::optional<Inventory::Change> Inventory::drop() {
@@ -173,11 +248,22 @@ void Inventory::save(std::vector<SavedItem> &shown, std::vector<SavedItem> &hidd
         s.column = i.cell < 0 ? -1 : i.cell % kColumns;
         s.row = i.cell < 0 ? 0 : i.cell / kColumns;
         s.usesLeft = uint32_t(i.usesLeft);
+        s.combines = uint32_t(i.combines);
+        s.frame = uint32_t(i.frame);
         s.name = i.name;
-        // Each callback none: three words 0 and a -1 (0x41f00c).
+        // Each callback a function and three words, none's function 0 and its last word -1 (0x41f00c).
         for (size_t at : {size_t(12), size_t(28)})
             for (size_t b = 0; b < 4; b++)
                 s.callbacks[at + b] = 0xff;
+        for (const auto &[callback, address] : kCallbackAddresses)
+            if (callback == i.callback)
+                for (size_t b = 0; b < 4; b++)
+                    s.callbacks[16 + b] = uint8_t(address >> (8 * b));
+        if (i.callback == ItemCallback::kPackage) {
+            s.tag = 3;
+            for (const auto &[name, number] : kPackage)
+                s.parts.push_back({name, uint32_t(number), {}});
+        }
         return s;
     };
     shown.clear();
@@ -195,7 +281,21 @@ void Inventory::load(const std::vector<SavedItem> &shown, const std::vector<Save
         i.number = int(s.number);
         i.state = int(s.state);
         i.usesLeft = int(s.usesLeft);
+        i.combines = int(s.combines);
+        i.frame = int(s.frame);
         i.cell = s.column < 0 ? -1 : int(s.row) * kColumns + int(s.column);
+        // The game's loader puts its own functions back by the item's name (0x422631); a torch half made
+        // keeps the address saved, which is the stick's.
+        const uint32_t address = uint32_t(s.callbacks[16]) | uint32_t(s.callbacks[17]) << 8 |
+                                 uint32_t(s.callbacks[18]) << 16 | uint32_t(s.callbacks[19]) << 24;
+        if (address != 0) {
+            i.callback = callbackOf(s.name);
+            for (const auto &[callback, known] : kCallbackAddresses)
+                if (known == address)
+                    i.callback = callback;
+        }
+        if (s.tag == 3)
+            i.callback = ItemCallback::kPackage;
         return i;
     };
     _shown.clear();
@@ -246,8 +346,7 @@ std::optional<Inventory::Change> Inventory::click(int x, int y) {
     Item *held = findShown(_held);
     if (!held)
         return there ? take(there->name) : std::nullopt;
-    // On another item's cell nothing happens: putting one thing to another
-    // is the special items' (0x423260), not yet here.
+    // On another item's cell nothing happens (0x4214a0).
     if (there && there != held)
         return std::nullopt;
     _held.clear();

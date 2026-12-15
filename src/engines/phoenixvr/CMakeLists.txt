@@ -15,6 +15,7 @@ reluva_add_engine(phoenixvr
         game/game.cpp
         game/interpreter.cpp
         game/inventory.cpp
+        game/items.cpp
         game/look.cpp
         game/messages.cpp
         game/movie.cpp
