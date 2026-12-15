@@ -407,6 +407,24 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
         c.write32(c.arg(1), s->com.pointer(create(c.arg(0)), s->interfaces.directDraw7));
         return dx::kDDOk;
     });
+    // CoCreateInstance(CLSID_DirectDraw, ..., iid): an object of any of its
+    // interfaces, as DirectDrawCreate's, to be Initialize()d before use.
+    auto earlier = process.createComObject;
+    process.createComObject = [s, create, earlier, &process](const std::string &clsid, const std::string &iid,
+                                                             uint32_t out) {
+        constexpr const char *kClsidDirectDraw = "{d7b70ee0-4340-11cf-b063-0020afc2cd35}";
+        if (clsid != kClsidDirectDraw)
+            return earlier ? earlier(clsid, iid, out) : kClassNotRegistered;
+        const dx::Interfaces &i = s->interfaces;
+        for (const ComInterface *f : {&i.directDraw, &i.directDraw2, &i.directDraw4, &i.directDraw7})
+            if (f->iid == iid) {
+                if (!process.cpu().valid(out, 4))
+                    return dx::kDDErrInvalidParams;
+                process.cpu().write32(out, s->com.pointer(create(0), *f));
+                return dx::kDDOk;
+            }
+        return kENoInterface;
+    };
     // The one adapter, as the primary display (no GUID).
     process.provideStdcall(dll, "DirectDrawEnumerateA", 2, [description, name](Cpu &c) {
         uint32_t r = 0;

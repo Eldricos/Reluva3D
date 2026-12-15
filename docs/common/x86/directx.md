@@ -11,12 +11,17 @@ headers' (`directx/interfaces.cpp`).
 ## What Reluva supports
 
 - **DirectDraw:**
-  - one adapter with 3D;
+  - one adapter with 3D, made by `DirectDrawCreate`, `DirectDrawCreateEx`
+    or COM (`CoCreateInstance` of `CLSID_DirectDraw`, for any of its
+    interfaces, then `Initialize`);
   - the modes `DirectX::modes` lists;
   - surfaces in the program's memory, as programs lock them and write to
     them;
   - blits (stretching, colour keys, colour and depth fills) and flipping
-    chains;
+    chains, whose buffers `GetAttachedSurface` finds and
+    `EnumAttachedSurfaces` lists (with a `DDSURFACEDESC2` from the
+    fourth and seventh surface interfaces, a `DDSURFACEDESC` from the
+    older ones);
   - palettes and clippers;
   - a surface's device context (`GetDC`, `ReleaseDC`), for GDI's text
     and bitmaps ([windows.md](windows.md)): colours become the surface's

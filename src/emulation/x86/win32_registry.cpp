@@ -214,6 +214,19 @@ void Win32Process::addRegistryStandIns() {
             registryWritten(path, name);
         return 0u;
     });
+    // GetUserNameA(buffer, size*): who's signed in to Windows, "Player"; the
+    // size, with its NUL, written back, and too small a buffer refused.
+    stdcall(a, "GetUserNameA", 2, [](Cpu &c) {
+        static constexpr char kName[] = "Player";
+        if (!c.valid(c.arg(1), 4))
+            return 0u;
+        const uint32_t room = c.read32(c.arg(1));
+        c.write32(c.arg(1), sizeof kName);
+        if (room < sizeof kName || !c.valid(c.arg(0), sizeof kName))
+            return 0u;
+        c.writeString(c.arg(0), kName, sizeof kName);
+        return 1u;
+    });
     // RegQueryValueExA(key, name, reserved, type, data, size): with no
     // buffer, or too small a one, the size needed.
     stdcall(a, "RegQueryValueExA", 6, [this, keyOf](Cpu &c) {

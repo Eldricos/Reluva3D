@@ -489,6 +489,31 @@ std::optional<uint32_t> Surface::invoke(const ComInterface &iface, int index, Cp
         c.write32(out, 0);
         return kDDErrNotFound;
     }
+    // EnumAttachedSurfaces(context, callback): the callback gets
+    // (surface, desc, context) and owns the reference it's handed.
+    if (m == "EnumAttachedSurfaces") {
+        const uint32_t context = c.arg(1);
+        const uint32_t callback = c.arg(2);
+        // Surface4 and 7 hand out a DDSURFACEDESC2, the older ones a DDSURFACEDESC.
+        const bool newDesc = &iface == &s->interfaces.surface4 || &iface == &s->interfaces.surface7;
+        const uint32_t desc = s->process.memory().alloc(124);
+        uint32_t result = kDDOk;
+        const std::vector<std::shared_ptr<Surface>> list = attached;
+        for (const auto &a : list) {
+            c.write32(desc, newDesc ? 124 : 108);
+            writeDesc(c, desc, *a, 0);
+            ++a->refs;
+            uint32_t keepGoing = 0;
+            if (Error e = c.call(callback, {pointerTo(a), desc, context}, keepGoing)) {
+                result = kDDErrGeneric;
+                break;
+            }
+            if (!keepGoing) // DDENUMRET_CANCEL
+                break;
+        }
+        s->process.memory().free(desc);
+        return result;
+    }
     if (m == "AddAttachedSurface") {
         std::shared_ptr<Surface> other = com.shared<Surface>(c.arg(1));
         if (!other)

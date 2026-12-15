@@ -110,6 +110,13 @@ C++ library have pages of their own ([directx.md](directx.md),
     engine sets;
   - `MessageBoxA` and `MessageBoxW` are reported and answered so the
     program goes on;
+  - rectangles: `IsRectEmpty`, `PtInRect` (the left and top edges
+    inside, the right and bottom not), `InflateRect`, `UnionRect` (an
+    empty rectangle counts for nothing), `OffsetRect` and the rest;
+  - the display's mode is DirectDraw's (`ChangeDisplaySettingsA`
+    succeeds and changes nothing), a class stays until the process ends
+    (`UnregisterClassA`), and the system's pointers aren't the program's
+    to change (`SetSystemCursor` says they were);
   - nothing is ever waiting to be painted (`GetUpdateRect`, `BeginPaint`),
     and the desktop is a window of its own (`GetDesktopWindow`);
   - COMCTL32's `InitCommonControls`, by its ordinal, does nothing;
@@ -196,7 +203,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   and its values as Windows NT does, not one with keys under it
   (`ERROR_ACCESS_DENIED`); the engine isn't told of a deletion.
   `CoCreateInstance` asks the engine's `createComObject`; with none, no
-  class is registered.
+  class is registered. A stand-in that serves a class chains the one
+  before it, as DirectDraw's does for `CLSID_DirectDraw`. The user signed
+  in (`GetUserNameA`) is "Player".
 - **`com.h`, `com.cpp`: COM objects.** An interface is a table of method
   names and argument counts. `ComHost` builds its vtable of native
   functions in the program's memory, and makes the interface pointers,

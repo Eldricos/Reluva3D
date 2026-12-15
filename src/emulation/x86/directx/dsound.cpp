@@ -831,15 +831,18 @@ DirectSound::DirectSound(Win32Process &process) : _s(std::make_shared<State>(pro
     for (const char *m : {"SetVolume", "SetPan", "SetFrequency", "GetStatus", "GetCurrentPosition"})
         process.cpu().setWritesTracked(s->buffer.name + "::" + m);
     const char *dll = "DSOUND.dll";
-    // DirectSoundCreate(guid, out, outer): the one card.
-    process.provideStdcall(dll, "DirectSoundCreate", 3, [s](Cpu &c) {
+    // DirectSoundCreate(guid, out, outer): the one card. DSOUND.DLL exports
+    // it as ordinal 1 too, which some programs import it by.
+    auto create = [s](Cpu &c) {
         if (!c.valid(c.arg(1), 4))
             return kErrInvalidParam;
         auto device = std::make_shared<Device>();
         device->s = s;
         c.write32(c.arg(1), s->com->pointer(device, s->directSound));
         return kOk;
-    });
+    };
+    process.provideStdcall(dll, "DirectSoundCreate", 3, create);
+    process.provideStdcall(dll, "#1", 3, create);
     // DirectSoundEnumerateA(callback(guid, description, module, context), context)
     const uint32_t names = process.memory().alloc(64);
     process.cpu().writeString(names, "Primary Sound Driver", 32);

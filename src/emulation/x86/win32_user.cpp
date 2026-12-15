@@ -594,6 +594,11 @@ void Win32Process::addUserStandIns() {
     };
     stdcall(u, "RegisterClassA", 1, [registerClass](Cpu &c) { return registerClass(c, c.arg(0)); });
     stdcall(u, "RegisterClassExA", 1, [registerClass](Cpu &c) { return registerClass(c, c.arg(0) + 4); });
+    // A class is kept until the process ends: it's told it was unregistered.
+    stdcall(u, "UnregisterClassA", 2, [](Cpu &) { return 1u; });
+    // ChangeDisplaySettingsA(mode, flags): the display is the backend's, in
+    // whatever mode DirectDraw asked for; DISP_CHANGE_SUCCESSFUL.
+    stdcall(u, "ChangeDisplaySettingsA", 2, [](Cpu &) { return 0u; });
     stdcall(u, "GetClassInfoA", 3, [this](Cpu &c) {
         const uint32_t instance = c.arg(0);
         const uint32_t name = c.arg(1);
@@ -1428,6 +1433,56 @@ void Win32Process::addUserStandIns() {
             c.write32(destination + i * 4, bounds[i]);
         return 1u;
     });
+    // A RECT's sides as signed numbers: left, top, right, bottom.
+    auto sides = [](Cpu &c, uint32_t address) {
+        return std::array{int32_t(c.read32(address)), int32_t(c.read32(address + 4)), int32_t(c.read32(address + 8)),
+                          int32_t(c.read32(address + 12))};
+    };
+    stdcall(u, "IsRectEmpty", 1, [sides](Cpu &c) {
+        if (!c.arg(0) || !c.valid(c.arg(0), 16))
+            return 1u;
+        const auto r = sides(c, c.arg(0));
+        return uint32_t(r[2] <= r[0] || r[3] <= r[1]);
+    });
+    // PtInRect(rect, POINT by value): the left and top edges are inside, the right and bottom not.
+    stdcall(u, "PtInRect", 3, [sides](Cpu &c) {
+        if (!c.arg(0) || !c.valid(c.arg(0), 16))
+            return 0u;
+        const auto r = sides(c, c.arg(0));
+        const int32_t x = int32_t(c.arg(1));
+        const int32_t y = int32_t(c.arg(2));
+        return uint32_t(x >= r[0] && x < r[2] && y >= r[1] && y < r[3]);
+    });
+    stdcall(u, "InflateRect", 3, [sides, rect](Cpu &c) {
+        if (!c.arg(0) || !c.valid(c.arg(0), 16))
+            return 0u;
+        const auto r = sides(c, c.arg(0));
+        const int32_t dx = int32_t(c.arg(1));
+        const int32_t dy = int32_t(c.arg(2));
+        rect(c, c.arg(0), r[0] - dx, r[1] - dy, r[2] + dx, r[3] + dy);
+        return 1u;
+    });
+    // UnionRect(out, a, b): the smallest holding both; an empty one counts
+    // for nothing, and two give an empty rectangle and 0.
+    stdcall(u, "UnionRect", 3, [sides, rect](Cpu &c) {
+        if (!c.arg(0) || !c.valid(c.arg(0), 16) || !c.valid(c.arg(1), 16) || !c.valid(c.arg(2), 16))
+            return 0u;
+        const auto a = sides(c, c.arg(1));
+        const auto b = sides(c, c.arg(2));
+        const bool aEmpty = a[2] <= a[0] || a[3] <= a[1];
+        const bool bEmpty = b[2] <= b[0] || b[3] <= b[1];
+        if (aEmpty && bEmpty) {
+            rect(c, c.arg(0), 0, 0, 0, 0);
+            return 0u;
+        }
+        if (aEmpty)
+            rect(c, c.arg(0), b[0], b[1], b[2], b[3]);
+        else if (bEmpty)
+            rect(c, c.arg(0), a[0], a[1], a[2], a[3]);
+        else
+            rect(c, c.arg(0), std::min(a[0], b[0]), std::min(a[1], b[1]), std::max(a[2], b[2]), std::max(a[3], b[3]));
+        return 1u;
+    });
     stdcall(u, "OffsetRect", 3, [](Cpu &c) {
         const uint32_t address = c.arg(0);
         if (!address || !c.valid(address, 16))
@@ -2144,6 +2199,8 @@ void Win32Process::addUserStandIns() {
     stdcall(u, "LoadIconA", 2, [](Cpu &c) { return kResourceHandles + (c.arg(1) & 0xffff); });
     stdcall(u, "LoadCursorA", 2, [](Cpu &c) { return kResourceHandles + (c.arg(1) & 0xffff); });
     stdcall(u, "SetCursor", 1, [](Cpu &) { return 0u; });
+    // The system's own pointers aren't the program's to change here: it's told they were.
+    stdcall(u, "SetSystemCursor", 2, [](Cpu &) { return 1u; });
     stdcall(u, "GetCursorPos", 1, [this](Cpu &c) {
         if (!c.valid(c.arg(0), 8))
             return 0u;

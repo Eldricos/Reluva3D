@@ -1359,6 +1359,17 @@ static void testDirectX() {
                     {0, out, guid("{15e65ec0-3b9c-11d2-b92f-00609797ea5b}"), 0}, r) &&
           r == 0);
     const uint32_t dd = cpu.read32(out);
+    // CoCreateInstance's way: CLSID_DirectDraw, for IDirectDraw4; other
+    // classes aren't DirectDraw's.
+    CHECK(process.createComObject("{d7b70ee0-4340-11cf-b063-0020afc2cd35}", "{9c59509a-39bd-11d1-8c4a-00c04fd930c5}",
+                                  out) == 0);
+    {
+        const uint32_t viaCom = cpu.read32(out);
+        CHECK(viaCom != 0 && viaCom != dd);
+        call(viaCom, 2, {}); // Release
+    }
+    CHECK(process.createComObject("{00000000-0000-0000-0000-000000000001}", "{9c59509a-39bd-11d1-8c4a-00c04fd930c5}",
+                                  out) != 0);
     // Direct3D 1's devices, as DirectX 5 programs list them: software, then
     // hardware, a description each for hardware and for software.
     CHECK(call(dd, 0, {guid("{3bba0080-2421-11cf-a31a-00aa00b93356}"), out}) == 0);
@@ -1392,6 +1403,18 @@ static void testDirectX() {
     cpu.write32(caps, 0x4);                     // BACKBUFFER
     CHECK(call(primary, 12, {caps, out}) == 0); // GetAttachedSurface
     const uint32_t back = cpu.read32(out);
+    // EnumAttachedSurfaces: the back buffer, with a DDSURFACEDESC2 from
+    // this seventh interface, and a reference for the callback to keep.
+    std::vector<uint32_t> enumerated;
+    const uint32_t eachAttached = cpu.addNative("test!EnumAttachedSurfaces", [&](x86::Cpu &c) {
+        CHECK(c.read32(c.arg(1)) == 124 && c.read32(c.arg(1) + 12) == 64 && c.arg(2) == 0x1234);
+        enumerated.push_back(c.arg(0));
+        c.reg[x86::Cpu::EAX] = 1; // DDENUMRET_OK
+        return 12u;
+    });
+    CHECK(call(primary, 9, {0x1234, eachAttached}) == 0);
+    CHECK(enumerated == std::vector<uint32_t>{back});
+    call(back, 2, {}); // Release: the reference enumerating handed out
     // GDI text through the back buffer's device context: red on what was
     // there (black), left alone around it.
     CHECK(call(back, 17, {out}) == 0); // GetDC
@@ -2044,6 +2067,8 @@ static void testDirectSound() {
     const uint32_t out = mem(4);
     CHECK(!cpu.call(process.provided("DSOUND.dll", "DirectSoundCreate"), {0, out, 0}, r) && r == 0);
     const uint32_t ds = cpu.read32(out);
+    // The same card by DSOUND.DLL's ordinal 1.
+    CHECK(!cpu.call(process.provided("DSOUND.dll", "#1"), {0, out, 0}, r) && r == 0 && cpu.read32(out) != 0);
     CHECK(call(ds, 6, {0, 2}) == 0); // SetCooperativeLevel: priority
     // A quarter of a second of 16-bit stereo at 22050 Hz, as SMACKW32 makes it.
     const uint32_t format = mem(18);
@@ -3548,6 +3573,42 @@ static void testOddsAndEnds() {
     CHECK(call(a, "RegDeleteKeyA", {0x80000001u, text("Software\\Game\\Sub")}) == 2);
     CHECK(call(a, "RegDeleteKeyA", {0x80000001u, text("Software\\Game")}) == 0);
     CHECK(call(a, "RegOpenKeyExA", {0x80000001u, text("Software\\Game"), 0, 1, key}) == 2);
+
+    // Rectangles: the left and top edges inside, the right and bottom not;
+    // an empty one counts for nothing in a union.
+    const uint32_t rect = process.memory().alloc(48);
+    auto setRect = [&](uint32_t at, int32_t l, int32_t t, int32_t r2, int32_t b) {
+        for (const int32_t v : {l, t, r2, b}) {
+            cpu.write32(at, uint32_t(v));
+            at += 4;
+        }
+    };
+    auto sidesOf = [&](uint32_t at) {
+        return std::vector<int32_t>{int32_t(cpu.read32(at)), int32_t(cpu.read32(at + 4)), int32_t(cpu.read32(at + 8)),
+                                    int32_t(cpu.read32(at + 12))};
+    };
+    setRect(rect, 10, 20, 30, 40);
+    CHECK(call(u, "IsRectEmpty", {rect}) == 0);
+    CHECK(call(u, "PtInRect", {rect, 10, 20}) == 1 && call(u, "PtInRect", {rect, 30, 20}) == 0);
+    CHECK(call(u, "PtInRect", {rect, 29, 39}) == 1 && call(u, "PtInRect", {rect, 29, 40}) == 0);
+    CHECK(call(u, "InflateRect", {rect, 2, uint32_t(-3)}) == 1);
+    CHECK(sidesOf(rect) == (std::vector<int32_t>{8, 23, 32, 37}));
+    setRect(rect + 16, 0, 0, 0, 5);
+    CHECK(call(u, "IsRectEmpty", {rect + 16}) == 1);
+    CHECK(call(u, "UnionRect", {rect + 32, rect, rect + 16}) == 1);
+    CHECK(sidesOf(rect + 32) == (std::vector<int32_t>{8, 23, 32, 37}));
+    setRect(rect + 16, -5, 30, 0, 50);
+    CHECK(call(u, "UnionRect", {rect + 32, rect, rect + 16}) == 1);
+    CHECK(sidesOf(rect + 32) == (std::vector<int32_t>{-5, 23, 32, 50}));
+    setRect(rect, 0, 0, 0, 0);
+    setRect(rect + 16, 1, 1, 1, 1);
+    CHECK(call(u, "UnionRect", {rect + 32, rect, rect + 16}) == 0);
+
+    // The user signed in, and too small a buffer told the size needed.
+    const uint32_t size = process.memory().alloc(4);
+    cpu.write32(size, 3);
+    CHECK(call(a, "GetUserNameA", {buffer, size}) == 0 && cpu.read32(size) == 7);
+    CHECK(call(a, "GetUserNameA", {buffer, size}) == 1 && cpu.string(buffer) == "Player");
 
     // DebugBreak ends the run.
     const Error e = cpu.call(process.provided(k, "DebugBreak"), {}, r);
