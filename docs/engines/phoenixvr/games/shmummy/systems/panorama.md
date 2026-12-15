@@ -87,7 +87,8 @@ puts the pointer in the middle, looking where the view does.
   pointer comes in from the edge, until it's inside and the turning dies
   away.
 - **3, follow** (0x43e3ca): no pointer: the mouse's move, times the
-  sensitivity (+0x9496, 128 at first; set by 0x43e1b0) over 128
+  sensitivity (+0x9496, 128 at first; `Cursor_Set_Speed(n)` sets it,
+  0x4480a0 to 0x43e1b0, and no script calls it) over 128
   (0x47646c), adds to a speed of its own (+0x94bc, +0x94c0), right
   turning right and down looking down. The view turns by it in
   sixteenths of a degree, wrapped; the speed dies away as mode 2's; the
@@ -160,8 +161,7 @@ the hot spot under the pointer, the game's own pointer drawn there
   until the original is timed on the hardware of its day.
 - The pointer's modes against the original: their feel, and the sign of
   the mouse's move, which comes from the order of Windows' messages.
-- Which command sets mode 3's sensitivity (0x43e1b0), and what the
-  game's state 2 (+0xc), the only one with the arrow keys, is.
+- What the game's state 2 (+0xc), the only one with the arrow keys, is.
 - Whether `GL_CLAMP` showed a dark line at the tiles' edges on the
   cards of the time, as the OpenGL standard has it; Reluva clamps to the
   edge, as most drivers then did.

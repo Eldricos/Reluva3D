@@ -101,6 +101,17 @@ decoders).
 |---|---|
 | 0x412480 | `Load_Cursors`: `data\Sprites\cursor_none`, `_action`, `_take`, `_look` and `_tool.tga` as pointers 0 to 4, hot points (12, 19), (4, 6), (10, 16), (10, 11), (1, 7) |
 | 0x413160 | `SH_Cursor_Set(kind, n)`: `_ON_IDDLE` 0 or `_ON_TEST` 1 (0x480bf8), to 0x43edf0; also kept at 0x47ce04 and 0x47ce00 |
+| 0x447ca0 | `Cursor_Load(n, file[, hotX, hotY])`: n 0 to 63 ("not a cursor number (0 - 63)", 0x482464) |
+| 0x447e50 | `Cursor_Close(n)`, to 0x43ed80 |
+| 0x447f30 | `Cursor_Set(kind, n)`, both read as values |
+| 0x4480a0 | `Cursor_Set_Speed(n)`: mode 3's sensitivity, by 0x43e1b0 (+0x9496) |
+| 0x448000 | `Cursor_Mode(n)`, by 0x43ee50 |
+| 0x411de0 | `Cursor_Item(item, state, n)`: state 0 to 3 as 0, 1, 3, 5 (0x411e5c), to 0x421700 |
+| 0x421700 | Finds the item in the inventory's lists (+0x17c, +0x18c): not there, the test's pointer n; in that state, the idle one n; else the test's 0 |
+| 0x412fa0 | `SH_Sprite_Cursor(sprite, dx, dy, a, b, c, rate)`: to 0x43df80 with (dx, dy, 0, b, 0, 25); none, with nothing |
+| 0x43df80 | Finds the sprite by name, upper case, among 256 (+0xa5b4, 0x44 bytes each), and gives it to the renderer (+0xa8, +0xac, +0xb8) |
+| 0x44bdb0, 0x44bdc0, 0x44be10 | The renderer's carried sprite (+0x30c8): which, its offset, its frames and rate |
+| 0x44c230 | Draws it: at the pointer's angles in the window, plus its offset, less its middle |
 | 0x43ed10 | Loads a pointer's picture (vtable +0x70) into one of 64 (+0xa49c), by the renderer's 0x44b760 |
 | 0x43ee20 | A pointer's hot point (vtable +0x7c) |
 | 0x43edf0 | The pointer over nothing (+0xa5a0) or over a hot spot (+0xa5a4) |

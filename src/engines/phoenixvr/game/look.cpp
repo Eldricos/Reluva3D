@@ -26,9 +26,7 @@ constexpr float kSixteenth = 0.0010908308f;
 // Speeds keep 0.9 of themselves a frame (0x476458), stopping below 0.003 radians (0x476450).
 constexpr float kDamp = 0.9f;
 constexpr double kStop = 0.003;
-// kFollow's sensitivity, 128 out of 128 (+0x9496, set by 0x43e1b0; which
-// command calls that is open), and its scale (0x47646c).
-constexpr int kFollowSensitivity = 128;
+// kFollow's sensitivity's scale (0x47646c).
 constexpr float kFollowScale = 1.0f / 128;
 // The zoom's step and limits (0x476478, 0x476470, 0x476474).
 constexpr float kZoomStep = 0.087266468f;
@@ -140,8 +138,8 @@ void Look::step(bool still, int width, int height) {
     }
     case PointerMode::kFollow:
         // 0x43e3ca: the mouse speeds the turning, which then coasts.
-        _followYaw += float(dx * kFollowSensitivity) * kFollowScale;
-        _followPitch -= float(dy * kFollowSensitivity) * kFollowScale;
+        _followYaw += float(dx * _followSensitivity) * kFollowScale;
+        _followPitch -= float(dy * _followSensitivity) * kFollowScale;
         _view.yaw = wrap(_pointerYaw + _followYaw * kSixteenth);
         _view.pitch = wrap(_pointerPitch + _followPitch * kSixteenth);
         damp(_followYaw);

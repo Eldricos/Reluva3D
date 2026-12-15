@@ -8,6 +8,8 @@
 
 #include "engines/phoenixvr/render/panorama.h"
 
+#include <cstdint>
+
 namespace reluva::phoenixvr {
 
 /** How the mouse moves the pointer and the view (+0x94c8; the scripts' `_CURSOR_` constants). */
@@ -36,6 +38,9 @@ public:
      * either side of level, `Set_View_Clip`'s (0x4470c0); 360 for both at first.
      */
     void setViewClip(float yawDegrees, float pitchDegrees);
+
+    /** `Cursor_Set_Speed(n)` (0x4480a0, 0x43e1b0): kFollow's sensitivity, 128 at first; a byte. */
+    void setFollowSensitivity(int n) { _followSensitivity = uint8_t(n); }
 
     /** Adds the mouse's motion in pixels since the last step, right and down positive. */
     void moveMouse(int dx, int dy);
@@ -93,6 +98,7 @@ private:
     // kFollow's, the same (+0x94bc, +0x94c0).
     float _followYaw = 0;
     float _followPitch = 0;
+    uint8_t _followSensitivity = 128; // +0x9496
 };
 
 } // namespace reluva::phoenixvr

@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the pointers
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/pointers.cpp` · **Checked against:** game.exe's code; the five pictures with their hot points, drawn in the viewer over level 1's hall · **Confidence:** confirmed for the pictures, their hot points and the choice; the drawing's blend inferred
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/pointers.cpp` · **Checked against:** game.exe's code; the five pictures with their hot points, drawn in the viewer over level 1's hall · **Confidence:** confirmed for the pictures, their hot points and the choice; the drawing's blend, the files' folder and what `Cursor_Item`'s states mean inferred
 
 ## Overview
 
@@ -31,9 +31,17 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
   They're 48 x 48, the first 60 x 60, 32-bit Targa with alpha
   ([tga-wav.md](../formats/tga-wav.md)). Their colours are kept in 16 bits
   for the screen, their alpha in 8 (0x44b8e9 to 0x44b990).
-- **Others:** `level5\cursor_precise0.tga` and `cursor_precise1.tga`, and
-  the items and pictures the scripts make pointers of with
-  `SH_Sprite_Cursor` and `Cursor_Item` (level 3), are still to be read.
+- **`Cursor_Load(n, file, hotX, hotY)`** (0x447ca0) loads one of the
+  level's own: `n` from 0 to 63, or the script's error "not a cursor
+  number (0 - 63)"; the hot point the middle when it isn't given (three
+  arguments, not five). Its files are the level's, beside its script, as
+  `Sprite_Load`'s are, by where the files are *(inferred)*. Level 5
+  loads two for its grid puzzle: 5, `cursor_precise0.tga`, a hand with a
+  white chalk, and 6, `cursor_precise1.tga`, one with a black pencil,
+  hot points (3, 3), their tips; `cursor_set(_ON_TEST,DRAW_MODE)` shows
+  the one chosen, `DRAW_MODE` 5 or 6.
+- **`Cursor_Close(n)`** (0x447e50, 0x43ed80) empties one; no script
+  calls it.
 
 ### Which is shown
 
@@ -48,10 +56,39 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
   one, so a test's pointer not loaded shows the idle one. An idle
   pointer not loaded shows nothing: the loading screen hides the
   pointer with `sh_cursor_set(_ON_IDDLE,10)`.
+- **`Cursor_Set(kind, n)`** (0x447f30) is `SH_Cursor_Set` with both
+  read as values, so `_ON_TEST` (a constant, 1) or a variable: level 5's
+  puzzle passes `DRAW_MODE`.
+- **`Cursor_Item(item, state, n)`** (0x411de0, 0x421700): `state` 0 to 3
+  is the item's state 0, 1, 3 or 5 (0x411e5c's table); past 3 nothing
+  happens. The inventory is searched for the item, in two lists
+  (+0x17c, +0x18c): not there, the test's pointer becomes `n`; there in
+  that state, the idle one does; there in another, the test's becomes 0,
+  the pipe. Level 3 uses it in its `[in]` blocks, almost always as
+  `Cursor_Item(<item>,0,2)`: the taking hand while the item's still to
+  take. What the two lists and the states are is the inventory's, to
+  come with the scripts.
 - **The scripts** change the test's pointer as the pointer comes over a
   hot spot and leaves it: its `[in]` sets 2, 3 or 4, or 0 when there's
   nothing to do there, its `[out]` 1 again. Of the 1,007 calls with
   `_ON_TEST`, 576 set 1, 190 set 0, 98 set 3, 84 set 2 and 59 set 4.
+
+### A sprite beside the pointer
+
+- **`SH_Sprite_Cursor(sprite, dx, dy, a, b, c, rate)`** (0x412fa0):
+  `sprite` is one of `Sprite_Load`'s, looked up by its name in upper
+  case among 256 (+0xa5b4, 0x43df80); the pointer carries it, its middle
+  `dx`, `dy` window pixels from the pointer (0x44bdc0), rounded to whole
+  ones. Of the rest only `b` is read, as the first frame (0x44be10, with
+  0 for the last, 0 and 25 frames a second); `a`, `c` and the script's
+  rate are read and dropped. Level 3 carries the chair, `(20,-50)`, and
+  the sphinxes' heads `sh1` to `sh4`, `(60,60)`, `b` always 0.
+- **`SH_Sprite_Cursor()`**, with nothing, drops it: no sprite (0x4130b3).
+- **It's drawn last**, after the pointer, at the pointer's angles turned
+  into the window, plus its offset, less its middle sized as the pointer
+  is (0x44c230); the offset isn't sized with the window.
+- **`Sprite_Cursor` and `Sprite_Cursor_Mode`** (0x448140, 0x447c20),
+  without the `SH_`, aren't called by any script.
 
 ### Where it's drawn
 
@@ -66,9 +103,11 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
 ## In Reluva
 
 `src/engines/phoenixvr/game/pointers.cpp`: `Pointers` holds the 64 and
-the two chosen, and picks the one shown; `loadCursors` is
-`Load_Cursors`; `pointerPlace` and `drawPointer` place and draw it,
-blended by its alpha. The data viewer draws it looking round a panorama,
+the two chosen, picks the one shown (`Cursor_Item`'s choice too,
+given the item's state), and the sprite carried; `loadCursors` is
+`Load_Cursors` and `loadCursor` `Cursor_Load`; `pointerPlace`,
+`drawPointer` and `drawCarried` place and draw them, blended by their
+alpha. `Look::setFollowSensitivity` is `Cursor_Set_Speed`. The data viewer draws it looking round a panorama,
 the idle one over nothing and the hand over a hot spot.
 
 ## Sources and checks
@@ -81,14 +120,22 @@ the idle one over nothing and the hand over a hot spot.
   finger's); in the viewer, level 1's hall looked round, the pipe over
   nothing and the hand over the hot spots. The unit tests
   (`phoenixvr.unit.pointers`): the choice and its fallbacks, loading the
-  five with their hot points, the drawing's place, size and blend, and
-  the place by mode.
+  five with their hot points, a level's own and their numbers' range,
+  `Cursor_Item`'s three outcomes, carrying and dropping a sprite, the
+  drawing's place, size and blend, the carried sprite's offset, and the
+  place by mode. Level 5's two pictures drawn large: their tips at
+  (3, 3).
 
 ## Open questions
 
 - How the pointer's alpha is blended by OpenGL (0x444850 builds the
   picture to draw); Reluva blends it as alpha usually is.
-- `SH_Sprite_Cursor` and `Cursor_Item`, which make a pointer of an
-  item's or a picture's sprite, and level 5's precise pointers.
+- `Cursor_Item`'s two lists and the items' states, which are the
+  inventory's; and why an item had in the state asked changes the idle
+  pointer, not the test's.
+- Whether a sprite's hot point is ever anything but its middle, and how
+  a carried sprite with frames is played.
+- Where `Cursor_Load` and `Sprite_Load` look for their files: the
+  level's folder, by where the files are, not yet by the code.
 - What the globals 0x47ce00 and 0x47ce04, where `SH_Cursor_Set` also
   keeps its numbers, are for: likely the saves.

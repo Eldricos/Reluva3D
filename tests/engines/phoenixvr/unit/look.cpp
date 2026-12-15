@@ -96,6 +96,13 @@ void testFollow() {
         look.step(false, kWidth, kHeight);
     CHECK(look.view().yaw > 8 * kDegree && look.view().yaw < 10 * kDegree);
     CHECK(near(look.pointerYaw(), look.view().yaw) && look.pointerX() == 0);
+    // Cursor_Set_Speed halves it at 64.
+    look.setView(ViewAngles{});
+    look.setFollowSensitivity(64);
+    look.moveMouse(32, 0);
+    look.step(false, kWidth, kHeight);
+    CHECK(near(look.view().yaw, kDegree));
+    look.setFollowSensitivity(128);
     // Down looks down; left of yaw 0 comes round near 2π.
     look.setView(ViewAngles{});
     look.moveMouse(-16, 16);

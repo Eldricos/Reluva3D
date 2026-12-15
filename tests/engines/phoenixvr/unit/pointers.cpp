@@ -66,6 +66,40 @@ void testLoad(const std::filesystem::path &tmp) {
     CHECK(pointers.pointer(5) == nullptr);
 }
 
+void testLevel(const std::filesystem::path &tmp) {
+    Pointers pointers;
+    // Cursor_Load: the level's own, a number from 0 to 63.
+    CHECK(writeFile(tmp / "Cursor_Precise0.tga", image::encodeTga(solid(6, 4, 9), true)));
+    CHECK(!loadCursor(tmp, 5, "cursor_precise0.tga", std::pair{3, 3}, pointers));
+    CHECK(pointers.pointer(5) && pointers.pointer(5)->hotX == 3 && pointers.pointer(5)->hotY == 3);
+    CHECK(!loadCursor(tmp, 6, "cursor_precise0.tga", std::nullopt, pointers));
+    CHECK(pointers.pointer(6)->hotX == 3 && pointers.pointer(6)->hotY == 2);
+    CHECK(loadCursor(tmp, 64, "cursor_precise0.tga", std::nullopt, pointers));
+    CHECK(loadCursor(tmp, 7, "missing.tga", std::nullopt, pointers));
+    pointers.close(6);
+    CHECK(pointers.pointer(6) == nullptr && pointers.pointer(5) != nullptr);
+
+    // Cursor_Item: the test's pointer if the item's not had, the idle one if
+    // it's in the state asked (2 is its 3), the pipe if in another.
+    pointers.load(0, solid(1, 1, 1));
+    pointers.load(2, solid(1, 1, 2));
+    pointers.load(4, solid(1, 1, 4));
+    pointers.chooseByItem(std::nullopt, 0, 2);
+    CHECK(pointers.shown(true) == pointers.pointer(2));
+    pointers.chooseByItem(3, 2, 4);
+    CHECK(pointers.shown(false) == pointers.pointer(4) && pointers.shown(true) == pointers.pointer(2));
+    pointers.chooseByItem(1, 2, 4);
+    CHECK(pointers.shown(true) == pointers.pointer(0));
+    pointers.chooseByItem(std::nullopt, 4, 2);
+    CHECK(pointers.shown(true) == pointers.pointer(0));
+
+    // SH_Sprite_Cursor carries a sprite, and drops it.
+    pointers.carry(solid(2, 2, 7), 20, -50);
+    CHECK(pointers.carried() && pointers.carried()->dx == 20 && pointers.carried()->dy == -50);
+    pointers.drop();
+    CHECK(pointers.carried() == nullptr);
+}
+
 void testDraw() {
     Pointer pointer{solid(2, 2, 200), 1, 1};
     Surface s;
@@ -82,6 +116,11 @@ void testDraw() {
     s.create(640, 480, PixelFormat::kRGBA32);
     drawPointer(s, Pointer{solid(1, 1, 200, 128), 0, 0}, 5, 5);
     CHECK(s.row(5)[5 * 4] > 90 && s.row(5)[5 * 4] < 110);
+    // A carried sprite's middle at the pointer and its offset; the offset
+    // isn't sized with the window.
+    s.create(1280, 960, PixelFormat::kRGBA32);
+    drawCarried(s, Carried{solid(2, 2, 150), 20, -10}, 100, 100);
+    CHECK(s.row(88)[118 * 4] == 150 && s.row(91)[121 * 4] == 150 && s.row(92)[122 * 4] == 0);
 }
 
 void testPlace() {
@@ -107,6 +146,7 @@ static const reluva::test::Suite kSuite("phoenixvr.unit.pointers",
                                         {
                                             {"choose", [](const std::filesystem::path &) { testChoose(); }},
                                             {"load", [](const std::filesystem::path &tmp) { testLoad(tmp); }},
+                                            {"level", [](const std::filesystem::path &tmp) { testLevel(tmp); }},
                                             {"draw", [](const std::filesystem::path &) { testDraw(); }},
                                             {"place", [](const std::filesystem::path &) { testPlace(); }},
                                         });

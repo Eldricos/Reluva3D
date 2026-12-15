@@ -13,6 +13,8 @@
 #include <array>
 #include <filesystem>
 #include <optional>
+#include <string>
+#include <utility>
 
 namespace reluva::phoenixvr {
 
@@ -21,6 +23,13 @@ struct Pointer {
     image::Image picture;
     int hotX = 0;
     int hotY = 0;
+};
+
+/** A sprite carried beside the pointer (`SH_Sprite_Cursor`): its middle that far from it, in window pixels. */
+struct Carried {
+    image::Image picture;
+    int dx = 0;
+    int dy = 0;
 };
 
 /**
@@ -41,6 +50,9 @@ public:
     /** Sets pointer `n`'s hot point, if it's loaded (0x43ee20). */
     void setHotPoint(int n, int x, int y);
 
+    /** `Cursor_Close(n)` (0x447e50): empties pointer `n`. */
+    void close(int n);
+
     /** `SH_Cursor_Set(kind, n)` (0x413160): `kind` kOnIdle or kOnTest. */
     void choose(int kind, int n);
 
@@ -53,8 +65,25 @@ public:
 
     const Pointer *pointer(int n) const;
 
+    /**
+     * `Cursor_Item(item, state, n)` (0x421700): `itemState` is the item's
+     * state if the inventory has it. Not there, the test's pointer is `n`;
+     * there in `state` (0 to 3, the item's 0, 1, 3 or 5), the idle one is
+     * `n`; there in another, the test's is 0. A `state` past 3 does nothing.
+     */
+    void chooseByItem(std::optional<int> itemState, int state, int n);
+
+    /** `SH_Sprite_Cursor(sprite, dx, dy, ...)` (0x412fa0): carries a sprite beside the pointer. */
+    void carry(image::Image sprite, int dx, int dy);
+
+    /** `SH_Sprite_Cursor()`: carries nothing. */
+    void drop() { _carried.reset(); }
+
+    const Carried *carried() const { return _carried ? &*_carried : nullptr; }
+
 private:
     std::array<std::optional<Pointer>, kCount> _pointers;
+    std::optional<Carried> _carried;
     int _idle = 0;
     int _test = 1;
 };
@@ -64,6 +93,14 @@ private:
  * game's folder, as pointers 0 to 4, with their hot points.
  */
 Error loadCursors(const std::filesystem::path &game, Pointers &pointers);
+
+/**
+ * `Cursor_Load(n, file[, hotX, hotY])` (0x447ca0): a picture of the
+ * level's folder as pointer `n`, 0 to 63, its hot point the middle unless
+ * given.
+ */
+Error loadCursor(const std::filesystem::path &level, int n, const std::string &file,
+                 std::optional<std::pair<int, int>> hot, Pointers &pointers);
 
 /**
  * Where the pointer is drawn over a `width` x `height` view (0x43d51e):
@@ -78,5 +115,11 @@ std::optional<std::pair<float, float>> pointerPlace(const Look &look, int width,
  * surface's size (0x44c150).
  */
 void drawPointer(Surface &out, const Pointer &pointer, float x, float y);
+
+/**
+ * Draws the carried sprite beside a pointer at (x, y), over it (0x44c230):
+ * sized as drawPointer sizes, its offset not.
+ */
+void drawCarried(Surface &out, const Carried &carried, float x, float y);
 
 } // namespace reluva::phoenixvr

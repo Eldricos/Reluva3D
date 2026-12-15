@@ -31,6 +31,24 @@ constexpr std::array<CursorFile, 5> kCursorFiles{{
     {"cursor_tool.tga", 1, 7},
 }};
 
+// Draws `from` sized to the window as on a 640 x 480 one, the point
+// (hotX, hotY) of it at (x, y) (0x44c150).
+void drawSized(Surface &out, const image::Image &from, int hotX, int hotY, float x, float y) {
+    if (from.w == 0 || from.h == 0)
+        return;
+    const int width = int(std::lround(float(out.w) / kScreenWidth * float(from.w)));
+    const int height = int(std::lround(float(out.h) / kScreenHeight * float(from.h)));
+    if (width <= 0 || height <= 0)
+        return;
+    image::Image sized{width, height, std::vector<uint8_t>(size_t(width) * height * 4)};
+    for (int row = 0; row < height; ++row)
+        for (int col = 0; col < width; ++col)
+            std::copy_n(from.pixel(col * from.w / width, row * from.h / height), 4, sized.pixel(col, row));
+    const float sizedHotX = float(hotX) * float(width) / float(from.w);
+    const float sizedHotY = float(hotY) * float(height) / float(from.h);
+    image::blit(out, sized, int(std::lround(x - sizedHotX)), int(std::lround(y - sizedHotY)));
+}
+
 } // namespace
 
 void Pointers::load(int n, image::Image picture) {
@@ -47,6 +65,27 @@ void Pointers::setHotPoint(int n, int x, int y) {
         return;
     _pointers[size_t(n)]->hotX = x;
     _pointers[size_t(n)]->hotY = y;
+}
+
+void Pointers::close(int n) {
+    if (n >= 0 && n < kCount)
+        _pointers[size_t(n)].reset();
+}
+
+void Pointers::chooseByItem(std::optional<int> itemState, int state, int n) {
+    static constexpr std::array kStates{0, 1, 3, 5};
+    if (state < 0 || state >= int(kStates.size()))
+        return;
+    if (!itemState)
+        choose(kOnTest, n);
+    else if (*itemState == kStates[size_t(state)])
+        choose(kOnIdle, n);
+    else
+        choose(kOnTest, 0);
+}
+
+void Pointers::carry(image::Image sprite, int dx, int dy) {
+    _carried = Carried{std::move(sprite), dx, dy};
 }
 
 void Pointers::choose(int kind, int n) {
@@ -80,6 +119,23 @@ Error loadCursors(const std::filesystem::path &game, Pointers &pointers) {
     return Error::success();
 }
 
+Error loadCursor(const std::filesystem::path &level, int n, const std::string &file,
+                 std::optional<std::pair<int, int>> hot, Pointers &pointers) {
+    if (n < 0 || n >= Pointers::kCount)
+        return Error::fail("'" + std::to_string(n) + "' not a cursor number (0 - 63)");
+    const auto path = fs::findFile(level, file);
+    std::vector<uint8_t> data;
+    image::Image picture;
+    if (!path || !readFile(*path, data))
+        return Error::fail("Couldn't read " + file);
+    if (Error err = image::decode(data, picture))
+        return err;
+    pointers.load(n, std::move(picture));
+    if (hot)
+        pointers.setHotPoint(n, hot->first, hot->second);
+    return Error::success();
+}
+
 std::optional<std::pair<float, float>> pointerPlace(const Look &look, int width, int height) {
     switch (look.mode()) {
     case PointerMode::kSystem:
@@ -93,20 +149,13 @@ std::optional<std::pair<float, float>> pointerPlace(const Look &look, int width,
 }
 
 void drawPointer(Surface &out, const Pointer &pointer, float x, float y) {
-    const image::Image &from = pointer.picture;
-    if (from.w == 0 || from.h == 0)
-        return;
-    const int width = int(std::lround(float(out.w) / kScreenWidth * float(from.w)));
-    const int height = int(std::lround(float(out.h) / kScreenHeight * float(from.h)));
-    if (width <= 0 || height <= 0)
-        return;
-    image::Image sized{width, height, std::vector<uint8_t>(size_t(width) * height * 4)};
-    for (int row = 0; row < height; ++row)
-        for (int col = 0; col < width; ++col)
-            std::copy_n(from.pixel(col * from.w / width, row * from.h / height), 4, sized.pixel(col, row));
-    const float hotX = float(pointer.hotX) * float(width) / float(from.w);
-    const float hotY = float(pointer.hotY) * float(height) / float(from.h);
-    image::blit(out, sized, int(std::lround(x - hotX)), int(std::lround(y - hotY)));
+    drawSized(out, pointer.picture, pointer.hotX, pointer.hotY, x, y);
+}
+
+void drawCarried(Surface &out, const Carried &carried, float x, float y) {
+    // A sprite's hot point is its middle (0x44b760).
+    drawSized(out, carried.picture, carried.picture.w / 2, carried.picture.h / 2, x + float(carried.dx),
+              y + float(carried.dy));
 }
 
 } // namespace reluva::phoenixvr
