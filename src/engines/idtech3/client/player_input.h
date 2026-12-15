@@ -112,7 +112,9 @@ public:
 
 private:
     input::Resolver _actions;
-    std::set<std::string> _overridden, _actionPulses, _observedActions;
+    std::set<std::string> _overridden;
+    std::set<std::string> _actionPulses;
+    std::set<std::string> _observedActions;
     std::vector<std::string> _reservedJoystickBindings;
     bool _actionsFocused = true;
     bool _actionsArmed = false;

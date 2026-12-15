@@ -112,7 +112,7 @@ void loadConfig(PageContext &ctx);
 bool saveConfig(PageContext &ctx);
 /** Check whether the native file still matches the loaded or last saved snapshot. */
 bool nativeConfigUnchanged(const PageContext &ctx);
-/** Save a native configuration against its exact previously observed file state. */
+/** Save a native configuration only if its file is exactly as it was last seen. */
 bool saveConfigFile(const std::filesystem::path &path, const std::string &text, bool &expectedExists,
                     std::string &expectedBytes);
 /**

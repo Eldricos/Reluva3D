@@ -506,7 +506,9 @@ private:
     bool dispatchAdventureAction(const std::string &id);
     bool handleAdventureInput(const Event &ev);
     void updateAdventureInput();
-    input::Resolver _adventureEvents, _adventurePads, _adventureHeldEvents;
+    input::Resolver _adventureEvents;
+    input::Resolver _adventurePads;
+    input::Resolver _adventureHeldEvents;
     input::ActionEdges _adventureEventEdges;
     bool _adventureConfigured = false;
     bool _adventureFocused = true;

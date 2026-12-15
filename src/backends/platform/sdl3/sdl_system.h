@@ -171,7 +171,7 @@ public:
             _framePacer.reset();
         }
     }
-    void setPauseHandshake(std::function<bool(bool)> handshake) override { _pauseHandshake = std::move(handshake); }
+    void setPauseHandshake(const std::function<bool(bool)> &handshake) override { _pauseHandshake = handshake; }
     uint64_t getMillis() const override;
     uint64_t focusPausedMillis() const;
     void delayMillis(uint32_t ms) override;

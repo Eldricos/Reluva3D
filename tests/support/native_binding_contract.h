@@ -34,8 +34,10 @@ struct NativeBindingFixture {
     /** Gives `action` these keys in the store, as the game's own menu would. */
     std::function<void(const std::vector<std::string> &)> setBehind;
     std::string action; ///< a binding key the adapter reads
-    /** Keys nothing holds, as launcher lists; two different sets. */
-    std::vector<std::string> freeKeys, otherFreeKeys;
+    /** Keys nothing holds, as launcher lists. */
+    std::vector<std::string> freeKeys;
+    /** Another set of keys nothing holds, different from freeKeys. */
+    std::vector<std::string> otherFreeKeys;
     /** Keys a command no action owns holds. */
     std::vector<std::string> takenKeys;
     /** False where the game has no empty binding: `spareKeys`, free too, stand in for one. */

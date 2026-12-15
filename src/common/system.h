@@ -218,7 +218,7 @@ public:
     /** Optional worker handshake: true requests suspension, false releases it.
      * A failed request leaves gameplay running. Clear before destroying the worker.
      */
-    virtual void setPauseHandshake(std::function<bool(bool)> handshake) { (void)handshake; }
+    virtual void setPauseHandshake(const std::function<bool(bool)> &handshake) { (void)handshake; }
 
     /** Engines may release ordinary cursor confinement during menus or dialogs. */
     virtual void setMouseConfinementAllowed(bool allowed) { (void)allowed; }

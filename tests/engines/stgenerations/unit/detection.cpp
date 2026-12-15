@@ -9,10 +9,12 @@
 #include "engines/registry.h"
 #include "engines/stgenerations/detection.h"
 #include "engines/stgenerations/formats/resources.h"
+#include "gui/library_maintenance.h"
 #include "tests/engines/stgenerations/support.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
+#include <fstream>
 #include <map>
 
 using namespace reluva;
@@ -222,6 +224,52 @@ static void addGameAsksForTheCds() {
     CHECK(!engine->missingParts("stgenerations", t.path(), {}).empty());
 }
 
+// The launcher's Locate Game on the install without its CDs: it doesn't
+// point the entry at it, but says what's missing (the launcher then asks
+// for the discs); with the entry's own cd1/cd2 naming the CDs it does.
+static void locateGameAsksForTheCds(const std::filesystem::path &tmp) {
+    namespace fs = std::filesystem;
+    using maintenance::LocateResult;
+    auto touch = [](const fs::path &file) {
+        fs::create_directories(file.parent_path());
+        std::ofstream(file, std::ios::binary) << "x";
+    };
+    const auto install = tmp / "Generations";
+    touch(install / "DATA/COMMON.DAT");
+    {
+        // An executable that names the game: an unlisted release, found by it.
+        std::string exe(0x200, '\0');
+        exe[0] = 'M';
+        exe[1] = 'Z';
+        const std::string title = "Star Trek Generations";
+        exe.replace(0x100, title.size(), title);
+        std::ofstream(install / "sgens.exe", std::ios::binary) << exe;
+    }
+    const auto cd = tmp / "CD";
+    for (const auto *f = dataFiles(); f->name; f++)
+        touch(f->installed ? install / "DATA" / f->name : cd / "GENS" / f->name);
+
+    Config config;
+    config.set("stg", "engine", "stgenerations");
+    config.set("stg", "gameid", "stgenerations");
+    config.set("stg", "path", (tmp / "gone").string());
+    const Config before = config;
+    const auto asked = maintenance::locateGame(config, "stg", install, tmp / "data");
+    CHECK(asked.outcome == LocateResult::Outcome::kPartsMissing);
+    CHECK(asked.missing.find("CDs") != std::string::npos && asked.game.gameId == "stgenerations");
+    CHECK(config.values("stg") == before.values("stg"));
+
+    // Developer mode's Use Folder as It Is: located without the check.
+    Config asIs = before;
+    CHECK(maintenance::locateGame(asIs, "stg", install, tmp / "data", false).outcome ==
+          LocateResult::Outcome::kLocated);
+    CHECK(maintenance::sameFolder(asIs.get("stg", "path"), install));
+
+    config.set("stg", "cd1", cd.string());
+    CHECK(maintenance::locateGame(config, "stg", install, tmp / "data").outcome == LocateResult::Outcome::kLocated);
+    CHECK(maintenance::sameFolder(config.get("stg", "path"), install));
+}
+
 // A CD copied with errors: the two CDs' STELLAR.DATs differ, and the
 // import takes the whole one, whichever CD it's on.
 static void importTakesTheWholeCopy() {
@@ -313,6 +361,7 @@ static const reluva::test::Suite
                {"import with both cds", [](const std::filesystem::path &) { importWithBothCds(); }},
                {"import piece by piece", [](const std::filesystem::path &) { importPieceByPiece(); }},
                {"add game asks for the CDs", [](const std::filesystem::path &) { addGameAsksForTheCds(); }},
+               {"locate game asks for the CDs", locateGameAsksForTheCds},
                {"import takes the whole copy", [](const std::filesystem::path &) { importTakesTheWholeCopy(); }},
                {"import takes the whole installed file",
                 [](const std::filesystem::path &) { importTakesTheWholeInstalledFile(); }},
