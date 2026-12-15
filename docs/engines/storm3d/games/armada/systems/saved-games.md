@@ -608,10 +608,18 @@ fields, and there was no saved game of the program's to check one on.
   shields at 738.9, by 789.2, and `Shipyard1` (the `fyard2`), its crew
   down to 310 at 859.7, by 914 *(confirmed)*. With the program's
   life-support drain ([combat](combat.md)) the saves are the same to
-  859.7; by 914 a Borg cruiser (`80400130`) is left crewless at (4271,
-  4298) and stays there, and by 990.2 the Borg have taken a battleship
-  (`8001809a`, its crew at 358) and destroyed a cruiser (`80020091`)
-  the player otherwise loses to them at 990.2 and takes back by 1120.6
+  859.7. By 914 a Borg cruiser (`80400130`), its shields gone, is
+  drained to no crew at (4271, 4298) and stays there, where the slower
+  drain had left it to be shot to pieces, and the Assimilators with
+  life support out have lost a few crew more. The fight by (3200, 3400)
+  then goes the other way: by 990.2 the Borg have taken the battleship
+  `8001809a` and destroyed the cruiser `80020091`, which they had taken
+  at 990.2 and lost again by 1120.6. These are the two the program loses
+  there, by 805, the battleship left crewless at (3137, 3389) at 750.5,
+  and the program keeps a crewless Borg cruiser (`80070036`) at the
+  map's edge from 532.1 to the end. With them the player's warships at
+  the end are the program's: one `fbattle`, two `fcruise1` (`80008050`
+  and `80008063`, the program's two), two `fdestroy` and two `fgalaxy`
   *(confirmed)*. Without
   orders the mission doesn't end in either game *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
