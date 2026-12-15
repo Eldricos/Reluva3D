@@ -233,7 +233,7 @@ Rect Rect::read(Cpu &c, uint32_t p) {
 Surface::~Surface() {
     if (s && dc) // its device context drew into it
         s->process.deleteDeviceContext(dc);
-    if (s && d.memory) {
+    if (s && d.memory && !programMemory) {
         s->process.memory().free(d.memory);
         if (d.caps[0] & kCapsVideoMemory)
             s->videoUsed -= std::min(s->videoUsed, uint32_t(d.pitch * d.height));
@@ -897,7 +897,7 @@ std::optional<uint32_t> Palette::invoke(const ComInterface &iface, int index, Cp
             }
         }
         if (m == "SetEntries")
-            if (auto primary = s->primary.lock(); primary && primary->palette.get() == this) {
+            if (auto primary = s->primary(); primary && primary->palette.get() == this) {
                 primary->touched();
                 s->present();
             }
@@ -954,10 +954,19 @@ std::shared_ptr<dx::Surface> DirectX::State::makeSurface(int w, int h, const dx:
     return surface;
 }
 
+std::shared_ptr<dx::Surface> DirectX::State::primary() {
+    while (!primaries.empty()) {
+        if (std::shared_ptr<dx::Surface> p = primaries.back().lock())
+            return p;
+        primaries.pop_back();
+    }
+    return nullptr;
+}
+
 // The frame is the primary surface; with a window (not fullscreen), the
 // window's client area of it.
 void DirectX::State::present() {
-    finishDrawsFor(primary.lock().get(), nullptr); // on the GPU, only what's drawn there
+    finishDrawsFor(primary().get(), nullptr); // on the GPU, only what's drawn there
     presentShown();
     latePending = false; // a late frame waiting is shown with it
 }
@@ -985,7 +994,7 @@ void DirectX::State::presentWindow(uint32_t window, const uint32_t *pixels, int 
 }
 
 void DirectX::State::presentShown() {
-    auto p = primary.lock();
+    auto p = primary();
     if (!p)
         return;
     int x0 = 0;

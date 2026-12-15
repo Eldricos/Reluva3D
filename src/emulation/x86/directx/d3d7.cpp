@@ -169,6 +169,8 @@ static void singlePrecision(const DirectX::State &s, Cpu &c) {
 
 std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int index, Cpu &c) {
     const std::string_view m = iface.methods[size_t(index)].name;
+    // IDirect3D3's devices and vertex buffers are these, under its interfaces.
+    const bool third = &iface == &s->interfaces.direct3d3;
     // EnumDevices(callback(description, name, D3DDEVICEDESC7*, context), context)
     if (m == "EnumDevices") {
         const uint32_t callback = c.arg(1);
@@ -208,7 +210,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         s->process.memory().free(pf);
         return kDDOk;
     }
-    // CreateDevice(class, render target, out)
+    // CreateDevice(class, render target, out); IDirect3D3's adds an outer unknown
     if (m == "CreateDevice") {
         const std::string kind = ComHost::guid(c, c.arg(1));
         std::shared_ptr<Surface> target = s->com.shared<Surface>(c.arg(2));
@@ -220,10 +222,10 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
             return kDDErrInvalidParams;
         auto device = std::make_shared<Device>(s, target);
         singlePrecision(*s, c);
-        c.write32(out, s->com.pointer(device, s->interfaces.device7));
+        c.write32(out, s->com.pointer(device, third ? s->interfaces.device3 : s->interfaces.device7));
         return kDDOk;
     }
-    // CreateVertexBuffer(D3DVERTEXBUFFERDESC*, out, flags)
+    // CreateVertexBuffer(D3DVERTEXBUFFERDESC*, out, flags); IDirect3D3's adds an outer unknown
     if (m == "CreateVertexBuffer") {
         const uint32_t desc = c.arg(1);
         const uint32_t out = c.arg(2);
@@ -237,7 +239,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         vb->memory = s->process.memory().alloc(uint32_t(VertexLayout(vb->fvf).size) * std::max(vb->count, 1u));
         if (!vb->memory)
             return kDDErrOutOfMemory;
-        c.write32(out, s->com.pointer(vb, s->interfaces.vertexBuffer7));
+        c.write32(out, s->com.pointer(vb, third ? s->interfaces.vertexBuffer : s->interfaces.vertexBuffer7));
         return kDDOk;
     }
     if (m == "EvictManagedTextures")
@@ -253,6 +255,8 @@ VertexBuffer::~VertexBuffer() {
 }
 
 const ComInterface *VertexBuffer::query(const std::string &iid) {
+    if (iid == s->interfaces.vertexBuffer.iid)
+        return &s->interfaces.vertexBuffer;
     return iid == s->interfaces.vertexBuffer7.iid ? &s->interfaces.vertexBuffer7 : nullptr;
 }
 
@@ -329,6 +333,8 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
 const ComInterface *Device::query(const std::string &iid) {
     if (iid == s->interfaces.device2.iid)
         return &s->interfaces.device2;
+    if (iid == s->interfaces.device3.iid)
+        return &s->interfaces.device3;
     return iid == s->interfaces.device7.iid ? &s->interfaces.device7 : nullptr;
 }
 
@@ -339,10 +345,13 @@ void Device::setRenderState(uint32_t state, uint32_t value) {
 
 std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu &c) {
     const std::string_view m = iface.methods[size_t(index)].name;
-    // DirectX 5's interface: its own methods there, the rest as DirectX 7's
-    // of the same name, which take the same arguments.
+    // DirectX 5 and 6's interfaces: their own methods there, the rest as
+    // DirectX 7's of the same name, which take the same arguments.
     if (&iface == &s->interfaces.device2)
         if (std::optional<uint32_t> r = invoke2(m, c))
+            return r;
+    if (&iface == &s->interfaces.device3)
+        if (std::optional<uint32_t> r = invoke3(m, c))
             return r;
     if (m == "GetCaps") {
         writeDeviceDesc(c, c.arg(1), kIidHalDevice);

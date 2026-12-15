@@ -23,6 +23,7 @@ enum : uint32_t {
     kSdPitch = 0x8,
     kSdBackBufferCount = 0x20,
     kSdZBufferBitDepth = 0x40,
+    kSdLpSurface = 0x800,
     kSdPixelFormat = 0x1000,
     kSdCkSrcBlt = 0x10000,
     kSdMipMapCount = 0x20000,
@@ -53,8 +54,8 @@ int log2Size(int n) {
 
 const ComInterface *DirectDraw::query(const std::string &iid) {
     Interfaces &i = s->interfaces;
-    for (ComInterface *f :
-         {&i.directDraw7, &i.directDraw4, &i.directDraw2, &i.directDraw, &i.direct3d7, &i.direct3d2, &i.direct3d})
+    for (ComInterface *f : {&i.directDraw7, &i.directDraw4, &i.directDraw2, &i.directDraw, &i.direct3d7, &i.direct3d3,
+                            &i.direct3d2, &i.direct3d})
         if (iid == f->iid)
             return f;
     return nullptr;
@@ -167,7 +168,8 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface) {
             surface->chain.push_back(back.get());
             previous = back.get();
         }
-        s->primary = surface;
+        std::erase_if(s->primaries, [](const std::weak_ptr<Surface> &w) { return w.expired(); });
+        s->primaries.push_back(surface);
     } else {
         if (caps[0] & kCapsZBuffer) {
             if (!(flags & kSdPixelFormat))
@@ -181,6 +183,21 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface) {
         surface = s->makeSurface(width, height, format, caps);
         if (!surface)
             return kDDErrOutOfMemory;
+        // On the program's own memory (DDSD_LPSURFACE), its rows a pitch
+        // apart if it gives one: the runtimes of DirectX 6 and later take
+        // that from IDirectDraw4 and 7.
+        if ((flags & kSdLpSurface) && &iface != &s->interfaces.directDraw && &iface != &s->interfaces.directDraw2) {
+            const uint32_t memory = c.read32(p + 36);
+            const int pitch = (flags & kSdPitch) ? int(c.read32(p + 16)) : surface->d.pitch;
+            if (pitch < int(uint32_t(width) * format.bytes()) || !c.valid(memory, uint32_t(pitch * height)))
+                return kDDErrInvalidParams;
+            s->process.memory().free(surface->d.memory);
+            if (caps[0] & kCapsVideoMemory)
+                s->videoUsed -= std::min(s->videoUsed, uint32_t(surface->d.pitch * height));
+            surface->d.memory = memory;
+            surface->d.pitch = pitch;
+            surface->programMemory = true;
+        }
         Surface *previous = surface.get();
         for (int l = 1; l < levels; ++l) {
             std::array<uint32_t, 4> levelCaps = caps;
@@ -206,6 +223,13 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         return invoke3d(iface, index, c);
     if (&iface == &s->interfaces.direct3d || &iface == &s->interfaces.direct3d2)
         return invoke3d5(iface, index, c);
+    // IDirect3D3: Direct3D 5's devices, viewports, materials and lights,
+    // Direct3D 7's ways to make a device and vertex buffers.
+    if (&iface == &s->interfaces.direct3d3) {
+        if (std::optional<uint32_t> r = invoke3d5(iface, index, c))
+            return r;
+        return invoke3d(iface, index, c);
+    }
     s->finishDraws(); // seldom called, and some change the surfaces (the mode, restoring them)
     const std::string_view m = iface.methods[size_t(index)].name;
     // Some change the surfaces (the mode, restoring them): what's drawn
@@ -359,11 +383,12 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
     };
     dx::Interfaces &i = s->interfaces;
     for (ComInterface *f :
-         {&i.directDraw, &i.directDraw2, &i.directDraw4,  &i.directDraw7,   &i.surface,  &i.surface2,
-          &i.surface3,   &i.surface4,    &i.surface7,     &i.palette,       &i.clipper,  &i.gammaControl,
-          &i.direct3d,   &i.direct3d2,   &i.device1,      &i.executeBuffer, &i.viewport, &i.viewport2,
-          &i.material,   &i.material2,   &i.light,        &i.texture,       &i.texture2, &i.direct3d7,
-          &i.device2,    &i.device7,     &i.vertexBuffer7})
+         {&i.directDraw, &i.directDraw2, &i.directDraw4,   &i.directDraw7,   &i.surface,  &i.surface2,
+          &i.surface3,   &i.surface4,    &i.surface7,      &i.palette,       &i.clipper,  &i.gammaControl,
+          &i.direct3d,   &i.direct3d2,   &i.device1,       &i.executeBuffer, &i.viewport, &i.viewport2,
+          &i.material,   &i.material2,   &i.light,         &i.texture,       &i.texture2, &i.direct3d7,
+          &i.device2,    &i.device7,     &i.vertexBuffer7, &i.direct3d3,     &i.device3,  &i.viewport3,
+          &i.material3,  &i.vertexBuffer})
         s->com.define(*f);
     const char *dll = "DDRAW.dll";
     Cpu &c = process.cpu();

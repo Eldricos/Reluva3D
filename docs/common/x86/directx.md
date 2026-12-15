@@ -5,8 +5,9 @@
 `src/emulation/x86/com.{h,cpp}` makes COM objects programs can call. Each
 interface is a vtable of native functions in the program's memory,
 dispatching to a C++ object. `directx/` has the objects, written from the
-DirectX 7 documentation, and DirectX 5's for its Direct3D (`d3d5.cpp`). Interfaces, method orders and IIDs are the SDK
-headers' (`directx/interfaces.cpp`).
+DirectX 7 documentation, DirectX 5's for its Direct3D (`d3d5.cpp`) and
+DirectX 6's for its (`d3d6.cpp`). Interfaces, method orders and IIDs are
+the SDK headers' (`directx/interfaces.cpp`).
 
 ## What Reluva supports
 
@@ -16,7 +17,9 @@ headers' (`directx/interfaces.cpp`).
     interfaces, then `Initialize`);
   - the modes `DirectX::modes` lists;
   - surfaces in the program's memory, as programs lock them and write to
-    them;
+    them; one `IDirectDraw4` or `IDirectDraw7` makes on memory the
+    program gives it (`DDSD_LPSURFACE`, its rows a `lPitch` apart) stays
+    on it, and the memory stays the program's when it's let go;
   - blits (stretching, colour keys, colour and depth fills) and flipping
     chains, whose buffers `GetAttachedSurface` finds and
     `EnumAttachedSurfaces` lists (with a `DDSURFACEDESC2` from the
@@ -30,7 +33,10 @@ headers' (`directx/interfaces.cpp`).
     surface).
 
   What reaches the primary surface becomes `DirectX::frame()`, handed to
-  the engine, through the gamma ramp. In a window, that's the window's
+  the engine, through the gamma ramp. With more than one primary, made
+  by more than one DirectDraw object, the one shown is the latest still
+  kept: a program that makes a second object to try a device on, then
+  lets it go, still shows the first's. In a window, that's the window's
   client area. A program drawing its window through GDI instead
   (`Win32Process::windowDrawn`) has each blit's picture handed over the
   same way. A frame says where it is on the screen (`Frame::x`, `y`: the
@@ -77,8 +83,6 @@ headers' (`directx/interfaces.cpp`).
     `IDirect3DTexture2` are its own: `GetHandle`, and `Load` copying
     another's pixels and palette.
 - **Direct3D 7:** RGB emulation and HAL devices, vertex buffers and state
-  blocks.
-- **Direct3D 7:** RGB emulation and HAL devices, vertex buffers and state
   blocks. The drawing is a software rasterizer (`directx/raster.cpp`),
   which Retained Mode's stand-in draws through too, its vertices the
   host's ([d3drm.md](d3drm.md#drawing)):
@@ -100,6 +104,27 @@ headers' (`directx/interfaces.cpp`).
   `IDirect3DDevice2`: its methods of the same name and arguments as
   Direct3D 7's are those; `GetCaps`, `EnumTextureFormats` (each format in
   a `DDSURFACEDESC`) and `GetDirect3D` are DirectX 5's own.
+- **Direct3D 6** (`directx/d3d6.cpp`), on the same DirectDraw object:
+  `IDirect3D3`, listing and finding Direct3D 5's devices in DirectX 6's
+  `D3DDEVICEDESC` (252 bytes, its blend stages and texture operations as
+  Direct3D 7's description has them); `IDirect3DViewport3`,
+  `IDirect3DMaterial3` and lights as Direct3D 5's; and Direct3D 7's
+  device and vertex buffers, as `IDirect3DDevice3` and
+  `IDirect3DVertexBuffer`. The device's methods of the same name and
+  arguments as Direct3D 7's are those. Its own:
+  - `GetCaps`, each description as long as the program's size says;
+  - viewports added to it, the one it draws in (`SetCurrentViewport`,
+    which `SetViewport2` on it changes too), `NextViewport`, and the
+    viewport's `Clear2` (a colour and a depth, as asked);
+  - render states as Direct3D 5's (the texture's handle, blend, filters
+    and addressing going to the first stage);
+  - light states: the material by its handle, and the ambient light,
+    fog and `COLORVERTEX` as Direct3D 7's render states;
+  - textures set and got as `IDirect3DTexture2`, the surface's own;
+  - lighting: Direct3D 6 has no `LIGHTING` state, so a draw lights its
+    vertices when they have normals and its flags don't say
+    `D3DDP_DONOTLIGHT`;
+  - `DrawIndexedPrimitiveVB`'s indices, into the whole buffer.
 - **`directx/dinput.cpp`: DINPUT.dll**, DirectInput up to DirectX 7.
   - Made by `DirectInputCreateA`, `DirectInputCreateEx`, or
     `CoCreateInstance` with `CLSID_DirectInput` for any of its
@@ -277,7 +302,13 @@ use.
 
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
-  the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`).
+  the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`); for
+  Direct3D 6, the DirectX 6 documentation and SDK headers
+  (`directx/d3d6.cpp`). That an `IDirectDraw4` surface can be made on the
+  program's memory, and that the one primary shown is the latest kept,
+  come from Battleship: Surface Thunder, whose hardware renderer needs
+  both: its textures' 8-bit sources are on its own memory (made at
+  0x441f51), and it tries its 3D device on a second DirectDraw object.
 
 - `testDirectX` in `tests/common/windows.cpp` (`common.unit.windows`) checks these, called through
   the vtables: a clear, a Gouraud triangle, the depth test, a textured
@@ -301,6 +332,14 @@ use.
   and a device made on a surface, with its descriptions, texture formats
   and render states.
 
+- `testDirect3D6` checks DirectX 6's Direct3D as Battleship: Surface
+  Thunder reaches it: `IDirect3D3` from `IDirectDraw4`, its devices'
+  252-byte descriptions, a surface on the program's memory, a device's
+  descriptions in two sizes, a current viewport cleared by `Clear2`,
+  light states, a material's handle, a texture by its
+  `IDirect3DTexture2`, and a triangle drawn from a vertex buffer by its
+  indices.
+
 - `testInput` checks DirectInput's mouse (its state, its movement since
   the last read, its buffer) and keyboard, and DirectInput made through
   COM.
@@ -320,6 +359,7 @@ use.
   Setup chooses 3D acceleration) and DirectInput, and the scenes kept for
   the GPU ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`surfacethunder`**: Battleship: Surface Thunder's DirectDraw 4, made
-  through COM, for its software renderer, and DirectInput, also made
-  through COM, from which alone it reads the mouse's buttons
+  through COM; Direct3D 6, for its hardware renderer, the one it picks;
+  and DirectInput, also made through COM, from which alone it reads the
+  mouse's buttons
   ([running.md](../../engines/surfacethunder/systems/running.md)).

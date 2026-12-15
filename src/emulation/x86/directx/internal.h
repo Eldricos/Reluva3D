@@ -225,7 +225,8 @@ public:
     // buffers in order.
     std::vector<Surface *> chain;
     int locks = 0;
-    uint32_t dc = 0; // GetDC's
+    uint32_t dc = 0;            // GetDC's
+    bool programMemory = false; // its pixels are the program's, not freed with it
     uint32_t priority = 0;
     uint32_t lod = 0;
     DirectX::State *s = nullptr;
@@ -346,11 +347,16 @@ struct Interfaces {
     ComInterface executeBuffer;
     ComInterface viewport;
     ComInterface viewport2;
+    ComInterface viewport3;
     ComInterface material;
     ComInterface material2;
+    ComInterface material3;
     ComInterface light;
     ComInterface texture;
     ComInterface texture2;
+    ComInterface direct3d3;
+    ComInterface device3;
+    ComInterface vertexBuffer;
     ComInterface direct3d7;
     ComInterface device2;
     ComInterface device7;
@@ -393,6 +399,11 @@ extern const char *const kIidRgbDevice;
 extern const char *const kIidMmxDevice;
 extern const char *const kIidRefDevice;
 extern const char *const kIidTexture2;
+extern const char *const kIidDirect3D3;
+extern const char *const kIidDevice3;
+extern const char *const kIidViewport3;
+extern const char *const kIidMaterial3;
+extern const char *const kIidVertexBuffer;
 ///@}
 
 } // namespace reluva::x86::dx
@@ -440,7 +451,14 @@ struct DirectX::State {
     int desktopBits = 0;
     uint32_t window = 0;
     uint32_t videoUsed = 0;
-    std::weak_ptr<dx::Surface> primary;
+    /**
+     * The primary surfaces made, the latest last: the one shown is the
+     * latest still kept, as a program that makes a second DirectDraw
+     * object to try a device on, and lets it go, still shows the first's.
+     */
+    std::vector<std::weak_ptr<dx::Surface>> primaries;
+    /** The primary surface shown, if there is one. */
+    std::shared_ptr<dx::Surface> primary();
     std::shared_ptr<dx::DirectDraw> directDraw;
     /**
      * With DirectX::DrawThreads::kGpu, the GPU drawing the devices'

@@ -320,6 +320,11 @@ public:
      */
     bool lightsAtMostWhite = false;
     std::vector<uint32_t> clipStatus = std::vector<uint32_t>(6, 0);
+    /** IDirect3DDevice3's viewports (LegacyViewport), and the one it draws in. */
+    std::vector<std::shared_ptr<ComObject>> viewports;
+    std::shared_ptr<ComObject> currentViewport;
+    /** The D3DLIGHTSTATETYPE values set, as they were given. */
+    std::array<uint32_t, 9> lightStates{};
 
     /** A state block: what it sets, replayed by ApplyStateBlock. */
     struct StateBlock {
@@ -357,6 +362,16 @@ public:
     ///@}
     /** IDirect3DDevice2's own methods (d3d5.cpp); nothing for those it shares with IDirect3DDevice7. */
     std::optional<uint32_t> invoke2(std::string_view method, Cpu &c) const;
+    /** IDirect3DDevice3's own methods (d3d6.cpp), as invoke2. */
+    std::optional<uint32_t> invoke3(std::string_view method, Cpu &c);
+    /**
+     * A render state of Direct3D 5 and 6, which take the texture's states
+     * (its handle, blend, filters, addressing) as render states that
+     * Direct3D 7 has as stage 0's (d3d5.cpp).
+     */
+    void legacyRenderState(uint32_t state, uint32_t value);
+    /** A D3DLIGHTSTATETYPE: the material by its handle, or what Direct3D 7 has as render states (d3d5.cpp). */
+    void setLightState(uint32_t state, uint32_t value);
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
 

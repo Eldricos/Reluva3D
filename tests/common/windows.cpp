@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The Windows a program sees in the x86 emulator: threads, the C and C++
-// runtimes, files, windows and the registry, DirectDraw and Direct3D 7,
+// runtimes, files, windows and the registry, DirectDraw and Direct3D 1 to 7,
 // DirectInput, Aureal A3D (and the mixer's SoundStream it plays through).
 //
 //   reluva-tests common.unit.windows
@@ -863,6 +863,176 @@ static void testDirect3D5() {
     CHECK(call(device, 12, {out}) == 0 && cpu.read32(out) == d3d);                                   // GetDirect3D
     CHECK(call(device, 23, {7, 1}) == 0 && call(device, 22, {7, out}) == 0 && cpu.read32(out) == 1); // ZENABLE
     CHECK(call(device, 10, {}) == 0 && call(device, 11, {}) == 0); // BeginScene, EndScene
+}
+
+// DirectX 6's Direct3D, as Battleship: Surface Thunder reaches it:
+// IDirect3D3 from IDirectDraw4, its DirectX 6 device descriptions, a
+// device with a current viewport that clears, light states, a texture by
+// its IDirect3DTexture2, and a vertex buffer drawn by its indices; and a
+// surface on the program's own memory.
+static void testDirect3D6() {
+    x86::Cpu cpu(32u << 20);
+    x86::Win32Process process(cpu);
+    x86::DirectX dx(process);
+    dx.modes.push_back({64, 48, 16});
+    dx.drawThreads = x86::DirectX::DrawThreads::kOne;
+    uint32_t r = 0;
+    auto mem = [&](uint32_t size) { return process.memory().alloc(size); };
+    auto guid = [&](const char *g) {
+        const uint32_t a = mem(16);
+        x86::ComHost::writeGuid(cpu, a, g);
+        return a;
+    };
+    auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    auto bits = [](float f) {
+        uint32_t v;
+        std::memcpy(&v, &f, 4);
+        return v;
+    };
+    const uint32_t out = mem(4);
+    CHECK(!cpu.call(process.provided("DDRAW.dll", "DirectDrawCreate"), {0, out, 0}, r) && r == 0);
+    CHECK(call(cpu.read32(out), 0, {guid("{9c59509a-39bd-11d1-8c4a-00c04fd930c5}"), out}) == 0);
+    const uint32_t dd = cpu.read32(out);
+    CHECK(call(dd, 20, {0, 0x11}) == 0);          // SetCooperativeLevel: exclusive, fullscreen
+    CHECK(call(dd, 21, {64, 48, 16, 0, 0}) == 0); // SetDisplayMode
+    CHECK(call(dd, 0, {guid("{bb223240-e72b-11d0-a9b4-00aa00c0993e}"), out}) == 0);
+    const uint32_t d3d = cpu.read32(out);
+
+    // EnumDevices: Direct3D 5's list, in DirectX 6's descriptions.
+    std::vector<std::pair<std::string, bool>> devices;
+    const uint32_t callback = cpu.addNative("test!EnumDevices6", [&](x86::Cpu &c) {
+        const bool hardware = c.read32(c.arg(3)) == 252 && c.read32(c.arg(3) + 4) != 0;
+        CHECK(c.read32(c.arg(4)) == 252 && c.read16(c.arg(4) + 248) == 4); // its blend stages
+        devices.emplace_back(c.string(c.arg(2)), hardware);
+        c.reg[x86::Cpu::EAX] = 1;
+        return 24u;
+    });
+    CHECK(call(d3d, 3, {callback, 0}) == 0);
+    CHECK((devices == std::vector<std::pair<std::string, bool>>{{"RGB Emulation", false}, {"Direct3D HAL", true}}));
+
+    // DDSURFACEDESC2s: a render target, a texture, and one on memory of
+    // the program's own (DDSD_LPSURFACE, with its pitch).
+    auto surfaceDesc = [&](uint32_t flags, int width, int height, uint32_t caps) {
+        const uint32_t desc = mem(124);
+        std::memset(cpu.memory().data() + desc, 0, 124);
+        cpu.write32(desc, 124);
+        cpu.write32(desc + 4, flags);
+        cpu.write32(desc + 8, uint32_t(height));
+        cpu.write32(desc + 12, uint32_t(width));
+        cpu.write32(desc + 104, caps);
+        return desc;
+    };
+    CHECK(call(dd, 6, {surfaceDesc(0x7, 64, 48, 0x40 | 0x2000), out, 0}) == 0); // OFFSCREENPLAIN, 3DDEVICE
+    const uint32_t target = cpu.read32(out);
+    CHECK(call(dd, 6, {surfaceDesc(0x7, 8, 8, 0x1000), out, 0}) == 0); // TEXTURE
+    const uint32_t texture = cpu.read32(out);
+    const uint32_t pixels = mem(32 * 8);
+    std::memset(cpu.memory().data() + pixels, 0x5a, 32 * 8);
+    const uint32_t own = surfaceDesc(0x1 | 0x2 | 0x4 | 0x8 | 0x800 | 0x1000, 8, 8, 0x40 | 0x800);
+    cpu.write32(own + 16, 32); // its pitch: 16 more than its rows need
+    cpu.write32(own + 36, pixels);
+    cpu.write32(own + 72, 32); // DDPIXELFORMAT: RGB 565
+    cpu.write32(own + 76, 0x40);
+    cpu.write32(own + 84, 16);
+    cpu.write32(own + 88, 0xf800);
+    cpu.write32(own + 92, 0x07e0);
+    cpu.write32(own + 96, 0x001f);
+    CHECK(call(dd, 6, {own, out, 0}) == 0);
+    const uint32_t onOwn = cpu.read32(out);
+    const uint32_t locked = mem(124);
+    cpu.write32(locked, 124);
+    CHECK(call(onOwn, 25, {0, locked, 1, 0}) == 0 && cpu.read32(locked + 36) == pixels &&
+          cpu.read32(locked + 16) == 32);                               // Lock: the program's memory, its pitch
+    CHECK(call(onOwn, 32, {0}) == 0);                                   // Unlock
+    CHECK(call(onOwn, 2, {}) == 0 && cpu.read32(pixels) == 0x5a5a5a5a); // Release: the memory still the program's
+
+    // A device on the render target, as IDirect3DDevice3.
+    CHECK(call(d3d, 8, {guid("{84e63de0-46aa-11cf-816f-0000c020156e}"), target, out, 0}) == 0); // CreateDevice
+    const uint32_t device = cpu.read32(out);
+    const uint32_t hal = mem(252);
+    const uint32_t hel = mem(252);
+    cpu.write32(hal, 252);
+    cpu.write32(hel, 204); // a DirectX 5 program's size, kept
+    CHECK(call(device, 3, {hal, hel}) == 0 && cpu.read32(hal + 4) != 0 && cpu.read32(hal + 12) & 0x80000 &&
+          cpu.read32(hel) == 204 && !(cpu.read32(hel + 12) & 0x80000)); // GetCaps
+    CHECK(call(device, 11, {out}) == 0 && cpu.read32(out) == d3d);      // GetDirect3D
+
+    // A viewport made current, cleared to blue through Clear2.
+    CHECK(call(d3d, 6, {out, 0}) == 0); // CreateViewport
+    const uint32_t viewport = cpu.read32(out);
+    const uint32_t vp = mem(44);
+    std::memset(cpu.memory().data() + vp, 0, 44);
+    cpu.write32(vp, 44);
+    cpu.write32(vp + 12, 64);
+    cpu.write32(vp + 16, 48);
+    cpu.write32(vp + 40, bits(1.0f));
+    CHECK(call(device, 12, {viewport}) != 0);                                // SetCurrentViewport: not added yet
+    CHECK(call(device, 5, {viewport}) == 0);                                 // AddViewport
+    CHECK(call(viewport, 17, {vp}) == 0);                                    // SetViewport2
+    CHECK(call(device, 12, {viewport}) == 0);                                // SetCurrentViewport
+    CHECK(call(device, 13, {out}) == 0 && cpu.read32(out) == viewport);      // GetCurrentViewport
+    CHECK(call(device, 7, {0, out, 2}) == 0 && cpu.read32(out) == viewport); // NextViewport: the first
+    CHECK(call(device, 7, {viewport, out, 1}) == 0 && cpu.read32(out) == 0); // and none after it
+    CHECK(call(viewport, 20, {0, 0, 1, 0xff0000ffu, bits(1.0f), 0}) == 0);   // Clear2: the target, blue
+    auto pixel = [&](int x, int y) {
+        cpu.write32(locked, 124);
+        CHECK(call(target, 25, {0, locked, 1, 0}) == 0);
+        const uint16_t v =
+            cpu.read16(cpu.read32(locked + 36) + uint32_t(y) * cpu.read32(locked + 16) + uint32_t(x) * 2);
+        CHECK(call(target, 32, {0}) == 0);
+        return v;
+    };
+    CHECK(pixel(10, 10) == 0x001f);
+
+    // Light states: the ambient light kept; a material by its handle.
+    CHECK(call(device, 24, {2, 0x404040}) == 0 && call(device, 23, {2, out}) == 0 && cpu.read32(out) == 0x404040);
+    CHECK(call(d3d, 5, {out, 0}) == 0); // CreateMaterial, as IDirect3DMaterial3
+    const uint32_t material = cpu.read32(out);
+    CHECK(call(material, 5, {device, out}) == 0 && cpu.read32(out) != 0); // GetHandle
+    CHECK(call(device, 24, {1, cpu.read32(out)}) == 0);                   // MATERIAL
+
+    // A texture by its IDirect3DTexture2, which GetTexture gives back.
+    CHECK(call(texture, 0, {guid("{93281502-8cf8-11d0-89ab-00a0c9054129}"), out}) == 0);
+    const uint32_t texture2 = cpu.read32(out);
+    CHECK(call(device, 38, {0, texture2}) == 0 && call(device, 37, {0, out}) == 0 && cpu.read32(out) == texture2);
+    CHECK(call(device, 38, {0, 0}) == 0);
+
+    // A red triangle over the top left, from a vertex buffer by its indices.
+    const uint32_t vbDesc = mem(16);
+    cpu.write32(vbDesc, 16);
+    cpu.write32(vbDesc + 4, 0);
+    cpu.write32(vbDesc + 8, 0x1c4); // D3DFVF_TLVERTEX
+    cpu.write32(vbDesc + 12, 3);
+    CHECK(call(d3d, 9, {vbDesc, out, 0, 0}) == 0); // CreateVertexBuffer, as IDirect3DVertexBuffer
+    const uint32_t vb = cpu.read32(out);
+    CHECK(call(vb, 3, {0, out, 0}) == 0); // Lock
+    const uint32_t vertices = cpu.read32(out);
+    const float corners[3][2] = {{0, 0}, {64, 0}, {0, 48}};
+    for (uint32_t i = 0; i < 3; ++i) {
+        const uint32_t v = vertices + 32 * i;
+        cpu.write32(v, bits(corners[i][0]));
+        cpu.write32(v + 4, bits(corners[i][1]));
+        cpu.write32(v + 8, bits(0.5f));
+        cpu.write32(v + 12, bits(1.0f));
+        cpu.write32(v + 16, 0xffff0000u);
+        cpu.write32(v + 20, 0);
+    }
+    CHECK(call(vb, 4, {}) == 0); // Unlock
+    const uint32_t indices = mem(6);
+    cpu.write16(indices, 0);
+    cpu.write16(indices + 2, 1);
+    cpu.write16(indices + 4, 2);
+    CHECK(call(device, 22, {7, 0}) == 0);                 // ZENABLE: off
+    CHECK(call(device, 22, {22, 1}) == 0);                // CULLMODE: none
+    CHECK(call(device, 22, {1, 0}) == 0);                 // TEXTUREHANDLE: none, so the vertices' colour alone
+    CHECK(call(device, 9, {}) == 0);                      // BeginScene
+    CHECK(call(device, 35, {4, vb, indices, 3, 0}) == 0); // DrawIndexedPrimitiveVB: a triangle list
+    CHECK(call(device, 10, {}) == 0);                     // EndScene
+    CHECK(pixel(2, 2) == 0xf800 && pixel(60, 44) == 0x001f);
 }
 
 // Retained Mode on a DirectX 5 device, as LEGO Island builds its scene:
@@ -3887,6 +4057,7 @@ static const test::Suite
                {"input", [](const std::filesystem::path &) { testInput(); }},
                {"a3d", [](const std::filesystem::path &) { testA3d(); }},
                {"direct3d 5", [](const std::filesystem::path &) { testDirect3D5(); }},
+               {"direct3d 6", [](const std::filesystem::path &) { testDirect3D6(); }},
                {"retained mode", [](const std::filesystem::path &) { testRetainedMode(); }},
                {"user and kernel, more", [](const std::filesystem::path &tmp) { testUserAndKernelMore(tmp); }},
                {"direct3d 1", [](const std::filesystem::path &) { testDirect3D1(); }},
