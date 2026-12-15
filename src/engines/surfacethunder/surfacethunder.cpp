@@ -1,24 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Battleship: Surface Thunder: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
-// screen.
+// Battleship: Surface Thunder: the engine's MetaEngine (its name, the
+// releases it recognises, importing the game, making an Engine to run one)
+// and its Engine, which for now shows an empty screen.
 
 #include "engines/engine.h"
+#include "engines/surfacethunder/detection.h"
 
 namespace reluva::surfacethunder {
 
 namespace {
-
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
 
 /**
  * The game running: for now an empty screen until the player quits.
@@ -61,8 +53,43 @@ public:
     const char *id() const override { return "surfacethunder"; }
     const char *name() const override { return "Battleship: Surface Thunder"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        const std::vector<GamePart> parts = findGameParts(source);
+        if (parts.empty())
+            return {};
+        ImportPlan plan;
+        plan.game = DetectedGame{id(), kGameId, "Battleship: Surface Thunder", "en", "windows"};
+        for (const GamePart &part : parts) {
+            addPartToImport(plan, part);
+            // Which release, from an install's files where there is one.
+            if (part.kind == GamePart::kInstall)
+                if (const std::vector<DetectedGame> found = detectGame(id(), part.dir); !found.empty())
+                    plan.game = found[0];
+        }
+        noteImport(plan);
+        plan.addPatchLabel.clear();
+        plan.addFolderLabel = "Add CD or installed game...";
+        plan.addFolderTooltip = "Copy the game's CD too (or a copy of it), or the game as its setup left it";
+        return {plan};
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        const std::vector<GamePart> parts = findGameParts(file);
+        if (parts.empty()) {
+            message = "not Battleship: Surface Thunder's CD, nor the game as its setup left it";
+            return false;
+        }
+        const size_t before = plan.files.size();
+        for (const GamePart &part : parts)
+            addPartToImport(plan, part);
+        if (plan.files.size() == before) {
+            message = "its files are being copied already";
+            return false;
+        }
+        noteImport(plan);
+        return true;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

@@ -10,16 +10,24 @@ with Windows and DirectX stood in for ([PLAN.md](PLAN.md)). Engine id `surfaceth
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Battleship: Surface Thunder | `surfacethunder` | Hasbro Interactive, 2000 | Windows | None yet | Not yet recognised |
+| Battleship: Surface Thunder | `surfacethunder` | Hasbro Interactive, 2000 | Windows | English 1.0 (`Battleship2.exe`, `Data.mgf`); any other by its files' names, as an unknown release | Recognised and imported; nothing runs yet |
 
 ## Where it stands
 
-Started from the template: it recognises nothing yet, and shows an empty
-screen.
+It recognises the English 1.0 release, and other releases by their
+files' names, and imports the game from its CD, an install, or both, into
+one folder ([systems/game-files.md](systems/game-files.md)). Started, it
+shows an empty screen: the game's own program isn't run yet. The plan is
+in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Nothing to use yet: the plan is in [PLAN.md](PLAN.md).
+*Import Game...* in the launcher, with the CD (or a copy of it), takes
+the game's files out of the CD's cabinet and copies its movies and music
+beside them, 214 MB, into a folder of its own; it needs no CD after.
+Started from an install folder, *Add CD or installed game...* adds the
+CD. *Add Game...* recognises an install folder as it is, but without the
+CD's `RESOURCE` folder the game won't be able to run from it.
 
 ## This folder
 
@@ -27,7 +35,7 @@ Nothing to use yet: the plan is in [PLAN.md](PLAN.md).
 |---|---|
 | This page | The games, where the engine stands, how to use it |
 | `formats/` | A page per file format, as it's worked out |
-| `systems/` | A page per part of how the game behaves (scripts, dialogue, saves, AI...) |
+| `systems/` | A page per part of how the game behaves: [game-files.md](systems/game-files.md), the game's files and importing them |
 | `research/` | Working notes: address maps, raw findings, notes on recordings |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -39,7 +47,8 @@ Nothing to use yet: the plan is in [PLAN.md](PLAN.md).
 
 | Path | What |
 |---|---|
-| `surfacethunder.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `surfacethunder.cpp` | The `MetaEngine` (name, detection, importing, making an `Engine`) and the `Engine` |
+| `detection.cpp` | Recognising the release, and finding and importing the game's parts: an install, the CD's cabinet and its `RESOURCE` folder |
 | `tools/` | `reluva-tool surfacethunder` commands (`reluva-tool help surfacethunder` lists them) |
 
 ## Tests

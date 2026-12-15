@@ -10,7 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `surfacethunder.unit.detection` | Recognising the game's releases |
+| `surfacethunder.unit.detection` | Recognising the release, and importing a made-up CD (an InstallShield 5 cabinet and its `RESOURCE` folder), an install, and both side by side |
 
 ### The basic engine test
 
@@ -36,4 +36,4 @@ Not yet.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| | | | |
+| December 2026 | English 1.0 | Linux | `reluva-tool import` from a copy of the CD: the 15 installed files byte for byte as setup installed them, and the `RESOURCE` archives |

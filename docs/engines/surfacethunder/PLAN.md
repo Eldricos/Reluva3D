@@ -12,17 +12,17 @@ Battleship's officers and missions, with the CD's music and movies.
 Each phase ends with something that runs, is tested and is committed.
 
 1. **The engine's start** (done): the template, these pages, the plan.
-2. **Detection and import** (next): `kVariants` for the 1.0 release,
+2. **Detection and import** (done): `kVariants` for the 1.0 release,
    keyed on `Battleship2.exe` and `Data.mgf`, a fallback for other
    releases by their files' names, and *Import Game...* from the CD or an
    install into one folder, with the CD's `RESOURCE` archives beside the
-   game, so it runs with no CD. The CD's setup is an InstallShield 5
-   cabinet, which the shared reader
-   ([installshield.md](../../common/installshield.md)) is to learn.
-3. **Readers and the data viewer**: the `MGFs` archives every data file
-   is kept in, `reluva-tool` commands to list and take them apart, pages
-   in `formats/` for each kind of file as it's worked out, and viewer
-   pages for its pictures, sounds, music, text and movies.
+   game, so it runs with no CD ([systems/game-files.md](systems/game-files.md)).
+   The shared cabinet reader learnt InstallShield 5's layout for it
+   ([installshield.md](../../common/installshield.md#version-5)).
+3. **Readers and the data viewer** (next): the `MGFs` archives every
+   data file is kept in, `reluva-tool` commands to list and take them
+   apart, pages in `formats/` for each kind of file as it's worked out,
+   and viewer pages for its pictures, sounds, music, text and movies.
 4. **A hosted spike** (the gate): `Battleship2.exe` and the game's own
    `binkw32.dll` run in the x86 interpreter, in the game's own software
    render mode, which needs DirectDraw but not Direct3D. The gate: the

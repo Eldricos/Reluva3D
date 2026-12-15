@@ -6,7 +6,8 @@
 reluva_add_engine(surfacethunder
     ACCESSOR surfacethunderMetaEngine
     SOURCES
-        surfacethunder.cpp)
+        surfacethunder.cpp
+        detection.cpp)
 
 # Its reluva-tool commands (reluva-tool help surfacethunder lists them).
 reluva_add_engine_tools(surfacethunder
