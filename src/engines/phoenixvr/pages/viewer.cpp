@@ -3,8 +3,10 @@
 
 // Phoenix VR's data viewer, in reluva-viewer: a tab for each kind of the
 // game's files, which are loose in its folder.
-//   Pictures: the .vr stills and panoramas (Left/Right: all six faces or one;
-//             A: the next animation, Space plays it) and the .tga pictures
+//   Pictures: the .vr stills and panoramas (Left/Right: looking round, all
+//             six faces or one; A: the next animation, Space plays it) and
+//             the .tga pictures. Looking round, a click holds the mouse to
+//             turn the view, M changes the pointer's mode, +/- zoom.
 //   Movies:   the .4xm movies, with their sound (Space: play or stop)
 //   Sounds:   the .wav sounds (Space: play or stop)
 //   Text:     the text lists, numbered as the scripts number them, and the
@@ -17,8 +19,11 @@
 #include "common/fs.h"
 #include "common/settings.h"
 #include "common/stream.h"
+#include "engines/phoenixvr/formats/hotspots.h"
 #include "engines/phoenixvr/formats/text.h"
 #include "engines/phoenixvr/formats/vr.h"
+#include "engines/phoenixvr/game/look.h"
+#include "engines/phoenixvr/render/panorama.h"
 #include "engines/viewer.h"
 #include "graphics/draw.h"
 #include "graphics/font.h"
@@ -27,6 +32,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <optional>
 
@@ -51,6 +57,14 @@ constexpr int kTextRows = (kPreview.bottom - kPreview.top) / 12;
 // Most Play_Animbloc calls end in 30, likely frames a second; not yet
 // read in game.exe (formats/vr.md, Open questions).
 constexpr uint64_t kAnimationFrameMs = 33;
+// The game steps its look once a frame, however fast it draws; 30 a second
+// here, the rate it's slowed to being open (systems/panorama.md).
+constexpr uint64_t kLookStepMs = 33;
+// Looking round: 4:3 like the game's 640 x 480, as large as the preview takes.
+constexpr int kLookHeight = kPreview.bottom - kPreview.top;
+constexpr int kLookWidth = kLookHeight * 4 / 3;
+constexpr int kLookLeft = (kPreview.left + kPreview.right - kLookWidth) / 2;
+constexpr Rect kLookArea{kLookLeft, kPreview.top, kLookLeft + kLookWidth, kPreview.bottom};
 constexpr Color kText{232, 237, 242};
 constexpr Color kMuted{160, 174, 189};
 constexpr font::RasterFont kLabel{6, 10, font::Spacing::kProportional};
@@ -161,6 +175,7 @@ public:
             }
             updateMovie();
             updateAnimation();
+            updateLook();
             if (!_movieStart && _handle != audio::kNoSound && !_mixer.isPlaying(_handle)) {
                 _handle = audio::kNoSound;
                 _dirty = true;
@@ -200,9 +215,22 @@ private:
                 scrollText(-event.wheelY * 3);
             else
                 select(_selected - event.wheelY * 3);
+        } else if (event.type == EventType::kMouseMove && _held) {
+            _moveX += event.moveX;
+            _moveY += event.moveY;
+            const float dx = std::trunc(_moveX);
+            const float dy = std::trunc(_moveY);
+            _look.moveMouse(int(dx), int(dy));
+            _moveX -= dx;
+            _moveY -= dy;
+        } else if (event.type == EventType::kMouseDown && _held) {
+            hold(false);
         } else if (event.type == EventType::kMouseDown && event.button == MouseButton::kLeft) {
-            if (event.mouseY >= 43 && event.mouseY < kTabsBottom && event.mouseX >= 14 &&
-                event.mouseX < 14 + int(kTabs.size()) * 116)
+            if (looking() && event.mouseX >= kLookArea.left && event.mouseX < kLookArea.right &&
+                event.mouseY >= kLookArea.top && event.mouseY < kLookArea.bottom)
+                hold(true);
+            else if (event.mouseY >= 43 && event.mouseY < kTabsBottom && event.mouseX >= 14 &&
+                     event.mouseX < 14 + int(kTabs.size()) * 116)
                 switchTab(size_t(event.mouseX - 14) / 116);
             else if (event.mouseX < kSidebar && event.mouseY >= kListTop &&
                      event.mouseY < kListTop + kRows * kRowHeight) {
@@ -247,6 +275,19 @@ private:
                 if (!event.repeat)
                     togglePlayback();
                 break;
+            case 'm':
+                if (looking())
+                    nextLookMode();
+                break;
+            case '=':
+            case '-':
+            case key::kKpPlus:
+            case key::kKpMinus:
+                if (looking()) {
+                    _look.zoom(event.key == '=' || event.key == key::kKpPlus);
+                    showVr();
+                }
+                break;
             case 'a':
                 nextAnimation();
                 break;
@@ -261,8 +302,9 @@ private:
         if (_category == Category::kText) {
             scrollText(direction * kTextRows);
         } else if (_vr && _vr->panorama) {
-            // 0 is all six; 1 to 6 one face each.
-            _face = (_face + direction + 7) % 7;
+            // 0 is looking round, 1 all six faces, 2 to 7 one each.
+            _face = (_face + direction + 8) % 8;
+            hold(false);
             showVr();
         }
     }
@@ -298,6 +340,10 @@ private:
 
     void loadSelection() {
         stopPlayback();
+        hold(false);
+        _look = Look{};
+        _look.setDefaultMode(PointerMode::kBound);
+        _spots.clear();
         _movie.reset();
         _sound.reset();
         _vr.reset();
@@ -328,6 +374,8 @@ private:
                     _vr.reset();
                 } else {
                     _vrPicture = _vrBase;
+                    if (_vr->panorama)
+                        loadHotSpots(asset.path);
                     showVr();
                 }
             } else {
@@ -396,12 +444,16 @@ private:
         if (!_vr->panorama)
             _picture = _vrPicture;
         else if (_face == 0)
+            _picture = {};
+        else if (_face == 1)
             _picture = facesGrid(_vrPicture);
         else
-            _picture = panoramaFace(_vrPicture, _face - 1);
+            _picture = panoramaFace(_vrPicture, _face - 2);
         std::string details = _vr->panorama ? "Panorama" : "Still 640 x 480";
-        if (_vr->panorama)
-            details += _face == 0 ? ", all six faces" : ", face " + std::to_string(_face) + " of 6";
+        if (looking())
+            details += lookDetails();
+        else if (_vr->panorama)
+            details += _face == 1 ? ", all six faces" : ", face " + std::to_string(_face - 1) + " of 6";
         if (!_vr->animations.empty()) {
             const size_t count = _vr->animations.size();
             details += "   " + std::to_string(count) + (count == 1 ? " animation" : " animations");
@@ -412,6 +464,104 @@ private:
             }
         }
         _details = details;
+    }
+
+    bool looking() const { return _category == Category::kPictures && _vr && _vr->panorama && _face == 0; }
+
+    void hold(bool on) {
+        if (_held == on)
+            return;
+        _held = on;
+        _sys.setRelativeMouse(on);
+        _sys.setMouseCursorVisible(!on);
+        _moveX = _moveY = 0;
+        _dirty = true;
+    }
+
+    void loadHotSpots(const std::filesystem::path &vr) {
+        std::filesystem::path tst = vr;
+        tst.replace_extension(".tst");
+        const auto found = fs::findFile(tst.parent_path(), tst.filename().string());
+        std::vector<uint8_t> data;
+        if (!found || !readFile(*found, data) || parseHotSpots(data, _spots))
+            _spots.clear();
+    }
+
+    // As the game's own debugging key M does (0x43eb42), but past Windows' cursor.
+    void nextLookMode() {
+        switch (_look.mode()) {
+        case PointerMode::kStatic:
+            _look.setDefaultMode(PointerMode::kBound);
+            break;
+        case PointerMode::kBound:
+            _look.setDefaultMode(PointerMode::kFollow);
+            break;
+        default:
+            _look.setDefaultMode(PointerMode::kStatic);
+            break;
+        }
+        updateLook(true);
+    }
+
+    std::string lookDetails() const {
+        static constexpr std::array kModes{"system", "static", "bound", "follow"};
+        constexpr float kDegrees = 180 / 3.14159265f;
+        char text[96];
+        std::snprintf(text, sizeof text, ", looking round: yaw %.0f, pitch %.0f, zoom %.0f, pointer %s",
+                      double(_look.view().yaw * kDegrees), double(_look.view().pitch * kDegrees),
+                      double(_look.view().fov * kDegrees), kModes[size_t(_look.mode())]);
+        std::string details = text;
+        for (size_t n = 0; n < _spots.size(); ++n)
+            if (_spots[n].contains(_look.pointerYaw(), _look.pointerPitch())) {
+                details += ", over hot spot " + std::to_string(n);
+                break;
+            }
+        return details;
+    }
+
+    // Steps the look as the time since the last step says; `now` steps it
+    // once at once, as after a change of mode.
+    void updateLook(bool now = false) {
+        if (!looking()) {
+            _lookTime.reset();
+            return;
+        }
+        const uint64_t time = _sys.getMillis();
+        if (!_lookTime)
+            _lookTime = time;
+        int steps = int((time - *_lookTime) / kLookStepMs);
+        if (now)
+            steps = std::max(steps, 1);
+        if (steps == 0)
+            return;
+        *_lookTime += uint64_t(steps) * kLookStepMs;
+        const ViewAngles before = _look.view();
+        const float x = _look.pointerX();
+        const float y = _look.pointerY();
+        // Not to catch up for ever after a stall.
+        for (int i = 0; i < std::min(steps, 10); ++i)
+            _look.step(false, kLookWidth, kLookHeight);
+        const ViewAngles &after = _look.view();
+        if (now || after.yaw != before.yaw || after.pitch != before.pitch || after.fov != before.fov ||
+            _look.pointerX() != x || _look.pointerY() != y)
+            showVr();
+    }
+
+    void drawLook() {
+        if (_lookView.w != kLookWidth || _lookView.h != kLookHeight)
+            _lookView.create(kLookWidth, kLookHeight, PixelFormat::kRGBA32);
+        drawPanorama(_vrPicture, _look.view(), _lookView);
+        // The pointer, but following, when the view's middle is.
+        if (_look.mode() != PointerMode::kFollow) {
+            const int px = int((_look.pointerX() + 1) * kLookWidth / 2);
+            const int py = int((_look.pointerY() + 1) * kLookHeight / 2);
+            for (int d = -6; d <= 6; ++d)
+                for (const auto &[x, y] : {std::pair{px + d, py}, std::pair{px, py + d}})
+                    if (x >= 0 && x < kLookWidth && y >= 0 && y < kLookHeight)
+                        std::fill_n(_lookView.row(y) + x * 4, 3, uint8_t(255));
+        }
+        for (int y = 0; y < kLookHeight; ++y)
+            std::copy_n(_lookView.row(y), size_t(kLookWidth) * 4, _screen.row(kLookArea.top + y) + kLookArea.left * 4);
     }
 
     void updateAnimation() {
@@ -545,12 +695,16 @@ private:
             font::drawText(_screen, kSidebar + 18, 119, _details, kMuted, 1, font::Spacing::kProportional);
             if (_category == Category::kText)
                 drawText();
+            else if (looking())
+                drawLook();
             else if (!_picture.rgba.empty())
                 drawPreview(_screen, _picture);
             if (_sound && !_audioOut)
                 font::drawText(_screen, kSidebar + 18, 151, "Audio output unavailable", kMuted);
             if (_vr && _vr->panorama)
-                keys += "   Left/Right: Face";
+                keys += "   Left/Right: View";
+            if (looking())
+                keys += _held ? "   Click: Let go   M: Pointer   +/-: Zoom" : "   Click: Look   M: Pointer   +/-: Zoom";
             if (_vr && !_vr->animations.empty())
                 keys += "   A: Animation";
             if (_category == Category::kText)
@@ -578,7 +732,7 @@ private:
     std::unique_ptr<VrFile> _vr;
     image::Image _vrBase;    // the .vr's picture as decoded, a panorama as its strip
     image::Image _vrPicture; // the same with the animation's frames so far
-    int _face = 0;           // a panorama's: 0 all six, 1 to 6 one
+    int _face = 0;           // a panorama's: 0 looking round, 1 all six faces, 2 to 7 one
     int _animation = -1;     // none
     int _animationFrame = 0; // frames applied
     std::optional<uint64_t> _animationStart;
@@ -591,6 +745,13 @@ private:
     audio::SoundHandle _handle = audio::kNoSound;
     bool _audioOut = false;
     bool _dirty = true;
+    Look _look;
+    std::vector<HotSpot> _spots; // the panorama's, from its .tst
+    std::optional<uint64_t> _lookTime;
+    Surface _lookView;
+    bool _held = false; // the mouse held for looking
+    float _moveX = 0;   // motion short of a whole unit
+    float _moveY = 0;
 };
 
 class PhoenixvrMetaViewer : public MetaViewer {

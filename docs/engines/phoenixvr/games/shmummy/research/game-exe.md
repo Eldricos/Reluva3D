@@ -84,8 +84,16 @@ decoders).
 | 0x44b3d0 | The other way: angles to a point of the window |
 | 0x43a938 | A warp's view at first: yaw 0, pitch π/2, zoom 1.4835 (85°) |
 | 0x43eb88 | The zoom in and out by 5° (0x476478), kept to 45°..100° |
-| 0x43e340 | The pointer each step, by its mode (+0x94c8): 1 the pointer alone, 2 turning at the edges, 3 dragging with a speed that dies away |
-| 0x43e9c0 | The keys: the arrows turn by 1° (0x47647c) |
+| 0x43e340 | The pointer each step, by its mode (+0x94c8): 1 the pointer alone (0x43e881), 2 turning at the edges (0x43e56f), 3 following the mouse with a speed that dies away (0x43e3ca); a still forces 1 |
+| 0x43ee70 | Sets the mode, by a table at 0x43eeec: 0 shows Windows' cursor, 1 to 3 hide it, 3 centres the pointer |
+| 0x43ee50 | Sets the default mode (+0x94c4), `Cursor_Mode`'s; 3 at first (0x4384aa) |
+| 0x480bc8 | The scripts' named constants, a name and a float each: `_CURSOR_STATIC` 1, `_CURSOR_BOUND` 2, `_CURSOR_FOLLOW` 3 |
+| 0x43f0f0 | The view's clip: the yaw within +0x40 of 0, the pitch within +0x44 of level, then both wrapped to 0..2π |
+| 0x4470c0 | `Set_View_Clip(yaw, pitch)`: degrees to radians, to 0x43f0d0 (+0x40, +0x44); 2π each at first (0x438a30) |
+| 0x43f862 | `WM_MOUSEMOVE`: the move since the last; with the pointer hidden, `SetCursorPos` to the window's middle |
+| 0x43e1f0 | Keeps a mouse move (+0x9498, +0x949c), replacing the last; 0x43e210 reads it |
+| 0x43ecb0 | A step of the look: 0x43e340, then the keys, then the time the view last moved (+0x88) |
+| 0x43e9c0 | The keys, a flag each at +0x94cc + 4 × the virtual key: the arrows turn by 1° (0x47647c) in state 2 (+0xc); the pad's + and − zoom; M cycles the default mode ("Cursor mode changed [%d]") |
 
 ## Strings
 

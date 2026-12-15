@@ -37,4 +37,11 @@ void drawPanorama(const image::Image &strip, const ViewAngles &view, Surface &ou
  */
 void viewDirection(const ViewAngles &view, int width, int height, float x, float y, float &yaw, float &pitch);
 
+/**
+ * Where the direction (yaw, pitch) appears in a `width` x `height` view:
+ * viewDirection's inverse, as 0x44b3d0 has it.
+ * @return false, leaving x and y alone, when it's behind the eye.
+ */
+bool screenPoint(const ViewAngles &view, int width, int height, float yaw, float pitch, float &x, float &y);
+
 } // namespace reluva::phoenixvr

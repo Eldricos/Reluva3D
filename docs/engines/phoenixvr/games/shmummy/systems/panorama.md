@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the panorama view
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/render/panorama.cpp` · **Checked against:** game.exe's code; level 1's hall drawn and its hot spots laid over it · **Confidence:** confirmed for the drawing; the pointer's modes read from the code, not yet run
+> **Status:** partial · **Code:** `src/engines/phoenixvr/render/panorama.cpp`, `src/engines/phoenixvr/game/look.cpp` · **Checked against:** game.exe's code; level 1's hall drawn and its hot spots laid over it · **Confidence:** confirmed for the drawing; the pointer's modes read from the code and run in the viewer, not yet against the original
 
 ## Overview
 
@@ -47,31 +47,93 @@ looks is three angles and a zoom; the same angles place the hot spots
 ### The pointer and the hot spots
 
 - **Where the pointer points** (0x44b320): its place in the window,
-  −1 to 1 each way, through the camera turned back, to a ray; its yaw is
-  π/2 less atan2(y, x), its pitch the acos of −z. The hot spots are
-  tested in those terms.
-- **The pointer's modes** (0x43e340, by the kind of the hot spot it's
-  over, 0x43ee70):
-  - *1:* the pointer moves, 0.005 a count of the mouse's movement each
-    way, kept to −1..1; the view stays.
-  - *2:* the same, and the view turns when the pointer is near an edge
-    (past ±0.98).
-  - *3:* dragging turns the view: the mouse's movement adds to a speed
-    (1/128 a count, 0x47646c), the view turns by the speed times 1/16°
-    (0x476468) each step, the yaw kept to 0..2π, and the speed carries
-    on and dies away, nine tenths left each step (0x476458), stopped
-    once it would turn the view less than 0.003 (0x476450).
-- **The keys** (0x43e9c0): the arrows turn the view 1° a step
-  (0x47647c).
+  −1 to 1 each way (right and down positive), through the camera turned
+  back, to a ray; its yaw is π/2 less atan2(y, x), its pitch the acos of
+  −z. The hot spots are tested in those terms. 0x44b3d0 goes the other
+  way, angles to a place in the window.
+- **The mouse** (0x43f862): each `WM_MOUSEMOVE` gives the move since
+  the last; with the pointer hidden, the game puts the cursor back in
+  the window's middle (`SetCursorPos`), which makes a move of its own
+  back. 0x43e1f0 *keeps* the last move rather than adding them up, and
+  each step reads it and clears it. So a step sees the move back to the
+  middle, the mouse's own move turned round, and each mode subtracts it:
+  in effect, the mouse's move, right and down positive *(inferred: by
+  the order of the messages, not run)*.
+
+### The pointer's modes
+
+The mode is at +0x94c8. 0x43ee70 sets it, by a table of four (0x43eeec):
+0 shows Windows' cursor (0x4402d0), the others hide it (0x4402f0); 3 also
+puts the pointer in the middle, looking where the view does.
+
+- **Which mode** (0x43e340, each step): on a still (the warp's entry
+  at +8 is 1) mode 1, unless it's 0 or 1 already; on a panorama the
+  default (+0x94c4). The default is 3 at first (0x4384aa, by 0x43ee50)
+  and the scripts' `Cursor_Mode` sets it: every level calls
+  `Cursor_Mode(_CURSOR_BOUND)`. The constants (0x480bc8) are
+  `_CURSOR_STATIC` 1, `_CURSOR_BOUND` 2 and `_CURSOR_FOLLOW` 3.
+- **1, static** (0x43e881): the pointer moves 0.005 a count (0x47644c),
+  kept to −1..1, its angles found as above; the view stays.
+- **2, bound** (0x43e56f): the same, then the edges. Past −0.98 or 0.98
+  (0x476444, 0x476438) the turning speed that way (+0x54 for the yaw,
+  +0x58 for the pitch, in sixteenths of a degree, 0x476468) grows by 4
+  (0x476440), and the pointer is drawn back 0.005. The view turns by the
+  speeds, wrapped to 0..2π, and is clipped (below). The pointer is then
+  put where its angles are now seen (0x44b3d0), so it stays on what it
+  was over, the view turning under it; that undoes the drawing back.
+  Last, the speeds keep nine tenths (0x476458), and stop once they'd
+  turn the view less than 0.003 (0x476450). So the pointer held at an
+  edge turns the view faster up to 2.5° a step, and as the view turns the
+  pointer comes in from the edge, until it's inside and the turning dies
+  away.
+- **3, follow** (0x43e3ca): no pointer: the mouse's move, times the
+  sensitivity (+0x9496, 128 at first; set by 0x43e1b0) over 128
+  (0x47646c), adds to a speed of its own (+0x94bc, +0x94c0), right
+  turning right and down looking down. The view turns by it in
+  sixteenths of a degree, wrapped; the speed dies away as mode 2's; the
+  view is clipped, and the pointer looks where it does.
+- **The clip** (0x43f0f0, after each turn): the yaw, taken to −π..π,
+  is kept within +0x40 either side of 0; the pitch within +0x44 either
+  side of level; both are then wrapped to 0..2π. `Set_View_Clip(yaw,
+  pitch)` sets them in degrees (0x4470c0 to 0x43f0d0); 2π each at first
+  (0x438a30), and the levels' `Set_View_Clip(360,80)` keeps the pitch
+  from 10° to 170°. Since the turn is wrapped before the clip, one of
+  more than 10° in a step would come round past it: it comes back at
+  the other bound.
+- **The speeds are a step's**, and a step is a frame: the main loop
+  (0x43a9b5) draws, tests the hot spots and steps the look (0x43ecb0)
+  as fast as it can, with no limit on the frame rate.
+
+### The keys
+
+0x43e9c0 reads the keys held (a flag a key, at +0x94cc + 4 × the
+virtual key):
+
+- **The arrows** turn the view 1° a step (0x47647c), but only in the
+  game's state 2 (+0xc), which may be a debugging one; the clip follows
+  in the next step.
+- **The numeric pad's + and −** zoom in and out 5° a press (0x476478),
+  kept to 45° and 100° (0x476470, 0x476474).
+- **M** cycles the default mode from 0 to 3 and logs "Cursor mode
+  changed [%d]" (0x481aa8): likely a debugging key, as the filter's
+  beside it ("Filter mode changed").
 
 ## In Reluva
 
 `src/engines/phoenixvr/render/panorama.cpp` draws a strip as the cube
 (`drawPanorama`), a ray a pixel through the game's table of quads, each
 tile filtered as OpenGL would; `viewDirection` gives the yaw and pitch
-under a point, as the game tests hot spots. `reluva-tool phoenixvr
-vr-view <file.vr> <out.png> [yaw pitch fov] [--spots]` draws a view, its
-hot spots tinted.
+under a point, as the game tests hot spots, and `screenPoint` the other
+way. `reluva-tool phoenixvr vr-view <file.vr> <out.png> [yaw pitch fov]
+[--spots]` draws a view, its hot spots tinted.
+
+`src/engines/phoenixvr/game/look.cpp` (`Look`) is the pointer's modes,
+the clip and the keys, a step at a time, as the game has them. It adds
+up the mouse's moves between steps rather than keeping the last, which
+is what the game's comes to. The data viewer's Pictures tab looks round
+a panorama with it, 30 steps a second, in mode 2 at first: a click
+holds the mouse, M changes the mode, + and − zoom, and the details name
+the hot spot under the pointer.
 
 ## Sources and checks
 
@@ -83,17 +145,22 @@ hot spots tinted.
   ceiling join the walls, nothing is upside down or mirrored; its hot
   spots, drawn over it, lie on the sphinx, the cabinet, the doorway and
   the hall. The unit tests (`phoenixvr.unit.panorama`): each face where
-  the angles say, and the direction under the middle of the view.
+  the angles say, and the direction under the middle of the view and
+  back. The look (`phoenixvr.unit.look`): which mode a still and a
+  panorama take, the static pointer, mode 2's turning at an edge and
+  dying away, mode 3's coasting, the clip, the keys and the zoom. In the
+  viewer, level 1's hall turned in modes 2 and 3, the pointer over the
+  sphinx naming its hot spot.
 
 ## Open questions
 
-- The pointer's modes, its speed in the drag mode and the edges' turning
-  in mode 2, are read but not yet run: settled once the view is in the
-  game, against the original.
-- Which hot spots' kinds choose which mode, and what +0x54 and +0x58
-  (moved by 4 at the edges in mode 2) are.
-- Whether, and where, the game stops the pitch: no bound is in the
-  look's code read so far (0x43e340).
+- How fast the game stepped: once a frame, unlimited, so its look ran
+  faster on a faster machine. Reluva steps 30 times a second, a guess
+  until the original is timed on the hardware of its day.
+- The pointer's modes against the original: their feel, and the sign of
+  the mouse's move, which comes from the order of Windows' messages.
+- Which command sets mode 3's sensitivity (0x43e1b0), and what the
+  game's state 2 (+0xc), the only one with the arrow keys, is.
 - Whether `GL_CLAMP` showed a dark line at the tiles' edges on the
   cards of the time, as the OpenGL standard has it; Reluva clamps to the
   edge, as most drivers then did.

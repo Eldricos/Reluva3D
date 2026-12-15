@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+// Looking round a panorama with the mouse, as game.exe does (0x43e340).
+// See docs/engines/phoenixvr/games/shmummy/systems/panorama.md.
+
+#include "engines/phoenixvr/render/panorama.h"
+
+namespace reluva::phoenixvr {
+
+/** How the mouse moves the pointer and the view (+0x94c8; the scripts' `_CURSOR_` constants). */
+enum class PointerMode {
+    kSystem = 0, ///< Windows' own cursor, which moves nothing.
+    kStatic = 1, ///< The pointer moves over a still view (`_CURSOR_STATIC`).
+    kBound = 2,  ///< As kStatic, the view turning while it's pushed at an edge (`_CURSOR_BOUND`).
+    kFollow = 3, ///< No pointer: the view turns with the mouse, coasting (`_CURSOR_FOLLOW`).
+};
+
+/**
+ * The view and the pointer, stepped once a frame as game.exe's main loop
+ * does (0x43ecb0). The game's speeds are per frame, and it doesn't hold its
+ * frame rate, so how often to step is the caller's.
+ */
+class Look {
+public:
+    /** The mode panoramas use, `Cursor_Mode`'s (0x43ee50); kFollow at first (0x4384aa). */
+    void setDefaultMode(PointerMode mode);
+
+    /** The mode in use now, which step() picks. */
+    PointerMode mode() const { return _mode; }
+
+    /**
+     * Limits the view to `yawDegrees` either side of yaw 0 and `pitchDegrees`
+     * either side of level, `Set_View_Clip`'s (0x4470c0); 360 for both at first.
+     */
+    void setViewClip(float yawDegrees, float pitchDegrees);
+
+    /** Adds the mouse's motion in pixels since the last step, right and down positive. */
+    void moveMouse(int dx, int dy);
+
+    /**
+     * One frame's look (0x43e340), for a `width` x `height` view. A still
+     * picture (`still`) keeps the view, in kStatic; a panorama takes the
+     * default mode.
+     */
+    void step(bool still, int width, int height);
+
+    /**
+     * The arrow keys held this frame, a degree each (0x43e9c0); the game
+     * reads them only in its state 2 (+0xc), which is still open.
+     */
+    void arrowKeys(bool left, bool right, bool up, bool down);
+
+    /** Numeric-pad + (`in`) or -: 5° of zoom within 45° to 100° (0x43eb80). */
+    void zoom(bool in);
+
+    /** Puts the view at `view`, the pointer looking where the view does. */
+    void setView(const ViewAngles &view);
+
+    const ViewAngles &view() const { return _view; }
+
+    /** Where the pointer is, -1 at the view's left or top to 1 at its right or bottom. */
+    float pointerX() const { return _pointerX; }
+
+    float pointerY() const { return _pointerY; }
+
+    /** The direction under the pointer, as hot spots are tested (0x4497a0). */
+    float pointerYaw() const { return _pointerYaw; }
+
+    float pointerPitch() const { return _pointerPitch; }
+
+private:
+    void setMode(PointerMode mode);
+    void movePointer(int width, int height);
+    void clip();
+
+    PointerMode _default = PointerMode::kFollow;
+    PointerMode _mode = PointerMode::kFollow;
+    ViewAngles _view;
+    float _yawClip = 6.2831855f;
+    float _pitchClip = 6.2831855f;
+    int _dx = 0;
+    int _dy = 0;
+    float _pointerX = 0;
+    float _pointerY = 0;
+    float _pointerYaw = 0;
+    float _pointerPitch = 1.5707964f;
+    // kBound's turning, in sixteenths of a degree a frame (+0x54, +0x58).
+    float _turnYaw = 0;
+    float _turnPitch = 0;
+    // kFollow's, the same (+0x94bc, +0x94c0).
+    float _followYaw = 0;
+    float _followPitch = 0;
+};
+
+} // namespace reluva::phoenixvr

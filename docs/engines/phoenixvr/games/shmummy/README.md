@@ -21,7 +21,7 @@ pictures, panoramas and their animations decoded
 ([4xm.md](formats/4xm.md)). Its text lists, Targa pictures and WAV
 sounds are read too ([text.md](formats/text.md),
 [tga-wav.md](formats/tga-wav.md)), and its panoramas drawn as the game
-draws them ([panorama.md](systems/panorama.md)), but nothing of the game
+draws them and looked round as it does ([panorama.md](systems/panorama.md)), but nothing of the game
 runs yet.
 The plan is in [PLAN.md](PLAN.md).
 
@@ -32,8 +32,8 @@ or *Import Game...* on its CD (or a copy of it, or its image), which
 copies the game's folder to where it will run from.
 
 `reluva-viewer` shows what its files hold, a tab for each kind: the
-pictures (stills, a panorama's six faces, their animations played, the
-Targa pictures), the movies with their sound, the sounds, and the text
+pictures (stills, a panorama looked round as in the game or its six
+faces, their animations played, the Targa pictures), the movies with their sound, the sounds, and the text
 lists and scripts, the lists numbered as the scripts number them.
 
 ## This folder

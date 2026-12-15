@@ -95,6 +95,14 @@ Vec toCube(const ViewAngles &view, Vec eye) {
     return rotateX(v, kPi / 2);
 }
 
+// The model view itself, from the cube's space to the eye's.
+Vec toEye(const ViewAngles &view, Vec cube) {
+    Vec v = rotateX(cube, -kPi / 2);
+    v = rotateY(v, view.yaw);
+    v = rotateX(v, kPi / 2 - view.pitch);
+    return rotateZ(v, view.roll);
+}
+
 // gluPerspective's half height at distance 1 (0x443d6f: the zoom times 48.128...).
 double halfHeight(const ViewAngles &view) {
     const double fovy = double(view.fov) * 48.12845230102539 * kPi / 180.0;
@@ -182,6 +190,18 @@ void viewDirection(const ViewAngles &view, int width, int height, float x, float
     yaw = float(a);
     // acos of -z, as 0x44b3a5 has it: 0 down, π up.
     pitch = float(std::acos(std::clamp(-d.z / std::sqrt(dot(d, d)), -1.0, 1.0)));
+}
+
+bool screenPoint(const ViewAngles &view, int width, int height, float yaw, float pitch, float &x, float &y) {
+    const Vec d{std::sin(yaw) * std::sin(pitch), std::cos(yaw) * std::sin(pitch), -std::cos(pitch)};
+    const Vec e = toEye(view, d);
+    if (e.z >= 0)
+        return false;
+    const double h = halfHeight(view);
+    const double w = h * double(width) / double(height);
+    x = float((e.x / -e.z / w + 1) * width / 2);
+    y = float((1 - e.y / -e.z / h) * height / 2);
+    return true;
 }
 
 } // namespace reluva::phoenixvr

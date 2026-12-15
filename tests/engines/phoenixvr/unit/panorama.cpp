@@ -83,6 +83,16 @@ void testDirection() {
     view = {};
     viewDirection(view, 640, 480, 300, 240, yaw, pitch);
     CHECK(yaw > 6.0f && yaw < 2 * kPi);
+
+    // screenPoint takes a direction back to where it's seen, and refuses one behind.
+    view.yaw = 0.5f;
+    view.pitch = 1.2f;
+    float x = 0;
+    float y = 0;
+    viewDirection(view, 640, 480, 123, 345, yaw, pitch);
+    CHECK(screenPoint(view, 640, 480, yaw, pitch, x, y));
+    CHECK(std::abs(x - 123) < 0.01f && std::abs(y - 345) < 0.01f);
+    CHECK(!screenPoint(view, 640, 480, view.yaw + kPi, kPi - view.pitch, x, y));
 }
 
 } // namespace
