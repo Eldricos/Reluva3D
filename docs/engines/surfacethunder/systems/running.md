@@ -31,6 +31,13 @@ machine, from one folder an import made
   own (`Win32Process::useHostThreads`).
 - **Sound:** DirectSound. WINMM's wave output answers as a machine with
   no wave device does: Bink plays the movies' sound through DirectSound.
+- **Input:** DirectInput as well as window messages. The program makes
+  DirectInput with `CoCreateInstance` (`CLSID_DirectInput`, asking for
+  `IDirectInput2A`, at 0x4480fc), not through `DINPUT.dll`, and reads
+  the mouse's buttons only from its mouse device's state (0x447c2f into
+  0x49b660, read at 0x4475b9). Without DirectInput it falls back to
+  `GetCursorPos` for the pointer (0x447c7c) but sees no buttons: the
+  menus answer, through messages, but the board ignores every click.
 - `binkw32.dll` is loaded first, as the program imports from it, then
   the program.
 
@@ -100,7 +107,9 @@ With the shared stand-ins it needed added
 
 The intro, the menus and the board all run at about 30 frames a second
 on the machine the runs were measured on, the board's frames about 15
-million instructions each.
+million instructions each. That is the game's own limit: each frame it
+waits, reading `GetTickCount`, until 1000 / [0x4769f0] milliseconds
+have passed since the last (0x41e1f0 to 0x41e238).
 
 Imported but never called so far: GDI32's `SetPixel`, `GetPixel` and
 `SetDIBitsToDevice`, and USER32's `GetClassLongA`. A call to one ends
@@ -116,7 +125,8 @@ failure the last stand-ins called and where the program was.
 - `-shots <folder>`, `-every <n>`: every nth frame shown, as a TGA.
 - `-until <frame>`, `-limit <instructions>`: when to stop.
 - `-click <frame>@<x>,<y>`, `-key <frame>@<name>[,<count>]`: input, at
-  a frame.
+  a frame. A click is held for one frame; `-press`, `-release` and
+  `-move`, with the same arguments, do each part alone.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
 - `-log`: each stand-in called; `-files`: each file asked for;
   `-calls <n>`: how many of the last calls a failure lists;
@@ -132,9 +142,9 @@ Started from the launcher, the engine plays the game (`Player`):
   it looks for a message and finds none.
 - No more frames are shown than a 60 Hz display would show.
 - The pointer is passed on as its place in the game's picture, with the
-  buttons, the wheel and the keys, as window messages: the game reads
-  no DirectInput. The system's pointer shows while the game shows it
-  (`ShowCursor`).
+  buttons, the wheel and the keys, as window messages and to
+  DirectInput's devices. The system's pointer shows while the game
+  shows it (`ShowCursor`).
 - The sound card's output goes to Reluva's mixer, as effects, at the
   master volume.
 - What it writes (`DisplaySettings.ini`, saved games) goes to the
@@ -162,5 +172,3 @@ to.
 
 - What the other renderer types in `DisplaySettings.ini` are, and how
   the program picks one when Direct3D is there.
-- Whether 30 frames a second is the game's own limit or the
-  interpreter's: the frame timing isn't traced yet.

@@ -59,6 +59,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     p.useHostThreads();
     _directX = std::make_unique<x86::DirectX>(p);
     _directSound = std::make_unique<x86::DirectSound>(p);
+    _directInput = std::make_unique<x86::DirectInput>(p);
     addAbsentWaveOut(p);
 }
 

@@ -60,10 +60,11 @@ void saveFrame(const x86::DirectX::Frame &f, const std::filesystem::path &file) 
 // stand-ins called, the frames shown, and where a failure happened.
 int cmdRun(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr,
-                     "usage: reluva-tool surfacethunder run <game folder> [-log] [-files] [-limit instructions] "
-                     "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] "
-                     "[-click frame@x,y]... [-key frame@key,frames]... [-until frame] [-args \"...\"]\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool surfacethunder run <game folder> [-log] [-files] [-limit instructions] "
+            "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] "
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-until frame] [-args \"...\"]\n");
         return 2;
     }
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
@@ -77,10 +78,14 @@ int cmdRun(int argc, char **argv) {
     std::string arguments;
     uint64_t every = 25;
     uint64_t untilFrame = 0;
+    // What the mouse does at a frame: a click (pressed, let go at the
+    // next), the left button pressed or let go, or only a move there.
+    enum class MouseAct { kClick, kPress, kRelease, kMove };
     struct Click {
         uint64_t frame;
         int x;
         int y;
+        MouseAct act;
     };
     std::vector<Click> clicks;
     struct KeyPress {
@@ -121,8 +126,12 @@ int cmdRun(int argc, char **argv) {
             untilFrame = std::strtoull(argv[++a], nullptr, 0);
         } else if (arg == "-args" && a + 1 < argc) {
             arguments = argv[++a];
-        } else if (arg == "-click" && a + 1 < argc) {
+        } else if ((arg == "-click" || arg == "-press" || arg == "-release" || arg == "-move") && a + 1 < argc) {
             Click k{};
+            k.act = arg == "-click"   ? MouseAct::kClick
+                    : arg == "-press" ? MouseAct::kPress
+                    : arg == "-move"  ? MouseAct::kMove
+                                      : MouseAct::kRelease;
             unsigned long long frame = 0;
             if (std::sscanf(argv[++a], "%llu@%d,%d", &frame, &k.x, &k.y) == 3) {
                 k.frame = frame;
@@ -171,14 +180,20 @@ int cmdRun(int argc, char **argv) {
             left = (*area)[0];
             top = (*area)[1];
         }
-        // A click: pressed at its frame, let go at the next.
-        for (const Click &k : clicks)
-            if (frames == k.frame || frames == k.frame + 1) {
-                process.mouseMoveTo(left + k.x, top + k.y);
-                process.mouseButton(0, frames == k.frame);
-                std::printf("[click] %s at %d,%d, frame %llu\n", frames == k.frame ? "down" : "up", k.x, k.y,
-                            static_cast<unsigned long long>(frames));
-            }
+        for (const Click &k : clicks) {
+            const bool now = frames == k.frame;
+            if (!now && !(k.act == MouseAct::kClick && frames == k.frame + 1))
+                continue;
+            process.mouseMoveTo(left + k.x, top + k.y);
+            const bool down = k.act == MouseAct::kPress || (k.act == MouseAct::kClick && now);
+            if (k.act != MouseAct::kMove)
+                process.mouseButton(0, down);
+            std::printf("[mouse] %s at %d,%d, frame %llu\n",
+                        k.act == MouseAct::kMove ? "move"
+                        : down                   ? "down"
+                                                 : "up",
+                        k.x, k.y, static_cast<unsigned long long>(frames));
+        }
         for (const KeyPress &k : keys)
             if (frames == k.frame || frames == k.frame + k.frames) {
                 process.key(k.vk, k.scan, frames == k.frame);
@@ -265,16 +280,16 @@ int cmdRun(int argc, char **argv) {
     return 0;
 }
 
-const reluva::tool::Commands
-    kCommands("surfacethunder",
-              {
-                  {"run",
-                   "<game folder> [-log] [-files] [-limit instructions] [-calls count] [-memory MB] [-save folder] "
-                   "[-shots folder] [-every frames] [-click frame@x,y]... [-key frame@key,frames]... [-until frame] "
-                   "[-args \"...\"]",
-                   "run Battleship2.exe in the x86 interpreter, and say how far it gets: what nothing stands in for, "
-                   "the stand-ins called, the frames shown, where a failure was",
-                   cmdRun},
-              });
+const reluva::tool::Commands kCommands(
+    "surfacethunder",
+    {
+        {"run",
+         "<game folder> [-log] [-files] [-limit instructions] [-calls count] [-memory MB] [-save folder] "
+         "[-shots folder] [-every frames] [-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-until frame] "
+         "[-args \"...\"]",
+         "run Battleship2.exe in the x86 interpreter, and say how far it gets: what nothing stands in for, "
+         "the stand-ins called, the frames shown, where a failure was",
+         cmdRun},
+    });
 
 } // namespace

@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/win32.h"
@@ -31,8 +32,8 @@ public:
     /**
      * Sets up the process: its drives (C: the install, D: the CD, both the
      * game folder, which an import fills with both), the registry as setup
-     * leaves it, and the DirectDraw and DirectSound stand-ins. Nothing is
-     * loaded until load().
+     * leaves it, and the DirectDraw, DirectSound and DirectInput stand-ins.
+     * Nothing is loaded until load().
      * @param saveDir Where what the program writes goes, and is read back
      *        from first; empty, it may write nothing.
      */
@@ -65,6 +66,8 @@ private:
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::DirectX> _directX;
     std::unique_ptr<x86::DirectSound> _directSound;
+    // The mouse's buttons, which the game reads only from DirectInput.
+    std::unique_ptr<x86::DirectInput> _directInput;
     const x86::Win32Process::Module *_dll = nullptr;
     const x86::Win32Process::Module *_exe = nullptr;
 };
