@@ -152,8 +152,11 @@ With the shared stand-ins it needed added
   health bar, score, the life rafts', flags' and ships' counts, and the
   map. Its objective box closes on Return or Space, not a click. The
   ship sails by the arrow keys or a gamepad's left stick, leaving a
-  wake, and a flag taken scores 5000. The mission starts a piece of
-  music of its own (a new streaming thread, as above).
+  wake. The mission starts a piece of music of its own (a new streaming
+  thread, as above);
+- plays that mission to its exit: rafts picked up, delivered, the
+  gates opening, the prison and turrets sunk, and the ship sailed into
+  the whirlpool behind the last gate (below).
 
 An officer's file, as Accept wrote it for a new officer named "eld"
 (72 bytes), is a list of chunks, each a 4-byte tag, a 4-byte size and
@@ -195,6 +198,48 @@ Imported but never called so far: GDI32's `SetPixel`, `GetPixel` and
 `SetDIBitsToDevice`, and USER32's `GetClassLongA`. A call to one ends
 the run, naming it.
 
+### Arcade's first mission
+
+"Anchors Away" (`msn00-00`) was played to its exit on the run command,
+its route found by reading the game's objects from its memory as it
+ran. What follows was seen in those runs; what the objects are was
+read from how they behaved, as [UNCONFIRMED.md](../UNCONFIRMED.md)
+says.
+
+- The objects are a table of 752-byte entries at 0xc104e8, the
+  player's ship first: flags at +0 (0x30000000 while it collides,
+  0x80000 while it sinks), its kind at +0x10 and +0x18, its place at
+  +0x1c and +0x20 (x and z, across the water; the places below are
+  these) and its height at +0x24, where it was at +0x28, its
+  heading at +0x34 (degrees, 0 along +x, growing to the left: it moves
+  by the cosine and sine of it), its health at +0x4c, its most at
+  +0x50 and its radius at +0x54. The player's place and heading, in
+  radians, are copied to 0xd3ba8 each frame (0x41e610). The guns on
+  land are a second table, of 0x100-byte entries, at 0xc3f7e8.
+- Objects are tested against each other at 0x4252a0, and the two
+  pushed apart at 0x4243b0; against a fixed object (flag 0x4000000) the
+  player's ship only has its move undone (0x427e30, called at
+  0x424462). So a ship run nose first into a pier or a gate's door
+  can't turn free: Down, pressed until the speed goes astern, backs it
+  off.
+- The rafts are picked up by sailing over them, and delivered by
+  sailing past a port within about 6 of its middle; closer, at the
+  pier, the ship docks against it and sticks. The HUD's ring counts the
+  rafts aboard and its flag those delivered; each delivered scores
+  5000 *(inferred)*. Rafts aboard are lost with the ship.
+- Two rafts are in the open; two more come from the transport moored
+  at (9.4, -10.9) once it is sunk (5000 health), and five from the
+  prison at (85.5, -22.25) (30000 health), guarded by a gun on its
+  island and another beside the way there (4500 health each)
+  *(inferred)*. A shot
+  does 350. The four gates open as rafts are delivered: the first at
+  one, the second at two, the exit at five; the third stayed shut.
+- A ship sunk comes back where it sank, mended but stopped, and won't
+  answer Up until about 150 frames on. The ports don't mend it.
+- With every raft delivered (flags at 6, score 36500 on the run) the
+  exit's gate opens on a whirlpool, and sailing into it ends the
+  mission.
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -220,6 +265,17 @@ failure the last stand-ins called and where the program was.
 - `-dump <frame>@<address>,<size>,<file>`: the process's memory, from a
   hexadecimal address for a hexadecimal size, written to a file when
   that frame is shown.
+- `-watch <frame>@<address>,<size>[,<frames>]`: from that frame, for
+  as many frames (one without), each store the program makes into
+  those bytes (both hexadecimal), printed with what was stored, the instruction after
+  the store and the registers: how a value was found to be what it is.
+- `-sail <frame>@<x>,<z>/<x>,<z>...`: from that frame, the player's
+  ship steered with Left and Right through those places in turn, read
+  from its object (above); each reached within 2.5 is printed. The
+  speed is left to `-key`'s Up and Down. More than one, from later
+  frames, follow each other.
+- `-one-draw-thread`: the 3D drawn on the program's own thread, not
+  the draw threads, for runs to compare.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
 - `-log`: each stand-in called; `-files`: each file asked for;
   `-calls <n>`: how many of the last calls a failure lists;
@@ -260,8 +316,8 @@ A game controller's buttons reach the game as the joystick's buttons
 1 to 10 in the order `fromGamepad` gives (A, B, X, Y, the shoulders,
 Back, Start, the sticks' clicks), so `ultimate.kef`'s `JOY1_BUTTON1` to
 `JOY1_BUTTON8` (fire backward, use power-up, align view, fire forward,
-power-up select, the map, fire left, fire right) are A to Start
-*(inferred: that the key file counts from 1)*.
+power-up select, the map, fire left, fire right) are A to Start, if
+the key file counts from 1 *(inferred)*.
 
 Checked in a virtual display (December 2026): the intro plays, Escape
 skips it, the main menu answers a click, Classic's menus lead to the
@@ -284,3 +340,9 @@ sound hasn't been listened to.
 
 - What `DisplaySettings.ini`'s renderer types and IDs are, read in the
   code; and what the four test scenes at start decide.
+- Why runs of the same input on the fixed clock went different ways
+  after frame 1100 in the first mission, the same in pairs: two runs
+  with and two without memory dumps matched to frame 1500 when tried
+  again, with the draw threads and with one.
+- What the game does once the ship has sailed into the first mission's
+  exit: it shows no more frames from frame 4684 (below).

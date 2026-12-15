@@ -40,6 +40,16 @@ None yet.
   mission won, or the code that writes them, would settle it
   ([running.md](systems/running.md#how-far-it-gets)).
 
+- Arcade's first mission's objects
+  ([running.md](systems/running.md#arcades-first-mission)): which is
+  the transport, the prison, the guns, a raft, a port and a gate, by
+  where they are and what happened to them as the ship sailed and
+  fired; the HUD's ring as rafts aboard and its flag as rafts
+  delivered, by their counts going up as those were; a raft delivered
+  by passing a port within about 6, by where the ship was when the
+  flag's count rose. The code that reads the objects' kinds would
+  settle them.
+
 ## Guessed
 
 None yet.

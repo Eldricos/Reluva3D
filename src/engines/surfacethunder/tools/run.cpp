@@ -13,9 +13,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cmath>
 #include <deque>
 #include <filesystem>
 #include <map>
@@ -65,14 +67,18 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] "
-            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-fixed-clock instructions-per-ms] "
-            "[-until frame] [-args \"...\"]\n");
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-pad frame@x,y,buttons,frames]... [-dump frame@address,size,file]... [-watch frame@address,size[,frames]]... [-sail frame@x,z/x,z...] [-fixed-clock instructions-per-ms] "
+            "[-until frame] [-limit-from frame@instructions] [-one-draw-thread] [-args \"...\"]\n");
         return 2;
     }
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
     bool log = false;
     bool files = false;
     uint64_t limit = 4000000000ull;
+    // -limit-from: from a frame, so many instructions more, to see where
+    // a program that has stopped showing frames is.
+    uint64_t limitFrame = 0;
+    uint64_t limitMore = 0;
     size_t callCount = 40;
     uint32_t memoryMb = 256;
     std::string saveDir;
@@ -84,6 +90,9 @@ int cmdRun(int argc, char **argv) {
     // this many, and each wait with every thread idle one more, so the
     // random numbers it seeds from the clock, and so a run, repeat.
     uint64_t instructionsPerMs = 0;
+    // -one-draw-thread: the 3D drawn on the program's own thread
+    // (DirectX::DrawThreads::kOne), for runs to compare.
+    bool oneDrawThread = false;
     // What the mouse does at a frame: a click (pressed, let go at the
     // next), the left button pressed or let go, or only a move there.
     enum class MouseAct { kClick, kPress, kRelease, kMove };
@@ -124,6 +133,31 @@ int cmdRun(int argc, char **argv) {
         std::string file;
     };
     std::vector<Dump> dumps;
+    // -watch: each store into a range, the value and the instruction that
+    // made it, for some frames from one (instructions run one at a time
+    // while it's on, so slowly).
+    struct Watch {
+        uint64_t frame;
+        uint64_t frames;
+        uint32_t address;
+        uint32_t size;
+    };
+    std::vector<Watch> watches;
+    // -sail: from a frame, steers the player's ship (Arcade) through points
+    // on the water by holding Left or Right, reading where it is each frame.
+    struct Point {
+        float x;
+        float z;
+    };
+    // Each -sail is a leg; a leg starts at its frame once those before it are done.
+    struct Leg {
+        uint64_t frame;
+        std::vector<Point> points;
+    };
+    std::vector<Leg> legs;
+    size_t legAt = 0;
+    size_t sailNext = 0;
+    int sailTurn = 0; // -1 Left held, 1 Right, 0 neither
     auto keyNamed = [](const std::string &n) -> uint32_t {
         static const std::map<std::string, uint32_t> kNames = {
             {"up", key::kUp},       {"down", key::kDown},     {"left", key::kLeft},     {"right", key::kRight},
@@ -143,6 +177,13 @@ int cmdRun(int argc, char **argv) {
             log = true;
         } else if (arg == "-files") {
             files = true;
+        } else if (arg == "-limit-from" && a + 1 < argc) {
+            unsigned long long frame = 0;
+            unsigned long long more = 0;
+            if (std::sscanf(argv[++a], "%llu@%llu", &frame, &more) == 2) {
+                limitFrame = frame;
+                limitMore = more;
+            }
         } else if (arg == "-limit" && a + 1 < argc) {
             limit = std::strtoull(argv[++a], nullptr, 0);
         } else if (arg == "-calls" && a + 1 < argc) {
@@ -157,6 +198,8 @@ int cmdRun(int argc, char **argv) {
             every = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         } else if (arg == "-fixed-clock" && a + 1 < argc) {
             instructionsPerMs = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
+        } else if (arg == "-one-draw-thread") {
+            oneDrawThread = true;
         } else if (arg == "-until" && a + 1 < argc) {
             untilFrame = std::strtoull(argv[++a], nullptr, 0);
         } else if (arg == "-args" && a + 1 < argc) {
@@ -179,6 +222,30 @@ int cmdRun(int argc, char **argv) {
             char file[512] = {};
             if (std::sscanf(argv[++a], "%llu@%x,%x,%511s", &frame, &address, &size, file) == 4)
                 dumps.push_back({frame, address, size, file});
+        } else if (arg == "-sail" && a + 1 < argc) {
+            // frame@x,z/x,z/...
+            const char *p = argv[++a];
+            unsigned long long frame = 0;
+            int used = 0;
+            if (std::sscanf(p, "%llu@%n", &frame, &used) == 1) {
+                Leg &leg = legs.emplace_back(Leg{frame, {}});
+                p += used;
+                Point pt{};
+                while (std::sscanf(p, "%f,%f%n", &pt.x, &pt.z, &used) == 2) {
+                    leg.points.push_back(pt);
+                    p += used;
+                    if (*p != '/')
+                        break;
+                    ++p;
+                }
+            }
+        } else if (arg == "-watch" && a + 1 < argc) {
+            unsigned long long frame = 0;
+            unsigned address = 0;
+            unsigned size = 0;
+            unsigned long long count = 1;
+            if (std::sscanf(argv[++a], "%llu@%x,%x,%llu", &frame, &address, &size, &count) >= 3)
+                watches.push_back({frame, std::max<uint64_t>(1, count), address, size});
         } else if (arg == "-pad" && a + 1 < argc) {
             // A gamepad's left stick (-1 to 1, +y down) and buttons
             // (GamepadButton's bits) from a frame, for some frames.
@@ -250,13 +317,50 @@ int cmdRun(int argc, char **argv) {
         k.held = false;
         std::printf("[key] %s up, frame %llu\n", k.name.c_str(), static_cast<unsigned long long>(frames));
     };
+    // The player's object in the game's table (0xc104e8): x at +0x1c, z at
+    // +0x20, heading in degrees at +0x34, 0 along +x and growing to the left.
+    auto sail = [&] {
+        constexpr uint32_t kPlayer = 0xc104e8;
+        const float x = std::bit_cast<float>(cpu.read32(kPlayer + 0x1c));
+        const float z = std::bit_cast<float>(cpu.read32(kPlayer + 0x20));
+        const float heading = std::bit_cast<float>(cpu.read32(kPlayer + 0x34));
+        const std::vector<Point> &course = legs[legAt].points;
+        while (sailNext < course.size() && std::hypot(course[sailNext].x - x, course[sailNext].z - z) < 2.5f) {
+            std::printf("[sail] at %.1f,%.1f, frame %llu\n", course[sailNext].x, course[sailNext].z,
+                        static_cast<unsigned long long>(frames));
+            ++sailNext;
+        }
+        int turn = 0;
+        if (sailNext < course.size()) {
+            const float want = std::atan2(course[sailNext].z - z, course[sailNext].x - x) * 57.29578f;
+            const float off = std::remainder(want - heading, 360.0f);
+            turn = off > 4 ? -1 : off < -4 ? 1 : 0;
+        }
+        if (turn != sailTurn) {
+            uint32_t vk = 0;
+            uint32_t scan = 0;
+            if (sailTurn && x86::windowsKey(sailTurn < 0 ? key::kLeft : key::kRight, vk, scan))
+                process.key(vk, scan, false);
+            if (turn && x86::windowsKey(turn < 0 ? key::kLeft : key::kRight, vk, scan))
+                process.key(vk, scan, true);
+            sailTurn = turn;
+        }
+        if (sailNext == course.size()) {
+            ++legAt;
+            sailNext = 0;
+        }
+    };
     process.onSlice = [&](x86::Cpu &) {
         for (KeyPress &k : keys)
             if (k.held && nowMs() >= k.letGoAt)
                 letGo(k);
     };
+    if (oneDrawThread)
+        game.directX().drawThreads = x86::DirectX::DrawThreads::kOne;
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
         frames++;
+        if (limitFrame && frames == limitFrame)
+            cpu.setInstructionLimit(cpu.executed() + limitMore);
         if (untilFrame && frames == untilFrame)
             cpu.requestStop();
         int left = 0;
@@ -291,6 +395,14 @@ int cmdRun(int argc, char **argv) {
                 std::printf("[dump] %x, %x bytes, frame %llu\n", d.address, d.size,
                             static_cast<unsigned long long>(frames));
             }
+        for (const Watch &w : watches) {
+            if (frames == w.frame) {
+                cpu.watchStart = w.address;
+                cpu.watchEnd = w.address + w.size;
+            } else if (frames == w.frame + w.frames) {
+                cpu.watchStart = cpu.watchEnd = 0;
+            }
+        }
         for (const PadPress &k : pads)
             if (frames == k.frame || frames == k.frame + k.frames) {
                 const bool on = frames == k.frame;
@@ -301,6 +413,8 @@ int cmdRun(int argc, char **argv) {
                 std::printf("[pad] %.2f,%.2f buttons %x, frame %llu\n", pad.axes[0], pad.axes[1], pad.buttons,
                             static_cast<unsigned long long>(frames));
             }
+        if (legAt < legs.size() && frames >= legs[legAt].frame)
+            sail();
         for (KeyPress &k : keys)
             if (frames == k.frame) {
                 process.key(k.vk, k.scan, true);
@@ -315,6 +429,14 @@ int cmdRun(int argc, char **argv) {
         char name[32];
         std::snprintf(name, sizeof name, "frame_%05llu.tga", static_cast<unsigned long long>(frames));
         saveFrame(f, std::filesystem::path(shotsDir) / name);
+    };
+
+    cpu.onWatchedStore = [&frames](x86::Cpu &c, uint32_t address, uint32_t value, int size) {
+        // eip is past the storing instruction by then.
+        std::printf("[store] %08x <- %08x (%d bytes) before %08x, frame %llu; eax %08x ecx %08x edx %08x ebx %08x "
+                    "esp %08x ebp %08x esi %08x edi %08x\n",
+                    address, value, size, c.eip, static_cast<unsigned long long>(frames), c.reg[0], c.reg[1], c.reg[2],
+                    c.reg[3], c.reg[4], c.reg[5], c.reg[6], c.reg[7]);
     };
 
     std::deque<std::string> calls;
