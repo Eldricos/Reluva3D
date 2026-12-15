@@ -48,8 +48,8 @@ Each phase ends with something that runs, is tested and is committed.
    written from Microsoft's DirectX 6 documentation, on the Direct3D 7
    device Reluva has ([directx.md](../../common/x86/directx.md)); and
    DirectDraw's surfaces on the program's memory, which its textures
-   need. The game picks Direct3D, its default, and the board and the
-   battle draw in it
+   need. The game picks Direct3D, its default, and plays in it: a
+   game against the computer played to its end
    ([systems/running.md](systems/running.md#how-far-it-gets)).
 7. **Arcade Battleship**: officers, mission select, the missions, the
    music, the keyboard and gamepad controls.

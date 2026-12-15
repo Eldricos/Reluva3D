@@ -49,6 +49,10 @@ so it will be the game-files test's.
 7. Escape in the battle pauses; Exit To Menu goes back to Classic's
    first menu, Resume Game back to the battle.
 8. Exit from the main menu returns to the launcher.
+9. With no `DisplaySettings.ini` in the save folder, the game picks
+   Direct3D 6 (`Type = 2`): the sea is textured and its water scrolls,
+   the ships are lit and textured. With `Type = 1` it draws with its own
+   software renderer.
 
 ## Last checked
 
@@ -60,3 +64,5 @@ so it will be the game-files test's.
 | December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run`: Classic against the computer played to its end (lost, the results shown), Yes to a new game's board, No and the pause menu's Exit To Menu each back to Classic's first menu; F6 doing nothing ([running.md](systems/running.md#how-far-it-gets)) |
 | December 2026 | English 1.0 | Linux, a virtual display | The engine: Classic's menus to the battle, a shot answered, Escape pausing |
 | December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run -fixed-clock`: Hotseat and a game against the computer each played to "Player 1 wins!", player 1 firing at the fleet an earlier run of the same clock showed |
+| December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run -fixed-clock` with a new save folder: the game picking Direct3D 6, and a game against the computer in it played to its end ("Player 2 wins!", the results); with `Type = 1`, the software renderer still |
+| December 2026 | English 1.0 | Linux, a virtual display | The engine in Direct3D 6: Classic's menus to the battle, a shot answered, Escape pausing |
