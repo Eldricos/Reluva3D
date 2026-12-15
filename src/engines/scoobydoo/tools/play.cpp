@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -34,6 +35,7 @@ struct Step {
     std::string text; // a shot's file, the keys typed, or a key's name
     int x = 0;
     int y = 0;
+    bool done = false;
 };
 
 // A 16-bit stereo WAVE file's header, for `frames` frames at `rate`.
@@ -84,20 +86,75 @@ void press(Player &player, uint32_t key, bool down) {
     player.input(ev);
 }
 
+// Reads one input or shot from args at a, moving a past it, with its
+// seconds counted from base. False if args[a] isn't one.
+bool parseStep(const std::vector<std::string> &args, size_t &a, double base, std::vector<Step> &steps) {
+    const std::string &arg = args[a];
+    const size_t n = args.size();
+    if (arg == "-shot" && a + 2 < n) {
+        steps.push_back({base + std::atof(args[a + 1].c_str()), Step::Kind::kShot, args[a + 2]});
+        a += 2;
+    } else if (arg == "-click" && a + 3 < n) {
+        // A button held a moment, as a hand would.
+        const double at = base + std::atof(args[a + 1].c_str());
+        const int x = std::atoi(args[a + 2].c_str());
+        const int y = std::atoi(args[a + 3].c_str());
+        steps.push_back({at, Step::Kind::kClick, {}, x, y});
+        steps.push_back({at + 0.3, Step::Kind::kRelease, {}, x, y});
+        a += 3;
+    } else if (arg == "-drag" && a + 5 < n) {
+        // Pressed, carried across over a second and a half, and held on
+        // the target a second, stirring, before it's let go: slowly, as a
+        // hand would, for a game drawing about 12 frames a second here.
+        const double at = base + std::atof(args[a + 1].c_str());
+        const int x1 = std::atoi(args[a + 2].c_str());
+        const int y1 = std::atoi(args[a + 3].c_str());
+        const int x2 = std::atoi(args[a + 4].c_str());
+        const int y2 = std::atoi(args[a + 5].c_str());
+        steps.push_back({at, Step::Kind::kClick, {}, x1, y1});
+        constexpr int kSteps = 15;
+        for (int i = 1; i <= kSteps; ++i)
+            steps.push_back(
+                {at + 0.3 + 0.1 * i, Step::Kind::kMove, {}, x1 + (x2 - x1) * i / kSteps, y1 + (y2 - y1) * i / kSteps});
+        for (int i = 1; i <= 5; ++i)
+            steps.push_back({at + 1.8 + 0.2 * i, Step::Kind::kMove, {}, x2 + i % 2 * 2, y2});
+        steps.push_back({at + 3.0, Step::Kind::kRelease, {}, x2, y2});
+        a += 5;
+    } else if (arg == "-move" && a + 3 < n) {
+        steps.push_back({base + std::atof(args[a + 1].c_str()),
+                         Step::Kind::kMove,
+                         {},
+                         std::atoi(args[a + 2].c_str()),
+                         std::atoi(args[a + 3].c_str())});
+        a += 3;
+    } else if (arg == "-type" && a + 2 < n) {
+        steps.push_back({base + std::atof(args[a + 1].c_str()), Step::Kind::kType, args[a + 2]});
+        a += 2;
+    } else if (arg == "-key" && a + 2 < n) {
+        steps.push_back({base + std::atof(args[a + 1].c_str()), Step::Kind::kKey, args[a + 2]});
+        a += 2;
+    } else {
+        return false;
+    }
+    return true;
+}
+
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
             stderr,
             "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-wav file] [-for seconds] "
             "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] "
-            "[-key seconds return|escape|backspace]\n");
+            "[-key seconds return|escape|backspace] [-commands file]\n");
         return 2;
     }
     std::string saveDir;
     std::string logFile;
     std::string wavFile;
     double seconds = 120;
+    std::string commandsFile;
     std::vector<Step> steps;
+    const std::vector<std::string> args(argv, argv + argc);
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         if (arg == "-save" && a + 1 < argc) {
@@ -108,48 +165,10 @@ int cmdPlay(int argc, char **argv) {
             wavFile = argv[++a];
         } else if (arg == "-for" && a + 1 < argc) {
             seconds = std::atof(argv[++a]);
-        } else if (arg == "-shot" && a + 2 < argc) {
-            steps.push_back({std::atof(argv[a + 1]), Step::Kind::kShot, argv[a + 2]});
-            a += 2;
-        } else if (arg == "-click" && a + 3 < argc) {
-            // A button held a moment, as a hand would.
-            const double at = std::atof(argv[a + 1]);
-            const int x = std::atoi(argv[a + 2]);
-            const int y = std::atoi(argv[a + 3]);
-            steps.push_back({at, Step::Kind::kClick, {}, x, y});
-            steps.push_back({at + 0.3, Step::Kind::kRelease, {}, x, y});
-            a += 3;
-        } else if (arg == "-drag" && a + 5 < argc) {
-            // Pressed, carried across over a second and a half, and held on
-            // the target a second, stirring, before it's let go: slowly, as a
-            // hand would, for a game drawing about 12 frames a second here.
-            const double at = std::atof(argv[a + 1]);
-            const int x1 = std::atoi(argv[a + 2]);
-            const int y1 = std::atoi(argv[a + 3]);
-            const int x2 = std::atoi(argv[a + 4]);
-            const int y2 = std::atoi(argv[a + 5]);
-            steps.push_back({at, Step::Kind::kClick, {}, x1, y1});
-            constexpr int kSteps = 15;
-            for (int i = 1; i <= kSteps; ++i)
-                steps.push_back({at + 0.3 + 0.1 * i,
-                                 Step::Kind::kMove,
-                                 {},
-                                 x1 + (x2 - x1) * i / kSteps,
-                                 y1 + (y2 - y1) * i / kSteps});
-            for (int i = 1; i <= 5; ++i)
-                steps.push_back({at + 1.8 + 0.2 * i, Step::Kind::kMove, {}, x2 + i % 2 * 2, y2});
-            steps.push_back({at + 3.0, Step::Kind::kRelease, {}, x2, y2});
-            a += 5;
-        } else if (arg == "-move" && a + 3 < argc) {
-            steps.push_back(
-                {std::atof(argv[a + 1]), Step::Kind::kMove, {}, std::atoi(argv[a + 2]), std::atoi(argv[a + 3])});
-            a += 3;
-        } else if (arg == "-type" && a + 2 < argc) {
-            steps.push_back({std::atof(argv[a + 1]), Step::Kind::kType, argv[a + 2]});
-            a += 2;
-        } else if (arg == "-key" && a + 2 < argc) {
-            steps.push_back({std::atof(argv[a + 1]), Step::Kind::kKey, argv[a + 2]});
-            a += 2;
+        } else if (arg == "-commands" && a + 1 < argc) {
+            commandsFile = argv[++a];
+        } else if (size_t i = size_t(a); parseStep(args, i, 0, steps)) {
+            a = int(i);
         } else {
             std::fprintf(stderr, "unknown option %s\n", arg.c_str());
             return 2;
@@ -199,9 +218,32 @@ int cmdPlay(int argc, char **argv) {
     const auto start = std::chrono::steady_clock::now();
     std::vector<uint32_t> pixels(size_t(Player::kWidth) * Player::kHeight, 0);
     size_t frames = 0;
-    std::vector<bool> done(steps.size());
+    // -commands: a file whose lines, each of options as above, are taken
+    // as they're written to it, their seconds counted from then; so that
+    // what to do next can be chosen from the shots, as a player would.
+    std::FILE *commands = commandsFile.empty() ? nullptr : std::fopen(commandsFile.c_str(), "rb");
+    std::string unread; // what's been read of a line not yet ended
     while (true) {
         const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        if (commands) {
+            char buffer[4096];
+            std::clearerr(commands);
+            for (size_t got; (got = std::fread(buffer, 1, sizeof buffer, commands)) > 0;)
+                unread.append(buffer, got);
+            for (size_t end; (end = unread.find('\n')) != std::string::npos;) {
+                std::vector<std::string> words;
+                std::istringstream line(unread.substr(0, end));
+                unread.erase(0, end + 1);
+                for (std::string word; line >> word;)
+                    words.push_back(word);
+                for (size_t a = 0; a < words.size(); ++a) {
+                    if (!parseStep(words, a, now, steps)) {
+                        std::fprintf(stderr, "unknown command %s\n", words[a].c_str());
+                        break;
+                    }
+                }
+            }
+        }
         if (const int64_t due = int64_t(now * kRate) - mixedFrames; due > 0) {
             mixed.resize(size_t(due) * 2);
             mixer.mix(mixed.data(), int(due));
@@ -220,11 +262,10 @@ int cmdPlay(int argc, char **argv) {
         }
         if (player.frame(pixels))
             ++frames;
-        for (size_t i = 0; i < steps.size(); ++i) {
-            const Step &s = steps[i];
-            if (done[i] || now < s.at)
+        for (Step &s : steps) {
+            if (s.done || now < s.at)
                 continue;
-            done[i] = true;
+            s.done = true;
             if (s.kind == Step::Kind::kShot) {
                 writeShot(pixels, s.text);
             } else if (s.kind == Step::Kind::kMove) {
@@ -283,7 +324,8 @@ const reluva::tool::Commands kCommands(
     {
         {"play",
          "<game folder> [-save folder] [-log file] [-wav file] [-for seconds] [-shot seconds file.tga] [-move seconds x y] "
-         "[-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] [-key seconds return|escape|backspace]",
+         "[-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] [-key seconds return|escape|backspace] "
+         "[-commands file]",
          "play the game as the engine does, with no window: input at the times given, the picture saved "
          "when asked",
          cmdPlay},
