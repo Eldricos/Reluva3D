@@ -3,13 +3,18 @@
 
 #include "engines/age/filesystem.h"
 
+#include "common/content_generated.h"
+#include "common/content_patch.h"
 #include "common/fs.h"
 #include "common/mod_directory_archive.h"
 #include "engines/age/formats/ar_archive.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <memory>
+#include <optional>
+#include <set>
 
 namespace reluva::age {
 
@@ -52,7 +57,9 @@ Error mountInstall(SearchSet &set, const std::filesystem::path &install, bool ad
 
 Error openFolder(const std::filesystem::path &dir, const std::vector<std::filesystem::path> &archives, bool modFolder,
                  std::vector<std::string> &warnings, std::vector<ContentLayerArchive> &out) {
-    if (archives.size() >= kPrioritiesPerFolder - 1)
+    // Ranks 1 to its archives', then its loose files; the last of the
+    // folder's span is a script's files' (kScriptRank).
+    if (archives.size() >= kPrioritiesPerFolder - 2)
         return Error::fail("Too many .ar files in " + dir.string());
     std::vector<ContentLayerArchive> opened;
     int rank = 0;
@@ -123,8 +130,22 @@ Error mountGame(SearchSet &set, const std::filesystem::path &install, std::vecto
     return Error::success();
 }
 
-Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
-                       std::vector<std::string> &warnings) {
+namespace {
+
+constexpr int kScriptRank = kPrioritiesPerFolder - 1;
+
+// The session's files as the game reads them, its mods' scripts' files
+// each just above its mod; with `top`, only the layers up to that one.
+Error mountUpTo(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
+                std::vector<std::string> &warnings, const ScriptFolders &scripts, const std::string *top) {
+    std::set<std::string> shown;
+    for (const ContentSearchLayer &layer : contentSearchLayers(session)) {
+        shown.insert(layer.id);
+        if (top && layer.id == *top)
+            break;
+    }
+    if (top && !shown.contains(*top))
+        return Error::fail(*top + " isn't in the profile");
     SearchSet next;
     if (Error err = mountInstall(next, install, false, warnings))
         return err;
@@ -133,11 +154,147 @@ Error mountContentGame(SearchSet &set, const std::filesystem::path &install, con
     const auto open = [&](const ContentSearchLayer &layer, std::vector<ContentLayerArchive> &out) {
         if (layer.kind == ContentKind::kNativeMod || layer.kind == ContentKind::kEnhancement)
             return Error::fail("Midtown Madness 2 can't play " + layer.id + " as its own kind of mod");
-        return openGameFolder(layer.folder, layer.mod != nullptr, warnings, out);
+        if (!shown.contains(layer.id))
+            return Error::success();
+        if (Error err = openGameFolder(layer.folder, layer.mod != nullptr, warnings, out))
+            return err;
+        if (const auto it = scripts.find(layer.id); it != scripts.end()) {
+            auto written = std::make_unique<ModDirectoryArchive>();
+            if (Error err = written->open(it->second))
+                return err;
+            out.push_back({std::move(written), kScriptRank});
+        }
+        return Error::success();
     };
     if (Error err = mountContentSession(session, next, kPrioritiesPerFolder, kPrioritiesPerFolder, open, &warnings))
         return err;
     set = std::move(next);
+    return Error::success();
+}
+
+// A file from `view`, at most `limit` bytes of it.
+Error readUpTo(const SearchSet &view, const std::string &name, uint64_t limit,
+               std::optional<std::vector<uint8_t>> &out) {
+    const Archive *archive = view.find(name);
+    if (!archive) {
+        out.reset();
+        return Error::success();
+    }
+    std::vector<uint8_t> bytes;
+    std::unique_ptr<ContentReader> reader;
+    const uint64_t budget = limit == UINT64_MAX ? limit : limit + 1;
+    if (!archive->openReader(name, {budget, budget}, reader)) {
+        if (reader->size() > limit)
+            return Error::fail(name + " is larger than a script may read");
+        if (Error err = reader->read(reader->size(), bytes))
+            return err;
+    } else {
+        // An archive's members are read whole; the largest is about 4 MB.
+        if (Error err = archive->read(name, bytes))
+            return err;
+        if (bytes.size() > limit)
+            return Error::fail(name + " is larger than a script may read");
+    }
+    out = std::move(bytes);
+    return Error::success();
+}
+
+// What's in `folder` ("" or ending in '/') of `view`: files, and folders ending in '/'.
+std::vector<std::string> listIn(const SearchSet &view, const std::string &folder) {
+    std::set<std::string> names;
+    for (const std::string &file : view.list()) {
+        const std::string name = normalizeArchiveName(file);
+        if (!name.starts_with(folder))
+            continue;
+        const std::string rest = name.substr(folder.size());
+        const auto slash = rest.find('/');
+        names.insert(slash == std::string::npos ? rest : rest.substr(0, slash + 1));
+    }
+    return {names.begin(), names.end()};
+}
+
+} // namespace
+
+Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
+                       std::vector<std::string> &warnings, const ScriptFolders &scripts) {
+    return mountUpTo(set, install, session, warnings, scripts, nullptr);
+}
+
+ContentScriptLimits scriptLimits() {
+    ContentScriptLimits limits;
+    limits.scriptBytes = 256 * 1024;
+    limits.memoryBytes = 64 * 1024 * 1024;
+    // A few seconds' work at the start.
+    limits.steps = 200'000'000;
+    limits.readBytes = 64 * 1024 * 1024;
+    limits.readFiles = 4096;
+    limits.writeBytes = 64 * 1024 * 1024;
+    limits.writeFiles = 1024;
+    limits.options = 32;
+    limits.storedBytes = 64 * 1024;
+    limits.writable = [](std::string_view name) {
+        // Kept as files on the player's disk, Windows' included, which keeps
+        // none of these characters.
+        if (name.size() > 200 || name.find_first_of("<>:\"|?*\\") != std::string_view::npos)
+            return false;
+        for (size_t start = 0; start <= name.size();) {
+            const size_t end = (std::min)(name.find('/', start), name.size());
+            const std::string_view part = name.substr(start, end - start);
+            if (part.ends_with('.') || part.ends_with(' '))
+                return false;
+            start = end + 1;
+        }
+        for (const char c : name)
+            if (static_cast<unsigned char>(c) < 0x20)
+                return false;
+        // What runs as code, which only the player's agreement may add.
+        return !name.ends_with(".exe") && !name.ends_with(".dll") && !name.ends_with(kContentPatchSuffix) &&
+               !name.ends_with(".lua");
+    };
+    return limits;
+}
+
+Error runContentScripts(const ContentSession &session, const std::filesystem::path &install,
+                        const std::filesystem::path &savePath, const std::filesystem::path &cache, ScriptFolders &out,
+                        std::vector<std::string> &log) {
+    const ContentScriptLimits limits = scriptLimits();
+    ScriptFolders written;
+    std::vector<std::string> lines;
+    for (const ContentApprovedScript &script : session.approvedScripts()) {
+        const std::string layer = "mod:" + script.localId;
+        std::vector<std::string> warnings;
+        auto view = std::make_shared<SearchSet>();
+        if (Error e = mountUpTo(*view, install, session, warnings, written, &layer))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        const ContentScriptFiles files{
+            [view](const std::string &name, uint64_t limit, std::optional<std::vector<uint8_t>> &bytes) {
+                return readUpTo(*view, name, limit, bytes);
+            },
+            [view](const std::string &folder) { return listIn(*view, folder); }};
+        const auto dataFile = contentScriptDataPath(savePath, script.localId);
+        ContentScriptRun run{script.level, limits, &files, {}};
+        if (Error e = loadContentScriptData(dataFile, 4 * limits.storedBytes + 64 * 1024, run.data))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        ContentScriptResult result;
+        if (Error e = runContentScript(*script.bytes, std::string(kContentScriptName), run, result))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        for (const std::string &line : result.log)
+            lines.push_back(script.mod + ": " + line);
+        if (!result.problem.empty())
+            return Error::fail(script.mod + ": " + result.problem);
+        if (result.data != run.data)
+            if (Error e = saveContentScriptData(dataFile, result.data))
+                return Error::fail(script.mod + "'s script: " + e.message);
+        if (result.files.empty())
+            continue;
+        const ContentCacheDescriptor descriptor{"age", "as installed", "1", "script", "1", "files", script.digest, {}};
+        std::filesystem::path kept;
+        if (Error e = keepContentFiles(descriptor, result.files, cache, kept))
+            return Error::fail(script.mod + "'s script: " + e.message);
+        written[layer] = kept;
+    }
+    out = std::move(written);
+    log.insert(log.end(), lines.begin(), lines.end());
     return Error::success();
 }
 

@@ -2462,6 +2462,32 @@ and its content check (`src/engines/age/tools/play.cpp`):
   with the 13 others the same; against a copy of that folder without
   `mm2audex.ar`, the install's is named as an original still missing,
   not kept, and neither folder changes.
+- **Scripts** (`runContentScripts`, `scriptLimits`): the engine lists
+  `content-script`, and the launcher asks about a mod's script as for
+  Need for Speed III. At a start each script runs, lowest mod first,
+  over the game's files as they are under its mod: the session mounted
+  as the game reads it, up to its mod's layer, with the choices made
+  and earlier scripts' files, so it reads the archives' members as well
+  as loose files. What it writes is kept in the profile's `cache/`
+  (`keepContentFiles`) and mounted in its mod's span, above the mod's
+  archives and loose files (the span's last rank, so a folder now holds
+  at most 997 archives), so the mods above still win. The limits are
+  Need for Speed III's, as the files are of a size (the largest member,
+  `city/sf.pvs.342`, is 4 MB); names are those the player's disk can
+  keep, never a program, a library, a patch or a script. Tests:
+  `age.unit.content` (the start asking, a member of a mod's archive
+  read, a choice below its mod applied, nothing above seen, a folder
+  listed, its file over its mod's, its settings and data the profile's,
+  each level, its check() and its error stopping the start; and the
+  folder's span at 997 and 998 archives). Each check was shown to fail
+  with the code it guards broken, but a script whose mod isn't in the
+  profile, which a start can't give. With the real game (`age
+  content-check`): a mod above the others has a script, agreed to,
+  that reads the test mod's table and a member of the game's archives
+  and writes a file saying how long they were; the game plays the file
+  with the right lengths, kept in the profile's folder. Not done: the
+  engine's own start running the scripts isn't covered by a test, only
+  the same steps in the content check.
 
 ### Later phases
 

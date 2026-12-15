@@ -11,6 +11,8 @@
 // CONTRIBUTING.md: never use leaked or unlicensed code.
 
 #include "audio/mixer.h"
+#include "common/content_code.h"
+#include "common/log.h"
 #include "common/settings.h"
 #include "engines/age/filesystem.h"
 #include "engines/age/game/options.h"
@@ -49,7 +51,16 @@ public:
 
     Error run() override {
         std::vector<std::string> warnings;
-        if (Error err = _target.content ? mountContentGame(_files, _target.path, *_target.content, warnings)
+        ScriptFolders scripts;
+        if (_target.content) {
+            std::vector<std::string> printed;
+            if (Error err = runContentScripts(*_target.content, _target.path, _target.savePath,
+                                              _target.savePath / "cache", scripts, printed))
+                return err;
+            for (const std::string &line : printed)
+                log::warning("Mod script, %s", line.c_str());
+        }
+        if (Error err = _target.content ? mountContentGame(_files, _target.path, *_target.content, warnings, scripts)
                                         : mountGame(_files, _target.path, warnings))
             return err;
         if (_target.content)
@@ -110,6 +121,21 @@ public:
 
     // Mods are folders read as the game reads its own; it has no mods of its own to switch between.
     ContentSupport contentSupport() const override { return {true, false}; }
+    // A mod may have a script (P6.8), once the player has agreed.
+    ContentGame contentGame(const GameTarget &target) const override {
+        ContentGame game = MetaEngine::contentGame(target);
+        game.capabilities.emplace_back(kContentScriptCapability);
+        return game;
+    }
+    Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
+                            ContentCodeReview &out) const override {
+        ContentCodeReview review;
+        if (Error e = reviewContentScripts(session, scriptLimits().scriptBytes, review))
+            return e;
+        out = std::move(review);
+        return Error::success();
+    }
+    std::optional<ContentScriptLimits> contentScriptLimits() const override { return scriptLimits(); }
 
     std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
         return age::officialFiles(gameId);

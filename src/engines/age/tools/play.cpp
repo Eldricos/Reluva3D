@@ -230,7 +230,25 @@ int cmdContentCheck(int argc, char **argv) {
     // rival's is played, though it adds a file of its own.
     std::printf("a rival mod above it replaces %s too, and %s\n", replaced.c_str(), second.c_str());
 
+    // A mod above them both has a script (P6.8), which reads the two
+    // tables as they are under its mod, one a member of the game's
+    // archives, and writes a file saying how long they were.
+    std::vector<uint8_t> secondBytes;
+    set.read(second, secondBytes);
+    const std::string script = "-- reluva-script 1\n-- level content\nfunction build()\n"
+                               "    local tuned = reluva.read('" +
+                               replaced +
+                               "')\n"
+                               "    local other = reluva.read('" +
+                               second +
+                               "')\n"
+                               "    reluva.write('reluva-script.txt', 'written by a script from ' .. #tuned .. ' and ' "
+                               ".. #other .. ' bytes')\n"
+                               "end\n";
+    const std::string scriptFile = "written by a script from " + std::to_string(modded.size()) + " and " +
+                                   std::to_string(secondBytes.size()) + " bytes";
     ContentCheck check;
+    check.runCode = true;
     const GameTarget base{
         "Midtown Madness 2 (content check)", "age", found[0].gameId, found[0].description, gameDir, {}, {}, {}};
     // The test mod is imported from a package, as a player's would be
@@ -249,6 +267,10 @@ int cmdContentCheck(int argc, char **argv) {
         (err = check.addMod("rival", {{replaced, marker}, {second, marker}, {"reluva-rival.txt", "the rival's own"}},
                             true)) ||
         (err = check.choose(replaced, "test")) || (err = check.choose(second, "")) ||
+        // Code runs only from a mod with a version.
+        (err = check.addMod(
+             "scripted",
+             {{"reluva.mod.ini", "[mod]\nschema=1\nname=Scripted\nversion=1\n"}, {"reluva.mod.lua", script}}, true)) ||
         (err = check.addMod("unused", {{replaced, marker}, {"tune/unused.csv", marker}}, false))) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
@@ -262,9 +284,18 @@ int cmdContentCheck(int argc, char **argv) {
             return 1;
         }
         set.clear();
-        if (Error err = age::mountContentGame(set, gameDir, *target.content, warnings)) {
+        age::ScriptFolders scripts;
+        std::vector<std::string> printed;
+        if (Error err = age::runContentScripts(*target.content, gameDir, target.savePath, target.savePath / "cache",
+                                               scripts, printed);
+            err || (err = age::mountContentGame(set, gameDir, *target.content, warnings, scripts))) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
+        }
+        if (target.content->approvedScripts().size() != (withMod ? 1u : 0u) || scripts.size() != (withMod ? 1u : 0u)) {
+            std::printf("  %zu script(s) agreed to, %zu wrote files\n", target.content->approvedScripts().size(),
+                        scripts.size());
+            ++problems;
         }
         const FileDigests played = playedFiles(set, problems);
         if (!withMod) {
@@ -284,12 +315,16 @@ int cmdContentCheck(int argc, char **argv) {
             }
             continue;
         }
-        problems +=
-            compareDigests(vanilla, played, "played with the test mod, against none",
-                           {replaced, "reluva-check.ini", "readme/reluva test mod/readme.txt", "reluva-rival.txt"});
+        problems += compareDigests(vanilla, played, "played with the test mod, against none",
+                                   {replaced, "reluva-check.ini", "readme/reluva test mod/readme.txt",
+                                    "reluva-rival.txt", "reluva.mod.lua", "reluva-script.txt"});
         if (played.count(replaced) == 0 || played.at(replaced) != digestBytes(modded) ||
             played.count("reluva-check.ini") == 0 || played.count("readme/reluva test mod/readme.txt") == 0) {
             std::printf("  the test mod's files aren't played: %s\n", replaced.c_str());
+            ++problems;
+        }
+        if (played.count("reluva-script.txt") == 0 || played.at("reluva-script.txt") != digestBytes(scriptFile)) {
+            std::printf("  the script's file isn't played as expected\n");
             ++problems;
         }
         if (played.count("reluva-rival.txt") == 0) {
@@ -303,11 +338,13 @@ int cmdContentCheck(int argc, char **argv) {
         const FileDigests written = digestFiles(scratch / "saves");
         std::printf("written by the launches and the run: %zu files\n", written.size());
         for (const auto &[name, digest] : written) {
-            std::printf("  %s\n", name.c_str());
             const auto within = (scratch / "saves" / name).lexically_relative(target.savePath);
             if (within.empty() || *within.begin() == "..") {
                 std::printf("  written outside the profile's folder: %s\n", name.c_str());
                 ++problems;
+            } else {
+                // Within its folder, whose name (the profile's ID) differs each time.
+                std::printf("  the profile's %s\n", within.generic_string().c_str());
             }
         }
     }

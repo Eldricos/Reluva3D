@@ -17,6 +17,11 @@
 #include "tests/support/content_acceptance.h"
 #include "tests/support/content_fixture.h"
 
+#include "common/content_script.h"
+#include "common/sha256.h"
+
+#include <cstdio>
+
 using namespace reluva;
 using namespace reluva::age;
 using namespace reluva::age::test_support;
@@ -438,6 +443,170 @@ void testOfficialFiles(const std::filesystem::path &) {
     CHECK(age->secretFiles("mm2").empty());
 }
 
+std::string sha256(const std::string &bytes) {
+    Sha256 hash;
+    hash.update(bytes.data(), bytes.size());
+    return hash.hexDigest();
+}
+
+const std::string kScript = R"(-- reluva-script 1
+-- level settings
+local grip = reluva.option{id = "grip", kind = "number", default = 1, min = 1, max = 3}
+function check()
+    if reluva.stored("stop") then return "stopped by its data" end
+end
+function build()
+    if reluva.read("only-base") == "fail" then error("asked to fail") end
+    reluva.write("tune/a.txt", reluva.read("tune/a.txt") .. " grip " .. grip)
+    reluva.write("scripted.txt", reluva.read("asset") .. (reluva.exists("shadowed.txt") and " sees above" or ""))
+    reluva.write("shadowed.txt", "script")
+    reluva.write("seen.txt", reluva.read("chosen.txt"))
+    reluva.write("chosen.txt", "script")
+    reluva.write("listed.txt", table.concat(reluva.list("tune/"), ","))
+    local top = {}
+    for _, name in ipairs(reluva.list("")) do top[name] = true end
+    reluva.write("top.txt", tostring(top["tune/"] and top["asset"] and not top["tune/a.txt"]))
+    reluva.write("own.txt", "script")
+    if reluva.level == "settings" then
+        reluva.store("runs", tostring(tonumber(reluva.stored("runs") or "0") + 1))
+    end
+    print("built at " .. reluva.level)
+end
+)";
+
+// A mod's script (P6.8) at a start: it reads the game's files as they are
+// under its mod, the archives' members included, and what it writes is
+// played just above its mod.
+void testScripts(const std::filesystem::path &tmp) {
+    // What a script may never give the game: code, and names Windows can't keep.
+    const auto writable = scriptLimits().writable;
+    CHECK(writable("tune/vpcar.info") && writable("new.ar") && writable(std::string(200, 'a')));
+    for (const std::string &name : std::vector<std::string>{
+             "midtown2.exe", "tune/a.dll", "midtown2.exe.rpatch", "x.lua", std::string(201, 'a'), std::string("a<b"),
+             std::string("a?"), std::string("dir./x"), std::string("dir /x"), std::string("x."),
+             std::string("a\x01"
+                         "b")})
+        CHECK(!writable(name));
+    ContentFixture fixture(tmp, "age", "mm2", "Midtown Madness 2");
+    makeInstall(fixture);
+    writeFile(fixture.mods / "scripted" / "reluva.mod.ini", "[mod]\nschema=1\nname=Scripted\nversion=1\n");
+    writeFile(fixture.mods / "scripted" / "reluva.mod.lua", kScript);
+    writeFile(fixture.mods / "above" / "reluva.mod.ini", "[mod]\nschema=1\nname=Above\n");
+    writeFile(fixture.mods / "above" / "shadowed.txt", "above");
+    // The player takes chosen.txt from Beta, under the script's mod: the script's own goes too.
+    writeFile(fixture.mods / "beta" / "chosen.txt", "beta");
+    writeFile(fixture.mods / "scripted" / "chosen.txt", "scripted");
+    // Its own file, over which what it writes is played.
+    writeFile(fixture.mods / "scripted" / "own.txt", "mod");
+    std::string scripted;
+    std::string above;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "scripted", scripted)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, scripted, true)));
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "above", above)));
+    CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, above, true)));
+    CHECK(succeeded(fixture.manager.chooseResource(fixture.profile, "chosen.txt", fixture.beta)));
+    const MetaEngine *meta = findEngine("age");
+    CHECK(meta && meta->contentScriptLimits());
+    if (!meta)
+        return;
+
+    // A start, its script allowed `level`; the files played, or why it fails.
+    const auto started = [&](ContentScriptLevel level, SearchSet &set, std::string &failure,
+                             std::filesystem::path *saves = nullptr) {
+        ContentStart start;
+        CHECK(start.begin(fixture.manager, *meta, makeTarget(fixture), tmp / "games") == ContentStart::Step::kCode);
+        if (start.step() != ContentStart::Step::kCode)
+            return false;
+        const auto &items = start.code()->items();
+        CHECK(items.size() == 1 && start.code()->refused().empty());
+        if (items.size() == 1)
+            CHECK(items[0].mod == "Scripted" && items[0].name == "reluva.mod.lua" &&
+                  items[0].wants == ContentScriptLevel::kSettings && items[0].digest == sha256(kScript));
+        start.allowScript(0, level);
+        CHECK(start.runCode(true) == ContentStart::Step::kLaunch);
+        const auto launched = start.take();
+        if (!launched || !launched->content)
+            return false;
+        if (saves)
+            *saves = launched->savePath;
+        ScriptFolders scripts;
+        std::vector<std::string> printed;
+        std::vector<std::string> warnings;
+        Error e = runContentScripts(*launched->content, launched->path, launched->savePath,
+                                    launched->savePath / "cache", scripts, printed);
+        if (!e)
+            e = mountContentGame(set, launched->path, *launched->content, warnings, scripts);
+        failure = e.message;
+        // So a failure that wasn't expected says why.
+        if (e)
+            std::printf("  the start failed: %s\n", failure.c_str());
+        std::vector<std::string> said;
+        if (level != ContentScriptLevel::kNone)
+            said.push_back(std::string("Scripted: built at ") +
+                           (level == ContentScriptLevel::kSettings ? "settings" : "content"));
+        CHECK(e || printed == said);
+        return !e;
+    };
+    SearchSet set;
+    std::string failure;
+    std::filesystem::path saves;
+    CHECK(started(ContentScriptLevel::kSettings, set, failure, &saves));
+    const auto data = contentScriptDataPath(saves, scripted);
+    ContentScriptData kept;
+    CHECK(succeeded(loadContentScriptData(data, 4096, kept)));
+    CHECK((kept.stored == std::map<std::string, std::string>{{"runs", "1"}}));
+    // alpha's archive's member read, and its own over it.
+    CHECK(readFile(set, "tune/a.txt") == "alpha archive grip 1");
+    CHECK(readFile(set, "scripted.txt") == "beta" && readFile(set, "shadowed.txt") == "above");
+    CHECK(readFile(set, "chosen.txt") == "beta" && readFile(set, "seen.txt") == "beta");
+    CHECK(readFile(set, "listed.txt") == "a.txt,b.txt" && readFile(set, "top.txt") == "true");
+    CHECK(readFile(set, "own.txt") == "script");
+
+    // The player's settings, and the script's data, are the profile's.
+    CHECK(succeeded(saveContentScriptData(data, {{{"grip", "2.5"}}, kept.stored})));
+    CHECK(started(ContentScriptLevel::kSettings, set, failure));
+    CHECK(succeeded(loadContentScriptData(data, 4096, kept)) && kept.stored.at("runs") == "2");
+    CHECK(readFile(set, "tune/a.txt") == "alpha archive grip 2.5");
+    // Files only: its defaults, and its data untouched.
+    CHECK(started(ContentScriptLevel::kContent, set, failure));
+    CHECK(succeeded(loadContentScriptData(data, 4096, kept)) && kept.stored.at("runs") == "2");
+    CHECK(readFile(set, "tune/a.txt") == "alpha archive grip 1");
+    // Not allowed: as if it had none.
+    CHECK(started(ContentScriptLevel::kNone, set, failure));
+    CHECK(readFile(set, "tune/a.txt") == "alpha archive" && !set.has("scripted.txt"));
+
+    // Its check() stops the start, and so does its error.
+    CHECK(succeeded(saveContentScriptData(data, {{}, {{"stop", "1"}}})));
+    CHECK(!started(ContentScriptLevel::kSettings, set, failure) && failure == "Scripted: stopped by its data");
+    CHECK(started(ContentScriptLevel::kContent, set, failure));
+    writeFile(fixture.game / "only-base", "fail");
+    CHECK(!started(ContentScriptLevel::kContent, set, failure) &&
+          failure == "Scripted's script: reluva.mod.lua:8: asked to fail");
+}
+
+// A folder's archives, its loose files and a script's files each have a
+// rank in the folder's span: 997 archives fit, 998 don't.
+void testArchiveSpan(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp, "age", "mm2", "Midtown Madness 2");
+    makeInstall(fixture);
+    const auto many = fixture.mods / "alpha";
+    for (int i = 0; i < 996; ++i) {
+        char name[16];
+        std::snprintf(name, sizeof name, "m%03d.ar", i);
+        writeAr(many / name, {{"tune/many.txt", toBytes(name), {}}});
+    }
+    const auto session = fixture.start({true, false});
+    if (!session)
+        return;
+    std::vector<std::string> warnings;
+    SearchSet set;
+    // With alpha.ar, 997.
+    CHECK(succeeded(mountContentGame(set, fixture.game, *session, warnings)));
+    writeAr(many / "zzz.ar", {{"tune/many.txt", toBytes("last"), {}}});
+    const Error e = mountContentGame(set, fixture.game, *session, warnings);
+    CHECK(e && e.message.find("Too many .ar files") != std::string::npos);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("age.unit.content", {
@@ -451,4 +620,6 @@ static const reluva::test::Suite kSuite("age.unit.content", {
                                                                 {"game writes", testGameWrites},
                                                                 {"layout", testLayout},
                                                                 {"official files", testOfficialFiles},
+                                                                {"scripts", testScripts},
+                                                                {"archive span", testArchiveSpan},
                                                             });

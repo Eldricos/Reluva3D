@@ -5,11 +5,13 @@
 
 #include "common/archive.h"
 #include "common/content_layout.h"
+#include "common/content_script.h"
 #include "common/content_search.h"
 #include "common/content_session.h"
 #include "common/types.h"
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -55,13 +57,42 @@ std::vector<std::filesystem::path> addOnArchivesIn(const std::filesystem::path &
 Error mountGame(SearchSet &set, const std::filesystem::path &install, std::vector<std::string> &warnings);
 
 /**
+ * The folders of files mods' scripts wrote (runContentScripts), by the
+ * layer of the mod whose script wrote each ("mod:<local ID>").
+ */
+using ScriptFolders = std::map<std::string, std::filesystem::path>;
+
+/**
  * The same under a mod profile's launch session: the install without its
  * add-ons (addOnArchivesIn), which the profile plays only as mods, then
  * each of the session's layers in its order, each opened as a game
- * folder, later ones searched first. On failure `set` is left as it was.
+ * folder, later ones searched first, and a mod's script's files in
+ * `scripts` just above its mod's, so the mods above still win. On
+ * failure `set` is left as it was.
  */
 Error mountContentGame(SearchSet &set, const std::filesystem::path &install, const ContentSession &session,
-                       std::vector<std::string> &warnings);
+                       std::vector<std::string> &warnings, const ScriptFolders &scripts = {});
+
+/**
+ * What a mod's script may use in Midtown Madness 2 (P6.8): sized for the
+ * game's files (the largest of its archives' members is about 4 MB), and
+ * never to write what runs as code.
+ */
+ContentScriptLimits scriptLimits();
+
+/**
+ * Run the scripts the player let `session`'s mods run, lowest mod first,
+ * each reading the game's files as they are under its mod
+ * (mountContentGame up to its mod's layer, earlier scripts' files
+ * included). The files each writes are kept in a folder under `cache`
+ * (keepContentFiles), given in `out` for mountContentGame; a script's
+ * data is kept in `savePath` (contentScriptDataPath). Fails with the
+ * first script that does, or whose check() stops the start.
+ * @param log Where the scripts' printing goes, each line with its mod.
+ */
+Error runContentScripts(const ContentSession &session, const std::filesystem::path &install,
+                        const std::filesystem::path &savePath, const std::filesystem::path &cache, ScriptFolders &out,
+                        std::vector<std::string> &log);
 
 /**
  * Where Midtown Madness 2's mods put their files (P6.9d): archives at the
