@@ -1088,7 +1088,7 @@ namespace {
 
 // A key as the engine names it to the console (EInputKey): 13 Enter, 27
 // Escape, 37 to 40 the arrows, letters and digits as their capitals' ASCII,
-// 0x70 F1...; 0 for one it doesn't know.
+// 0x60 the keypad's 0, 0x70 F1...; 0 for one it doesn't know.
 int inputKey(uint32_t k) {
     if (k >= 'a' && k <= 'z')
         return int(k - 'a' + 'A');
@@ -1096,7 +1096,20 @@ int inputKey(uint32_t k) {
         return int(k);
     if (k >= key::kF1 && k < key::kF1 + 12)
         return int(0x70 + k - key::kF1);
+    // The keypad's digits and operators, as Windows' virtual keys.
+    if (k >= key::kKp0 && k <= key::kKp0 + 9)
+        return int(0x60 + k - key::kKp0);
     switch (k) {
+    case key::kKpMultiply:
+        return 0x6a;
+    case key::kKpPlus:
+        return 0x6b;
+    case key::kKpMinus:
+        return 0x6d;
+    case key::kKpPeriod:
+        return 0x6e;
+    case key::kKpDivide:
+        return 0x6f;
     case key::kReturn:
     case key::kKpEnter:
         return 13;
@@ -1167,9 +1180,8 @@ std::string commandOwner(uint32_t key) {
 }
 
 std::vector<input::Action> movementActions() {
-    // The Fallen's own keyboard defaults (DefUser.ini, English Windows
-    // release; playing.md). Its single Ctrl is both Ctrls here. NumPadPeriod
-    // (Duck), the mouse and joystick buttons have no key token and stay native.
+    // The Fallen's own defaults (DefUser.ini, English Windows release;
+    // playing.md). Its single Ctrl is both Ctrls here; Joy1 is joybutton:0.
     return {{"forward", "Move Forward", "gameplay", {"key:W", "key:UpArrow"}, true},
             {"back", "Move Backward", "gameplay", {"key:S", "key:DownArrow"}, true},
             {"left", "Strafe Left", "gameplay", {"key:A", "key:Comma"}, true},
@@ -1178,15 +1190,15 @@ std::vector<input::Action> movementActions() {
             {"turn_right", "Turn Right", "gameplay", {"key:RightArrow"}, true},
             {"look_up", "Look Up", "gameplay", {}, true},
             {"look_down", "Look Down", "gameplay", {"key:PageDown"}, true},
-            {"jump", "Jump", "gameplay", {"key:Space"}, false},
-            {"duck", "Crouch", "gameplay", {"key:C"}, false},
-            {"fire", "Fire", "gameplay", {"key:LeftCtrl", "key:RightCtrl"}, false}};
+            {"jump", "Jump", "gameplay", {"key:Space", "joybutton:1"}, false},
+            {"duck", "Crouch", "gameplay", {"key:C", "key:KeypadDecimal", "joybutton:3"}, false},
+            {"fire", "Fire", "gameplay", {"key:LeftCtrl", "key:RightCtrl", "mouse:left", "joybutton:0"}, false}};
 }
 
 // The Fallen's other aliases and exec commands, each a launcher action that
-// runs it. Keys as DefUser.ini binds them (English Windows release,
-// playing.md); the keypad, mouse and joystick ones have no key token and
-// stay native, as do Escape (ShowMenu), Pause and Delete's compound.
+// runs it. Keys and buttons as DefUser.ini binds them (English Windows
+// release, playing.md); Escape (ShowMenu), Pause, Delete's compound and
+// the hat's SwitchWeapons stay native.
 struct CommandAction {
     const char *id;
     const char *label;
@@ -1195,16 +1207,16 @@ struct CommandAction {
 };
 const std::vector<CommandAction> &commandActions() {
     static const std::vector<CommandAction> kActions{
-        {"alt_fire", "Alternate Fire", "AltFire", {"key:LeftAlt", "key:RightAlt"}},
+        {"alt_fire", "Alternate Fire", "AltFire", {"key:LeftAlt", "key:RightAlt", "mouse:right", "joybutton:2"}},
         {"look_around", "Look Around", "LookAround", {"key:E"}},
         {"strafe", "Strafe (Hold)", "Strafe", {"key:Q"}},
         {"walking", "Walk (Hold)", "Walking", {"key:V"}},
         {"sneaking", "Sneak (Hold)", "Sneaking", {"key:LeftShift", "key:RightShift"}},
         {"center_view", "Centre View", "CenterView", {"key:End"}},
-        {"next_weapon", "Next Weapon", "NextWeapon", {"key:Slash"}},
-        {"inventory_activate", "Use Item", "InventoryActivate", {"key:Enter"}},
-        {"inventory_next", "Next Item", "InventoryNext", {"key:RightBracket"}},
-        {"inventory_previous", "Previous Item", "InventoryPrevious", {"key:LeftBracket"}},
+        {"next_weapon", "Next Weapon", "NextWeapon", {"key:Slash", "key:KeypadAdd", "joybutton:4"}},
+        {"inventory_activate", "Use Item", "InventoryActivate", {"key:Enter", "joybutton:11"}},
+        {"inventory_next", "Next Item", "InventoryNext", {"key:RightBracket", "joybutton:12"}},
+        {"inventory_previous", "Previous Item", "InventoryPrevious", {"key:LeftBracket", "joybutton:10"}},
         {"show_objectives", "Objectives", "ShowObjectives", {"key:O"}},
         {"increase_phaser_frequency", "Phaser Frequency Up", "IncreasePhaserFrequency", {"key:Equal"}},
         {"decrease_phaser_frequency", "Phaser Frequency Down", "DecreasePhaserFrequency", {"key:Minus"}},
@@ -1214,7 +1226,7 @@ const std::vector<CommandAction> &commandActions() {
         {"look", "Look (Hold)", "Look", {}},
         {"look_toggle", "Look (Toggle)", "LookToggle", {}},
         {"view_team", "View Team", "ViewTeam", {}},
-        {"holster_weapon", "Holster Weapon", "HolsterWeapon", {"key:0"}},
+        {"holster_weapon", "Holster Weapon", "HolsterWeapon", {"key:0", "mouse:middle"}},
         {"weapon_phaser", "Phaser or Bat'leth", "PhaserOrBatleth", {"key:1"}},
         {"weapon_rifle", "Phaser Rifle", "Rifle", {"key:2"}},
         {"weapon_mines", "Mines", "Mines", {"key:3"}},
@@ -1224,9 +1236,9 @@ const std::vector<CommandAction> &commandActions() {
         {"weapon_shockblade", "Shockblade", "Shockblade", {"key:7"}},
         {"weapon_plasma_thrower", "Plasma Thrower", "PlasmaThrower", {"key:8"}},
         {"weapon_em_pulse_rifle", "EM Pulse Rifle", "EMPulseRifle", {"key:9"}},
-        {"previous_weapon", "Previous Weapon", "PrevWeapon", {}},
-        {"select_next_weapon", "Select Next Weapon", "SelectNextWeapon", {}},
-        {"select_previous_weapon", "Select Previous Weapon", "SelectPrevWeapon", {}},
+        {"previous_weapon", "Previous Weapon", "PrevWeapon", {"key:KeypadSubtract"}},
+        {"select_next_weapon", "Select Next Weapon", "SelectNextWeapon", {"wheel:up"}},
+        {"select_previous_weapon", "Select Previous Weapon", "SelectPrevWeapon", {"wheel:down"}},
         {"use_health_item", "Use Health Item", "UseHealthItem", {"key:H"}},
         {"communicator", "Communicator", "Communicator", {"key:F1"}},
         {"tricorder", "Tricorder", "Tricorder", {"key:F2", "key:T"}},
@@ -1281,6 +1293,74 @@ bool LevelView::playGameBinding(uint32_t key, const std::string &binding) {
     if (const auto action = bindingCommandAction(binding); action.empty() || !overrides(action))
         _play->pressCommand(commandOwner(key), binding, true);
     return true;
+}
+
+namespace {
+// Owners for the buttons' bindings, past every key code.
+constexpr uint32_t kMouseOwner = 0x80000000;
+constexpr uint32_t kJoyOwner = 0x80000100;
+constexpr uint32_t kHatOwner = 0x80000200;
+} // namespace
+
+void LevelView::playGameButton(uint32_t owner, const std::string &name, const std::string &token, bool down) {
+    if (!down) {
+        _nativeMovement.release(owner);
+        _play->pressCommand(commandOwner(owner), {}, false);
+        return;
+    }
+    // A button the launcher has given an action of its own is that action's.
+    if (!fallbackGameplayAllowed() || _gameInput.reservesMouse(token))
+        return;
+    playGameBinding(owner, _play->inputSetting(name));
+}
+
+void LevelView::playGameButton(const Event &ev) {
+    switch (ev.type) {
+    case EventType::kMouseDown:
+    case EventType::kMouseUp:
+        // The left button is the drag that looks.
+        if (ev.button == MouseButton::kRight || ev.button == MouseButton::kMiddle) {
+            const bool right = ev.button == MouseButton::kRight;
+            playGameButton(kMouseOwner + uint32_t(ev.button), right ? "RightMouse" : "MiddleMouse",
+                           right ? "mouse:right" : "mouse:middle", ev.type == EventType::kMouseDown);
+        }
+        return;
+    case EventType::kMouseWheel:
+        if (ev.wheelY != 0) {
+            const bool up = ev.wheelY > 0;
+            const uint32_t owner = kMouseOwner + 0x10 + up;
+            playGameButton(owner, up ? "MouseWheelUp" : "MouseWheelDown", up ? "wheel:up" : "wheel:down", true);
+            playGameButton(owner, {}, {}, false);
+        }
+        return;
+    case EventType::kJoyButtonDown:
+    case EventType::kJoyButtonUp:
+        // DefUser.ini names Joy1 to Joy16: one player's.
+        if (ev.joyPlayer == 0 && ev.joyButton >= 0 && ev.joyButton < 16)
+            playGameButton(kJoyOwner + uint32_t(ev.joyButton), "Joy" + std::to_string(ev.joyButton + 1),
+                           "joybutton:" + std::to_string(ev.joyButton), ev.type == EventType::kJoyButtonDown);
+        return;
+    case EventType::kJoyHat: {
+        if (ev.joyPlayer != 0)
+            return;
+        const struct {
+            uint8_t bit;
+            const char *name;
+            const char *token;
+        } kDirections[] = {{joyhat::kUp, "JoyPovUp", "hat:up"},
+                           {joyhat::kDown, "JoyPovDown", "hat:down"},
+                           {joyhat::kLeft, "JoyPovLeft", "hat:left"},
+                           {joyhat::kRight, "JoyPovRight", "hat:right"}};
+        for (const auto &direction : kDirections)
+            if ((ev.joyHat ^ _hatHeld) & direction.bit)
+                playGameButton(kHatOwner + direction.bit, direction.name, direction.token,
+                               (ev.joyHat & direction.bit) != 0);
+        _hatHeld = ev.joyHat;
+        return;
+    }
+    default:
+        return;
+    }
 }
 
 std::map<std::string, std::string> LevelView::nativeExpressions() {
@@ -1476,6 +1556,8 @@ void LevelView::handleEvent(const Event &ev) {
             _gameInput.reservesKey(ev.key))
             return;
     }
+    if (_play)
+        playGameButton(ev);
     auto hold = [&](uint32_t k, bool down) {
         // Playing, a key holds the action it is a default of, as the
         // launcher lists them; the free camera and viewer fly with their own.

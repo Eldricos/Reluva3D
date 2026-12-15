@@ -77,9 +77,26 @@ W `MoveForward`, S `MoveBackward`, A `StrafeLeft`, D `StrafeRight`,
 Left `TurnLeft`, Right `TurnRight`, Up `MoveForward`, Down
 `MoveBackward`, Space `Jump`, C `Duck`, Ctrl `Fire`, comma and period
 strafe, PageDown `LookDown`; E is `LookAround`, Q `Strafe`, V `Walking`,
-F unbound and `LookUp` has no key. The launcher's defaults are these
-(seen December 2026), except that NumPadPeriod (`Duck`), the mouse and
-the joystick buttons keep their native bindings.
+F unbound and `LookUp` has no key. Beside the keys it binds the keypad,
+the mouse and the joystick: NumPadPeriod `Duck`, GreyPlus `NextWeapon`,
+GreyMinus `PrevWeapon`, LeftMouse `Fire`, RightMouse `AltFire`,
+MiddleMouse `HolsterWeapon`, MouseWheelUp and Down `SelectNextWeapon`
+and `SelectPrevWeapon`, Joy1 `Fire`, Joy2 `Jump`, Joy3 `AltFire`, Joy4
+`Duck`, Joy5 `NextWeapon`, Joy11 to 13 `InventoryPrevious`,
+`InventoryActivate` and `InventoryNext`, and the hat (JoyPovUp, Down,
+Left, Right) `SwitchWeapon` 8, 5, 7 and 6; the mouse's and joystick's
+axes drive `aMouseX`/`aMouseY` and `aBaseY`, `aStrafe`, `aTurn` and
+`aLookUp`. The launcher's defaults are all these but the hat and the
+axes (seen December 2026, from the `bindings` step's listing of the
+game's DefUser.ini), the joystick's JoyN as `joybutton:N−1`.
+
+Playing, the keypad's keys reach the game as the other keys do, as
+Windows' virtual keys (0x60 the keypad's 0 to 0x6F its slash, as the
+console names them). The right and middle mouse buttons, the wheel, the
+first player's joystick buttons and its hat run what the game binds
+them to, by those names; the left button stays the drag that looks, so
+its `Fire` isn't run ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
+A button the launcher has given an action of its own is that action's.
 
 The aliases' commands, as DefUser.ini spells them (spaces doubled in
 places, speeds as `+300.0`):
@@ -127,11 +144,19 @@ aside) or, for movement, jump, duck and fire, when it does what the
 action does. Keys are named by the game's Console from their EInputKey
 codes: letters, digits, F1-F12, the arrows, Space, Enter, Tab,
 Backspace, Insert, Delete, Home, End, Page Up and Down, comma, period,
-minus, equals, slash and the brackets. The game's one Shift, Ctrl and
+minus, equals, slash and the brackets. The keypad (NumPad0-9,
+NumPadPeriod, GreyPlus, GreyMinus, GreyStar, GreySlash), the mouse's
+buttons and wheel (LeftMouse, RightMouse, MiddleMouse, MouseWheelUp,
+MouseWheelDown), the joystick's buttons (Joy1-Joy16, `joybutton:0` to
+`15`) and its hat (JoyPovUp, Down, Left, Right) go by those names
+instead (`inputButtonTokens`), each taking part only if the Console's
+enum has it. The game's one Shift, Ctrl and
 Alt are both of the launcher's, so a launcher list must hold both or
-neither to be written. The mouse, joystick and keypad bindings are kept
-as the game has them, and a key bound to anything no action is (Escape,
-Pause, Delete) can't be given one. Writes go to the player's own
+neither to be written. The keypad's Enter is the game's Enter, so it
+can't be written; nor can player 2's joystick or a pad's named buttons.
+The mouse's and joystick's axes are kept as the game has them, and a key
+or button bound to anything no action is (Escape, Pause, Delete, the
+hat's `SwitchWeapon`s) can't be given one. Writes go to the player's own
 User.ini in Reluva's settings folder, a key the game's files give its
 binding getting an entry of its own there, as one checked transaction
 (`Vm::beginInputTransaction`). The actions both sides then agree on are

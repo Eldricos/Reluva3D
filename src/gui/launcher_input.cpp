@@ -1481,8 +1481,9 @@ void Launcher::drawInputBindings() {
             ImGui::SeparatorText("Native Controls (Experimental)");
             const char *scope =
                 engineId == "unreal"
-                    ? "Synchronize keyboard controls with the game's own Controls page on launch and return. The "
-                      "mouse, joystick and keypad keep the game's bindings, and keys bound to anything else stay "
+                    ? "Synchronize the keys, keypad, mouse buttons and wheel and joystick buttons with the game's "
+                      "own Controls page on launch and return. Player 2's joystick, the keypad's Enter and the "
+                      "mouse and joystick axes keep the game's bindings, and keys bound to anything else stay "
                       "taken."
                 : engineId == "stgenerations"
                     ? "Synchronize the away team and starship keys with the game's own Controls screen on launch "

@@ -7,6 +7,7 @@
 #include "engines/unreal/game/level_play.h"
 
 #include <algorithm>
+#include <set>
 
 namespace reluva::unreal {
 
@@ -43,6 +44,41 @@ const std::vector<InputKeyToken> &inputKeyTokens() {
     return kTokens;
 }
 
+const std::vector<InputButtonToken> &inputButtonTokens() {
+    static const std::vector<InputButtonToken> kTokens = [] {
+        static const std::vector<std::pair<std::string, std::string>> kNames = [] {
+            std::vector<std::pair<std::string, std::string>> names;
+            for (int n = 0; n <= 9; ++n)
+                names.emplace_back("key:Keypad" + std::to_string(n), "NumPad" + std::to_string(n));
+            for (const auto &[token, name] :
+                 {std::pair<const char *, const char *>{"key:KeypadDecimal", "NumPadPeriod"},
+                  {"key:KeypadAdd", "GreyPlus"},
+                  {"key:KeypadSubtract", "GreyMinus"},
+                  {"key:KeypadMultiply", "GreyStar"},
+                  {"key:KeypadDivide", "GreySlash"},
+                  {"mouse:left", "LeftMouse"},
+                  {"mouse:right", "RightMouse"},
+                  {"mouse:middle", "MiddleMouse"},
+                  {"wheel:up", "MouseWheelUp"},
+                  {"wheel:down", "MouseWheelDown"}})
+                names.emplace_back(token, name);
+            for (int n = 0; n < 16; ++n)
+                names.emplace_back("joybutton:" + std::to_string(n), "Joy" + std::to_string(n + 1));
+            for (const auto &[token, name] : {std::pair<const char *, const char *>{"hat:up", "JoyPovUp"},
+                                              {"hat:down", "JoyPovDown"},
+                                              {"hat:left", "JoyPovLeft"},
+                                              {"hat:right", "JoyPovRight"}})
+                names.emplace_back(token, name);
+            return names;
+        }();
+        std::vector<InputButtonToken> tokens;
+        for (const auto &[token, name] : kNames)
+            tokens.push_back({token.c_str(), name.c_str()});
+        return tokens;
+    }();
+    return kTokens;
+}
+
 bool InputKeyCodec::configure(const std::function<std::string(int code)> &nameOf) {
     _tokens.clear();
     _names.clear();
@@ -58,6 +94,14 @@ bool InputKeyCodec::configure(const std::function<std::string(int code)> &nameOf
         _tokens[name].push_back(token);
         _names[token] = name;
     }
+    std::set<std::string> known;
+    for (int code = 1; code < 256; ++code)
+        known.insert(fs::toLower(nameOf(code)));
+    for (const auto &[token, gameName] : inputButtonTokens())
+        if (const auto name = fs::toLower(gameName); known.count(name) && !codes.count(name)) {
+            _tokens[name].push_back(token);
+            _names[token] = name;
+        }
     return true;
 }
 
@@ -79,13 +123,17 @@ std::string trimmedLower(std::string text) {
     return fs::toLower(text);
 }
 
-// An action's place in a token list: inputKeyTokens' order.
+// A token's place in an action's list: inputKeyTokens' order, then inputButtonTokens'.
 size_t tokenRank(const std::string &token) {
-    const auto &tokens = inputKeyTokens();
-    for (size_t i = 0; i < tokens.size(); ++i)
-        if (token == tokens[i].token)
+    const auto &keys = inputKeyTokens();
+    for (size_t i = 0; i < keys.size(); ++i)
+        if (token == keys[i].token)
             return i;
-    return tokens.size();
+    const auto &buttons = inputButtonTokens();
+    for (size_t i = 0; i < buttons.size(); ++i)
+        if (token == buttons[i].token)
+            return keys.size() + i;
+    return keys.size() + buttons.size();
 }
 
 bool sameKeys(std::vector<std::string> a, std::vector<std::string> b) {

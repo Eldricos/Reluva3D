@@ -1375,8 +1375,12 @@ binding system, not only movement; only Reluva's own viewer keys and the
 key that opens the game's menu stay out. The Fallen's look speed is its
 aliases' 100.
 
-**Still open.** The Fallen's mouse, joystick and keypad bindings need key
-tokens before they can be launcher actions; NFS II SE needs its
+The Fallen's keypad, mouse buttons and wheel, and joystick buttons and
+hat are launcher actions and take part in its sync, by DefUser.ini's
+names for them
+([playing.md](engines/unreal/games/ds9fallen/systems/playing.md#the-players-input)).
+
+**Still open.** NFS II SE needs its
 `config.dat` recorded (one key changed in its Controls menu, the file
 before and after); NFS III's menu hasn't been checked for Ctrl, Alt,
 Enter, Backspace, Period, Minus, Slash and the keys beside the keypad.
@@ -2246,8 +2250,6 @@ mostly empty. Nothing behind them needs using while one is open.
 
 Known, and left for later by the maintainer's decision (December 2026):
 
-- The Fallen's mouse, joystick and keypad bindings need key tokens
-  before they can be launcher actions.
 - NFS II SE's `config.dat` key layout isn't recorded, so its controls
   stay Limited.
 - NFS III's Controls menu hasn't been checked for Ctrl, Alt, Enter,

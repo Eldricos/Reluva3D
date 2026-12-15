@@ -28,6 +28,7 @@
 #include "engines/unreal/tools/soft_renderer.h"
 #include "engines/unreal/game/collision.h"
 #include "engines/unreal/game/level_play.h"
+#include "engines/unreal/game/native_bindings.h"
 #include "engines/unreal/game/zones.h"
 #include "engines/unreal/formats/model.h"
 #include "engines/unreal/formats/package_set.h"
@@ -1409,9 +1410,10 @@ int cmdUePoints(int argc, char **argv) {
 }
 
 // The game's own default bindings (DefUser.ini) for each gameplay action,
-// beside the defaults Reluva's launcher lists. Key names come from the
-// game's Console.KeyEvent enum, indexed by Windows virtual-key code, so no
-// native spelling is assumed.
+// beside the defaults Reluva's launcher lists. Keys are named as
+// synchronization names them (InputKeyCodec): by the game's Console.KeyEvent
+// enum, indexed by Windows virtual-key code, and for the keypad, mouse and
+// joystick by DefUser.ini's names, found in that enum.
 int cmdUeBindings(int argc, char **argv) {
     if (argc != 3) {
         std::fprintf(stderr, "usage: reluva-tool unreal bindings <game folder>\n");
@@ -1481,24 +1483,10 @@ int cmdUeBindings(int argc, char **argv) {
         aliases.clear();
     }
     const VmClass *console = vm.findClass("Console");
-    // A launcher token's virtual-key code; zero for tokens it doesn't name.
-    auto code = [](const std::string &token) {
-        static const std::map<std::string, int> kSpecial{
-            {"key:Space", 32},         {"key:LeftArrow", 37}, {"key:UpArrow", 38},   {"key:RightArrow", 39},
-            {"key:DownArrow", 40},     {"key:LeftCtrl", 17},  {"key:RightCtrl", 17}, {"key:PageDown", 34},
-            {"key:Comma", 188},        {"key:Period", 190},   {"key:LeftAlt", 18},   {"key:RightAlt", 18},
-            {"key:End", 35},           {"key:Enter", 13},     {"key:LeftShift", 16}, {"key:RightShift", 16},
-            {"key:Minus", 189},        {"key:Equal", 187},    {"key:Slash", 191},    {"key:LeftBracket", 219},
-            {"key:RightBracket", 221}, {"key:Backspace", 8},  {"key:Tab", 9}};
-        if (token.size() == 5 && token.starts_with("key:") &&
-            ((token[4] >= 'A' && token[4] <= 'Z') || (token[4] >= '0' && token[4] <= '9')))
-            return int(token[4]);
-        if (token.size() > 5 && token.starts_with("key:F") &&
-            token.find_first_not_of("0123456789", 5) == std::string::npos)
-            return 111 + std::stoi(token.substr(5)); // VK_F1 is 112
-        const auto found = kSpecial.find(token);
-        return found == kSpecial.end() ? 0 : found->second;
-    };
+    // Launcher tokens named as synchronization names them.
+    InputKeyCodec codec;
+    if (!codec.configure([&](int code) { return consoleInputKeyName(vm, console, code); }))
+        std::printf("the game's key names don't cover the launcher's keys\n");
     std::map<std::string, std::set<std::string>> game;
     for (const auto &[key, value] : input) {
         if (key.starts_with("aliases[") || value.empty())
@@ -1522,17 +1510,15 @@ int cmdUeBindings(int argc, char **argv) {
         std::string tokens;
         for (const auto &token : action.defaultBindings) {
             tokens += " " + token;
-            const auto name = reluva::fs::toLower(consoleInputKeyName(vm, console, code(token)));
+            const auto name = codec.name(token);
             reluva.insert(name.empty() ? "?" + token : name);
         }
-        // Joystick and mouse buttons and the keypad have no launcher key
-        // token: they keep their native bindings (LevelView::inputActions).
+        // Keys the launcher has no token for keep their native bindings.
         std::string native;
         std::string nativeOnly;
         std::set<std::string> keys;
         for (const auto &key : game[action.id])
-            if (key.starts_with("joy") || key.starts_with("mouse") || key.ends_with("mouse") ||
-                key.starts_with("numpad") || key.starts_with("grey"))
+            if (codec.tokens(key).empty())
                 nativeOnly += " " + key;
             else {
                 native += " " + key;

@@ -31,12 +31,28 @@ struct InputKeyToken {
  */
 const std::vector<InputKeyToken> &inputKeyTokens();
 
+/** A launcher token and the game's EInputKey name for that key or button, less `IK_`. */
+struct InputButtonToken {
+    const char *token;
+    const char *name;
+};
+
+/**
+ * The keypad, the mouse's buttons and wheel, and the joystick's buttons
+ * (Joy1 the first, `joybutton:0`) and hat, by the game's own names for
+ * them (DefUser.ini's). The keypad's Enter is the game's Enter, so it has
+ * no token of its own here.
+ */
+const std::vector<InputButtonToken> &inputButtonTokens();
+
 /** Keys between launcher tokens and the names [Engine.Input] gives them. */
 class InputKeyCodec {
 public:
     /**
-     * Names each key as `nameOf` gives its code (the game's Console).
-     * @return False, the codec left empty, if a key has no name or two codes share one.
+     * Names each key as `nameOf` gives its code (the game's Console), and
+     * each of inputButtonTokens' by its name, if one of codes 1-255 has it:
+     * a name the game lacks leaves its token out.
+     * @return False, the codec left empty, if a keyboard key has no name or two codes share one.
      */
     bool configure(const std::function<std::string(int code)> &nameOf);
     /** The tokens a lowercase name stands for (two for "ctrl"); none for a key the launcher can't name. */
@@ -51,7 +67,7 @@ private:
 
 /** The keys of one [Engine.Input], by action, and the keys taken by other bindings. */
 struct NativeKeyInventory {
-    input::BindingSnapshot actions;                ///< by binding key, tokens in inputKeyTokens' order
+    input::BindingSnapshot actions;                ///< by binding key, in inputKeyTokens' then inputButtonTokens' order
     std::set<std::string> occupied;                ///< key names bound to something no action is
     std::map<std::string, std::string> keyActions; ///< key name to its action's binding key
 };
@@ -68,10 +84,10 @@ bool nativeKeyInventory(const std::map<std::string, Vm::InputEntry> &entries, co
                         const std::map<std::string, std::string> &expressions, NativeKeyInventory &out);
 
 /**
- * Two-way synchronization's native side for The Fallen. Only keyboard keys
- * the launcher can name take part; a key bound to anything else is kept
- * and can't be given an action, and the mouse, joystick and keypad
- * bindings are kept as they are. Writes go to the player's own User.ini
+ * Two-way synchronization's native side for The Fallen. The keys and
+ * buttons the codec names take part; one bound to anything else is kept
+ * and can't be given an action, and the mouse and joystick axes are kept
+ * as they are. Writes go to the player's own User.ini
  * as one reversible transaction (Vm::beginInputTransaction).
  */
 class FallenBindingAdapter : public input::NativeBindingAdapter {
