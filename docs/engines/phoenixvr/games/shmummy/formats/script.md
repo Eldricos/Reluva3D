@@ -59,27 +59,34 @@ Between marks, each line is one of:
 
 ### The commands
 
-The commands the scripts use, by how often (in levels 1 and 2 and the
-top script). What each does is to be worked out as the interpreter is written; until
-then the names and arguments are all there is.
+The commands the scripts use, by how often (in all six scripts). What
+each does is to be worked out as the interpreter is written; until then
+the names and arguments are all there is.
 
 | Command | Uses | Arguments as written |
 |---|---|---|
-| `sh_cursor_set` | 302 | a constant (`_ON_TEST`, `_ON_IDDLE`), a pointer's number |
-| `play_animbloc` | 239 | an animation of the warp's picture, a variable, two numbers (`1,30`) |
-| `sh_goto_warp` | 223 | a picture: the warp to go to |
-| `event` | 128 | a number, sometimes a constant (`_OUT_EVENT`) |
-| `sh_play_sound` | 118 | a `.wav` |
-| `display_message` | 113 | a message's number, a number (seconds? *(guessed)*) |
-| `add`, `sub` | 80, 64 | a variable, then the two operands |
-| `add_item`, `use_item`, `remove_item`, `drop_item` | 80, 34, 15, 2 | an item's variable, sometimes a number |
-| `sprite_warp`, `sprite_load`, `sprite_loadv`, `sprite_screen`, `sprite_screenv` | 75, 70, 5, 8, 4 | a variable, a `.tga`, positions |
-| `set_view_clip` | 68 | two angles in degrees (`360,80`) |
-| `display` | 53 | numbers |
-| `call` | 21 | a number |
-| `sh_play_music`, `sh_stop_music` | 15, 13 | a `.wav`, a variable (the volume), a number |
-| `sh_play_movie` | 13 | a `.4xm` |
-| `load_cursors`, `load_letters`, `save_context`, `load_context`, `cursor_mode`, `set_jump_key`, `end`, `end_script`, `exit_game` | 1-3 each | |
+| `sh_cursor_set` | 1,012 | a constant (`_ON_TEST`, `_ON_IDDLE`), a pointer's number |
+| `sh_goto_warp` | 601 | a picture: the warp to go to |
+| `play_animbloc` | 553 | an animation of the warp's picture, a variable, two numbers (`1,30`) |
+| `sh_play_sound` | 329 | a `.wav` |
+| `display_message` | 300 | a message's number, a number (seconds? *(guessed)*) |
+| `sprite_warp`, `sprite_load`, `sprite_loadv`, `sprite_screen`, `sprite_screenv` | 323, 289, 5, 11, 4 | a variable, a `.tga`, positions |
+| `event` | 214 | a number, sometimes a constant (`_OUT_EVENT`) |
+| `add_item`, `use_item`, `remove_item`, `add_invisible_item`, `drop_item`, `take_item`, `resurrect_item` | 199, 81, 48, 25, 23, 2, 1 | an item's variable, sometimes a number |
+| `set_view_clip` | 186 | two angles in degrees (`360,80`) |
+| `animate_items`, `cursor_item` | 125, 64 | |
+| `display` | 122 | numbers |
+| `add`, `sub`, `mul` | 116, 76, 3 | a variable, then the two operands |
+| `call` | 70 | a number |
+| `sh_sprite_cursor` | 62 | |
+| `sh_play_movie` | 37 | a `.4xm` ([4xm.md](4xm.md)) |
+| `sh_play_music`, `sh_stop_music`, `sh_stop_sound` | 27, 32, 32 | a `.wav`, a variable (the volume), a number |
+| `set_puzzle`, `item_puzzle`, `create_puzzle` | 28, 26, 15 | |
+| `break` | 23 | |
+| `gauge_show`, `gauge_hide` | 10, 15 | |
+| `timer_start`, `timer_stop` | 9, 6 | |
+| `griddlers_open`, `griddlers_draw`, `griddlers_click`, `griddlers_cheat`, `griddlers_close` | 1-2 each | a puzzle of its own, in one level |
+| `cursor_set`, `cursor_load`, `cursor_mode`, `load_cursors`, `load_letters`, `save_context`, `load_context`, `main_menu`, `listen_anim`, `stop_listen_anim`, `exit_mouse_clip`, `mouse_clip`, `console_message`, `play_sound`, `set_jump_key`, `lock`, `unlock`, `end`, `end_script`, `exit_game` | 1-9 each | |
 
 ## In Reluva
 
