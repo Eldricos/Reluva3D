@@ -56,6 +56,33 @@ Seen in the stand-ins' log (`-log`) of the 1.0 release:
    `MOVIES.MGF` while the program waits on the sound buffer's play
    position.
 
+### The music's thread
+
+Each piece of music is streamed by a thread of its own, through a
+DirectSound buffer and its position notifications. Read from the
+program's code (addresses in `Battleship2.exe` 1.0) and its stand-ins'
+log:
+
+- Starting a piece (0x452940) does nothing while one streams. Otherwise
+  it waits a quarter of a second (`Sleep(250)`), time for the last
+  piece's thread to end *(inferred)*, then starts the thread (at
+  0x453270) before it makes the buffer.
+- It then asks the buffer for `IDirectSoundNotify`, makes nine
+  auto-reset events (eight for offsets through the buffer, the ninth for
+  `DSBPN_OFFSETSTOP`), the table at 0x14cdf80, and sets them as the
+  buffer's notifications.
+- The thread waits on all nine (`WaitForMultipleObjects`, no time-out).
+  An offset's event has it fill the part of the buffer behind it; the
+  stop's has it close the events, clear the table and end. A failed wait
+  has it wait again.
+- If the buffer has no `IDirectSoundNotify`, starting gives up, but the
+  thread it has started is left waiting on a table of zeros. A wait on
+  those never waits, so the thread spins: before Reluva had the
+  interface, two such threads (the menu's music and the board's) took
+  most of the interpreter's time, and the board ran at 2 frames a second.
+  The program never sets the stop event itself: the music stops when the
+  buffer does.
+
 ### How far it gets
 
 With the shared stand-ins it needed added
@@ -71,10 +98,9 @@ With the shared stand-ins it needed added
   the players, grid, type and rank) to the board, where the ships are
   placed, drawn by its software 3D renderer.
 
-The intro and the menus run at about the game's speed. The board
-doesn't: its frames take far longer in the interpreter, about 2 a
-second on the machine the run was measured on, where the menus did
-over 25.
+The intro, the menus and the board all run at about 30 frames a second
+on the machine the runs were measured on, the board's frames about 15
+million instructions each.
 
 Imported but never called so far: GDI32's `SetPixel`, `GetPixel` and
 `SetDIBitsToDevice`, and USER32's `GetClassLongA`. A call to one ends
@@ -110,10 +136,13 @@ input is later work in [PLAN.md](../PLAN.md).
   the stand-ins' log.
 - Runs of the English 1.0 release, imported from its CD, December 2026:
   the frames above were looked at.
+- The music's thread: the program's code around it read with
+  `reluva-tool pe-disasm`, and the threads it makes and the waits they
+  make logged with temporary prints in the stand-ins.
 
 ## Open questions
 
 - What the other renderer types in `DisplaySettings.ini` are, and how
   the program picks one when Direct3D is there.
-- Why the board's frames are so slow: the renderer's own cost in the
-  interpreter, or something the stand-ins do. It hasn't been profiled.
+- Whether 30 frames a second is the game's own limit or the
+  interpreter's: the frame timing isn't traced yet.

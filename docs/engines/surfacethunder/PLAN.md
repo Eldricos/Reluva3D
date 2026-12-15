@@ -31,10 +31,10 @@ Each phase ends with something that runs, is tested and is committed.
    game's own software render mode, which needs DirectDraw but not
    Direct3D. The gate: the intro and the main menu, drawn and answering
    the mouse, at the game's own speed. Both are, and the program goes on
-   to Classic Battleship's board, though its 3D frames are far slower
-   than the game's speed ([systems/running.md](systems/running.md)).
-   Left of the phase: the engine's `run()` playing it through Reluva's
-   window, sound and input, and the board's speed.
+   to Classic Battleship's board, about 30 frames a second throughout,
+   once DirectSound's position notifications were stood in for
+   ([systems/running.md](systems/running.md)). Left of the phase: the
+   engine's `run()` playing it through Reluva's window, sound and input.
 5. **Classic Battleship**: setup, deploying ships, firing, the computer
    opponent, saving (F6) and loading; the engine test's record follows
    it.
