@@ -20,7 +20,8 @@ Each phase ends with something that runs, is tested and is committed.
    Game...* from the CD, or an image of it, into one folder: the `Jinx`
    folder, plus the CD root's resource files and logos, so the game runs
    with no CD ([systems/game-files.md](systems/game-files.md)).
-3. **Readers and the data viewer** (next): one reader for the MMFW resource
+3. **Readers and the data viewer** (in progress: the resource files'
+   header and tables, [formats/mmfw.md](formats/mmfw.md)): one reader for the MMFW resource
    file, shared by its four kinds (the header, the offsets, the names,
    the checksum), then what each kind holds. For pictures, the palette
    and the compressed pixels. For sounds, raw and compressed samples. For

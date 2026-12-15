@@ -23,8 +23,10 @@ the first 5,000 bytes, as `reluva --hash` prints them.
 
 The English release is recognised in a folder it runs from, and
 imported from its CD, a copy or an image of it, or an install with the
-CD added ([systems/game-files.md](systems/game-files.md)). It isn't
-playable yet: the engine shows an empty screen. The plan is in
+CD added ([systems/game-files.md](systems/game-files.md)). Its resource
+files' headers and entries are read, and their checksums checked
+([formats/mmfw.md](formats/mmfw.md)); what the entries hold isn't read
+yet. It isn't playable yet: the engine shows an empty screen. The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
@@ -41,7 +43,7 @@ films from the CD.
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| `formats/` | The game's own files, a page each |
+| [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md) |
 | [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md) |
 | [research/](research/README.md) | Working notes: [the files on the CD](research/files.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

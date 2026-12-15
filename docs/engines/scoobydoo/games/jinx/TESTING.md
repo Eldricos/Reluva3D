@@ -11,6 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `scoobydoo.unit.detection` | Recognising the game in a folder it runs from, by its files' names; not the program alone, nor the CD's root |
+| `scoobydoo.unit.mmfw` | MMFW resource files built in the test: the header, the names and times, an entry's bytes, the checksum (and its value for `123456789`), and files that are refused |
 | `scoobydoo.unit.import` | Importing from a copy of the CD, an install with the CD added, and the CD's image: which files go where, and what the notes say |
 
 ### The basic engine test

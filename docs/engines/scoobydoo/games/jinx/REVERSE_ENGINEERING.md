@@ -27,6 +27,10 @@ extended. The facts themselves are on their pages, each with its source.
 
 - **The executable's tables** read with a short PE reader script: which
   DLLs and functions the game calls, which tells the stand-ins it needs.
+- **The program's own readers** read with `reluva-tool pe-disasm`,
+  found from the strings they use (the tags `MMFW Pictures`...): what
+  each reads, in what order and what it checks. Each fact is then
+  checked against every file on the CD, as the checksum was.
 - **File layouts** worked out by reading the eight resource files side by
   side with short scripts, as the headers in
   [research/files.md](research/files.md) were: a field is taken as known
@@ -41,6 +45,9 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool scoobydoo files <game folder>` | Lists the game folder's files |
+| `reluva-tool scoobydoo mmfw-list <file>` | A resource file's header and entries |
+| `reluva-tool scoobydoo mmfw-extract <file> <folder>` | A resource file's entries, written out as files |
+| `reluva-tool scoobydoo mmfw-check <file>...` | Checks resource files' checksums |
 
 ## Working files not included
 

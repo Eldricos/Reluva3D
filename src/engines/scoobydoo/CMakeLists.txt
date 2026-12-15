@@ -7,12 +7,14 @@ reluva_add_engine(scoobydoo
     ACCESSOR scoobydooMetaEngine
     SOURCES
         scoobydoo.cpp
-        detection.cpp)
+        detection.cpp
+        formats/mmfw.cpp)
 
 # Its reluva-tool commands (reluva-tool help scoobydoo lists them).
 reluva_add_engine_tools(scoobydoo
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/mmfw.cpp)
 
 # Its tests (tests/engines/scoobydoo/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -22,9 +24,10 @@ reluva_add_engine_tests(scoobydoo
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/mmfw.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.detection unit.import unit.mmfw engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

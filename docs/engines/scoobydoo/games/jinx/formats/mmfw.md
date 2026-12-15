@@ -1,0 +1,149 @@
+# Scooby-Doo! Jinx at the Sphinx: MMFW resource files (`.MMP`, `.MMA`, `.MMF`, `.MMS`)
+
+> **Status:** partial · **Code:** `src/engines/scoobydoo/formats/mmfw.cpp` · **Checked on:** the GSP CD's eight resource files, each read to its end and its checksum matched (December 2026) · **Confidence:** from the code unless marked
+
+## Overview
+
+The game keeps its pictures, sounds, films and scripts in MMFW resource
+files, four kinds with one layout: a header, a table of where each entry
+starts, a table of each kind's own, then the entries' data.
+
+| Kind | Tag | Files | Entries |
+|---|---|---|---|
+| Pictures | `MMFW Pictures` | `HD.MMP`, `Mummy.MMP` | 1,613 and 2,091 |
+| Sounds | `MMFW Sounds` | `HD.MMA`, `Mummy.MMA` | 507 and 1,305 |
+| Films | `MMFW Films` | `Mummy_HD.MMF`, `Mummy.MMF`, `Mummy_02.MMF` | 4, 10 and 43 |
+| Scripts | `MMFW Scripts` | `Mummy.mms` | 1,666 |
+
+The `HD` files are on the hard disk, the rest on the CD
+([systems/game-files.md](../systems/game-files.md)). The framework came
+from the Macintosh: the files are big-endian but for the scripts, their
+times count from 1904, and their points and rectangles put the vertical
+before the horizontal, as QuickDraw's do.
+
+## Layout
+
+The numbers are in the byte order the header gives: big-endian (`MM`) in
+pictures, sounds and films, little-endian (`II`) in scripts.
+
+### The header
+
+Read at `0x418120`, for every kind.
+
+| Offset | Size | Field |
+|---|---|---|
+| `0x00` | 16 | The kind's tag, padded with zeros: the program compares it with the one it expects |
+| `0x10` | 2 | The byte order: `MM` or `II` (read at `0x428e80`) |
+| `0x12` | 2 | Version: 3, or the program refuses the file |
+| `0x14` | 4 | Checksum of the file from `0x18` to its end ([The checksum](#the-checksum)) |
+| `0x18` | 2 | 10000 in `HD.MMP` and `HD.MMA`, 3000 in `Mummy.MMF`, 2000 in `Mummy_02.MMF`, else 0 |
+| `0x1a` | 4 | `0x2e0f2ac1` in `HD.MMP`: the same as at `0x1e` but in `HD.MMA`, where they're close |
+| `0x1e` | 4 | |
+| `0x22` | 2 | The number of entries, *n* |
+| `0x24` | 4 × (*n* + 1) | Each entry's offset in the file. The last is the file's size, so an entry runs to the next one's offset |
+
+The program has messages for a bad time stamp ("Bad time stamp for
+picture resource file") beside a bad header, version and checksum. The
+fields at `0x1a` and `0x1e` are probably the time stamps *(guessed)*.
+
+### Names and times
+
+Read at `0x418a60`, after the offsets, in pictures, sounds and films.
+
+| Size | Field |
+|---|---|
+| 2 | 0, or the program refuses the file |
+| 32 × *n* | Each entry's name, padded with zeros: `AhmedSzALips_01`, `GLBLcursorPawOpen_0004.PICT`, `BDtravelFirst.flm` |
+| 4 × *n* | Each entry's time, in seconds since 1 January 1904: between March and September 2001 in the pictures and sounds, 0 in the films and in 32 pictures |
+
+### The pictures' table
+
+Read at `0x413e70`. Each field is held for all *n* entries at once, one
+field after the other.
+
+| Size | Field |
+|---|---|
+| 2 | 12, or the program refuses the file |
+| *n* | A byte: 41 in 1,500 of `HD.MMP`'s entries, 0 in 112, 47 in 1 |
+| *n* | A byte: 25 in 1,494 of `HD.MMP`'s, 8 in 110 |
+| 4 × *n* | The picture's size: its height, then its width (read at `0x42aec0`) *(inferred)* |
+| 4 × *n* | 0 in the 112 entries whose first byte is 0; otherwise a few thousand |
+| *n* | A byte: 1, or 0 in the same 112 entries |
+| 2 | How many palettes follow: 0 in both files |
+| 1024 × that | Palettes, each read at `0x428710` *(inferred)* |
+
+A picture whose first byte is 0 holds its pixels plainly, 4 bytes each:
+`ToolbarSSsnack_0001.PICT`, 32 by 32, is 4,096 bytes of
+`ff 00 00 00`-like values *(inferred)*. The others are compressed (the
+program's `DecompressFromBufferedInput` in `UUEPAC`), in a form not yet
+worked out.
+
+### The films' table
+
+Read at `0x408c50`. As with pictures, a field at a time.
+
+| Size | Field |
+|---|---|
+| 2 | 9, or the program refuses the file |
+| *n* | A byte: 0 or 4 |
+| *n* | A byte: 0 in every film |
+| 8 × *n* | The film's frame: top, left, bottom, right (read at `0x42afe0`): 0, 0, 480, 640 in every film |
+| 4 × *n* | A different value in each film, in the hundreds of thousands to a million |
+
+The program reads more fields after these, some only when a flag is set.
+Their sizes on the CD don't yet fit a single reading.
+
+### The scripts' table
+
+Read at `0x41a180`, after the offsets: no names or times.
+
+| Size | Field |
+|---|---|
+| 2 | 12, or the program refuses the file |
+| 2, 2 | `0xffff`, `0xffff` in `Mummy.mms` |
+| 4, 4 | 1, 1665 |
+| 2 | 0 |
+| 2 | A count, 104 |
+| 2 × that | Values from 4 to 204: perhaps the size of each of the 104 classes' records *(guessed)* |
+
+Then the names of the scenes and sequences, each ending in a zero byte.
+
+### The checksum
+
+Built at `0x428580` and run at `0x4285c0`. It works as a CRC-32 does,
+high bit first, from 0, with no final inversion, a byte at a time:
+`crc = crc << 8 ^ table[(crc >> 24) ^ byte]`. But its table is its own:
+entry *i* is 0x04C11DB7 shifted left by each bit set in *i*, XORed
+together. A true CRC's table differs from it in entries with bit 6 or 7
+set, so the result isn't CRC-32/MPEG-2's: for the bytes `123456789` it
+is `96fc4b4b`, where CRC-32/MPEG-2 gives `0376e6e7`. The program checks
+it only when asked to (a flag at `0x42f` in the file's object).
+
+## In Reluva
+
+- `src/engines/scoobydoo/formats/mmfw.cpp` (`ResourceFile`) reads the
+  header, the offsets, and the names and times, checks the offsets
+  against the file's size, and reads an entry, the kind's own table or
+  the checksum when asked. The kinds' own tables and the entries' data
+  aren't read yet.
+- `reluva-tool scoobydoo mmfw-list <file>` lists the header and the
+  entries, `reluva-tool scoobydoo mmfw-extract <file> <folder>` writes
+  the entries out as files, and `reluva-tool scoobydoo mmfw-check
+  <file>...` checks the checksums.
+
+## Sources and checks
+
+- **Where the facts come from:** `Scooby.exe`'s readers, at the
+  addresses given, read with `reluva-tool pe-disasm`; the eight files
+  compared with each other.
+- **How it was checked:** every file on the GSP CD opened, and each
+  one's checksum matched; `scoobydoo.unit.mmfw` on files built in the
+  test.
+
+## Open questions
+
+- What the header's fields at `0x18`, `0x1a` and `0x1e` mean.
+- The pictures' first two bytes, and their 4-byte field; the
+  compression; how the palettes are used.
+- The rest of the films' table, and the sounds' table (version 8).
+- The scripts' records.

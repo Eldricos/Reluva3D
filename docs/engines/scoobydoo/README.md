@@ -46,6 +46,7 @@ everything comes from Jinx at the Sphinx.
 |---|---|
 | `scoobydoo.cpp` | The `MetaEngine` (name, recognising and importing, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The detection table, and importing from a CD, its image or an install |
+| `formats/` | The game's files: `mmfw.cpp`, the resource files' header and tables |
 | `tools/` | `reluva-tool scoobydoo` commands (`reluva-tool help scoobydoo` lists them) |
 
 ## Tests
@@ -63,5 +64,7 @@ everything comes from Jinx at the Sphinx.
   titles. The name is the tag that starts each of the game's resource
   files ("MMFW Pictures"...), and the folder in the program's build path.
   What it stands for isn't known.
+- **Resource file:** one of MMFW's files of pictures, sounds, films or
+  scripts ([mmfw.md](games/jinx/formats/mmfw.md)).
 - **ImageBuilder (IBS):** ImageBuilder Software, the studio whose logo
   (`IBSlogo.avi`) opens Jinx at the Sphinx.
