@@ -41,11 +41,14 @@ string 16248 on:
 | 19248 | `Mummy.MMQ` |
 | 22248 to 22251 | `Mummy.MMF`, `Mummy_01.MMF`, `Mummy_02.MMF`, `Mummy_HD.MMF` |
 
-`Mummy.MMQ` and `Mummy_01.MMF` aren't on the copy of the CD these pages
-were written from. The program can't start without `Mummy_01.MMF`: it
-looks for it on each drive, stops if it isn't there, and checks a time
-stamp of its own for it, as for the other files. So the copy is missing
-a file the game has ([running.md](running.md#the-resource-files-time-stamps)).
+`Mummy_01.MMF` is on the CD: 97,978,720 bytes, 19 films numbered from
+1000 (`ChaseScenePart_1.flm` first), its checksum and time stamp what the
+program expects. The first copy of the CD these pages were written from
+lacked it, its upload having failed. The program can't start without
+it: it looks for it on each drive, stops if it isn't there, and checks a
+time stamp of its own for it, as for the other files
+([running.md](running.md#the-resource-files-time-stamps)). `Mummy.MMQ`
+isn't on the CD.
 The program doesn't look for `Mummy.MMQ` as it starts, in a run
 *(confirmed)*. String 475, `JINX`, is the CD's volume name: the program finds its
 CD by comparing each drive's label with it
@@ -75,8 +78,9 @@ it's named after the game's working title, Mummy.
   drive is to be played. An install alone lacks the CD's files, and the
   import says so. **Add CD or installed game...** adds the other part.
   The wallpapers, the launcher, the uninstaller and the installer aren't
-  copied. `Mummy.MMQ` and `Mummy_01.MMF` are copied if a release has
-  them.
+  copied. `Mummy.MMQ` is copied if a release has it. A copy of the CD
+  without `Mummy_01.MMF` is imported all the same, with a note that the
+  game won't start without it.
 - `reluva-tool detect <folder>` and `reluva-tool import <source>` show
   both at work.
 
@@ -92,7 +96,5 @@ it's named after the game's working title, Mummy.
 
 ## Open questions
 
-- Where `Mummy_01.MMF` is in a complete release: on this CD, or on a
-  disc of its own.
 - Which other releases exist (The Learning Company's US CD), and are
   their files the same?

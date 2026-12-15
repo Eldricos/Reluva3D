@@ -32,8 +32,8 @@ bool copies(const ImportPlan &plan, const std::string &to) {
 // The game's files as the CD's Jinx folder and an install hold them.
 const char *const kGame[] = {"Scooby.exe", "Mummy.mms", "HD.MMP", "HD.MMA", "Mummy_HD.MMF"};
 // The CD's root, as the GSP CD has it.
-const char *const kCdRoot[] = {"Mummy.MMP",   "Mummy.MMA",   "Mummy.MMF", "Mummy_02.MMF",
-                               "TLClogo.AVI", "IBSlogo.avi", "WBlogo.AVI"};
+const char *const kCdRoot[] = {"Mummy.MMP",    "Mummy.MMA",   "Mummy.MMF",   "Mummy_01.MMF",
+                               "Mummy_02.MMF", "TLClogo.AVI", "IBSlogo.avi", "WBlogo.AVI"};
 
 void makeCd(const stdfs::path &cd) {
     for (const char *name : kGame)
@@ -73,6 +73,13 @@ void testCd(const stdfs::path &tmp) {
     CHECK(plans[0].game.gameId == "jinx");
     CHECK(plans[0].game.description == "Scooby-Doo! Jinx at the Sphinx (unknown release)");
     checkWhole(plans[0]);
+
+    // A copy without the first films' file is taken, saying the game won't start without it.
+    stdfs::remove(tmp / "JINX" / "Mummy_01.MMF");
+    const std::vector<ImportPlan> partial = scoobydoo::planImport("scoobydoo", tmp / "JINX");
+    CHECK(partial.size() == 1 && partial[0].files.size() == std::size(kGame) + std::size(kCdRoot) - 1);
+    CHECK(partial.size() == 1 && partial[0].notes.size() == 1 &&
+          partial[0].notes[0].find("Mummy_01.MMF") != std::string::npos);
 }
 
 // An install alone lacks the CD's files, and says so; the CD added gives
@@ -123,7 +130,7 @@ void testImage(const stdfs::path &tmp) {
     CHECK(!runImport(plans[0], out, nullptr));
     std::ifstream in(out / scoobydoo::kCdFolder / "Mummy_02.MMF", std::ios::binary);
     std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
-    CHECK(bytes == std::vector<uint8_t>({uint8_t(std::size(kGame) + 3), 0xa5}));
+    CHECK(bytes == std::vector<uint8_t>({uint8_t(std::size(kGame) + 4), 0xa5})); // kCdRoot[4]
     CHECK(!scoobydoo::detectGame("scoobydoo", out).empty());
 }
 

@@ -50,10 +50,12 @@ const std::vector<GameVariant> kFallback = {
 const char *const kGameFiles[] = {"Scooby.exe", "Mummy.mms", "HD.MMP", "HD.MMA", "Mummy_HD.MMF"};
 
 // What the game reads from the CD's root. The program's string table also
-// names Mummy.MMQ and Mummy_01.MMF, which this CD hasn't: taken if a
-// release has them.
+// names Mummy.MMQ, which this CD hasn't: taken if a release has it.
 const char *const kCdFiles[] = {"Mummy.MMP",    "Mummy.MMA",   "Mummy.MMQ",   "Mummy.MMF", "Mummy_01.MMF",
                                 "Mummy_02.MMF", "TLClogo.AVI", "IBSlogo.avi", "WBlogo.AVI"};
+
+// The films numbered from 1000, which a copy of the CD can lack.
+constexpr const char *kFirstFilms = "Mummy_01.MMF";
 
 // Tells a copy of the CD's root from an install, which hasn't it.
 constexpr const char *kCdMarker = "Mummy.MMP";
@@ -214,6 +216,10 @@ void noteImport(ImportPlan &plan) {
     if (!planned(plan, std::string(kCdFolder) + kCdMarker))
         plan.notes.push_back("The CD's own files (Mummy.MMP, Mummy.MMA, the films and the logos) aren't here: add "
                              "the CD, a copy of it or its image. The game reads them from the CD as it plays.");
+    // The program stops at once without it (running.md).
+    else if (!planned(plan, std::string(kCdFolder) + kFirstFilms))
+        plan.notes.push_back("Mummy_01.MMF, one of the CD's film files, isn't here, and the game won't start "
+                             "without it: copy it from the CD.");
     if (plan.notes.empty())
         plan.notes.push_back("The game's files and its CD's: everything the game needs.");
 }
