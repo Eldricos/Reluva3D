@@ -188,6 +188,32 @@ decoders).
 | 0x43c550 | Each frame, an animation's next frame if 1/rate has passed (one at most); after the last, stopped and `var` set to `value` |
 | 0x447490, 0x43c4c0 | `Stop_Animbloc(name, _, flag)`: flag 0 stops it, else clears +0x38 |
 
+## The inventory and the panels
+
+| Address | What |
+|---|---|
+| 0x40bb1c to 0x40bdbc | Makes the eleven panels (engine +0x1cc, +0x1d0): 0 the main menu, 1 the inventory's button, 2 the frame, 3 to 6 the menus, 7 the inventory, 8 the letters, 9 the notes, 10 a plain one |
+| 0x41e2d0 | The inventory (0xcb8 bytes, vtable 0x4760c4): `data\EN\items.txt`, 320, 240, five across, three down, cells 50 x 50; the name's box (180, 400, 400 x 60, +0x154); the arrows `arrow2` (90, 80) and `arrow` (90, 340), 12 x 20 each way (0x41e44f, 0x41e47f) |
+| 0x41ee40 | Adds an item: nothing if either list has it; the special items made as objects of their own; the uses (0x41efe7, 0x41f0dc); the first free cell (0x41ee88); its variable 1, or 3 for a used-up one (0x41f4b9) |
+| 0x411930, 0x411c70 | `Add_Item(name, n[, sound])`, `noise1.wav` with a third word not 0; `Add_Invisible_Item`, state 9, n 1 |
+| 0x420820 | `Remove_Item`: from the hand, the lists; 3 (0x4209a2) |
+| 0x420a30 | `Resurrect_Item`: from the hidden list back into the grid; 1 |
+| 0x420dd0, 0x420f10 | `Take_Item`, and a click's take: state 1 to 3, the hand (0x48e89c), the pointer's sprite 50 x 50; 2 |
+| 0x421040, 0x4211e0 | `Use_Item(name[, consume])`: the item in the hand only; a use counted; 3 used up, else 1 |
+| 0x4212d0 | `Drop_Item`: the hand emptied; 1 |
+| 0x421370 | `Name_Item(old, new)`: the item in the hand renamed |
+| 0x421ed0 | `Animate_Items`: `Play_Animbloc(animation, _, 1, 25)` for each item had, or used up with the last word |
+| 0x412240, 0x412280 | `Lock`, `Unlock`: +0x128 |
+| 0x412080, 0x40c430 | `Display(on[, panel[, 0, button, x, y]])`: a panel shown (the one before kept, +0x3a8, 0x40e600) or taken away (0x40e850); the screen sprites 0 to 100 cleared; none shown while locked (0x40c487); a button moved (0x4120fb) |
+| 0x40b5ea | Panel 2 shown at a level's load |
+| 0x41eb40, 0x40b778 | At a level's load, the items not kept (+0x8) taken out; `I_BANDAGE`, `I_RIBBON`, `I_CORR_CLOTH` kept (0x41f3ee) |
+| 0x4277b0 | A panel shown or hidden; the inventory's posts event 3 with `Inventory.vr`, or 5 |
+| 0x421ca0 | Draws an item in its cell, a screen sprite by its middle (the cells at 0x47e348); the one in the hand's cell left empty and its name shown |
+| 0x421920 | The inventory's mouse: the idle pointer; a click taking, putting back or moving an item; the special items' callback (0x423260) |
+| 0x403fb0, 0x404673 | A button: `%s`, `%s_over`, `%s_down` in `%s\data\%s.tga`; its box by half sizes |
+| 0x427ce0, 0x427d00 | The inventory's button (`Display(1, 7)`) and the notebook's |
+| 0x422180 | The item in the hand's sprite on the pointer, 50 and 50 from it |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

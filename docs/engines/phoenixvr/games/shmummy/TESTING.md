@@ -11,8 +11,9 @@ files):
 | Suite | What it checks |
 |---|---|
 | `phoenixvr.unit.detection` | Recognising the game's releases, and a Phoenix VR folder not in the table |
-| `phoenixvr.unit.game` | A level played without pictures: its first warp's deferred goto, one to where it is, a click's goto, `Go_Back`, the commands not known reported once; sprites loaded and shown, `Event`, a sprite's `[stest]` clicked, `Sprite_ScreenV`; `Display_Message` with its voice and time, the sounds played over and over not started again, the music |
+| `phoenixvr.unit.game` | A level played without pictures: its first warp's deferred goto, one to where it is, a click's goto, `Go_Back`, the commands not known reported once; sprites loaded and shown, `Event`, a sprite's `[stest]` clicked, `Sprite_ScreenV`; `Display_Message` with its voice and time, the sounds played over and over not started again, the music; the items' commands and their values, `Lock`, `Display` going to the inventory and back |
 | `phoenixvr.unit.interpreter` | Running scripts: values and constants, assignments, conditions with each comparison, the counting commands, the ends, which of a test's parts runs when, `Event`'s kinds, the sprites' clicks |
+| `phoenixvr.unit.inventory` | The inventory: each command's value, the uses, the cells taken and freed, the scroll, the cells' boxes, a click taking, putting back and moving an item, a lock |
 | `phoenixvr.unit.look` | Looking round: the mode a still and a panorama take, each mode's pointer and turning, the clip, the keys and the zoom |
 | `phoenixvr.unit.messages` | The messages: the font's wrapping by words, the lines left out, the ink and the colours, the time shown, where it's drawn and its size |
 | `phoenixvr.unit.panorama` | Drawing a panorama: each face where the angles say, and the direction under a point and back |
@@ -66,3 +67,4 @@ Not yet: the game doesn't run.
 | December 2026 | English, Windows CD | Linux | `files-check`: 429 pictures, 365 sounds and 10 text lists read, none failed; every `display_message` number in the scripts in its level's list |
 | December 2026 | English, Windows CD | Linux | Level 1's safe played: its sixteen tiles drawn in its windows, three clicks on the down arrow turning the first from 0 to 9, 8 and 7 |
 | December 2026 | English, Windows CD | Linux | Level 1's first message in the hall: the frame in the bottom right, five lines of white text wrapped by words, gone after its six seconds |
+| December 2026 | English, Windows CD | Linux | Level 1's inventory: the frame and its buttons over the hall, a click on the bag opening `inventory.vr` with its cells and arrows, a click on the round button closing it |

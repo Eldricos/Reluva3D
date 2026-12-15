@@ -1,6 +1,6 @@
 # The Mystery of the Mummy: the pointers
 
-> **Status:** partial · **Code:** `src/engines/phoenixvr/game/pointers.cpp` · **Checked against:** game.exe's code; the five pictures with their hot points, drawn in the viewer over level 1's hall · **Confidence:** confirmed for the pictures, their hot points and the choice; the drawing's blend, the files' folder and what `Cursor_Item`'s states mean inferred
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/pointers.cpp` · **Checked against:** game.exe's code; the five pictures with their hot points, drawn in the viewer over level 1's hall · **Confidence:** confirmed for the pictures, their hot points and the choice; the drawing's blend and the files' folder inferred
 
 ## Overview
 
@@ -66,8 +66,8 @@ hidden, except in pointer mode 0 ([panorama.md](panorama.md#the-pointers-modes))
   that state, the idle one does; there in another, the test's becomes 0,
   the pipe. Level 3 uses it in its `[in]` blocks, almost always as
   `Cursor_Item(<item>,0,2)`: the taking hand while the item's still to
-  take. What the two lists and the states are is the inventory's, to
-  come with the scripts.
+  take. The lists and the states are the inventory's
+  ([inventory.md](inventory.md#an-item)).
 - **The scripts** change the test's pointer as the pointer comes over a
   hot spot and leaves it: its `[in]` sets 2, 3 or 4, or 0 when there's
   nothing to do there, its `[out]` 1 again. Of the 1,007 calls with
@@ -132,8 +132,7 @@ the idle one over nothing and the hand over a hot spot.
 
 - How the pointer's alpha is blended by OpenGL (0x444850 builds the
   picture to draw); Reluva blends it as alpha usually is.
-- `Cursor_Item`'s two lists and the items' states, which are the
-  inventory's; and why an item had in the state asked changes the idle
+- Why an item had in the state asked by `Cursor_Item` changes the idle
   pointer, not the test's.
 - Whether a sprite's hot point is ever anything but its middle, and how
   a carried sprite with frames is played.

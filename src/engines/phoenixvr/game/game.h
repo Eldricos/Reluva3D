@@ -13,8 +13,10 @@
 #include "engines/phoenixvr/formats/vr.h"
 #include "engines/phoenixvr/formats/text.h"
 #include "engines/phoenixvr/game/interpreter.h"
+#include "engines/phoenixvr/game/inventory.h"
 #include "engines/phoenixvr/game/look.h"
 #include "engines/phoenixvr/game/messages.h"
+#include "engines/phoenixvr/game/panels.h"
 #include "engines/phoenixvr/game/pointers.h"
 #include "engines/phoenixvr/game/sounds.h"
 #include "engines/phoenixvr/game/sprites.h"
@@ -94,6 +96,15 @@ public:
     const Pointers &pointers() const { return _pointers; }
     const Sprites &sprites() const { return _sprites; }
     const Messages &messages() const { return _messages; }
+    const Inventory &inventory() const { return _inventory; }
+    const Panels &panels() const { return _panels; }
+
+    /**
+     * `Display(on, panel)` (0x40c430): a panel shown, or the one shown taken
+     * away; the inventory's goes to its warp, `inventory.vr`, and back.
+     * False if nothing changed.
+     */
+    bool display(int panel, bool on);
     const Sounds &sounds() const { return _sounds; }
 
     /** The warp's picture as it is now, its animations' frames on it: a still, or a panorama's strip. */
@@ -120,6 +131,11 @@ private:
     void defineSpriteCommands();
     void defineMessageCommands();
     void defineSoundCommands();
+    void defineItemCommands();
+    void apply(const std::optional<Inventory::Change> &change);
+    void carryHeld();
+    bool clickPanel(bool clicked);
+    bool playAnimation(const std::string &name, const std::string &variable, float value, float rate);
     bool nextFrame(Animation &animation);
     void stepAnimations(float seconds);
     void goPending();
@@ -146,6 +162,8 @@ private:
     std::set<std::string> _looping; // the sounds Sh_Play_Sound plays over and over (0x48b750), in lower case
     std::string _music;             // what Sh_Play_Music played last (0x48b990), in lower case
     std::string _voice;             // the message's voice playing (0x48c174)
+    Inventory _inventory;
+    Panels _panels;
     Messages _messages;
     Error _messagesRead;               // whether the font and frame were read
     std::vector<Message> _messageList; // the level's (data/EN/msgs.txt)

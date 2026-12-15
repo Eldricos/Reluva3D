@@ -77,6 +77,11 @@ Error Game::start(const std::filesystem::path &game, const std::string &level) {
     _music.clear();
     _voice.clear();
     _messagesRead = _messages.load(game);
+    _inventory = Inventory{};
+    _panels = Panels{};
+    const Error panelsRead = _panels.load(game, _level);
+    // A level starts with the frame and its buttons (0x40b5ea).
+    _panels.show(Panels::kFrame);
     _messageList.clear();
     // The English release's (the language's folder, 0x48b9b4).
     if (const auto msgs = fs::findFile(_level, "data/EN/msgs.txt"); msgs && readFile(*msgs, bytes))
@@ -85,6 +90,8 @@ Error Game::start(const std::filesystem::path &game, const std::string &level) {
     _history.clear();
     goTo(_script.warps.front().picture);
     goPending();
+    if (panelsRead)
+        _reports.push_back(panelsRead.message);
     return Error::success();
 }
 
@@ -194,6 +201,7 @@ void Game::defineCommands() {
     defineSpriteCommands();
     defineMessageCommands();
     defineSoundCommands();
+    defineItemCommands();
     in.defineUnknown([this](Interpreter &i, const Statement &st) {
         if (_unknown.insert(fs::toLower(st.name)).second)
             i.report(st.line, "'" + st.name + "' isn't known yet, and is passed over");
@@ -298,22 +306,8 @@ void Game::defineSpriteCommands() {
             i.report(st.line, st.name + " - number of parameters error");
             return Flow::kGoOn;
         }
-        if (playing(st.args[0]))
-            return Flow::kGoOn;
-        const VrAnimation *frames = _vr.animation(st.args[0]);
-        if (!frames || frames->frames.empty()) {
+        if (!playAnimation(st.args[0], st.args[1], argOr(i, st, 2, 0), argOr(i, st, 3, 25)))
             i.report(st.line, "no animation '" + st.args[0] + "' in " + _warp->picture);
-            return Flow::kGoOn;
-        }
-        Animation a;
-        a.frames = frames;
-        a.variable = st.args[1];
-        a.value = argOr(i, st, 2, 0);
-        const float rate = argOr(i, st, 3, 25);
-        a.secondsPerFrame = rate != 0 ? 1.0f / rate : 0.0f;
-        // Its first frame goes on at once (0x43c468).
-        if (nextFrame(a))
-            _animations.push_back(std::move(a));
         return Flow::kGoOn;
     });
     // Stop_Animbloc(animation, _, keep): no script calls it; with `keep` 0 it stops (0x43c4c0).
@@ -404,6 +398,186 @@ void Game::defineSoundCommands() {
     });
 }
 
+bool Game::playAnimation(const std::string &name, const std::string &variable, float value, float rate) {
+    if (playing(name))
+        return true;
+    const VrAnimation *frames = _vr.animation(name);
+    if (!frames || frames->frames.empty())
+        return false;
+    Animation a;
+    a.frames = frames;
+    a.variable = variable;
+    a.value = value;
+    a.secondsPerFrame = rate != 0 ? 1.0f / rate : 0.0f;
+    // Its first frame goes on at once (0x43c468).
+    if (nextFrame(a))
+        _animations.push_back(std::move(a));
+    return true;
+}
+
+void Game::defineItemCommands() {
+    Interpreter &in = _interpreter;
+    // Add_Item(item, n[, sound]): its name the line n of items.txt; with a third
+    // word not 0, noise1.wav (0x411930).
+    in.define("add_item", [this](Interpreter &i, const Statement &st) {
+        if (st.args.size() < 2)
+            return Flow::kGoOn;
+        const std::optional<Inventory::Change> change = _inventory.add(st.args[0], atoiArg(st, 1, 0));
+        apply(change);
+        if (change && atoiArg(st, 2, 0) != 0)
+            if (Error err = _sounds.play("noise1.wav", 1))
+                i.report(st.line, err.message);
+        return Flow::kGoOn;
+    });
+    // Its number isn't read: 1 (0x411c70).
+    in.define("add_invisible_item", [this](Interpreter &, const Statement &st) {
+        if (!st.args.empty())
+            apply(_inventory.add(st.args[0], 1, true));
+        return Flow::kGoOn;
+    });
+    in.define("remove_item", [this](Interpreter &, const Statement &st) {
+        if (!st.args.empty())
+            apply(_inventory.remove(st.args[0]));
+        return Flow::kGoOn;
+    });
+    in.define("take_item", [this](Interpreter &, const Statement &st) {
+        if (!st.args.empty())
+            apply(_inventory.take(st.args[0]));
+        return Flow::kGoOn;
+    });
+    // Use_Item(item[, consume]): `consume` 1 when not given (0x411ea0).
+    in.define("use_item", [this](Interpreter &, const Statement &st) {
+        if (!st.args.empty())
+            apply(_inventory.use(st.args[0], atoiArg(st, 1, 1) != 0));
+        return Flow::kGoOn;
+    });
+    // Its words aren't read: the scripts write `drop_item(I_YELLOW_STICK)` (0x411d60).
+    in.define("drop_item", [this](Interpreter &, const Statement &) {
+        apply(_inventory.drop());
+        return Flow::kGoOn;
+    });
+    in.define("resurrect_item", [this](Interpreter &, const Statement &st) {
+        for (const std::string &name : st.args)
+            apply(_inventory.resurrect(name));
+        return Flow::kGoOn;
+    });
+    in.define("name_item", [this](Interpreter &, const Statement &st) {
+        if (st.args.size() >= 2 && _inventory.rename(st.args[0], st.args[1]))
+            carryHeld();
+        return Flow::kGoOn;
+    });
+    // Cursor_Item(item, state, n): the pointer by the item's state (0x411de0, 0x421700).
+    in.define("cursor_item", [this](Interpreter &, const Statement &st) {
+        if (st.args.size() < 3)
+            return Flow::kGoOn;
+        const Item *item = _inventory.find(st.args[0]);
+        _pointers.chooseByItem(item ? std::optional<int>(item->state) : std::nullopt, atoiArg(st, 1, -1),
+                               atoiArg(st, 2, 0));
+        return Flow::kGoOn;
+    });
+    // Animate_Items(item, animation[, item, animation...][, used]): each animation played if
+    // its item is had, or with `used` not 0, used up (0x411f70, 0x421ed0).
+    in.define("animate_items", [this](Interpreter &, const Statement &st) {
+        const size_t pairs = st.args.size() / 2;
+        const bool used = st.args.size() % 2 == 1 && atoiArg(st, st.args.size() - 1, 0) != 0;
+        for (size_t p = 0; p < pairs; p++) {
+            const Item *item = _inventory.find(st.args[2 * p]);
+            if (item && (!used || item->state == (Item::kHad | Item::kUsedUp)))
+                playAnimation(st.args[2 * p + 1], "", 1, 25);
+        }
+        return Flow::kGoOn;
+    });
+    in.define("lock", [this](Interpreter &, const Statement &) {
+        _inventory.setLocked(true);
+        return Flow::kGoOn;
+    });
+    in.define("unlock", [this](Interpreter &, const Statement &) {
+        _inventory.setLocked(false);
+        return Flow::kGoOn;
+    });
+    // Display(on[, panel[, 0, button, x, y]]): with all six and the third 0, the
+    // panel's button moved, by its middle (0x412080).
+    in.define("display", [this](Interpreter &i, const Statement &st) {
+        if (st.args.empty() || _panels.current() < 0)
+            return Flow::kGoOn;
+        const int given = atoiArg(st, 1, 0);
+        const int panel = given != 0 ? given : _panels.current();
+        if (panel != Panels::kButton && panel != Panels::kFrame && panel != Panels::kInventory &&
+            _unknown.insert("display " + std::to_string(panel)).second)
+            i.report(st.line, "panel " + std::to_string(panel) + " isn't known yet");
+        const bool on = atoiArg(st, 0, 0) != 0;
+        const bool done = display(panel, on);
+        if ((done || (on && panel == _panels.current())) && st.args.size() == 6 && atoiArg(st, 2, 1) == 0)
+            _panels.moveButton(panel, atoiArg(st, 3, 0), atoiArg(st, 4, 0), atoiArg(st, 5, 0));
+        return Flow::kGoOn;
+    });
+}
+
+bool Game::display(int panel, bool on) {
+    if (on) {
+        // While locked no panel is shown; taking one away still is (0x40c487).
+        if (_inventory.locked() || !_panels.show(panel))
+            return false;
+        // The inventory's warp, as Sh_Goto_Warp goes, by the game's event 3 (0x4277b0).
+        if (panel == Panels::kInventory)
+            _pending = "inventory.vr";
+        return true;
+    }
+    const int was = _panels.current();
+    if (!_panels.hide())
+        return false;
+    if (was == Panels::kInventory)
+        _goBack = true;
+    return true;
+}
+
+void Game::apply(const std::optional<Inventory::Change> &change) {
+    if (!change)
+        return;
+    _interpreter.setVariable(change->variable, change->value);
+    carryHeld();
+}
+
+void Game::carryHeld() {
+    // The item in the hand is the sprite carried, 50 right of the pointer and 50 down (0x422180).
+    const Item *held = _inventory.held();
+    const Sprite *sprite = held ? _sprites.find(held->name) : nullptr;
+    if (sprite && !sprite->frames.empty())
+        _pointers.carry(sprite->frames[0], 50, 50);
+    else
+        _pointers.drop();
+}
+
+bool Game::clickPanel(bool clicked) {
+    const auto place = pointerPlace(_look, kWidth, kHeight);
+    if (!place)
+        return false;
+    const int x = int(place->first);
+    const int y = int(place->second);
+    if (_panels.current() == Panels::kInventory) {
+        // Over an item, or with one in the hand, the hand; else the pipe (0x421920).
+        const Item *there = _inventory.inSlot(Inventory::slotAt(x, y));
+        _pointers.choose(Pointers::kOnIdle, _inventory.held() || (there && there->state == Item::kHad) ? 1 : 0);
+    }
+    if (!clicked)
+        return false;
+    if (const Button *b = _panels.buttonAt(x, y)) {
+        if (b->name == "inventory")
+            display(Panels::kInventory, true);
+        else if (b->name == "arrow2")
+            _inventory.scrollBy(-1);
+        else if (b->name == "arrow")
+            _inventory.scrollBy(1);
+        else if (_unknown.insert("button " + b->name).second)
+            _reports.push_back("the " + b->name + " isn't there yet");
+        return true;
+    }
+    if (_panels.current() != Panels::kInventory || Inventory::slotAt(x, y) < 0)
+        return false;
+    apply(_inventory.click(x, y));
+    return true;
+}
+
 bool Game::goTo(const std::string &picture) {
     const Warp *to = _script.warp(picture);
     if (!to) {
@@ -486,6 +660,9 @@ void Game::step(bool clicked, float seconds) {
     std::vector<bool> inside(_spots.size());
     for (size_t n = 0; n < _spots.size(); n++)
         inside[n] = _spots[n].contains(_look.pointerYaw(), _look.pointerPitch());
+    // The panel's buttons and the inventory's cells are taken to have a click before the hot spots.
+    if (clickPanel(clicked))
+        clicked = false;
     const Interpreter::Hovered spots = _interpreter.hover(*_warp, inside, clicked);
     // The sprites come after the hot spots, and a click a hot spot took doesn't reach them (0x43a9f1).
     const std::vector<bool> under =
@@ -540,6 +717,7 @@ void Game::draw(Surface &out) const {
     }
     // The message is a screen sprite of the game's own, under the scripts' (0x44bf90).
     _sprites.drawWarp(out, _look.view());
+    _panels.draw(out, _inventory, _sprites);
     _messages.draw(out);
     _sprites.drawScreen(out);
     const auto place = pointerPlace(_look, out.w, out.h);

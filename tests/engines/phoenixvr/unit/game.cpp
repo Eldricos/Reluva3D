@@ -181,6 +181,54 @@ void testMessagesAndSounds(const std::filesystem::path &tmp) {
     CHECK(g.sounds().musicPlaying() && !g.messages().shown());
 }
 
+const char *const kItems = "[var]:HELD = 0\r\n"
+                           "[var]:KEY = 0\r\n"
+                           "[var]:ROPE = 0\r\n"
+                           "[warp]:room.vr\r\n"
+                           "[test]:-1\r\n"
+                           "\tAdd_Item(KEY, 1)\r\n"
+                           "\tAdd_Item(ROPE, 2)\r\n"
+                           "\tTake_Item(KEY)\r\n"
+                           "\tHELD = KEY\r\n"
+                           "\tUse_Item(KEY)\r\n"
+                           "\tTake_Item(ROPE)\r\n"
+                           "\tUse_Item(ROPE, 0)\r\n"
+                           "[test]:7\r\n"
+                           "\tLock()\r\n"
+                           "\tDisplay(1, 7)\r\n" // not while locked
+                           "\tUnlock()\r\n"
+                           "\tDisplay(1, 9)\r\n"
+                           "[test]:8\r\n"
+                           "\tDisplay(0)\r\n"
+                           "\tDisplay(1, 7)\r\n"
+                           "[warp]:inventory.vr\r\n"
+                           "[test]:-1\r\n"
+                           "[test]:0\r\n"
+                           "\tDisplay(0)\r\n";
+
+void testItems(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kItems, std::strlen(kItems));
+    Game g;
+    CHECK(!g.start(game, "level1"));
+    const Interpreter &in = g.interpreter();
+    CHECK(in.variable("HELD") == 2.0f && in.variable("KEY") == 3.0f && in.variable("ROPE") == 1.0f);
+    CHECK(g.panels().current() == Panels::kFrame && g.inventory().shown().size() == 1);
+    g.interpreter().event(*g.warp(), 7, 2);
+    g.step(false);
+    CHECK(g.warp()->picture == "room.vr" && g.panels().current() == 9);
+    bool reported = false;
+    for (const std::string &r : g.takeReports())
+        reported = reported || r.find("panel 9 isn't known yet") != std::string::npos;
+    CHECK(reported);
+    g.interpreter().event(*g.warp(), 8, 2);
+    g.step(false);
+    CHECK(g.warp()->picture == "inventory.vr" && g.panels().current() == Panels::kInventory);
+    g.interpreter().event(*g.warp(), 0, 2);
+    g.step(false);
+    CHECK(g.warp()->picture == "room.vr" && g.panels().current() == Panels::kFrame);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -189,4 +237,5 @@ static const reluva::test::Suite
                {"walk", [](const std::filesystem::path &tmp) { testWalk(tmp); }},
                {"sprites", [](const std::filesystem::path &tmp) { testSprites(tmp); }},
                {"messages and sounds", [](const std::filesystem::path &tmp) { testMessagesAndSounds(tmp); }},
+               {"items", [](const std::filesystem::path &tmp) { testItems(tmp); }},
            });

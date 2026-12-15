@@ -75,10 +75,10 @@ there is so far.
 | `display_message` | 300 | a message's number, the seconds it's shown ([messages.md](../systems/messages.md)) |
 | `sprite_warp`, `sprite_load`, `sprite_loadv`, `sprite_screen`, `sprite_screenv` | 323, 289, 5, 11, 4 | a slot, a sprite's name, its place, its frames ([sprites.md](../systems/sprites.md)) |
 | `event` | 214 | a test's number, sometimes which part (`_OUT_EVENT`) |
-| `add_item`, `use_item`, `remove_item`, `add_invisible_item`, `drop_item`, `take_item`, `resurrect_item` | 199, 81, 48, 25, 23, 2, 1 | an item's variable, sometimes a number |
+| `add_item`, `use_item`, `remove_item`, `add_invisible_item`, `drop_item`, `take_item`, `resurrect_item` | 199, 81, 48, 25, 23, 2, 1 | an item's variable, sometimes a number ([inventory.md](../systems/inventory.md#the-commands)) |
 | `set_view_clip` | 186 | two angles in degrees (`360,80`) |
-| `animate_items`, `cursor_item` | 125, 64 | |
-| `display` | 122 | numbers |
+| `animate_items`, `cursor_item` | 125, 64 | items and animations; an item, its state and a pointer |
+| `display` | 122 | on or off, a panel, and a button's place ([inventory.md](../systems/inventory.md#the-panels)) |
 | `add`, `sub`, `mul` | 116, 76, 3 | a variable, then the two operands |
 | `call` | 70 | a number |
 | `sh_sprite_cursor` | 62 | a sprite and its frame for the pointer to carry, or nothing |
@@ -89,7 +89,7 @@ there is so far.
 | `gauge_show`, `gauge_hide` | 10, 15 | |
 | `timer_start`, `timer_stop` | 9, 6 | |
 | `griddlers_open`, `griddlers_draw`, `griddlers_click`, `griddlers_cheat`, `griddlers_close` | 1-2 each | a puzzle of its own, in one level |
-| `cursor_set`, `cursor_load`, `cursor_mode`, `load_cursors`, `load_letters`, `save_context`, `load_context`, `main_menu`, `listen_anim`, `stop_listen_anim`, `exit_mouse_clip`, `mouse_clip`, `console_message`, `play_sound`, `set_jump_key`, `lock`, `unlock`, `end`, `end_script`, `exit_game` | 1-9 each | |
+| `cursor_set`, `cursor_load`, `cursor_mode`, `load_cursors`, `load_letters`, `save_context`, `load_context`, `main_menu`, `listen_anim`, `stop_listen_anim`, `exit_mouse_clip`, `mouse_clip`, `console_message`, `play_sound`, `set_jump_key`, `lock`, `unlock`, `end`, `end_script`, `exit_game` | 1-9 each | `lock` and `unlock` none ([inventory.md](../systems/inventory.md#the-commands)) |
 
 ## In Reluva
 

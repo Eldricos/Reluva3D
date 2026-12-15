@@ -27,9 +27,11 @@ draws them and looked round as it does, with its own pointers ([panorama.md](sys
 and its warps can be walked by their hot spots, its sprites shown and
 clicked and its pictures' animations played
 ([sprites.md](systems/sprites.md)), its messages shown and spoken
-([messages.md](systems/messages.md)) and its sounds and music played
-([sound.md](systems/sound.md)), but the movies, the inventory, the
-puzzles and the saves don't work yet.
+([messages.md](systems/messages.md)), its sounds and music played
+([sound.md](systems/sound.md)), and its items kept in the inventory,
+taken in the hand and used ([inventory.md](systems/inventory.md)), but
+the movies, the notebook, the menus, the puzzles and the saves don't
+work yet.
 The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
