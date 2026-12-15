@@ -7,7 +7,11 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-None yet.
+- 1.0 has no saving in Classic: the program registers no action for
+  `classic.kef`'s "Save Classic Game" (F6), and F6 does nothing on the
+  board; `SavedGames\*.sav` is among Arcade's strings. Arcade's saving,
+  once it runs, or a later patch's notes, would settle it
+  ([running.md](systems/running.md#how-far-it-gets)).
 
 ## Seen running, not traced in the code
 

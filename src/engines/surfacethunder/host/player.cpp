@@ -81,7 +81,8 @@ void Player::work() {
     };
     // Each frame shown is kept for the engine, then the input waiting is
     // taken; it's also taken whenever the program looks for a message and
-    // finds none.
+    // finds none, and at each slice of the interpreter's, as some of the
+    // game's loops poll keys until they're let go, drawing nothing.
     game.directX().presented = [this, &process](const x86::DirectX::Frame &f) {
         // No more frames than a 60 Hz display shows; a frame that came
         // late doesn't make the next ones hurry.
@@ -104,6 +105,7 @@ void Player::work() {
         drain();
     };
     process.idle = [this] { drain(); };
+    process.onSlice = [this](x86::Cpu &) { drain(); };
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
@@ -149,7 +151,28 @@ void Player::drain() {
         }
         p.mouseMoveTo(left + ev.mouseX, top + ev.mouseY);
     };
-    for (const Event &ev : events) {
+    // The game reads whether a key or button is down once a frame, so one
+    // let go too soon after it was pressed would be missed: it waits, with
+    // what came after it, until it has been down longer than a frame.
+    constexpr auto kHeldAtLeast = std::chrono::milliseconds(50);
+    const auto now = std::chrono::steady_clock::now();
+    for (size_t i = 0; i < events.size(); ++i) {
+        const Event &ev = events[i];
+        const bool isKey = ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp;
+        const bool isButton = ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp;
+        if (isKey || isButton) {
+            const uint32_t id = isKey ? ev.key : 0x10000u + uint32_t(ev.button);
+            if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown) {
+                _pressedAt[id] = now;
+            } else if (const auto it = _pressedAt.find(id); it != _pressedAt.end()) {
+                if (now - it->second < kHeldAtLeast) {
+                    std::lock_guard<std::mutex> lock(_mutex);
+                    _events.insert(_events.begin(), events.begin() + std::ptrdiff_t(i), events.end());
+                    return;
+                }
+                _pressedAt.erase(it);
+            }
+        }
         switch (ev.type) {
         case EventType::kMouseMove:
             moveTo(ev);

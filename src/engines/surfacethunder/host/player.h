@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -75,6 +76,9 @@ private:
     std::thread _thread;
     std::mutex _mutex;
     std::deque<Event> _events;
+    // When each key and mouse button held was pressed (keys by their code,
+    // the buttons as 0x10000 + button), on the game's thread.
+    std::map<uint32_t, std::chrono::steady_clock::time_point> _pressedAt;
     std::vector<uint32_t> _frame;
     int _width = 0;
     int _height = 0;

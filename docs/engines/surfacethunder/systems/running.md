@@ -103,7 +103,26 @@ With the shared stand-ins it needed added
   Exit), which answers the mouse; Escape there quits, exit code 1;
 - goes through Classic Battleship's menus (local or multiplayer, then
   the players, grid, type and rank) to the board, where the ships are
-  placed, drawn by its software 3D renderer.
+  placed, drawn by its software 3D renderer;
+- plays Classic against the computer to its end: shots at the target
+  grid land as hits and misses, the computer answers each, ships sink,
+  and when one side has lost its fleet the results show (who won, the
+  ships each side sank and lost, each side's hit rate) and ask whether
+  to play again;
+- pauses on Escape (Exit To Menu, Exit To Windows, Resume Game), and
+  Exit To Menu goes back to Classic's first menu.
+
+Classic has no saving in this release. `classic.kef` binds F6 to "Save
+Classic Game", but the program registers no such action: Classic's
+actions, with their default keys, are Camera Mode, Rotate Ship, Fire /
+Place Ship, Enter Chat Text, Display Chat Window, Pause Menu and Quit
+Game (0x414e03 to 0x414eb3), and F6 changes nothing on the board. The
+saved games' folder, `SavedGames\*.sav`, is among Arcade's strings.
+
+The pause screen waits, before it is drawn, until every key is let go,
+reading the keys with `GetAsyncKeyState` and neither drawing nor
+looking for messages meanwhile; input has to reach the program between
+frames for it to go on.
 
 The intro, the menus and the board all run at about 30 frames a second
 on the machine the runs were measured on, the board's frames about 15
@@ -126,7 +145,10 @@ failure the last stand-ins called and where the program was.
 - `-until <frame>`, `-limit <instructions>`: when to stop.
 - `-click <frame>@<x>,<y>`, `-key <frame>@<name>[,<count>]`: input, at
   a frame. A click is held for one frame; `-press`, `-release` and
-  `-move`, with the same arguments, do each part alone.
+  `-move`, with the same arguments, do each part alone. A key (a
+  letter, `f1` to `f12`, `alt`, `escape`, `return`, `space` or an
+  arrow) is let go after its count of frames, or as long as they'd
+  take at 30 a second when no frames come.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
 - `-log`: each stand-in called; `-files`: each file asked for;
   `-calls <n>`: how many of the last calls a failure lists;
@@ -138,8 +160,12 @@ Started from the launcher, the engine plays the game (`Player`):
 
 - The program runs on a thread of its own, as its main loop never hands
   back control. Each frame it shows is handed to the engine, which puts
-  it in the window, and the input waiting is passed to it then, or when
-  it looks for a message and finds none.
+  it in the window, and the input waiting is passed to it then, when it
+  looks for a message and finds none, and at each of the interpreter's
+  slices, as the pause screen polls keys without either.
+- A key or mouse button let go within 50 ms of being pressed is let go
+  50 ms after: the game reads whether each is down once a frame, so a
+  quicker tap would be missed.
 - No more frames are shown than a 60 Hz display would show.
 - The pointer is passed on as its place in the game's picture, with the
   buttons, the wheel and the keys, as window messages and to
@@ -153,8 +179,9 @@ Started from the launcher, the engine plays the game (`Player`):
   would be lost. When the game exits, the engine returns.
 
 Checked in a virtual display (December 2026): the intro plays, Escape
-skips it, the main menu answers a click. The sound hasn't been listened
-to.
+skips it, the main menu answers a click, Classic's menus lead to the
+battle, a shot lands and the computer answers, and Escape pauses. The
+sound hasn't been listened to.
 
 ## Sources and checks
 

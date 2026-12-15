@@ -94,14 +94,24 @@ int cmdRun(int argc, char **argv) {
         uint32_t vk;
         uint32_t scan;
         std::string name;
+        // Let go when its frames have been shown or, as some of the game's
+        // loops wait for keys to be let go drawing nothing, when as long as
+        // they'd take at 30 a second has passed.
+        bool held = false;
+        std::chrono::steady_clock::time_point letGoAt{};
     };
     std::vector<KeyPress> keys;
     auto keyNamed = [](const std::string &n) -> uint32_t {
         static const std::map<std::string, uint32_t> kNames = {
-            {"up", key::kUp},       {"down", key::kDown},     {"left", key::kLeft},    {"right", key::kRight},
-            {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}};
+            {"up", key::kUp},       {"down", key::kDown},     {"left", key::kLeft},     {"right", key::kRight},
+            {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}, {"alt", key::kLAlt}};
         if (const auto it = kNames.find(n); it != kNames.end())
             return it->second;
+        if (n.size() >= 2 && n[0] == 'f') {
+            const int f = std::atoi(n.c_str() + 1);
+            if (f >= 1 && f <= 12)
+                return key::kF1 + uint32_t(f - 1);
+        }
         return n.size() == 1 ? uint32_t(uint8_t(n[0])) : 0;
     };
     for (int a = 3; a < argc; ++a) {
@@ -170,6 +180,16 @@ int cmdRun(int argc, char **argv) {
         std::filesystem::create_directories(shotsDir, ec);
     }
     uint64_t frames = 0;
+    auto letGo = [&](KeyPress &k) {
+        process.key(k.vk, k.scan, false);
+        k.held = false;
+        std::printf("[key] %s up, frame %llu\n", k.name.c_str(), static_cast<unsigned long long>(frames));
+    };
+    process.onSlice = [&](x86::Cpu &) {
+        for (KeyPress &k : keys)
+            if (k.held && std::chrono::steady_clock::now() >= k.letGoAt)
+                letGo(k);
+    };
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
         frames++;
         if (untilFrame && frames == untilFrame)
@@ -194,11 +214,14 @@ int cmdRun(int argc, char **argv) {
                                                  : "up",
                         k.x, k.y, static_cast<unsigned long long>(frames));
         }
-        for (const KeyPress &k : keys)
-            if (frames == k.frame || frames == k.frame + k.frames) {
-                process.key(k.vk, k.scan, frames == k.frame);
-                std::printf("[key] %s %s, frame %llu\n", k.name.c_str(), frames == k.frame ? "down" : "up",
-                            static_cast<unsigned long long>(frames));
+        for (KeyPress &k : keys)
+            if (frames == k.frame) {
+                process.key(k.vk, k.scan, true);
+                k.held = true;
+                k.letGoAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(k.frames * 1000 / 30);
+                std::printf("[key] %s down, frame %llu\n", k.name.c_str(), static_cast<unsigned long long>(frames));
+            } else if (k.held && frames >= k.frame + k.frames) {
+                letGo(k);
             }
         if (shotsDir.empty() || (frames - 1) % every != 0 || f.width <= 0 || f.height <= 0)
             return;

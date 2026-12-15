@@ -10,7 +10,7 @@ with Windows and DirectX stood in for ([PLAN.md](PLAN.md)). Engine id `surfaceth
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Battleship: Surface Thunder | `surfacethunder` | Hasbro Interactive, 2000 | Windows | English 1.0 (`Battleship2.exe`, `Data.mgf`); any other by its files' names, as an unknown release | Plays, in its software renderer: the intro, menus and Classic's board seen so far |
+| Battleship: Surface Thunder | `surfacethunder` | Hasbro Interactive, 2000 | Windows | English 1.0 (`Battleship2.exe`, `Data.mgf`); any other by its files' names, as an unknown release | Plays, in its software renderer: the intro, menus and Classic against the computer seen so far |
 
 ## Where it stands
 
@@ -20,8 +20,9 @@ one folder ([systems/game-files.md](systems/game-files.md)). It reads
 the archives every data file is in ([formats/mgf.md](formats/mgf.md)).
 Started, it
 plays the game's own program in the x86 emulator, in its software
-renderer: the intro, the menus and Classic Battleship's board have been
-seen running, the rest not tried yet
+renderer: the intro, the menus and Classic Battleship against the
+computer, played to its end, have been seen running, the rest not tried
+yet
 ([systems/running.md](systems/running.md)). The plan is in
 [PLAN.md](PLAN.md).
 

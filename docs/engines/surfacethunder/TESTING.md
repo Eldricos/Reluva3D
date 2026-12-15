@@ -38,8 +38,15 @@ so it will be the game-files test's.
    their sound; Escape skips them.
 2. The main menu answers the mouse; its music plays.
 3. Classic Battleship, Single / Hotseat, OK: the board, and placing the
-   ships.
-4. Exit from the main menu returns to the launcher.
+   ships (the "?" button places them at random, the check button
+   starts the battle).
+4. A shot at the target grid lands as a hit or a miss, and the computer
+   fires back; ships sink.
+5. When one fleet is lost, the results; No goes back to Classic's first
+   menu.
+6. Escape in the battle pauses; Exit To Menu goes back to Classic's
+   first menu, Resume Game back to the battle.
+7. Exit from the main menu returns to the launcher.
 
 ## Last checked
 
@@ -48,3 +55,5 @@ so it will be the game-files test's.
 | December 2026 | English 1.0 | Linux | `reluva-tool import` from a copy of the CD: the 15 installed files byte for byte as setup installed them, and the `RESOURCE` archives |
 | December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run` on the import: the intro movies, Escape skipping them, the main menu, and Classic's menus to the ship-placement board, by clicks at set frames; the frames looked at ([running.md](systems/running.md)) |
 | December 2026 | English 1.0 | Linux, a virtual display | The engine started from a target: the intro in the window, Escape skipping it, a click on Classic Battleship opening its menu; not listened to |
+| December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run`: Classic against the computer played to its end (lost, the results shown), No and the pause menu's Exit To Menu each back to Classic's first menu; F6 doing nothing ([running.md](systems/running.md#how-far-it-gets)) |
+| December 2026 | English 1.0 | Linux, a virtual display | The engine: Classic's menus to the battle, a shot answered, Escape pausing |
