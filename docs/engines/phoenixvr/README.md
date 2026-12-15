@@ -1,0 +1,61 @@
+# The Phoenix VR engine
+
+Phoenix VR is 4X Technologies' engine for first-person adventures seen
+from fixed points, each a still picture or a 360° panorama the player
+looks around, driven by scripts in plain text. Reluva reimplements it
+natively, for a family of games; each game's pages are in `games/`.
+Engine id `phoenixvr`, in `src/engines/phoenixvr/`.
+
+## Games
+
+| Game | Game id | Publisher, year | Platform | Releases recognised | State |
+|---|---|---|---|---|---|
+| [Sherlock Holmes: The Mystery of the Mummy](games/shmummy/README.md) | `shmummy` | Frogwares, DreamCatcher, 2002 | Windows | Not yet | Started |
+
+The same middleware is said to run other games of its time (Amerzone, The
+Messenger, Necronomicon, the Dracula games, The Omega Stone); each would
+get a folder in `games/` once a copy has been checked *(published)*.
+
+## Where it stands
+
+Started from the template: it recognises nothing yet, and shows an empty
+screen. The plan is in
+[games/shmummy/PLAN.md](games/shmummy/PLAN.md).
+
+## Using it
+
+Each game's page says how to add it and play it:
+[The Mystery of the Mummy](games/shmummy/README.md#using-it).
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The engine and its family of games |
+| [games/](games/) | A folder per game, for what was worked out from it: [shmummy](games/shmummy/README.md) |
+
+A page goes in a game's folder when it was worked out from that game, and
+moves up to this folder once another game is found to share it.
+
+## Code
+
+| Path | What |
+|---|---|
+| `phoenixvr.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `tools/` | `reluva-tool phoenixvr` commands (`reluva-tool help phoenixvr` lists them) |
+
+## Tests
+
+- `reluva-tests phoenixvr` runs its unit tests and its engine test
+  (`tests/engines/phoenixvr/`).
+- A game-files test, when it has one: see
+  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
+- What they cover, and what to check by hand:
+  [The Mystery of the Mummy's TESTING.md](games/shmummy/TESTING.md).
+
+## Terms
+
+- **Warp:** one place the player stands, a panorama or a still picture
+  (`.vr`) with its hot spots (`.tst`).
+- **Test:** a hot spot of a warp, numbered from 0, and the script block
+  run for it.
