@@ -62,11 +62,10 @@ the mouse with sound, by the hand alone (every click, the inventory's
 panel and the conversations' choices made as a player's mouse does), saved
 and loaded after every action, and wandering off it. The search's route,
 1,515 actions from New Game to the projector's last film and the
-credits, passes three of the four. Wandering, seed 1, finds the gull on
-the secluded beach. Its idle routine flies off, waits three seconds and
-sets `nogull01`, and the tag is set after a save and a load made while
-the gull is still flying, though it wasn't before the save. Main's tools
-do the same on this route.
+credits, passes all four. (Wandering on it found the secluded beach's
+gull setting `nogull01` after a save and a load: the scene's characters
+had stayed through a load from memory, and the gull's routine ran on into
+the loaded game.)
 
 The search (`awe game-run <game> -solve`) takes some hours here, over
 several runs of the step, each going on from the last. It needs what
@@ -166,7 +165,7 @@ show is in [Last checked](#last-checked).
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| 15 December 2026 | English (a full install) | Linux | The game-files steps after the work on Evil Under the Sun: release, files and endings passed. The scripts record changed: the runner knows Evil Under the Sun's verbs, two of them in this game's scripts. A new route was searched, 1,515 actions in about four hours over two runs. `awe game-check -quick` on it passed the mouse, the hand, and the save and load after every action. Wandering, seed 1, failed: after a save and a load, `tag nogull01` was set (the beach gull's idle routine), the same with main's tools |
+| 15 December 2026 | English (a full install) | Linux | The game-files steps after the work on Evil Under the Sun: release, files and endings passed. The scripts record changed: the runner knows Evil Under the Sun's verbs, two of them in this game's scripts. A new route was searched, 1,515 actions in about four hours over two runs. `awe game-check -quick` on it passed the mouse, the hand, and the save and load after every action. Wandering, seed 1, first failed: after a save and a load, `tag nogull01` was set (the beach gull's idle routine), the same with main's tools. With the scene's characters dropped before a load from memory, all four passed, and Orient Express's and Evil Under the Sun's routes still passed |
 | 16 November 2026 | English (retail, two CDs) | Linux | The import from the CDs (`import` step): all 5,865 files the same as the installed game's and as `unshield x` gives, in about 12 s |
 | 16 November 2026 | English (retail, two CDs) | Linux, a virtual display | The route played by the mouse in a window (`awe game-run -play <route> -mouse -3d -draw -sound`, Vulkan on llvmpipe): all 2,162 actions to the credits, every frame drawn, the "both alive" coda, nothing but `sounda sfx\knock` missing (no such sound in the install); in about 3.5 hours. A save made through Escape, Save, a slot and OK, listed on the load screen with its 200 by 150 picture in the row |
 | 16 November 2026 | English (retail, two CDs) | Linux | Timings against the footage, at its 30 frames a second: the inventory panel's slide (0.63 s both ways, as Reluva's), the deposit boxes' swap (0.73 to 0.77 s after the second drawer, eight times; 0.75 in the code and Reluva), a chapter's title card (in 1.1 s, held 5.2, out 1.1; Reluva's 1.2, 5, 1.0), the screen's fades (0.75 to 0.9 s, one step a frame: fixed, Reluva's took as many steps as the time allowed); the object fades `fade in <object>` (fixed: Reluva's were at once) |
