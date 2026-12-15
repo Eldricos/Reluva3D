@@ -16,6 +16,7 @@
 #include "engines/phoenixvr/game/inventory.h"
 #include "engines/phoenixvr/game/look.h"
 #include "engines/phoenixvr/game/messages.h"
+#include "engines/phoenixvr/game/notebook.h"
 #include "engines/phoenixvr/game/panels.h"
 #include "engines/phoenixvr/game/pointers.h"
 #include "engines/phoenixvr/game/sounds.h"
@@ -44,10 +45,21 @@ public:
     static constexpr float kStepSeconds = 1.0f / 30.0f;
 
     /**
-     * Reads `level`'s script (`level1`: its folder in the game's) and enters
-     * its first warp, as starting the level does.
+     * Reads a script and enters its first warp: `level`'s (`level1`: its
+     * folder in the game's, its `script.lst`), as a level's load does with
+     * the frame shown (0x40b580); or, with `level` "", one of the game's
+     * folder (`Logos.lst`, `Script.lst`), with no panel.
      */
-    Error start(const std::filesystem::path &game, const std::string &level);
+    Error start(const std::filesystem::path &game, const std::string &level, const std::string &script = "script.lst");
+
+    /** A new game, as the main menu starts one (0x47b6ff): the inventory and the notebook emptied. */
+    void newGame();
+
+    /** Whether the player or a script has asked to quit (`Exit_Game`, 0x48c03c), or for the main menu (`Main_Menu`, 0x48c03d). */
+    ///@{
+    bool quitAsked() const { return _quit; }
+    bool menuAsked() const { return _toMenu; }
+    ///@}
 
     /**
      * Where the sounds are heard; none, they're kept count of but not
@@ -106,6 +118,10 @@ public:
     const Messages &messages() const { return _messages; }
     const Inventory &inventory() const { return _inventory; }
     const Panels &panels() const { return _panels; }
+    const Notebook &notebook() const { return _notebook; }
+
+    /** The options' "Show Notes" (0x47cdf0): with it off, the messages aren't shown or heard, but are noted. */
+    bool messagesOn() const { return _messagesOn; }
 
     /**
      * `Display(on, panel)` (0x40c430): a panel shown, or the one shown taken
@@ -140,6 +156,9 @@ private:
     void defineMessageCommands();
     void defineSoundCommands();
     void defineItemCommands();
+    void defineMenuCommands();
+    void pressButton(const Button &button);
+    void refreshPanels();
     void playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file);
     void apply(const std::optional<Inventory::Change> &change);
     void carryHeld();
@@ -174,6 +193,14 @@ private:
     std::string _voice;             // the message's voice playing (0x48c174)
     Inventory _inventory;
     Panels _panels;
+    Notebook _notebook;
+    image::Image _notebookPage; // the page shown, written
+    size_t _notebookEnd = 0;    // where it ends
+    bool _messagesOn = true;
+    bool _quit = false;
+    bool _toMenu = false;
+    static constexpr int kMostCalls = 64;
+    int _calls = 0; // how deep Call is
     Messages _messages;
     Error _messagesRead;               // whether the font and frame were read
     std::vector<Message> _messageList; // the level's (data/EN/msgs.txt)

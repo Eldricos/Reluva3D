@@ -80,7 +80,7 @@ there is so far.
 | `animate_items`, `cursor_item` | 125, 64 | items and animations; an item, its state and a pointer |
 | `display` | 122 | on or off, a panel, and a button's place ([inventory.md](../systems/inventory.md#the-panels)) |
 | `add`, `sub`, `mul` | 116, 76, 3 | a variable, then the two operands |
-| `call` | 70 | a number |
+| `call` | 70 | a number, an `[stest]` to run ([menus.md](../systems/menus.md)) |
 | `sh_sprite_cursor` | 62 | a sprite and its frame for the pointer to carry, or nothing |
 | `sh_play_movie` | 37 | a `.4xm` ([4xm.md](4xm.md), [movies.md](../systems/movies.md)) |
 | `sh_play_music`, `sh_stop_music`, `sh_stop_sound` | 27, 32, 32 | a `.wav`, a volume not used, `0` to play it over and over |
@@ -89,7 +89,7 @@ there is so far.
 | `gauge_show`, `gauge_hide` | 10, 15 | |
 | `timer_start`, `timer_stop` | 9, 6 | |
 | `griddlers_open`, `griddlers_draw`, `griddlers_click`, `griddlers_cheat`, `griddlers_close` | 1-2 each | a puzzle of its own, in one level |
-| `cursor_set`, `cursor_load`, `cursor_mode`, `load_cursors`, `load_letters`, `save_context`, `load_context`, `main_menu`, `listen_anim`, `stop_listen_anim`, `exit_mouse_clip`, `mouse_clip`, `console_message`, `play_sound`, `set_jump_key`, `lock`, `unlock`, `end`, `end_script`, `exit_game` | 1-9 each | `lock` and `unlock` none ([inventory.md](../systems/inventory.md#the-commands)) |
+| `cursor_set`, `cursor_load`, `cursor_mode`, `load_cursors`, `load_letters`, `save_context`, `load_context`, `main_menu`, `listen_anim`, `stop_listen_anim`, `exit_mouse_clip`, `mouse_clip`, `console_message`, `play_sound`, `set_jump_key`, `lock`, `unlock`, `end`, `end_script`, `exit_game` | 1-9 each | `lock` and `unlock` none ([inventory.md](../systems/inventory.md#the-commands)); `load_letters`, `main_menu` and `exit_game` none ([menus.md](../systems/menus.md)) |
 
 ## In Reluva
 

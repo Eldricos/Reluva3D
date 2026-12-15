@@ -13,7 +13,7 @@ the hand*: carried by the pointer, for a hot spot's click to test.
 
 Over the warps the game puts a *panel* of its own: the frame round the
 screen's corner with the inventory's and the notebook's buttons, or the
-inventory, or a menu. `Display` shows and hides them.
+inventory, or a menu ([menus.md](menus.md)). `Display` shows and hides them.
 
 ## How it works
 
@@ -79,7 +79,7 @@ The panels are a list of eleven (engine +0x1d0); the one shown is
 | 2 | the frame, `inter.tga` (640 x 480, by its middle at 320, 240), with the inventory's and the notebook's buttons (0x4278f0, 0x427e60) |
 | 3 | `General_Menu.vr` (0x4283c0) |
 | 4 | `Options_Menu.vr` (0x429550) |
-| 5, 6 | `Load_Menu.vr`: saving and loading (0x432ea0, 0x432300) |
+| 5, 6 | `Load_Menu.vr`: loading and saving (0x432ea0, 0x432300) |
 | 7 | the inventory (0x41e2d0) |
 | 8 | `letter_inventory.vr` (0x42a5f0) |
 | 9 | `Notes_Menu.vr` (0x42bd90) |
@@ -134,13 +134,14 @@ to give the item's variable. `src/engines/phoenixvr/game/panels.cpp`:
 those before, and draws them, the inventory's items too.
 `src/engines/phoenixvr/game/game.cpp` gives the commands; it takes a
 click for a panel's button or the inventory's cells before the hot
-spots. The inventory starts empty at each level. Not here yet:
+spots. A new game's inventory starts empty; a level keeps only the bandage,
+the ribbon and the cloth from the one before (0x41eb40). Not
+here yet:
 
 - the special items' callbacks, so putting one thing to another does
   nothing;
-- the menus, the letters and the notebook (panels 0, 3 to 6, 8 to 10):
-  they can be shown, empty;
-- the three items kept from one level to the next;
+- loading and saving (panels 5 and 6), and the plain panel 10: they
+  can be shown, empty;
 - the screen sprites taken away when a panel is shown;
 - clicks are taken when the button is pressed, not let go.
 

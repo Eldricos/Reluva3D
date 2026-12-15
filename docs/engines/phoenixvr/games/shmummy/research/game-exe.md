@@ -223,6 +223,31 @@ decoders).
 | 0x43c650 | +0xd8: 4X's player made (0x460f00), the movie opened; the screen's mode with +0x2c set (0x43ca20); the picture's place, its middle (0x43c755); the sound's track if there are that many, at most 16 (0x43c791); each frame (0x43c818) drawn and waited for (+0x4c, 0x43c99f); ended by the last frame or the keys Esc and space (+0x9538, +0x954c; 0x43c97c), the window's messages handled (0x43fad0); the player let go (0x460f60) |
 | 0x43ca20 | The smallest of 320 x 240, 512 x 384, 640 x 480, 800 x 600, 1024 x 768, 1280 x 1024 and 1600 x 1200 a size fits in |
 
+## The notebook, the letters and the menus
+
+| Address | What |
+|---|---|
+| 0x427440, 0x40b470 | The game's run: `Logos.lst`; then over and over panel 0 and `Script.lst`, and the levels from engine +0x51c, the command line's, or 0 |
+| 0x40b580 | The levels, each when the one before ends: panel 2 shown, the level's folder, its `msgs.txt` (engine +0x17c), its `Script.lst`; with 0x47b6ff (a new game) the letters, the inventory, the notebook (0x42cb60 at 0x40b786), the gauges and the puzzles reset |
+| 0x412390, 0x4123d0 | `Main_Menu`: 0x48c03d, the script ended (0x43ab20); `Exit_Game`: 0x48c03c (0x40abd0) |
+| 0x4270f0 | `Call(n)`: +0x104 (0x438fd0) with n and 2, as `Event` |
+| 0x412c40 | `Sh_Goto_Warp`: a panel's warp shows the panel |
+| 0x412907 | `Display_Message`: the text's length (+8 of the list's entry, 0x42e730) not 0, the message noted (0x42c850), before 0x47cdf0 is looked at |
+| 0x42bd90 | The notebook (panel 9): the paper `Notes_Paper` and the page by their middles at (320, 240), the page's half 100 x 200, 28 lines; the font `Courier8_14` (0x42cbe0); `arrow2` (165, 30) and `arrow` (165, 452), 12 x 20; `b_back3` (476, 455), 19 x 17 |
+| 0x42c850 | Notes a message: its number and `GetLocalTime`, 20 bytes, once each |
+| 0x42cc20 | Writes a page: the newest first, `[%d/%d/%d %d:%d] %s` (0x47f140), black; on while its next line is below 28 (0x42cd28) |
+| 0x42cec0, 0x42d160, 0x42d190 | A page's start, kept once reached; the page before; the page after |
+| 0x42d200, 0x42d310 | The notebook written to a saved game and read back |
+| 0x427d00 | The frame's notebook button: the warp's name kept (+0x3f8), the screen's picture (0x40b910, 135 x 120), panel 3 shown |
+| 0x4283c0, 0x429430 | The general menu (panel 3): its seven buttons; their clicks 0x429300 (8), 0x429320 (9), 0x429360 (5), 0x429340 (6), 0x4293a0 (asking to leave), 0x429380 (4), 0x4292d0 (closing) |
+| 0x429550, 0x42a460 | The options (panel 4): the filter's slider (0x42a380), the check box for the messages (0x42a3d0), the hidden volumes' sliders (0x42a310, 0x42a360) |
+| 0x4035c0, 0x4045a0 | A slider of N steps, its value step / (N − 1) (0x403aa0); a check box, a button with a state (+0x578) |
+| 0x42a5f0, 0x42a710 | The letters (panel 8): no buttons; the pointers 0 and 1 |
+| 0x412650 | `Load_Letters`: the 36 letters of the table at 0x47b950 (a file, a sprite's name, a value), `Sprites\Letters\%s.tga` (0x47dd84) in the language's folder (0x40ab80) |
+| 0x42a780, 0x42b570 | The main menu (panel 0): its six buttons; new game 0x42b470 (`LoadBack.vr`), credits 0x42b400 |
+| 0x40c270, 0x42b680 | The boxes that ask, `window1`, their text from `winmsgs.txt`; OK to leave 0x40ac90 (`WM_CLOSE`) |
+| 0x43f790, 0x40b240 | The window's keys kept (+0x94cc); each frame the panel's and the box's mouse |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

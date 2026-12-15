@@ -8,7 +8,7 @@ is "Phoenix VR 1.8p" by 4X Technologies.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows CD | `game.exe` and `Script.lst` ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; level 1's warps walked, little else yet |
+| English, Windows CD | `game.exe` and `Script.lst` ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; the menus and level 1's warps walked, no saves yet |
 
 ## Where it stands
 
@@ -23,15 +23,17 @@ sounds are read too ([text.md](formats/text.md),
 [tga-wav.md](formats/tga-wav.md)), and its panoramas drawn as the game
 draws them and looked round as it does, with its own pointers ([panorama.md](systems/panorama.md),
 [pointers.md](systems/pointers.md)). Its scripts run
-([interpreter.md](systems/interpreter.md)): playing it starts level 1,
+([interpreter.md](systems/interpreter.md)): playing it starts at the logos and the main menu,
 and its warps can be walked by their hot spots, its sprites shown and
 clicked and its pictures' animations played
 ([sprites.md](systems/sprites.md)), its messages shown and spoken
 ([messages.md](systems/messages.md)), its sounds and music played
 ([sound.md](systems/sound.md)), and its items kept in the inventory,
 taken in the hand and used ([inventory.md](systems/inventory.md)), and
-its movies played ([movies.md](systems/movies.md)), but the notebook,
-the menus, the puzzles and the saves don't work yet.
+its movies played ([movies.md](systems/movies.md)), the messages kept
+in the notebook ([notebook.md](systems/notebook.md)) and the menus
+used ([menus.md](systems/menus.md)), but the puzzles and the saves
+don't work yet.
 The plan is in [PLAN.md](PLAN.md).
 
 ## Using it

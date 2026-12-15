@@ -9,10 +9,12 @@
 #include "engines/phoenixvr/render/panorama.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstddef>
+#include <ctime>
 #include <optional>
 #include <utility>
 
@@ -51,11 +53,12 @@ std::optional<int> wholeArg(Interpreter &in, const Statement &st, size_t i) {
 
 } // namespace
 
-Error Game::start(const std::filesystem::path &game, const std::string &level) {
+Error Game::start(const std::filesystem::path &game, const std::string &level, const std::string &script) {
     _game = game;
-    const std::optional<std::filesystem::path> file = fs::findFile(game, level + "/script.lst");
+    const std::string name = level.empty() ? script : level + "/" + script;
+    const std::optional<std::filesystem::path> file = fs::findFile(game, name);
     if (!file)
-        return Error::fail("no " + level + "/script.lst in " + game.string());
+        return Error::fail("no " + name + " in " + game.string());
     _level = file->parent_path();
     std::vector<uint8_t> bytes;
     if (!readFile(*file, bytes))
@@ -77,11 +80,14 @@ Error Game::start(const std::filesystem::path &game, const std::string &level) {
     _music.clear();
     _voice.clear();
     _messagesRead = _messages.load(game);
-    _inventory = Inventory{};
+    _inventory.keepAcrossLevels();
+    _quit = false;
+    _toMenu = false;
     _panels = Panels{};
     const Error panelsRead = _panels.load(game, _level);
     // A level starts with the frame and its buttons (0x40b5ea).
-    _panels.show(Panels::kFrame);
+    if (!level.empty())
+        _panels.show(Panels::kFrame);
     _messageList.clear();
     // The English release's (the language's folder, 0x48b9b4).
     if (const auto msgs = fs::findFile(_level, "data/EN/msgs.txt"); msgs && readFile(*msgs, bytes))
@@ -95,11 +101,21 @@ Error Game::start(const std::filesystem::path &game, const std::string &level) {
     return Error::success();
 }
 
+void Game::newGame() {
+    _inventory = Inventory{};
+    _notebook.clear();
+}
+
 void Game::defineCommands() {
     Interpreter &in = _interpreter;
     // Sh_Goto_Warp waits for its lines to end, which go on (0x412c40, by its event 3).
+    // A panel's warp shows the panel instead (0x412c40), as the letters are opened.
     in.define("sh_goto_warp", [this](Interpreter &i, const Statement &st) {
-        if (checkArgs(i, st, 1) && _pending.empty())
+        if (!checkArgs(i, st, 1))
+            return Flow::kGoOn;
+        if (const int panel = Panels::panelOn(st.args[0]); panel >= 0)
+            display(panel, true);
+        else if (_pending.empty())
             _pending = st.args[0];
         return Flow::kGoOn;
     });
@@ -119,6 +135,23 @@ void Game::defineCommands() {
         // What the test comes to doesn't end the lines Event is in (0x448918).
         if (n && kind)
             i.event(*_warp, *n, *kind);
+        return Flow::kGoOn;
+    });
+    // Call(n): test n's click, as Event(n) runs it (0x4270f0, 0x438fd0). The letters' two tests call
+    // each other until they find a letter had, so the depth is kept to something sane.
+    in.define("call", [this](Interpreter &i, const Statement &st) {
+        if (st.args.empty())
+            return Flow::kGoOn;
+        const std::optional<float> n = i.evaluate(st.args[0]);
+        if (!n)
+            return Flow::kGoOn;
+        if (_calls >= kMostCalls) {
+            i.report(st.line, "Call nested more than " + std::to_string(kMostCalls) + " deep; passed over");
+            return Flow::kGoOn;
+        }
+        _calls++;
+        i.event(*_warp, int(*n), 2);
+        _calls--;
         return Flow::kGoOn;
     });
     in.define("go_back", [this](Interpreter &, const Statement &) {
@@ -202,6 +235,7 @@ void Game::defineCommands() {
     defineMessageCommands();
     defineSoundCommands();
     defineItemCommands();
+    defineMenuCommands();
     in.defineUnknown([this](Interpreter &i, const Statement &st) {
         if (_unknown.insert(fs::toLower(st.name)).second)
             i.report(st.line, "'" + st.name + "' isn't known yet, and is passed over");
@@ -336,6 +370,15 @@ void Game::defineMessageCommands() {
         if (shown.kind == MessageShown::Kind::kClear)
             _messages.clear();
         if (shown.kind != MessageShown::Kind::kShow)
+            return Flow::kGoOn;
+        // Noted with the time it's first shown if it has text, even with the messages off (0x412907).
+        if (!shown.text->empty()) {
+            const std::time_t now = std::time(nullptr);
+            std::tm local{};
+            localtime_r(&now, &local);
+            _notebook.add(n - 1, local);
+        }
+        if (!_messagesOn)
             return Flow::kGoOn;
         if (_messagesRead) {
             i.report(st.line, _messagesRead.message);
@@ -514,7 +557,7 @@ void Game::defineItemCommands() {
             return Flow::kGoOn;
         const int given = atoiArg(st, 1, 0);
         const int panel = given != 0 ? given : _panels.current();
-        if (panel != Panels::kButton && panel != Panels::kFrame && panel != Panels::kInventory &&
+        if ((panel == Panels::kLoad || panel == Panels::kSave || panel >= Panels::kCount - 1) &&
             _unknown.insert("display " + std::to_string(panel)).second)
             i.report(st.line, "panel " + std::to_string(panel) + " isn't known yet");
         const bool on = atoiArg(st, 0, 0) != 0;
@@ -530,17 +573,84 @@ bool Game::display(int panel, bool on) {
         // While locked no panel is shown; taking one away still is (0x40c487).
         if (_inventory.locked() || !_panels.show(panel))
             return false;
-        // The inventory's warp, as Sh_Goto_Warp goes, by the game's event 3 (0x4277b0).
-        if (panel == Panels::kInventory)
-            _pending = "inventory.vr";
+        // A panel with a warp of its own goes to it, by the game's event 3 (0x4277b0).
+        if (!Panels::warpOf(panel).empty())
+            _pending = std::string(Panels::warpOf(panel));
         return true;
     }
     const int was = _panels.current();
     if (!_panels.hide())
         return false;
-    if (was == Panels::kInventory)
+    // And back, by its event 5.
+    if (!Panels::warpOf(was).empty())
         _goBack = true;
     return true;
+}
+
+void Game::defineMenuCommands() {
+    Interpreter &in = _interpreter;
+    // The letters' pictures, each by its file in data/EN/Sprites/Letters and its sprite's name
+    // (0x412650, the table at 0x47b950); four show a file under another's name.
+    in.define("load_letters", [this](Interpreter &i, const Statement &st) {
+        static constexpr std::array<std::pair<const char *, const char *>, 36> kLetters{{
+            {"TEXT_ELIZABETH1", "TEXT_ELIZABETH1"},
+            {"TEXT_ELIZABETH2", "TEXT_ELIZABETH2"},
+            {"TEXT_NEWS1", "TEXT_NEWS1"},
+            {"TEXT_ELIZABETH_PHOTO", "TEXT_ELIZABETH_PHOTO"},
+            {"TEXT_NEWS2", "TEXT_NEWS2"},
+            {"TEXT_ELIZABETH3", "TEXT_ELIZABETH3"},
+            {"TEXT_PROFESSOR", "TEXT_PROFESSOR"},
+            {"TEXT_MONTKALF1", "TEXT_MONTKALF1"},
+            {"TEXT_CLUE_BEDROOM", "TEXT_CLUE_BEDROOM"},
+            {"TEXT_PARKEY", "TEXT_PARKEY"},
+            {"TEXT_EDOUARD", "TEXT_EDOUARD"},
+            {"TEXT_ARCHEOLOGICAL1", "TEXT_ARCHEOLOGICAL1"},
+            {"TEXT_ARCHEOLOGICAL2", "TEXT_ARCHEOLOGICAL2"},
+            {"TEXT_REGISTRY_FAKE", "TEXT_REGISTRY_FAKE"},
+            {"TEXT_REGISTRY", "TEXT_REGISTRY"},
+            {"TEXT_BOOK_1", "TEXT_BOOK_1"},
+            {"TEXT_BOOK_2", "TEXT_BOOK_2"},
+            {"TEXT_MONTKALF", "TEXT_MONTKALF"},
+            {"TEXT_MONTKALF_NOTE1", "TEXT_MONTKALF_NOTE1"},
+            {"TEXT_MONTKALF_NOTE2", "TEXT_MONTKALF_NOTE2"},
+            {"TEXT_MONTKALF_NOTE3", "TEXT_MONTKALF_NOTE3"},
+            {"TEXT_MONTKALF_NOTE4", "TEXT_MONTKALF_NOTE4"},
+            {"TEXT_MONTKALF_NOTE5", "TEXT_BOOK_3"},
+            {"TEXT_MONTKALF_NOTE6", "TEXT_SMROOM_LETTER"},
+            {"TEXT_MONTKALF_NOTE7", "TEXT_BURNING_NOTE"},
+            {"TEXT_MONTKALF_ENIGMA", "TEXT_MONTKALF_ENIGMA"},
+            {"TEXT_ELIZABETH_NOTE1", "TEXT_TREASURE_BAG"},
+            {"TEXT_HALL_ENIGMA", "TEXT_HALL_ENIGMA"},
+            {"TEXT_CORR_EXPLANAT1", "TEXT_CORR_EXPLANAT1"},
+            {"TEXT_CORR_EXPLANAT2", "TEXT_CORR_EXPLANAT2"},
+            {"TEXT_CORR_EXPLANAT3", "TEXT_CORR_EXPLANAT3"},
+            {"TEXT_ANUBIS_EXPL", "TEXT_ANUBIS_EXPL"},
+            {"TEXT_RECEIPT", "TEXT_RECEIPT"},
+            {"TEXT_NOBEL_BOOK", "TEXT_NOBEL_BOOK"},
+            {"TEXT_ANONYM", "TEXT_ANONYM"},
+            {"TEXT_JP", "TEXT_JP"},
+        }};
+        bool reported = false;
+        for (const auto &[file, name] : kLetters)
+            if (Error err = _sprites.load(_game, name, std::string("data/EN/Sprites/Letters/") + file + ".tga",
+                                          std::nullopt, std::nullopt);
+                err && !reported) {
+                i.report(st.line, err.message);
+                reported = true;
+            }
+        return Flow::kGoOn;
+    });
+    // Main_Menu: the script ended, and the game back at its menu (0x412390).
+    in.define("main_menu", [this](Interpreter &i, const Statement &) {
+        _toMenu = true;
+        i.endScript();
+        return Flow::kStop;
+    });
+    in.define("exit_game", [this](Interpreter &i, const Statement &) {
+        _quit = true;
+        i.endScript();
+        return Flow::kStop;
+    });
 }
 
 void Game::playMovie(Interpreter &in, int line, const std::filesystem::path &folder, const std::string &file) {
@@ -551,6 +661,59 @@ void Game::playMovie(Interpreter &in, int line, const std::filesystem::path &fol
     }
     if (_moviePlayer)
         _moviePlayer(*found);
+}
+
+void Game::pressButton(const Button &button) {
+    const std::string &name = button.name;
+    const int panel = _panels.current();
+    if (name == "inventory") {
+        display(Panels::kInventory, true);
+    } else if (name == "notebook") {
+        // The frame's notebook opens the general menu (0x427d00).
+        display(Panels::kGeneralMenu, true);
+    } else if (name == "arrow2" || name == "arrow") {
+        const bool up = name == "arrow2";
+        if (panel == Panels::kNotebook)
+            up ? _notebook.previous() : _notebook.next(_notebookEnd);
+        else
+            _inventory.scrollBy(up ? -1 : 1);
+    } else if (name == "b_letters") {
+        display(Panels::kLetters, true);
+    } else if (name == "b_notes") {
+        display(Panels::kNotebook, true);
+    } else if (name == "b_options") {
+        display(Panels::kOptions, true);
+    } else if (name == "b_back" || name == "b_back2" || name == "b_back3") {
+        display(panel, false);
+    } else if (name == "check") {
+        _messagesOn = !_messagesOn;
+    } else if (name == "b_newgame") {
+        // LoadBack.vr's End_Script ends the menu's script, and the game starts (0x42b470).
+        display(panel, false);
+        _pending = "LoadBack.vr";
+    } else if (name == "b_credits") {
+        playMovie(_interpreter, 0, _game, "credits.4xm");
+    } else if (name == "b_quit" || name == "b_quit2") {
+        // The game asks first, in a box of its own (0x4293a0).
+        _quit = true;
+    } else if (panel == Panels::kMainMenu && name == "b_save") {
+        // It has nothing to do (0x42a780).
+    } else if (_unknown.insert("button " + name).second) {
+        _reports.push_back("the " + name + " isn't there yet");
+    }
+}
+
+void Game::refreshPanels() {
+    // Each panel's refresh shows the arrows that have somewhere to go (0x421f90, 0x42c6c0).
+    _panels.setShown(Panels::kInventory, "arrow2", _inventory.canScrollUp());
+    _panels.setShown(Panels::kInventory, "arrow", _inventory.canScrollDown());
+    if (_panels.current() == Panels::kNotebook) {
+        _notebookPage = image::Image{Notebook::kWidth, Notebook::kHeight,
+                                     std::vector<uint8_t>(size_t(Notebook::kWidth) * Notebook::kHeight * 4)};
+        _notebookEnd = drawNotebookPage(_notebookPage, _panels.font(), _notebook, _messageList, _notebook.start());
+    }
+    _panels.setShown(Panels::kNotebook, "arrow2", _notebook.page() > 0);
+    _panels.setShown(Panels::kNotebook, "arrow", _notebookEnd < _notebook.entries().size());
 }
 
 void Game::apply(const std::optional<Inventory::Change> &change) {
@@ -576,22 +739,20 @@ bool Game::clickPanel(bool clicked) {
         return false;
     const int x = int(place->first);
     const int y = int(place->second);
-    if (_panels.current() == Panels::kInventory) {
+    const int panel = _panels.current();
+    if (panel == Panels::kInventory) {
         // Over an item, or with one in the hand, the hand; else the pipe (0x421920).
         const Item *there = _inventory.inSlot(Inventory::slotAt(x, y));
         _pointers.choose(Pointers::kOnIdle, _inventory.held() || (there && there->state == Item::kHad) ? 1 : 0);
+    } else if (panel == Panels::kMainMenu || panel == Panels::kGeneralMenu || panel == Panels::kOptions ||
+               panel == Panels::kNotebook || panel == Panels::kLetters) {
+        // The menus' idle pointer is the pipe, the hand over a button (0x403a00, 0x429430).
+        _pointers.choose(Pointers::kOnIdle, _panels.buttonAt(x, y) ? 1 : 0);
     }
     if (!clicked)
         return false;
     if (const Button *b = _panels.buttonAt(x, y)) {
-        if (b->name == "inventory")
-            display(Panels::kInventory, true);
-        else if (b->name == "arrow2")
-            _inventory.scrollBy(-1);
-        else if (b->name == "arrow")
-            _inventory.scrollBy(1);
-        else if (_unknown.insert("button " + b->name).second)
-            _reports.push_back("the " + b->name + " isn't there yet");
+        pressButton(*b);
         return true;
     }
     if (_panels.current() != Panels::kInventory || Inventory::slotAt(x, y) < 0)
@@ -683,8 +844,10 @@ void Game::step(bool clicked, float seconds) {
     for (size_t n = 0; n < _spots.size(); n++)
         inside[n] = _spots[n].contains(_look.pointerYaw(), _look.pointerPitch());
     // The panel's buttons and the inventory's cells are taken to have a click before the hot spots.
+    refreshPanels();
     if (clickPanel(clicked))
         clicked = false;
+    refreshPanels();
     const Interpreter::Hovered spots = _interpreter.hover(*_warp, inside, clicked);
     // The sprites come after the hot spots, and a click a hot spot took doesn't reach them (0x43a9f1).
     const std::vector<bool> under =
@@ -739,7 +902,7 @@ void Game::draw(Surface &out) const {
     }
     // The message is a screen sprite of the game's own, under the scripts' (0x44bf90).
     _sprites.drawWarp(out, _look.view());
-    _panels.draw(out, _inventory, _sprites);
+    _panels.draw(out, PanelView{_inventory, _sprites, _notebookPage, _messagesOn});
     _messages.draw(out);
     _sprites.drawScreen(out);
     const auto place = pointerPlace(_look, out.w, out.h);

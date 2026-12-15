@@ -37,8 +37,10 @@ Error loadFont(const std::filesystem::path &game, Font &font);
  * room; lines past the picture's bottom left out. A character's pixels add
  * `colour` (0xRRGGBB) to the picture's, weighed by its alpha, and take the
  * font's alpha (0x405977).
+ * @return The line after the last it wrote on, counted from the top: past
+ *         the picture's last when it was cut short.
  */
-void drawText(image::Image &into, const Font &font, std::string_view text, uint32_t colour, int left, int top);
+int drawText(image::Image &into, const Font &font, std::string_view text, uint32_t colour, int left, int top);
 
 /** `Display_Message`'s colour `n` as 0xRRGGBB, 0 white and anything else unknown green (0x40c830). */
 uint32_t messageColour(int n);

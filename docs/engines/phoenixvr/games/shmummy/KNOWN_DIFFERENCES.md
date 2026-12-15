@@ -16,17 +16,20 @@ None yet.
 
 ## Not yet as the original
 
-- **It starts at level 1**, not at the logos and the main menu
-  (`Script.lst`), and ends with it.
-- **Many commands do nothing:** the notebook, the menus,
-  the puzzles and the saves are passed over
+- **Many commands do nothing:** the saves (`Save_Context`,
+  `Load_Context`, the load and save panels) and the puzzles are passed over
   ([interpreter.md](systems/interpreter.md#in-reluva)).
 - **The inventory is partly there**
   ([inventory.md](systems/inventory.md#in-reluva)): putting one item to
   another does nothing, as the special items' callbacks aren't there;
-  the menus, the letters and the notebook's panels show nothing; no
-  item is kept from one level to the next; the screen sprites aren't
+  the screen sprites aren't
   cleared when a panel is shown.
+- **The menus are partly there** ([menus.md](systems/menus.md#in-reluva)):
+  quitting doesn't ask first; the options have no filter's slider; the
+  buttons have no pictures for over and pressed, and no tips; Esc
+  leaves the game.
+- **`Call` goes at most 64 deep**, where the original's would run out
+  of stack; past it the call is reported and passed over.
 - **A movie's sound track isn't chosen**: `SH_Play_Movie`'s second
   number is passed over, the first track played; no script gives one
   and no movie has two ([movies.md](systems/movies.md#in-reluva)).

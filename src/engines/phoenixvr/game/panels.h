@@ -3,9 +3,9 @@
 
 #pragma once
 
-// What the game puts over its warps of its own: a frame and buttons, or the
-// inventory, as a panel at a time (`Display`). See
-// docs/engines/phoenixvr/games/shmummy/systems/inventory.md.
+// What the game puts over its warps of its own: a frame and buttons, the
+// inventory, the notebook or a menu, as a panel at a time (`Display`). See
+// docs/engines/phoenixvr/games/shmummy/systems/inventory.md and menus.md.
 
 #include "common/types.h"
 #include "engines/phoenixvr/game/inventory.h"
@@ -16,6 +16,7 @@
 #include <array>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::phoenixvr {
@@ -27,30 +28,53 @@ struct Button {
     int y = 0;
     int halfWidth = 0; // the box's, from the middle (0x404673)
     int halfHeight = 0;
+    bool shown = true; // a button not shown isn't drawn and takes no click
     image::Image picture;
+    image::Image down; // a check box's when it's on (`<name>_down`)
 
     bool contains(int px, int py) const {
         return px >= x - halfWidth && px <= x + halfWidth && py >= y - halfHeight && py <= y + halfHeight;
     }
 };
 
+/** What the panels draw that isn't theirs. */
+struct PanelView {
+    const Inventory &inventory;
+    const Sprites &sprites;
+    const image::Image &notebookPage; // the notebook's page, written
+    bool messagesOn = true;           // the options' check box
+};
+
 /**
  * The panels (engine +0x1d0) and the one shown (0x47ce18), the ones
- * before it kept to go back to (+0x3a8). Of the eleven, these are here:
- * 1, the inventory's button alone; 2, the frame with the inventory's and
- * the notebook's buttons; 7, the inventory.
+ * before it kept to go back to (+0x3a8). Of the eleven, all but the
+ * loading and saving menus (5 and 6) and the plain one (10) have what they
+ * show here.
  */
 class Panels {
 public:
+    static constexpr int kMainMenu = 0;
     static constexpr int kButton = 1;
     static constexpr int kFrame = 2;
+    static constexpr int kGeneralMenu = 3;
+    static constexpr int kOptions = 4;
+    static constexpr int kLoad = 5;
+    static constexpr int kSave = 6;
     static constexpr int kInventory = 7;
+    static constexpr int kLetters = 8;
+    static constexpr int kNotebook = 9;
     static constexpr int kCount = 11;
 
     Panels();
 
-    /** Reads the buttons' pictures, the frame (`inter.tga`), the font, and items.txt. */
+    /** Reads the buttons' pictures, the frame (`inter.tga`), the notebook's paper, the font, and items.txt. */
     Error load(const std::filesystem::path &game, const std::filesystem::path &level);
+
+    /** The warp a panel is shown on, or "" for one shown over the warp. */
+    static std::string_view warpOf(int panel);
+
+    /** The panel shown on a warp, by its name in any case, or -1. */
+    static int panelOn(std::string_view warp);
 
     /** The panel shown, or -1. */
     int current() const { return _current; }
@@ -67,20 +91,28 @@ public:
     /** Moves button `n` of a panel, by its middle (0x4120fb). */
     void moveButton(int panel, int n, int x, int y);
 
+    /** Shows or hides a panel's button by its name, as the panel's refresh does. */
+    void setShown(int panel, std::string_view name, bool shown);
+
     /** The current panel's button under a point of the screen, or nullptr. */
     const Button *buttonAt(int x, int y) const;
 
     /** An item's name, its line of items.txt. */
     const std::string &itemName(int number) const;
 
-    /** Draws the panel shown, the inventory's items in it if it's 7. */
-    void draw(Surface &out, const Inventory &inventory, const Sprites &sprites) const;
+    /** The font the notebook and the item's name are written in. */
+    const Font &font() const { return _font; }
+
+    /** Draws the panel shown. */
+    void draw(Surface &out, const PanelView &view) const;
 
 private:
     void drawCentred(Surface &out, const image::Image &picture, int x, int y) const;
+    void drawInventory(Surface &out, const PanelView &view) const;
 
     std::array<std::vector<Button>, kCount> _buttons;
     image::Image _frame;
+    image::Image _paper;
     Font _font;
     std::vector<std::string> _items;
     int _current = -1;

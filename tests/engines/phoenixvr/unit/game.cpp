@@ -197,7 +197,7 @@ const char *const kItems = "[var]:HELD = 0\r\n"
                            "\tLock()\r\n"
                            "\tDisplay(1, 7)\r\n" // not while locked
                            "\tUnlock()\r\n"
-                           "\tDisplay(1, 9)\r\n"
+                           "\tDisplay(1, 10)\r\n"
                            "[test]:8\r\n"
                            "\tDisplay(0)\r\n"
                            "\tDisplay(1, 7)\r\n"
@@ -216,10 +216,10 @@ void testItems(const std::filesystem::path &tmp) {
     CHECK(g.panels().current() == Panels::kFrame && g.inventory().shown().size() == 1);
     g.interpreter().event(*g.warp(), 7, 2);
     g.step(false);
-    CHECK(g.warp()->picture == "room.vr" && g.panels().current() == 9);
+    CHECK(g.warp()->picture == "room.vr" && g.panels().current() == 10);
     bool reported = false;
     for (const std::string &r : g.takeReports())
-        reported = reported || r.find("panel 9 isn't known yet") != std::string::npos;
+        reported = reported || r.find("panel 10 isn't known yet") != std::string::npos;
     CHECK(reported);
     g.interpreter().event(*g.warp(), 8, 2);
     g.step(false);
@@ -259,6 +259,94 @@ void testMovies(const std::filesystem::path &tmp) {
     CHECK(reported);
 }
 
+const char *const kMenus = "[var]:A = 0\r\n"
+                           "[var]:LOOPS = 0\r\n"
+                           "[warp]:room.vr\r\n"
+                           "[test]:-1\r\n"
+                           "\tCursor_Mode(_CURSOR_STATIC)\r\n"
+                           "\tDisplay_Message(1, 0)\r\n"
+                           "[test]:5\r\n"
+                           "\tDisplay_Message(0)\r\n"
+                           "\tDisplay_Message(2, 0)\r\n"
+                           "\tDisplay_Message(3, 0)\r\n"
+                           "\tsh_goto_warp(Letter_Inventory.vr)\r\n"
+                           "[test]:6\r\n"
+                           "\tCall(7)\r\n"
+                           "[test]:7\r\n"
+                           "\tadd(LOOPS, LOOPS, 1)\r\n"
+                           "\tCall(7)\r\n" // to no end: cut short
+                           "[test]:8\r\n"
+                           "\tMain_Menu()\r\n"
+                           "\tA = 1\r\n"
+                           "[warp]:General_Menu.vr\r\n"
+                           "[test]:-1\r\n"
+                           "[warp]:Notes_Menu.vr\r\n"
+                           "[test]:-1\r\n"
+                           "[warp]:Options_Menu.vr\r\n"
+                           "[test]:-1\r\n"
+                           "[warp]:letter_inventory.vr\r\n"
+                           "[test]:-1\r\n"
+                           "[test]:0\r\n"
+                           "\tDisplay(0)\r\n";
+
+// Moves the static pointer to (x, y) of the 640 x 480 screen from (fromX, fromY): 1.6 and 1.2 a step.
+void pointTo(Game &g, int fromX, int fromY, int x, int y) {
+    g.moveMouse(int(std::lround((x - fromX) / 1.6)), int(std::lround((y - fromY) / 1.2)));
+}
+
+void testMenus(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kMenus, std::strlen(kMenus));
+    const char msgs[] = "one\r\n\r\nthree";
+    write(game / "level1" / "data" / "EN" / "msgs.txt", msgs, std::strlen(msgs));
+    Game g;
+    CHECK(!g.start(game, "level1"));
+    CHECK(g.notebook().entries().size() == 1 && g.notebook().entries()[0].message == 0);
+    g.step(false);
+    // The frame's notebook opens the general menu, on its own warp.
+    pointTo(g, 320, 240, 155, 429);
+    g.step(true);
+    CHECK(g.panels().current() == Panels::kGeneralMenu && g.warp()->picture == "General_Menu.vr");
+    pointTo(g, 155, 429, 387, 118); // its notes
+    g.step(true);
+    CHECK(g.panels().current() == Panels::kNotebook && g.warp()->picture == "Notes_Menu.vr");
+    pointTo(g, 387, 118, 476, 455); // back to the menu
+    g.step(true);
+    CHECK(g.panels().current() == Panels::kGeneralMenu && g.warp()->picture == "General_Menu.vr");
+    pointTo(g, 476, 455, 257, 327); // options
+    g.step(true);
+    CHECK(g.panels().current() == Panels::kOptions && g.messagesOn());
+    pointTo(g, 257, 327, 359, 250); // its check box: the messages off
+    g.step(true);
+    CHECK(!g.messagesOn());
+    pointTo(g, 359, 250, 319, 373);
+    g.step(true);
+    pointTo(g, 319, 373, 388, 326); // and out of the menu
+    g.step(true);
+    CHECK(g.panels().current() == Panels::kFrame && g.warp()->picture == "room.vr");
+    // With the messages off, one is noted but not shown; one without text isn't noted.
+    g.interpreter().event(*g.warp(), 5, 2);
+    CHECK(!g.messages().shown() && g.notebook().entries().size() == 2 && g.notebook().entries()[1].message == 2);
+    // A panel's warp opens the panel.
+    g.step(false);
+    CHECK(g.panels().current() == Panels::kLetters && g.warp()->picture == "letter_inventory.vr");
+    g.interpreter().event(*g.warp(), 0, 2);
+    g.step(false);
+    CHECK(g.panels().current() == Panels::kFrame && g.warp()->picture == "room.vr");
+    g.interpreter().event(*g.warp(), 6, 2);
+    bool cut = false;
+    for (const std::string &r : g.takeReports())
+        cut = cut || r.find("Call nested more than 64 deep") != std::string::npos;
+    CHECK(cut && g.interpreter().variable("LOOPS") == 64.0f);
+    g.interpreter().event(*g.warp(), 8, 2);
+    CHECK(g.menuAsked() && g.ended() && g.interpreter().variable("A") == 0.0f);
+    // A new game empties the notebook; a script of the game's own folder starts with no panel.
+    g.newGame();
+    CHECK(g.notebook().entries().empty());
+    write(game / "Script.lst", kMenus, std::strlen(kMenus));
+    CHECK(!g.start(game, "", "Script.lst") && g.panels().current() == -1 && !g.menuAsked());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -269,4 +357,5 @@ static const reluva::test::Suite
                {"messages and sounds", [](const std::filesystem::path &tmp) { testMessagesAndSounds(tmp); }},
                {"items", [](const std::filesystem::path &tmp) { testItems(tmp); }},
                {"movies", [](const std::filesystem::path &tmp) { testMovies(tmp); }},
+               {"menus", [](const std::filesystem::path &tmp) { testMenus(tmp); }},
            });

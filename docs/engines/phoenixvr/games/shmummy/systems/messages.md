@@ -23,7 +23,8 @@ values, so a variable is 0; no script gives more than the time.
   the message goes once that's past (each frame, 0x40b2f6); with 0 or
   less it stays until another takes its place or `n` 0.
 - **A line with text** is also put in the notebook (0x41290e, 0x42c850)
-  *(inferred)*: the notebook is still to come.
+  *(inferred)*, whether or not the messages are shown
+  ([notebook.md](notebook.md)).
 - **If messages are on** (0x47cdf0, 1 at start), the text is shown
   (0x40c7e0, below) and its voice played: the one before stopped, then
   `level<n>\data\EN\voice\<n>.wav`, four digits (0x41297c, 0x412ad8),

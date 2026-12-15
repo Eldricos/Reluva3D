@@ -39,9 +39,9 @@ Error loadFont(const std::filesystem::path &game, Font &font) {
     return readPicture(game, "data/Courier8_14.tga", font.picture);
 }
 
-void drawText(image::Image &into, const Font &font, std::string_view text, uint32_t colour, int left, int top) {
+int drawText(image::Image &into, const Font &font, std::string_view text, uint32_t colour, int left, int top) {
     if (font.cellWidth <= 0 || font.cellHeight <= 0)
-        return;
+        return 0;
     const int columns = font.picture.w / font.cellWidth;
     const int cells = columns * (font.picture.h / font.cellHeight);
     const int lines = into.h / font.cellHeight;
@@ -71,7 +71,7 @@ void drawText(image::Image &into, const Font &font, std::string_view text, uint3
             x = left;
         }
         if (line >= lines)
-            return;
+            return line + 1;
         const int cell = c - font.first;
         if (cell >= cells)
             continue;
@@ -95,6 +95,7 @@ void drawText(image::Image &into, const Font &font, std::string_view text, uint3
         }
         x += font.cellWidth;
     }
+    return line + 1;
 }
 
 uint32_t messageColour(int n) {

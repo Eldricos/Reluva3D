@@ -96,6 +96,18 @@ public:
     void scrollBy(int rows);
     ///@}
 
+    /** Whether there are rows above those shown, and below (0x421f90). */
+    ///@{
+    bool canScrollUp() const { return _scroll > 0; }
+    bool canScrollDown() const { return _scroll + kRows <= lastRow(); }
+    ///@}
+
+    /**
+     * At a level's load (0x41eb40): the items shown taken out, but for the
+     * three kept to the next level (0x41f3ee); those not shown stay.
+     */
+    void keepAcrossLevels();
+
     /** The item in a cell shown (0 to 14), or nullptr. */
     const Item *inSlot(int slot) const;
 

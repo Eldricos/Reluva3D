@@ -151,6 +151,16 @@ const Item *Inventory::held() const {
     return nullptr;
 }
 
+void Inventory::keepAcrossLevels() {
+    const auto kept = [](const Item &i) {
+        return i.name == "I_BANDAGE" || i.name == "I_RIBBON" || i.name == "I_CORR_CLOTH";
+    };
+    if (const Item *h = held(); h && !kept(*h))
+        _held.clear();
+    _shown.erase(std::remove_if(_shown.begin(), _shown.end(), [&](const Item &i) { return !kept(i); }), _shown.end());
+    _scroll = 0;
+}
+
 void Inventory::scrollBy(int rows) {
     _scroll = std::clamp(_scroll + rows, 0, std::max(0, lastRow() - kRows + 1));
 }

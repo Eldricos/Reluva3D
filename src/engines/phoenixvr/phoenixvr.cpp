@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Phoenix VR: the engine's MetaEngine (its name, the releases it recognises,
-// importing them, making an Engine to run one) and its Engine, which so far
-// walks the first level's warps.
+// importing them, making an Engine to run one) and its Engine, which plays
+// the game from its logos.
 
 #include "audio/mixer.h"
 #include "common/log.h"
@@ -22,9 +22,12 @@ namespace {
 // a step's; 30 steps a second is what it was made to look right at *(guessed)*.
 constexpr uint64_t kStepMs = 33;
 
+// Level1 to Level5 (0x409100).
+constexpr int kLevels = 5;
+
 /**
- * The game running: the first level, walked from warp to warp, until the
- * player quits or its script ends.
+ * The game running: its logos, its main menu and its five levels, until
+ * the player quits.
  */
 class PhoenixvrEngine : public Engine {
 public:
@@ -40,26 +43,59 @@ public:
         _game.setMixer(heard ? &mixer : nullptr);
         _game.setMoviePlayer(
             [this, &mixer, heard](const std::filesystem::path &file) { playMovie(file, heard ? &mixer : nullptr); });
-        const Error started = _game.start(_target.path, "level1");
-        if (started) {
-            if (heard)
-                _sys.stopAudio();
-            return started;
-        }
-        logReports();
         _sys.setRelativeMouse(true);
+        const Error err = playGame();
+        _sys.setRelativeMouse(false);
+        _game.setMoviePlayer({});
+        _game.setMixer(nullptr);
+        if (heard)
+            _sys.stopAudio();
+        return err;
+    }
+
+private:
+    /**
+     * The game as game.exe runs it (0x427440, 0x40b470): the logos, then over
+     * and over the main menu's script and, once it ends, the five levels, each
+     * when the one before ends, until a script or the player quits.
+     */
+    Error playGame() {
+        if (Error err = _game.start(_target.path, "", "Logos.lst"))
+            log::warning("phoenixvr: %s", err.message.c_str());
+        else
+            play();
+        while (!_quit && !_game.quitAsked()) {
+            if (Error err = _game.start(_target.path, "", "Script.lst"))
+                return err;
+            _game.display(Panels::kMainMenu, true);
+            play();
+            if (_quit || _game.quitAsked())
+                break;
+            _game.newGame();
+            for (int level = 1; level <= kLevels && !_quit && !_game.quitAsked() && !_game.menuAsked(); level++) {
+                if (Error err = _game.start(_target.path, "level" + std::to_string(level)))
+                    return err;
+                play();
+            }
+        }
+        return Error::success();
+    }
+
+    /** Plays the script started until it ends, or the window is closed or Esc pressed. */
+    void play() {
+        logReports();
         Surface screen;
         screen.create(Game::kWidth, Game::kHeight, PixelFormat::kRGBA32);
         uint64_t next = _sys.getMillis();
         bool clicked = false;
         float moveX = 0;
         float moveY = 0;
-        for (bool running = true; running && !_quit && !_game.ended();) {
+        while (!_quit && !_game.ended() && !_game.quitAsked()) {
             Event ev;
             while (_sys.pollEvent(ev)) {
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
                     (ev.type == EventType::kKeyDown && ev.key == key::kEscape)) {
-                    running = false;
+                    _quit = true;
                 } else if (ev.type == EventType::kMouseMove) {
                     moveX += ev.moveX;
                     moveY += ev.moveY;
@@ -83,15 +119,8 @@ public:
             }
             _sys.delayMillis(1);
         }
-        _sys.setRelativeMouse(false);
-        _game.setMoviePlayer({});
-        _game.setMixer(nullptr);
-        if (heard)
-            _sys.stopAudio();
-        return Error::success();
     }
 
-private:
     /** Plays a movie to its end, or until Esc or the space bar (0x43c97c: keys 27 and 32). */
     void playMovie(const std::filesystem::path &file, audio::Mixer *mixer) {
         if (_quit)
