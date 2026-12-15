@@ -23,9 +23,10 @@ Each phase ends with something that runs, is tested and is committed.
    (`data/EN/*.txt`) and a parser for the scripts (`.lst`) that reads
    every one in the game without an error; `reluva-tool phoenixvr`
    commands to list and dump them; viewer pages for each.
-4. **4X Movie** (`.4xm`): a shared decoder in `src/video/`, with a page
-   in `docs/common/video/`, for its key, delta and codebook frames and
-   its compressed sound, checked on all 36 of the game's movies.
+4. **4X Movie** (`.4xm`) (done, [4xm.md](formats/4xm.md)): a shared decoder in `src/video/`, with a page
+   in `docs/common/video/`, for its intra, predicted and pieced frames
+   and its ADPCM sound, checked on all 36 of the game's movies against
+   `game.exe`'s own decoders run under an emulator.
 5. **The VR pictures** (`.vr`) (done ahead of 4, [vr.md](formats/vr.md)): stills (`STPC`) and panoramas (`STWP`),
    coded by 4X's own DCT codec, worked out from the files and from
    `game.exe`'s decoder. The gate: every `.vr` decodes, and a panorama

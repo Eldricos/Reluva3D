@@ -17,7 +17,8 @@ from its CD, a copy of it or its image
 ([game-files.md](systems/game-files.md)). Its scripts and hot spots are
 read ([script.md](formats/script.md), [tst.md](formats/tst.md)), and its
 pictures, panoramas and their animations decoded
-([vr.md](formats/vr.md)), but nothing of the game runs yet.
+([vr.md](formats/vr.md)), as are its movies, picture and sound
+([4xm.md](formats/4xm.md)), but nothing of the game runs yet.
 The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
@@ -32,7 +33,7 @@ copies the game's folder to where it will run from.
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | The game's own files, a page each: [scripts](formats/script.md), [hot spots](formats/tst.md), [pictures](formats/vr.md) |
+| [formats/](formats/) | The game's own files, a page each: [scripts](formats/script.md), [hot spots](formats/tst.md), [pictures](formats/vr.md), [movies](formats/4xm.md) |
 | [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md) |
 | [research/](research/README.md) | Working notes: [game.exe's addresses](research/game-exe.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

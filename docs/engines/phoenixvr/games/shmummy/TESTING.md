@@ -15,6 +15,20 @@ files):
 | `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand |
 | `phoenixvr.unit.import` | Importing from the CD's files or an install, the CD's leftovers left behind |
 
+The movies' decoder is shared code, with its own suite,
+`common.unit.fourxm` (`tests/common/fourxm.cpp`): an intra frame, the
+transform on values from `game.exe`'s own, a predicted frame's every way
+down to a pair of pixels, the ADPCM sound, and a movie with a frame in
+pieces.
+
+### Checked against game.exe's own code
+
+`tools/phoenixvr-re/compare.sh` runs `game.exe`'s movie decoders under
+the Unicorn emulator on every movie of a copy of the game and compares
+their pictures and sound with Reluva's, frame by frame and sample by
+sample ([tools/phoenixvr-re/](../../../../../tools/phoenixvr-re/README.md)).
+It is a research tool, not part of the tests, as it needs the game.
+
 ### The basic engine test
 
 `phoenixvr.engine` (`tests/engines/phoenixvr/engine.cpp`), without the
@@ -37,4 +51,4 @@ Not yet: the game doesn't run.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| | | | |
+| December 2026 | English, Windows CD | Linux | The 36 movies: every frame and sample the same as `game.exe`'s decoders' (`compare.sh`); `4xm-check` decodes them all |

@@ -27,6 +27,37 @@ Read from a disassembly (`objdump -d -M intel game.exe`).
 | 0x44ffb0 | A strip's planes kept to 0..0xff0000 and written as 5-6-5 with error diffusion, the error going on to the next strip through 0x965f54, 0x96b954, 0x971354 |
 | 0x44fd60 | The same, 5-5-5 |
 
+## Movies (.4xm)
+
+The 4xm SDK, linked in. The player is a C++ object with two vtables
+(0x477834, a reader's; 0x4778dc, the player's, which overrides the
+decoders).
+
+| Address | What |
+|---|---|
+| 0x460b30 | Reads one `LIST FRAM`: each chunk's tag, its track number, then `ifrm` (vtable +0x84), `pfrm` (+0x88), `snd_` (+0x8c, with the decoded size) or `cfrm` (+0x90) |
+| 0x461b50 | Steps a frame: adds 1 to the frame counter (+0x74), then reads the frame |
+| 0x4612b0 | `VTRK`: reads `vtrk` into +0x18 (width +0x34, height +0x38); allocates the two 16-bit frames; copies the predicted frames' decoder (0x2cd0 bytes from 0x48637c), makes it executable (VirtualProtect, 0x40), builds its move table and patches it |
+| 0x461406 | The move table: every (dx, dy) in −32..31 by dx² + dy², then dy, then dx; the exp(i × float at 0x4779dc) − 1th each, through x87 and `_ftol`, skipping repeats, 256 in all; stored as dy × width + dx at the copy's start |
+| 0x4614bc | The patches, at every byte of the copy's code: 0x12345678 → the height; 0xabcdNNNN → the copy's address + NNNN; 0x11111111 × m + c → c + 2 × m × width (row strides in bytes) |
+| 0x461630 | `STRK`: `strk` into +0x18 (kind +0x1c, channels +0x34, rate +0x38, bits +0x3c) |
+| 0x461d40 | `ifrm`: the coefficient bits' size and bits; two words; the symbols' Huffman stream, decoded by 0x465930; 0x464620 starts the bit reader; 0x465030 per 16x16 macroblock; then swaps the frames |
+| 0x465930 | The symbols' Huffman: counts (0x465500, padded to 4 bytes), tree (0x465590: the two lightest, ties to the lower number, 0x201 as "none"), codes MSB first from 32-bit words (0x4657c0, 0x465820) until 256 |
+| 0x4646a0 | The coefficient bits: n bits MSB first through a 24-bit window, refilled a byte at a time |
+| 0x464900 | A macroblock's six blocks: the DC size from a symbol's low 4 bits, one prediction (+0x28) for all; then run/size symbols, 0 and 0xF0 |
+| 0x4647a0 | A value's sign, JPEG's way |
+| 0x465030 | Un-zigzags (0x48933c) and transforms the six blocks, then 0x465150 |
+| 0x464d70 | Multiplies by 0x48963c's table, then the AAN transform: columns, then rows shifted 6; multipliers 92682, 121095, −171254 (0xfffd630a), 70936, all >> 16 |
+| 0x465150 | To 5-6-5: Y + 128; red (Y + V) & 0xF8 << 8, green (Y − (U + V) >> 1) & 0x1FFC << 3, blue (Y + 2U) >> 3, summed with no clamping |
+| 0x464a30, 0x464b50 | The same, for 5-5-5 displays |
+| 0x461e40 | `pfrm`: calls the patched copy (entry at +0x420) with the last frame, the other buffer and the data, then swaps |
+| 0x48637c + 0x420 | The copy's code: per 8x8 block, a function for each size from 8x8 down to 2x1 and 1x2, unrolled; the bits from 32-bit words MSB first, moves from the byte stream, words from the 16-bit stream |
+| 0x461f20 | `cfrm`: appends the piece to the frame it names; when that is the frame being read (+0x74), decodes it as a `pfrm` and frees it |
+| 0x461e70 | `snd_`: appends the data, then 0x4639b0 |
+| 0x4639b0 | Sound by kind: 0 copied, 1 through 0x462fb0, 2 through 0x463210; mono reads the first sample and index, stereo both of each, then the left's nibbles and the right's from the next word (0x464114) |
+| 0x463040 | The ADPCM's table: 89 × 16 differences, (step / 2 + (n & 7) × step) / 8, negative from 8 on; steps at 0x48906c, index moves at 0x48904c |
+| 0x462fb0 | One channel: nibbles low first from 32-bit words; the sample + the table's difference, wrapping at 16 bits; the index kept to 0..88 |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

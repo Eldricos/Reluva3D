@@ -16,6 +16,7 @@ reluva_add_engine(phoenixvr
 reluva_add_engine_tools(phoenixvr
     SOURCES
         tools/files.cpp
+        tools/movies.cpp
         tools/scripts.cpp
         tools/vr.cpp)
 

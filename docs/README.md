@@ -41,8 +41,9 @@ Laid out as `src/common/` is, a page per component:
   [Cinepak](common/video/cinepak.md),
   [AVI files](common/video/avi.md),
   [Intel Indeo 5](common/video/indeo5.md),
-  [MDEC frames](common/video/mdec.md) and
-  [FLIC animations](common/video/flic.md).
+  [MDEC frames](common/video/mdec.md),
+  [FLIC animations](common/video/flic.md) and
+  [4X movies](common/video/fourxm.md).
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.

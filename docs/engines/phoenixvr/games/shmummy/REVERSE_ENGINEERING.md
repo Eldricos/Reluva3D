@@ -34,8 +34,18 @@ extended. The facts themselves are on their pages, each with its source.
   tables, the AAN IDCT's multipliers, JFIF's colour coefficients) and
   the data the code builds at run time worked out from the code. What was
   read, by address, is in [research/game-exe.md](research/game-exe.md).
+- **Running the game's code:** where the code was too long to read for
+  every case (the movies' predicted frames, unrolled for every block
+  size), the game's own functions were run under the Unicorn emulator on
+  the game's data, and their output taken as the answer
+  ([tools/phoenixvr-re/](../../../../../tools/phoenixvr-re/README.md)).
+  The predicted frames' decoder isn't in the code section: the game copies
+  it from its data and patches it at load, so the copy was patched the
+  same way and disassembled with `objdump -b binary`.
 - **Checking a decoder:** a prototype written from the notes, then
-  Reluva's own, run on every file and its output looked at.
+  Reluva's own, run on every file and its output looked at; for the
+  movies, compared with the game's own code's output, every frame and
+  sample.
 
 ## The tools
 
@@ -51,6 +61,11 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool phoenixvr vr-info <file.vr>` | Says what a picture holds |
 | `reluva-tool phoenixvr vr-decode <file.vr> <dir> [animation]` | Writes a picture and an animation's frames as PNG files |
 | `reluva-tool phoenixvr vr-check <folder>` | Decodes every picture and frame in a folder |
+| `reluva-tool phoenixvr 4xm-info <file.4xm>` | Says what a movie is: its size, frames and sound |
+| `reluva-tool phoenixvr 4xm-decode <file.4xm> <dir or .raw> [step]` | Writes a movie's frames as PNG files, or all of them as 5-6-5 pixels to compare |
+| `reluva-tool phoenixvr 4xm-sound <file.4xm> <out.wav>` | Writes a movie's sound as a WAV file |
+| `reluva-tool phoenixvr 4xm-check <folder>` | Decodes every movie in a folder |
+| `tools/phoenixvr-re/` | Runs `game.exe`'s own movie decoders under Unicorn, to compare ([its README](../../../../../tools/phoenixvr-re/README.md)) |
 
 ## Working files not included
 
