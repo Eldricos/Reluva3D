@@ -24,16 +24,19 @@ Each phase ends with something that runs, is tested and is committed.
    ([installshield.md](../../../../common/installshield.md)), the
    program taken out of the cabinet and the rest copied beside it
    ([systems/game-files.md](systems/game-files.md)).
-3. **Readers and the data viewer** (next): the `.dat` archives (a header, a
-   table of entries, each a zlib stream with a type), with
-   `reluva-tool artech` commands to list and take out their entries;
-   their pictures, sprites, sounds and sequences; the puzzle files; a
-   viewer page showing each, and the movies through the shared AVI and
-   Indeo 5 decoders ([indeo5.md](../../../../common/video/indeo5.md), so
-   far checked on one file, here on 203 or more). A page in `formats/` for
-   each, with how it was worked out.
-4. **A hosted spike:** `Wheel3.exe` run in the x86 interpreter, a
-   a `run` command of `reluva-tool artech` saying how far it gets and what it calls
+3. **Readers and the data viewer** (done): the `.dat` archives
+   ([formats/dat.md](formats/dat.md)), their UAP sprites
+   ([formats/uap.md](formats/uap.md)) and the puzzle files
+   ([formats/puzzles.md](formats/puzzles.md)) read, with
+   `reluva-tool artech` commands to list and take them out; the data
+   viewer showing the pictures, sprites, sounds, movies and puzzles; the
+   225 movies checked through the shared AVI and Indeo 5 decoders
+   ([indeo5.md](../../../../common/video/indeo5.md)). The sequences only
+   framed ([formats/sequences.md](formats/sequences.md)), and Vanna's
+   GSM 6.10 voice not decoded: both are for Phases 4 and 5, where the
+   program reads them itself.
+4. **A hosted spike** (next): `Wheel3.exe` run in the x86 interpreter, a
+   `run` command of `reluva-tool artech` saying how far it gets and what it calls
    that isn't stood in for. The gate: its intro movies and first menu
    drawn, at a usable speed.
 5. **Windows and DirectX stood in for:** the about 40 functions it

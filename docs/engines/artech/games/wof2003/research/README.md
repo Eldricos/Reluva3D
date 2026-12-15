@@ -2,8 +2,8 @@
 
 Working notes, kept as they were written: they don't follow the page
 templates, and they may hold guesses since settled or corrected. What the
-engine relies on will be on the game's pages in `formats/` and
-`systems/`, each with its source, once they're made.
+engine relies on is on the game's pages in `formats/` and `systems/`,
+each with its source.
 
 The notes give addresses in `Wheel3.exe` as the program loads them (its
 image base is 0x400000). A question mark after a guess marks it as one.

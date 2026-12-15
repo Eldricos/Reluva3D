@@ -6,7 +6,12 @@
 A working note from December 2026, the first study of the retail files
 and the executable, made by reading their headers and samples of their
 data with `objdump -p`, `strings`, `od` and short Python scripts. Its
-facts go to their pages (formats/, systems/) as each is worked out.
+facts go to their pages (formats/, systems/) as each is worked out. The
+archives, sprites, puzzles and sequences have since been: see
+[dat.md](../formats/dat.md), [uap.md](../formats/uap.md),
+[puzzles.md](../formats/puzzles.md) and
+[sequences.md](../formats/sequences.md), which correct what's guessed
+here.
 
 ## The copy studied
 

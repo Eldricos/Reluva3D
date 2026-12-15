@@ -152,7 +152,10 @@ compatible with Reluva's GPL 3). Two things were taken as they are:
 processor. The intro uses one luma band, one tile, half-pel motion,
 16 × 16 luma macroblocks of 8 × 8 blocks and 4 × 4 chroma blocks. The
 four-band (scalable) wavelet mode and tiling are written but haven't met
-a file. A test builds a small frame by this description.
+a file. A test builds a small frame by this description. Wheel of
+Fortune 2003's 225 movies, 20,023 frames from 144 × 200 to 800 × 600,
+also decode byte for byte as FFmpeg's do (YUV 4:1:0 compared, with
+`reluva-tool artech movies`).
 
 - **Confidence:** published unless marked.
 
@@ -160,3 +163,5 @@ a file. A test builds a small frame by this description.
 
 - **`netimmerse`**: LEGO Alpha Team's intro movie
   ([intro-movie.md](../../engines/netimmerse/games/legoalphateam/formats/intro-movie.md)).
+- **`artech`**: Wheel of Fortune 2003's movies, in its data viewer
+  ([README.md](../../engines/artech/games/wof2003/README.md)).

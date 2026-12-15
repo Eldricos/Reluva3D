@@ -18,7 +18,9 @@ extended. The facts themselves are on their pages, each with its source.
   to recognise it by, are in
   [research/first-survey.md](research/first-survey.md).
 - **The executable,** `Wheel3.exe`: its PE headers and import table
-  (`objdump -p`), and the text in it (`strings`).
+  (`objdump -p`), the text in it (`strings`), and its disassembly
+  (`reluva-tool pe-disasm`) for the archives' reader and the tables of names it
+  holds.
 - **The game's own `ReadMe.txt`,** for its rules (the $10,000 wedge, the
   Jackpot, the Bonus Question) and what it needs (DirectX 8.1,
   800 × 600 in 16-bit colour).
@@ -33,6 +35,10 @@ extended. The facts themselves are on their pages, each with its source.
 - **File layouts** are read from the files: headers and tables compared
   across the three `.dat` archives, and each finding checked on every
   entry of every file (each entry inflates to the size its table gives).
+  Where the program's code reads a file, its disassembly is read too:
+  the archives' opener gave the version check and the table's fields.
+- **Sprites' colours** were found by drawing them over the backgrounds
+  they belong to, in both byte orders, and keeping the one that fits.
 - **What the program calls** is read from its import table, and
   compared with what `src/emulation/x86/` stands in for.
 - **How it behaves** will be found by running it in the x86 interpreter
@@ -47,7 +53,12 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool artech files <game folder>` | Lists the files in a game folder, and their sizes |
+| `reluva-tool artech dat-list <archive.dat>` | Lists a data archive's entries: type, sizes and offset |
+| `reluva-tool artech dat-extract <archive.dat> <output folder> [entry]` | Writes an archive's entries to files: BMPs and WAVs as they are, sprites as PNGs, the rest as `.bin` |
+| `reluva-tool artech puzzles <puzzle file>` | Lists a puzzle file's puzzles: category, solution and the Bonus Question's answers |
+| `reluva-tool artech movies <Video folder> [output folder]` | Decodes every frame of every movie; with an output folder, writes their pictures as YUV 4:1:0, to compare with FFmpeg's (`ffmpeg -i <movie> -f rawvideo -pix_fmt yuv410p <file>`) |
 | `reluva --hash <files...>` | Prints signatures for the detection table |
+| `reluva-tool pe-disasm <file.exe> <address> [count]` | Disassembles the program from an address: the whole of it from 0x401000 for searching |
 | `objdump -p <file>` | Lists a PE file's headers and the functions it imports |
 
 ## Working files not included

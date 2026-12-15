@@ -11,12 +11,16 @@ files):
 | Suite | What it checks |
 |---|---|
 | `artech.unit.detection` | Recognising Wheel of Fortune 2003 by its files' names as an unknown release; importing it from a CD laid out as the English one (an InstallShield 6 header, the program in a cabinet, the rest loose, one movie missing), and recognising the import; refusing a CD without its data and another game's cabinet |
+| `artech.unit.formats` | Data archives: the header and table, entries unpacked from a file, other names and versions and cut tables refused; UAP sprites of kinds 6 and 5, their colours and alpha, and bad ones refused; puzzles: the board's rows, the solution, the category and the Bonus Question's answers |
 
 ### The basic engine test
 
 `artech.engine` (`tests/engines/artech/engine.cpp`), without the
-game's files: a small install of its own, taken through what playing
-does, against its record (`data/engine-record.txt`).
+game's files: a small install of its own (two archives with a
+background, sprites and a sound, and a puzzle file) recognised as an
+unknown release, then the data viewer taken through its pages, a sound
+played: its screens and sound against its record
+(`data/engine-record.txt`).
 
 ### The game-files test
 
@@ -24,9 +28,29 @@ Not yet.
 
 ### What the automated checks don't cover
 
-The game itself: nothing of it runs yet.
+The game itself: nothing of it runs yet. The readers on the game's own
+files, which the tests can't hold: checked by hand with
+`reluva-tool artech` (below).
 
 ## A playthrough by hand
+
+### The readers, on the game's files
+
+On an imported game:
+
+```bash
+reluva-tool artech dat-extract <game>/Data/wheel.dat <output folder>
+reluva-tool artech puzzles <game>/Regular.bin
+reluva-tool artech movies <game>/Video
+reluva-viewer <game>
+```
+
+Every entry of the three archives should come out without an error,
+2,499 and 500 puzzles be listed, and all 225 movies decode with no
+problems. In the viewer, the sprites should sit right over the
+backgrounds they belong to.
+
+### The game
 
 Each against a recording of the original, once the game runs:
 
@@ -48,3 +72,4 @@ Each against a recording of the original, once the game runs:
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | English CD | Linux | `reluva-tests artech` passes; `reluva-tool import` of a copy of the CD: 233 files, recognised as the English release, the program byte for byte the installed one; the install recognised as it too |
+| December 2026 | English CD, imported | Linux | The readers, as above: 14,964 archive entries, 7,084 sprites, 2,999 puzzles; the 225 movies' 20,023 frames decoded the same as FFmpeg's, byte for byte; the viewer's pages looked at |

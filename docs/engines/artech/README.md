@@ -11,7 +11,7 @@ the same libraries *(guessed)*, so each game's pages are in `games/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Wheel of Fortune 2003](games/wof2003/README.md) | `wof2003` | Infogrames, 2002 | Windows | English CD, imported | Recognised and imported; doesn't run yet |
+| [Wheel of Fortune 2003](games/wof2003/README.md) | `wof2003` | Infogrames, 2002 | Windows | English CD, imported | Recognised and imported; its files shown in the data viewer; doesn't run yet |
 
 A page goes in a game's folder when it was worked out from that game, and
 moves up to this folder once another game is found to share it. So far
@@ -19,8 +19,10 @@ everything was read from Wheel of Fortune 2003.
 
 ## Where it stands
 
-Wheel of Fortune 2003's English CD is recognised and imported; the game
-doesn't run yet, and the engine shows an empty screen. The plan is the
+Wheel of Fortune 2003's English CD is recognised and imported, and its
+files are read: the data viewer shows its pictures, sprites, sounds,
+movies and puzzles. The game doesn't run yet, and the engine shows an
+empty screen. The plan is the
 game's [PLAN.md](games/wof2003/PLAN.md).
 
 ## Using it
@@ -41,11 +43,13 @@ Each game's page says how to add it and play it:
 |---|---|
 | `artech.cpp` | The `MetaEngine` (name, recognising and importing games, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The detection table, and importing Wheel of Fortune 2003 from its CD ([game-files.md](games/wof2003/systems/game-files.md)) |
+| `formats/` | Reading the files: the data archives ([dat.md](games/wof2003/formats/dat.md)), the sprites ([uap.md](games/wof2003/formats/uap.md)), Wheel of Fortune 2003's puzzles ([puzzles.md](games/wof2003/formats/puzzles.md)) |
+| `pages/` | The data viewer, in `reluva-viewer` |
 | `tools/` | `reluva-tool artech` commands (`reluva-tool help artech` lists them) |
 
-What every game shares (the data archives, the sprites) will go in this
-folder's `formats/`, and what is one game's in a folder of its own, as
-[PLAN.md](games/wof2003/PLAN.md#decisions) says.
+The archives and sprites are the libraries', likely shared by Artech's
+other games *(guessed)*; their pages stay in Wheel of Fortune 2003's
+folder until another game shows it.
 
 ## Tests
 

@@ -7,12 +7,22 @@ reluva_add_engine(artech
     ACCESSOR artechMetaEngine
     SOURCES
         artech.cpp
-        detection.cpp)
+        detection.cpp
+        formats/dat.cpp
+        formats/puzzles.cpp
+        formats/uap.cpp)
 
 # Its reluva-tool commands (reluva-tool help artech lists them).
 reluva_add_engine_tools(artech
     SOURCES
         tools/files.cpp)
+
+# Its data viewer (the archives' pictures and sounds, the movies, the
+# puzzles), in reluva-viewer.
+reluva_add_engine_viewers(artech
+    ACCESSOR artechMetaViewer
+    SOURCES
+        pages/viewer.cpp)
 
 # Its tests (tests/engines/artech/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -21,9 +31,10 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/artech)
 reluva_add_engine_tests(artech
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/formats.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.formats engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):
