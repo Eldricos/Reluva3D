@@ -2393,8 +2393,8 @@ where it is owned.
 
 | Round | What | State |
 |---|---|---|
-| P7.1 | Audit: each Phase 6 feature (choices, safe mode, fingerprints, packages, rebuilt archives, code patches, scripts, captured mods) against Midtown Madness 2, Need for Speed III and Elite Force: where it applies and what it needs, or why it doesn't | to do |
-| P7.2 | The features P7.1 finds missing, game by game, held to the obligations with the real games | to do |
+| P7.1 | Audit: each Phase 6 feature (choices, safe mode, fingerprints, packages, rebuilt archives, code patches, scripts, captured mods) against Midtown Madness 2, Need for Speed III and Elite Force: where it applies and what it needs, or why it doesn't | done |
+| P7.2 | The features P7.1 finds missing, game by game, held to the obligations with the real games; in parts below | to do |
 | P7.3 | Need for Speed II SE: its layout and the obligations under the host it shares with NFS III | to do |
 | P7.4 | Hosted games in general: what a profile needs from the x86 host (layers over the install, contained writes, code patches) shared by every engine that runs the original program | to do |
 | P7.5 | Jedi Knight and Mysteries of the Sith (hosted, `.gob` archives): audit, then adapter | to do |
@@ -2402,6 +2402,32 @@ where it is owned.
 | P7.7 | Deep Space Nine: The Fallen (Unreal Engine 1 packages): audit, then adapter | to do |
 | P7.8 | The rest audited: LEGO Island, LEGO Alpha Team, Ultimate Yahtzee, Murder on the Orient Express, Clue; Birth of the Federation and New Worlds once they start a game | to do |
 | P7.9 | Acceptance: each new adapter and feature held to the obligations, with the real games where owned | to do |
+
+P7.1, the audit, from each engine's `MetaEngine` (which of
+`contentGame`, `contentLayout`, `contentScriptLimits`,
+`officialFiles` and `secretFiles` it gives) and its game's pages. For
+each Phase 6 feature and game: **has** it (shown with the real game in
+P6.10), **needs** it (what is missing), or **no** (why it doesn't
+apply):
+
+| Feature | Midtown Madness 2 | Need for Speed III | Elite Force |
+|---|---|---|---|
+| Choices (P6.1), safe mode (P6.2) | has | has | has |
+| Fingerprints (P6.3) | needs: its multiplayer is Reluva's own protocol, whose Join already carries a version, so the fingerprint can go with it | needs a decision: network play is the original program's protocol, which other copies may speak, so a fingerprint would have to be an exchange of Reluva's beside it | has |
+| Package import, provenance, signatures, shared profiles (P6.4, P6.9a to c) | has | has | has |
+| Package layout (P6.9d) | needs: its files are archives at the game's top (`.ar`), which add-ons already join (`addOnsIn`); no layout yet, so a package unpacks as P6.4 does | has | needs: `baseEF/` and mod folders beside it, a pak's place told from its folder; no layout yet |
+| Rebuilt archives (P6.6) | no: Reluva is its program and reads members one by one, a mod's file above the archive's | has | no: as Midtown Madness 2, its paks read by Reluva, loose files above them |
+| Code patches (P6.7) | no: no program of the game's runs; Reluva is its program | has | needs: single player's DLLs run as guest code in the x86 host and could take a patch; Holomatch's code is QVM, which a mod replaces whole and which is already asked about |
+| Scripts (P6.8) | needs: limits of its own (`contentScriptLimits`) and the start running them | has | needs: as Midtown Madness 2 |
+| Captured mods (P6.9g) | needs: its release's files (`officialFiles`) to tell the game's own from a mod's; it keeps no CD key | needs: as Midtown Madness 2 | has |
+
+So P7.2's parts, a game each:
+
+| Part | What | State |
+|---|---|---|
+| P7.2a | Midtown Madness 2: its layout, its release's files for captured mods, scripts, and a fingerprint in its multiplayer's Join | to do |
+| P7.2b | Need for Speed III: its release's files for captured mods; a fingerprint once the owner decides how | to do |
+| P7.2c | Elite Force: its layout, scripts, and code patches to single player's DLLs | to do |
 
 ### Later phases
 
