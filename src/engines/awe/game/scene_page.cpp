@@ -1098,7 +1098,9 @@ void ScenePage::rewindLoop(const Ac2Record *o) {
     loop.paused = true;
     loop.start = _loopsAt;
     loop.next = 0;
-    loop.frame.rgba.clear(); // decoded once more, at its first frame
+    // Decoded once more, at its first frame; its size goes too, so a
+    // draw before that (a scene shown by a talk) takes it for no picture.
+    loop.frame = image::Image();
 }
 
 bool ScenePage::loopEnded(const Ac2Record *o) const {
