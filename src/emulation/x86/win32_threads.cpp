@@ -31,6 +31,7 @@ struct EventObject : KernelObject {
     bool manualReset = false;
     bool signaled = false;
     std::function<bool()> signalWhen; // signalled once this holds (signalEventWhen)
+    std::function<bool()> signalEach; // signalled each time this says (signalEventEach)
 };
 
 struct MutexObject : KernelObject {
@@ -78,6 +79,12 @@ void Win32Process::signalEventWhen(uint32_t handle, std::function<bool()> condit
         e->signaled = false;
         e->signalWhen = std::move(condition);
     }
+}
+
+// NOLINTNEXTLINE(readability-make-member-function-const): changes one of its event objects
+void Win32Process::signalEventEach(uint32_t handle, std::function<bool()> due) {
+    if (auto e = object<EventObject>(handle))
+        e->signalEach = std::move(due);
 }
 
 // NOLINTNEXTLINE(readability-make-member-function-const): changes one of its event objects
@@ -615,6 +622,8 @@ void Win32Process::addThreadStandIns() {
                 e->signaled = true;
                 e->signalWhen = nullptr;
             }
+            if (!e->signaled && e->signalEach && e->signalEach())
+                e->signaled = true;
             return e->signaled;
         }
         if (auto m = object<MutexObject>(h))

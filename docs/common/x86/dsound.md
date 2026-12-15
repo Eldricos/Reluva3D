@@ -24,6 +24,16 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   frequency, so a program streaming into a buffer, or waiting for one to
   end, sees it move whether or not anything is heard. The write cursor is
   15 ms ahead of it while it plays. A buffer played once stops at its end.
+- **Position notifications** (`IDirectSoundNotify`, from a buffer made
+  with `DSBCAPS_CTRLPOSITIONNOTIFY`), set while it's stopped: an event is
+  set each time the play position passes its offset, on every time round
+  a looping buffer, and a `DSBPN_OFFSETSTOP` one each time the buffer
+  stops, by `Stop` or at its end. With host threads (`signalEventEach`):
+  a wait asks whether it's due by the clock, so a thread waiting on them
+  wakes as the sound plays on. Passed more than once between two waits,
+  an event is set once, as an event set twice is. A jump of the position
+  (`SetCurrentPosition`) sets none of those it jumps over *(inferred)*:
+  the documentation doesn't say.
 - **The primary buffer:** its format (`SetFormat`) and its volume, which
   is the card's; it can't be locked (`DSERR_PRIOLEVELNEEDED`), its mix
   isn't the program's to write.
@@ -72,6 +82,12 @@ output is silent.
   setting committed, to its left, and checks each speaker's level.
   `testSound3d` checks the model: distance, pan, cone, the listener's
   turn, head-relative and disabled modes, Doppler and the rear.
+  `testDirectSoundNotify` checks the notifications: an offset's event set
+  once a lap and taken by a wait, the stop's at `Stop` and at a buffer's
+  end, and the interface only on a buffer made for it.
+- **Notifications:** the DirectX 6 documentation of `IDirectSoundNotify`
+  and `DSBPOSITIONNOTIFY`; Battleship: Surface Thunder's music thread,
+  which waits on eight offsets and the stop, plays through them.
 - **Confidence:** published, but the rear's muffling, which is Reluva's
   own.
 

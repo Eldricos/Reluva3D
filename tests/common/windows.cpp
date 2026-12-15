@@ -2194,6 +2194,86 @@ static void testDirectSound() {
 // ripped tracks: opened, set to TMSF, a track played from it to the next,
 // its mode as the clock moves, a track's length, a range off the disc's end;
 // the CD volume through the auxiliary device.
+// IDirectSoundNotify, as Battleship: Surface Thunder streams its music:
+// an event set each time the play position passes an offset, on every
+// lap, and one at each stop; the waits that find them made as a thread's.
+static void testDirectSoundNotify() {
+    x86::Cpu cpu(32u << 20);
+    x86::Win32Process process(cpu);
+    uint32_t clock = 1000;
+    process.milliseconds = [&] { return clock; };
+    process.useHostThreads();
+    x86::DirectSound sound(process);
+    uint32_t r = 0;
+    auto mem = [&](uint32_t size) { return process.memory().alloc(size); };
+    auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    auto kernel = [&](const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", name), args, r));
+        return r;
+    };
+    auto isSet = [&](uint32_t event) { return kernel("WaitForSingleObject", {event, 0}) == 0; };
+    const uint32_t out = mem(4);
+    CHECK(!cpu.call(process.provided("DSOUND.dll", "DirectSoundCreate"), {0, out, 0}, r) && r == 0);
+    const uint32_t ds = cpu.read32(out);
+    // A tenth of a second of 16-bit mono at 22050 Hz: 4410 bytes.
+    const uint32_t format = mem(18);
+    const uint16_t wave[9] = {1, 1, 22050 & 0xffff, 0, 44100 & 0xffff, 0, 2, 16, 0};
+    for (uint32_t i = 0; i < 9; ++i)
+        cpu.write16(format + 2 * i, wave[i]);
+    const uint32_t desc = mem(20);
+    auto makeBuffer = [&](uint32_t flags) {
+        const uint32_t fields[5] = {20, flags, 4410, 0, format};
+        for (uint32_t i = 0; i < 5; ++i)
+            cpu.write32(desc + 4 * i, fields[i]);
+        CHECK(call(ds, 3, {desc, out, 0}) == 0); // CreateSoundBuffer
+        return cpu.read32(out);
+    };
+    const uint32_t iid = mem(16);
+    x86::ComHost::writeGuid(cpu, iid, "{b0210783-89cd-11d0-af08-00a0c925cd16}");
+    // Only a buffer made with DSBCAPS_CTRLPOSITIONNOTIFY has the interface.
+    CHECK(call(makeBuffer(0), 0, {iid, out}) != 0);
+    const uint32_t buffer = makeBuffer(0x100);
+    CHECK(call(buffer, 0, {iid, out}) == 0);
+    const uint32_t notify = cpu.read32(out);
+    const uint32_t half = kernel("CreateEventA", {0, 0, 0, 0});
+    const uint32_t stopped = kernel("CreateEventA", {0, 0, 0, 0});
+    // DSBPOSITIONNOTIFYs: the middle, and DSBPN_OFFSETSTOP.
+    const uint32_t list = mem(16);
+    cpu.write32(list, 2204);
+    cpu.write32(list + 4, half);
+    cpu.write32(list + 8, 4410);
+    cpu.write32(list + 12, stopped);
+    CHECK(call(notify, 3, {2, list}) != 0); // past the end
+    cpu.write32(list + 8, 0xffffffffu);
+    CHECK(call(notify, 3, {2, list}) == 0); // SetNotificationPositions
+
+    CHECK(call(buffer, 12, {0, 0, 1}) == 0); // Play, looping
+    CHECK(call(notify, 3, {2, list}) != 0);  // not while playing
+    clock += 40;                             // 1764 bytes in
+    CHECK(!isSet(half));
+    clock += 20; // past the middle
+    CHECK(isSet(half));
+    CHECK(!isSet(half)); // an auto-reset event, taken
+    clock += 100;        // round once more, past it again
+    CHECK(isSet(half));
+    clock += 350; // round three times: set once, as an event set twice is
+    CHECK(isSet(half) && !isSet(half));
+    CHECK(!isSet(stopped));
+    CHECK(call(buffer, 18, {}) == 0); // Stop
+    CHECK(isSet(stopped) && !isSet(stopped));
+    clock += 200; // stopped: nothing passes
+    CHECK(!isSet(half));
+    // Played once, it stops by itself at its end.
+    CHECK(call(buffer, 13, {0}) == 0);       // SetCurrentPosition
+    CHECK(call(buffer, 12, {0, 0, 0}) == 0); // Play
+    clock += 150;
+    CHECK(isSet(half) && isSet(stopped));
+}
+
 static void testCdAudio(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
     std::filesystem::create_directories(tmp);
@@ -3783,6 +3863,7 @@ static const test::Suite
     kSuite("common.unit.windows",
            {
                {"sound streams", [](const std::filesystem::path &) { testMixerStream(); }},
+               {"directsound notifications", [](const std::filesystem::path &) { testDirectSoundNotify(); }},
                {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
                {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},

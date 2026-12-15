@@ -289,7 +289,10 @@ program runs, so a name the program hasn't made isn't there), semaphores,
 critical sections, the waits, thread-local storage (the TLS array at the
 block's 0xE10, as Windows 95's), `Sleep`, `ExitProcess`, and the
 multimedia timer (`timeSetEvent`), whose callbacks run on one timer
-thread of time-critical priority, as WINMM's do. `run` runs an
+thread of time-critical priority, as WINMM's do. What Reluva sets as
+time passes sets an event when a thread waits on it: once, by
+`signalEventWhen` (an overlapped read's), or each time it's due, by
+`signalEventEach` (DirectSound's position notifications). `run` runs an
 executable's entry point on the main thread until it ends the process.
 
 ### Executables

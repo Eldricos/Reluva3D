@@ -462,6 +462,14 @@ public:
      * whenever a thread waits on it), for overlapped I/O finishing.
      */
     void signalEventWhen(uint32_t handle, std::function<bool()> condition);
+    /**
+     * Sets an event each time `due` says so, for something that sets it
+     * over and over as time passes (DirectSound's position notifications).
+     * `due` is asked whenever a thread waits on the event while it isn't
+     * set, and is kept until replaced (an empty one) or the event closed.
+     * With host threads; without them an event reads as set anyway.
+     */
+    void signalEventEach(uint32_t handle, std::function<bool()> due);
     // Instructions between thread changes.
     uint32_t slice = 20000;
     // Nonzero: the time every file gives (a FILETIME), rather than the
