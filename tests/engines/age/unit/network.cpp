@@ -477,6 +477,78 @@ void testGoldGame() {
     CHECK(lines.at("ROBGETLOOT") == std::vector<std::string>({"AL1/AL1COPS01", "AL1/AL1COPS02", "AL1/AL1COPS03"}));
 }
 
+// The fingerprints of the players' files (P6.3), compared as a player
+// joins: told on both sides when they differ, refused by a host that
+// plays only with its own, never compared when a side sends none.
+void testNetFiles() {
+    auto network = net::LoopbackNetwork::create();
+    NetSettings settings;
+    settings.mode = NetMode::kCruise;
+    uint64_t t = 1000;
+    const net::Address at{0x7f000001, kNetPort};
+    const auto kinds = [](NetSession &s) {
+        std::vector<std::pair<NetNotice::Kind, std::string>> out;
+        for (const NetNotice &n : s.takeNotices())
+            if (n.kind == NetNotice::Kind::kOtherFiles || n.kind == NetNotice::Kind::kRefused)
+                out.emplace_back(n.kind, n.name);
+        return out;
+    };
+    using Said = std::vector<std::pair<NetNotice::Kind, std::string>>;
+    for (const bool sameOnly : {false, true}) {
+        auto lan = net::LoopbackNetwork::create();
+        auto host = NetSession::host(lan->open(kNetPort), "Hosting", settings);
+        host->setContent("files-a", sameOnly);
+        // A player and the host, run until the host has answered.
+        const auto joined = [&](const std::string &name, const std::string &files) {
+            auto p = NetSession::join(lan->open(0), at, name);
+            p->setContent(files, false);
+            for (int i = 0; i < 60; ++i) {
+                t += 10;
+                host->update(t);
+                p->update(t);
+            }
+            return p;
+        };
+        auto same = joined("Ann", "files-a");
+        CHECK(same->myId() != kNoPlayer && kinds(*same).empty());
+        auto none = joined("Old", "");
+        CHECK(none->myId() != kNoPlayer && kinds(*none).empty());
+        CHECK(kinds(*host).empty());
+        auto other = joined("Bea", "files-b");
+        if (sameOnly) {
+            const auto said = other->takeNotices();
+            CHECK(other->closed() && other->myId() == kNoPlayer && !said.empty() &&
+                  said.back().reason == kRefusedFiles);
+            CHECK(kinds(*host).empty());
+        } else {
+            CHECK(other->myId() != kNoPlayer && (kinds(*other) == Said{{NetNotice::Kind::kOtherFiles, ""}}));
+            CHECK((kinds(*host) == Said{{NetNotice::Kind::kOtherFiles, "Bea"}}));
+        }
+    }
+
+    // A host that has none to compare lets anyone in, and says nothing.
+    auto quiet = NetSession::host(network->open(kNetPort), "Hosting", settings);
+    auto bea = NetSession::join(network->open(0), at, "Bea");
+    bea->setContent("files-b", false);
+    for (int i = 0; i < 60; ++i) {
+        t += 10;
+        quiet->update(t);
+        bea->update(t);
+    }
+    CHECK(bea->myId() != kNoPlayer && kinds(*bea).empty() && kinds(*quiet).empty());
+
+    // An older copy's Join, with nothing after its key, is let in as before.
+    auto old = network->open(0);
+    std::vector<uint8_t> join{'R', 'M', 3, kNetVersion, 3, 'O', 'l', 'd', 0};
+    join.resize(join.size() + 32, 7);
+    old->send(at, join);
+    t += 10;
+    quiet->update(t);
+    net::Address from;
+    std::vector<uint8_t> reply;
+    CHECK(old->receive(from, reply) && reply.size() > 3 && reply[2] == 4); // Welcome
+}
+
 } // namespace
 
 // The host's computer players outlive it: the new host drives them on,
@@ -716,6 +788,7 @@ static const reluva::test::Suite
                {"net session more", [](const std::filesystem::path &) { testNetSessionMore(); }},
                {"bots outlive the host", [](const std::filesystem::path &) { testNetBotsOutliveHost(); }},
                {"sealed", [](const std::filesystem::path &) { testNetSealed(); }},
+               {"files compared", [](const std::filesystem::path &) { testNetFiles(); }},
                {"through a meeting server", [](const std::filesystem::path &) { testNetThroughMeetingServer(); }},
                {"gold game", [](const std::filesystem::path &) { testGoldGame(); }},
            });

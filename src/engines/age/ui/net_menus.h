@@ -18,8 +18,10 @@
 
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -67,6 +69,15 @@ public:
     void carChosen(const std::string &car, int paintJob);
     /** Where the options are saved: the meeting server typed is kept there. */
     void setSavePath(std::filesystem::path path) { _savePath = std::move(path); }
+    /**
+     * What our files are, for each session hosted or joined to compare
+     * (NetSession::setContent): worked out by `fingerprint` the first time
+     * one is, as it reads every mod's files; empty if it can't be.
+     */
+    void setContent(std::function<std::string()> fingerprint, bool sameOnly) {
+        _fingerprint = std::move(fingerprint);
+        _sameContentOnly = sameOnly;
+    }
     /** Goes to the lobby, or to the sessions found if we're in no session. */
     void showLobby();
     ///@}
@@ -168,6 +179,10 @@ private:
     std::string _netName = "Player";
     std::string _address;
     std::string _password;
+    std::function<std::string()> _fingerprint;
+    std::optional<std::string> _content; // _fingerprint's, once asked
+    bool _sameContentOnly = false;
+    void startSession(); // our car, the cars' speeds and our files, given the new session
     std::string _chat;
     NetSettings _settings; // the host's, as edited
     bool _editing = false; // the host's settings from the lobby (else hosting anew)

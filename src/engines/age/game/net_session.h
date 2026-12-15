@@ -131,6 +131,7 @@ struct NetNotice {
         kBackToLobby, // the game's over: back to the lobby
         kHostMoved,   // the host went: `name` is host now
         kSuspect,     // the host turned down what `name`'s machine said of its car
+        kOtherFiles,  // `name` plays other files than ours; for a joining player, unnamed: the host
     };
     Kind kind;
     std::string name;
@@ -139,9 +140,17 @@ struct NetNotice {
 /**
  * Why a player wasn't let in (NetNotice::reason): another version, the
  * session full, the game going (only older hosts say so), the wrong
- * password, or no answer.
+ * password, no answer, or other files than a host that plays only with
+ * its own (setContent).
  */
-enum : int { kRefusedVersion = 1, kRefusedFull = 2, kRefusedPlaying = 3, kRefusedPassword = 4, kRefusedTimeout = 5 };
+enum : int {
+    kRefusedVersion = 1,
+    kRefusedFull = 2,
+    kRefusedPlaying = 3,
+    kRefusedPassword = 4,
+    kRefusedTimeout = 5,
+    kRefusedFiles = 6,
+};
 
 /** A session as the host or a player sees it. */
 class NetSession {
@@ -160,6 +169,15 @@ public:
                                             const std::string &name, const std::string &password = {});
     ~NetSession();
 
+    /**
+     * What our files are (a fingerprint, content_fingerprint.h), for the
+     * host and a joining player to compare: a player whose differ is let
+     * in, and both are told (kOtherFiles), unless the host plays only
+     * with its own (`sameOnly`), which refuses them (kRefusedFiles). An
+     * empty one, or another side that sends none, is never compared. Set
+     * before the first update().
+     */
+    void setContent(const std::string &fingerprint, bool sameOnly);
     /** Reads what's arrived and sends what's due; call every frame. */
     void update(uint64_t nowMs);
     /**
@@ -341,6 +359,8 @@ private:
     net::Address _hostAddress;
     std::string _sessionName;
     std::string _password;
+    std::string _content; // our fingerprint, or empty
+    bool _sameContentOnly = false;
     uint8_t _myId = kNoPlayer;
     Phase _phase = Phase::kLobby;
     uint32_t _round = 1;

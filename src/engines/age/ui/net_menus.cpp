@@ -196,6 +196,9 @@ std::string NetMenus::noticeText(const NetNotice &n) const {
         if (_session && _session->me() && _session->me()->name == n.name && !_session->isHost())
             return _strings.get(46, "You are a cheater");
         return n.name + " " + _strings.get(41, "is a cheater");
+    case NetNotice::Kind::kOtherFiles:
+        return (n.name.empty() ? std::string("The host") : n.name) +
+               " plays other files than yours: other mods, their order or the game's release";
     case NetNotice::Kind::kRefused:
         switch (n.reason) {
         case kRefusedVersion:
@@ -206,6 +209,8 @@ std::string NetMenus::noticeText(const NetNotice &n) const {
             return "The game has started: wait for the lobby";
         case kRefusedPassword:
             return "The password is wrong";
+        case kRefusedFiles:
+            return "The host plays only with players who have its files: the same mods, in the same order";
         default:
             return "The host didn't answer";
         }
@@ -437,6 +442,14 @@ std::map<std::string, float> NetMenus::topSpeeds() const {
     return speeds;
 }
 
+void NetMenus::startSession() {
+    _session->setTopSpeeds(topSpeeds());
+    _session->setCar(_myCar, uint8_t(_myPaint));
+    if (!_content)
+        _content = _fingerprint ? _fingerprint() : std::string();
+    _session->setContent(*_content, _sameContentOnly);
+}
+
 void NetMenus::startHosting() {
     std::unique_ptr<net::UdpSocket> socket;
     if (Error err = _sys.openUdp(kNetPort, socket); err || !socket) {
@@ -460,8 +473,7 @@ void NetMenus::startHosting() {
         socket = std::move(listed);
     }
     _session = NetSession::host(std::move(socket), _netName, _settings, _password);
-    _session->setTopSpeeds(topSpeeds());
-    _session->setCar(_myCar, uint8_t(_myPaint));
+    startSession();
     // The computer players: the game's names for opponents, in cars from
     // the list.
     for (int i = 0; i < _bots; ++i) {
@@ -480,8 +492,7 @@ void NetMenus::joinAddress(const net::Address &address) {
         return;
     }
     _session = NetSession::join(std::move(socket), address, _netName, _password);
-    _session->setTopSpeeds(topSpeeds());
-    _session->setCar(_myCar, uint8_t(_myPaint));
+    startSession();
     _lines.clear();
     _lastChatSeq = 0;
     go(Screen::kLobby);
@@ -502,8 +513,7 @@ void NetMenus::joinMeeting(uint32_t id) {
     const net::Address host = through->connect(id);
     _meetingBrowser.reset();
     _session = NetSession::join(std::move(through), host, _netName, _password);
-    _session->setTopSpeeds(topSpeeds());
-    _session->setCar(_myCar, uint8_t(_myPaint));
+    startSession();
     _lines.clear();
     _lastChatSeq = 0;
     go(Screen::kLobby);

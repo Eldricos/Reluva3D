@@ -1494,7 +1494,8 @@ P6.3, `content_fingerprint.*` and Elite Force's network play:
   `idtech3.unit.network` (`getinfo`, the server info, a player with
   the same files, other files and none, and `sv_contentMatch`). Each
   check was shown to fail with the code it guards broken. Not done: the network warning hasn't been tried between
-  two machines, and the other engines' network play has none.
+  two machines. Midtown Madness 2's network play has it since P7.2a;
+  Need for Speed III's has none yet (P7.2b).
 
 P6.4, `content_package.*`, `content_manager.*`, `zip.*` and the
 launcher:
@@ -2425,7 +2426,7 @@ So P7.2's parts, a game each:
 
 | Part | What | State |
 |---|---|---|
-| P7.2a | Midtown Madness 2: its layout, its release's files for captured mods, scripts, and a fingerprint in its multiplayer's Join | to do |
+| P7.2a | Midtown Madness 2: its layout, its release's files for captured mods, scripts, and a fingerprint in its multiplayer's Join | done |
 | P7.2b | Need for Speed III: its release's files for captured mods, and a fingerprint exchanged beside the game's own protocol | to do |
 | P7.2c | Elite Force: its layout, scripts, and code patches to single player's DLLs | to do |
 
@@ -2488,6 +2489,18 @@ and its content check (`src/engines/age/tools/play.cpp`):
   with the right lengths, kept in the profile's folder. Not done: the
   engine's own start running the scripts isn't covered by a test, only
   the same steps in the content check.
+- **Fingerprints** (`NetSession::setContent`, `age.cpp`): the
+  multiplayer is Reluva's own, so the fingerprint goes in it: last in
+  the Join, and last in the Welcome, where an older copy, which reads
+  neither, passes over it. It's worked out once a session, when it's
+  hosted or joined, from the profile, or without one from the game's
+  own files. A player whose files differ is let in and both sides are
+  told; with the launcher's *Network play: only players with the same
+  files* (`same_files`) the host refuses them (reason 6). A side that
+  sends none is never compared. Tests: `age.unit.network` (the same
+  files, other files, none, a host with none, an older copy's Join,
+  and the refusal). Each check was shown to fail with the code it
+  guards broken. Not done: it hasn't been tried between two machines.
 
 ### Later phases
 

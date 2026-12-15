@@ -64,6 +64,9 @@ struct ScreenContext {
     audio::Mixer *mixer = nullptr;            // sound output; none if the system has no audio
     std::filesystem::path savePath;           // where this game's own files go (GameTarget::savePath); may be empty
     bool openingPlayed = false;               // the opening movie has played: no splash picture after it
+    // What the game's files are, for network play to compare (NetMenus::setContent); none if not set.
+    std::function<std::string()> contentFingerprint;
+    bool sameContentOnly = false; // network play: the host lets in only players with its files
 };
 
 /** A screen runPages shows: one of the data viewer's pages, or the game. */

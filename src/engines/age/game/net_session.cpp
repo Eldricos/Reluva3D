@@ -25,8 +25,8 @@ namespace {
 enum Msg : uint8_t {
     kQuery = 1, // version, the asker's time (ms)
     kInfo,      // version, name, mode, city, players, most, flags, the asker's time
-    kJoin,      // version, name, password
-    kWelcome,   // the player's id
+    kJoin,      // version, name, password, key, fingerprint
+    kWelcome,   // the player's id, key, proof, fingerprint
     kRefuse,    // why (kRefused*)
     kStatus,    // a player's: id, round, name, car, paint, team, flags, ping, time, chat seq, chat text
     kLobby,     // the host's: the session, the players, the chat; for the player: its id, chat taken, echo
@@ -106,6 +106,7 @@ public:
         return data[at++];
     }
     uint16_t u16() { return uint16_t(u8() | u8() << 8); }
+    bool more() const { return at < data.size(); }
     uint32_t u32() { return uint32_t(u16()) | uint32_t(u16()) << 16; }
     float f32() {
         const uint32_t u = u32();
@@ -662,6 +663,11 @@ void NetSession::leave() {
     _closed = true;
 }
 
+void NetSession::setContent(const std::string &fingerprint, bool sameOnly) {
+    _content = fingerprint;
+    _sameContentOnly = sameOnly;
+}
+
 void NetSession::update(uint64_t nowMs) {
     _nowMs = nowMs;
     if (_closed)
@@ -721,6 +727,8 @@ void NetSession::update(uint64_t nowMs) {
                 for (uint8_t b : _proof)
                     w.u8(b);
             writeKey(w, _publicKey);
+            // Last, so a host that doesn't read it lets us in all the same.
+            w.str(_content);
             _socket->send(_hostAddress, w.out);
         }
         return;
@@ -754,6 +762,7 @@ void NetSession::sendWelcome(const Peer &peer) {
                                        key != _publics.end() ? key->second : crypto::Key{}, _publicKey))
             w.u8(b);
     }
+    w.str(_content);
     _socket->send(peer.address, w.out);
 }
 
@@ -928,6 +937,8 @@ void NetSession::handleHost(const net::Address &from, const std::vector<uint8_t>
         for (size_t i = 0; i < proofSize && i < proof.size(); ++i)
             proof[i] = r.u8();
         const crypto::Key key = readKey(r);
+        // Older copies send none.
+        const std::string content = r.ok && r.more() ? r.str() : std::string();
         if (peer && r.ok) { // asked again: the welcome was lost
             sendWelcome(*peer);
             return;
@@ -971,6 +982,9 @@ void NetSession::handleHost(const net::Address &from, const std::vector<uint8_t>
             if (!right)
                 refused = kRefusedPassword;
         }
+        const bool otherFiles = !content.empty() && !_content.empty() && content != _content;
+        if (!refused && otherFiles && _sameContentOnly)
+            refused = kRefusedFiles;
         const uint8_t id = freeId();
         if (!refused && id == kNoPlayer)
             refused = kRefusedFull;
@@ -998,6 +1012,8 @@ void NetSession::handleHost(const net::Address &from, const std::vector<uint8_t>
         // Joining a game already going: loaded in when its machine's ready.
         _players.push_back(player);
         notice(NetNotice::Kind::kJoined, player.name);
+        if (otherFiles)
+            notice(NetNotice::Kind::kOtherFiles, player.name);
         sendWelcome(joined);
         _lastLobbyMs = 0;
         return;
@@ -1157,6 +1173,7 @@ void NetSession::handlePlayer(const net::Address &from, const std::vector<uint8_
             const uint8_t proofSize = r.u8();
             for (size_t i = 0; i < proofSize && i < hostProof.size(); ++i)
                 hostProof[i] = r.u8();
+            const std::string content = r.ok && r.more() ? r.str() : std::string();
             if (!r.ok)
                 return;
             // Asked to prove the password, the host must prove it too: a
@@ -1171,6 +1188,8 @@ void NetSession::handlePlayer(const net::Address &from, const std::vector<uint8_
             _publics[_myId] = _publicKey;
             _lastHeardMs = nowMs;
             _lastStatusMs = 0;
+            if (!content.empty() && !_content.empty() && content != _content)
+                notice(NetNotice::Kind::kOtherFiles); // the host's, unnamed till the lobby
         } else if (type == kChallenge) {
             std::array<uint8_t, 16> nonce{};
             for (uint8_t &b : nonce)

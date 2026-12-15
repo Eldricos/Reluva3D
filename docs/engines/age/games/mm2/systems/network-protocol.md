@@ -19,9 +19,9 @@ message goes sealed inside a Sealed datagram ([Encryption](#encryption)).
 |---|---|---|
 | Query | anyone, broadcast | version, the asker's time (ms) |
 | Info | host | version, session name, event, city, players, most, flags (playing, password), the asker's time back |
-| Join | player | version, net name, the password's proof (none until challenged), the player's public key |
+| Join | player | version, net name, the password's proof (none until challenged), the player's public key, its files' fingerprint |
 | Challenge | host | 16 bytes, and the host's public key, for a session with a password |
-| Welcome / Refuse | host | the player's id, the host's public key and, with a password, the host's proof / why (version, full, password) |
+| Welcome / Refuse | host | the player's id, the host's public key, with a password the host's proof, and its files' fingerprint / why (version, full, playing, password, other files) |
 | Status | player, 4 a second | round, name, car, paint, team, flags (ready, loaded, team chosen), ping, its time, a chat line and its number |
 | Lobby | host, 4 a second to each | phase, round, seed, session name, settings, the player's id, every player (with the address the host reaches it at, whether it's been called a cheater, and its public key), the last 8 chat lines, the player's chat taken, the player's time back and how long the host held it |
 | Car | player, 20 a second | its race clock, position, velocity, rotation (4 x int16), front wheels' angle, wheels' compression (cm), lamps (head, brake, reverse, siren), next checkpoint, finish time, engine revs, throttle, damage, how many dents and the last four (in 5 cm steps), times put back |
@@ -168,6 +168,14 @@ The host doesn't take a player's word for everything:
 - **The gold.** A car that's been put back drops the gold it had where
   it was, and for 3 seconds can't take it or ram it loose, so being "put
   back" can't carry the gold home or onto it.
+- **Players' files.** Each side sends a fingerprint of the files it
+  plays, its mods and their order or the game's own release, last in
+  the Join and the Welcome, where a copy that reads neither passes over
+  it ([content system](../../../../../common/content-system.md), P7.2a).
+  A player whose files differ is let in, and the host and the player
+  are told; with the launcher's *Network play: only players with the
+  same files* the host refuses them (reason 6, other files). A side
+  that sends none is never compared.
 
 ### Others' cars: sound and damage
 

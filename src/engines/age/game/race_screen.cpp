@@ -126,6 +126,7 @@ void RaceScreen::activate() {
     if (_front) {
         _net = std::make_unique<NetMenus>(_ctx.sys, _ctx.files, _cities, _cars, _strings);
         _net->setSavePath(_ctx.savePath);
+        _net->setContent(_ctx.contentFingerprint, _ctx.sameContentOnly);
         if (!_net->loaded())
             _net.reset();
         _front->multiplayer = _net != nullptr;
