@@ -17,8 +17,9 @@ For older installers that use `DATA.Z`, see
 `common/installshield.cpp` (`readInstallShieldCabinet`,
 `findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
 header, finds the volumes beside it or in another folder (the other CD),
-and takes a file out, its MD5 checked. Only version 7's header is read
-(InstallShield 7's; the only one seen yet). An engine's import says which
+and takes a file out, its MD5 checked. Versions 7's and 5's headers are
+read ([Version 5](#version-5)); of version 5's, not a file whose data
+runs on into the next volume, which no cabinet seen yet has. An engine's import says which
 groups are the game's, and takes them as setup would install them:
 Murder on the Orient Express's and And Then There Were None's (`awe`).
 `reluva-tool import <first CD> <dest> -patch <other CD>` shows and does it.
@@ -96,6 +97,41 @@ Not read: the rest of a group's descriptor and the components, which say
 which groups setup offers; the link entries' other fields (+80, the next
 file sharing the data); flag 2 (never set here).
 
+### Version 5
+
+InstallShield 5's header (version 0x01005201 in the common header) has
+the same common header, cab descriptor (its file table, folders, file
+count and group lists at the same offsets) and folder names. Its files
+differ:
+
+- **The file entries** aren't one after another: at the cab descriptor's
+  0x2c (from the file table) is a table of each entry's offset, from the
+  file table.
+- **An entry** is 0x3a bytes, its numbers 32-bit:
+
+  | Offset | Size | What |
+  |---|---|---|
+  | 0x00 | 4 | its name's offset, from the file table |
+  | 0x04 | 4 | its folder |
+  | 0x08 | 2 | flags, as version 7's: 4 compressed, 8 no file (an empty folder setup makes, its folder the entry's) |
+  | 0x0a | 4 | its size |
+  | 0x0e | 4 | its data's size |
+  | 0x12 | 4 | its attributes, as Windows' (0x20, archive) *(inferred)* |
+  | 0x16 | 2 + 2 | its date and time, as MS-DOS keeps them *(inferred)* |
+  | 0x26 | 4 | where its data starts, in its volume |
+  | 0x2a | 16 | the MD5 of the file |
+
+  It has no volume number: a file is in the volume whose first and last
+  files (the volume's 0x1c and 0x20, as in version 7) it's between. The
+  fields at 0x1a to 0x25 aren't read; the two executables'
+  (`Battleship2.exe`, `binkw32.dll`) aren't 0 there, the rest are.
+- **A group's descriptor** has its first and last files at 0x4c and 0x50
+  *(inferred)*: one group seen.
+- **A volume's** fields after its first and last files aren't read.
+
+The compressed data is as version 7's, raw deflate in chunks each after
+its 16-bit length, but its chunks are of 10 KiB of the file, not 32.
+
 ## Sources and checks
 
 - **Worked out on** And Then There Were None's two English CDs: the first
@@ -125,11 +161,18 @@ file sharing the data); flag 2 (never set here).
   `unshield` writes with `_` for the `Ä` (0xc4 in Windows-1252) the
   header has, as the install has it
   (`Text/Dialogue/Events/gen_solutionexit_0_Ä3b.txt`).
-- **Confidence:** confirmed (worked out on these CDs, version 7's
-  header) unless marked.
+- **Version 5's** worked out on Battleship: Surface Thunder's CD
+  (`DATA1.HDR`, 5,061 bytes, and `DATA1.CAB`, 31,757,660): its 16
+  entries found by their names, their sizes and MD5s matched to the files
+  the game's setup installed, the data's offsets by inflating each from
+  there. **Checked:** all 15 files come out of the CD whole, their MD5s
+  the header's and the installed files'.
+- **Confidence:** confirmed (worked out on these CDs) unless marked.
 
 ## Used by
 
 - **`awe`**: Murder on the Orient Express's and And Then There Were
   None's CDs ([README](../engines/awe/games/motoe/README.md),
   [README](../engines/awe/games/attwn/README.md)).
+- **`surfacethunder`**: Battleship: Surface Thunder's CD, version 5
+  ([README](../engines/surfacethunder/README.md)).

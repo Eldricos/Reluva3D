@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Builds small InstallShield cabinets for tests, laid out as
-// docs/common/installshield.md says: a data1.hdr and its volumes. A
+// Builds small InstallShield cabinets for tests, versions 7 and 5, laid
+// out as docs/common/installshield.md says: a data1.hdr and its volumes. A
 // compressed file's chunks hold stored (uncompressed) deflate blocks, so
 // the tests need no compressor.
 
@@ -181,6 +181,112 @@ inline void writeCabinet(const std::vector<std::filesystem::path> &volumeDirs, c
         put(v.bytes, 0x4c, v.lastPacked, 8);
         writeFile(volumeDirs[n - 1] / ("data" + std::to_string(n) + ".cab"), v.bytes);
     }
+}
+
+/**
+ * Writes an InstallShield 5 cabinet: data1.hdr and data1.cab in `dir`,
+ * every file in the one volume (none split or sharing data).
+ */
+inline void writeCabinet5(const std::filesystem::path &dir, const std::vector<CabinetFile> &files,
+                          const std::vector<CabinetGroup> &groups) {
+    auto put = [](std::vector<uint8_t> &v, size_t at, uint64_t x, int bytes) {
+        if (v.size() < at + size_t(bytes))
+            v.resize(at + size_t(bytes));
+        for (int i = 0; i < bytes; ++i)
+            v[at + size_t(i)] = uint8_t(x >> (8 * i));
+    };
+    auto text = [](std::vector<uint8_t> &v, const std::string &s) {
+        const size_t at = v.size();
+        v.insert(v.end(), s.begin(), s.end());
+        v.push_back(0);
+        return at;
+    };
+    std::vector<uint8_t> cab(0x200, 0);
+    std::vector<uint64_t> offsets(files.size());
+    std::vector<uint64_t> packedSizes(files.size());
+    std::vector<std::array<uint8_t, 16>> md5s(files.size());
+    for (size_t i = 0; i < files.size(); ++i) {
+        const CabinetFile &f = files[i];
+        if (f.name.empty())
+            continue;
+        std::vector<uint8_t> packed;
+        if (!f.compressed) {
+            packed = f.data;
+        } else {
+            // Version 5's chunks are 10 KiB.
+            for (size_t at = 0; at < f.data.size(); at += 0x2800) {
+                const size_t n = std::min<size_t>(0x2800, f.data.size() - at);
+                put(packed, packed.size(), n + 5, 2);
+                packed.push_back(1);
+                put(packed, packed.size(), n, 2);
+                put(packed, packed.size(), n ^ 0xffff, 2);
+                packed.insert(packed.end(), f.data.begin() + long(at), f.data.begin() + long(at + n));
+            }
+        }
+        Md5 md5;
+        md5.update(f.data.data(), f.data.size());
+        const std::string hex = md5.hexDigest();
+        for (size_t k = 0; k < 16; ++k)
+            md5s[i][k] = uint8_t(std::stoi(hex.substr(2 * k, 2), nullptr, 16));
+        offsets[i] = cab.size();
+        packedSizes[i] = packed.size();
+        cab.insert(cab.end(), packed.begin(), packed.end());
+    }
+
+    std::vector<uint8_t> h(0x200 + 0x400, 0);
+    const size_t cd = 0x200;
+    put(h, 0, 0x28635349, 4);
+    put(h, 4, 0x01005201, 4);
+    put(h, 12, cd, 4);
+    for (size_t g = 0; g < groups.size(); ++g) {
+        const size_t name = text(h, groups[g].name);
+        const size_t desc = h.size();
+        put(h, desc, name - cd, 4);
+        put(h, desc + 0x4c, groups[g].first, 4);
+        put(h, desc + 0x50, groups[g].last, 4);
+        const size_t entry = h.size();
+        put(h, entry, name - cd, 4);
+        put(h, entry + 4, desc - cd, 4);
+        put(h, entry + 8, 0, 4);
+        put(h, cd + 0x3e + 4 * (g % 71), entry - cd, 4);
+    }
+    std::vector<std::string> folders;
+    for (const CabinetFile &f : files)
+        if (std::find(folders.begin(), folders.end(), f.folder) == folders.end())
+            folders.push_back(f.folder);
+    const size_t table = h.size();
+    put(h, cd + 0x0c, table - cd, 4);
+    put(h, cd + 0x1c, folders.size(), 4);
+    put(h, cd + 0x28, files.size(), 4);
+    h.resize(table + 4 * folders.size());
+    for (size_t k = 0; k < folders.size(); ++k)
+        put(h, table + 4 * k, text(h, folders[k]) - table, 4);
+    const size_t list = h.size();
+    put(h, cd + 0x2c, list - table, 4);
+    h.resize(list + 4 * files.size(), 0);
+    for (size_t i = 0; i < files.size(); ++i) {
+        const CabinetFile &f = files[i];
+        const size_t name = f.name.empty() ? table : text(h, f.name);
+        const size_t e = h.size();
+        h.resize(e + 0x3a, 0);
+        put(h, list + 4 * i, e - table, 4);
+        put(h, e, name - table, 4);
+        put(h, e + 4, size_t(std::find(folders.begin(), folders.end(), f.folder) - folders.begin()), 4);
+        put(h, e + 8, f.name.empty() ? 0xc : (f.compressed ? 4 : 0), 2);
+        put(h, e + 0x0a, f.data.size(), 4);
+        put(h, e + 0x0e, packedSizes[i], 4);
+        put(h, e + 0x26, offsets[i], 4);
+        for (size_t k = 0; k < 16; ++k)
+            h[e + 0x2a + k] = md5s[i][k];
+    }
+    writeFile(dir / "data1.hdr", h);
+
+    put(cab, 0, 0x28635349, 4);
+    put(cab, 4, 0x01005201, 4);
+    put(cab, 0x14, 0x200, 4);
+    put(cab, 0x1c, 0, 4);
+    put(cab, 0x20, files.empty() ? 0 : files.size() - 1, 4);
+    writeFile(dir / "data1.cab", cab);
 }
 
 } // namespace reluva::test

@@ -535,6 +535,33 @@ static void testInstallShield(const std::filesystem::path &tmp) {
     CHECK(readInstallShieldCabinet(tmp / "bad" / "data1.hdr", cab));
 }
 
+static void testInstallShield5(const std::filesystem::path &tmp) {
+    using test::CabinetFile;
+    using test::toBytes;
+    // Battleship: Surface Thunder's layout: one volume, an empty folder's
+    // entry last.
+    std::vector<uint8_t> big(0x8000 + 300);
+    for (size_t i = 0; i < big.size(); ++i)
+        big[i] = uint8_t(i * 5 + i / 253);
+    std::vector<CabinetFile> files(4);
+    files[0] = {"", "Game.exe", big};
+    files[1] = {"", "readme.txt", toBytes("Read me."), false};
+    files[2] = {"Data", "a.bin", toBytes("a file in a folder")};
+    files[3] = {"SavedGame", "", {}};
+    test::writeCabinet5(tmp / "is5", files, {{"Program Executable Files", 0, 3}});
+
+    InstallShieldCabinet cab;
+    CHECK(!readInstallShieldCabinet(tmp / "is5" / "data1.hdr", cab));
+    CHECK(cab.version == 5 && cab.files.size() == 4 && cab.files[2].path == "Data/a.bin" && cab.files[3].path.empty());
+    CHECK(cab.groups.size() == 1 && cab.groups[0].name == "Program Executable Files" && cab.groups[0].last == 3);
+    CHECK(cab.volumes.size() == 2 && cab.reachable(0) && cab.files[0].volume == 1);
+    std::vector<uint8_t> out;
+    CHECK(!extractInstallShieldFile(cab, 0, out) && out == big);
+    CHECK(!extractInstallShieldFile(cab, 1, out) && out == toBytes("Read me."));
+    CHECK(!extractInstallShieldFile(cab, 2, out) && out == toBytes("a file in a folder"));
+    CHECK(extractInstallShieldFile(cab, 3, out));
+}
+
 static void testInstallShieldZ(const std::filesystem::path &tmp) {
     constexpr std::array<uint8_t, 8> kPacked{0x00, 0x04, 0x82, 0x24, 0x25, 0x8f, 0x80, 0x7f};
     const std::string folder = "Data\\Sub";
@@ -1579,6 +1606,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"zip", [](const std::filesystem::path &tmp) { testZip(tmp / "zip"); }},
         {"inflate and wise", [](const std::filesystem::path &tmp) { testInflateAndWise(tmp / "wise"); }},
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
+        {"installshield 5", [](const std::filesystem::path &tmp) { testInstallShield5(tmp / "is5"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},

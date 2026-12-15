@@ -48,10 +48,12 @@ struct InstallShieldVolume {
  * An InstallShield cabinet, as games' CDs held their files (And Then There
  * Were None's): a header (data1.hdr) listing the files and their groups,
  * and their data in volumes (data1.cab, data2.cab...), one CD's or two.
- * Only the layout of version 7's header is read.
+ * The layouts of versions 5 and 7 are read; of version 5's, not a file
+ * whose data runs on into the next volume.
  */
 struct InstallShieldCabinet {
     std::filesystem::path header;
+    int version = 0;                      ///< InstallShield's: 5 or 7
     std::vector<InstallShieldFile> files; ///< by index; a file with no name isn't one
     std::vector<InstallShieldGroup> groups;
     std::vector<InstallShieldVolume> volumes; ///< [n] is volume n; [0] unused

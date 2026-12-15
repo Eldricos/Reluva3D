@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The layout here was worked out from And Then There Were None's two CDs
-// (data1.hdr, three volumes): see docs/common/installshield.md.
+// (data1.hdr, three volumes), and version 5's from Battleship: Surface
+// Thunder's CD: see docs/common/installshield.md.
 
 #include "common/installshield.h"
 
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <functional>
 
 namespace reluva {
 
@@ -21,8 +23,10 @@ namespace {
 constexpr uint32_t kSignature = 0x28635349; // "ISc("
 constexpr size_t kCommonHeader = 0x14;      // a header's and every volume's
 constexpr size_t kFileEntry = 0x57;
-constexpr size_t kGroupSlots = 71; // the cab descriptor's table of group lists
-constexpr uint64_t kChunk = 0x8000;
+constexpr size_t kFileEntry5 = 0x3a;
+constexpr size_t kGroupSlots = 71;   // the cab descriptor's table of group lists
+constexpr uint64_t kChunk = 0x8000;  // of the unpacked file, in version 7
+constexpr uint64_t kChunk5 = 0x2800; // in version 5
 
 struct Bytes {
     const std::vector<uint8_t> &d;
@@ -95,6 +99,59 @@ bool pieces(const InstallShieldCabinet &cab, size_t index, std::vector<Piece> &o
     }
 }
 
+// The groups: lists, from a table of 71, each entry its name's offset,
+// its descriptor's and the next entry's, all from the cab descriptor. A
+// group's first and last files are at `firstAt` and 4 bytes on in its
+// descriptor.
+void readGroups(Bytes &b, size_t cd, size_t firstAt, InstallShieldCabinet &out) {
+    for (size_t slot = 0; slot < kGroupSlots; ++slot) {
+        uint32_t at = b.u32(cd + 0x3e + 4 * slot);
+        for (int n = 0; at && n < 1000 && !b.bad; ++n) {
+            const size_t g = cd + b.u32(cd + at + 4);
+            InstallShieldGroup group;
+            group.name = b.text(cd + b.u32(g));
+            group.first = b.u32(g + firstAt);
+            group.last = b.u32(g + firstAt + 4);
+            out.groups.push_back(group);
+            at = b.u32(cd + at + 8);
+        }
+    }
+}
+
+// Version 5's files: a table of their entries' offsets (from the file
+// table), each entry 0x3a bytes with 32-bit sizes and no volume, which
+// the volumes' first and last files give instead. False if damaged.
+bool readVersion5(Bytes &b, size_t cd, size_t table, size_t offsets,
+                  const std::function<std::string(std::string, uint32_t)> &fullPath, InstallShieldCabinet &out) {
+    for (size_t i = 0; i < out.files.size(); ++i) {
+        const size_t e = table + b.u32(offsets + 4 * i);
+        InstallShieldFile &f = out.files[i];
+        const uint32_t flags = b.u16(e + 8);
+        f.split = flags & 1;
+        f.compressed = flags & 4;
+        f.size = b.u32(e + 0x0a);
+        f.packedSize = b.u32(e + 0x0e);
+        f.offset = b.u32(e + 0x26);
+        for (size_t k = 0; k < 16; ++k)
+            f.md5[k] = uint8_t(b.u8(e + 0x2a + k));
+        f.data = uint32_t(i);
+        f.volume = 1; // until a volume found says otherwise
+        // Flag 8: an entry for no file (an empty folder setup makes).
+        const uint32_t nameAt = b.u32(e);
+        if (!(flags & 8) && nameAt != 0)
+            f.path = fullPath(b.text(table + nameAt), b.u32(e + 4));
+    }
+    readGroups(b, cd, 0x4c, out);
+    if (b.bad)
+        return false;
+    // As many volumes as are found beside the header, one after another.
+    out.volumes.resize(2);
+    while (fs::findFile(out.header.parent_path(), out.volumeName(int(out.volumes.size()))))
+        out.volumes.resize(out.volumes.size() + 1);
+    findInstallShieldVolumes(out, out.header.parent_path());
+    return true;
+}
+
 } // namespace
 
 std::string InstallShieldCabinet::volumeName(int n) const {
@@ -127,21 +184,36 @@ Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShiel
     const std::string name = header.filename().string();
     if (b.u32(0) != kSignature)
         return Error::fail(name + " isn't an InstallShield cabinet");
-    // The version is 0x01007000 for InstallShield 7's, its 7 in bits 12-15.
+    // The version is 0x01007000 for InstallShield 7's (0x01005201 for a
+    // 5's), the 7 in bits 12-15.
     const uint32_t version = b.u32(4);
-    if (version >> 24 != 1 || (version >> 12 & 0xf) != 7)
+    out.version = int(version >> 12 & 0xf);
+    if (version >> 24 != 1 || (out.version != 5 && out.version != 7))
         return Error::fail(name + " is an InstallShield cabinet of a version Reluva doesn't read");
     const size_t cd = b.u32(12); // the cab descriptor
     const size_t table = cd + b.u32(cd + 0x0c);
     const uint32_t folders = b.u32(cd + 0x1c);
     const uint32_t count = b.u32(cd + 0x28);
     const size_t entries = table + b.u32(cd + 0x2c);
-    if (b.bad || folders > d.size() / 4 || count > d.size() / kFileEntry || entries + count * kFileEntry > d.size())
+    if (b.bad || folders > d.size() / 4 || count > d.size() / kFileEntry5)
+        return Error::fail(name + " is damaged");
+    if (out.version == 7 && entries + count * kFileEntry > d.size())
         return Error::fail(name + " is damaged");
     std::vector<std::string> folderNames(folders);
     for (uint32_t i = 0; i < folders; ++i)
         folderNames[i] = b.text(table + b.u32(table + 4 * i));
+    auto fullPath = [&](std::string file, uint32_t folder) {
+        if (folder < folders && !folderNames[folder].empty()) {
+            std::string dir = folderNames[folder];
+            std::replace(dir.begin(), dir.end(), '\\', '/');
+            file = dir + "/" + file;
+        }
+        return file;
+    };
     out.files.resize(count);
+    if (out.version == 5)
+        return readVersion5(b, cd, table, entries, fullPath, out) ? Error::success()
+                                                                  : Error::fail(name + " is damaged");
     uint16_t lastVolume = 0;
     for (uint32_t i = 0; i < count; ++i) {
         const size_t e = entries + i * kFileEntry;
@@ -161,13 +233,7 @@ Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShiel
         const uint32_t nameAt = b.u32(e + 58);
         if (flags & 8 || nameAt == 0)
             continue;
-        const uint32_t folder = b.u16(e + 62);
-        f.path = b.text(table + nameAt);
-        if (folder < folders && !folderNames[folder].empty()) {
-            std::string dir = folderNames[folder];
-            std::replace(dir.begin(), dir.end(), '\\', '/');
-            f.path = dir + "/" + f.path;
-        }
+        f.path = fullPath(b.text(table + nameAt), b.u16(e + 62));
     }
     // A file with link flag 1 has the same data as an earlier one (its
     // volume number isn't then its data's), named at +76.
@@ -181,20 +247,7 @@ Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShiel
         }
         out.files[i].data = data;
     }
-    // Groups: lists, from a table of 71, each entry its name's offset,
-    // its descriptor's and the next entry's, all from the cab descriptor.
-    for (size_t slot = 0; slot < kGroupSlots; ++slot) {
-        uint32_t at = b.u32(cd + 0x3e + 4 * slot);
-        for (int n = 0; at && n < 1000 && !b.bad; ++n) {
-            const size_t g = cd + b.u32(cd + at + 4);
-            InstallShieldGroup group;
-            group.name = b.text(cd + b.u32(g));
-            group.first = b.u32(g + 0x16);
-            group.last = b.u32(g + 0x1a);
-            out.groups.push_back(group);
-            at = b.u32(cd + at + 8);
-        }
-    }
+    readGroups(b, cd, 0x16, out);
     if (b.bad)
         return Error::fail(name + " is damaged");
     out.volumes.resize(size_t(lastVolume) + 1);
@@ -223,11 +276,19 @@ int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesyste
         vol.firstOffset = b.u64(v + 16);
         vol.firstPackedSize = b.u64(v + 32);
         vol.lastPackedSize = b.u64(v + 56);
+        // Version 5's volumes have 32-bit fields after their first and last
+        // files, not read: a file running on into the next isn't read.
+        if (cabinet.version == 5)
+            vol.firstOffset = vol.firstPackedSize = vol.lastPackedSize = 0;
         // Another game's volume of the same name: its files aren't these.
         if (b.bad || b.u32(0) != kSignature || vol.first > vol.last || vol.last >= cabinet.files.size() ||
-            cabinet.files[cabinet.files[vol.last].data].volume != n)
+            (cabinet.version != 5 && cabinet.files[cabinet.files[vol.last].data].volume != n))
             continue;
         cabinet.volumes[n] = vol;
+        // Version 5's files are in the volume whose first and last they're between.
+        if (cabinet.version == 5)
+            for (size_t i = vol.first; i <= vol.last; ++i)
+                cabinet.files[i].volume = uint16_t(n);
         ++added;
     }
     return added;
@@ -239,6 +300,9 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
         return Error::fail("No such file in " + cabinet.header.filename().string());
     const InstallShieldFile &named = cabinet.files[index];
     const InstallShieldFile &f = cabinet.files[named.data];
+    if (cabinet.version == 5 && f.split)
+        return Error::fail(named.path + " runs on into the next volume, which Reluva doesn't read in an "
+                                        "InstallShield 5 cabinet");
     std::vector<Piece> parts;
     size_t missing = 0;
     if (!pieces(cabinet, index, parts, missing))
@@ -256,14 +320,15 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
     if (!f.compressed) {
         out = std::move(packed);
     } else {
-        // Chunks of 32 KiB unpacked (the last the rest), each a 16-bit
-        // length and a deflate stream of its own.
+        // Chunks of 32 KiB unpacked (10 KiB in version 5; the last the
+        // rest), each a 16-bit length and a deflate stream of its own.
+        const uint64_t chunkSize = cabinet.version == 5 ? kChunk5 : kChunk;
         out.reserve(size_t(f.size));
         std::vector<uint8_t> chunk;
         for (size_t at = 0; at < packed.size();) {
             const size_t length = at + 2 <= packed.size() ? packed[at] | size_t(packed[at + 1]) << 8 : 0;
             at += 2;
-            const uint64_t want = std::min<uint64_t>(kChunk, f.size - out.size());
+            const uint64_t want = std::min<uint64_t>(chunkSize, f.size - out.size());
             if (at + length > packed.size() || want == 0 || inflateRaw(packed.data() + at, length, size_t(want), chunk))
                 return Error::fail(named.path + " is damaged in " + cabinet.header.filename().string());
             out.insert(out.end(), chunk.begin(), chunk.end());
