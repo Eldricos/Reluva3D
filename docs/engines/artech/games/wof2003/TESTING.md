@@ -47,4 +47,4 @@ Each against a recording of the original, once the game runs:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| December 2026 | English CD | Linux | `reluva-tests artech` passes; `reluva-tool import` of a copy of the CD: 211 files, recognised as the English release, the program byte for byte the installed one |
+| December 2026 | English CD | Linux | `reluva-tests artech` passes; `reluva-tool import` of a copy of the CD: 233 files, recognised as the English release, the program byte for byte the installed one; the install recognised as it too |

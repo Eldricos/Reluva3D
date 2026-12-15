@@ -6,7 +6,7 @@
 
 Where the game's files are, what each is for, how the English release
 is told apart, and how the CD's setup installs them: the program, its
-puzzles and its read-me on the hard disk; its data archives and movies
+puzzles, its data archives and its read-me on the hard disk; its movies
 left on the CD.
 
 ## How it works
@@ -24,16 +24,16 @@ the CD, where setup copies it from.
 | Program Executable Files | `Wheel3.exe`, `INF1.exe` | Packed in `data2.cab` | Yes |
 | Questions | `Regular.bin`, `Bonus.bin` | Loose, at the top | Yes |
 | Help Files | `License.txt`, `ReadMe.txt` | Loose, at the top | Yes |
-| Data Files | `Data\Vanna.dat`, `Data\wheel.dat`, `Data\menus.dat` | Loose | No: an empty `Data` folder |
+| Data Files | `Data\Vanna.dat`, `Data\wheel.dat`, `Data\menus.dat` | Loose | Yes |
 | Videos | 225 AVIs in `Video\` | Loose | No |
 | Indeo Video Files | `Ir50_32.dll`, `Iac25_32.ax` | Packed in `data2.cab` | Into Windows *(inferred)* |
 
 The other groups are setup's own (its script, its engine, its pictures).
 `INF1.exe` is Infogrames' product registration. The install studied has
-the program, the puzzles, the read-me, `INF1.exe` and an empty `Data`
-folder, and nothing else: the game reads its archives and movies from
-the CD *(inferred: its paths, `%sDATA\` and `%sVIDEO\`, and a "Please
-insert CD-ROM." message, are in the program)*.
+the program, the puzzles, the read-me, `INF1.exe` and the `Data` folder,
+its archives byte for byte the CD's, and no movies: the game reads them
+from the CD *(inferred: its paths, `%sDATA\` and `%sVIDEO\`, and a
+"Please insert CD-ROM." message, are in the program)*.
 
 | File | What |
 |---|---|
@@ -62,8 +62,8 @@ program has too.
 - **Recognised:** a folder holding `Wheel3.exe` and `Data/wheel.dat`
   (any case) with those signatures is the English release; with only
   the names, and `Data/menus.dat`, it's "Wheel of Fortune 2003 (unknown
-  release)". The install alone, without `Data`, isn't recognised: import
-  the CD instead. In `src/engines/artech/detection.cpp` (`detectGames`).
+  release)". An install is recognised too, but has no movies: import the
+  CD for those. In `src/engines/artech/detection.cpp` (`detectGames`).
 - **Imported** from the CD, or a copy of it, the folder holding
   `data1.hdr` (`planImport`): the files of the groups Program Executable
   Files, Questions, Videos, Data Files and Help Files, but for
@@ -82,22 +82,19 @@ program has too.
   `data1.hdr`, read by Reluva's reader; an install made from the CD;
   the program's text (`strings`).
 - **How it was checked:** every loose file of the game's groups that
-  the copy studied has matches the MD5 the header gives it (all but 22
-  movies are there), and the program taken out of `data2.cab` is byte for
-  byte the installed one. An import of the copy gives 211 files
-  (564 MB), recognised as the English release. The unit tests
+  the header lists, all 239 on the copy studied, matches the MD5 the
+  header gives it, and the program taken out of `data2.cab` is byte for
+  byte the installed one. An import of the copy gives 233 files
+  (604 MB), recognised as the English release, and the install is
+  recognised as it too. The unit tests
   (`artech.unit.detection`) import a CD laid out the same way, built in
   the test.
 
 ## Open questions
 
-- **22 movies the header lists aren't in the copy of the CD studied:**
-  `Video\VMS287.avi` to `VMS306.avi` (but `VMS290` and `VMS298`),
-  `VMS308`, `VMS313`, `VMS313a` and `Winter1`. Whether the CD has them,
-  and the copy lost them, isn't known; another copy of the CD would
-  settle it.
-- **The program names movies the CD doesn't have:** 63 of the 248 it
-  names. 17 are among the 22 above; the other 46, `Video\ConExp\*` (36)
-  and `Video\intro01.avi` to `intro10.avi`, aren't in the header either.
-  Whether it plays them, and what it does without them, is for the hosted
-  game to show.
+- **The program names movies the CD doesn't have:** 46 of the 248 it
+  names, `Video\ConExp\*` (36) and `Video\intro01.avi` to `intro10.avi`,
+  in neither the header nor the CD. Whether it plays them, and what it
+  does without them, is for the hosted game to show. 23 of the CD's 225
+  (`surprise.avi`, some `VFB*` and `VMS*`) aren't named in it: named some
+  other way, or not used.

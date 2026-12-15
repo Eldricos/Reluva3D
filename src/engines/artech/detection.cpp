@@ -18,8 +18,8 @@ namespace reluva::artech {
 
 namespace {
 
-// By the program and the biggest data archive, which only the CD has: the
-// install leaves Data/ there, so only an import of the CD is recognised.
+// By the program and the biggest data archive: an install, or an import
+// of the CD.
 const std::vector<GameVariant> kVariants = {
     {kWof2003,
      "Wheel of Fortune 2003 (English)",

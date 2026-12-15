@@ -12,10 +12,10 @@ None yet.
 
 ## Inferred
 
-- **The game reads its data and movies from the CD:** an import puts
-  `Data/` and `Video/` in the game's folder, beside `Wheel3.exe`. It rests
-  on the install having neither, and on the paths and the "insert the
-  CD" message in the program; where it looks for them, and in what
+- **The game reads its movies from the CD:** an import puts `Video/` in
+  the game's folder, beside `Wheel3.exe` and `Data/`. It rests on the
+  install having no movies, and on the paths and the "insert the CD"
+  message in the program; where it looks for them, and in what
   order, is for the hosted game to show (Phase 4)
   ([game-files.md](systems/game-files.md#the-cd-and-the-install)).
 

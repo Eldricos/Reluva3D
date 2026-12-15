@@ -10,7 +10,7 @@ Vanna White turning the letters. Its code is in `src/engines/artech/`
 
 | Release | Recognised by | State |
 |---|---|---|
-| English CD (Windows), imported; `Wheel3.exe` built 25 August 2002 | `Wheel3.exe` and `Data/wheel.dat`, by their signatures ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; doesn't run yet |
+| English CD (Windows), imported, or an install from it; `Wheel3.exe` built 25 August 2002 | `Wheel3.exe` and `Data/wheel.dat`, by their signatures ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; doesn't run yet |
 | Other releases | `Wheel3.exe`, `Data/wheel.dat` and `Data/menus.dat` by their names: "unknown release" | Not checked |
 
 ## Where it stands
@@ -26,9 +26,9 @@ yet: the engine shows an empty screen.
 Not playable yet. Choose **Import Game...** and the CD, or a copy of it
 (the folder with `data1.hdr`): Reluva takes the program out of the CD's
 setup and copies the puzzles, the `Data` folder and the movies beside
-it, 564 MB, and adds the game to the launcher. The folder the game was
-installed to isn't enough on its own, as its setup leaves the data and
-the movies on the CD; **Add Game...** takes a folder imported before.
+it, 604 MB, and adds the game to the launcher. **Add Game...** also
+takes the folder the game was installed to, but its setup leaves the
+movies on the CD, so import the CD to have them.
 
 ## This folder
 

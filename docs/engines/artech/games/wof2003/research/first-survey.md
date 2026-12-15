@@ -13,14 +13,14 @@ facts go to their pages (formats/, systems/) as each is worked out.
 An English "Wheel of Fortune 2003" CD (Infogrames) and an install made
 from it.
 
-- **CD (about 600 MB):** InstallShield 6 set-up (`Setup.exe`,
+- **CD (about 640 MB):** InstallShield 6 set-up (`Setup.exe`,
   `setup.inx`, `data1.hdr`, `data1.cab`, `data2.cab`), `AutoRun.exe`,
   `ReadMe.txt`, `License.txt`, the puzzles (`Regular.bin`, `Bonus.bin`),
-  `Data/` (`menus.dat`, `wheel.dat`, `Vanna.dat`), `Video/` (203 AVIs)
+  `Data/` (`menus.dat`, `wheel.dat`, `Vanna.dat`), `Video/` (225 AVIs)
   and `DirectX/` (DirectX 8.1's installer).
 - **Install:** `Wheel3.exe`, `Regular.bin` and `Bonus.bin` (the same as
-  the CD's), `ReadMe.txt`, `License.txt`, `INF1.exe` and an empty `Data`
-  folder. The copy of the install studied had no `Video` folder.
+  the CD's), `ReadMe.txt`, `License.txt`, `INF1.exe` and `Data` (the
+  three archives, the same as the CD's). It has no `Video` folder.
 - `ReadMe.txt` asks for Windows 98, Me, 2000 or XP, DirectX 8.1, and a
   display of 800 × 600 in 16-bit colour.
 
@@ -38,9 +38,9 @@ MD5 of the first 5000 bytes, and size, as `reluva --hash` gives them:
 | `Data/Vanna.dat` | `a4758c86836e83c094da0d905e0d5106` | 76970248 |
 | `data1.hdr` (CD) | `c6d42534606b0374c450faaee020d557` | 36347 |
 
-The install has no `Data` files of its own (they're read from the CD),
-so an install folder is recognised by `Wheel3.exe` and the puzzles, and
-the CD by `data1.hdr` and `Data/wheel.dat`.
+The install's `Data` archives are the CD's, so an install and a copy of
+the CD's files are both recognised by `Wheel3.exe` and `Data/wheel.dat`;
+the CD itself, before it's installed, by `data1.hdr`.
 
 ## The program
 
@@ -139,17 +139,16 @@ out.
 
 ## The movies
 
-Every one of the CD's 203 AVIs is Intel Indeo 5 (`IV50`). All but two
+Every one of the CD's 225 AVIs is Intel Indeo 5 (`IV50`). All but two
 have one PCM sound track, 16 bits, 22,050 Hz, mono or (one) stereo.
 Their sizes go from 144 × 200 to 800 × 600 (three); the most common are
-200 × 200 (45), 400 × 300 (40) and 488 × 296 (20). The program names 248
-movies (`Video\gameopen.avi`, `Video\ConExp\vanna01.avi`...); 63 of them
-aren't loose on the CD (the `ConExp` folder, `intro01` to `intro10`,
-some `VMS*`), and the cabinets list 225 AVIs, so those are installed
-from there? (Settled in Phase 2: setup copies every movie loose from the
-CD, none is in a cabinet, and 46 of the 63 aren't in its header at all:
-[game-files.md](../systems/game-files.md#open-questions).) 18 of the CD's aren't named in the program (`surprise.avi`,
-some `VFB*` and `VMS*`): named another way, or not used.
+200 × 200 (45), 400 × 300 (41), 488 × 296 (20) and 420 × 520 (16). The
+program names 248 movies (`Video\gameopen.avi`, `Video\ConExp\vanna01.avi`...);
+46 of them, the `ConExp` folder and `intro01` to `intro10`, are in
+neither the CD nor its setup's header. 23 of the CD's (`surprise.avi`,
+some `VFB*` and `VMS*`) aren't named in the program: named another way,
+or not used. Setup copies every movie loose from the CD; none is in a
+cabinet ([game-files.md](../systems/game-files.md)).
 
 ## The set-up
 
