@@ -97,16 +97,32 @@ public:
     // Whether the other end is there (the cable's carrier); accepts or
     // finishes connecting first, without waiting.
     bool connected() override {
-        if (_connected)
-            return true;
+        if (_connected) {
+            _host.pollContent();
+            if (!_host.cutOff(_peerIp))
+                return true;
+            // Other files, and this copy plays only with the same: the
+            // cable pulled, and not dialed again.
+            _net.close(_stream);
+            _stream = -1;
+            _connected = false;
+            _cutOff = true;
+            return false;
+        }
         if (_listener >= 0 && _stream < 0) {
             int accepted = -1;
             net::Address from;
             if (_net.accept(_listener, accepted, from) == Result::kOk) {
+                if (_host.cutOff(from.ip)) {
+                    _net.close(accepted);
+                    return false;
+                }
                 _stream = accepted;
                 _connected = true;
+                _peerIp = from.ip;
                 _net.setOption(_stream, net::Sockets::kNoDelay, 1);
                 _host.say("  serial: connected from " + from.toString());
+                _host.meetPeer(from.ip);
             }
         } else if (_connecting) {
             const net::Sockets::Ready ready = _net.ready(_stream);
@@ -115,12 +131,14 @@ public:
             } else if (ready.write) {
                 _connecting = false;
                 _connected = true;
+                _peerIp = _target.ip;
                 _net.setOption(_stream, net::Sockets::kNoDelay, 1);
                 _host.say("  serial: connected");
+                _host.meetPeer(_target.ip);
             }
         }
         // Not there yet: tried again every half second.
-        if (!_connected && !_connecting && _target.port &&
+        if (!_connected && !_connecting && !_cutOff && _target.port &&
             std::chrono::steady_clock::now() - _lastDial > std::chrono::milliseconds(500))
             dial();
         return _connected;
@@ -225,6 +243,8 @@ private:
     bool _connecting = false;
     bool _connected = false;
     net::Address _target; // where a connecting link connects to
+    uint32_t _peerIp = 0; // the other end, once connected
+    bool _cutOff = false; // cut off for other files: not dialed again
     std::chrono::steady_clock::time_point _lastDial;
 };
 

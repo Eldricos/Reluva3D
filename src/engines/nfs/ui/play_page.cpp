@@ -26,6 +26,8 @@ namespace {
 constexpr size_t kMaxQueuedVertices = 150000;
 // A frame with this many vertices is taken to draw the whole screen.
 constexpr size_t kWholeFrameVertices = 1000;
+// How long a notice of the players' files stays over the game.
+constexpr uint64_t kNoticeMs = 10000;
 
 // Reluva's keys as GameHost names them; empty for those the game isn't
 // given.
@@ -263,6 +265,13 @@ void PlayPage::start() {
         options.gpuThrash = false;
     }
     if (_network && _sys) {
+        options.contentFingerprint = _contentFingerprint;
+        options.sameContentOnly = _sameContentOnly;
+        options.onContentNotice = [this](const std::string &line) {
+            std::lock_guard<std::mutex> lock(_mutex);
+            _notice = line;
+            _noticeNew = true;
+        };
         options.sockets = _sys->sockets();
         options.serial = _serial;
         options.modem = _modem;
@@ -473,6 +482,31 @@ void PlayPage::drawStatus(Surface &screen) {
     }
 }
 
+void PlayPage::drawNotice(Surface &screen, const std::string &line) const {
+    // Wrapped by words to the screen, on a band of its own at the top.
+    const size_t room = size_t((std::max)(1, (screen.w - 2 * kMargin) / font::kAdvance));
+    std::vector<std::string> lines;
+    std::string now;
+    size_t at = 0;
+    while (at < line.size()) {
+        size_t end = line.find(' ', at);
+        if (end == std::string::npos)
+            end = line.size();
+        const std::string word = line.substr(at, end - at);
+        if (!now.empty() && now.size() + 1 + word.size() > room) {
+            lines.push_back(now);
+            now.clear();
+        }
+        now += (now.empty() ? "" : " ") + word;
+        at = end + 1;
+    }
+    if (!now.empty())
+        lines.push_back(now);
+    fill(screen, 0, 0, screen.w, int(lines.size()) * font::kLineHeight + 8, kBackground);
+    for (size_t i = 0; i < lines.size(); ++i)
+        text(screen, kMargin, 4 + int(i) * font::kLineHeight, lines[i], kWarnColor);
+}
+
 void PlayPage::reportSpeed(uint64_t nowMs) {
     // Every 5 seconds, on the console: how fast the game runs and how much
     // of it is shown, for telling a slow interpreter from frames lost on
@@ -542,6 +576,15 @@ void PlayPage::update(uint64_t nowMs) {
             }
         }
         _newFrame = false;
+        if (_noticeNew) {
+            _noticeNew = false;
+            _noticeUntil = nowMs + kNoticeMs;
+        }
+        if (nowMs < _noticeUntil) {
+            if (overlay.pixels.empty())
+                overlay.create(640, 480, PixelFormat::kRGBA32); // clear: the game's picture shows through
+            drawNotice(overlay, _notice);
+        }
     }
     const Surface *over = overlay.pixels.empty() ? nullptr : &overlay;
     // Nothing new: what was drawn shown again (drawing a frame twice would

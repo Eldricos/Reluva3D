@@ -76,6 +76,16 @@ public:
      */
     void setBroadcast(std::string to) { _broadcast = std::move(to); }
     /**
+     * What this copy plays (P6.3), compared in network play with other
+     * copies of Reluva (GameHost::Options::contentFingerprint); with
+     * `sameOnly` (the launcher's same_files) a player with other files is
+     * cut off. Set before the page is first shown.
+     */
+    void setContent(std::function<std::string()> fingerprint, bool sameOnly) {
+        _contentFingerprint = std::move(fingerprint);
+        _sameContentOnly = sameOnly;
+    }
+    /**
      * The program to run: "nfs3.exe" unless set, from `file` if given (NFS
      * II SE's CD's), else from the install folder. Only NFS III's draws
      * through THRASH, so only it takes the GPU and the renderer settings.
@@ -117,6 +127,8 @@ private:
     void stopForces();
     // The title, how the run is going and the log's last lines (_mutex held).
     void drawStatus(Surface &screen);
+    // The last notice of the players' files, over the game's picture.
+    void drawNotice(Surface &screen, const std::string &line) const;
 
     // Whether the program draws through THRASH (NFS III's), or Glide
     // itself (NFS II SE's 3dfx program).
@@ -142,6 +154,13 @@ private:
     std::string _serial;
     std::string _modem;
     std::string _broadcast;
+    std::function<std::string()> _contentFingerprint;
+    bool _sameContentOnly = false;
+    // A notice of the players' files (GameHost::Options::onContentNotice),
+    // shown for kNoticeMs from the first update after it came.
+    std::string _notice;
+    bool _noticeNew = false;
+    uint64_t _noticeUntil = 0;
     bool _fillMovies = true; // the black lines between a movie's filled in
     std::string _wheelPedals;
     std::string _keysLine = "Keys and mouse go to the game   Ctrl+F5: launcher";

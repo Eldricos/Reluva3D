@@ -40,6 +40,8 @@ namespace reluva::nfs {
  */
 bool isThrashRenderer(const PeImage &image);
 
+class ContentExchange;
+
 /**
  * A game's retail program (Options::program: NFS III's nfs3.exe, NFS II
  * SE's nfs2sen.exe or nfs2sea.exe) run in the x86 interpreter
@@ -194,6 +196,16 @@ public:
         // calls, "host:port" is where calls go unless the number dialed is
         // an address; empty: no modem (TAPI32 isn't there).
         std::string modem;
+        // What this copy plays (P6.3), worked out when the game first
+        // links to another player, and compared with copies of Reluva's
+        // beside the game's own messages (ContentExchange); not set: not
+        // compared. With sameContentOnly, the link to a player with other
+        // files is cut.
+        std::function<std::string()> contentFingerprint;
+        bool sameContentOnly = false;
+        // A line for the player, from the network thread: a player plays
+        // other files, or was cut off.
+        std::function<void(const std::string &line)> onContentNotice;
     };
     /** A host for the game in `folders`; load() loads it. */
     GameHost(GameFolders folders, Options options);
@@ -511,8 +523,17 @@ private:
         bool stream = false;
         bool nonBlocking = false;
         bool bound = false;
-        bool ipx = false; // an IPX datagram socket, carried over UDP (winsock.cpp)
+        bool ipx = false;    // an IPX datagram socket, carried over UDP (winsock.cpp)
+        uint32_t peerIp = 0; // a stream's, connected to or accepted from
     };
+    // The players' files compared (content_exchange.h): made at the game's
+    // first link to another player, so a copy that never plays on the
+    // network opens no port and reads no files for it.
+    std::unique_ptr<ContentExchange> _content;
+    bool _contentTried = false;
+    void meetPeer(uint32_t ip);
+    bool cutOff(uint32_t ip) const;
+    void pollContent();
     std::map<uint32_t, WsSocket> _wsSockets;
     uint32_t _nextWsSocket = 0x100;
     std::map<uint32_t, uint32_t> _wsLastError; // by thread

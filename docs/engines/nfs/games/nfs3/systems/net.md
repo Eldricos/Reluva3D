@@ -1029,6 +1029,35 @@ over TCP (`serial=`, `modem=`; nfs host `-serial`, `-modem`).
 `positionalupdates=on` chooses the positional updates' mode (above).
 These are listed in [KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md).
 
+**The players' files** (`src/engines/nfs/host/content_exchange.cpp`,
+[content system](../../../../../common/content-system.md), P7.2b).
+Copies of Reluva compare what they play (P6.3's fingerprint) in
+datagrams of their own beside the game's messages, which are left as
+the original's, so an original copy, which never answers, is never
+compared. When the game first links to another player (a TCP
+connection made or taken, a datagram to one player, a serial or modem
+link up), Reluva works out the fingerprint on a thread of its own and
+greets that player at its address, UDP port 1030, up to five times a
+second apart, and answers any greeting to where it came from, so a
+player behind a router hears back:
+
+| Bytes | What |
+|---|---|
+| 4 | `RLVF` |
+| 1 | the version, 1 |
+| 1 | 1 a greeting (answer me), 2 an answer |
+| 1 | the fingerprint's length |
+| n | the fingerprint, hex |
+
+Players go by their IPv4 address. A player with other files is told
+of once, in the log and over the game's picture for 10 seconds. With
+`same_files=on` the link to it is cut: its TCP calls fail with
+WSAECONNRESET, its datagrams are dropped both ways, and a serial or
+modem link is closed and not dialed again; the game sees the player
+lost. A copy without a fingerprint (one that couldn't be worked out)
+answers with none and is never compared. `reluva-tool nfs host`
+`-content` gives a copy a fingerprint, and `-samefiles` the setting.
+
 ## Sources and checks
 
 - **Captures.** Two copies on one machine (`-net -netaddr 127.0.0.2` and

@@ -1494,8 +1494,8 @@ P6.3, `content_fingerprint.*` and Elite Force's network play:
   `idtech3.unit.network` (`getinfo`, the server info, a player with
   the same files, other files and none, and `sv_contentMatch`). Each
   check was shown to fail with the code it guards broken. Not done: the network warning hasn't been tried between
-  two machines. Midtown Madness 2's network play has it since P7.2a;
-  Need for Speed III's has none yet (P7.2b).
+  two machines. Midtown Madness 2's network play has it since P7.2a,
+  and Need for Speed III's since P7.2b.
 
 P6.4, `content_package.*`, `content_manager.*`, `zip.*` and the
 launcher:
@@ -2427,7 +2427,7 @@ So P7.2's parts, a game each:
 | Part | What | State |
 |---|---|---|
 | P7.2a | Midtown Madness 2: its layout, its release's files for captured mods, scripts, and a fingerprint in its multiplayer's Join | done |
-| P7.2b | Need for Speed III: its release's files for captured mods, and a fingerprint exchanged beside the game's own protocol | to do |
+| P7.2b | Need for Speed III: its release's files for captured mods, and a fingerprint exchanged beside the game's own protocol | done |
 | P7.2c | Elite Force: its layout, scripts, and code patches to single player's DLLs | to do |
 
 P7.2a, Midtown Madness 2, in the Angel Game Engine's `filesystem.*`, `age.cpp`
@@ -2523,6 +2523,29 @@ P7.2b, Need for Speed III, in `src/engines/nfs/`:
   3D set-up, its uninstaller, the player's settings and two car specs
   the game rewrites, a replay), with the 846 others the same; neither
   folder changes.
+- **Fingerprints** (`ContentExchange`, `src/engines/nfs/host/`): the
+  game's network play is the original program's, so, as the owner
+  decided, copies of Reluva compare what they play in datagrams of
+  their own beside it, and the game's messages stay the original's
+  ([net.md](../engines/nfs/games/nfs3/systems/net.md)). At the game's
+  first link to another player (a TCP connection, a datagram to one
+  player, a serial or modem link), the fingerprint is worked out on a
+  thread of its own, from the profile or without one the game's own
+  files, and that player is greeted on UDP port 1030; a greeting is
+  answered to where it came from, so a player behind a router hears
+  back. An original copy never answers and is never compared, nor is
+  one that sends none. A player with other files is told of once, over
+  the game's picture and in the log; with the launcher's *Network play:
+  only players with the same files* (`same_files`), Reluva cuts the link
+  to it, which the game sees as a player lost. Tests: `nfs.unit.network`
+  (the datagram; the same files, other files, none, no answer, a player
+  behind a router, a fingerprint late; and the host's own Winsock and
+  serial link, two copies on 127.0.0.x over the machine's network: a
+  TCP link, datagrams and a serial link, cut by either side). Each check
+  was shown to fail with the code it guards broken. The host's checks
+  need two addresses of the machine's own, which macOS doesn't give, so
+  they don't run there. Not done: two copies of the real game haven't
+  been run against each other (P7.9).
 
 ### Later phases
 

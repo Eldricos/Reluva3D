@@ -35,6 +35,7 @@ reluva_add_engine(nfs
         host/force_effects.cpp
         host/native_sound.cpp
         host/winsock.cpp
+        host/content_exchange.cpp
         host/serial.cpp
         host/thrash.cpp
         nfs3/host/thrash_native.cpp
@@ -89,10 +90,11 @@ reluva_add_engine_tests(nfs
         ${tests}/unit/host.cpp
         ${tests}/unit/files.cpp
         ${tests}/unit/content.cpp
+        ${tests}/unit/network.cpp
         ${tests}/unit/nfs2se.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.track unit.computer unit.host unit.files unit.content unit.nfs2se engine)
+        unit.detection unit.formats unit.track unit.computer unit.host unit.files unit.content unit.network unit.nfs2se engine)
 
 # Its engine test with the game's own files (tests/engines/nfs/gamedata.cmake):
 # RELUVA_NFS3=<the game's install> ctest -L gamedata. See docs/DEVELOPMENT.md

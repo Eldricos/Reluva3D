@@ -51,7 +51,12 @@ Detection signatures (MD5 of the first 5000 bytes, size):
   to it at the start (P6.7); the program file is never changed. A
   mod's Lua script (`reluva.mod.lua`) runs at the start at the level
   the player allows, its files or its files and settings, within the
-  engine's limits; what it writes sits just above its mod (P6.8).
+  engine's limits; what it writes sits just above its mod (P6.8). In
+  network play, copies of Reluva compare what they play beside the
+  game's own messages, and tell the player of one with other files, or
+  cut it off with *Network play: only players with the same files*
+  (P7.2b, [net.md](systems/net.md)). A changed install can be taken as
+  a mod, the release's own files told by the CD's list (P7.2b).
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it

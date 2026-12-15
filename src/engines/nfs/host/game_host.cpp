@@ -3,6 +3,8 @@
 
 #include "engines/nfs/host/game_host.h"
 
+#include "engines/nfs/host/content_exchange.h"
+
 #include "common/content_patch.h"
 #include "common/pe.h"
 #include "common/sha256.h"

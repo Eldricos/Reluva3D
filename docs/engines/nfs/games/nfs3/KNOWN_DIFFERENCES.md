@@ -22,7 +22,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Exit Game** goes back to the launcher.
 - **Network play** uses the machine's network: TCP on port 1030, IPX on the
   local network, and serial and modem links as TCP connections between two
-  machines (`serial=`, `modem=`).
+  machines (`serial=`, `modem=`). Copies of Reluva also compare what they
+  play over UDP on port 1030, beside the game's messages, which stay the
+  original's; with `same_files=on`, Reluva cuts the link to a player with
+  other files, which the game takes as a lost connection.
 
 ## Bugs fixed
 

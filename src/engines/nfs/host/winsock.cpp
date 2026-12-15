@@ -15,7 +15,10 @@
 
 #include "engines/nfs/host/game_host.h"
 
+#include "engines/nfs/host/content_exchange.h"
+
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 
 namespace reluva::nfs {
@@ -157,6 +160,37 @@ bool GameHost::dropOutgoing() {
     if (!_options.netDrop || ms < _options.netDropFrom || (_options.netDropTo && ms >= _options.netDropTo))
         return false;
     return ++_netSent % _options.netDrop == 0;
+}
+
+void GameHost::meetPeer(uint32_t ip) {
+    if (!_content && !_contentTried && _options.contentFingerprint && _options.sockets) {
+        _contentTried = true;
+        if (auto socket = openExchangeSocket(_options.sockets, _options.netAddress))
+            _content = std::make_unique<ContentExchange>(std::move(socket), _options.contentFingerprint,
+                                                         _options.sameContentOnly);
+        else
+            say("  content: UDP port 1030 taken, so the players' files aren't compared");
+    }
+    if (_content)
+        _content->meet(ip);
+    pollContent();
+}
+
+bool GameHost::cutOff(uint32_t ip) const {
+    return _content && _content->cut(ip);
+}
+
+void GameHost::pollContent() {
+    if (!_content)
+        return;
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    _content->update(uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(now).count()));
+    for (const ContentExchange::Notice &notice : _content->takeNotices()) {
+        const std::string line = contentNoticeText(notice);
+        say("  content: " + line);
+        if (_options.onContentNotice)
+            _options.onContentNotice(line);
+    }
 }
 
 void GameHost::addNetwork() {
@@ -314,15 +348,17 @@ void GameHost::addNetwork() {
         a.bound = true;
         a.socket = accepted;
         a.nonBlocking = nonBlocking;
+        a.peerIp = from.ip;
         const uint32_t handle = _nextWsSocket++;
         _wsSockets[handle] = a;
+        meetPeer(from.ip);
         writeAddress(c, c.arg(1), c.arg(2), from);
         log("accept on " + std::to_string(c.arg(0)) + ": " + std::to_string(handle) + " from " + from.toString());
         return handle;
     });
     // connect(s, name, namelen): a non-blocking one is under way
     // (WSAEWOULDBLOCK) until select says it's writable.
-    provide(w, "#4", 3, [net, find, fail, bindIfNeeded, blocking, log](Cpu &c) {
+    provide(w, "#4", 3, [this, net, find, fail, bindIfNeeded, blocking, log](Cpu &c) {
         WsSocket *s = find(c.arg(0));
         net::Address to;
         if (!s)
@@ -330,7 +366,10 @@ void GameHost::addNetwork() {
         if (!readAddress(c, c.arg(1), c.arg(2), to))
             return fail(kEFAULT);
         bindIfNeeded(*s);
+        if (s->stream)
+            s->peerIp = to.ip;
         const int sock = s->socket;
+        meetPeer(to.ip);
         Result r = net->connect(sock, to);
         if (r == Result::kInProgress && !s->nonBlocking) {
             r = blocking(*s, true, [&] {
@@ -380,9 +419,12 @@ void GameHost::addNetwork() {
 
     // send(s, buf, len, flags), recv(s, buf, len, flags): MSG_PEEK (2).
     provide(w, "#19", 4, [this, net, find, fail, blocking](Cpu &c) {
+        pollContent();
         WsSocket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
+        if (cutOff(s->peerIp))
+            return fail(kECONNRESET);
         std::vector<uint8_t> data(c.arg(2));
         for (uint32_t i = 0; i < data.size(); ++i)
             data[i] = c.read8(c.arg(1) + i);
@@ -403,9 +445,12 @@ void GameHost::addNetwork() {
         return r == Result::kOk ? uint32_t(done) : fail(wsError(r));
     });
     provide(w, "#16", 4, [this, net, find, fail, blocking](Cpu &c) {
+        pollContent();
         WsSocket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
+        if (cutOff(s->peerIp))
+            return fail(kECONNRESET);
         std::vector<uint8_t> data(c.arg(2));
         size_t done = 0;
         const int sock = s->socket;
@@ -436,9 +481,18 @@ void GameHost::addNetwork() {
             data[i] = c.read8(c.arg(1) + i);
         bindIfNeeded(*s);
         if (s->stream) {
+            if (cutOff(s->peerIp))
+                return fail(kECONNRESET);
             size_t done = 0;
             const Result r = net->send(s->socket, data.data(), data.size(), done);
             return r == Result::kOk ? uint32_t(done) : fail(wsError(r));
+        }
+        // To one player, not a broadcast looking for games: a player met.
+        // One cut off gets nothing, as if it were lost on the way.
+        if (to.ip != 0xffffffffu) {
+            meetPeer(to.ip);
+            if (cutOff(to.ip))
+                return c.arg(2);
         }
         std::vector<net::Address> targets{to};
         if (to.ip == 0xffffffffu && !_options.broadcastTo.empty()) {
@@ -467,8 +521,16 @@ void GameHost::addNetwork() {
         net::Address from;
         const int sock = s->socket;
         const bool peek = c.arg(3) & 2;
-        const Result r =
-            blocking(*s, false, [&] { return net->receiveFrom(sock, data.data(), data.size(), done, from, peek); });
+        pollContent();
+        // A cut-off player's datagrams are thrown away, as if lost.
+        Result r = Result::kOk;
+        for (;;) {
+            r = blocking(*s, false, [&] { return net->receiveFrom(sock, data.data(), data.size(), done, from, peek); });
+            if (r != Result::kOk || !cutOff(from.ip))
+                break;
+            if (peek)
+                net->receiveFrom(sock, data.data(), data.size(), done, from, false);
+        }
         if (r != Result::kOk)
             return fail(wsError(r));
         for (size_t i = 0; i < done; ++i)
@@ -579,6 +641,7 @@ void GameHost::addNetwork() {
     // and up to 64 sockets; each set is left with those ready. A null
     // timeout waits for ever.
     provide(w, "#18", 5, [this, net, find, fail](Cpu &c) {
+        pollContent();
         struct Entry {
             uint32_t handle;
             int socket;
