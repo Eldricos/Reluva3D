@@ -104,14 +104,28 @@ With the shared stand-ins it needed added
 - goes through Classic Battleship's menus (local or multiplayer, then
   the players, grid, type and rank) to the board, where the ships are
   placed, drawn by its software 3D renderer;
-- plays Classic against the computer to its end: shots at the target
-  grid land as hits and misses, the computer answers each, ships sink,
-  and when one side has lost its fleet the results show (who won, the
+- plays Classic against the computer to its end, lost and won: shots
+  at the target grid land as hits and misses, the computer answers
+  each, ships sink, and when one side has lost its fleet the results show (who won, the
   ships each side sank and lost, each side's hit rate) and ask whether
   to play again: Yes starts a new game at the ship-placement board, No
   goes back to Classic's first menu;
+- plays Hotseat, two people at one machine (player 2 set to Human on
+  the players screen): each places a fleet in turn, then both share one
+  view, each fleet hidden, the turns alternating; player 1 fires at the
+  upper grid and player 2 at the lower, player 1's own waters. Played to
+  "Player 1 wins!";
 - pauses on Escape (Exit To Menu, Exit To Windows, Resume Game), and
   Exit To Menu goes back to Classic's first menu.
+
+The fleets are placed at random from the game's random numbers, which
+it seeds from the clock: `srand(GetTickCount())` at 0x40b412,
+0x40b596 and 0x4394e3, `srand(time(0))` at 0x435e62. On the run command's fixed
+clock a run, placements and all, repeats exactly, so one run can show
+where a fleet is and the next fire at it; that is how the games above
+were won. Once a game is over the loser's ships are all drawn on the
+target grid. A cell already fired at doesn't take a second shot: the
+turn stays.
 
 Classic has no saving in this release. `classic.kef` binds F6 to "Save
 Classic Game", but the program registers no such action: Classic's
@@ -150,6 +164,12 @@ failure the last stand-ins called and where the program was.
   letter, `f1` to `f12`, `alt`, `escape`, `return`, `space` or an
   arrow) is let go after its count of frames, or as long as they'd
   take at 30 a second when no frames come.
+- `-fixed-clock <instructions per ms>`: the program's clock counts
+  instructions, and each wait with every thread idle a millisecond, so
+  a run repeats exactly; 400000 runs the game at about its own speed.
+- `-dump <frame>@<address>,<size>,<file>`: the process's memory, from a
+  hexadecimal address for a hexadecimal size, written to a file when
+  that frame is shown.
 - `-args "<arguments>"`: the program's arguments, as `-novideo`.
 - `-log`: each stand-in called; `-files`: each file asked for;
   `-calls <n>`: how many of the last calls a failure lists;

@@ -44,9 +44,11 @@ so it will be the game-files test's.
    fires back; ships sink.
 5. When one fleet is lost, the results; Yes starts a new game at the
    ship-placement board, No goes back to Classic's first menu.
-6. Escape in the battle pauses; Exit To Menu goes back to Classic's
+6. Hotseat (player 2 set to Human): both place their ships, then take
+   turns, player 2 firing at the lower grid; play to a win.
+7. Escape in the battle pauses; Exit To Menu goes back to Classic's
    first menu, Resume Game back to the battle.
-7. Exit from the main menu returns to the launcher.
+8. Exit from the main menu returns to the launcher.
 
 ## Last checked
 
@@ -57,3 +59,4 @@ so it will be the game-files test's.
 | December 2026 | English 1.0 | Linux, a virtual display | The engine started from a target: the intro in the window, Escape skipping it, a click on Classic Battleship opening its menu; not listened to |
 | December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run`: Classic against the computer played to its end (lost, the results shown), Yes to a new game's board, No and the pause menu's Exit To Menu each back to Classic's first menu; F6 doing nothing ([running.md](systems/running.md#how-far-it-gets)) |
 | December 2026 | English 1.0 | Linux, a virtual display | The engine: Classic's menus to the battle, a shot answered, Escape pausing |
+| December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run -fixed-clock`: Hotseat and a game against the computer each played to "Player 1 wins!", player 1 firing at the fleet an earlier run of the same clock showed |

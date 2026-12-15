@@ -36,11 +36,12 @@ Each phase ends with something that runs, is tested and is committed.
    ([systems/running.md](systems/running.md)). The engine plays it in
    Reluva's window, with its sound and input.
 5. **Classic Battleship** (played through, December 2026): setup,
-   placing the ships, firing, the computer's turns, the results and the
-   pause menu, once the mouse's buttons came through DirectInput. 1.0
+   placing the ships, firing, the computer's turns, games won and lost,
+   Hotseat, the results and the pause menu, once the mouse's buttons
+   came through DirectInput. 1.0
    has no saving in Classic, whatever `classic.kef` says
    ([systems/running.md](systems/running.md#how-far-it-gets)). Still to
-   do: a game won, Hotseat, and the engine test's record.
+   do: the engine test's record, with phase 9's game-files test.
 6. **DirectX 6's Direct3D** (shared code): `IDirect3D3`,
    `IDirect3DDevice3`, `IDirect3DViewport3` and `IDirect3DTexture2`,
    written from Microsoft's DirectX 6 documentation, on the Direct3D 7

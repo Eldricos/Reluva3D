@@ -12,6 +12,7 @@
 #include "image/image.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -64,7 +65,8 @@ int cmdRun(int argc, char **argv) {
             stderr,
             "usage: reluva-tool surfacethunder run <game folder> [-log] [-files] [-limit instructions] "
             "[-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] "
-            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-until frame] [-args \"...\"]\n");
+            "[-click|-press|-release|-move frame@x,y]... [-key frame@key,frames]... [-dump frame@address,size,file]... [-fixed-clock instructions-per-ms] "
+            "[-until frame] [-args \"...\"]\n");
         return 2;
     }
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
@@ -78,6 +80,10 @@ int cmdRun(int argc, char **argv) {
     std::string arguments;
     uint64_t every = 25;
     uint64_t untilFrame = 0;
+    // -fixed-clock: the program's milliseconds are the instructions run over
+    // this many, and each wait with every thread idle one more, so the
+    // random numbers it seeds from the clock, and so a run, repeat.
+    uint64_t instructionsPerMs = 0;
     // What the mouse does at a frame: a click (pressed, let go at the
     // next), the left button pressed or let go, or only a move there.
     enum class MouseAct { kClick, kPress, kRelease, kMove };
@@ -98,9 +104,18 @@ int cmdRun(int argc, char **argv) {
         // loops wait for keys to be let go drawing nothing, when as long as
         // they'd take at 30 a second has passed.
         bool held = false;
-        std::chrono::steady_clock::time_point letGoAt{};
+        uint64_t letGoAt = 0; // in nowMs()
     };
     std::vector<KeyPress> keys;
+    // -dump: the process's memory from an address, written to a file when a
+    // frame is shown, to find what the game keeps where.
+    struct Dump {
+        uint64_t frame;
+        uint32_t address;
+        uint32_t size;
+        std::string file;
+    };
+    std::vector<Dump> dumps;
     auto keyNamed = [](const std::string &n) -> uint32_t {
         static const std::map<std::string, uint32_t> kNames = {
             {"up", key::kUp},       {"down", key::kDown},     {"left", key::kLeft},     {"right", key::kRight},
@@ -132,6 +147,8 @@ int cmdRun(int argc, char **argv) {
             shotsDir = argv[++a];
         } else if (arg == "-every" && a + 1 < argc) {
             every = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
+        } else if (arg == "-fixed-clock" && a + 1 < argc) {
+            instructionsPerMs = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         } else if (arg == "-until" && a + 1 < argc) {
             untilFrame = std::strtoull(argv[++a], nullptr, 0);
         } else if (arg == "-args" && a + 1 < argc) {
@@ -147,6 +164,13 @@ int cmdRun(int argc, char **argv) {
                 k.frame = frame;
                 clicks.push_back(k);
             }
+        } else if (arg == "-dump" && a + 1 < argc) {
+            unsigned long long frame = 0;
+            unsigned address = 0;
+            unsigned size = 0;
+            char file[512] = {};
+            if (std::sscanf(argv[++a], "%llu@%x,%x,%511s", &frame, &address, &size, file) == 4)
+                dumps.push_back({frame, address, size, file});
         } else if (arg == "-key" && a + 1 < argc) {
             unsigned long long frame = 0;
             unsigned long long count = 1;
@@ -179,6 +203,20 @@ int cmdRun(int argc, char **argv) {
         std::error_code ec;
         std::filesystem::create_directories(shotsDir, ec);
     }
+    std::atomic<uint64_t> idleMs{0};
+    if (instructionsPerMs) {
+        process.milliseconds = [&cpu, &idleMs, instructionsPerMs] {
+            return uint32_t(cpu.executed() / instructionsPerMs + idleMs);
+        };
+        process.idleTick = [&idleMs] { ++idleMs; };
+    }
+    const auto started = std::chrono::steady_clock::now();
+    auto nowMs = [&]() -> uint64_t {
+        if (process.milliseconds)
+            return process.milliseconds();
+        return uint64_t(
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
+    };
     uint64_t frames = 0;
     auto letGo = [&](KeyPress &k) {
         process.key(k.vk, k.scan, false);
@@ -187,7 +225,7 @@ int cmdRun(int argc, char **argv) {
     };
     process.onSlice = [&](x86::Cpu &) {
         for (KeyPress &k : keys)
-            if (k.held && std::chrono::steady_clock::now() >= k.letGoAt)
+            if (k.held && nowMs() >= k.letGoAt)
                 letGo(k);
     };
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
@@ -214,11 +252,23 @@ int cmdRun(int argc, char **argv) {
                                                  : "up",
                         k.x, k.y, static_cast<unsigned long long>(frames));
         }
+        for (const Dump &d : dumps)
+            if (frames == d.frame) {
+                std::vector<uint8_t> bytes(d.size);
+                for (uint32_t i = 0; i < d.size; ++i)
+                    bytes[i] = cpu.read8(d.address + i);
+                if (FILE *out = std::fopen(d.file.c_str(), "wb")) {
+                    std::fwrite(bytes.data(), 1, bytes.size(), out);
+                    std::fclose(out);
+                }
+                std::printf("[dump] %x, %x bytes, frame %llu\n", d.address, d.size,
+                            static_cast<unsigned long long>(frames));
+            }
         for (KeyPress &k : keys)
             if (frames == k.frame) {
                 process.key(k.vk, k.scan, true);
                 k.held = true;
-                k.letGoAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(k.frames * 1000 / 30);
+                k.letGoAt = nowMs() + k.frames * 1000 / 30;
                 std::printf("[key] %s down, frame %llu\n", k.name.c_str(), static_cast<unsigned long long>(frames));
             } else if (k.held && frames >= k.frame + k.frames) {
                 letGo(k);
