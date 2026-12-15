@@ -283,7 +283,10 @@ fields, and there was no saved game of the program's to check one on.
   `fcruise1` more and Reluva a `fspecial`, and the Borg the same ships
   and stations; one of the third wave's
   Borg cruisers was left the program's wreck, crew gone, where Reluva's
-  was destroyed. The Enterprise and the base were never in danger in
+  was destroyed. With computer ships firing specials on their way
+  ([combat](combat.md)) Reluva's saves part from 778.1 to 908.4, a
+  `fdestroy` and the `fscout` lost sooner, and come back the same by
+  938.1 *(confirmed)*. The Enterprise and the base were never in danger in
   either.
 - **To the Gates of Sto'Vo'Kor, in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 451.9 and
@@ -692,7 +695,11 @@ fields, and there was no saved game of the program's to check one on.
   nearest hardpoints ([combat](combat.md#reloading-and-range)), the
   saves part from 180 and the player loses more: 33 turrets down to 16
   by 889.7, nearer the program's 12 by 914, and a shipyard by 588.2
-  *(confirmed)*. Without
+  *(confirmed)*. With computer ships firing specials on their way
+  ([combat](combat.md)) the saves part from 658.7, a destroyer and a
+  turret lost a little sooner, and end with the same player ships but
+  a sensor kept; the Borg keep one `bcruise1`, three `bcruise2` and two
+  `bspecial` more *(confirmed)*. Without
   orders the mission doesn't end in either game *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
