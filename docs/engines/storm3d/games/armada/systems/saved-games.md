@@ -261,7 +261,10 @@ fields, and there was no saved game of the program's to check one on.
   shields and 92 crew, Reluva's 324 and 95 at 54.6; with its shields
   gone Worf was down to 16 crew at 79.4 seconds in the program, 11 at
   74.9 in Reluva, and lost. Before, Toral fired his launcher at Worf
-  in the talk ([combat](combat.md)), which the program doesn't.
+  in the talk ([combat](combat.md)), which the program doesn't. With each weapon fired from its hardpoint nearest the target
+  ([combat](combat.md#reloading-and-range)), Worf has 38 crew at 69.8
+  and is lost by 72, where he had 17 at 74.7 before; the program's had
+  16 at 79.4 *(confirmed)*.
 - **Dark Omens, in both games:** played from the start with no orders,
   saved each 55 seconds in the program to 1125.6 and each 30 in Reluva
   to 1319.0.
@@ -377,6 +380,11 @@ fields, and there was no saved game of the program's to check one on.
   Avenger down by Martok's base while two battleships fire on the
   base; the Avenger's crew is gone by about 841 seconds and the
   mission is lost with it, at about 854 seconds, in both
+  *(confirmed)*. With weapons reloading idle and fired from their nearest
+  hardpoints ([combat](combat.md#reloading-and-range)), Reluva's third
+  wave fires on the base, as the program's does: 6,000 down to 5,298 at
+  597.6, 958 at 728.1 and 163 at 748.1. The base is destroyed soon
+  after, and the mission is lost at about 760, before the Avenger falls
   *(confirmed)*.
 - **A Good Day to Die, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1116.0 and each 30
@@ -440,7 +448,11 @@ fields, and there was no saved game of the program's to check one on.
   destroyer of the second attack (`8001001c`) is left crewless by the
   base by 547.1 and stays there, and the rebels never take the yard:
   in a run saved each 30 seconds to 1249.7 the player keeps all it
-  had, the program's list at 1116 *(confirmed)*.
+  had, the program's list at 1116 *(confirmed)*. With weapons reloading idle and fired from their nearest
+  hardpoints ([combat](combat.md#reloading-and-range)), the saves part
+  from 390. By 878.6 five rebel ships, at about (2600, 1100), fire on
+  the player's yard from out of the base's reach, and it's gone by
+  928.8; the rest the player keeps to 1249.7 *(confirmed)*.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays
@@ -559,7 +571,16 @@ fields, and there was no saved game of the program's to check one on.
   by 563.1 and gone by 667.7, and the third, at the mouth from 838.7,
   is at the fleet by 918.9 and gone by 943.2. A Borg cruiser falls to
   145 of 375 there but lives, so the fleet is whole at 1069.7
-  *(confirmed)*. Played on from its save at
+  *(confirmed)*. With weapons reloading idle and fired from their
+  hardpoints ([combat](combat.md#reloading-and-range)), Locutus, 300
+  from a Romulan cruiser's middle, never fired while each weapon fired
+  from the first hardpoint listed: the third wave was untouched, and
+  Locutus was destroyed by about 970 and the mission lost. Fired from
+  the hardpoint nearest, the fleet is whole to 1260, but the Romulan
+  special ship's Psychonic Blast (`gpsyblst`) takes Locutus's crew
+  from 1,449 at 889.1 to 356 at 943.4, where the program's lost 13 by
+  995.3 *(confirmed)*; why the program's didn't fire it isn't known.
+  Played on from its save at
   1104.5, the program loses the mission before the leave comes. The
   fifth wave comes out of the wormhole's far end, by (6200, 1100), at
   about 1490 and goes for Locutus by (8000, 1750). Locutus, its shields
@@ -655,6 +676,10 @@ fields, and there was no saved game of the program's to check one on.
   map's edge from 532.1 to the end. With them the player's warships at
   the end are the program's: one `fbattle`, two `fcruise1` (`80008050`
   and `80008063`, the program's two), two `fdestroy` and two `fgalaxy`
+  *(confirmed)*. With weapons reloading idle and fired from their
+  nearest hardpoints ([combat](combat.md#reloading-and-range)), the
+  saves part from 180 and the player loses more: 33 turrets down to 16
+  by 889.7, nearer the program's 12 by 914, and a shipyard by 588.2
   *(confirmed)*. Without
   orders the mission doesn't end in either game *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
