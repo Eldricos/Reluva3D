@@ -39,10 +39,10 @@ reluva_add_engine_tests(artech
     TOPICS
         unit.detection unit.formats engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(artech
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (see docs/DEVELOPMENT.md,
+# Engine tests, and the game's TESTING.md).
+reluva_add_gamedata_test(artech
+    GAME wof2003
+    ENV RELUVA_WOF2003
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release archives puzzles movies start match)

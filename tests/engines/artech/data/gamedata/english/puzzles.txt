@@ -1,0 +1,2 @@
+Regular.bin: 769cbc52904fe779
+Bonus.bin: 8d8c39ec94172bb9

@@ -24,13 +24,38 @@ played: its screens and sound against its record
 
 ### The game-files test
 
-Not yet.
+`artech.gamedata.<step>` (`tests/engines/artech/gamedata.cmake`), on
+the game's own files: an import of the CD, its folder named by
+`RELUVA_WOF2003` or the launcher's entry for it; skipped without one.
+Each step runs `reluva-tool artech` and checks what it prints, and the
+frames a run keeps, against a record
+(`data/gamedata/english/<step>.txt`):
+
+| Step | What it runs |
+|---|---|
+| `release` | `detect`: the English release |
+| `archives` | `dat-list` on the three archives |
+| `puzzles` | `puzzles` on `Regular.bin` and `Bonus.bin` |
+| `movies` | `movies`: the 225 movies decoded |
+| `start` | `run -fixed-clock 80000` for 40 seconds: the copyright screen, the intro movies and the main menu, a frame a second |
+| `match` | `run -fixed-clock 80000` for 990 seconds, a frame each 10: a 5-round Normal Game against two computer players, each puzzle solved on Tom's turn, the Bonus Round won (RUGBY TEAM, a cruise), back at the main menu; and the records it keeps in `wheel.ini` ([play.md](systems/play.md)) |
+
+The runs are on the fixed clock
+([hosting.md](systems/hosting.md#in-reluva)), so each repeats exactly;
+on another system the maths library's last bit can make one go
+differently with nothing wrong, so keep records of your own there
+(`RELUVA_GAMEDATA_RECORDS`, [DEVELOPMENT.md](../../../../DEVELOPMENT.md#the-game-files-test-with-your-own-copy-of-the-game)).
+Make them with `RELUVA_GAMEDATA_UPDATE=1`, and look at the frames
+before you keep them.
 
 ### What the automated checks don't cover
 
-The game itself: its program runs only by hand, in Reluva or with
-`reluva-tool artech run` (below). The engine test starts the game on an
-install whose program can't run, and records that it says why. The shared
+Without the game's files, the game itself: the engine test starts it on
+an install whose program can't run, and records that it says why. With
+them, the match goes one way through the game: spinning, calling
+letters and buying vowels are the computer players' only; Solo play,
+tournaments and the other menus aren't run; and nothing is checked
+against the original. The shared
 stand-ins it needed have their own tests (`common.unit.windows_media`,
 `common.unit.gsm610`, `common.unit.windows`, `common.unit.indeo`). The readers on the game's own files, which the
 tests can't hold: checked by hand with `reluva-tool artech` (below).
@@ -103,3 +128,4 @@ In Reluva, each against a recording of the original:
 | December 2026 | English CD, imported | Linux | `reluva-tool artech run` for 60 seconds: the copyright screen, the two intro movies and the main menu in its frames, the menu at 14 seconds; `reluva-tests` passes |
 | December 2026 | English CD, imported | Linux | `reluva-tool artech run` into a game, as above: its set-up, the name in Liberation Sans, the opening, Vanna and the board in its frames; music and sound in its sound file, not listened to; every GSM sound of `Vanna.dat` decoded as libgsm does; `reluva-tests` passes |
 | December 2026 | English CD, imported | Linux | The engine, its input given at times: the set-up, the first puzzle, a spin to $600 and T called; not by hand |
+| December 2026 | English CD, imported | Linux | The game-files test made and passed twice (`release`, `archives`, `puzzles`, `movies`, `start`, `match`): a 5-round Normal Game played through on the fixed clock, Tom winning $2,500 and the Bonus Round's $80,000, `wheel.ini` written with Tom's winnings; its frames looked at. Not against recordings of the original: none yet |

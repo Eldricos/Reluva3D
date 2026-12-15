@@ -24,8 +24,10 @@ files are read: the data viewer shows its pictures, sprites, sounds,
 movies and puzzles. The engine plays it by running its own program in
 the x86 emulator, its frames in Reluva's window, the mouse and keys
 passed on and its sound on the mixer
-([hosting.md](games/wof2003/systems/hosting.md)); it's been taken to the
-first puzzle's first spin, not yet through a whole game. The plan is
+([hosting.md](games/wof2003/systems/hosting.md)). A whole game has been
+played through, on a clock that repeats, by input given at set times,
+and its game-files test does so; it hasn't yet been checked against the
+original. The plan is
 the game's [PLAN.md](games/wof2003/PLAN.md).
 
 ## Using it
@@ -59,8 +61,14 @@ folder until another game shows it.
 
 - `reluva-tests artech` runs its unit tests and its engine test
   (`tests/engines/artech/`).
-- A game-files test, when it has one: see
-  [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
+- The game-files test (`gamedata.cmake`), with your own import of the
+  CD: set `RELUVA_WOF2003` to its folder and run
+  `ctest -L gamedata -R artech`. It lists the archives and the puzzles,
+  decodes the movies, and runs the game's own code on a fixed clock: its
+  start, and a 5-round game played through. Records are in
+  `data/gamedata/english/`; see
+  [games/wof2003/TESTING.md](games/wof2003/TESTING.md#the-game-files-test)
+  and [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand: each game's TESTING.md
   ([Wheel of Fortune 2003](games/wof2003/TESTING.md)).
 

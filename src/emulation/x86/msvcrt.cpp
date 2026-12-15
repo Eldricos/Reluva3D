@@ -1212,8 +1212,8 @@ void addMsvcrt(Win32Process &process) {
     });
 
     // Time.
-    provideCdecl("time", [](Cpu &c) {
-        const uint32_t now = uint32_t(std::time(nullptr));
+    provideCdecl("time", [s](Cpu &c) {
+        const auto now = uint32_t((s->p.wallTime() - 116444736000000000ull) / 10000000);
         if (c.arg(0))
             c.write32(c.arg(0), now);
         return now;

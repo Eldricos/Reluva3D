@@ -35,13 +35,14 @@ struct SystemTime { // SYSTEMTIME
     int second;
 };
 
-SystemTime now() {
-    const std::time_t t = std::time(nullptr);
+// The local date and time of a process now (Win32Process::wallTime).
+SystemTime localNow(const Win32Process &p) {
+    const auto t = std::time_t((p.wallTime() - 116444736000000000ull) / 10000000 + uint64_t(p.zoneOffset()));
     std::tm tm{};
 #ifdef _WIN32
-    localtime_s(&tm, &t);
+    gmtime_s(&tm, &t);
 #else
-    localtime_r(&t, &tm);
+    gmtime_r(&t, &tm);
 #endif
     return {tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_wday, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec};
 }
@@ -148,7 +149,31 @@ void writeSystemTime(Cpu &c, uint32_t p, const std::tm &t, int milliseconds) {
 // FILETIME's 100 ns units since 1601, from and to the Unix epoch.
 constexpr uint64_t kUnixEpochTicks = 116444736000000000ull;
 
+// A FILETIME as the civil date and time it falls on, and its milliseconds.
+std::tm civilTime(uint64_t ticks, int &milliseconds) {
+    const auto t = std::time_t((ticks - kUnixEpochTicks) / 10000000);
+    milliseconds = int(ticks / 10000 % 1000);
+    std::tm tm{};
+#ifdef _WIN32
+    gmtime_s(&tm, &t);
+#else
+    gmtime_r(&t, &tm);
+#endif
+    return tm;
+}
+
 } // namespace
+
+uint64_t Win32Process::wallTime() const {
+    if (fixedStartTime)
+        return fixedStartTime + uint64_t(milliseconds()) * 10000;
+    const auto since = std::chrono::system_clock::now().time_since_epoch();
+    return kUnixEpochTicks + uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(since).count()) * 10;
+}
+
+int64_t Win32Process::zoneOffset() const {
+    return fixedStartTime ? 0 : localOffset();
+}
 
 void Win32Process::addSystemStandIns() {
     // The AVI file library's start and end: nothing to set up, as no
@@ -264,18 +289,6 @@ void Win32Process::addSystemStandIns() {
     };
     stdcall(k, "GetLocaleInfoA", 4, [localeInfo](Cpu &thread) { return localeInfo(thread, false); });
     stdcall(k, "GetLocaleInfoW", 4, [localeInfo](Cpu &thread) { return localeInfo(thread, true); });
-    stdcall(k, "GetLocalTime", 1, [](Cpu &c) {
-        const uint32_t address = c.arg(0);
-        if (c.valid(address, 16)) {
-            const SystemTime time = x86::now();
-            const uint16_t fields[] = {
-                uint16_t(time.year), uint16_t(time.month),  uint16_t(time.dayOfWeek), uint16_t(time.day),
-                uint16_t(time.hour), uint16_t(time.minute), uint16_t(time.second),    0};
-            for (uint32_t i = 0; i < 8; ++i)
-                c.write16(address + i * 2, fields[i]);
-        }
-        return 0u;
-    });
 
     // A Pentium II-class single processor, 4 KB pages.
     stdcall(k, "GetSystemInfo", 1, [](Cpu &c) {
@@ -426,54 +439,42 @@ void Win32Process::addSystemStandIns() {
     });
 
     // The time: the host's clock and time zone. FILETIMEs are UTC.
-    stdcall(k, "GetLocalTime", 1, [](Cpu &c) {
-        const std::time_t t = std::time(nullptr);
-        std::tm tm{};
-#ifdef _WIN32
-        localtime_s(&tm, &t);
-#else
-        localtime_r(&t, &tm);
-#endif
+    stdcall(k, "GetLocalTime", 1, [this](Cpu &c) {
+        int ms = 0;
+        const std::tm tm = civilTime(wallTime() + uint64_t(zoneOffset() * 10000000), ms);
         if (c.valid(c.arg(0), 16))
-            writeSystemTime(c, c.arg(0), tm, 0);
+            writeSystemTime(c, c.arg(0), tm, ms);
         return 0u;
     });
-    stdcall(k, "GetSystemTime", 1, [](Cpu &c) {
-        const std::time_t t = std::time(nullptr);
-        std::tm tm{};
-#ifdef _WIN32
-        gmtime_s(&tm, &t);
-#else
-        gmtime_r(&t, &tm);
-#endif
+    stdcall(k, "GetSystemTime", 1, [this](Cpu &c) {
+        int ms = 0;
+        const std::tm tm = civilTime(wallTime(), ms);
         if (c.valid(c.arg(0), 16))
-            writeSystemTime(c, c.arg(0), tm, 0);
+            writeSystemTime(c, c.arg(0), tm, ms);
         return 0u;
     });
-    stdcall(k, "GetSystemTimeAsFileTime", 1, [](Cpu &c) {
+    stdcall(k, "GetSystemTimeAsFileTime", 1, [this](Cpu &c) {
         if (!c.valid(c.arg(0), 8))
             return 0u;
-        const auto since = std::chrono::system_clock::now().time_since_epoch();
-        const uint64_t ticks =
-            kUnixEpochTicks + uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(since).count()) * 10;
+        const uint64_t ticks = wallTime();
         c.write32(c.arg(0), uint32_t(ticks));
         c.write32(c.arg(0) + 4, uint32_t(ticks >> 32));
         return 0u;
     });
     // GetTimeZoneInformation(TIME_ZONE_INFORMATION*): the bias (UTC less
     // local, in minutes) and no names or changes; TIME_ZONE_ID_UNKNOWN.
-    stdcall(k, "GetTimeZoneInformation", 1, [](Cpu &c) {
+    stdcall(k, "GetTimeZoneInformation", 1, [this](Cpu &c) {
         if (!c.valid(c.arg(0), 172))
             return 0xffffffffu;
         std::memset(c.memory().data() + c.arg(0), 0, 172);
-        c.write32(c.arg(0), uint32_t(int32_t(-localOffset() / 60)));
+        c.write32(c.arg(0), uint32_t(int32_t(-zoneOffset() / 60)));
         return 0u;
     });
-    stdcall(k, "FileTimeToLocalFileTime", 2, [](Cpu &c) {
+    stdcall(k, "FileTimeToLocalFileTime", 2, [this](Cpu &c) {
         if (!c.valid(c.arg(0), 8) || !c.valid(c.arg(1), 8))
             return 0u;
         const uint64_t utc = uint64_t(c.read32(c.arg(0) + 4)) << 32 | c.read32(c.arg(0));
-        const uint64_t local = utc + uint64_t(localOffset() * 10000000);
+        const uint64_t local = utc + uint64_t(zoneOffset() * 10000000);
         c.write32(c.arg(1), uint32_t(local));
         c.write32(c.arg(1) + 4, uint32_t(local >> 32));
         return 1u;
@@ -557,16 +558,15 @@ void Win32Process::addSystemStandIns() {
         c.writeString(buffer, text, n);
         return n;
     };
-    stdcall(k, "GetDateFormatA", 6, [formatted](Cpu &c) {
-        const SystemTime t =
-            c.arg(2) ? readSystemTime(c, c.arg(2)) : x86::now(); // (not Win32Process::now, the threads' clock)
+    stdcall(k, "GetDateFormatA", 6, [this, formatted](Cpu &c) {
+        const SystemTime t = c.arg(2) ? readSystemTime(c, c.arg(2)) : localNow(*this);
         const std::string picture = c.arg(3)         ? c.string(c.arg(3))
                                     : (c.arg(1) & 2) ? "dddd, MMMM dd, yyyy" // DATE_LONGDATE
                                                      : "M/d/yyyy";
         return formatted(c, formatPicture(picture, t));
     });
-    stdcall(k, "GetTimeFormatA", 6, [formatted](Cpu &c) {
-        const SystemTime t = c.arg(2) ? readSystemTime(c, c.arg(2)) : x86::now();
+    stdcall(k, "GetTimeFormatA", 6, [this, formatted](Cpu &c) {
+        const SystemTime t = c.arg(2) ? readSystemTime(c, c.arg(2)) : localNow(*this);
         const uint32_t flags = c.arg(1);
         std::string picture;
         if (c.arg(3)) {

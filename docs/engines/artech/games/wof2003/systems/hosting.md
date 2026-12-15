@@ -109,10 +109,11 @@ converts 1,651 blocks of 320 samples.
   the import. Its threads are host threads; DirectX, DirectInput and
   DirectSound are the shared stand-ins.
 - **`reluva-tool artech run <game folder> <save folder> [-seconds N]
-  [-frames <folder>] [-calls N] [-sound <file.wav>] [-click <seconds> <x>
-  <y>]... [-key <seconds> <key>]...`** runs it with no window: for N
-  seconds (30 if not given), saving a frame a second as PNGs named by the
-  second, then says how many instructions ran, how many frames were
+  [-frames <folder>] [-every <seconds>] [-calls N] [-sound <file.wav>] [-click <seconds> <x>
+  <y>]... [-key <seconds> <key>]... [-type <seconds> <text>]...
+  [-fixed-clock <instructions a millisecond>]`** runs it with no window: for N
+  seconds (30 if not given), saving a frame a second (or one each
+  `-every` seconds) as PNGs named by the second, then says how many instructions ran, how many frames were
   shown, the last N calls to stand-ins (repeats of one of the last four
   counted, not listed), and why it stopped: the first function nothing
   stands in for, by name. `-sound` writes what DirectSound played, at
@@ -121,7 +122,18 @@ converts 1,651 blocks of 320 samples.
   first, so the game's pointer is in the corner, then to the point,
   with the button held 0.15 seconds. `-key` presses a key (`escape`,
   `enter`, `space`, `left`, `right`, `up`, `down`, a letter or a digit)
-  for as long.
+  for as long; `-type` types a text from then on, a key every 0.35
+  seconds, a space for " ".
+  `-fixed-clock` times the game by the instructions it runs, not the
+  host's clock: its milliseconds are the instructions over the number
+  given, and each wait with all its threads idle a millisecond more;
+  the date it reads is fixed at 1 October 2002, noon UTC, its time
+  zone UTC. Its random numbers are seeded by the time, and its threads
+  change over by instructions run, so a run with the same input
+  repeats exactly, frame for frame, on one computer (checked: two
+  40-second runs gave the same 28 frames). At 80,000 a millisecond the
+  main menu shows at about 20 seconds and the first board at about 110,
+  the game going at about its own speed on a fast computer.
 - **What the shared stand-ins gained for it:** INI files
   (`win32_profile.cpp`), GDI's regions (`win32_region.cpp`), `mmio`
   (`win32_mmio.cpp`), Video for Windows' codecs on Reluva's Indeo 5

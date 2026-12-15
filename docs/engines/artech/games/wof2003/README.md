@@ -12,12 +12,12 @@ x86 emulator.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English CD (Windows), imported, or an install from it; `Wheel3.exe` built 25 August 2002 | `Wheel3.exe` and `Data/wheel.dat`, by their signatures ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; its files read and shown in the data viewer; played by running its own program; checked to the first puzzle's first spin and letter |
+| English CD (Windows), imported, or an install from it; `Wheel3.exe` built 25 August 2002 | `Wheel3.exe` and `Data/wheel.dat`, by their signatures ([game-files.md](systems/game-files.md#telling-the-release-apart)) | Recognised and imported; its files read and shown in the data viewer; played by running its own program; played through a 5-round game and the Bonus Round, by input given at set times; not yet checked against the original |
 | Other releases | `Wheel3.exe`, `Data/wheel.dat` and `Data/menus.dat` by their names: "unknown release" | Not checked |
 
 ## Where it stands
 
-Phases 1 to 6 of [PLAN.md](PLAN.md): the English CD is recognised and
+Phases 1 to 6 of [PLAN.md](PLAN.md), and part of 7: the English CD is recognised and
 imported, its setup's InstallShield 6 cabinet read, into one folder the
 game can run from without the CD
 ([systems/game-files.md](systems/game-files.md)); its data archives,
@@ -28,8 +28,11 @@ main menu, and given clicks and keys through a game's set-up to the
 first puzzle's board, with its music, Vanna's voice and its text in
 TrueType fonts ([systems/hosting.md](systems/hosting.md)). The engine
 plays it so: its frames in Reluva's window, the mouse and keys passed
-on, its sound on the mixer. It's been taken to the first puzzle, a spin
-and a letter called; a whole game hasn't been played through yet
+on, its sound on the mixer. On a clock that follows the instructions
+run, so that a run repeats exactly, a 5-round game has been played
+through to the Bonus Round and the records the game keeps
+([systems/play.md](systems/play.md)); the game-files test does the
+same. Not yet compared with recordings of the original
 ([TESTING.md](TESTING.md)).
 
 ## Using it
@@ -51,7 +54,7 @@ own pointer; Ctrl+F5 goes back to the launcher. What the game writes
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md), its files, recognising and importing them; [hosting.md](systems/hosting.md), its program run in the emulator |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md), its files, recognising and importing them; [hosting.md](systems/hosting.md), its program run in the emulator; [play.md](systems/play.md), a game as it plays |
 | [formats/](formats/) | Its files' layouts: [dat.md](formats/dat.md), the data archives; [uap.md](formats/uap.md), the sprites; [puzzles.md](formats/puzzles.md), the puzzles; [sequences.md](formats/sequences.md), a first look at the sequences |
 | [research/](research/README.md) | Working notes: the first survey of the retail files |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

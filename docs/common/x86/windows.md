@@ -73,7 +73,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   English (United States) pictures, and `GetProfileStringA`: WIN.INI
   holds nothing, so each key reads as its default. The time and the time zone are the
   host's (`GetLocalTime`, `GetSystemTime`, `GetTimeZoneInformation`,
-  `FileTimeToLocalFileTime`, `FileTimeToSystemTime`). No console can be
+  `FileTimeToLocalFileTime`, `FileTimeToSystemTime`, the C runtime's
+  `time`), unless `fixedStartTime` is set: then the time starts there
+  and goes on by the process's own `milliseconds()`, in UTC, so a run
+  on a fixed clock sees the same dates each time. No console can be
   made; what's written to one goes to `output`. The environment stays
   empty: `SetEnvironmentVariableA` is accepted, not kept. There's one thread, so critical
   sections do nothing, `Sleep` returns at once and a wait on an event finds

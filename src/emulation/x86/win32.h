@@ -480,6 +480,16 @@ public:
     // Nonzero: the time every file gives (a FILETIME), rather than the
     // host's, for runs that must be the same each time.
     uint64_t fixedFileTime = 0;
+    // Nonzero: the date and time the program starts at, as a FILETIME
+    // (UTC), going on by milliseconds() from there, with the time zone UTC:
+    // for runs that must be the same each time, as the time seeds a
+    // program's random numbers.
+    uint64_t fixedStartTime = 0;
+    // The date and time it is now, as a FILETIME (UTC): the host's, or
+    // fixedStartTime's.
+    uint64_t wallTime() const;
+    // Local time less UTC, in seconds: the host's, or 0 with fixedStartTime.
+    int64_t zoneOffset() const;
     // Called at each thread change, on the thread that ran (for checks by
     // the clock, such as memory written at a moment).
     std::function<void(Cpu &cpu)> onSlice;

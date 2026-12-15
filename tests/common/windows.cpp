@@ -206,6 +206,29 @@ static void testThreads() {
     CHECK(!cpu.call(main, {}, r) && cpu.read32(counter) == 3 && !process.inThread());
 }
 
+// A fixed start time: the clock goes on from it by the process's
+// milliseconds, in UTC, whatever the host's time and zone.
+static void testFixedTime() {
+    x86::Cpu cpu(64u << 20);
+    x86::Win32Process process(cpu);
+    x86::addMsvcrt(process);
+    uint32_t now = 61500;
+    process.milliseconds = [&] { return now; };
+    process.fixedStartTime = 126779472000000000ull;  // 1 October 2002, 12:00 UTC
+    const uint32_t at = process.memory().alloc(172); // TIME_ZONE_INFORMATION's size, the largest
+    uint32_t r = 0;
+    CHECK(!cpu.call(process.provided("KERNEL32.dll", "GetSystemTimeAsFileTime"), {at}, r) &&
+          (uint64_t(cpu.read32(at + 4)) << 32 | cpu.read32(at)) == 126779472000000000ull + 61500ull * 10000);
+    // SYSTEMTIME: year, month, day of the week, day, hour, minute, second, ms.
+    CHECK(!cpu.call(process.provided("KERNEL32.dll", "GetLocalTime"), {at}, r) && cpu.read16(at) == 2002 &&
+          cpu.read16(at + 2) == 10 && cpu.read16(at + 4) == 2 && cpu.read16(at + 6) == 1 && cpu.read16(at + 8) == 12 &&
+          cpu.read16(at + 10) == 1 && cpu.read16(at + 12) == 1 && cpu.read16(at + 14) == 500);
+    now += 3600 * 1000;
+    CHECK(!cpu.call(process.provided("KERNEL32.dll", "GetSystemTime"), {at}, r) && cpu.read16(at + 8) == 13);
+    CHECK(!cpu.call(process.provided("MSVCRT.dll", "time"), {0}, r) && r == 1033473600u + 3661u);
+    CHECK(!cpu.call(process.provided("KERNEL32.dll", "GetTimeZoneInformation"), {at}, r) && cpu.read32(at) == 0);
+}
+
 // MSVCRT's stand-ins and KERNEL32's files, called as the program would.
 static void testMsvcrtAndFiles(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(tmp / "Game");
@@ -3736,6 +3759,7 @@ static const test::Suite
                {"sound streams", [](const std::filesystem::path &) { testMixerStream(); }},
                {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
+               {"fixed time", [](const std::filesystem::path &) { testFixedTime(); }},
                {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},
                {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
                {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},

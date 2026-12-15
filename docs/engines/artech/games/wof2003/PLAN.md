@@ -69,9 +69,20 @@ Each phase ends with something that runs, is tested and is committed.
    given at times: through the set-up to the first puzzle, a spin
    ($600) and a letter called (T, twice). Not checked yet: a whole
    game, and the records the game keeps at its end.
-7. **A full playthrough** (next), checked against recordings of the original
-   by the checklist in [TESTING.md](TESTING.md#a-playthrough-by-hand),
-   with a game-files test going through its menus and a match.
+7. **A full playthrough** (under way), checked against recordings of the
+   original by the checklist in
+   [TESTING.md](TESTING.md#a-playthrough-by-hand), with a game-files test
+   going through its menus and a match. So far: the game-files test
+   (`artech.gamedata.*`), its runs on a fixed clock that repeats exactly
+   (`run -fixed-clock`, the date stood in for too), and a 5-round Normal
+   Game played through by `run`'s clicks and typing, each puzzle solved
+   on Tom's turn, the computer players taking theirs, and the Bonus
+   Round won, the game's records kept in `wheel.ini`
+   ([TESTING.md](TESTING.md#the-game-files-test),
+   [systems/play.md](systems/play.md)). Not yet: checking it
+   against recordings of the original, which are needed for the
+   checklist; spinning, calling and buying vowels in the match's script;
+   Solo play and a tournament.
 
 ## Decisions
 

@@ -14,6 +14,7 @@
 #include "image/image.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -23,6 +24,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -30,8 +32,10 @@ namespace {
 using namespace reluva::tool;
 
 constexpr const char *kUsage =
-    "usage: reluva-tool artech run <game folder> <save folder> [-seconds N] [-frames <folder>] [-calls N]\n"
-    "       [-sound <file.wav>] [-click <seconds> <x> <y>]... [-key <seconds> <key>]...\n";
+    "usage: reluva-tool artech run <game folder> <save folder> [-seconds N] [-frames <folder>]\n"
+    "       [-every <seconds>] [-calls N]\n"
+    "       [-sound <file.wav>] [-click <seconds> <x> <y>]... [-key <seconds> <key>]...\n"
+    "       [-type <seconds> <text>]... [-fixed-clock <instructions a millisecond>]\n";
 
 // Input given to the program at a time into the run.
 struct Input {
@@ -87,16 +91,25 @@ int cmdRun(int argc, char **argv) {
     }
     double seconds = 30;
     std::filesystem::path frames;
+    double every = 1; // seconds between the frames kept
     long calls = 0;
     std::filesystem::path soundFile;
     std::vector<Input> inputs;
+    // -fixed-clock: the program's milliseconds are the instructions run
+    // over this many, and each wait with every thread idle one more, so a
+    // run repeats exactly (its threads change over by instructions too).
+    uint64_t instructionsPerMs = 0;
     for (int i = 4; i < argc; ++i) {
         if (std::strcmp(argv[i], "-seconds") == 0 && i + 1 < argc) {
             seconds = std::atof(argv[++i]);
         } else if (std::strcmp(argv[i], "-frames") == 0 && i + 1 < argc) {
             frames = argv[++i];
+        } else if (std::strcmp(argv[i], "-every") == 0 && i + 1 < argc) {
+            every = std::max(0.05, std::atof(argv[++i]));
         } else if (std::strcmp(argv[i], "-calls") == 0 && i + 1 < argc) {
             calls = std::atol(argv[++i]);
+        } else if (std::strcmp(argv[i], "-fixed-clock") == 0 && i + 1 < argc) {
+            instructionsPerMs = std::max<uint64_t>(1, std::strtoull(argv[++i], nullptr, 0));
         } else if (std::strcmp(argv[i], "-sound") == 0 && i + 1 < argc) {
             soundFile = argv[++i];
         } else if (std::strcmp(argv[i], "-click") == 0 && i + 3 < argc) {
@@ -112,6 +125,23 @@ int cmdRun(int argc, char **argv) {
             press.kind = Input::Kind::kKeyUp;
             inputs.push_back(press);
             i += 2;
+        } else if (std::strcmp(argv[i], "-type") == 0 && i + 2 < argc) {
+            // A key a little over the length of a press apart, a space for
+            // " " (an answer's words).
+            double at = std::atof(argv[i + 1]);
+            for (const char *ch = argv[i + 2]; *ch; ++ch, at += 2 * kStep + 0.05) {
+                Input key;
+                if (!namedKey(*ch == ' ' ? "space" : std::string(1, *ch), key)) {
+                    std::fprintf(stderr, "-type: no key for '%c'\n", *ch);
+                    return 2;
+                }
+                key.at = at;
+                inputs.push_back(key);
+                key.at += kStep;
+                key.kind = Input::Kind::kKeyUp;
+                inputs.push_back(key);
+            }
+            i += 2;
         } else {
             std::fputs(kUsage, stderr);
             return 2;
@@ -120,21 +150,34 @@ int cmdRun(int argc, char **argv) {
     reluva::artech::GameProcess game(argv[2], argv[3]);
     auto &process = game.process();
     process.output = [](const std::string &text) { std::fputs(text.c_str(), stderr); };
+    std::atomic<uint64_t> idleMs{0};
+    if (instructionsPerMs) {
+        process.milliseconds = [&game, &idleMs, instructionsPerMs] {
+            return uint32_t(game.cpu().executed() / instructionsPerMs + idleMs);
+        };
+        // 1 October 2002, noon (UTC), when the game came out: its random
+        // numbers are seeded by the time.
+        process.fixedStartTime = 126779472000000000ull;
+    }
     const auto start = std::chrono::steady_clock::now();
-    const auto elapsed = [&] {
+    const auto realSeconds = [&] {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     };
+    // The run's time, by which input is given, frames kept and the run
+    // ended: the program's clock with -fixed-clock.
+    const auto elapsed = [&] { return instructionsPerMs ? process.milliseconds() / 1000.0 : realSeconds(); };
     uint64_t shown = 0;
     uint64_t saved = 0;
     double nextSave = 0;
     if (!frames.empty())
         std::filesystem::create_directories(frames);
-    // The frames shown, one a second at most, as PNGs: what it got to.
+    // The frames shown, one each `every` seconds at most, as PNGs: what it
+    // got to.
     game.directX().presented = [&](const reluva::x86::DirectX::Frame &frame) {
         ++shown;
         if (frames.empty() || elapsed() < nextSave)
             return;
-        nextSave = elapsed() + 1;
+        nextSave = elapsed() + every;
         reluva::image::Image picture{frame.width, frame.height,
                                      std::vector<uint8_t>(size_t(frame.width) * frame.height * 4)};
         for (size_t i = 0; i < frame.pixels.size(); ++i) {
@@ -224,17 +267,29 @@ int cmdRun(int argc, char **argv) {
             process.requestExit();
     };
     process.onSlice = [&](reluva::x86::Cpu &) { tick(); };
-    process.idleTick = tick;
+    process.idleTick = [&] {
+        if (instructionsPerMs)
+            ++idleMs;
+        else
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        tick();
+    };
     if (reluva::Error err = game.load()) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
     uint32_t exitCode = 0;
     const reluva::Error err = game.run(exitCode);
-    const double took = elapsed();
-    std::printf("ran %.1f s, %llu instructions (%.1f million a second), %llu frames shown\n", took,
-                static_cast<unsigned long long>(game.cpu().executed()), double(game.cpu().executed()) / took / 1e6,
-                static_cast<unsigned long long>(shown));
+    const double took = realSeconds();
+    // The speed only on the host's clock: a fixed clock's runs leave it out
+    // to repeat.
+    if (instructionsPerMs)
+        std::printf("ran %.1f s, %llu instructions, %llu frames shown\n", elapsed(),
+                    static_cast<unsigned long long>(game.cpu().executed()), static_cast<unsigned long long>(shown));
+    else
+        std::printf("ran %.1f s, %llu instructions (%.1f million a second), %llu frames shown\n", took,
+                    static_cast<unsigned long long>(game.cpu().executed()), double(game.cpu().executed()) / took / 1e6,
+                    static_cast<unsigned long long>(shown));
     if (card) {
         reluva::audio::Sound mix;
         mix.rate = kSoundRate;
@@ -262,11 +317,14 @@ int cmdRun(int argc, char **argv) {
     return err ? 1 : 0;
 }
 
-const Commands kCommands("artech", {
-                                       {"run",
-                                        "<game folder> <save folder> [-seconds N] [-frames <folder>] [-calls N] "
-                                        "[-sound <file.wav>] [-click <s> <x> <y>]... [-key <s> <key>]...",
-                                        "run Wheel3.exe in the x86 interpreter and say how far it gets", cmdRun},
-                                   });
+const Commands
+    kCommands("artech",
+              {
+                  {"run",
+                   "<game folder> <save folder> [-seconds N] [-frames <folder>] [-every <seconds>] [-calls N] "
+                   "[-sound <file.wav>] [-click <s> <x> <y>]... [-key <s> <key>]... "
+                   "[-type <s> <text>]... [-fixed-clock <instructions a millisecond>]",
+                   "run Wheel3.exe in the x86 interpreter and say how far it gets", cmdRun},
+              });
 
 } // namespace
