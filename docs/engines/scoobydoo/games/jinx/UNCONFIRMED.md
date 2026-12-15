@@ -15,7 +15,11 @@ None yet.
 
 ## Inferred
 
-None yet.
+- **The mystery is chosen at random when a game starts.** The save's
+  fields set when the difficulty is picked differed between two new
+  games for the same name. Settled by finding the call that picks them
+  in `Scooby.exe`, or by two games' suspects and clues compared
+  ([systems/running.md](systems/running.md#the-first-scene-and-a-game-saved-and-loaded)).
 
 ## Guessed
 

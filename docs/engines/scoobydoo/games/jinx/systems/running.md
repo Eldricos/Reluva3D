@@ -169,7 +169,7 @@ on a thread of its own, as its message loop never hands back control.
   player reports the last one's text.
 
 `reluva-tool scoobydoo play <game folder>` plays it the same way with no
-window: `-click`, `-type` and `-key` give input at the seconds given,
+window: `-move`, `-click`, `-type` and `-key` give input at the seconds given,
 `-shot` saves the picture, and it says how loud the sound got; `-log`
 writes the files the program opens and the stand-ins it calls. A name
 typed shows on the Sign In screen, and a letter clicked adds itself.
@@ -192,6 +192,41 @@ comes from `SHGetFolderPathA` for My Documents, made if it isn't there
 rather than importing it *(confirmed)*. Reluva stands in for both; My
 Documents is `C:\My Documents`, among the game's saves.
 
+### The first scene, and a game saved and loaded
+
+All *(confirmed)* by runs of `play`, from screenshots; none of it read
+in the code yet.
+
+- **The opening film** takes about two and a half minutes. Escape skips
+  it to the first scene, the gang's camp by the pyramids.
+- **The pointer** is the game's own, drawn into the picture: an arrow,
+  and a pointing hand over what can be clicked. In the camp those are
+  the gang (Fred, Daphne, Scooby), the market's tents on the left, the
+  hut, the Sphinx and the scene's left edge.
+- **Clicking one of the gang** changes their pose, by the pictures a
+  line of talk; the sound wasn't listened to.
+- **Things picked up** go into the toolbar along the bottom. The
+  toolbar holds Main Menu, Scooby, the Scooby Snacks with their count,
+  the Wanted poster, five fingerprint slots, what is carried, and the
+  Mystery Machine. The van shows and hides the toolbar, and the toolbar
+  comes up by itself when something is picked up. The green statue by
+  the fallen stone in the camp is picked up with one click, and the
+  Scooby Snacks count goes to 1.
+- **The tents** lead to the market: a short scene with the gang, then
+  the street with the *Papyrus Place* shop.
+- **Main Menu** in the toolbar brings a scroll with *New Mystery* and
+  *Sound*, and jars for Quit and Play. Quit there brings the *Quit?*
+  screen.
+- **The save** is made, 311 bytes, when the difficulty is chosen. It is
+  written again when the game is quit, 315 bytes after picking up the
+  statue. Between two new games, the fields set when the difficulty was
+  chosen differ, so the mystery may be chosen at random then
+  *(inferred)*. What each field holds isn't known yet.
+- **Loading a game.** When started again, the Sign In screen lists the
+  saved player. Picking the name and pressing Play goes straight to the
+  camp, with no film. The statue isn't on the ground any more, and the
+  toolbar has it, with one Scooby Snack.
+
 ## Sources and checks
 
 - **Where the facts come from:** `Scooby.exe`'s code at the addresses
@@ -203,4 +238,5 @@ Documents is `C:\My Documents`, among the game's saves.
 
 ## Open questions
 
-- How far a game goes: only its start has been played.
+- How far a game goes: it has been played only as far as the market.
+- What the save file's fields hold.

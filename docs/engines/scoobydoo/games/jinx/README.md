@@ -33,13 +33,14 @@ films and shows the title and the Sign In screen, where a name can be
 typed or clicked in; Quit and its *Quit?* screen work. Its sound plays
 through the mixer, by its levels in a run; nobody has listened to it
 yet. Play makes the player's save and starts a game: the difficulty
-screen, the opening film and the first scene. How much further it goes
-hasn't been tried. The plan is in [PLAN.md](PLAN.md).
+screen, the opening film and the first scene, where things can be
+picked up, and from there the market. A game quit and started again
+comes back as it was left. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Not yet played past the first scene. To import it, choose **Import
-Game...** and select the CD, a copy of its files, the folder with its
+Not yet played past the market, the second place in the game. To
+import it, choose **Import Game...** and select the CD, a copy of its files, the folder with its
 image, or the folder the game was installed to. An install needs its CD
 added too, with **Add CD or installed game...**: the game reads most of
 its pictures, sounds and films from the CD.

@@ -41,8 +41,28 @@ plays it as the engine does, with input at set times
 
 <!-- A checklist of what to try, in the order a player meets it. -->
 
+Each step with the `play` command's input for it, the seconds counted
+from the start, as far as runs have gone. A run can be slower or faster
+than these times by a second or two, so give each step room.
+
+1. The logos, the title, and the Sign In screen (about 60 s).
+2. A name typed and Play: `-type 65 FRED -click 70 575 265`. The
+   difficulty screen comes up.
+3. Spooky (Easy): `-click 85 105 440`. The opening film plays.
+4. Escape skips the film: `-key 95 escape`. The camp is up by 105 s.
+5. The green statue by the fallen stone: `-click 108 205 275`. It goes
+   into the toolbar, and the Scooby Snacks count goes to 1.
+6. Main Menu, Quit and Yes: `-click 120 55 445 -click 128 60 310 -click
+   136 75 220`. The game ends, and the save is 315 bytes.
+7. Started again with the same `-save` folder, the Sign In screen lists
+   FRED. Pick it and Play: `-click 64 220 180 -click 68 575 265`. The
+   camp comes up with no film and no statue on the ground. The van
+   (`-click 82 55 445`) shows the toolbar with the statue in it.
+8. From there, the tents: `-click 76 90 230`. A short scene plays, then
+   the market with the *Papyrus Place* shop.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| | | | |
+| December 2026 | English | Linux, `reluva-tool scoobydoo play` | The checklist above, by screenshots; the sound by its levels only |
