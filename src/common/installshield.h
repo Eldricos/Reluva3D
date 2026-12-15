@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,8 @@ struct InstallShieldFile {
     uint16_t volume = 0;     ///< which volume its data starts in, from 1
     bool compressed = false;
     bool split = false; ///< its data runs on into the next volume
+    /** Not in any volume: setup copies it as it is from the CD, from beside the header, by its path. */
+    bool loose = false;
     /** Whose data it is: its own index, or the file it shares data with. */
     uint32_t data = 0;
     std::array<uint8_t, 16> md5{}; ///< of the unpacked file
@@ -47,8 +50,9 @@ struct InstallShieldVolume {
 /**
  * An InstallShield cabinet, as games' CDs held their files (And Then There
  * Were None's): a header (data1.hdr) listing the files and their groups,
- * and their data in volumes (data1.cab, data2.cab...), one CD's or two.
- * Only the layout of version 7's header is read.
+ * and their data in volumes (data1.cab, data2.cab...), one CD's or two,
+ * or loose on the CD beside them. Versions 6's and 7's headers are read,
+ * laid out the same.
  */
 struct InstallShieldCabinet {
     std::filesystem::path header;
@@ -58,7 +62,9 @@ struct InstallShieldCabinet {
 
     /** Volume n's file name: the header's with n in place of its 1 and .cab ("data3.cab"). */
     std::string volumeName(int n) const;
-    /** Whether every volume file `index`'s data is in has been found. */
+    /** Where loose file `index` is, beside the header; nothing if it isn't there, or isn't loose. */
+    std::optional<std::filesystem::path> looseFile(size_t index) const;
+    /** Whether every volume file `index`'s data is in has been found (or, loose, the file itself). */
     bool reachable(size_t index) const;
     /** The first file in `group` whose path is `path` (ignoring case), or -1. */
     long find(const InstallShieldGroup &group, std::string_view path) const;

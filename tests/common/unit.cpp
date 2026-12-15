@@ -533,6 +533,26 @@ static void testInstallShield(const std::filesystem::path &tmp) {
 
     test::writeFile(tmp / "bad" / "data1.hdr", toBytes("not a cabinet"));
     CHECK(readInstallShieldCabinet(tmp / "bad" / "data1.hdr", cab));
+
+    // Version 6's header, as Wheel of Fortune 2003's CD has it: a file
+    // packed in the volume, and files left loose on the CD beside it.
+    std::vector<CabinetFile> six(3);
+    six[0] = {"", "game.exe", toBytes("the program")};
+    six[1] = {"Data", "world.dat", toBytes("loose data"), false};
+    six[1].loose = true;
+    six[2] = {"Video", "gone.avi", toBytes("not on this CD"), false};
+    six[2].loose = true;
+    test::writeCabinet({tmp / "six"}, six, {{"Game", 0, 2}}, 0x0100600c);
+    std::filesystem::remove(tmp / "six" / "Video" / "gone.avi");
+    CHECK(!readInstallShieldCabinet(tmp / "six" / "data1.hdr", cab));
+    CHECK(cab.files.size() == 3 && !cab.files[0].loose && cab.files[1].loose && cab.files[2].loose);
+    CHECK(cab.reachable(0) && cab.reachable(1) && !cab.reachable(2));
+    CHECK(cab.looseFile(1) == tmp / "six" / "Data" / "world.dat" && !cab.looseFile(0) && !cab.looseFile(2));
+    CHECK(!extractInstallShieldFile(cab, 0, out) && out == toBytes("the program"));
+    CHECK(!extractInstallShieldFile(cab, 1, out) && out == toBytes("loose data"));
+    CHECK(extractInstallShieldFile(cab, 2, out));
+    test::writeFile(tmp / "six" / "Data" / "world.dat", toBytes("loose DATA"));
+    CHECK(extractInstallShieldFile(cab, 1, out));
 }
 
 static void testInstallShieldZ(const std::filesystem::path &tmp) {

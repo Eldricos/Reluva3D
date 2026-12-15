@@ -6,7 +6,8 @@ How InstallShield's setup programs kept a game's files on its CDs: a
 header, `data1.hdr`, naming every file and the groups setup installs them
 in, and the files' data in volumes, `data1.cab`, `data2.cab`..., which can
 be on different CDs, a file's data running on from the end of one into
-the next. As far as Reluva reads them: enough to install a game's files
+the next; or files left loose on the CD beside them, which setup copies
+as they are. As far as Reluva reads them: enough to install a game's files
 from its CDs on any system, without running setup.
 
 For older installers that use `DATA.Z`, see
@@ -17,10 +18,13 @@ For older installers that use `DATA.Z`, see
 `common/installshield.cpp` (`readInstallShieldCabinet`,
 `findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
 header, finds the volumes beside it or in another folder (the other CD),
-and takes a file out, its MD5 checked. Only version 7's header is read
-(InstallShield 7's; the only one seen yet). An engine's import says which
-groups are the game's, and takes them as setup would install them:
-Murder on the Orient Express's and And Then There Were None's (`awe`).
+and takes a file out, its MD5 checked, out of the volumes or, loose,
+from beside the header (`InstallShieldCabinet::looseFile`). Versions 6's
+and 7's headers are read (InstallShield 6's and 7's, laid out the same as
+far as Reluva reads them); others are refused. An engine's import says
+which groups are the game's, and takes them as setup would install them:
+Murder on the Orient Express's and And Then There Were None's (`awe`),
+Wheel of Fortune 2003's (`artech`).
 `reluva-tool import <first CD> <dest> -patch <other CD>` shows and does it.
 
 ## The format
@@ -33,7 +37,7 @@ every volume:
 | Offset | Size | What |
 |---|---|---|
 | 0x00 | 4 | `ISc(` (0x28635349) |
-| 0x04 | 4 | the version: 0x01007000, InstallShield 7 in bits 12–15 |
+| 0x04 | 4 | the version: 0x01007000 InstallShield 7's, 0x0100600c 6's: the major version in bits 12–15 |
 | 0x08 | 4 | not read |
 | 0x0c | 4 | the header's: where the cab descriptor is (0x200) |
 | 0x10 | 4 | the header's: its size |
@@ -64,6 +68,11 @@ empty. The file entries follow, 0x57 bytes each, a file's index its place:
 | 76 | 4 | with link flag 1: the file whose data it has |
 | 84 | 1 | link flags: 1 it has another file's data (and its volume isn't then that data's: it's the file's own CD's) |
 | 85 | 2 | its volume, from 1 |
+
+**A loose file** is an entry neither compressed nor split whose data is
+at 0, where no volume's data can be (it starts after the volume's
+header, at 0x200): setup copies it from the CD, from the header's folder
+and the entry's folder and name. Its size and MD5 are the file's.
 
 **File groups:** each list entry is three offsets from the descriptor:
 the group's name, its descriptor, the next entry (0 for none). A group
@@ -125,11 +134,23 @@ file sharing the data); flag 2 (never set here).
   `unshield` writes with `_` for the `Ä` (0xc4 in Windows-1252) the
   header has, as the install has it
   (`Text/Dialogue/Events/gen_solutionexit_0_Ä3b.txt`).
-- **Confidence:** confirmed (worked out on these CDs, version 7's
-  header) unless marked.
+- **Version 6, checked on** Wheel of Fortune 2003's English CD
+  (`data1.hdr`, 36,347 bytes, version 0x0100600c; `data1.cab` and
+  `data2.cab`): read with version 7's layout, its 260 entries' names,
+  folders, sizes and 21 groups come out as the CD and an install made
+  from it have them. 239 entries are loose (flags 0, their data at 0): of
+  the game's, every one on the CD matches the MD5 its entry gives, and
+  the install's copies are byte for byte the CD's. Its compressed files
+  come out of `data2.cab`, the program (`Wheel3.exe`) byte for byte the
+  installed one. `common.unit.archives` reads a version 6 header with a
+  packed file and loose ones, built in the test.
+- **Confidence:** confirmed (worked out on these CDs, versions 7's and
+  6's headers) unless marked.
 
 ## Used by
 
 - **`awe`**: Murder on the Orient Express's and And Then There Were
   None's CDs ([README](../engines/awe/games/motoe/README.md),
   [README](../engines/awe/games/attwn/README.md)).
+- **`artech`**: Wheel of Fortune 2003's CD, version 6, its files mostly
+  loose ([game-files.md](../engines/artech/games/wof2003/systems/game-files.md)).
