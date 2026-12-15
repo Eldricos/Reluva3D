@@ -16,7 +16,9 @@ with Windows and DirectX stood in for ([PLAN.md](PLAN.md)). Engine id `surfaceth
 
 It recognises the English 1.0 release, and other releases by their
 files' names, and imports the game from its CD, an install, or both, into
-one folder ([systems/game-files.md](systems/game-files.md)). Started, it
+one folder ([systems/game-files.md](systems/game-files.md)). It reads
+the archives every data file is in ([formats/mgf.md](formats/mgf.md)).
+Started, it
 shows an empty screen: the game's own program isn't run yet. The plan is
 in [PLAN.md](PLAN.md).
 
@@ -34,7 +36,7 @@ CD's `RESOURCE` folder the game won't be able to run from it.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| `formats/` | A page per file format, as it's worked out |
+| `formats/` | A page per file format: [mgf.md](formats/mgf.md), the archives every data file is in |
 | `systems/` | A page per part of how the game behaves: [game-files.md](systems/game-files.md), the game's files and importing them |
 | `research/` | Working notes: address maps, raw findings, notes on recordings |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
@@ -48,6 +50,7 @@ CD's `RESOURCE` folder the game won't be able to run from it.
 | Path | What |
 |---|---|
 | `surfacethunder.cpp` | The `MetaEngine` (name, detection, importing, making an `Engine`) and the `Engine` |
+| `formats/mgf.cpp` | Reading the MGF archives |
 | `detection.cpp` | Recognising the release, and finding and importing the game's parts: an install, the CD's cabinet and its `RESOURCE` folder |
 | `tools/` | `reluva-tool surfacethunder` commands (`reluva-tool help surfacethunder` lists them) |
 

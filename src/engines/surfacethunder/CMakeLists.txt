@@ -7,12 +7,14 @@ reluva_add_engine(surfacethunder
     ACCESSOR surfacethunderMetaEngine
     SOURCES
         surfacethunder.cpp
-        detection.cpp)
+        detection.cpp
+        formats/mgf.cpp)
 
 # Its reluva-tool commands (reluva-tool help surfacethunder lists them).
 reluva_add_engine_tools(surfacethunder
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/mgf.cpp)
 
 # Its tests (tests/engines/surfacethunder/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -21,9 +23,10 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/surfacethunder)
 reluva_add_engine_tests(surfacethunder
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/mgf.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.mgf engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

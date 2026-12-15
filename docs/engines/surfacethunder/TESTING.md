@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `surfacethunder.unit.mgf` | Reading made-up MGF archives, with and without padding, and refusing damaged ones |
 | `surfacethunder.unit.detection` | Recognising the release, and importing a made-up CD (an InstallShield 5 cabinet and its `RESOURCE` folder), an install, and both side by side |
 
 ### The basic engine test

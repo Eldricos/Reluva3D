@@ -1,0 +1,93 @@
+# Battleship: Surface Thunder: archives (`.mgf`)
+
+> **Status:** decoded · **Code:** `src/engines/surfacethunder/formats/mgf.cpp` · **Checked on:** the English 1.0 release's eleven archives, 1,182 files, every one read · **Confidence:** confirmed unless marked
+
+## Overview
+
+Every file the game reads but its program and Bink's DLL is in an MGF
+archive: nine in the install (`Data.mgf`, `English.mgf`, `Fonts.MGF`,
+`Maps.mgf`, `Objects.mgf`, `Pics.mgf`, `Sounds.mgf`, `Sprites.mgf`,
+`ai.mgf`) and two on the CD (`RESOURCE\MOVIES.MGF`, `RESOURCE\MUSIC.MGF`)
+([game-files.md](../systems/game-files.md)). An archive is a table of
+named files and their data, stored as they are: nothing is compressed
+or encrypted by the archive (some of the files are compressed in their
+own ways).
+
+The files have no folders. Four archives also hold the studio's build
+script for them (`Data.mak`, `Pics.mak`, `Sprites.mak`, `Fonts.mak`);
+`Data.mak` names the tools that made them: `Goliath.exe`, `Filer.exe`
+and `sluggle.exe`.
+
+| Archive | Files | What's in them |
+|---|---|---|
+| `Data.mgf` | 60 | `.ini` tuning (ships, weapons, power-ups, the 20 missions' `TDmsnNN-00.ini`), `.fem` menu screens (text, as INI sections), `.sai` compiled scripts, `.txt` sound events |
+| `English.mgf` | 32 | `.mgText` string tables: the interface, the credits, 30 missions' |
+| `Fonts.MGF` | 32 | `.mgFont` fonts (Impact, Tahoma, Century Gothic, at several sizes) |
+| `Maps.mgf` | 70 | `.gmb` maps, `.geo` grids, `.mgTile` terrain, `.m2d` |
+| `Objects.mgf` | 422 | `.npf` 3D models, made from 3ds Max's `.ASE` exports (each names its source) |
+| `Pics.mgf` | 8 | `.mgp` pictures, 640 × 480 and smaller |
+| `Sounds.mgf` | 84 | `.mgSnd` sounds |
+| `Sprites.mgf` | 75 | `.mgs` sprites |
+| `ai.mgf` | 381 | `.gle` and `.slg` state machines |
+| `MOVIES.MGF` | 6 | Bink movies (`.bik`) |
+| `MUSIC.MGF` | 12 | `.mgMusic` music |
+
+## Layout
+
+All numbers little-endian; offsets from the archive's start.
+
+### The header
+
+| Offset | Size | Field |
+|---|---|---|
+| 0x00 | 4 | `MGFs` |
+| 0x04 | 2 | 1, in every archive (a version) *(inferred)* |
+| 0x06 | 2 | 1, in every archive *(inferred)* |
+| 0x08 | 4 | the archive's size, in bytes |
+| 0x0c | 4 | how many files |
+| 0x10 | 4 | where the table ends and the data starts |
+| 0x14 | 4 | where the entries start: 0x18 |
+
+### The entries
+
+From 0x18, 16 bytes each, sorted by name, ignoring case:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | where its name is, from the archive's start |
+| 4 | 4 | its size |
+| 8 | 4 | when it was put in: seconds since 1970, UTC *(inferred)*: the times fall between 1998 and 31 August 2000, the readme's date |
+| 12 | 4 | where its data is, from the archive's start |
+
+### The names and the data
+
+The names, NUL-terminated, follow the entries; the files' data follows
+the names, each file's after the one before with nothing between. Both
+are in the order the files were put in, which isn't the entries' order.
+Two archives have 16 zero bytes after the entries (`English.mgf`,
+`ai.mgf`), and some zero bytes after the names up to the data, which the
+header's 0x10 points past; the others have none.
+
+## In Reluva
+
+- `MgfArchive` (`src/engines/surfacethunder/formats/mgf.h`), an
+  `Archive`: it reads the table when it's opened, and each file as it's
+  read, looked up by name in any case.
+- `reluva-tool surfacethunder mgf-list <file.mgf> [name filter]` lists an
+  archive's files, and `reluva-tool surfacethunder mgf-extract <file.mgf>
+  <output dir> [name filter]` writes them to a folder.
+
+## Sources and checks
+
+- **Where the facts come from:** the eleven archives, side by side: the
+  header's size against each archive's, the entries against where each
+  name and file starts, the files' types by their first bytes and names.
+- **How it was checked:** every file of the eleven read by `MgfArchive`,
+  each entry's data ending where the next begins and the last at the
+  archive's end; the unit tests (`surfacethunder.unit.mgf`) read and
+  refuse made-up archives.
+
+## Open questions
+
+- The two words at 0x04 and 0x06, 1 in every archive: whether the game
+  checks them.

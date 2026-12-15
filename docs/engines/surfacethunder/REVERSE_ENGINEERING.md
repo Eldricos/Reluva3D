@@ -38,8 +38,12 @@ extended. The facts themselves are on their pages, each with its source.
 `reluva-tool help surfacethunder` lists the engine's commands
 (`src/engines/surfacethunder/tools/`).
 
-<!-- A table: command, what it does. Research scripts that aren't part of
-Reluva go in tools/surfacethunder-re/, with a README. -->
+| Command | What it does |
+|---|---|
+| `reluva-tool surfacethunder files <game folder>` | Every file in a game's folder, with its size |
+| `reluva-tool surfacethunder mgf-list <file.mgf> [name filter]` | An MGF archive's files ([mgf.md](formats/mgf.md)) |
+| `reluva-tool surfacethunder mgf-extract <file.mgf> <output dir> [name filter]` | An MGF archive's files, written to a folder |
+| `reluva-tool import <CD or install> <dest>` | The game imported as *Import Game...* does ([game-files.md](systems/game-files.md)) |
 
 ## Working files not included
 
