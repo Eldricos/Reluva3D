@@ -311,6 +311,11 @@ a host folder:
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
   drives, volume labels, free space and read-only file mappings;
+- the shell's folders (`SHGetFolderPathA`, in `SHELL32.dll` and in
+  `SHFOLDER.DLL` for programs that load it by name) are as on Windows 98
+  with one user: My Documents is `C:\My Documents`, made among the
+  writes when the call asks (`CSIDL_FLAG_CREATE`), and `S_FALSE` when
+  it's missing and not made; a folder it doesn't know is `E_INVALIDARG`;
 - handles are kernel objects (`addHandle`, `object<T>`), from 0x10000000;
 - `COM1` to `COM9` are devices the engine provides (`openSerialPort`, a
   `DeviceObject`), read plainly or overlapped: an overlapped read with
@@ -412,8 +417,8 @@ executable's entry point on the main thread until it ends the process.
 - **Confidence:** published unless marked.
 
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
-  paths, a new file's folder, and a serial port read plainly and
-  overlapped.
+  paths, a new file's folder, My Documents from `SHFOLDER.DLL`, and a
+  serial port read plainly and overlapped.
 - `tests/common/windows_more.cpp` (`common.unit.windows_more`) checks:
   - atoms, `FormatMessageA`, a DOS date and an INI file read;
   - a message posted to another thread kept from this one's, a

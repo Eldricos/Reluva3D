@@ -877,6 +877,44 @@ void Win32Process::addDriveStandIns() {
         c.writeString(c.arg(0), "C:\\WINDOWS\\SYSTEM", c.arg(1));
         return 17u;
     });
+    // SHGetFolderPathA(window, csidl, token, flags, path): the shell's
+    // folders, as on a Windows 98 machine with one user. A program may ask
+    // SHFOLDER.DLL for it by name, as Scooby.exe does for its saves
+    // (0x42a550), so it's there as well as in SHELL32.
+    auto folderPath = [this, writable](Cpu &c) -> uint32_t {
+        const uint32_t create = 0x8000; // CSIDL_FLAG_CREATE
+        std::string folder;
+        switch (c.arg(1) & 0xff) {
+        case 0x05: // CSIDL_PERSONAL
+            folder = "C:\\My Documents";
+            break;
+        case 0x1a: // CSIDL_APPDATA
+        case 0x1c: // CSIDL_LOCAL_APPDATA
+        case 0x23: // CSIDL_COMMON_APPDATA
+            folder = "C:\\WINDOWS\\Application Data";
+            break;
+        case 0x24: // CSIDL_WINDOWS
+            folder = "C:\\WINDOWS";
+            break;
+        case 0x25: // CSIDL_SYSTEM
+            folder = "C:\\WINDOWS\\SYSTEM";
+            break;
+        case 0x26: // CSIDL_PROGRAM_FILES
+            folder = "C:\\Program Files";
+            break;
+        default:
+            return 0x80070057u; // E_INVALIDARG
+        }
+        std::error_code ec;
+        if (!stdfs::is_directory(hostPath(folder, false), ec)) {
+            if (!(c.arg(1) & create) || !writable(folder) || !stdfs::create_directories(hostPath(folder, true), ec))
+                return 1u; // S_FALSE: the folder isn't there
+        }
+        c.writeString(c.arg(4), folder, 260); // MAX_PATH: the buffer's size, by the call's rules
+        return 0u;
+    };
+    stdcall("SHELL32.dll", "SHGetFolderPathA", 5, folderPath);
+    stdcall("SHFOLDER.DLL", "SHGetFolderPathA", 5, std::move(folderPath));
     stdcall(k, "GetLogicalDrives", 0, [this](Cpu &) {
         uint32_t mask = 0;
         for (const Drive &d : _drives)
