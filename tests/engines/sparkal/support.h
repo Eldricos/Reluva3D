@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// What the Sparkal engine's tests share: SimCity 2000 cities and Maxis
-// model files built in the tests, laid out as the game's files are.
+// What the Sparkal engine's tests share: SimCity 2000 cities, and Maxis
+// model and texture files, built in the tests, laid out as the game's
+// files are.
 
 #pragma once
 
 #include "common/bytes.h"
 #include "engines/sparkal/formats/max.h"
 #include "engines/sparkal/formats/sc2.h"
+#include "engines/sparkal/formats/textures.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -238,7 +240,8 @@ inline std::vector<uint8_t> modelFile(const std::string &name, const std::vector
 
 /**
  * Two models: a pyramid (id 7), its four sides flat red (colour 1) on a
- * textured base; and a flat blue square (id 9). 16.16, as the points are.
+ * textured base; and a square (id 9) with texture 3. 16.16, as the points
+ * are.
  */
 inline std::vector<Model> models() {
     constexpr int32_t kHalf = 32 << 16;
@@ -253,8 +256,74 @@ inline std::vector<Model> models() {
     Model square{"SQUARE",
                  9,
                  {{0, 0, 0}, {-kHalf, 0, -kHalf}, {kHalf, 0, -kHalf}, {kHalf, 0, kHalf}, {-kHalf, 0, kHalf}},
-                 {{15, 2, {1, 2, 3, 4}}}};
+                 {{13, 3, {1, 2, 3, 4}}}};
     return {pyramid, square};
+}
+
+/**
+ * A texture file of `pictures`, each row where the row before it ends
+ * unless `reversed`, which stores the rows bottom first and points each
+ * offset at its own.
+ */
+inline std::vector<uint8_t> textureFile(const std::vector<Texture> &pictures, bool reversed = false) {
+    std::vector<uint8_t> out(16, 0);
+    auto u32 = [&](uint32_t v) {
+        const size_t at = out.size();
+        out.resize(at + 4);
+        writeLE32(out.data() + at, v);
+    };
+    writeLE32(out.data() + 8, uint32_t(pictures.size()));
+    writeLE32(out.data() + 12, uint32_t(pictures.size()));
+    for (const Texture &t : pictures) {
+        u32(uint32_t(t.width));
+        u32(uint32_t(t.height));
+        u32(0xdeadbeef); // left as it was in memory, as the game's are
+    }
+    for (const Texture &t : pictures) {
+        u32(uint32_t(t.width));
+        u32(uint32_t(t.height));
+        u32(0);
+        for (int y = 0; y < t.height; y++)
+            u32(uint32_t((reversed ? t.height - 1 - y : y) * t.width));
+        for (int y = 0; y < t.height; y++) {
+            const int row = reversed ? t.height - 1 - y : y;
+            out.insert(out.end(), t.pixels.begin() + std::ptrdiff_t(row * t.width),
+                       t.pixels.begin() + std::ptrdiff_t((row + 1) * t.width));
+        }
+    }
+    writeLE32(out.data(), uint32_t(out.size()));
+    return out;
+}
+
+/** A picture of w by h, its pixel at x, y `x + y * 16 + first`. */
+inline Texture picture(int w, int h, int first = 0) {
+    Texture t{w, h, {}};
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            t.pixels.push_back(uint8_t(x + y * 16 + first));
+    return t;
+}
+
+/** A Windows bitmap of w by h, 8 bits a pixel, its colour i grey i, its pixel at x, y `x * 8 + y * 32`. */
+inline std::vector<uint8_t> windowsBitmap(int w, int h) {
+    const int stride = (w + 3) / 4 * 4;
+    std::vector<uint8_t> out(54 + 1024 + size_t(stride) * size_t(h), 0);
+    out[0] = 'B';
+    out[1] = 'M';
+    writeLE32(out.data() + 2, uint32_t(out.size()));
+    writeLE32(out.data() + 10, 54 + 1024);
+    writeLE32(out.data() + 14, 40);
+    writeLE32(out.data() + 18, uint32_t(w));
+    writeLE32(out.data() + 22, uint32_t(h)); // bottom row first
+    writeLE16(out.data() + 26, 1);
+    writeLE16(out.data() + 28, 8);
+    writeLE32(out.data() + 46, 256);
+    for (int i = 0; i < 256; i++)
+        std::memset(out.data() + 54 + i * 4, i, 3);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            out[54 + 1024 + size_t(h - 1 - y) * size_t(stride) + size_t(x)] = uint8_t(x * 8 + y * 32);
+    return out;
 }
 
 } // namespace reluva::sparkal::testdata

@@ -13,8 +13,9 @@ the three, no number twice. The program names the files at `0x5e938c`
 
 The format is Maxis's composite mesh, SimCopter's too. A file is a
 directory of sections; a palette, `CMAP`; and `GEOM`, the models, each its
-points and its faces. Their textures are in other files (`sim3d.bmp`,
-`sky.bmp` in `bmp\`), not read yet.
+points and its faces. Their textures are the pictures of `bmp\SIM3D.BMP`
+([textures.md](textures.md)), which the program reads with the models
+(`0x4dc2c5`).
 
 ## Layout
 
@@ -139,6 +140,23 @@ seen on the CD as these counts:
 | 25 | 173 | 1 | A light |
 | 26 | 29 | 1 | Smoke |
 
+### Textures
+
+A face of type 13 is drawn with the picture of `SIM3D.BMP` its byte at
+19 numbers, its coordinates 0 to 1 across the picture's width and
+height. One of type 18 is drawn with a cell of an atlas: its byte at 20
+numbers the picture, 256 by 256, cut into 8 by 8 cells of 32 pixels;
+its byte at 19 the cell, 0 to 63, across then down. Its coordinates run
+past 1 to repeat the cell, as a row of windows along a wall (to 1,000 on
+a few faces) *(inferred)*. Drawn so, every model on the CD looks as it
+should: windows, signs and roofs where they go, a car's paint. On the
+CD, every type 13 face's number and type 18 face's picture is one of
+`SIM3D.BMP`'s 171; the atlases they name are its pictures 2, 39, 40 and
+84, and 20, which is 1 by 256 *(confirmed)*. The 328 faces that name
+picture 20 aren't understood. The billboards (type 2) name 128 by 128
+pictures, trees and fire; the translucent faces (type 11) pictures of
+256 by 1.
+
 Flat faces use colours 0 and 249, which the palette leaves green, as
 often as any other: they're colours the game puts in itself, the car's
 paint and the like *(inferred)*.
@@ -154,9 +172,11 @@ the same.
 
 - **The data viewer's second page** draws each model of every file in
   `geo\`, turned (Left, Right) and tilted, farthest faces first: flat
-  and gradient faces in their palette colour, others grey where a
-  texture would be, lit by how squarely they face the viewer; W draws
-  wires instead. Its x, y and z are drawn as right, up and toward the
+  and gradient faces in their palette colour, types 13 and 18 with their
+  textures (T for grey instead), the rest grey; each lit by how squarely
+  it faces the viewer; W draws wires instead. The textures are spread
+  across the screen, not in depth, so they bend a little on faces seen
+  at a slant, and colour 0 of a texture is left see-through. Its x, y and z are drawn as right, up and toward the
   viewer, which may show the models mirrored.
 - **`reluva-tool sparkal models <file.MAX>`** gives each model's number,
   names, points and faces, and the file's faces by type.
@@ -174,7 +194,7 @@ the same.
   CD's files, its words and names not used *(published)*.
 - **How it was checked:** all three files read by `reluva-tool sparkal
   models` and drawn by the viewer (a car, a plane and the buildings
-  looked as they should); `sparkal.unit.max` reads a file built in the
+  looked as they should, with their textures); `sparkal.unit.max` reads a file built in the
   test and refuses damaged ones (a wrong header or length, a face on
   point 0 or past the model's points, a face of the wrong length, a
   model past the end).
@@ -185,5 +205,5 @@ the same.
   drawn.
 - The bytes at 112 of a model, and its first point.
 - Which way the z axis runs, so whether the viewer's models are mirrored.
-- The textures: `sim3d.bmp` and `sky.bmp`, and how the faces' colour,
-  atlas byte and coordinates pick from them.
+- What the faces naming picture 20 as their atlas draw, and how
+  billboards, translucent faces and gradients use their pictures.

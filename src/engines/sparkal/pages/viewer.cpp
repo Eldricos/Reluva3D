@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The Sparkal engine's data viewer, in reluva-viewer: so far the cities
-// and the models (see viewers.h for each page's keys). Tab goes to the next page; Esc
-// leaves.
+// The Sparkal engine's data viewer, in reluva-viewer: so far the cities,
+// the models and the pictures (see viewers.h for each page's keys). Tab
+// goes to the next page; Esc leaves.
 
 #include "common/fs.h"
 #include "engines/sparkal/pages/viewers.h"
 #include "engines/viewer.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <string>
 #include <utility>
@@ -39,6 +40,7 @@ void fillRect(Surface &s, int x, int y, int w, int h, Color c) {
 
 namespace {
 
+using sparkal::BitmapPage;
 using sparkal::CityPage;
 using sparkal::ModelPage;
 using sparkal::ViewerPage;
@@ -66,6 +68,16 @@ std::vector<std::filesystem::path> findModels(const std::filesystem::path &dir) 
     return out;
 }
 
+// The pictures, in bmp/ and the folders in it.
+std::vector<std::filesystem::path> findBitmaps(const std::filesystem::path &dir) {
+    std::vector<std::filesystem::path> out;
+    if (const auto bmp = fs::findDirectory(dir, "bmp"))
+        for (const std::string &rel : fs::listFiles(*bmp))
+            if (fs::toLower(std::filesystem::path(rel).extension().string()) == ".bmp")
+                out.push_back(*bmp / rel);
+    return out;
+}
+
 class SparkalViewer : public Engine {
 public:
     SparkalViewer(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
@@ -73,13 +85,27 @@ public:
     Error run() override {
         std::vector<std::unique_ptr<ViewerPage>> pages;
         pages.push_back(std::make_unique<CityPage>(_screen, findCities(_target.path)));
-        pages.push_back(std::make_unique<ModelPage>(_screen, findModels(_target.path)));
+        const std::vector<std::filesystem::path> models = findModels(_target.path);
+        // The models' palette is the textures' too (formats/textures.md).
+        std::array<Color, 256> palette{};
+        for (const std::filesystem::path &path : models) {
+            sparkal::MaxFile file;
+            if (!file.open(path)) {
+                palette = file.palette();
+                break;
+            }
+        }
+        const sparkal::TextureFile *textures = nullptr;
+        if (const auto path = fs::findFile(_target.path, "bmp/SIM3D.BMP"); path && !_textures.open(*path))
+            textures = &_textures;
+        pages.push_back(std::make_unique<ModelPage>(_screen, models, textures));
+        pages.push_back(std::make_unique<BitmapPage>(_screen, findBitmaps(_target.path), palette));
         size_t current = 0;
         while (current < pages.size() && pages[current]->count() == 0)
             current++;
         if (current == pages.size())
             return Error::fail("Nothing to show in " + _target.path.string() +
-                               ": import the game from its CD for its cities and models");
+                               ": import the game from its CD for its cities, models and pictures");
         if (Error err = _sys.initGraphics(sparkal::kViewerW, sparkal::kViewerH, PixelFormat::kRGBA32))
             return err;
         _screen.create(sparkal::kViewerW, sparkal::kViewerH, PixelFormat::kRGBA32);
@@ -108,6 +134,7 @@ private:
     System &_sys;
     GameTarget _target;
     Surface _screen;
+    sparkal::TextureFile _textures; // the models' textures, which their page draws with
 };
 
 class SparkalMetaViewer : public MetaViewer {

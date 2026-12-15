@@ -28,6 +28,13 @@ None yet.
   faces use, are colours the game sets itself, as Windows keeps them;
   the viewer draws them green
   ([formats/max.md](formats/max.md#cmap-the-palette)).
+- **The textures' palette and see-through colour:** drawn with the
+  models' palette the textures look as they should, and colour 0 is
+  round the trees and fire; the game may use a palette of its own
+  ([formats/textures.md](formats/textures.md#the-palette)).
+- **How a face picks its texture:** a picture by number, or an atlas's
+  cell, by the faces' bytes; drawn so the models look right
+  ([formats/max.md](formats/max.md#textures)).
 - **The models' z axis** may run the other way to the viewer's, which
   would show them mirrored ([formats/max.md](formats/max.md#in-reluva)).
 - **The CD is a reissue with the first release's program:** its readme

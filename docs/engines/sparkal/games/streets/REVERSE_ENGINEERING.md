@@ -59,6 +59,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool sparkal files <game folder>` | Every file in a game's folder, with its size |
 | `reluva-tool sparkal city <file.sc2>` | A city's chunks, heights, water and labels; given a folder, every city in it, and whether each reads |
 | `reluva-tool sparkal models <file.MAX>` | A model file's models (number, names, points, faces), and its faces by type |
+| `reluva-tool sparkal textures <file.BMP> [<model file.MAX> <folder>]` | A texture file's pictures; with a model file's palette, each written as a PNG |
 
 ## Working files not included
 

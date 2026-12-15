@@ -10,7 +10,7 @@
 //   reluva-tests sparkal.engine [--update]
 //
 // So far it imports a CD of its own, recognises what's imported, and
-// takes the data viewer through its cities and models: add steps as the engine
+// takes the data viewer through its cities, models and pictures: add steps as the engine
 // learns to read and run its games (see tests/engines/idtech3/engine.cpp),
 // then --update and review the record.
 
@@ -85,8 +85,9 @@ Event mouseAt(int x, int y) {
 
 // The viewer on the imported game: its first city, which doesn't read;
 // the next, with its hill (row 3, column 5) under the mouse, in each
-// layer; then the models: the pyramid, in wires, turned, and the square;
-// Esc leaves.
+// layer; then the models: the pyramid, in wires, turned, and the
+// textured square, then without its texture; then the pictures: one that doesn't read, a texture file's
+// first two, and a Windows bitmap; Esc leaves.
 void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
     const MetaViewer *viewer = findViewer("sparkal");
     if (!viewer)
@@ -97,9 +98,15 @@ void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
                              {"viewer.buildings", keyDown('l')},
                              {"viewer.zones", keyDown(key::kTab)},
                              {"viewer.model", keyDown('w')},
-                             {"viewer.wires", keyDown(key::kRight)},
+                             {"viewer.wires", keyDown('w')},
+                             {"", keyDown(key::kRight)},
                              {"viewer.turned", keyDown(key::kDown)},
-                             {"viewer.square", keyDown(key::kEscape)}});
+                             {"viewer.square", keyDown('t')},
+                             {"viewer.untextured", keyDown(key::kTab)},
+                             {"viewer.damaged-picture", keyDown(key::kDown)},
+                             {"viewer.textures", keyDown(key::kRight)},
+                             {"viewer.next-texture", keyDown(key::kDown)},
+                             {"viewer.bitmap", keyDown(key::kEscape)}});
     GameTarget target;
     target.engineId = "sparkal";
     target.gameId = "streets";
@@ -111,12 +118,17 @@ void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path cd = tmp / "cd";
     for (const char *name : {"SETUP.EXE", "exe/Streets.exe", "exe/SMACKW32.DLL", "GEO/SIM3D2.MAX", "GEO/SIM3D3.MAX",
-                             "SMK/intro.smk", "Cities/Broken.sc2", "SOUND/RADIO/jazz.wav"})
+                             "SMK/intro.smk", "Cities/Broken.sc2", "SOUND/RADIO/jazz.wav", "BMP/BUTTON.BMP"})
         touch(cd / name);
     if (!writeFile(cd / "Cities" / "Tutorial.sc2", sparkal::testdata::file(sparkal::testdata::city("Tutorial"))))
         return test::fail("can't write the city");
     if (!writeFile(cd / "GEO" / "SIM3D1.MAX", sparkal::testdata::modelFile("sim3d1", sparkal::testdata::models())))
         return test::fail("can't write the models");
+    using sparkal::testdata::picture;
+    if (!writeFile(cd / "BMP" / "SIM3D.BMP", sparkal::testdata::textureFile(
+                                                 {picture(16, 4), picture(4, 16), picture(8, 8), picture(8, 8, 32)})) ||
+        !writeFile(cd / "BMP" / "WHEEL.BMP", sparkal::testdata::windowsBitmap(12, 7)))
+        return test::fail("can't write the pictures");
     test::Record rec;
     const MetaEngine *engine = findEngine("sparkal");
     if (!engine)

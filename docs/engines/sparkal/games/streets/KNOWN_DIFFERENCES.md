@@ -28,6 +28,7 @@ None yet.
 <!-- What Reluva adds around the game: viewers, tools, settings. -->
 - **The data viewer** (`reluva-viewer`), showing the game's files: so
   far its cities ([formats/sc2.md](formats/sc2.md#in-reluva)) and its
-  models ([formats/max.md](formats/max.md#in-reluva)).
+  models ([formats/max.md](formats/max.md#in-reluva)) and pictures
+  ([formats/textures.md](formats/textures.md#in-reluva)).
 - **Importing** from the CD into one folder, so the game is to run
   without it ([systems/game-files.md](systems/game-files.md#importing-it)).

@@ -64,7 +64,9 @@ Each phase ends with something that runs, is tested and is committed.
    `.sc2` cities (done: [formats/sc2.md](formats/sc2.md), read on every
    city on the CD and drawn by the viewer); the `.MAX` models (done:
    [formats/max.md](formats/max.md), every model of the three files
-   read and drawn; their textures next, with the bitmaps); the bitmap fonts; `TILES.DB`; the
+   read and drawn); the bitmaps and textures (done:
+   [formats/textures.md](formats/textures.md), the models drawn with
+   them); the bitmap fonts; `TILES.DB`; the
    text files in `Games\` and `scenarios\`; the `.DAP` and `.DAW`
    files; and the viewer's pages for them.
 4. **A hosted spike:** `Streets.exe` and `SMACKW32.DLL` run in the x86

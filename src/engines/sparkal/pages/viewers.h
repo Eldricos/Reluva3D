@@ -7,7 +7,10 @@
 #include "common/types.h"
 #include "engines/sparkal/formats/max.h"
 #include "engines/sparkal/formats/sc2.h"
+#include "engines/sparkal/formats/textures.h"
+#include "image/bmp.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -74,16 +77,19 @@ private:
 
 /**
  * The game's models, one at a time: their faces filled with the
- * palette's colour where they're drawn flat, grey where a texture would
- * go, lit by how squarely they face the viewer; the farthest first, as
- * there's no depth buffer.
+ * palette's colour where they're drawn flat, with their texture where
+ * they have one (grey without the textures), lit by how squarely they
+ * face the viewer; the farthest first, as there's no depth buffer.
  *   Up/Down: previous/next model   PageUp/PageDown: jump 10   Home/End: first/last
- *   Left/Right: turn it   W: faces or wires
+ *   Left/Right: turn it   W: faces or wires   T: textures or not
  */
 class ModelPage : public ViewerPage {
 public:
-    /** `files` are the `.MAX` files to show, each read as the page is made. */
-    ModelPage(Surface &screen, const std::vector<std::filesystem::path> &files);
+    /**
+     * `files` are the `.MAX` files to show, each read as the page is made;
+     * `textures` the texture file their faces' textures are in, if any.
+     */
+    ModelPage(Surface &screen, const std::vector<std::filesystem::path> &files, const TextureFile *textures);
     size_t count() const override { return _models.size(); }
     void activate() override { redraw(); }
     void handleEvent(const Event &ev) override;
@@ -100,9 +106,41 @@ private:
     std::vector<MaxFile> _files;
     std::vector<std::string> _errors; // a file that didn't read, and why
     std::vector<Model> _models;
+    const TextureFile *_textures;
     size_t _current = 0;
     int _turn = 30; // degrees about the up axis
     bool _wires = false;
+    bool _textured = true;
+};
+
+/**
+ * The game's pictures: its Windows bitmaps, with their own palettes, and
+ * its texture files, a picture at a time, with the models' palette.
+ * Each is drawn as large as fits.
+ *   Up/Down: previous/next file   PageUp/PageDown: jump 10   Home/End: first/last
+ *   Left/Right: a texture file's previous/next picture
+ */
+class BitmapPage : public ViewerPage {
+public:
+    /** `files` are the `.bmp` files to show; `palette` the one texture files are drawn with. */
+    BitmapPage(Surface &screen, std::vector<std::filesystem::path> files, const std::array<Color, 256> &palette);
+    size_t count() const override { return _files.size(); }
+    void activate() override;
+    void handleEvent(const Event &ev) override;
+
+private:
+    void open(size_t index);
+    void redraw();
+
+    Surface &_screen;
+    std::vector<std::filesystem::path> _files;
+    std::array<Color, 256> _palette;
+    size_t _current = 0;
+    bool _opened = false;
+    TextureFile _textures; // when the file is one
+    image::Bitmap _bitmap; // when it isn't
+    size_t _picture = 0;   // of _textures
+    std::string _error;
 };
 
 } // namespace reluva::sparkal
