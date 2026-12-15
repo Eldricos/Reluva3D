@@ -551,6 +551,7 @@ public:
         uint32_t userData = 0;
         uint32_t controlId = 0;
         uint32_t checkState = 0;
+        uint32_t thread = 0x104; // the thread that made it, which gets its messages
         // List and combo box state for dialogs answered by the host.
         std::vector<std::string> items; // a list box's or combo box's
         int selection = -1;             // which item is chosen, -1 none
@@ -786,6 +787,12 @@ private:
         uint32_t bitmap = 0;      // the bitmap selected into a memory one; 0: its first
         uint32_t palette = 0;     // SelectPalette's; 0: the default
         uint32_t stretchMode = 1; // BLACKONWHITE
+        uint32_t brush = 0;       // SelectObject's; 0: the white stock brush
+        uint32_t textAlign = 0;   // SetTextAlign's TA_ flags
+        int originX = 0;          // SetWindowOrgEx's: the logical point at the bitmap's top left
+        int originY = 0;
+        // SelectClipRgn's rectangle, in the bitmap's pixels: left, top, right, bottom; none: all of it.
+        std::optional<std::array<int, 4>> clip;
     };
     // CreateCompatibleBitmap's and CreateDIBSection's.
     struct GdiBitmapObject {
@@ -795,6 +802,29 @@ private:
         std::shared_ptr<std::vector<uint32_t>> colors;
         bool dibSection = false;
     };
+    // CreateSolidBrush's and CreatePen's, as handles (addHandle).
+    struct SolidBrush : KernelObject {
+        explicit SolidBrush(uint32_t rgb) : color(rgb) {}
+        uint32_t color;
+    };
+    struct Pen : KernelObject {
+        Pen(uint32_t penStyle, uint32_t penWidth, uint32_t rgb) : style(penStyle), width(penWidth), color(rgb) {}
+        uint32_t style;
+        uint32_t width;
+        uint32_t color;
+    };
+    // Whether a handle is a brush: a solid one, or a stock one.
+    bool isBrush(uint32_t handle) const;
+    // The COLORREF a brush paints with: a solid brush's or a stock one's,
+    // or, where `systemColors`, a system colour's index + 1 (FillRect's);
+    // none for the null brush or what isn't a brush.
+    std::optional<uint32_t> brushColor(uint32_t brush, bool systemColors) const;
+    // Fills a rectangle of a device context's bitmap (left, top, right,
+    // bottom, in logical units) with a COLORREF, or inverts it (none),
+    // within its clipping rectangle; then tells windowDrawn.
+    bool fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom, std::optional<uint32_t> color);
+    // CreateRectRgn's rectangles: left, top, right, bottom.
+    std::map<uint32_t, std::array<int, 4>> _regions;
     struct GdiFont {
         int height = 16; // its cell's, in pixels
         int weight = 400;
@@ -845,8 +875,17 @@ private:
         uint32_t message;
         uint32_t wParam;
         uint32_t lParam;
+        uint32_t thread; // whose queue it's in: its window's thread, or the one it was posted to
     };
+    // Every thread's queue, each message marked with its thread's.
     std::vector<Message> _messages;
+    // The running thread's id: the main thread's (0x104) when none runs on a host thread.
+    uint32_t runningThreadId() const { return _running ? _running->id : 0x104u; }
+    // Whether the running thread has a message queued.
+    bool messageQueued() const;
+    void postThreadMessage(uint32_t thread, uint32_t message, uint32_t wParam, uint32_t lParam) {
+        _messages.push_back({0, message, wParam, lParam, thread});
+    }
     bool _paintingWindow = false;
     int _cursorShown = 0;
     struct RegistryKey {

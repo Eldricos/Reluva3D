@@ -66,7 +66,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   and `VirtualQueryEx` describe (a block's pages committed, a module's as
   its image, other memory of the process committed, the rest free);
   `VirtualLock` and `VirtualProtect` need nothing, as every page is
-  readable and writable and stays in memory.
+  readable and writable and stays in memory. `GlobalSize` gives a
+  block's size.
 - **`win32_system.cpp`: the system.** System information (one Pentium
   II-class processor, 256 MB), the performance counter (microseconds),
   `MulDiv`, the computer's name, `GetDateFormatA`/`GetTimeFormatA` with
@@ -80,7 +81,20 @@ C++ library have pages of their own ([directx.md](directx.md),
   it signalled. No other program can be run: `WinExec` and `LoadModule`
   fail with `ERROR_FILE_NOT_FOUND`, as for a program that isn't there,
   saying so to `output`. `DebugBreak` ends the run, naming it, there being
-  no debugger.
+  no debugger. Besides:
+  - code page 1252 has no lead bytes (`IsDBCSLeadByte`);
+  - the global atom table (`GlobalAddAtomA`, `GlobalFindAtomA`,
+    `GlobalDeleteAtom`): names from 0xc000, matched ignoring case and
+    counted, and `#123` the integer atom 123;
+  - `FormatMessageA` gives a few system errors' text, as English Windows
+    words them (codes 0, 2, 3, 5 and 8), or a caller's format string, its
+    inserts left as they are, into a buffer or a block of its own. A
+    module's message table isn't read;
+  - `FileTimeToDosDateTime`, for 1980 to 2107;
+  - `GetPrivateProfileStringA` reads an INI file of the program's through
+    `mapPath`, a name without a folder being in `C:\WINDOWS`: a key, a
+    section's keys, or the sections. A key that isn't there reads as its
+    default.
 - **`win32_user.cpp`: USER32 and GDI32.** Window classes and windows, kept
   as records (procedure, place, size, visibility) that the engine can show
   as it likes. Making one sends `WM_NCCREATE` and `WM_CREATE`. Showing a
@@ -93,15 +107,35 @@ C++ library have pages of their own ([directx.md](directx.md),
     the procedure, style, identifier and user data);
   - `GetWindow` and `GetTopWindow` among windows in the order they were
     made, and `GetClassInfoA` for a class's style and procedure;
-  - one message queue, which the engine posts its input to and
-    `PeekMessageA` reads, calling `idle` when it's empty; `GetMessageA`
-    waits for a message (calling `idle`, and letting other threads run),
-    and gives up when the process is ending;
+  - a message queue for each thread. A message posted to a window goes to
+    the thread that made the window, the engine's input included. One
+    posted with no window goes to the thread that posts it, or to the
+    thread named (`PostThreadMessageA`). `PeekMessageA` reads the running
+    thread's, calling `idle` when it's empty; `GetMessageA` waits for a
+    message (calling `idle`, and letting other threads run), and gives up
+    when the process is ending; `WaitMessage` waits for one, or for the
+    shortest timer's period; `MsgWaitForMultipleObjects` waits for its
+    objects or a message, whatever kind the mask asks for;
+  - `SendNotifyMessageA` sends at once to a window of the running thread,
+    and posts to another's; `ReplyMessage` finds nothing waiting, as no
+    thread sends to another's window; `AttachThreadInput` needs nothing,
+    the input being the engine's;
+  - `EnumThreadWindows` lists a thread's top-level windows, in the order
+    they were made, and `GetWindowThreadProcessId` gives a window's
+    thread;
+  - window properties (`SetPropA`, `GetPropA`, `RemovePropA`) by name,
+    ignoring case, or by atom;
+  - `CloseWindow` and `OpenIcon` minimize and restore a window, showing
+    nothing; `MapWindowPoints` moves points between windows' client
+    areas and the screen;
+  - `ChangeDisplaySettingsA` sets the desktop's size and depth to what
+    it's asked (unless `CDS_TEST`), from 320 by 200 up, at 8, 16, 24 or
+    32 bits;
   - `DispatchMessageA` and `TranslateMessage` (a key that types makes
     `WM_CHAR`: letters, digits, the marks and the keypad's, unshifted, as
     on a US keyboard);
   - window timers (`SetTimer`, `KillTimer`);
-  - no menu bar (`GetMenu`, `DrawMenuBar`); painting (`RedrawWindow`)
+  - no menu bar (`GetMenu`, `SetMenu`, `DrawMenuBar`); painting (`RedrawWindow`)
     and the window's being at the front (`SetForegroundWindow`) need
     nothing;
   - `DefWindowProcA` destroys a window it's asked to close;
@@ -174,7 +208,22 @@ C++ library have pages of their own ([directx.md](directx.md),
     colour tables, scale by the nearest pixel whatever
     `SetStretchBltMode` keeps, and mirror where the signs of the widths or
     heights differ. Raster operations are the ternary table, but those
-    that use a brush's pattern fail, there being no brushes;
+    that use a brush's pattern fail: a blit doesn't take the context's
+    brush;
+  - brushes: solid ones and the stock ones, selected into a context
+    (`SelectObject`). `FillRect` fills with a brush or a system colour's
+    index + 1; `PatBlt` fills with the context's brush (`PATCOPY`), or
+    inverts (`DSTINVERT`, and `PATINVERT` with white), or makes black or
+    white. Its other operations fail;
+  - regions are rectangles (`CreateRectRgn`). The one `SelectClipRgn`
+    gives a context bounds `FillRect` and `PatBlt`, and the window origin
+    (`SetWindowOrgEx`) moves them; blits and text don't take either yet.
+    `SetTextAlign` is kept and given back, but text is drawn from its top
+    left whatever it says;
+  - `GetObjectA` describes a bitmap (a DIB section's `DIBSECTION`, if
+    there's room, with its pixels' address), a palette, a font, a brush
+    or a pen; `GdiSetBatchLimit` keeps the limit, every call being drawn
+    at once;
   - `GetDIBits` gives a bitmap's format, or its scan lines in 16, 24 or
     32 bits (8 only from an 8-bit bitmap: colours aren't reduced to a
     table);
@@ -184,6 +233,11 @@ C++ library have pages of their own ([directx.md](directx.md),
     desktop of 8 bits and none above, where `GetSystemPaletteUse` says
     SYSPAL_ERROR; at 8 bits it's SYSPAL_STATIC. A palette realized
     doesn't change how a DirectDraw surface's context matches colours.
+- **MSVFW32's `DrawDib`** (`win32_gdi.cpp`): `DrawDibDraw` draws an
+  uncompressed DIB as `StretchDIBits` does, a width or height of -1 being
+  the bitmap's. A compressed one fails, there being no codecs here. The
+  palette `DrawDibSetPalette` gives is kept, not used: a DIB's colours are
+  its own table's.
 - **Other pieces:** `OpenFileMappingA` finds no mapping by name (they
   have none), and `MapViewOfFileEx` maps a view as `MapViewOfFile` does
   where no address is asked for; `OpenProcess` opens only the program's
@@ -356,6 +410,13 @@ executable's entry point on the main thread until it ends the process.
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
   paths, a new file's folder, and a serial port read plainly and
   overlapped.
+- `tests/common/windows_more.cpp` (`common.unit.windows_more`) checks:
+  - atoms, `FormatMessageA`, a DOS date and an INI file read;
+  - a message posted to another thread kept from this one's, a
+    notification sent at once, the thread's windows listed, properties,
+    `MapWindowPoints` and the display's mode;
+  - `FillRect` and `PatBlt` within a clipping rectangle and by a window
+    origin, `GetObjectA`, and `DrawDibDraw` stretching an 8-bit DIB.
 
 ## Used by
 
@@ -372,3 +433,6 @@ executable's entry point on the main thread until it ends the process.
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`nfs`**: Need for Speed III's whole program, on drives, with host
   threads ([the game's threads](../../engines/nfs/games/nfs3/systems/threads.md)).
+- **`scoobydoo`**: Jinx at the Sphinx's whole program, on drives, with
+  host threads, each with its own windows and messages
+  ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md)).

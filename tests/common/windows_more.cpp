@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// More of the Windows a program sees in the x86 emulator: atoms, INI
+// files and messages; each thread's message queue; window properties and
+// the display's mode; brushes, regions and DrawDib.
+//
+//   reluva-tests common.unit.windows_more
+
+#include "common/stream.h"
+#include "emulation/x86/cpu.h"
+#include "emulation/x86/win32.h"
+#include "tests/support/test.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+
+namespace {
+
+// A process with a way to call its stand-ins and put strings in its memory.
+struct Harness {
+    x86::Cpu cpu{16u << 20};
+    x86::Win32Process process{cpu};
+    uint32_t call(const char *dll, const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.provided(dll, name), args, r));
+        return r;
+    }
+    uint32_t text(const std::string &s) {
+        const uint32_t a = process.memory().alloc(uint32_t(s.size() + 1));
+        cpu.writeString(a, s, uint32_t(s.size() + 1));
+        return a;
+    }
+};
+
+// Atoms, FormatMessageA, DOS dates, GlobalSize and an INI file of the program's.
+void testKernel(const std::filesystem::path &tmp) {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const char *k = "KERNEL32.dll";
+
+    // An atom's name is matched ignoring case, and counted.
+    const uint32_t atom = h.call(k, "GlobalAddAtomA", {h.text("Stage")});
+    CHECK(atom >= 0xc000 && h.call(k, "GlobalAddAtomA", {h.text("STAGE")}) == atom);
+    CHECK(h.call(k, "GlobalFindAtomA", {h.text("stage")}) == atom);
+    h.call(k, "GlobalDeleteAtom", {atom});
+    CHECK(h.call(k, "GlobalFindAtomA", {h.text("stage")}) == atom);
+    h.call(k, "GlobalDeleteAtom", {atom});
+    CHECK(h.call(k, "GlobalFindAtomA", {h.text("stage")}) == 0);
+    CHECK(h.call(k, "GlobalAddAtomA", {h.text("#123")}) == 123);
+    CHECK(h.call(k, "IsDBCSLeadByte", {0x81}) == 0);
+
+    // A system error's text, in a buffer and in a block of its own.
+    const uint32_t buffer = h.process.memory().alloc(64);
+    CHECK(h.call(k, "FormatMessageA", {0x1000, 0, 2, 0, buffer, 64, 0}) == 44 &&
+          cpu.string(buffer) == "The system cannot find the file specified.\r\n");
+    CHECK(h.call(k, "FormatMessageA", {0x1000, 0, 2, 0, buffer, 8, 0}) == 0);
+    const uint32_t pointer = h.process.memory().alloc(4);
+    CHECK(h.call(k, "FormatMessageA", {0x1100, 0, 5, 0, pointer, 0, 0}) == 19 &&
+          cpu.string(cpu.read32(pointer)) == "Access is denied.\r\n");
+    CHECK(h.call(k, "FormatMessageA", {0x1000, 0, 12345, 0, buffer, 64, 0}) == 0);
+
+    // 19 September 2001, 12:34:56 UTC.
+    const uint64_t ticks = (uint64_t(1000902896) * 10000000ull) + 116444736000000000ull;
+    const uint32_t fileTime = h.process.memory().alloc(8);
+    cpu.write32(fileTime, uint32_t(ticks));
+    cpu.write32(fileTime + 4, uint32_t(ticks >> 32));
+    const uint32_t dosDate = h.process.memory().alloc(4);
+    CHECK(h.call(k, "FileTimeToDosDateTime", {fileTime, dosDate, dosDate + 2}) == 1 &&
+          cpu.read16(dosDate) == (21 << 9 | 9 << 5 | 19) && cpu.read16(dosDate + 2) == (12 << 11 | 34 << 5 | 28));
+
+    const uint32_t block = h.call(k, "GlobalAlloc", {0, 100});
+    CHECK(block != 0 && h.call(k, "GlobalSize", {block}) >= 100);
+
+    // An INI file, through mapPath: a key, a default, the keys, the sections.
+    std::filesystem::create_directories(tmp);
+    const std::string ini = "; settings\r\n[Game]\r\nName = Jinx \r\nLevel=3\r\n[Sound]\r\nVolume=7\r\n";
+    CHECK(writeFile(tmp / "game.ini", std::vector<uint8_t>(ini.begin(), ini.end())));
+    h.process.mapPath = [&](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+        if (path == "C:\\GAME\\GAME.INI")
+            return tmp / "game.ini";
+        return std::nullopt;
+    };
+    const uint32_t file = h.text("C:\\GAME\\GAME.INI");
+    const uint32_t out = h.process.memory().alloc(32);
+    CHECK(h.call(k, "GetPrivateProfileStringA", {h.text("game"), h.text("NAME"), h.text("x"), out, 32, file}) == 4 &&
+          cpu.string(out) == "Jinx");
+    CHECK(h.call(k, "GetPrivateProfileStringA", {h.text("Game"), h.text("Speed"), h.text("fast "), out, 32, file}) ==
+              4 &&
+          cpu.string(out) == "fast");
+    CHECK(h.call(k, "GetPrivateProfileStringA", {h.text("Game"), 0, 0, out, 32, file}) == 11 &&
+          cpu.string(out) == "Name" && cpu.string(out + 5) == "Level" && cpu.read8(out + 11) == 0);
+    CHECK(h.call(k, "GetPrivateProfileStringA", {0, 0, 0, out, 32, file}) == 11 && cpu.string(out) == "Game" &&
+          cpu.string(out + 5) == "Sound");
+    CHECK(h.call(k, "GetPrivateProfileStringA", {h.text("Game"), h.text("Level"), 0, out, 32, h.text("none.ini")}) ==
+              0 &&
+          cpu.string(out).empty());
+}
+
+// Each thread's queue, messages sent and posted, properties, the display.
+void testUser() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    x86::Win32Process &process = h.process;
+    process.useHostThreads();
+    const char *u = "USER32.dll";
+    std::vector<uint32_t> received;
+    const uint32_t proc = cpu.addNative("test!MoreProc", [&](x86::Cpu &c) {
+        received.push_back(c.arg(1));
+        c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 ? 1 : 0; // WM_NCCREATE
+        return 16u;
+    });
+    const uint32_t wc = process.memory().alloc(40);
+    cpu.write32(wc + 4, proc);
+    cpu.write32(wc + 36, h.text("Frame"));
+    h.call(u, "RegisterClassA", {wc});
+    const uint32_t frame =
+        h.call(u, "CreateWindowExA", {0, h.text("Frame"), 0, 0x80000000, 10, 20, 64, 48, 0, 0, 0, 0});
+    const uint32_t stage =
+        h.call(u, "CreateWindowExA", {0, h.text("Frame"), 0, 0x40000000, 4, 6, 32, 24, frame, 0, 0, 0});
+    CHECK(frame && stage && process.window(frame)->thread == 0x104);
+
+    // A message posted to another thread stays in its queue.
+    const uint32_t msg = process.memory().alloc(28);
+    h.call(u, "PostThreadMessageA", {0x999, 0x401, 1, 0});
+    CHECK(h.call(u, "PeekMessageA", {msg, 0, 0, 0, 1}) == 0);
+    CHECK(h.call(u, "MsgWaitForMultipleObjects", {0, 0, 0, 0, 0xff}) == 0x102); // WAIT_TIMEOUT
+    h.call(u, "PostThreadMessageA", {0x104, 0x402, 2, 0});
+    CHECK(h.call(u, "MsgWaitForMultipleObjects", {0, 0, 0, 0, 0xff}) == 0);
+    CHECK(h.call(u, "PeekMessageA", {msg, 0, 0, 0, 1}) == 1 && cpu.read32(msg) == 0 && cpu.read32(msg + 4) == 0x402);
+    CHECK(h.call(u, "PeekMessageA", {msg, 0, 0, 0, 1}) == 0);
+
+    // A window of this thread's is sent a notification at once.
+    received.clear();
+    CHECK(h.call(u, "SendNotifyMessageA", {frame, 0x403, 0, 0}) == 1 && received == std::vector<uint32_t>{0x403});
+    CHECK(h.call(u, "ReplyMessage", {0}) == 0);
+
+    // This thread's top-level windows: the frame, not the stage.
+    std::vector<uint32_t> listed;
+    const uint32_t each = cpu.addNative("test!EachWindow", [&](x86::Cpu &c) {
+        listed.push_back(c.arg(0));
+        c.reg[x86::Cpu::EAX] = 1;
+        return 8u;
+    });
+    CHECK(h.call(u, "EnumThreadWindows", {0x104, each, 0}) == 1 && listed == std::vector<uint32_t>{frame});
+    listed.clear();
+    CHECK(h.call(u, "EnumThreadWindows", {0x999, each, 0}) == 1 && listed.empty());
+
+    // Properties, by name and by atom.
+    CHECK(h.call(u, "SetPropA", {frame, h.text("Object"), 0x1234}) == 1);
+    CHECK(h.call(u, "GetPropA", {frame, h.text("OBJECT")}) == 0x1234);
+    CHECK(h.call(u, "GetPropA", {stage, h.text("Object")}) == 0);
+    CHECK(h.call(u, "SetPropA", {frame, 0xc001, 0x55}) == 1 && h.call(u, "GetPropA", {frame, 0xc001}) == 0x55);
+    CHECK(h.call(u, "RemovePropA", {frame, h.text("object")}) == 0x1234 &&
+          h.call(u, "GetPropA", {frame, h.text("Object")}) == 0);
+
+    // The stage's client coordinates as the screen's.
+    const uint32_t points = process.memory().alloc(8);
+    cpu.write32(points, 1);
+    cpu.write32(points + 4, 2);
+    const uint32_t moved = h.call(u, "MapWindowPoints", {stage, 0, points, 1});
+    CHECK(cpu.read32(points) == 15 && cpu.read32(points + 4) == 28 && moved == (14u | 26u << 16));
+
+    // The display's mode: changed, or only tested.
+    const uint32_t mode = process.memory().alloc(156);
+    cpu.write32(mode + 40, 0x1c0000);
+    cpu.write32(mode + 104, 32);
+    cpu.write32(mode + 108, 640);
+    cpu.write32(mode + 112, 480);
+    CHECK(h.call(u, "ChangeDisplaySettingsA", {mode, 2}) == 0 && process.screenWidth == 800);
+    CHECK(h.call(u, "ChangeDisplaySettingsA", {mode, 4}) == 0 && process.screenWidth == 640 &&
+          process.screenBits == 32);
+    cpu.write32(mode + 104, 12);
+    CHECK(h.call(u, "ChangeDisplaySettingsA", {mode, 0}) == uint32_t(-2));
+}
+
+// Brushes, FillRect and PatBlt in a clipping rectangle and a window
+// origin, GetObjectA, and DrawDib.
+void testGdi() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const char *g = "GDI32.dll";
+    // An 8 by 4 top-down DIB section of 32 bits.
+    const uint32_t info = h.process.memory().alloc(40);
+    cpu.write32(info, 40);
+    cpu.write32(info + 4, 8);
+    cpu.write32(info + 8, uint32_t(-4));
+    cpu.write16(info + 12, 1);
+    cpu.write16(info + 14, 32);
+    const uint32_t bitsOut = h.process.memory().alloc(4);
+    const uint32_t dc = h.call(g, "CreateCompatibleDC", {0});
+    const uint32_t dib = h.call(g, "CreateDIBSection", {dc, info, 0, bitsOut, 0, 0});
+    const uint32_t pixels = cpu.read32(bitsOut);
+    h.call(g, "SelectObject", {dc, dib});
+    auto at = [&](uint32_t x, uint32_t y) { return cpu.read32(pixels + y * 32 + x * 4) & 0xffffff; };
+
+    // FillRect with a solid brush, then with a system colour (COLOR_WINDOW + 1).
+    const uint32_t rect = h.process.memory().alloc(16);
+    auto setRect = [&](uint32_t l, uint32_t t, uint32_t r, uint32_t b) {
+        cpu.write32(rect, l);
+        cpu.write32(rect + 4, t);
+        cpu.write32(rect + 8, r);
+        cpu.write32(rect + 12, b);
+    };
+    const uint32_t red = h.call(g, "CreateSolidBrush", {0x0000ff});
+    setRect(0, 0, 8, 4);
+    CHECK(h.call("USER32.dll", "FillRect", {dc, rect, red}) == 1 && at(0, 0) == 0xff0000 && at(7, 3) == 0xff0000);
+    setRect(0, 0, 1, 1);
+    CHECK(h.call("USER32.dll", "FillRect", {dc, rect, 5 + 1}) == 1 && at(0, 0) == 0xffffff && at(1, 0) == 0xff0000);
+
+    // PatBlt with the brush selected, within the clipping rectangle, by
+    // the window's origin.
+    const uint32_t blue = h.call(g, "CreateSolidBrush", {0xff0000});
+    const uint32_t before = h.call(g, "SelectObject", {dc, blue});
+    CHECK(before == h.call(g, "GetStockObject", {0}));
+    const uint32_t region = h.call(g, "CreateRectRgn", {2, 1, 6, 3});
+    CHECK(h.call(g, "SelectClipRgn", {dc, region}) == 2);
+    CHECK(h.call(g, "PatBlt", {dc, 0, 0, 8, 4, 0xf00021}) == 1 && at(2, 1) == 0x0000ff && at(5, 2) == 0x0000ff &&
+          at(1, 1) == 0xff0000 && at(6, 2) == 0xff0000 && at(2, 0) == 0xff0000);
+    CHECK(h.call(g, "SelectClipRgn", {dc, 0}) == 2);
+    CHECK(h.call(g, "SetWindowOrgEx", {dc, 4, 0, 0}) == 1);
+    CHECK(h.call(g, "PatBlt", {dc, 4, 3, 1, 1, 0x000042}) == 1 && at(0, 3) == 0 && at(4, 3) == 0xff0000);
+    CHECK(h.call(g, "PatBlt", {dc, 4, 3, 1, 1, 0x550009}) == 1 && at(0, 3) == 0xffffff);
+    CHECK(h.call(g, "PatBlt", {dc, 0, 0, 1, 1, 0x660046}) == 0); // SRCINVERT has a source
+    h.call(g, "SetWindowOrgEx", {dc, 0, 0, 0});
+
+    // GetObjectA: the DIB section, as a BITMAP and a DIBSECTION; a brush.
+    const uint32_t object = h.process.memory().alloc(84);
+    CHECK(h.call(g, "GetObjectA", {dib, 24, object}) == 24 && cpu.read32(object + 4) == 8 &&
+          cpu.read32(object + 8) == 4 && cpu.read32(object + 12) == 32 && cpu.read16(object + 18) == 32 &&
+          cpu.read32(object + 20) == pixels);
+    CHECK(h.call(g, "GetObjectA", {dib, 84, object}) == 84 && cpu.read32(object + 24) == 40 &&
+          int32_t(cpu.read32(object + 32)) == -4);
+    CHECK(h.call(g, "GetObjectA", {blue, 0, 0}) == 12 && h.call(g, "GetObjectA", {blue, 12, object}) == 12 &&
+          cpu.read32(object) == 0 && cpu.read32(object + 4) == 0xff0000);
+    CHECK(h.call(g, "GetObjectA", {region, 84, object}) == 0);
+
+    // DrawDibDraw: a 2 by 1 DIB of 8 bits, stretched to 4 by 2 (its source
+    // the whole bitmap, by -1).
+    const char *v = "MSVFW32.dll";
+    const uint32_t small = h.process.memory().alloc(40 + 8);
+    cpu.write32(small, 40);
+    cpu.write32(small + 4, 2);
+    cpu.write32(small + 8, 1);
+    cpu.write16(small + 12, 1);
+    cpu.write16(small + 14, 8);
+    cpu.write32(small + 32, 2);
+    cpu.write32(small + 40, 0x0000ff00); // RGBQUADs: green, then blue
+    cpu.write32(small + 44, 0x000000ff);
+    const uint32_t bits = h.process.memory().alloc(4);
+    cpu.write16(bits, 0x0100);
+    const uint32_t hdd = h.call(v, "DrawDibOpen", {});
+    CHECK(hdd != 0 && h.call(v, "DrawDibSetPalette", {hdd, 0}) == 1);
+    CHECK(h.call(v, "DrawDibDraw", {hdd, dc, 0, 0, 4, 2, small, bits, 0, 0, uint32_t(-1), uint32_t(-1), 0}) == 1);
+    CHECK(at(0, 0) == 0x00ff00 && at(1, 1) == 0x00ff00 && at(2, 0) == 0x0000ff && at(3, 1) == 0x0000ff &&
+          at(4, 0) != 0x0000ff);
+    cpu.write32(small + 16, 1); // BI_RLE8: no codec here
+    CHECK(h.call(v, "DrawDibDraw", {hdd, dc, 0, 0, 4, 2, small, bits, 0, 0, 2, 1, 0}) == 0);
+    CHECK(h.call(v, "DrawDibClose", {hdd}) == 1 && h.call(v, "DrawDibClose", {hdd}) == 0);
+    CHECK(h.call(g, "GdiSetBatchLimit", {1}) == 20 && h.call(g, "GdiSetBatchLimit", {0}) == 1);
+}
+
+const test::Suite kSuite("common.unit.windows_more",
+                         {
+                             {"kernel", [](const std::filesystem::path &tmp) { testKernel(tmp / "kernel"); }},
+                             {"user", [](const std::filesystem::path &) { testUser(); }},
+                             {"gdi", [](const std::filesystem::path &) { testGdi(); }},
+                         });
+
+} // namespace
