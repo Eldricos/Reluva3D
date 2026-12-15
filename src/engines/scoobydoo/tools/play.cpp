@@ -30,7 +30,7 @@ using namespace reluva::scoobydoo;
 // Something to do this many seconds after the start.
 struct Step {
     double at = 0;
-    enum class Kind { kShot, kClick, kRelease, kType, kKey } kind = Kind::kShot;
+    enum class Kind { kShot, kMove, kClick, kRelease, kType, kKey } kind = Kind::kShot;
     std::string text; // a shot's file, the keys typed, or a key's name
     int x = 0;
     int y = 0;
@@ -62,7 +62,7 @@ int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr,
                      "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-for seconds] "
-                     "[-shot seconds file.tga] [-click seconds x y] [-type seconds text] "
+                     "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-type seconds text] "
                      "[-key seconds return|escape|backspace]\n");
         return 2;
     }
@@ -88,6 +88,10 @@ int cmdPlay(int argc, char **argv) {
             const int y = std::atoi(argv[a + 3]);
             steps.push_back({at, Step::Kind::kClick, {}, x, y});
             steps.push_back({at + 0.3, Step::Kind::kRelease, {}, x, y});
+            a += 3;
+        } else if (arg == "-move" && a + 3 < argc) {
+            steps.push_back(
+                {std::atof(argv[a + 1]), Step::Kind::kMove, {}, std::atoi(argv[a + 2]), std::atoi(argv[a + 3])});
             a += 3;
         } else if (arg == "-type" && a + 2 < argc) {
             steps.push_back({std::atof(argv[a + 1]), Step::Kind::kType, argv[a + 2]});
@@ -152,6 +156,12 @@ int cmdPlay(int argc, char **argv) {
             done[i] = true;
             if (s.kind == Step::Kind::kShot) {
                 writeShot(pixels, s.text);
+            } else if (s.kind == Step::Kind::kMove) {
+                Event ev;
+                ev.type = EventType::kMouseMove;
+                ev.mouseX = s.x;
+                ev.mouseY = s.y;
+                player.input(ev);
             } else if (s.kind == Step::Kind::kClick || s.kind == Step::Kind::kRelease) {
                 Event ev;
                 ev.mouseX = s.x;
@@ -199,8 +209,8 @@ const reluva::tool::Commands kCommands(
     "scoobydoo",
     {
         {"play",
-         "<game folder> [-save folder] [-log file] [-for seconds] [-shot seconds file.tga] [-click seconds x y] "
-         "[-type seconds text] [-key seconds return|escape|backspace]",
+         "<game folder> [-save folder] [-log file] [-for seconds] [-shot seconds file.tga] [-move seconds x y] "
+         "[-click seconds x y] [-type seconds text] [-key seconds return|escape|backspace]",
          "play the game as the engine does, with no window: input at the times given, the picture saved "
          "when asked",
          cmdPlay},
