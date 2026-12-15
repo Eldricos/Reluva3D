@@ -26,11 +26,12 @@ imported from its CD, a copy or an image of it, or an install with the
 CD added ([systems/game-files.md](systems/game-files.md)). Its resource
 files' headers and entries are read, and their checksums checked
 ([formats/mmfw.md](formats/mmfw.md)); what the entries hold isn't read
-yet. `Scooby.exe` runs in the x86 interpreter as far as its first frame,
-and stops where it would play the logos' films
-([systems/running.md](systems/running.md)). It needs `Mummy_01.MMF`,
-which the copy of the CD these pages were written from lacks. It isn't
-playable yet: the engine shows an empty screen. The plan is in
+yet. `Scooby.exe` runs in the x86 interpreter: it plays the three logos'
+films and draws the title and the Sign In screen, where it waits for the
+player ([systems/running.md](systems/running.md)). That is in the run
+tool, with a stand-in for `Mummy_01.MMF`, which the copy of the CD these
+pages were written from lacks and the game won't start without. It isn't
+playable yet: the engine shows an empty screen, and takes no input. The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it

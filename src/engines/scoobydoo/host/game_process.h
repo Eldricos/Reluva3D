@@ -6,6 +6,7 @@
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/mciwnd.h"
 #include "emulation/x86/win32.h"
 
 #include <cstdint>
@@ -24,7 +25,8 @@ namespace reluva::scoobydoo {
 class GameProcess {
 public:
     /**
-     * Sets up the process, its drives and DirectSound; nothing is loaded
+     * Sets up the process, its drives, DirectSound and the MCIWnd its
+     * logos play in; nothing is loaded
      * until load().
      * @param saveDir Where what the program writes goes, and is read back
      *        from first; empty, it can write nothing.
@@ -42,12 +44,14 @@ public:
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
     x86::DirectSound &directSound() { return *_directSound; }
+    x86::MciWnd &movies() { return *_movies; }
 
 private:
     std::filesystem::path _dir;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::DirectSound> _directSound;
+    std::unique_ptr<x86::MciWnd> _movies;
     const x86::Win32Process::Module *_exe = nullptr;
 };
 

@@ -1,6 +1,6 @@
 # Scooby-Doo! Jinx at the Sphinx: running the game's own program
 
-> **Status:** partial · **Code:** `src/engines/scoobydoo/host/game_process.cpp`, `src/engines/scoobydoo/tools/run.cpp` · **Checked against:** runs of `Scooby.exe` in the x86 interpreter, and its code · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/scoobydoo/host/game_process.cpp`, `src/engines/scoobydoo/tools/run.cpp`, `src/emulation/x86/mciwnd.cpp` · **Checked against:** runs of `Scooby.exe` in the x86 interpreter, and its code · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -103,6 +103,24 @@ After that, the program:
   Microsoft Video 1 (`CRAM`) and `WBlogo.AVI` is Cinepak, all 640 by 480,
   by their headers *(confirmed)*.
 
+### The logos
+
+Each logo plays in a child window of class `MCIWndClass`, made at
+0x442006 with style 0x40000002 (`WS_CHILD` and `MCIWNDF_NOPLAYBAR`) at
+`CW_USEDEFAULT`'s size. The program drives it by messages:
+
+- `MCIWNDM_OPEN` (0x499) with the file's name; 0 means it opened;
+- `MCI_PLAY` (0x806), and then `ShowWindow` to show it;
+- while it plays, `MCIWNDM_GETEND` (0x469) and `MCIWNDM_GETPOSITION`
+  (0x466), compared at 0x442341 to 0x44235b, until the position reaches
+  the end;
+- to skip one, `MCI_SEEK` (0x807) to `MCIWND_END` (-2) and `MCI_PAUSE`
+  (0x809);
+- then `MCI_CLOSE` (0x804) and `DestroyWindow`.
+
+In a run, it plays the Learning Company's, Warner Bros.' and
+ImageBuilder's in turn, then the title *(confirmed)*.
+
 ## In Reluva
 
 `scoobydoo::GameProcess` sets the process up:
@@ -113,7 +131,9 @@ After that, the program:
 - threads on host threads of their own (`useHostThreads`), each with its
   own message queue;
 - a window painted when it is first shown (`paintOnShow`);
-- DirectSound.
+- DirectSound;
+- [MCIWnd](../../../../../common/x86/mciwnd.md), for the logos, with the
+  [Microsoft Video 1](../../../../../common/video/msvideo1.md) decoder.
 
 `reluva-tool scoobydoo run <game folder>` runs it. It lists what nothing
 stands in for yet and reports the program's message boxes. `-files` lists
@@ -121,12 +141,13 @@ the files opened, `-log` the stand-ins called, and `-shots <folder>`
 saves the frames drawn on the window. When the run fails, it says where,
 which stand-ins were called last, and what each thread is doing.
 
-With a test copy of the CD that has an empty `Mummy_01.MMF` (one made with
-no films and the program's own time stamp), the run gets through start-up
-and draws its first frame, cleared to black. It then stops at
-`MCIWndRegisterClass`, the one function of the program's imports that
-nothing stands in for yet. With the CD as it is, it stops sooner, at the
-missing film file.
+Every function the program imports has a stand-in. With a test copy of
+the CD that has an empty `Mummy_01.MMF` (one made with no films and the
+program's own time stamp), the run gets through start-up and plays the
+three logos. It then draws the title, with the gang running across it,
+and the Sign In screen, where it waits for a name. 30 billion
+instructions take about two minutes. With the CD as it is, it stops at
+the missing film file.
 
 ## Sources and checks
 

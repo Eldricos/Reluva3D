@@ -44,6 +44,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     if (const auto cdDir = fs::findDirectory(_dir, cd))
         _process->addDrive({'D', *cdDir, {}, kCdDrive, kCdLabel, 0x4a494e58});
     _directSound = std::make_unique<x86::DirectSound>(*_process);
+    _movies = std::make_unique<x86::MciWnd>(*_process);
 }
 
 Error GameProcess::load() {

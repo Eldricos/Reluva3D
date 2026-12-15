@@ -29,7 +29,9 @@ Not yet.
 ### What the automated checks don't cover
 
 <!-- What only a person playing can check. -->
-Running the game's own program. With an import of a complete CD,
+Running the game's own program, which the shared stand-ins' tests
+(`common.unit.windows_more`, `common.unit.video`) cover only in part.
+With an import of a complete CD,
 `reluva-tool scoobydoo run <game folder> -shots <folder>` says how far it
 gets and saves the frames it draws
 ([systems/running.md](systems/running.md)).
