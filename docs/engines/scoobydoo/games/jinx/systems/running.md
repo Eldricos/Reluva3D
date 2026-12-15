@@ -177,13 +177,20 @@ Quit brings the *Quit?* screen, with Scooby; Yes there ends the game. A
 click there has to hold the button a moment: one let go at once does
 nothing *(confirmed)*.
 
-Play lights its jar and nothing follows, with a name typed or clicked,
-picked on the scroll or not, and with the CD's `Mummy_01.MMF`. Pressing
-it takes the capture (`SetCapture`) and letting go gives it back, as for
-Quit; after that, Quit asks where the pointer is and goes on, and Play
-does nothing more, though the stand-ins answer as they should. So the
-game's own rules for the screen turn it down, which its scripts would
-say *(confirmed)*.
+Play starts a game for the name typed: the difficulty screen, then the
+opening film, then Shaggy and Scooby in the desert *(confirmed)*. It
+first makes the player's save file, `<name>.sav` (extension at
+0x4a6ff8), in the game's folder in My Documents, `The Learning
+Company\Jinx At The Sphinx` (0x4a2abc, at 0x403f80). Play's command
+(0x44fa60, of the switch at 0x44fa59) calls 0x44ee70, which with no
+saved players makes the name's save (0x43cc70) and goes no further if
+that fails (0x44ef83). That checks first that the save folder is there
+(0x429b00: a name, and `GetFileAttributesA` says folder). The folder
+comes from `SHGetFolderPathA` for My Documents, made if it isn't there
+(`CSIDL_PERSONAL | CSIDL_FLAG_CREATE`), which the program finds in
+`SHFOLDER.DLL` with `LoadLibraryA` and `GetProcAddress` (0x42a550)
+rather than importing it *(confirmed)*. Reluva stands in for both; My
+Documents is `C:\My Documents`, among the game's saves.
 
 ## Sources and checks
 
@@ -196,5 +203,4 @@ say *(confirmed)*.
 
 ## Open questions
 
-- Why Play on the Sign In screen does nothing: what the screen's
-  scripts (`Mummy.mms`) wait for before it starts a game.
+- How far a game goes: only its start has been played.

@@ -32,12 +32,13 @@ draws and passes on the mouse and keys
 films and shows the title and the Sign In screen, where a name can be
 typed or clicked in; Quit and its *Quit?* screen work. Its sound plays
 through the mixer, by its levels in a run; nobody has listened to it
-yet. Play on the Sign In screen does nothing yet, and why is still to
-be found. The plan is in [PLAN.md](PLAN.md).
+yet. Play makes the player's save and starts a game: the difficulty
+screen, the opening film and the first scene. How much further it goes
+hasn't been tried. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Not yet playable past the Sign In screen. To import it, choose **Import
+Not yet played past the first scene. To import it, choose **Import
 Game...** and select the CD, a copy of its files, the folder with its
 image, or the folder the game was installed to. An install needs its CD
 added too, with **Add CD or installed game...**: the game reads most of
