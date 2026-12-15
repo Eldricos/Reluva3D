@@ -998,6 +998,9 @@ void testScripts(const std::filesystem::path &tmp) {
     std::string failure;
     std::filesystem::path saves;
     CHECK(started(ContentScriptLevel::kSettings, set, failure, &saves));
+    // Without a profile's folder, the script's data would be written beside the tests.
+    if (saves.empty())
+        return;
     const auto data = contentScriptDataPath(saves, scripted);
     ContentScriptData kept;
     CHECK(succeeded(loadContentScriptData(data, 4096, kept)));
