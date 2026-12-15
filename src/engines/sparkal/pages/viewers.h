@@ -5,6 +5,7 @@
 
 #include "common/system.h"
 #include "common/types.h"
+#include "engines/sparkal/formats/max.h"
 #include "engines/sparkal/formats/sc2.h"
 
 #include <cstddef>
@@ -23,6 +24,9 @@ namespace reluva::sparkal {
 constexpr int kViewerW = 1024;
 constexpr int kViewerH = 768;
 ///@}
+
+/** Fills a rectangle of an RGBA32 surface, cut to its edges. */
+void fillRect(Surface &s, int x, int y, int w, int h, Color c);
 
 /** A page of the viewer: what it shows, and the keys and mouse on it. */
 class ViewerPage {
@@ -66,6 +70,39 @@ private:
     Layer _layer = Layer::kGround;
     int _row = -1; // the tile under the mouse, or -1
     int _column = -1;
+};
+
+/**
+ * The game's models, one at a time: their faces filled with the
+ * palette's colour where they're drawn flat, grey where a texture would
+ * go, lit by how squarely they face the viewer; the farthest first, as
+ * there's no depth buffer.
+ *   Up/Down: previous/next model   PageUp/PageDown: jump 10   Home/End: first/last
+ *   Left/Right: turn it   W: faces or wires
+ */
+class ModelPage : public ViewerPage {
+public:
+    /** `files` are the `.MAX` files to show, each read as the page is made. */
+    ModelPage(Surface &screen, const std::vector<std::filesystem::path> &files);
+    size_t count() const override { return _models.size(); }
+    void activate() override { redraw(); }
+    void handleEvent(const Event &ev) override;
+
+private:
+    struct Model {
+        size_t file;
+        size_t object;
+    };
+    void redraw();
+    void drawModel(const MaxFile &file, const MaxObject &object);
+
+    Surface &_screen;
+    std::vector<MaxFile> _files;
+    std::vector<std::string> _errors; // a file that didn't read, and why
+    std::vector<Model> _models;
+    size_t _current = 0;
+    int _turn = 30; // degrees about the up axis
+    bool _wires = false;
 };
 
 } // namespace reluva::sparkal

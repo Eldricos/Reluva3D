@@ -24,6 +24,12 @@ None yet.
 - **The cities' maps of traffic, crime and the rest** are a byte for
   each 2 by 2 or 4 by 4 tiles, by their sizes: Reluva reads none of them
   yet ([formats/sc2.md](formats/sc2.md#the-chunks)).
+- **The palette's green entries** (0 to 9, 246 to 255), which flat
+  faces use, are colours the game sets itself, as Windows keeps them;
+  the viewer draws them green
+  ([formats/max.md](formats/max.md#cmap-the-palette)).
+- **The models' z axis** may run the other way to the viewer's, which
+  would show them mirrored ([formats/max.md](formats/max.md#in-reluva)).
 - **The CD is a reissue with the first release's program:** its readme
   is the "Classic" one; the program's version is 1.0
   ([systems/game-files.md](systems/game-files.md#telling-releases-apart)).

@@ -27,6 +27,12 @@ extended. The facts themselves are on their pages, each with its source.
   of 1995 ([formats/sc2.md](formats/sc2.md#sources-and-checks)): as a
   guide only, no code from it or anyone's, and each fact checked
   against the CD's cities where they can show it.
+- **Published notes** on SimCopter's model files, Cahoots Malone's
+  "Maxis Mesh Format" ([formats/max.md](formats/max.md#sources-and-checks)):
+  as a guide to what the faces' types are, each field checked against
+  the CD's three files. The notes also give field names from a
+  prerelease SimCopter's debugging symbols: those aren't used here, nor
+  anything known only from them.
 
 ## Methods
 
@@ -52,6 +58,7 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `reluva-tool sparkal files <game folder>` | Every file in a game's folder, with its size |
 | `reluva-tool sparkal city <file.sc2>` | A city's chunks, heights, water and labels; given a folder, every city in it, and whether each reads |
+| `reluva-tool sparkal models <file.MAX>` | A model file's models (number, names, points, faces), and its faces by type |
 
 ## Working files not included
 

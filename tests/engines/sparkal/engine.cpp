@@ -10,7 +10,7 @@
 //   reluva-tests sparkal.engine [--update]
 //
 // So far it imports a CD of its own, recognises what's imported, and
-// takes the data viewer through its cities: add steps as the engine
+// takes the data viewer through its cities and models: add steps as the engine
 // learns to read and run its games (see tests/engines/idtech3/engine.cpp),
 // then --update and review the record.
 
@@ -85,7 +85,8 @@ Event mouseAt(int x, int y) {
 
 // The viewer on the imported game: its first city, which doesn't read;
 // the next, with its hill (row 3, column 5) under the mouse, in each
-// layer; Esc leaves.
+// layer; then the models: the pyramid, in wires, turned, and the square;
+// Esc leaves.
 void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
     const MetaViewer *viewer = findViewer("sparkal");
     if (!viewer)
@@ -94,7 +95,11 @@ void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
                              {"viewer.damaged", keyDown(key::kDown)},
                              {"viewer.city", keyDown('l')},
                              {"viewer.buildings", keyDown('l')},
-                             {"viewer.zones", keyDown(key::kEscape)}});
+                             {"viewer.zones", keyDown(key::kTab)},
+                             {"viewer.model", keyDown('w')},
+                             {"viewer.wires", keyDown(key::kRight)},
+                             {"viewer.turned", keyDown(key::kDown)},
+                             {"viewer.square", keyDown(key::kEscape)}});
     GameTarget target;
     target.engineId = "sparkal";
     target.gameId = "streets";
@@ -105,11 +110,13 @@ void viewerTest(test::Record &rec, const std::filesystem::path &dir) {
 
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path cd = tmp / "cd";
-    for (const char *name : {"SETUP.EXE", "exe/Streets.exe", "exe/SMACKW32.DLL", "GEO/SIM3D1.MAX", "GEO/SIM3D2.MAX",
-                             "GEO/SIM3D3.MAX", "SMK/intro.smk", "Cities/Broken.sc2", "SOUND/RADIO/jazz.wav"})
+    for (const char *name : {"SETUP.EXE", "exe/Streets.exe", "exe/SMACKW32.DLL", "GEO/SIM3D2.MAX", "GEO/SIM3D3.MAX",
+                             "SMK/intro.smk", "Cities/Broken.sc2", "SOUND/RADIO/jazz.wav"})
         touch(cd / name);
     if (!writeFile(cd / "Cities" / "Tutorial.sc2", sparkal::testdata::file(sparkal::testdata::city("Tutorial"))))
         return test::fail("can't write the city");
+    if (!writeFile(cd / "GEO" / "SIM3D1.MAX", sparkal::testdata::modelFile("sim3d1", sparkal::testdata::models())))
+        return test::fail("can't write the models");
     test::Record rec;
     const MetaEngine *engine = findEngine("sparkal");
     if (!engine)

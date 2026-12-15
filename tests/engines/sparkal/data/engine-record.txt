@@ -3,11 +3,15 @@
 detect.cd: 0
 import.plans: 1
 import.files: 9
-import.bytes: 33841
+import.bytes: 35621
 import.game: Streets of SimCity (unknown release)
 detect.games: 1
 viewer.damaged: bcb5ecd5604c2b1c
 viewer.city: 1a8559068aa5415b
 viewer.buildings: 1a813e5b918366b4
 viewer.zones: 7f77c56e9513731b
+viewer.model: e2226126a2d7a847
+viewer.wires: 5a1cb21ea1879c1b
+viewer.turned: a4c4be431e9ddcd6
+viewer.square: aa1ecb999fb34c37
 viewer.result: ok

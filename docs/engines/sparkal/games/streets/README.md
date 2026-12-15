@@ -19,8 +19,9 @@ It recognises the English 1.0 release, and other releases by their
 files' names, and imports the game from its CD, or the CD and an
 install, into one folder
 ([systems/game-files.md](systems/game-files.md)). It reads the cities,
-SimCity 2000's own files ([formats/sc2.md](formats/sc2.md)), which the
-data viewer draws. Nothing runs yet: the game shows an empty screen. The plan is in [PLAN.md](PLAN.md).
+SimCity 2000's own files ([formats/sc2.md](formats/sc2.md)), and the
+3D models ([formats/max.md](formats/max.md)), which the data viewer
+draws. Nothing runs yet: the game shows an empty screen. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -38,6 +39,10 @@ to page.
   its height and water; L shows what's built, then the zones. Up/Down
   pick a city (PageUp/PageDown by 10, Home/End); the tile under the
   mouse is said below the map.
+- **The models,** every one in `geo\`, filled with the palette's colours
+  where they're flat, grey where a texture would be; Left/Right turn it,
+  W draws its wires. Up/Down pick a model (PageUp/PageDown by 10,
+  Home/End).
 
 ## This folder
 
@@ -45,7 +50,7 @@ to page.
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities) |
+| [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models) |
 | [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

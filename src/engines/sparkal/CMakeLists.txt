@@ -7,6 +7,7 @@ reluva_add_engine(sparkal
     ACCESSOR sparkalMetaEngine
     SOURCES
         detection.cpp
+        formats/max.cpp
         formats/sc2.cpp
         sparkal.cpp)
 
@@ -16,13 +17,15 @@ reluva_add_engine_viewers(sparkal
     ACCESSOR sparkalMetaViewer
     SOURCES
         pages/city_viewer.cpp
+        pages/model_viewer.cpp
         pages/viewer.cpp)
 
 # Its reluva-tool commands (reluva-tool help sparkal lists them).
 reluva_add_engine_tools(sparkal
     SOURCES
         tools/cities.cpp
-        tools/files.cpp)
+        tools/files.cpp
+        tools/models.cpp)
 
 # Its tests (tests/engines/sparkal/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -32,10 +35,11 @@ reluva_add_engine_tests(sparkal
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/max.cpp
         ${tests}/unit/sc2.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.sc2 engine)
+        unit.detection unit.import unit.max unit.sc2 engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

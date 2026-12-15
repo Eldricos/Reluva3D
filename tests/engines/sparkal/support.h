@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// What the Sparkal engine's tests share: SimCity 2000 cities built in the
-// tests, packed as the game's files are.
+// What the Sparkal engine's tests share: SimCity 2000 cities and Maxis
+// model files built in the tests, laid out as the game's files are.
 
 #pragma once
 
 #include "common/bytes.h"
+#include "engines/sparkal/formats/max.h"
 #include "engines/sparkal/formats/sc2.h"
 
 #include <algorithm>
@@ -95,6 +96,165 @@ inline std::vector<Chunk> city(const std::string &name) {
             {"XBLD", pack(bld)},
             {"XZON", pack(std::vector<uint8_t>(kTiles, 0))},
             {"XLAB", pack(labels)}};
+}
+
+/** A face of a model built in a test. */
+struct Face {
+    uint8_t type;
+    uint8_t colour;
+    std::vector<uint16_t> points;
+};
+
+/** A model built in a test: its points (the first one no face uses) and faces. */
+struct Model {
+    std::string name;
+    uint32_t id;
+    std::vector<MaxPoint> points;
+    std::vector<Face> faces;
+};
+
+/**
+ * A `.MAX` file of `models`, called `name`, its palette colour i
+ * (i, 255 - i, 128) but 1 red and 2 blue.
+ */
+inline std::vector<uint8_t> modelFile(const std::string &name, const std::vector<Model> &models) {
+    auto u32 = [](std::vector<uint8_t> &out, uint32_t v) {
+        const size_t at = out.size();
+        out.resize(at + 4);
+        writeLE32(out.data() + at, v);
+    };
+    auto u16 = [](std::vector<uint8_t> &out, uint16_t v) {
+        out.push_back(uint8_t(v));
+        out.push_back(uint8_t(v >> 8));
+    };
+    auto name17 = [](std::vector<uint8_t> &out, const std::string &n) {
+        std::string padded = n.substr(0, 16);
+        padded.resize(17, '\0');
+        out.insert(out.end(), padded.begin(), padded.end());
+    };
+    std::vector<std::vector<uint8_t>> objects;
+    for (const Model &m : models) {
+        std::vector<uint8_t> o = {'O', 'B', 'J', 'X', 0, 0, 0, 0};
+        u16(o, uint16_t(m.points.size()));
+        u16(o, uint16_t(m.faces.size()));
+        u32(o, 0);
+        u32(o, 64 << 16); // the radius
+        u32(o, 0);
+        std::string label = "obj " + m.name;
+        label.resize(88, '\0');
+        o.insert(o.end(), label.begin(), label.end());
+        o.resize(o.size() + 8, 0);
+        u32(o, m.id);
+        for (const MaxPoint &p : m.points) {
+            u32(o, uint32_t(p.x));
+            u32(o, uint32_t(p.y));
+            u32(o, uint32_t(p.z));
+        }
+        for (const Face &f : m.faces) {
+            std::vector<uint8_t> face = {'F', 'A', 'C', 'E'};
+            u32(face, uint32_t(21 + 10 * f.points.size()));
+            u16(face, uint16_t(f.points.size()));
+            u16(face, 0x2002);
+            u16(face, 0);
+            u32(face, 48);
+            face.push_back(f.type);
+            face.push_back(f.colour);
+            face.push_back(0);
+            for (uint16_t p : f.points)
+                u16(face, p);
+            for (size_t i = 0; i < f.points.size(); i++) {
+                u32(face, uint32_t(i) << 16);
+                u32(face, uint32_t(i) << 15);
+            }
+            o.insert(o.end(), face.begin(), face.end());
+        }
+        writeLE32(o.data() + 4, uint32_t(o.size() - 12));
+        objects.push_back(std::move(o));
+    }
+
+    constexpr uint32_t kCmap = 28;
+    constexpr uint32_t kGeom = kCmap + 33 + 768;
+    std::vector<uint8_t> out = {'D', 'I', 'R', 'C', 0, 0, 0, 0};
+    u32(out, 2);
+    out.insert(out.end(), {'C', 'M', 'A', 'P'});
+    u32(out, kCmap);
+    out.insert(out.end(), {'G', 'E', 'O', 'M'});
+    u32(out, kGeom);
+    out.insert(out.end(), {'C', 'M', 'A', 'P'});
+    u32(out, kGeom - kCmap);
+    u32(out, 1);
+    name17(out, "CMAP");
+    u32(out, kCmap + 33);
+    for (int i = 0; i < 256; i++) {
+        const Color c = i == 1   ? Color{255, 0, 0}
+                        : i == 2 ? Color{0, 0, 255}
+                                 : Color{uint8_t(i), uint8_t(255 - i), 128};
+        out.insert(out.end(), {c.r, c.g, c.b});
+    }
+    const uint32_t entries = uint32_t(models.size() + 1);
+    const uint32_t table = kGeom + 24;
+    const uint32_t ids = table + 53 * entries;
+    uint32_t at = ids + 36 * uint32_t(models.size());
+    out.insert(out.end(), {'G', 'E', 'O', 'M'});
+    u32(out, 0);
+    u32(out, entries);
+    u32(out, uint32_t(models.size()));
+    u32(out, table);
+    u32(out, ids);
+    auto counts = [&](std::vector<uint8_t> &e, uint32_t address, uint32_t count, const Model *m) {
+        size_t used = 0;
+        size_t faces = 0;
+        size_t points = 0;
+        for (const Model &each : models)
+            if (!m || &each == m) {
+                for (const Face &f : each.faces)
+                    used += f.points.size();
+                faces += each.faces.size();
+                points += each.points.size();
+            }
+        for (uint32_t v : {address, count, 0u, uint32_t(used), 0u, 0u, uint32_t(faces), uint32_t(points), 0u})
+            u32(e, v);
+    };
+    name17(out, name);
+    counts(out, at, uint32_t(models.size()), nullptr);
+    std::vector<uint8_t> byId;
+    for (size_t i = 0; i < models.size(); i++) {
+        name17(out, models[i].name);
+        counts(out, at, 1, &models[i]);
+        u32(byId, models[i].id);
+        std::vector<uint8_t> rest;
+        counts(rest, at, 1, &models[i]);
+        byId.insert(byId.end(), rest.begin(), rest.begin() + 4);
+        byId.insert(byId.end(), rest.begin() + 8, rest.end());
+        at += uint32_t(objects[i].size());
+    }
+    out.insert(out.end(), byId.begin(), byId.end());
+    for (const std::vector<uint8_t> &o : objects)
+        out.insert(out.end(), o.begin(), o.end());
+    writeLE32(out.data() + 4, uint32_t(out.size()));
+    writeLE32(out.data() + kGeom + 4, uint32_t(out.size() - kGeom));
+    return out;
+}
+
+/**
+ * Two models: a pyramid (id 7), its four sides flat red (colour 1) on a
+ * textured base; and a flat blue square (id 9). 16.16, as the points are.
+ */
+inline std::vector<Model> models() {
+    constexpr int32_t kHalf = 32 << 16;
+    Model pyramid{
+        "PYRAMID",
+        7,
+        {{0, 0, 0}, {-kHalf, 0, -kHalf}, {kHalf, 0, -kHalf}, {kHalf, 0, kHalf}, {-kHalf, 0, kHalf}, {0, 2 * kHalf, 0}},
+        {}};
+    for (uint16_t i = 1; i <= 4; i++)
+        pyramid.faces.push_back({15, 1, {i, uint16_t(i % 4 + 1), 5}});
+    pyramid.faces.push_back({13, 3, {4, 3, 2, 1}});
+    Model square{"SQUARE",
+                 9,
+                 {{0, 0, 0}, {-kHalf, 0, -kHalf}, {kHalf, 0, -kHalf}, {kHalf, 0, kHalf}, {-kHalf, 0, kHalf}},
+                 {{15, 2, {1, 2, 3, 4}}}};
+    return {pyramid, square};
 }
 
 } // namespace reluva::sparkal::testdata

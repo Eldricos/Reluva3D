@@ -26,22 +26,6 @@ constexpr Color kDim = {150, 150, 160};
 constexpr Color kSelected = {70, 90, 140};
 constexpr Color kError = {255, 120, 120};
 
-void fillRect(Surface &s, int x, int y, int w, int h, Color c) {
-    const int x0 = std::max(x, 0);
-    const int y0 = std::max(y, 0);
-    const int x1 = std::min(x + w, s.w);
-    const int y1 = std::min(y + h, s.h);
-    for (int py = y0; py < y1; ++py) {
-        uint8_t *p = s.row(py) + size_t(x0) * 4;
-        for (int px = x0; px < x1; ++px, p += 4) {
-            p[0] = c.r;
-            p[1] = c.g;
-            p[2] = c.b;
-            p[3] = 255;
-        }
-    }
-}
-
 // The ground from low to high: from dark green to light brown, over the
 // 0 to 31 an altitude can be.
 Color groundColor(int altitude) {
