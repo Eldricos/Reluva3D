@@ -31,7 +31,7 @@ Each phase ends with something that runs, is tested and is committed.
    coded by 4X's own DCT codec, worked out from the files and from
    `game.exe`'s decoder. The gate: every `.vr` decodes, and a panorama
    looks right in the viewer.
-6. **The panorama view**: a warp drawn as the original draws it, looked
+6. **The panorama view** (in progress: drawn as the game draws it, [panorama.md](systems/panorama.md); the pointer's modes to come): a warp drawn as the original draws it, looked
    around with the mouse, its hot spots under the pointer, the game's
    own pointers.
 7. **The script interpreter**: variables, conditions, the blocks run on

@@ -15,8 +15,8 @@ namespace reluva::phoenixvr {
 /**
  * A hot spot of a warp: a part of its view, in radians. `yaw0` to `yaw1`
  * is from 0 to 2π, going past 2π back to 0 when `yaw0` is the greater;
- * `pitch0` and `pitch1` bound it from 0 (straight up) to π (straight
- * down), in either order.
+ * `pitch0` and `pitch1` bound it from 0 (straight down) to π (straight
+ * up), in either order.
  */
 struct HotSpot {
     float yaw0 = 0;

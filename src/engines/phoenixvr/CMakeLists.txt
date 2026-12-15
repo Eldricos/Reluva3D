@@ -11,7 +11,8 @@ reluva_add_engine(phoenixvr
         formats/script.cpp
         formats/text.cpp
         formats/vr.cpp
-        phoenixvr.cpp)
+        phoenixvr.cpp
+        render/panorama.cpp)
 
 # Its data viewer (reluva-viewer's, never the game's).
 reluva_add_engine_viewers(phoenixvr
@@ -36,12 +37,13 @@ reluva_add_engine_tests(phoenixvr
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/panorama.cpp
         ${tests}/unit/script.cpp
         ${tests}/unit/text.cpp
         ${tests}/unit/vr.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.script unit.text unit.vr engine)
+        unit.detection unit.import unit.panorama unit.script unit.text unit.vr engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

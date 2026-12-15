@@ -11,6 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `phoenixvr.unit.detection` | Recognising the game's releases, and a Phoenix VR folder not in the table |
+| `phoenixvr.unit.panorama` | Drawing a panorama: each face where the angles say, and the direction under a point |
 | `phoenixvr.unit.script` | Reading scripts (each mark, both comments, the errors) and hot spots |
 | `phoenixvr.unit.text` | The text lists' lines, and `display_message`'s numbers and counts |
 | `phoenixvr.unit.vr` | The pictures' chunks, and 4X's DCT codec on blocks coded by hand |
@@ -53,4 +54,5 @@ Not yet: the game doesn't run.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | English, Windows CD | Linux | The 36 movies: every frame and sample the same as `game.exe`'s decoders' (`compare.sh`); `4xm-check` decodes them all |
+| December 2026 | English, Windows CD | Linux | Level 1's hall drawn every 45°, up and down, with its hot spots (`vr-view --spots`): no seams, upright, the spots on what they're for |
 | December 2026 | English, Windows CD | Linux | `files-check`: 429 pictures, 365 sounds and 10 text lists read, none failed; every `display_message` number in the scripts in its level's list |

@@ -70,6 +70,23 @@ decoders).
 | 0x42e270 | Writes a number into an entry's part, as decimal text (itoa, base 10) |
 | 0x412740 | `display_message`: atoi of the number, the time a float (5.0 when left out), up to seven more numbers; 0 clears the text (0x412b10); otherwise entry *n* − 1 of +0x17c, its second part, when it has one, counted down (0x412847) |
 
+## The panorama view
+
+| Address | What |
+|---|---|
+| 0x482008 | The cube's 26 points, three int32s each, −255, 0 or 255 |
+| 0x482140 | Its 24 quads, four point numbers each |
+| 0x443400 | Builds the quads' vertices from the tables (0x443417, each quad's points last to first) and opens the OpenGL window |
+| 0x443bf9 | Uploads a panorama: the strip's 24 tiles of 0x20000 bytes as 256 x 256 5-6-5 textures, linear, `GL_CLAMP` |
+| 0x443cf0 | The camera (vtable +0x30): `gluPerspective(zoom × 48.128, width / height, 0.1, 512)`, then `glRotatef` by the roll about z, 90° − pitch about x, yaw about y, −90° about x |
+| 0x443e00 | Draws (vtable +0x4c): a still as six 256 x 256 tiles under `gluOrtho2D`; a panorama as its 24 quads, texture coordinates (0, 1), (1, 1), (1, 0), (0, 0) |
+| 0x44b320 | A point of the window (−1..1) to angles (vtable +0x38): through the matrix at +0x6c, normalised; yaw −atan2(y, x) + π/2, pitch acos(−z) |
+| 0x44b3d0 | The other way: angles to a point of the window |
+| 0x43a938 | A warp's view at first: yaw 0, pitch π/2, zoom 1.4835 (85°) |
+| 0x43eb88 | The zoom in and out by 5° (0x476478), kept to 45°..100° |
+| 0x43e340 | The pointer each step, by its mode (+0x94c8): 1 the pointer alone, 2 turning at the edges, 3 dragging with a speed that dies away |
+| 0x43e9c0 | The keys: the arrows turn by 1° (0x47647c) |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

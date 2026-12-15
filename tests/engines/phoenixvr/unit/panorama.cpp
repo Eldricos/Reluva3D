@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Phoenix VR's unit tests: drawing a panorama as game.exe's cube.
+
+#include "engines/phoenixvr/formats/vr.h"
+#include "engines/phoenixvr/render/panorama.h"
+
+#include "tests/support/test.h"
+
+#include <cmath>
+
+using namespace reluva;
+using namespace reluva::phoenixvr;
+
+namespace {
+
+constexpr float kPi = 3.14159265f;
+
+// A strip whose 24 tiles are each one colour, red holding the tile's number.
+image::Image numberedStrip() {
+    image::Image strip{kPanoramaWidth, kPanoramaHeight,
+                       std::vector<uint8_t>(size_t(kPanoramaWidth) * kPanoramaHeight * 4)};
+    for (int y = 0; y < strip.h; ++y)
+        for (int x = 0; x < strip.w; ++x) {
+            uint8_t *p = strip.pixel(x, y);
+            p[0] = uint8_t(y / 256);
+            p[3] = 255;
+        }
+    return strip;
+}
+
+int tileAt(const Surface &s, int x, int y) {
+    return s.row(y)[x * 4];
+}
+
+void testFaces() {
+    const image::Image strip = numberedStrip();
+    Surface s;
+    s.create(64, 48, PixelFormat::kRGBA32);
+
+    // Level, facing the first face: its tiles top left, top right, bottom
+    // right and bottom left round the middle.
+    drawPanorama(strip, ViewAngles{}, s);
+    CHECK(tileAt(s, 16, 12) == 0 && tileAt(s, 48, 12) == 1 && tileAt(s, 48, 36) == 2 && tileAt(s, 16, 36) == 3);
+
+    // A quarter turn right is the second face, x = +255 (tiles 4-7).
+    ViewAngles view;
+    view.yaw = kPi / 2;
+    drawPanorama(strip, view, s);
+    CHECK(tileAt(s, 32, 24) >= 4 && tileAt(s, 32, 24) <= 7);
+
+    // Pitch π is straight up, the fifth face (16-19); 0 straight down, the sixth (20-23).
+    view = {};
+    view.pitch = kPi - 0.01f;
+    drawPanorama(strip, view, s);
+    CHECK(tileAt(s, 32, 24) >= 16 && tileAt(s, 32, 24) <= 19);
+    view.pitch = 0.01f;
+    drawPanorama(strip, view, s);
+    CHECK(tileAt(s, 32, 24) >= 20 && tileAt(s, 32, 24) <= 23);
+
+    // A strip of another size draws nothing.
+    s.pixels.assign(s.pixels.size(), 7);
+    drawPanorama(image::Image{8, 8, std::vector<uint8_t>(256)}, ViewAngles{}, s);
+    CHECK(s.pixels[0] == 7);
+}
+
+void testDirection() {
+    ViewAngles view;
+    view.yaw = 1.0f;
+    view.pitch = 2.0f;
+    float yaw = 0;
+    float pitch = 0;
+    // The middle of the view is where it looks.
+    viewDirection(view, 640, 480, 320, 240, yaw, pitch);
+    CHECK(std::abs(yaw - 1.0f) < 1e-4f && std::abs(pitch - 2.0f) < 1e-4f);
+    // Right of the middle turns right; above it looks up.
+    viewDirection(view, 640, 480, 500, 240, yaw, pitch);
+    CHECK(yaw > 1.0f);
+    viewDirection(view, 640, 480, 320, 100, yaw, pitch);
+    CHECK(pitch > 2.0f);
+    // A yaw just left of 0 comes back near 2π.
+    view = {};
+    viewDirection(view, 640, 480, 300, 240, yaw, pitch);
+    CHECK(yaw > 6.0f && yaw < 2 * kPi);
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("phoenixvr.unit.panorama",
+                                        {
+                                            {"faces", [](const std::filesystem::path &) { testFaces(); }},
+                                            {"direction", [](const std::filesystem::path &) { testDirection(); }},
+                                        });
