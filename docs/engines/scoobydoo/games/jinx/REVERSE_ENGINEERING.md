@@ -1,0 +1,49 @@
+# Scooby-Doo! Jinx at the Sphinx: how it was worked out
+
+How the facts in these pages were found, so they can be checked again or
+extended. The facts themselves are on their pages, each with its source.
+
+## Ground rules
+
+- **All of Reluva's code is new.** Nothing is taken from the game's code.
+- **The game's code, text and assets stay in the player's copy.** Nothing
+  of them is in this repository.
+- See [CONTRIBUTING.md](../../../../../CONTRIBUTING.md) for what may and may not
+  be used.
+
+## Sources
+
+- **The game's files:** the English GSP CD and a full install made from
+  it by the game's own installer
+  ([research/files.md](research/files.md)).
+- **The executable:** `Scooby.exe`, its headers, its import table, and
+  its strings, which name the framework's and the game's C++ classes
+  (RTTI) and every message it can show.
+- **Published write-ups:** none found for MMFW or its files. Listings of
+  the game (publisher, year, the *Mystery Adventures* set) come from
+  public game databases.
+
+## Methods
+
+- **The executable's tables** read with a short PE reader script: which
+  DLLs and functions the game calls, which tells the stand-ins it needs.
+- **File layouts** worked out by reading the eight resource files side by
+  side with short scripts, as the headers in
+  [research/files.md](research/files.md) were: a field is taken as known
+  once it agrees with every file (an offset table whose last entry is the
+  file's size).
+
+## The tools
+
+`reluva-tool help scoobydoo` lists the engine's commands
+(`src/engines/scoobydoo/tools/`).
+
+| Command | What it does |
+|---|---|
+| `reluva-tool scoobydoo files <game folder>` | Lists the game folder's files |
+
+## Working files not included
+
+None yet. The scripts that read the headers in
+[research/files.md](research/files.md) were one-off reads of the files.
+The engine's readers take their place.
