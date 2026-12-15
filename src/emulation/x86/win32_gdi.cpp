@@ -337,6 +337,23 @@ void Win32Process::drawnOn(uint32_t dc) {
     windowDrawn(window, reinterpret_cast<const uint32_t *>(_cpu.memory().data() + b.memory), b.width, b.height);
 }
 
+bool Win32Process::drawIntoWindow(uint32_t window, int x, int y, int width, int height, const uint32_t *pixels) {
+    const uint32_t dc = kWindowDeviceContexts | (window & 0xffff);
+    const DeviceContext &d = deviceContext(dc);
+    if (!d.target)
+        return false;
+    // A window's surface is 32 bits a pixel, 0x00rrggbb (deviceContext).
+    const GdiBitmap &b = *d.target;
+    const int left = std::max(0, x);
+    const int right = std::min(b.width, x + width);
+    for (int row = std::max(0, y); row < std::min(b.height, y + height) && left < right; ++row) {
+        uint8_t *to = _cpu.memory().data() + b.memory + size_t(row) * size_t(b.pitch) + size_t(left) * 4;
+        std::memcpy(to, pixels + size_t(row - y) * size_t(width) + size_t(left - x), size_t(right - left) * 4);
+    }
+    drawnOn(dc);
+    return true;
+}
+
 uint32_t Win32Process::createDeviceContext(GdiBitmap bitmap) {
     const uint32_t dc = _nextGdiObject++;
     _deviceContexts[dc].target = std::move(bitmap);

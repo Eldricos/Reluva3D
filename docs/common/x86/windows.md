@@ -238,6 +238,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   the bitmap's. A compressed one fails, there being no codecs here. The
   palette `DrawDibSetPalette` gives is kept, not used: a DIB's colours are
   its own table's.
+- **For other stand-ins** (`win32.h`): `registerWindowClass` registers a
+  class whose procedure is a native function, as
+  [MCIWnd](mciwnd.md)'s is, and `drawIntoWindow` draws pixels into a
+  window's client area as a blit there would.
 - **Other pieces:** `OpenFileMappingA` finds no mapping by name (they
   have none), and `MapViewOfFileEx` maps a view as `MapViewOfFile` does
   where no address is asked for; `OpenProcess` opens only the program's
@@ -417,6 +421,7 @@ executable's entry point on the main thread until it ends the process.
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
     origin, `GetObjectA`, and `DrawDibDraw` stretching an 8-bit DIB.
+  - [MCIWnd](mciwnd.md) playing a movie.
 
 ## Used by
 

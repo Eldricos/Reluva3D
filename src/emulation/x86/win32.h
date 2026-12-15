@@ -570,6 +570,18 @@ public:
     void postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
     /** Calls a window's procedure as SendMessageA does; 0 if there's no such window. */
     uint32_t sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam);
+    /**
+     * Registers a window class as RegisterClassA would, its procedure at
+     * `proc` (a native function, say), for the controls a DLL's stand-in
+     * brings. False if there's one of that name already.
+     */
+    bool registerWindowClass(const std::string &name, uint32_t proc, uint32_t classStyle = 0);
+    /**
+     * Draws pixels (0x00rrggbb, rows top first) into a window's client area
+     * at (x, y), cut to it, as a blit there would; windowDrawn is told.
+     * False if the window has no client area.
+     */
+    bool drawIntoWindow(uint32_t window, int x, int y, int width, int height, const uint32_t *pixels);
     /** Whether a window paint or a queued repaint still needs to finish. */
     bool windowPaintPending() const;
     // Schedule the first paint when the host draws the window through GDI.

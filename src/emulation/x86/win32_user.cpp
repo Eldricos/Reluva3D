@@ -559,6 +559,16 @@ std::optional<uint32_t> Win32Process::brushColor(uint32_t brush, bool systemColo
     return std::nullopt;
 }
 
+bool Win32Process::registerWindowClass(const std::string &name, uint32_t proc, uint32_t classStyle) {
+    const std::string key = lower(name);
+    if (key.empty() || _classes.count(key))
+        return false;
+    auto &fields = _classes[key].fields;
+    fields[0] = classStyle;
+    fields[1] = proc;
+    return true;
+}
+
 uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
     auto it = _windows.find(window);
     if (it == _windows.end() || !it->second.proc)
