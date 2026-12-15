@@ -460,6 +460,13 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
                                 v.systems[s].hitPoints <= 0;
         }
     }
+    // A pod, made again as a unit above, gives its side its research:
+    // without, Assimilation's special ship fired none of its weapons.
+    for (const ProgramSave::Object &o : save.objects) {
+        Odf def;
+        if (o.classLabel == "pod" && !def.load(o.head.odf + ".odf", odfLoader()))
+            _researched[o.head.team].insert(Combat::researchKeyOf(def.string("tooltip")));
+    }
     // The belts' asteroid fields, along their paths as they were.
     for (const ProgramSave::Object &o : save.objects)
         for (Belt &b : _belts)

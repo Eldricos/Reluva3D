@@ -1252,9 +1252,16 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
     int enemiesSeeing = 0;
     std::vector<size_t> foes;
     std::vector<size_t> friends;
+    // Over the square of its rangeScan about it, not a circle: the map's
+    // grid's units in that box (0x424087, 0x40e850).
     const float scan = unit < _scans.size() ? _scans[unit] : 500;
+    auto inScan = [&](size_t j) {
+        const gfx::Vec3 p = units[unit].middle();
+        const gfx::Vec3 q = units[j].middle();
+        return std::abs(p[0] - q[0]) <= scan && std::abs(p[2] - q[2]) <= scan;
+    };
     for (size_t j = 0; j < units.size() && j < _dead.size(); ++j) {
-        if (commanded || _dead[j] || j == unit || _classes[j] == "wormhole_obj" || far(j) > scan)
+        if (commanded || _dead[j] || j == unit || _classes[j] == "wormhole_obj" || !inScan(j))
             continue;
         if (hostileTo(unit, j)) {
             ++enemies;
@@ -1329,8 +1336,7 @@ float MissionView::specialScore(size_t unit, const Combat::Special &special, int
     gfx::Vec3 enemyMiddle{};
     int counted = 0;
     for (size_t j = 0; j < units.size() && j < _dead.size(); ++j)
-        if (!commanded && !_dead[j] && j != unit && _classes[j] != "wormhole_obj" && far(j) <= scan &&
-            hostileTo(unit, j)) {
+        if (!commanded && !_dead[j] && j != unit && _classes[j] != "wormhole_obj" && inScan(j) && hostileTo(unit, j)) {
             if (strongest < 0 || _vitals[j].shields > _vitals[size_t(strongest)].shields)
                 strongest = int(j);
             for (size_t a = 0; a < 3; ++a)
@@ -1525,7 +1531,15 @@ void MissionView::fireSpecials(Computer &c, double seconds) {
         auto order = _scriptOrders.find(i);
         const bool hunting = order != _scriptOrders.end() && order->second.kind == ScriptOrder::Kind::kHunt;
         const bool idle = order == _scriptOrders.end() && i < _ships.size() && !_ships[i].goal && !_scripted.count(i);
-        if (!hunting && !idle && !c.fighting.count(i))
+        // One flying somewhere, within 750 of its way's end, as the go-to's
+        // pass (0x426e9c) and a formation's, of its place by the leader
+        // (0x427628), but not one the scripts hold (0x426e90, 0x42769d):
+        // the program's special ship in Assimilation fired its Holo Emitter
+        // so, on its way at 908.
+        const bool arriving = (order == _scriptOrders.end() || order->second.kind != ScriptOrder::Kind::kAttack) &&
+                              !hunting && i < _ships.size() && _ships[i].goal && !_scripted.count(i) &&
+                              distanceOf(_ships[i].at, *_ships[i].goal) < 750;
+        if (!hunting && !idle && !arriving && !c.fighting.count(i))
             continue;
         // A hunt's own find isn't commanded: Sto'Vo'Kor's Borg cruisers
         // assimilated the mining station's crew, guns on a cannon.

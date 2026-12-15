@@ -724,7 +724,9 @@ From the same run's frames and draws:
   its shields under a fifth) is fired at once, at the enemy in reach
   with the most attackPower to its shields, then the most shields, then
   the nearest, or the ally weakest then strongest for those that help.
-  The scores, by the units within its `rangeScan`: each weapon class's
+  The scores, by the units in the square of its `rangeScan` about it,
+  across the map, that the map's grid gives (0x424087, 0x40e850; the
+  grid's cells may widen it a little, not made): each weapon class's
   (regeneration, the reflector, point defence, self-destruct) or its
   ordnance's, as the program has them (0x4fe230 and each class's own),
   by default its `damageBase` over its `specialEnergyCost`; temporal
@@ -735,6 +737,14 @@ From the same run's frames and draws:
   when it's hunting (`AI_Attack`), fighting where it is, or standing
   with no order *(inferred: the idle routine 0x42f9a0, which looks for
   its alert's target, runs the same pass for a computer's ships)*.
+  One flying somewhere bids too, once within 750 of its way's end
+  (0x426e9c to 0x426f08), and one in a formation once within 750 of
+  its place by the leader (0x427628 to 0x4276b9), a computer's ships
+  only (its player's record's +0xa8) *(from the code)*. In Reluva a
+  formation's ship is taken by its own goal, its place *(inferred)*.
+  The program's special ship in Assimilation, loaded at 886 and on its
+  way to the Borg, spent all its 1000 on the Holo Emitter at about
+  908, the energy's one store of -1000 (0x4ff2de) *(confirmed)*.
   A standing ship the script holds (`SetSpecialForcesFlag`) doesn't
   bid: the two standing passes skip it (0x426e90, 0x42769d), where an
   attack's doesn't (0x427f10). *(from the code)* Vendetta shows it:
@@ -754,8 +764,8 @@ From the same run's frames and draws:
   and left the Klingon mining station 40.5 crew where the program's
   took them all *(confirmed)*.
   Not made: the transwarp drive's score, the defensive score of a
-  retreat, a bid locked a frame before it's fired, a ship's pass while
-  it flies to an object or with its group (0x426bc0, 0x427340), and
+  retreat, a bid locked a frame before it's fired, the 1.2 an
+  attacking ship's bids take with a target given it (0x4285c9), and
   the player's other flag that sends its ships elsewhere instead
   (0x427e30).
 - **Shown:** the bar over a unit being attacked, and the info panel's

@@ -76,7 +76,11 @@ fields, and there was no saved game of the program's to check one on.
   it (its `SpecialForces`, which the computer player won't send); those
   made since, made
   again, and so is a wormhole a script made (Assimilation's two, which
-  aren't craft); the map's craft not in the save, gone. The players'
+  aren't craft); the map's craft not in the save, gone. A research pod,
+  a craft in the save made again so, gives its side its research.
+  Without that, the
+  Romulan special ship loaded from the program's Assimilation save at
+  886 had only its cloak to fire *(confirmed)*. The players'
   wormhole leave (`EnableWormholeTravel`) isn't among the record's
   fields the save holds, so a save loads without it *(inferred)*. Then the players'
   dilithium, crew and officers' limits, the computer players' files and
@@ -577,9 +581,17 @@ fields, and there was no saved game of the program's to check one on.
   from the first hardpoint listed: the third wave was untouched, and
   Locutus was destroyed by about 970 and the mission lost. Fired from
   the hardpoint nearest, the fleet is whole to 1260, but the Romulan
-  special ship's Psychonic Blast (`gpsyblst`) takes Locutus's crew
+  special ship's Psychonic Blast (`gpsyblst`) took Locutus's crew
   from 1,449 at 889.1 to 356 at 943.4, where the program's lost 13 by
-  995.3 *(confirmed)*; why the program's didn't fire it isn't known.
+  995.3. Reluva's ship, on its way to the fleet, bid for nothing till
+  it stood or hunted, so had all its energy for two blasts. The
+  program's bids on its way, once within 750 of where it's going
+  ([combat](combat.md)), and spent its 1000 on the Holo Emitter; from
+  its save at 886 in both, the program's blast took Locutus's crew to
+  727 by 943.8, Reluva's to 731 by 941, on its 400 recharged.
+  Bidding so, and over the square of its `rangeScan`, Reluva's ship
+  fires before it's there, and Locutus has 1,424 at 1260
+  *(confirmed)*.
   Played on from its save at
   1104.5, the program loses the mission before the leave comes. The
   fifth wave comes out of the wormhole's far end, by (6200, 1100), at
