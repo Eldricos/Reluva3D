@@ -534,6 +534,23 @@ DirectInput::DirectInput(Win32Process &process) : _s(std::make_unique<State>(pro
         c.write32(c.arg(3), s->com.pointer(input, *f));
         return kOk;
     });
+    // CoCreateInstance(CLSID_DirectInput, ..., iid): an object of any of its
+    // interfaces, to be Initialize()d before use.
+    auto earlier = process.createComObject;
+    process.createComObject = [s, make, earlier, &process](const std::string &clsid, const std::string &iid,
+                                                           uint32_t out) {
+        constexpr const char *kClsidDirectInput = "{25e609e0-b259-11cf-bfc7-444553540000}";
+        if (clsid != kClsidDirectInput)
+            return earlier ? earlier(clsid, iid, out) : kClassNotRegistered;
+        auto input = make();
+        const ComInterface *f = input->query(iid);
+        if (!f)
+            return kENoInterface;
+        if (!process.cpu().valid(out, 4))
+            return kErrInvalidParam;
+        process.cpu().write32(out, s->com.pointer(input, *f));
+        return kOk;
+    };
 }
 
 } // namespace reluva::x86

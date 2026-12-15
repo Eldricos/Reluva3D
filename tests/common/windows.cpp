@@ -1885,6 +1885,19 @@ static void testInput() {
     const uint32_t out = process.memory().alloc(4);
     CHECK(!cpu.call(fn("DINPUT.dll", "DirectInputCreateA"), {0, 0x700, out, 0}, r) && r == 0);
     const uint32_t di = cpu.read32(out);
+    // CoCreateInstance's way: CLSID_DirectInput, for IDirectInput2A, which
+    // is Initialize()d (method 7); other classes aren't DirectInput's.
+    const std::string clsid = "{25e609e0-b259-11cf-bfc7-444553540000}";
+    CHECK(process.createComObject(clsid, "{5944e662-aa8a-11cf-bfc7-444553540000}", out) == 0);
+    {
+        const uint32_t viaCom = cpu.read32(out);
+        CHECK(viaCom != 0 && viaCom != di);
+        CHECK(call(viaCom, 7, {0x400000, 0x700}) == 0);
+        call(viaCom, 2, {}); // Release
+    }
+    CHECK(process.createComObject(clsid, "{00000000-0000-0000-0000-000000000001}", out) == 0x80004002u);
+    CHECK(process.createComObject("{00000000-0000-0000-0000-000000000001}", "{5944e662-aa8a-11cf-bfc7-444553540000}",
+                                  out) != 0);
     CHECK(call(di, 3, {guid("{6f1d2b60-d5a0-11cf-bfc7-444553540000}"), out, 0}) == 0); // CreateDevice: the mouse
     const uint32_t mouse = cpu.read32(out);
     // A mouse format as c_dfDIMouse is: X, Y, Z (LONGs), four buttons (BYTEs).

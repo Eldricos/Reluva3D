@@ -101,6 +101,9 @@ headers' (`directx/interfaces.cpp`).
   Direct3D 7's are those; `GetCaps`, `EnumTextureFormats` (each format in
   a `DDSURFACEDESC`) and `GetDirect3D` are DirectX 5's own.
 - **`directx/dinput.cpp`: DINPUT.dll**, DirectInput up to DirectX 7.
+  - Made by `DirectInputCreateA`, `DirectInputCreateEx`, or
+    `CoCreateInstance` with `CLSID_DirectInput` for any of its
+    interfaces, which the program then `Initialize`s.
   - The system mouse (3 axes, 4 buttons) and keyboard (256 keys by scan
     code), read through the program's data format
     (the `c_dfDIMouse` and `c_dfDIKeyboard` kinds, or its own).
@@ -299,7 +302,8 @@ use.
   and render states.
 
 - `testInput` checks DirectInput's mouse (its state, its movement since
-  the last read, its buffer) and keyboard.
+  the last read, its buffer) and keyboard, and DirectInput made through
+  COM.
 - **Confidence:** published unless marked.
 
 ## Used by
@@ -316,5 +320,6 @@ use.
   Setup chooses 3D acceleration) and DirectInput, and the scenes kept for
   the GPU ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
 - **`surfacethunder`**: Battleship: Surface Thunder's DirectDraw 4, made
-  through COM, for its software renderer
+  through COM, for its software renderer, and DirectInput, also made
+  through COM, from which alone it reads the mouse's buttons
   ([running.md](../../engines/surfacethunder/systems/running.md)).
