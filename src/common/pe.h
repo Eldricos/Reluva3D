@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -85,10 +86,12 @@ struct PeImage {
 Error parsePe(const std::vector<uint8_t> &file, PeImage &out);
 
 /**
- * The data of the first resource of a type (16: the version information),
- * whatever its name and language; empty if there's none.
+ * The data of a resource of a type (16: the version information, 2 a
+ * bitmap): the one numbered `id`, or the first if `id` isn't given; its
+ * first language. Empty if there's none.
  */
-std::vector<uint8_t> findResource(const PeImage &pe, const std::vector<uint8_t> &file, uint32_t type);
+std::vector<uint8_t> findResource(const PeImage &pe, const std::vector<uint8_t> &file, uint32_t type,
+                                  std::optional<uint32_t> id = std::nullopt);
 
 /**
  * The image's string table resources (type 6: blocks of 16 strings, block

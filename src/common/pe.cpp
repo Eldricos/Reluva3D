@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <optional>
 
 namespace reluva {
 
@@ -197,7 +198,8 @@ Error parsePe(const std::vector<uint8_t> &file, PeImage &out) {
     return Error::success();
 }
 
-std::vector<uint8_t> findResource(const PeImage &pe, const std::vector<uint8_t> &file, uint32_t type) {
+std::vector<uint8_t> findResource(const PeImage &pe, const std::vector<uint8_t> &file, uint32_t type,
+                                  std::optional<uint32_t> id) {
     // Three levels of directories: type, name, language. Each directory:
     // 16 bytes, then 8-byte entries (named ones first); an entry's high bit
     // marks a subdirectory. Offsets count from the resource section's start.
@@ -205,22 +207,23 @@ std::vector<uint8_t> findResource(const PeImage &pe, const std::vector<uint8_t> 
     const int64_t base = pe.resourceRva ? pe.fileOffset(pe.resourceRva) : -1;
     if (base < 0)
         return {};
-    auto entries = [&](uint32_t dirOffset, bool matchType) -> int64_t {
+    // The entry with the number `want`, or the first if there's none to match.
+    auto entries = [&](uint32_t dirOffset, std::optional<uint32_t> want) -> int64_t {
         const size_t at = size_t(base) + dirOffset;
         const uint32_t count = uint32_t(r.u16(at + 12)) + r.u16(at + 14);
         for (uint32_t i = 0; i < count && i < 4096; ++i) {
-            const uint32_t id = r.u32(at + 16 + 8 * i);
+            const uint32_t entry = r.u32(at + 16 + 8 * i);
             const uint32_t target = r.u32(at + 20 + 8 * i);
-            if (!matchType || (!(id & 0x80000000u) && id == type))
+            if (!want || (!(entry & 0x80000000u) && entry == *want))
                 return target;
         }
         return -1;
     };
-    int64_t e = entries(0, true);
+    int64_t e = entries(0, type);
     for (int level = 0; level < 2 && e >= 0; ++level) {
         if (!(e & 0x80000000u))
             return {};
-        e = entries(uint32_t(e) & 0x7fffffffu, false);
+        e = entries(uint32_t(e) & 0x7fffffffu, level == 0 ? id : std::nullopt);
     }
     if (e < 0 || (e & 0x80000000u))
         return {};

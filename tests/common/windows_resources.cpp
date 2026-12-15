@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Windows programs' resources: a string table read from a DLL's
-// resources (readPeStrings, and LoadStringA in the x86 emulator), a
+// resources (readPeStrings, and LoadStringA in the x86 emulator), one
+// found by its number (findResource), a
 // dialog from them (DialogBoxParamA), and
 // Windows Help files (.hlp): topics, text and pictures.
 //
@@ -97,6 +98,36 @@ void testPeStrings() {
     CHECK(strings.size() == 2 && strings[529] == "Go!" && strings[543] == "F\xc3\xbcnf");
     pe.resourceRva = 0;
     CHECK(readPeStrings(dll, pe, strings));
+}
+
+void testResourceById() {
+    std::vector<uint8_t> dll = stringTableDll();
+    auto put32 = [&](size_t at, uint32_t v) {
+        for (int k = 0; k < 4; ++k)
+            dll[at + k] = uint8_t(v >> (8 * k));
+    };
+    // A second name, 35, beside 34: its own language directory and data.
+    const size_t r = 0x200;
+    put32(r + 20, 0x80000000 | 0x100);
+    dll[r + 0x100 + 14] = 2;
+    put32(r + 0x100 + 16, 34);
+    put32(r + 0x100 + 20, 0x80000000 | 0x30);
+    put32(r + 0x100 + 24, 35);
+    put32(r + 0x100 + 28, 0x80000000 | 0x120);
+    dll[r + 0x120 + 14] = 1;
+    put32(r + 0x120 + 16, 1033);
+    put32(r + 0x120 + 20, 0x138);
+    put32(r + 0x138, 0x1150);
+    put32(r + 0x138 + 4, 3);
+    std::memcpy(&dll[r + 0x150], "abc", 3);
+    PeImage pe;
+    CHECK(!parsePe(dll, pe));
+    CHECK(findResource(pe, dll, 6).size() == 0x40);
+    CHECK(findResource(pe, dll, 6, 34).size() == 0x40);
+    const std::vector<uint8_t> b = findResource(pe, dll, 6, 35);
+    CHECK(b == std::vector<uint8_t>({'a', 'b', 'c'}));
+    CHECK(findResource(pe, dll, 6, 36).empty());
+    CHECK(findResource(pe, dll, 2, 35).empty());
 }
 
 void testMappedResources() {
@@ -514,6 +545,7 @@ static const reluva::test::Suite
     kSuite("common.unit.windows_resources",
            {
                {"string table", [](const std::filesystem::path &) { testPeStrings(); }},
+               {"resource by number", [](const std::filesystem::path &) { testResourceById(); }},
                {"mapped resources", [](const std::filesystem::path &) { testMappedResources(); }},
                {"extended dialog", [](const std::filesystem::path &) { testExtendedDialog(); }},
                {"combo dropdown", [](const std::filesystem::path &) { testComboDropdown(); }},
