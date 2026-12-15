@@ -133,6 +133,19 @@ std::vector<FileSignature> officialFiles(const GameInfo &game) {
     return out;
 }
 
+std::optional<ContentLayout> contentLayout(const GameInfo &game) {
+    if (game.gameId != std::string("stvef"))
+        return std::nullopt;
+    ContentLayout layout;
+    layout.game = "Star Trek: Voyager - Elite Force";
+    // The top folders of the retail paks' members (pak0.pk3 to pak3.pk3).
+    layout.folders = {"botfiles",   "demos", "env",     "ext_data", "gfx",   "icons",
+                      "levelshots", "maps",  "menu",    "models",   "music", "real_scripts",
+                      "scripts",    "sound", "sprites", "textures", "video", "vm"};
+    layout.files = {"*.pk3"};
+    return layout;
+}
+
 bool isExpansionPak(const std::filesystem::path &file) {
     KnownFile f = kExpansionPakFile;
     f.name = kExpansionPak;

@@ -2547,6 +2547,23 @@ P7.2b, Need for Speed III, in `src/engines/nfs/`:
   they don't run there. Not done: two copies of the real game haven't
   been run against each other (P7.9).
 
+P7.2c, Elite Force, in `src/engines/idtech3/`:
+
+- **Layout** (`idtech3::contentLayout`, `games.cpp`): a package's paks
+  (`*.pk3`) and the top folders of the retail paks' members (`botfiles`,
+  `maps`, `scripts`, `vm` and the rest, eighteen in all) go in the game
+  folder, which a mod's folder stands for. A package unpacked as players
+  do, its `baseEF/` in a folder of the mod's name, lays out from that
+  `baseEF/`, with what's beside it kept as a readme, as is a loose text
+  file beside the paks; one with two folders of paks has the player
+  choose. A mod that replaces the game's own code (an fs_game mod, played
+  as a game folder of its own) is not told from its files: its
+  `reluva.mod.ini` says `type=native`. Tests: `idtech3.unit.content` (a
+  pak, under a folder's `baseEF/`, loose game folders, two folders,
+  anything else refused). With the real game (`idtech3 content-check`, 1.0, 1.2 and the
+  Expansion Pack): the test mod is a package of that kind, its pak, a
+  loose `.cfg` and the readme all played.
+
 ### Later phases
 
 - **Phase 5, beyond its rounds:** each further engine is audited

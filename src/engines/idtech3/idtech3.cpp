@@ -322,6 +322,10 @@ public:
         const GameInfo *game = findGame(gameId);
         return game ? idtech3::secretFiles(*game) : std::vector<std::string>{};
     }
+    std::optional<ContentLayout> contentLayout(const GameTarget &target) const override {
+        const GameInfo *game = findGame(target.gameId);
+        return game ? idtech3::contentLayout(*game) : std::nullopt;
+    }
     // And what servers sent into the profile's save folder.
     Error reviewContentCode(const GameTarget &target, const ContentSession &session,
                             ContentCodeReview &out) const override {

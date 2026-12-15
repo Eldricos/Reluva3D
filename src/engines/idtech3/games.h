@@ -5,6 +5,7 @@
 
 #include "engines/idtech3/client/ref_entity.h"
 
+#include "common/content_layout.h"
 #include "common/content_official.h"
 #include "common/detection.h"
 
@@ -174,5 +175,11 @@ std::vector<FileSignature> officialFiles(const GameInfo &game);
  * game's and the Expansion Pack's, in its game folder.
  */
 std::vector<std::string> secretFiles(const GameInfo &game);
+/**
+ * Where a package's files go in the game's folder: Elite Force's paks
+ * and the top folders inside them; none for other games. A mod that
+ * replaces the game's own code (an fs_game mod) is told by its manifest.
+ */
+std::optional<ContentLayout> contentLayout(const GameInfo &game);
 
 } // namespace reluva::idtech3

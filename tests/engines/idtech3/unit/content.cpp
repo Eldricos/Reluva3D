@@ -711,6 +711,40 @@ void testOfficialFiles(const std::filesystem::path &) {
     CHECK(idtech3->secretFiles("nothing").empty());
 }
 
+// Where a package's paks and loose files go: the game folder (P7.2c).
+void testLayout(const std::filesystem::path &) {
+    const MetaEngine *idtech3 = findEngine("idtech3");
+    CHECK(idtech3 != nullptr);
+    if (!idtech3)
+        return;
+    GameTarget target;
+    target.gameId = "stvef";
+    const auto layout = idtech3->contentLayout(target);
+    CHECK(layout.has_value());
+    if (!layout)
+        return;
+    auto check = checkContentLayout(*layout, {"zz-mod.pk3", "readme.txt"});
+    CHECK(check.verdict == ContentLayoutVerdict::kAsIs && check.groups.size() == 1 && check.groups[0].root.empty());
+    // As players unpack it: under the game folder, in a folder of the mod's name.
+    check = checkContentLayout(*layout, {"Mod/baseEF/zz-mod.pk3", "Mod/readme.txt"});
+    CHECK(check.verdict == ContentLayoutVerdict::kAsIs && check.groups.size() == 1 &&
+          check.groups[0].root == "Mod/baseEF");
+    // Loose files in the paks' folders, which the game reads above the paks.
+    for (const std::string &file : {"maps/dm.bsp", "levelshots/dm.jpg", "real_scripts/x.txt"}) {
+        check = checkContentLayout(*layout, {"Mod/" + file});
+        CHECK(check.verdict == ContentLayoutVerdict::kAsIs && check.groups.size() == 1 &&
+              check.groups[0].root == "Mod");
+    }
+    check = checkContentLayout(*layout, {"Plain/zz-mod.pk3", "Shiny/zz-mod.pk3"});
+    CHECK(check.verdict == ContentLayoutVerdict::kChoose && check.groups.size() == 2);
+    CHECK(checkContentLayout(*layout, {"Mod/weapons/x.dat"}).verdict == ContentLayoutVerdict::kManual);
+    target.gameId = "other";
+    CHECK(!idtech3->contentLayout(target));
+    GameInfo other = games().front();
+    other.gameId = "other";
+    CHECK(!contentLayout(other));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("idtech3.unit.content", {
@@ -726,4 +760,5 @@ static const reluva::test::Suite kSuite("idtech3.unit.content", {
                                                                     {"official session", testOfficialSession},
                                                                     {"official obligations", testOfficialObligations},
                                                                     {"official files", testOfficialFiles},
+                                                                    {"layout", testLayout},
                                                                 });

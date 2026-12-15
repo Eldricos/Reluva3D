@@ -19,6 +19,7 @@
 #include "engines/idtech3/eliteforce/game_host.h"
 #include "engines/idtech3/filesystem.h"
 #include "engines/idtech3/formats/bsp.h"
+#include "engines/idtech3/games.h"
 #include "engines/registry.h"
 
 #include <cstdio>
@@ -138,19 +139,27 @@ struct TestMods {
 };
 
 Error setUp(ContentCheck &check, const std::filesystem::path &scratch, const GameTarget &base, const TestMods &mods) {
-    // The test mod comes as a player's package would (P6.4): a .zip with
-    // the mod's pak and a loose file. A rival, enabled after it so above
-    // it, changes the same script and another; the profile takes the first
-    // from the test mod and the second from the release (P6.1).
+    // The test mod comes as a player's package would (P6.4): its pak and a
+    // loose file in the game folder of a folder of its own, with a readme,
+    // laid out by the game's layout (P7.2c). A rival, enabled after it so
+    // above it, changes the same script and another; the profile takes the
+    // first from the test mod and the second from the release (P6.1).
     const std::map<std::string, std::string> rivalPak{
         {mods.shader, kMarker}, {mods.second, kMarker}, {"reluva-rival.txt", "the rival's own"}};
     const std::map<std::string, std::string> unusedPak{{mods.shader, kMarker}, {"reluva-unused.txt", kMarker}};
+    const std::string wrap = "Reluva Test Mod/";
+    const std::string game = wrap + "baseEF/";
+    const idtech3::GameInfo *info = idtech3::findGame(base.gameId);
+    const auto layout = info ? idtech3::contentLayout(*info) : std::nullopt;
+    if (!layout)
+        return Error::fail("No layout for " + base.gameId);
     Error err = check.open(scratch, base);
     if (!err)
-        err = check.addPackage(
-            "test",
-            {{"zz-reluva-test.pk3", storedZip(mods.testPak)}, {"reluva-loose.txt", "a loose file of the test mod"}},
-            true);
+        err = check.addPackage("test",
+                               {{game + "zz-reluva-test.pk3", storedZip(mods.testPak)},
+                                {game + "reluva-loose.cfg", "a loose file of the test mod"},
+                                {wrap + "readme.txt", "the test mod's readme"}},
+                               true, &*layout);
     if (!err)
         err = check.addMod("rival", {{"zzz-reluva-rival.pk3", storedZip(rivalPak)}}, true);
     if (!err)
@@ -244,10 +253,11 @@ int cmdContentCheck(int argc, char **argv) {
         }
         problems += compareDigests(vanilla, played, "played with the test mod, against none",
                                    // A game folder's paks are among its loose files, as in the original.
-                                   {mods.shader, "reluva-check.txt", "reluva-loose.txt", "reluva-rival.txt",
-                                    "zz-reluva-test.pk3", "zzz-reluva-rival.pk3"});
+                                   {mods.shader, "reluva-check.txt", "reluva-loose.cfg", "reluva-rival.txt",
+                                    "readme/reluva test mod/readme.txt", "zz-reluva-test.pk3", "zzz-reluva-rival.pk3"});
         if (played.count(mods.shader) == 0 || played.at(mods.shader) != digestBytes(changed) ||
-            played.count("reluva-check.txt") == 0 || played.count("reluva-loose.txt") == 0) {
+            played.count("reluva-check.txt") == 0 || played.count("reluva-loose.cfg") == 0 ||
+            played.count("readme/reluva test mod/readme.txt") == 0) {
             std::printf("  the test mod's files aren't played\n");
             ++problems;
         }
