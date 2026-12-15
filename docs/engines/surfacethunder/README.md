@@ -10,7 +10,7 @@ with Windows and DirectX stood in for ([PLAN.md](PLAN.md)). Engine id `surfaceth
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Battleship: Surface Thunder | `surfacethunder` | Hasbro Interactive, 2000 | Windows | English 1.0 (`Battleship2.exe`, `Data.mgf`); any other by its files' names, as an unknown release | Recognised and imported; its program runs in a tool to Classic's board |
+| Battleship: Surface Thunder | `surfacethunder` | Hasbro Interactive, 2000 | Windows | English 1.0 (`Battleship2.exe`, `Data.mgf`); any other by its files' names, as an unknown release | Plays, in its software renderer: the intro, menus and Classic's board seen so far |
 
 ## Where it stands
 
@@ -18,11 +18,11 @@ It recognises the English 1.0 release, and other releases by their
 files' names, and imports the game from its CD, an install, or both, into
 one folder ([systems/game-files.md](systems/game-files.md)). It reads
 the archives every data file is in ([formats/mgf.md](formats/mgf.md)).
-The game's
-own program runs in the x86 interpreter, from a tool for now, through
-the intro and the menus to Classic Battleship's board
-([systems/running.md](systems/running.md)); started from the launcher,
-the engine still shows an empty screen. The plan is in
+Started, it
+plays the game's own program in the x86 emulator, in its software
+renderer: the intro, the menus and Classic Battleship's board have been
+seen running, the rest not tried yet
+([systems/running.md](systems/running.md)). The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
@@ -55,6 +55,7 @@ CD's `RESOURCE` folder the game won't be able to run from it.
 | `surfacethunder.cpp` | The `MetaEngine` (name, detection, importing, making an `Engine`) and the `Engine` |
 | `formats/mgf.cpp` | Reading the MGF archives |
 | `host/game_process.cpp` | The game's program in the x86 interpreter: its drives, registry and stand-ins |
+| `host/player.cpp` | The game played: its program on a thread of its own, its frames, sound and input |
 | `detection.cpp` | Recognising the release, and finding and importing the game's parts: an install, the CD's cabinet and its `RESOURCE` folder |
 | `tools/` | `reluva-tool surfacethunder` commands (`reluva-tool help surfacethunder` lists them) |
 

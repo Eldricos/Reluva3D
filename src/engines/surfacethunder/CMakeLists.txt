@@ -9,7 +9,8 @@ reluva_add_engine(surfacethunder
         surfacethunder.cpp
         detection.cpp
         formats/mgf.cpp
-        host/game_process.cpp)
+        host/game_process.cpp
+        host/player.cpp)
 
 # Its reluva-tool commands (reluva-tool help surfacethunder lists them).
 reluva_add_engine_tools(surfacethunder

@@ -21,7 +21,10 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-None yet.
+- The game draws with its own software renderer, never Direct3D: Reluva
+  has no DirectX 6 Direct3D yet, so the program finds none and chooses
+  it. The original chooses hardware 3D where the machine has it
+  ([running.md](systems/running.md#what-the-program-does-at-start)).
 
 ## Additions outside the game
 

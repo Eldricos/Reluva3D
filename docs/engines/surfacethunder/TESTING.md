@@ -34,6 +34,12 @@ so it will be the game-files test's.
 ## A playthrough by hand
 
 <!-- A checklist of what to try, in the order a player meets it. -->
+1. Start it: the Meyer/Glass logo and the opening movie play, with
+   their sound; Escape skips them.
+2. The main menu answers the mouse; its music plays.
+3. Classic Battleship, Single / Hotseat, OK: the board, and placing the
+   ships.
+4. Exit from the main menu returns to the launcher.
 
 ## Last checked
 
@@ -41,3 +47,4 @@ so it will be the game-files test's.
 |---|---|---|---|
 | December 2026 | English 1.0 | Linux | `reluva-tool import` from a copy of the CD: the 15 installed files byte for byte as setup installed them, and the `RESOURCE` archives |
 | December 2026 | English 1.0 | Linux | `reluva-tool surfacethunder run` on the import: the intro movies, Escape skipping them, the main menu, and Classic's menus to the ship-placement board, by clicks at set frames; the frames looked at ([running.md](systems/running.md)) |
+| December 2026 | English 1.0 | Linux, a virtual display | The engine started from a target: the intro in the window, Escape skipping it, a click on Classic Battleship opening its menu; not listened to |

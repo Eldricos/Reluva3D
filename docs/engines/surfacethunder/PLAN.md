@@ -33,8 +33,8 @@ Each phase ends with something that runs, is tested and is committed.
    the mouse, at the game's own speed. Both are, and the program goes on
    to Classic Battleship's board, about 30 frames a second throughout,
    once DirectSound's position notifications were stood in for
-   ([systems/running.md](systems/running.md)). Left of the phase: the
-   engine's `run()` playing it through Reluva's window, sound and input.
+   ([systems/running.md](systems/running.md)). The engine plays it in
+   Reluva's window, with its sound and input.
 5. **Classic Battleship**: setup, deploying ships, firing, the computer
    opponent, saving (F6) and loading; the engine test's record follows
    it.

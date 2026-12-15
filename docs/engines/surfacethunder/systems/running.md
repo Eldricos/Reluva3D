@@ -1,6 +1,6 @@
 # Battleship: Surface Thunder: running the game's own code
 
-> **Status:** partial · **Code:** `src/engines/surfacethunder/host/game_process.{h,cpp}`, `src/engines/surfacethunder/tools/run.cpp` · **Checked against:** the English 1.0 release running in Reluva · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/surfacethunder/host/game_process.{h,cpp}`, `src/engines/surfacethunder/host/player.{h,cpp}`, `src/engines/surfacethunder/surfacethunder.cpp`, `src/engines/surfacethunder/tools/run.cpp` · **Checked against:** the English 1.0 release running in Reluva · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -124,9 +124,27 @@ failure the last stand-ins called and where the program was.
 
 ## In Reluva
 
-The engine itself doesn't run the game yet: `GameProcess` is driven
-only by the run command. Playing it through Reluva's window, sound and
-input is later work in [PLAN.md](../PLAN.md).
+Started from the launcher, the engine plays the game (`Player`):
+
+- The program runs on a thread of its own, as its main loop never hands
+  back control. Each frame it shows is handed to the engine, which puts
+  it in the window, and the input waiting is passed to it then, or when
+  it looks for a message and finds none.
+- No more frames are shown than a 60 Hz display would show.
+- The pointer is passed on as its place in the game's picture, with the
+  buttons, the wheel and the keys, as window messages: the game reads
+  no DirectInput. The system's pointer shows while the game shows it
+  (`ShowCursor`).
+- The sound card's output goes to Reluva's mixer, as effects, at the
+  master volume.
+- What it writes (`DisplaySettings.ini`, saved games) goes to the
+  target's save folder.
+- Closing the window, or Ctrl+F5, asks first, as a game in progress
+  would be lost. When the game exits, the engine returns.
+
+Checked in a virtual display (December 2026): the intro plays, Escape
+skips it, the main menu answers a click. The sound hasn't been listened
+to.
 
 ## Sources and checks
 
