@@ -333,8 +333,14 @@ void Combat::regenerate(Vitals &vitals, double seconds) {
     if (vitals.systems[kShieldGenerator].working() && vitals.shieldWait <= 0)
         vitals.shields = std::min(vitals.maxShields, vitals.shields + float(vitals.shieldRate * seconds));
     vitals.energy = std::min(vitals.maxEnergy, vitals.energy + float(vitals.energyRate * seconds));
-    if (!vitals.systems[kLifeSupport].working())
-        vitals.crew = std::max(0.0f, vitals.crew - vitals.crew * vitals.lifeSupportLoss / 100 * float(seconds));
+    // Life support out: lifeSupportLoss percent of the crew a second, and
+    // one more, the step taken at a second at most; under one left, none,
+    // and the unit derelict (0x4627c0, 0x463410).
+    if (!vitals.systems[kLifeSupport].working() && vitals.crew > 0) {
+        vitals.crew -= vitals.crew * vitals.lifeSupportLoss / 100 * float(seconds) + std::min(float(seconds), 1.0f);
+        if (vitals.crew < 1)
+            vitals.crew = 0;
+    }
     repairSystems(vitals, seconds);
 }
 

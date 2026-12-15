@@ -1103,12 +1103,23 @@ void testCrewAndSystems() {
     CHECK(delayed.shields == 0);
     Combat::regenerate(delayed, 1.5);
     CHECK(delayed.shields > 0);
-    // Out, its crew drains 2% a second; repaired over its 10 seconds.
+    // Out, its crew drains 2% a second and one more; repaired over its 10
+    // seconds.
     const float before = v.crew;
     Combat::regenerate(v, 1);
-    CHECK(v.crew < before && v.crew > before * 0.97f);
+    CHECK(std::fabs(v.crew - (before * 0.98f - 1)) < 1e-3f);
     Combat::regenerate(v, 10);
     CHECK(!life.out() && !v.damaged());
+    // Under one left: none, derelict, though no hit took the last.
+    Combat::Vitals drained;
+    drained.maxCrew = 40;
+    drained.crew = 1.5f;
+    drained.lifeSupportLoss = 2;
+    drained.systems[Combat::kLifeSupport].maxHitPoints = 10;
+    Combat::regenerate(drained, 0.05);
+    CHECK(std::fabs(drained.crew - (1.5f * (1 - 0.001f) - 0.05f)) < 1e-4f);
+    Combat::regenerate(drained, 1);
+    CHECK(drained.crew == 0 && drained.derelict() && drained.alive());
 }
 
 // The cut scene's camera: a path passed through at a segment a second

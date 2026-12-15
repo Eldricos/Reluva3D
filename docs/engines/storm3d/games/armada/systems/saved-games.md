@@ -393,7 +393,19 @@ fields, and there was no saved game of the program's to check one on.
   derelict, the rebels' scheduler sends five ships at about 851 to the
   attack on the player's lone sensor array at (3400, 600) (3,625, its
   value, no strength wanted), and they take the yard on the way,
-  then the moon's stations *(confirmed)*.
+  then the moon's stations *(confirmed)*. Reluva's first raider is
+  destroyed in one volley from the base: eight shots of about 21, the
+  last two of its shields, five on its hull at about 3 crew each, then a
+  roll of 0.990, past the systems' 29.5 and the hull's 55, a critical
+  *(confirmed)*. The program's `Bop2T` came out with its five systems
+  out and no crew, which life support's drain does once it's out, at 2%
+  of the crew a second and one more ([combat](combat.md)). Reluva took
+  only the 2%, so its ships were never drained to none. With the
+  program's drain the first raider still dies to that roll, but a
+  destroyer of the second attack (`8001001c`) is left crewless by the
+  base by 547.1 and stays there, and the rebels never take the yard:
+  in a run saved each 30 seconds to 1249.7 the player keeps all it
+  had, the program's list at 1116 *(confirmed)*.
 - **Gray Eminence, in both games:** played from the start with no
   orders, saved each 55 seconds in the program to 1113.9 and each 30
   in Reluva to 1309.7. The player has no starbase, so the crew stays

@@ -527,7 +527,13 @@ From the same run's frames and draws:
   repaired over its repair time: engines out, the ship stops; weapons,
   it doesn't fire; the shield generator, its shields don't come back;
   life support, it loses `lifeSupportLoss` percent of its crew a second
-  *(inferred)*. The info
+  and one more, the step taken at a second at most, and with under one
+  left none, derelict (0x4627c0, 0x463410) *(from the code)*: so a
+  destroyer of 40 crew is drained in about 22 seconds. In A Good Day to
+  Die the program's raiding destroyer `Bop2T`, its five systems out,
+  was crewless by 351.7 seconds, and with this drain Reluva's
+  `8001001c`, left with its life support out at the player's base, is
+  crewless by 547.1 *(confirmed)*. The info
   panel shows the crew so, and each system's icon from green, whole, to
   red, out. A unit burns while one of its systems is out, as the
   original's caught fire after the first volley on its hull.
