@@ -71,30 +71,35 @@ struct SavedNote {
     uint32_t message = 0;
 };
 
-/** Level 4's gauge, as `Gauge_Show` set it (0x48c4c0). */
+/** The gauge, as `Gauge_Show` or the torches set it (0x48c4c0). */
 struct SavedGauge {
     bool shown = false;
-    std::string picture;
-    std::array<uint32_t, 6> numbers{};
-    std::array<uint8_t, 16> callback{};
-    std::string variable;
+    std::string progress;               // the variable it fills, 0 to 1
+    int32_t event = 0;                  // run when full: 1000 for Gauge_Show, -2 for the torches
+    uint32_t slot = 0;                  // the screen sprite's, 100
+    uint32_t frames = 0;                // 11
+    float duration = 0;                 // seconds to fill
+    float elapsed = 0;                  // seconds since shown
+    uint32_t lastTick = 0;              // the time of the last frame counted, not read back
+    std::array<uint8_t, 16> callback{}; // the torches'; none is all 0
+    std::string warp;                   // where it goes when full, "" for none
 };
 
-/** Level 4's two torches (engine +0x520). */
+/** Level 3's two torches (engine +0x520). */
 struct SavedTorches {
-    std::array<uint8_t, 5> flags{}; // the first and second lit, the warning given, the first and second out
-    float limit = 0;
-    std::array<uint32_t, 2> started{};
-    std::string firstItem; // "" for none
+    std::array<uint8_t, 5> flags{};  // the first and second lit, the warning given, the first and second out
+    float limit = 0;                 // seconds they burn
+    std::array<uint32_t, 2> steps{}; // each stick's steps made: the rag, the whisky, the matches
+    std::string firstItem;           // each stick's name now, "" for none
     std::string secondItem;
 };
 
 /** A puzzle (`Create_Puzzle`, 0x42ff40). */
 struct SavedPuzzle {
-    std::string name;
+    std::string name; // its status variable
     uint32_t mode = 0;
     std::vector<std::string> steps;
-    std::vector<uint32_t> done;
+    std::vector<uint32_t> expected; // each step's value when done, 1 unless Puzzle_Solution set it
 };
 
 /** A saved game, everything in the file in its order (0x40f5e0). */

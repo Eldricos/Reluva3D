@@ -133,14 +133,16 @@ void testRead() {
     CHECK(s.warp == "warpcc.vr" && s.yaw == 1.25f && s.zoom == 1.0f && s.soundVolume == 0.75f && s.filter == 1);
     CHECK(s.onTest == 4 && s.onIdle == 10 && s.carried == "I_KEY" && s.carriedY == 60 && s.carriedFrame == 2);
     CHECK(s.sounds.size() == 1 && s.sounds[0].path == "C:\\TMOTM\\level3\\wind.wav" && s.music.empty());
-    CHECK(s.gauge.shown && s.gauge.numbers[2] == 11 && s.gauge.variable == "BOMB_VAR");
+    CHECK(s.gauge.shown && s.gauge.progress == "BOMB" && s.gauge.event == 1000 && s.gauge.frames == 11 &&
+          s.gauge.warp == "BOMB_VAR");
     CHECK(s.torches.limit == 1200.0f && s.torches.secondItem == "I_TORCH");
     CHECK(s.timesLeft.size() == 2 && s.timesLeft[0] == -1 && s.timesLeft[1] == 3);
     CHECK(s.shown.size() == 1 && s.shown[0].keep && s.shown[0].name == "I_BANDAGE" && s.shown[0].row == 1);
     CHECK(s.hidden.size() == 1 && s.hidden[0].tag == 3 && s.hidden[0].column == -1 && s.hidden[0].parts.size() == 1 &&
           s.hidden[0].parts[0].number == 21);
     CHECK(s.notebook.size() == 1 && s.notebook[0].time[3] == 15 && s.notebook[0].message == 7);
-    CHECK(s.puzzles.size() == 1 && s.puzzles[0].steps.size() == 1 && (s.puzzles[0].done == std::vector<uint32_t>{0}));
+    CHECK(s.puzzles.size() == 1 && s.puzzles[0].steps.size() == 1 &&
+          (s.puzzles[0].expected == std::vector<uint32_t>{0}));
 
     // Written again it's the same, but for the three bytes left as they were.
     std::vector<uint8_t> again = writeSave(s);

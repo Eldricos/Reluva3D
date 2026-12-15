@@ -32,8 +32,8 @@ const char *const kScript = "[var]:N = 0\r\n"
                             "[test]:-1\r\n"
                             "\tadd(N, N, 10)\r\n"
                             "\tsh_goto_warp(b.vr)\r\n" // where it is: nothing
-                            "\tgauge_show(x)\r\n"
-                            "\tgauge_show(y)\r\n"
+                            "\tno_such_command(x)\r\n"
+                            "\tno_such_command(y)\r\n"
                             "[test]:0\r\n"
                             "\tsh_goto_warp(c.vr)\r\n"
                             "[warp]:c.vr\r\n"
@@ -64,7 +64,7 @@ void testWalk(const std::filesystem::path &tmp) {
     CHECK(!reports.empty() && reports[0] == "no picture start.vr");
     int unknown = 0;
     for (const std::string &r : reports)
-        unknown += r.find("'gauge_show' isn't known yet") != std::string::npos;
+        unknown += r.find("'no_such_command' isn't known yet") != std::string::npos;
     CHECK(unknown == 1);
 
     g.step(false);
@@ -482,6 +482,57 @@ void testSaves(const std::filesystem::path &tmp) {
     CHECK(!g.start(game, "level1") && !g.loadPending() && g.warp()->picture == "hall.vr");
 }
 
+const char *const kPuzzles = "[var]:DONE = 0\r\n"
+                             "[var]:A = 0\r\n"
+                             "[var]:BOMB = 0\r\n"
+                             "[var]:DEAD = 0\r\n"
+                             "[var]:T = 0\r\n"
+                             "[var]:TICKS = 0\r\n"
+                             "[var]:ENDED = 0\r\n"
+                             "[warp]:a.vr\r\n"
+                             "[test]:-1\r\n"
+                             "\tcreate_puzzle(DONE,1,A)\r\n"
+                             "\tset_puzzle(A)\r\n"
+                             "\tgauge_show(BOMB,2)\r\n"
+                             "\ttimer_start(T,1,1,2,3)\r\n"
+                             "[test]:1000\r\n"
+                             "\tDEAD = 1\r\n"
+                             "\tgauge_hide()\r\n"
+                             "[test]:2\r\n"
+                             "\tENDED = 1\r\n"
+                             "[test]:3\r\n"
+                             "\tadd(TICKS,TICKS,1)\r\n";
+
+void testPuzzlesAndGauge(const std::filesystem::path &tmp) {
+    const std::filesystem::path game = tmp / "game";
+    write(game / "level1" / "script.lst", kPuzzles, std::strlen(kPuzzles));
+    Game g;
+    g.setSaveFolder(tmp / "saves");
+    CHECK(!g.start(game, "level1"));
+    CHECK(g.interpreter().variable("DONE") == 1.0f && g.puzzles().saved().size() == 1);
+    CHECK(g.gauge().shown() && g.timers().timers().size() == 1);
+    // The timer's second: its frame event each frame, then its end.
+    for (int n = 0; n < 31; n++)
+        g.step(false);
+    CHECK(g.interpreter().variable("T") == 1.0f && g.interpreter().variable("ENDED") == 1.0f);
+    CHECK(g.timers().timers().empty() && g.interpreter().variable("TICKS").value_or(0) >= 29);
+    const float bomb = g.interpreter().variable("BOMB").value_or(0);
+    CHECK(bomb > 0.3f && bomb < 0.7f && g.sprites().slot(false, Gauge::kSlot));
+    CHECK(!g.save(0));
+    // Full: its event 1000, which hides it; its slot then emptied.
+    for (int n = 0; n < 40; n++)
+        g.step(false);
+    CHECK(g.interpreter().variable("DEAD") == 1.0f && !g.gauge().shown());
+    CHECK(g.sprites().slot(false, Gauge::kSlot)->sprite < 0);
+    // Loaded in the level: the gauge again, where it was.
+    CHECK(!g.load(0));
+    CHECK(g.gauge().shown() && g.interpreter().variable("BOMB") == bomb);
+    CHECK(g.puzzles().saved().size() == 1);
+    // A level's end lets the puzzles go and hides the gauge.
+    g.endLevel();
+    CHECK(g.puzzles().saved().empty() && !g.gauge().shown());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -494,4 +545,5 @@ static const reluva::test::Suite
                {"movies", [](const std::filesystem::path &tmp) { testMovies(tmp); }},
                {"menus", [](const std::filesystem::path &tmp) { testMenus(tmp); }},
                {"saves", [](const std::filesystem::path &tmp) { testSaves(tmp); }},
+               {"puzzles and gauge", [](const std::filesystem::path &tmp) { testPuzzlesAndGauge(tmp); }},
            });

@@ -271,6 +271,28 @@ decoders).
 | 0x4232a0, 0x4223a0 | An item written and the items read: kinds 1, 2 (0x423720) and 3 (0x424c10) |
 | 0x41efbe | An item made: +0x8 0, +0x1c 2, +0x20 1, +0x24 0, its column and row from its cell, its callbacks 0, 0, 0, −1 |
 
+## Puzzles, the gauge and the timers
+
+| Address | What |
+|---|---|
+| 0x427210 | The frame's hook, after the hot spots: 0x40b240, the gauge (0x41c580), the timers (0x41ccf0), 0x402a70, the griddlers' drag (0x41df90) |
+| 0x404d90 | A word's value for these commands: the variable of that name, else `atof` |
+| 0x42ff40 | `Create_Puzzle(status, mode, steps...)`, at least three words: 0x24 bytes each at 0x48ee0c (count 0x48ee08): the name, the mode (+0x10), the steps (+0x18), their values when done (+0x20), all 1; one of the same name made afresh |
+| 0x430480 | `Set_Puzzle(step[, value])` and `Item_Puzzle(step, item)`, told apart by `_stricmp` with `item_puzzle`: the first puzzle with the step; the item had and in the hand (3), its value the step's when done; mode 1 at 0x4305e7, mode 0 at 0x4306db, done at 0x430687 (status 1, or one more once 1 or over) |
+| 0x42f9d0, 0x42fa40 | The puzzles let go; written to a save |
+| 0x41c940 | `Gauge_Show(progress, seconds[, warp])`: shown (0x48c4c0), the variable (0x48c4c4), the warp (0x48c4d4), event 1000 (0x48c4e4), slot 100, 11 pictures, the seconds (0x48c4f0), 0 since shown (0x48c4f4), the time now (0x48c4f8), no callback (0x48c500); `gaugeappear` frames 0 to 0, then 10 |
+| 0x41c870 | Its pictures, `data\timer\timerdown\gauge%.2d.tga` (0x47dee4) as `gauge` and `data\timer\timerappear\CapsuleRotateCrop%.4d.tga` (0x47dea4) as `gaugeappear`, in screen slot 100 at (626, 160) |
+| 0x41cca0 | `Gauge_Hide`, its words not read: not shown |
+| 0x41c580 | The gauge each frame: its slot emptied if not shown, or while a panel but 1, 2 and 10 is (0x47ce18), the time then not counted; full, nothing; the times added to the seconds since shown until 3 (0x41c650); the variable moved, `gauge`'s frame 10 × it; the callback; full or 2, `Event(event, 2)` with no warp and the event −1 or over, else the warp |
+| 0x41d050 | `Timer_Start(variable, seconds, target, endEvent, frameEvent)`: 0x20 bytes at 0x48c51c (count 0x48c518); the seconds below 0 if the variable is over the target |
+| 0x41d1e0 | `Timer_Stop(variable)`: the last one of the name taken out |
+| 0x41ccf0 | The timers each frame, by their own clock (0x48c510): those at the target ended; each moved, one past put at it and ended with its frame event first; each left's frame event |
+| 0x41c510 | At a level's end (0x40b78b): the timers let go, the gauge not shown |
+| 0x41f6a0, 0x41fb20 | Level 3's sticks taking `WINE_RAG`, `WINE_BOTTLWISK` and `W_MATCHES` (0x47b720); lit (0x41f895), the gauge on `BOMB_TORCH` for +0x528 seconds, event −2, `warp_c_dead.vr`, callback 0x40cbe0; `TORCH_LIGHTED` 1 |
+| 0x40cbe0 | The torches' callback: −1 with none lit; the warning 120 seconds before the end (0x476090); with `ST_HOT_LAMP` put out, 1; past the end, 2 |
+| 0x420160 | `ST_HOT_LAMP` made: the torches put out, the gauge hidden |
+| 0x41d560 to 0x41df90 | The griddlers: 29 x 31 cells (pattern 0x47df14), `pieces.tga`, `piece0.tga` and `piece1.tga`; a click 5 empty, 6 full; solved, `Event(33)`; the cheat right when `rand() % 100` > 60 |
+
 ## Strings
 
 - "Phoenix VR 1.8p - (c) 2002 4X Technologies"

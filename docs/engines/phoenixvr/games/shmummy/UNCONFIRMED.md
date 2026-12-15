@@ -7,6 +7,11 @@ What Reluva does that hasn't been checked against the running original.
 - **A saved game's layout.** Read from game.exe's writer and reader,
   checked against each other; no save made by the original has been read
   ([save.md](formats/save.md)). Settled by loading one in Reluva.
+- **The puzzles, the gauge and the timers.** Read from game.exe's
+  commands and its frame's hook; only the gauge's pictures have been
+  seen in Reluva, from a save edited by hand ([puzzles.md](systems/puzzles.md),
+  [timers.md](systems/timers.md)). Settled by playing level 2's divan
+  and level 4's bomb.
 
 ## Seen running, not traced in the code
 

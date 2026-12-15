@@ -84,11 +84,11 @@ there is so far.
 | `sh_sprite_cursor` | 62 | a sprite and its frame for the pointer to carry, or nothing |
 | `sh_play_movie` | 37 | a `.4xm` ([4xm.md](4xm.md), [movies.md](../systems/movies.md)) |
 | `sh_play_music`, `sh_stop_music`, `sh_stop_sound` | 27, 32, 32 | a `.wav`, a volume not used, `0` to play it over and over |
-| `set_puzzle`, `item_puzzle`, `create_puzzle` | 28, 26, 15 | |
+| `set_puzzle`, `item_puzzle`, `create_puzzle` | 28, 26, 15 | a step and a value or an item; a status variable, a mode and the steps ([puzzles.md](../systems/puzzles.md)) |
 | `break` | 23 | |
-| `gauge_show`, `gauge_hide` | 10, 15 | |
-| `timer_start`, `timer_stop` | 9, 6 | |
-| `griddlers_open`, `griddlers_draw`, `griddlers_click`, `griddlers_cheat`, `griddlers_close` | 1-2 each | a puzzle of its own, in one level |
+| `gauge_show`, `gauge_hide` | 10, 15 | a variable, the seconds and a warp; words not read ([timers.md](../systems/timers.md#the-gauge)) |
+| `timer_start`, `timer_stop` | 9, 6 | a variable, the seconds, the target and two events; a variable ([timers.md](../systems/timers.md#the-timers)) |
+| `griddlers_open`, `griddlers_draw`, `griddlers_click`, `griddlers_cheat`, `griddlers_close` | 1-2 each | a puzzle of its own, in one level ([puzzles.md](../systems/puzzles.md#the-griddlers)) |
 | `cursor_set`, `cursor_load`, `cursor_mode`, `load_cursors`, `load_letters`, `save_context`, `load_context`, `main_menu`, `listen_anim`, `stop_listen_anim`, `exit_mouse_clip`, `mouse_clip`, `console_message`, `play_sound`, `set_jump_key`, `lock`, `unlock`, `end`, `end_script`, `exit_game` | 1-9 each | `lock` and `unlock` none ([inventory.md](../systems/inventory.md#the-commands)); `load_letters`, `main_menu` and `exit_game` none ([menus.md](../systems/menus.md)); `save_context` and `load_context` none ([saves.md](../systems/saves.md)) |
 
 ## In Reluva

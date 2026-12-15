@@ -160,7 +160,9 @@ it knows the warps' (`Sh_Goto_Warp`, `Goto_Warp`, `Go_Back`), the look's
 ([inventory.md](inventory.md)), and the movies'
 ([movies.md](movies.md)), and `Call`, `Load_Letters`, `Main_Menu` and
 `Exit_Game` ([menus.md](menus.md)), and `Save_Context` and
-`Load_Context` ([saves.md](saves.md)); any other is reported once and passed over. The
+`Load_Context` ([saves.md](saves.md)), the puzzles' ([puzzles.md](puzzles.md)), and the
+gauge's and the timers', run each step after the hot spots ([timers.md](timers.md));
+any other is reported once and passed over. The
 engine plays the game with it as the original does, the logos, the
 main menu and the five levels in turn ([menus.md](menus.md#how-the-game-runs)),
 30 steps a second, until Esc or `Exit_Game`.

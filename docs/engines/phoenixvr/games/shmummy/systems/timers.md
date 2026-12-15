@@ -1,0 +1,150 @@
+# The Mystery of the Mummy: the gauge and the timers
+
+> **Status:** partial · **Code:** `src/engines/phoenixvr/game/timers.cpp`, `src/engines/phoenixvr/game/game.cpp` · **Checked against:** game.exe's code; the scripts · **Confidence:** confirmed unless marked
+
+## Overview
+
+Two things move a script's variables with time, every frame, in the
+frame's hook (0x427210, after the hot spots):
+
+- **the gauge**, a capsule on the right of the screen that fills while a
+  bomb or a torch burns; full, the player dies;
+- **the timers**, a variable taken to a value in so many seconds, with an
+  event each frame and one at the end: the scripts' animations every so
+  often, and level 4's clock.
+
+## How it works
+
+### The gauge
+
+`Gauge_Show(progress, seconds[, warp])` (0x41c940) wants the two words.
+It keeps, at 0x48c4c0:
+
+| Where | What |
+|---|---|
+| 0x48c4c0 | shown |
+| 0x48c4c4 | the variable it fills, from what it is to 1 |
+| 0x48c4d4 | the warp it goes to when full, or none |
+| 0x48c4e4 | the event it runs when full with no warp: 1000 (the torches': −2) |
+| 0x48c4e8, 0x48c4ec | its screen slot, 100, and its pictures, 11 |
+| 0x48c4f0 | the seconds it takes to fill (the second word's value) |
+| 0x48c4f4 | the seconds since it was shown, as it counts them |
+| 0x48c4f8 | the time it last moved |
+| 0x48c500 | the torches' callback, or none |
+
+The variable isn't set: the scripts set it to 0 first (`BOMB_SALON=0`,
+`Gauge_Show(BOMB_SALON,300)`). Its pictures are the game's, loaded the
+first time it's shown (0x41c870): `data\timer\timerappear\CapsuleRotateCrop0000.tga`
+to `0010.tga` as the sprite `gaugeappear`, and
+`data\timer\timerdown\gauge00.tga` to `gauge10.tga` as `gauge`, each
+28 x 101, shown in screen slot 100 by its middle at (626, 160). Shown,
+it puts `gaugeappear`'s first frame up, then its last, held.
+`Gauge_Hide` doesn't read its words (`gauge_hide(BOMB)` is
+`Gauge_Hide()`): it is no longer shown, all else kept.
+
+Each frame (0x41c580):
+
+1. Not shown, its slot is emptied.
+2. With a panel shown but the frame (2), its button (1) or the plain one
+   (10), the time isn't counted, and its slot is emptied: the menus and
+   the inventory stop it.
+3. With the variable at 1, nothing more.
+4. The time since it last moved is added to the seconds since shown;
+   below 3, nothing more, and it hasn't moved. So the times added grow
+   each frame, and it moves first some tenths of a second after it's
+   shown, not 3 seconds; the seconds since shown are then ahead of the
+   time.
+5. The variable goes up by the time since it last moved over the seconds
+   it takes, to 1 at most.
+6. `gauge`'s frame is 10 times the variable, cut to a whole number: 10
+   only when full.
+7. With a callback, the callback is given the seconds since shown.
+8. Full, or the callback said 2: with no warp and the event −1 or over,
+   `Event(event, 2)` of the warp; else the warp is gone to. It is still
+   shown, but full, so it isn't run again.
+
+Level 4's `Gauge_Show(BOMB,25)` and `Gauge_Show(BOMB_SALON,300)` have
+`[test]:1000` in each warp: the gauge hidden, `DEATH_TYPE` set and
+`Sh_Goto_Warp(warp_c_dead.vr)`. Level 5's `gauge_show(BOMB,7200,warpA_dead2.vr)`
+gives two hours for the level, its warp the explosion.
+
+A level's end hides it (0x41c510, at 0x40b78b), with the reset of the
+puzzles. A saved game keeps it all but the time it last moved, which a
+load sets to the time then (0x40f3c0, [save.md](../formats/save.md)).
+
+### The torches
+
+Level 3's torches use the gauge (0x41f895): lit, `BOMB_TORCH` is set to
+0 and the gauge shown for 1200 seconds (engine +0x528, set when the game
+starts, 0x408d82), its event −2, its warp `warp_c_dead.vr` and its
+callback 0x40cbe0. `TORCH_LIGHTED` is set to 1. Lighting the second
+puts the first out. The callback, each frame:
+
+- with no torch lit and the gauge hidden, −1;
+- past 1080 seconds (120 before the end), once in a game, a warning
+  among the game's own texts, in colour 4;
+- with `ST_HOT_LAMP` had, the torches put out and the gauge hidden;
+- past 1200 seconds, 2: the gauge goes to `warp_c_dead.vr`.
+
+Making `ST_HOT_LAMP` (0x420160) puts them out too. Nothing of the
+torches is reset between levels or for a new game. *(inferred)* That
+seems not to matter, as only level 3 has them.
+
+### The timers
+
+`Timer_Start(variable, seconds, target, endEvent, frameEvent)` (0x41d050)
+wants the five words, each but the first a value. It adds a timer after
+the others, a name already used or not (0x48c51c, 0x20 bytes each). The
+variable moves by 1 in `seconds`, towards the target: down if it starts
+over it. `Timer_Stop(variable)` takes out the last one started for the
+variable, with no event (0x41d1e0).
+
+Each frame (0x41ccf0), by the time since its own last frame, menus or
+not:
+
+1. From the last to the first, each one whose variable is at its target
+   is taken out, and its end event run.
+2. From the last to the first, each one's variable is moved on, if the
+   script has it; one that goes past its target is put at it, taken out,
+   and its frame event then its end event run.
+3. From the first to the last, each one left runs its frame event.
+
+The events are `Event(n)` of the warp: what a click on test *n* runs.
+Level 5's `ANIM2=0`, `timer_stop(ANIM2)`, `timer_start(ANIM2,5,1,54,55)`
+plays an animation five seconds on, whose test 54 starts the timer
+again for twenty. Level 4's clock moves three weights at a tenth of a
+second each, `Timer_Start(POSW1,0.1,POSWD1,33,34)`, test 34 drawing them
+each frame and 33 counting the ones done. A level's end lets the timers
+go (0x41c510); a saved game doesn't keep them.
+
+## In Reluva
+
+`src/engines/phoenixvr/game/timers.cpp`: `Gauge` keeps the gauge and
+moves its variable a frame at a time, the seconds since shown counted
+as the original counts them; `Timers` keeps the timers and runs their
+events through the game. `src/engines/phoenixvr/game/game.cpp` has the
+commands, shows the pictures, runs both after the hot spots each step,
+and saves and loads the gauge. With no panel shown at all the gauge goes
+on *(guessed)*: in a level the frame is always there. The torches
+aren't there yet, as the items' callbacks aren't
+([KNOWN_DIFFERENCES](../KNOWN_DIFFERENCES.md)).
+
+## Sources and checks
+
+- **Where the facts come from:** `game.exe`'s code, read with objdump,
+  at the addresses given ([research/game-exe.md](../research/game-exe.md#puzzles-the-gauge-and-the-timers));
+  the gauge's pictures; the scripts of levels 3 to 5.
+- **How it was checked:** the unit tests (`phoenixvr.unit.puzzles`,
+  `phoenixvr.unit.game`): the gauge's first move, its frames, paused by a
+  menu, full once; the timers up and down, their events in order, one at
+  its target, one stopped, one started by an event; in a script, the
+  gauge's event 1000, its slot emptied, and a save and load of it. In
+  Reluva: a save of level 1's hall given a gauge of 20 seconds by hand,
+  loaded from the main menu: the capsule on the right edge, emptying as
+  the seconds went. Not yet seen in levels 3 to 5.
+
+## Open questions
+
+- The torches' warning's text, among the game's own.
+- Whether the frame's hook runs while a menu is shown: the timers don't
+  stop for one, which Reluva follows.

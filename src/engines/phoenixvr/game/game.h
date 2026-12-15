@@ -20,8 +20,10 @@
 #include "engines/phoenixvr/game/notebook.h"
 #include "engines/phoenixvr/game/panels.h"
 #include "engines/phoenixvr/game/pointers.h"
+#include "engines/phoenixvr/game/puzzles.h"
 #include "engines/phoenixvr/game/sounds.h"
 #include "engines/phoenixvr/game/sprites.h"
+#include "engines/phoenixvr/game/timers.h"
 #include "image/image.h"
 
 #include <array>
@@ -60,7 +62,7 @@ public:
      */
     Error start(const std::filesystem::path &game, const std::string &level, const std::string &script = "script.lst");
 
-    /** A new game, as the main menu starts one (0x47b6ff): the inventory and the notebook emptied. */
+    /** A new game, as the main menu starts one (0x47b6ff): the inventory, the notebook and the puzzles emptied. */
     void newGame();
 
     /**
@@ -73,7 +75,8 @@ public:
     /**
      * What a level's script ending does (0x40b6ad): unless a game was just
      * loaded, the letters' values kept for `Load_Letters` from the level's
-     * `Save_Context`, and the items not kept and the notebook emptied.
+     * `Save_Context`, the items not kept and the notebook emptied, and the
+     * puzzles let go and the gauge hidden.
      */
     void endLevel();
 
@@ -126,8 +129,8 @@ public:
     /**
      * One step of the game, a frame's (0x43a9b5): the look, then the hot
      * spots the pointer left, came over and, if `clicked`, is over; then
-     * the warp the scripts went to; then `seconds` of the sprites' frames
-     * and the picture's animations.
+     * the gauge and the timers, `seconds` on; then the warp the scripts went
+     * to; then `seconds` of the sprites' frames and the picture's animations.
      */
     void step(bool clicked, float seconds = kStepSeconds);
 
@@ -164,6 +167,9 @@ public:
     const Inventory &inventory() const { return _inventory; }
     const Panels &panels() const { return _panels; }
     const Notebook &notebook() const { return _notebook; }
+    const Puzzles &puzzles() const { return _puzzles; }
+    const Gauge &gauge() const { return _gauge; }
+    const Timers &timers() const { return _timers; }
 
     /** The options' "Show Notes" (0x47cdf0): with it off, the messages aren't shown or heard, but are noted. */
     bool messagesOn() const { return _messagesOn; }
@@ -203,6 +209,10 @@ private:
     void defineItemCommands();
     void defineMenuCommands();
     void defineSaveCommands();
+    void definePuzzleCommands();
+    void loadGauge();
+    void showGauge(const std::string &progress, float seconds, const std::string &warp);
+    void stepTimers(float seconds);
     void saveContext();
     void loadContext();
     SaveGame saved();
@@ -250,6 +260,9 @@ private:
     Inventory _inventory;
     Panels _panels;
     Notebook _notebook;
+    Puzzles _puzzles;
+    Gauge _gauge;
+    Timers _timers;
     image::Image _notebookPage; // the page shown, written
     size_t _notebookEnd = 0;    // where it ends
     bool _messagesOn = true;

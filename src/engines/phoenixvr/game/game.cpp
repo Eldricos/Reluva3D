@@ -136,6 +136,12 @@ std::optional<int> wholeArg(Interpreter &in, const Statement &st, size_t i) {
     return v ? std::optional<int>(static_cast<int>(*v)) : std::nullopt;
 }
 
+// A word's value as the puzzles', the gauge's and the timers' commands take it (0x404d90): the variable of
+// that name if there is one, else the number it starts with; no constants.
+float valueOf(const Interpreter &in, const std::string &word) {
+    return in.variable(word).value_or(float(std::atof(word.c_str())));
+}
+
 } // namespace
 
 Error Game::start(const std::filesystem::path &game, const std::string &level, const std::string &script) {
@@ -173,6 +179,7 @@ Error Game::start(const std::filesystem::path &game, const std::string &level, c
     _musicLoops = 0;
     _voice.clear();
     _carried.clear();
+    _timers.clear();
     _contextWarp.clear();
     _viewAfter.reset();
     _messagesRead = _messages.load(game);
@@ -199,6 +206,8 @@ Error Game::start(const std::filesystem::path &game, const std::string &level, c
 void Game::newGame() {
     _inventory = Inventory{};
     _notebook.clear();
+    _puzzles.clear();
+    _gauge.hide();
 }
 
 void Game::endLevel() {
@@ -210,6 +219,9 @@ void Game::endLevel() {
                     _letterValues[n] = v.value;
         _inventory.keepAcrossLevels();
         _notebook.clear();
+        _puzzles.clear();
+        // With the timers, which the next level's start lets go (0x41c510).
+        _gauge.hide();
     }
     _resetAtEnd = true;
 }
@@ -348,6 +360,7 @@ void Game::defineCommands() {
     defineItemCommands();
     defineMenuCommands();
     defineSaveCommands();
+    definePuzzleCommands();
     in.defineUnknown([this](Interpreter &i, const Statement &st) {
         if (_unknown.insert(fs::toLower(st.name)).second)
             i.report(st.line, "'" + st.name + "' isn't known yet, and is passed over");
@@ -746,6 +759,134 @@ void Game::defineSaveCommands() {
     });
 }
 
+void Game::definePuzzleCommands() {
+    Interpreter &in = _interpreter;
+    // Create_Puzzle(status, mode, steps...) (0x42ff40).
+    in.define("create_puzzle", [this](Interpreter &i, const Statement &st) {
+        if (st.args.size() < 3) {
+            i.report(st.line, st.name + " - number of parameters error");
+            return Flow::kGoOn;
+        }
+        _puzzles.create(st.args[0], int(valueOf(i, st.args[1])), {st.args.begin() + 2, st.args.end()});
+        return Flow::kGoOn;
+    });
+    // Puzzle_Solution(status, values...): no script has it.
+    in.define("puzzle_solution", [this](Interpreter &i, const Statement &st) {
+        if (st.args.size() < 2)
+            return Flow::kGoOn;
+        std::vector<int> values;
+        for (size_t n = 1; n < st.args.size(); n++)
+            values.push_back(int(valueOf(i, st.args[n])));
+        if (!_puzzles.setSolution(st.args[0], values))
+            i.report(st.line, "no puzzle '" + st.args[0] + "'");
+        return Flow::kGoOn;
+    });
+    // Set_Puzzle(step[, value]), the value 1 when not given (0x430480).
+    in.define("set_puzzle", [this](Interpreter &i, const Statement &st) {
+        if (st.args.empty())
+            return Flow::kGoOn;
+        const int value = st.args.size() >= 2 ? int(valueOf(i, st.args[1])) : 1;
+        if (!_puzzles.set(i, st.args[0], value))
+            i.report(st.line, "no puzzle has the step '" + st.args[0] + "'");
+        return Flow::kGoOn;
+    });
+    // Item_Puzzle(step, item): the step done if the item is in the hand, which it stays in (0x430480).
+    in.define("item_puzzle", [this](Interpreter &i, const Statement &st) {
+        if (!checkArgs(i, st, 2))
+            return Flow::kGoOn;
+        const Item *item = _inventory.find(st.args[1]);
+        if (item && item->state == (Item::kHad | Item::kInHand) && !_puzzles.set(i, st.args[0], std::nullopt))
+            i.report(st.line, "no puzzle has the step '" + st.args[0] + "'");
+        return Flow::kGoOn;
+    });
+    // Gauge_Show(progress, seconds[, warp]) (0x41c940); Gauge_Hide's words aren't read (0x41cca0).
+    in.define("gauge_show", [this](Interpreter &i, const Statement &st) {
+        if (st.args.size() < 2) {
+            i.report(st.line, st.name + " - number of parameters error");
+            return Flow::kGoOn;
+        }
+        showGauge(st.args[0], valueOf(i, st.args[1]), st.args.size() >= 3 ? st.args[2] : "");
+        return Flow::kGoOn;
+    });
+    in.define("gauge_hide", [this](Interpreter &, const Statement &) {
+        _gauge.hide();
+        return Flow::kGoOn;
+    });
+    // Timer_Start(variable, seconds, target, endEvent, frameEvent) (0x41cb10).
+    in.define("timer_start", [this](Interpreter &i, const Statement &st) {
+        if (st.args.size() < 5) {
+            i.report(st.line, st.name + " - number of parameters error");
+            return Flow::kGoOn;
+        }
+        _timers.start(i, Timer{st.args[0], valueOf(i, st.args[1]), valueOf(i, st.args[2]), int(valueOf(i, st.args[3])),
+                               int(valueOf(i, st.args[4]))});
+        return Flow::kGoOn;
+    });
+    in.define("timer_stop", [this](Interpreter &, const Statement &st) {
+        if (!st.args.empty())
+            _timers.stop(st.args[0]);
+        return Flow::kGoOn;
+    });
+}
+
+void Game::loadGauge() {
+    // Its pictures are the game's (0x41c870).
+    for (int n = 0; n < Gauge::kFrames; n++) {
+        char down[48];
+        char appear[64];
+        std::snprintf(down, sizeof down, "data/timer/timerdown/gauge%02d.tga", n);
+        std::snprintf(appear, sizeof appear, "data/timer/timerappear/CapsuleRotateCrop%04d.tga", n);
+        if (Error err = _sprites.load(_game, "gauge", down, n, std::nullopt))
+            _reports.push_back(err.message);
+        if (Error err = _sprites.load(_game, "gaugeappear", appear, n, std::nullopt))
+            _reports.push_back(err.message);
+    }
+}
+
+void Game::showGauge(const std::string &progress, float seconds, const std::string &warp) {
+    if (!_gauge.shown())
+        loadGauge();
+    _gauge.show(progress, seconds, warp);
+    // Its first frame, then its last held until the gauge moves: frames 0 to 0, then back to 10 (0x41c9f5).
+    Shown place;
+    place.x = Gauge::kX;
+    place.y = Gauge::kY;
+    place.first = 0;
+    place.last = 0;
+    place.loop = Gauge::kFrames - 1;
+    place.rate = 10;
+    _sprites.show(false, Gauge::kSlot, "gaugeappear", place);
+}
+
+void Game::stepTimers(float seconds) {
+    // As the frame's hook runs them (0x427210). The gauge waits while a menu is over the game: any panel
+    // but the frame, its button and the plain one, 10 (0x41c5a6); none shown is taken not to.
+    const int panel = _panels.current();
+    const bool paused = panel >= 0 && panel != Panels::kButton && panel != Panels::kFrame && panel != 10;
+    const Gauge::Tick tick = _gauge.step(_interpreter, seconds, paused);
+    if (tick.empty) {
+        _sprites.hide(false, Gauge::kSlot);
+    } else if (tick.frame) {
+        Shown place;
+        place.x = Gauge::kX;
+        place.y = Gauge::kY;
+        place.first = *tick.frame;
+        place.last = *tick.frame;
+        place.frame = float(*tick.frame);
+        _sprites.show(false, Gauge::kSlot, "gauge", place);
+    }
+    if (tick.full) {
+        if (_gauge.warp().empty() && _gauge.event() >= -1)
+            _interpreter.event(*_warp, _gauge.event(), 2);
+        else if (_pending.empty())
+            _pending = _gauge.warp();
+    }
+    _timers.step(_interpreter, seconds, [this](int n) {
+        if (_warp)
+            _interpreter.event(*_warp, n, 2);
+    });
+}
+
 void Game::saveContext() {
     // A level's (0x40ef50): its variables, the options, the warp the general menu was opened from, the view.
     if (_levelNumber < 0)
@@ -815,6 +956,9 @@ void Game::loadContext() {
         if (Error err = _sounds.playMusic(file, _musicLoops))
             _reports.push_back(err.message);
     }
+    if (_context.gauge.shown)
+        loadGauge();
+    _gauge.restore(_context.gauge);
     _loadPending = false;
     _resetAtEnd = true;
     _interpreter.setVariable("MUSIC_TYPE", 1);
@@ -877,11 +1021,11 @@ SaveGame Game::saved() {
     save.music.clear();
     if (!_music.empty())
         save.music.push_back({folder + _music, 1, uint32_t(_musicLoops)});
-    // Reluva has no gauge, torches or puzzles yet: theirs as a game starts (0x408d82).
-    save.gauge = {};
+    save.gauge = _gauge.saved();
+    // Reluva has no torches yet: theirs as a game starts (0x408d82).
     save.torches = {};
     save.torches.limit = 1200;
-    save.puzzles.clear();
+    save.puzzles = _puzzles.saved();
     save.timesLeft.clear();
     for (const Message &m : _messageList)
         save.timesLeft.push_back(m.counted ? m.timesLeft : -1);
@@ -954,12 +1098,13 @@ Error Game::load(int n) {
         return Error::fail(file.string() + ": " + err.message);
     if (save.level >= uint32_t(kLevels))
         return Error::fail(file.string() + ": no level " + std::to_string(save.level + 1));
-    // The items and the notebook at once; the rest for Load_Context (0x4103d0).
+    // The items, the notebook and the puzzles at once; the rest for Load_Context (0x4103d0).
     _inventory.load(save.shown, save.hidden);
     carryHeld();
     _notebook.clear();
     for (const SavedNote &note : save.notebook)
         _notebook.add(int(note.message), timeOf(note));
+    _puzzles.restore(save.puzzles);
     _levelVariables[save.level] = save.variables;
     _context = std::move(save);
     // The loading menu and the one under it closed (0x41141d).
@@ -1207,6 +1352,7 @@ void Game::step(bool clicked, float seconds) {
         _interpreter.hover(*_warp, under, clicked && !spots.clickTaken, true);
     _over = std::find(inside.begin(), inside.end(), true) != inside.end() ||
             std::find(under.begin(), under.end(), true) != under.end();
+    stepTimers(seconds);
     goPending();
     _messages.step(seconds);
     _sprites.step(seconds);

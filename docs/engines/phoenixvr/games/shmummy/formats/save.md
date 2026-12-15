@@ -31,12 +31,12 @@ was checked in both.
 | Pointers | `_ON_TEST`'s and `_ON_IDDLE`'s pointers (0x47ce00, 0x47ce04); the sprite carried by the pointer (string, empty for none), its place and frame (32 bits each) |
 | Sounds | a count, then each sound played over and over: its path (string, `<folder>\<level>\<file>`), the volume (float) and 0 |
 | Music | the same: the music playing, the volume and its loops |
-| Gauge | level 4's: shown (a byte), its picture (string), six 32-bit numbers, 16 bytes of a callback, its variable (string) |
-| Torches | level 4's two: five bytes (each lit, the warning given, each burnt out), the time allowed (float, 1200 when the game starts, 0x408d82), two start times (32 bits), the items they're tied to (two strings, empty for none) |
+| Gauge | shown (a byte); the variable it fills (string); the event it runs when full (32 bits); its slot, 100, and its pictures, 11 (32 bits each); the seconds it takes and the seconds since shown (floats); the time it last moved (32 bits, not read back); 16 bytes of a callback; the warp it goes to when full (string) ([timers.md](../systems/timers.md#the-gauge)) |
+| Torches | level 3's two: five bytes (each lit, the warning given, each burnt out), the time they burn (float, 1200 when the game starts, 0x408d82), each stick's steps made (32 bits each), each stick's name now (two strings, empty for none) ([timers.md](../systems/timers.md#the-torches)) |
 | Messages | a count, then each of the level's messages' times left (32 bits), −1 for one with none ([text.md](text.md)) |
 | Items | a count and the items shown, then a count and the others (0x422260) |
 | Notebook | a count, then each note: Windows' `SYSTEMTIME` (eight 16-bit numbers: year, month, day of the week, day, hour, minute, second, millisecond), then its message, from 0 (0x42d200) |
-| Puzzles | a count, then each: its name (string), its mode (32 bits), a count and its steps' names (strings), a count and the steps done (32 bits each) (0x42fa40) |
+| Puzzles | a count, then each: its name (string), its mode (32 bits), a count and its steps' names (strings), a count and each step's value when done (32 bits each) (0x42fa40, [puzzles.md](../systems/puzzles.md)) |
 
 Nothing comes after the puzzles.
 
@@ -94,5 +94,4 @@ writes as zeros. What Reluva itself writes is in
 
 - No save made by the original game has been read; one would confirm the
   order and the sizes against more than the code.
-- What the gauge's six numbers are (0x48c4e4 to 0x48c4f8), and which
-  items are of the second kind (0x423720).
+- Which items are of the second kind (0x423720).

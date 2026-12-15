@@ -94,17 +94,21 @@ void syncItem(Serializer &s, SavedItem &item) {
 
 void syncGauge(Serializer &s, SavedGauge &gauge) {
     s.syncAsBool(gauge.shown);
-    s.syncString(gauge.picture);
-    for (uint32_t &n : gauge.numbers)
-        s.syncAsUint32(n);
+    s.syncString(gauge.progress);
+    s.syncAsSint32(gauge.event);
+    s.syncAsUint32(gauge.slot);
+    s.syncAsUint32(gauge.frames);
+    syncFloat(s, gauge.duration);
+    syncFloat(s, gauge.elapsed);
+    s.syncAsUint32(gauge.lastTick);
     syncArray(s, gauge.callback);
-    s.syncString(gauge.variable);
+    s.syncString(gauge.warp);
 }
 
 void syncTorches(Serializer &s, SavedTorches &torches) {
     syncArray(s, torches.flags);
     syncFloat(s, torches.limit);
-    for (uint32_t &n : torches.started)
+    for (uint32_t &n : torches.steps)
         s.syncAsUint32(n);
     s.syncString(torches.firstItem);
     s.syncString(torches.secondItem);
@@ -114,7 +118,7 @@ void syncPuzzle(Serializer &s, SavedPuzzle &puzzle) {
     s.syncString(puzzle.name);
     s.syncAsUint32(puzzle.mode);
     s.syncVector(puzzle.steps, [](Serializer &t, std::string &step) { t.syncString(step); });
-    s.syncVector(puzzle.done, [](Serializer &t, uint32_t &n) { t.syncAsUint32(n); });
+    s.syncVector(puzzle.expected, [](Serializer &t, uint32_t &n) { t.syncAsUint32(n); });
 }
 
 // After the header and the slot, in 0x40f5e0's order (read back by 0x4103d0).

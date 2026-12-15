@@ -43,7 +43,7 @@ game was loaded for, while the load waits. In this order it:
 5. gives the level's messages their times left, if the level has as many
    messages as were saved;
 6. plays the sounds and music that were playing (events 10 and 11);
-7. sets level 4's gauge back;
+7. sets the gauge back, its time counted from then ([timers.md](timers.md#the-gauge));
 8. ends the wait, and sets `MUSIC_TYPE` and `LOADMODE` to 1.
 
 Every level's first warp runs `load_context()` and then, only if
@@ -63,7 +63,8 @@ and unless a game has just been loaded (0x47b6ff):
   in the next;
 - the items shown are taken out, all but the three kept (0x41eb40);
 - the notebook is emptied (0x42cb60): its notes are the level's messages;
-- the gauge and the puzzles are reset (0x401ad7, 0x401b40).
+- the gauge is hidden and the timers let go (0x401ad7), and the puzzles
+  let go (0x401b40) ([puzzles.md](puzzles.md)).
 
 Then the sounds played over and over and the music are stopped, and the
 next level starts.
@@ -145,8 +146,8 @@ there, and Reluva's can be copied to it. Not as the original:
 - neither menu asks first, before writing over a game or loading one;
 - the volumes and the filter are written as the game starts with them
   (1, 1 and 1), as Reluva has no sliders for them;
-- the gauge, the torches and the puzzles aren't in Reluva yet: a save
-  writes them as a game starts, and a load passes them over;
+- the torches aren't in Reluva yet: a save writes them as a game
+  starts, and a load passes them over;
 - a parcel and the second kind's items are read as plain items, and
   written as such;
 - a sound's path is written from the game's folder, `level1\<file>`.
