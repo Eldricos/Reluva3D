@@ -41,6 +41,7 @@
 #include "video/avi.h"
 #include "video/bink.h"
 #include "video/cinepak.h"
+#include "video/msvideo1.h"
 #include "video/flic.h"
 #include "video/movie.h"
 #include "video/smacker.h"
@@ -1915,11 +1916,11 @@ static void testCinepak() {
     CHECK(!decoder.decode(stub, 4));
 }
 
-// The two frames in an AVI, with a PCM stereo soundtrack of two chunks.
-static cinepak_test::Bytes cinepakAvi() {
+// Two frames in an AVI, with a PCM stereo soundtrack of two chunks. The
+// picture is 8 x 4; `format` is strf's after its size, width and height.
+static cinepak_test::Bytes testAviFile(const char *codec, const cinepak_test::Bytes &format,
+                                       const cinepak_test::Bytes &video1, const cinepak_test::Bytes &video2) {
     using namespace cinepak_test;
-    const Bytes video1 = firstFrame();
-    const Bytes video2 = secondFrame();
     auto tag = [](Bytes &b, const char *t) { b.insert(b.end(), t, t + 4); };
     auto riff = [&](Bytes &b, const char *t, const Bytes &body) {
         tag(b, t);
@@ -1947,12 +1948,13 @@ static cinepak_test::Bytes cinepakAvi() {
     le(avih, 50000, 4);
     avih.resize(56);
     tag(vstrh, "vids");
-    tag(vstrh, "cvid");
+    tag(vstrh, codec);
     vstrh.resize(56);
     le(vstrf, 40, 4);
     le(vstrf, 8, 4);
     le(vstrf, 4, 4);
-    vstrf.resize(40);
+    vstrf.insert(vstrf.end(), format.begin(), format.end());
+    vstrf.resize(std::max<size_t>(vstrf.size(), 40));
     tag(astrh, "auds");
     astrh.resize(56);
     le(astrf, 1, 2);
@@ -1979,6 +1981,11 @@ static cinepak_test::Bytes cinepakAvi() {
     return file;
 }
 
+static cinepak_test::Bytes cinepakAvi() {
+    using namespace cinepak_test;
+    return testAviFile("cvid", {}, firstFrame(), secondFrame());
+}
+
 static void testAvi() {
     using namespace cinepak_test;
     const Bytes video2 = secondFrame();
@@ -1997,11 +2004,100 @@ static void testAvi() {
     // Not an AVI, or one in another codec.
     reluva::avi::Decoder other;
     CHECK(!other.load(std::make_unique<reluva::MemoryReadStream>(Bytes{'R', 'I', 'F', 'F', 0, 0, 0, 0})));
-    Bytes msvc = file;
-    const auto at = std::search(msvc.begin(), msvc.end(), std::begin("cvid"), std::begin("cvid") + 4);
-    std::copy_n("MSVC", 4, at);
-    CHECK(other.load(std::make_unique<reluva::MemoryReadStream>(msvc)) && !other.canDecode() &&
-          other.videoCodec() == reluva::avi::fourcc("MSVC") && !other.decodeNextFrame() && other.surface().w == 0);
+    Bytes indeo = file;
+    const auto at = std::search(indeo.begin(), indeo.end(), std::begin("cvid"), std::begin("cvid") + 4);
+    std::copy_n("IV32", 4, at);
+    CHECK(other.load(std::make_unique<reluva::MemoryReadStream>(indeo)) && !other.canDecode() &&
+          other.videoCodec() == reluva::avi::fourcc("IV32") && !other.decodeNextFrame() && other.surface().w == 0);
+}
+
+// Microsoft Video 1 frames of 8 x 4 pixels (two blocks), in RGB555: the
+// first a block of two colours and one of one; the second skips the first
+// block and gives the next a pair for each quarter. Colours are pure red,
+// green, blue and white.
+namespace msvideo1_test {
+using cinepak_test::Bytes;
+Bytes firstFrame16() {
+    // Bit 0, the bottom left pixel, picks the first colour (red), the rest
+    // the second (blue); then 0x83e0, which is a block of green.
+    return {0x01, 0x00, 0x00, 0x7c, 0x1f, 0x00, 0xe0, 0x83};
+}
+Bytes secondFrame16() {
+    // The bottom two rows take each pair's first colour, the top two its
+    // second: white, red, (black, green), (black, blue).
+    return {0x01, 0x84, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00, 0x00, 0x7c,
+            0x00, 0x00, 0x00, 0x00, 0xe0, 0x03, 0x00, 0x00, 0x1f, 0x00};
+}
+// In 8 bits: a block of index 5, then one of four pairs (1 2, 3 4, 5 6,
+// 7 8) whose flags set the top row's corners.
+Bytes frame8() {
+    return {0x05, 0x80, 0x00, 0x90, 1, 2, 3, 4, 5, 6, 7, 8};
+}
+} // namespace msvideo1_test
+
+static void testMsVideo1() {
+    using namespace msvideo1_test;
+    using cinepak_test::is;
+    reluva::msvideo1::Decoder decoder(8, 4, 16);
+    const reluva::Surface &p = decoder.surface();
+    CHECK(p.w == 8 && p.h == 4 && is(p, 0, 0, 0, 0, 0));
+    const Bytes f = firstFrame16();
+    CHECK(decoder.decode(f.data(), uint32_t(f.size())));
+    CHECK(is(p, 0, 3, 255, 0, 0) && is(p, 1, 3, 0, 0, 255) && is(p, 0, 0, 0, 0, 255) && is(p, 7, 0, 0, 255, 0));
+    const Bytes g = secondFrame16();
+    CHECK(decoder.decode(g.data(), uint32_t(g.size())));
+    CHECK(is(p, 0, 3, 255, 0, 0) && is(p, 4, 3, 255, 255, 255) && is(p, 7, 2, 255, 0, 0) && is(p, 5, 0, 0, 255, 0) &&
+          is(p, 6, 1, 0, 0, 255));
+    // A dropped frame keeps the picture; one cut short draws what it has.
+    CHECK(decoder.decode(nullptr, 0) && is(p, 4, 3, 255, 255, 255));
+    const Bytes cut(g.begin(), g.begin() + 10);
+    CHECK(!decoder.decode(f.data(), 3) && !decoder.decode(cut.data(), uint32_t(cut.size())));
+
+    reluva::msvideo1::Decoder indexed(8, 4, 8);
+    std::array<uint32_t, 256> palette{};
+    for (uint32_t i = 0; i < 9; ++i)
+        palette[i] = i * 0x010203;
+    indexed.setPalette(palette);
+    const Bytes h = frame8();
+    CHECK(indexed.decode(h.data(), uint32_t(h.size())));
+    const reluva::Surface &q = indexed.surface();
+    CHECK(is(q, 3, 0, 5, 10, 15) && is(q, 4, 3, 2, 4, 6) && is(q, 4, 0, 5, 10, 15) && is(q, 7, 0, 7, 14, 21) &&
+          is(q, 6, 0, 8, 16, 24));
+}
+
+// An AVI in Microsoft Video 1, named either way, at 16 bits and at 8 with
+// its palette in strf.
+static void testMsVideo1Avi() {
+    using namespace msvideo1_test;
+    using cinepak_test::Bytes;
+    using cinepak_test::is;
+    using cinepak_test::le;
+    Bytes format16;
+    le(format16, 1, 2);
+    le(format16, 16, 2);
+    format16.insert(format16.end(), {'C', 'R', 'A', 'M'});
+    reluva::avi::Decoder movie;
+    CHECK(movie.load(
+        std::make_unique<reluva::MemoryReadStream>(testAviFile("MSVC", format16, firstFrame16(), secondFrame16()))));
+    CHECK(movie.canDecode() && movie.decodeNextFrame() && is(movie.surface(), 0, 3, 255, 0, 0));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 4, 3, 255, 255, 255) && movie.endOfVideo());
+
+    Bytes format8;
+    le(format8, 1, 2);
+    le(format8, 8, 2);
+    format8.insert(format8.end(), {'m', 's', 'v', 'c'});
+    format8.resize(28); // to the end of the header, with every colour used
+    for (uint32_t i = 0; i < 256; ++i)
+        le(format8, i * 0x030201, 4); // blue, green, red
+    reluva::avi::Decoder indexed;
+    CHECK(indexed.load(std::make_unique<reluva::MemoryReadStream>(testAviFile("\0\0\0\0", format8, frame8(), {}))));
+    CHECK(indexed.canDecode() && indexed.decodeNextFrame() && is(indexed.surface(), 0, 0, 15, 10, 5));
+    // Only 8 and 16 bits are coded.
+    format16[2] = 24;
+    reluva::avi::Decoder deep;
+    CHECK(deep.load(std::make_unique<reluva::MemoryReadStream>(
+              testAviFile("CRAM", format16, firstFrame16(), secondFrame16()))) &&
+          !deep.canDecode());
 }
 
 // A Cinepak movie played: on a screen larger than it, in its middle on
@@ -2231,6 +2327,8 @@ static const reluva::test::Suite
                     {"flic", [](const std::filesystem::path &) { testFlic(); }},
                     {"cinepak movie", [](const std::filesystem::path &tmp) { testCinepakMovie(tmp); }},
                     {"avi", [](const std::filesystem::path &) { testAvi(); }},
+                    {"msvideo1", [](const std::filesystem::path &) { testMsVideo1(); }},
+                    {"msvideo1 avi", [](const std::filesystem::path &) { testMsVideo1Avi(); }},
                     {"bink file", [](const std::filesystem::path &) { testBinkFile(); }},
                     {"bink audio", [](const std::filesystem::path &) { testBinkAudio(); }},
                 });
